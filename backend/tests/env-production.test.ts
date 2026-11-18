@@ -45,6 +45,16 @@ describe('production environment validation (fail closed)', () => {
     expect(() => validateEnv()).not.toThrow();
   });
 
+  it('validates the backend-only Next proxy flag during startup', async () => {
+    const disabled = await loadEnv({ NEXT_PROXY_ENABLED: 'false', NEXT_PROXY_ORIGIN: 'ignored' });
+    expect(disabled.env.NEXT_PROXY_ENABLED).toBe(false);
+    expect(() => disabled.validateEnv()).not.toThrow();
+
+    const enabled = await loadEnv({ NEXT_PROXY_ENABLED: 'true', SERVE_WEB: 'false' });
+    expect(enabled.env.NEXT_PROXY_ENABLED).toBe(true);
+    expect(() => enabled.validateEnv()).toThrow(/NEXT_PROXY_ENABLED.*SERVE_WEB=true/);
+  });
+
   it.each(['development', 'test'])('keeps %s reachable by local mobile clients', async nodeEnv => {
     const {env} = await loadEnv({NODE_ENV: nodeEnv, MONGODB_URI: 'mongodb://127.0.0.1/signvoice_test_config'});
     expect(env.LISTEN_HOST).toBe('0.0.0.0');

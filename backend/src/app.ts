@@ -4,12 +4,13 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import path from 'path';
 import { existsSync } from 'fs';
-import { env } from './config/env';
+import { env, flutterWebRoot, validateNextProxyConfig } from './config/env';
 import { errorHandler, notFoundHandler } from './common/middlewares/errorHandler';
 import { requestLogger, addRequestId } from './common/middlewares/requestLogger';
 import { isDatabaseReady, getDatabaseInfo } from './config/database';
 import { setupSwagger } from './config/swagger';
 import { attachAiPublicProxy } from './ai-public-proxy';
+import { createNextPublicProxy } from './next-public-proxy';
 import { serveDetectorAssets } from './detector-assets';
 import {serveWebStartupAssets} from './web-startup-assets';
 import { servePublicInformation } from './public-information';
@@ -24,6 +25,10 @@ export async function createApp(): Promise<Application> {
   const app = express();
   // Only trust forwarded client IPs from the configured proxy chain (used by rate limits).
   app.set('trust proxy', env.TRUST_PROXY);
+  const nextTarget = validateNextProxyConfig();
+  if (nextTarget) {
+    app.use(createNextPublicProxy(nextTarget, env.CORS_ALLOWED_ORIGINS));
+  }
   // Inference runs in its own process. This only permits the browser connection.
   const aiOrigin = new URL(process.env.AI_SERVICE_URL || 'http://localhost:8001').origin;
   const aiSocketOrigin = aiOrigin.replace(/^http/, 'ws');
@@ -155,9 +160,7 @@ export async function createApp(): Promise<Application> {
 
   // Share one origin for Flutter and API so JWT cookies also work over a tunnel.
   if (env.SERVE_WEB) {
-    const webRoot = env.WEB_BUILD_DIR
-      ? path.resolve(env.WEB_BUILD_DIR)
-      : path.resolve(__dirname, '../../build/web');
+    const webRoot = flutterWebRoot();
     if (!existsSync(path.join(webRoot, 'index.html'))) {
       throw new Error('Flutter web build is missing. Run flutter build web first.');
     }

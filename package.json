@@ -1,0 +1,17 @@
+{
+  "name": "signvoice-web",
+  "private": true,
+  "engines": { "node": ">=22.18.0", "npm": ">=10" },
+  "workspaces": ["packages/api-client", "apps/website"],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "npm run lint --workspaces",
+    "test": "npm test --workspaces",
+    "build": "npm run build --workspaces"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2"
+  }
+}

@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import { statSync } from 'node:fs';
 import { isIP } from 'node:net';
 import path from 'node:path';
 import { mongo } from 'mongoose';
@@ -49,6 +50,8 @@ export const env = {
   LISTEN_HOST: process.env.NODE_ENV === 'production' ? '127.0.0.1' : '0.0.0.0',
   SERVE_WEB: process.env.SERVE_WEB === 'true',
   WEB_BUILD_DIR: process.env.WEB_BUILD_DIR || '',
+  NEXT_PROXY_ENABLED: process.env.NEXT_PROXY_ENABLED === 'true',
+  NEXT_PROXY_ORIGIN: process.env.NEXT_PROXY_ORIGIN,
   PUBLIC_ORIGIN: process.env.PUBLIC_ORIGIN || '',
   TRUST_PROXY: parseTrustProxy(process.env.TRUST_PROXY),
 
@@ -122,6 +125,27 @@ function isLoopbackHost(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
 }
 
+export function flutterWebRoot(): string {
+  return env.WEB_BUILD_DIR ? path.resolve(env.WEB_BUILD_DIR) : path.resolve(backendRoot, '../build/web');
+}
+
+export function validateNextProxyConfig(): URL | undefined {
+  if (!env.NEXT_PROXY_ENABLED) return;
+  if (!env.SERVE_WEB) throw new Error('NEXT_PROXY_ENABLED requires SERVE_WEB=true for the /legacy-web bridge');
+  if (!statSync(path.join(flutterWebRoot(), 'index.html'), { throwIfNoEntry: false })?.isFile()) {
+    throw new Error('NEXT_PROXY_ENABLED requires a Flutter web build for the /legacy-web bridge');
+  }
+  const origin = env.NEXT_PROXY_ORIGIN;
+  if (!origin || origin !== origin.trim() ||
+      !/^http:\/\/(?:127\.0\.0\.1|\[::1\]):\d+\/?$/.test(origin) || !URL.canParse(origin)) {
+    throw new Error('NEXT_PROXY_ORIGIN must be an HTTP origin on a loopback IP with an explicit port');
+  }
+  const target = new URL(origin);
+  const port = Number(target.port || '80');
+  if (!port || port === env.PORT) throw new Error('NEXT_PROXY_ORIGIN must use a separate Next port');
+  return target;
+}
+
 /**
  * Production-only checks: fail closed instead of running with
  * development defaults or permissive debug settings.
@@ -168,6 +192,7 @@ function validateProductionEnv(): void {
  * Throws error if critical variables are missing
  */
 export function validateEnv(): void {
+  validateNextProxyConfig();
   const required: (keyof typeof env)[] = [
     'MONGODB_URI',
     'JWT_ACCESS_SECRET',

@@ -1,0 +1,340 @@
+import { once } from 'node:events';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, get, IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from 'node:http';
+import { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { Application } from 'express';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import WebSocket from 'ws';
+import { createApp } from '../src/app';
+import { env } from '../src/config/env';
+
+const webRoot = mkdtempSync(path.join(tmpdir(), 'signvoice-next-test-'));
+const previous = {
+  serveWeb: env.SERVE_WEB,
+  webRoot: env.WEB_BUILD_DIR,
+  origins: env.CORS_ALLOWED_ORIGINS,
+  swagger: env.SWAGGER_ENABLED,
+  proxyEnabled: env.NEXT_PROXY_ENABLED,
+  proxyOrigin: env.NEXT_PROXY_ORIGIN,
+};
+const previewOrigin = 'http://127.0.0.1:43210';
+const hits: { url?: string; method?: string; headers: IncomingHttpHeaders }[] = [];
+const held: ServerResponse[] = [];
+let upstream: Server;
+let stalled: Server;
+let ai: Server;
+let enabled: Application;
+let disabled: Application;
+
+async function listen(server: Server): Promise<string> {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+async function close(server: Server): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    server.close(error => error ? reject(error) : resolve());
+    server.closeAllConnections();
+  });
+}
+
+function rawGet(origin: string, url: string): Promise<IncomingMessage> {
+  return new Promise((resolve, reject) => {
+    get(new URL(origin), { path: url }, resolve).once('error', reject);
+  });
+}
+
+async function readBody(response: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of response) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString();
+}
+
+beforeAll(async () => {
+  writeFileSync(path.join(webRoot, 'index.html'), '<html>Flutter shell</html>');
+  env.SERVE_WEB = true;
+  env.WEB_BUILD_DIR = webRoot;
+  env.CORS_ALLOWED_ORIGINS = [previewOrigin];
+  env.SWAGGER_ENABLED = true;
+  vi.stubEnv('PRIVACY_OPERATOR_NAME', 'Test operator');
+  vi.stubEnv('SUPPORT_EMAIL', 'support@example.test');
+  upstream = createServer((req, res) => {
+    hits.push({ url: req.url, method: req.method, headers: req.headers });
+    res.writeHead(req.url === '/tu-dien/missing' ? 404 : 200, {
+      'Content-Type': 'text/html',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'Set-Cookie': 'private=value',
+      'Content-Security-Policy': 'default-src *',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Credentials': 'true',
+      'Vary': 'RSC',
+    });
+    if (req.url === '/_next/static/slow.js') {
+      res.flushHeaders();
+      let remaining = 6;
+      const interval = setInterval(() => {
+        const chunk = 'x'.repeat(1000);
+        if (--remaining === 0) res.end(chunk);
+        else res.write(chunk);
+      }, 500);
+      res.once('close', () => clearInterval(interval));
+      return;
+    }
+    if (req.url === '/tu-dien/hold') {
+      held.push(res);
+      res.flushHeaders();
+      return;
+    }
+    res.end('Next shell');
+  });
+  stalled = createServer(() => {});
+  ai = createServer((_req, res) => res.end('AI health'));
+  vi.stubEnv('AI_PUBLIC_PROXY', 'true');
+  vi.stubEnv('AI_PROXY_TARGET', await listen(ai));
+  env.NEXT_PROXY_ENABLED = false;
+  env.NEXT_PROXY_ORIGIN = 'ignored unless enabled';
+  disabled = await createApp();
+  env.NEXT_PROXY_ENABLED = true;
+  env.NEXT_PROXY_ORIGIN = await listen(upstream);
+  enabled = await createApp();
+});
+
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  env.SERVE_WEB = previous.serveWeb;
+  env.WEB_BUILD_DIR = previous.webRoot;
+  env.CORS_ALLOWED_ORIGINS = previous.origins;
+  env.SWAGGER_ENABLED = previous.swagger;
+  env.NEXT_PROXY_ENABLED = previous.proxyEnabled;
+  env.NEXT_PROXY_ORIGIN = previous.proxyOrigin;
+  await Promise.all([close(upstream), close(ai), ...(stalled.listening ? [close(stalled)] : [])]);
+  rmSync(webRoot, { recursive: true, force: true });
+});
+
+describe('opt-in Next public routing', () => {
+  it('keeps default Flutter and Express behavior with the proxy disabled', async () => {
+    await request(disabled).get('/').expect(200, /Flutter shell/);
+    await request(disabled).get('/tu-dien').expect(200, /Flutter shell/);
+    await request(disabled).get('/_next/static/test.js').expect(404);
+    await request(disabled).get('/health/live').expect(200);
+    expect(hits).toHaveLength(0);
+  });
+
+  it('forwards only approved public GET and HEAD paths and preserves upstream status', async () => {
+    for (const url of ['/', '/tu-dien', '/tu-dien/entry?search=hello', '/_next/static/main.js', '/robots.txt', '/sitemap.xml']) {
+      await request(enabled).get(url).expect(200, /Next shell/);
+      expect(hits.at(-1)?.url).toBe(url);
+    }
+    await request(enabled).get('/tu-dien/missing').expect(404, /Next shell/);
+    await request(enabled).head('/tu-dien').expect(200);
+    expect(hits.at(-1)?.method).toBe('HEAD');
+    const count = hits.length;
+    await request(enabled).post('/tu-dien').send({ private: true }).expect(405);
+    await request(enabled).get('/tu-dien/%2fapi/v1').expect(400);
+    expect(hits).toHaveLength(count);
+  });
+
+  it('rejects malformed Next paths and leaves differently spelled routes with Express', async () => {
+    const count = hits.length;
+    const server = createServer(enabled);
+    const origin = await listen(server);
+    try {
+      for (const url of ['/tu-dien/%2e%2e', '/tu-dien/%2E%2e', '/tu-dien/..%2f',
+        '/tu-dien/a/../..', '/tu-dien//x', '/tu-dien/%5c', '/tu-dien/%00', '/tu-dien/end%']) {
+        const res = await rawGet(origin, url);
+        await readBody(res);
+        expect(res.statusCode, url).toBe(400);
+      }
+      for (const url of ['//tu-dien', '/TU-DIEN']) {
+        const res = await rawGet(origin, url);
+        expect(await readBody(res), url).toContain('Flutter shell');
+      }
+    } finally {
+      await close(server);
+    }
+    expect(hits).toHaveLength(count);
+  });
+
+  it('streams the entire 6 KB response after timely headers and preserves static caching', async () => {
+    const res = await request(enabled).get('/_next/static/slow.js').timeout({ deadline: 7000 }).expect(200);
+    expect(res.text).toBe('x'.repeat(6000));
+    expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    await request(enabled).get('/tu-dien').expect('Cache-Control', 'no-store');
+    await request(enabled).get('/_next/image').expect('Cache-Control', 'no-store');
+  });
+
+  it('assigns a request ID and logs one access line without query or headers', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const res = await request(enabled).get('/tu-dien?token=private-query').set({
+        'X-Request-ID': 'client-id', Authorization: 'Bearer private-header',
+      }).expect(200);
+      expect(res.headers['x-request-id']).toMatch(/^req_/);
+      expect(hits.at(-1)?.headers['x-request-id']).toBe(res.headers['x-request-id']);
+      const lines = log.mock.calls.flat();
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain(res.headers['x-request-id']);
+      expect(lines[0]).toContain('GET');
+      expect(lines[0]).toContain('/tu-dien');
+      expect(lines[0]).toContain('200');
+      expect(lines[0]).not.toMatch(/token|private-query|private-header|client-id/);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('limits HTML to 60 requests per client without applying that budget to assets or API', async () => {
+    const app = await createApp();
+    app.set('trust proxy', 'loopback');
+    for (let i = 0; i < 60; i++) {
+      await request(app).get('/tu-dien').set('X-Forwarded-For', '192.0.2.10').expect(200);
+    }
+    const count = hits.length;
+    const limited = await request(app).get('/').set('X-Forwarded-For', '192.0.2.10').expect(429);
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    await request(app).get('/api/v1/auth/me').set('X-Forwarded-For', '192.0.2.10').expect(401);
+    expect(hits).toHaveLength(count);
+    await request(app).get('/_next/static/main.js').set('X-Forwarded-For', '192.0.2.10').expect(200);
+    await request(app).get('/').set('X-Forwarded-For', '192.0.2.11').expect(200);
+  });
+
+  it('rejects a fifth upstream request and releases capacity when streams finish', async () => {
+    const server = createServer(enabled);
+    const origin = await listen(server);
+    try {
+      const active = await Promise.all(Array.from({ length: 4 }, () => rawGet(origin, '/tu-dien/hold')));
+      const saturated = await rawGet(origin, '/tu-dien');
+      await readBody(saturated);
+      expect(saturated.statusCode).toBe(503);
+      expect(held).toHaveLength(4);
+      await request(enabled).get('/health/live').expect(200);
+      held.forEach(response => response.end('released'));
+      expect(await Promise.all(active.map(readBody))).toEqual(Array<string>(4).fill('released'));
+      await request(enabled).get('/tu-dien').expect(200);
+    } finally {
+      held.splice(0).forEach(response => response.end());
+      await close(server);
+    }
+  });
+
+  it('refuses to enable the proxy without the Flutter bridge', async () => {
+    try {
+      env.SERVE_WEB = false;
+      await expect(createApp()).rejects.toThrow(/NEXT_PROXY_ENABLED.*SERVE_WEB=true/);
+      env.SERVE_WEB = true;
+      env.WEB_BUILD_DIR = path.join(webRoot, 'missing');
+      await expect(createApp()).rejects.toThrow(/NEXT_PROXY_ENABLED.*\/legacy-web/);
+    } finally {
+      env.SERVE_WEB = true;
+      env.WEB_BUILD_DIR = webRoot;
+    }
+  });
+
+  it('keeps API, AI, media, health, docs, chooser, policies, and the Flutter bridge with Express', async () => {
+    const count = hits.length;
+    for (const url of [
+      '/api/v1', '/api/v1/auth/me', '/sign-ai/health', '/sign-ai/v1/stream',
+      '/sign-media/no-match.mp4', '/user-media/avatars/not-a-user/file.jpg',
+      '/health', '/health/live', '/health/ready', '/api-docs', '/api-docs.json',
+      '/.well-known/assetlinks.json', '/auth/reset-password',
+      '/api/v1/auth/oauth/google/callback', '/api/v1/auth/oauth/facebook/callback',
+      '/oauth-complete', '/privacy', '/data-deletion', '/legacy-web',
+      '/tu-dien-extra', '/_next-extra/main.js',
+    ]) {
+      const headers = url.startsWith('/sign-media/') ? { Range: 'bytes=0-5' } : {};
+      const baseline = await request(disabled).get(url).set(headers);
+      const proxied = await request(enabled).get(url).set(headers);
+      expect(proxied.status, url).toBe(baseline.status);
+      expect(proxied.text, url).not.toContain('Next shell');
+    }
+    await request(enabled).get('/data-deletion').expect(200, /href="\/#S05"/);
+    await request(enabled).get('/api-docs/').expect(200, /SignVoice API Documentation/);
+    await request(enabled).get('/legacy-web').expect(200, /Flutter shell/);
+
+    const server = createServer(enabled);
+    enabled.locals.attachAiUpgrade(server);
+    const address = await listen(server);
+    try {
+      const socket = new WebSocket(address.replace(/^http/, 'ws') + '/sign-ai/v1/stream');
+      const [error] = await once(socket, 'error');
+      expect(String(error)).toContain('403');
+    } finally {
+      await close(server);
+    }
+    expect(hits).toHaveLength(count);
+  });
+
+  it('strips credentials, forwarding metadata and hop headers and gives Next its own CORS and CSP', async () => {
+    const res = await request(enabled).get('/tu-dien').set({
+      Cookie: 'refreshToken=private',
+      Authorization: 'Bearer private',
+      'Proxy-Authorization': 'Basic private',
+      Forwarded: 'for=127.0.0.2',
+      'X-Forwarded-For': '127.0.0.2',
+      'X-Forwarded-Host': 'client.example',
+      'X-Forwarded-Proto': 'https',
+      'X-Real-IP': '127.0.0.2',
+      'CF-Connecting-IP': '127.0.0.2',
+      'X-Middleware-Subrequest': 'middleware',
+      'X-Nonce': 'client-supplied',
+      Origin: previewOrigin,
+      Connection: 'next-url',
+      'Next-Url': '/private',
+      RSC: '1',
+    }).expect(200);
+    const headers = hits.at(-1)?.headers;
+    expect(headers).toMatchObject({ rsc: '1', host: new URL(env.NEXT_PROXY_ORIGIN!).host });
+    for (const header of ['cookie', 'authorization', 'proxy-authorization', 'forwarded', 'x-forwarded-for',
+      'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'cf-connecting-ip', 'origin', 'next-url', 'x-middleware-subrequest']) {
+      expect(headers).not.toHaveProperty(header);
+    }
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect(res.headers['access-control-allow-origin']).toBe(previewOrigin);
+    expect(res.headers['access-control-allow-credentials']).toBeUndefined();
+    expect(res.headers.vary.toLowerCase()).toContain('origin');
+    expect(res.headers.vary.toLowerCase()).toContain('rsc');
+    expect(res.headers['content-security-policy']).toContain("connect-src 'self'");
+    expect(res.headers['content-security-policy']).toMatch(/script-src 'self' 'nonce-[^']+'/);
+    expect(res.headers['content-security-policy']).not.toMatch(/script-src [^;]*unsafe-inline|wasm-unsafe-eval|upgrade-insecure-requests|default-src \*/);
+    expect(headers?.['x-nonce']).not.toBe('client-supplied');
+    expect(res.headers['content-security-policy']).toContain(`'nonce-${headers?.['x-nonce']}'`);
+    expect(headers?.['content-security-policy']).toBe(res.headers['content-security-policy']);
+    expect(res.headers['permissions-policy']).toBe('camera=(), microphone=()');
+    expect(res.headers['cache-control']).toBe('no-store');
+    const count = hits.length;
+    const preflight = await request(enabled).options('/tu-dien').set({
+      Origin: previewOrigin, 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'RSC',
+    }).expect(204);
+    expect(preflight.headers['access-control-allow-origin']).toBe(previewOrigin);
+    expect(preflight.headers['access-control-allow-headers']).toMatch(/rsc/i);
+    expect(hits).toHaveLength(count);
+    const foreign = await request(enabled).get('/tu-dien').set('Origin', 'https://other.example').expect(200);
+    expect(foreign.headers['access-control-allow-origin']).toBeUndefined();
+    const api = await request(enabled).get('/health/live').set('Origin', previewOrigin).expect(200);
+    expect(api.headers['access-control-allow-credentials']).toBe('true');
+    expect(api.headers['content-security-policy']).toContain("'wasm-unsafe-eval'");
+  });
+
+  it('returns bounded 503 for Next failures while leaving Express live', async () => {
+    const stalledOrigin = await listen(stalled);
+    env.NEXT_PROXY_ORIGIN = stalledOrigin;
+    const app = await createApp();
+    const outage = request(app).get('/tu-dien').timeout({ deadline: 3500 }).expect(503);
+    await Promise.all([outage, request(app).get('/health/live').expect(200)]);
+    await close(stalled);
+    await request(app).get('/').timeout({ deadline: 3500 }).expect(503);
+    await request(app).get('/legacy-web').expect(200, /Flutter shell/);
+  });
+
+  it('fails closed for an invalid configured origin', async () => {
+    for (const target of ['', 'http://192.0.2.1:3002', 'http://127.0.0.1:99999', 'http://127.0.0.1:3002/tu-dien',
+      'https://127.0.0.1:3002', 'http://name:secret@127.0.0.1:3002', `http://127.0.0.1:${env.PORT}`]) {
+      env.NEXT_PROXY_ORIGIN = target;
+      await expect(createApp()).rejects.toThrow(/NEXT_PROXY_ORIGIN/);
+    }
+  });
+});

@@ -150,6 +150,36 @@ Các alias cũ vẫn được adapter điều hướng tiếp nhận để khôn
 
 ## Kiểm thử và kiểm tra chất lượng
 
+### Workspace Next.js
+
+Chạy từ thư mục gốc với Node.js 22.18+ và npm 10+.
+
+```powershell
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm start --workspace @signvoice/website
+```
+
+Mở `http://127.0.0.1:3002/` hoặc kiểm tra `/health` trực tiếp trên Next. Dùng
+`npm run dev --workspace @signvoice/website` khi phát triển. Có thể đổi địa chỉ
+bind qua `WEBSITE_HOST` và cổng qua `PORT`. Đặt `API_INTERNAL_ORIGIN` thành HTTP(S)
+origin của Express khi dùng client từ điển ở server.
+
+Để thử proxy local, chạy bản Next đã build và đặt `NEXT_PROXY_ENABLED=true`,
+`NEXT_PROXY_ORIGIN` là HTTP origin loopback của Next trong môi trường tiến trình Express.
+Bật `SERVE_WEB=true` với bản Flutter Web hiện có để các liên kết hash cũ mở được
+qua `/legacy-web`. Proxy mặc định tắt. Dùng lockfile và lệnh riêng trong `backend/`
+cho API.
+
+Khi thư mục build của website là `apps/website`, hãy cài workspace từ lockfile
+gốc và chạy `npm run build --workspace @signvoice/api-client` trước
+`npm run build` trong `apps/website`.
+
+### Kiểm tra Flutter và backend
+
 Flutter:
 
 ```powershell

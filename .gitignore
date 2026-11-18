@@ -88,10 +88,15 @@ ai_service/reports/
 ai_service/integration_verification.json
 ai_service/smoke_report.json
 ai_service/runtime_provenance.json
-/package-lock.json
+/node_modules/
+/apps/website/.next/
+/apps/website/next-env.d.ts
+/packages/api-client/dist/
 **/.env
 **/.env.local
 **/.env.test
+**/.env.*
+!**/.env.example
 **/drive_oauth_client.json
 **/client_secret*.json
 **/*token*.pickle
