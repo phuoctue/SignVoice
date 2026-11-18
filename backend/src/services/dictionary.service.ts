@@ -57,7 +57,8 @@ export async function getPublishedEntries(options: {
   if (options.sort && options.search) {
     // Mongo text indexes require simple collation. Resolve matches first, then
     // order those same entries using Vietnamese collation before pagination.
-    const matches = await DictionaryEntry.find(filter).select('_id').lean();
+    // Fetch the projected IDs in larger batches to reduce Mongo round trips.
+    const matches = await DictionaryEntry.find(filter).select('_id').batchSize(4_000).lean();
     listingFilter = {...filter, _id: {$in: matches.map(entry => entry._id)}};
     delete listingFilter.$text;
     matchedTotal = matches.length;

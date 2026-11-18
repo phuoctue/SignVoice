@@ -33,5 +33,18 @@ test("uses the shared client with anonymous, no-store loopback prefetch", async 
   const entry = await client.detail(id);
   assert.equal(entry.notes, "Hướng bàn tay ra ngoài.");
   assert.equal(entry.videoPath, undefined);
-  assert.throws(() => publicDictionary("https://elsewhere.test"), /loopback/);
+  assert.throws(() => publicDictionary("http://elsewhere.test"), /loopback/);
+});
+
+test("uses an HTTPS upstream without forwarding credentials or loopback prefetch", async () => {
+  const client = publicDictionary("https://backend.test", async (input, init) => {
+    assert.equal(String(input), "https://backend.test/api/v1/dictionary/popular");
+    assert.equal(init?.cache, "no-store");
+    assert.equal(init?.credentials, "omit");
+    assert.equal(init?.redirect, "error");
+    assert.deepEqual([...new Headers(init.headers)], [["accept", "application/json"]]);
+    return Response.json({ success: true, data: [] });
+  });
+  assert.deepEqual(await client.popular(), []);
+  assert.throws(() => publicDictionary("https://admin:secret@backend.test"), /credentials/);
 });

@@ -15,7 +15,7 @@ function sitemapLocations(paths: Iterable<string>): MetadataRoute.Sitemap {
 async function generateSitemap(): Promise<MetadataRoute.Sitemap> {
   const urls = new Set(basePaths);
   // Leave time to serialize XML before Express's 6-second header deadline.
-  const client = publicDictionary(undefined, undefined, AbortSignal.timeout(5_500));
+  const client = publicDictionary(undefined, undefined, { timeoutMs: 2_000, deadline: AbortSignal.timeout(5_500) });
   const first = await client.list({ limit: 100 });
   const { limit, total } = first.pagination;
   const entryCount = Math.min(total, 50_000 - basePaths.length);

@@ -1,33 +1,37 @@
 import { DictionaryApiError } from "@signvoice/api-client";
 import { notFound } from "next/navigation";
-import { cache } from "react";
+import { cache, Suspense } from "react";
 import { ActionLink } from "../../../components/ui/action-link";
+import { DictionaryPending, DictionaryRetry } from "../../../components/ui/dictionary-state";
 import { EntryCards } from "../../../components/ui/entry-cards";
 import { MediaCredit } from "../../../components/ui/media-credit";
 import { SignVideo } from "../../../components/ui/sign-video";
 import { SiteFrame } from "../../../components/ui/site-frame";
 import { dictionaryId } from "../../../lib/dictionary-query";
-import { publicDictionary } from "../../../lib/public-dictionary";
+import { pageDictionary, publicDictionary } from "../../../lib/public-dictionary";
 import { pageMetadata } from "../../../lib/site-metadata";
+import MissingSign from "./not-found";
 
 export const dynamic = "force-dynamic";
 type DetailProps = { params: Promise<{ id: string }> };
 const difficulties = { BEGINNER: "Cơ bản", INTERMEDIATE: "Trung cấp", ADVANCED: "Nâng cao" };
 
-const readEntry = cache(async (rawId: string) => {
-  const id = dictionaryId(rawId);
-  if (!id) return null;
+const readEntry = cache(async (id: string) => {
   try {
-    return await publicDictionary().detail(id);
+    return await pageDictionary().detail(id);
   } catch (error) {
     if (error instanceof DictionaryApiError && error.status === 404) return null;
-    throw error;
+    return undefined;
   }
 });
 
 export async function generateMetadata({ params }: DetailProps) {
-  const entry = await readEntry((await params).id);
-  if (!entry) return { title: "Không tìm thấy ký hiệu | SignVoice", robots: { index: false } };
+  const id = dictionaryId((await params).id);
+  const entry = id ? await readEntry(id) : null;
+  if (!entry) return {
+    title: entry === null ? "Không tìm thấy ký hiệu | SignVoice" : "Từ điển ký hiệu | SignVoice",
+    robots: { index: false },
+  };
   const definition = entry.definition.trim().replace(/\s+/g, " ");
   const description = definition.length > 155 ? `${definition.slice(0, 154).replace(/\s+\S*$/, "").toWellFormed()}…`
     : definition || `Tra cứu ký hiệu ${entry.word} trong từ điển SignVoice.`;
@@ -35,9 +39,24 @@ export async function generateMetadata({ params }: DetailProps) {
 }
 
 export default async function Detail({ params }: DetailProps) {
-  const entry = await readEntry((await params).id);
-  if (!entry) notFound();
-  const related = await publicDictionary().list({ categoryId: entry.category.id, limit: 4 })
+  const id = dictionaryId((await params).id);
+  if (!id) notFound();
+  return <Suspense fallback={<DictionaryPending detail />}>
+    <DetailContent id={id} />
+  </Suspense>;
+}
+
+async function DetailContent({ id }: { id: string }) {
+  const entry = await readEntry(id);
+  if (entry === null) return <div className="dictionary-loaded"><MissingSign /></div>;
+  if (!entry) return <div className="dictionary-loaded"><SiteFrame current="detail">
+    <section className="wrap band">
+      <h1>Từ điển ký hiệu</h1>
+      <DictionaryRetry href={`/tu-dien/${id}`} title="Không tải được ký hiệu" />
+    </section>
+  </SiteFrame></div>;
+  const related = await publicDictionary(undefined, undefined, { timeoutMs: 2_000 })
+    .list({ categoryId: entry.category.id, limit: 4 })
     .then(({ entries }) => entries.filter(({ id }) => id !== entry.id).slice(0, 3))
     .catch(() => []);
   const gallery = entry.imagePaths.length > 0 && <div className="sign-gallery">
@@ -46,7 +65,7 @@ export default async function Detail({ params }: DetailProps) {
       <img src={src} alt={`Ảnh minh họa ${index + 1} cho ký hiệu ${entry.word}`} loading="lazy" key={src} />)}
   </div>;
 
-  return <SiteFrame current="detail">
+  return <div className="dictionary-loaded"><SiteFrame current="detail">
     <div className="wrap detail">
       <nav className="crumb" aria-label="Đường dẫn trang">
         <a href="/tu-dien"><span aria-hidden="true">←</span> Từ điển ký hiệu</a>
@@ -82,5 +101,5 @@ export default async function Detail({ params }: DetailProps) {
         <ActionLink href="/tu-dien">Quay lại từ điển</ActionLink>
       </aside>
     </div>
-  </SiteFrame>;
+  </SiteFrame></div>;
 }

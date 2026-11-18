@@ -7,9 +7,11 @@ function Brand() {
   </a>;
 }
 
-export function SiteFrame({ children, current }: { children: ReactNode; current?: "home" | "dictionary" | "detail" }) {
+export function SiteFrame({ children, current, mainId = "noi-dung" }: {
+  children: ReactNode; current?: "home" | "dictionary" | "detail"; mainId?: string;
+}) {
   return <>
-    <a className="skip" href="#noi-dung">Đến nội dung chính</a>
+    <a className="skip" href={`#${mainId}`}>Đến nội dung chính</a>
     <header className="site-header">
       <div className="wrap mast">
         <Brand />
@@ -20,7 +22,7 @@ export function SiteFrame({ children, current }: { children: ReactNode; current?
         </nav>
       </div>
     </header>
-    <main id="noi-dung" tabIndex={-1}>{children}</main>
+    <main id={mainId} tabIndex={-1}>{children}</main>
     <footer className="site-footer">
       <div className="wrap footer-inner">
         <Brand />

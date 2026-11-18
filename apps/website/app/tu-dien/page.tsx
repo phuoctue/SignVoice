@@ -1,12 +1,14 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { ActionLink } from "../../components/ui/action-link";
+import { DictionaryPending, DictionaryRetry } from "../../components/ui/dictionary-state";
 import { EntryCards } from "../../components/ui/entry-cards";
 import { Icon } from "../../components/ui/icon";
 import { SiteFrame } from "../../components/ui/site-frame";
 import {
   dictionaryHref, dictionaryPath, maxPage, pageSize, readDictionaryQuery, readPageCount, type SearchParams,
 } from "../../lib/dictionary-query";
-import { publicDictionary } from "../../lib/public-dictionary";
+import { pageDictionary } from "../../lib/public-dictionary";
 import { pageMetadata } from "../../lib/site-metadata";
 
 export const dynamic = "force-dynamic";
@@ -25,18 +27,26 @@ export default async function Catalog({ searchParams }: CatalogProps) {
   const canonicalParams = new URL(href, "http://localhost").searchParams;
   if (Object.entries(raw).some(([key, value]) => value !== canonicalParams.get(key))) redirect(href);
 
+  return <Suspense fallback={<DictionaryPending />}>
+    <CatalogContent query={query} href={href} />
+  </Suspense>;
+}
+
+async function CatalogContent({ query, href }: { query: ReturnType<typeof readDictionaryQuery>; href: string }) {
   const { page, ...filters } = query;
-  const client = publicDictionary();
-  const [result, categories] = await Promise.all([
-    client.list({ ...filters, limit: pageSize, skip: (Math.min(page, maxPage) - 1) * pageSize }),
-    client.categories().catch(() => null),
-  ]);
-  const totalPages = readPageCount(result.pagination);
+  const [result, categories] = await Promise.resolve().then(() => {
+    const client = pageDictionary();
+    return Promise.all([
+      client.list({ ...filters, limit: pageSize, skip: (Math.min(page, maxPage) - 1) * pageSize }).catch(() => null),
+      client.categories().catch(() => null),
+    ]);
+  }).catch(() => [null, null] as const);
+  const totalPages = result ? readPageCount(result.pagination) : 0;
   const outOfRange = page > Math.max(1, totalPages);
   const filtered = Boolean(query.search || query.categoryId || query.sort);
   const activeFilters = Number(Boolean(query.categoryId)) + Number(Boolean(query.sort));
 
-  return <SiteFrame current="dictionary">
+  return <div className="dictionary-loaded"><SiteFrame current="dictionary">
     <section className="catalog-intro">
       <div className="wrap">
         <h1>Từ điển ký hiệu</h1>
@@ -80,9 +90,10 @@ export default async function Catalog({ searchParams }: CatalogProps) {
     </section>
     <section className="wrap results" aria-labelledby="results-title">
       <div className="section-head result-head">
-        <h2 id="results-title">Kết quả tra cứu</h2><p role="status">{result.pagination.total} mục từ</p>
+        <h2 id="results-title">Kết quả tra cứu</h2>{result && <p role="status">{result.pagination.total} mục từ</p>}
       </div>
-      {outOfRange ? <div className="notice"><p>Trang này không có kết quả.</p>
+      {!result ? <DictionaryRetry href={href} title="Không tải được kết quả" /> :
+        outOfRange ? <div className="notice"><p>Trang này không có kết quả.</p>
         <a href={dictionaryHref(query, 1)}>Về trang 1</a></div> :
         result.entries.length ? <EntryCards entries={result.entries} /> :
           <div className="notice">{filtered ? <>
@@ -94,5 +105,5 @@ export default async function Catalog({ searchParams }: CatalogProps) {
         {page < totalPages && <ActionLink href={dictionaryHref(query, page + 1)}>Trang sau</ActionLink>}
       </nav>}
     </section>
-  </SiteFrame>;
+  </SiteFrame></div>;
 }

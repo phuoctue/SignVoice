@@ -16,3 +16,4 @@ npm run test:e2e --workspace @signvoice/website
 - Free ports `[::1]:3001` for Express and `127.0.0.1:3002` for Next, or set `W3_API_PORT` and `W3_NEXT_PORT`. `W3_OUTPUT_DIR` enables screenshots. `W3_LIGHTHOUSE` may point to the local Lighthouse CLI entry for audits.
 
 The MP4 and JPEG fixtures are solid-color frames generated locally for the managed media and byte-range checks.
+The dictionary latency checks use 3,501 public fixtures and a loopback TCP proxy that adds 150 ms in each direction. The runner logs MongoDB execution plans, API timings, and the Express response timings for the streamed shell and completed page.

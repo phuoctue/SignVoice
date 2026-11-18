@@ -5,6 +5,7 @@ const { once } = require("node:events");
 const { createServer } = require("node:http");
 const fs = require("node:fs");
 const { createRequire } = require("node:module");
+const { connect, createServer: createTcpServer } = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 
@@ -40,6 +41,152 @@ const hiddenCategory = "1123456789abcdef01234569";
 const detail = "/tu-dien/" + greeting;
 const browserAssets = {};
 
+function mongoLatencyProxy(port, delay) {
+  return createTcpServer(client => {
+    const database = connect(port, "127.0.0.1");
+    const timers = new Set();
+    for (const [from, to] of [[client, database], [database, client]]) {
+      from.setNoDelay(true);
+      from.on("data", chunk => {
+        const timer = setTimeout(() => {
+          timers.delete(timer);
+          if (!to.destroyed) to.write(chunk);
+        }, delay());
+        timers.add(timer);
+      });
+      from.on("error", () => from.destroy());
+      from.once("close", () => {
+        for (const timer of timers) clearTimeout(timer);
+        to.destroy();
+      });
+    }
+  }).listen(0, "127.0.0.1");
+}
+
+async function timeResponse(route) {
+  const start = performance.now();
+  const response = await fetch(site + route, { signal: AbortSignal.timeout(8_000) });
+  const headersMs = Math.round(performance.now() - start);
+  let shellMs;
+  let body = "";
+  for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+    body += chunk;
+    if (shellMs === undefined && body.includes('class="dictionary-pending"')) {
+      shellMs = Math.round(performance.now() - start);
+    }
+  }
+  return { status: response.status, headersMs, shellMs, totalMs: Math.round(performance.now() - start), body };
+}
+
+async function explainDictionaryQueries(model, activeCategoryIds) {
+  const collection = model.collection;
+  const filter = { status: "PUBLISHED", categoryId: { $in: activeCategoryIds } };
+  const search = { ...filter, $text: { $search: "sitemap" } };
+  const matches = await model.find(search).select("_id").lean();
+  for (const [label, cursor] of [
+    ["list", collection.find(filter).sort({ publishedAt: -1, _id: -1 }).limit(20)],
+    ["list count", collection.aggregate([{ $match: filter }, { $count: "total" }])],
+    ["text count", collection.aggregate([{ $match: search }, { $count: "total" }])],
+    ["text search", collection.find(search, { projection: { score: { $meta: "textScore" } } })
+      .sort({ score: { $meta: "textScore" }, viewCount: -1, _id: 1 }).limit(20)],
+    ["text IDs", collection.find(search, { projection: { _id: 1 } })],
+    ["Vietnamese sort", collection.find({ ...filter, _id: { $in: matches.map(entry => entry._id) } }, {
+      collation: { locale: "vi", strength: 3, numericOrdering: true },
+    }).sort({ word: 1, _id: 1 }).limit(20)],
+    ["popular", collection.find(filter).sort({ viewCount: -1, publishedAt: -1 }).limit(3)],
+  ]) {
+    const explain = await cursor.explain("executionStats");
+    const { queryPlanner, executionStats } = explain.stages?.[0]?.$cursor ?? explain;
+    const { executionTimeMillis, totalDocsExamined, totalKeysExamined } = executionStats;
+    const stages = [...new Set(Array.from(JSON.stringify(queryPlanner.winningPlan)
+      .matchAll(/"(?:stage|indexName)":"([^"]+)"/g), match => match[1]))];
+    console.log("Mongo explain", JSON.stringify({ label, executionTimeMillis, totalDocsExamined, totalKeysExamined, stages }));
+  }
+}
+
+async function checkDictionaryLatency(browser, mongoCommands, delayNextApi) {
+  for (const [label, path] of [
+    ["list", "?limit=20"],
+    ["search", "?search=sitemap&limit=20"],
+    ["sorted search", "?search=sitemap&sort=word_asc&limit=20"],
+    ["popular", "/popular?limit=3"],
+    ["detail", "/" + greeting],
+  ]) {
+    mongoCommands.length = 0;
+    const { status, headersMs, totalMs } = await timeResponse("/api/v1/dictionary" + path);
+    assert.equal(status, 200, label);
+    console.log("Mongo latency API", JSON.stringify({ label, status, headersMs, totalMs, commands: mongoCommands }));
+    if (label === "sorted search") {
+      assert.ok(!mongoCommands.some(([command]) => command === "getMore dictionary_entries"),
+        "The projected ID pass should fit in one MongoDB batch for this fixture");
+    }
+  }
+
+  const checks = [
+    ["/tu-dien", /3501(?:<!-- -->)? mục từ/],
+    ["/tu-dien?search=sitemap", /3475(?:<!-- -->)? mục từ/],
+    ["/tu-dien?search=sitemap&categoryId=" + communication + "&sort=word_asc", /3475(?:<!-- -->)? mục từ/],
+    [detail, /<h1>Xin chào<\/h1>/],
+  ];
+  const failures = [];
+  for (const [route, expected] of checks) {
+    const result = await timeResponse(route);
+    console.log("Mongo latency HTML", route, result.status, result.headersMs, result.totalMs);
+    if (result.status !== 200 || !expected.test(result.body)) failures.push(route);
+  }
+
+  // Delay the actual Express API call until after the Next header deadline.
+  delayNextApi(2_150);
+  try {
+    for (const [route, expected] of [checks[1], checks[3]]) {
+      const result = await timeResponse(route);
+      console.log("Slow Next API", route, result.status, result.headersMs, result.shellMs, result.totalMs);
+      if (result.status !== 200 || !(result.shellMs < 2_000) || result.totalMs <= 2_000 ||
+          !expected.test(result.body)) failures.push("streamed " + route);
+    }
+    if (output) {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      try {
+        await page.goto(site + checks[1][0], { waitUntil: "commit" });
+        await page.getByText("Đang tải mục từ…", { exact: true }).waitFor();
+        const session = await page.context().newCDPSession(page);
+        const { data } = await session.send("Page.captureScreenshot", { format: "png" });
+        fs.writeFileSync(path.join(output, "screenshots", "w3fix2-loading-390.png"), Buffer.from(data, "base64"));
+        await page.locator(".dictionary-loaded .entry").first().waitFor();
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    delayNextApi(0);
+  }
+  assert.deepEqual(failures, [], "Slow dictionary data must render through Express");
+
+  const timings = [];
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const [route, expected] = checks[attempt % checks.length];
+    const result = await timeResponse(route);
+    assert.equal(result.status, 200, route);
+    assert.match(result.body, expected);
+    assert.ok(result.headersMs < 2_000, route);
+    timings.push([result.headersMs, result.totalMs]);
+  }
+  console.log("Mongo latency HTTP 20/20; max headers/body ms", Math.max(...timings.map(([headers]) => headers)),
+    Math.max(...timings.map(([, body]) => body)));
+
+  delayNextApi(5_500);
+  try {
+    const route = checks[1][0];
+    const result = await timeResponse(route);
+    assert.equal(result.status, 200);
+    assert.ok(result.shellMs < 2_000 && result.totalMs >= 4_900 && result.totalMs < 6_000);
+    assert.match(result.body, /Không tải được kết quả/);
+    console.log("Mongo latency timeout", result.status, result.shellMs, result.totalMs);
+  } finally {
+    delayNextApi(0);
+  }
+}
+
 async function waitFor(url) {
   for (let attempt = 0; attempt < 30; attempt++) {
     try { if ((await fetch(url)).ok) return; } catch { /* listener is starting */ }
@@ -51,6 +198,9 @@ async function waitFor(url) {
 async function visit(page, route, status = 200) {
   const response = await page.goto(site + route);
   assert.equal(response.status(), status, route);
+  if (status === 200 && /^\/tu-dien(?:[/?]|$)/.test(route)) {
+    await page.locator(".dictionary-loaded").waitFor();
+  }
   return response;
 }
 
@@ -96,12 +246,13 @@ async function checkSite(browser) {
   assert.equal(query.get("search"), "xin chào");
   assert.equal(query.get("categoryId"), communication);
   assert.equal(query.get("sort"), "word_desc");
+  await page.locator(".entry").first().waitFor();
   assert.equal(await page.locator(".entry").count(), 2);
   assert.equal(await page.locator("meta[name=robots]").getAttribute("content"), "noindex, follow");
   assert.equal(await page.locator("link[rel=canonical]").count(), 0);
   await page.getByRole("link", { name: "Xin chào", exact: true }).click();
   assert.equal(new URL(page.url()).pathname, detail);
-  assert.equal(await page.locator("h1").innerText(), "Xin chào");
+  await page.getByRole("heading", { level: 1, name: "Xin chào" }).waitFor();
   assert.equal(await page.locator("link[rel=canonical]").getAttribute("href"), site + detail);
   assert.equal(await page.getByRole("heading", { name: "Hướng dẫn" }).count(), 1);
   assert.equal(await page.getByRole("heading", { name: "Ký hiệu cùng chủ đề" }).count(), 1);
@@ -115,6 +266,7 @@ async function checkSite(browser) {
   await page.getByRole("link", { name: "Trang sau" }).click();
   assert.equal(new URL(page.url()).searchParams.get("categoryId"), school);
   assert.equal(new URL(page.url()).searchParams.get("page"), "2");
+  await page.locator(".entry").first().waitFor();
   assert.equal(await page.locator(".entry").count(), 3);
   assert.match(await page.locator(".entry h3").first().innerText(), /^Bài học 21/);
   await visit(page, "/tu-dien?categoryId=" + school + "&page=99");
@@ -126,9 +278,10 @@ async function checkSite(browser) {
   assert.equal(page.url(), site + "/tu-dien");
 
   for (const id of [hiddenSign, missingSign, hiddenCategorySign, "bad-id"]) {
-    const response = await visit(page, "/tu-dien/" + id, 404);
+    const response = await visit(page, "/tu-dien/" + id, id === "bad-id" ? 404 : 200);
     assert.equal(response.headers()["cache-control"], "no-store");
-    assert.equal(await page.locator("h1").innerText(), "Không tìm thấy ký hiệu");
+    await page.getByRole("heading", { level: 1, name: "Không tìm thấy ký hiệu" }).waitFor();
+    assert.match(await page.locator("meta[name=robots]").first().getAttribute("content"), /noindex/);
   }
   await visit(page, "/tu-dien/unknown/path", 404);
   assert.equal(await page.locator("h1").innerText(), "Không tìm thấy trang");
@@ -270,7 +423,7 @@ async function screenshots(browser) {
       if (width === 1440 && ["landing", "dictionary", "detail", "detail-video"].includes(name)) browserAssets[name] = resources;
       if (output) {
         if (name === "detail-video") await checkPlayback(page.locator("video"));
-        const file = `w3-${name}-${width}.png`;
+        const file = `w3fix2-${name}-${width}.png`;
         await page.screenshot({ path: path.join(output, "screenshots", file), fullPage: !name.startsWith("dictionary") });
       }
     }
@@ -294,6 +447,10 @@ async function run() {
   const mongo = new MongoMemoryServer({ instance: { ip: "127.0.0.1", dbPath: scratch },
     binary: { version: "7.0.24", systemBinary: mongoBinary } });
   let ingress, next, browser;
+  let mongoProxy;
+  let mongoDelay = 0;
+  let apiDelay = 0;
+  const mongoCommands = [];
   let simulateOutage = false;
   let delaySitemapPage = false;
   let delayedPageStatus;
@@ -310,7 +467,24 @@ async function run() {
     }
     await mongo.start();
     console.log("Disposable Mongo:", mongo.instanceInfo.instance.mongodProcess.pid, scratch, mediaFile);
-    await mongoose.connect(mongo.getUri("signvoice_w3_synthetic"));
+    mongoProxy = mongoLatencyProxy(mongo.instanceInfo.port, () => mongoDelay);
+    await once(mongoProxy, "listening");
+    await mongoose.connect(`mongodb://127.0.0.1:${mongoProxy.address().port}/signvoice_w3_synthetic`,
+      { monitorCommands: true, maxPoolSize: 10 });
+    const commands = new Map();
+    mongoose.connection.getClient().on("commandStarted", ({ requestId, commandName, command }) => {
+      if (mongoDelay && ["find", "aggregate", "distinct", "getMore"].includes(commandName)) {
+        const collection = commandName === "getMore" ? command.collection : command[commandName];
+        const kind = command.filter?.$text || command.pipeline?.[0]?.$match?.$text ? " text"
+          : command.collation?.locale === "vi" ? " Vietnamese sort" : "";
+        commands.set(requestId, commandName + " " + collection + kind);
+      }
+    });
+    mongoose.connection.getClient().on("commandSucceeded", ({ requestId, duration }) => {
+      if (commands.has(requestId)) mongoCommands.push([commands.get(requestId), Math.round(duration)]);
+      commands.delete(requestId);
+    });
+    mongoose.connection.getClient().on("commandFailed", ({ requestId }) => commands.delete(requestId));
     const { DictionaryEntry } = backend("./dist/models/DictionaryEntry.model.js");
     const { Category } = backend("./dist/models/Category.model.js");
     await Category.insertMany([
@@ -353,6 +527,10 @@ async function run() {
             console.log("Delayed sitemap page", { status: delayedPageStatus, ms: Math.round(performance.now() - started) });
           });
           setTimeout(() => { if (!response.destroyed) app(request, response); }, 1_150);
+          return;
+        }
+        if (apiDelay && (request.url.startsWith("/api/v1/dictionary/") || request.url.includes("search=sitemap&"))) {
+          setTimeout(() => { if (!response.destroyed) app(request, response); }, apiDelay);
           return;
         }
       }
@@ -398,6 +576,16 @@ async function run() {
       ...defaults, word: "Khảo sát sitemap " + index, definition: "Đây là dữ liệu giả để kiểm tra sitemap.",
       thumbnailUrl: site + "/sign-media/" + poster,
     })));
+    await explainDictionaryQueries(DictionaryEntry, [communication, school].map(id => new mongoose.Types.ObjectId(id)));
+    mongoDelay = 150;
+    await checkDictionaryLatency(browser, mongoCommands, delay => { apiDelay = delay; });
+    const latencySitemap = await timeResponse("/sitemap.xml");
+    assert.equal(latencySitemap.status, 200);
+    assert.match(latencySitemap.body, /<\/urlset>/);
+    assert.ok(latencySitemap.totalMs < 6_000, "sitemap exceeds the Express header budget");
+    console.log("Mongo latency sitemap", latencySitemap.status, latencySitemap.headersMs, latencySitemap.totalMs,
+      "locations", [...latencySitemap.body.matchAll(/<loc>/g)].length);
+    mongoDelay = 0;
     simulateOutage = true;
     const cold = await fetch(site + "/sitemap.xml");
     assert.equal(cold.status, 200);
@@ -433,16 +621,28 @@ async function run() {
     assert.match(await fallback.text(), /Chưa tải được mục từ mẫu/);
     for (const [route, message] of [["/tu-dien?search=xin", "Không tải được kết quả"], [detail, "Không tải được ký hiệu"]]) {
       const response = await fetch(site + route);
-      assert.equal(response.status, 503);
+      assert.equal(response.status, 200);
       assert.ok((await response.text()).includes(message));
     }
+    const retryPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const retryRoute = "/tu-dien?search=xin";
+    await visit(retryPage, retryRoute);
+    const retry = retryPage.getByRole("link", { name: "Thử lại" });
+    await retry.waitFor();
+    assert.equal(await retry.getAttribute("href"), retryRoute);
+    if (output) await retryPage.screenshot({ path: path.join(output, "screenshots", "w3fix2-retry-390.png") });
+    simulateOutage = false;
+    await retry.click();
+    await retryPage.getByRole("link", { name: "Xin chào", exact: true }).waitFor();
+    await retryPage.close();
     assert.equal((await fetch(site + "/health/live")).status, 200);
-    console.log("PASS credentials stripped for HTML/RSC, SSR leaves viewCount unchanged, localized 503 and landing fallback");
+    console.log("PASS credentials stripped for HTML/RSC, SSR leaves viewCount unchanged, inline retry and landing fallback");
   } finally {
     if (browser) await browser.close();
     if (next && next.exitCode === null) { const closed = once(next, "exit"); next.kill(); await closed; }
     if (ingress) { ingress.closeAllConnections(); await new Promise(resolve => ingress.close(resolve)); }
     await mongoose.disconnect();
+    if (mongoProxy) await new Promise(resolve => mongoProxy.close(resolve));
     await mongo.stop();
     for (const file of copied) fs.rmSync(file, { force: true });
     fs.rmSync(scratch, { recursive: true, force: true });
