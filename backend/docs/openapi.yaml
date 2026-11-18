@@ -281,8 +281,8 @@ components:
           example: [ "chào hỏi", "giao tiếp" ]
         difficulty:
           type: string
-          enum: [ BASIC, INTERMEDIATE, ADVANCED ]
-          example: "BASIC"
+          enum: [ BEGINNER, INTERMEDIATE, ADVANCED ]
+          example: "BEGINNER"
         usageExample:
           type: string
           nullable: true
@@ -304,6 +304,59 @@ components:
         updatedAt:
           type: string
           format: date-time
+
+    PublicDictionaryEntry:
+      type: object
+      description: Trường dữ liệu công khai của một mục từ đã xuất bản.
+      required: [_id, word, definition, videoUrl, categoryId]
+      properties:
+        _id:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+        word:
+          type: string
+        definition:
+          type: string
+        videoUrl:
+          type: string
+        thumbnailUrl:
+          type: string
+          nullable: true
+        thumbnailDataUrl:
+          type: string
+          description: Ảnh JPEG nội tuyến tùy chọn cho ảnh thu nhỏ được quản lý.
+        imageUrls:
+          type: array
+          items:
+            type: string
+        categoryId:
+          type: object
+          nullable: true
+          required: [_id, name, slug]
+          properties:
+            _id:
+              type: string
+            name:
+              type: string
+            slug:
+              type: string
+            icon:
+              type: string
+              nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+        difficulty:
+          type: string
+          enum: [ BEGINNER, INTERMEDIATE, ADVANCED ]
+        usageExample:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+          description: Hướng dẫn thực hiện ký hiệu.
 
     Category:
       type: object
@@ -346,12 +399,14 @@ components:
       properties:
         _id:
           type: string
+        id:
+          type: string
         userId:
           type: string
         entryId:
-          oneOf:
-            - type: string
-            - $ref: '#/components/schemas/DictionaryEntry'
+          type: string
+        entry:
+          $ref: '#/components/schemas/PublicDictionaryEntry'
         notes:
           type: string
           nullable: true
@@ -368,14 +423,16 @@ components:
           type: string
         entryId:
           oneOf:
-            - type: string
-            - $ref: '#/components/schemas/DictionaryEntry'
+            - $ref: '#/components/schemas/PublicDictionaryEntry'
+            - type: object
+              nullable: true
+              enum: [null]
         viewedAt:
           type: string
           format: date-time
-        viewDuration:
-          type: integer
-          nullable: true
+        createdAt:
+          type: string
+          format: date-time
 
     StudyReminder:
       type: object
@@ -2128,21 +2185,25 @@ paths:
       tags:
         - Dictionary
       summary: Lấy danh sách từ điển đã xuất bản
-      description: Tìm kiếm và lọc các từ điển với phân trang
+      description: >-
+        Tìm kiếm và lọc các từ điển với phân trang. Phiên nhân viên hoặc quản trị viên
+        có quyền dictionary:read nhận thêm các trường quản lý nội dung.
       operationId: getDictionaryEntries
       security:
+        - {}
         - bearerAuth: []
       parameters:
         - name: categoryId
           in: query
           schema:
             type: string
+            pattern: '^[a-fA-F0-9]{24}$'
           description: Lọc theo danh mục
         - name: search
           in: query
           schema:
             type: string
-          description: Tìm kiếm theo từ hoặc định nghĩa
+          description: Tìm kiếm theo từ, định nghĩa hoặc tag. Tối đa 200 ký tự sau khi bỏ khoảng trắng đầu và cuối.
         - name: sort
           in: query
           schema:
@@ -2156,19 +2217,23 @@ paths:
           in: query
           schema:
             type: string
-            enum: [ BASIC, INTERMEDIATE, ADVANCED ]
+            enum: [ BEGINNER, INTERMEDIATE, ADVANCED ]
           description: Lọc theo độ khó
         - name: limit
           in: query
           schema:
             type: integer
             default: 20
+            minimum: 1
+            maximum: 100
           description: Số lượng kết quả mỗi trang
         - name: skip
           in: query
           schema:
             type: integer
             default: 0
+            minimum: 0
+            maximum: 100000
           description: Bỏ qua n kết quả đầu tiên
       responses:
         '200':
@@ -2183,7 +2248,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/DictionaryEntry'
+                      $ref: '#/components/schemas/PublicDictionaryEntry'
                   pagination:
                     type: object
                     properties:
@@ -2237,7 +2302,7 @@ paths:
                     type: string
                 difficulty:
                   type: string
-                  enum: [ BASIC, INTERMEDIATE, ADVANCED ]
+                  enum: [ BEGINNER, INTERMEDIATE, ADVANCED ]
                 usageExample:
                   type: string
                 notes:
@@ -2277,13 +2342,16 @@ paths:
       summary: Lấy các từ phổ biến
       description: Trả về các từ điển được xem nhiều nhất
       operationId: getPopularEntries
+      security: []
       parameters:
         - name: limit
           in: query
           schema:
             type: integer
-            default: 10
-          description: Số lượng từ phổ biến cần lấy
+            default: 20
+            minimum: 1
+            maximum: 100
+          description: Số lượng từ phổ biến cần lấy. Phản hồi trả tối đa 50 mục.
       responses:
         '200':
           description: Danh sách từ phổ biến
@@ -2297,16 +2365,19 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/DictionaryEntry'
+                      $ref: '#/components/schemas/PublicDictionaryEntry'
 
   /api/v1/dictionary/{id}:
     get:
       tags:
         - Dictionary
       summary: Lấy chi tiết từ điển
-      description: Trả về thông tin chi tiết của một từ điển
+      description: >-
+        Trả về thông tin chi tiết của một từ điển. Phiên nhân viên hoặc quản trị viên
+        có quyền dictionary:read nhận thêm các trường quản lý nội dung.
       operationId: getDictionaryEntryById
       security:
+        - {}
         - bearerAuth: []
       parameters:
         - name: id
@@ -2314,7 +2385,18 @@ paths:
           required: true
           schema:
             type: string
+            pattern: '^[a-fA-F0-9]{24}$'
           description: ID của từ điển
+        - name: X-SignVoice-Prefetch
+          in: header
+          schema:
+            type: string
+            enum: ['1']
+          description: >-
+            Yêu cầu đọc trước từ máy chủ. Giá trị 1 bỏ qua cập nhật lượt xem khi kết nối
+            trực tiếp từ loopback và không có X-Forwarded-For, Forwarded, X-Real-IP,
+            CF-Connecting-IP hay True-Client-IP.
+            Các yêu cầu khác vẫn được tính lượt xem.
       responses:
         '200':
           description: Chi tiết từ điển
@@ -2326,10 +2408,7 @@ paths:
                   success:
                     type: boolean
                   data:
-                    type: object
-                    properties:
-                      entry:
-                        $ref: '#/components/schemas/DictionaryEntry'
+                    $ref: '#/components/schemas/PublicDictionaryEntry'
         '404':
           description: Không tìm thấy từ điển
           content:
@@ -2630,6 +2709,15 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Favorite'
+                  pagination:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                      limit:
+                        type: integer
+                      skip:
+                        type: integer
         '401':
           description: Chưa xác thực
           content:
@@ -2736,7 +2824,7 @@ paths:
           in: query
           schema:
             type: integer
-            default: 50
+            default: 20
         - name: skip
           in: query
           schema:

@@ -6,6 +6,26 @@ import { AppError } from '../common/errors/AppError';
 import { ErrorCodes } from '../common/errors/errorCodes';
 import { userTransaction } from './user-data.service';
 
+export type DictionaryDocument = Pick<IDictionaryEntry, 'toJSON'>;
+
+export function publicDictionaryEntry(entry: DictionaryDocument) {
+  const item = entry.toJSON();
+  const category = item.categoryId;
+  return {
+    _id: item._id,
+    word: item.word,
+    definition: item.definition,
+    categoryId: category && {_id: category._id, name: category.name, slug: category.slug, icon: category.icon},
+    difficulty: item.difficulty,
+    tags: item.tags,
+    usageExample: item.usageExample,
+    notes: item.notes,
+    videoUrl: item.videoUrl,
+    thumbnailUrl: item.thumbnailUrl,
+    imageUrls: item.imageUrls,
+  };
+}
+
 /**
  * Get published dictionary entries with filters
  */
@@ -65,7 +85,8 @@ export async function getPublishedEntries(options: {
  */
 export async function getEntryById(
   entryId: string,
-  userId?: Types.ObjectId
+  userId?: Types.ObjectId,
+  recordView = true,
 ): Promise<Omit<IDictionaryEntry, 'categoryId'> & {categoryId: import('../models/Category.model').ICategory | null}> {
   if (!Types.ObjectId.isValid(entryId)) {
     throw new AppError('Invalid entry ID', 400, ErrorCodes.BAD_REQUEST);
@@ -87,8 +108,9 @@ export async function getEntryById(
     throw new AppError('Danh mục không còn hoạt động.', 404, ErrorCodes.DICT_NOT_PUBLISHED);
   }
   
-  // Increment view count asynchronously
-  entry.incrementViewCount().catch(err => console.error('Failed to increment view count:', err));
+  if (recordView) {
+    entry.incrementViewCount().catch(err => console.error('Failed to increment view count:', err));
+  }
   
   // Record search history if user is authenticated
   if (userId) {

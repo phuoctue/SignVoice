@@ -7,6 +7,8 @@ import { z } from 'zod';
 import { validate } from '../common/middlewares/validate.middleware';
 import { offsetQuery } from '../validation/user-data.validation';
 import {userTransaction} from '../services/user-data.service';
+import { publicDictionaryEntry } from '../services/dictionary.service';
+import type { IDictionaryEntry } from '../models/DictionaryEntry.model';
 
 const router = Router();
 
@@ -30,7 +32,7 @@ router.get('/', validate(z.object({query: offsetQuery})), async (req: Request, r
       .sort({ viewedAt: -1 })
       .limit(limit ? parseInt(limit as string) : 50)
       .skip(skip ? parseInt(skip as string) : 0)
-      .populate({
+      .populate<{entryId: IDictionaryEntry | null}>({
         path: 'entryId',
         populate: {path: 'categoryId', select: 'name slug'},
         match: { status: 'PUBLISHED' },
@@ -39,7 +41,10 @@ router.get('/', validate(z.object({query: offsetQuery})), async (req: Request, r
     
     res.status(200).json({
       success: true,
-      data: history,
+      data: history.map(item => ({
+        ...item.toJSON({depopulate: true, versionKey: false}),
+        entryId: item.entryId ? publicDictionaryEntry(item.entryId) : null,
+      })),
     });
   } catch (error) {
     next(error);

@@ -7,6 +7,7 @@ import { requireAuth, requirePermanentAccount } from '../common/middlewares/auth
 import { validate } from '../common/middlewares/validate.middleware';
 import { objectId, offsetQuery } from '../validation/user-data.validation';
 import { userTransaction, missing } from '../services/user-data.service';
+import { publicDictionaryEntry } from '../services/dictionary.service';
 
 const router = Router();
 router.use(requireAuth);
@@ -23,7 +24,8 @@ router.get('/', validate(z.object({query: offsetQuery})), async (req, res, next)
     ]);
     res.json({success: true, data: items.map(item => {
       const entry = item.entryId;
-      return {_id: item.id, id: item.id, userId: String(item.userId), entryId: String(entry._id), entry, notes: item.notes, createdAt: item.createdAt};
+      return {_id: item.id, id: item.id, userId: String(item.userId), entryId: String(entry._id),
+        entry: publicDictionaryEntry(entry), notes: item.notes, createdAt: item.createdAt};
     }), pagination: {total, limit, skip}});
   } catch (error) { next(error); }
 });

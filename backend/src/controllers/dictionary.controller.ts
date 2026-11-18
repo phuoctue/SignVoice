@@ -5,6 +5,25 @@ import { AppError } from '../common/errors/AppError';
 import { ErrorCodes } from '../common/errors/errorCodes';
 import {addInlineThumbnails} from '../services/sign-media-preview.service';
 
+function publishedEntries(req: Request, res: Response, entries: dictionaryService.DictionaryDocument[]) {
+  const permissions = req.user?.permissions ?? [];
+  const staff = permissions.includes('dictionary:read') &&
+    (permissions.includes('staff:access') || permissions.includes('admin:access'));
+  res.vary('Authorization');
+  if (staff) res.set('Cache-Control', 'no-store');
+  return addInlineThumbnails(entries.map(entry => staff ? entry.toJSON() : dictionaryService.publicDictionaryEntry(entry)));
+}
+
+const forwardingHeaders = ['X-Forwarded-For', 'Forwarded', 'X-Real-IP', 'CF-Connecting-IP', 'True-Client-IP'];
+
+function isDirectPrefetch(req: Request): boolean {
+  const peer = req.socket.remoteAddress ?? '';
+  // Public ingress may connect from loopback too. Count forwarded requests as ordinary reads.
+  return req.get('X-SignVoice-Prefetch') === '1' &&
+    (peer === '::1' || /^(?:::ffff:)?127\./.test(peer)) &&
+    !forwardingHeaders.some(header => req.get(header) !== undefined);
+}
+
 /**
  * Get published dictionary entries
  * GET /api/v1/dictionary
@@ -24,7 +43,7 @@ export async function getEntries(req: Request, res: Response, next: NextFunction
     
     res.status(200).json({
       success: true,
-      data: await addInlineThumbnails(result.entries.map(entry => entry.toJSON())),
+      data: await publishedEntries(req, res, result.entries),
       pagination: {
         total: result.total,
         limit: limit ? parseInt(limit as string) : 20,
@@ -43,11 +62,11 @@ export async function getEntries(req: Request, res: Response, next: NextFunction
 export async function getEntryById(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { id } = req.params;
-    const entry = await dictionaryService.getEntryById(id, req.user?.id);
+    const entry = await dictionaryService.getEntryById(id, req.user?.id, !isDirectPrefetch(req));
     
     res.status(200).json({
       success: true,
-      data: (await addInlineThumbnails([entry.toJSON()]))[0],
+      data: (await publishedEntries(req, res, [entry]))[0],
     });
   } catch (error) {
     next(error);
@@ -67,7 +86,7 @@ export async function getPopularEntries(req: Request, res: Response, next: NextF
     
     res.status(200).json({
       success: true,
-      data: await addInlineThumbnails(entries.map(entry => entry.toJSON())),
+      data: await addInlineThumbnails(entries.map(dictionaryService.publicDictionaryEntry)),
     });
   } catch (error) {
     next(error);
