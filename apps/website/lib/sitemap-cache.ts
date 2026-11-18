@@ -1,6 +1,6 @@
 const ttl = 5 * 60 * 1000;
 
-export function cacheSitemap<T>(load: () => Promise<T>, now = Date.now) {
+export function cacheSitemap<T>(load: () => Promise<T>, fallback: () => T, now = Date.now) {
   let cached: { value: T; expiresAt: number } | undefined;
   let pending: Promise<T> | undefined;
 
@@ -9,7 +9,8 @@ export function cacheSitemap<T>(load: () => Promise<T>, now = Date.now) {
     pending ??= Promise.resolve().then(load).then((value) => {
       cached = { value, expiresAt: now() + ttl };
       return value;
-    }).finally(() => { pending = undefined; });
+    }).catch(() => cached ? cached.value : fallback())
+      .finally(() => { pending = undefined; });
     return pending;
   };
 }

@@ -5,12 +5,20 @@ import { cacheSitemap } from "../lib/sitemap-cache";
 
 export const dynamic = "force-dynamic";
 
-async function generateSitemap(): Promise<MetadataRoute.Sitemap> {
+const basePaths = ["/", "/tu-dien"];
+
+function sitemapLocations(paths: Iterable<string>): MetadataRoute.Sitemap {
   const origin = canonicalOrigin();
-  const urls = new Set(["/", "/tu-dien"]);
+  return Array.from(paths, (path) => ({ url: new URL(path, origin).href }));
+}
+
+async function generateSitemap(): Promise<MetadataRoute.Sitemap> {
+  const urls = new Set(basePaths);
+  // Leave time to serialize XML before Express's 6-second header deadline.
   const client = publicDictionary(undefined, undefined, AbortSignal.timeout(5_500));
-  const limit = 100;
-  const first = await client.list({ limit });
+  const first = await client.list({ limit: 100 });
+  const { limit, total } = first.pagination;
+  const entryCount = Math.min(total, 50_000 - basePaths.length);
   const addEntries = ({ entries }: typeof first) => {
     for (const { id } of entries) {
       if (urls.size === 50_000) break;
@@ -18,13 +26,14 @@ async function generateSitemap(): Promise<MetadataRoute.Sitemap> {
     }
   };
   addEntries(first);
-  const pageCount = Math.ceil(Math.min(first.pagination.total, 49_998) / limit);
+  const pageCount = Math.ceil(entryCount / limit);
   for (let page = 1; page < pageCount; page += 4) {
     const requests = Array.from({ length: Math.min(4, pageCount - page) }, (_, index) =>
       client.list({ limit, skip: (page + index) * limit }));
     for (const result of await Promise.all(requests)) addEntries(result);
   }
-  return Array.from(urls, (path) => ({ url: new URL(path, origin).href }));
+  if (urls.size !== entryCount + basePaths.length) throw new Error("Incomplete public dictionary sitemap");
+  return sitemapLocations(urls);
 }
 
-export default cacheSitemap(generateSitemap);
+export default cacheSitemap(generateSitemap, () => sitemapLocations(basePaths));

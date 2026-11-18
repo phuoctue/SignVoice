@@ -100,22 +100,23 @@ function projectCategory(value: unknown): PublicCategory {
   return { id: publicId(category._id), name: text(category.name), slug: text(category.slug) };
 }
 
-function managedMedia(value: unknown, origins: string[], pattern: RegExp): string | undefined {
+function managedMedia(value: unknown, pattern: RegExp): string | undefined {
   if (typeof value !== "string") return;
-  const origin = origins.find((candidate) => value.startsWith(`${candidate}/`));
-  const path = origin ? value.slice(origin.length) : value;
-  if (pattern.test(path)) return path;
+  if (pattern.test(value)) return value;
+  // Validate the stored path as written, before URL parsing can normalize it.
+  const path = /^https?:\/\/[^/?#@\\\s]+(\/.*)$/i.exec(value)?.[1];
+  if (path && pattern.test(path) && URL.canParse(value)) return path;
 }
 
-function projectEntry(value: unknown, origins: string[]): PublicDictionaryEntry {
+function projectEntry(value: unknown): PublicDictionaryEntry {
   const entry = record(value);
   const usageExample = typeof entry.usageExample === "string" ? entry.usageExample : undefined;
   const notes = typeof entry.notes === "string" ? entry.notes : undefined;
   const difficulty = oneOf(entry.difficulty, difficulties);
-  const videoPath = managedMedia(entry.videoUrl, origins, video);
-  const posterPath = managedMedia(entry.thumbnailUrl, origins, picture);
+  const videoPath = managedMedia(entry.videoUrl, video);
+  const posterPath = managedMedia(entry.thumbnailUrl, picture);
   const imagePaths = Array.isArray(entry.imageUrls)
-    ? entry.imageUrls.flatMap((image: unknown) => managedMedia(image, origins, picture) ?? [])
+    ? entry.imageUrls.flatMap((image: unknown) => managedMedia(image, picture) ?? [])
     : [];
   return {
     id: publicId(entry._id),
@@ -150,10 +151,8 @@ function makeQuery({ categoryId, search, difficulty, sort, limit, skip }: Dictio
   return params;
 }
 
-export function createPublicDictionaryClient(rawOrigin: string, request: typeof fetch = fetch, publicMediaOrigin?: string) {
+export function createPublicDictionaryClient(rawOrigin: string, request: typeof fetch = fetch) {
   const origin = readOrigin(rawOrigin);
-  const mediaOrigins = publicMediaOrigin ? [origin, readOrigin(publicMediaOrigin)] : [origin];
-  const entry = (value: unknown) => projectEntry(value, mediaOrigins);
 
   async function get(path: string, params?: URLSearchParams): Promise<Record<string, unknown>> {
     const url = new URL(`/api/v1${path}`, origin);
@@ -199,14 +198,14 @@ export function createPublicDictionaryClient(rawOrigin: string, request: typeof 
       if (!integer(total, 0, Number.MAX_SAFE_INTEGER) || !integer(limit, 1, 100) || !integer(skip, 0, 100000)) {
         throw new DictionaryApiError("INVALID_RESPONSE");
       }
-      return { entries: listOf(body.data, entry), pagination: { total, limit, skip } };
+      return { entries: listOf(body.data, projectEntry), pagination: { total, limit, skip } };
     },
     async popular(limit?: number): Promise<PublicDictionaryEntry[]> {
-      return listOf((await get("/dictionary/popular", makeQuery({ limit }))).data, entry);
+      return listOf((await get("/dictionary/popular", makeQuery({ limit }))).data, projectEntry);
     },
     async detail(id: string): Promise<PublicDictionaryEntry> {
       if (typeof id !== "string" || !objectId.test(id)) throw new DictionaryApiError("INVALID_INPUT");
-      return entry((await get(`/dictionary/${id.toLowerCase()}`)).data);
+      return projectEntry((await get(`/dictionary/${id.toLowerCase()}`)).data);
     },
     async categories(): Promise<PublicCategory[]> {
       return listOf((await get("/categories")).data, projectCategory);

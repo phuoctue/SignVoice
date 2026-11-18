@@ -10,8 +10,10 @@ const path = require("node:path");
 
 const { chromium } = require(process.env.W3_PLAYWRIGHT || "playwright");
 const root = path.resolve(__dirname, "../../..");
-const site = "http://[::1]:3001";
-const nextOrigin = "http://127.0.0.1:3002";
+const apiPort = Number(process.env.W3_API_PORT || "3001");
+const nextPort = Number(process.env.W3_NEXT_PORT || "3002");
+const site = "http://[::1]:" + apiPort;
+const nextOrigin = "http://127.0.0.1:" + nextPort;
 const backend = createRequire(path.join(root, "backend/package.json"));
 const chrome = process.env.W3_CHROME;
 const lighthouse = process.env.W3_LIGHTHOUSE;
@@ -50,6 +52,15 @@ async function visit(page, route, status = 200) {
   const response = await page.goto(site + route);
   assert.equal(response.status(), status, route);
   return response;
+}
+
+async function checkPlayback(video) {
+  assert.ok(await video.evaluate(async player => {
+    player.muted = true;
+    await player.play();
+    player.pause();
+    return player.videoWidth;
+  }));
 }
 
 async function checkSite(browser) {
@@ -123,8 +134,11 @@ async function checkSite(browser) {
   assert.equal(await page.locator("h1").innerText(), "Không tìm thấy trang");
 
   await visit(page, "/tu-dien/" + mediaSign);
-  assert.equal(await page.locator("video").getAttribute("src"), mediaPath);
-  assert.equal(await page.locator("video").getAttribute("preload"), "none");
+  const video = page.locator("video");
+  assert.equal(await video.getAttribute("src"), mediaPath);
+  assert.equal(await video.getAttribute("poster"), "/sign-media/" + poster);
+  assert.equal(await video.getAttribute("preload"), "none");
+  await checkPlayback(video);
   await context.close();
   console.log("PASS SSR without JavaScript, CTA routes, keyboard, filters and paging, details and 404/SEO");
 }
@@ -255,6 +269,7 @@ async function screenshots(browser) {
         .map(r => [new URL(r.name).pathname, r.encodedBodySize, r.transferSize]));
       if (width === 1440 && ["landing", "dictionary", "detail", "detail-video"].includes(name)) browserAssets[name] = resources;
       if (output) {
+        if (name === "detail-video") await checkPlayback(page.locator("video"));
         const file = `w3-${name}-${width}.png`;
         await page.screenshot({ path: path.join(output, "screenshots", file), fullPage: !name.startsWith("dictionary") });
       }
@@ -268,7 +283,7 @@ async function run() {
   const allow = /^(SYSTEMROOT|WINDIR|COMSPEC|PATH|PATHEXT|TEMP|TMP|USERPROFILE|HOME|LOCALAPPDATA|APPDATA|NUMBER_OF_PROCESSORS|PROCESSOR_ARCHITECTURE)$/i;
   const safeEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => allow.test(key)));
   process.env = { ...safeEnv, NODE_ENV: "test", ...(mongoBinary && { MONGOMS_SYSTEM_BINARY: mongoBinary }),
-    MONGOMS_RUNTIME_DOWNLOAD: "false", PORT: "3001", SERVE_WEB: "true", WEB_BUILD_DIR: path.join(scratch, "flutter-web"),
+    MONGOMS_RUNTIME_DOWNLOAD: "false", PORT: String(apiPort), SERVE_WEB: "true", WEB_BUILD_DIR: path.join(scratch, "flutter-web"),
     SIGNVOICE_ENV_FILE: path.join(scratch, "empty.env"), NEXT_PROXY_ENABLED: "true", NEXT_PROXY_ORIGIN: nextOrigin,
     PUBLIC_ORIGIN: site, PASSWORD_RESET_ORIGIN: site, AI_PUBLIC_PROXY: "false",
     ANDROID_APP_LINK_SHA256: Array(32).fill("AA").join(":"), SWAGGER_ENABLED: "false",
@@ -280,6 +295,8 @@ async function run() {
     binary: { version: "7.0.24", systemBinary: mongoBinary } });
   let ingress, next, browser;
   let simulateOutage = false;
+  let delaySitemapPage = false;
+  let delayedPageStatus;
   let apiReads = 0;
   try {
     fs.writeFileSync(process.env.SIGNVOICE_ENV_FILE, "");
@@ -306,7 +323,8 @@ async function run() {
     await DictionaryEntry.insertMany([
       { ...defaults, _id: greeting, word: "Xin chào", definition: "Lời chào khi gặp một người hoặc bắt đầu cuộc trò chuyện.",
         usageExample: "Xin chào, rất vui được gặp bạn!", notes: "Giữ lòng bàn tay hướng ra ngoài.", rejectionReason: "W3_PRIVATE_REJECTION", viewCount: 100 },
-      { ...defaults, _id: mediaSign, word: "Cảm ơn", definition: "Lời bày tỏ sự biết ơn khi nhận được sự giúp đỡ.", videoUrl: site + mediaPath, thumbnailUrl: site + "/sign-media/" + poster, viewCount: 50 },
+      { ...defaults, _id: mediaSign, word: "Cảm ơn", definition: "Lời bày tỏ sự biết ơn khi nhận được sự giúp đỡ.",
+        videoUrl: "http://localhost:3002" + mediaPath, thumbnailUrl: "http://127.0.0.1:3002/sign-media/" + poster, viewCount: 50 },
       { ...defaults, word: "Tạm biệt", definition: "Lời chào khi kết thúc cuộc trò chuyện.", viewCount: 20 },
       { ...defaults, _id: hiddenSign, word: "Bản nháp ẩn", definition: "Dữ liệu kiểm thử riêng.", status: "DRAFT" },
       { ...defaults, _id: hiddenCategorySign, categoryId: hiddenCategory, word: "Mục từ ẩn", definition: "Dữ liệu kiểm thử riêng." },
@@ -328,11 +346,20 @@ async function run() {
       if (request.url.startsWith("/api/v1/dictionary")) {
         apiReads++;
         if (simulateOutage) { response.writeHead(503).end(); return; }
+        if (delaySitemapPage && request.url === "/api/v1/dictionary?limit=100&skip=100") {
+          const started = performance.now();
+          response.once("close", () => {
+            delayedPageStatus = response.writableFinished ? response.statusCode : "aborted";
+            console.log("Delayed sitemap page", { status: delayedPageStatus, ms: Math.round(performance.now() - started) });
+          });
+          setTimeout(() => { if (!response.destroyed) app(request, response); }, 1_150);
+          return;
+        }
       }
       app(request, response);
-    }).listen(3001, "::1");
+    }).listen(apiPort, "::1");
     await once(ingress, "listening");
-    next = spawn(process.execPath, [require.resolve(path.join(root, "node_modules/next/dist/bin/next")), "start", "--hostname", "127.0.0.1", "--port", "3002"], {
+    next = spawn(process.execPath, [require.resolve(path.join(root, "node_modules/next/dist/bin/next")), "start", "--hostname", "127.0.0.1", "--port", String(nextPort)], {
       cwd: path.join(root, "apps/website"), stdio: "inherit", windowsHide: true,
       env: { ...safeEnv, NODE_ENV: "production", API_INTERNAL_ORIGIN: site, WEBSITE_CANONICAL_ORIGIN: site, WEBSITE_INDEXABLE: "true" },
     });
@@ -366,18 +393,33 @@ async function run() {
       assert.equal(response.headers.get("cache-control"), "no-store");
       assert.doesNotMatch(await response.text(), /2123456789abcdef01234567|W3_PRIVATE_REJECTION|thumbnailDataUrl/);
     }
-    const count = 3425;
+    const count = 3501;
     await DictionaryEntry.insertMany(Array.from({ length: count - 26 }, (_, index) => ({
       ...defaults, word: "Khảo sát sitemap " + index, definition: "Đây là dữ liệu giả để kiểm tra sitemap.",
       thumbnailUrl: site + "/sign-media/" + poster,
     })));
+    simulateOutage = true;
+    const cold = await fetch(site + "/sitemap.xml");
+    assert.equal(cold.status, 200);
+    assert.match(cold.headers.get("content-type"), /application\/xml/);
+    const coldXml = await cold.text();
+    assert.ok(coldXml.includes("<urlset") && coldXml.includes("</urlset>"));
+    assert.deepEqual([...coldXml.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]), [site + "/", site + "/tu-dien"]);
+    simulateOutage = false;
+    console.log("PASS cold sitemap serves minimal XML during API outage");
+
+    const truth = await DictionaryEntry.find({ status: "PUBLISHED", categoryId: { $in: [communication, school] } }).distinct("_id");
+    assert.equal(truth.length, count);
+    delaySitemapPage = true;
     const start = performance.now();
     const fullSitemap = await fetch(site + "/sitemap.xml");
+    delaySitemapPage = false;
     assert.equal(fullSitemap.status, 200);
+    assert.equal(delayedPageStatus, 200);
     const xml = await fullSitemap.text();
-    assert.equal(xml.match(/<loc>/g).length, count + 2);
-    for (const route of ["/", "/tu-dien", detail, "/tu-dien/" + mediaSign]) assert.ok(xml.includes("<loc>" + site + route + "</loc>"));
-    for (const id of [hiddenSign, hiddenCategorySign, missingSign]) assert.ok(!xml.includes(id));
+    const urls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
+    assert.deepEqual(urls.sort(), [site + "/", site + "/tu-dien", ...truth.map(id => site + "/tu-dien/" + id)].sort());
+    assert.ok(performance.now() - start < 6_000, "sitemap exceeds the Express header budget");
     console.log("PASS public sitemap for " + count + " entries in " + Math.round(performance.now() - start) + " ms");
     simulateOutage = true;
     const beforeWarm = apiReads;

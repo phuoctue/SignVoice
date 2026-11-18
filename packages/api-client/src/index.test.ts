@@ -98,6 +98,30 @@ test("drops unreviewed media, accepts optional display fields, and preserves an 
   assert.deepEqual(await client.list(), { entries: [], pagination: { total: 0, limit: 20, skip: 0 } });
 });
 
+test("rewrites managed video, poster, and images from stored HTTP origins to same-origin paths", async () => {
+  for (const storedOrigin of ["http://localhost:3002", "http://127.0.0.1:3002", "https://signvoice.id.vn", ""]) {
+    const client = createPublicDictionaryClient(origin, async () => Response.json({
+      success: true,
+      data: { ...entry, videoUrl: storedOrigin + managedVideo, thumbnailUrl: storedOrigin + managedPoster,
+        imageUrls: [storedOrigin + managedPoster] },
+    }));
+    assert.deepEqual(await client.detail(id), publicEntry, storedOrigin);
+  }
+});
+
+test("rejects media outside the exact managed path and unsafe URL syntax", async () => {
+  for (const value of [
+    "javascript:alert(1)", `javascript:${managedVideo}`, "https://external.example/video.mp4",
+    `http://[bad-host]${managedVideo}`, `https://external.example/other/..${managedVideo}`,
+    `https://external.example${managedVideo}?`, `${managedVideo}#`,
+  ]) {
+    const client = createPublicDictionaryClient(origin, async () => Response.json({
+      success: true, data: { ...entry, videoUrl: value },
+    }));
+    assert.equal((await client.detail(id)).videoPath, undefined, value);
+  }
+});
+
 test("validates inputs and reports typed failures without including raw upstream data", async () => {
   let calls = 0;
   const client = createPublicDictionaryClient(origin, async () => {
