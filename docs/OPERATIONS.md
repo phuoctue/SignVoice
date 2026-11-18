@@ -1,51 +1,7 @@
 # SignVoice production operations
 
-Operator reference as of 2026-11-17; run on the production Windows host. This does not authorize deployment or restore.
-
-## Current production
-
-- Checkout E: `E:/WorkSpace/SignVoice/SignVoice`.
-- Approved release: `c08ebd111763ba475a78de27a3b07e399c03c2fb` (`c08ebd1`),
-  ref `gitlab/release/guest-v1-c08ebd111763`.
-- The approved release provides `-LocalOnly`, `-AttachTunnel` and `-ExpectedSha`.
-  Deploy only the accepted full release SHA, never an unreviewed dev head.
-- Backend + web: `127.0.0.1:3001`; AI: `127.0.0.1:8001`, accessed publicly only
-  through the backend `/sign-ai` gateway. Never route directly to 8001.
-- Production loads `backend/.env.production.local`, with no fallback to the dev
-  `backend/.env` (which points to loopback MongoDB). `npm start` is not the
-  production launch procedure; setting only `NODE_ENV=production` is insufficient.
-- Database: owner's Atlas M0 cluster, database `signvoice`; no Atlas snapshots
-  or point-in-time recovery. Writes since the last usable dump may be lost.
-
-## Start and stop
-
-Use checkout E, not a development worktree. The following launcher command is for a transient local verification session using the verified build. After acceptance, finish the scheduled handoff below; production processes must not remain children of an Orca worker terminal:
-
-```powershell
-Set-Location 'E:/WorkSpace/SignVoice/SignVoice'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/start-public-server.ps1 `
-  -LocalOnly -SkipBuild -Port 3001 -AiPort 8001 `
-  -PublicOrigin https://signvoice.id.vn -TrustProxy loopback `
-  -ExpectedSha c08ebd111763ba475a78de27a3b07e399c03c2fb
-```
-
-The launcher requires a clean checkout at the full expected SHA and validates
-production configuration. `-SkipBuild` reuses artifacts; a matching HEAD alone
-does not prove those artifacts were built from that SHA.
-
-Before maintenance, create maintenance.flag as described below and wait for any wrapper to settle, then stop. The Cloudflare route may remain published during an accepted short window (returning 502), or the owner can remove it:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/stop-public-server.ps1
-```
-
-Do not use `-Local` (that selects development state). The stop command handles
-the managed API, AI and optional Next processes. Cloudflared runs as a separate
-Windows service. As a Windows convenience (not a recorded deployment step), an
-elevated owner session can use `Stop-Service Cloudflared` / `Start-Service Cloudflared`.
-Cloudflared autostarts after reboot; an existing route stays published and returns
-502 until the app server is ready. App recovery is provided by the scheduled task below after this Windows account logs on.
-Check local health before restoring any route removed for maintenance.
+For future deployments, see the cloud migration design in the Lead worktree at
+`.agents/tasks/CLOUD-MIGRATION-DESIGN/design.md`.
 
 ## Guest v1 environment additions
 
@@ -56,60 +12,9 @@ Keep the ledger and owner key outside the repository and backup directory with o
 Reuse the saved owner key across restarts; never print it or pass it in command arguments.
 Cleanup, legacy-retention activation and strict session-chain transitions require separate owner approval.
 
-## Autostart
-
-Owner-managed scripts live at `C:/Users/Phuoc Tue/SignVoice-ops/autostart` with owner-only ACLs.
-The owner registers `SignVoice Production Autostart` after review using `register-autostart-task.ps1`.
-The interactive-user task stores no password, runs 90 seconds after logon and every 15 minutes,
-with StartWhenAvailable and IgnoreNew. After reboot this Windows account must log on;
-pre-logon availability is not provided. Other logon/account modes need a separate credential and key-access review.
-
-`pin.json` is the single deploy-updated release pin: accepted full SHA, LocalOnly=true, SkipBuild=true,
-ports 3001/8001, origin https://signvoice.id.vn and TrustProxy=loopback.
-The wrapper targets only `E:/WorkSpace/SignVoice/SignVoice`, never pulls or builds, and refuses
-a dirty or wrong-SHA checkout before cleanup/start. Validate a sibling temporary JSON with
-`Read-AutostartPin` from autostart-core.ps1, then replace atomically on the same volume with
-`[IO.File]::Replace($temporaryPin,$pinPath,$backupPin)` using an explicit retained backup path.
-
-Before a planned stop/deploy:
-
-```powershell
-$root = 'C:/Users/Phuoc Tue/SignVoice-ops/autostart'
-New-Item -ItemType File -Path (Join-Path $root 'maintenance.flag') -Force
-```
-
-Wait for any running wrapper and its file lock to settle before stopping production.
-The flag prevents recovery but cannot cancel an in-flight launcher. Build and run local smoke
-at the accepted pin, update pin.json while keeping SkipBuild=true, then stop that transient runtime.
-Finish through the enabled scheduled task, rather than leaving services attached to the worker terminal:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/stop-public-server.ps1
-Remove-Item -LiteralPath (Join-Path $root 'maintenance.flag')
-schtasks /Run /TN "SignVoice Production Autostart"
-```
-
-Require fresh STARTED in evidence/autostart.log, API/AI health 200, and listener ancestry independent
-of the worker shell before public smoke and observation. Apply the same scheduled handoff to rollback.
-API readiness and proxied AI health 200 yield ALREADY_RUNNING when the website is disabled.
-The watchdog also checks Next when the running launcher state records a website port.
-It validates `pin.json` when a launch or restart is needed.
-Network wait is bounded to 180 seconds, followed by at most two launch attempts with bounded
-health polling, backoff and managed cleanup. Use internal bounded waits: PT0S on task and both
-triggers, AllowHardTerminate=false. Do not force-End the task or add Scheduler kill-on-expiry limits.
-Verify the app survives launcher completion and the next 15-minute watchdog tick logs ALREADY_RUNNING.
-
-`check-autostart.ps1` prints task state/result, historical success/failure markers and health.
-evidence/autostart.log, LAST-SUCCESS and LAST-FAILED contain UTC timestamps and fixed stage codes;
-child output is discarded. `start-production.ps1 -CheckAlreadyRunningOnly` is an enforced read-only probe.
-Logs are unrotated; archive them during maintenance as needed. `unregister-autostart-task.ps1` removes
-scheduling without stopping the app. Cloudflared remains its independent Windows service.
-
 ## Health and acceptance
 
 ```powershell
-Invoke-RestMethod http://127.0.0.1:3001/health/ready
-Invoke-RestMethod http://127.0.0.1:3001/sign-ai/health
 Invoke-RestMethod https://signvoice.id.vn/health/ready
 Invoke-RestMethod https://signvoice.id.vn/sign-ai/health
 ```
@@ -119,86 +24,7 @@ Anonymous `/api/v1/auth/me` should return 401, not a cached authenticated respon
 For a release, use dedicated QA identities for HTTPS login/refresh/logout-all:
 revoked access and refresh credentials must fail with 401; check OAuth redirects
 use `https://signvoice.id.vn`. Observe for 30 minutes after reopening.
-Inspect `.runtime/public-server.log`, `.runtime/public-server.error.log` and AI logs locally; share only sanitized status, hashes and timestamps.
-
-## Deploy a pinned release
-
-1. Obtain the owner's approved full SHA and release ref; take and verify a backup
-   of the **current** cluster using the [manual backup procedure](#backup-freshness-and-restore)
-   (`run-daily-backup.ps1 -NoPrune`). Set maintenance.flag and stop; the public route may remain published during the accepted window.
-2. Fetch that exact release ref in E, verify its resolved commit against the
-   approved full SHA, and advance the clean production checkout to that pin
-   (`--ff-only` where applicable). Stop on mismatch, dirty files or divergence.
-   **Never `git pull` then start; never deploy the dev head by default.**
-3. Run the start command above with the approved full `-ExpectedSha`, omitting
-   `-SkipBuild` so backend and relative-origin Flutter web artifacts are rebuilt.
-   Require the configuration gate and local health/auth smoke to pass.
-4. Verify only loopback listeners on 3001/8001, then restore the single Cloudflare
-   route. Run external health/auth checks and observe. Keep the release pin,
-   build evidence and sanitized results in the release record.
-
-### Optional Next website
-
-At the approved full SHA, keep the separate backend lockfile and the backend/Flutter
-build in the pinned release procedure above. In the same checkout, build the npm
-workspaces, then write and verify the manifest after all builds are final.
-
-```powershell
-npm.cmd ci
-npm.cmd run build --workspace @signvoice/api-client
-npm.cmd run build --workspace @signvoice/website
-$manifestSha = & .\scripts\website-release-artifacts.ps1 -ExpectedSha $releaseSha -Write
-& .\scripts\website-release-artifacts.ps1 -ExpectedSha $releaseSha -ManifestSha256 $manifestSha
-```
-
-Require exit 0 after each build. `$releaseSha` is the approved full release SHA.
-Retain `.runtime/website-artifacts.json` and its SHA256 with the release record.
-It records the backend and Flutter builds, Next runtime output and public assets,
-built API client and both npm lockfiles. Rebuilds require a new reviewed manifest.
-
-Apply the reviewed autostart update before changing the pin. For local smoke,
-stop the transient backend/Flutter run, then add `-WebsiteEnabled -WebsitePort 3002
--WebsiteManifestSha256 $manifestSha` to the `-LocalOnly -SkipBuild` start command.
-Set `WebsiteEnabled` to `true`, `WebsitePort` to `3002`, and `WebsiteManifestSha256`
-to the verified lowercase hash in the validated temporary pin. Use the atomic pin
-replacement and scheduled handoff above. The launcher runs one `next start` on
-`127.0.0.1:3002` and sets the backend proxy from the pin. Keep the proxy settings
-out of the backend dotenv file and the task's inherited environment.
-
-```powershell
-Invoke-RestMethod http://127.0.0.1:3002/health
-Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3001/website-assets/signvoice-mark.svg
-```
-
-Require both probes to return 200 and `check-autostart.ps1` to show `NEXT_DIRECT`
-and `NEXT_PROXY` healthy. Smoke `/`, `/tu-dien`, a dictionary detail and the
-`/legacy-web` Flutter bridge through Express. Check the recorded Next PID and
-launcher parent in `.runtime/public-server.json`, then confirm the next scheduled
-tick reports ALREADY_RUNNING. A Next-only outage returns 503 on the proxied paths.
-With API and AI healthy, the watchdog retries only Next and records
-`WEBSITE_RESTARTED` or `WEBSITE_HEALTH_FAILED`. If direct Next health passes
-and the Express proxy probe fails, it reports `WEBSITE_PROXY_FAILED` and leaves
-Next running. Next logs are in
-`.runtime/public-website.log` and `.runtime/public-website.error.log`.
-
-For Flutter rollback at the same release, set `WebsiteEnabled` to `false` via
-atomic pin replacement during maintenance. Run the managed stop, clear
-`maintenance.flag` and run `schtasks /Run /TN "SignVoice Production Autostart"`.
-Verify `/` serves Flutter and API/AI health returns 200. An absent website flag
-retains the original launcher behavior. Cloudflared continues to target Express.
-
-## Public tunnel
-
-- Named tunnel: `signvoice-production`; Windows service: `Cloudflared`.
-- Only public hostname route: `signvoice.id.vn` → `http://127.0.0.1:3001`.
-- `TRUST_PROXY=loopback` was verified against the Cloudflare chain using PC
-  forged-XFF and phone/4G probes; do not substitute `true` or an arbitrary hop count.
-- Conveyor and launcher `-AttachTunnel` are legacy and are not this ingress path.
-- After a proxy/topology change, re-probe client-IP handling before reopening.
-- Check edge certificate, HTTPS redirect and cache rules; API and `/sign-ai`
-  responses must bypass cache. The go-live record left Always Use HTTPS,
-  owner browser Google-login acceptance and observation completion open;
-  do not assume those later steps passed without new evidence.
+Inspect API and AI logs. Share only sanitized status, hashes and timestamps.
 
 ## Backup, freshness and restore
 
@@ -250,8 +76,7 @@ Invoke-GuestOp scripts/guest-cleanup-dry-run.ts @('--synthetic-registry','C:/Use
 ### Recover a stale guest cleanup lease
 
 From `backend/`, use the protected `Invoke-GuestOp` helper below and inspect the
-control row with the authenticated read in restore step 4. Disable automatic
-sleep on the production PC so cleanup can finish and release its lease.
+control row with the authenticated read in restore step 4.
 
 1. Pause cleanup using the observed version. If it is already paused, use its
    current version. A held lease prevents drain certification, so omit
@@ -263,7 +88,7 @@ sleep on the production PC so cleanup can finish and release its lease.
 
 2. Certify that the recorded lease holder's process and transactions have exited.
    On the holder's machine, verify that no backend Node process from an older
-   start is still running, including scheduler or autostart processes, or verify
+   start is still running, including scheduled jobs, or verify
    that the machine restarted after that process started. Lease expiry alone
    cannot certify process exit. Keep cleanup paused if you cannot certify exit.
 3. Read the control again. Use the observed paused version and exact lease holder.
@@ -422,16 +247,15 @@ Users without a valid credential cannot receive the legacy retention notice; do 
 
 If a machine rename or container recreation changes the hostname, the backend treats the old lock as foreign-host, and the operator must verify that no backend Node process is running before archiving the lock as `.guest-ledger.lock.stale-<UTC>-<random>`.
 
-The ledger automatically archives a parseable lock only when its hostname matches this machine and the OS reports its PID absent (`ESRCH`); live or reused PIDs, foreign hosts and unreadable/legacy locks fail closed. For an empty, unparsable or legacy `.guest-ledger.lock`, first verify that **no backend Node process is running from the checkout**, including Task Scheduler/autostart, then rename it to `.guest-ledger.lock.stale-<UTC>-<random>` in the same directory; never delete it. Preserve existing `.stale-*` evidence. A crash during takeover may leave an audit-path reservation and the original lock: after the same process check, archive the original under a fresh name before restarting. SIGINT/SIGTERM already stop the exporter and release its owned lock through the server shutdown path; a hard kill relies on dead-owner recovery.
+The ledger automatically archives a parseable lock only when its hostname matches this machine and the OS reports its PID absent (`ESRCH`); live or reused PIDs, foreign hosts and unreadable/legacy locks fail closed. For an empty, unparsable or legacy `.guest-ledger.lock`, first verify that **no backend Node process is running from the checkout**, including scheduled jobs, then rename it to `.guest-ledger.lock.stale-<UTC>-<random>` in the same directory; never delete it. Preserve existing `.stale-*` evidence. A crash during takeover may leave an audit-path reservation and the original lock: after the same process check, archive the original under a fresh name before restarting. SIGINT/SIGTERM already stop the exporter and release its owned lock through the server shutdown path; a hard kill relies on dead-owner recovery.
 
 ## Incidents and rollback
 
-1. Remove `signvoice.id.vn` from the tunnel's public hostname routes for instant
-   unpublish. Do this for auth/revocation failures, 5xx spikes or
-   `PROXY_CLIENT_IP_UNAVAILABLE`; preserve sanitized evidence and notify the owner.
-2. Check local readiness, listeners, Cloudflared status, database connectivity,
-   backup freshness and the expected release/configuration. Do not print secrets.
-3. Repair and repeat local checks before restoring the route and external smoke.
+1. Suspend public ingress for auth/revocation failures, 5xx spikes or
+   `PROXY_CLIENT_IP_UNAVAILABLE`. Preserve sanitized evidence and notify the owner.
+2. Check readiness, database connectivity, backup freshness and the expected
+   release and configuration. Do not print secrets.
+3. Verify recovery before reopening ingress, then repeat external smoke checks.
 4. **Never revert to old database data after writes or revocations**, including
    smoke writes before reopening: this can resurrect sessions/epochs. Roll forward
    on the current cluster; any recovery from a verified current-cluster backup
@@ -439,11 +263,6 @@ The ledger automatically archives a parseable lock only when its hostname matche
 
 ## Secrets location map (paths only; never paste contents)
 
-- `E:/WorkSpace/SignVoice/SignVoice/backend/.env.production.local`
-- `E:/WorkSpace/SignVoice/SignVoice/backend/.env.target-cluster.local`
-- `E:/WorkSpace/SignVoice/SignVoice/backend/.env.production.pre-move-*.local`
-- `E:/WorkSpace/SignVoice/SignVoice/backend/.env.recovery-20261113.local`
-- `C:/ProgramData/cloudflared/token`
 - `C:/Users/Phuoc Tue/SignVoice-ops/owner-keys/passphrase.key`
 - `C:/Users/Phuoc Tue/SignVoice-ops/owner-keys/mac.key`
 

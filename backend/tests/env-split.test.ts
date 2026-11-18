@@ -139,12 +139,18 @@ describe('production launchers (no server execution)', () => {
     expect(events).toEqual(missing ? [] : ['validate']);
   });
 
-  it.each([false, true])('PowerShell refuses a missing selected file despite a decoy, NoTunnel=%s', noTunnel => {
-    const source = readFileSync(path.join(backendRoot, '../scripts/start-public-server.ps1'), 'utf8');
+  it.each([
+    { name: 'Conveyor', entry: 'start-public-server.ps1', args: '-TrustProxy loopback -SkipBuild -SkipAi', noTunnel: false },
+    { name: 'local -NoTunnel', entry: 'start-public-server.ps1', args: '-NoTunnel -SkipBuild -SkipAi', noTunnel: true },
+    { name: 'local wrapper -Local', entry: 'start-signvoice.ps1', args: '-Local -SkipBuild', noTunnel: true },
+    { name: 'local wrapper positional', entry: 'start-signvoice.ps1', args: 'Local -SkipBuild', noTunnel: true },
+  ])('PowerShell $name refuses a missing selected file despite a decoy', ({ entry, args, noTunnel }) => {
+    const repoScripts = path.join(backendRoot, '../scripts');
+    const source = readFileSync(path.join(repoScripts, 'start-public-server.ps1'), 'utf8');
     const scripts = path.join(scratch, 'scripts');
     mkdirSync(scripts, { recursive: true });
-    const script = path.join(scripts, 'start-public-server.ps1');
-    writeFileSync(script, source);
+    writeFileSync(path.join(scripts, 'start-public-server.ps1'), source);
+    writeFileSync(path.join(scripts, 'start-signvoice.ps1'), readFileSync(path.join(repoScripts, 'start-signvoice.ps1')));
     const expectedFile = path.join(scratch, 'backend', noTunnel ? '.env' : '.env.production.local');
     mkdirSync(path.dirname(expectedFile), { recursive: true });
     const decoyFile = path.join(scratch, 'backend', noTunnel ? '.env.production.local' : '.env');
@@ -159,7 +165,7 @@ describe('production launchers (no server execution)', () => {
       '  $global:signvoiceProbeLookups += $LiteralPath',
       `  return $LiteralPath -eq ${quote(decoyFile)}`,
       '}',
-      `try { & ${quote(script)} -TrustProxy loopback -SkipBuild -SkipAi${noTunnel ? ' -NoTunnel' : ''} }`,
+      `try { & ${quote(path.join(scripts, entry))} ${args} }`,
       'catch {',
       '  Write-Output $_.Exception.Message',
       "  Write-Output ('LOOKUPS=' + (ConvertTo-Json -InputObject @($global:signvoiceProbeLookups) -Compress))",
