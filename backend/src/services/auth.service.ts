@@ -519,32 +519,31 @@ export async function refreshTokens(
   assertSessionEpoch(session, user);
   await assertSessionChain(session);
 
-  // Claim the refresh token once, including when requests arrive concurrently.
-  const claimed = await AuthSession.findOneAndUpdate({
-    _id: session._id, status: SessionStatus.ACTIVE, expiresAt: { $gt: authClock.now() },
-    userEpoch: session.userEpoch === undefined ? { $exists: false } : session.userEpoch,
-    chainId: session.chainId === undefined ? { $exists: false } : session.chainId,
-  }, { $set: { status: SessionStatus.REVOKED, revokedAt: new Date() } });
-  if (!claimed) {
-    throw new AppError('Refresh token already used', 401, ErrorCodes.AUTH_SESSION_INVALID);
-  }
-  await AuthSession.updateMany({ userId: user._id, sessionFamily: payload.sid }, {
-    $set: { status: SessionStatus.REVOKED, revokedAt: new Date() },
-  });
-
-  // Generate new tokens
   const tokens = generateTokenPair(user._id, user.role);
-
-  // Create new sessions
   const authenticatedAt = session.authenticatedAt || new Date(0);
   const userEpoch = sessionEpoch(session.userEpoch);
-  await createAuthSession(user._id, tokens.accessToken, tokens.accessTokenExpiresAt, meta, session.passwordVersion, authenticatedAt, userEpoch, session.chainId);
-  await createAuthSession(user._id, tokens.refreshToken, tokens.refreshTokenExpiresAt, meta, session.passwordVersion, authenticatedAt, userEpoch, session.chainId);
-  const currentUser = await loadSessionUser(user._id);
-  if (!currentUser?.isActive()) throw new AppError('User not found or inactive', 401, ErrorCodes.AUTH_USER_NOT_FOUND);
-  assertSessionEpoch(session, currentUser);
-  if (currentUser.passwordVersion !== session.passwordVersion) throw new AppError('Session changed', 401, ErrorCodes.AUTH_SESSION_INVALID);
-  await assertSessionChain(session);
+  await mongoose.connection.transaction(async transaction => {
+    // Stage both inserts before locking the old rows, so explicit revocation can still win.
+    await createAuthSession(user._id, tokens.accessToken, tokens.accessTokenExpiresAt, meta, session.passwordVersion, authenticatedAt, userEpoch, session.chainId, transaction);
+    await createAuthSession(user._id, tokens.refreshToken, tokens.refreshTokenExpiresAt, meta, session.passwordVersion, authenticatedAt, userEpoch, session.chainId, transaction);
+
+    const currentUser = await loadSessionUser(user._id);
+    if (!currentUser?.isActive()) throw new AppError('User not found or inactive', 401, ErrorCodes.AUTH_USER_NOT_FOUND);
+    assertSessionEpoch(session, currentUser);
+    if (currentUser.passwordVersion !== session.passwordVersion) throw new AppError('Session changed', 401, ErrorCodes.AUTH_SESSION_INVALID);
+
+    const revoked = { status: SessionStatus.REVOKED, revokedAt: authClock.now() };
+    const claimed = await AuthSession.findOneAndUpdate({
+      _id: session._id, status: SessionStatus.ACTIVE, expiresAt: { $gt: revoked.revokedAt },
+      userEpoch: session.userEpoch === undefined ? { $exists: false } : session.userEpoch,
+      chainId: session.chainId === undefined ? { $exists: false } : session.chainId,
+    }, { $set: revoked }, { session: transaction });
+    if (!claimed) {
+      throw new AppError('Refresh token already used', 401, ErrorCodes.AUTH_SESSION_INVALID);
+    }
+    await AuthSession.updateMany({ userId: user._id, sessionFamily: payload.sid }, { $set: revoked }, { session: transaction });
+    await assertSessionChain(session, transaction);
+  }, { writeConcern: chainWriteConcern });
 
   // Audit log
   await AuditLog.log({

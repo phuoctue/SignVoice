@@ -187,13 +187,13 @@ it.each(['claim', 'ACCESS', 'REFRESH', 'final'] as const)('a refresh paused at %
   await SessionChain.collection.updateOne({userId: row.userId, chainId: row.chainId}, {$set: {legacyDerived: true}});
   let reached!: () => void, release!: () => void;
   const paused = new Promise<void>(done => {reached = done;}), resume = new Promise<void>(done => {release = done;});
-  const create = AuthSession.create;
+  const create = AuthSession.collection.insertOne;
   let stopped = false;
   const pause = async () => {if (!stopped) {stopped = true; reached(); await resume;}};
-  vi.spyOn(AuthSession, 'create').mockImplementation((async function(this: typeof AuthSession, ...args: any[]) {
-    if (args[0].sessionType === point) await pause();
-    return Reflect.apply(create, this, args);
-  }) as any);
+  const insert = vi.spyOn(AuthSession.collection, 'insertOne').mockImplementation(async function(child, options) {
+    if (child.sessionType === point) await pause();
+    return create.call(AuthSession.collection, child, options);
+  });
   if (point === 'claim') {
     const claim = AuthSession.findOneAndUpdate;
     vi.spyOn(AuthSession, 'findOneAndUpdate').mockImplementation((function(this: typeof AuthSession, ...args: any[]) {
@@ -219,8 +219,11 @@ it.each(['claim', 'ACCESS', 'REFRESH', 'final'] as const)('a refresh paused at %
     const response = await rotating;
     expect(response.status).toBe(401); expect(response.headers['set-cookie']).toBeUndefined();
     const late = generated.mock.results[0].value;
-    const rows = await AuthSession.find({sessionFamily: verifyAccessToken(late.accessToken).sid});
-    expect(rows).toHaveLength(2); expect(rows.every(child => child.chainId === row.chainId)).toBe(true);
+    const sessionFamily = verifyAccessToken(late.accessToken).sid;
+    expect(insert.mock.calls.filter(([child]) => child.sessionFamily === sessionFamily)
+      .map(([child]) => child.chainId)).toEqual([row.chainId, row.chainId]);
+    expect(await AuthSession.countDocuments({sessionFamily})).toBe(0);
+    expect(await AuthSession.countDocuments({sessionFamily: row.sessionFamily, status: 'ACTIVE'})).toBe(2);
     await access(late.accessToken).expect(401); await refresh(late.refreshToken).expect(401);
   } finally {release(); await rotating;}
 });

@@ -47,7 +47,7 @@ it.each(['L', 'D', 'AD'] as const)('G1 %s: tombstone defeats a refresh paused be
   const realCreate = AuthSession.create;
   let paused = false;
   vi.spyOn(AuthSession, 'create').mockImplementation((async function(this: typeof AuthSession, ...args: unknown[]) {
-    const row = args[0] as {userId: unknown; sessionType: string};
+    const row = (Array.isArray(args[0]) ? args[0][0] : args[0]) as {userId: unknown; sessionType: string};
     if (!paused && String(row.userId) === String(id) && row.sessionType === SessionType.ACCESS) {
       paused = true; reached.resolve(); await bounded(release.promise);
     }

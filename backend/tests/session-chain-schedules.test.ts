@@ -57,7 +57,8 @@ it.each(['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6'] as const)('%s: a committed ch
   }) as any);
   const create = AuthSession.create;
   if (point === 'P3' || point === 'P4') vi.spyOn(AuthSession, 'create').mockImplementation((async function(this: typeof AuthSession, ...args: any[]) {
-    if (args[0].sessionType === (point === 'P3' ? 'ACCESS' : 'REFRESH')) await stop();
+    const row = Array.isArray(args[0]) ? args[0][0] : args[0];
+    if (row.sessionType === (point === 'P3' ? 'ACCESS' : 'REFRESH')) await stop();
     return Reflect.apply(create, this, args);
   }) as any);
   const audit = AuditLog.log;

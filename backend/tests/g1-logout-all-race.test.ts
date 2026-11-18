@@ -74,7 +74,7 @@ it('G1 P3: logout-all rejects a late refresh successor after returning 200', asy
   const spy = vi.spyOn(AuthSession, 'create').mockImplementation((async function (
     this: typeof AuthSession, ...args: unknown[]
   ) {
-    const row = args[0] as { userId?: unknown; sessionType?: SessionType; sessionFamily?: string };
+    const row = (Array.isArray(args[0]) ? args[0][0] : args[0]) as { userId?: unknown; sessionType?: SessionType; sessionFamily?: string };
     if (!intercepted && String(row.userId) === userId &&
         row.sessionType === SessionType.ACCESS && row.sessionFamily !== originalSid) {
       intercepted = true;
@@ -95,12 +95,12 @@ it('G1 P3: logout-all rejects a late refresh successor after returning 200', asy
     ]), 'P3 reached');
     const oldRows = await AuthSession.find({ userId, sessionFamily: originalSid });
     expect(oldRows).toHaveLength(2);
-    expect(oldRows.every(row => row.status === SessionStatus.REVOKED)).toBe(true);
+    expect(oldRows.every(row => row.status === SessionStatus.ACTIVE)).toBe(true);
     expect(await AuthSession.countDocuments({ userId })).toBe(4);
 
     const logoutAll = await request(app).post('/api/v1/auth/logout-all')
       .set('Authorization', `Bearer ${otherLogin.body.data.tokens.accessToken}`).expect(200);
-    expect(logoutAll.body.data.sessionsRevoked).toBe(2);
+    expect(logoutAll.body.data.sessionsRevoked).toBe(4);
     expect(await AuthSession.countDocuments({ userId, status: SessionStatus.ACTIVE })).toBe(0);
     release.resolve();
     await bounded(released.promise, 'P3 released acknowledgement');
@@ -156,22 +156,21 @@ const refreshWith = (app: App, token: string) => request(app).post('/api/v1/auth
 
 function pauseCreate(userId: mongoose.Types.ObjectId, type: SessionType) {
   const reached = deferred(), release = deferred();
-  const actual = AuthSession.create;
+  const actual = AuthSession.collection.insertOne;
   let intercepted = false;
-  vi.spyOn(AuthSession, 'create').mockImplementation((async function (this: typeof AuthSession, ...args: unknown[]) {
-    const row = args[0] as {userId: unknown; sessionType: SessionType};
+  const insert = vi.spyOn(AuthSession.collection, 'insertOne').mockImplementation(async function (row, options) {
     if (!intercepted && String(row.userId) === String(userId) && row.sessionType === type) {
       intercepted = true;
       reached.resolve();
       await bounded(release.promise, 'create release');
     }
-    return Reflect.apply(actual, this, args);
-  }) as typeof AuthSession.create);
-  return {reached, release};
+    return actual.call(AuthSession.collection, row, options);
+  });
+  return {reached, release, insert};
 }
 
 it.each([['P3', SessionType.ACCESS], ['P4', SessionType.REFRESH]] as const)(
-  '%s: late rows inherit the old epoch and both consumers reject after LA200', async (point, type) => {
+  '%s: late inserts inherit the old epoch and roll back after LA200', async (point, type) => {
     const app = await createApp(), user = await fixture(app), other = await login(app, user.email);
     const gate = pauseCreate(user.id, type);
     const generate = vi.spyOn(jwtUtils, 'generateTokenPair');
@@ -182,10 +181,10 @@ it.each([['P3', SessionType.ACCESS], ['P4', SessionType.REFRESH]] as const)(
       await logoutAll(app, other.accessToken).expect(200);
       gate.release.resolve();
       expect((await bounded(rotating, 'late refresh')).status).toBe(401);
-      const rows = await AuthSession.find({userId: user.id, sessionFamily: verifyAccessToken(successor.accessToken).sid});
-      expect(rows).toHaveLength(2);
-      expect(rows.map(row => row.userEpoch)).toEqual([0, 0]);
-      expect(rows.find(row => row.sessionType === SessionType.REFRESH)!.status).toBe(SessionStatus.ACTIVE);
+      const sessionFamily = verifyAccessToken(successor.accessToken).sid;
+      expect(gate.insert.mock.calls.filter(([row]) => row.sessionFamily === sessionFamily)
+        .map(([row]) => row.userEpoch)).toEqual([0, 0]);
+      expect(await AuthSession.countDocuments({userId: user.id, sessionFamily})).toBe(0);
       await useAccess(app, successor.accessToken).expect(401);
       await refreshWith(app, successor.refreshToken).expect(401);
       console.log(`${point}: lateRefresh=401 accessUse=401 refreshUse=401 inheritedEpoch=0`);
@@ -313,14 +312,14 @@ it.each(['login', 'conversion', 'shared'] as const)('PS %s: stale User writes pr
       const generated = vi.spyOn(jwtUtils, 'generateTokenPair');
       const rotating = refreshWith(app, guest.tokens.refreshToken).then(response => response);
       const reached = deferred(), release = deferred(), transaction = mongoose.connection.transaction;
-      vi.spyOn(mongoose.connection, 'transaction').mockImplementation((async function(this: typeof mongoose.connection, ...args: unknown[]) {
-        reached.resolve(); await bounded(release.promise, 'conversion transaction release');
-        return Reflect.apply(transaction, this, args);
-      }) as typeof transaction);
       let conversion: Promise<unknown> | undefined;
       try {
         await bounded(gate.reached.promise, 'conversion late refresh');
         const late = generated.mock.results[0].value as Tokens;
+        vi.spyOn(mongoose.connection, 'transaction').mockImplementationOnce((async function(this: typeof mongoose.connection, ...args: unknown[]) {
+          reached.resolve(); await bounded(release.promise, 'conversion transaction release');
+          return Reflect.apply(transaction, this, args);
+        }) as typeof transaction);
         conversion = authService.convertGuestToPermanent(id,
           {email: `converted-${randomUUID()}@example.com`, password, displayName: 'Converted fixture'}, {}, true, caller._id)
           .then(value => ({value}), error => ({error}));

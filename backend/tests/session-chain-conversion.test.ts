@@ -94,12 +94,12 @@ it.each(['ACCESS', 'REFRESH'] as const)('conversion fences a hidden refresh paus
   const before = await snapshot(row.userId);
   let reached!: () => void, release!: () => void;
   const paused = new Promise<void>(done => {reached = done;}), resume = new Promise<void>(done => {release = done;});
-  const create = AuthSession.create;
+  const create = AuthSession.collection.insertOne;
   let stopped = false;
-  vi.spyOn(AuthSession, 'create').mockImplementation((async function(this: typeof AuthSession, ...args: any[]) {
-    if (!stopped && !Array.isArray(args[0]) && args[0].sessionType === type) {stopped = true; reached(); await resume;}
-    return Reflect.apply(create, this, args);
-  }) as any);
+  const insert = vi.spyOn(AuthSession.collection, 'insertOne').mockImplementation(async function(child, options) {
+    if (!stopped && child.userId.equals(row.userId) && child.sessionType === type) {stopped = true; reached(); await resume;}
+    return create.call(AuthSession.collection, child, options);
+  });
   const generated = vi.spyOn(jwt, 'generateTokenPair');
   const rotating = auth.refreshTokens(result.tokens.refreshToken).then(value => ({value}), error => ({error}));
   try {
@@ -107,8 +107,10 @@ it.each(['ACCESS', 'REFRESH'] as const)('conversion fences a hidden refresh paus
     const late = generated.mock.results[0].value;
     const converted = await auth.convertGuestToPermanent(row.userId, credentials(), {}, true, caller._id);
     release(); expect(await rotating).toMatchObject({error: {statusCode: 401}});
-    const lateRows = await AuthSession.find({userId: row.userId, sessionFamily: jwt.verifyAccessToken(late.accessToken).sid});
-    expect(lateRows).toHaveLength(2); expect(lateRows.every(child => child.userEpoch === 0 && child.chainId === row.chainId)).toBe(true);
+    const sessionFamily = jwt.verifyAccessToken(late.accessToken).sid;
+    expect(insert.mock.calls.filter(([child]) => child.sessionFamily === sessionFamily)
+      .map(([child]) => [child.userEpoch, child.chainId])).toEqual([[0, row.chainId], [0, row.chainId]]);
+    expect(await AuthSession.countDocuments({userId: row.userId, sessionFamily})).toBe(0);
     await access(late.accessToken).expect(401); await refresh(late.refreshToken).expect(401);
     await access(converted.tokens.accessToken).expect(200);
     expect(await snapshot(row.userId)).toEqual(before);
