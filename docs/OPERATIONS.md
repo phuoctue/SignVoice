@@ -195,6 +195,40 @@ Invoke-GuestOp scripts/guest-cleanup-dry-run.ts @('--synthetic-registry','C:/Use
 # A remote authenticated COPY also requires --allow-copy matching its copy_* database.
 ```
 
+### Recover a stale guest cleanup lease
+
+From `backend/`, use the protected `Invoke-GuestOp` helper below and inspect the
+control row with the authenticated read in restore step 4. Disable automatic
+sleep on the production PC so cleanup can finish and release its lease.
+
+1. Pause cleanup using the observed version. If it is already paused, use its
+   current version. A held lease prevents drain certification, so omit
+   `--wait-drain` for this pause.
+
+   ```powershell
+   Invoke-GuestOp scripts/guest-cleanup-control.ts @('pause','--expected-version','<version>','--reason','stale lease investigation','--operator','<alias>')
+   ```
+
+2. Certify that the recorded lease holder's process and transactions have exited.
+   On the holder's machine, verify that no backend Node process from an older
+   start is still running, including scheduler or autostart processes, or verify
+   that the machine restarted after that process started. Lease expiry alone
+   cannot certify process exit. Keep cleanup paused if you cannot certify exit.
+3. Read the control again. Use the observed paused version and exact lease holder.
+   The command requires the lease to have expired more than five minutes ago by
+   database server time. Record the process-exit evidence in the audit reason.
+
+   ```powershell
+   Invoke-GuestOp scripts/guest-cleanup-control.ts @('clear-stale-lease','--expected-version','<paused-version>','--holder','<certified-dead-holder>','--reason','<process-exit evidence>','--operator','<alias>')
+   ```
+
+4. After a successful clear, resume using its returned version. If the command
+   refuses, keep cleanup paused and inspect the control and lease before retrying.
+
+   ```powershell
+   Invoke-GuestOp scripts/guest-cleanup-control.ts @('resume','--expected-version','<cleared-version>','--reason','stale lease cleared','--operator','<alias>')
+   ```
+
 ## Guest data after a DB restore (manual, v1)
 
 Recovery checklist for an owner-approved restore, **after this v1 code is released**; not permission to execute on production. Rehearse on a disposable loopback copy first. Use a protected operator terminal, outside transcripts, from `backend/`. No reconciliation tool is supplied. URI/HMAC secrets enter only a hidden prompt and the child's stdin:
@@ -216,7 +250,7 @@ function Invoke-GuestOp([string]$Entry, [string[]]$CliArgs) {
    Invoke-GuestOp scripts/guest-cleanup-control.ts @('pause','--expected-version','<version>','--reason','restore','--operator','<alias>','--wait-drain')
    ```
 
-   Lease expiry alone never proves drain. A crashed/stalled holder blocks certification: establish that its process and transactions have exited, then, while all writers remain fenced, unset **that exact** lease using the step 4 operator wrapper with `await db.collection('guest_cleanup_control').updateOne({_id:'guest-cleanup',paused:true,'lease.holder':'<certified-dead-holder>'},{$unset:{lease:''}},{writeConcern:{w:'majority',j:true}})` and repeat pause/drain with the new observed version. Never remove a live holder. Re-pause the restored control after loading the backup; its state/lease may also have rolled back.
+   If a stale holder blocks certification, follow steps 2 and 3 in [Recover a stale guest cleanup lease](#recover-a-stale-guest-cleanup-lease) while all writers remain fenced. Repeat pause/drain using the version returned by `clear-stale-lease` and keep cleanup paused until step 5 authorizes resume. Re-pause the restored control after loading the backup because its state and lease can roll back.
 
 2. **Invalidate ALL restored session authority before reopening**, preserving session rows, epochs and chain tombstones. Require `revoked` output and zero remaining ACTIVE rows; repeat after any subsequent restore:
 

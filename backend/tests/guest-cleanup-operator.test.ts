@@ -6,9 +6,10 @@ import {GuestCleanupControl} from '../src/models/GuestCleanupControl.model';
 import {createGuestAccount} from '../src/services/auth.service';
 import {GuestLifecycleOutbox} from '../src/models/GuestLifecycle.model';
 import {setLegacyActivation} from '../scripts/guest-retention-activate';
-import {changeCleanupControl, waitForCleanupDrain} from '../scripts/guest-cleanup-control';
+import {changeCleanupControl, clearStaleCleanupLease, waitForCleanupDrain} from '../scripts/guest-cleanup-control';
 import {assertOperatorTarget} from '../scripts/guest-cleanup-operator';
 import {guestCleanupDryRun} from '../src/services/guest-cleanup-report.service';
+import {runGuestCleanup} from '../src/services/guest-cleanup.service';
 import {Conversation} from '../src/models/Conversation.model';
 import {syntheticCanaryRegistry} from '../src/services/synthetic-canary.service';
 import * as chain from '../src/services/session-chain.service';
@@ -73,6 +74,26 @@ it('pause/resume use mandatory reason and version CAS and drain does not certify
   await expect(waitForCleanupDrain(db, paused.version, {maxWaitMs: 0})).rejects.toThrow();
 });
 
+it.each(['unpaused', 'wrong version', 'wrong holder', 'field reference holder', 'unexpired', 'within grace',
+  'exact grace boundary', 'missing lease', 'array expiry'])('refuses stale cleanup lease clearing for %s', async scenario => {
+  const db = mongoose.connection.db!;
+  const now = (await db.command({hello: 1})).localTime as Date;
+  const input = {expectedVersion: 1, holder: 'stalled-run', reason: 'old process stopped', operator: 'qa'};
+  const expiresAt = new Date(+now + (scenario === 'unexpired' ? day : scenario === 'within grace' ? -120000 :
+    scenario === 'exact grace boundary' ? -300000 : -day));
+  const lease = {holder: input.holder, expiresAt: scenario === 'array expiry' ? [expiresAt] : expiresAt, revision: 0};
+  const original = {_id: 'guest-cleanup', paused: scenario !== 'unpaused', version: 1, changedAt: now, changedBy: 'qa', reason: 'pause',
+    ...(scenario === 'missing lease' ? {} : {lease})};
+  const controls = db.collection<typeof original>('guest_cleanup_control');
+  await controls.insertOne(original);
+  if (scenario === 'wrong version') input.expectedVersion = 2;
+  if (scenario === 'wrong holder') input.holder = 'another-run';
+  if (scenario === 'field reference holder') input.holder = '$lease.holder';
+  vi.spyOn(db, 'command').mockResolvedValueOnce({localTime: now});
+  await expect(clearStaleCleanupLease(db, input)).rejects.toThrow('Stale cleanup lease did not match paused control');
+  expect(await controls.findOne({_id: original._id})).toEqual(original);
+});
+
 it('permits an explicitly authenticated remote mutation target without imposing the read-only copy rule', () => {
   expect(() => assertOperatorTarget('mongodb://operator:secret@example.test/signvoice', undefined, true)).not.toThrow();
 });
@@ -125,6 +146,43 @@ async function operatorCommand(script: string, uri: string, args: string[] = [])
   return {code, stdout, stderr};
 }
 const dryCommand = (uri: string, args: string[] = []) => operatorCommand('scripts/guest-cleanup-dry-run.ts', uri, args);
+
+it('the real control CLI clears a certified stale lease, audits it and allows a fresh cleanup run after resume', async () => {
+  const db = mongoose.connection.db!, uri = new URL(process.env.MONGODB_URI!);
+  const operator = 'stale_lease_operator', password = 'isolated-stale-lease-password';
+  const cursor = new Types.ObjectId();
+  await db.command({createUser: operator, pwd: password, roles: ['readWrite']});
+  try {
+    uri.username = operator; uri.password = password; uri.searchParams.set('authSource', db.databaseName);
+    const pause = {paused: true, expectedVersion: 0, reason: 'pause for investigation', operator};
+    await changeCleanupControl(db, pause);
+    await GuestCleanupControl.updateOne({_id: 'guest-cleanup'}, {$set: {cursor,
+      lease: {holder: 'stalled-run', expiresAt: new Date(0), revision: 0}}});
+    const args = ['clear-stale-lease', '--expected-version', '1', '--reason', ' old process stopped ', '--operator', operator];
+    const command = (flags: string[]) => operatorCommand('scripts/guest-cleanup-control.ts', uri.toString(), flags);
+    const refusal = {code: 1, stdout: '', stderr: expect.any(String)};
+    expect(await command(args)).toEqual(refusal);
+    const before = (await db.command({hello: 1})).localTime;
+    const cleared = await command([...args, '--holder', 'stalled-run']);
+    const after = (await db.command({hello: 1})).localTime;
+    expect(cleared.code).toBe(0);
+    expect(cleared.stderr).toBe('');
+    const output = JSON.parse(cleared.stdout);
+    expect(output).toEqual({paused: true, version: 2, changedAt: expect.any(String), changedBy: operator, reason: 'old process stopped'});
+    expect(Date.parse(output.changedAt)).toBeGreaterThanOrEqual(+before);
+    expect(Date.parse(output.changedAt)).toBeLessThanOrEqual(+after);
+    expect(await GuestCleanupControl.findById('guest-cleanup').lean()).toEqual({
+      ...output, _id: 'guest-cleanup', cursor, changedAt: new Date(output.changedAt),
+    });
+    const repeated = await command([...args, '--holder', 'stalled-run']);
+    expect(repeated).toEqual({...refusal,
+      stderr: 'Cleanup control refused or drain not certified; inspect control and lease before retrying.\n'});
+    await changeCleanupControl(db, {...pause, paused: false, expectedVersion: output.version, reason: 'resume after drain'});
+    expect(await runGuestCleanup({enabled: true})).toMatchObject({state: 'finished'});
+    expect(await GuestCleanupControl.findById('guest-cleanup').lean()).toMatchObject({paused: false, version: 3});
+  } finally {await db.command({dropUser: operator});}
+}, 30000);
+
 it('the real dry-run CLI reads --synthetic-registry, reports exemptions and refuses invalid files', async () => {
   const a = await createGuestAccount({});
   await User.collection.updateOne({_id: new Types.ObjectId(a.user.id)}, {$set: {guestGrantedAt: new Date(Date.now() - 8 * day)}});
