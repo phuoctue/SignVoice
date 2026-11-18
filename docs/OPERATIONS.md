@@ -40,7 +40,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/stop-public-serv
 ```
 
 Do not use `-Local` (that selects development state). The stop command handles
-the managed API/AI processes; it does **not** stop the separate Cloudflared
+the managed API, AI and optional Next processes. Cloudflared runs as a separate
 Windows service. As a Windows convenience (not a recorded deployment step), an
 elevated owner session can use `Stop-Service Cloudflared` / `Start-Service Cloudflared`.
 Cloudflared autostarts after reboot; an existing route stays published and returns
@@ -91,7 +91,9 @@ schtasks /Run /TN "SignVoice Production Autostart"
 
 Require fresh STARTED in evidence/autostart.log, API/AI health 200, and listener ancestry independent
 of the worker shell before public smoke and observation. Apply the same scheduled handoff to rollback.
-Both API readiness and proxied AI health 200 yield ALREADY_RUNNING without a launch.
+API readiness and proxied AI health 200 yield ALREADY_RUNNING when the website is disabled.
+The watchdog also checks Next when the running launcher state records a website port.
+It validates `pin.json` when a launch or restart is needed.
 Network wait is bounded to 180 seconds, followed by at most two launch attempts with bounded
 health polling, backoff and managed cleanup. Use internal bounded waits: PT0S on task and both
 triggers, AllowHardTerminate=false. Do not force-End the task or add Scheduler kill-on-expiry limits.
@@ -134,6 +136,56 @@ Inspect `.runtime/public-server.log`, `.runtime/public-server.error.log` and AI 
 4. Verify only loopback listeners on 3001/8001, then restore the single Cloudflare
    route. Run external health/auth checks and observe. Keep the release pin,
    build evidence and sanitized results in the release record.
+
+### Optional Next website
+
+At the approved full SHA, keep the separate backend lockfile and the backend/Flutter
+build in the pinned release procedure above. In the same checkout, build the npm
+workspaces, then write and verify the manifest after all builds are final.
+
+```powershell
+npm.cmd ci
+npm.cmd run build --workspace @signvoice/api-client
+npm.cmd run build --workspace @signvoice/website
+$manifestSha = & .\scripts\website-release-artifacts.ps1 -ExpectedSha $releaseSha -Write
+& .\scripts\website-release-artifacts.ps1 -ExpectedSha $releaseSha -ManifestSha256 $manifestSha
+```
+
+Require exit 0 after each build. `$releaseSha` is the approved full release SHA.
+Retain `.runtime/website-artifacts.json` and its SHA256 with the release record.
+It records the backend and Flutter builds, Next runtime output and public assets,
+built API client and both npm lockfiles. Rebuilds require a new reviewed manifest.
+
+Apply the reviewed autostart update before changing the pin. For local smoke,
+stop the transient backend/Flutter run, then add `-WebsiteEnabled -WebsitePort 3002
+-WebsiteManifestSha256 $manifestSha` to the `-LocalOnly -SkipBuild` start command.
+Set `WebsiteEnabled` to `true`, `WebsitePort` to `3002`, and `WebsiteManifestSha256`
+to the verified lowercase hash in the validated temporary pin. Use the atomic pin
+replacement and scheduled handoff above. The launcher runs one `next start` on
+`127.0.0.1:3002` and sets the backend proxy from the pin. Keep the proxy settings
+out of the backend dotenv file and the task's inherited environment.
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:3002/health
+Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3001/website-assets/signvoice-mark.svg
+```
+
+Require both probes to return 200 and `check-autostart.ps1` to show `NEXT_DIRECT`
+and `NEXT_PROXY` healthy. Smoke `/`, `/tu-dien`, a dictionary detail and the
+`/legacy-web` Flutter bridge through Express. Check the recorded Next PID and
+launcher parent in `.runtime/public-server.json`, then confirm the next scheduled
+tick reports ALREADY_RUNNING. A Next-only outage returns 503 on the proxied paths.
+With API and AI healthy, the watchdog retries only Next and records
+`WEBSITE_RESTARTED` or `WEBSITE_HEALTH_FAILED`. If direct Next health passes
+and the Express proxy probe fails, it reports `WEBSITE_PROXY_FAILED` and leaves
+Next running. Next logs are in
+`.runtime/public-website.log` and `.runtime/public-website.error.log`.
+
+For Flutter rollback at the same release, set `WebsiteEnabled` to `false` via
+atomic pin replacement during maintenance. Run the managed stop, clear
+`maintenance.flag` and run `schtasks /Run /TN "SignVoice Production Autostart"`.
+Verify `/` serves Flutter and API/AI health returns 200. An absent website flag
+retains the original launcher behavior. Cloudflared continues to target Express.
 
 ## Public tunnel
 

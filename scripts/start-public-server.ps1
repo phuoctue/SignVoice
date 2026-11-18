@@ -8,7 +8,11 @@ param(
     [switch]$LocalOnly,
     [switch]$AttachTunnel,
     [string]$ExpectedSha = '',
-    [switch]$SkipAi
+    [switch]$SkipAi,
+    [switch]$WebsiteEnabled,
+    [ValidateRange(1,65535)][int]$WebsitePort = 3002,
+    [ValidatePattern('^[a-f0-9]{64}$')][string]$WebsiteManifestSha256,
+    [switch]$RestartWebsiteOnly
 )
 $ErrorActionPreference = 'Stop'
 if (($NoTunnel -and ($LocalOnly -or $AttachTunnel)) -or ($LocalOnly -and $AttachTunnel)) {
@@ -48,6 +52,11 @@ if (-not $NoTunnel) {
     if (-not $validProxy) { throw 'Public mode requires a valid trusted proxy chain (1..16 or proxy IP/subnets); false/true are unsafe for this tunnel.' }
 }
 if ($Port -eq $AiPort) { throw 'Public and AI service ports must be different.' }
+$websiteConfigured = $PSBoundParameters.ContainsKey('WebsiteEnabled')
+if (($websiteConfigured -or $RestartWebsiteOnly) -and -not $LocalOnly) { throw 'Website settings require LocalOnly production mode.' }
+if ($RestartWebsiteOnly -and (-not $WebsiteEnabled -or -not $SkipBuild)) { throw 'Website-only recovery requires WebsiteEnabled and SkipBuild.' }
+if ($WebsiteManifestSha256 -and (-not $WebsiteEnabled -or -not $SkipBuild)) { throw 'Website manifest verification requires WebsiteEnabled and SkipBuild.' }
+if ($WebsiteEnabled -and $WebsitePort -in @($Port,$AiPort)) { throw 'Website, API and AI ports must be different.' }
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 $backendRoot = Join-Path $workspaceRoot 'backend'
 $envFile = Join-Path $backendRoot $(if ($NoTunnel) { '.env' } else { '.env.production.local' })
@@ -57,7 +66,7 @@ if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) {
     throw 'Missing backend/.env.production.local; production startup refused without fallback.'
 }
 if ($stagedProduction) { . (Join-Path $PSScriptRoot 'public-server-production.ps1') }
-if (-not (Test-Path -LiteralPath $aiPython)) {
+if (-not $RestartWebsiteOnly -and -not (Test-Path -LiteralPath $aiPython)) {
     throw 'AI Python environment is missing. Install Python 3.11, then run: .\scripts\setup-ai-service.ps1 -Python (py -3.11 -c "import sys; print(sys.executable)")'
 }
 $runtimeRoot = Join-Path $workspaceRoot '.runtime'
@@ -65,6 +74,7 @@ $stateFile = Join-Path $runtimeRoot $(if ($NoTunnel) { 'local-server.json' } els
 $settingsFile = Join-Path $runtimeRoot 'public-settings.json'
 New-Item -ItemType Directory -Path $runtimeRoot -Force | Out-Null
 $oldState = if (Test-Path -LiteralPath $stateFile) { Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json } else { $null }
+if ($WebsiteEnabled -or $oldState.managedWebsite) { . (Join-Path $PSScriptRoot 'public-server-website.ps1') }
 if (-not $NoTunnel -and -not $stagedProduction -and -not $PublicOrigin -and (Test-Path -LiteralPath $settingsFile)) {
     $PublicOrigin = (Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json).publicOrigin
 }
@@ -112,6 +122,10 @@ function Set-LaunchEnvironment {
     $env:PASSWORD_RESET_ORIGIN = $PublicOrigin
     $env:AI_PUBLIC_PROXY = if ($SkipAi) { 'false' } else { 'true' }
     $env:AI_PROXY_TARGET = "http://127.0.0.1:$AiPort"
+    if ($websiteConfigured) {
+        $env:NEXT_PROXY_ENABLED = if ($WebsiteEnabled) { 'true' } else { 'false' }
+        $env:NEXT_PROXY_ORIGIN = if ($WebsiteEnabled) { "http://127.0.0.1:$WebsitePort" } else { $null }
+    }
 }
 $serverProcess = $null; $newAiWrapper = $null; $newTunnel = $null; $newTunnelWrapper = $null
 $managedAi = $null; $managedAiWrapper = $null; $managedTunnel = $null; $managedTunnelWrapper = $null
@@ -121,12 +135,32 @@ foreach ($key in @('PORT','NODE_ENV','SIGNVOICE_ENV_FILE','SERVE_WEB','PUBLIC_OR
     'GOOGLE_CALLBACK_URL','FACEBOOK_CALLBACK_URL','PASSWORD_RESET_ORIGIN','TRUST_PROXY')) {
     $savedEnvironment[$key] = [Environment]::GetEnvironmentVariable($key,'Process')
 }
+if ($websiteConfigured) {
+    foreach ($key in @('NEXT_PROXY_ENABLED','NEXT_PROXY_ORIGIN')) {
+        $savedEnvironment[$key] = [Environment]::GetEnvironmentVariable($key,'Process')
+    }
+}
 Push-Location $workspaceRoot
 try {
     if (-not $stagedProduction -and $oldState.mode -in @('production-local','production-attached')) {
         throw 'Legacy launcher refuses staged production state; use AttachTunnel or stop it explicitly first.'
     }
     if ($stagedProduction) { Assert-LaunchSha }
+    if ($WebsiteManifestSha256) {
+        & (Join-Path $PSScriptRoot 'website-release-artifacts.ps1') -ExpectedSha $ExpectedSha -ManifestSha256 $WebsiteManifestSha256
+    }
+    if ($RestartWebsiteOnly) {
+        if ($oldState.mode -ne 'production-local' -or $oldState.sha -cne $ExpectedSha -or
+            $oldState.port -ne $Port -or $oldState.aiPort -ne $AiPort -or $oldState.websitePort -ne $WebsitePort -or
+            $oldState.publicOrigin -cne $PublicOrigin -or $oldState.trustProxy -cne $TrustProxy -or -not (Record-Alive $oldState)) {
+            throw 'No matching production API state for website-only recovery.'
+        }
+        $nodeExecutable = (Get-Command node -CommandType Application | Select-Object -First 1).Source
+        Stop-ManagedWebsite $oldState.managedWebsite $workspaceRoot $WebsitePort
+        Clear-ManagedWebsiteRecord $oldState
+        Start-ManagedWebsite $oldState
+        return
+    }
     if ($AttachTunnel) {
         if (-not $oldState -or $oldState.mode -ne 'production-local') { throw 'No matching API from a production local-only launch.' }
         $AiPort = $oldState.aiPort; $SkipAi = [bool]$oldState.skipAi
@@ -173,6 +207,7 @@ try {
         Set-LaunchEnvironment
         Validate-ProductionConfig
         $configStamp = Production-Stamp
+        if ($oldState.managedWebsite) { Stop-ManagedWebsite $oldState.managedWebsite $workspaceRoot $oldState.websitePort }
     }
     if (-not $SkipAi) {
     $selectedOutput = & $aiPython -m ai_service.model_selection resolve
@@ -310,7 +345,12 @@ try {
         $newState.mode = 'production-local'; $newState.sha = $ExpectedSha; $newState.envFile = $envFile
         $newState.configStamp = $configStamp; $newState.trustProxy = $TrustProxy; $newState.skipAi = [bool]$SkipAi
     }
+    if ($WebsiteEnabled) { $newState.websitePort = $WebsitePort }
     $newState | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $stateFile -Encoding UTF8
+    if ($WebsiteEnabled) {
+        try { Start-ManagedWebsite ([pscustomobject]$newState) }
+        catch { Write-Warning "Website unavailable. API remains running. $($_.Exception.Message)" }
+    }
     if (-not $LocalOnly -and $PublicOrigin.StartsWith('https://')) {
         @{publicOrigin=$PublicOrigin} | ConvertTo-Json | Set-Content -LiteralPath $settingsFile -Encoding UTF8
     }

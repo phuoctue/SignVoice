@@ -14,6 +14,10 @@ if ($serverProcess) {
     }
     Stop-Process -Id $serverState.processId
 }
+if (-not $Local -and $serverState.managedWebsite) {
+    . (Join-Path $PSScriptRoot 'public-server-website.ps1')
+    Stop-ManagedWebsite $serverState.managedWebsite $workspaceRoot $serverState.websitePort
+}
 function Stop-Managed($Record, [string]$ExpectedName, [string]$Pattern) {
     if (-not $Record) { return }
     $managed = Get-CimInstance Win32_Process -Filter "ProcessId = $($Record.processId)" -ErrorAction SilentlyContinue

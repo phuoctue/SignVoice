@@ -71,6 +71,6 @@ describe('staged production launcher config-only validation', () => {
     const checks = spawnSync('powershell.exe', ['-NoProfile', '-File', path.join(scripts, 'test-public-server-launcher.ps1')],
       { encoding: 'utf8', timeout: 30000 });
     expect(checks.status, checks.stdout + checks.stderr).toBe(0);
-    expect(checks.stdout).toContain('27 launcher checks passed');
+    expect(checks.stdout).toContain('40 launcher checks passed');
   });
 });
