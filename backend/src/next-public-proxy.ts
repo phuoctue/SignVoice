@@ -6,7 +6,8 @@ import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { addRequestId } from './common/middlewares/requestLogger';
 
-const allowedPath = /^(?:\/$|\/tu-dien(?:\/.*)?$|\/_next\/.*$|\/robots\.txt$|\/sitemap\.xml$)/;
+const allowedPath = /^(?:\/$|\/tu-dien(?:\/.*)?$|\/_next\/.*$|\/robots\.txt$|\/sitemap\.xml$|\/website-assets\/(?:signvoice-mark\.svg|share\.png)$)/;
+const legacyDictionaryPath = /^\/dictionary(?:\/(browse|[a-fA-F\d]{24}))?\/?$/;
 const requestHeaders = [
   'accept', 'accept-encoding', 'accept-language', 'if-modified-since', 'if-none-match',
   'range', 'if-range', 'rsc', 'next-router-state-tree', 'next-router-prefetch',
@@ -35,6 +36,24 @@ function safePath(path: string): boolean {
   } catch {
     return false;
   }
+}
+
+function dictionaryError(res: Response, status: 404 | 503, detail: boolean): void {
+  const missing = status === 404;
+  const title = missing ? (detail ? 'Không tìm thấy ký hiệu' : 'Không tìm thấy trang') :
+    (detail ? 'Không tải được ký hiệu' : 'Không tải được kết quả');
+  const message = missing ? (detail ? 'Mục từ có thể đã được chuyển hoặc không còn công khai.' : '') :
+    'Vui lòng thử lại.';
+  const action = missing ? '<a href="/tu-dien">Quay lại từ điển</a> · <a href="/">Về trang chủ</a>' :
+    '<a href="">Thử lại</a>';
+  if (!missing) res.set('Retry-After', '1');
+  res.status(status).type('html').send(`<!doctype html>
+    <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex"><title>${title} | SignVoice</title>
+    <style>body{margin:0;padding:clamp(20px,5vw,64px);font:1rem/1.55 system-ui;color:#0f172a}
+    a{display:inline-flex;align-items:center;min-height:44px;color:#1e40af}
+    :focus-visible{outline:3px solid #1e40af;outline-offset:3px}</style></head>
+    <body><main><h1>${title}</h1>${message ? `<p>${message}</p>` : ''}<p>${action}</p></main></body></html>`);
 }
 
 export function createNextPublicProxy(target: URL, origins: string[]): RequestHandler {
@@ -68,9 +87,17 @@ export function createNextPublicProxy(target: URL, origins: string[]): RequestHa
     skip: req => req.path !== '/' && req.path !== '/tu-dien' && !req.path.startsWith('/tu-dien/'),
   });
   let active = 0;
+  let activeStatic = 0;
+  let activeSitemap = 0;
 
   function forward(req: Request, res: Response, nonce: string): void {
-    if (active >= 4) {
+    const isStatic = req.path.startsWith('/_next/static/') || req.path.startsWith('/website-assets/');
+    const isSitemap = req.path === '/sitemap.xml';
+    const isDictionary = /^\/tu-dien(?:\/|$)/.test(req.path);
+    const isDetail = /^\/tu-dien\/[^/]+\/?$/.test(req.path);
+    const isDictionaryDocument = isDictionary && req.get('RSC') !== '1';
+    if ((isStatic && activeStatic >= 32) || (isSitemap && activeSitemap >= 1) ||
+      (!isStatic && !isSitemap && active >= 4)) {
       res.status(503).set('Retry-After', '1').type('text').send('Public website is busy');
       return;
     }
@@ -85,18 +112,23 @@ export function createNextPublicProxy(target: URL, origins: string[]): RequestHa
         'X-Request-ID': req.id,
       },
     });
-    active++;
+    if (isStatic) activeStatic++;
+    else if (isSitemap) activeSitemap++;
+    else active++;
     const unavailable = () => {
       if (res.destroyed) return;
       if (res.headersSent) res.destroy();
+      else if (isDictionaryDocument) dictionaryError(res, 503, isDetail);
       else res.status(503).type('text').send('Public website temporarily unavailable');
     };
     const headerDeadline = setTimeout(() => {
       upstream.destroy();
       unavailable();
-    }, 2000);
+    }, isSitemap ? 6000 : 2000);
     res.once('close', () => {
-      active--;
+      if (isStatic) activeStatic--;
+      else if (isSitemap) activeSitemap--;
+      else active--;
       clearTimeout(headerDeadline);
       if (!res.writableFinished) upstream.destroy();
     });
@@ -107,8 +139,13 @@ export function createNextPublicProxy(target: URL, origins: string[]): RequestHa
         incoming.destroy();
         return;
       }
-      const headers = keepHeaders(incoming.headers, req.path.startsWith('/_next/static/')
-        ? staticResponseHeaders : responseHeaders);
+      // Next can emit an RSC-only error body. Document requests need usable HTML before hydration.
+      if (isDictionaryDocument && (incoming.statusCode === 404 || incoming.statusCode === 500)) {
+        incoming.destroy();
+        dictionaryError(res, incoming.statusCode === 404 ? 404 : 503, isDetail);
+        return;
+      }
+      const headers = keepHeaders(incoming.headers, isStatic ? staticResponseHeaders : responseHeaders);
       const location = headers.location;
       if (location) {
         const redirect = URL.canParse(location, target.href) ? new URL(location, target) : undefined;
@@ -128,7 +165,22 @@ export function createNextPublicProxy(target: URL, origins: string[]): RequestHa
   }
 
   return (req, res, next) => {
-    const path = req.originalUrl.split('?')[0];
+    const [path, ...query] = req.originalUrl.split('?');
+    const legacy = legacyDictionaryPath.exec(path);
+    if (legacy && (req.method === 'GET' || req.method === 'HEAD')) {
+      const entry = legacy[1];
+      res.set('Cache-Control', 'no-store');
+      if (!entry) { res.redirect(302, '/legacy-web#/dictionary'); return; }
+      if (entry !== 'browse') { res.redirect(308, `/tu-dien/${entry.toLowerCase()}`); return; }
+      const params = new URLSearchParams(query.join('?'));
+      const allowed = new URLSearchParams();
+      for (const key of ['search', 'categoryId', 'sort', 'page']) {
+        const value = params.get(key);
+        if (value) allowed.set(key, value.slice(0, 200));
+      }
+      res.redirect(308, allowed.size ? `/tu-dien?${allowed}` : '/tu-dien');
+      return;
+    }
     if (!allowedPath.test(path)) return next();
 
     const started = performance.now();

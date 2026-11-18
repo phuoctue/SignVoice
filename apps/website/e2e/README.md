@@ -1,0 +1,18 @@
+# Public website checks
+
+From the repository root, install the workspace and backend dependencies, build both apps, and run the browser checks.
+
+```sh
+npm ci
+npm --prefix backend ci
+npm run build
+npm --prefix backend run build
+npm run test:e2e --workspace @signvoice/website
+```
+
+- Install Playwright with Chromium in your test environment. If the workspace cannot resolve Playwright, set `W3_PLAYWRIGHT` to its local module path. `W3_CHROME` can point to an installed Chrome binary.
+- Provide MongoDB 7.0.24 for `mongodb-memory-server-core` through its local cache or `MONGOMS_SYSTEM_BINARY`. The test starts a disposable database on loopback.
+- Set `W3_FLUTTER_WEB` to a Flutter release directory, or use the repository's `build/web`. Build it with `--dart-define=API_BASE_URL=http://[::1]:3001/api/v1`. To reuse a build with a different baked API URL, set `W3_FLUTTER_API_ORIGIN` to that full URL including `/api/v1`. The runner rewrites its temporary copy.
+- Free ports `[::1]:3001` for Express and `127.0.0.1:3002` for Next. `W3_OUTPUT_DIR` enables screenshots. `W3_LIGHTHOUSE` may point to the local Lighthouse CLI entry for audits.
+
+The MP4 and JPEG fixtures are solid-color frames generated locally for the managed media and byte-range checks.

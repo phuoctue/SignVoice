@@ -27,7 +27,7 @@ const entry = {
   imageUrls: [managedPoster, "https://private.example/other.jpg", "/user-media/avatars/file.jpg"],
   thumbnailDataUrl: "data:image/jpeg;base64,private",
   createdBy: { displayName: "Private" },
-  notes: "Nguồn: Unreviewed",
+  notes: "Giữ lòng bàn tay hướng ra ngoài.",
   internal: true,
 };
 const publicCategory = { id, name: category.name, slug: category.slug };
@@ -36,6 +36,7 @@ const publicEntry = {
   word: entry.word,
   definition: entry.definition,
   usageExample: entry.usageExample,
+  notes: entry.notes,
   difficulty: "BEGINNER",
   tags: entry.tags,
   category: publicCategory,

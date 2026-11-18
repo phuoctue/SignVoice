@@ -1,0 +1,411 @@
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const { createHash } = require("node:crypto");
+const { once } = require("node:events");
+const { createServer } = require("node:http");
+const fs = require("node:fs");
+const { createRequire } = require("node:module");
+const os = require("node:os");
+const path = require("node:path");
+
+const { chromium } = require(process.env.W3_PLAYWRIGHT || "playwright");
+const root = path.resolve(__dirname, "../../..");
+const site = "http://[::1]:3001";
+const nextOrigin = "http://127.0.0.1:3002";
+const backend = createRequire(path.join(root, "backend/package.json"));
+const chrome = process.env.W3_CHROME;
+const lighthouse = process.env.W3_LIGHTHOUSE;
+const mongoBinary = process.env.MONGOMS_SYSTEM_BINARY;
+const flutter = path.resolve(process.env.W3_FLUTTER_WEB || path.join(root, "build/web"));
+const flutterApiOrigin = process.env.W3_FLUTTER_API_ORIGIN;
+const output = process.env.W3_OUTPUT_DIR && path.resolve(process.env.W3_OUTPUT_DIR);
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "signvoice-w3-e2e-"));
+const videoFixture = path.join(__dirname, "fixtures/sign.mp4");
+const hash = createHash("sha256").update(fs.readFileSync(videoFixture)).digest("hex");
+const mediaPath = "/sign-media/" + hash + ".mp4";
+const mediaRoot = path.join(root, ".runtime/sign-library-media");
+const mediaFile = path.join(mediaRoot, hash + ".mp4");
+const poster = hash + "-2.jpg";
+const copied = [];
+const greeting = "0123456789abcdef01234567";
+const mediaSign = "0123456789abcdef01234568";
+const hiddenSign = "0123456789abcdef01234569";
+const missingSign = "0123456789abcdef01234560";
+const hiddenCategorySign = "0123456789abcdef0123456a";
+const communication = "1123456789abcdef01234567";
+const school = "1123456789abcdef01234568";
+const hiddenCategory = "1123456789abcdef01234569";
+const detail = "/tu-dien/" + greeting;
+const browserAssets = {};
+
+async function waitFor(url) {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    try { if ((await fetch(url)).ok) return; } catch { /* listener is starting */ }
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  throw new Error("Listener did not become ready: " + url);
+}
+
+async function visit(page, route, status = 200) {
+  const response = await page.goto(site + route);
+  assert.equal(response.status(), status, route);
+  return response;
+}
+
+async function checkSite(browser) {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 960 } });
+  const page = await context.newPage();
+  assert.equal((await visit(page, "/")).headers()["permissions-policy"], "camera=(), microphone=()");
+  assert.equal(await page.locator("h1").innerText(), "Bắt đầu từ một ký hiệu.");
+  assert.equal(await page.getByRole("link", { name: "Dùng thử SignVoice" }).count(), 2);
+  for (const link of await page.getByRole("link", { name: "Dùng thử SignVoice" }).all()) {
+    assert.equal(await link.getAttribute("href"), "/legacy-web#/home");
+  }
+  for (const link of await page.getByRole("link", { name: "Tra từ điển", exact: true }).all()) {
+    assert.equal(await link.getAttribute("href"), "/tu-dien");
+  }
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator(":focus").innerText(), "Đến nội dung chính");
+  assert.equal(await page.locator(":focus").evaluate(node => getComputedStyle(node).outlineWidth), "3px");
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator(":focus").getAttribute("id"), "noi-dung");
+  const faq = page.getByText("Tra từ điển có cần đăng nhập không?", { exact: true });
+  await faq.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator("details[open]").count(), 1);
+
+  await page.getByRole("link", { name: "Tra từ điển", exact: true }).first().click();
+  assert.equal(new URL(page.url()).pathname, "/tu-dien");
+  await page.getByLabel("Từ cần tra").fill("  xin chào ");
+  await page.locator(".filters summary").click();
+  await page.getByLabel("Chủ đề").selectOption(communication);
+  await page.getByLabel("Sắp xếp").selectOption("word_desc");
+  await page.getByRole("button", { name: "Tìm kiếm" }).click();
+  const query = new URL(page.url()).searchParams;
+  assert.equal(query.get("search"), "xin chào");
+  assert.equal(query.get("categoryId"), communication);
+  assert.equal(query.get("sort"), "word_desc");
+  assert.equal(await page.locator(".entry").count(), 2);
+  assert.equal(await page.locator("meta[name=robots]").getAttribute("content"), "noindex, follow");
+  assert.equal(await page.locator("link[rel=canonical]").count(), 0);
+  await page.getByRole("link", { name: "Xin chào", exact: true }).click();
+  assert.equal(new URL(page.url()).pathname, detail);
+  assert.equal(await page.locator("h1").innerText(), "Xin chào");
+  assert.equal(await page.locator("link[rel=canonical]").getAttribute("href"), site + detail);
+  assert.equal(await page.getByRole("heading", { name: "Hướng dẫn" }).count(), 1);
+  assert.equal(await page.getByRole("heading", { name: "Ký hiệu cùng chủ đề" }).count(), 1);
+  assert.equal(await page.getByText("Mục từ này chưa có video").count(), 1);
+  await page.goBack();
+  assert.equal(new URL(page.url()).searchParams.get("search"), "xin chào");
+
+  await visit(page, "/tu-dien?categoryId=" + school + "&sort=word_asc");
+  assert.equal(await page.locator(".entry").count(), 20);
+  assert.match(await page.locator(".entry h3").first().innerText(), /^Bài học 01/);
+  await page.getByRole("link", { name: "Trang sau" }).click();
+  assert.equal(new URL(page.url()).searchParams.get("categoryId"), school);
+  assert.equal(new URL(page.url()).searchParams.get("page"), "2");
+  assert.equal(await page.locator(".entry").count(), 3);
+  assert.match(await page.locator(".entry h3").first().innerText(), /^Bài học 21/);
+  await visit(page, "/tu-dien?categoryId=" + school + "&page=99");
+  await page.getByRole("link", { name: "Về trang 1" }).click();
+  assert.equal(new URL(page.url()).searchParams.get("categoryId"), school);
+  await visit(page, "/tu-dien?search=abcdefxyz");
+  assert.equal(await page.getByRole("link", { name: "Xóa bộ lọc" }).count(), 1);
+  await visit(page, "/tu-dien?search=&categoryId=&sort=&page=1");
+  assert.equal(page.url(), site + "/tu-dien");
+
+  for (const id of [hiddenSign, missingSign, hiddenCategorySign, "bad-id"]) {
+    const response = await visit(page, "/tu-dien/" + id, 404);
+    assert.equal(response.headers()["cache-control"], "no-store");
+    assert.equal(await page.locator("h1").innerText(), "Không tìm thấy ký hiệu");
+  }
+  await visit(page, "/tu-dien/unknown/path", 404);
+  assert.equal(await page.locator("h1").innerText(), "Không tìm thấy trang");
+
+  await visit(page, "/tu-dien/" + mediaSign);
+  assert.equal(await page.locator("video").getAttribute("src"), mediaPath);
+  assert.equal(await page.locator("video").getAttribute("preload"), "none");
+  await context.close();
+  console.log("PASS SSR without JavaScript, CTA routes, keyboard, filters and paging, details and 404/SEO");
+}
+
+async function checkHandDemo(page) {
+  const mediaRequests = [];
+  const onRequest = request => {
+    if (new URL(request.url()).pathname.startsWith("/sign-media/")) mediaRequests.push(request.url());
+  };
+  page.on("request", onRequest);
+  const response = await visit(page, "/");
+  assert.match(response.headers()["content-security-policy"], /script-src 'self' 'nonce-/);
+  assert.doesNotMatch(await response.text(), /\/sign-media\//);
+  assert.equal(await page.locator(".hero video, .sample-band img").count(), 0);
+  assert.equal(await page.getByRole("link", { name: "Xem ký hiệu “Xin chào”" }).getAttribute("href"), detail);
+  const hand = page.locator(".hand-landmarks");
+  const play = page.getByRole("button", { name: "Phát minh họa" });
+  assert.equal(await hand.evaluate(element => getComputedStyle(element).animationPlayState), "paused");
+  await play.focus();
+  const before = await hand.evaluate(element => getComputedStyle(element).transform);
+  await page.keyboard.press("Enter");
+  const pause = page.getByRole("button", { name: "Tạm dừng minh họa" });
+  await pause.waitFor();
+  await page.waitForFunction(initial =>
+    getComputedStyle(document.querySelector(".hand-landmarks")).transform !== initial, before);
+  await page.keyboard.press("Space");
+  await play.waitFor();
+  assert.equal(await hand.evaluate(element => getComputedStyle(element).animationPlayState), "paused");
+  assert.deepEqual(mediaRequests, []);
+  page.off("request", onRequest);
+}
+
+async function checkIngress(browser) {
+  const checks = [
+    ["/dictionary/browse?search=xin", 308, "/tu-dien?search=xin"],
+    ["/dictionary/" + greeting.toUpperCase(), 308, detail],
+    ["/dictionary", 302, "/legacy-web#/dictionary"],
+  ];
+  for (const [route, status, location] of checks) {
+    const response = await fetch(site + route, { redirect: "manual" });
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get("location"), location);
+  }
+  const range = await fetch(site + mediaPath, { headers: { Range: "bytes=0-15" } });
+  assert.equal(range.status, 206);
+  assert.match(range.headers.get("content-range"), /^bytes 0-15\//);
+  assert.equal((await range.arrayBuffer()).byteLength, 16);
+  assert.equal((await fetch(site + "/api/v1")).status, 404);
+  const api = await fetch(site + "/api/v1/dictionary?limit=1");
+  assert.equal(api.status, 200);
+  assert.equal((await api.json()).pagination.total, 26);
+  assert.equal((await fetch(site + "/.well-known/assetlinks.json")).status, 200);
+  const robots = await (await fetch(site + "/robots.txt")).text();
+  assert.ok(robots.includes(site + "/sitemap.xml"));
+  assert.equal((await fetch(site + "/website-assets/share.png")).status, 200);
+  const nextChunks = await Promise.all(Array.from({ length: 3 }, () => fetch(site + "/").then(r => r.text())));
+  const assetUrls = [...new Set(nextChunks.flatMap(html => [...html.matchAll(/"(\/_next\/static\/[^"]+\.js)"/g)].map(m => m[1])))];
+  assert.ok(assetUrls.length >= 1);
+  const staticBatch = await Promise.all(Array.from({ length: 12 }, (_, i) => fetch(site + assetUrls[i % assetUrls.length])));
+  assert.ok(staticBatch.every(response => response.ok));
+  await Promise.all(staticBatch.map(response => response.arrayBuffer()));
+
+  const context = await browser.newContext();
+  await context.route("**/*", route => {
+    const request = route.request();
+    if (request.url().startsWith(site + "/") && ["GET", "HEAD"].includes(request.method())) return route.continue();
+    return route.abort();
+  });
+  const page = await context.newPage();
+  await checkHandDemo(page);
+  const widget = page.getByRole("link", { name: "Dùng thử SignVoice" }).first();
+  await widget.click();
+  await page.waitForURL("**/legacy-web#/home");
+  await page.locator("flt-semantics-placeholder").first().evaluate(element => element.click(), { timeout: 30000 });
+  const trial = page.getByText("Dùng thử 10 phút", { exact: true }).first();
+  await trial.waitFor({ timeout: 30000 });
+  await trial.click();
+  await page.getByText("Vào dùng thử", { exact: true }).first().waitFor();
+  await page.getByText("Để sau", { exact: true }).first().click();
+
+  for (const fragment of ["#S05", "#/oauth-complete?error=fixture", "#/reset-password?token=" + "a".repeat(64)]) {
+    await page.goto(site + "/" + fragment);
+    await page.waitForURL(url => url.pathname === "/legacy-web");
+    assert.equal(new URL(page.url()).hash, fragment);
+    assert.equal(await page.locator('script[src="flutter_bootstrap.js"]').count(), 1);
+  }
+  await page.goto(site + "/auth/reset-password#token=" + "b".repeat(64));
+  await page.waitForURL(url => url.pathname === "/legacy-web" && url.hash === "#/reset-password?token=" + "b".repeat(64));
+  await context.close();
+  const reduced = await browser.newContext({ reducedMotion: "reduce" });
+  await checkHandDemo(await reduced.newPage());
+  await reduced.close();
+  console.log("PASS keyboard hand playback in both motion modes, zero landing media requests, Express redirects, Range 206, 12 concurrent assets and Flutter bridge");
+}
+
+async function screenshots(browser) {
+  for (const [width, height] of [[1440, 960], [390, 844]]) {
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: width === 390 ? "reduce" : "no-preference" });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", err => pageErrors.push(err.message));
+    page.on("response", res => {
+      if (res.url().startsWith(site) && res.status() >= 400) pageErrors.push(res.status() + " " + new URL(res.url()).pathname);
+    });
+    for (const [name, route] of [["landing", "/"], ["dictionary", "/tu-dien"], ["dictionary-filters", "/tu-dien?sort=word_asc"], ["detail", detail], ["detail-video", "/tu-dien/" + mediaSign]]) {
+      await visit(page, route);
+      if (name === "landing") await page.getByRole("button", { name: "Phát minh họa" }).waitFor();
+      if (name === "dictionary-filters") {
+        const filters = page.locator(".filters summary");
+        await filters.click();
+        assert.equal(await page.locator("details.filters").getAttribute("open"), "");
+        assert.equal(await page.getByLabel("Chủ đề").isVisible(), true);
+        assert.match(await page.locator(".filter-count").innerText(), /1 đang dùng/);
+      }
+      if (name === "dictionary" && width === 390) {
+        assert.equal(await page.getByLabel("Chủ đề").isVisible(), false);
+        const firstCard = await page.locator(".entry").first().boundingBox();
+        assert.ok(firstCard.y < 450, "first result starts below mobile fold: " + firstCard.y);
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      assert.deepEqual(pageErrors, []);
+      if (name === "landing") {
+        const transition = await page.locator(".hero .button").first().evaluate(e => getComputedStyle(e).transitionDuration);
+        assert.ok(width === 390 ? transition === "0s" : transition.includes("0.16s"), transition);
+      }
+      const resources = await page.evaluate(() => performance.getEntriesByType("resource")
+        .filter(r => r.name.includes("/_next/static/") && r.name.endsWith(".js"))
+        .map(r => [new URL(r.name).pathname, r.encodedBodySize, r.transferSize]));
+      if (width === 1440 && ["landing", "dictionary", "detail", "detail-video"].includes(name)) browserAssets[name] = resources;
+      if (output) {
+        const file = `w3-${name}-${width}.png`;
+        await page.screenshot({ path: path.join(output, "screenshots", file), fullPage: !name.startsWith("dictionary") });
+      }
+    }
+    await context.close();
+  }
+  console.log("First load browser JS " + JSON.stringify(browserAssets));
+}
+
+async function run() {
+  const allow = /^(SYSTEMROOT|WINDIR|COMSPEC|PATH|PATHEXT|TEMP|TMP|USERPROFILE|HOME|LOCALAPPDATA|APPDATA|NUMBER_OF_PROCESSORS|PROCESSOR_ARCHITECTURE)$/i;
+  const safeEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => allow.test(key)));
+  process.env = { ...safeEnv, NODE_ENV: "test", ...(mongoBinary && { MONGOMS_SYSTEM_BINARY: mongoBinary }),
+    MONGOMS_RUNTIME_DOWNLOAD: "false", PORT: "3001", SERVE_WEB: "true", WEB_BUILD_DIR: path.join(scratch, "flutter-web"),
+    SIGNVOICE_ENV_FILE: path.join(scratch, "empty.env"), NEXT_PROXY_ENABLED: "true", NEXT_PROXY_ORIGIN: nextOrigin,
+    PUBLIC_ORIGIN: site, PASSWORD_RESET_ORIGIN: site, AI_PUBLIC_PROXY: "false",
+    ANDROID_APP_LINK_SHA256: Array(32).fill("AA").join(":"), SWAGGER_ENABLED: "false",
+    JWT_ACCESS_SECRET: "w3-fixture-access-secret-32-characters", JWT_REFRESH_SECRET: "w3-fixture-refresh-secret-32-characters",
+  };
+  const { MongoMemoryServer } = backend("mongodb-memory-server-core");
+  const mongoose = backend("mongoose");
+  const mongo = new MongoMemoryServer({ instance: { ip: "127.0.0.1", dbPath: scratch },
+    binary: { version: "7.0.24", systemBinary: mongoBinary } });
+  let ingress, next, browser;
+  let simulateOutage = false;
+  let apiReads = 0;
+  try {
+    fs.writeFileSync(process.env.SIGNVOICE_ENV_FILE, "");
+    assert.ok(fs.existsSync(path.join(flutter, "main.dart.js")), `Flutter web build missing at ${flutter}`);
+    fs.cpSync(flutter, process.env.WEB_BUILD_DIR, { recursive: true });
+    if (flutterApiOrigin) {
+      const flutterJs = path.join(process.env.WEB_BUILD_DIR, "main.dart.js");
+      const compiledFlutter = fs.readFileSync(flutterJs, "utf8");
+      assert.ok(compiledFlutter.includes(flutterApiOrigin));
+      fs.writeFileSync(flutterJs, compiledFlutter.replaceAll(flutterApiOrigin, site + "/api/v1"));
+    }
+    await mongo.start();
+    console.log("Disposable Mongo:", mongo.instanceInfo.instance.mongodProcess.pid, scratch, mediaFile);
+    await mongoose.connect(mongo.getUri("signvoice_w3_synthetic"));
+    const { DictionaryEntry } = backend("./dist/models/DictionaryEntry.model.js");
+    const { Category } = backend("./dist/models/Category.model.js");
+    await Category.insertMany([
+      { _id: communication, name: "Giao tiếp", slug: "giao-tiep" },
+      { _id: school, name: "Trường học", slug: "truong-hoc" },
+      { _id: hiddenCategory, name: "Chưa công khai", slug: "chua-cong-khai", status: "ARCHIVED" },
+    ]);
+    const defaults = { createdBy: "2123456789abcdef01234567", difficulty: "BEGINNER",
+      categoryId: communication, videoUrl: "https://fixture.invalid/no-video.mp4", status: "PUBLISHED", publishedAt: new Date(), viewCount: 0 };
+    await DictionaryEntry.insertMany([
+      { ...defaults, _id: greeting, word: "Xin chào", definition: "Lời chào khi gặp một người hoặc bắt đầu cuộc trò chuyện.",
+        usageExample: "Xin chào, rất vui được gặp bạn!", notes: "Giữ lòng bàn tay hướng ra ngoài.", rejectionReason: "W3_PRIVATE_REJECTION", viewCount: 100 },
+      { ...defaults, _id: mediaSign, word: "Cảm ơn", definition: "Lời bày tỏ sự biết ơn khi nhận được sự giúp đỡ.", videoUrl: site + mediaPath, thumbnailUrl: site + "/sign-media/" + poster, viewCount: 50 },
+      { ...defaults, word: "Tạm biệt", definition: "Lời chào khi kết thúc cuộc trò chuyện.", viewCount: 20 },
+      { ...defaults, _id: hiddenSign, word: "Bản nháp ẩn", definition: "Dữ liệu kiểm thử riêng.", status: "DRAFT" },
+      { ...defaults, _id: hiddenCategorySign, categoryId: hiddenCategory, word: "Mục từ ẩn", definition: "Dữ liệu kiểm thử riêng." },
+      ...Array.from({ length: 23 }, (_, index) => ({ ...defaults, categoryId: school,
+        word: "Bài học " + String(index + 1).padStart(2, "0"), definition: "Nội dung và ví dụ minh họa dùng trong một bài học.",
+        publishedAt: new Date(2020, 0, 25 - index) })),
+    ]);
+    await DictionaryEntry.init();
+    fs.mkdirSync(mediaRoot, { recursive: true });
+    for (const [name, source] of [[hash + ".mp4", videoFixture], [poster, path.join(__dirname, "fixtures/sign.jpg")]]) {
+      const file = path.join(mediaRoot, name);
+      fs.copyFileSync(source, file, fs.constants.COPYFILE_EXCL);
+      copied.push(file);
+    }
+
+    const { createApp } = backend("./dist/app.js");
+    const app = await createApp();
+    ingress = createServer((request, response) => {
+      if (request.url.startsWith("/api/v1/dictionary")) {
+        apiReads++;
+        if (simulateOutage) { response.writeHead(503).end(); return; }
+      }
+      app(request, response);
+    }).listen(3001, "::1");
+    await once(ingress, "listening");
+    next = spawn(process.execPath, [require.resolve(path.join(root, "node_modules/next/dist/bin/next")), "start", "--hostname", "127.0.0.1", "--port", "3002"], {
+      cwd: path.join(root, "apps/website"), stdio: "inherit", windowsHide: true,
+      env: { ...safeEnv, NODE_ENV: "production", API_INTERNAL_ORIGIN: site, WEBSITE_CANONICAL_ORIGIN: site, WEBSITE_INDEXABLE: "true" },
+    });
+    await waitFor(nextOrigin + "/health");
+    browser = await chromium.launch({ executablePath: chrome, headless: true });
+    await checkSite(browser);
+    assert.equal((await DictionaryEntry.findById(greeting).lean()).viewCount, 100);
+    await checkIngress(browser);
+    await screenshots(browser);
+    if (lighthouse) {
+      for (const [label, route] of [["landing", "/"], ["dictionary", "/tu-dien"]]) {
+        try {
+          const outfile = path.join(output || scratch, "lighthouse-" + label + ".json");
+          const audit = spawn(process.execPath, [lighthouse, site + route, "--quiet", "--chrome-path=" + chrome,
+            "--chrome-flags=--headless", "--only-categories=performance,accessibility,seo", "--output=json", "--output-path=" + outfile],
+          { env: { ...safeEnv, CHROME_PATH: chrome }, stdio: "inherit", windowsHide: true });
+          const deadline = setTimeout(() => audit.kill(), 90000);
+          try { assert.equal((await once(audit, "exit"))[0], 0, "Lighthouse exit code"); }
+          finally { clearTimeout(deadline); }
+          const { categories } = JSON.parse(fs.readFileSync(outfile, "utf8"));
+          console.log("Lighthouse", label, Object.fromEntries(Object.entries(categories).map(([name, value]) => [name, value.score])));
+        } catch (err) { console.error("Lighthouse unavailable:", err.message); }
+      }
+    }
+    const anonymousDetail = await fetch(site + detail, { headers: { Cookie: "refreshToken=w3-fixture", Authorization: "Bearer fixture" } });
+    const detailRsc = await fetch(site + detail + "?_rsc=fixture", { headers: { RSC: "1", Cookie: "refreshToken=w3-fixture", Authorization: "Bearer fixture" } });
+    assert.equal(anonymousDetail.status, 200);
+    assert.equal(detailRsc.status, 200);
+    assert.match(detailRsc.headers.get("content-type"), /text\/x-component/);
+    for (const response of [anonymousDetail, detailRsc]) {
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.doesNotMatch(await response.text(), /2123456789abcdef01234567|W3_PRIVATE_REJECTION|thumbnailDataUrl/);
+    }
+    const count = 3425;
+    await DictionaryEntry.insertMany(Array.from({ length: count - 26 }, (_, index) => ({
+      ...defaults, word: "Khảo sát sitemap " + index, definition: "Đây là dữ liệu giả để kiểm tra sitemap.",
+      thumbnailUrl: site + "/sign-media/" + poster,
+    })));
+    const start = performance.now();
+    const fullSitemap = await fetch(site + "/sitemap.xml");
+    assert.equal(fullSitemap.status, 200);
+    const xml = await fullSitemap.text();
+    assert.equal(xml.match(/<loc>/g).length, count + 2);
+    for (const route of ["/", "/tu-dien", detail, "/tu-dien/" + mediaSign]) assert.ok(xml.includes("<loc>" + site + route + "</loc>"));
+    for (const id of [hiddenSign, hiddenCategorySign, missingSign]) assert.ok(!xml.includes(id));
+    console.log("PASS public sitemap for " + count + " entries in " + Math.round(performance.now() - start) + " ms");
+    simulateOutage = true;
+    const beforeWarm = apiReads;
+    const warm = await fetch(site + "/sitemap.xml");
+    assert.equal(warm.status, 200);
+    assert.equal(await warm.text(), xml);
+    assert.equal(apiReads, beforeWarm);
+    console.log("PASS cached sitemap serves identical XML without backend reads");
+    const fallback = await fetch(site + "/");
+    assert.equal(fallback.status, 200);
+    assert.match(await fallback.text(), /Chưa tải được mục từ mẫu/);
+    for (const [route, message] of [["/tu-dien?search=xin", "Không tải được kết quả"], [detail, "Không tải được ký hiệu"]]) {
+      const response = await fetch(site + route);
+      assert.equal(response.status, 503);
+      assert.ok((await response.text()).includes(message));
+    }
+    assert.equal((await fetch(site + "/health/live")).status, 200);
+    console.log("PASS credentials stripped for HTML/RSC, SSR leaves viewCount unchanged, localized 503 and landing fallback");
+  } finally {
+    if (browser) await browser.close();
+    if (next && next.exitCode === null) { const closed = once(next, "exit"); next.kill(); await closed; }
+    if (ingress) { ingress.closeAllConnections(); await new Promise(resolve => ingress.close(resolve)); }
+    await mongoose.disconnect();
+    await mongo.stop();
+    for (const file of copied) fs.rmSync(file, { force: true });
+    fs.rmSync(scratch, { recursive: true, force: true });
+    console.log("Cleaned", scratch, mediaFile);
+  }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });

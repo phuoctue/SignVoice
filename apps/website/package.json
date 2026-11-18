@@ -7,8 +7,10 @@
     "dev": "node scripts/serve.mjs dev",
     "start": "node scripts/serve.mjs start",
     "typecheck": "tsc --noEmit",
-    "lint": "biome lint app lib scripts next.config.mjs",
-    "test": "node --test app/*.test.ts scripts/*.test.mjs",
+    "lint": "biome lint app components lib scripts next.config.mjs",
+    "pretest": "npm run build --workspace @signvoice/api-client",
+    "test": "node --conditions=react-server --test app/*.test.ts scripts/*.test.mjs",
+    "test:e2e": "node e2e/e2e.cjs",
     "build": "next build"
   },
   "dependencies": {

@@ -23,6 +23,7 @@ const previous = {
 const previewOrigin = 'http://127.0.0.1:43210';
 const hits: { url?: string; method?: string; headers: IncomingHttpHeaders }[] = [];
 const held: ServerResponse[] = [];
+let heldSitemap: ServerResponse | undefined;
 let upstream: Server;
 let stalled: Server;
 let ai: Server;
@@ -84,6 +85,11 @@ beforeAll(async () => {
       res.once('close', () => clearInterval(interval));
       return;
     }
+    if (req.url === '/sitemap.xml?hold') {
+      heldSitemap = res;
+      res.flushHeaders();
+      return;
+    }
     if (req.url === '/tu-dien/hold') {
       held.push(res);
       res.flushHeaders();
@@ -129,7 +135,8 @@ describe('opt-in Next public routing', () => {
       await request(enabled).get(url).expect(200, /Next shell/);
       expect(hits.at(-1)?.url).toBe(url);
     }
-    await request(enabled).get('/tu-dien/missing').expect(404, /Next shell/);
+    await request(enabled).get('/tu-dien/missing').expect(404, /Không tìm thấy ký hiệu/);
+    await request(enabled).get('/tu-dien/missing').set('RSC', '1').expect(404, /Next shell/);
     await request(enabled).head('/tu-dien').expect(200);
     expect(hits.at(-1)?.method).toBe('HEAD');
     const count = hits.length;
@@ -211,6 +218,10 @@ describe('opt-in Next public routing', () => {
       await readBody(saturated);
       expect(saturated.statusCode).toBe(503);
       expect(held).toHaveLength(4);
+      const assets = await Promise.all(Array.from({ length: 10 }, (_, index) =>
+        rawGet(origin, `/_next/static/chunk-${index}.js`)));
+      expect(assets.map(response => response.statusCode)).toEqual(Array<number>(10).fill(200));
+      await Promise.all(assets.map(readBody));
       await request(enabled).get('/health/live').expect(200);
       held.forEach(response => response.end('released'));
       expect(await Promise.all(active.map(readBody))).toEqual(Array<string>(4).fill('released'));
@@ -219,6 +230,38 @@ describe('opt-in Next public routing', () => {
       held.splice(0).forEach(response => response.end());
       await close(server);
     }
+  });
+
+  it('gives sitemap requests one slot independent of the four document slots', async () => {
+    const server = createServer(enabled);
+    const origin = await listen(server);
+    try {
+      const sitemap = await rawGet(origin, '/sitemap.xml?hold');
+      expect(sitemap.statusCode).toBe(200);
+      await request(enabled).get('/sitemap.xml').expect(503);
+      const docs = await Promise.all(Array.from({ length: 4 }, () => rawGet(origin, '/tu-dien/hold')));
+      expect(docs.map(response => response.statusCode)).toEqual([200, 200, 200, 200]);
+      heldSitemap?.end('sitemap');
+      expect(await readBody(sitemap)).toBe('sitemap');
+      await request(enabled).get('/sitemap.xml').expect(200);
+      held.forEach(response => response.end('released'));
+      await Promise.all(docs.map(readBody));
+    } finally {
+      heldSitemap?.end();
+      heldSitemap = undefined;
+      held.splice(0).forEach(response => response.end());
+      await close(server);
+    }
+  });
+
+  it('redirects only recognized legacy dictionary URLs when Next is enabled', async () => {
+    await request(enabled).get('/dictionary').expect(302).expect('Location', '/legacy-web#/dictionary');
+    await request(enabled).get('/dictionary/browse?search=xin+chao&next=https://elsewhere.test')
+      .expect(308).expect('Location', '/tu-dien?search=xin+chao');
+    await request(enabled).get('/dictionary/0123456789ABCDEF01234567')
+      .expect(308).expect('Location', '/tu-dien/0123456789abcdef01234567');
+    await request(enabled).get('/dictionary/elsewhere').expect(200, /Flutter shell/);
+    await request(disabled).get('/dictionary/browse').expect(200, /Flutter shell/);
   });
 
   it('refuses to enable the proxy without the Flutter bridge', async () => {

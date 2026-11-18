@@ -1,0 +1,86 @@
+import { DictionaryApiError } from "@signvoice/api-client";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import { ActionLink } from "../../../components/ui/action-link";
+import { EntryCards } from "../../../components/ui/entry-cards";
+import { MediaCredit } from "../../../components/ui/media-credit";
+import { SignVideo } from "../../../components/ui/sign-video";
+import { SiteFrame } from "../../../components/ui/site-frame";
+import { dictionaryId } from "../../../lib/dictionary-query";
+import { publicDictionary } from "../../../lib/public-dictionary";
+import { pageMetadata } from "../../../lib/site-metadata";
+
+export const dynamic = "force-dynamic";
+type DetailProps = { params: Promise<{ id: string }> };
+const difficulties = { BEGINNER: "Cơ bản", INTERMEDIATE: "Trung cấp", ADVANCED: "Nâng cao" };
+
+const readEntry = cache(async (rawId: string) => {
+  const id = dictionaryId(rawId);
+  if (!id) return null;
+  try {
+    return await publicDictionary().detail(id);
+  } catch (error) {
+    if (error instanceof DictionaryApiError && error.status === 404) return null;
+    throw error;
+  }
+});
+
+export async function generateMetadata({ params }: DetailProps) {
+  const entry = await readEntry((await params).id);
+  if (!entry) return { title: "Không tìm thấy ký hiệu | SignVoice", robots: { index: false } };
+  const definition = entry.definition.trim().replace(/\s+/g, " ");
+  const description = definition.length > 155 ? `${definition.slice(0, 154).replace(/\s+\S*$/, "").toWellFormed()}…`
+    : definition || `Tra cứu ký hiệu ${entry.word} trong từ điển SignVoice.`;
+  return pageMetadata(`/tu-dien/${entry.id}`, `${entry.word} – Ký hiệu | SignVoice`, description);
+}
+
+export default async function Detail({ params }: DetailProps) {
+  const entry = await readEntry((await params).id);
+  if (!entry) notFound();
+  const related = await publicDictionary().list({ categoryId: entry.category.id, limit: 4 })
+    .then(({ entries }) => entries.filter(({ id }) => id !== entry.id).slice(0, 3))
+    .catch(() => []);
+  const gallery = entry.imagePaths.length > 0 && <div className="sign-gallery">
+    {[...new Set(entry.imagePaths)].map((src, index) =>
+      // biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
+      <img src={src} alt={`Ảnh minh họa ${index + 1} cho ký hiệu ${entry.word}`} loading="lazy" key={src} />)}
+  </div>;
+
+  return <SiteFrame current="detail">
+    <div className="wrap detail">
+      <nav className="crumb" aria-label="Đường dẫn trang">
+        <a href="/tu-dien"><span aria-hidden="true">←</span> Từ điển ký hiệu</a>
+        <span aria-hidden="true">/</span><span aria-current="page">{entry.word}</span>
+      </nav>
+      <div className="detail-title">
+        <h1>{entry.word}</h1>
+        <div className="tags">
+          <span className="tag blue">{entry.category.name}</span>
+          {entry.difficulty && <span className="tag teal">{difficulties[entry.difficulty]}</span>}
+        </div>
+      </div>
+      <div className={entry.videoPath ? "detail-grid" : "detail-text"}>
+        {entry.videoPath && <section className="media-panel" aria-labelledby="video-title">
+          <h2 id="video-title">Video ký hiệu</h2>
+          <SignVideo src={entry.videoPath} poster={entry.posterPath} label={`Video ký hiệu ${entry.word}`} />
+          <MediaCredit notes={entry.notes} />
+          {gallery}
+        </section>}
+        <div className="definition">
+          <section><h2>Nghĩa</h2><p>{entry.definition}</p></section>
+          {entry.usageExample?.trim() && <section><h2>Ví dụ sử dụng</h2><blockquote>{entry.usageExample}</blockquote></section>}
+          {entry.notes?.trim() && <section><h2>Hướng dẫn</h2><p className="entry-notes">{entry.notes}</p></section>}
+          {!entry.videoPath && <p className="video-missing">Mục từ này chưa có video</p>}
+          {!entry.videoPath && gallery}
+        </div>
+      </div>
+      {related.length > 0 && <section className="related" aria-labelledby="related-title">
+        <h2 id="related-title">Ký hiệu cùng chủ đề</h2><EntryCards entries={related} />
+      </section>}
+      <aside className="more" aria-labelledby="more-title">
+        <div><h2 id="more-title">Tra thêm ký hiệu</h2><p>Tìm từ khác hoặc duyệt theo chủ đề.</p></div>
+        <ActionLink href="/tu-dien">Quay lại từ điển</ActionLink>
+      </aside>
+    </div>
+  </SiteFrame>;
+}

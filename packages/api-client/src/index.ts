@@ -23,6 +23,7 @@ export type PublicDictionaryEntry = {
   word: string;
   definition: string;
   usageExample?: string;
+  notes?: string;
   tags: string[];
   difficulty?: DictionaryDifficulty;
   category: PublicCategory;
@@ -99,20 +100,22 @@ function projectCategory(value: unknown): PublicCategory {
   return { id: publicId(category._id), name: text(category.name), slug: text(category.slug) };
 }
 
-function managedMedia(value: unknown, origin: string, pattern: RegExp): string | undefined {
+function managedMedia(value: unknown, origins: string[], pattern: RegExp): string | undefined {
   if (typeof value !== "string") return;
-  const path = value.startsWith(`${origin}/`) ? value.slice(origin.length) : value;
+  const origin = origins.find((candidate) => value.startsWith(`${candidate}/`));
+  const path = origin ? value.slice(origin.length) : value;
   if (pattern.test(path)) return path;
 }
 
-function projectEntry(value: unknown, origin: string): PublicDictionaryEntry {
+function projectEntry(value: unknown, origins: string[]): PublicDictionaryEntry {
   const entry = record(value);
   const usageExample = typeof entry.usageExample === "string" ? entry.usageExample : undefined;
+  const notes = typeof entry.notes === "string" ? entry.notes : undefined;
   const difficulty = oneOf(entry.difficulty, difficulties);
-  const videoPath = managedMedia(entry.videoUrl, origin, video);
-  const posterPath = managedMedia(entry.thumbnailUrl, origin, picture);
+  const videoPath = managedMedia(entry.videoUrl, origins, video);
+  const posterPath = managedMedia(entry.thumbnailUrl, origins, picture);
   const imagePaths = Array.isArray(entry.imageUrls)
-    ? entry.imageUrls.flatMap((image: unknown) => managedMedia(image, origin, picture) ?? [])
+    ? entry.imageUrls.flatMap((image: unknown) => managedMedia(image, origins, picture) ?? [])
     : [];
   return {
     id: publicId(entry._id),
@@ -122,6 +125,7 @@ function projectEntry(value: unknown, origin: string): PublicDictionaryEntry {
     tags: Array.isArray(entry.tags) ? entry.tags.filter((tag): tag is string => typeof tag === "string") : [],
     imagePaths,
     ...(usageExample === undefined ? {} : { usageExample }),
+    ...(notes === undefined ? {} : { notes }),
     ...(difficulty === undefined ? {} : { difficulty }),
     ...(videoPath === undefined ? {} : { videoPath }),
     ...(posterPath === undefined ? {} : { posterPath }),
@@ -146,9 +150,10 @@ function makeQuery({ categoryId, search, difficulty, sort, limit, skip }: Dictio
   return params;
 }
 
-export function createPublicDictionaryClient(rawOrigin: string, request: typeof fetch = fetch) {
+export function createPublicDictionaryClient(rawOrigin: string, request: typeof fetch = fetch, publicMediaOrigin?: string) {
   const origin = readOrigin(rawOrigin);
-  const entry = (value: unknown) => projectEntry(value, origin);
+  const mediaOrigins = publicMediaOrigin ? [origin, readOrigin(publicMediaOrigin)] : [origin];
+  const entry = (value: unknown) => projectEntry(value, mediaOrigins);
 
   async function get(path: string, params?: URLSearchParams): Promise<Record<string, unknown>> {
     const url = new URL(`/api/v1${path}`, origin);
