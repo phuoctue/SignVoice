@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { ActionLink } from "../../../components/ui/action-link";
 import { DictionaryPending, DictionaryRetry } from "../../../components/ui/dictionary-state";
-import { EntryCards } from "../../../components/ui/entry-cards";
+import { EntryArtwork, EntryCards, subjectTheme } from "../../../components/ui/entry-cards";
 import { MediaCredit } from "../../../components/ui/media-credit";
 import { SignVideo } from "../../../components/ui/sign-video";
 import { SiteFrame } from "../../../components/ui/site-frame";
@@ -59,8 +59,11 @@ async function DetailContent({ id }: { id: string }) {
     .list({ categoryId: entry.category.id, limit: 4 })
     .then(({ entries }) => entries.filter(({ id }) => id !== entry.id).slice(0, 3))
     .catch(() => []);
-  const gallery = entry.imagePaths.length > 0 && <div className="sign-gallery">
-    {[...new Set(entry.imagePaths)].map((src, index) =>
+  const subjectHref = `/tu-dien?categoryId=${entry.category.id}`;
+  const leadImage = entry.videoPath ? undefined : entry.posterPath ?? entry.imagePaths[0];
+  const galleryImages = [...new Set(entry.imagePaths)].filter(src => src !== leadImage);
+  const gallery = galleryImages.length > 0 && <div className="sign-gallery">
+    {galleryImages.map((src, index) =>
       // biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
       <img src={src} alt={`Ảnh minh họa ${index + 1} cho ký hiệu ${entry.word}`} loading="lazy" key={src} />)}
   </div>;
@@ -68,29 +71,33 @@ async function DetailContent({ id }: { id: string }) {
   return <div className="dictionary-loaded"><SiteFrame current="detail">
     <div className="wrap detail">
       <nav className="crumb" aria-label="Đường dẫn trang">
-        <a href="/tu-dien"><span aria-hidden="true">←</span> Từ điển ký hiệu</a>
+        <a href="/tu-dien">Từ điển ký hiệu</a>
+        <span aria-hidden="true">/</span><a href={subjectHref}>{entry.category.name}</a>
         <span aria-hidden="true">/</span><span aria-current="page">{entry.word}</span>
       </nav>
       <div className="detail-title">
         <h1>{entry.word}</h1>
         <div className="tags">
-          <span className="tag blue">{entry.category.name}</span>
+          <span className={`tag ${subjectTheme(entry.category.name).tone}`}>{entry.category.name}</span>
           {entry.difficulty && <span className="tag teal">{difficulties[entry.difficulty]}</span>}
         </div>
       </div>
-      <div className={entry.videoPath ? "detail-grid" : "detail-text"}>
-        {entry.videoPath && <section className="media-panel" aria-labelledby="video-title">
-          <h2 id="video-title">Video ký hiệu</h2>
-          <SignVideo src={entry.videoPath} poster={entry.posterPath} label={`Video ký hiệu ${entry.word}`} />
-          <MediaCredit notes={entry.notes} />
+      <div className="detail-grid">
+        <section className="media-panel" aria-labelledby="video-title">
+          <h2 id="video-title">{entry.videoPath ? "Video ký hiệu" : "Mẫu ký hiệu"}</h2>
+          {entry.videoPath ? <>
+            <SignVideo src={entry.videoPath} poster={entry.posterPath} label={`Video ký hiệu ${entry.word}`} />
+            <MediaCredit notes={entry.notes} />
+          </> : <>
+            <EntryArtwork entry={entry} detail />
+            <p className="video-missing">Mục từ này chưa có video</p>
+          </>}
           {gallery}
-        </section>}
+        </section>
         <div className="definition">
           <section><h2>Nghĩa</h2><p>{entry.definition}</p></section>
           {entry.usageExample?.trim() && <section><h2>Ví dụ sử dụng</h2><blockquote>{entry.usageExample}</blockquote></section>}
           {entry.notes?.trim() && <section><h2>Hướng dẫn</h2><p className="entry-notes">{entry.notes}</p></section>}
-          {!entry.videoPath && <p className="video-missing">Mục từ này chưa có video</p>}
-          {!entry.videoPath && gallery}
         </div>
       </div>
       {related.length > 0 && <section className="related" aria-labelledby="related-title">

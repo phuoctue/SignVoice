@@ -1,8 +1,9 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ActionLink } from "../../components/ui/action-link";
 import { DictionaryPending, DictionaryRetry } from "../../components/ui/dictionary-state";
-import { EntryCards } from "../../components/ui/entry-cards";
+import { EntryCards, subjectTheme } from "../../components/ui/entry-cards";
 import { Icon } from "../../components/ui/icon";
 import { SiteFrame } from "../../components/ui/site-frame";
 import {
@@ -13,6 +14,7 @@ import { pageMetadata } from "../../lib/site-metadata";
 
 export const dynamic = "force-dynamic";
 type CatalogProps = { searchParams: Promise<SearchParams> };
+const bodyFont = new URL("../../public/website-assets/be-vietnam-pro-400.woff2", import.meta.url);
 
 export async function generateMetadata({ searchParams }: CatalogProps) {
   const href = dictionaryHref(readDictionaryQuery(await searchParams));
@@ -27,9 +29,15 @@ export default async function Catalog({ searchParams }: CatalogProps) {
   const canonicalParams = new URL(href, "http://localhost").searchParams;
   if (Object.entries(raw).some(([key, value]) => value !== canonicalParams.get(key))) redirect(href);
 
-  return <Suspense fallback={<DictionaryPending />}>
-    <CatalogContent query={query} href={href} />
-  </Suspense>;
+  const catalog = CatalogContent({ query, href });
+  // Briefly allow a fast response to render once without replacing a loading page.
+  const timer = new AbortController();
+  const deadline = delay(120, undefined, { signal: timer.signal });
+  const ready = await Promise.race([catalog, deadline]).finally(() => timer.abort());
+  return <>
+    <link rel="preload" href={bodyFont.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
+    {ready ?? <Suspense fallback={<DictionaryPending />}>{catalog}</Suspense>}
+  </>;
 }
 
 async function CatalogContent({ query, href }: { query: ReturnType<typeof readDictionaryQuery>; href: string }) {
@@ -50,7 +58,7 @@ async function CatalogContent({ query, href }: { query: ReturnType<typeof readDi
     <section className="catalog-intro">
       <div className="wrap">
         <h1>Từ điển ký hiệu</h1>
-        <p className="intro">Tìm từ, đọc nghĩa và xem cách ký hiệu trong ngôn ngữ ký hiệu.</p>
+        <p className="intro">Tra từ trong đời sống, theo chủ đề hoặc bằng tên mục từ.</p>
         <search aria-label="Tra cứu ký hiệu"><form className="find-form" action={dictionaryPath} method="get">
           <div className="search-field">
             <label htmlFor="search">Từ cần tra</label>
@@ -88,6 +96,20 @@ async function CatalogContent({ query, href }: { query: ReturnType<typeof readDi
         {!categories && <p>Chưa tải được danh sách chủ đề. Bạn vẫn có thể tìm theo từ.</p>}
       </div>
     </section>
+    {Boolean(categories?.length) && <nav className="subject-bar" aria-label="Chủ đề ký hiệu">
+      <div className="wrap subject-list">
+        <a className="subject-chip" href={dictionaryHref({ ...query, categoryId: undefined }, 1)}
+          aria-current={query.categoryId ? undefined : "true"}><Icon name="layers" /> Tất cả chủ đề</a>
+        {categories?.map((category) => {
+          const { tone, icon } = subjectTheme(category.name);
+          return <a key={category.id} className={`subject-chip ${tone}`}
+            href={dictionaryHref({ ...query, categoryId: category.id }, 1)}
+            aria-current={query.categoryId === category.id ? "true" : undefined}>
+            <Icon name={icon} /> {category.name}
+          </a>;
+        })}
+      </div>
+    </nav>}
     <section className="wrap results" aria-labelledby="results-title">
       <div className="section-head result-head">
         <h2 id="results-title">Kết quả tra cứu</h2>{result && <p role="status">{result.pagination.total} mục từ</p>}

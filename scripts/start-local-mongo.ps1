@@ -1,5 +1,6 @@
-﻿param([string]$ConfigFile = '.env', [switch]$Seed, [switch]$TestEnvironment, [switch]$Stop, [scriptblock]$OnReady)
+﻿param([string]$ConfigFile = '.env', [switch]$Seed, [switch]$TestEnvironment, [switch]$Stop, [scriptblock]$OnReady, [switch]$RefreshSeed)
 $ErrorActionPreference = 'Stop'
+if ($RefreshSeed -and (-not $Seed -or $TestEnvironment -or $Stop)) { throw 'RefreshSeed requires Seed in local development mode.' }
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 $backendRoot = Join-Path $workspaceRoot 'backend'
 $runtimeRoot = Join-Path $workspaceRoot '.runtime'
@@ -89,6 +90,7 @@ if (-not $Stop) {
     $flags = @()
     if ($TestEnvironment) { $flags += '--test' }
     if ($Seed) { $flags += '--seed' }
+    if ($RefreshSeed) { $flags += '--refresh-seed' }
     $targetJson = & $node $helper target $ConfigFile @flags
     if ($LASTEXITCODE) { throw 'MongoDB configuration rejected. Local MongoDB requires a valid loopback URI.' }
     $target = $targetJson | ConvertFrom-Json

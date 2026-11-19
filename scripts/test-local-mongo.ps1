@@ -38,7 +38,7 @@ try {
     foreach ($name in @('start-local-mongo.ps1','stop-public-server.ps1')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $scripts
     }
-    foreach ($name in @('start-local-mongo.cjs','seed-local-dictionary.ts')) {
+    foreach ($name in @('start-local-mongo.cjs','seed-local-dictionary.ts','test-refresh-local-dictionary.cjs')) {
         Copy-Item -LiteralPath (Join-Path $repo "backend/scripts/$name") -Destination (Join-Path $backend 'scripts')
     }
     New-Item -ItemType Junction -Path (Join-Path $backend 'node_modules') -Target (Join-Path $repo 'backend/node_modules') | Out-Null
@@ -99,6 +99,14 @@ try {
         $testOutput = & $launcher -ConfigFile $testConfig -TestEnvironment 6>&1 | Out-String
         Assert-True ($testOutput -notmatch 'start-local-mongo\.ps1.*-Seed') 'The test environment suggested a development dictionary seed.'
         & $launcher -ConfigFile $config -Seed
+        $refreshTest = Join-Path $backend 'scripts/test-refresh-local-dictionary.cjs'
+        & node (Join-Path $backend 'node_modules/tsx/dist/cli.mjs') $refreshTest prepare $port
+        Assert-True ($LASTEXITCODE -eq 0) 'Could not prepare the legacy and unrelated seed fixtures.'
+        & $launcher -ConfigFile $config -Seed -RefreshSeed
+        & $launcher -ConfigFile $config -Seed -RefreshSeed
+        & node (Join-Path $backend 'node_modules/tsx/dist/cli.mjs') $refreshTest verify $port
+        Assert-True ($LASTEXITCODE -eq 0) 'Seed refresh did not preserve unrelated records or fixture metadata.'
+        Write-Host 'PASS: repeatable refresh of marked and exact legacy fixtures, with unrelated and customized legacy records preserved'
         $output = & $launcher -ConfigFile $config 6>&1 | Out-String
         Assert-True ($output -notmatch 'start-local-mongo\.ps1.*-Seed') 'The seeded database still appears empty.'
         Assert-True ((Get-Content -LiteralPath $state -Raw) -ceq $firstState) 'The next start changed MongoDB process identity.'

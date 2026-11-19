@@ -8,7 +8,8 @@
     [switch]$SkipAi,
     [ValidateRange(0,65535)][int]$WebsitePort = 0,
     [string]$LocalConfigFile = '',
-    [switch]$Seed
+    [switch]$Seed,
+    [switch]$RefreshSeed
 )
 $ErrorActionPreference = 'Stop'
 $configureNextProxy = $PSBoundParameters.ContainsKey('WebsitePort')
@@ -47,6 +48,7 @@ if ($WebsitePort -and (-not $NoTunnel -or $WebsitePort -in @($Port,$AiPort))) {
 }
 if ($LocalConfigFile -and -not $NoTunnel) { throw 'LocalConfigFile requires local mode.' }
 if ($Seed -and -not ($NoTunnel -and $configureNextProxy)) { throw 'Seed requires the SignVoice Local launcher.' }
+if ($RefreshSeed -and -not $Seed) { throw 'RefreshSeed requires Seed in local development mode.' }
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 $backendRoot = Join-Path $workspaceRoot 'backend'
 $websiteRoot = Join-Path $workspaceRoot 'apps/website'
@@ -225,7 +227,7 @@ try {
         if ($LASTEXITCODE) { throw 'Flutter web build failed.' }
     }
     if ($NoTunnel -and $configureNextProxy) {
-        & (Join-Path $PSScriptRoot 'start-local-mongo.ps1') -ConfigFile $envFile -Seed:$Seed
+        & (Join-Path $PSScriptRoot 'start-local-mongo.ps1') -ConfigFile $envFile -Seed:$Seed -RefreshSeed:$RefreshSeed
         Set-LaunchEnvironment
         Push-Location $backendRoot
         try {

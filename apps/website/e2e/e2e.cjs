@@ -218,8 +218,8 @@ async function checkSite(browser) {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 960 } });
   const page = await context.newPage();
   assert.equal((await visit(page, "/")).headers()["permissions-policy"], "camera=(), microphone=()");
-  assert.equal(await page.locator("h1").innerText(), "Bắt đầu từ một ký hiệu.");
-  assert.equal(await page.getByRole("link", { name: "Dùng thử SignVoice" }).count(), 2);
+  assert.match(await page.locator("h1").innerText(), /Hiểu nhau hơn/);
+  assert.equal(await page.locator("main").getByRole("link", { name: "Dùng thử SignVoice" }).count(), 2);
   for (const link of await page.getByRole("link", { name: "Dùng thử SignVoice" }).all()) {
     assert.equal(await link.getAttribute("href"), "/legacy-web#/home");
   }
@@ -240,7 +240,7 @@ async function checkSite(browser) {
   assert.equal(new URL(page.url()).pathname, "/tu-dien");
   await page.getByLabel("Từ cần tra").fill("  xin chào ");
   await page.locator(".filters summary").click();
-  await page.getByLabel("Chủ đề").selectOption(communication);
+  await page.getByLabel("Chủ đề", { exact: true }).selectOption(communication);
   await page.getByLabel("Sắp xếp").selectOption("word_desc");
   await page.getByRole("button", { name: "Tìm kiếm" }).click();
   const query = new URL(page.url()).searchParams;
@@ -305,23 +305,28 @@ async function checkHandDemo(page) {
   page.on("request", onRequest);
   const response = await visit(page, "/");
   assert.match(response.headers()["content-security-policy"], /script-src 'self' 'nonce-/);
-  assert.doesNotMatch(await response.text(), /\/sign-media\//);
-  assert.equal(await page.locator(".hero video, .sample-band img").count(), 0);
-  assert.equal(await page.getByRole("link", { name: "Xem ký hiệu “Xin chào”" }).getAttribute("href"), detail);
+  assert.equal(await page.locator(".hero video, .sample-band video").count(), 0);
+  const reduced = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const hand = page.locator(".hand-landmarks");
+  if (reduced) {
+    assert.equal(await hand.evaluate(element => getComputedStyle(element).animationName), "none");
+    assert.equal(await page.getByRole("button", { name: "Phát minh họa" }).count(), 0);
+    page.off("request", onRequest);
+    return;
+  }
   const play = page.getByRole("button", { name: "Phát minh họa" });
-  assert.equal(await hand.evaluate(element => getComputedStyle(element).animationPlayState), "paused");
+  assert.equal(await hand.evaluate(element => getComputedStyle(element).animationName), "none");
   await play.focus();
   const before = await hand.evaluate(element => getComputedStyle(element).transform);
   await page.keyboard.press("Enter");
-  const pause = page.getByRole("button", { name: "Tạm dừng minh họa" });
+  const pause = page.getByRole("button", { name: "Dừng minh họa" });
   await pause.waitFor();
   await page.waitForFunction(initial =>
     getComputedStyle(document.querySelector(".hand-landmarks")).transform !== initial, before);
   await page.keyboard.press("Space");
   await play.waitFor();
-  assert.equal(await hand.evaluate(element => getComputedStyle(element).animationPlayState), "paused");
-  assert.deepEqual(mediaRequests, []);
+  assert.equal(await hand.evaluate(element => getComputedStyle(element).animationName), "none");
+  assert.ok(mediaRequests.every(url => /\.(?:jpe?g|webp|png|avif)$/i.test(new URL(url).pathname)));
   page.off("request", onRequest);
 }
 
@@ -359,7 +364,7 @@ async function checkIngress(browser) {
   const reduced = await browser.newContext({ reducedMotion: "reduce" });
   await checkHandDemo(await reduced.newPage());
   await reduced.close();
-  console.log("PASS keyboard hand playback in both motion modes, zero landing media requests, Express redirects, Range 206, 12 concurrent assets and Flutter bridge");
+  console.log("PASS keyboard hand playback, static reduced-motion mode, no landing video requests, Express redirects, Range 206, 12 concurrent assets and Flutter bridge");
 }
 
 async function checkFlutterLinks(browser, width = 1440) {
@@ -403,6 +408,78 @@ async function checkFlutterLinks(browser, width = 1440) {
   await context.close();
 }
 
+async function checkThemes(browser) {
+  const context = await browser.newContext({ colorScheme: "light", viewport: { width: 390, height: 844 } });
+  try {
+    const page = await context.newPage();
+    await visit(page, "/");
+    const picker = page.getByRole("radiogroup", { name: "Giao diện màu" }).last();
+    const system = picker.getByRole("radio", { name: "Hệ thống" });
+    assert.equal(await system.isChecked(), true);
+    await system.focus();
+    assert.equal(await picker.locator("input:focus-visible + span").evaluate(element => getComputedStyle(element).outlineWidth), "3px");
+    await system.press("ArrowLeft");
+    await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+
+    const scripts = "**/_next/static/**/*.js";
+    await context.route(scripts, route => route.abort());
+    assert.equal((await page.goto(site + "/tu-dien")).status(), 200);
+    assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+    assert.equal(await page.locator("html").evaluate(element => getComputedStyle(element).colorScheme), "dark");
+    await context.unroute(scripts);
+    await visit(page, "/tu-dien");
+    await page.waitForFunction(() => document.querySelector(".dictionary-loaded .theme-choice input:checked")?.value === "dark");
+
+    for (const [theme, label] of [["light", "Sáng"], ["dark", "Tối"]]) {
+      await picker.getByText(label, { exact: true }).click();
+      assert.equal(await picker.getByRole("radio", { name: label }).isChecked(), true);
+      const contrast = await page.locator(".dictionary-loaded").evaluate(element => {
+        const canvas = document.createElement("canvas").getContext("2d");
+        function luminance(color) {
+          canvas.clearRect(0, 0, 1, 1);
+          canvas.fillStyle = color;
+          canvas.fillRect(0, 0, 1, 1);
+          const channels = Array.from(canvas.getImageData(0, 0, 1, 1).data).slice(0, 3);
+          const linear = channels.map(channel => channel / 255)
+            .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+          return linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722;
+        }
+
+        return [".subject-chip", ".button.primary", ".tag", ".search-box input"].map(selector => {
+          const { color, backgroundColor } = getComputedStyle(element.querySelector(selector));
+          const pair = [luminance(color), luminance(backgroundColor)].sort((first, second) => second - first);
+          return (pair[0] + .05) / (pair[1] + .05);
+        });
+      });
+      assert.ok(contrast.every(ratio => ratio >= 4.5), `${theme} text contrast: ${contrast}`);
+    }
+    await picker.getByText("Hệ thống", { exact: true }).click();
+    await page.emulateMedia({ colorScheme: "dark" });
+    assert.equal(await page.locator("html").getAttribute("data-theme"), null);
+    assert.match(await page.locator("body").evaluate(element => getComputedStyle(element).backgroundColor), /11, 21, 41/);
+  } finally {
+    await context.close();
+  }
+  console.log("PASS keyboard theme selection, persisted dark mode before hydration, both theme contrasts and system changes");
+}
+
+async function checkLandingMotion(browser) {
+  const context = await browser.newContext({ viewport: { width: 768, height: 960 }, reducedMotion: "no-preference" });
+  try {
+    const page = await context.newPage();
+    await visit(page, "/");
+    await page.evaluate(() => window.scrollTo({ top: 180, behavior: "instant" }));
+    await page.waitForFunction(() => document.querySelector(".site-header")?.classList.contains("is-condensed"));
+    assert.notEqual(await page.locator(".hero-trail").evaluate(trail => getComputedStyle(trail).transform), "none");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.waitForFunction(() => !document.querySelector(".site-header")?.classList.contains("is-condensed"));
+    assert.equal(await page.locator(".hero-trail").evaluate(trail => getComputedStyle(trail).transform), "none");
+  } finally {
+    await context.close();
+  }
+  console.log("PASS deferred landing parallax and header condensation, with live reduced-motion cleanup");
+}
+
 async function checkLocalLauncher() {
   assert.match(site, /^http:\/\/127\.0\.0\.1:\d+$/, "W3_LOCAL_ORIGIN must be a loopback HTTP origin");
   const ready = await fetch(site + "/health/ready");
@@ -421,6 +498,8 @@ async function checkLocalLauncher() {
   assert.ok((await api.json()).pagination.total >= 30, "seed the local dictionary first");
   const browser = await chromium.launch({ executablePath: chrome });
   try {
+    await checkThemes(browser);
+    await checkLandingMotion(browser);
     if (output) fs.mkdirSync(output, { recursive: true });
     for (const [width, height] of [[1440, 960], [390, 844]]) {
       const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
@@ -428,16 +507,28 @@ async function checkLocalLauncher() {
         if (output) await page.screenshot({ path: path.join(output, `local-${name}-${width}.png`) });
       };
       await visit(page, "/");
-      assert.equal(await page.locator("h1").innerText(), "Bắt đầu từ một ký hiệu.");
+      assert.match(await page.locator("h1").innerText(), /Hiểu nhau hơn/);
+      assert.equal(await page.getByRole("link", { name: "Dùng thử", exact: true }).isVisible(), true);
+      assert.equal(await page.getByText("Hình minh họa tạo bằng AI", { exact: true }).isVisible(), true);
+      const demo = page.locator(".demo-frame");
+      for (const word of ["Cảm ơn", "Tạm biệt", "Xin chào"]) {
+        const choice = demo.getByRole("button", { name: word, exact: true });
+        await choice.click();
+        assert.equal(await choice.getAttribute("aria-pressed"), "true");
+        await demo.getByRole("heading", { name: word, exact: true }).waitFor();
+      }
+      assert.equal(await demo.locator(".hand-landmarks").evaluate(hand => getComputedStyle(hand).animationName), "none");
       await capture("landing");
       await visit(page, "/tu-dien");
-      const entry = page.getByRole("link", { name: /^Mẫu local · / }).first();
+      const entry = page.locator(".entry h3 a").first();
       await entry.waitFor();
       const word = await entry.evaluate(link => link.firstChild.textContent.trim());
+      assert.doesNotMatch(word, /Mẫu local/);
       await capture("dictionary");
       await entry.click();
       await page.waitForURL("**/tu-dien/*");
       await page.getByRole("heading", { name: word, exact: true }).waitFor();
+      await page.getByRole("heading", { name: "Hướng dẫn", exact: true }).waitFor();
       await capture("detail");
       await page.close();
       await checkFlutterLinks(browser, width);
@@ -463,18 +554,21 @@ async function screenshots(browser) {
     });
     for (const [name, route] of [["landing", "/"], ["dictionary", "/tu-dien"], ["dictionary-filters", "/tu-dien?sort=word_asc"], ["detail", detail], ["detail-video", "/tu-dien/" + mediaSign]]) {
       await visit(page, route);
-      if (name === "landing") await page.getByRole("button", { name: "Phát minh họa" }).waitFor();
+      if (name === "landing") await page.getByRole("button", { name: "Xin chào", exact: true }).waitFor();
       if (name === "dictionary-filters") {
         const filters = page.locator(".filters summary");
         await filters.click();
         assert.equal(await page.locator("details.filters").getAttribute("open"), "");
-        assert.equal(await page.getByLabel("Chủ đề").isVisible(), true);
+        assert.equal(await page.getByLabel("Chủ đề", { exact: true }).isVisible(), true);
         assert.match(await page.locator(".filter-count").innerText(), /1 đang dùng/);
       }
       if (name === "dictionary" && width === 390) {
-        assert.equal(await page.getByLabel("Chủ đề").isVisible(), false);
+        assert.equal(await page.getByLabel("Chủ đề", { exact: true }).isVisible(), false);
+        const subjects = await page.getByRole("navigation", { name: "Chủ đề ký hiệu" }).boundingBox();
         const firstCard = await page.locator(".entry").first().boundingBox();
-        assert.ok(firstCard.y < 450, "first result starts below mobile fold: " + firstCard.y);
+        const firstTitle = await page.locator(".entry h3").first().boundingBox();
+        assert.ok(firstCard.y - subjects.height < 450, "results start too far below the filters");
+        assert.ok(firstTitle.y + firstTitle.height < height, "first result title must be above the mobile fold");
       }
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.deepEqual(pageErrors, []);
@@ -609,6 +703,7 @@ async function run() {
     await waitFor(nextOrigin + "/health");
     browser = await chromium.launch({ executablePath: chrome, headless: true });
     await checkSite(browser);
+    await checkThemes(browser);
     assert.equal((await DictionaryEntry.findById(greeting).lean()).viewCount, 100);
     await checkIngress(browser);
     await screenshots(browser);
@@ -617,7 +712,7 @@ async function run() {
         try {
           const outfile = path.join(output || scratch, "lighthouse-" + label + ".json");
           const audit = spawn(process.execPath, [lighthouse, site + route, "--quiet", "--chrome-path=" + chrome,
-            "--chrome-flags=--headless", "--only-categories=performance,accessibility,seo", "--output=json", "--output-path=" + outfile],
+            "--chrome-flags=--headless", "--only-categories=performance,accessibility,seo,best-practices", "--output=json", "--output-path=" + outfile],
           { env: { ...safeEnv, CHROME_PATH: chrome }, stdio: "inherit", windowsHide: true });
           const deadline = setTimeout(() => audit.kill(), 90000);
           try { assert.equal((await once(audit, "exit"))[0], 0, "Lighthouse exit code"); }
@@ -683,7 +778,8 @@ async function run() {
     console.log("PASS cached sitemap serves identical XML without backend reads");
     const fallback = await fetch(site + "/");
     assert.equal(fallback.status, 200);
-    assert.match(await fallback.text(), /Chưa tải được mục từ mẫu/);
+    assert.ok((await fallback.text()).includes("Chưa tải được mục từ. Bạn có thể mở từ điển để thử lại."),
+      "landing renders the dictionary outage message");
     for (const [route, message] of [["/tu-dien?search=xin", "Không tải được kết quả"], [detail, "Không tải được ký hiệu"]]) {
       const response = await fetch(site + route);
       assert.equal(response.status, 200);

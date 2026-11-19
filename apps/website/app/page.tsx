@@ -12,18 +12,17 @@ export function generateMetadata() {
 
 export default async function Home() {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
-  const [samples, greeting] = await Promise.resolve().then(() => {
+  const [samples, total, topics] = await Promise.resolve().then(() => {
     const client = publicDictionary();
     return Promise.all([
       client.popular(3).catch(() => null),
-      client.list({ search: '"xin chào"', limit: 12 }).then(({ entries }) =>
-        entries.find((entry) => entry.word.normalize().toLocaleLowerCase("vi") === "xin chào"),
-      ).catch(() => undefined),
+      client.list({ limit: 1 }).then(({ pagination }) => pagination.total).catch(() => undefined),
+      client.categories().then((categories) => categories.length).catch(() => undefined),
     ]);
-  }).catch(() => [null, undefined] as const);
+  }).catch(() => [null, undefined, undefined] as const);
   return <>
     {/* biome-ignore lint/security/noDangerouslySetInnerHtml: The fixed script redirects before hydration and never interpolates input. */}
     <script nonce={nonce} dangerouslySetInnerHTML={{ __html: legacyRootScript }} />
-    <SiteFrame current="home"><Landing samples={samples} greetingId={greeting?.id} /></SiteFrame>
+    <SiteFrame current="home"><Landing samples={samples} total={total} topics={topics} /></SiteFrame>
   </>;
 }

@@ -1,26 +1,42 @@
 import type { PublicDictionaryEntry } from "@signvoice/api-client";
+import { Icon } from "./icon";
 
-const themes = ["blue", "teal", "purple"];
+export function subjectTheme(name: string) {
+  switch (name.toLocaleLowerCase("vi")) {
+    case "giao tiếp": return { tone: "blue", icon: "chat" } as const;
+    case "gia đình": return { tone: "teal", icon: "people" } as const;
+    case "trường học": return { tone: "purple", icon: "book" } as const;
+    default: return { tone: "blue", icon: "layers" } as const;
+  }
+}
 
-export function EntryCards({ entries, showThumbnails = true }: {
-  entries: PublicDictionaryEntry[];
-  showThumbnails?: boolean;
-}) {
+export function EntryArtwork({ entry, detail = false }: { entry: PublicDictionaryEntry; detail?: boolean }) {
+  const preview = entry.posterPath ?? entry.imagePaths[0];
+  const { tone, icon } = subjectTheme(entry.category.name);
+
+  if (preview) {
+    // biome-ignore lint/performance/noImgElement: Express serves and caches managed dictionary media.
+    return <img className="entry-preview" src={preview} alt={detail ? `Ảnh minh họa cho ${entry.word}` : ""} loading="lazy" />;
+  }
+
+  return <div className={`entry-art ${tone}`} aria-hidden="true">
+    <div className="art-tile"><Icon name={icon} /></div>
+    <span>{entry.videoPath ? "Video ký hiệu" : detail ? "Chưa có mẫu hình ảnh" : entry.category.name}</span>
+  </div>;
+}
+
+export function EntryCards({ entries }: { entries: PublicDictionaryEntry[] }) {
   return <div className="entries">
-    {entries.map((entry, index) => {
-      const preview = entry.posterPath ?? entry.imagePaths[0];
-      return <article className={`entry ${themes[index % themes.length]}`} key={entry.id}>
-        {/* biome-ignore lint/performance/noImgElement: Thumbnails use the managed media cache. */}
-        {showThumbnails && preview && <img className="entry-preview" src={preview} alt="" loading="lazy" />}
-        <div className="entry-copy">
-          <div className="entry-tags">
-            <span className="tag">{entry.category.name}</span>
-            {entry.videoPath && <span className="tag video-tag">Có video</span>}
-          </div>
-          <h3><a href={`/tu-dien/${entry.id}`}>{entry.word}<span aria-hidden="true">↗</span></a></h3>
-          <p>{entry.definition}</p>
+    {entries.map((entry) => <article className={`entry ${subjectTheme(entry.category.name).tone}`} key={entry.id}>
+      <EntryArtwork entry={entry} />
+      <div className="entry-copy">
+        <div className="entry-tags">
+          <span className="tag">{entry.category.name}</span>
+          {entry.videoPath && <span className="tag video-tag"><Icon name="play" /> Có video</span>}
         </div>
-      </article>;
-    })}
+        <h3><a href={`/tu-dien/${entry.id}`}>{entry.word}<span aria-hidden="true">↗</span></a></h3>
+        <p>{entry.definition}</p>
+      </div>
+    </article>)}
   </div>;
 }

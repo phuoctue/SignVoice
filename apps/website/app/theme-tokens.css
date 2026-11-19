@@ -1,34 +1,116 @@
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   --blue: #2563eb;
-  --teal: #14b8a6;
-  --green: #16a34a;
-  --red: #dc2626;
-  --purple: #7c3aed;
-  --ink: #0f172a;
-  --canvas: #f8fafc;
-  --surface: #fff;
-  --muted: #475569;
-  --primary-hover: #1e40af;
-  --on-primary: #fff;
-  --focus: #1e40af;
-  --focus-inverse: #93c5fd;
-  --border: #dbe4f0;
-  --control-border: #64748b;
-  --tint-blue: #edf4ff;
-  --tint-teal: #e2f8f4;
-  --tint-purple: #f1ecff;
-  --text-teal: #115e59;
-  --text-purple: #5b21b6;
-  --text-error: #b91c1c;
+  --ink: light-dark(#0f172a, #f2f6ff);
+  --canvas: light-dark(#f3f6fc, #101c33);
+  --surface: light-dark(#ffffff, #14223d);
+  --page: light-dark(#ffffff, #0b1529);
+  --muted: light-dark(#475569, #bac9e1);
+  --primary-hover: light-dark(#1e40af, #aec9ff);
+  --button-hover: #1946bd;
+  --on-primary: #ffffff;
+  --focus: light-dark(#1e40af, #a5c7ff);
+  --focus-inverse: #a5c7ff;
+  --border: light-dark(#d8e2f1, #344767);
+  --control-border: light-dark(#64748b, #8298bc);
+  --tint-blue: light-dark(#eaf1ff, #213861);
+  --tint-teal: light-dark(#e0f5ef, #173b40);
+  --tint-purple: light-dark(#f1ecff, #342950);
+  --text-teal: light-dark(#115e59, #a4ecde);
+  --text-purple: light-dark(#5b21b6, #e0caff);
+  --text-error: light-dark(#b91c1c, #ffb4b9);
   --inverse-muted: #cbd5e1;
-  --font: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --radius-control: 14px;
+  --night: #111e3b;
+  --hero-start: light-dark(#f2f7ff, #0b1529);
+  --hero-end: light-dark(#c7d9ff, #1b3062);
+  --mesh-mint: light-dark(#a6eedc, #1b4c59);
+  --mesh-lilac: light-dark(#ded1ff, #2a2759);
+  --mesh-ink: light-dark(#4772c6, #85a6ee);
+  --shadow: light-dark(rgb(32 67 131 / .11), rgb(1 7 20 / .42));
+  --font: "Be Vietnam Pro", system-ui, sans-serif;
+  --radius-control: 13px;
   --radius-card: 22px;
   --radius-panel: 30px;
   --press-target: 48px;
   --content-width: 1216px;
-  --gutter: clamp(20px, 5vw, 56px);
-  --space-section: clamp(52px, 6.1vw, 88px);
+  --gutter: clamp(18px, 5vw, 56px);
+  --space-section: clamp(52px, 6.7vw, 96px);
   --motion-fast: 160ms;
+  --mast-size: 70px;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+@supports not (color: light-dark(#000, #fff)) {
+  :root {
+    --ink: #0f172a;
+    --canvas: #f3f6fc;
+    --surface: #ffffff;
+    --page: #ffffff;
+    --muted: #475569;
+    --primary-hover: #1e40af;
+    --focus: #1e40af;
+    --border: #d8e2f1;
+    --control-border: #64748b;
+    --tint-blue: #eaf1ff;
+    --tint-teal: #e0f5ef;
+    --tint-purple: #f1ecff;
+    --text-teal: #115e59;
+    --text-purple: #5b21b6;
+    --text-error: #b91c1c;
+    --hero-start: #f2f7ff;
+    --hero-end: #c7d9ff;
+    --mesh-mint: #a6eedc;
+    --mesh-lilac: #ded1ff;
+    --mesh-ink: #4772c6;
+    --shadow: rgb(32 67 131 / .11);
+  }
+  :root[data-theme="dark"] {
+    --ink: #f2f6ff;
+    --canvas: #101c33;
+    --surface: #14223d;
+    --page: #0b1529;
+    --muted: #bac9e1;
+    --primary-hover: #aec9ff;
+    --focus: #a5c7ff;
+    --border: #344767;
+    --control-border: #8298bc;
+    --tint-blue: #213861;
+    --tint-teal: #173b40;
+    --tint-purple: #342950;
+    --text-teal: #a4ecde;
+    --text-purple: #e0caff;
+    --text-error: #ffb4b9;
+    --hero-start: #0b1529;
+    --hero-end: #1b3062;
+    --mesh-mint: #1b4c59;
+    --mesh-lilac: #2a2759;
+    --mesh-ink: #85a6ee;
+    --shadow: rgb(1 7 20 / .42);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+      --ink: #f2f6ff;
+      --canvas: #101c33;
+      --surface: #14223d;
+      --page: #0b1529;
+      --muted: #bac9e1;
+      --primary-hover: #aec9ff;
+      --focus: #a5c7ff;
+      --border: #344767;
+      --control-border: #8298bc;
+      --tint-blue: #213861;
+      --tint-teal: #173b40;
+      --tint-purple: #342950;
+      --text-teal: #a4ecde;
+      --text-purple: #e0caff;
+      --text-error: #ffb4b9;
+      --hero-start: #0b1529;
+      --hero-end: #1b3062;
+      --mesh-mint: #1b4c59;
+      --mesh-lilac: #2a2759;
+      --mesh-ink: #85a6ee;
+      --shadow: rgb(1 7 20 / .42);
+    }
+  }
 }

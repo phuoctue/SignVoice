@@ -25,6 +25,8 @@ Những lần sau chỉ cần `.\scripts\start-signvoice.ps1 Local -Seed`. Launc
 | `http://127.0.0.1:3002/sign-ai/health` | AI qua Express (dịch vụ AI ở cổng 8001) |
 | `http://127.0.0.1:3003/health` | Next.js nội bộ |
 
+Để cập nhật nội dung mẫu đã có, kể cả bản cũ có tiền tố “Mẫu local ·”, chạy `.\scripts\start-signvoice.ps1 Local -Seed -RefreshSeed`. Lệnh cập nhật tên, nghĩa và ghi chú của tài liệu do seed tạo, giữ nguyên ID và dữ liệu còn lại. Với mẫu cũ chưa có dấu nhận diện, lệnh chỉ nhận đúng ID dành riêng cho seed và nội dung mẫu đã biết. Mục từ ngoài bộ seed và mẫu cũ đã chỉnh nội dung được bỏ qua. Có thể chạy lại lệnh trên MongoDB local.
+
 Các liên kết Flutter cũ như `/#S05` và liên kết đặt lại mật khẩu vẫn dùng được. Khi bật Next.js, `/app` được dành cho ứng dụng Vite sau này. Launcher build Next.js, Flutter Web và backend. Với `-SkipBuild`, launcher dùng kết quả build hiện có, hoặc dùng Next dev nếu chỉ thiếu bản build Next.js. Dùng `-WebsitePort 3013` để đổi cổng nội bộ Next.js và `-NoWebsite` để Express mở Flutter trực tiếp.
 
 Dừng Express, Next.js, MongoDB và AI do launcher Local quản lý:

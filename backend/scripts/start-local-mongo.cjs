@@ -74,6 +74,10 @@ async function waitForPrimary(client, { allowStandalone = false, initiate } = {}
 
 async function main(action, file, ...flags) {
   const testEnvironment = flags.includes('--test');
+  const refresh = flags.includes('--refresh-seed');
+  if (refresh && (testEnvironment || !flags.includes('--seed'))) {
+    throw new SetupError('RefreshSeed requires Seed in local development mode.');
+  }
   const target = readTarget(file, testEnvironment);
   if (action === 'target') {
     console.log(JSON.stringify({ host: target.host, port: target.port }));
@@ -87,11 +91,13 @@ async function main(action, file, ...flags) {
     finally { await bootstrap.close(); }
   }
   const client = new mongo.MongoClient(target.uri, options);
+  let seedArgs = [];
   try {
     await waitForPrimary(client, { allowStandalone: testEnvironment && target.port !== 27017 && !target.replicaSet });
     if (testEnvironment) return;
     const entry = await client.db().collection('dictionary_entries').findOne({}, { projection: { _id: 1 } });
-    if (entry) return;
+    if (entry && !refresh) return;
+    if (entry) seedArgs = ['--refresh'];
     if (!flags.includes('--seed')) {
       console.log('EMPTY');
       return;
@@ -99,7 +105,7 @@ async function main(action, file, ...flags) {
   } finally {
     await client.close();
   }
-  const seed = spawnSync(process.execPath, [require.resolve('tsx/cli'), path.join(__dirname, 'seed-local-dictionary.ts')], {
+  const seed = spawnSync(process.execPath, [require.resolve('tsx/cli'), path.join(__dirname, 'seed-local-dictionary.ts'), ...seedArgs], {
     cwd: path.resolve(__dirname, '..'),
     env: { ...process.env, NODE_ENV: 'development', MONGODB_URI: target.uri },
     stdio: 'inherit',
