@@ -5,44 +5,38 @@ import { useEffect } from "react";
 export function LandingMotion() {
   useEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: no-preference)");
-    let timer = 0;
-    let idle = 0;
     let generation = 0;
+    let started = false;
     let stop: (() => void) | undefined;
+
+    function start() {
+      if (started || !motion.matches || !window.scrollY || document.readyState !== "complete") return;
+      started = true;
+      const scheduled = generation;
+      void import("./landing-animation").then(({ animateLanding }) => {
+        if (scheduled === generation && motion.matches) stop = animateLanding();
+      }).catch(() => {
+        // SSR content and controls stay usable if motion cannot load.
+      });
+    }
 
     function reset() {
       generation++;
-      window.clearTimeout(timer);
-      if (idle) window.cancelIdleCallback(idle);
-      idle = 0;
       stop?.();
       stop = undefined;
-      if (!motion.matches || document.readyState !== "complete") return;
-
-      const scheduled = generation;
-      async function start() {
-        try {
-          const { animateLanding } = await import("./landing-animation");
-          if (scheduled === generation && motion.matches) stop = animateLanding();
-        } catch {
-          // SSR content and controls stay usable if motion cannot load.
-        }
-      }
-      timer = window.setTimeout(() => {
-        if ("requestIdleCallback" in window) idle = window.requestIdleCallback(() => { void start(); });
-        else void start();
-      }, 500);
+      started = false;
+      start();
     }
 
-    reset();
-    window.addEventListener("load", reset);
+    start();
+    window.addEventListener("load", start);
+    window.addEventListener("scroll", start, { passive: true });
     motion.addEventListener("change", reset);
     return () => {
       generation++;
-      window.removeEventListener("load", reset);
+      window.removeEventListener("load", start);
+      window.removeEventListener("scroll", start);
       motion.removeEventListener("change", reset);
-      window.clearTimeout(timer);
-      if (idle) window.cancelIdleCallback(idle);
       stop?.();
     };
   }, []);

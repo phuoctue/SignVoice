@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ThemeSelect } from "./theme-select";
+import { guestEntry, guestLabel } from "./action-link";
 
 function Brand() {
   return <a className="brand" href="/">
@@ -20,9 +20,8 @@ export function SiteFrame({ children, current, mainId = "noi-dung" }: {
           <a href="/" aria-current={current === "home" ? "page" : undefined}>Giới thiệu</a>
           <a href="/tu-dien" className={current === "detail" ? "section-current" : undefined}
             aria-current={current === "dictionary" ? "page" : undefined}>Từ điển</a>
-          <a className="mast-try" href="/legacy-web#/home">Dùng thử</a>
+          <a className="mast-login" href="/legacy-web#/login">Đăng nhập</a>
         </nav>
-        <ThemeSelect />
       </div>
     </header>
     <main id={mainId} tabIndex={-1}>{children}</main>
@@ -32,7 +31,7 @@ export function SiteFrame({ children, current, mainId = "noi-dung" }: {
           {current === "home" && <p className="image-credit">Nguồn hình ảnh · Ảnh giao diện SignVoice và hình minh họa tạo bằng AI.</p>}</div>
         <nav className="footer-links" aria-label="Liên kết cuối trang">
           <div><h2>Khám phá</h2><a href="/tu-dien">Từ điển ký hiệu</a>
-            <a href="/#cach-bat-dau">Cách bắt đầu</a><a href="/legacy-web#/home">Dùng thử SignVoice</a></div>
+            <a href="/#cach-bat-dau">Cách bắt đầu</a><a href={guestEntry}>{guestLabel}</a></div>
           <div><h2>Hỗ trợ và dữ liệu</h2><a href="/#hoi-dap">Câu hỏi thường gặp</a>
             <a href="/privacy">Quyền riêng tư và liên hệ</a><a href="/data-deletion">Xóa dữ liệu</a></div>
         </nav>

@@ -60,11 +60,16 @@ class _SplashScreenState extends State<SplashScreen> {
       if (!mounted) return;
       scheduled = false;
       if (!auth!.isLoading && auth!.state != AuthState.initial) {
-        final webRoute = kIsWeb || GoRouter.maybeOf(context) != null;
-        openRoot(
-          context,
-          auth!.isAuthenticated ? 'S08' : (webRoute ? 'S05' : 'S02'),
-        );
+        final hasRouter = GoRouter.maybeOf(context) != null;
+        final destination = auth!.isAuthenticated
+            ? 'S08'
+            : (kIsWeb || hasRouter ? 'S05' : 'S02');
+        if (hasRouter) {
+          // Session restoration replaces the splash entry in browser history.
+          Router.neglect(context, () => openRoot(context, destination));
+        } else {
+          openRoot(context, destination);
+        }
       }
     });
   }

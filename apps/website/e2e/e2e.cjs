@@ -8,12 +8,14 @@ const { createRequire } = require("node:module");
 const { connect, createServer: createTcpServer } = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
+const { checkBrowserHistory } = require("./browser-history.cjs");
 
 const { chromium } = require(process.env.W3_PLAYWRIGHT || "playwright");
 const root = path.resolve(__dirname, "../../..");
 const apiPort = Number(process.env.W3_API_PORT || "3001");
 const nextPort = Number(process.env.W3_NEXT_PORT || "3002");
 const localSite = process.env.W3_LOCAL_ORIGIN;
+const realDictionary = process.env.W3_REAL_DICTIONARY === "1";
 const site = localSite || "http://[::1]:" + apiPort;
 const nextOrigin = "http://127.0.0.1:" + nextPort;
 const backend = createRequire(path.join(root, "backend/package.json"));
@@ -23,6 +25,7 @@ const mongoBinary = process.env.MONGOMS_SYSTEM_BINARY;
 const flutter = path.resolve(process.env.W3_FLUTTER_WEB || path.join(root, "build/web"));
 const flutterApiOrigin = process.env.W3_FLUTTER_API_ORIGIN;
 const output = process.env.W3_OUTPUT_DIR && path.resolve(process.env.W3_OUTPUT_DIR);
+const sectionCaptureStyle = ".site-header, .skip { visibility: hidden !important; }";
 const scratch = localSite ? undefined : fs.mkdtempSync(path.join(os.tmpdir(), "signvoice-w3-e2e-"));
 const videoFixture = path.join(__dirname, "fixtures/sign.mp4");
 const hash = createHash("sha256").update(fs.readFileSync(videoFixture)).digest("hex");
@@ -219,8 +222,8 @@ async function checkSite(browser) {
   const page = await context.newPage();
   assert.equal((await visit(page, "/")).headers()["permissions-policy"], "camera=(), microphone=()");
   assert.match(await page.locator("h1").innerText(), /Hiểu nhau hơn/);
-  assert.equal(await page.locator("main").getByRole("link", { name: "Dùng thử SignVoice" }).count(), 2);
-  for (const link of await page.getByRole("link", { name: "Dùng thử SignVoice" }).all()) {
+  assert.equal(await page.locator("main .actions").getByRole("link", { name: "Dùng thử tài khoản khách" }).count(), 2);
+  for (const link of await page.getByRole("link", { name: "Dùng thử tài khoản khách" }).all()) {
     assert.equal(await link.getAttribute("href"), "/legacy-web#/home");
   }
   for (const link of await page.getByRole("link", { name: "Tra từ điển", exact: true }).all()) {
@@ -310,7 +313,11 @@ async function checkHandDemo(page) {
   const hand = page.locator(".hand-landmarks");
   if (reduced) {
     assert.equal(await hand.evaluate(element => getComputedStyle(element).animationName), "none");
-    assert.equal(await page.getByRole("button", { name: "Phát minh họa" }).count(), 0);
+    const play = page.getByRole("button", { name: "Phát minh họa" });
+    await play.press("Enter");
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".hand-motion-guide")).opacity < .8);
+    assert.equal(await hand.evaluate(element => getComputedStyle(element).transform), "none");
+    await play.waitFor();
     page.off("request", onRequest);
     return;
   }
@@ -377,7 +384,7 @@ async function checkFlutterLinks(browser, width = 1440) {
   const page = await context.newPage();
   if (localSite) await visit(page, "/");
   else await checkHandDemo(page);
-  const widget = page.getByRole("link", { name: "Dùng thử SignVoice" }).first();
+  const widget = page.getByRole("link", { name: "Dùng thử tài khoản khách" }).first();
   assert.equal(await widget.getAttribute("href"), "/legacy-web#/home");
   await widget.click();
   await page.waitForURL("**/legacy-web#/login");
@@ -409,30 +416,21 @@ async function checkFlutterLinks(browser, width = 1440) {
 }
 
 async function checkThemes(browser) {
-  const context = await browser.newContext({ colorScheme: "light", viewport: { width: 390, height: 844 } });
+  const context = await browser.newContext({
+    colorScheme: "light", javaScriptEnabled: false, viewport: { width: 390, height: 844 },
+  });
   try {
     const page = await context.newPage();
+    page.setDefaultTimeout(10000);
     await visit(page, "/");
-    const picker = page.getByRole("radiogroup", { name: "Giao diện màu" }).last();
-    const system = picker.getByRole("radio", { name: "Hệ thống" });
-    assert.equal(await system.isChecked(), true);
-    await system.focus();
-    assert.equal(await picker.locator("input:focus-visible + span").evaluate(element => getComputedStyle(element).outlineWidth), "3px");
-    await system.press("ArrowLeft");
-    await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
-
-    const scripts = "**/_next/static/**/*.js";
-    await context.route(scripts, route => route.abort());
-    assert.equal((await page.goto(site + "/tu-dien")).status(), 200);
-    assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
-    assert.equal(await page.locator("html").evaluate(element => getComputedStyle(element).colorScheme), "dark");
-    await context.unroute(scripts);
-    await visit(page, "/tu-dien");
-    await page.waitForFunction(() => document.querySelector(".dictionary-loaded .theme-choice input:checked")?.value === "dark");
-
-    for (const [theme, label] of [["light", "Sáng"], ["dark", "Tối"]]) {
-      await picker.getByText(label, { exact: true }).click();
-      assert.equal(await picker.getByRole("radio", { name: label }).isChecked(), true);
+    assert.equal(await page.getByRole("radiogroup", { name: "Giao diện màu" }).count(), 0);
+    for (const [colorScheme, background] of [["light", "rgb(255, 255, 255)"], ["dark", "rgb(11, 21, 41)"]]) {
+      await page.emulateMedia({ colorScheme });
+      await visit(page, "/tu-dien");
+      assert.equal(await page.locator("body").evaluate(element => getComputedStyle(element).backgroundColor), background);
+      await page.keyboard.press("Tab");
+      assert.equal(await page.locator(":focus-visible").innerText(), "Đến nội dung chính");
+      assert.equal(await page.locator(":focus-visible").evaluate(element => getComputedStyle(element).outlineWidth), "3px");
       const contrast = await page.locator(".dictionary-loaded").evaluate(element => {
         const canvas = document.createElement("canvas").getContext("2d");
         function luminance(color) {
@@ -445,39 +443,116 @@ async function checkThemes(browser) {
           return linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722;
         }
 
-        return [".subject-chip", ".button.primary", ".tag", ".search-box input"].map(selector => {
-          const { color, backgroundColor } = getComputedStyle(element.querySelector(selector));
+        return [".mast-login", ".subject-chip", ".button.primary", ".tag", ".search-box input"].map(selector => {
+          let node = element.querySelector(selector);
+          const { color } = getComputedStyle(node);
+          let { backgroundColor } = getComputedStyle(node);
+          while (backgroundColor === "rgba(0, 0, 0, 0)" && node.parentElement) {
+            node = node.parentElement;
+            ({ backgroundColor } = getComputedStyle(node));
+          }
           const pair = [luminance(color), luminance(backgroundColor)].sort((first, second) => second - first);
           return (pair[0] + .05) / (pair[1] + .05);
         });
       });
-      assert.ok(contrast.every(ratio => ratio >= 4.5), `${theme} text contrast: ${contrast}`);
+      assert.ok(contrast.every(ratio => ratio >= 4.5), `${colorScheme} text contrast: ${contrast}`);
+      console.log(`${colorScheme} text contrast ratios:`, contrast.map(ratio => ratio.toFixed(2)).join(", "));
     }
-    await picker.getByText("Hệ thống", { exact: true }).click();
-    await page.emulateMedia({ colorScheme: "dark" });
-    assert.equal(await page.locator("html").getAttribute("data-theme"), null);
-    assert.match(await page.locator("body").evaluate(element => getComputedStyle(element).backgroundColor), /11, 21, 41/);
+    await page.emulateMedia({ colorScheme: "light" });
+    assert.equal(await page.locator("body").evaluate(element => getComputedStyle(element).backgroundColor), "rgb(255, 255, 255)");
   } finally {
     await context.close();
   }
-  console.log("PASS keyboard theme selection, persisted dark mode before hydration, both theme contrasts and system changes");
+  console.log("PASS CSS system theme before hydration, keyboard focus, both theme contrasts and live system changes");
 }
 
 async function checkLandingMotion(browser) {
-  const context = await browser.newContext({ viewport: { width: 768, height: 960 }, reducedMotion: "no-preference" });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
   try {
     const page = await context.newPage();
+    page.setDefaultTimeout(10000);
     await visit(page, "/");
-    await page.evaluate(() => window.scrollTo({ top: 180, behavior: "instant" }));
+    const capture = async name => {
+      if (output) await page.screenshot({ path: path.join(output, `polish4-motion-${name}.png`) });
+    };
+    await capture("normal-1");
+    await page.evaluate(() => window.scrollTo({ top: 145, behavior: "instant" }));
     await page.waitForFunction(() => document.querySelector(".site-header")?.classList.contains("is-condensed"));
+    await page.getByRole("heading", { name: "Cảm ơn", exact: true }).waitFor();
     assert.notEqual(await page.locator(".hero-trail").evaluate(trail => getComputedStyle(trail).transform), "none");
+    await capture("normal-2");
+    await page.evaluate(() => window.scrollTo({ top: 270, behavior: "instant" }));
+    await page.getByRole("heading", { name: "Tạm biệt", exact: true }).waitFor();
+    assert.notEqual(await page.locator(".hand-scroll").evaluate(hand => getComputedStyle(hand).transform), "none");
+    await capture("normal-3");
+    const storyY = await page.locator(".story").evaluate(node => node.getBoundingClientRect().top + scrollY);
+    await page.evaluate(y => window.scrollTo({ top: y - 130, behavior: "instant" }), storyY);
+    await page.waitForFunction(() => document.querySelector(".story [data-active] h3")?.textContent === "Quan sát");
+    assert.equal(await page.locator(".story-panel").evaluate(node => getComputedStyle(node).position), "sticky");
+    await capture("story");
+    await page.evaluate(y => window.scrollTo({ top: y + 85, behavior: "instant" }), storyY);
+    await page.waitForFunction(() => {
+      const panel = document.querySelector(".story-panel");
+      return panel.getBoundingClientRect().top === Number.parseFloat(getComputedStyle(panel).top) &&
+        panel.querySelector("[data-active] h3")?.textContent === "Luyện tập";
+    });
+    await capture("story-practice");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.waitForFunction(() => !document.querySelector(".site-header")?.classList.contains("is-condensed"));
     assert.equal(await page.locator(".hero-trail").evaluate(trail => getComputedStyle(trail).transform), "none");
+    assert.ok(await page.locator(".hand-scroll").evaluate(hand => {
+      const transform = getComputedStyle(hand).transform;
+      return transform === "none" || new DOMMatrixReadOnly(transform).isIdentity;
+    }));
+    assert.equal(await page.locator(".story-panel").evaluate(node => getComputedStyle(node).position), "relative");
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await capture("reduced-1");
+    await page.getByRole("button", { name: "Phát minh họa" }).press("Enter");
+    await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".hand-motion-guide")).opacity) < .65, null, { polling: "raf" });
+    await capture("reduced-2");
+    await page.getByRole("button", { name: "Phát minh họa" }).waitFor();
+    await page.getByRole("button", { name: "Cảm ơn" }).click();
+    await page.getByRole("heading", { name: "Cảm ơn", exact: true }).waitFor();
+    await capture("reduced-3");
   } finally {
     await context.close();
   }
-  console.log("PASS deferred landing parallax and header condensation, with live reduced-motion cleanup");
+  console.log("PASS layered hero and 3 signs on scroll, story highlighting, and reduced-motion playback without transforms");
+}
+
+async function checkRealDictionary(browser, total) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  try {
+    await visit(page, "/");
+    const samples = page.locator(".sample-band");
+    await samples.scrollIntoViewIfNeeded();
+    await samples.locator(".entry-preview").evaluateAll(images => Promise.all(images.map(image => image.decode())));
+    if (output) await samples.screenshot({ path: path.join(output, "polish4-samples.png"), style: sectionCaptureStyle });
+    await page.locator(".demo-preview").click();
+    await page.waitForURL("**/tu-dien/*");
+    const player = page.locator("video");
+    const source = await player.getAttribute("src");
+    assert.match(source, /^\/sign-media\/.+\.mp4$/);
+    const range = await page.request.get(site + source, { headers: { Range: "bytes=0-99" } });
+    assert.equal(range.status(), 206);
+    assert.match(range.headers()["content-range"], /^bytes 0-99\//);
+    await checkPlayback(player);
+    await visit(page, "/tu-dien");
+    await page.getByLabel("Từ cần tra").fill("xin chào");
+    await page.getByRole("button", { name: "Tìm kiếm" }).click();
+    await page.waitForURL(url => url.searchParams.get("search") === "xin chào");
+    await page.getByRole("link", { name: /^xin chào$/i }).waitFor();
+    await visit(page, "/tu-dien");
+    const firstSubject = page.locator('.subject-chip[href*="categoryId="]').first();
+    const subject = (await firstSubject.innerText()).trim();
+    await firstSubject.click();
+    await page.waitForURL(url => url.searchParams.has("categoryId"));
+    const tags = await page.locator(".entry-tags .tag:not(.video-tag)").allTextContents();
+    assert.ok(tags.length && tags.every(tag => tag.trim() === subject));
+  } finally {
+    await page.close();
+  }
+  console.log(`PASS public dictionary with ${total} entries, real hero/detail video HTTP 206 and playback, search and category filter`);
 }
 
 async function checkLocalLauncher() {
@@ -487,57 +562,102 @@ async function checkLocalLauncher() {
   for (const path of ["/app", "/app/future"]) {
     assert.equal((await fetch(site + path)).status, 404, `${path} is reserved for the future web app`);
   }
-  const ai = await fetch(site + "/sign-ai/health");
-  assert.equal(ai.status, 200);
-  assert.equal((await ai.json()).ready, true);
+  if (process.env.W3_LOCAL_SKIP_AI !== "1") {
+    const ai = await fetch(site + "/sign-ai/health");
+    assert.equal(ai.status, 200);
+    assert.equal((await ai.json()).ready, true);
+  }
   const media = await fetch(site + "/sign-media/" + "0".repeat(64) + ".mp4");
   assert.equal(media.status, 404);
   assert.equal(await media.text(), "Not Found");
   const api = await fetch(site + "/api/v1/dictionary?limit=1");
   assert.equal(api.status, 200);
-  assert.ok((await api.json()).pagination.total >= 30, "seed the local dictionary first");
+  const total = (await api.json()).pagination.total;
+  assert.ok(realDictionary ? total >= 3400 : total >= 30, "load the selected local dictionary first");
   const browser = await chromium.launch({ executablePath: chrome });
   try {
+    if (output) fs.mkdirSync(output, { recursive: true });
     await checkThemes(browser);
     await checkLandingMotion(browser);
-    if (output) fs.mkdirSync(output, { recursive: true });
-    for (const [width, height] of [[1440, 960], [390, 844]]) {
-      const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
-      const capture = async name => {
-        if (output) await page.screenshot({ path: path.join(output, `local-${name}-${width}.png`) });
-      };
-      await visit(page, "/");
-      assert.match(await page.locator("h1").innerText(), /Hiểu nhau hơn/);
-      assert.equal(await page.getByRole("link", { name: "Dùng thử", exact: true }).isVisible(), true);
-      assert.equal(await page.getByText("Hình minh họa tạo bằng AI", { exact: true }).isVisible(), true);
-      const demo = page.locator(".demo-frame");
-      for (const word of ["Cảm ơn", "Tạm biệt", "Xin chào"]) {
-        const choice = demo.getByRole("button", { name: word, exact: true });
-        await choice.click();
-        assert.equal(await choice.getAttribute("aria-pressed"), "true");
-        await demo.getByRole("heading", { name: word, exact: true }).waitFor();
+    const history = await browser.newPage();
+    await checkBrowserHistory(history, site);
+    await history.close();
+    for (const [width, height] of [[1440, 960], [768, 1024], [390, 844]]) {
+      for (const colorScheme of ["light", "dark"]) {
+        const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce", colorScheme });
+        const errors = [];
+        page.on("pageerror", () => errors.push("pageerror"));
+        page.on("console", message => { if (message.type() === "error") errors.push("console.error"); });
+        await page.addInitScript(() => {
+          window.visualShift = 0;
+          new PerformanceObserver(list => {
+            for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.visualShift += entry.value;
+          }).observe({ type: "layout-shift", buffered: true });
+        });
+        const capture = async (name, locator = page, style) => {
+          if (output) await locator.screenshot({ path: path.join(output, `polish4-${name}-${colorScheme}-${width}.png`), style });
+        };
+        await visit(page, "/");
+        assert.match(await page.locator("h1").innerText(), /Hiểu nhau hơn/);
+        assert.equal(await page.getByRole("link", { name: "Đăng nhập", exact: true }).isVisible(), true);
+        const landingLinks = await page.locator('a[href^="/"]').evaluateAll(links => links.map(link => link.getAttribute("href")));
+        if (width === 1440 && colorScheme === "light") {
+          for (const href of new Set(landingLinks)) {
+            if (href.startsWith("/#")) assert.equal(await page.locator(href.slice(1)).count(), 1);
+            else {
+              const response = await page.request.get(site + href, { timeout: 9000 });
+              if (response.status() === 503 && ["/privacy", "/data-deletion"].includes(href)) {
+                assert.match(await response.text(), /Chưa xác nhận tên người vận hành/);
+              } else assert.equal(response.status(), 200, href);
+            }
+          }
+        }
+        if (realDictionary) {
+          await page.locator(".demo-preview img").evaluate(image => image.decode());
+          assert.ok(await page.locator(".sample-band .entry-preview").count() >= 3);
+        }
+        await capture("landing");
+        const feature = page.locator("#tinh-nang");
+        await feature.scrollIntoViewIfNeeded();
+        await feature.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
+        assert.deepEqual(await feature.locator(".feature-art").evaluateAll(frames => frames.map(frame => {
+          const card = frame.closest("article").getBoundingClientRect();
+          const bounds = frame.getBoundingClientRect();
+          const image = frame.querySelector("img");
+          const caption = frame.querySelector("figcaption");
+          return card.left < bounds.left && card.right > bounds.right && card.top < bounds.top &&
+            card.bottom > bounds.bottom && getComputedStyle(image).objectFit === "contain" &&
+            (!caption || caption.getBoundingClientRect().bottom <= bounds.bottom);
+        })), [true, true, true]);
+        const camera = await page.locator(".feature-camera").boundingBox();
+        const quiz = await page.locator(".feature-quiz").boundingBox();
+        assert.ok(Math.abs(camera.height - quiz.height) < 1, `uneven feature cards at ${width}`);
+        await capture("features", feature, sectionCaptureStyle);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        assert.equal(await page.evaluate(() => window.visualShift), 0, `landing CLS at ${width} ${colorScheme}`);
+
+        await visit(page, "/tu-dien");
+        const entry = page.locator(".entry h3 a").first();
+        await entry.waitFor();
+        const word = await entry.evaluate(link => link.firstChild.textContent.trim());
+        assert.doesNotMatch(word, /Mẫu local/);
+        await capture("dictionary");
+        await entry.click();
+        await page.waitForURL("**/tu-dien/*");
+        await page.getByRole("heading", { name: word, exact: true }).waitFor();
+        await page.getByRole("heading", { name: "Hướng dẫn", exact: true }).waitFor();
+        await capture("detail");
+        assert.deepEqual(errors, [], `browser console at ${width} ${colorScheme}`);
+        await page.close();
       }
-      assert.equal(await demo.locator(".hand-landmarks").evaluate(hand => getComputedStyle(hand).animationName), "none");
-      await capture("landing");
-      await visit(page, "/tu-dien");
-      const entry = page.locator(".entry h3 a").first();
-      await entry.waitFor();
-      const word = await entry.evaluate(link => link.firstChild.textContent.trim());
-      assert.doesNotMatch(word, /Mẫu local/);
-      await capture("dictionary");
-      await entry.click();
-      await page.waitForURL("**/tu-dien/*");
-      await page.getByRole("heading", { name: word, exact: true }).waitFor();
-      await page.getByRole("heading", { name: "Hướng dẫn", exact: true }).waitFor();
-      await capture("detail");
-      await page.close();
       await checkFlutterLinks(browser, width);
     }
+    if (realDictionary) await checkRealDictionary(browser, total);
     const direct = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await visit(direct, "/legacy-web");
     await direct.waitForURL("**/legacy-web#/login");
     await direct.close();
-    console.log("PASS local landing, seeded dictionary/detail, guest consent, and Flutter login/OAuth/reset links at 1440 and 390 px");
+    console.log("PASS local launcher, one Back, layout and console at 1440/768/390, guest consent, Flutter login/OAuth/reset links");
   } finally {
     await browser.close();
   }

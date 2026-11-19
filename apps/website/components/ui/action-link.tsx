@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 
+export const guestEntry = "/legacy-web#/home";
+export const guestLabel = "Dùng thử tài khoản khách";
+
 export function ActionLink({ href, children, primary = false, arrow = "→" }: {
   href: string;
   children: ReactNode;

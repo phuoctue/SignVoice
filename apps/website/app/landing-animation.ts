@@ -5,30 +5,67 @@ export function animateLanding() {
   const hero = document.querySelector<HTMLElement>(".hero");
   const root = hero?.closest("main");
   const header = document.querySelector(".site-header");
-  if (!hero || !root || !header) return;
+  const demo = hero?.querySelector(".demo-frame");
+  const story = root?.querySelector(".story");
+  if (!hero || !root || !header || !demo || !story) return;
 
   gsap.registerPlugin(ScrollTrigger);
   const countText = new Map<HTMLElement, string>();
-  const context = gsap.context(() => {
-    if (hero.getBoundingClientRect().top > -40) {
-      gsap.from(".hero-line > span", { yPercent: 37, duration: .68, ease: "power3.out", stagger: .1 });
-    }
+  const steps = Array.from(story.querySelectorAll(".steps article"));
+  let demoStage = -1;
+  function showDemoStage(stage: number) {
+    if (stage === demoStage) return;
+    demoStage = stage;
+    demo?.dispatchEvent(new CustomEvent("signvoice:demo-stage", { detail: stage }));
+  }
+  function highlightStep(stage: number) {
+    steps.forEach((step, index) => { step.toggleAttribute("data-active", stage === index); });
+  }
 
+  const context = gsap.context(() => {
     gsap.timeline({ scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: true } })
-      .to(".hero-grid", { y: 100, ease: "none" }, 0)
-      .to(".device", { y: -22, ease: "none" }, 0)
-      .to(".demo-frame", { y: 26, ease: "none" }, 0)
-      .to(".hero-trail", { rotation: 8, y: -46, ease: "none" }, 0)
-      .to(".hero-trail path", { strokeDashoffset: -112, ease: "none" }, 0);
+      .to(".hero-grid", { y: 125, ease: "none" }, 0)
+      .to(".hero-glow", { xPercent: -9, yPercent: 15, scale: 1.19, ease: "none" }, 0)
+      .to(".hero-trail", { rotation: 12, y: -76, ease: "none" }, 0);
+
+    gsap.timeline({
+      scrollTrigger: {
+        trigger: demo,
+        start: () => Math.max(0, demo.getBoundingClientRect().top + window.scrollY - window.innerHeight * .55),
+        end: () => `+=${window.innerHeight * .39}`, scrub: true,
+        onUpdate: ({ progress }) => showDemoStage(Math.min(2, Math.floor(progress * 3))),
+      },
+    })
+      .to(".hand-scroll", { x: -18, rotation: -17, duration: 1, ease: "none" })
+      .to(".hand-scroll", { x: 19, y: -19, rotation: 13, scale: .89, duration: 1, ease: "none" })
+      .to(".hand-scroll", { x: 28, y: 0, rotation: 22, scale: .97, duration: 1, ease: "none" });
+
+    const storyLayout = gsap.matchMedia();
+    storyLayout.add("(min-width: 920px) and (min-height: 630px)", () => {
+      ScrollTrigger.create({
+        trigger: story, start: "top 42%", end: "bottom 62%",
+        onUpdate: ({ progress }) => highlightStep(Math.min(2, Math.floor(progress * 3))),
+      });
+      return () => highlightStep(-1);
+    });
+    storyLayout.add("(max-width: 919px), (max-height: 629px)", () => {
+      steps.forEach((step, index) => {
+        ScrollTrigger.create({ trigger: step, start: "top 78%", end: "bottom 46%",
+          onEnter: () => highlightStep(index), onEnterBack: () => highlightStep(index) });
+      });
+      return () => highlightStep(-1);
+    });
 
     ScrollTrigger.create({ start: 96, end: "max", toggleClass: { targets: header, className: "is-condensed" } });
+    gsap.to(".reading-progress", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: true } });
 
     for (const section of root.querySelectorAll("[data-reveal]")) {
-      const items = section.querySelectorAll(".section-head, .steps article, .feature, .entry, .faq");
-      if (section.getBoundingClientRect().top > window.innerHeight) {
-        gsap.from(items, {
-          y: 26, duration: .55, ease: "power2.out", stagger: .075,
-          scrollTrigger: { trigger: section, start: "top 96%", once: true },
+      const items = section.querySelectorAll(".section-head, .feature, .entry, .faq");
+      for (const item of items) {
+        if (item.getBoundingClientRect().top <= window.innerHeight) continue;
+        gsap.from(item, {
+          y: 42, duration: .7, ease: "power3.out",
+          scrollTrigger: { trigger: item, start: "top 91%", once: true },
         });
       }
     }
@@ -49,6 +86,8 @@ export function animateLanding() {
   return () => {
     context.revert();
     header.classList.remove("is-condensed");
+    showDemoStage(0);
+    highlightStep(-1);
     for (const [node, finalText] of countText) node.textContent = finalText;
   };
 }

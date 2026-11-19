@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ActionLink } from "../../components/ui/action-link";
+import { ActionLink, guestEntry, guestLabel } from "../../components/ui/action-link";
 import { DictionaryPending, DictionaryRetry } from "../../components/ui/dictionary-state";
 import { EntryCards, subjectTheme } from "../../components/ui/entry-cards";
 import { Icon } from "../../components/ui/icon";
@@ -14,7 +14,6 @@ import { pageMetadata } from "../../lib/site-metadata";
 
 export const dynamic = "force-dynamic";
 type CatalogProps = { searchParams: Promise<SearchParams> };
-const bodyFont = new URL("../../public/website-assets/be-vietnam-pro-400.woff2", import.meta.url);
 
 export async function generateMetadata({ searchParams }: CatalogProps) {
   const href = dictionaryHref(readDictionaryQuery(await searchParams));
@@ -34,10 +33,7 @@ export default async function Catalog({ searchParams }: CatalogProps) {
   const timer = new AbortController();
   const deadline = delay(120, undefined, { signal: timer.signal });
   const ready = await Promise.race([catalog, deadline]).finally(() => timer.abort());
-  return <>
-    <link rel="preload" href={bodyFont.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
-    {ready ?? <Suspense fallback={<DictionaryPending />}>{catalog}</Suspense>}
-  </>;
+  return ready ?? <Suspense fallback={<DictionaryPending />}>{catalog}</Suspense>;
 }
 
 async function CatalogContent({ query, href }: { query: ReturnType<typeof readDictionaryQuery>; href: string }) {
@@ -57,8 +53,11 @@ async function CatalogContent({ query, href }: { query: ReturnType<typeof readDi
   return <div className="dictionary-loaded"><SiteFrame current="dictionary">
     <section className="catalog-intro">
       <div className="wrap">
-        <h1>Từ điển ký hiệu</h1>
-        <p className="intro">Tra từ trong đời sống, theo chủ đề hoặc bằng tên mục từ.</p>
+        <div className="split catalog-heading">
+          <div><h1>Từ điển ký hiệu</h1>
+            <p className="intro">Tra từ trong đời sống, theo chủ đề hoặc bằng tên mục từ.</p></div>
+          <ActionLink href={guestEntry} arrow="↗">{guestLabel}</ActionLink>
+        </div>
         <search aria-label="Tra cứu ký hiệu"><form className="find-form" action={dictionaryPath} method="get">
           <div className="search-field">
             <label htmlFor="search">Từ cần tra</label>
@@ -117,7 +116,7 @@ async function CatalogContent({ query, href }: { query: ReturnType<typeof readDi
       {!result ? <DictionaryRetry href={href} title="Không tải được kết quả" /> :
         outOfRange ? <div className="notice"><p>Trang này không có kết quả.</p>
         <a href={dictionaryHref(query, 1)}>Về trang 1</a></div> :
-        result.entries.length ? <EntryCards entries={result.entries} /> :
+        result.entries.length ? <EntryCards entries={result.entries} prioritizeFirstRow /> :
           <div className="notice">{filtered ? <>
             <p>Không tìm thấy mục từ phù hợp.</p><p>Thử từ khác hoặc xóa bộ lọc.</p><a href={dictionaryPath}>Xóa bộ lọc</a>
           </> : <p>Chưa có mục từ công khai.</p>}</div>}
