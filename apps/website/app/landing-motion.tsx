@@ -4,48 +4,42 @@ import { useEffect } from "react";
 
 export function LandingMotion() {
   useEffect(() => {
+    const root = document.querySelector<HTMLElement>(".hero")?.closest("main");
+    if (!root || !("IntersectionObserver" in window)) return;
     const motion = matchMedia("(prefers-reduced-motion: no-preference)");
-    let generation = 0;
-    let started = false;
-    let stop: (() => void) | undefined;
-    let cancelIdle: (() => void) | undefined;
-
-    function start() {
-      if (started || !motion.matches) return;
-      started = true;
-      const scheduled = generation;
-      void import("./landing-animation").then(({ animateLanding }) => {
-        if (scheduled === generation && motion.matches) stop = animateLanding();
-      }).catch(() => {
-        // SSR content and controls stay usable if motion cannot load.
-      });
-    }
-
-    function reset() {
-      generation++;
-      cancelIdle?.();
-      stop?.();
-      stop = undefined;
-      started = false;
-      if (!motion.matches) return;
-      if (typeof window.requestIdleCallback === "function") {
-        const id = window.requestIdleCallback(start, { timeout: 900 });
-        cancelIdle = () => window.cancelIdleCallback(id);
-      } else {
-        const id = window.setTimeout(start, 180);
-        cancelIdle = () => window.clearTimeout(id);
+    const items = root.querySelectorAll<HTMLElement>("[data-reveal], [data-reveal-group] > *, .sample-entries .entry");
+    let disposed = false;
+    let stopCounters: (() => void) | undefined;
+    const reveals = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        target.classList.add("reveal-enter");
+        reveals.unobserve(target);
       }
-    }
+    }, { threshold: .06 });
+    for (const item of items) reveals.observe(item);
 
-    reset();
-    window.addEventListener("scroll", start, { passive: true });
-    motion.addEventListener("change", reset);
+    const counters = new IntersectionObserver(entries => {
+      if (!motion.matches || !entries.some(entry => entry.isIntersecting)) return;
+      counters.disconnect();
+      void import("./landing-animation").then(({ animateCounters }) => {
+        if (!disposed) stopCounters = animateCounters(root);
+      }).catch(() => {
+        // The server already rendered the final values.
+      });
+    });
+    const proof = root.querySelector(".proof");
+    function watchCounters() {
+      if (proof && motion.matches) counters.observe(proof);
+    }
+    window.addEventListener("scroll", watchCounters, { once: true, passive: true });
+
     return () => {
-      generation++;
-      cancelIdle?.();
-      window.removeEventListener("scroll", start);
-      motion.removeEventListener("change", reset);
-      stop?.();
+      disposed = true;
+      window.removeEventListener("scroll", watchCounters);
+      reveals.disconnect();
+      counters.disconnect();
+      stopCounters?.();
     };
   }, []);
   return null;

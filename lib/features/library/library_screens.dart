@@ -1234,8 +1234,9 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
   }
 
   Future<void> _load() async {
-    final state = AppScope.of(context),
-        epoch = AppScope.of(context).accountEpoch;
+    final state = AppScope.of(context), epoch = state.accountEpoch;
+    bool current() =>
+        mounted && (!state.persisted || state.accountEpoch == epoch);
     final id = widget.entryId ?? state.selectedSign.id;
     if (id == null) {
       setState(() {
@@ -1253,12 +1254,7 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
       final record = state.service != null
           ? await state.service!.dictionaryEntry(id)
           : await context.read<AdminWorkspaceService>().publishedEntry(id);
-      if (!mounted ||
-          (state.persisted &&
-              state.accountId != null &&
-              !state.isCurrent(epoch))) {
-        return;
-      }
+      if (!current()) return;
       final item = SignEntry(
         '${record['word']}',
         record['categoryId'] is Map
@@ -1275,7 +1271,7 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
       state.selectSign(item);
       setState(() => sign = item);
     } catch (failure) {
-      if (mounted && (!state.persisted || state.isCurrent(epoch))) {
+      if (current()) {
         setState(
           () => error = failure is ApiException
               ? failure.message
@@ -1283,7 +1279,7 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
         );
       }
     } finally {
-      if (mounted && (!state.persisted || state.isCurrent(epoch))) {
+      if (current()) {
         setState(() => loading = false);
       }
     }

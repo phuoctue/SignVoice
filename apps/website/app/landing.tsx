@@ -1,7 +1,7 @@
 import type { PublicDictionaryEntry } from "@signvoice/api-client";
 import type { ReactNode } from "react";
 import { ActionLink, guestEntry, guestLabel } from "../components/ui/action-link";
-import { EntryCards } from "../components/ui/entry-cards";
+import { EntryArtwork, EntryCards } from "../components/ui/entry-cards";
 import { Icon } from "../components/ui/icon";
 import { HandDemo } from "./hand-demo";
 import { LandingMotion } from "./landing-motion";
@@ -10,11 +10,6 @@ import quizCapture from "../public/website-assets/flutter-quiz.webp";
 import studyPhoto from "../public/website-assets/study-together.webp";
 import studyPhotoMobile from "../public/website-assets/study-together-640.webp";
 
-const steps = [
-  { icon: "search", tone: "blue", title: "Tra cứu", description: "Tìm một lời chào hoặc duyệt chủ đề bạn quan tâm." },
-  { icon: "play", tone: "teal", title: "Quan sát", description: "Xem video để chú ý hình tay, vị trí và hướng di chuyển." },
-  { icon: "cards", tone: "purple", title: "Luyện tập", description: "Thử nhớ nghĩa của từ rồi đối chiếu với mẫu trong bài ôn tập." },
-] as const;
 const strip = ["Tra cứu", "Quan sát", "Luyện tập", "Giao tiếp", "Từ điển ký hiệu"];
 
 const questions: [string, ReactNode][] = [
@@ -31,15 +26,19 @@ function LandingActions() {
   </div>;
 }
 
+function ProofCount({ value, fallback }: { value?: number; fallback: string }) {
+  if (value === undefined) return <strong>{fallback}</strong>;
+  const text = value.toLocaleString("vi");
+  return <strong><span className="sr-only">{text}</span><span data-count={value} aria-hidden="true">{text}</span></strong>;
+}
+
 export function Landing({ samples, total, topics, greeting }: {
   samples: PublicDictionaryEntry[] | null; total?: number; topics?: number; greeting?: PublicDictionaryEntry;
 }) {
   const sample = [greeting, ...(samples ?? [])].find(entry => entry?.videoPath && (entry.posterPath || entry.imagePaths[0]));
-  const preview = sample && { id: sample.id, word: sample.word, image: sample.posterPath ?? sample.imagePaths[0] };
 
   return <>
-    <div className="reading-progress" aria-hidden="true" />
-    <section className="hero">
+    <section className="hero" id="gioi-thieu" aria-labelledby="hero-title" tabIndex={-1}>
       <div className="hero-glow" aria-hidden="true" />
       <div className="hero-grid" aria-hidden="true" />
       <svg className="hero-trail" viewBox="0 0 840 470" fill="none" aria-hidden="true">
@@ -56,45 +55,67 @@ export function Landing({ samples, total, topics, greeting }: {
       <div className="wrap hero-inner">
         <div className="hero-copy">
           <p className="eyebrow"><span aria-hidden="true" /> Học ngôn ngữ ký hiệu</p>
-          <h1><span className="hero-line"><span>Hiểu nhau hơn</span></span>{" "}
+          <h1 id="hero-title"><span className="hero-line"><span>Hiểu nhau hơn</span></span>{" "}
             <span className="hero-line hero-accent"><span>từ một ký hiệu.</span></span></h1>
           <p className="intro">Tra từ, xem cách ký và tập giao tiếp bằng ngôn ngữ ký hiệu với SignVoice.</p>
           <LandingActions />
         </div>
-        <div className="demo-slot"><HandDemo preview={preview} /></div>
+        <div className="demo-slot"><HandDemo /></div>
       </div>
     </section>
 
-    <ul className="wrap proof" aria-label="Từ điển và phiên dùng thử">
-      <li><Icon name="book" /><div><strong data-count={total}>{total === undefined ? "Từ điển mở" : total.toLocaleString("vi")}</strong><p>{total === undefined ? "Tra cứu công khai" : "Mục từ công khai"}</p></div></li>
-      <li><Icon name="layers" /><div><strong data-count={topics}>{topics === undefined ? "Theo chủ đề" : topics.toLocaleString("vi")}</strong><p>{topics === undefined ? "Duyệt nhóm từ" : "Chủ đề tra cứu"}</p></div></li>
+    <ul className="wrap proof" aria-label="Từ điển và phiên dùng thử" data-reveal-group>
+      <li><Icon name="book" /><div><ProofCount value={total} fallback="Từ điển mở" /><p>{total === undefined ? "Tra cứu công khai" : "Mục từ công khai"}</p></div></li>
+      <li><Icon name="layers" /><div><ProofCount value={topics} fallback="Theo chủ đề" /><p>{topics === undefined ? "Duyệt nhóm từ" : "Chủ đề tra cứu"}</p></div></li>
       <li><Icon name="clock" /><div><strong>10 phút</strong><p>Dùng thử với tư cách khách</p></div></li>
     </ul>
 
-    <div className="motion-strip" aria-hidden="true"><div className="motion-strip-track">
-      {[...strip, ...strip].map((word, index) => <span key={`${index < strip.length ? "start" : "end"}-${word}`}>{word}</span>)}
-    </div></div>
+    <div className="motion-strip">
+      <div className="motion-strip-window"><div className="motion-strip-track">
+        <div className="motion-strip-group">{strip.map(word => <span key={word}>{word}</span>)}</div>
+        <div className="motion-strip-group" aria-hidden="true">{strip.map(word => <span key={word}>{word}</span>)}</div>
+      </div></div>
+      <label className="motion-strip-pause">
+        <input type="checkbox" className="sr-only" aria-label="Tạm dừng chuyển động lặp" />
+        <span className="strip-pause-icon" aria-hidden="true" />
+        <Icon name="play" />
+      </label>
+    </div>
 
-    <section className="band wrap story" id="cach-bat-dau" aria-labelledby="start-title">
-      <div className="story-panel">
-        <div className="section-head">
-          <h2 id="start-title">Bắt đầu với một từ quen thuộc</h2>
-          <p>Tra nghĩa, quan sát động tác, rồi thử nhớ lại.</p>
-        </div>
-        <div className="steps">
-          {steps.map(({ icon, tone, title, description }) => <article key={icon}>
-            <div className={`step-art ${tone}`} aria-hidden="true"><Icon name={icon} /></div>
-            <h3>{title}</h3><p>{description}</p>
-          </article>)}
-        </div>
+    <section className="band wrap story" id="cach-bat-dau" aria-labelledby="start-title" tabIndex={-1}>
+      <div className="section-head" data-reveal>
+        <h2 id="start-title">Bắt đầu với một từ quen thuộc</h2>
+        <p>Tra nghĩa, quan sát động tác, rồi thử nhớ lại.</p>
+      </div>
+      <div className="steps" data-reveal-group>
+        <article className="step step-find">
+          <div className="step-icon"><Icon name="search" /></div>
+          <div><h3>Tra cứu</h3><p>Tìm một lời chào hoặc duyệt chủ đề bạn quan tâm.</p>
+            <a href="/tu-dien">Mở từ điển <span aria-hidden="true">↗</span></a></div>
+        </article>
+        <article className="step step-watch">
+          <div className="step-watch-copy">
+            <div className="step-icon"><Icon name="play" /></div>
+            <div><h3>Quan sát</h3><p>Chú ý hình tay, vị trí và hướng di chuyển.</p></div>
+          </div>
+          {sample ? <a className="step-example" href={`/tu-dien/${sample.id}`}>
+            <EntryArtwork entry={sample} />
+            <span className="step-example-label"><span><small>Video ký hiệu</small><strong>{sample.word}</strong></span><Icon name="play" /></span>
+          </a> : <a className="step-fallback" href="#tu-dien-mau">Xem mục từ mẫu <span aria-hidden="true">↓</span></a>}
+        </article>
+        <article className="step step-practice">
+          <div className="step-icon"><Icon name="cards" /></div>
+          <div><h3>Luyện tập</h3><p>Thử nhớ nghĩa của từ và đối chiếu với mẫu trong bài ôn tập.</p>
+            <a href={guestEntry}>{guestLabel} <span aria-hidden="true">↗</span></a></div>
+        </article>
       </div>
     </section>
 
-    <section className="feature-band" id="tinh-nang" aria-labelledby="feature-title" data-reveal>
+    <section className="feature-band" id="tinh-nang" aria-labelledby="feature-title" tabIndex={-1}>
       <div className="band wrap">
-        <div className="section-head"><h2 id="feature-title">Từ tra cứu đến luyện tập</h2></div>
+        <div className="section-head" data-reveal><h2 id="feature-title">Từ tra cứu đến luyện tập</h2></div>
         <div className="feature-grid">
-          <article className="feature lead-feature">
+          <article className="feature lead-feature" data-reveal>
             <div className="feature-copy"><Icon name="book" /><h3>Từ điển theo chủ đề</h3>
               <p>Duyệt từ quen thuộc theo từng nhóm. Mỗi mục từ có nghĩa và có thể kèm ví dụ hoặc video.</p>
               <a href="/tu-dien">Khám phá từ điển <span aria-hidden="true">↗</span></a>
@@ -107,7 +128,7 @@ export function Landing({ samples, total, topics, greeting }: {
               <figcaption>Hình minh họa tạo bằng AI</figcaption>
             </figure>
           </article>
-          <div className="feature-pair">
+          <div className="feature-pair" data-reveal-group>
             <article className="feature feature-camera">
               <div className="feature-copy"><Icon name="camera" /><h3>Thử nhận diện qua camera</h3>
                 <p>Cấp quyền camera khi bạn sẵn sàng và xem kết quả nhận diện từ vựng được hỗ trợ.</p>
@@ -127,7 +148,7 @@ export function Landing({ samples, total, topics, greeting }: {
               </figure>
             </article>
           </div>
-          <article className="feature small-feature">
+          <article className="feature small-feature" data-reveal>
             <div className="feature-copy"><Icon name="download" /><h3>Xem lại nội dung đã lưu</h3>
               <p>Một số màn hình giữ nội dung đã tải gần đây để bạn vẫn có thể xem lại khi mất kết nối.</p>
             </div>
@@ -139,13 +160,13 @@ export function Landing({ samples, total, topics, greeting }: {
       </div>
     </section>
 
-    <section className="sample-band" aria-labelledby="sample-title" data-reveal>
+    <section className="sample-band" id="tu-dien-mau" aria-labelledby="sample-title" tabIndex={-1}>
       <div className="wrap band">
-        <div className="section-head split">
+        <div className="section-head split" data-reveal>
           <div><h2 id="sample-title">Khám phá từ điển ký hiệu</h2><p>Chọn một từ để đọc nghĩa và xem mẫu nếu có.</p></div>
           <ActionLink href="/tu-dien">Xem tất cả mục từ</ActionLink>
         </div>
-        <search aria-label="Tìm trong từ điển"><form className="preview-search" action="/tu-dien" method="get">
+        <search aria-label="Tìm trong từ điển" data-reveal><form className="preview-search" action="/tu-dien" method="get">
           <div className="search-field">
             <label htmlFor="preview-search">Từ cần tra</label>
             <div className="search-box"><Icon name="search" />
@@ -154,21 +175,21 @@ export function Landing({ samples, total, topics, greeting }: {
           </div>
           <button className="button primary" type="submit">Tìm kiếm</button>
         </form></search>
-        {samples?.length ? <EntryCards entries={samples} /> :
+        {samples?.length ? <div className="sample-entries"><EntryCards entries={samples} /></div> :
           <p className="notice">{samples ? "Chưa có mục từ công khai." : "Chưa tải được mục từ. Bạn có thể mở từ điển để thử lại."}</p>}
       </div>
     </section>
 
-    <section className="wrap band" id="hoi-dap" aria-labelledby="faq-title" data-reveal>
+    <section className="wrap band" id="hoi-dap" aria-labelledby="faq-title" tabIndex={-1}>
       <div className="faq">
-        <h2 id="faq-title">Câu hỏi thường gặp</h2>
-        <div>{questions.map(([question, answer]) => <details key={question}>
+        <h2 id="faq-title" data-reveal>Câu hỏi thường gặp</h2>
+        <div data-reveal-group>{questions.map(([question, answer]) => <details key={question}>
           <summary>{question}</summary><p>{answer}</p>
         </details>)}</div>
       </div>
     </section>
     <div className="wrap last-wrap">
-      <section className="last-cta" aria-labelledby="last-title">
+      <section className="last-cta" aria-labelledby="last-title" data-reveal>
         <div><h2 id="last-title">Bạn muốn thử ký hiệu nào?</h2><p>Chọn một từ quen thuộc và bắt đầu ngay hôm nay.</p></div>
         <LandingActions />
       </section>

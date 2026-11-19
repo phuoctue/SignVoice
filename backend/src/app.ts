@@ -169,10 +169,12 @@ export async function createApp(): Promise<Application> {
     serveWebStartupAssets(app, webRoot);
     app.use(express.static(webRoot, {
       setHeaders: (res, filePath) => {
-        if (/\.(html|js|json)$/.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
+        if (/\.html$/.test(filePath)) res.setHeader('Cache-Control', 'no-store');
+        else if (/\.(js|json)$/.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
       },
     }));
     app.get(/^\/(?!api(?:\/|$)|health(?:\/|$)|api-docs(?:\/|$))[^.]*$/, (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
       res.sendFile(path.join(webRoot, 'index.html'));
     });
   }

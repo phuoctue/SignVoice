@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import "./globals.css";
 
@@ -12,10 +13,18 @@ export const metadata: Metadata = {
   icons: "/website-assets/signvoice-mark.svg",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="vi">
+const themeScript = `try {
+  const theme = localStorage.getItem("signvoice-theme");
+  if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+} catch {}`;
+
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  return <html lang="vi" suppressHydrationWarning>
     <head>
       <meta name="color-scheme" content="light dark" />
+      {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Fixed, nonce-bearing script applies the stored scheme before first paint. */}
+      <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
       <link rel="preload" href={headingFont.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
     </head>
     <body>{children}</body>

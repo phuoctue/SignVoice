@@ -39,6 +39,9 @@
   --mast-size: 70px;
 }
 
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
 @supports not (color: light-dark(#000, #fff)) {
   :root {
     --ink: #0f172a;

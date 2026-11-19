@@ -76,7 +76,6 @@ class WebAccountMenu extends StatelessWidget {
           }
           if (!context.mounted) return;
           await auth.logout();
-          if (context.mounted) openRoot(context, '/login');
         },
         itemBuilder: (_) => [
           if (!sidebar)

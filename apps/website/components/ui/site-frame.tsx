@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { guestEntry, guestLabel } from "./action-link";
+import { LandingNavigation, ThemeToggle } from "./site-navigation";
 
 function Brand() {
   return <a className="brand" href="/">
@@ -16,10 +17,12 @@ export function SiteFrame({ children, current, mainId = "noi-dung" }: {
     <header className="site-header">
       <div className="wrap mast">
         <Brand />
-        <nav aria-label="Điều hướng chính">
-          <a href="/" aria-current={current === "home" ? "page" : undefined}>Giới thiệu</a>
+        {current === "home" && <LandingNavigation />}
+        <nav aria-label="Điều hướng chính" className="mast-actions">
+          {current !== "home" && <a className="mast-home" href="/">Giới thiệu</a>}
           <a href="/tu-dien" className={current === "detail" ? "section-current" : undefined}
             aria-current={current === "dictionary" ? "page" : undefined}>Từ điển</a>
+          <ThemeToggle />
           <a className="mast-login" href="/legacy-web#/login">Đăng nhập</a>
         </nav>
       </div>

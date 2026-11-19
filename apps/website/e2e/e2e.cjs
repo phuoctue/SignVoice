@@ -8,7 +8,7 @@ const { createRequire } = require("node:module");
 const { connect, createServer: createTcpServer } = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
-const { checkBrowserHistory } = require("./browser-history.cjs");
+const { checkBrowserHistory, checkGuestLogoutHistory, checkRegisteredLogoutHistory } = require("./browser-history.cjs");
 
 const { chromium } = require(process.env.W3_PLAYWRIGHT || "playwright");
 const root = path.resolve(__dirname, "../../..");
@@ -286,28 +286,16 @@ async function checkHandDemo(page) {
   assert.equal(await page.locator(".hero video, .sample-band video").count(), 0);
   const reduced = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const hand = page.locator(".hand-landmarks");
+  assert.equal(await page.locator(".demo-frame button, .demo-frame a").count(), 0);
+  assert.equal(await page.locator("#demo-word").innerText(), "Xin chào");
   if (reduced) {
     assert.equal(await hand.evaluate(element => getComputedStyle(element).animationName), "none");
-    const play = page.getByRole("button", { name: "Phát minh họa" });
-    await play.press("Enter");
-    await page.waitForFunction(() => getComputedStyle(document.querySelector(".hand-motion-guide")).opacity < .8);
-    assert.equal(await hand.evaluate(element => getComputedStyle(element).transform), "none");
-    await play.waitFor();
-    page.off("request", onRequest);
-    return;
+  } else {
+    assert.equal(await hand.evaluate(element => getComputedStyle(element).animationIterationCount), "infinite");
+    const before = await hand.evaluate(element => getComputedStyle(element).transform);
+    await page.waitForFunction(initial =>
+      getComputedStyle(document.querySelector(".hand-landmarks")).transform !== initial, before);
   }
-  const play = page.getByRole("button", { name: "Phát minh họa" });
-  assert.equal(await hand.evaluate(element => getComputedStyle(element).animationName), "none");
-  await play.focus();
-  const before = await hand.evaluate(element => getComputedStyle(element).transform);
-  await page.keyboard.press("Enter");
-  const pause = page.getByRole("button", { name: "Dừng minh họa" });
-  await pause.waitFor();
-  await page.waitForFunction(initial =>
-    getComputedStyle(document.querySelector(".hand-landmarks")).transform !== initial, before);
-  await page.keyboard.press("Space");
-  await play.waitFor();
-  assert.equal(await hand.evaluate(element => getComputedStyle(element).animationName), "none");
   assert.ok(mediaRequests.every(url => /\.(?:jpe?g|webp|png|avif)$/i.test(new URL(url).pathname)));
   page.off("request", onRequest);
 }
@@ -346,7 +334,7 @@ async function checkIngress(browser) {
   const reduced = await browser.newContext({ reducedMotion: "reduce" });
   await checkHandDemo(await reduced.newPage());
   await reduced.close();
-  console.log("PASS keyboard hand playback, static reduced-motion mode, no landing video requests, Express redirects, Range 206, 12 concurrent assets and Flutter bridge");
+  console.log("PASS looping hand playback, static reduced-motion hand, no landing video requests, Express redirects, Range 206, 12 concurrent assets and Flutter bridge");
 }
 
 async function checkFlutterLinks(browser, width = 1440) {
@@ -399,6 +387,9 @@ async function checkThemes(browser) {
     page.setDefaultTimeout(10000);
     await visit(page, "/");
     assert.equal(await page.getByRole("radiogroup", { name: "Giao diện màu" }).count(), 0);
+    assert.equal(await page.locator(".story .step").count(), 3);
+    assert.ok(await page.locator(".story .step, .feature, .faq details").evaluateAll(items =>
+      items.every(item => getComputedStyle(item).opacity === "1" && getComputedStyle(item).visibility === "visible")));
     for (const [colorScheme, background] of [["light", "rgb(255, 255, 255)"], ["dark", "rgb(11, 21, 41)"]]) {
       await page.emulateMedia({ colorScheme });
       await visit(page, "/tu-dien");
@@ -442,58 +433,115 @@ async function checkThemes(browser) {
 }
 
 async function checkLandingMotion(browser) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
-  try {
-    const page = await context.newPage();
-    page.setDefaultTimeout(10000);
-    await visit(page, "/");
-    const capture = async name => {
-      if (output) await page.screenshot({ path: path.join(output, `polish5-motion-${name}.png`) });
-    };
-    await page.waitForFunction(() => !!document.querySelector(".motion-strip-track")?.style.transform);
-    await capture("normal-1");
-    await page.evaluate(() => window.scrollTo({ top: innerHeight * .18, behavior: "instant" }));
-    await page.waitForFunction(() => document.querySelector(".site-header")?.classList.contains("is-condensed"));
-    await page.getByRole("heading", { name: "Cảm ơn", exact: true }).waitFor();
-    assert.notEqual(await page.locator(".hero-trail").evaluate(trail => getComputedStyle(trail).transform), "none");
-    await capture("normal-2");
-    await page.evaluate(() => window.scrollTo({ top: innerHeight * .36, behavior: "instant" }));
-    await page.getByRole("heading", { name: "Tạm biệt", exact: true }).waitFor();
-    assert.notEqual(await page.locator(".hand-scroll").evaluate(hand => getComputedStyle(hand).transform), "none");
-    await capture("normal-3");
-    const storyY = await page.locator(".story").evaluate(node => node.getBoundingClientRect().top + scrollY);
-    await page.evaluate(y => window.scrollTo({ top: y - 130, behavior: "instant" }), storyY);
-    await page.waitForFunction(() => document.querySelector(".story [data-active] h3")?.textContent === "Quan sát");
-    assert.equal(await page.locator(".story-panel").evaluate(node => getComputedStyle(node).position), "sticky");
-    await capture("story");
-    await page.evaluate(y => window.scrollTo({ top: y + 85, behavior: "instant" }), storyY);
-    await page.waitForFunction(() => {
-      const panel = document.querySelector(".story-panel");
-      return panel.getBoundingClientRect().top === Number.parseFloat(getComputedStyle(panel).top) &&
-        panel.querySelector("[data-active] h3")?.textContent === "Luyện tập";
-    });
-    await capture("story-practice");
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.waitForFunction(() => !document.querySelector(".site-header")?.classList.contains("is-condensed"));
-    assert.equal(await page.locator(".hero-trail").evaluate(trail => getComputedStyle(trail).transform), "none");
-    assert.ok(await page.locator(".hand-scroll").evaluate(hand => {
-      const transform = getComputedStyle(hand).transform;
-      return transform === "none" || new DOMMatrixReadOnly(transform).isIdentity;
-    }));
-    assert.equal(await page.locator(".story-panel").evaluate(node => getComputedStyle(node).position), "relative");
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-    await capture("reduced-1");
-    await page.getByRole("button", { name: "Phát minh họa" }).press("Enter");
-    await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".hand-motion-guide")).opacity) < .65, null, { polling: "raf" });
-    await capture("reduced-2");
-    await page.getByRole("button", { name: "Phát minh họa" }).waitFor();
-    await page.getByRole("button", { name: "Cảm ơn" }).click();
-    await page.getByRole("heading", { name: "Cảm ơn", exact: true }).waitFor();
-    await capture("reduced-3");
-  } finally {
-    await context.close();
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion });
+    try {
+      await checkHandDemo(page);
+      const capture = async name => {
+        if (output) await page.screenshot({ path: path.join(output, `polish6-${reducedMotion}-${name}.png`) });
+      };
+      const strip = page.locator(".motion-strip-track");
+      assert.equal(await strip.evaluate(node => getComputedStyle(node).animationName),
+        reducedMotion === "reduce" ? "none" : "strip-cycle");
+      const decorations = page.locator(".hero-glow, .hero-grid, .hero-trail, .hero-line > span");
+      assert.deepEqual(await decorations.evaluateAll(nodes => nodes.map(node =>
+        [getComputedStyle(node).animationName, getComputedStyle(node).transform])), Array.from({ length: 5 }, () => ["none", "none"]));
+      assert.equal(await page.locator('.motion-strip-group[aria-hidden="true"]').count(), 1);
+      await capture("hero-1");
+      await page.waitForTimeout(240);
+      await capture("hero-2");
+      await page.waitForTimeout(240);
+      await capture("hero-3");
+
+      if (reducedMotion === "no-preference") {
+        const pause = page.getByRole("checkbox", { name: "Tạm dừng chuyển động lặp" });
+        await pause.focus();
+        assert.equal(await strip.evaluate(node => getComputedStyle(node).animationPlayState), "paused");
+        await pause.press("Space");
+        await page.locator(".brand").first().focus();
+        assert.equal(await strip.evaluate(node => getComputedStyle(node).animationPlayState), "paused");
+        await pause.press("Space");
+      }
+      const feature = page.locator(".feature-pair");
+      await feature.evaluate(node => window.scrollTo({
+        top: scrollY + node.getBoundingClientRect().top - innerHeight * .45, behavior: "instant",
+      }));
+      await page.waitForFunction(() => document.querySelector(".feature-quiz").classList.contains("reveal-enter"));
+      const specifics = await feature.locator("article").evaluateAll(nodes => nodes.map(node => {
+        const style = getComputedStyle(node);
+        return [style.animationName, style.animationDelay];
+      }));
+      const name = reducedMotion === "reduce" ? "gentle-fade" : "rise-in";
+      assert.deepEqual(specifics, [[name, "0s"], [name, "0.07s"]]);
+      await capture("reveal-1");
+      await page.waitForTimeout(95);
+      await capture("reveal-2");
+      await page.waitForTimeout(580);
+      await capture("reveal-3");
+      assert.equal(await page.locator(".feature-quiz").evaluate(node => getComputedStyle(node).opacity), "1");
+    } finally {
+      await page.context().close();
+    }
   }
-  console.log("PASS layered hero and 3 signs on scroll, story highlighting, and reduced-motion playback without transforms");
+  console.log("PASS static hero decoration, looping greeting and strip, staggered reveals in both motion modes");
+}
+
+async function checkHeader(browser) {
+  for (const width of [390, 768, 1440]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: "light", reducedMotion: "reduce" });
+    try {
+      await visit(page, "/");
+      const mobile = width < 1100;
+      const menu = page.locator(".mobile-navigation summary");
+      const focus = async () => page.locator(":focus").evaluate(node => node.getAttribute("aria-label") || node.textContent.trim());
+      await page.keyboard.press("Tab");
+      assert.equal(await focus(), "Đến nội dung chính");
+      await page.keyboard.press("Tab");
+      assert.equal(await focus(), "SignVoice");
+      await page.keyboard.press("Tab");
+      assert.equal(await focus(), mobile ? "Các mục giới thiệu" : "Giới thiệu");
+      if (mobile) await page.keyboard.press("Enter");
+      const navigation = page.locator(mobile ? ".mobile-navigation nav" : ".desktop-navigation");
+      const targets = await navigation.locator("a").evaluateAll(links => links.map(link => link.hash));
+      for (const hash of targets) {
+        assert.equal(await page.locator(hash).count(), 1);
+        if (mobile && !await navigation.isVisible()) await menu.click();
+        await navigation.locator(`a[href="${hash}"]`).click();
+        await page.waitForURL(url => url.hash === hash);
+        await page.waitForFunction(hash => [...document.querySelectorAll(`a[href="${hash}"]`)].every(link =>
+          link.getAttribute("aria-current") === "location"), hash);
+        assert.ok((await page.locator(hash).boundingBox()).y >= 60);
+      }
+      if (mobile) {
+        assert.equal(await navigation.isVisible(), false);
+        await menu.focus();
+        await page.keyboard.press("Enter");
+        await page.keyboard.press("Escape");
+        assert.equal(await navigation.isVisible(), false);
+        assert.equal(await focus(), "Các mục giới thiệu");
+      }
+      const toggle = page.getByRole("button", { name: "Chế độ tối" });
+      await page.locator(".mast a[href='/tu-dien']").focus();
+      await page.keyboard.press("Tab");
+      assert.equal(await focus(), "Chế độ tối");
+      await page.keyboard.press("Space");
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+      assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+      await page.keyboard.press("Tab");
+      assert.equal(await focus(), "Đăng nhập");
+      await page.locator(".mast a[href='/tu-dien']").click();
+      assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+      await page.reload();
+      assert.equal(await page.locator("body").evaluate(body => getComputedStyle(body).backgroundColor), "rgb(11, 21, 41)");
+      await toggle.click();
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+      await page.locator(".mast .brand").click();
+      assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+    } finally {
+      await page.context().close();
+    }
+  }
+  console.log("PASS header links and active sections, focus order, mobile disclosure and persisted theme at 390/768/1440");
 }
 
 async function checkRealDictionary(browser, total) {
@@ -503,8 +551,8 @@ async function checkRealDictionary(browser, total) {
     const samples = page.locator(".sample-band");
     await samples.scrollIntoViewIfNeeded();
     await samples.locator(".entry-preview").evaluateAll(images => Promise.all(images.map(image => image.decode())));
-    if (output) await samples.screenshot({ path: path.join(output, "polish5-samples.png"), style: sectionCaptureStyle });
-    await page.locator(".demo-preview").click();
+    if (output) await samples.screenshot({ path: path.join(output, "polish6-samples.png"), style: sectionCaptureStyle });
+    await page.locator(".step-example").click();
     await page.waitForURL("**/tu-dien/*");
     const player = page.locator("video");
     const source = await player.getAttribute("src");
@@ -553,7 +601,7 @@ async function checkRealDictionary(browser, total) {
   } finally {
     await page.close();
   }
-  console.log(`PASS public dictionary with ${total} entries, real hero/detail video HTTP 206 and playback, search and category filter`);
+  console.log(`PASS public dictionary with ${total} entries, real learning-step/detail video HTTP 206 and playback, search and category filter`);
 }
 
 async function checkLocalLauncher() {
@@ -581,14 +629,27 @@ async function checkLocalLauncher() {
   assert.equal(api.status, 200);
   const total = (await api.json()).pagination.total;
   assert.ok(realDictionary ? total >= 3400 : total >= 30, "load the selected local dictionary first");
-  const browser = await chromium.launch({ executablePath: chrome });
+  const browser = await chromium.launch({ executablePath: chrome, ignoreDefaultArgs: ["--disable-back-forward-cache"] });
   try {
     if (output) fs.mkdirSync(output, { recursive: true });
     await checkThemes(browser);
     await checkLandingMotion(browser);
+    await checkHeader(browser);
     const history = await browser.newPage();
     await checkBrowserHistory(history, site);
-    await history.close();
+    await history.context().close();
+    for (const expired of [false, true]) {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      try { await checkRegisteredLogoutHistory(page, site, expired); }
+      finally { await page.context().close(); }
+    }
+    console.log("PASS fixture-account logout and 401 history, and anonymous dictionary/shared collection routes");
+    for (const fromDictionary of [false, true]) {
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      try { await checkGuestLogoutHistory(await context.newPage(), site, fromDictionary); }
+      finally { await context.close(); }
+    }
+    console.log("PASS guest logout via account menu and guest panel, Back ×1/×2 and restored protected page");
     for (const [width, height] of [[1440, 960], [768, 1024], [390, 844]]) {
       for (const colorScheme of ["light", "dark"]) {
         const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce", colorScheme });
@@ -602,7 +663,9 @@ async function checkLocalLauncher() {
           }).observe({ type: "layout-shift", buffered: true });
         });
         const capture = async (name, locator = page, style) => {
-          if (output) await locator.screenshot({ path: path.join(output, `polish5-${name}-${colorScheme}-${width}.png`), style });
+          if (output) await locator.screenshot({
+            path: path.join(output, `polish6-${name}-${colorScheme}-${width}.png`), style, animations: "disabled",
+          });
         };
         await visit(page, "/");
         assert.match(await page.locator("h1").innerText(), /Hiểu nhau hơn/);
@@ -620,10 +683,11 @@ async function checkLocalLauncher() {
           }
         }
         if (realDictionary) {
-          await page.locator(".demo-preview img").evaluate(image => image.decode());
+          await page.locator(".step-example img").evaluate(image => image.decode());
           assert.ok(await page.locator(".sample-band .entry-preview").count() >= 3);
         }
         await capture("landing");
+        await capture("cach-hoc", page.locator(".story"), sectionCaptureStyle);
         const feature = page.locator("#tinh-nang");
         await feature.scrollIntoViewIfNeeded();
         await feature.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
@@ -707,7 +771,7 @@ async function screenshots(browser) {
       if (width === 1440 && ["landing", "dictionary", "detail", "detail-video"].includes(name)) browserAssets[name] = resources;
       if (output) {
         if (name === "detail-video") await checkPlayback(page.locator("video"));
-        const file = `polish5-${name}-${width}.png`;
+        const file = `polish6-${name}-${width}.png`;
         await page.screenshot({ path: path.join(output, "screenshots", file), fullPage: !name.startsWith("dictionary") });
       }
     }

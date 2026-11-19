@@ -74,13 +74,16 @@ class SignVoiceApp extends StatefulWidget {
 
 class _SignVoiceAppState extends State<SignVoiceApp>
     with WidgetsBindingObserver {
+  static final _adminResources = [...adminModules.keys, 'content'];
   final navigatorKey = GlobalKey<NavigatorState>();
   final _exitGuards = <String, AppRouteExitController>{};
   String? _renderedWebLocation;
+  Future<void>? _sessionRestore;
   bool get useWebRouter => widget.webRouting ?? kIsWeb;
   late final GoRouter webRouter = GoRouter(
     navigatorKey: navigatorKey,
     initialLocation: webLocation(widget.initialScreen),
+    refreshListenable: auth,
     redirect: (context, state) async {
       if (state.uri.path == '/') {
         return widget.initialScreen == 'S01' ? '/home' : null;
@@ -88,8 +91,16 @@ class _SignVoiceAppState extends State<SignVoiceApp>
       if (state.uri.path == '/welcome') {
         return state.uri.replace(path: '/home').toString();
       }
-      final canonical = webLocation(legacyLocation(state.uri.toString()));
+      final location = legacyLocation(state.uri.toString());
+      final canonical = webLocation(location);
       if (canonical != state.uri.toString()) return canonical;
+      if (auth.isRestoringSession) await _sessionRestore;
+      if (auth.state == AuthState.unauthenticated) {
+        final route = AppRoute.parse(location, adminResources: _adminResources);
+        if (route.known && !_publicWebRoute(route)) {
+          return webLocation(authLocation(returnRoute: location));
+        }
+      }
       final previous = _renderedWebLocation;
       if (previous != null && Uri.parse(previous).path != state.uri.path) {
         final guard = _exitGuards[Uri.parse(previous).path];
@@ -114,7 +125,9 @@ class _SignVoiceAppState extends State<SignVoiceApp>
               path: path,
               onExit: (context, state) async {
                 final key = state.uri.path;
-                final allowed = await _exitGuards[key]?.allowExit() ?? true;
+                final allowed =
+                    auth.state == AuthState.unauthenticated ||
+                    (await _exitGuards[key]?.allowExit() ?? true);
                 if (allowed) _exitGuards.remove(key);
                 return allowed;
               },
@@ -248,7 +261,9 @@ class _SignVoiceAppState extends State<SignVoiceApp>
     final callback =
         Uri.base.path == '/oauth-complete' ||
         Uri.base.fragment.split('?').first == '/oauth-complete';
-    if (auth.state == AuthState.initial && !callback) auth.initialize();
+    if (auth.state == AuthState.initial && !callback) {
+      _sessionRestore = auth.initialize();
+    }
     _syncUser();
     _watchLibrary();
   }
@@ -326,10 +341,7 @@ class _SignVoiceAppState extends State<SignVoiceApp>
     final location = settings.name == '/'
         ? widget.initialScreen
         : settings.name ?? '';
-    final route = AppRoute.parse(
-      location,
-      adminResources: [...adminModules.keys, 'content'],
-    );
+    final route = AppRoute.parse(location, adminResources: _adminResources);
 
     if (!route.known) {
       return AppPage(
@@ -492,6 +504,26 @@ class _SignVoiceAppState extends State<SignVoiceApp>
       },
     );
   }
+}
+
+bool _publicWebRoute(AppRoute route) {
+  return const {
+        'S01',
+        'S02',
+        'S03',
+        'S04',
+        'S05',
+        'S06',
+        'S07',
+        'S22',
+      }.contains(route.screenId) ||
+      const {
+        '/reset-password',
+        '/oauth-complete',
+        '/collections/discover',
+      }.contains(route.uri.path) ||
+      route.uri.path.startsWith('/collections/shared/') ||
+      route.uri.path.startsWith('/dictionary/');
 }
 
 class _WebShell extends StatelessWidget {

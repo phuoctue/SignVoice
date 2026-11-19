@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -120,7 +121,9 @@ class _AccountDataActionsState extends State<AccountDataActions> {
                         if (!context.mounted || !state.isCurrent(epoch)) return;
                         if (current) {
                           await context.read<AuthProvider>().logout();
-                          if (context.mounted) openRoot(context, 'S05');
+                          if (!kIsWeb && context.mounted) {
+                            openRoot(context, 'S05');
+                          }
                         } else {
                           final result = await state.service!.sessions();
                           if (context.mounted && state.isCurrent(epoch)) {
@@ -194,7 +197,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
                         await state.service!.deleteAccount(password: password);
                         if (!context.mounted || !state.isCurrent(epoch)) return;
                         await context.read<AuthProvider>().logout();
-                        if (context.mounted) openRoot(context, 'S05');
+                        if (!kIsWeb && context.mounted) openRoot(context, 'S05');
                       },
                     ),
                   );

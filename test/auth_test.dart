@@ -5,9 +5,11 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sign_voice/app.dart';
+import 'package:sign_voice/features/auth/auth_screens.dart';
 import 'package:sign_voice/features/home/home_screen.dart';
 import 'package:sign_voice/providers/auth_provider.dart';
 import 'package:sign_voice/services/api/api_client.dart';
@@ -321,6 +323,35 @@ void main() {
     },
   );
 
+  test('concurrent logout callers wait for the same session cleanup', () async {
+    final store = MemoryTokenStore()..accessToken = 'fixture-access';
+    final release = Completer<void>();
+    var requests = 0;
+    final api = ApiClient(
+      tokenStorage: store,
+      useRefreshCookie: false,
+      client: MockClient((_) async {
+        requests++;
+        await release.future;
+        return success(null);
+      }),
+    );
+    final provider = AuthProvider(
+      authService: AuthService(apiClient: api, tokenStorage: store),
+    );
+    addTearDown(api.dispose);
+    addTearDown(provider.dispose);
+
+    final first = provider.logout();
+    final second = provider.logout();
+    release.complete();
+    expect(identical(first, second), isTrue);
+    await Future.wait([first, second]);
+    expect(requests, 1);
+    expect(store.accessToken, isNull);
+    expect(provider.state, AuthState.unauthenticated);
+  });
+
   testWidgets('unauthenticated direct routes show login', (tester) async {
     final auth = AuthProvider(authService: FakeAuthService());
     await auth.initialize();
@@ -333,6 +364,32 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     auth.dispose();
   });
+
+  testWidgets(
+    'web guard redirects a protected deep link and keeps its destination',
+    (tester) async {
+      final auth = AuthProvider(authService: FakeAuthService());
+      await auth.initialize();
+      await tester.pumpWidget(
+        SignVoiceApp(
+          initialScreen: 'S25',
+          webRouting: true,
+          auth: auth,
+          state: AppState(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final screen = find.byType(AuthScreen);
+      final uri = GoRouter.of(tester.element(screen))
+          .routerDelegate
+          .currentConfiguration
+          .uri;
+      expect(uri.path, '/login');
+      expect(tester.widget<AuthScreen>(screen).returnRoute, 'S25');
+      await tester.pumpWidget(const SizedBox.shrink());
+      auth.dispose();
+    },
+  );
 
   testWidgets('USER cannot open admin or staff routes', (tester) async {
     final auth = await authenticatedProvider();
