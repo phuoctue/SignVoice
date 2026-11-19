@@ -1,27 +1,17 @@
 # Chạy local
 
-Cần Node.js 22.18+ (npm 10+), Flutter, Python 3.11, MongoDB và `mongosh`. Chạy các lệnh PowerShell từ thư mục gốc.
-
-Mở một cửa sổ PowerShell và giữ MongoDB chạy trong lúc dùng SignVoice:
-
-```powershell
-New-Item -ItemType Directory -Force .runtime/mongo-local | Out-Null
-mongod --bind_ip 127.0.0.1 --port 27017 --replSet rs0 --dbpath .runtime/mongo-local
-```
-
-Trong cửa sổ thứ hai, khởi tạo replica set một lần cho thư mục dữ liệu mới:
-
-```powershell
-mongosh "mongodb://127.0.0.1:27017/admin?directConnection=true" --eval "rs.initiate({_id:'rs0',members:[{_id:0,host:'127.0.0.1:27017'}]})"
-```
+Cần Node.js 22.18+ (npm 10+), Flutter, Python 3.11 và MongoDB Community Server.
 
 Cấu hình URI loopback, hai khóa JWT phát triển và các biến `SESSION_CHAIN_*`
-trong `backend/.env` theo [README](../README.md). Chuẩn bị AI và khởi động:
+trong `backend/.env` theo [README](../README.md). Ví dụ từ thư mục cha của repo, vào thư mục gốc, chuẩn bị AI một lần rồi chạy launcher:
 
 ```powershell
+cd .\SignVoice
 .\scripts\setup-ai-service.ps1 -Python (py -3.11 -c "import sys; print(sys.executable)")
-.\scripts\start-signvoice.ps1 Local
+.\scripts\start-signvoice.ps1 Local -Seed
 ```
+
+Những lần sau chỉ cần `.\scripts\start-signvoice.ps1 Local -Seed`. Launcher khởi động `mongod` ở `127.0.0.1:27017` khi cần và tự khởi tạo replica set `rs0` bằng driver MongoDB của backend. `-Seed` thêm 30 mục từ mẫu nếu từ điển local đang trống. Khi bỏ `-Seed`, launcher in lệnh thêm dữ liệu mẫu nếu từ điển trống.
 
 | URL | Chức năng |
 | --- | --- |
@@ -34,17 +24,25 @@ trong `backend/.env` theo [README](../README.md). Chuẩn bị AI và khởi đ�
 
 Các liên kết Flutter cũ như `/#S05` và liên kết đặt lại mật khẩu vẫn dùng được. Khi bật Next.js, `/app` được dành cho ứng dụng Vite sau này. Launcher build Next.js, Flutter Web và backend. Với `-SkipBuild`, launcher dùng kết quả build hiện có, hoặc dùng Next dev nếu chỉ thiếu bản build Next.js. Dùng `-WebsitePort 3013` để đổi cổng nội bộ Next.js và `-NoWebsite` để Express mở Flutter trực tiếp.
 
-Để thêm dữ liệu minh hoạ, đặt cùng URI loopback của backend trong cửa sổ chạy lệnh seed. Chạy lại giữ nguyên các mục đã có.
-
-```powershell
-$env:MONGODB_URI = 'mongodb://127.0.0.1:27017/signvoice?replicaSet=rs0&directConnection=true'
-npm --prefix backend run db:seed:local-dictionary
-```
-
-Dừng Express và Next.js:
+Dừng Express, Next.js và MongoDB do launcher Local quản lý:
 
 ```powershell
 .\scripts\stop-public-server.ps1 -Local
 ```
 
-MongoDB dừng bằng Ctrl+C trong cửa sổ chạy `mongod`. AI dùng chung tiếp tục chạy ở cổng 8001.
+Dữ liệu ở cổng 27017 được giữ trong `.runtime/mongo-local`. Cổng khác dùng `.runtime/mongo-local-<cổng>`. MongoDB của môi trường test, MongoDB đang được môi trường test sử dụng, MongoDB đã chạy từ trước và AI dùng chung ở cổng 8001 tiếp tục chạy.
+
+Sau khi dừng các ứng dụng đang dùng MongoDB của môi trường test, có thể dừng tiến trình đó bằng `.\scripts\start-local-mongo.ps1 -Stop -TestEnvironment`.
+
+## Chỉ định mongod.exe thủ công
+
+Nếu launcher không tìm thấy `mongod.exe`, tải MongoDB Community Server 8.0 (Windows x64, ZIP) và giải nén. Đặt đường dẫn đầy đủ đến `mongod.exe` bằng biến `SIGNVOICE_MONGOD` rồi chạy lại từ thư mục gốc của repo. Dưới đây là ví dụ cho bản cài đặt ở vị trí mặc định:
+
+```powershell
+$env:SIGNVOICE_MONGOD = 'C:\Program Files\MongoDB\Server\8.0\bin\mongod.exe'
+.\scripts\start-signvoice.ps1 Local -Seed
+```
+
+Launcher ưu tiên đường dẫn `SIGNVOICE_MONGOD` hợp lệ, sau đó mới tìm trong `PATH` và bộ nhớ đệm MongoDB trên máy.
+
+[Hướng dẫn cài MongoDB Community Server bằng ZIP](https://www.mongodb.com/docs/v8.0/tutorial/install-mongodb-on-windows-zip/).

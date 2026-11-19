@@ -7,7 +7,8 @@ param(
     [switch]$NoTunnel,
     [switch]$SkipAi,
     [ValidateRange(0,65535)][int]$WebsitePort = 0,
-    [string]$LocalConfigFile = ''
+    [string]$LocalConfigFile = '',
+    [switch]$Seed
 )
 $ErrorActionPreference = 'Stop'
 $configureNextProxy = $PSBoundParameters.ContainsKey('WebsitePort')
@@ -45,6 +46,7 @@ if ($WebsitePort -and (-not $NoTunnel -or $WebsitePort -in @($Port,$AiPort))) {
     throw 'WebsitePort requires local mode and must differ from the Express and AI ports.'
 }
 if ($LocalConfigFile -and -not $NoTunnel) { throw 'LocalConfigFile requires local mode.' }
+if ($Seed -and -not ($NoTunnel -and $configureNextProxy)) { throw 'Seed requires the SignVoice Local launcher.' }
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 $backendRoot = Join-Path $workspaceRoot 'backend'
 $websiteRoot = Join-Path $workspaceRoot 'apps/website'
@@ -127,7 +129,7 @@ $savedEnvironment = @{}
 foreach ($key in @('PORT','NODE_ENV','SIGNVOICE_ENV_FILE','SERVE_WEB','PUBLIC_ORIGIN','AI_PUBLIC_PROXY','AI_PROXY_TARGET','LOG_LEVEL',
     'WEB_ORIGIN','CORS_ALLOWED_ORIGINS','OAUTH_BACKEND_ORIGIN','OAUTH_FRONTEND_ORIGIN',
     'GOOGLE_CALLBACK_URL','FACEBOOK_CALLBACK_URL','PASSWORD_RESET_ORIGIN','TRUST_PROXY',
-    'NEXT_PROXY_ENABLED','NEXT_PROXY_ORIGIN','API_INTERNAL_ORIGIN','WEBSITE_CANONICAL_ORIGIN')) {
+    'NEXT_PROXY_ENABLED','NEXT_PROXY_ORIGIN','API_INTERNAL_ORIGIN','WEBSITE_CANONICAL_ORIGIN','MONGODB_URI')) {
     $savedEnvironment[$key] = [Environment]::GetEnvironmentVariable($key,'Process')
 }
 Push-Location $workspaceRoot
@@ -144,7 +146,7 @@ try {
             [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $WebsitePort) {
             throw "Next.js port $WebsitePort is used by another process; it was not stopped."
         }
-        if ($oldState) { & (Join-Path $PSScriptRoot 'stop-public-server.ps1') -Local }
+        if ($oldState) { & (Join-Path $PSScriptRoot 'stop-public-server.ps1') -Local -KeepServices }
     } elseif ($listener) {
         $current = if ($oldState) { Get-CimInstance Win32_Process -Filter "ProcessId = $($oldState.processId)" -ErrorAction SilentlyContinue } else { $null }
         if (-not $current -or $current.Name -ne 'node.exe' -or $current.CommandLine -notmatch 'dist/server\.js' -or
@@ -193,18 +195,14 @@ try {
         if (-not (Test-Path -LiteralPath (Join-Path $backendRoot 'dist/config/local-mongo.js') -PathType Leaf)) {
             throw 'The backend build is missing or outdated. Run without -SkipBuild.'
         }
+        # The launcher and backend must use the same MongoDB URI from the selected file.
+        [Environment]::SetEnvironmentVariable('MONGODB_URI', $null, 'Process')
+        & (Join-Path $PSScriptRoot 'start-local-mongo.ps1') -ConfigFile $envFile -Seed:$Seed
         Set-LaunchEnvironment
         Push-Location $backendRoot
         try {
             & $nodeExecutable -e "const {env,validateEnv}=require('./dist/config/env.js'); validateEnv(); require('./dist/config/local-mongo.js').checkLocalReplicaSet(env.MONGODB_URI).catch(error=>{console.error(error.message);process.exitCode=1})"
-            if ($LASTEXITCODE) {
-                Write-Host 'For local MongoDB rs0, run in one PowerShell window:'
-                Write-Host 'New-Item -ItemType Directory -Force .runtime/mongo-local | Out-Null'
-                Write-Host 'mongod --bind_ip 127.0.0.1 --port 27017 --replSet rs0 --dbpath .runtime/mongo-local'
-                Write-Host 'Then run once in another window:'
-                Write-Host 'mongosh "mongodb://127.0.0.1:27017/admin?directConnection=true" --eval "rs.initiate({_id:''rs0'',members:[{_id:0,host:''127.0.0.1:27017''}]})"'
-                throw 'Local startup configuration or database readiness check failed.'
-            }
+            if ($LASTEXITCODE) { throw 'Local startup configuration or database readiness check failed.' }
         } finally { Pop-Location }
     }
     if (-not $SkipAi) {
@@ -350,7 +348,6 @@ try {
         Write-Host "Public dictionary: $PublicOrigin/tu-dien"
         Write-Host "Flutter sign-in and guest entry: $PublicOrigin/legacy-web#/home"
         Write-Host "Next.js loopback: http://127.0.0.1:$WebsitePort"
-        Write-Host 'To add local sample entries, set MONGODB_URI to the same local database and run: npm --prefix backend run db:seed:local-dictionary'
     }
     if (-not $SkipAi) { Write-Host "AI health: $PublicOrigin/sign-ai/health" }
     if ($NoTunnel) { Write-Host 'Stop with: .\scripts\stop-public-server.ps1 -Local' }

@@ -2,7 +2,11 @@ param([switch]$KeepServices, [switch]$Local)
 $ErrorActionPreference = 'Stop'
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 $stateFile = Join-Path $workspaceRoot $(if ($Local) { '.runtime/local-server.json' } else { '.runtime/public-server.json' })
-if (-not (Test-Path -LiteralPath $stateFile)) { Write-Host 'No managed server state found for this mode.'; return }
+if (-not (Test-Path -LiteralPath $stateFile)) {
+    if ($Local -and -not $KeepServices) { & (Join-Path $PSScriptRoot 'start-local-mongo.ps1') -Stop }
+    Write-Host 'No managed server state found for this mode.'
+    return
+}
 $serverState = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json
 $serverProcess = Get-CimInstance Win32_Process -Filter "ProcessId = $($serverState.processId)" -ErrorAction SilentlyContinue
 if ($serverProcess) {
@@ -39,5 +43,8 @@ if (-not $KeepServices -and -not $Local) {
     Stop-Managed $serverState.managedAiWrapper 'powershell.exe' 'start-ai-service.ps1'
 }
 Remove-Item -LiteralPath $stateFile
-if ($Local) { Write-Host 'SignVoice local server stopped; shared AI kept running.' }
+if ($Local) {
+    if (-not $KeepServices) { & (Join-Path $PSScriptRoot 'start-local-mongo.ps1') -Stop }
+    Write-Host 'SignVoice local server stopped; shared AI kept running.'
+}
 else { Write-Host 'SignVoice public server stopped.' }

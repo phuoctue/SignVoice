@@ -41,7 +41,7 @@ Backend là nguồn quyết định cuối cùng cho xác thực, quyền truy c
 - Flutter SDK tương thích với `pubspec.yaml`.
 - Dart SDK đi kèm Flutter.
 - Node.js và npm.
-- MongoDB đang chạy ở môi trường phát triển.
+- MongoDB Community Server cho môi trường phát triển.
 - Python 3.11 và môi trường ảo của `ai_service` nếu cần nhận diện camera.
 - Android Studio, Android SDK và một Android Emulator nếu chạy Android.
 
@@ -88,24 +88,20 @@ Client Web dùng API cùng origin khi chạy qua server local. Khi chạy trực
 
 ### Next.js + Flutter Web + Backend + AI
 
-Chuẩn bị MongoDB replica set `rs0` ở loopback theo [hướng dẫn chạy local](docs/LOCAL_DEVELOPMENT.md),
-sau đó chạy từ thư mục gốc:
+Sau khi [cấu hình môi trường local](docs/LOCAL_DEVELOPMENT.md), vào thư mục gốc của repo. Ví dụ từ thư mục cha:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-signvoice.ps1 Local
+cd .\SignVoice
+.\scripts\start-signvoice.ps1 Local -Seed
 ```
+
+Launcher tự khởi động MongoDB replica set `rs0` ở loopback khi cần. `-Seed` thêm 30 mục từ mẫu nếu từ điển đang trống.
+Dùng launcher không kèm `-Seed` nếu chưa cần dữ liệu mẫu. Xem [cách chỉ định `mongod.exe` bằng đường dẫn đầy đủ](docs/LOCAL_DEVELOPMENT.md#chỉ-định-mongodexe-thủ-công) nếu launcher không tìm thấy MongoDB.
 
 Mở trang giới thiệu Next.js tại `http://127.0.0.1:3002/`, từ điển tại
 `http://127.0.0.1:3002/tu-dien` và đăng nhập hoặc dùng thử trong Flutter tại
 `http://127.0.0.1:3002/legacy-web#/home`. Next.js chạy nội bộ ở cổng `3003`,
 Express ở `3002` và AI ở `8001`.
-
-Để thêm 30 mục từ mẫu vào database local đã cấu hình:
-
-```powershell
-$env:MONGODB_URI = 'mongodb://127.0.0.1:27017/signvoice?replicaSet=rs0&directConnection=true'
-npm --prefix backend run db:seed:local-dictionary
-```
 
 Khởi động lại với `-SkipBuild` sau khi đã build. Dùng `-WebsitePort 3013`
 để đổi cổng nội bộ của Next.js, hoặc `-NoWebsite` để Express mở thẳng Flutter.
@@ -119,6 +115,8 @@ Dừng môi trường local:
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop-public-server.ps1 -Local
 ```
+
+Lệnh dừng MongoDB do launcher Local khởi động nếu môi trường test đang không dùng tiến trình đó. Dữ liệu ở cổng mặc định được giữ trong `.runtime/mongo-local`.
 
 ### Chạy backend riêng
 
