@@ -35,16 +35,19 @@ function Stop-Managed($Record, [string]$ExpectedName, [string]$Pattern) {
         return
     }
     Stop-Process -Id $managed.ProcessId
+    if ($Local) { Wait-Process -Id $managed.ProcessId -Timeout 10 -ErrorAction SilentlyContinue }
 }
-if (-not $KeepServices -and -not $Local) {
-    Stop-Managed $serverState.managedTunnel 'conveyorcli.exe' ('(?:-p|--ports)\s+' + [regex]::Escape("$($serverState.port)i") + '(?:\s|$)')
-    Stop-Managed $serverState.managedTunnelWrapper 'python.exe' 'conveyor-tunnel.py'
+if (-not $KeepServices) {
+    if (-not $Local) {
+        Stop-Managed $serverState.managedTunnel 'conveyorcli.exe' ('(?:-p|--ports)\s+' + [regex]::Escape("$($serverState.port)i") + '(?:\s|$)')
+        Stop-Managed $serverState.managedTunnelWrapper 'python.exe' 'conveyor-tunnel.py'
+    }
     Stop-Managed $serverState.managedAi 'python.exe' 'uvicorn.*ai_service.server'
     Stop-Managed $serverState.managedAiWrapper 'powershell.exe' 'start-ai-service.ps1'
 }
 Remove-Item -LiteralPath $stateFile
 if ($Local) {
     if (-not $KeepServices) { & (Join-Path $PSScriptRoot 'start-local-mongo.ps1') -Stop }
-    Write-Host 'SignVoice local server stopped; shared AI kept running.'
+    Write-Host 'SignVoice local server stopped.'
 }
 else { Write-Host 'SignVoice public server stopped.' }

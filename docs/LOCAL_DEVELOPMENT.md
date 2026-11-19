@@ -2,8 +2,11 @@
 
 Cần Node.js 22.18+ (npm 10+), Flutter, Python 3.11 và MongoDB Community Server.
 
-Cấu hình URI loopback, hai khóa JWT phát triển và các biến `SESSION_CHAIN_*`
-trong `backend/.env` theo [README](../README.md). Ví dụ từ thư mục cha của repo, vào thư mục gốc, chuẩn bị AI một lần rồi chạy launcher:
+Tạo `backend/.env` từ `backend/.env.example`. Điền `MONGODB_URI` trỏ tới MongoDB loopback với replica set `rs0`, cùng `JWT_ACCESS_SECRET` và `JWT_REFRESH_SECRET` là hai khóa phát triển khác nhau, mỗi khóa ít nhất 32 ký tự.
+
+Launcher Local bổ sung các biến còn thiếu cho tiến trình backend với giá trị `SESSION_CHAIN_MODE=compat`, `SESSION_CHAIN_CONTROL_DB=signvoice_local_control` và `SESSION_CHAIN_CONTROL_COLLECTION=transitions`. Các giá trị này chỉ áp dụng khi dùng MongoDB loopback. Launcher giữ nguyên tệp cấu hình và từ chối chạy Local nếu `NODE_ENV=production`. Public/production yêu cầu khai báo các biến phiên tường minh.
+
+Từ thư mục cha của repo, vào thư mục gốc, chuẩn bị AI một lần rồi chạy launcher:
 
 ```powershell
 cd .\SignVoice
@@ -24,13 +27,13 @@ Những lần sau chỉ cần `.\scripts\start-signvoice.ps1 Local -Seed`. Launc
 
 Các liên kết Flutter cũ như `/#S05` và liên kết đặt lại mật khẩu vẫn dùng được. Khi bật Next.js, `/app` được dành cho ứng dụng Vite sau này. Launcher build Next.js, Flutter Web và backend. Với `-SkipBuild`, launcher dùng kết quả build hiện có, hoặc dùng Next dev nếu chỉ thiếu bản build Next.js. Dùng `-WebsitePort 3013` để đổi cổng nội bộ Next.js và `-NoWebsite` để Express mở Flutter trực tiếp.
 
-Dừng Express, Next.js và MongoDB do launcher Local quản lý:
+Dừng Express, Next.js, MongoDB và AI do launcher Local quản lý:
 
 ```powershell
 .\scripts\stop-public-server.ps1 -Local
 ```
 
-Dữ liệu ở cổng 27017 được giữ trong `.runtime/mongo-local`. Cổng khác dùng `.runtime/mongo-local-<cổng>`. MongoDB của môi trường test, MongoDB đang được môi trường test sử dụng, MongoDB đã chạy từ trước và AI dùng chung ở cổng 8001 tiếp tục chạy.
+Dữ liệu ở cổng 27017 được giữ trong `.runtime/mongo-local`. Cổng khác dùng `.runtime/mongo-local-<cổng>`. MongoDB của môi trường test, MongoDB đang được môi trường test sử dụng và các dịch vụ MongoDB hoặc AI do tiến trình khác khởi động tiếp tục chạy.
 
 Sau khi dừng các ứng dụng đang dùng MongoDB của môi trường test, có thể dừng tiến trình đó bằng `.\scripts\start-local-mongo.ps1 -Stop -TestEnvironment`.
 

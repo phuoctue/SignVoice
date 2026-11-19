@@ -1,4 +1,4 @@
-param(
+﻿param(
     [ValidateRange(1,65535)][int]$Port = 3001,
     [ValidateRange(1,65535)][int]$AiPort = 8001,
     [string]$PublicOrigin = '',
@@ -92,10 +92,24 @@ function Record-Alive($Record) {
     $process = Get-Process -Id $Record.processId -ErrorAction SilentlyContinue
     return $process -and ($process.StartTime.ToUniversalTime().Ticks -eq ([datetime]$Record.startedUtc).ToUniversalTime().Ticks)
 }
-function Wait-Health([string]$Uri, [int]$Seconds, [int]$WatchProcessId=0) {
+function Get-RedactedLogTail([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return }
+    $lines = Get-Content -LiteralPath $Path -Encoding UTF8 -Tail 15 -ErrorAction SilentlyContinue
+    $lines -replace '[\x00-\x08\x0b-\x1f\x7f]', '' `
+        -replace '\b[a-z][a-z\d+.-]*://[^\s<>"'']+', '[redacted URI]' `
+        -replace '^.*\b(?:authorization|cookie|[\w-]*(?:password|secret|token|credential|api[-_]?key|private[-_]?key)[\w-]*)["'']?\s*[:=].*$', '[redacted credential]' `
+        -replace '\b(?:Bearer|Basic)\s+\S+|\b[^\s:]+:[^\s]+@[^\s]+|\beyJ[\w.-]+|[a-z\d+/_-]{32,}={0,2}', '[redacted credential]'
+}
+function Wait-Health([string]$Uri, [int]$Seconds, [int]$WatchProcessId=0, [string]$ErrorLog='') {
     $deadline = (Get-Date).AddSeconds($Seconds)
     do {
         if ($WatchProcessId -and -not (Get-Process -Id $WatchProcessId -ErrorAction SilentlyContinue)) {
+            if ($ErrorLog) {
+                $tail = @(Get-RedactedLogTail $ErrorLog)
+                if ($tail.Count) {
+                    throw "Backend process $WatchProcessId exited. Last lines of .runtime/public-server.error.log:`n$($tail -join "`n")"
+                }
+            }
             throw "Process $WatchProcessId exited. Check logs in .runtime."
         }
         try { return Invoke-RestMethod -Uri $Uri -TimeoutSec 3 } catch { Start-Sleep -Milliseconds 700 }
@@ -129,7 +143,8 @@ $savedEnvironment = @{}
 foreach ($key in @('PORT','NODE_ENV','SIGNVOICE_ENV_FILE','SERVE_WEB','PUBLIC_ORIGIN','AI_PUBLIC_PROXY','AI_PROXY_TARGET','LOG_LEVEL',
     'WEB_ORIGIN','CORS_ALLOWED_ORIGINS','OAUTH_BACKEND_ORIGIN','OAUTH_FRONTEND_ORIGIN',
     'GOOGLE_CALLBACK_URL','FACEBOOK_CALLBACK_URL','PASSWORD_RESET_ORIGIN','TRUST_PROXY',
-    'NEXT_PROXY_ENABLED','NEXT_PROXY_ORIGIN','API_INTERNAL_ORIGIN','WEBSITE_CANONICAL_ORIGIN','MONGODB_URI')) {
+    'NEXT_PROXY_ENABLED','NEXT_PROXY_ORIGIN','API_INTERNAL_ORIGIN','WEBSITE_CANONICAL_ORIGIN','MONGODB_URI',
+    'SESSION_CHAIN_MODE','SESSION_CHAIN_CONTROL_DB','SESSION_CHAIN_CONTROL_COLLECTION')) {
     $savedEnvironment[$key] = [Environment]::GetEnvironmentVariable($key,'Process')
 }
 Push-Location $workspaceRoot
@@ -146,7 +161,6 @@ try {
             [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $WebsitePort) {
             throw "Next.js port $WebsitePort is used by another process; it was not stopped."
         }
-        if ($oldState) { & (Join-Path $PSScriptRoot 'stop-public-server.ps1') -Local -KeepServices }
     } elseif ($listener) {
         $current = if ($oldState) { Get-CimInstance Win32_Process -Filter "ProcessId = $($oldState.processId)" -ErrorAction SilentlyContinue } else { $null }
         if (-not $current -or $current.Name -ne 'node.exe' -or $current.CommandLine -notmatch 'dist/server\.js' -or
@@ -156,6 +170,35 @@ try {
         Write-Host 'Restarting managed public server; existing AI/tunnel will be reused.'
         Stop-Process -Id $oldState.processId
         Start-Sleep -Milliseconds 500
+    }
+    if (-not $SkipBuild) {
+        Push-Location $backendRoot
+        try {
+            if (-not (Test-Path -LiteralPath 'node_modules/.bin/tsc.cmd')) {
+                Write-Host 'Installing backend dependencies (including TypeScript)...'
+                & npm.cmd ci --include=dev
+                if ($LASTEXITCODE) { throw 'Backend dependency installation failed.' }
+            }
+            & npm.cmd run build
+            if ($LASTEXITCODE) { throw 'Backend build failed.' }
+        } finally { Pop-Location }
+    }
+    if ($NoTunnel) {
+        if (-not (Test-Path -LiteralPath (Join-Path $backendRoot 'dist/config/local-mongo.js') -PathType Leaf)) {
+            throw 'The backend build is missing or outdated. Run without -SkipBuild.'
+        }
+        # The managed MongoDB launcher reads its URI from the selected file.
+        if ($configureNextProxy) { [Environment]::SetEnvironmentVariable('MONGODB_URI', $null, 'Process') }
+        $preflight = & $nodeExecutable (Join-Path $backendRoot 'scripts/local-launch-env.cjs') $envFile
+        if ($LASTEXITCODE) { throw 'Không thể kiểm tra cấu hình Local.' }
+        $localConfig = $preflight | ConvertFrom-Json
+        switch ($localConfig.error) {
+            'unreadable' { throw 'Không thể đọc tệp cấu hình Local đã chọn.' }
+            'production' { throw 'Không thể chạy Local khi NODE_ENV=production.' }
+            'mongo' { throw 'MONGODB_URI phải là URI MongoDB loopback hợp lệ, không dùng proxy.' }
+        }
+        if ($localConfig.missing) { throw "Thiếu cấu hình Local: $($localConfig.missing -join ', ')." }
+        if ($oldState) { & (Join-Path $PSScriptRoot 'stop-public-server.ps1') -Local -KeepServices }
     }
     if ($WebsitePort) {
         if ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $WebsitePort) {
@@ -177,26 +220,11 @@ try {
         }
     }
     if (-not $SkipBuild) {
-        Push-Location $backendRoot
-        try {
-            if (-not (Test-Path -LiteralPath 'node_modules/.bin/tsc.cmd')) {
-                Write-Host 'Installing backend dependencies (including TypeScript)...'
-                & npm.cmd ci --include=dev
-                if ($LASTEXITCODE) { throw 'Backend dependency installation failed.' }
-            }
-        } finally { Pop-Location }
         Write-Host 'Building Flutter web (release) with same-origin AI...'
         & flutter build web --release --dart-define=API_BASE_URL=/api/v1 --dart-define=AI_SERVICE_URL=/sign-ai --no-web-resources-cdn
         if ($LASTEXITCODE) { throw 'Flutter web build failed.' }
-        Push-Location $backendRoot
-        try { & npm.cmd run build; if ($LASTEXITCODE) { throw 'Backend build failed.' } } finally { Pop-Location }
     }
     if ($NoTunnel -and $configureNextProxy) {
-        if (-not (Test-Path -LiteralPath (Join-Path $backendRoot 'dist/config/local-mongo.js') -PathType Leaf)) {
-            throw 'The backend build is missing or outdated. Run without -SkipBuild.'
-        }
-        # The launcher and backend must use the same MongoDB URI from the selected file.
-        [Environment]::SetEnvironmentVariable('MONGODB_URI', $null, 'Process')
         & (Join-Path $PSScriptRoot 'start-local-mongo.ps1') -ConfigFile $envFile -Seed:$Seed
         Set-LaunchEnvironment
         Push-Location $backendRoot
@@ -318,21 +346,27 @@ try {
     }
     if (-not $PublicOrigin) { $PublicOrigin = "http://localhost:$Port" }
     Set-LaunchEnvironment
+    if ($NoTunnel) {
+        foreach ($setting in $localConfig.defaults.PSObject.Properties) {
+            [Environment]::SetEnvironmentVariable($setting.Name, $setting.Value, 'Process')
+        }
+    }
     Push-Location $backendRoot
     try {
         & $nodeExecutable -e "require('./dist/config/env.js').validateEnv()"
         if ($LASTEXITCODE) { throw 'Backend configuration validation failed; server was not started.' }
     } finally { Pop-Location }
+    $serverErrorLog = Join-Path $runtimeRoot 'public-server.error.log'
     $serverProcess = Start-Process -FilePath $nodeExecutable -ArgumentList 'dist/server.js' `
         -WorkingDirectory $backendRoot -WindowStyle Hidden -PassThru `
         -RedirectStandardOutput (Join-Path $runtimeRoot 'public-server.log') `
-        -RedirectStandardError (Join-Path $runtimeRoot 'public-server.error.log')
+        -RedirectStandardError $serverErrorLog
     # Allow a cold start on a busy machine; readiness still returns immediately when available.
     Write-Host 'Waiting up to 120 seconds for backend/database readiness...'
-    $health = Wait-Health "http://127.0.0.1:$Port/health/ready" 120 $serverProcess.Id
+    $health = Wait-Health "http://127.0.0.1:$Port/health/ready" 120 $serverProcess.Id $serverErrorLog
     if (-not $health.success) { throw 'Backend/database is not ready.' }
     if (-not $SkipAi) {
-        $proxyHealth = Wait-Health "http://127.0.0.1:$Port/sign-ai/health" 10 $serverProcess.Id
+        $proxyHealth = Wait-Health "http://127.0.0.1:$Port/sign-ai/health" 10 $serverProcess.Id $serverErrorLog
         if (-not $proxyHealth.ready) { throw 'Public AI proxy is not ready.' }
     }
     $nodeRecord = Process-Record $serverProcess.Id

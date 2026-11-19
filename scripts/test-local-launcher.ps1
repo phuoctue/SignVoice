@@ -1,0 +1,98 @@
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path -Parent $PSScriptRoot
+$root = Join-Path ([IO.Path]::GetTempPath()) ('signvoice-launcher-' + [guid]::NewGuid())
+$scripts = Join-Path $root 'scripts'
+$backend = Join-Path $root 'backend'
+$config = Join-Path $backend 'fixture.env'
+$observed = Join-Path $backend 'observed.json'
+$keys = @('NODE_ENV','SIGNVOICE_ENV_FILE','MONGODB_URI','JWT_ACCESS_SECRET','JWT_REFRESH_SECRET',
+    'SESSION_CHAIN_MODE','SESSION_CHAIN_CONTROL_DB','SESSION_CHAIN_CONTROL_COLLECTION')
+$saved = @{}
+
+function Assert-True($Condition, [string]$Message) {
+    if (-not $Condition) { throw $Message }
+}
+
+function Invoke-Fixture([string[]]$ConfigLines) {
+    Set-Content -LiteralPath $config -Value $ConfigLines -Encoding Ascii
+    if (Test-Path -LiteralPath $observed) { Remove-Item -LiteralPath $observed }
+    try {
+        & (Join-Path $scripts 'start-public-server.ps1') -NoTunnel -SkipAi -SkipBuild -Port $port -LocalConfigFile $config
+        throw 'Fixture unexpectedly returned without a startup error.'
+    } catch { return $_.Exception.Message }
+}
+
+New-Item -ItemType Directory -Path $scripts,(Join-Path $backend 'scripts'),(Join-Path $backend 'dist/config') -Force | Out-Null
+try {
+    foreach ($key in $keys) {
+        $saved[$key] = [Environment]::GetEnvironmentVariable($key,'Process')
+        [Environment]::SetEnvironmentVariable($key,$null,'Process')
+    }
+    foreach ($name in @('start-public-server.ps1','local-website-process.ps1')) {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $scripts
+    }
+    $preflight = Join-Path $repo 'backend/scripts/local-launch-env.cjs'
+    if (Test-Path -LiteralPath $preflight) { Copy-Item -LiteralPath $preflight -Destination (Join-Path $backend 'scripts') }
+    Copy-Item -LiteralPath (Join-Path $repo 'backend/dist/config/local-mongo.js') -Destination (Join-Path $backend 'dist/config')
+    $modules = Join-Path $backend 'node_modules'
+    New-Item -ItemType Junction -Path $modules -Target (Join-Path $repo 'backend/node_modules') | Out-Null
+    Set-Content -LiteralPath (Join-Path $backend 'dist/config/env.js') -Value 'exports.validateEnv = () => {};'
+    Set-Content -LiteralPath (Join-Path $backend 'dist/server.js') -Value @'
+const { writeFileSync } = require('node:fs');
+require('dotenv').config({ path: process.env.SIGNVOICE_ENV_FILE });
+const { NODE_ENV, SESSION_CHAIN_MODE, SESSION_CHAIN_CONTROL_DB, SESSION_CHAIN_CONTROL_COLLECTION } = process.env;
+writeFileSync('observed.json', JSON.stringify({ NODE_ENV, SESSION_CHAIN_MODE, SESSION_CHAIN_CONTROL_DB, SESSION_CHAIN_CONTROL_COLLECTION }));
+for (let i = 0; i < 16; i++) console.error('old unneeded ' + i);
+console.error('URI mongodb://user:fixture-uri-value@127.0.0.1:27017/db');
+console.error('JWT_ACCESS_SECRET="fixture spaced secret"');
+console.error('Authorization: Bearer fixture-bearer-secret');
+console.error("password: 'fixture spaced password'");
+console.error('Failed to start server: Error: Explicit session chain mode required');
+process.exitCode = 1;
+'@
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $listener.Start()
+    try { $port = $listener.LocalEndpoint.Port } finally { $listener.Stop() }
+    $local = @('MONGODB_URI=mongodb://127.0.0.1/signvoice',
+        'JWT_ACCESS_SECRET=fixture-access-key-for-local-launcher',
+        'JWT_REFRESH_SECRET=fixture-refresh-key-for-local-launcher')
+
+    $message = Invoke-Fixture $local
+    $actual = Get-Content -LiteralPath $observed -Raw | ConvertFrom-Json
+    Assert-True ($actual.NODE_ENV -eq 'development' -and $actual.SESSION_CHAIN_MODE -eq 'compat' -and
+        $actual.SESSION_CHAIN_CONTROL_DB -eq 'signvoice_local_control' -and
+        $actual.SESSION_CHAIN_CONTROL_COLLECTION -eq 'transitions') 'The loopback backend did not receive the Local defaults.'
+    Assert-True ($message -match 'Explicit session chain mode required' -and
+        $message -notmatch 'old unneeded 0\b|mongodb://|fixture-uri-value|fixture spaced|fixture-bearer-secret') 'Readiness error did not return a limited, redacted error-log tail.'
+    Assert-True (-not $env:SESSION_CHAIN_MODE -and -not $env:SESSION_CHAIN_CONTROL_DB -and
+        -not $env:SESSION_CHAIN_CONTROL_COLLECTION) 'The launcher leaked overrides into its caller.'
+    Assert-True (((Get-Content -LiteralPath $config) -join '|') -eq ($local -join '|')) 'The launcher changed the selected configuration file.'
+
+    $env:SESSION_CHAIN_CONTROL_DB = 'process_override'
+    $null = Invoke-Fixture ($local + @('SESSION_CHAIN_CONTROL_DB=file_override','SESSION_CHAIN_CONTROL_COLLECTION=custom_transitions'))
+    $actual = Get-Content -LiteralPath $observed -Raw | ConvertFrom-Json
+    Assert-True ($actual.SESSION_CHAIN_CONTROL_DB -eq 'process_override' -and
+        $actual.SESSION_CHAIN_CONTROL_COLLECTION -eq 'custom_transitions') 'Explicit values or process precedence were lost.'
+    Remove-Item Env:SESSION_CHAIN_CONTROL_DB
+
+    $message = Invoke-Fixture ($local + 'NODE_ENV=production')
+    Assert-True ($message -match 'NODE_ENV=production' -and -not (Test-Path -LiteralPath $observed)) 'A production config reached Local startup.'
+    $env:NODE_ENV = 'production'
+    $message = Invoke-Fixture ($local + 'NODE_ENV=development')
+    Assert-True ($message -match 'NODE_ENV=production' -and -not (Test-Path -LiteralPath $observed)) 'A production process reached Local startup.'
+    Remove-Item Env:NODE_ENV
+
+    $remote = @('MONGODB_URI=mongodb://user:fixture-remote-secret@example.invalid/signvoice') + $local[1..2]
+    $message = Invoke-Fixture $remote
+    Assert-True ($message -match 'MONGODB_URI.*loopback' -and $message -notmatch 'fixture-remote-secret|example\.invalid' -and
+        -not (Test-Path -LiteralPath $observed)) 'A non-loopback config reached Local startup or leaked credentials.'
+    $message = Invoke-Fixture @('NODE_ENV=development')
+    Assert-True ($message -match 'MONGODB_URI.*JWT_ACCESS_SECRET.*JWT_REFRESH_SECRET' -and
+        -not (Test-Path -LiteralPath $observed)) 'Missing settings were not reported together before startup.'
+    Write-Host 'PASS: Local defaults, explicit overrides, config preservation, production/remote refusal, and redacted backend error tail.'
+} finally {
+    foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key,$saved[$key],'Process') }
+    if (Test-Path -LiteralPath $modules) { (Get-Item -LiteralPath $modules).Delete() }
+    $resolved = (Resolve-Path -LiteralPath $root).ProviderPath
+    if ($resolved -eq $root) { Remove-Item -LiteralPath $resolved -Recurse -Force }
+}

@@ -59,18 +59,12 @@ Không commit secret hoặc file credential vào Git.
 
 ### Backend
 
-Tạo `backend/.env` từ file mẫu tương ứng và điền tối thiểu:
+Tạo `backend/.env` từ `backend/.env.example` và điền ba biến cho Local:
 
-```env
-PORT=3002
-NODE_ENV=development
-MONGODB_URI=mongodb://127.0.0.1:27017/signvoice?replicaSet=rs0&directConnection=true
-JWT_ACCESS_SECRET=<khóa-phát-triển-tối-thiểu-32-ký-tự>
-JWT_REFRESH_SECRET=<khóa-phát-triển-khác-tối-thiểu-32-ký-tự>
-SESSION_CHAIN_MODE=compat
-SESSION_CHAIN_CONTROL_DB=signvoice_local_control
-SESSION_CHAIN_CONTROL_COLLECTION=transitions
-```
+- `MONGODB_URI` trỏ tới MongoDB loopback và cơ sở dữ liệu phát triển, với replica set `rs0`.
+- `JWT_ACCESS_SECRET` và `JWT_REFRESH_SECRET` dùng hai khóa phát triển khác nhau, mỗi khóa ít nhất 32 ký tự.
+
+Khi chạy Local với MongoDB loopback, launcher bổ sung các biến còn thiếu cho tiến trình backend với giá trị `SESSION_CHAIN_MODE=compat`, `SESSION_CHAIN_CONTROL_DB=signvoice_local_control` và `SESSION_CHAIN_CONTROL_COLLECTION=transitions`. Tệp `backend/.env` được giữ nguyên. Cấu hình Public/production phải khai báo các biến phiên tường minh.
 
 Các tính năng email, OAuth, Firebase và reset mật khẩu cần thêm biến môi trường tương ứng. `GOOGLE_APPLICATION_CREDENTIALS` phải trỏ tới file Firebase Admin JSON được lưu ngoài repository, ví dụ:
 
