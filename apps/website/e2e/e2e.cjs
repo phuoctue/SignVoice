@@ -13,7 +13,8 @@ const { chromium } = require(process.env.W3_PLAYWRIGHT || "playwright");
 const root = path.resolve(__dirname, "../../..");
 const apiPort = Number(process.env.W3_API_PORT || "3001");
 const nextPort = Number(process.env.W3_NEXT_PORT || "3002");
-const site = "http://[::1]:" + apiPort;
+const localSite = process.env.W3_LOCAL_ORIGIN;
+const site = localSite || "http://[::1]:" + apiPort;
 const nextOrigin = "http://127.0.0.1:" + nextPort;
 const backend = createRequire(path.join(root, "backend/package.json"));
 const chrome = process.env.W3_CHROME;
@@ -22,7 +23,7 @@ const mongoBinary = process.env.MONGOMS_SYSTEM_BINARY;
 const flutter = path.resolve(process.env.W3_FLUTTER_WEB || path.join(root, "build/web"));
 const flutterApiOrigin = process.env.W3_FLUTTER_API_ORIGIN;
 const output = process.env.W3_OUTPUT_DIR && path.resolve(process.env.W3_OUTPUT_DIR);
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "signvoice-w3-e2e-"));
+const scratch = localSite ? undefined : fs.mkdtempSync(path.join(os.tmpdir(), "signvoice-w3-e2e-"));
 const videoFixture = path.join(__dirname, "fixtures/sign.mp4");
 const hash = createHash("sha256").update(fs.readFileSync(videoFixture)).digest("hex");
 const mediaPath = "/sign-media/" + hash + ".mp4";
@@ -354,37 +355,101 @@ async function checkIngress(browser) {
   assert.ok(staticBatch.every(response => response.ok));
   await Promise.all(staticBatch.map(response => response.arrayBuffer()));
 
-  const context = await browser.newContext();
+  await checkFlutterLinks(browser);
+  const reduced = await browser.newContext({ reducedMotion: "reduce" });
+  await checkHandDemo(await reduced.newPage());
+  await reduced.close();
+  console.log("PASS keyboard hand playback in both motion modes, zero landing media requests, Express redirects, Range 206, 12 concurrent assets and Flutter bridge");
+}
+
+async function checkFlutterLinks(browser, width = 1440) {
+  const context = await browser.newContext({ viewport: { width, height: 844 } });
   await context.route("**/*", route => {
     const request = route.request();
     if (request.url().startsWith(site + "/") && ["GET", "HEAD"].includes(request.method())) return route.continue();
     return route.abort();
   });
   const page = await context.newPage();
-  await checkHandDemo(page);
+  if (localSite) await visit(page, "/");
+  else await checkHandDemo(page);
   const widget = page.getByRole("link", { name: "Dùng thử SignVoice" }).first();
+  assert.equal(await widget.getAttribute("href"), "/legacy-web#/home");
   await widget.click();
-  await page.waitForURL("**/legacy-web#/home");
-  await page.locator("flt-semantics-placeholder").first().evaluate(element => element.click(), { timeout: 30000 });
-  const trial = page.getByText("Dùng thử 10 phút", { exact: true }).first();
+  await page.waitForURL("**/legacy-web#/login");
+  const enableSemantics = () => page.locator("flt-semantics-placeholder").first()
+    .evaluate(element => element.click(), { timeout: 30000 });
+  await enableSemantics();
+  const trialText = width >= 900 ? "Khám phá bản dùng thử" : "Dùng thử không cần tài khoản";
+  const trial = page.getByText(trialText, { exact: true }).first();
   await trial.waitFor({ timeout: 30000 });
   await trial.click();
   await page.getByText("Vào dùng thử", { exact: true }).first().waitFor();
   await page.getByText("Để sau", { exact: true }).first().click();
 
-  for (const fragment of ["#S05", "#/oauth-complete?error=fixture", "#/reset-password?token=" + "a".repeat(64)]) {
+  for (const [fragment, text] of [["#S05", trialText], ["#/oauth-complete?error=fixture"],
+    ["#/reset-password?token=" + "a".repeat(64), "Tạo mật khẩu mới"]]) {
     await page.goto(site + "/" + fragment);
     await page.waitForURL(url => url.pathname === "/legacy-web");
-    assert.equal(new URL(page.url()).hash, fragment);
     assert.equal(await page.locator('script[src="flutter_bootstrap.js"]').count(), 1);
+    if (text) {
+      await enableSemantics();
+      await page.getByText(text, { exact: true }).first().waitFor({ timeout: 30000 });
+    } else {
+      assert.equal(new URL(page.url()).hash, fragment);
+    }
   }
   await page.goto(site + "/auth/reset-password#token=" + "b".repeat(64));
   await page.waitForURL(url => url.pathname === "/legacy-web" && url.hash === "#/reset-password?token=" + "b".repeat(64));
   await context.close();
-  const reduced = await browser.newContext({ reducedMotion: "reduce" });
-  await checkHandDemo(await reduced.newPage());
-  await reduced.close();
-  console.log("PASS keyboard hand playback in both motion modes, zero landing media requests, Express redirects, Range 206, 12 concurrent assets and Flutter bridge");
+}
+
+async function checkLocalLauncher() {
+  assert.match(site, /^http:\/\/127\.0\.0\.1:\d+$/, "W3_LOCAL_ORIGIN must be a loopback HTTP origin");
+  const ready = await fetch(site + "/health/ready");
+  assert.equal(ready.status, 200);
+  for (const path of ["/app", "/app/future"]) {
+    assert.equal((await fetch(site + path)).status, 404, `${path} is reserved for the future web app`);
+  }
+  const ai = await fetch(site + "/sign-ai/health");
+  assert.equal(ai.status, 200);
+  assert.equal((await ai.json()).ready, true);
+  const media = await fetch(site + "/sign-media/" + "0".repeat(64) + ".mp4");
+  assert.equal(media.status, 404);
+  assert.equal(await media.text(), "Not Found");
+  const api = await fetch(site + "/api/v1/dictionary?limit=1");
+  assert.equal(api.status, 200);
+  assert.ok((await api.json()).pagination.total >= 30, "seed the local dictionary first");
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    if (output) fs.mkdirSync(output, { recursive: true });
+    for (const [width, height] of [[1440, 960], [390, 844]]) {
+      const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
+      const capture = async name => {
+        if (output) await page.screenshot({ path: path.join(output, `local-${name}-${width}.png`) });
+      };
+      await visit(page, "/");
+      assert.equal(await page.locator("h1").innerText(), "Bắt đầu từ một ký hiệu.");
+      await capture("landing");
+      await visit(page, "/tu-dien");
+      const entry = page.getByRole("link", { name: /^Mẫu local · / }).first();
+      await entry.waitFor();
+      const word = await entry.evaluate(link => link.firstChild.textContent.trim());
+      await capture("dictionary");
+      await entry.click();
+      await page.waitForURL("**/tu-dien/*");
+      await page.getByRole("heading", { name: word, exact: true }).waitFor();
+      await capture("detail");
+      await page.close();
+      await checkFlutterLinks(browser, width);
+    }
+    const direct = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await visit(direct, "/legacy-web");
+    await direct.waitForURL("**/legacy-web#/login");
+    await direct.close();
+    console.log("PASS local landing, seeded dictionary/detail, guest consent, and Flutter login/OAuth/reset links at 1440 and 390 px");
+  } finally {
+    await browser.close();
+  }
 }
 
 async function screenshots(browser) {
@@ -650,4 +715,4 @@ async function run() {
   }
 }
 
-run().catch(error => { console.error(error); process.exitCode = 1; });
+(localSite ? checkLocalLauncher() : run()).catch(error => { console.error(error); process.exitCode = 1; });

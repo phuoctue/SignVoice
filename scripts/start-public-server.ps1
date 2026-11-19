@@ -5,9 +5,12 @@ param(
     [string]$TrustProxy = '',
     [switch]$SkipBuild,
     [switch]$NoTunnel,
-    [switch]$SkipAi
+    [switch]$SkipAi,
+    [ValidateRange(0,65535)][int]$WebsitePort = 0,
+    [string]$LocalConfigFile = ''
 )
 $ErrorActionPreference = 'Stop'
+$configureNextProxy = $PSBoundParameters.ContainsKey('WebsitePort')
 if (-not $NoTunnel -and [string]::IsNullOrWhiteSpace($TrustProxy)) {
     throw 'Public mode requires -TrustProxy for a verified proxy chain. Verify Conveyor X-Forwarded-For behavior first; never use true.'
 }
@@ -38,15 +41,26 @@ if (-not $NoTunnel) {
     if (-not $validProxy) { throw 'Public mode requires a valid trusted proxy chain (1..16 or proxy IP/subnets); false/true are unsafe for this tunnel.' }
 }
 if ($Port -eq $AiPort) { throw 'Public and AI service ports must be different.' }
+if ($WebsitePort -and (-not $NoTunnel -or $WebsitePort -in @($Port,$AiPort))) {
+    throw 'WebsitePort requires local mode and must differ from the Express and AI ports.'
+}
+if ($LocalConfigFile -and -not $NoTunnel) { throw 'LocalConfigFile requires local mode.' }
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 $backendRoot = Join-Path $workspaceRoot 'backend'
+$websiteRoot = Join-Path $workspaceRoot 'apps/website'
 $envFile = Join-Path $backendRoot $(if ($NoTunnel) { '.env' } else { '.env.production.local' })
+if ($LocalConfigFile) {
+    $envFile = if ([IO.Path]::IsPathRooted($LocalConfigFile)) { $LocalConfigFile }
+        else { Join-Path $backendRoot $LocalConfigFile }
+}
 $aiPython = Join-Path $workspaceRoot 'ai_service\.venv\Scripts\python.exe'
 if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) {
+    if ($LocalConfigFile) { throw 'Missing local configuration supplied via -LocalConfigFile.' }
     if ($NoTunnel) { throw 'Missing backend/.env. Copy backend/.env.example to backend/.env and configure it first.' }
     throw 'Missing backend/.env.production.local; production startup refused without fallback.'
 }
-if (-not (Test-Path -LiteralPath $aiPython)) {
+if ($NoTunnel) { . (Join-Path $PSScriptRoot 'local-website-process.ps1') }
+if ((-not $NoTunnel -or -not $SkipAi) -and -not (Test-Path -LiteralPath $aiPython)) {
     throw 'AI Python environment is missing. Install Python 3.11, then run: .\scripts\setup-ai-service.ps1 -Python (py -3.11 -c "import sys; print(sys.executable)")'
 }
 $runtimeRoot = Join-Path $workspaceRoot '.runtime'
@@ -101,13 +115,19 @@ function Set-LaunchEnvironment {
     $env:PASSWORD_RESET_ORIGIN = $PublicOrigin
     $env:AI_PUBLIC_PROXY = if ($SkipAi) { 'false' } else { 'true' }
     $env:AI_PROXY_TARGET = "http://127.0.0.1:$AiPort"
+    if ($NoTunnel -and $configureNextProxy) {
+        $env:NEXT_PROXY_ENABLED = if ($WebsitePort) { 'true' } else { 'false' }
+        if ($WebsitePort) { $env:NEXT_PROXY_ORIGIN = "http://127.0.0.1:$WebsitePort" }
+    }
 }
 $serverProcess = $null; $newAiWrapper = $null; $newTunnel = $null; $newTunnelWrapper = $null
 $managedAi = $null; $managedAiWrapper = $null; $managedTunnel = $null; $managedTunnelWrapper = $null
+$managedWebsite = $null
 $savedEnvironment = @{}
 foreach ($key in @('PORT','NODE_ENV','SIGNVOICE_ENV_FILE','SERVE_WEB','PUBLIC_ORIGIN','AI_PUBLIC_PROXY','AI_PROXY_TARGET','LOG_LEVEL',
     'WEB_ORIGIN','CORS_ALLOWED_ORIGINS','OAUTH_BACKEND_ORIGIN','OAUTH_FRONTEND_ORIGIN',
-    'GOOGLE_CALLBACK_URL','FACEBOOK_CALLBACK_URL','PASSWORD_RESET_ORIGIN','TRUST_PROXY')) {
+    'GOOGLE_CALLBACK_URL','FACEBOOK_CALLBACK_URL','PASSWORD_RESET_ORIGIN','TRUST_PROXY',
+    'NEXT_PROXY_ENABLED','NEXT_PROXY_ORIGIN','API_INTERNAL_ORIGIN','WEBSITE_CANONICAL_ORIGIN')) {
     $savedEnvironment[$key] = [Environment]::GetEnvironmentVariable($key,'Process')
 }
 Push-Location $workspaceRoot
@@ -115,7 +135,17 @@ try {
     $nodeExecutable = (Get-Command node -CommandType Application | Select-Object -First 1).Source
     if (-not $nodeExecutable) { throw 'Node executable could not be resolved.' }
     $listener = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue
-    if ($listener) {
+    if ($NoTunnel) {
+        if ($listener -and (-not $oldState -or -not (Record-Alive $oldState) -or
+            -not ($listener | Where-Object OwningProcess -eq $oldState.processId))) {
+            throw "Port $Port is used by another process; it was not stopped."
+        }
+        if ($WebsitePort -and $WebsitePort -ne $oldState.managedWebsite.port -and
+            [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $WebsitePort) {
+            throw "Next.js port $WebsitePort is used by another process; it was not stopped."
+        }
+        if ($oldState) { & (Join-Path $PSScriptRoot 'stop-public-server.ps1') -Local }
+    } elseif ($listener) {
         $current = if ($oldState) { Get-CimInstance Win32_Process -Filter "ProcessId = $($oldState.processId)" -ErrorAction SilentlyContinue } else { $null }
         if (-not $current -or $current.Name -ne 'node.exe' -or $current.CommandLine -notmatch 'dist/server\.js' -or
             -not ($listener | Where-Object OwningProcess -eq $oldState.processId)) {
@@ -124,6 +154,25 @@ try {
         Write-Host 'Restarting managed public server; existing AI/tunnel will be reused.'
         Stop-Process -Id $oldState.processId
         Start-Sleep -Milliseconds 500
+    }
+    if ($WebsitePort) {
+        if ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $WebsitePort) {
+            throw "Next.js port $WebsitePort is used by another process; it was not stopped."
+        }
+        $PublicOrigin = "http://127.0.0.1:$Port"
+        $env:API_INTERNAL_ORIGIN = $PublicOrigin
+        $env:WEBSITE_CANONICAL_ORIGIN = $PublicOrigin
+        if (-not $SkipBuild -and -not (Test-Path -LiteralPath 'node_modules/.bin/next.cmd')) {
+            & npm.cmd ci --include=dev
+            if ($LASTEXITCODE) { throw 'Website dependency installation failed.' }
+        }
+        if (-not $SkipBuild) {
+            $env:NODE_ENV = 'production'
+            & npm.cmd run build
+            if ($LASTEXITCODE) { throw 'Website build failed.' }
+        } elseif (-not (Test-Path -LiteralPath 'packages/api-client/dist/index.js')) {
+            throw 'Website workspace outputs are missing. Run without -SkipBuild.'
+        }
     }
     if (-not $SkipBuild) {
         Push-Location $backendRoot
@@ -139,6 +188,24 @@ try {
         if ($LASTEXITCODE) { throw 'Flutter web build failed.' }
         Push-Location $backendRoot
         try { & npm.cmd run build; if ($LASTEXITCODE) { throw 'Backend build failed.' } } finally { Pop-Location }
+    }
+    if ($NoTunnel -and $configureNextProxy) {
+        if (-not (Test-Path -LiteralPath (Join-Path $backendRoot 'dist/config/local-mongo.js') -PathType Leaf)) {
+            throw 'The backend build is missing or outdated. Run without -SkipBuild.'
+        }
+        Set-LaunchEnvironment
+        Push-Location $backendRoot
+        try {
+            & $nodeExecutable -e "const {env,validateEnv}=require('./dist/config/env.js'); validateEnv(); require('./dist/config/local-mongo.js').checkLocalReplicaSet(env.MONGODB_URI).catch(error=>{console.error(error.message);process.exitCode=1})"
+            if ($LASTEXITCODE) {
+                Write-Host 'For local MongoDB rs0, run in one PowerShell window:'
+                Write-Host 'New-Item -ItemType Directory -Force .runtime/mongo-local | Out-Null'
+                Write-Host 'mongod --bind_ip 127.0.0.1 --port 27017 --replSet rs0 --dbpath .runtime/mongo-local'
+                Write-Host 'Then run once in another window:'
+                Write-Host 'mongosh "mongodb://127.0.0.1:27017/admin?directConnection=true" --eval "rs.initiate({_id:''rs0'',members:[{_id:0,host:''127.0.0.1:27017''}]})"'
+                throw 'Local startup configuration or database readiness check failed.'
+            }
+        } finally { Pop-Location }
     }
     if (-not $SkipAi) {
     $selectedOutput = & $aiPython -m ai_service.model_selection resolve
@@ -179,6 +246,29 @@ try {
     Write-Host "AI ready: $($aiHealth.word_classes) words; keeping the selected model."
     } else {
         Write-Host 'Starting UI/API preview without starting the AI service.'
+    }
+    if ($WebsitePort) {
+        $nextCli = & $nodeExecutable -p "require.resolve('next/dist/bin/next')"
+        if ($LASTEXITCODE) { throw 'Next.js dependencies are missing. Run without -SkipBuild.' }
+        $nextMode = if (Test-Path -LiteralPath (Join-Path $websiteRoot '.next/BUILD_ID')) { 'start' } else { 'dev' }
+        $env:NODE_ENV = if ($nextMode -eq 'start') { 'production' } else { 'development' }
+        $websiteProcess = Start-Process -FilePath $nodeExecutable -WindowStyle Hidden -PassThru -WorkingDirectory $websiteRoot `
+            -ArgumentList @("`"$nextCli`"",$nextMode,'--hostname','127.0.0.1','--port',"$WebsitePort") `
+            -RedirectStandardOutput (Join-Path $runtimeRoot 'local-website.log') `
+            -RedirectStandardError (Join-Path $runtimeRoot 'local-website.error.log')
+        $managedWebsite = @{ process = (Process-Record $websiteProcess.Id); port = $WebsitePort; dev = $nextMode -eq 'dev' }
+        $nextHealth = Wait-Health "http://127.0.0.1:$WebsitePort/health" 120 $websiteProcess.Id
+        if ($nextHealth.status -ne 'ok') { throw 'Next.js is not ready. Check .runtime/local-website logs.' }
+        if ($managedWebsite.dev) {
+            $worker = Get-WebsiteWorkers $websiteProcess | Select-Object -First 1
+            if (-not $worker) { throw 'Could not identify the Next.js dev worker.' }
+            $managedWebsite.worker = Process-Record $worker.Id
+        }
+        $websiteListenerId = if ($managedWebsite.dev) { $managedWebsite.worker.processId } else { $websiteProcess.Id }
+        if (-not (Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort $WebsitePort -ErrorAction SilentlyContinue |
+                Where-Object OwningProcess -eq $websiteListenerId)) {
+            throw 'The Next.js loopback listener does not match the process just started.'
+        }
     }
     if (-not $NoTunnel) {
         $conveyor = Join-Path $workspaceRoot '.tools\conveyor\conveyorcli.exe'
@@ -249,20 +339,31 @@ try {
     }
     $nodeRecord = Process-Record $serverProcess.Id
     $newState = @{ processId=$serverProcess.Id; startedUtc=$nodeRecord.startedUtc; port=$Port; publicOrigin=$PublicOrigin;
-        aiPort=$AiPort; managedAi=$managedAi; managedAiWrapper=$managedAiWrapper; managedTunnel=$managedTunnel; managedTunnelWrapper=$managedTunnelWrapper }
+        aiPort=$AiPort; managedAi=$managedAi; managedAiWrapper=$managedAiWrapper; managedTunnel=$managedTunnel; managedTunnelWrapper=$managedTunnelWrapper;
+        managedWebsite=$managedWebsite }
     $newState | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $stateFile -Encoding UTF8
     if (-not $NoTunnel -and $PublicOrigin.StartsWith('https://')) {
         @{publicOrigin=$PublicOrigin} | ConvertTo-Json | Set-Content -LiteralPath $settingsFile -Encoding UTF8
     }
     Write-Host "SignVoice UI + API: $PublicOrigin"
+    if ($WebsitePort) {
+        Write-Host "Public dictionary: $PublicOrigin/tu-dien"
+        Write-Host "Flutter sign-in and guest entry: $PublicOrigin/legacy-web#/home"
+        Write-Host "Next.js loopback: http://127.0.0.1:$WebsitePort"
+        Write-Host 'To add local sample entries, set MONGODB_URI to the same local database and run: npm --prefix backend run db:seed:local-dictionary'
+    }
     if (-not $SkipAi) { Write-Host "AI health: $PublicOrigin/sign-ai/health" }
     if ($NoTunnel) { Write-Host 'Stop with: .\scripts\stop-public-server.ps1 -Local' }
     else { Write-Host 'Stop with: .\scripts\stop-public-server.ps1' }
 } catch {
     if ($serverProcess -and -not $serverProcess.HasExited) { Stop-Process -Id $serverProcess.Id -ErrorAction SilentlyContinue }
+    if ($managedWebsite) {
+        try { Stop-Website $managedWebsite } catch { Write-Warning $_.Exception.Message }
+    }
     if ($newTunnel -and -not $newTunnel.HasExited) { Stop-Process -Id $newTunnel.Id -ErrorAction SilentlyContinue }
     if ($newTunnelWrapper) { Stop-Process -Id $newTunnelWrapper.Id -ErrorAction SilentlyContinue }
     if ($newAiWrapper) {
+        if (Record-Alive $managedAi) { Stop-Process -Id $managedAi.processId -ErrorAction SilentlyContinue }
         Get-CimInstance Win32_Process -Filter "ParentProcessId = $($newAiWrapper.Id)" -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -match 'uvicorn.*ai_service.server' } |
             ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }

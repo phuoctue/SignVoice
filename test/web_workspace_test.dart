@@ -7,14 +7,54 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
+import 'package:sign_voice/core/navigation.dart';
 import 'package:sign_voice/core/theme.dart';
+import 'package:sign_voice/features/auth/auth_screens.dart';
 import 'package:sign_voice/features/auth/web_auth_layout.dart';
 import 'package:sign_voice/models/user_model.dart';
+import 'package:sign_voice/providers/auth_provider.dart';
+import 'package:sign_voice/widgets/public_catalog_page.dart';
 import 'package:sign_voice/widgets/web_workspace.dart';
 
 import 'auth_fixtures.dart';
 
 void main() {
+  test('Flutter entry, sign-in and dashboard keep their distinct URLs', () {
+    expect(webLocation('S01'), '/home');
+    expect(webLocation('S05'), '/login');
+    expect(webLocation('S08'), '/dashboard');
+  });
+
+  testWidgets('default Flutter web entry opens sign-in with guest consent', (
+    tester,
+  ) async {
+    final auth = AuthProvider(authService: FakeAuthService());
+    final state = AppState();
+    addTearDown(auth.dispose);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      SignVoiceApp(
+        webRouting: true,
+        auth: auth,
+        state: state,
+        adminService: DemoDictionaryService(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AuthScreen), findsOneWidget);
+    await tester.ensureVisible(find.text('Dùng thử không cần tài khoản'));
+    await tester.tap(find.text('Dùng thử không cần tài khoản'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dùng thử SignVoice trong 10 phút'), findsOneWidget);
+    await tester.tap(find.text('Để sau'));
+    await tester.pumpAndSettle();
+    openRoot(tester.element(find.byType(AuthScreen)), 'S22');
+    await tester.pumpAndSettle();
+    expect(find.byType(PublicCatalogPage), findsOneWidget);
+    expect(auth.isAuthenticated, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final dark in [false, true]) {
     for (final size in [const Size(900, 600), const Size(1440, 900)]) {
       testWidgets('auth panel scrolls at $size dark=$dark with enlarged text', (

@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
+import 'package:sign_voice/features/auth/auth_screens.dart';
 import 'package:sign_voice/providers/auth_provider.dart';
 import 'package:sign_voice/services/admin/admin_workspace_service.dart';
+import 'package:sign_voice/services/learning/learning_service.dart';
 import 'package:sign_voice/widgets/public_catalog_page.dart';
 
 import 'auth_fixtures.dart';
@@ -44,7 +46,85 @@ class PublicDictionaryFixture extends DemoDictionaryService {
   }
 }
 
+class PublicCollectionFixture extends DemoLearningService {
+  @override
+  Future<LearningRecord> collectionRead(
+    String path, {
+    int page = 1,
+    String search = '',
+  }) async => {
+    if (path.startsWith('/shared-collections/'))
+      'collection': {'name': 'Bộ sưu tập fixture'},
+    'items': [],
+    'pagination': {'page': 1, 'pages': 1, 'total': 0},
+  };
+}
+
 void main() {
+  testWidgets(
+    'public shared preview returns to discovery at 375px and text 200 percent',
+    (tester) async {
+      tester.view.physicalSize = const Size(375, 900);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final auth = AuthProvider(authService: FakeAuthService());
+      final state = AppState();
+      addTearDown(auth.dispose);
+      addTearDown(state.dispose);
+      await tester.pumpWidget(
+        SignVoiceApp(
+          webRouting: true,
+          initialScreen: '/collections/shared/dddddddddddddddddddddddddddddddd',
+          auth: auth,
+          state: state,
+          adminService: PublicDictionaryFixture(),
+          learningService: PublicCollectionFixture(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PublicCatalogPage), findsOneWidget);
+      expect(find.text('Bộ sưu tập fixture'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Bộ sưu tập công khai'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tìm bộ công khai'), findsOneWidget);
+      expect(auth.isAuthenticated, isFalse);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('public collections header brand returns to sign-in', (
+    tester,
+  ) async {
+    final auth = AuthProvider(authService: FakeAuthService());
+    final state = AppState();
+    addTearDown(auth.dispose);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      SignVoiceApp(
+        webRouting: true,
+        initialScreen: '/collections/discover',
+        auth: auth,
+        state: state,
+        adminService: PublicDictionaryFixture(),
+        learningService: PublicCollectionFixture(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(PublicCatalogPage), findsOneWidget);
+    expect(find.text('Tìm bộ công khai'), findsOneWidget);
+    expect(find.text('Đăng nhập'), findsOneWidget);
+    await tester.tap(find.byType(PublicHeaderBrand));
+    await tester.pumpAndSettle();
+    expect(find.byType(AuthScreen), findsOneWidget);
+    expect(auth.isAuthenticated, isFalse);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final size in [
     const Size(1440, 1000),
     const Size(768, 1024),

@@ -2,7 +2,7 @@ import dotenv from 'dotenv';
 import { statSync } from 'node:fs';
 import { isIP } from 'node:net';
 import path from 'node:path';
-import { mongo } from 'mongoose';
+import { localMongoClient } from './local-mongo';
 
 // Resolve source and compiled config paths from the backend root, never cwd.
 const backendRoot = path.resolve(__dirname, '../..');
@@ -107,18 +107,8 @@ export const env = {
   SWAGGER_ENABLED: process.env.SWAGGER_ENABLED === 'true',
 };
 
-// The driver parses credentials, multi-host authorities, IPv6 and query options.
-// Constructing a client parses only; no connect() or DNS resolution is performed.
 if (!env.isProduction) {
-  try {
-    if (!env.MONGODB_URI.startsWith('mongodb://')) throw new Error();
-    const { hosts, proxyHost } = new mongo.MongoClient(env.MONGODB_URI).options;
-    if (proxyHost || !hosts?.length || !hosts.every(({ host }) => host === 'localhost' || host === '::1' ||
-      !!host && isIP(host) === 4 && host.split('.')[0] === '127')) throw new Error();
-  } catch {
-    // Never surface parser errors: they can contain the URI and credentials.
-    throw new Error('MONGODB_URI must be a valid mongodb:// URI with only loopback hosts and no SOCKS proxy outside production');
-  }
+  localMongoClient(env.MONGODB_URI);
 }
 
 function isLoopbackHost(hostname: string): boolean {

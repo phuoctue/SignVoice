@@ -15,9 +15,6 @@ import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 import '../../services/auth/collection_return_route.dart';
 import 'web_auth_layout.dart';
-import 'web_landing_page.dart';
-
-export 'web_landing_page.dart';
 
 String? validateEmail(String? value) {
   if (value == null || value.trim().isEmpty) return 'Vui lòng nhập email.';
@@ -63,17 +60,11 @@ class _SplashScreenState extends State<SplashScreen> {
       if (!mounted) return;
       scheduled = false;
       if (!auth!.isLoading && auth!.state != AuthState.initial) {
-        final webRoute =
-            kIsWeb ||
-            GoRouter.maybeOf(context) != null ||
-            MediaQuery.sizeOf(context).width >= 900;
-        if (auth!.isAuthenticated) {
-          openRoot(context, 'S08');
-        } else if (!webRoute) {
-          openRoot(context, 'S02');
-        } else {
-          setState(() {});
-        }
+        final webRoute = kIsWeb || GoRouter.maybeOf(context) != null;
+        openRoot(
+          context,
+          auth!.isAuthenticated ? 'S08' : (webRoute ? 'S05' : 'S02'),
+        );
       }
     });
   }
@@ -86,18 +77,6 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final readyUnauth =
-        auth != null &&
-        !auth!.isLoading &&
-        auth!.state != AuthState.initial &&
-        !auth!.isAuthenticated;
-    final webRoute =
-        kIsWeb ||
-        GoRouter.maybeOf(context) != null ||
-        MediaQuery.sizeOf(context).width >= 900;
-    if (readyUnauth && webRoute) {
-      return const WebLandingPage();
-    }
     return Scaffold(
       body: Container(
         width: double.infinity,
@@ -154,13 +133,6 @@ class OnboardingScreen extends StatelessWidget {
   final int index;
   @override
   Widget build(BuildContext context) {
-    final webRoute =
-        kIsWeb ||
-        GoRouter.maybeOf(context) != null ||
-        MediaQuery.sizeOf(context).width >= 900;
-    if (index == 0 && webRoute) {
-      return const WebLandingPage();
-    }
     const titles = [
       'Biến ký hiệu thành lời nói',
       'Lắng nghe bằng văn bản',
@@ -864,25 +836,12 @@ class _AuthScreenState extends State<AuthScreen> {
                 child: const Text('Chưa có tài khoản? Đăng ký'),
               ),
             if (desktop)
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  TextButton.icon(
-                    onPressed:
-                        busy || context.watch<AuthProvider>().user != null
-                        ? null
-                        : () => enterGuest(),
-                    icon: const Icon(Icons.explore_outlined, size: 18),
-                    label: const Text('Khám phá bản dùng thử'),
-                  ),
-                  TextButton.icon(
-                    onPressed: busy ? null : () => openRoot(context, 'S01'),
-                    icon: const Icon(Icons.info_outline, size: 18),
-                    label: const Text('Giới thiệu SignVoice'),
-                  ),
-                ],
+              TextButton.icon(
+                onPressed: busy || auth.user != null
+                    ? null
+                    : () => enterGuest(),
+                icon: const Icon(Icons.explore_outlined, size: 18),
+                label: const Text('Khám phá bản dùng thử'),
               )
             else
               TextButton(

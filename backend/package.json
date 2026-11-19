@@ -20,6 +20,7 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "db:seed": "tsx scripts/seed.ts",
+    "db:seed:local-dictionary": "tsx scripts/seed-local-dictionary.ts",
     "db:indexes": "tsx scripts/repair-indexes.ts",
     "db:clean": "tsx scripts/cleanup.ts",
     "db:create-admin": "tsx scripts/create-admin.ts",

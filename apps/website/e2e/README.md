@@ -17,3 +17,13 @@ npm run test:e2e --workspace @signvoice/website
 
 The MP4 and JPEG fixtures are solid-color frames generated locally for the managed media and byte-range checks.
 The dictionary latency checks use 3,501 public fixtures and a loopback TCP proxy that adds 150 ms in each direction. The runner logs MongoDB execution plans, API timings, and the Express response timings for the streamed shell and completed page.
+
+To check the real local launcher, follow [Chạy local](../../../docs/LOCAL_DEVELOPMENT.md) and run the seed command there. Then run:
+
+```powershell
+$env:W3_LOCAL_ORIGIN = 'http://127.0.0.1:3002'
+$env:W3_OUTPUT_DIR = 'output/playwright'
+npm run test:e2e --workspace @signvoice/website
+```
+
+This checks the local landing, dictionary, Next-to-Flutter guest consent and legacy hash links. It writes `local-*.png` at desktop and mobile widths.

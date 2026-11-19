@@ -10,9 +10,16 @@ if ($serverProcess) {
     if ($serverProcess.Name -ne 'node.exe' -or $serverProcess.CommandLine -notmatch 'dist[\\/]server\.js' -or
         ($serverState.startedUtc -and (Get-Process -Id $serverState.processId).StartTime.ToUniversalTime().Ticks -ne ([datetime]$serverState.startedUtc).ToUniversalTime().Ticks) -or
         -not ($listener | Where-Object { $_.OwningProcess -eq $serverState.processId })) {
-        throw 'Saved process does not match the SignVoice public server; it was not stopped.'
+        if (-not $Local) { throw 'Saved process does not match the SignVoice public server; it was not stopped.' }
+        Write-Warning 'Saved process does not match the SignVoice local server; it was not stopped.'
+    } else {
+        Stop-Process -Id $serverState.processId
+        if ($Local) { Wait-Process -Id $serverState.processId -Timeout 10 -ErrorAction SilentlyContinue }
     }
-    Stop-Process -Id $serverState.processId
+}
+if ($Local -and $serverState.managedWebsite) {
+    . (Join-Path $PSScriptRoot 'local-website-process.ps1')
+    Stop-Website $serverState.managedWebsite
 }
 function Stop-Managed($Record, [string]$ExpectedName, [string]$Pattern) {
     if (-not $Record) { return }

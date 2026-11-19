@@ -64,7 +64,12 @@ Tạo `backend/.env` từ file mẫu tương ứng và điền tối thiểu:
 ```env
 PORT=3002
 NODE_ENV=development
-MONGODB_URI=mongodb://127.0.0.1:27017/signvoice
+MONGODB_URI=mongodb://127.0.0.1:27017/signvoice?replicaSet=rs0&directConnection=true
+JWT_ACCESS_SECRET=<khóa-phát-triển-tối-thiểu-32-ký-tự>
+JWT_REFRESH_SECRET=<khóa-phát-triển-khác-tối-thiểu-32-ký-tự>
+SESSION_CHAIN_MODE=compat
+SESSION_CHAIN_CONTROL_DB=signvoice_local_control
+SESSION_CHAIN_CONTROL_COLLECTION=transitions
 ```
 
 Các tính năng email, OAuth, Firebase và reset mật khẩu cần thêm biến môi trường tương ứng. `GOOGLE_APPLICATION_CREDENTIALS` phải trỏ tới file Firebase Admin JSON được lưu ngoài repository, ví dụ:
@@ -79,21 +84,31 @@ GOOGLE_APPLICATION_CREDENTIALS=C:/Users/<user>/.signvoice/firebase/firebase-admi
 
 Client Web dùng API cùng origin khi chạy qua server local. Khi chạy trực tiếp trên Android Emulator, máy host được truy cập qua `10.0.2.2`.
 
-## Chạy môi trường phát triển
+## Chạy local
 
-Vận hành production tại checkout E dùng release SHA được chốt và `backend/.env.production.local`, tách biệt với `.env` phát triển ở trên. Xem [quy trình vận hành production](docs/OPERATIONS.md); không dùng `npm start` làm lệnh triển khai production.
+### Next.js + Flutter Web + Backend + AI
 
-### Web + Backend + AI
-
-Từ thư mục gốc:
+Chuẩn bị MongoDB replica set `rs0` ở loopback theo [hướng dẫn chạy local](docs/LOCAL_DEVELOPMENT.md),
+sau đó chạy từ thư mục gốc:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-signvoice.ps1 Local
 ```
 
-Mở `http://localhost:3002/#/home`.
+Mở trang giới thiệu Next.js tại `http://127.0.0.1:3002/`, từ điển tại
+`http://127.0.0.1:3002/tu-dien` và đăng nhập hoặc dùng thử trong Flutter tại
+`http://127.0.0.1:3002/legacy-web#/home`. Next.js chạy nội bộ ở cổng `3003`,
+Express ở `3002` và AI ở `8001`.
 
-Nếu Web đã build và chỉ cần khởi động lại server:
+Để thêm 30 mục từ mẫu vào database local đã cấu hình:
+
+```powershell
+$env:MONGODB_URI = 'mongodb://127.0.0.1:27017/signvoice?replicaSet=rs0&directConnection=true'
+npm --prefix backend run db:seed:local-dictionary
+```
+
+Khởi động lại với `-SkipBuild` sau khi đã build. Dùng `-WebsitePort 3013`
+để đổi cổng nội bộ của Next.js, hoặc `-NoWebsite` để Express mở thẳng Flutter.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-signvoice.ps1 Local -SkipBuild
@@ -134,17 +149,18 @@ ID emulator có thể khác `emulator-5554`; dùng `flutter devices` để lấy
 
 ## Route chính
 
-Web dùng hash URL để tương thích với máy chủ hiện tại:
+Các trang công khai Next.js dùng đường dẫn thường. Flutter Web dùng hash URL:
 
 | Route | Mục đích |
 | --- | --- |
-| `/#/home` | Landing page công khai |
-| `/#/login` | Đăng nhập |
-| `/#/register` | Tạo tài khoản |
-| `/#/dashboard` | Tổng quan sau đăng nhập |
-| `/#/dictionary` | Trung tâm thư viện hoặc từ điển theo phiên |
-| `/#/dictionary/browse` | Từ điển công khai |
-| `/#/profile` | Hồ sơ và cài đặt |
+| `/` | Trang giới thiệu Next.js |
+| `/tu-dien` | Từ điển công khai Next.js |
+| `/legacy-web#/login` | Đăng nhập và dùng thử Flutter |
+| `/legacy-web#/register` | Tạo tài khoản |
+| `/legacy-web#/dashboard` | Tổng quan sau đăng nhập |
+| `/legacy-web#/dictionary` | Trung tâm thư viện hoặc từ điển theo phiên |
+| `/legacy-web#/dictionary/browse` | Duyệt từ điển Flutter |
+| `/legacy-web#/profile` | Hồ sơ và cài đặt |
 
 Các alias cũ vẫn được adapter điều hướng tiếp nhận để không làm hỏng liên kết hiện có.
 
@@ -160,23 +176,9 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
-npm start --workspace @signvoice/website
 ```
 
-Mở `http://127.0.0.1:3002/` hoặc kiểm tra `/health` trực tiếp trên Next. Dùng
-`npm run dev --workspace @signvoice/website` khi phát triển. Có thể đổi địa chỉ
-bind qua `WEBSITE_HOST` và cổng qua `PORT`. Đặt `API_INTERNAL_ORIGIN` thành HTTP(S)
-origin của Express khi dùng client từ điển ở server.
-
-Để thử proxy local, chạy bản Next đã build và đặt `NEXT_PROXY_ENABLED=true`,
-`NEXT_PROXY_ORIGIN` là HTTP origin loopback của Next trong môi trường tiến trình Express.
-Bật `SERVE_WEB=true` với bản Flutter Web hiện có để các liên kết hash cũ mở được
-qua `/legacy-web`. Proxy mặc định tắt. Dùng lockfile và lệnh riêng trong `backend/`
-cho API.
-
-Khi thư mục build của website là `apps/website`, hãy cài workspace từ lockfile
-gốc và chạy `npm run build --workspace @signvoice/api-client` trước
-`npm run build` trong `apps/website`.
+Để mở website cùng Express và Flutter qua một origin, dùng launcher ở phần **Chạy local**.
 
 ### Kiểm tra Flutter và backend
 

@@ -551,9 +551,6 @@ class AccessGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (screenId == 'S01' && (kIsWeb || GoRouter.maybeOf(context) != null)) {
-      return const WebLandingPage();
-    }
     if (const {
       'S01',
       'S02',
