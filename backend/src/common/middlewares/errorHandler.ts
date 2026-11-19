@@ -2,14 +2,14 @@ import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../errors/AppError';
 import { ErrorCodes } from '../errors/errorCodes';
 import { env } from '../../config/env';
-import { Error as MongooseError } from 'mongoose';
+import { Error as MongooseError, mongo } from 'mongoose';
 
 /**
  * Global error handler middleware
  * Must be registered LAST in middleware chain
  */
 export function errorHandler(
-  err: Error & {code?: unknown; statusCode?: unknown; keyPattern?: Record<string, unknown>},
+  err: Error & {code?: unknown; statusCode?: unknown; keyPattern?: Record<string, unknown>; syscall?: string},
   req: Request,
   res: Response,
   _next: NextFunction
@@ -19,9 +19,13 @@ export function errorHandler(
   let statusCode = 500;
   let errorCode: string = ErrorCodes.INTERNAL_SERVER_ERROR;
   let message = 'An unexpected error occurred';
+  const isMongoError = err instanceof mongo.MongoError || err instanceof MongooseError ||
+    err.syscall === 'querySrv' || err.syscall === 'queryTxt';
 
   // Log error for debugging (but don't expose to client)
-  if (env.isDevelopment) {
+  if (isMongoError) {
+    console.error('❌ Error:', err.name);
+  } else if (env.isDevelopment) {
     console.error('❌ Error:', err);
   } else {
     // In production, log error details to logging service
@@ -74,7 +78,7 @@ export function errorHandler(
   // Handle unexpected errors
   else {
     // Don't expose internal error details to client
-    if (!env.isDevelopment) {
+    if (!env.isDevelopment || isMongoError) {
       message = 'Internal server error';
     } else {
       message = err.message;
@@ -88,7 +92,7 @@ export function errorHandler(
       code: errorCode,
       message: message,
     },
-    ...(env.isDevelopment && { stack: err.stack }),
+    ...(env.isDevelopment && !isMongoError && { stack: err.stack }),
     requestId: req.id, // Added by request ID middleware
   });
 }

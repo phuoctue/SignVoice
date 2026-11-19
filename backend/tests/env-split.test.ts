@@ -77,6 +77,18 @@ describe('nonproduction MongoDB boundary (configuration only)', () => {
     const { env } = await load({ NODE_ENV: 'production', MONGODB_URI: 'mongodb+srv://cluster.example.net/database' });
     expect(env.isProduction).toBe(true);
   });
+
+  it('allows the Local launcher to use Atlas in development on loopback HTTP', async () => {
+    const { env } = await load({ NODE_ENV: 'development', SIGNVOICE_LOCAL_ATLAS: 'true',
+      MONGODB_URI: 'mongodb+srv://cluster.example.mongodb.net/' });
+    expect(env.isLocalAtlas).toBe(true);
+    expect(env.LISTEN_HOST).toBe('127.0.0.1');
+  });
+
+  it('still rejects Atlas in tests even with the Local launcher setting', async () => {
+    await expect(load({ SIGNVOICE_LOCAL_ATLAS: 'true', MONGODB_URI: 'mongodb+srv://cluster.example.mongodb.net/' }))
+      .rejects.toThrow(/MONGODB_URI.*loopback/);
+  });
 });
 
 describe('environment file resolution and precedence', () => {

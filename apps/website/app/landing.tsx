@@ -15,6 +15,7 @@ const steps = [
   { icon: "play", tone: "teal", title: "Quan sát", description: "Xem video để chú ý hình tay, vị trí và hướng di chuyển." },
   { icon: "cards", tone: "purple", title: "Luyện tập", description: "Thử nhớ nghĩa của từ rồi đối chiếu với mẫu trong bài ôn tập." },
 ] as const;
+const strip = ["Tra cứu", "Quan sát", "Luyện tập", "Giao tiếp", "Từ điển ký hiệu"];
 
 const questions: [string, ReactNode][] = [
   ["Tra từ điển có cần đăng nhập không?", "Bạn có thể tìm và đọc các mục từ công khai mà không cần tài khoản."],
@@ -60,7 +61,7 @@ export function Landing({ samples, total, topics, greeting }: {
           <p className="intro">Tra từ, xem cách ký và tập giao tiếp bằng ngôn ngữ ký hiệu với SignVoice.</p>
           <LandingActions />
         </div>
-        <HandDemo preview={preview} />
+        <div className="demo-slot"><HandDemo preview={preview} /></div>
       </div>
     </section>
 
@@ -69,6 +70,10 @@ export function Landing({ samples, total, topics, greeting }: {
       <li><Icon name="layers" /><div><strong data-count={topics}>{topics === undefined ? "Theo chủ đề" : topics.toLocaleString("vi")}</strong><p>{topics === undefined ? "Duyệt nhóm từ" : "Chủ đề tra cứu"}</p></div></li>
       <li><Icon name="clock" /><div><strong>10 phút</strong><p>Dùng thử với tư cách khách</p></div></li>
     </ul>
+
+    <div className="motion-strip" aria-hidden="true"><div className="motion-strip-track">
+      {[...strip, ...strip].map((word, index) => <span key={`${index < strip.length ? "start" : "end"}-${word}`}>{word}</span>)}
+    </div></div>
 
     <section className="band wrap story" id="cach-bat-dau" aria-labelledby="start-title">
       <div className="story-panel">

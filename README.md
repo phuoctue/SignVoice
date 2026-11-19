@@ -86,11 +86,10 @@ Sau khi [cấu hình môi trường local](docs/LOCAL_DEVELOPMENT.md), vào thư
 
 ```powershell
 cd .\SignVoice
-.\scripts\start-signvoice.ps1 Local -Seed
+.\scripts\start-signvoice.ps1 Local
 ```
 
-Launcher tự khởi động MongoDB replica set `rs0` ở loopback khi cần. `-Seed` thêm 30 mục từ mẫu nếu từ điển đang trống.
-Dùng launcher không kèm `-Seed` nếu chưa cần dữ liệu mẫu. Xem [cách chỉ định `mongod.exe` bằng đường dẫn đầy đủ](docs/LOCAL_DEVELOPMENT.md#chỉ-định-mongodexe-thủ-công) nếu launcher không tìm thấy MongoDB.
+Launcher dùng Atlas từ `backend/.env` nếu cấu hình URI Atlas SRV. Với MongoDB loopback, launcher khởi động replica set `rs0` khi cần và hỗ trợ `-Seed` để thêm 30 mục từ mẫu vào từ điển trống.
 
 Mở trang giới thiệu Next.js tại `http://127.0.0.1:3002/`, từ điển tại
 `http://127.0.0.1:3002/tu-dien` và đăng nhập hoặc dùng thử trong Flutter tại

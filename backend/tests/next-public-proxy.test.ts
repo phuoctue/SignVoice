@@ -74,6 +74,11 @@ beforeAll(async () => {
       'Access-Control-Allow-Credentials': 'true',
       'Vary': 'RSC',
     });
+    if (req.url === '/tu-dien?search=slow') {
+      const timer = setTimeout(() => res.end('Complete catalog'), 2150);
+      res.once('close', () => clearTimeout(timer));
+      return;
+    }
     if (req.url === '/_next/static/slow.js') {
       res.flushHeaders();
       let remaining = 6;
@@ -371,6 +376,13 @@ describe('opt-in Next public routing', () => {
     await close(stalled);
     await request(app).get('/').timeout({ deadline: 3500 }).expect(503);
     await request(app).get('/legacy-web').expect(200, /Flutter shell/);
+  });
+
+  it('bounds stalled public catalog documents and client transitions to the regular header deadline', async () => {
+    await Promise.all([
+      request(enabled).get('/tu-dien?search=slow').expect(503, /Không tải được kết quả/),
+      request(enabled).get('/tu-dien?search=slow').set('RSC', '1').expect(503),
+    ]);
   });
 
   it('fails closed for an invalid configured origin', async () => {

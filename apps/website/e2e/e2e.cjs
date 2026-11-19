@@ -75,7 +75,7 @@ async function timeResponse(route) {
   let body = "";
   for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
     body += chunk;
-    if (shellMs === undefined && body.includes('class="dictionary-pending"')) {
+    if (shellMs === undefined && body.includes('class="dictionary-pending')) {
       shellMs = Math.round(performance.now() - start);
     }
   }
@@ -108,7 +108,7 @@ async function explainDictionaryQueries(model, activeCategoryIds) {
   }
 }
 
-async function checkDictionaryLatency(browser, mongoCommands, delayNextApi) {
+async function checkDictionaryLatency(mongoCommands, delayNextApi) {
   for (const [label, path] of [
     ["list", "?limit=20"],
     ["search", "?search=sitemap&limit=20"],
@@ -139,28 +139,16 @@ async function checkDictionaryLatency(browser, mongoCommands, delayNextApi) {
     if (result.status !== 200 || !expected.test(result.body)) failures.push(route);
   }
 
-  // Delay the actual Express API call until after the Next header deadline.
+  // The catalog has the regular ingress deadline. Detail still streams its shell.
   delayNextApi(2_150);
   try {
-    for (const [route, expected] of [checks[1], checks[3]]) {
-      const result = await timeResponse(route);
-      console.log("Slow Next API", route, result.status, result.headersMs, result.shellMs, result.totalMs);
-      if (result.status !== 200 || !(result.shellMs < 2_000) || result.totalMs <= 2_000 ||
-          !expected.test(result.body)) failures.push("streamed " + route);
-    }
-    if (output) {
-      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-      try {
-        await page.goto(site + checks[1][0], { waitUntil: "commit" });
-        await page.getByText("Đang tải mục từ…", { exact: true }).waitFor();
-        const session = await page.context().newCDPSession(page);
-        const { data } = await session.send("Page.captureScreenshot", { format: "png" });
-        fs.writeFileSync(path.join(output, "screenshots", "w3fix2-loading-390.png"), Buffer.from(data, "base64"));
-        await page.locator(".dictionary-loaded .entry").first().waitFor();
-      } finally {
-        await page.close();
-      }
-    }
+    const catalogResponse = await timeResponse(checks[1][0]);
+    assert.equal(catalogResponse.status, 503);
+    assert.match(catalogResponse.body, /Không tải được kết quả/);
+    const detailResponse = await timeResponse(detail);
+    assert.equal(detailResponse.status, 200);
+    assert.ok(detailResponse.shellMs < 2_000 && detailResponse.totalMs > 2_000);
+    assert.match(detailResponse.body, checks[3][1]);
   } finally {
     delayNextApi(0);
   }
@@ -177,18 +165,6 @@ async function checkDictionaryLatency(browser, mongoCommands, delayNextApi) {
   }
   console.log("Mongo latency HTTP 20/20; max headers/body ms", Math.max(...timings.map(([headers]) => headers)),
     Math.max(...timings.map(([, body]) => body)));
-
-  delayNextApi(5_500);
-  try {
-    const route = checks[1][0];
-    const result = await timeResponse(route);
-    assert.equal(result.status, 200);
-    assert.ok(result.shellMs < 2_000 && result.totalMs >= 4_900 && result.totalMs < 6_000);
-    assert.match(result.body, /Không tải được kết quả/);
-    console.log("Mongo latency timeout", result.status, result.shellMs, result.totalMs);
-  } finally {
-    delayNextApi(0);
-  }
 }
 
 async function waitFor(url) {
@@ -242,9 +218,8 @@ async function checkSite(browser) {
   await page.getByRole("link", { name: "Tra từ điển", exact: true }).first().click();
   assert.equal(new URL(page.url()).pathname, "/tu-dien");
   await page.getByLabel("Từ cần tra").fill("  xin chào ");
-  await page.locator(".filters summary").click();
   await page.getByLabel("Chủ đề", { exact: true }).selectOption(communication);
-  await page.getByLabel("Sắp xếp").selectOption("word_desc");
+  await page.getByLabel("Sắp xếp", { exact: true }).selectOption("word_desc");
   await page.getByRole("button", { name: "Tìm kiếm" }).click();
   const query = new URL(page.url()).searchParams;
   assert.equal(query.get("search"), "xin chào");
@@ -277,7 +252,7 @@ async function checkSite(browser) {
   await page.getByRole("link", { name: "Về trang 1" }).click();
   assert.equal(new URL(page.url()).searchParams.get("categoryId"), school);
   await visit(page, "/tu-dien?search=abcdefxyz");
-  assert.equal(await page.getByRole("link", { name: "Xóa bộ lọc" }).count(), 1);
+  await page.getByRole("link", { name: "Xóa bộ lọc", exact: true }).waitFor();
   await visit(page, "/tu-dien?search=&categoryId=&sort=&page=1");
   assert.equal(page.url(), site + "/tu-dien");
 
@@ -473,15 +448,16 @@ async function checkLandingMotion(browser) {
     page.setDefaultTimeout(10000);
     await visit(page, "/");
     const capture = async name => {
-      if (output) await page.screenshot({ path: path.join(output, `polish4-motion-${name}.png`) });
+      if (output) await page.screenshot({ path: path.join(output, `polish5-motion-${name}.png`) });
     };
+    await page.waitForFunction(() => !!document.querySelector(".motion-strip-track")?.style.transform);
     await capture("normal-1");
-    await page.evaluate(() => window.scrollTo({ top: 145, behavior: "instant" }));
+    await page.evaluate(() => window.scrollTo({ top: innerHeight * .18, behavior: "instant" }));
     await page.waitForFunction(() => document.querySelector(".site-header")?.classList.contains("is-condensed"));
     await page.getByRole("heading", { name: "Cảm ơn", exact: true }).waitFor();
     assert.notEqual(await page.locator(".hero-trail").evaluate(trail => getComputedStyle(trail).transform), "none");
     await capture("normal-2");
-    await page.evaluate(() => window.scrollTo({ top: 270, behavior: "instant" }));
+    await page.evaluate(() => window.scrollTo({ top: innerHeight * .36, behavior: "instant" }));
     await page.getByRole("heading", { name: "Tạm biệt", exact: true }).waitFor();
     assert.notEqual(await page.locator(".hand-scroll").evaluate(hand => getComputedStyle(hand).transform), "none");
     await capture("normal-3");
@@ -527,7 +503,7 @@ async function checkRealDictionary(browser, total) {
     const samples = page.locator(".sample-band");
     await samples.scrollIntoViewIfNeeded();
     await samples.locator(".entry-preview").evaluateAll(images => Promise.all(images.map(image => image.decode())));
-    if (output) await samples.screenshot({ path: path.join(output, "polish4-samples.png"), style: sectionCaptureStyle });
+    if (output) await samples.screenshot({ path: path.join(output, "polish5-samples.png"), style: sectionCaptureStyle });
     await page.locator(".demo-preview").click();
     await page.waitForURL("**/tu-dien/*");
     const player = page.locator("video");
@@ -538,15 +514,40 @@ async function checkRealDictionary(browser, total) {
     assert.match(range.headers()["content-range"], /^bytes 0-99\//);
     await checkPlayback(player);
     await visit(page, "/tu-dien");
-    await page.getByLabel("Từ cần tra").fill("xin chào");
-    await page.getByRole("button", { name: "Tìm kiếm" }).click();
+    const searchToolbar = await page.locator(".find-form").elementHandle();
+    const search = page.getByLabel("Từ cần tra");
+    await search.fill("xin chào");
+    await search.press("Enter");
     await page.waitForURL(url => url.searchParams.get("search") === "xin chào");
     await page.getByRole("link", { name: /^xin chào$/i }).waitFor();
+    assert.equal(await searchToolbar.evaluate(node => node === document.querySelector(".find-form")), true);
     await visit(page, "/tu-dien");
+    const toolbar = await page.locator(".find-form").elementHandle();
     const firstSubject = page.locator('.subject-chip[href*="categoryId="]').first();
     const subject = (await firstSubject.innerText()).trim();
+    const category = page.getByLabel("Chủ đề", { exact: true });
+    const sort = page.getByLabel("Sắp xếp", { exact: true });
+    await category.press("ArrowDown");
+    await sort.press("ArrowDown");
+    const categoryId = await category.inputValue();
+    assert.ok(categoryId);
+    assert.equal(await sort.inputValue(), "word_asc");
+    assert.equal(page.url(), site + "/tu-dien");
+    assert.equal(await page.locator(".active-filters").count(), 0);
+    await page.getByRole("button", { name: "Tìm kiếm" }).click();
+    await page.waitForURL(url => url.searchParams.get("categoryId") === categoryId &&
+      url.searchParams.get("sort") === "word_asc");
+    assert.equal(await toolbar.evaluate(node => node === document.querySelector(".find-form")), true);
+    await page.goBack();
+    await page.waitForFunction(() => !document.querySelector("#category").value && !document.querySelector("#sort").value);
+
     await firstSubject.click();
     await page.waitForURL(url => url.searchParams.has("categoryId"));
+    assert.equal(await toolbar.evaluate(node => node === document.querySelector(".find-form")), true);
+    await page.waitForFunction(subject => {
+      const tags = document.querySelectorAll(".entry-tags .tag:not(.video-tag)");
+      return tags.length && [...tags].every(tag => tag.textContent.trim() === subject);
+    }, subject);
     const tags = await page.locator(".entry-tags .tag:not(.video-tag)").allTextContents();
     assert.ok(tags.length && tags.every(tag => tag.trim() === subject));
   } finally {
@@ -559,6 +560,12 @@ async function checkLocalLauncher() {
   assert.match(site, /^http:\/\/127\.0\.0\.1:\d+$/, "W3_LOCAL_ORIGIN must be a loopback HTTP origin");
   const ready = await fetch(site + "/health/ready");
   assert.equal(ready.status, 200);
+  const guestPreflight = await fetch(site + "/api/v1/auth/guest", { method: "OPTIONS", headers: {
+    Origin: site, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type",
+  } });
+  assert.equal(guestPreflight.status, 204);
+  assert.equal(guestPreflight.headers.get("access-control-allow-origin"), site);
+  assert.equal(guestPreflight.headers.get("access-control-allow-credentials"), "true");
   for (const path of ["/app", "/app/future"]) {
     assert.equal((await fetch(site + path)).status, 404, `${path} is reserved for the future web app`);
   }
@@ -595,7 +602,7 @@ async function checkLocalLauncher() {
           }).observe({ type: "layout-shift", buffered: true });
         });
         const capture = async (name, locator = page, style) => {
-          if (output) await locator.screenshot({ path: path.join(output, `polish4-${name}-${colorScheme}-${width}.png`), style });
+          if (output) await locator.screenshot({ path: path.join(output, `polish5-${name}-${colorScheme}-${width}.png`), style });
         };
         await visit(page, "/");
         assert.match(await page.locator("h1").innerText(), /Hiểu nhau hơn/);
@@ -676,25 +683,23 @@ async function screenshots(browser) {
       await visit(page, route);
       if (name === "landing") await page.getByRole("button", { name: "Xin chào", exact: true }).waitFor();
       if (name === "dictionary-filters") {
-        const filters = page.locator(".filters summary");
-        await filters.click();
-        assert.equal(await page.locator("details.filters").getAttribute("open"), "");
+        assert.equal(await page.getByLabel("Sắp xếp", { exact: true }).inputValue(), "word_asc");
         assert.equal(await page.getByLabel("Chủ đề", { exact: true }).isVisible(), true);
-        assert.match(await page.locator(".filter-count").innerText(), /1 đang dùng/);
+        assert.equal(await page.getByRole("link", { name: "Bỏ sắp xếp: A–Z" }).isVisible(), true);
       }
       if (name === "dictionary" && width === 390) {
-        assert.equal(await page.getByLabel("Chủ đề", { exact: true }).isVisible(), false);
+        assert.equal(await page.getByLabel("Chủ đề", { exact: true }).isVisible(), true);
         const subjects = await page.getByRole("navigation", { name: "Chủ đề ký hiệu" }).boundingBox();
         const firstCard = await page.locator(".entry").first().boundingBox();
-        const firstTitle = await page.locator(".entry h3").first().boundingBox();
-        assert.ok(firstCard.y - subjects.height < 450, "results start too far below the filters");
-        assert.ok(firstTitle.y + firstTitle.height < height, "first result title must be above the mobile fold");
+        assert.ok(firstCard.y - (subjects.y + subjects.height) < 135, "results start too far below the filters");
+        assert.ok(firstCard.y < height, "first result starts below the mobile fold");
       }
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.deepEqual(pageErrors, []);
       if (name === "landing") {
-        const transition = await page.locator(".hero .button").first().evaluate(e => getComputedStyle(e).transitionDuration);
-        assert.ok(width === 390 ? transition === "0s" : transition.includes("0.16s"), transition);
+        const transition = await page.locator(".hero .button").first().evaluate(e => getComputedStyle(e).transitionProperty);
+        assert.match(transition, /background-color/);
+        if (width === 390) assert.doesNotMatch(transition, /transform/);
       }
       const resources = await page.evaluate(() => performance.getEntriesByType("resource")
         .filter(r => r.name.includes("/_next/static/") && r.name.endsWith(".js"))
@@ -702,7 +707,7 @@ async function screenshots(browser) {
       if (width === 1440 && ["landing", "dictionary", "detail", "detail-video"].includes(name)) browserAssets[name] = resources;
       if (output) {
         if (name === "detail-video") await checkPlayback(page.locator("video"));
-        const file = `w3fix2-${name}-${width}.png`;
+        const file = `polish5-${name}-${width}.png`;
         await page.screenshot({ path: path.join(output, "screenshots", file), fullPage: !name.startsWith("dictionary") });
       }
     }
@@ -794,8 +799,8 @@ async function run() {
     }
 
     const { createApp } = backend("./dist/app.js");
-    const app = await createApp();
-    ingress = createServer((request, response) => {
+    let app = await createApp();
+    ingress = createServer({ keepAliveTimeout: 30_000 }, (request, response) => {
       if (request.url.startsWith("/api/v1/dictionary")) {
         apiReads++;
         if (simulateOutage) { response.writeHead(503).end(); return; }
@@ -857,8 +862,10 @@ async function run() {
       thumbnailUrl: site + "/sign-media/" + poster,
     })));
     await explainDictionaryQueries(DictionaryEntry, [communication, school].map(id => new mongoose.Types.ObjectId(id)));
+    // Measure latency in a fresh ingress rate-limit window after the browser checks.
+    app = await createApp();
     mongoDelay = 150;
-    await checkDictionaryLatency(browser, mongoCommands, delay => { apiDelay = delay; });
+    await checkDictionaryLatency(mongoCommands, delay => { apiDelay = delay; });
     const latencySitemap = await timeResponse("/sitemap.xml");
     assert.equal(latencySitemap.status, 200);
     assert.match(latencySitemap.body, /<\/urlset>/);

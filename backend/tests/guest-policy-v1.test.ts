@@ -222,7 +222,17 @@ describe('guest policy v1 grant and status', () => {
   });
 
   it('uses the persistent device cookie for cooldown and recovers only through validated refresh', async () => {
+    await request(app).options('/api/v1/auth/guest')
+      .set('Origin', 'http://localhost:8080').set('Access-Control-Request-Method', 'POST')
+      .expect('Access-Control-Allow-Origin', 'http://localhost:8080')
+      .expect('Access-Control-Allow-Credentials', 'true').expect(204);
     const a = await guest();
+    expect(a.cookies).toHaveLength(2);
+    for (const cookie of a.cookies) {
+      expect(cookie).toContain('; HttpOnly');
+      expect(cookie).toContain('; SameSite=Strict');
+      expect(cookie).not.toContain('; Secure');
+    }
     const device = a.cookies.find((v: string) => v.startsWith('signvoice_guest_device='))!.split(';')[0];
     const refresh = a.cookies.find((v: string) => v.startsWith('signvoice_refresh='))!.split(';')[0];
     await request(app).post('/api/v1/auth/guest').set('Cookie', device).send(grantBody()).expect(409);

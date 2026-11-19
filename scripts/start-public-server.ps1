@@ -122,6 +122,7 @@ function Set-LaunchEnvironment {
     $env:PORT = "$Port"
     $env:NODE_ENV = if ($NoTunnel) { 'development' } else { 'production' }
     $env:SIGNVOICE_ENV_FILE = $envFile
+    if ($NoTunnel) { $env:SIGNVOICE_LOCAL_ATLAS = if ($localConfig.atlas) { 'true' } else { 'false' } }
     $env:TRUST_PROXY = if ($NoTunnel) { 'false' } else { $TrustProxy }
     $env:SERVE_WEB = 'true'
     $env:PUBLIC_ORIGIN = $PublicOrigin; $env:LOG_LEVEL = 'info'
@@ -146,6 +147,7 @@ foreach ($key in @('PORT','NODE_ENV','SIGNVOICE_ENV_FILE','SERVE_WEB','PUBLIC_OR
     'WEB_ORIGIN','CORS_ALLOWED_ORIGINS','OAUTH_BACKEND_ORIGIN','OAUTH_FRONTEND_ORIGIN',
     'GOOGLE_CALLBACK_URL','FACEBOOK_CALLBACK_URL','PASSWORD_RESET_ORIGIN','TRUST_PROXY',
     'NEXT_PROXY_ENABLED','NEXT_PROXY_ORIGIN','API_INTERNAL_ORIGIN','WEBSITE_CANONICAL_ORIGIN','MONGODB_URI',
+    'SIGNVOICE_LOCAL_ATLAS',
     'SESSION_CHAIN_MODE','SESSION_CHAIN_CONTROL_DB','SESSION_CHAIN_CONTROL_COLLECTION')) {
     $savedEnvironment[$key] = [Environment]::GetEnvironmentVariable($key,'Process')
 }
@@ -191,15 +193,18 @@ try {
         }
         # The managed MongoDB launcher reads its URI from the selected file.
         if ($configureNextProxy) { [Environment]::SetEnvironmentVariable('MONGODB_URI', $null, 'Process') }
-        $preflight = & $nodeExecutable (Join-Path $backendRoot 'scripts/local-launch-env.cjs') $envFile
+        $mongoFlags = @()
+        if ($configureNextProxy) { $mongoFlags += '--allow-atlas' }
+        $preflight = & $nodeExecutable (Join-Path $backendRoot 'scripts/local-launch-env.cjs') $envFile @mongoFlags
         if ($LASTEXITCODE) { throw 'Không thể kiểm tra cấu hình Local.' }
         $localConfig = $preflight | ConvertFrom-Json
         switch ($localConfig.error) {
             'unreadable' { throw 'Không thể đọc tệp cấu hình Local đã chọn.' }
             'production' { throw 'Không thể chạy Local khi NODE_ENV=production.' }
-            'mongo' { throw 'MONGODB_URI phải là URI MongoDB loopback hợp lệ, không dùng proxy.' }
+            'mongo' { throw 'MONGODB_URI phải là URI MongoDB loopback hoặc Atlas SRV hợp lệ, không dùng proxy.' }
         }
         if ($localConfig.missing) { throw "Thiếu cấu hình Local: $($localConfig.missing -join ', ')." }
+        if ($localConfig.atlas -and $Seed) { throw 'Các tùy chọn -Seed và -RefreshSeed yêu cầu URI MongoDB trỏ đến loopback.' }
         if ($oldState) { & (Join-Path $PSScriptRoot 'stop-public-server.ps1') -Local -KeepServices }
     }
     if ($WebsitePort) {
@@ -226,7 +231,7 @@ try {
         & flutter build web --release --dart-define=API_BASE_URL=/api/v1 --dart-define=AI_SERVICE_URL=/sign-ai --no-web-resources-cdn
         if ($LASTEXITCODE) { throw 'Flutter web build failed.' }
     }
-    if ($NoTunnel -and $configureNextProxy) {
+    if ($NoTunnel -and $configureNextProxy -and -not $localConfig.atlas) {
         & (Join-Path $PSScriptRoot 'start-local-mongo.ps1') -ConfigFile $envFile -Seed:$Seed -RefreshSeed:$RefreshSeed
         Set-LaunchEnvironment
         Push-Location $backendRoot

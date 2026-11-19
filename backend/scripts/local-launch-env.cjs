@@ -1,6 +1,6 @@
 const { readFileSync } = require('node:fs');
 const { parse } = require('dotenv');
-const { localMongoClient } = require('../dist/config/local-mongo.js');
+const { isAtlasMongoUri, localMongoClient } = require('../dist/config/local-mongo.js');
 
 function inspectLocalConfig(file) {
   let config;
@@ -23,17 +23,21 @@ function inspectLocalConfig(file) {
   const missing = required.filter(key => !get(key)?.trim());
   if (missing.length) return { missing };
 
-  try {
-    localMongoClient(get('MONGODB_URI'));
-  } catch {
-    return { error: 'mongo' };
+  const uri = get('MONGODB_URI');
+  const atlas = process.argv.includes('--allow-atlas') && isAtlasMongoUri(uri);
+  if (!atlas) {
+    try {
+      localMongoClient(uri);
+    } catch {
+      return { error: 'mongo' };
+    }
   }
   const defaults = {
     SESSION_CHAIN_MODE: 'compat',
     SESSION_CHAIN_CONTROL_DB: 'signvoice_local_control',
     SESSION_CHAIN_CONTROL_COLLECTION: 'transitions',
   };
-  return { defaults: Object.fromEntries(Object.entries(defaults).filter(([key]) => !get(key))) };
+  return { atlas, defaults: Object.fromEntries(Object.entries(defaults).filter(([key]) => !get(key))) };
 }
 
 console.log(JSON.stringify(inspectLocalConfig(process.argv[2])));

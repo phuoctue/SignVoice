@@ -4,7 +4,7 @@ export const pageSize = 20;
 export const maxPage = 100_000 / pageSize + 1;
 export const dictionaryPath = "/tu-dien";
 export type SearchParams = Record<string, string | string[] | undefined>;
-type CatalogQuery = Pick<DictionaryListQuery, "search" | "categoryId" | "sort"> & { page: number };
+export type CatalogQuery = Pick<DictionaryListQuery, "search" | "categoryId" | "sort"> & { page: number };
 
 export function dictionaryId(value: string | string[] | undefined) {
   return typeof value === "string" && /^[a-f\d]{24}$/i.test(value) ? value.toLowerCase() : undefined;

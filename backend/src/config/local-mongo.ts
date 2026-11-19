@@ -19,6 +19,15 @@ export function localMongoClient(uri: string, options?: mongo.MongoClientOptions
   }
 }
 
+export function isAtlasMongoUri(uri: string): boolean {
+  try {
+    const { srvHost, tls, proxyHost } = new mongo.MongoClient(uri).options;
+    return !!srvHost?.toLowerCase().endsWith('.mongodb.net') && tls === true && !proxyHost;
+  } catch {
+    return false;
+  }
+}
+
 export async function checkLocalReplicaSet(uri: string): Promise<void> {
   const client = localMongoClient(uri, { directConnection: true, serverSelectionTimeoutMS: 3000 });
   try {

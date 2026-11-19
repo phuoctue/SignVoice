@@ -20,6 +20,7 @@ export async function connectDatabase(): Promise<void> {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         await mongoose.connect(env.MONGODB_URI, {
+          ...(env.isLocalAtlas ? { dbName: 'signvoice', autoCreate: false, autoIndex: false } : {}),
           maxPoolSize: 10,
           // Cold DNS/TLS through a tunnel/VPN can exceed five seconds even
           // when Atlas is reachable. Keep this bounded, below HTTP's 30s budget.
@@ -39,11 +40,11 @@ export async function connectDatabase(): Promise<void> {
 
     console.log('✅ MongoDB connected successfully');
     console.log(`   Database: ${mongoose.connection.name}`);
-    console.log(`   Host: ${mongoose.connection.host}`);
+    console.log('   Host: [redacted]');
 
     // Handle connection events
     mongoose.connection.on('error', (error) => {
-      console.error('❌ MongoDB connection error:', error);
+      console.error('❌ MongoDB connection error:', error.name);
     });
 
     mongoose.connection.on('disconnected', () => {
@@ -55,7 +56,7 @@ export async function connectDatabase(): Promise<void> {
     });
 
   } catch (error) {
-    console.error('❌ Failed to connect to MongoDB:', error);
+    console.error('❌ Failed to connect to MongoDB:', error instanceof Error ? error.name : 'UnknownError');
     throw error;
   }
 }
@@ -68,7 +69,7 @@ export async function disconnectDatabase(): Promise<void> {
     await mongoose.disconnect();
     console.log('✅ MongoDB disconnected');
   } catch (error) {
-    console.error('❌ Error disconnecting from MongoDB:', error);
+    console.error('❌ Error disconnecting from MongoDB:', error instanceof Error ? error.name : 'UnknownError');
     throw error;
   }
 }
@@ -87,7 +88,7 @@ export function getDatabaseInfo() {
   return {
     connected: isDatabaseReady(),
     name: mongoose.connection.name,
-    host: mongoose.connection.host,
+    host: env.isLocalAtlas ? '[redacted]' : mongoose.connection.host,
     readyState: mongoose.connection.readyState,
     // 0 = disconnected, 1 = connected, 2 = connecting, 3 = disconnecting
   };

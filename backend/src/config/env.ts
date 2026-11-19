@@ -2,7 +2,7 @@ import dotenv from 'dotenv';
 import { statSync } from 'node:fs';
 import { isIP } from 'node:net';
 import path from 'node:path';
-import { localMongoClient } from './local-mongo';
+import { isAtlasMongoUri, localMongoClient } from './local-mongo';
 
 // Resolve source and compiled config paths from the backend root, never cwd.
 const backendRoot = path.resolve(__dirname, '../..');
@@ -17,6 +17,7 @@ if (explicitEnvFile && loaded.error) {
 }
 
 const DEV_MONGODB_URI = 'mongodb://signvoice:dev_password@localhost:27017/signvoice?authSource=admin';
+const isLocalAtlas = process.env.NODE_ENV === 'development' && process.env.SIGNVOICE_LOCAL_ATLAS === 'true';
 const WEAK_ADMIN_PASSWORDS = new Set(['admin123456', 'admin', 'password', 'changeme']);
 
 export function parseTrustProxy(raw: string | undefined): false | number | string {
@@ -44,10 +45,11 @@ export const env = {
   isDevelopment: process.env.NODE_ENV === 'development',
   isProduction: process.env.NODE_ENV === 'production',
   isTest: process.env.NODE_ENV === 'test',
+  isLocalAtlas,
 
   // Server
   PORT: parseInt(process.env.PORT || '3000', 10),
-  LISTEN_HOST: process.env.NODE_ENV === 'production' ? '127.0.0.1' : '0.0.0.0',
+  LISTEN_HOST: process.env.NODE_ENV === 'production' || isLocalAtlas ? '127.0.0.1' : '0.0.0.0',
   SERVE_WEB: process.env.SERVE_WEB === 'true',
   WEB_BUILD_DIR: process.env.WEB_BUILD_DIR || '',
   NEXT_PROXY_ENABLED: process.env.NEXT_PROXY_ENABLED === 'true',
@@ -107,7 +109,9 @@ export const env = {
   SWAGGER_ENABLED: process.env.SWAGGER_ENABLED === 'true',
 };
 
-if (!env.isProduction) {
+if (env.isLocalAtlas) {
+  if (!isAtlasMongoUri(env.MONGODB_URI)) throw new Error('Local Atlas requires a valid Atlas SRV URI with TLS and no SOCKS proxy.');
+} else if (!env.isProduction) {
   localMongoClient(env.MONGODB_URI);
 }
 

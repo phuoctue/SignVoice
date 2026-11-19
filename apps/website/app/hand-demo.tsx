@@ -28,20 +28,20 @@ const signs = [
 export function HandDemo({ preview }: { preview?: { id: string; word: string; image: string } }) {
   const [selected, setSelected] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [manual, setManual] = useState(false);
   const frame = useRef<HTMLElement>(null);
-  const manual = useRef(false);
   const sign = signs[selected];
 
   useEffect(() => {
     const node = frame.current;
     function selectStage(event: Event) {
-      if (!manual.current) setSelected((event as CustomEvent<number>).detail);
+      if (!manual) setSelected((event as CustomEvent<number>).detail);
     }
     node?.addEventListener("signvoice:demo-stage", selectStage);
     return () => node?.removeEventListener("signvoice:demo-stage", selectStage);
-  }, []);
+  }, [manual]);
 
-  return <section ref={frame} className="demo-frame" aria-labelledby="demo-word" data-playing={playing} data-motion={sign.motion}>
+  return <section ref={frame} className="demo-frame" aria-labelledby="demo-word" data-playing={playing} data-motion={sign.motion} data-manual={manual}>
     <div className="demo-heading">
       <p><span aria-hidden="true" /> Mô phỏng chuyển động</p>
       <h2 id="demo-word">{sign.word}</h2>
@@ -62,11 +62,11 @@ export function HandDemo({ preview }: { preview?: { id: string; word: string; im
     </svg>
     <fieldset className="demo-choices"><legend className="sr-only">Chọn ví dụ</legend>
       {signs.map(({ word }, index) => <button key={word} type="button" aria-pressed={selected === index}
-        onClick={() => { manual.current = true; setSelected(index); setPlaying(false); }}>{word}</button>)}
+        onClick={() => { setManual(true); setSelected(index); setPlaying(false); }}>{word}</button>)}
     </fieldset>
     <div className="demo-bottom">
       <button type="button" className="button demo-control" aria-controls="greeting-hand"
-        onClick={() => { manual.current = true; setPlaying(!playing); }}>
+        onClick={() => { setManual(true); setPlaying(!playing); }}>
         {playing ? <span className="demo-pause" aria-hidden="true" /> : <Icon name="play" />}
         {playing ? "Dừng minh họa" : "Phát minh họa"}
       </button>

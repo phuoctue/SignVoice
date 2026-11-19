@@ -8,9 +8,10 @@ export function LandingMotion() {
     let generation = 0;
     let started = false;
     let stop: (() => void) | undefined;
+    let cancelIdle: (() => void) | undefined;
 
     function start() {
-      if (started || !motion.matches || !window.scrollY || document.readyState !== "complete") return;
+      if (started || !motion.matches) return;
       started = true;
       const scheduled = generation;
       void import("./landing-animation").then(({ animateLanding }) => {
@@ -22,19 +23,26 @@ export function LandingMotion() {
 
     function reset() {
       generation++;
+      cancelIdle?.();
       stop?.();
       stop = undefined;
       started = false;
-      start();
+      if (!motion.matches) return;
+      if (typeof window.requestIdleCallback === "function") {
+        const id = window.requestIdleCallback(start, { timeout: 900 });
+        cancelIdle = () => window.cancelIdleCallback(id);
+      } else {
+        const id = window.setTimeout(start, 180);
+        cancelIdle = () => window.clearTimeout(id);
+      }
     }
 
-    start();
-    window.addEventListener("load", start);
+    reset();
     window.addEventListener("scroll", start, { passive: true });
     motion.addEventListener("change", reset);
     return () => {
       generation++;
-      window.removeEventListener("load", start);
+      cancelIdle?.();
       window.removeEventListener("scroll", start);
       motion.removeEventListener("change", reset);
       stop?.();

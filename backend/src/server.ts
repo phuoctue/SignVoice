@@ -1,4 +1,5 @@
 import dns from 'node:dns';
+import { Error as MongooseError, mongo } from 'mongoose';
 
 // Fix querySrv ECONNREFUSED on local/restricted Wi-Fi networks
 try {
@@ -20,6 +21,11 @@ import {startGuestCleanup} from './services/guest-cleanup.service';
  * Start the server
  */
 async function startServer(): Promise<void> {
+  process.on('unhandledRejection', (error: unknown) => {
+    console.error('❌ Unhandled rejection:', error instanceof Error ? error.name : 'UnknownError');
+    process.exit(1);
+  });
+
   try {
     // Validate environment variables
     console.log('🔍 Validating environment variables...');
@@ -30,7 +36,7 @@ async function startServer(): Promise<void> {
     console.log('🔌 Connecting to MongoDB...');
     await connectDatabase();
     await loadChainTransition();
-    await ensureLearningIndexes();
+    if (!env.isLocalAtlas) await ensureLearningIndexes();
 
     // Create Express app
     const app = await createApp();
@@ -47,26 +53,28 @@ async function startServer(): Promise<void> {
       console.log('');
     });
     app.locals.attachAiUpgrade?.(server);
-    const stopNotifications = startNotificationDelivery();
-    const guestLedger = await startGuestLedgerExporter();
-    const guestCleanup = startGuestCleanup();
+    const jobs = env.isProduction ? {
+      stopNotifications: startNotificationDelivery(),
+      guestLedger: await startGuestLedgerExporter(),
+      guestCleanup: startGuestCleanup(),
+    } : undefined;
 
     // Graceful shutdown
     const shutdown = async (signal: string) => {
-      stopNotifications();
+      jobs?.stopNotifications();
       console.log(`\n⚠️  ${signal} received, shutting down gracefully...`);
       
       server.close(async () => {
         console.log('✅ HTTP server closed');
         
         try {
-          await guestCleanup.stop();
-          await guestLedger.stop();
+          await jobs?.guestCleanup.stop();
+          await jobs?.guestLedger.stop();
           await disconnectDatabase();
           console.log('✅ Database disconnected');
           process.exit(0);
         } catch (error) {
-          console.error('❌ Error during shutdown:', error);
+          console.error('❌ Error during shutdown:', error instanceof Error ? error.name : 'UnknownError');
           process.exit(1);
         }
       });
@@ -82,7 +90,8 @@ async function startServer(): Promise<void> {
     process.on('SIGINT', () => shutdown('SIGINT'));
 
   } catch (error) {
-    console.error('❌ Failed to start server:', error);
+    const redact = env.isLocalAtlas || error instanceof mongo.MongoError || error instanceof MongooseError;
+    console.error('❌ Failed to start server:', redact && error instanceof Error ? error.name : error);
     process.exit(1);
   }
 }
