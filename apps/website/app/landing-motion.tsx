@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { animateCounters } from "./landing-animation";
 
 export function LandingMotion() {
   useEffect(() => {
@@ -8,7 +9,6 @@ export function LandingMotion() {
     if (!root || !("IntersectionObserver" in window)) return;
     const motion = matchMedia("(prefers-reduced-motion: no-preference)");
     const items = root.querySelectorAll<HTMLElement>("[data-reveal], [data-reveal-group] > *, .sample-entries .entry");
-    let disposed = false;
     let stopCounters: (() => void) | undefined;
     const reveals = new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) {
@@ -22,21 +22,12 @@ export function LandingMotion() {
     const counters = new IntersectionObserver(entries => {
       if (!motion.matches || !entries.some(entry => entry.isIntersecting)) return;
       counters.disconnect();
-      void import("./landing-animation").then(({ animateCounters }) => {
-        if (!disposed) stopCounters = animateCounters(root);
-      }).catch(() => {
-        // The server already rendered the final values.
-      });
-    });
+      stopCounters = animateCounters(root);
+    }, { threshold: .15 });
     const proof = root.querySelector(".proof");
-    function watchCounters() {
-      if (proof && motion.matches) counters.observe(proof);
-    }
-    window.addEventListener("scroll", watchCounters, { once: true, passive: true });
+    if (proof && motion.matches) counters.observe(proof);
 
     return () => {
-      disposed = true;
-      window.removeEventListener("scroll", watchCounters);
       reveals.disconnect();
       counters.disconnect();
       stopCounters?.();

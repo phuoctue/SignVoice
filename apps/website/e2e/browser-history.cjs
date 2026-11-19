@@ -16,7 +16,7 @@ async function checkBrowserHistory(page, site) {
     assert.equal(await currentIndex(), index);
     await page.locator(".hero h1").waitFor();
   }
-  await page.locator(".mast a[href='/tu-dien']").click();
+  await page.locator(".mast-actions a[href='/tu-dien']").click();
   await page.waitForURL(site + "/tu-dien", { waitUntil: "commit" });
   const entry = page.locator(".entry h3 a").first();
   const href = await entry.getAttribute("href");
@@ -30,7 +30,7 @@ async function checkBrowserHistory(page, site) {
 async function checkGuestLogoutHistory(page, site, fromDictionary = false) {
   const publicPath = fromDictionary ? "/tu-dien" : "/";
   await page.goto(site + "/");
-  if (fromDictionary) await page.locator('.mast a[href="/tu-dien"]').click();
+  if (fromDictionary) await page.locator('.mast-actions a[href="/tu-dien"]').click();
   await page.locator('.mast a[href="/legacy-web#/login"]').click();
   const semantics = () => page.locator("flt-semantics-placeholder").first()
     .evaluate(element => element.click(), { timeout: 30000 });

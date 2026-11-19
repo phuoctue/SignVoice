@@ -38,12 +38,17 @@ export function LandingNavigation() {
     };
   }, []);
 
-  const links = (mobile: boolean) => sections.map(([id, label]) =>
-    <a key={id} href={`#${id}`} aria-current={active === id ? "location" : undefined}
-      onClick={mobile ? event => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        if (menu.current) menu.current.open = false;
-      } : undefined}>{label}</a>);
+  const closeMobileMenu = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (menu.current) menu.current.open = false;
+  };
+
+  const links = (mobile: boolean) => <>
+    {sections.map(([id, label]) =>
+      <a key={id} href={`#${id}`} aria-current={active === id ? "location" : undefined}
+        onClick={mobile ? closeMobileMenu : undefined}>{label}</a>)}
+    {mobile && <a className="mobile-dictionary" href="/tu-dien" onClick={closeMobileMenu}>Từ điển</a>}
+  </>;
 
   return <>
     <nav className="section-navigation desktop-navigation" aria-label="Các mục giới thiệu">{links(false)}</nav>
@@ -65,6 +70,7 @@ export function LandingNavigation() {
 
 export function ThemeToggle() {
   const [dark, setDark] = useState<boolean>();
+  const transitionTimer = useRef<number | undefined>(undefined);
   useEffect(() => {
     const scheme = matchMedia("(prefers-color-scheme: dark)");
     function sync() {
@@ -73,7 +79,10 @@ export function ThemeToggle() {
     }
     sync();
     scheme.addEventListener("change", sync);
-    return () => scheme.removeEventListener("change", sync);
+    return () => {
+      scheme.removeEventListener("change", sync);
+      if (transitionTimer.current !== undefined) clearTimeout(transitionTimer.current);
+    };
   }, []);
 
   return <button className="mast-icon theme-toggle" type="button" aria-label="Chế độ tối" aria-pressed={dark}
@@ -81,6 +90,11 @@ export function ThemeToggle() {
       const root = document.documentElement;
       const next = getComputedStyle(root).colorScheme === "dark" ||
         (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches) ? "light" : "dark";
+      if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+        root.classList.add("theme-transition");
+        if (transitionTimer.current !== undefined) clearTimeout(transitionTimer.current);
+        transitionTimer.current = window.setTimeout(() => root.classList.remove("theme-transition"), 260);
+      }
       root.dataset.theme = next;
       setDark(next === "dark");
       try { localStorage.setItem("signvoice-theme", next); } catch { /* The current page still updates. */ }

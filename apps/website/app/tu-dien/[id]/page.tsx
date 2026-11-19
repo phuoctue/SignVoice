@@ -7,7 +7,7 @@ import { EntryArtwork, EntryCards, subjectTheme } from "../../../components/ui/e
 import { MediaCredit } from "../../../components/ui/media-credit";
 import { SignVideo } from "../../../components/ui/sign-video";
 import { SiteFrame } from "../../../components/ui/site-frame";
-import { dictionaryId } from "../../../lib/dictionary-query";
+import { dictionaryId, entryDescription } from "../../../lib/dictionary-query";
 import { pageDictionary, publicDictionary } from "../../../lib/public-dictionary";
 import { pageMetadata } from "../../../lib/site-metadata";
 import MissingSign from "./not-found";
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: DetailProps) {
     title: entry === null ? "Không tìm thấy ký hiệu | SignVoice" : "Từ điển ký hiệu | SignVoice",
     robots: { index: false },
   };
-  const definition = entry.definition.trim().replace(/\s+/g, " ");
+  const definition = entryDescription(entry).trim().replace(/\s+/g, " ");
   const description = definition.length > 155 ? `${definition.slice(0, 154).replace(/\s+\S*$/, "").toWellFormed()}…`
     : definition || `Tra cứu ký hiệu ${entry.word} trong từ điển SignVoice.`;
   return pageMetadata(`/tu-dien/${entry.id}`, `${entry.word} – Ký hiệu | SignVoice`, description);
@@ -95,7 +95,7 @@ async function DetailContent({ id }: { id: string }) {
           {gallery}
         </section>
         <div className="definition">
-          <section><h2>Nghĩa</h2><p>{entry.definition}</p></section>
+          <section><h2>Nghĩa</h2><p>{entryDescription(entry)}</p></section>
           {entry.usageExample?.trim() && <section><h2>Ví dụ sử dụng</h2><blockquote>{entry.usageExample}</blockquote></section>}
           {entry.notes?.trim() && <section><h2>Hướng dẫn</h2><p className="entry-notes">{entry.notes}</p></section>}
         </div>

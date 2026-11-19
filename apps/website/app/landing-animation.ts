@@ -1,22 +1,26 @@
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-
 export function animateCounters(root: HTMLElement) {
-  gsap.registerPlugin(ScrollTrigger);
-  const media = gsap.matchMedia();
-  media.add("(prefers-reduced-motion: no-preference)", () => {
-    const counters = Array.from(root.querySelectorAll<HTMLElement>("[data-count]"));
-    const originals = counters.map(node => node.textContent ?? "");
-    for (const node of counters) {
-      const value = Number(node.dataset.count);
-      const counter = { value: Math.round(value * .8) };
-      gsap.to(counter, {
-        value, duration: .65, ease: "power2.out", snap: { value: 1 },
-        scrollTrigger: { trigger: node, start: "top 96%", once: true },
-        onUpdate: () => { node.textContent = counter.value.toLocaleString("vi"); },
-      });
+  if (!matchMedia("(prefers-reduced-motion: no-preference)").matches) return () => {};
+  const counters = Array.from(root.querySelectorAll<HTMLElement>("[data-count]"))
+    .map((node) => ({ node, target: Number(node.dataset.count), original: node.textContent ?? "" }))
+    .filter(({ target }) => Number.isFinite(target) && target > 0);
+  if (!counters.length) return () => {};
+
+  const duration = 650;
+  let frame = 0;
+  const start = performance.now();
+
+  const tick = (now: number) => {
+    const progress = Math.min(1, (now - start) / duration);
+    const eased = 1 - (1 - progress) ** 2;
+    for (const { node, target } of counters) {
+      node.textContent = Math.round(target * (0.8 + 0.2 * eased)).toLocaleString("vi");
     }
-    return () => counters.forEach((node, index) => { node.textContent = originals[index]; });
-  }, root);
-  return () => media.revert();
+    if (progress < 1) frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+
+  return () => {
+    cancelAnimationFrame(frame);
+    for (const { node, original } of counters) node.textContent = original;
+  };
 }

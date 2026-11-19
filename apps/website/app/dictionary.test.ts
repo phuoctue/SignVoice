@@ -1,7 +1,7 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dictionaryHref, readDictionaryQuery, readPageCount } from "../lib/dictionary-query.ts";
-import { publicDictionary } from "../lib/public-dictionary.ts";
+import { dictionaryHref, entryDescription, readDictionaryQuery, readPageCount } from "../lib/dictionary-query.ts";
+import { loadLandingDictionary, publicDictionary } from "../lib/public-dictionary.ts";
 
 test("normalizes public query values and preserves filters across pages", () => {
   const query = readDictionaryQuery({ search: "  xin chào  ", sort: "word_desc",
@@ -47,4 +47,64 @@ test("uses an HTTPS upstream without forwarding credentials or loopback prefetch
   });
   assert.deepEqual(await client.popular(), []);
   assert.throws(() => publicDictionary("https://admin:secret@backend.test"), /credentials/);
+});
+
+test("replaces dataset boilerplate definitions with a neutral public description", () => {
+  const category = { id: "1123456789abcdef01234567", name: "Giao tiếp và câu hỏi", slug: "giao-tiep" };
+  assert.equal(
+    entryDescription({ definition: "Mẫu ký hiệu tham khảo cho “xin chào”, theo nhãn trong dataset nguồn.", category, videoPath: "/sign-media/a.mp4" }),
+    "Xem video ký hiệu",
+  );
+  assert.equal(
+    entryDescription({ definition: "Mẫu ký hiệu tham khảo cho \"cảm ơn\", theo nhãn trong dataset nguồn.", category }),
+    "Giao tiếp và câu hỏi",
+  );
+  assert.equal(
+    entryDescription({ definition: "  Lời chào khi gặp nhau.  ", category, videoPath: "/sign-media/a.mp4" }),
+    "Lời chào khi gặp nhau.",
+  );
+});
+
+test("pins friendly landing samples, falls back to popular, and preserves outage null", async () => {
+  const category = { id: "1123456789abcdef01234567", name: "Giao tiếp", slug: "giao-tiep" };
+  const makeEntry = (id: string, word: string) => ({
+    id, word, definition: `Mẫu ký hiệu tham khảo cho “${word}”, theo nhãn trong dataset nguồn.`,
+    category, tags: [], imagePaths: [], videoPath: `/sign-media/${id}.mp4`,
+  });
+  const bySearch: Record<string, ReturnType<typeof makeEntry>[]> = {
+    "xin chào": [makeEntry("01", "bra-xin"), makeEntry("02", "xin chào")],
+    "cảm ơn": [makeEntry("03", "cảm ơn")],
+    "tạm biệt": [],
+    "gia đình": [makeEntry("04", "ngày gia đình")],
+  };
+  const fakeClient = {
+    async list({ search }: { search?: string } = {}) {
+      const entries = search ? (bySearch[search] ?? []) : [];
+      return { entries, pagination: { total: 3424, limit: 5, skip: 0 } };
+    },
+    async categories() {
+      return Array.from({ length: 19 }, (_, index) => ({ ...category, id: String(index) }));
+    },
+    async popular() {
+      return [makeEntry("02", "xin chào"), makeEntry("05", "học tập"), makeEntry("06", "bạn bè")];
+    },
+  } as unknown as ReturnType<typeof publicDictionary>;
+
+  const result = await loadLandingDictionary(fakeClient);
+  assert.equal(result.total, 3424);
+  assert.equal(result.topics, 19);
+  assert.equal(result.greeting?.word, "xin chào");
+  assert.deepEqual(result.samples?.map((entry) => entry.word), ["xin chào", "cảm ơn", "học tập"]);
+
+  let outagePopularCalled = false;
+  const outageClient = {
+    list: async () => { throw new Error("down"); },
+    categories: async () => { throw new Error("down"); },
+    popular: async () => { outagePopularCalled = true; throw new Error("down"); },
+  } as unknown as ReturnType<typeof publicDictionary>;
+  const outage = await loadLandingDictionary(outageClient);
+  assert.equal(outage.samples, null);
+  assert.equal(outage.total, undefined);
+  assert.equal(outage.topics, undefined);
+  assert.equal(outagePopularCalled, false, "Outage should not start secondary fallback phases");
 });

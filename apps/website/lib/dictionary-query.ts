@@ -1,4 +1,12 @@
-import type { DictionaryListQuery } from "@signvoice/api-client";
+import type { DictionaryListQuery, PublicDictionaryEntry } from "@signvoice/api-client";
+
+const boilerplateDefinition = /^Mẫu ký hiệu tham khảo cho\s+[“"].+[”"],\s*theo nhãn trong dataset nguồn\.?$/iu;
+
+export function entryDescription(entry: Pick<PublicDictionaryEntry, "definition" | "category" | "videoPath">): string {
+  const definition = entry.definition.trim();
+  if (definition && !boilerplateDefinition.test(definition)) return definition;
+  return entry.videoPath ? "Xem video ký hiệu" : entry.category.name;
+}
 
 export const pageSize = 20;
 export const maxPage = 100_000 / pageSize + 1;

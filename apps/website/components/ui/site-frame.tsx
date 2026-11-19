@@ -20,7 +20,8 @@ export function SiteFrame({ children, current, mainId = "noi-dung" }: {
         {current === "home" && <LandingNavigation />}
         <nav aria-label="Điều hướng chính" className="mast-actions">
           {current !== "home" && <a className="mast-home" href="/">Giới thiệu</a>}
-          <a href="/tu-dien" className={current === "detail" ? "section-current" : undefined}
+          <a href="/tu-dien"
+            className={`mast-dictionary${current === "detail" ? " section-current" : ""}`}
             aria-current={current === "dictionary" ? "page" : undefined}>Từ điển</a>
           <ThemeToggle />
           <a className="mast-login" href="/legacy-web#/login">Đăng nhập</a>
@@ -30,8 +31,8 @@ export function SiteFrame({ children, current, mainId = "noi-dung" }: {
     <main id={mainId} tabIndex={-1}>{children}</main>
     <footer className="site-footer">
       <div className="wrap footer-inner">
-        <div><Brand /><p>Tra cứu và học ngôn ngữ ký hiệu.</p>
-          {current === "home" && <p className="image-credit">Nguồn hình ảnh · Ảnh giao diện SignVoice và hình minh họa tạo bằng AI.</p>}</div>
+        <div><Brand /><p>Tra cứu và học ngôn ngữ ký hiệu Việt Nam.</p>
+          {current === "home" && <p className="image-credit">Nguồn hình ảnh · Hình minh họa tạo bằng AI và ảnh mẫu từ điển ký hiệu.</p>}</div>
         <nav className="footer-links" aria-label="Liên kết cuối trang">
           <div><h2>Khám phá</h2><a href="/tu-dien">Từ điển ký hiệu</a>
             <a href="/#cach-bat-dau">Cách bắt đầu</a><a href={guestEntry}>{guestLabel}</a></div>

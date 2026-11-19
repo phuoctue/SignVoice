@@ -1,4 +1,5 @@
 import type { PublicDictionaryEntry } from "@signvoice/api-client";
+import { entryDescription } from "../../lib/dictionary-query";
 import { Icon } from "./icon";
 
 export function subjectTheme(name: string) {
@@ -40,7 +41,7 @@ export function EntryCards({ entries, prioritizeFirstRow = false }: {
           {entry.videoPath && <span className="tag video-tag"><Icon name="play" /> Có video</span>}
         </div>
         <h3><a href={`/tu-dien/${entry.id}`}>{entry.word}<span aria-hidden="true">↗</span></a></h3>
-        <p>{entry.definition}</p>
+        <p>{entryDescription(entry)}</p>
       </div>
     </article>)}
   </div>;
