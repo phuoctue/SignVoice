@@ -1,8 +1,8 @@
 import { DictionaryApiError } from "@signvoice/api-client";
 import { notFound } from "next/navigation";
-import { cache, Suspense } from "react";
+import { cache } from "react";
 import { ActionLink } from "../../../components/ui/action-link";
-import { DictionaryPending, DictionaryRetry } from "../../../components/ui/dictionary-state";
+import { DictionaryRetry } from "../../../components/ui/dictionary-state";
 import { EntryArtwork, EntryCards } from "../../../components/ui/entry-cards";
 import { MediaCredit } from "../../../components/ui/media-credit";
 import { SignVideo } from "../../../components/ui/sign-video";
@@ -41,12 +41,8 @@ export async function generateMetadata({ params }: DetailProps) {
 export default async function Detail({ params }: DetailProps) {
   const id = dictionaryId((await params).id);
   if (!id) notFound();
-  return <Suspense fallback={<DictionaryPending detail />}>
-    <DetailContent id={id} />
-  </Suspense>;
-}
 
-async function DetailContent({ id }: { id: string }) {
+  // Keep the initial HTML pending while generateMetadata reads the same entry.
   const entry = await readEntry(id);
   if (entry === null) return <div className="dictionary-loaded"><MissingSign /></div>;
   if (!entry) return <div className="dictionary-loaded"><SiteFrame current="detail">
