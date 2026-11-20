@@ -8,7 +8,7 @@ import { SiteFrame } from "../../components/ui/site-frame";
 import {
   type CatalogQuery, dictionaryHref, dictionaryPath, maxPage, pageSize, readDictionaryQuery, readPageCount, type SearchParams,
 } from "../../lib/dictionary-query";
-import { pageDictionary } from "../../lib/public-dictionary";
+import { loadCatalogDefaultPage, pageDictionary } from "../../lib/public-dictionary";
 import { pageMetadata } from "../../lib/site-metadata";
 import { CatalogToolbar } from "./catalog-toolbar";
 
@@ -29,10 +29,17 @@ export default async function Catalog({ searchParams }: CatalogProps) {
   if (Object.entries(raw).some(([key, value]) => value !== canonicalParams.get(key))) redirect(href);
 
   const { page, ...filters } = query;
+  const clampedPage = Math.min(page, maxPage);
   const client = Promise.resolve().then(() => pageDictionary());
+  const useFriendlyDefault = !query.search && !query.sort;
+
   const [categories, result] = await Promise.all([
-    client.then(api => api.categories()).catch(() => null),
-    client.then(api => api.list({ ...filters, limit: pageSize, skip: (Math.min(page, maxPage) - 1) * pageSize })).catch(() => null),
+    client.then((api) => api.categories()).catch(() => null),
+    client.then((api) =>
+      useFriendlyDefault
+        ? loadCatalogDefaultPage(api, { categoryId: query.categoryId, page: clampedPage, pageSize })
+        : api.list({ ...filters, limit: pageSize, skip: (clampedPage - 1) * pageSize }),
+    ).catch(() => null),
   ]);
 
   return <div className="dictionary-loaded"><SiteFrame current="dictionary">

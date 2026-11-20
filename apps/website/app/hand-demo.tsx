@@ -27,11 +27,11 @@ const jointPath = (indices: readonly number[]) =>
 export function HandDemo() {
   return <section className="demo-frame" aria-labelledby="demo-word">
     <div className="demo-heading">
-      <p><span aria-hidden="true" /> Mô phỏng chuyển động</p>
+      <p><span aria-hidden="true" /> Mô phỏng 21 khớp bàn tay</p>
       <h2 id="demo-word">Xin chào</h2>
     </div>
     <svg className="hand-demo" width={360} height={270} viewBox="0 0 360 270" role="img" aria-labelledby="hand-demo-title">
-      <title id="hand-demo-title">Sơ đồ bàn tay minh họa chuyển động cho “Xin chào”</title>
+      <title id="hand-demo-title">Sơ đồ bàn tay 21 khớp minh họa chuyển động cho “Xin chào”</title>
       <circle className="hand-orbit" cx="180" cy="140" r="99" />
       <circle className="hand-orbit" cx="180" cy="140" r="124" />
       <path className="hand-motion-guide" d="M79 103q95-65 199-10" />
@@ -45,11 +45,12 @@ export function HandDemo() {
           return <g className={`hand-finger hand-finger-${index + 1}`} key={chain[0]}
             style={{ transformOrigin: `${rootX}px ${rootY}px` }}>
             <path className="hand-bones" d={polyline(chain)} />
-            <path className="hand-joints" d={jointPath(chain)} />
+            <path className="hand-joints" d={jointPath(chain.slice(0, -1))} />
+            <path className="hand-tips" d={jointPath([chain[chain.length - 1]])} />
           </g>;
         })}
       </g>
     </svg>
-    <small className="demo-caption">Sơ đồ minh họa. Xem video trong từ điển để học cách ký.</small>
+    <small className="demo-caption">Minh họa động tác vẫy tay. Mở video trong từ điển để học chi tiết.</small>
   </section>;
 }

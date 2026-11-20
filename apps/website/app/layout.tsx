@@ -6,7 +6,7 @@ import "./globals.css";
 // The Express ingress supplies a different script nonce for each HTML response.
 export const dynamic = "force-dynamic";
 
-const headingFont = new URL("../public/website-assets/be-vietnam-pro-800.woff2", import.meta.url);
+const headingFont = new URL("../public/website-assets/be-vietnam-pro-600.woff2", import.meta.url);
 
 export const metadata: Metadata = {
   title: "SignVoice",

@@ -17,17 +17,20 @@ export function LandingMotion() {
         reveals.unobserve(target);
       }
     }, { threshold: .06 });
-    for (const item of items) reveals.observe(item);
-
     const counters = new IntersectionObserver(entries => {
       if (!motion.matches || !entries.some(entry => entry.isIntersecting)) return;
       counters.disconnect();
       stopCounters = animateCounters(root);
     }, { threshold: .15 });
     const proof = root.querySelector(".proof");
-    if (proof && motion.matches) counters.observe(proof);
+    const setup = () => {
+      for (const item of items) reveals.observe(item);
+      if (proof && motion.matches) counters.observe(proof);
+    };
+    const timer = window.setTimeout(setup, 0);
 
     return () => {
+      window.clearTimeout(timer);
       reveals.disconnect();
       counters.disconnect();
       stopCounters?.();

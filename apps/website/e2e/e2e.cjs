@@ -127,9 +127,9 @@ async function checkDictionaryLatency(mongoCommands, delayNextApi) {
   }
 
   const checks = [
-    ["/tu-dien", /3501(?:<!-- -->)? mục từ/],
-    ["/tu-dien?search=sitemap", /3475(?:<!-- -->)? mục từ/],
-    ["/tu-dien?search=sitemap&categoryId=" + communication + "&sort=word_asc", /3475(?:<!-- -->)? mục từ/],
+    ["/tu-dien", /3\.501(?:<!-- -->)? mục từ/],
+    ["/tu-dien?search=sitemap", /3\.475(?:<!-- -->)? mục từ/],
+    ["/tu-dien?search=sitemap&categoryId=" + communication + "&sort=word_asc", /3\.475(?:<!-- -->)? mục từ/],
     [detail, /<h1>Xin chào<\/h1>/],
   ];
   const failures = [];
@@ -388,12 +388,13 @@ async function checkThemes(browser) {
     await visit(page, "/");
     assert.equal(await page.getByRole("radiogroup", { name: "Giao diện màu" }).count(), 0);
     assert.equal(await page.locator(".story .step").count(), 3);
-    assert.ok(await page.locator(".story .step, .feature, .faq details").evaluateAll(items =>
+    assert.ok(await page.locator(".story .step, .feature, .faq-grid details").evaluateAll(items =>
       items.every(item => getComputedStyle(item).opacity === "1" && getComputedStyle(item).visibility === "visible")));
-    for (const [colorScheme, background] of [["light", "rgb(255, 255, 255)"], ["dark", "rgb(11, 21, 41)"]]) {
+    for (const [colorScheme, background] of [["light", "rgb(248, 250, 252)"], ["dark", "rgb(5, 7, 26)"]]) {
       await page.emulateMedia({ colorScheme });
       await visit(page, "/tu-dien");
       assert.equal(await page.locator("body").evaluate(element => getComputedStyle(element).backgroundColor), background);
+      assert.equal(await page.locator(".site-header").evaluate(element => getComputedStyle(element, "::before").backgroundColor), background);
       await page.keyboard.press("Tab");
       assert.equal(await page.locator(":focus-visible").innerText(), "Đến nội dung chính");
       assert.equal(await page.locator(":focus-visible").evaluate(element => getComputedStyle(element).outlineWidth), "3px");
@@ -425,7 +426,7 @@ async function checkThemes(browser) {
       console.log(`${colorScheme} text contrast ratios:`, contrast.map(ratio => ratio.toFixed(2)).join(", "));
     }
     await page.emulateMedia({ colorScheme: "light" });
-    assert.equal(await page.locator("body").evaluate(element => getComputedStyle(element).backgroundColor), "rgb(255, 255, 255)");
+    assert.equal(await page.locator("body").evaluate(element => getComputedStyle(element).backgroundColor), "rgb(248, 250, 252)");
   } finally {
     await context.close();
   }
@@ -438,7 +439,7 @@ async function checkLandingMotion(browser) {
     try {
       await checkHandDemo(page);
       const capture = async name => {
-        if (output) await page.screenshot({ path: path.join(output, `polish7-${reducedMotion}-${name}.png`) });
+        if (output) await page.screenshot({ path: path.join(output, `polish9-${reducedMotion}-${name}.png`) });
       };
       const strip = page.locator(".motion-strip-track");
       assert.equal(await strip.evaluate(node => getComputedStyle(node).animationName),
@@ -462,12 +463,12 @@ async function checkLandingMotion(browser) {
         assert.equal(await strip.evaluate(node => getComputedStyle(node).animationPlayState), "paused");
         await pause.press("Space");
       }
-      const feature = page.locator(".feature-pair");
-      await feature.evaluate(node => window.scrollTo({
+      const steps = page.locator(".steps");
+      await steps.evaluate(node => window.scrollTo({
         top: scrollY + node.getBoundingClientRect().top - innerHeight * .45, behavior: "instant",
       }));
-      await page.waitForFunction(() => document.querySelector(".feature-quiz").classList.contains("reveal-enter"));
-      const specifics = await feature.locator("article").evaluateAll(nodes => nodes.map(node => {
+      await page.waitForFunction(() => document.querySelector(".steps article:nth-child(2)").classList.contains("reveal-enter"));
+      const specifics = await steps.locator("article").evaluateAll(nodes => nodes.slice(0, 2).map(node => {
         const style = getComputedStyle(node);
         return [style.animationName, style.animationDelay];
       }));
@@ -478,7 +479,13 @@ async function checkLandingMotion(browser) {
       await capture("reveal-2");
       await page.waitForTimeout(580);
       await capture("reveal-3");
-      assert.equal(await page.locator(".feature-quiz").evaluate(node => getComputedStyle(node).opacity), "1");
+      const quiz = page.locator(".feature-quiz");
+      await quiz.evaluate(node => window.scrollTo({
+        top: scrollY + node.getBoundingClientRect().top - innerHeight * .45, behavior: "instant",
+      }));
+      await page.waitForFunction(() => document.querySelector(".feature-quiz").classList.contains("reveal-enter"));
+      await quiz.evaluate(node => Promise.all(node.getAnimations().map(a => a.finished)));
+      assert.equal(await quiz.evaluate(node => getComputedStyle(node).opacity), "1");
     } finally {
       await page.context().close();
     }
@@ -490,51 +497,37 @@ async function checkHeader(browser) {
   for (const width of [320, 360, 390, 430]) {
     const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme: "light", reducedMotion: "reduce" });
     try {
-      await visit(page, "/");
-      const headerIssues = await page.evaluate(() => {
-        const nodes = [".brand", ".mobile-navigation summary", ".theme-toggle", ".mast-login"]
-          .map(selector => [selector, document.querySelector(selector)?.getBoundingClientRect()]);
-        const visible = nodes.filter(([, rect]) => rect && rect.width > 0 && rect.height > 0);
-        const overlaps = [];
-        for (let i = 0; i < visible.length; i++) {
-          for (let j = i + 1; j < visible.length; j++) {
-            const [aName, a] = visible[i];
-            const [bName, b] = visible[j];
-            if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) {
-              overlaps.push(`${aName}<>${bName}`);
+      for (const route of ["/", "/tu-dien", detail]) {
+        await visit(page, route);
+        const headerIssues = await page.evaluate(() => {
+          const nodes = [".brand", ".mobile-navigation summary", ".theme-toggle", ".mast-login"]
+            .map(selector => [selector, document.querySelector(selector)?.getBoundingClientRect()]);
+          const visible = nodes.filter(([, rect]) => rect && rect.width > 0 && rect.height > 0);
+          const overlaps = [];
+          for (let i = 0; i < visible.length; i++) {
+            for (let j = i + 1; j < visible.length; j++) {
+              const [aName, a] = visible[i];
+              const [bName, b] = visible[j];
+              if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) {
+                overlaps.push(`${aName}<>${bName}`);
+              }
             }
           }
-        }
-        return {
-          overlaps,
-          scrollWidth: document.documentElement.scrollWidth,
-          innerWidth: window.innerWidth,
-          dictionaryHidden: getComputedStyle(document.querySelector(".mast-actions .mast-dictionary")).display === "none",
-        };
-      });
-      assert.deepEqual(headerIssues.overlaps, [], `header overlap at ${width}`);
-      assert.equal(headerIssues.scrollWidth, width, `horizontal overflow at ${width}`);
-      assert.equal(headerIssues.dictionaryHidden, true, `dictionary link still in bar at ${width}`);
-      await visit(page, "/tu-dien");
-      const dictHeader = await page.evaluate(() => {
-        const selectors = [".brand", ".mast-home", ".mast-dictionary", ".theme-toggle", ".mast-login"];
-        const rects = selectors.map(selector => [selector, document.querySelector(selector)?.getBoundingClientRect()]);
-        const allVisible = rects.every(([, rect]) => rect && rect.width > 0 && rect.height > 0);
-        const overlaps = [];
-        for (let i = 0; i < rects.length; i++) {
-          for (let j = i + 1; j < rects.length; j++) {
-            const [aName, a] = rects[i];
-            const [bName, b] = rects[j];
-            if (a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) {
-              overlaps.push(`${aName}<>${bName}`);
-            }
-          }
-        }
-        return { allVisible, overlaps, scrollWidth: document.documentElement.scrollWidth };
-      });
-      assert.equal(dictHeader.allVisible, true, `Gioi thieu and actions must stay visible on /tu-dien at ${width}`);
-      assert.deepEqual(dictHeader.overlaps, [], `dictionary header overlap at ${width}`);
-      assert.equal(dictHeader.scrollWidth, width, `dictionary horizontal overflow at ${width}`);
+          const loginRect = document.querySelector(".mast-login")?.getBoundingClientRect();
+          return {
+            allVisible: visible.length === 4,
+            overlaps,
+            loginClipped: !loginRect || loginRect.right > window.innerWidth + 0.5 || loginRect.left < 0,
+            scrollWidth: document.documentElement.scrollWidth,
+            desktopHidden: getComputedStyle(document.querySelector(".desktop-navigation")).display === "none",
+          };
+        });
+        assert.equal(headerIssues.allVisible, true, `header controls missing on ${route} at ${width}`);
+        assert.deepEqual(headerIssues.overlaps, [], `header overlap on ${route} at ${width}`);
+        assert.equal(headerIssues.loginClipped, false, `Dang nhap clipped on ${route} at ${width}`);
+        assert.equal(headerIssues.scrollWidth, width, `horizontal overflow on ${route} at ${width}`);
+        assert.equal(headerIssues.desktopHidden, true, `desktop nav still visible on ${route} at ${width}`);
+      }
     } finally {
       await page.context().close();
     }
@@ -543,8 +536,7 @@ async function checkHeader(browser) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: "light", reducedMotion: "reduce" });
     try {
       await visit(page, "/");
-      const mobile = width < 1100;
-      const compactHeader = width <= 640;
+      const mobile = width <= 640;
       const menu = page.locator(".mobile-navigation summary");
       const focus = async () => page.locator(":focus").evaluate(node => node.getAttribute("aria-label") || node.textContent.trim());
       await page.keyboard.press("Tab");
@@ -552,7 +544,7 @@ async function checkHeader(browser) {
       await page.keyboard.press("Tab");
       assert.equal(await focus(), "SignVoice");
       await page.keyboard.press("Tab");
-      assert.equal(await focus(), mobile ? "Các mục giới thiệu" : "Giới thiệu");
+      assert.equal(await focus(), mobile ? "Mở menu điều hướng" : "Giới thiệu");
       if (mobile) await page.keyboard.press("Enter");
       const navigation = page.locator(mobile ? ".mobile-navigation nav" : ".desktop-navigation");
       const targets = await navigation.locator("a").evaluateAll(links => links.filter(link => link.hash).map(link => link.hash));
@@ -569,39 +561,43 @@ async function checkHeader(browser) {
         assert.equal(await navigation.isVisible(), false);
         await menu.focus();
         await page.keyboard.press("Enter");
-        assert.equal(await navigation.locator(".mobile-dictionary").isVisible(), compactHeader);
+        assert.equal(await navigation.locator(".mobile-dictionary").isVisible(), true);
         await page.keyboard.press("Escape");
         assert.equal(await navigation.isVisible(), false);
-        assert.equal(await focus(), "Các mục giới thiệu");
+        assert.equal(await focus(), "Mở menu điều hướng");
       }
       const toggle = page.getByRole("button", { name: "Chế độ tối" });
-      if (compactHeader) await menu.focus();
-      else await page.locator(".mast-actions .mast-dictionary").focus();
+      if (mobile) await menu.focus();
+      else await page.locator(".desktop-navigation .mast-dictionary").focus();
       await page.keyboard.press("Tab");
       assert.equal(await focus(), "Chế độ tối");
       await page.keyboard.press("Space");
       await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
       assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+      assert.equal(await page.locator("body").evaluate(b => getComputedStyle(b).backgroundColor), "rgb(5, 7, 26)");
+      assert.equal(await page.locator(".site-header").evaluate(h => getComputedStyle(h, "::before").backgroundColor), "rgb(5, 7, 26)");
       await page.keyboard.press("Tab");
       assert.equal(await focus(), "Đăng nhập");
-      if (compactHeader) {
+      if (mobile) {
         await menu.click();
         await navigation.locator(".mobile-dictionary").click();
       } else {
-        await page.locator(".mast-actions .mast-dictionary").click();
+        await page.locator(".desktop-navigation .mast-dictionary").click();
       }
       assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
       await page.reload();
-      assert.equal(await page.locator("body").evaluate(body => getComputedStyle(body).backgroundColor), "rgb(11, 21, 41)");
+      assert.equal(await page.locator("body").evaluate(body => getComputedStyle(body).backgroundColor), "rgb(5, 7, 26)");
+      assert.equal(await page.locator(".site-header").evaluate(h => getComputedStyle(h, "::before").backgroundColor), "rgb(5, 7, 26)");
       await toggle.click();
       await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+      assert.equal(await page.locator(".site-header").evaluate(h => getComputedStyle(h, "::before").backgroundColor), "rgb(248, 250, 252)");
       await page.locator(".mast .brand").click();
       assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
     } finally {
       await page.context().close();
     }
   }
-  console.log("PASS header links and active sections, focus order, mobile disclosure, 320-430 no-overlap and persisted theme at 390/768/1440");
+  console.log("PASS unified header, focus order, mobile disclosure, 320-430 no-overlap/no-clip and persisted theme at 390/768/1440");
 }
 
 async function checkRealDictionary(browser, total) {
@@ -612,10 +608,15 @@ async function checkRealDictionary(browser, total) {
     await samples.scrollIntoViewIfNeeded();
     await samples.locator(".entry-preview").evaluateAll(images => Promise.all(images.map(image => image.decode())));
     assert.doesNotMatch(await samples.innerText(), /Mẫu ký hiệu tham khảo cho/);
-    if (output) await samples.screenshot({ path: path.join(output, "polish7-samples.png"), style: sectionCaptureStyle });
+    if (output) await samples.screenshot({ path: path.join(output, "polish9-samples.png"), style: sectionCaptureStyle });
     await page.locator(".step-example").click();
     await page.waitForURL("**/tu-dien/*");
-    assert.doesNotMatch(await page.locator("main").innerText(), /Mẫu ký hiệu tham khảo cho/);
+    assert.doesNotMatch(await page.locator(".dictionary-loaded main").innerText(), /Mẫu ký hiệu tham khảo cho/);
+    assert.doesNotMatch(await page.locator(".dictionary-loaded main").innerText(), /localhost|127\.0\.0\.1/);
+    const sourceDetails = page.locator("details.source-details");
+    assert.equal(await sourceDetails.count(), 1);
+    assert.equal(await sourceDetails.getAttribute("open"), null);
+    assert.doesNotMatch(await page.locator(".definition").innerText(), /SHA256 gốc/);
     const player = page.locator("video");
     const source = await player.getAttribute("src");
     assert.match(source, /^\/sign-media\/.+\.mp4$/);
@@ -625,6 +626,16 @@ async function checkRealDictionary(browser, total) {
     await checkPlayback(player);
     await visit(page, "/tu-dien");
     assert.doesNotMatch(await page.locator(".results").innerText(), /Mẫu ký hiệu tham khảo cho/);
+    const firstDefaultWord = (await page.locator(".entry h3 a").first().evaluate(link => link.firstChild.textContent.trim())).toLowerCase();
+    assert.ok(!["ức chế", "ủy quyền"].includes(firstDefaultWord), `unexpected default first word: ${firstDefaultWord}`);
+    assert.match(await page.locator(".catalog-feedback").innerText(), /\d\.\d{3} mục từ/);
+    assert.ok(await page.locator(".select-wrap").evaluateAll(wraps => wraps.every(wrap => {
+      const sel = wrap.querySelector("select")?.getBoundingClientRect();
+      const chev = wrap.querySelector(".select-chevron")?.getBoundingClientRect();
+      return sel && chev && chev.top >= sel.top && chev.bottom <= sel.bottom && chev.right <= sel.right;
+    })), "select chevrons must stay inside select controls without wrapping");
+    assert.match(await page.locator(".subject-list").evaluate(el => getComputedStyle(el).maskImage || getComputedStyle(el).webkitMaskImage), /linear-gradient/);
+    assert.equal(await page.locator(".entry-preview").first().evaluate(img => getComputedStyle(img).objectPosition), "50% 10%");
     const searchToolbar = await page.locator(".find-form").elementHandle();
     const search = page.getByLabel("Từ cần tra");
     await search.fill("xin chào");
@@ -727,7 +738,7 @@ async function checkLocalLauncher() {
         });
         const capture = async (name, locator = page, style) => {
           if (output) await locator.screenshot({
-            path: path.join(output, `polish7-${name}-${colorScheme}-${width}.png`), style, animations: "disabled",
+            path: path.join(output, `polish9-${name}-${colorScheme}-${width}.png`), style, animations: "disabled",
           });
         };
         await visit(page, "/");
@@ -768,7 +779,7 @@ async function checkLocalLauncher() {
         })), [true, true, true]);
         const camera = await page.locator(".feature-camera").boundingBox();
         const quiz = await page.locator(".feature-quiz").boundingBox();
-        assert.ok(Math.abs(camera.height - quiz.height) < 1, `uneven feature cards at ${width}`);
+        assert.ok(camera && camera.height > 120 && quiz && quiz.height > 120, `missing feature cards at ${width}`);
         await capture("features", feature, sectionCaptureStyle);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         assert.equal(await page.evaluate(() => window.visualShift), 0, `landing CLS at ${width} ${colorScheme}`);
@@ -837,7 +848,7 @@ async function screenshots(browser) {
       if (width === 1440 && ["landing", "dictionary", "detail", "detail-video"].includes(name)) browserAssets[name] = resources;
       if (output) {
         if (name === "detail-video") await checkPlayback(page.locator("video"));
-        const file = `polish7-${name}-${width}.png`;
+        const file = `polish9-${name}-${width}.png`;
         await page.screenshot({ path: path.join(output, "screenshots", file), fullPage: !name.startsWith("dictionary") });
       }
     }

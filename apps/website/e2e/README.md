@@ -26,4 +26,6 @@ $env:W3_OUTPUT_DIR = Join-Path (Get-Location) 'output/playwright'
 npm run test:e2e --workspace @signvoice/website
 ```
 
-Set `W3_REAL_DICTIONARY=1` for the restored-data checks, including sample thumbnails, search, filtering and HTTP 206 video playback. Set `W3_LOCAL_SKIP_AI=1` when the launcher was started with `-SkipAi`. The local run opens guest sessions to verify logout and Back across Next and Flutter. It also checks persisted themes, keyboard navigation and both motion preferences. With `W3_OUTPUT_DIR` it writes `polish6-*.png` at widths 1440, 768 and 390, plus scroll and reduced-motion frames.
+Set `W3_REAL_DICTIONARY=1` for the restored-data checks, including sample thumbnails, search, filtering and HTTP 206 video playback. Set `W3_LOCAL_SKIP_AI=1` when the launcher was started with `-SkipAi`. The local run opens guest sessions to verify logout and Back across Next and Flutter. It also checks persisted themes, keyboard navigation and both motion preferences. With `W3_OUTPUT_DIR` it writes `polish9-*.png` at widths 1440, 768 and 390, plus scroll and reduced-motion frames.
+
+Default `/tu-dien` ordering (when `search` and `sort` are unset) presents a curated set of everyday starter words first (such as `xin chào`, `cảm ơn`, `tạm biệt`, `xin lỗi`), followed by alphabetical (`word_asc`) entries, without changing backend API contracts.

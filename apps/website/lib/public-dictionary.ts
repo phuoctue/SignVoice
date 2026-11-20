@@ -1,9 +1,41 @@
-import { createPublicDictionaryClient, type PublicDictionaryEntry } from "@signvoice/api-client";
+import { createPublicDictionaryClient, type DictionaryPage, type PublicDictionaryEntry } from "@signvoice/api-client";
 
 const primarySampleWords = ["xin chào", "cảm ơn", "tạm biệt"] as const;
 const fallbackSampleWords = ["gia đình"] as const;
-const landingSuccessTtlMs = 10_000;
+
+/**
+ * Curated everyday vocabulary shown first on `/tu-dien` when no search or
+ * explicit sort is chosen, so default browsing opens with familiar words
+ * instead of reverse-import entries ("ức chế", "ủy quyền").
+ */
+export const starterEverydayWords = [
+  "xin chào",
+  "cảm ơn",
+  "tạm biệt",
+  "xin lỗi",
+  "bạn khỏe không",
+  "chúc mừng",
+  "giúp đỡ",
+  "bố mẹ",
+  "anh em",
+  "bạn thân",
+  "ăn",
+  "uống",
+  "nhà",
+  "hỏi",
+  "trả lời",
+  "học tập",
+  "trường học",
+  "vui vẻ",
+  "thích",
+  "hôm nay",
+] as const;
+
+const landingSuccessTtlMs = 60_000;
 const landingFailureTtlMs = 2_000;
+const starterCacheTtlMs = 5 * 60_000;
+const starterConcurrency = 4;
+const viCollator = new Intl.Collator("vi", { sensitivity: "variant", numeric: true });
 
 export type LandingDictionary = {
   samples: PublicDictionaryEntry[] | null;
@@ -14,6 +46,8 @@ export type LandingDictionary = {
 
 let cachedLanding: { data: LandingDictionary; expiresAt: number } | undefined;
 let inflightLanding: Promise<LandingDictionary> | undefined;
+let cachedStarters: { entries: PublicDictionaryEntry[]; expiresAt: number } | undefined;
+let inflightStarters: Promise<PublicDictionaryEntry[]> | undefined;
 
 async function fetchLandingDictionary(client: ReturnType<typeof pageDictionary>): Promise<LandingDictionary> {
   const [totalResult, topicsResult, ...searchResults] = await Promise.allSettled([
@@ -93,6 +127,150 @@ export async function loadLandingDictionary(client?: ReturnType<typeof pageDicti
       });
   }
   return inflightLanding;
+}
+
+async function fetchGlobalStarters(client: ReturnType<typeof pageDictionary>): Promise<{
+  entries: PublicDictionaryEntry[];
+  anySucceeded: boolean;
+}> {
+  const matched: (PublicDictionaryEntry | undefined)[] = Array(starterEverydayWords.length).fill(undefined);
+  let anySucceeded = false;
+  let cursor = 0;
+
+  const workers = Array.from({ length: Math.min(starterConcurrency, starterEverydayWords.length) }, async () => {
+    while (cursor < starterEverydayWords.length) {
+      const index = cursor++;
+      const word = starterEverydayWords[index];
+      try {
+        const { entries } = await client.list({ search: word, limit: 5 });
+        anySucceeded = true;
+        matched[index] = entries.find((entry) => entry.word.toLocaleLowerCase("vi") === word);
+      } catch {
+        // Partial search failure leaves this slot empty without blocking other starters.
+      }
+    }
+  });
+  await Promise.all(workers);
+
+  const entries: PublicDictionaryEntry[] = [];
+  const seen = new Set<string>();
+  for (const entry of matched) {
+    if (entry && !seen.has(entry.id)) {
+      seen.add(entry.id);
+      entries.push(entry);
+    }
+  }
+  return { entries, anySucceeded };
+}
+
+async function resolveStarterEntries(
+  client: ReturnType<typeof pageDictionary>,
+  categoryId?: string,
+  useCache = true,
+): Promise<PublicDictionaryEntry[]> {
+  let globalStarters: PublicDictionaryEntry[];
+
+  if (!useCache) {
+    globalStarters = (await fetchGlobalStarters(client)).entries;
+  } else if (cachedStarters && Date.now() < cachedStarters.expiresAt) {
+    globalStarters = cachedStarters.entries;
+  } else {
+    if (!inflightStarters) {
+      inflightStarters = fetchGlobalStarters(client)
+        .then(({ entries, anySucceeded }) => {
+          if (anySucceeded) {
+            cachedStarters = { entries, expiresAt: Date.now() + starterCacheTtlMs };
+          }
+          return entries;
+        })
+        .finally(() => {
+          inflightStarters = undefined;
+        });
+    }
+    globalStarters = await inflightStarters;
+  }
+
+  return categoryId ? globalStarters.filter((entry) => entry.category.id === categoryId) : globalStarters;
+}
+
+/**
+ * Friendly basic-first default catalog ordering (used when `search` and `sort`
+ * are both unset): resolves curated everyday words first (single global cache
+ * with 5-minute TTL, in-flight dedupe, and bounded concurrency), then appends
+ * remaining entries in deterministic alphabetical (`word_asc`) order without
+ * duplicates or gaps across pages and without changing backend contracts.
+ */
+export async function loadCatalogDefaultPage(
+  client: ReturnType<typeof pageDictionary>,
+  { categoryId, page, pageSize, useCache = true }: {
+    categoryId?: string;
+    page: number;
+    pageSize: number;
+    useCache?: boolean;
+  },
+): Promise<DictionaryPage> {
+  const starters = await resolveStarterEntries(client, categoryId, useCache).catch(() => []);
+  const starterIds = new Set(starters.map((entry) => entry.id));
+  const offset = Math.max(0, (page - 1) * pageSize);
+
+  // Page lies wholly inside the curated starter prefix.
+  if (offset + pageSize <= starters.length) {
+    const head = await client.list({ ...(categoryId && { categoryId }), sort: "word_asc", limit: 1, skip: 0 });
+    return {
+      entries: starters.slice(offset, offset + pageSize),
+      pagination: { total: head.pagination.total, limit: pageSize, skip: offset },
+    };
+  }
+
+  // Transition page: emit remaining starters then fill from start of non-starter alpha list.
+  if (offset < starters.length) {
+    const starterSlice = starters.slice(offset);
+    const needAlpha = pageSize - starterSlice.length;
+    const alpha = await client.list({
+      ...(categoryId && { categoryId }),
+      sort: "word_asc",
+      limit: Math.min(100, needAlpha + starters.length),
+      skip: 0,
+    });
+    const nonStarter = alpha.entries.filter((entry) => !starterIds.has(entry.id));
+    return {
+      entries: [...starterSlice, ...nonStarter.slice(0, needAlpha)],
+      pagination: { total: alpha.pagination.total, limit: pageSize, skip: offset },
+    };
+  }
+
+  // Pure alphabetical tail after all starters: k is exact index in non-starter list.
+  const k = offset - starters.length;
+  if (k + pageSize + starters.length <= 100) {
+    const alpha = await client.list({
+      ...(categoryId && { categoryId }),
+      sort: "word_asc",
+      limit: Math.min(100, k + pageSize + starters.length),
+      skip: 0,
+    });
+    const nonStarter = alpha.entries.filter((entry) => !starterIds.has(entry.id));
+    return {
+      entries: nonStarter.slice(k, k + pageSize),
+      pagination: { total: alpha.pagination.total, limit: pageSize, skip: offset },
+    };
+  }
+
+  const alpha = await client.list({
+    ...(categoryId && { categoryId }),
+    sort: "word_asc",
+    limit: Math.min(100, pageSize + starters.length * 2),
+    skip: k,
+  });
+  if (!alpha.entries.length) {
+    return { entries: [], pagination: { total: alpha.pagination.total, limit: pageSize, skip: offset } };
+  }
+  const firstWord = alpha.entries[0].word;
+  const precedingStarters = starters.filter((entry) => viCollator.compare(entry.word, firstWord) < 0).length;
+  const nonStarter = alpha.entries.filter((entry) => !starterIds.has(entry.id));
+  return {
+    entries: nonStarter.slice(precedingStarters, precedingStarters + pageSize),
+    pagination: { total: alpha.pagination.total, limit: pageSize, skip: offset },
+  };
 }
 
 export function publicDictionary(origin = process.env.API_INTERNAL_ORIGIN ?? "", request: typeof fetch = fetch,

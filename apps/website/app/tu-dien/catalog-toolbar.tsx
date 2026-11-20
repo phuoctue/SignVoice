@@ -10,6 +10,13 @@ const sortLabels = { word_asc: "A–Z", word_desc: "Z–A" } as const;
 const allSubjects = "Tất cả chủ đề";
 const selectedSubject = "Chủ đề đã chọn";
 
+function SelectChevron() {
+  return <svg className="select-chevron" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m6 9 6 6 6-6" />
+  </svg>;
+}
+
 export function CatalogToolbar({ query, categories, total }: {
   query: CatalogQuery; categories: { id: string; name: string }[] | null; total?: number;
 }) {
@@ -65,17 +72,23 @@ export function CatalogToolbar({ query, categories, total }: {
         </div>
         <div className="category-field">
           <label htmlFor="category">Chủ đề</label>
-          <select ref={categorySelect} id="category" name="categoryId" defaultValue={filters.categoryId ?? ""}>
-            <option value="">{allSubjects}</option>
-            {categories?.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
-            {filters.categoryId && !subject && <option value={filters.categoryId}>{selectedSubject}</option>}
-          </select>
+          <div className="select-wrap">
+            <select ref={categorySelect} id="category" name="categoryId" defaultValue={filters.categoryId ?? ""}>
+              <option value="">{allSubjects}</option>
+              {categories?.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+              {filters.categoryId && !subject && <option value={filters.categoryId}>{selectedSubject}</option>}
+            </select>
+            <SelectChevron />
+          </div>
         </div>
         <div className="sort-field">
           <label htmlFor="sort">Sắp xếp</label>
-          <select ref={sortSelect} id="sort" name="sort" defaultValue={filters.sort ?? ""}>
-            <option value="">Mặc định</option><option value="word_asc">A–Z</option><option value="word_desc">Z–A</option>
-          </select>
+          <div className="select-wrap">
+            <select ref={sortSelect} id="sort" name="sort" defaultValue={filters.sort ?? ""}>
+              <option value="">Cơ bản trước</option><option value="word_asc">A–Z</option><option value="word_desc">Z–A</option>
+            </select>
+            <SelectChevron />
+          </div>
         </div>
         <button className="button primary" type="submit">Tìm kiếm</button>
       </form>
@@ -90,14 +103,14 @@ export function CatalogToolbar({ query, categories, total }: {
         </li>)}
       </ul>}
       {!!chips.length && <a className="clear-filters" href={dictionaryPath} onClick={event => follow(event, { page: 1 })}>Xóa bộ lọc</a>}
-      <p className="catalog-feedback" role="status">{pending ? "Đang cập nhật…" : total === undefined ? "" : `${total} mục từ`}</p>
+      <p className="catalog-feedback" role="status">{pending ? "Đang cập nhật…" : total === undefined ? "" : `${total.toLocaleString("vi-VN")} mục từ`}</p>
     </div>
     {!!categories?.length && <nav className="subject-bar" aria-label="Chủ đề ký hiệu">
       <div className="subject-list">
         {[{ id: undefined, name: allSubjects }, ...categories].map(category => {
-          const { tone, icon } = subjectTheme(category.name);
+          const { icon } = subjectTheme(category.name);
           const next = { ...filters, categoryId: category.id, page: 1 };
-          return <a key={category.id ?? "all"} className={`subject-chip ${category.id ? tone : ""}`}
+          return <a key={category.id ?? "all"} className="subject-chip"
             href={dictionaryHref(next)} onClick={event => follow(event, next)}
             aria-current={filters.categoryId === category.id ? "true" : undefined}>
             <Icon name={category.id ? icon : "layers"} />{category.name}

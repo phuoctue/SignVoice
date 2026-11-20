@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { ActionLink } from "../../../components/ui/action-link";
 import { DictionaryPending, DictionaryRetry } from "../../../components/ui/dictionary-state";
-import { EntryArtwork, EntryCards, subjectTheme } from "../../../components/ui/entry-cards";
+import { EntryArtwork, EntryCards } from "../../../components/ui/entry-cards";
 import { MediaCredit } from "../../../components/ui/media-credit";
 import { SignVideo } from "../../../components/ui/sign-video";
 import { SiteFrame } from "../../../components/ui/site-frame";
-import { dictionaryId, entryDescription } from "../../../lib/dictionary-query";
+import { dictionaryId, entryDescription, splitEntryNotes } from "../../../lib/dictionary-query";
 import { pageDictionary, publicDictionary } from "../../../lib/public-dictionary";
 import { pageMetadata } from "../../../lib/site-metadata";
 import MissingSign from "./not-found";
@@ -67,6 +67,8 @@ async function DetailContent({ id }: { id: string }) {
       // biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
       <img src={src} alt={`Ảnh minh họa ${index + 1} cho ký hiệu ${entry.word}`} loading="lazy" key={src} />)}
   </div>;
+  const { guidance, technical, licensePaths } = splitEntryNotes(entry.notes);
+  const hasSourceInfo = Boolean(technical || licensePaths.length);
 
   return <div className="dictionary-loaded"><SiteFrame current="detail">
     <div className="wrap detail">
@@ -78,17 +80,16 @@ async function DetailContent({ id }: { id: string }) {
       <div className="detail-title">
         <h1>{entry.word}</h1>
         <div className="tags">
-          <span className={`tag ${subjectTheme(entry.category.name).tone}`}>{entry.category.name}</span>
-          {entry.difficulty && <span className="tag teal">{difficulties[entry.difficulty]}</span>}
+          <span className="tag">{entry.category.name}</span>
+          {entry.difficulty && <span className="tag tag-positive">{difficulties[entry.difficulty]}</span>}
         </div>
       </div>
       <div className="detail-grid">
         <section className="media-panel" aria-labelledby="video-title">
           <h2 id="video-title">{entry.videoPath ? "Video ký hiệu" : "Mẫu ký hiệu"}</h2>
-          {entry.videoPath ? <>
+          {entry.videoPath ? (
             <SignVideo src={entry.videoPath} poster={entry.posterPath} label={`Video ký hiệu ${entry.word}`} />
-            <MediaCredit notes={entry.notes} />
-          </> : <>
+          ) : <>
             <EntryArtwork entry={entry} detail />
             <p className="video-missing">Mục từ này chưa có video</p>
           </>}
@@ -97,7 +98,22 @@ async function DetailContent({ id }: { id: string }) {
         <div className="definition">
           <section><h2>Nghĩa</h2><p>{entryDescription(entry)}</p></section>
           {entry.usageExample?.trim() && <section><h2>Ví dụ sử dụng</h2><blockquote>{entry.usageExample}</blockquote></section>}
-          {entry.notes?.trim() && <section><h2>Hướng dẫn</h2><p className="entry-notes">{entry.notes}</p></section>}
+          {guidance && <section><h2>Hướng dẫn</h2><p className="entry-notes">{guidance}</p></section>}
+          {hasSourceInfo && (
+            <details className="source-details">
+              <summary>
+                <span>Thông tin nguồn &amp; giấy phép</span>
+                <svg className="faq-plusminus" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M5 12h14" /><path className="plus-vertical" d="M12 5v14" />
+                </svg>
+              </summary>
+              <div className="source-details-body">
+                <MediaCredit notes={entry.notes} licensePaths={licensePaths} />
+                {technical && <p className="entry-notes source-technical">{technical}</p>}
+              </div>
+            </details>
+          )}
         </div>
       </div>
       {related.length > 0 && <section className="related" aria-labelledby="related-title">
