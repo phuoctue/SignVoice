@@ -1,4 +1,6 @@
-﻿export const authPaths = {
+﻿import { migratedAppRoute } from "./app-routes.ts";
+
+export const authPaths = {
   login: "/dang-nhap",
   register: "/dang-ky",
   forgot: "/quen-mat-khau",
@@ -48,16 +50,22 @@ export function sharedCollectionReturn(value: unknown): value is string {
 }
 
 export function safeReturn(value: unknown): string | undefined {
-  return (typeof value === "string" && destinations.has(value)) || sharedCollectionReturn(value) ? value : undefined;
+  return (typeof value === "string" && (destinations.has(value) || migratedAppRoute(value))) ||
+    sharedCollectionReturn(value) ? value : undefined;
 }
 
-export function authUrl(mode: AuthMode, returnTo: unknown) {
+export const sessionExpired = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+
+export function authUrl(mode: AuthMode, returnTo: unknown, expired = false) {
   const destination = safeReturn(returnTo);
-  return authPaths[mode] + (destination ? `?${new URLSearchParams({ returnTo: destination })}` : "");
+  const query = new URLSearchParams();
+  if (destination) query.set("returnTo", destination);
+  if (expired && mode === "login") query.set("reason", "expired");
+  return authPaths[mode] + (query.size ? `?${query}` : "");
 }
 
 export function legacyDestination(returnTo: unknown) {
-  return `/legacy-web#${safeReturn(returnTo) ?? "/dashboard"}`;
+  return `/legacy-web#${migratedAppRoute(returnTo)?.legacy ?? safeReturn(returnTo) ?? "/dashboard"}`;
 }
 
 const messages: Record<string, string> = {

@@ -15,6 +15,12 @@ Xây web học tập sau đăng nhập trong ứng dụng Next.js hiện có t�
 - Trang công khai và web học tập dùng chung phiên, giao diện, API client, một stack, một bản build và một lần triển khai web. Hướng triển khai tương lai là Vercel cho Next.js, Render hoặc Railway cho backend.
 - Flutter tiếp tục phục vụ mobile. Flutter Web tiếp tục chạy tại `/legacy-web` trong suốt quá trình chuyển từng màn hình.
 
+## Công cụ giao diện cho nhóm màn hình học
+
+- Dùng các component shadcn/ui dựa trên Radix và dùng Sonner cho thông báo thao tác. Đặt source component trong `apps/website/components/ui-app` và dùng CSS entry riêng của nhóm `(app)`. Tailwind chỉ quét màn hình học và các component liên quan, bỏ Preflight và dùng lại token sáng/tối cùng nút đổi theme hiện có. Trang giới thiệu, từ điển công khai và các form xác thực giữ stylesheet hiện tại. [shadcn/ui](https://ui.shadcn.com/docs/theming) · [Tailwind](https://tailwindcss.com/docs/preflight)
+- Dùng Button, Dropdown Menu, Skeleton và Tooltip cho shell. Các màn hình sau có thể dùng Dialog và Table khi phù hợp. Dùng shadcn Form với Zod khi workspace đã có Zod hoặc khi yêu cầu màn hình đủ để bổ sung. Thông báo thao tác dùng Sonner, với copy tiếng Việt, hỗ trợ công nghệ trợ năng và chế độ giảm chuyển động. Lỗi từng trường vẫn gắn với trường tương ứng. [Sonner](https://github.com/emilkowalski/sonner)
+- Khi tích hợp, kiểm tra bundle sản xuất để xác nhận các trang công khai không tải mã giao diện học. Đo Lighthouse mobile trên cùng dữ liệu kiểm thử, giữ điểm từ 90 và giữ luồng phiên, đăng xuất và Back.
+
 ## Thứ tự chuyển màn hình
 
 0. **Nền tảng.** Tạo shell Next.js cho các màn hình sau đăng nhập trong một route group, ví dụ `(app)`. Session guard đọc handoff từ `/dang-nhap` (`2d0f85d`). Dùng chung API client, điều hướng, header và theme. Giữ hành vi vòng 4 (`1c3d26c`) khi đăng xuất hoặc hết phiên, gồm dọn lịch sử trong app, chặn khôi phục màn hình bảo vệ qua nút Back hoặc bộ nhớ đệm điều hướng (bfcache), và đưa người dùng về trang đăng nhập. Điều hướng đến `/legacy-web#/<route>` cho từng màn hình chưa được chuyển.

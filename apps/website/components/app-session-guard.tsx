@@ -1,0 +1,138 @@
+"use client";
+
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { purgeAppHistory } from "../lib/app-history";
+import { appRoutes, screenHref } from "../lib/app-routes";
+import { createAppSession } from "../lib/app-session";
+import { authUrl, legacyDestination } from "../lib/auth-rules";
+import { clearSessionHint, readSessionHints } from "../lib/auth-session";
+import { AppShell } from "./app-shell";
+
+type AppAccount = {
+  displayName: string;
+  request: ReturnType<typeof createAppSession>["request"];
+};
+const AccountContext = createContext<AppAccount | null>(null);
+
+export function useAppAccount() {
+  const account = useContext(AccountContext);
+  if (!account) throw new Error("App account requires a verified session");
+  return account;
+}
+
+type View =
+  | { status: "loading" | "unavailable" }
+  | { status: "ready"; account: AppAccount; logout: () => Promise<void> };
+
+export function AppSessionGuard({ children }: { children: ReactNode }) {
+  const [view, setView] = useState<View>({ status: "loading" });
+
+  useEffect(() => {
+    const path = window.location.pathname;
+    const route = appRoutes.find((entry) => entry.next === path);
+    if (route && !route.migrated) {
+      window.location.replace(screenHref(route));
+      return;
+    }
+    let hints: ReturnType<typeof readSessionHints> | undefined;
+    let active = true;
+    let leaving = false;
+    const cover = () => { document.documentElement.style.display = "none"; };
+
+    function sessionChanged() {
+      const current = readSessionHints(window.localStorage);
+      return current.role !== hints?.role || current.id !== hints?.id;
+    }
+
+    function clearHints() {
+      try {
+        if (!sessionChanged()) clearSessionHint(window.localStorage);
+      } catch { /* The view remains concealed if storage is unavailable. */ }
+    }
+
+    const session = createAppSession(() => {
+      if (!active || leaving) return;
+      leaving = true;
+      cover();
+      clearHints();
+      purgeAppHistory(authUrl("login", path, true));
+    });
+
+    async function logout() {
+      if (leaving) return;
+      leaving = true;
+      cover();
+      clearHints();
+      await session.logout();
+      purgeAppHistory("/");
+    }
+
+    function hide() {
+      cover();
+      session.close();
+    }
+
+    function restorePage(event: PageTransitionEvent) {
+      if (event.persisted) {
+        hide();
+        window.location.reload();
+      }
+    }
+
+    function checkHints() {
+      if (!hints?.role || leaving) return false;
+      try {
+        if (!sessionChanged()) return false;
+      } catch { /* Fail closed if preferences are no longer accessible. */ }
+      leaving = true;
+      hide();
+      purgeAppHistory("/");
+      return true;
+    }
+
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", restorePage);
+    window.addEventListener("storage", checkHints);
+
+    async function restore() {
+      if (!active) return;
+      try {
+        hints = readSessionHints(window.localStorage);
+      } catch {
+        setView({ status: "unavailable" });
+        return;
+      }
+      const result = await session.restore(hints.role !== null);
+      if (!active || leaving || checkHints()) return;
+      if (result.status === "ready") {
+        setView({ status: "ready", account: { displayName: result.displayName, request: session.request }, logout });
+      } else if (result.status === "unavailable") {
+        setView({ status: "unavailable" });
+      } else if (result.status !== "expired") {
+        window.location.replace(result.status === "guest" ? legacyDestination(path) : authUrl("login", path));
+      }
+    }
+    queueMicrotask(() => { void restore(); });
+
+    return () => {
+      active = false;
+      session.close();
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", restorePage);
+      window.removeEventListener("storage", checkHints);
+    };
+  }, []);
+
+  if (view.status === "ready") {
+    return <AccountContext.Provider value={view.account}>
+      <AppShell onLogout={view.logout}>{children}</AppShell>
+    </AccountContext.Provider>;
+  }
+  if (view.status === "unavailable") {
+    return <main data-testid="app-session-error">
+      <p role="status">Không thể xác minh phiên đăng nhập. Vui lòng thử lại.</p>
+      <button type="button" onClick={() => window.location.reload()}>Thử lại</button>
+    </main>;
+  }
+  return <main aria-busy="true" data-testid="app-loading"><p role="status">Đang xác minh phiên đăng nhập…</p></main>;
+}

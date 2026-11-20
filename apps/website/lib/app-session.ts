@@ -1,0 +1,146 @@
+import { browserRequest } from "./auth-api.ts";
+import { sessionExpired } from "./auth-rules.ts";
+import { record } from "./auth-session.ts";
+
+type ApiPath = `/api/v1/${string}`;
+type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal };
+type GuardResult =
+  | { status: "anonymous" | "guest" | "expired" | "unavailable" }
+  | { status: "ready"; displayName: string };
+
+class ApiError extends Error {
+  readonly status: number;
+  readonly code: unknown;
+
+  constructor(status: number, code: unknown) {
+    super("Không thể tải dữ liệu. Vui lòng thử lại.");
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function createAppSession(onExpired: () => void, fetchApi: typeof fetch = fetch) {
+  let access: string | undefined;
+  let refreshing: Promise<void> | undefined;
+  let signingOut = false;
+  const lifetime = new AbortController();
+
+  function close() {
+    access = undefined;
+    lifetime.abort();
+  }
+
+  function expire(): never {
+    if (!lifetime.signal.aborted) {
+      close();
+      if (!signingOut) onExpired();
+    }
+    throw new Error(sessionExpired);
+  }
+
+  async function send(path: ApiPath, options: ApiOptions = {}, bearer?: string) {
+    const origin = "https://signvoice.invalid";
+    const url = new URL(path, origin);
+    if (url.origin !== origin || url.hash || !url.pathname.startsWith("/api/v1/") ||
+        url.pathname !== path.split("?")[0] || /%(?:2f|5c)/i.test(url.pathname)) {
+      throw new Error("Đường dẫn API không hợp lệ.");
+    }
+    const headers = new Headers();
+    if (bearer) headers.set("Authorization", `Bearer ${bearer}`);
+    if (options.body !== undefined) headers.set("Content-Type", "application/json");
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    const signals = options.signal ? [lifetime.signal, options.signal] : [lifetime.signal];
+    for (const signal of signals) {
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    }
+    const timeout = setTimeout(abort, 15_000);
+    try {
+      const response = await fetchApi(path, {
+        ...browserRequest,
+        method: options.method ?? "GET",
+        headers,
+        body: JSON.stringify(options.body),
+        signal: controller.signal,
+      });
+      const payload = record(await response.json().catch(() => null));
+      if (!response.ok || payload?.success !== true) {
+        throw new ApiError(response.status, record(payload?.error)?.code);
+      }
+      return payload.data;
+    } finally {
+      clearTimeout(timeout);
+      for (const signal of signals) signal.removeEventListener("abort", abort);
+    }
+  }
+
+  function refresh() {
+    refreshing ??= send("/api/v1/auth/refresh", { method: "POST", body: {} })
+      .then((value) => {
+        const token = record(value)?.accessToken;
+        if (lifetime.signal.aborted) expire();
+        if (typeof token !== "string" || !token) throw new ApiError(200, undefined);
+        access = token;
+      })
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && [400, 401, 403].includes(error.status)) expire();
+        throw error;
+      })
+      .finally(() => { refreshing = undefined; });
+    return refreshing;
+  }
+
+  async function authorized(path: ApiPath, options?: ApiOptions, duringLogout = false) {
+    for (let attempt = 0; ; attempt++) {
+      if (!access || (signingOut && !duringLogout)) throw new Error(sessionExpired);
+      const used = access;
+      try {
+        const result = await send(path, options, used);
+        if (lifetime.signal.aborted || (signingOut && !duringLogout)) throw new Error(sessionExpired);
+        return result;
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 401) throw error;
+        if (signingOut && !duringLogout) throw new Error(sessionExpired);
+        if ((error.code !== "AUTH_TOKEN_EXPIRED" && error.code !== "TOKEN_EXPIRED") || attempt > 0) expire();
+        if (access === used) await refresh();
+      }
+    }
+  }
+
+  async function request<T>(path: ApiPath, decode: (value: unknown) => T | undefined, options?: ApiOptions): Promise<T> {
+    const data = decode(await authorized(path, options));
+    if (data === undefined) throw new Error("Phản hồi máy chủ không hợp lệ.");
+    return data;
+  }
+
+  async function restore(hasHint: boolean): Promise<GuardResult> {
+    if (!hasHint) return { status: "anonymous" };
+    try {
+      if (!access) await refresh();
+      const user = record(await authorized("/api/v1/auth/me"));
+      if (user?.isGuest === true) return { status: "guest" };
+      if (user?.isGuest === false && typeof user.displayName === "string" && user.displayName.trim()) {
+        return { status: "ready", displayName: user.displayName };
+      }
+      return { status: "unavailable" };
+    } catch {
+      return { status: lifetime.signal.aborted ? "expired" : "unavailable" };
+    }
+  }
+
+  async function logout() {
+    if (signingOut) return;
+    signingOut = true;
+    try {
+      await refreshing;
+      if (access) await authorized("/api/v1/auth/logout", { method: "POST" }, true);
+    } catch {
+      // Local logout still completes when the server is unreachable or the session is already invalid.
+    } finally {
+      close();
+    }
+  }
+
+  return { restore, request, logout, close };
+}

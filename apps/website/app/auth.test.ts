@@ -33,8 +33,11 @@ test("allowlists known Flutter destinations and replaces invalid ones with dashb
   const shared = `/collections/shared/${"a".repeat(32)}`;
   assert.equal(legacyDestination(shared), `/legacy-web#${shared}`);
   assert.equal(authUrl("register", "/profile"), "/dang-ky?returnTo=%2Fprofile");
+  assert.equal(authUrl("login", "/app"), "/dang-nhap?returnTo=%2Fapp");
+  assert.equal(legacyDestination("/app"), "/legacy-web#/dashboard");
   for (const input of ["//external.invalid", "/\\external.invalid", "/%2f%2fexternal.invalid", "/profile?r=//external.invalid",
-    "javascript:alert(1)", "https://local.invalid/profile", ["/profile", "/dashboard"], "/profile\n", "/admin/users", "/oauth-complete"]) {
+    "javascript:alert(1)", "https://local.invalid/profile", ["/profile", "/dashboard"], "/profile\n", "/admin/users", "/oauth-complete",
+    "/app/", "/app/unknown", "/app?returnTo=/profile", "/app#fragment"]) {
     assert.equal(legacyDestination(input), "/legacy-web#/dashboard");
     assert.equal(authUrl("login", input), "/dang-nhap");
   }

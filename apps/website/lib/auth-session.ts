@@ -14,6 +14,10 @@ export function hasSessionHint(store: BrowserPreferences) {
   return store.getItem(userRoleKey) !== null;
 }
 
+export function readSessionHints(store: BrowserPreferences) {
+  return { role: store.getItem(userRoleKey), id: store.getItem(userIdKey) };
+}
+
 export function clearSessionHint(store: BrowserPreferences) {
   store.removeItem(userRoleKey);
   store.removeItem(userIdKey);

@@ -182,6 +182,19 @@ describe('opt-in Next public routing', () => {
     expect(hits).toHaveLength(count);
   });
 
+  it('admits only the exact app document and keeps it uncached', async () => {
+    await request(enabled).get('/app').expect(200, /Next shell/).expect('Cache-Control', 'no-store');
+    expect(hits.at(-1)).toMatchObject({ url: '/app', method: 'GET' });
+    await request(enabled).head('/app/').expect(200).expect('Cache-Control', 'no-store');
+    expect(hits.at(-1)).toMatchObject({ url: '/app/', method: 'HEAD' });
+    const count = hits.length;
+    for (const path of ['/app/unknown', '/App', '/app-extra', '/app/%2fapi', '/app//']) {
+      await request(enabled).get(path).expect(200, /Flutter shell/);
+    }
+    await request(enabled).post('/app').send({ test: true }).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
+    expect(hits).toHaveLength(count);
+  });
+
   it('preserves only redirects to allowed same-origin auth documents', async () => {
     await request(enabled).get('/dang-nhap?redirect=allowed').expect(307)
       .expect('Location', '/dang-ky?from=login#form');
@@ -243,14 +256,15 @@ describe('opt-in Next public routing', () => {
   it('shares the 60-request per-client HTML budget across auth pages and the public site', async () => {
     const app = await createApp();
     app.set('trust proxy', 'loopback');
-    for (const path of authPaths) {
+    const protectedPaths = [...authPaths, '/app'];
+    for (const path of protectedPaths) {
       await request(app).get(path).set('X-Forwarded-For', '192.0.2.10').expect(200, /Next shell/);
     }
-    for (let i = authPaths.length; i < 60; i++) {
+    for (let i = protectedPaths.length; i < 60; i++) {
       await request(app).get('/tu-dien').set('X-Forwarded-For', '192.0.2.10').expect(200);
     }
     const count = hits.length;
-    for (const path of ['/', ...authPaths]) {
+    for (const path of ['/', ...protectedPaths]) {
       const limited = await request(app).get(path).set('X-Forwarded-For', '192.0.2.10').expect(429);
       expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
     }

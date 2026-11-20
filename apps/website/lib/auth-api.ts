@@ -1,16 +1,21 @@
-﻿import { authMessage, type AuthMode } from "./auth-rules";
-import { record } from "./auth-session";
+﻿import { authMessage, type AuthMode } from "./auth-rules.ts";
+import { record } from "./auth-session.ts";
 
 type Operation = AuthMode | "guest";
 const endpoints: Record<Operation, string> = { login: "login", register: "register", forgot: "forgot-password", guest: "guest" };
 
 export class AuthRequestError extends Error {
-  constructor(message: string, readonly status: number, readonly data?: Record<string, unknown>) {
+  readonly status: number;
+  readonly data?: Record<string, unknown>;
+
+  constructor(message: string, status: number, data?: Record<string, unknown>) {
     super(message);
+    this.status = status;
+    this.data = data;
   }
 }
 
-const browserRequest: RequestInit = {
+export const browserRequest: RequestInit = {
   cache: "no-store",
   credentials: "same-origin",
   mode: "same-origin",

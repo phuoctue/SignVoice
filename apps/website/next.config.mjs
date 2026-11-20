@@ -3,9 +3,8 @@ export default {
   poweredByHeader: false,
   experimental: { useTypeScriptCli: true },
   async headers() {
-    return [{
-      source: "/:auth(dang-nhap|dang-ky|quen-mat-khau)",
-      headers: [{ key: "Cache-Control", value: "no-store" }],
-    }];
+    return ["/:auth(dang-nhap|dang-ky|quen-mat-khau)", "/app/:path*"].map((source) => ({
+      source, headers: [{ key: "Cache-Control", value: "no-store" }],
+    }));
   },
 };

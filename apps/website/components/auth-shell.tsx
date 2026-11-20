@@ -1,9 +1,10 @@
 ﻿"use client";
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { migratedAppRoute } from "../lib/app-routes";
 import { AuthRequestError, oauthProviders, requestAuth } from "../lib/auth-api";
 import {
-  authMessage, type AuthMode, authUrl, type FieldErrors, legacyDestination, sharedCollectionReturn, validateAuth,
+  authMessage, type AuthMode, authUrl, type FieldErrors, legacyDestination, sessionExpired, sharedCollectionReturn, validateAuth,
 } from "../lib/auth-rules";
 import { clearSessionHint, finishGuestOperation, guestOperation, hasSessionHint, publishSession } from "../lib/auth-session";
 import { ThemeToggle } from "./ui/site-navigation";
@@ -21,10 +22,11 @@ const guestConsent = "Bạn được dùng thử 10 phút. Đóng ứng dụng k
 const TRANSITION_DURATION_MS = 650;
 
 type Provider = "google" | "facebook";
-type AuthShellProps = { initialMode: AuthMode; returnTo?: string };
+type AuthShellProps = { initialMode: AuthMode; returnTo?: string; expired?: boolean };
 
 function legacyAuth(mode: "login" | "register", returnTo?: string) {
-  const query = returnTo ? `?${new URLSearchParams({ returnTo })}` : "";
+  const legacyReturn = migratedAppRoute(returnTo)?.legacy ?? returnTo;
+  const query = legacyReturn ? `?${new URLSearchParams({ returnTo: legacyReturn })}` : "";
   return `/legacy-web#/${mode}${query}`;
 }
 
@@ -103,7 +105,7 @@ function ExploreIcon() {
   );
 }
 
-export function AuthShell({ initialMode, returnTo }: AuthShellProps) {
+export function AuthShell({ initialMode, returnTo, expired }: AuthShellProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [displayMode, setDisplayMode] = useState<AuthMode>(initialMode);
   const [moving, setMoving] = useState(false);
@@ -114,7 +116,7 @@ export function AuthShell({ initialMode, returnTo }: AuthShellProps) {
   const [accepted, setAccepted] = useState(true);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(expired ? sessionExpired : "");
   const [providers, setProviders] = useState<Awaited<ReturnType<typeof oauthProviders>>>();
   const [providerError, setProviderError] = useState(false);
   const [guestFailed, setGuestFailed] = useState(false);
@@ -161,7 +163,8 @@ export function AuthShell({ initialMode, returnTo }: AuthShellProps) {
     if (initialMode === "forgot") return;
     try {
       if (hasSessionHint(window.localStorage)) {
-        window.location.replace(legacyAuth(initialMode, returnTo));
+        const app = initialMode === "login" ? migratedAppRoute(returnTo) : undefined;
+        window.location.replace(app?.next ?? legacyAuth(initialMode, returnTo));
         return;
       }
     } catch {
@@ -315,14 +318,15 @@ export function AuthShell({ initialMode, returnTo }: AuthShellProps) {
     if (!departing.current) setBusy(false);
   }
 
-  function handoff(user: unknown) {
+  function handoff(user: unknown, guest = false) {
     if (!publishSession(window.localStorage, user)) {
       setMessage("Không thể chuyển phiên đăng nhập. Hãy mở trang đăng nhập Flutter và thử lại.");
       setGuestFallback(true);
       return false;
     }
     try { window.sessionStorage.removeItem(collectionReturnKey); } catch { /* Optional OAuth return hint. */ }
-    window.location.replace(legacyDestination(returnTo));
+    const app = guest ? undefined : migratedAppRoute(returnTo);
+    window.location.replace(app?.next ?? legacyDestination(returnTo));
     return true;
   }
 
@@ -417,7 +421,7 @@ export function AuthShell({ initialMode, returnTo }: AuthShellProps) {
         const data = await requestAuth("guest", operation);
         if (departing.current) return;
         finishGuestOperation(store, operation.requestKey);
-        handoff(data.user);
+        handoff(data.user, true);
       } catch (error) {
         if (departing.current) return;
         if (error instanceof AuthRequestError && error.status === 409) {
