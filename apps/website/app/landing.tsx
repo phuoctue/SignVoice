@@ -67,7 +67,7 @@ function CameraMockup() {
         <span className="mockup-corner tl" /><span className="mockup-corner tr" />
         <span className="mockup-corner bl" /><span className="mockup-corner br" />
         <div className="mockup-scanline" />
-        <SignSimulationSvg className="mockup-hand" viewBox="48 28 284 236" />
+        <SignSimulationSvg className="mockup-hand" viewBox="16 14 328 242" />
       </div>
       <div className="mockup-meter"><span /></div>
     </div>
@@ -84,7 +84,7 @@ function QuizMockup() {
       <div className="mockup-quiz-body">
         <div className="mockup-quiz-preview">
           <div className="mockup-quiz-sim-box">
-            <SignSimulationSvg className="mockup-quiz-sim" viewBox="52 30 278 234" />
+            <SignSimulationSvg className="mockup-quiz-sim" viewBox="24 16 312 238" />
           </div>
         </div>
         <div className="mockup-quiz-options">

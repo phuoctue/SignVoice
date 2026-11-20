@@ -185,7 +185,7 @@ main { overflow-wrap: anywhere; }
 .demo-slot { min-width: 0; }
 .demo-frame {
   --demo-line: #7ea6ff;
-  display: grid; min-width: 0; height: 100%;
+  display: grid; grid-template-rows: auto 1fr; align-items: center; min-width: 0; height: 100%;
   padding: clamp(16px, 2vw, 24px);
   background: rgba(5, 7, 26, .62);
   color: #fff; border: 1px solid rgba(255, 255, 255, .09); border-radius: 18px;
@@ -193,7 +193,7 @@ main { overflow-wrap: anywhere; }
 .demo-heading-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .demo-heading h2 { font-size: clamp(1.35rem, 2.2vw, 1.85rem); color: #fff; }
 .demo-heading p { display: flex; align-items: center; gap: 8px; margin: 0; color: #47cc88; font-size: .76rem; font-weight: 600; }
-.hand-demo { display: block; width: min(100%, 352px); height: auto; aspect-ratio: 4 / 3; margin: 4px auto 0; color: var(--demo-line); }
+.hand-demo { display: block; width: min(100%, 352px); height: auto; aspect-ratio: 4 / 3; margin: 0 auto; color: var(--demo-line); }
 .hand-face-head { fill: rgba(58, 110, 242, .08); stroke: rgba(166, 188, 245, .52); stroke-width: 2; }
 .hand-face-shoulders, .hand-face-neck, .hand-face-ears { fill: none; stroke: rgba(166, 188, 245, .38); stroke-width: 1.9; stroke-linecap: round; }
 .hand-face-brows, .hand-face-nose, .hand-face-mouth { fill: none; stroke: rgba(199, 214, 255, .48); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }

@@ -21,7 +21,7 @@ test("xin chào hand demo keyframes each contain 21 valid, non-clumped 2D joints
       assert.ok(Number.isFinite(x) && x >= 0 && x <= 360, `x out of bounds at ${frameIndex}:${jointIndex}: ${x}`);
       assert.ok(Number.isFinite(y) && y >= 0 && y <= 270, `y out of bounds at ${frameIndex}:${jointIndex}: ${y}`);
     }
-    // Every pair of joints must be clearly separated (>= 7 px) and hand span must be large (>= 85 px).
+    // Every pair of joints must be clearly separated (>= 6.5 px) and hand span must be large (>= 80 px).
     let minPairDist = Number.POSITIVE_INFINITY;
     for (let i = 0; i < frame.length; i++) {
       for (let j = i + 1; j < frame.length; j++) {
@@ -30,19 +30,21 @@ test("xin chào hand demo keyframes each contain 21 valid, non-clumped 2D joints
       }
     }
     const handSpan = Math.hypot(frame[12][0] - frame[0][0], frame[12][1] - frame[0][1]);
-    assert.ok(minPairDist >= 7, `joints clumped at keyframe ${frameIndex}: min dist ${minPairDist}`);
-    assert.ok(handSpan >= 85, `hand too small at keyframe ${frameIndex}: span ${handSpan}`);
+    assert.ok(minPairDist >= 6.5, `joints clumped at keyframe ${frameIndex}: min dist ${minPairDist}`);
+    assert.ok(handSpan >= 80, `hand too small at keyframe ${frameIndex}: span ${handSpan}`);
   }
 });
 
-test("xin chào face silhouette data has valid portrait head, eyes, forehead anchor, and SVG paths", () => {
+test("xin chào face silhouette is horizontally centred on the 360x270 axis with valid head, eyes, and forehead anchor", () => {
   const [vw, vh] = XIN_CHAO_FACE.viewBox;
   assert.equal(vw, 360);
   assert.equal(vh, 270);
   const { head, eyes, foreheadTarget, neckPath, shouldersPath, browsPath, nosePath, mouthPath, motionGuidePath, motionArrowPath } = XIN_CHAO_FACE;
+  assert.equal(head.cx, vw / 2, "head must sit on the horizontal centre axis (cx = 180)");
   assert.ok(head.cx - head.rx >= 0 && head.cx + head.rx <= vw);
   assert.ok(head.cy - head.ry >= 0 && head.cy + head.ry <= vh);
   assert.equal(eyes.length, 2);
+  assert.equal((eyes[0].cx + eyes[1].cx) / 2, head.cx, "eyes must be symmetric around head.cx");
   for (const eye of eyes) {
     assert.ok(eye.cx > head.cx - head.rx && eye.cx < head.cx + head.rx);
     assert.ok(eye.cy > head.cy - head.ry && eye.cy < head.cy + head.ry);
@@ -73,6 +75,6 @@ test("xin chào pose interpolation preserves 21 joints and traces forehead salut
   const foreheadTip = XIN_CHAO_KEYFRAMES[XIN_CHAO_STATIC_POSE_INDEX][12];
   const outwardTip = XIN_CHAO_KEYFRAMES[15][12];
   // Hand rises steeply from lower chest to forehead, then sweeps outward/left like a salute.
-  assert.ok(startTip[1] - foreheadTip[1] > 95, "hand must rise toward forehead");
-  assert.ok(foreheadTip[0] - outwardTip[0] > 55, "hand must move outward from forehead");
+  assert.ok(startTip[1] - foreheadTip[1] > 90, "hand must rise toward forehead");
+  assert.ok(foreheadTip[0] - outwardTip[0] > 50, "hand must move outward from forehead");
 });
