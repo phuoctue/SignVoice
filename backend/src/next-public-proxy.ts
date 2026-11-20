@@ -6,7 +6,9 @@ import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { addRequestId } from './common/middlewares/requestLogger';
 
+const authPath = /^\/(?:dang-nhap|dang-ky|quen-mat-khau)\/?$/;
 const allowedPath = /^(?:\/$|\/tu-dien(?:\/.*)?$|\/_next\/.*$|\/robots\.txt$|\/sitemap\.xml$|\/website-assets\/(?:signvoice-mark\.svg|share\.png)$)/;
+const isNextPath = (path: string) => allowedPath.test(path) || authPath.test(path);
 const legacyDictionaryPath = /^\/dictionary(?:\/(browse|[a-fA-F\d]{24}))?\/?$/;
 const requestHeaders = [
   'accept', 'accept-encoding', 'accept-language', 'if-modified-since', 'if-none-match',
@@ -84,7 +86,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     keyGenerator: req => ipKeyGenerator(req.ip || req.socket.remoteAddress || 'unknown'),
-    skip: req => req.path !== '/' && req.path !== '/tu-dien' && !req.path.startsWith('/tu-dien/'),
+    skip: req => req.path !== '/' && req.path !== '/tu-dien' && !req.path.startsWith('/tu-dien/') && !authPath.test(req.path),
   });
   let active = 0;
   let activeStatic = 0;
@@ -150,7 +152,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       const location = headers.location;
       if (location) {
         const redirect = URL.canParse(location, target.href) ? new URL(location, target) : undefined;
-        if (redirect?.origin === target.origin && allowedPath.test(redirect.pathname) && safePath(redirect.pathname)) {
+        if (redirect?.origin === target.origin && isNextPath(redirect.pathname) && safePath(redirect.pathname)) {
           headers.location = redirect.pathname + redirect.search + redirect.hash;
         } else delete headers.location;
       }
@@ -182,7 +184,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       res.redirect(308, allowed.size ? `/tu-dien?${allowed}` : '/tu-dien');
       return;
     }
-    if (!allowedPath.test(path)) return next();
+    if (!isNextPath(path)) return next();
 
     const started = performance.now();
     addRequestId(req, res, () => {

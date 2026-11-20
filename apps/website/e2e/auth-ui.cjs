@@ -1,0 +1,708 @@
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const { once } = require("node:events");
+const fs = require("node:fs");
+const { createServer } = require("node:http");
+const { createRequire } = require("node:module");
+const os = require("node:os");
+const path = require("node:path");
+
+const playwrightPath = process.env.W3_PLAYWRIGHT;
+const { chromium } = require(playwrightPath || "playwright");
+const root = path.resolve(__dirname, "../../..");
+const backend = createRequire(path.join(root, "backend/package.json"));
+const chrome = process.env.W3_CHROME;
+const lighthouse = process.env.W3_LIGHTHOUSE;
+const output = process.env.W3_OUTPUT_DIR && path.resolve(process.env.W3_OUTPUT_DIR);
+const copyOutput = process.env.AUTH_UI_COPY_DIR && path.resolve(process.env.AUTH_UI_COPY_DIR);
+const localSite = process.env.W3_LOCAL_ORIGIN;
+const mongoBinary = process.env.MONGOMS_SYSTEM_BINARY;
+const flutter = path.resolve(process.env.W3_FLUTTER_WEB || path.join(root, "build/web"));
+const runAuthE2e = process.env.RUN_AUTH_E2E === "1";
+const sectionCaptureStyle = ".site-header, .skip { visibility: hidden !important; }";
+const fullCreditText = "Nguồn video tham khảo: QIPEDC, KhangCN/Video_VSL (Apache 2.0) và namwu/ViSignLanguage-Video (CC BY 4.0).";
+
+async function findFreePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close((err) => (err ? reject(err) : resolve(port)));
+    });
+    server.on("error", reject);
+  });
+}
+
+async function waitFor(url) {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    try {
+      if ((await fetch(url)).ok) return;
+    } catch {
+      /* server starting */
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`Listener did not become ready: ${url}`);
+}
+
+function saveShot(file, buffer) {
+  if (output) {
+    fs.mkdirSync(output, { recursive: true });
+    fs.writeFileSync(path.join(output, file), buffer);
+  }
+  if (copyOutput) {
+    fs.mkdirSync(copyOutput, { recursive: true });
+    fs.writeFileSync(path.join(copyOutput, file), buffer);
+  }
+}
+
+async function capture(target, file, options = {}) {
+  if (!output && !copyOutput) return;
+  const buffer = await target.screenshot({ animations: "disabled", ...options });
+  saveShot(file, buffer);
+}
+
+async function measureContrast(page) {
+  return page.evaluate(() => {
+    const canvas = document.createElement("canvas").getContext("2d");
+    function rgba(color) {
+      canvas.clearRect(0, 0, 1, 1);
+      canvas.fillStyle = color;
+      canvas.fillRect(0, 0, 1, 1);
+      return Array.from(canvas.getImageData(0, 0, 1, 1).data);
+    }
+    function luminance(r, g, b) {
+      const lin = [r, g, b].map((c) => c / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return lin[0] * 0.2126 + lin[1] * 0.7152 + lin[2] * 0.0722;
+    }
+    function effectiveBg(el) {
+      let node = el;
+      const layers = [];
+      while (node) {
+        const bg = getComputedStyle(node).backgroundColor;
+        const [r, g, b, a] = rgba(bg);
+        if (a > 0) layers.push([r, g, b, a / 255]);
+        if (a === 255) break;
+        node = node.parentElement;
+      }
+      let out = [255, 255, 255];
+      for (const [r, g, b, a] of layers.reverse()) {
+        out = [
+          Math.round(r * a + out[0] * (1 - a)),
+          Math.round(g * a + out[1] * (1 - a)),
+          Math.round(b * a + out[2] * (1 - a)),
+        ];
+      }
+      return out;
+    }
+
+    const selectors = [
+      ["h1", "#auth-heading"],
+      ["subtitle", ".auth-subtitle"],
+      ["emailLabel", 'label[for="auth-email"]'],
+      ["emailInput", "#auth-email"],
+      ["forgotLink", ".auth-forgot-row a"],
+      ["submitBtn", '[data-testid="auth-submit"]'],
+      ["guestBtn", '[data-testid="auth-guest"]'],
+      ["switchTitle", ".auth-switch-title"],
+      ["switchBtn", '[data-testid="auth-switch"]'],
+    ];
+
+    return selectors.map(([name, selector]) => {
+      const el = document.querySelector(selector);
+      if (!el) return { name, ratio: 99, skipped: true };
+      const style = getComputedStyle(el);
+      const [fr, fg, fb] = rgba(style.color);
+      const [br, bg, bb] = effectiveBg(el);
+      const l1 = luminance(fr, fg, fb);
+      const l2 = luminance(br, bg, bb);
+      const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      return { name, ratio: Number(ratio.toFixed(2)) };
+    });
+  });
+}
+
+async function runMatrixChecks(browser, site, onWidthDone) {
+  const viewports = [320, 360, 390, 430, 768, 1440];
+  for (const width of viewports) {
+    const height = width >= 900 ? 920 : 844;
+    for (const colorScheme of ["light", "dark"]) {
+      for (const reducedMotion of ["no-preference", "reduce"]) {
+        if ((width === 360 || width === 430) && reducedMotion === "reduce") continue;
+        const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion });
+        try {
+          const page = await context.newPage();
+          const errors = [];
+          page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
+          page.on("console", (msg) => {
+            if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
+          });
+          await page.addInitScript(() => {
+            window.visualShift = 0;
+            new PerformanceObserver((list) => {
+              for (const entry of list.getEntries()) {
+                if (!entry.hadRecentInput) window.visualShift += entry.value;
+              }
+            }).observe({ type: "layout-shift", buffered: true });
+          });
+
+          for (const route of ["/dang-nhap", "/dang-ky", "/quen-mat-khau"]) {
+            await page.goto(site + route, { waitUntil: "networkidle" });
+            await page.getByTestId("auth-form").waitFor();
+            const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+            assert.equal(scrollWidth, width, `horizontal overflow on ${route} at ${width} (${colorScheme}, ${reducedMotion}): ${scrollWidth}`);
+            const cls = await page.evaluate(() => window.visualShift);
+            assert.equal(cls, 0, `CLS > 0 (${cls}) on ${route} at ${width} (${colorScheme}, ${reducedMotion})`);
+
+            // Footer must carry full credit on every auth page
+            assert.ok((await page.locator("footer").innerText()).includes(fullCreditText), `missing full footer credit on ${route}`);
+
+            if (route === "/dang-nhap" || route === "/dang-ky") {
+              // No subtitle on login or register, no SignVoice text under brand panel icon, no visible Facebook unavailable line
+              assert.equal(await page.locator(".auth-subtitle").count(), 0, `unexpected subtitle on ${route}`);
+              assert.equal(await page.locator(".auth-brand-name").count(), 0, `unexpected SignVoice text in switch panel on ${route}`);
+              assert.doesNotMatch(await page.locator(".auth-switch-panel").innerText(), /SignVoice/);
+              const fbUnavailable = page.locator("#auth-facebook-unavailable");
+              if ((await fbUnavailable.count()) > 0) {
+                const box = await fbUnavailable.boundingBox();
+                assert.ok(box && box.width <= 2 && box.height <= 2, "Facebook unavailable note must be sr-only, not a visible line");
+              }
+            } else {
+              assert.equal(await page.locator(".auth-subtitle").count(), 1, "forgot-password keeps its helpful subtitle");
+            }
+
+            if (route === "/dang-nhap") {
+              const expectedBg = colorScheme === "dark" ? "rgb(5, 7, 26)" : "rgb(248, 250, 252)";
+              assert.equal(await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor), expectedBg);
+              if (reducedMotion === "no-preference" && [320, 390, 768, 1440].includes(width)) {
+                const contrast = await measureContrast(page);
+                for (const item of contrast) {
+                  assert.ok(item.ratio >= 4.5, `AA contrast failed for ${item.name} at ${width} ${colorScheme}: ${item.ratio}`);
+                }
+              }
+            }
+
+            if (reducedMotion === "no-preference" && [320, 390, 768, 1440].includes(width)) {
+              if (route === "/dang-nhap") {
+                await capture(page, `auth2-login-${colorScheme}-${width}.png`);
+              } else if (width === 1440 || width === 768 || width === 390) {
+                const slug = route === "/dang-ky" ? "register" : "forgot";
+                if (slug === "register" || width !== 768) {
+                  await capture(page, `auth2-${slug}-${colorScheme}-${width}.png`);
+                }
+              }
+            }
+          }
+
+          assert.deepEqual(errors, [], `Console/page errors at ${width} ${colorScheme} ${reducedMotion}`);
+        } finally {
+          await context.close();
+        }
+      }
+    }
+    if (onWidthDone) await onWidthDone();
+  }
+  console.log("PASS matrix 320/360/390/430/768/1440 x light/dark x reduced-motion on/off: 0 console errors, CLS 0, no overflow, AA contrast, copy/balance");
+}
+
+async function runTransitionAndInteractiveChecks(browser, site) {
+  {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 920 },
+      colorScheme: "dark",
+      reducedMotion: "no-preference",
+    });
+    try {
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", (err) => errors.push(err.message));
+      page.on("console", (msg) => {
+        if (msg.type() === "error") errors.push(msg.text());
+      });
+
+      await page.goto(`${site}/`);
+      await page.locator('a.mast-login[href="/dang-nhap"]').click();
+      await page.getByTestId("auth-form").waitFor();
+
+      const emailInput = page.getByLabel("Email", { exact: true });
+      await emailInput.fill("motion-check@example.com");
+      const historyBefore = await page.evaluate(() => history.length);
+
+      const startBox = await page.locator(".auth-form-panel").boundingBox();
+      const startSwitchBox = await page.locator(".auth-switch-panel").boundingBox();
+      assert.ok(startBox && startSwitchBox);
+      assert.ok(startBox.x < startSwitchBox.x, "login starts with form left and panel right");
+
+      await capture(page, "auth2-transition-start.png");
+      await page.getByTestId("auth-switch").click();
+      await page.waitForURL(`${site}/dang-ky`);
+      assert.equal(await page.getByTestId("auth-shell").getAttribute("data-mode"), "register");
+      assert.equal(await page.evaluate(() => history.length), historyBefore, "switchMode must not add history entries");
+
+      await page.waitForFunction(() => {
+        const val = Number.parseFloat(document.querySelector(".auth-card")?.style.getPropertyValue("--auth-t") || "0");
+        return val >= 0.36;
+      });
+      const midState = await page.evaluate(() => {
+        const card = document.querySelector(".auth-card");
+        const formPanel = document.querySelector(".auth-form-panel");
+        const switchPanel = document.querySelector(".auth-switch-panel");
+        return {
+          t: Number.parseFloat(card.style.getPropertyValue("--auth-t")),
+          opacity: Number.parseFloat(getComputedStyle(formPanel).opacity),
+          inert: formPanel.hasAttribute("inert"),
+          switchLeftRadius: Number.parseFloat(getComputedStyle(switchPanel).borderTopLeftRadius),
+          switchRightRadius: Number.parseFloat(getComputedStyle(switchPanel).borderTopRightRadius),
+        };
+      });
+      assert.ok(midState.t >= 0.35 && midState.t < 0.9, `expected mid-flight t, got ${midState.t}`);
+      assert.equal(midState.inert, true, "form must be inert while moving");
+      assert.ok(midState.opacity <= 0.6, `expected low/zero opacity near midpoint, got ${midState.opacity}`);
+      if (output || copyOutput) {
+        const raw = await page.screenshot();
+        saveShot("auth2-transition-mid.png", raw);
+      }
+
+      await page.waitForFunction(() => !document.querySelector(".auth-form-panel").hasAttribute("inert"));
+      const endBox = await page.locator(".auth-form-panel").boundingBox();
+      const endSwitchBox = await page.locator(".auth-switch-panel").boundingBox();
+      assert.ok(endBox.x > endSwitchBox.x, "register ends with panel left and form right");
+      assert.equal(await page.locator("#auth-heading").innerText(), "Tạo tài khoản");
+      assert.equal(await emailInput.inputValue(), "motion-check@example.com", "email input preserved across transition");
+      await capture(page, "auth2-transition-end.png");
+
+      await page.getByTestId("auth-switch").click();
+      await page.waitForTimeout(200);
+      await page.getByTestId("auth-switch").click();
+      await page.waitForFunction(() => !document.querySelector(".auth-form-panel").hasAttribute("inert"));
+      assert.equal(await page.getByTestId("auth-shell").getAttribute("data-mode"), "register");
+      assert.equal(await page.evaluate(() => history.length), historyBefore, "reversal must not add history entries");
+
+      await page.goBack({ waitUntil: "commit" });
+      await page.waitForURL(`${site}/`, { waitUntil: "commit" });
+
+      await page.goto(`${site}/dang-nhap`, { waitUntil: "networkidle" });
+      const toggleBtn = page.getByTestId("auth-show-password");
+      assert.equal(await toggleBtn.getAttribute("aria-label"), "Hiện mật khẩu");
+      assert.equal(await toggleBtn.getAttribute("aria-pressed"), "false");
+      await toggleBtn.click();
+      assert.equal(await toggleBtn.getAttribute("aria-label"), "Ẩn mật khẩu");
+      assert.equal(await toggleBtn.getAttribute("aria-pressed"), "true");
+      assert.equal(await page.locator("#auth-password").getAttribute("type"), "text");
+
+      await page.getByTestId("auth-submit").click();
+      assert.equal(await page.locator("#auth-email").getAttribute("aria-invalid"), "true");
+      await page.locator("#auth-error-email").waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "auth-email");
+
+      await page.getByRole("button", { name: "Chế độ tối" }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+      assert.equal(await page.locator("body").evaluate((b) => getComputedStyle(b).backgroundColor), "rgb(248, 250, 252)");
+
+      await page.getByTestId("auth-guest").click();
+      await page.getByRole("dialog", { name: "Dùng thử SignVoice trong 10 phút" }).waitFor();
+      await page.getByRole("button", { name: "Để sau" }).click();
+
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  }
+
+  {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 920 },
+      colorScheme: "light",
+      reducedMotion: "reduce",
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto(`${site}/dang-nhap`, { waitUntil: "networkidle" });
+      const historyBefore = await page.evaluate(() => history.length);
+      await page.getByTestId("auth-switch").click();
+      assert.equal(await page.getByTestId("auth-shell").getAttribute("data-mode"), "register");
+      assert.equal(await page.locator("#auth-heading").innerText(), "Tạo tài khoản");
+      assert.equal(await page.locator(".auth-form-panel").evaluate((el) => el.hasAttribute("inert")), false);
+      assert.equal(await page.evaluate(() => history.length), historyBefore);
+    } finally {
+      await context.close();
+    }
+  }
+  console.log("PASS desktop 650ms transition, midpoint swap, reversal, reduced-motion immediate swap, eye toggle, inline validation, theme toggle");
+}
+
+async function runLandingAndDictionaryChecks(browser, site) {
+  for (const [width, height] of [[1440, 960], [768, 1024], [390, 844], [320, 844]]) {
+    for (const colorScheme of ["light", "dark"]) {
+      const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion: "reduce" });
+      try {
+        const page = await context.newPage();
+        const errors = [];
+        page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
+        page.on("console", (msg) => {
+          if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
+        });
+        await page.addInitScript(() => {
+          window.visualShift = 0;
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+              if (!entry.hadRecentInput) window.visualShift += entry.value;
+            }
+          }).observe({ type: "layout-shift", buffered: true });
+        });
+        await page.goto(`${site}/`, { waitUntil: "networkidle" });
+
+        const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        assert.equal(scrollWidth, width, `horizontal overflow on / at ${width} (${colorScheme}): ${scrollWidth}`);
+        const cls = await page.evaluate(() => window.visualShift);
+        assert.equal(cls, 0, `CLS > 0 (${cls}) on / at ${width} (${colorScheme})`);
+
+        // 1. No visible source-credit paragraphs inside <main> on landing; full credit in <footer>
+        assert.equal(await page.locator(".proof-sources, .sample-credit").count(), 0, "landing must not repeat source-credit paragraphs inside main");
+        assert.doesNotMatch(await page.locator("main").innerText(), /Nguồn video(?: mẫu)? tham khảo/);
+        assert.ok((await page.locator("footer.site-footer").innerText()).includes(fullCreditText), "landing footer must carry full source credit with licenses");
+
+        // 2. Hero-stage Xin chào 21-joint salute skeleton (static in reduced motion, no old waving CSS)
+        assert.equal(await page.locator("#demo-word").innerText(), "Xin chào");
+        assert.match(await page.locator(".demo-caption").innerText(), /Xin chào/);
+        assert.match(await page.locator(".demo-caption").innerText(), /Minh họa/);
+        assert.doesNotMatch(await page.locator(".demo-caption").innerText(), /vẫy tay/);
+        const handGroup = page.locator(".hand-landmarks");
+        assert.equal(await handGroup.evaluate((el) => getComputedStyle(el).animationName), "none");
+        assert.equal(await handGroup.getAttribute("data-animating"), "false");
+
+        // 3. Quan sát card uses nicer-framed chào mừng, while xin chào stays in quick-dict & #tu-dien-mau
+        const stepExample = page.locator(".step-example");
+        assert.equal(await stepExample.count(), 1);
+        assert.match(await stepExample.innerText(), /chào mừng/i);
+        assert.doesNotMatch(await stepExample.innerText(), /xin chào/i);
+        const stepImg = stepExample.locator(".entry-preview");
+        await stepImg.evaluate((img) => img.decode());
+        assert.equal(await stepImg.evaluate((img) => getComputedStyle(img).objectPosition), "50% 18%");
+
+        const quickDict = page.locator(".stage-quick-dict");
+        assert.match(await quickDict.innerText(), /xin chào/i);
+
+        if (width !== 320) {
+          await capture(page, `polish10-landing-${colorScheme}-${width}.png`);
+        }
+
+        const samples = page.locator("#tu-dien-mau");
+        await samples.scrollIntoViewIfNeeded();
+        await samples.locator(".entry-preview").evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())));
+        const sampleText = await samples.innerText();
+        assert.match(sampleText, /xin chào/i);
+        assert.match(sampleText, /cảm ơn/i);
+        assert.match(sampleText, /tạm biệt/i);
+
+        if (width === 1440 || width === 390) {
+          await capture(page.locator(".story"), `polish10-cach-hoc-${colorScheme}-${width}.png`, { style: sectionCaptureStyle });
+          await capture(samples, `polish10-samples-${colorScheme}-${width}.png`, { style: sectionCaptureStyle });
+        }
+
+        // Check detail page keeps collapsed per-sign source info and full footer credit
+        if (width === 1440 && colorScheme === "dark") {
+          await samples.getByRole("link", { name: /xin chào/i }).first().click();
+          await page.waitForURL("**/tu-dien/*");
+          const sourceDetails = page.locator("details.source-details");
+          assert.equal(await sourceDetails.count(), 1, "detail page must keep collapsed source-details");
+          assert.equal(await sourceDetails.getAttribute("open"), null);
+          assert.ok((await page.locator("footer.site-footer").innerText()).includes(fullCreditText));
+          await capture(page, `polish10-detail-${colorScheme}-${width}.png`);
+        }
+        assert.deepEqual(errors, [], `Console/page errors on landing at ${width} ${colorScheme}`);
+      } finally {
+        await context.close();
+      }
+    }
+  }
+
+  // Verify live keyframe animation in no-preference mode and capture 4 key poses of the Xin chào skeleton
+  {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, colorScheme: "dark", reducedMotion: "no-preference" });
+    try {
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
+      page.on("console", (msg) => {
+        if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
+      });
+      await page.goto(`${site}/`, { waitUntil: "networkidle" });
+      const handGroup = page.locator(".hand-landmarks");
+      await page.waitForFunction(() => document.querySelector(".hand-landmarks")?.getAttribute("data-animating") === "true");
+      const firstBones = await page.locator(".hand-bones").getAttribute("d");
+      await page.waitForFunction(
+        (prev) => document.querySelector(".hand-bones")?.getAttribute("d") !== prev,
+        firstBones,
+      );
+
+      const demoFrame = page.locator(".demo-frame");
+      const keyPoses = [
+        ["polish10-hand-pose-1-rest.png", 0, 1],
+        ["polish10-hand-pose-2-rise.png", 4, 5],
+        ["polish10-hand-pose-3-forehead.png", 9, 10],
+        ["polish10-hand-pose-4-salute.png", 14, 16],
+      ];
+      for (const [file, minPose, maxPose] of keyPoses) {
+        await page.waitForFunction(
+          ([lo, hi]) => {
+            const idx = Number.parseInt(document.querySelector(".hand-landmarks")?.getAttribute("data-pose-index") || "-1", 10);
+            return idx >= lo && idx <= hi;
+          },
+          [minPose, maxPose],
+        );
+        if (output || copyOutput) {
+          const buf = await demoFrame.screenshot();
+          saveShot(file, buf);
+        }
+      }
+      assert.deepEqual(errors, [], "Console/page errors during live hand-demo animation");
+    } finally {
+      await context.close();
+    }
+  }
+  console.log("PASS landing 320/390/768/1440 light+dark, source-credit deduplication, footer credit on all pages, xin chào in #mau-tu & chào mừng in Quan sát, and genuine 21-joint Xin chào salute animation");
+}
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+async function runLighthouseAudits(site) {
+  if (!lighthouse) return;
+  const scores = { performance: [], accessibility: [], "best-practices": [], seo: [] };
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "signvoice-lh-auth-"));
+  try {
+    for (let runIndex = 1; runIndex <= 3; runIndex++) {
+      const outfile = path.join(tmpDir, `lh-auth-${runIndex}.json`);
+      const audit = spawn(
+        process.execPath,
+        [
+          lighthouse,
+          `${site}/dang-nhap`,
+          "--quiet",
+          `--chrome-path=${chrome}`,
+          "--chrome-flags=--headless=new --no-sandbox",
+          "--only-categories=performance,accessibility,seo,best-practices",
+          "--output=json",
+          `--output-path=${outfile}`,
+        ],
+        { env: { ...process.env, CHROME_PATH: chrome }, stdio: "inherit", windowsHide: true },
+      );
+      const deadline = setTimeout(() => audit.kill(), 90000);
+      try {
+        assert.equal((await once(audit, "exit"))[0], 0, `Lighthouse run ${runIndex} exited non-zero`);
+      } finally {
+        clearTimeout(deadline);
+      }
+      const { categories, audits } = JSON.parse(fs.readFileSync(outfile, "utf8"));
+      const runScores = Object.fromEntries(Object.entries(categories).map(([k, v]) => [k, Math.round(v.score * 100)]));
+      if (runIndex === 1) {
+        const failedSeo = (categories.seo?.auditRefs || [])
+          .filter((ref) => audits[ref.id] && audits[ref.id].score !== null && audits[ref.id].score < 1)
+          .map((ref) => ({ id: ref.id, weight: ref.weight, score: audits[ref.id].score, title: audits[ref.id].title }));
+        console.log("Lighthouse SEO non-100 audits:", JSON.stringify(failedSeo));
+      }
+      console.log(`Lighthouse mobile run ${runIndex}/3 (/dang-nhap):`, JSON.stringify(runScores));
+      for (const key of Object.keys(scores)) scores[key].push(runScores[key]);
+    }
+    const medians = Object.fromEntries(Object.entries(scores).map(([k, arr]) => [k, median(arr)]));
+    console.log("Lighthouse mobile 3-run median (/dang-nhap):", JSON.stringify(medians));
+    assert.ok(medians.performance >= 90, `Median Performance ${medians.performance} < 90`);
+    assert.ok(medians.accessibility >= 95, `Median Accessibility ${medians.accessibility} < 95`);
+    assert.ok(medians["best-practices"] >= 95, `Median Best Practices ${medians["best-practices"]} < 95`);
+    if (medians.seo < 95) {
+      console.warn(`WARN Median SEO ${medians.seo} < 95 (expected: auth routes are intentionally noindex/disallowed in robots.txt)`);
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+async function seedReferenceSamples(site) {
+  const { DictionaryEntry } = backend("./dist/models/DictionaryEntry.model.js");
+  const { Category } = backend("./dist/models/Category.model.js");
+  const commId = "1123456789abcdef01234567";
+  await Category.findOneAndUpdate(
+    { _id: commId },
+    { $set: { name: "Giao tiếp và câu hỏi", slug: "tham-khao-giao-tiep-va-cau-hoi", status: "ACTIVE" } },
+    { upsert: true },
+  );
+
+  const libFile = path.join(root, ".runtime/speech-sign-library/shared-20261024/library.json");
+  const rows = fs.existsSync(libFile) ? JSON.parse(fs.readFileSync(libFile, "utf8")) : [];
+  const wanted = ["chào mừng", "tạm biệt", "chúc mừng", "giúp đỡ", "cảm ơn", "xin chào"];
+  const docs = [];
+  for (const [idx, word] of wanted.entries()) {
+    const row = rows.find((r) => r.word.toLowerCase() === word);
+    if (!row) continue;
+    const kf = row.keyframe_index || 3;
+    const sourceNote = row.source === "user_Dataset.tgz"
+      ? "Nguồn: Từ điển trong dataset do người vận hành cung cấp (Dataset.tgz). Archive không kèm văn bản giấy phép riêng."
+      : `Nguồn: ${row.source} (${row.source_url}); giấy phép ${row.license}. Văn bản giấy phép: ${site}/sign-media/license/${row.license}.`;
+    docs.push({
+      word: row.word,
+      categoryId: commId,
+      createdBy: "2123456789abcdef01234567",
+      difficulty: "BEGINNER",
+      status: "PUBLISHED",
+      publishedAt: new Date(2026, 0, 20 - idx),
+      viewCount: 100 - idx * 10,
+      definition: `Mẫu ký hiệu tham khảo cho “${row.word}”, theo nhãn trong dataset nguồn.`,
+      videoUrl: `${site}/sign-media/${row.media_id}.mp4`,
+      thumbnailUrl: `${site}/sign-media/${row.media_id}-${kf}.jpg`,
+      imageUrls: [1, 2, 3, 4, 5].map((n) => `${site}/sign-media/${row.media_id}-${n}.jpg`),
+      notes: `${sourceNote} Video bỏ âm thanh, chuyển H.264; 5 ảnh theo thứ tự thời gian. ${row.alias_of ? `Cụm hiển thị dùng chung mẫu “${row.alias_of}”. ` : ""}SHA256 gốc: ${row.source_sha256}.`,
+      tags: ["mau-tham-khao"],
+    });
+  }
+  if (docs.length) {
+    await DictionaryEntry.insertMany(docs);
+    await DictionaryEntry.init();
+  }
+}
+
+async function runWithOrigin(site) {
+  const browser = await chromium.launch({
+    executablePath: chrome,
+    ignoreDefaultArgs: ["--disable-back-forward-cache"],
+  });
+  try {
+    await runMatrixChecks(browser, site);
+    await runTransitionAndInteractiveChecks(browser, site);
+    await runLandingAndDictionaryChecks(browser, site);
+  } finally {
+    await browser.close();
+  }
+  await runLighthouseAudits(site);
+}
+
+async function runStandalone() {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "signvoice-auth-ui-"));
+  const apiPort = await findFreePort();
+  const nextPort = await findFreePort();
+  const site = `http://127.0.0.1:${apiPort}`;
+  const nextOrigin = `http://127.0.0.1:${nextPort}`;
+  const allow = /^(SYSTEMROOT|WINDIR|COMSPEC|PATH|PATHEXT|TEMP|TMP|USERPROFILE|HOME|LOCALAPPDATA|APPDATA|NUMBER_OF_PROCESSORS|PROCESSOR_ARCHITECTURE)$/i;
+  const safeEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => allow.test(key)));
+  process.env = {
+    ...safeEnv,
+    NODE_ENV: "test",
+    ...(mongoBinary && { MONGOMS_SYSTEM_BINARY: mongoBinary }),
+    MONGOMS_RUNTIME_DOWNLOAD: "false",
+    PORT: String(apiPort),
+    SERVE_WEB: "true",
+    WEB_BUILD_DIR: path.join(scratch, "flutter-web"),
+    SIGNVOICE_ENV_FILE: path.join(scratch, "empty.env"),
+    NEXT_PROXY_ENABLED: "true",
+    NEXT_PROXY_ORIGIN: nextOrigin,
+    PUBLIC_ORIGIN: site,
+    CORS_ALLOWED_ORIGINS: site,
+    PASSWORD_RESET_ORIGIN: site,
+    SMTP_HOST: "127.0.0.1",
+    SMTP_PORT: "587",
+    SMTP_SECURE: "false",
+    SMTP_USER: "fixture",
+    SMTP_PASS: "fixture",
+    SMTP_FROM: "no-reply@example.invalid",
+    AI_PUBLIC_PROXY: "false",
+    ANDROID_APP_LINK_SHA256: Array(32).fill("AA").join(":"),
+    SWAGGER_ENABLED: "false",
+    JWT_ACCESS_SECRET: "auth-ui-fixture-access-secret-32-chars",
+    JWT_REFRESH_SECRET: "auth-ui-fixture-refresh-secret-32-chars",
+    SESSION_CHAIN_MODE: "compat",
+    SESSION_CHAIN_CONTROL_DB: "signvoice_test_control",
+    SESSION_CHAIN_CONTROL_COLLECTION: "transitions",
+  };
+  const { MongoMemoryReplSet } = backend("mongodb-memory-server-core");
+  const mongoose = backend("mongoose");
+  const mongo = await MongoMemoryReplSet.create({
+    replSet: { count: 1, name: "rs0", ip: "127.0.0.1", dbPath: scratch },
+    binary: { version: "7.0.24", systemBinary: mongoBinary },
+  });
+  let ingress;
+  let next;
+  try {
+    fs.writeFileSync(process.env.SIGNVOICE_ENV_FILE, "");
+    if (fs.existsSync(path.join(flutter, "main.dart.js"))) {
+      fs.cpSync(flutter, process.env.WEB_BUILD_DIR, { recursive: true });
+    } else {
+      fs.mkdirSync(process.env.WEB_BUILD_DIR, { recursive: true });
+      fs.writeFileSync(path.join(process.env.WEB_BUILD_DIR, "index.html"), "<!doctype html><html><body></body></html>");
+    }
+    const mongodPid = mongo.servers?.[0]?.instanceInfo?.instance?.mongodProcess?.pid;
+    await mongoose.connect(mongo.getUri("signvoice_auth_ui"));
+    await seedReferenceSamples(site);
+
+    const { createApp } = backend("./dist/app.js");
+    let currentApp = await createApp();
+    ingress = createServer({ keepAliveTimeout: 30_000 }, (req, res) => currentApp(req, res)).listen(apiPort, "127.0.0.1");
+    await once(ingress, "listening");
+    next = spawn(
+      process.execPath,
+      [require.resolve(path.join(root, "node_modules/next/dist/bin/next")), "start", "--hostname", "127.0.0.1", "--port", String(nextPort)],
+      {
+        cwd: path.join(root, "apps/website"),
+        stdio: "inherit",
+        windowsHide: true,
+        env: { ...safeEnv, NODE_ENV: "production", API_INTERNAL_ORIGIN: site, WEBSITE_CANONICAL_ORIGIN: site, WEBSITE_INDEXABLE: "true" },
+      },
+    );
+    console.log("Started isolated servers:", { mongodPid, nextPid: next.pid, site, nextOrigin });
+    await waitFor(`${nextOrigin}/health`);
+
+    const browser = await chromium.launch({
+      executablePath: chrome,
+      ignoreDefaultArgs: ["--disable-back-forward-cache"],
+    });
+    try {
+      await runMatrixChecks(browser, site, async () => { currentApp = await createApp(); });
+      currentApp = await createApp();
+      await runTransitionAndInteractiveChecks(browser, site);
+      currentApp = await createApp();
+      await runLandingAndDictionaryChecks(browser, site);
+    } finally {
+      await browser.close();
+    }
+    currentApp = await createApp();
+    await runLighthouseAudits(site);
+
+    if (runAuthE2e) {
+      currentApp = await createApp();
+      const authE2e = spawn(process.execPath, [path.join(__dirname, "auth.cjs")], {
+        stdio: "inherit",
+        windowsHide: true,
+        env: {
+          ...safeEnv,
+          W3_LOCAL_ORIGIN: site,
+          WEB_AUTH_DISPOSABLE_DATABASE: "1",
+          ...(playwrightPath && { W3_PLAYWRIGHT: playwrightPath }),
+          ...(chrome && { W3_CHROME: chrome }),
+        },
+      });
+      const [code] = await once(authE2e, "exit");
+      assert.equal(code, 0, "e2e/auth.cjs failed");
+    }
+  } finally {
+    if (next && next.exitCode === null) {
+      const closed = once(next, "exit");
+      next.kill();
+      await closed;
+      console.log("Stopped Next PID:", next.pid);
+    }
+    if (ingress) {
+      ingress.closeAllConnections();
+      await new Promise((resolve) => ingress.close(resolve));
+    }
+    await mongoose.disconnect().catch(() => {});
+    await mongo.stop();
+    fs.rmSync(scratch, { recursive: true, force: true });
+    console.log("Cleaned isolated workspace:", scratch);
+  }
+}
+
+(localSite ? runWithOrigin(localSite) : runStandalone()).catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

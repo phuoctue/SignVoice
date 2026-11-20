@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { ActionLink, guestEntry, guestLabel } from "../components/ui/action-link";
 import { EntryArtwork, EntryCards } from "../components/ui/entry-cards";
 import { Icon } from "../components/ui/icon";
-import { SampleMediaCredit } from "../components/ui/media-credit";
 import { entryDescription } from "../lib/dictionary-query";
 import { HandDemo } from "./hand-demo";
 import { LandingMotion } from "./landing-motion";
@@ -131,10 +130,11 @@ function ProofCount({ value, fallback }: { value?: number; fallback: string }) {
   return <strong><span className="sr-only">{text}</span><span data-count={value} aria-hidden="true">{text}</span></strong>;
 }
 
-export function Landing({ samples, total, topics, greeting }: {
-  samples: PublicDictionaryEntry[] | null; total?: number; topics?: number; greeting?: PublicDictionaryEntry;
+export function Landing({ samples, total, topics, greeting, observe }: {
+  samples: PublicDictionaryEntry[] | null; total?: number; topics?: number; greeting?: PublicDictionaryEntry; observe?: PublicDictionaryEntry;
 }) {
-  const sample = [greeting, ...(samples ?? [])].find(entry => entry?.videoPath && (entry.posterPath || entry.imagePaths[0]));
+  const sample = [observe, ...(samples ?? []).filter(entry => entry.word.toLocaleLowerCase("vi") !== "xin chào"), greeting, ...(samples ?? [])]
+    .find(entry => entry?.videoPath && (entry.posterPath || entry.imagePaths[0]));
   const quickEntry = greeting ?? samples?.[0];
 
   return <>
@@ -199,7 +199,6 @@ export function Landing({ samples, total, topics, greeting }: {
         <li><Icon name="layers" /><div><ProofCount value={topics} fallback="Theo chủ đề" /><p>{topics === undefined ? "Duyệt theo nhóm từ" : "Chủ đề tra cứu"}</p></div></li>
         <li><Icon name="clock" /><div><strong>10 phút</strong><p>Dùng thử, không cần đăng ký</p></div></li>
       </ul>
-      <p className="proof-sources">Nguồn video tham khảo: QIPEDC, KhangCN/Video_VSL và namwu/ViSignLanguage-Video.</p>
     </div>
 
     <div className="motion-strip">
@@ -323,7 +322,6 @@ export function Landing({ samples, total, topics, greeting }: {
         </form></search>
         {samples?.length ? <div className="sample-entries"><EntryCards entries={samples} /></div> :
           <p className="notice">{samples ? "Chưa có mục từ công khai." : "Chưa tải được mục từ. Bạn có thể mở từ điển để thử lại."}</p>}
-        <SampleMediaCredit />
       </div>
     </section>
 

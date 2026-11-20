@@ -1,56 +1,90 @@
-const landmarks = [
-  [182, 246],
-  [144, 209], [111, 179], [87, 153], [69, 131],
-  [147, 160], [128, 121], [121, 88], [116, 61],
-  [176, 149], [169, 104], [167, 66], [167, 36],
-  [205, 155], [212, 111], [222, 78], [232, 54],
-  [226, 170], [246, 142], [261, 119], [273, 99],
-] as const;
+"use client";
 
-const palmEdges = [[0, 1], [0, 5], [5, 9], [9, 13], [13, 17], [17, 0]] as const;
-const fingerChains = [
-  [1, 2, 3, 4],
-  [5, 6, 7, 8],
-  [9, 10, 11, 12],
-  [13, 14, 15, 16],
-  [17, 18, 19, 20],
-] as const;
+import { useEffect, useRef } from "react";
+import {
+  buildHandPaths,
+  interpolateXinChaoPose,
+  XIN_CHAO_KEYFRAMES,
+  XIN_CHAO_LOOP_MS,
+  XIN_CHAO_STATIC_POSE_INDEX,
+} from "./xin-chao-keyframes";
 
-const polyline = (indices: readonly number[]) => `M${indices.map((index) => landmarks[index].join(" ")).join("L")}`;
-const palmBones = palmEdges.map((edge) => polyline(edge)).join(" ");
-const jointPath = (indices: readonly number[]) =>
-  indices.map((index) => {
-    const [x, y] = landmarks[index];
-    return `M${x - 5} ${y}a5 5 0 1 0 10 0a5 5 0 1 0-10 0Z`;
-  }).join(" ");
+const initialPaths = buildHandPaths(XIN_CHAO_KEYFRAMES[XIN_CHAO_STATIC_POSE_INDEX]);
 
 export function HandDemo() {
+  const landmarksRef = useRef<SVGGElement>(null);
+  const palmRef = useRef<SVGPathElement>(null);
+  const bonesRef = useRef<SVGPathElement>(null);
+  const jointsRef = useRef<SVGPathElement>(null);
+  const tipsRef = useRef<SVGPathElement>(null);
+
+  useEffect(() => {
+    const applyPaths = (paths: ReturnType<typeof buildHandPaths>, poseIndex: number, animating: boolean) => {
+      palmRef.current?.setAttribute("d", paths.palm);
+      bonesRef.current?.setAttribute("d", paths.bones);
+      jointsRef.current?.setAttribute("d", paths.joints);
+      tipsRef.current?.setAttribute("d", paths.tips);
+      const group = landmarksRef.current;
+      if (group) {
+        group.dataset.poseIndex = String(poseIndex);
+        group.dataset.animating = String(animating);
+      }
+    };
+
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frameId = 0;
+
+    const startOrStop = () => {
+      if (frameId) {
+        cancelAnimationFrame(frameId);
+        frameId = 0;
+      }
+      if (motion.matches) {
+        applyPaths(initialPaths, XIN_CHAO_STATIC_POSE_INDEX, false);
+        return;
+      }
+      const startedAt = performance.now();
+      const tick = (now: number) => {
+        const progress = ((now - startedAt) % XIN_CHAO_LOOP_MS) / XIN_CHAO_LOOP_MS;
+        const poseIndex = Math.floor(progress * XIN_CHAO_KEYFRAMES.length) % XIN_CHAO_KEYFRAMES.length;
+        const pose = interpolateXinChaoPose(progress);
+        applyPaths(buildHandPaths(pose), poseIndex, true);
+        frameId = requestAnimationFrame(tick);
+      };
+      frameId = requestAnimationFrame(tick);
+    };
+
+    startOrStop();
+    motion.addEventListener("change", startOrStop);
+    return () => {
+      if (frameId) cancelAnimationFrame(frameId);
+      motion.removeEventListener("change", startOrStop);
+    };
+  }, []);
+
   return <section className="demo-frame" aria-labelledby="demo-word">
     <div className="demo-heading">
       <p><span aria-hidden="true" /> Mô phỏng 21 khớp bàn tay</p>
       <h2 id="demo-word">Xin chào</h2>
     </div>
     <svg className="hand-demo" width={360} height={270} viewBox="0 0 360 270" role="img" aria-labelledby="hand-demo-title">
-      <title id="hand-demo-title">Sơ đồ bàn tay 21 khớp minh họa chuyển động cho “Xin chào”</title>
+      <title id="hand-demo-title">Sơ đồ bàn tay 21 khớp minh họa chuyển động đưa tay lên trán rồi hướng ra ngoài cho “Xin chào”</title>
       <circle className="hand-orbit" cx="180" cy="140" r="99" />
       <circle className="hand-orbit" cx="180" cy="140" r="124" />
-      <path className="hand-motion-guide" d="M79 103q95-65 199-10" />
-      <path className="hand-motion-arrow" d="M263 76l15 17-22 6" />
-      <g className="hand-landmarks">
-        <path className="hand-palm" d="M182 246L144 209 147 160 176 149 205 155 226 170Z" />
-        <path className="hand-bones" d={palmBones} />
-        <path className="hand-joints" d={jointPath([0])} />
-        {fingerChains.map((chain, index) => {
-          const [rootX, rootY] = landmarks[chain[0]];
-          return <g className={`hand-finger hand-finger-${index + 1}`} key={chain[0]}
-            style={{ transformOrigin: `${rootX}px ${rootY}px` }}>
-            <path className="hand-bones" d={polyline(chain)} />
-            <path className="hand-joints" d={jointPath(chain.slice(0, -1))} />
-            <path className="hand-tips" d={jointPath([chain[chain.length - 1]])} />
-          </g>;
-        })}
+      <path className="hand-motion-guide" d="M232 204C242 146 238 82 216 54C198 32 174 24 148 24" />
+      <path className="hand-motion-arrow" d="M161 17l-13 7 11 9" />
+      <g
+        ref={landmarksRef}
+        className="hand-landmarks"
+        data-pose-index={String(XIN_CHAO_STATIC_POSE_INDEX)}
+        data-animating="false"
+      >
+        <path ref={palmRef} className="hand-palm" d={initialPaths.palm} />
+        <path ref={bonesRef} className="hand-bones" d={initialPaths.bones} />
+        <path ref={jointsRef} className="hand-joints" d={initialPaths.joints} />
+        <path ref={tipsRef} className="hand-tips" d={initialPaths.tips} />
       </g>
     </svg>
-    <small className="demo-caption">Minh họa động tác vẫy tay. Mở video trong từ điển để học chi tiết.</small>
+    <small className="demo-caption">Minh họa ký hiệu “Xin chào” đưa tay lên trán rồi hướng ra ngoài. Mở video trong từ điển để học chi tiết.</small>
   </section>;
 }

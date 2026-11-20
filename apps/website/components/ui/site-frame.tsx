@@ -20,7 +20,7 @@ export function SiteFrame({ children, current, mainId = "noi-dung" }: {
         <SiteNavigation current={current} />
         <div className="mast-actions">
           <ThemeToggle />
-          <a className="mast-login" href="/legacy-web#/login">Đăng nhập</a>
+          <a className="mast-login" href="/dang-nhap">Đăng nhập</a>
         </div>
       </div>
     </header>

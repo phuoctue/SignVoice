@@ -21,6 +21,12 @@ const previous = {
   proxyOrigin: env.NEXT_PROXY_ORIGIN,
 };
 const previewOrigin = 'http://127.0.0.1:43210';
+const authPaths = ['/dang-nhap', '/dang-ky', '/quen-mat-khau'];
+const authRedirects = new Map([
+  ['/dang-nhap?redirect=allowed', '/dang-ky?from=login#form'],
+  ['/dang-nhap?redirect=nested', '/dang-ky/details'],
+  ['/dang-nhap?redirect=external', 'https://other.example/dang-ky'],
+]);
 const hits: { url?: string; method?: string; headers: IncomingHttpHeaders }[] = [];
 const held: ServerResponse[] = [];
 let heldSitemap: ServerResponse | undefined;
@@ -65,6 +71,12 @@ beforeAll(async () => {
   vi.stubEnv('SUPPORT_EMAIL', 'support@example.test');
   upstream = createServer((req, res) => {
     hits.push({ url: req.url, method: req.method, headers: req.headers });
+    const location = authRedirects.get(req.url ?? '');
+    if (location) {
+      res.writeHead(307, { Location: location });
+      res.end();
+      return;
+    }
     res.writeHead(req.url === '/tu-dien/missing' ? 404 : 200, {
       'Content-Type': 'text/html',
       'Cache-Control': 'public, max-age=31536000, immutable',
@@ -150,6 +162,35 @@ describe('opt-in Next public routing', () => {
     expect(hits).toHaveLength(count);
   });
 
+  it('forwards the exact auth documents and keeps them uncached', async () => {
+    for (const path of authPaths) {
+      await request(enabled).get(path).expect(200, /Next shell/).expect('Cache-Control', 'no-store');
+      expect(hits.at(-1)).toMatchObject({ url: path, method: 'GET' });
+      await request(enabled).head(`${path}/`).expect(200).expect('Cache-Control', 'no-store');
+      expect(hits.at(-1)).toMatchObject({ url: `${path}/`, method: 'HEAD' });
+    }
+  });
+
+  it('keeps neighboring paths and auth document POSTs away from Next', async () => {
+    const count = hits.length;
+    for (const path of ['/dang-nhap/x', '/dang-ky-extra', '/QUEN-MAT-KHAU']) {
+      await request(enabled).get(path).expect(200, /Flutter shell/);
+    }
+    for (const path of authPaths) {
+      await request(enabled).post(path).send({ test: true }).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
+    }
+    expect(hits).toHaveLength(count);
+  });
+
+  it('preserves only redirects to allowed same-origin auth documents', async () => {
+    await request(enabled).get('/dang-nhap?redirect=allowed').expect(307)
+      .expect('Location', '/dang-ky?from=login#form');
+    for (const target of ['nested', 'external']) {
+      const response = await request(enabled).get(`/dang-nhap?redirect=${target}`).expect(307);
+      expect(response.headers.location).toBeUndefined();
+    }
+  });
+
   it('rejects malformed Next paths and leaves differently spelled routes with Express', async () => {
     const count = hits.length;
     const server = createServer(enabled);
@@ -199,15 +240,20 @@ describe('opt-in Next public routing', () => {
     }
   });
 
-  it('limits HTML to 60 requests per client without applying that budget to assets or API', async () => {
+  it('shares the 60-request per-client HTML budget across auth pages and the public site', async () => {
     const app = await createApp();
     app.set('trust proxy', 'loopback');
-    for (let i = 0; i < 60; i++) {
+    for (const path of authPaths) {
+      await request(app).get(path).set('X-Forwarded-For', '192.0.2.10').expect(200, /Next shell/);
+    }
+    for (let i = authPaths.length; i < 60; i++) {
       await request(app).get('/tu-dien').set('X-Forwarded-For', '192.0.2.10').expect(200);
     }
     const count = hits.length;
-    const limited = await request(app).get('/').set('X-Forwarded-For', '192.0.2.10').expect(429);
-    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    for (const path of ['/', ...authPaths]) {
+      const limited = await request(app).get(path).set('X-Forwarded-For', '192.0.2.10').expect(429);
+      expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    }
     await request(app).get('/api/v1/auth/me').set('X-Forwarded-For', '192.0.2.10').expect(401);
     expect(hits).toHaveLength(count);
     await request(app).get('/_next/static/main.js').set('X-Forwarded-For', '192.0.2.10').expect(200);

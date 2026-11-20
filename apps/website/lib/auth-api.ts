@@ -1,0 +1,45 @@
+﻿import { authMessage, type AuthMode } from "./auth-rules";
+import { record } from "./auth-session";
+
+type Operation = AuthMode | "guest";
+const endpoints: Record<Operation, string> = { login: "login", register: "register", forgot: "forgot-password", guest: "guest" };
+
+export class AuthRequestError extends Error {
+  constructor(message: string, readonly status: number, readonly data?: Record<string, unknown>) {
+    super(message);
+  }
+}
+
+const browserRequest: RequestInit = {
+  cache: "no-store",
+  credentials: "same-origin",
+  mode: "same-origin",
+  redirect: "error",
+};
+
+export async function requestAuth(operation: Operation, body: object) {
+  const response = await fetch(`/api/v1/auth/${endpoints[operation]}`, {
+    ...browserRequest,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const payload = record(await response.json().catch(() => null));
+  const data = record(payload?.data);
+  if (response.ok && payload?.success === true && data) return data;
+  const code = record(payload?.error)?.code;
+  throw new AuthRequestError(
+    authMessage(operation, response.status, typeof code === "string" ? code : undefined, response.headers.get("Retry-After")),
+    response.status, data,
+  );
+}
+
+export async function oauthProviders(signal: AbortSignal) {
+  const response = await fetch("/api/v1/auth/oauth/providers", { ...browserRequest, signal });
+  const payload = record(await response.json());
+  const data = record(payload?.data);
+  if (!response.ok || payload?.success !== true || typeof data?.google !== "boolean" || typeof data.facebook !== "boolean") {
+    throw new Error("OAuth availability is unavailable");
+  }
+  return { google: data.google, facebook: data.facebook };
+}

@@ -111,13 +111,14 @@ test("pins friendly landing samples, falls back to popular, and preserves outage
   const category = { id: "1123456789abcdef01234567", name: "Giao tiếp", slug: "giao-tiep" };
   const makeEntry = (id: string, word: string) => ({
     id, word, definition: `Mẫu ký hiệu tham khảo cho “${word}”, theo nhãn trong dataset nguồn.`,
-    category, tags: [], imagePaths: [], videoPath: `/sign-media/${id}.mp4`,
+    category, tags: [], imagePaths: [] as string[], videoPath: `/sign-media/${id}.mp4`,
   });
   const bySearch: Record<string, ReturnType<typeof makeEntry>[]> = {
     "xin chào": [makeEntry("01", "bra-xin"), makeEntry("02", "xin chào")],
     "cảm ơn": [makeEntry("03", "cảm ơn")],
     "tạm biệt": [],
     "gia đình": [makeEntry("04", "ngày gia đình")],
+    "chào mừng": [{ ...makeEntry("07", "chào mừng"), imagePaths: ["/sign-media/07-3.jpg"] }],
   };
   const fakeClient = {
     async list({ search }: { search?: string } = {}) {
@@ -136,6 +137,7 @@ test("pins friendly landing samples, falls back to popular, and preserves outage
   assert.equal(result.total, 3424);
   assert.equal(result.topics, 19);
   assert.equal(result.greeting?.word, "xin chào");
+  assert.equal(result.observe?.word, "chào mừng");
   assert.deepEqual(result.samples?.map((entry) => entry.word), ["xin chào", "cảm ơn", "học tập"]);
 
   let outagePopularCalled = false;

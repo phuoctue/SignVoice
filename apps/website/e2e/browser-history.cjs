@@ -6,11 +6,17 @@ async function checkBrowserHistory(page, site) {
   for (const entry of ["home", "login"]) {
     await page.goto(site + "/");
     const index = await currentIndex();
-    await page.locator(`a[href="/legacy-web#/${entry}"]`).first().click();
-    await page.waitForURL("**/legacy-web#/login");
-    await page.locator("flt-semantics-placeholder").first().waitFor({ state: "attached" });
+    if (entry === "login") {
+      await page.locator('.mast a[href="/dang-nhap"]').click();
+      await page.waitForURL(site + "/dang-nhap");
+      await page.getByTestId("auth-form").waitFor();
+    } else {
+      await page.locator('a[href="/legacy-web#/home"]').first().click();
+      await page.waitForURL("**/legacy-web#/login");
+      await page.locator("flt-semantics-placeholder").first().waitFor({ state: "attached" });
+    }
     assert.equal(await currentIndex(), index + 1,
-      `Flutter ${entry} should add only one browser history entry`);
+      `${entry} should add only one browser history entry`);
     await page.goBack({ waitUntil: "commit" });
     await page.waitForURL(site + "/", { waitUntil: "commit" });
     assert.equal(await currentIndex(), index);
@@ -31,14 +37,14 @@ async function checkGuestLogoutHistory(page, site, fromDictionary = false) {
   const publicPath = fromDictionary ? "/tu-dien" : "/";
   await page.goto(site + "/");
   if (fromDictionary) await page.locator('.desktop-navigation a[href="/tu-dien"]').click();
-  await page.locator('.mast a[href="/legacy-web#/login"]').click();
+  await page.locator('.mast a[href="/dang-nhap"]').click();
   const semantics = () => page.locator("flt-semantics-placeholder").first()
     .evaluate(element => element.click(), { timeout: 30000 });
   const text = value => page.getByText(value, { exact: true }).first();
-  await semantics();
-  await text("Khám phá bản dùng thử").click({ timeout: 30000 });
-  await text("Vào dùng thử").click();
+  await page.getByTestId("auth-guest").click();
+  await page.getByTestId("auth-confirm-guest").click();
   await page.waitForURL("**/legacy-web#/dashboard", { timeout: 30000 });
+  await semantics();
   const account = page.getByRole("button", { name: "Menu tài khoản" });
   await account.waitFor({ timeout: 30000 });
   await text("Mở từ điển").click();
@@ -173,7 +179,7 @@ async function checkRegisteredLogoutHistory(page, site, expire = false) {
     assert.ok(!snapshot.includes(privateCollection.name), "Private collection names must stay hidden");
   }
   await page.goto(site + "/");
-  await page.locator('.mast a[href="/legacy-web#/login"]').click();
+  await page.goto(appUrl("/login"));
   await semantics();
   await page.getByRole("textbox", { name: "email@example.com" }).click();
   await page.keyboard.insertText(user.email);

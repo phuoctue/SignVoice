@@ -2,6 +2,7 @@ import { createPublicDictionaryClient, type DictionaryPage, type PublicDictionar
 
 const primarySampleWords = ["xin chào", "cảm ơn", "tạm biệt"] as const;
 const fallbackSampleWords = ["gia đình"] as const;
+const observeSampleWord = "chào mừng";
 
 /**
  * Curated everyday vocabulary shown first on `/tu-dien` when no search or
@@ -42,6 +43,7 @@ export type LandingDictionary = {
   total?: number;
   topics?: number;
   greeting?: PublicDictionaryEntry;
+  observe?: PublicDictionaryEntry;
 };
 
 let cachedLanding: { data: LandingDictionary; expiresAt: number } | undefined;
@@ -50,9 +52,10 @@ let cachedStarters: { entries: PublicDictionaryEntry[]; expiresAt: number } | un
 let inflightStarters: Promise<PublicDictionaryEntry[]> | undefined;
 
 async function fetchLandingDictionary(client: ReturnType<typeof pageDictionary>): Promise<LandingDictionary> {
-  const [totalResult, topicsResult, ...searchResults] = await Promise.allSettled([
+  const [totalResult, topicsResult, observeResult, ...searchResults] = await Promise.allSettled([
     client.list({ limit: 1 }),
     client.categories(),
+    client.list({ search: observeSampleWord, limit: 5 }),
     ...primarySampleWords.map((word) => client.list({ search: word, limit: 5 })),
   ]);
 
@@ -105,9 +108,18 @@ async function fetchLandingDictionary(client: ReturnType<typeof pageDictionary>)
     : anySearchSucceeded && !popularFallbackFailed
       ? []
       : null;
-  const greeting = pinned.find((entry) => entry.word.toLocaleLowerCase("vi") === "xin chào");
+  const greeting = pinned.find((entry) => entry.word.toLocaleLowerCase("vi") === "xin chào") ?? pinned[0];
+  const observeCandidate = observeResult.status === "fulfilled"
+    ? observeResult.value.entries.find((entry) => entry.word.toLocaleLowerCase("vi") === observeSampleWord)
+    : undefined;
+  const observe = (observeCandidate?.videoPath && (observeCandidate.posterPath || observeCandidate.imagePaths[0]))
+    ? observeCandidate
+    : pinned.find((entry) =>
+      entry.word.toLocaleLowerCase("vi") !== "xin chào"
+      && Boolean(entry.videoPath && (entry.posterPath || entry.imagePaths[0])),
+    ) ?? greeting;
 
-  return { samples, total, topics, greeting };
+  return { samples, total, topics, greeting, observe };
 }
 
 export async function loadLandingDictionary(client?: ReturnType<typeof pageDictionary>): Promise<LandingDictionary> {
