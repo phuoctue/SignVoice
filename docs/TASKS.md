@@ -1,5 +1,23 @@
 # SignVoice — Task board
 
+## W4–W10 — Next.js learning app
+
+Kế hoạch chuyển từng màn hình sang `apps/website` thay thế phương án SPA React + Vite riêng tại `/app`. Các mốc thực hiện theo thứ tự dưới đây. Xem [ADR về web học tập](decisions/ADR-next-learning-app.md).
+
+| Mốc | Bước theo thứ tự | Trạng thái |
+| --- | --- | --- |
+| W4 | 0. Tạo shell xác thực trong route group, ví dụ `(app)`. Session guard đọc handoff từ `/dang-nhap` (`2d0f85d`). Dùng chung API client, điều hướng, header và theme. Giữ logout và Back purge như vòng 4 (`1c3d26c`). Mỗi màn hình chưa chuyển có đường dẫn dự phòng `/legacy-web#/<route>`. Sau đó đến bước 1, trang chủ sau đăng nhập. | Not started |
+| W5 | 2. Từ điển và thư viện (`lib/features/library`), gồm bộ sưu tập cá nhân và mục yêu thích. | Not started |
+| W6 | 3. Học tập (`lib/features/learning`), gồm ôn tập, quiz và tiến độ. | Not started |
+| W7 | 4. Hồ sơ, thông báo và cài đặt tài khoản (`lib/features/profile`, `lib/features/notifications`, `lib/features/system`), gồm mật khẩu và xóa dữ liệu. | Not started |
+| W8 | 5. Camera nhận diện (`lib/features/recognition`). Trước khi triển khai, thử nghiệm kỹ thuật để kiểm chứng quyền camera, so sánh MediaPipe trong trình duyệt với dịch vụ AI và đo hiệu năng. | Not started |
+| W9 | 6. Giọng nói (`lib/features/speech`). | Not started |
+| W10 | 7. Quản trị và nhân viên (`lib/screens/admin`, `lib/screens/staff`) chuyển sau cùng, có thể tiếp tục dùng Flutter Web đến đợt gỡ. Bước 8 gỡ Flutter Web sau khi mọi màn hình đạt parity, E2E đều đạt và hết thời gian theo dõi ổn định do chủ dự án quyết định. Flutter mobile tiếp tục hoạt động. | Not started |
+
+**Nghiệm thu từng màn hình.** Lập checklist parity để đối chiếu dữ liệu, trạng thái trống và lỗi, cùng các quyền với màn hình Flutter. Dùng chung header và thiết kế sáng/tối, nội dung tiếng Việt và WCAG mức AA. Kiểm tra đăng nhập, giữ phiên và truy cập bằng URL trực tiếp. Playwright E2E phải bao gồm logout và Back purge, Lighthouse mobile đạt ít nhất 90 điểm. Review bảo mật cho màn hình xử lý xác thực, phiên hoặc dữ liệu cá nhân. Mọi thay đổi hợp đồng backend cần task riêng đã được phê duyệt.
+
+**Bàn giao từng màn hình.** Codex phụ trách logic, dữ liệu và kiểm thử, Antigravity phụ trách giao diện, Sonnet review độc lập. Chủ dự án duyệt trước khi commit hoặc push, với phê duyệt tường minh cho xác thực, bảo mật hoặc cấu hình. Chỉ sau khi review đạt mới redirect `/legacy-web#/x` sang route Next.js tương ứng. Rollback bằng cách hoàn tác redirect của màn hình đó.
+
 ## SEC-PUBLIC-BIND-20261110 — Loopback production listener
 
 Status: DONE (owner confirmed 4G login/use/logout; commit and local dev integration authorized). Owner authorizes production loopback binding and public

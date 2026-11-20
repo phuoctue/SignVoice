@@ -4,7 +4,7 @@ import { ActionLink, guestEntry, guestLabel } from "../components/ui/action-link
 import { EntryArtwork, EntryCards } from "../components/ui/entry-cards";
 import { Icon } from "../components/ui/icon";
 import { entryDescription } from "../lib/dictionary-query";
-import { HandDemo } from "./hand-demo";
+import { HandDemo, SignSimulationSvg } from "./hand-demo";
 import { LandingMotion } from "./landing-motion";
 
 const strip = ["Tra cứu", "Quan sát", "Luyện tập", "Giao tiếp", "Từ điển ký hiệu"];
@@ -67,17 +67,7 @@ function CameraMockup() {
         <span className="mockup-corner tl" /><span className="mockup-corner tr" />
         <span className="mockup-corner bl" /><span className="mockup-corner br" />
         <div className="mockup-scanline" />
-        <svg className="mockup-hand" viewBox="0 0 120 96" fill="none" aria-hidden="true">
-          <path d="M60 82L46 68 48 50 58 46 69 48 76 54Z" fill="#3a6ef2" opacity=".24" />
-          <path d="M60 82L46 68 35 56 27 46M60 82L48 50 42 34 39 21M48 50L58 46 56 29 56 14M58 46L69 48 72 32 76 20M69 48L76 54 84 44 91 34M76 54L60 82"
-            stroke="#7ea6ff" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="60" cy="82" r="2.6" fill="#f7fbff" />
-          <circle cx="27" cy="46" r="2.6" fill="#47cc88" />
-          <circle cx="39" cy="21" r="2.6" fill="#47cc88" />
-          <circle cx="56" cy="14" r="2.6" fill="#47cc88" />
-          <circle cx="76" cy="20" r="2.6" fill="#47cc88" />
-          <circle cx="91" cy="34" r="2.6" fill="#47cc88" />
-        </svg>
+        <SignSimulationSvg className="mockup-hand" viewBox="48 28 284 236" />
       </div>
       <div className="mockup-meter"><span /></div>
     </div>
@@ -93,14 +83,9 @@ function QuizMockup() {
       </div>
       <div className="mockup-quiz-body">
         <div className="mockup-quiz-preview">
-          <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
-            <rect x="6" y="6" width="52" height="52" rx="12" fill="#0d1438" stroke="#3a6ef2" strokeOpacity=".5" strokeWidth="1.2" />
-            <g className="mockup-quiz-hand">
-              <path d="M32 50L23 41 25 30 31 27 37 29 41 33Z" fill="#3a6ef2" opacity=".28" />
-              <path d="M32 50L23 41 16 34M32 50L25 30 22 18M25 30L31 27 31 14M31 27L37 29 40 17M37 29L41 33 47 25M41 33L32 50"
-                stroke="#7ea6ff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </g>
-          </svg>
+          <div className="mockup-quiz-sim-box">
+            <SignSimulationSvg className="mockup-quiz-sim" viewBox="52 30 278 234" />
+          </div>
         </div>
         <div className="mockup-quiz-options">
           <div className="mockup-option mockup-option-first"><span>A. Cảm ơn</span></div>

@@ -450,7 +450,7 @@ export function AuthShell({ initialMode, returnTo }: AuthShellProps) {
         <div className="wrap mast">
           <a className="brand" href="/">
             {/* biome-ignore lint/performance/noImgElement: A tiny local SVG already fits its delivery format. */}
-            <img src="/website-assets/signvoice-mark.svg" width={32} height={32} alt="" />
+            <img src="/website-assets/signvoice-mark.svg" width={38} height={38} alt="" />
             <span>SignVoice</span>
           </a>
           <div className="mast-actions">

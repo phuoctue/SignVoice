@@ -27,11 +27,11 @@
 .auth-nav-link {
   display: inline-flex;
   align-items: center;
-  min-height: 42px;
-  padding-inline: 10px;
-  border-radius: 10px;
+  min-height: 46px;
+  padding-inline: 14px;
+  border-radius: 12px;
   color: var(--muted);
-  font-size: .88rem;
+  font-size: clamp(1rem, 1.15vw, 1.0625rem);
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;

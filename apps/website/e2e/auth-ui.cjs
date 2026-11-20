@@ -123,12 +123,12 @@ async function measureContrast(page) {
 }
 
 async function runMatrixChecks(browser, site, onWidthDone) {
-  const viewports = [320, 360, 390, 430, 768, 1440];
+  const viewports = [320, 360, 390, 430, 641, 680, 720, 767, 768, 820, 1024, 1440, 1920];
   for (const width of viewports) {
     const height = width >= 900 ? 920 : 844;
     for (const colorScheme of ["light", "dark"]) {
       for (const reducedMotion of ["no-preference", "reduce"]) {
-        if ((width === 360 || width === 430) && reducedMotion === "reduce") continue;
+        if (![320, 390, 768, 1440].includes(width) && reducedMotion === "reduce") continue;
         const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion });
         try {
           const page = await context.newPage();
@@ -174,6 +174,13 @@ async function runMatrixChecks(browser, site, onWidthDone) {
             if (route === "/dang-nhap") {
               const expectedBg = colorScheme === "dark" ? "rgb(5, 7, 26)" : "rgb(248, 250, 252)";
               assert.equal(await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor), expectedBg);
+              if (width === 1440 && reducedMotion === "no-preference") {
+                const headerBox = await page.locator("header.site-header").boundingBox();
+                assert.ok(headerBox && headerBox.height >= 76 && headerBox.height <= 88, `expected 76-88px auth header height, got ${headerBox?.height}`);
+                if (colorScheme === "dark") {
+                  await capture(page.locator("header.site-header"), "polish11-header-after-auth-dark-1440.png");
+                }
+              }
               if (reducedMotion === "no-preference" && [320, 390, 768, 1440].includes(width)) {
                 const contrast = await measureContrast(page);
                 for (const item of contrast) {
@@ -331,9 +338,40 @@ async function runTransitionAndInteractiveChecks(browser, site) {
   console.log("PASS desktop 650ms transition, midpoint swap, reversal, reduced-motion immediate swap, eye toggle, inline validation, theme toggle");
 }
 
+async function assertHeaderNoOverlapOrWrap(page, width) {
+  const check = await page.evaluate((vw) => {
+    const brand = document.querySelector(".site-header .brand")?.getBoundingClientRect();
+    const actions = document.querySelector(".site-header .mast-actions")?.getBoundingClientRect();
+    const desktopNav = document.querySelector(".site-header .desktop-navigation");
+    const desktopVisible = desktopNav && getComputedStyle(desktopNav).display !== "none";
+    const navLinks = desktopVisible
+      ? Array.from(desktopNav.querySelectorAll("a")).map((a) => a.getBoundingClientRect())
+      : [];
+    return { brand, actions, desktopVisible, navLinks, scrollWidth: document.documentElement.scrollWidth, vw };
+  }, width);
+  assert.equal(check.scrollWidth, width, `scrollWidth ${check.scrollWidth} !== ${width}`);
+  assert.ok(check.brand.left >= 0 && check.actions.right <= width, `header controls out of bounds at ${width}`);
+  if (check.desktopVisible) {
+    assert.equal(check.navLinks.length >= 5, true);
+    assert.ok(check.brand.right <= check.navLinks[0].left + 0.5, `brand overlaps nav at ${width}: ${check.brand.right} > ${check.navLinks[0].left}`);
+    for (let i = 0; i < check.navLinks.length; i++) {
+      assert.ok(check.navLinks[i].height <= 50, `nav link wrapped at ${width}: height ${check.navLinks[i].height}`);
+      if (i + 1 < check.navLinks.length) {
+        assert.ok(check.navLinks[i].right <= check.navLinks[i + 1].left + 0.5, `nav links overlap at ${width}`);
+      }
+    }
+    const lastLink = check.navLinks[check.navLinks.length - 1];
+    assert.ok(lastLink.right <= check.actions.left + 0.5, `nav overlaps actions at ${width}: ${lastLink.right} > ${check.actions.left}`);
+  }
+}
+
 async function runLandingAndDictionaryChecks(browser, site) {
-  for (const [width, height] of [[1440, 960], [768, 1024], [390, 844], [320, 844]]) {
+  for (const [width, height] of [
+    [1920, 1080], [1440, 960], [1024, 900], [820, 1024], [768, 1024],
+    [767, 1024], [720, 1024], [680, 960], [641, 960], [390, 844], [320, 844],
+  ]) {
     for (const colorScheme of ["light", "dark"]) {
+      if ([641, 680, 720, 767, 820, 1024, 1920].includes(width) && colorScheme === "light") continue;
       const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion: "reduce" });
       try {
         const page = await context.newPage();
@@ -352,22 +390,51 @@ async function runLandingAndDictionaryChecks(browser, site) {
         });
         await page.goto(`${site}/`, { waitUntil: "networkidle" });
 
-        const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-        assert.equal(scrollWidth, width, `horizontal overflow on / at ${width} (${colorScheme}): ${scrollWidth}`);
+        await assertHeaderNoOverlapOrWrap(page, width);
         const cls = await page.evaluate(() => window.visualShift);
         assert.equal(cls, 0, `CLS > 0 (${cls}) on / at ${width} (${colorScheme})`);
+
+        if (width === 1440) {
+          const headerMetrics = await page.evaluate(() => {
+            const header = document.querySelector("header.site-header");
+            const mast = document.querySelector(".site-header .mast");
+            const logo = document.querySelector(".brand img");
+            const navLink = document.querySelector(".desktop-navigation a");
+            const toggle = document.querySelector(".theme-toggle");
+            const login = document.querySelector(".mast-login");
+            const pill = document.querySelector(".demo-frame .stage-demo-pill");
+            return {
+              headerHeight: header.getBoundingClientRect().height,
+              mastWidth: mast.getBoundingClientRect().width,
+              logoWidth: logo.getBoundingClientRect().width,
+              navFontPx: Number.parseFloat(getComputedStyle(navLink).fontSize),
+              toggleHeight: toggle.getBoundingClientRect().height,
+              loginHeight: login.getBoundingClientRect().height,
+              pillWidth: pill.getBoundingClientRect().width,
+              pillHeight: pill.getBoundingClientRect().height,
+            };
+          });
+          assert.ok(headerMetrics.headerHeight >= 76 && headerMetrics.headerHeight <= 88, `expected 76-88px header, got ${headerMetrics.headerHeight}`);
+          assert.ok(headerMetrics.mastWidth > 1240, `expected wider desktop header container (>1240px), got ${headerMetrics.mastWidth}`);
+          assert.ok(headerMetrics.logoWidth >= 36, `expected bigger logo mark (>=36px), got ${headerMetrics.logoWidth}`);
+          assert.ok(headerMetrics.navFontPx >= 15.8, `expected >=16px nav link font, got ${headerMetrics.navFontPx}`);
+          assert.ok(headerMetrics.toggleHeight >= 44 && headerMetrics.loginHeight >= 44, "expected >=44px theme toggle and login targets");
+          assert.ok(headerMetrics.pillWidth >= 50 && headerMetrics.pillHeight <= 28, `expected horizontal Minh họa pill, got ${headerMetrics.pillWidth}x${headerMetrics.pillHeight}`);
+          await capture(page.locator("header.site-header"), `polish11-header-after-landing-${colorScheme}-1440.png`);
+        }
 
         // 1. No visible source-credit paragraphs inside <main> on landing; full credit in <footer>
         assert.equal(await page.locator(".proof-sources, .sample-credit").count(), 0, "landing must not repeat source-credit paragraphs inside main");
         assert.doesNotMatch(await page.locator("main").innerText(), /Nguồn video(?: mẫu)? tham khảo/);
         assert.ok((await page.locator("footer.site-footer").innerText()).includes(fullCreditText), "landing footer must carry full source credit with licenses");
 
-        // 2. Hero-stage Xin chào 21-joint salute skeleton (static in reduced motion, no old waving CSS)
+        // 2. Hero-stage Xin chào 21-joint salute skeleton with face/head silhouette (no caption, small Minh họa badge, shared with camera & quiz mockups)
         assert.equal(await page.locator("#demo-word").innerText(), "Xin chào");
-        assert.match(await page.locator(".demo-caption").innerText(), /Xin chào/);
-        assert.match(await page.locator(".demo-caption").innerText(), /Minh họa/);
-        assert.doesNotMatch(await page.locator(".demo-caption").innerText(), /vẫy tay/);
-        const handGroup = page.locator(".hand-landmarks");
+        assert.equal(await page.locator(".demo-caption").count(), 0, "demo-caption must be removed");
+        assert.equal(await page.locator(".demo-frame .stage-demo-pill").innerText(), "Minh họa");
+        assert.equal(await page.locator(".hand-face-head").count(), 3, "hero, camera mockup, and quiz mockup must all share the face/head silhouette");
+        assert.equal(await page.locator(".hand-landmarks").count(), 3, "hero, camera mockup, and quiz mockup must all share the 21-joint hand simulation");
+        const handGroup = page.locator(".demo-frame .hand-landmarks");
         assert.equal(await handGroup.evaluate((el) => getComputedStyle(el).animationName), "none");
         assert.equal(await handGroup.getAttribute("data-animating"), "false");
 
@@ -383,8 +450,8 @@ async function runLandingAndDictionaryChecks(browser, site) {
         const quickDict = page.locator(".stage-quick-dict");
         assert.match(await quickDict.innerText(), /xin chào/i);
 
-        if (width !== 320) {
-          await capture(page, `polish10-landing-${colorScheme}-${width}.png`);
+        if ([1440, 768, 390].includes(width)) {
+          await capture(page, `polish11-landing-${colorScheme}-${width}.png`);
         }
 
         const samples = page.locator("#tu-dien-mau");
@@ -396,11 +463,13 @@ async function runLandingAndDictionaryChecks(browser, site) {
         assert.match(sampleText, /tạm biệt/i);
 
         if (width === 1440 || width === 390) {
-          await capture(page.locator(".story"), `polish10-cach-hoc-${colorScheme}-${width}.png`, { style: sectionCaptureStyle });
-          await capture(samples, `polish10-samples-${colorScheme}-${width}.png`, { style: sectionCaptureStyle });
+          await capture(page.locator(".story"), `polish11-cach-hoc-${colorScheme}-${width}.png`, { style: sectionCaptureStyle });
+          await capture(samples, `polish11-samples-${colorScheme}-${width}.png`, { style: sectionCaptureStyle });
+          await capture(page.locator(".feature-camera"), `polish11-camera-mockup-${colorScheme}-${width}.png`, { style: sectionCaptureStyle });
+          await capture(page.locator(".feature-quiz"), `polish11-quiz-mockup-${colorScheme}-${width}.png`, { style: sectionCaptureStyle });
         }
 
-        // Check detail page keeps collapsed per-sign source info and full footer credit
+        // Check detail & dictionary pages keep collapsed per-sign source info, enlarged header, no overflow, and full footer credit
         if (width === 1440 && colorScheme === "dark") {
           await samples.getByRole("link", { name: /xin chào/i }).first().click();
           await page.waitForURL("**/tu-dien/*");
@@ -408,7 +477,11 @@ async function runLandingAndDictionaryChecks(browser, site) {
           assert.equal(await sourceDetails.count(), 1, "detail page must keep collapsed source-details");
           assert.equal(await sourceDetails.getAttribute("open"), null);
           assert.ok((await page.locator("footer.site-footer").innerText()).includes(fullCreditText));
-          await capture(page, `polish10-detail-${colorScheme}-${width}.png`);
+          await capture(page.locator("header.site-header"), "polish11-header-after-detail-dark-1440.png");
+          await capture(page, `polish11-detail-${colorScheme}-${width}.png`);
+          await page.goto(`${site}/tu-dien`, { waitUntil: "networkidle" });
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          await capture(page.locator("header.site-header"), "polish11-header-after-dictionary-dark-1440.png");
         }
         assert.deepEqual(errors, [], `Console/page errors on landing at ${width} ${colorScheme}`);
       } finally {
@@ -428,25 +501,24 @@ async function runLandingAndDictionaryChecks(browser, site) {
         if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
       });
       await page.goto(`${site}/`, { waitUntil: "networkidle" });
-      const handGroup = page.locator(".hand-landmarks");
-      await page.waitForFunction(() => document.querySelector(".hand-landmarks")?.getAttribute("data-animating") === "true");
-      const firstBones = await page.locator(".hand-bones").getAttribute("d");
+      await page.waitForFunction(() => document.querySelector(".demo-frame .hand-landmarks")?.getAttribute("data-animating") === "true");
+      const firstBones = await page.locator(".demo-frame .hand-bones").getAttribute("d");
       await page.waitForFunction(
-        (prev) => document.querySelector(".hand-bones")?.getAttribute("d") !== prev,
+        (prev) => document.querySelector(".demo-frame .hand-bones")?.getAttribute("d") !== prev,
         firstBones,
       );
 
       const demoFrame = page.locator(".demo-frame");
       const keyPoses = [
-        ["polish10-hand-pose-1-rest.png", 0, 1],
-        ["polish10-hand-pose-2-rise.png", 4, 5],
-        ["polish10-hand-pose-3-forehead.png", 9, 10],
-        ["polish10-hand-pose-4-salute.png", 14, 16],
+        ["polish11-hand-pose-1-rest.png", 0, 1],
+        ["polish11-hand-pose-2-rise.png", 4, 5],
+        ["polish11-hand-pose-3-forehead.png", 8, 10],
+        ["polish11-hand-pose-4-salute.png", 14, 16],
       ];
       for (const [file, minPose, maxPose] of keyPoses) {
         await page.waitForFunction(
           ([lo, hi]) => {
-            const idx = Number.parseInt(document.querySelector(".hand-landmarks")?.getAttribute("data-pose-index") || "-1", 10);
+            const idx = Number.parseInt(document.querySelector(".demo-frame .hand-landmarks")?.getAttribute("data-pose-index") || "-1", 10);
             return idx >= lo && idx <= hi;
           },
           [minPose, maxPose],
@@ -461,7 +533,7 @@ async function runLandingAndDictionaryChecks(browser, site) {
       await context.close();
     }
   }
-  console.log("PASS landing 320/390/768/1440 light+dark, source-credit deduplication, footer credit on all pages, xin chào in #mau-tu & chào mừng in Quan sát, and genuine 21-joint Xin chào salute animation");
+  console.log("PASS landing 320/390/768/1440 light+dark, face+21-joint Xin chào simulation across hero/camera/quiz, and polish11 captures");
 }
 
 function median(values) {

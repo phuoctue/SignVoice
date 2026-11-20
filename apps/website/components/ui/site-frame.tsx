@@ -5,7 +5,7 @@ import { SiteNavigation, ThemeToggle } from "./site-navigation";
 function Brand() {
   return <a className="brand" href="/">
     {/* biome-ignore lint/performance/noImgElement: A tiny local SVG already fits its delivery format. */}
-    <img src="/website-assets/signvoice-mark.svg" width={32} height={32} alt="" /><span>SignVoice</span>
+    <img src="/website-assets/signvoice-mark.svg" width={38} height={38} alt="" /><span>SignVoice</span>
   </a>;
 }
 

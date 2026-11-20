@@ -22,12 +22,15 @@ Những lần sau chỉ cần chạy `.\scripts\start-signvoice.ps1 Local`. Vớ
 | --- | --- |
 | `http://127.0.0.1:3002/` | Trang giới thiệu Next.js |
 | `http://127.0.0.1:3002/tu-dien` | Từ điển công khai |
+| `http://127.0.0.1:3002/dang-nhap` | Đăng nhập Next.js |
 | `http://127.0.0.1:3002/legacy-web#/home` | Đăng nhập và đồng ý dùng thử trong Flutter |
 | `http://127.0.0.1:3002/api/v1/dictionary` | Express API |
 | `http://127.0.0.1:3002/sign-ai/health` | AI qua Express (dịch vụ AI ở cổng 8001) |
 | `http://127.0.0.1:3003/health` | Next.js nội bộ |
 
-Các liên kết Flutter cũ như `/#S05` và liên kết đặt lại mật khẩu vẫn dùng được. Khi bật Next.js, `/app` được dành cho ứng dụng Vite sau này. Launcher build Next.js, Flutter Web và backend. Với `-SkipBuild`, launcher dùng kết quả build hiện có, hoặc dùng Next dev nếu chỉ thiếu bản build Next.js. Dùng `-WebsitePort 3013` để đổi cổng nội bộ Next.js và `-NoWebsite` để Express mở Flutter trực tiếp.
+Các liên kết Flutter cũ như `/#S05` và liên kết đặt lại mật khẩu vẫn dùng được. Các màn hình học sau đăng nhập sẽ chuyển lần lượt từ `/legacy-web` sang ứng dụng Next.js hiện có. Phương án dành `/app` cho SPA React + Vite đã được thay thế theo [quyết định về web học tập](decisions/ADR-next-learning-app.md).
+
+Launcher build Next.js, Flutter Web và backend. Với `-SkipBuild`, launcher dùng kết quả build hiện có, hoặc dùng Next dev nếu chỉ thiếu bản build Next.js. Dùng `-WebsitePort 3013` để đổi cổng nội bộ Next.js và `-NoWebsite` để Express mở Flutter trực tiếp.
 
 Dừng Express, Next.js, MongoDB và AI do launcher Local quản lý:
 

@@ -2,7 +2,7 @@
 
 ## Mục tiêu
 
-SignVoice là ứng dụng Flutter mobile/web hỗ trợ tra cứu, học và luyện tập ngôn ngữ ký hiệu, kết nối backend Node.js/Express và các dịch vụ AI khi được cấu hình.
+SignVoice hỗ trợ tra cứu, học và luyện tập ngôn ngữ ký hiệu, kết nối backend Node.js/Express và các dịch vụ AI khi được cấu hình. Flutter tiếp tục phục vụ ứng dụng mobile. Web học tập sau đăng nhập sẽ dùng Next.js trong `apps/website`, với từng màn hình được chuyển từ Flutter Web tại `/legacy-web`. Xem [quyết định về web học tập](decisions/ADR-next-learning-app.md) và [kế hoạch W4–W10](TASKS.md#w4w10--nextjs-learning-app).
 
 ## Phạm vi vận hành của orchestrator
 

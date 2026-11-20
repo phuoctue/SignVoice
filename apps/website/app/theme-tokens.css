@@ -35,10 +35,11 @@
   --radius-panel: 28px;
   --press-target: 46px;
   --content-width: 1180px;
+  --header-width: 1380px;
   --gutter: clamp(16px, 4.5vw, 52px);
   --space-section: clamp(56px, 7.6vw, 114px);
   --motion-fast: 160ms;
-  --mast-size: 68px;
+  --mast-size: 82px;
 }
 
 :root[data-theme="light"] { color-scheme: light; }
