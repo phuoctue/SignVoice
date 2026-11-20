@@ -99,10 +99,13 @@ async function measureContrast(page) {
     const selectors = [
       ["h1", "#auth-heading"],
       ["subtitle", ".auth-subtitle"],
+      ["tabLogin", '[data-testid="auth-tab-login"]'],
+      ["tabRegister", '[data-testid="auth-tab-register"]'],
       ["emailLabel", 'label[for="auth-email"]'],
       ["emailInput", "#auth-email"],
       ["forgotLink", ".auth-forgot-row a"],
       ["submitBtn", '[data-testid="auth-submit"]'],
+      ["mobileTextSwitch", '[data-testid="auth-mobile-text-switch"]'],
       ["guestBtn", '[data-testid="auth-guest"]'],
       ["switchTitle", ".auth-switch-title"],
       ["switchBtn", '[data-testid="auth-switch"]'],
@@ -110,7 +113,7 @@ async function measureContrast(page) {
 
     return selectors.map(([name, selector]) => {
       const el = document.querySelector(selector);
-      if (!el) return { name, ratio: 99, skipped: true };
+      if (!el || el.getClientRects().length === 0) return { name, ratio: 99, skipped: true };
       const style = getComputedStyle(el);
       const [fr, fg, fb] = rgba(style.color);
       const [br, bg, bb] = effectiveBg(el);
@@ -167,8 +170,42 @@ async function runMatrixChecks(browser, site, onWidthDone) {
                 const box = await fbUnavailable.boundingBox();
                 assert.ok(box && box.width <= 2 && box.height <= 2, "Facebook unavailable note must be sr-only, not a visible line");
               }
+
+              const modeTabs = page.getByTestId("auth-mode-tabs");
+              const tabLogin = page.getByTestId("auth-tab-login");
+              const tabRegister = page.getByTestId("auth-tab-register");
+              const mobileTextSwitch = page.getByTestId("auth-mobile-text-switch");
+              const switchPanel = page.locator(".auth-switch-panel");
+              if (width <= 767) {
+                assert.equal(await modeTabs.isVisible(), true, `mobile mode tabs must be visible at ${width}`);
+                assert.equal(await mobileTextSwitch.isVisible(), true, `mobile text switch must be visible at ${width}`);
+                assert.equal(await switchPanel.isVisible(), false, `bottom brand switch panel must be hidden on mobile at ${width}`);
+                const tabsBox = await modeTabs.boundingBox();
+                const loginBox = await tabLogin.boundingBox();
+                const registerBox = await tabRegister.boundingBox();
+                const textSwitchBox = await mobileTextSwitch.boundingBox();
+                assert.ok(tabsBox && tabsBox.y >= 0 && tabsBox.y + tabsBox.height <= height, `mode tabs must be visible without scrolling at ${width}`);
+                assert.ok(loginBox && loginBox.height >= 44 && loginBox.width >= 44, `login tab touch target < 44px at ${width}`);
+                assert.ok(registerBox && registerBox.height >= 44 && registerBox.width >= 44, `register tab touch target < 44px at ${width}`);
+                assert.ok(textSwitchBox && textSwitchBox.height >= 44, `mobile text switch touch target < 44px at ${width}`);
+                assert.equal(await tabLogin.getAttribute("aria-pressed"), route === "/dang-nhap" ? "true" : "false");
+                assert.equal(await tabRegister.getAttribute("aria-pressed"), route === "/dang-ky" ? "true" : "false");
+              } else {
+                assert.equal(await modeTabs.isVisible(), false, `mobile mode tabs must be hidden at ${width}`);
+                assert.equal(await mobileTextSwitch.isVisible(), false, `mobile text switch must be hidden at ${width}`);
+                assert.equal(await switchPanel.isVisible(), true, `brand switch panel must be visible at ${width}`);
+              }
+
+              if (reducedMotion === "no-preference" && [320, 360, 390, 430, 768, 1440].includes(width)) {
+                const contrast = await measureContrast(page);
+                for (const item of contrast) {
+                  assert.ok(item.ratio >= 4.5, `AA contrast failed for ${item.name} on ${route} at ${width} ${colorScheme}: ${item.ratio}`);
+                }
+              }
             } else {
               assert.equal(await page.locator(".auth-subtitle").count(), 1, "forgot-password keeps its helpful subtitle");
+              assert.equal(await page.getByTestId("auth-mode-tabs").count(), 0, "forgot-password must not render mode tabs");
+              assert.equal(await page.getByTestId("auth-mobile-text-switch").count(), 0, "forgot-password must not render mobile text switch");
             }
 
             if (route === "/dang-nhap") {
@@ -181,19 +218,16 @@ async function runMatrixChecks(browser, site, onWidthDone) {
                   await capture(page.locator("header.site-header"), "polish12-header-after-auth-dark-1440.png");
                 }
               }
-              if (reducedMotion === "no-preference" && [320, 390, 768, 1440].includes(width)) {
-                const contrast = await measureContrast(page);
-                for (const item of contrast) {
-                  assert.ok(item.ratio >= 4.5, `AA contrast failed for ${item.name} at ${width} ${colorScheme}: ${item.ratio}`);
-                }
-              }
             }
 
-            if (reducedMotion === "no-preference" && [320, 390, 768, 1440].includes(width)) {
-              if (route === "/dang-nhap") {
+            if (reducedMotion === "no-preference" && [320, 360, 390, 430, 768, 1440].includes(width)) {
+              const slug = route === "/dang-nhap" ? "login" : route === "/dang-ky" ? "register" : "forgot";
+              if (slug !== "forgot" || [390, 768, 1440].includes(width)) {
+                await capture(page, `authmobile-${slug}-${colorScheme}-${width}.png`);
+              }
+              if (route === "/dang-nhap" && [320, 390, 768, 1440].includes(width)) {
                 await capture(page, `auth2-login-${colorScheme}-${width}.png`);
-              } else if (width === 1440 || width === 768 || width === 390) {
-                const slug = route === "/dang-ky" ? "register" : "forgot";
+              } else if (route !== "/dang-nhap" && (width === 1440 || width === 768 || width === 390)) {
                 if (slug === "register" || width !== 768) {
                   await capture(page, `auth2-${slug}-${colorScheme}-${width}.png`);
                 }
@@ -336,6 +370,84 @@ async function runTransitionAndInteractiveChecks(browser, site) {
     }
   }
   console.log("PASS desktop 650ms transition, midpoint swap, reversal, reduced-motion immediate swap, eye toggle, inline validation, theme toggle");
+}
+
+async function runMobileSwitchChecks(browser, site, onWidthDone) {
+  for (const width of [320, 360, 390, 430]) {
+    for (const colorScheme of ["light", "dark"]) {
+      for (const reducedMotion of ["no-preference", "reduce"]) {
+        const context = await browser.newContext({ viewport: { width, height: 844 }, colorScheme, reducedMotion });
+        try {
+          const page = await context.newPage();
+          const errors = [];
+          page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
+          page.on("console", (msg) => {
+            if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
+          });
+
+          await page.goto(`${site}/`, { waitUntil: "networkidle" });
+          await page.locator('a.mast-login[href="/dang-nhap"]').click();
+          await page.getByTestId("auth-form").waitFor();
+
+          const historyBefore = await page.evaluate(() => history.length);
+          const emailInput = page.getByLabel("Email", { exact: true });
+          await emailInput.fill("mobile-switch@example.com");
+          await page.locator("header .brand").focus();
+
+          let reachedLoginTab = false;
+          for (let i = 0; i < 10; i++) {
+            await page.keyboard.press("Tab");
+            const active = await page.evaluate(() => document.activeElement?.getAttribute("data-testid"));
+            if (active === "auth-tab-login") {
+              reachedLoginTab = true;
+              break;
+            }
+          }
+          assert.equal(reachedLoginTab, true, `auth-tab-login must be reachable by Tab at ${width} ${colorScheme} ${reducedMotion}`);
+          const loginFocusWidth = await page.getByTestId("auth-tab-login").evaluate((el) => Number.parseFloat(getComputedStyle(el).outlineWidth));
+          assert.ok(loginFocusWidth >= 2, `visible focus ring required on auth-tab-login, got ${loginFocusWidth}px`);
+
+          await page.keyboard.press("Tab");
+          assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-testid")), "auth-tab-register");
+          const regFocusWidth = await page.getByTestId("auth-tab-register").evaluate((el) => Number.parseFloat(getComputedStyle(el).outlineWidth));
+          assert.ok(regFocusWidth >= 2, `visible focus ring required on auth-tab-register, got ${regFocusWidth}px`);
+
+          if (width === 390 && colorScheme === "dark" && reducedMotion === "no-preference") {
+            await capture(page, "authmobile-focus-dark-390.png");
+          }
+
+          await page.keyboard.press("Enter");
+          await page.waitForURL(`${site}/dang-ky`);
+          assert.equal(await page.getByTestId("auth-shell").getAttribute("data-mode"), "register");
+          assert.equal(await page.getByTestId("auth-tab-login").getAttribute("aria-pressed"), "false");
+          assert.equal(await page.getByTestId("auth-tab-register").getAttribute("aria-pressed"), "true");
+          assert.equal(await page.locator("#auth-heading").innerText(), "Tạo tài khoản");
+          assert.equal(await emailInput.inputValue(), "mobile-switch@example.com");
+          assert.equal(await page.evaluate(() => history.length), historyBefore, "mobile segmented switch must not add history entries");
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          assert.equal(await page.locator(".auth-form-panel").evaluate((el) => el.hasAttribute("inert")), false);
+
+          await page.getByTestId("auth-mobile-text-switch").focus();
+          await page.keyboard.press("Enter");
+          await page.waitForURL(`${site}/dang-nhap`);
+          assert.equal(await page.getByTestId("auth-shell").getAttribute("data-mode"), "login");
+          assert.equal(await page.getByTestId("auth-tab-login").getAttribute("aria-pressed"), "true");
+          assert.equal(await page.getByTestId("auth-tab-register").getAttribute("aria-pressed"), "false");
+          assert.equal(await page.locator("#auth-heading").innerText(), "Tiếp tục hành trình cùng SignVoice");
+          assert.equal(await page.evaluate(() => history.length), historyBefore, "mobile text switch must not add history entries");
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+
+          await page.goBack({ waitUntil: "commit" });
+          await page.waitForURL(`${site}/`, { waitUntil: "commit" });
+          assert.deepEqual(errors, [], `Console/page errors in mobile switch checks at ${width} ${colorScheme} ${reducedMotion}`);
+        } finally {
+          await context.close();
+        }
+      }
+    }
+    if (onWidthDone) await onWidthDone();
+  }
+  console.log("PASS mobile <=767px segmented & text switch at 320/360/390/430 x light/dark x reduced-motion on/off: keyboard reachable, visible focus, no new history entry, one Back leaves");
 }
 
 async function assertHeaderNoOverlapOrWrap(page, width) {
@@ -681,6 +793,7 @@ async function runWithOrigin(site) {
   });
   try {
     await runMatrixChecks(browser, site);
+    await runMobileSwitchChecks(browser, site);
     await runTransitionAndInteractiveChecks(browser, site);
     await runLandingAndDictionaryChecks(browser, site);
   } finally {
@@ -769,6 +882,8 @@ async function runStandalone() {
     });
     try {
       await runMatrixChecks(browser, site, async () => { currentApp = await createApp(); });
+      currentApp = await createApp();
+      await runMobileSwitchChecks(browser, site, async () => { currentApp = await createApp(); });
       currentApp = await createApp();
       await runTransitionAndInteractiveChecks(browser, site);
       currentApp = await createApp();

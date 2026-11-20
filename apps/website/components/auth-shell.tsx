@@ -283,6 +283,7 @@ export function AuthShell({ initialMode, returnTo, expired }: AuthShellProps) {
   }
 
   function switchMode(next: "login" | "register") {
+    if (next === mode && !moving) return;
     window.history.replaceState(null, "", authUrl(next, returnTo));
     document.title = `${headings[next]} | SignVoice`;
     setMode(next);
@@ -482,6 +483,31 @@ export function AuthShell({ initialMode, returnTo, expired }: AuthShellProps) {
                 {showingForgot && <p className="auth-subtitle">{forgotSubtitle}</p>}
               </div>
 
+              {!isForgot && (
+                <div className="auth-mobile-switch" data-testid="auth-mode-tabs">
+                  <button
+                    type="button"
+                    className="auth-mobile-tab"
+                    aria-pressed={!isRegistration}
+                    disabled={busy}
+                    data-testid="auth-tab-login"
+                    onClick={() => switchMode("login")}
+                  >
+                    Đăng nhập
+                  </button>
+                  <button
+                    type="button"
+                    className="auth-mobile-tab"
+                    aria-pressed={isRegistration}
+                    disabled={busy}
+                    data-testid="auth-tab-register"
+                    onClick={() => switchMode("register")}
+                  >
+                    Đăng ký
+                  </button>
+                </div>
+              )}
+
               {!showingForgot && (
                 <>
                   <div className="auth-providers">
@@ -654,6 +680,18 @@ export function AuthShell({ initialMode, returnTo, expired }: AuthShellProps) {
                 <a className="auth-link auth-forgot-back" href={authUrl("login", returnTo)}>Về trang đăng nhập</a>
               ) : (
                 <>
+                  <p className="auth-mobile-text-switch">
+                    <span>{showingRegistration ? "Đã có tài khoản?" : "Chưa có tài khoản?"}</span>{" "}
+                    <button
+                      type="button"
+                      className="auth-inline-switch-btn"
+                      disabled={busy}
+                      data-testid="auth-mobile-text-switch"
+                      onClick={() => switchMode(isRegistration ? "login" : "register")}
+                    >
+                      {showingRegistration ? "Đăng nhập" : "Đăng ký"}
+                    </button>
+                  </p>
                   <div className="auth-secondary-actions" hidden={showingRegistration}>
                     <button
                       type="button"
