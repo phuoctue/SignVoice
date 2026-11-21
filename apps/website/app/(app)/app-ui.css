@@ -1,0 +1,197 @@
+/* App-scoped Tailwind v4 + shadcn tokens without Preflight so public/auth styles stay untouched. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+@source "./";
+@source "../../components/app-shell.tsx";
+@source "../../components/ui-app";
+@source "../../lib/notify.ts";
+
+/* Flutter Material 3 colorScheme (lib/core/theme.dart, seed #2563EB) scoped under .app-ui-scope so :root stays untouched. */
+.app-ui-scope {
+  --ui-background: #f8fafc;
+  --ui-foreground: #0f172a;
+  --ui-card: #ffffff;
+  --ui-card-foreground: #0f172a;
+  --ui-popover: #ffffff;
+  --ui-popover-foreground: #0f172a;
+  --ui-primary: #2563eb;
+  --ui-primary-foreground: #ffffff;
+  --ui-primary-container: #dbe1ff;
+  --ui-on-primary-container: #324478;
+  --ui-secondary: #ffffff;
+  --ui-secondary-foreground: #0f172a;
+  --ui-muted: #f1f5f9;
+  --ui-muted-foreground: #475569;
+  --ui-accent: #dbe1ff;
+  --ui-accent-foreground: #324478;
+  --ui-destructive: #ba1a1a;
+  --ui-destructive-foreground: #ffffff;
+  --ui-destructive-text: #ba1a1a;
+  --ui-border: #c5c6d0;
+  --ui-input: #757680;
+  --ui-ring: #1e40af;
+  --ui-snackbar-bg: #2f3036;
+  --ui-snackbar-fg: #f8fafc;
+  --ui-snackbar-muted: #cbd5e1;
+  --ui-radius: 12px;
+}
+
+:root[data-theme="dark"] .app-ui-scope {
+  --ui-background: #0f172a;
+  --ui-foreground: #f8fafc;
+  --ui-card: #1e293b;
+  --ui-card-foreground: #f8fafc;
+  --ui-popover: #1e293b;
+  --ui-popover-foreground: #f8fafc;
+  --ui-primary: #93b4ff;
+  --ui-primary-foreground: #0f172a;
+  --ui-primary-container: #324478;
+  --ui-on-primary-container: #dbe1ff;
+  --ui-secondary: #1e293b;
+  --ui-secondary-foreground: #f8fafc;
+  --ui-muted: #1a2436;
+  --ui-muted-foreground: #cbd5e1;
+  --ui-accent: #324478;
+  --ui-accent-foreground: #dbe1ff;
+  --ui-destructive: #dc2626;
+  --ui-destructive-foreground: #ffffff;
+  --ui-destructive-text: #ffb4ab;
+  --ui-border: #45464f;
+  --ui-input: #8f909a;
+  --ui-ring: #93c5fd;
+  --ui-snackbar-bg: #e2e8f0;
+  --ui-snackbar-fg: #0f172a;
+  --ui-snackbar-muted: #475569;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .app-ui-scope {
+    --ui-background: #0f172a;
+    --ui-foreground: #f8fafc;
+    --ui-card: #1e293b;
+    --ui-card-foreground: #f8fafc;
+    --ui-popover: #1e293b;
+    --ui-popover-foreground: #f8fafc;
+    --ui-primary: #93b4ff;
+    --ui-primary-foreground: #0f172a;
+    --ui-primary-container: #324478;
+    --ui-on-primary-container: #dbe1ff;
+    --ui-secondary: #1e293b;
+    --ui-secondary-foreground: #f8fafc;
+    --ui-muted: #1a2436;
+    --ui-muted-foreground: #cbd5e1;
+    --ui-accent: #324478;
+    --ui-accent-foreground: #dbe1ff;
+    --ui-destructive: #dc2626;
+    --ui-destructive-foreground: #ffffff;
+    --ui-destructive-text: #ffb4ab;
+    --ui-border: #45464f;
+    --ui-input: #8f909a;
+    --ui-ring: #93c5fd;
+    --ui-snackbar-bg: #e2e8f0;
+    --ui-snackbar-fg: #0f172a;
+    --ui-snackbar-muted: #475569;
+  }
+}
+
+@theme inline {
+  --color-background: var(--ui-background);
+  --color-foreground: var(--ui-foreground);
+  --color-card: var(--ui-card);
+  --color-card-foreground: var(--ui-card-foreground);
+  --color-popover: var(--ui-popover);
+  --color-popover-foreground: var(--ui-popover-foreground);
+  --color-primary: var(--ui-primary);
+  --color-primary-foreground: var(--ui-primary-foreground);
+  --color-secondary: var(--ui-secondary);
+  --color-secondary-foreground: var(--ui-secondary-foreground);
+  --color-muted: var(--ui-muted);
+  --color-muted-foreground: var(--ui-muted-foreground);
+  --color-accent: var(--ui-accent);
+  --color-accent-foreground: var(--ui-accent-foreground);
+  --color-destructive: var(--ui-destructive);
+  --color-destructive-foreground: var(--ui-destructive-foreground);
+  --color-border: var(--ui-border);
+  --color-input: var(--ui-input);
+  --color-ring: var(--ui-ring);
+  --font-sans: var(--font);
+  --radius-sm: calc(var(--ui-radius) - 4px);
+  --radius-md: calc(var(--ui-radius) - 2px);
+  --radius-lg: var(--ui-radius);
+  --radius-xl: calc(var(--ui-radius) + 4px);
+}
+
+[data-sonner-toaster].app-ui-scope {
+  font-family: var(--font);
+}
+
+/* Override unlayered `a { color: var(--primary-hover) }` from globals.css inside the app shell. */
+.app-ui-scope aside a.app-brand,
+.app-ui-scope header[data-testid="app-header"] a.app-breadcrumb-home {
+  color: var(--ui-primary);
+}
+
+.app-ui-scope header[data-testid="app-header"] a.app-brand {
+  color: var(--ui-foreground);
+}
+
+.app-ui-scope nav[data-testid="app-nav"] a {
+  color: var(--ui-muted-foreground);
+}
+
+.app-ui-scope nav[data-testid="app-nav"] a:hover {
+  color: var(--ui-foreground);
+}
+
+.app-ui-scope nav[data-testid="app-nav"] a.app-nav-sidebar[aria-current="page"],
+.app-ui-scope nav[data-testid="app-nav"] a.app-nav-sidebar[aria-current="page"]:hover {
+  color: var(--ui-on-primary-container);
+}
+
+.app-ui-scope nav[data-testid="app-nav"] a.app-nav-bottom[aria-current="page"],
+.app-ui-scope nav[data-testid="app-nav"] a.app-nav-bottom[aria-current="page"]:hover {
+  color: var(--ui-foreground);
+}
+
+.app-ui-scope a[data-slot="dropdown-menu-item"] {
+  color: var(--ui-popover-foreground);
+}
+
+.app-ui-scope aside a:focus-visible,
+.app-ui-scope aside button:focus-visible,
+.app-ui-scope nav[data-testid="app-nav"] a:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Material 3 SnackBar style for Sonner in (app). */
+[data-sonner-toaster].app-ui-scope [data-sonner-toast] {
+  background: var(--ui-snackbar-bg);
+  color: var(--ui-snackbar-fg);
+  border: 1px solid transparent;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16), 0 6px 14px rgba(0, 0, 0, 0.12);
+  border-radius: var(--ui-radius);
+  padding: 14px 16px;
+}
+
+[data-sonner-toaster].app-ui-scope [data-sonner-toast] [data-title] {
+  color: var(--ui-snackbar-fg);
+}
+
+[data-sonner-toaster].app-ui-scope [data-sonner-toast] [data-description] {
+  color: var(--ui-snackbar-muted);
+}
+
+@media (max-width: 899px) {
+  [data-sonner-toaster].app-ui-scope[data-y-position="bottom"] {
+    --offset-bottom: 88px;
+    bottom: 88px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toaster].app-ui-scope [data-sonner-toast][data-mounted="true"] {
+    transition: none;
+  }
+}

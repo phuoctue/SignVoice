@@ -81,8 +81,140 @@ async function run() {
     allowUser();
     assert.equal(await page.getByTestId("app-display-name").textContent(), name);
     const links = await page.getByTestId("app-nav").getByRole("link").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
-    assert.deepEqual(links, ["/app", "/legacy-web#/dictionary", "/legacy-web#/learn", "/legacy-web#/sign-to-speech", "/legacy-web#/profile"]);
+    assert.deepEqual(links, ["/app", "/legacy-web#/communicate", "/legacy-web#/dictionary", "/legacy-web#/history"]);
     assert.equal(await page.evaluate(() => Object.keys(localStorage).some((key) => /(?:access|refresh)_token/.test(key))), false);
+
+    step = "desktop sidebar collapse/expand persistence, brand logo, icons, and padding";
+    const sidebar = page.locator('[data-testid="app-shell"] aside');
+    assert.equal(Math.round((await sidebar.boundingBox()).width), 80);
+    assert.equal(await sidebar.locator('.app-brand svg[data-icon="sign_language"]').count(), 1);
+    assert.equal(await sidebar.locator(".app-brand img").count(), 0);
+    assert.equal(await sidebar.locator('.app-brand svg[data-icon="sign_language"]').evaluate((el) => getComputedStyle(el.parentElement).backgroundColor), "rgba(0, 0, 0, 0)");
+    assert.deepEqual(
+      await page.locator('[data-testid="app-nav"] a svg').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-icon"))),
+      ["dashboard", "forum_outlined", "menu_book_outlined", "history"],
+    );
+    assert.equal(await page.evaluate(() => localStorage.getItem("web_sidebar_expanded")), null);
+    assert.equal(await page.getByTestId("app-main").evaluate((el) => getComputedStyle(el).paddingLeft), "32px");
+    await page.getByTestId("app-sidebar-toggle").click();
+    await page.waitForFunction(() => Math.round(document.querySelector('[data-testid="app-shell"] aside').getBoundingClientRect().width) === 248);
+    assert.equal(await page.evaluate(() => localStorage.getItem("web_sidebar_expanded")), "true");
+    await page.reload();
+    await page.getByTestId("app-display-name").waitFor();
+    assert.equal(Math.round((await sidebar.boundingBox()).width), 248);
+    await page.getByTestId("app-sidebar-toggle").click();
+    await page.waitForFunction(() => Math.round(document.querySelector('[data-testid="app-shell"] aside').getBoundingClientRect().width) === 80);
+    assert.equal(await page.evaluate(() => localStorage.getItem("web_sidebar_expanded")), "false");
+    await page.evaluate(() => localStorage.removeItem("web_sidebar_expanded"));
+
+    step = "account dropdown items, keyboard navigation, theme toggle, focus return, and sonner notify";
+    const accountTrigger = page.getByTestId("app-account-menu");
+    await accountTrigger.focus();
+    await page.keyboard.press("Enter");
+    await page.getByTestId("app-logout").waitFor({ state: "visible" });
+    const menuItems = await page.locator('[role="menu"] [role="menuitem"]').evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        text: node.textContent.trim(),
+        href: node.getAttribute("href"),
+        icon: node.querySelector("svg")?.getAttribute("data-icon") ?? null,
+      })),
+    );
+    assert.deepEqual(menuItems, [
+      { text: "Hồ sơ", href: "/legacy-web#/profile", icon: "person_outline" },
+      { text: "Lịch học", href: "/legacy-web#/study-reminder", icon: "event_note_outlined" },
+      { text: "Cài đặt giọng nói", href: "/legacy-web#/S27", icon: "headphones_outlined" },
+      { text: "Giao diện & Trợ năng", href: "/legacy-web#/S28", icon: "accessibility_new_outlined" },
+      { text: "Giao diện tối", href: null, icon: "dark_mode_outlined" },
+      { text: "Đăng xuất", href: null, icon: "logout" },
+    ]);
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => document.activeElement?.getAttribute("href") === "/legacy-web#/study-reminder");
+    await page.getByTestId("app-theme-toggle").click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
+    await page.getByTestId("app-account-menu").click();
+    assert.equal((await page.getByTestId("app-theme-toggle").textContent()).trim(), "Giao diện sáng");
+    await page.getByTestId("app-theme-toggle").click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
+    await page.evaluate(() => { delete document.documentElement.dataset.theme; localStorage.removeItem("signvoice-theme"); });
+    await accountTrigger.focus();
+    await page.keyboard.press("Enter");
+    await page.getByTestId("app-logout").waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+    await page.getByTestId("app-logout").waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "app-account-menu");
+    const appContrast = await page.evaluate(() => {
+      const canvas = document.createElement("canvas").getContext("2d");
+      function rgba(color) {
+        canvas.clearRect(0, 0, 1, 1);
+        canvas.fillStyle = color;
+        canvas.fillRect(0, 0, 1, 1);
+        return Array.from(canvas.getImageData(0, 0, 1, 1).data);
+      }
+      function luminance(r, g, b) {
+        const lin = [r, g, b].map((c) => c / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return lin[0] * 0.2126 + lin[1] * 0.7152 + lin[2] * 0.0722;
+      }
+      function bgOf(el) {
+        let node = el;
+        const layers = [];
+        while (node) {
+          const [r, g, b, a] = rgba(getComputedStyle(node).backgroundColor);
+          if (a > 0) layers.push([r, g, b, a / 255]);
+          if (a === 255) break;
+          node = node.parentElement;
+        }
+        let out = [255, 255, 255];
+        for (const [r, g, b, a] of layers.reverse()) {
+          out = [Math.round(r * a + out[0] * (1 - a)), Math.round(g * a + out[1] * (1 - a)), Math.round(b * a + out[2] * (1 - a))];
+        }
+        return out;
+      }
+      return [".app-brand", '[data-testid="app-account-menu"]', '[data-testid="app-nav"] a[aria-current="page"]', '[data-testid="app-nav"] a:not([aria-current])', '[data-testid="app-display-name"]'].map((sel) => {
+        const el = document.querySelector(sel);
+        const [fr, fg, fb] = rgba(getComputedStyle(el).color);
+        const [br, bg, bb] = bgOf(el);
+        const l1 = luminance(fr, fg, fb);
+        const l2 = luminance(br, bg, bb);
+        return { sel, ratio: Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2)) };
+      });
+    });
+    assert.ok(appContrast.every((item) => item.ratio >= 4.5), `AA contrast failed: ${JSON.stringify(appContrast)}`);
+    await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+    const toaster = page.locator('[data-sonner-toaster]');
+    await toaster.waitFor({ state: "attached" });
+    await page.getByText("Mất kết nối mạng. Vui lòng kiểm tra đường truyền của bạn.").waitFor({ state: "visible" });
+    assert.equal(await page.locator('section[aria-label="Thông báo"]').getAttribute("aria-live"), "polite");
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.getByText("Đã khôi phục kết nối mạng.").waitFor({ state: "visible" });
+
+    step = "mobile header text-only brand, bottom navigation bar layout, icons, and AA contrast";
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => document.querySelector('[data-testid="app-shell"] aside') === null);
+    assert.equal(await page.locator('[data-testid="app-header"] .app-brand img, [data-testid="app-header"] .app-brand svg').count(), 0);
+    assert.equal((await page.locator('[data-testid="app-header"] .app-brand').textContent()).trim(), "SignVoice");
+    assert.deepEqual(
+      await page.locator('[data-testid="app-nav"] a svg').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-icon"))),
+      ["home", "menu_book_outlined", "history", "person_outline"],
+    );
+    const mobileLinks = await page.getByTestId("app-nav").getByRole("link").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
+    assert.deepEqual(mobileLinks, ["/app", "/legacy-web#/dictionary", "/legacy-web#/history", "/legacy-web#/profile"]);
+    const mobileMetrics = await page.evaluate(() => {
+      const nav = document.querySelector('[data-testid="app-nav"]').getBoundingClientRect();
+      const main = document.querySelector('[data-testid="app-main"]');
+      return {
+        navHeight: Math.round(nav.height),
+        navBottom: Math.round(nav.bottom),
+        viewportHeight: window.innerHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+        mainPadding: getComputedStyle(main).paddingLeft,
+      };
+    });
+    assert.equal(mobileMetrics.navHeight, 73);
+    assert.equal(mobileMetrics.navBottom, 844);
+    assert.equal(mobileMetrics.scrollWidth, 390);
+    assert.equal(mobileMetrics.mainPadding, "20px");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForFunction(() => document.querySelector('[data-testid="app-shell"] aside') !== null);
 
     step = "archive a signed-in Next document and observe bfcache restoration";
     const archived = track(await context.newPage());
@@ -111,14 +243,14 @@ async function run() {
     await archived.getByTestId("app-display-name").waitFor();
     await archived.evaluate(() => sessionStorage.removeItem("app0-cached-cover"));
     step = "archive the signed-in document before logout in another tab";
-    await archived.getByTestId("app-account-menu").locator("summary").click();
+    await archived.getByTestId("app-account-menu").click();
     await archived.goto(site + "/");
     // The archived tab rotated the shared cookie, so reverify the active document.
     await page.reload();
     await page.getByTestId("app-display-name").waitFor();
 
     step = "logout revokes the current session and purges protected history";
-    await page.getByTestId("app-account-menu").locator("summary").click();
+    await page.getByTestId("app-account-menu").click();
     const [logout] = await Promise.all([responseFor(page, "logout"), page.getByTestId("app-logout").click()]);
     assert.equal(logout.status(), 200);
     step = "logout reloads the landing document";

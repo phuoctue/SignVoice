@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appRoutes, screenHref } from "../lib/app-routes.ts";
+import { appRoutes, desktopRoutes, mobileRoutes, screenHref } from "../lib/app-routes.ts";
 import { createAppSession } from "../lib/app-session.ts";
 import { sessionExpired } from "../lib/auth-rules.ts";
 
@@ -13,11 +13,14 @@ const tokens = (accessToken: string) => success({ accessToken, refreshToken: "un
 const readObject = (value: unknown) => value && typeof value === "object" ? value : undefined;
 
 test("uses Flutter's routes until a single screen is cut over", () => {
-  assert.deepEqual(appRoutes.map((route) => screenHref(route)), [
-    "/app", "/legacy-web#/dictionary", "/legacy-web#/learn", "/legacy-web#/sign-to-speech", "/legacy-web#/profile",
+  assert.deepEqual(desktopRoutes.map((route) => screenHref(route)), [
+    "/app", "/legacy-web#/communicate", "/legacy-web#/dictionary", "/legacy-web#/history",
+  ]);
+  assert.deepEqual(mobileRoutes.map((route) => screenHref(route)), [
+    "/app", "/legacy-web#/dictionary", "/legacy-web#/history", "/legacy-web#/profile",
   ]);
   assert.equal(screenHref({ ...appRoutes[0], migrated: false }), "/legacy-web#/dashboard");
-  assert.equal(screenHref({ ...appRoutes[1], migrated: true }), "/app/tu-dien");
+  assert.equal(screenHref({ ...desktopRoutes[2], migrated: true }), "/app/tu-dien");
 });
 
 test("guard only fetches with a hint and returns verified name or Flutter guest handoff", async () => {
