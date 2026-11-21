@@ -118,6 +118,7 @@ class AppState extends ChangeNotifier {
   final Set<String> favorites = {};
   final List<Conversation> history = [];
   String detectedSign = '', transcript = '';
+  ConversationDirection transcriptDirection = ConversationDirection.text;
   String? selectedHistoryId;
   SignEntry selectedSign = signs.first;
   ThemeMode themeMode = ThemeMode.system;
@@ -169,6 +170,7 @@ class AppState extends ChangeNotifier {
     selectedSign = signs.first;
     detectedSign = '';
     transcript = '';
+    transcriptDirection = ConversationDirection.text;
     avatarUrl = '';
     themeMode = ThemeMode.system;
     fontScale = 1;
@@ -213,6 +215,7 @@ class AppState extends ChangeNotifier {
       if (_guestDraft?.id == accountId) {
         sentence.addAll(_guestDraft!.sentence);
         transcript = _guestDraft!.transcript;
+        transcriptDirection = _guestDraft!.transcriptDirection;
         detectedSign = _guestDraft!.detectedSign;
         _guestDraft = null;
       }
@@ -226,7 +229,13 @@ class AppState extends ChangeNotifier {
     if (changed && persisted) unawaited(synchronize());
   }
 
-  ({String id, List<String> sentence, String transcript, String detectedSign})?
+  ({
+    String id,
+    List<String> sentence,
+    String transcript,
+    ConversationDirection transcriptDirection,
+    String detectedSign,
+  })?
   _guestDraft;
 
   void unbindAccount() {
@@ -235,6 +244,7 @@ class AppState extends ChangeNotifier {
         id: _accountId!,
         sentence: List.of(sentence),
         transcript: transcript,
+        transcriptDirection: transcriptDirection,
         detectedSign: detectedSign,
       );
     }

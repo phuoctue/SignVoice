@@ -33,8 +33,9 @@ class FakeCamera implements SignCamera {
 }
 
 class FakeSpeech extends SpeechInput {
-  FakeSpeech({this.grant = false});
+  FakeSpeech({this.grant = false, this.denial = 'Microphone đang bị chặn'});
   final bool grant;
+  final String denial;
   int requests = 0;
   @override
   bool busy = false;
@@ -51,7 +52,7 @@ class FakeSpeech extends SpeechInput {
     requests++;
     permissionGranted = grant;
     listening = grant;
-    error = grant ? null : 'Microphone đang bị chặn';
+    error = grant ? null : denial;
     notifyListeners();
   }
 
@@ -73,14 +74,19 @@ void main() {
   testWidgets('manual text can reach signs without requesting microphone', (
     tester,
   ) async {
-    final state = AppState();
+    final state = AppState()
+      ..transcriptDirection = ConversationDirection.speechToText;
+    addTearDown(state.dispose);
     final input = FakeSpeech();
     await tester.pumpWidget(
       AppScope(
         state: state,
         child: MaterialApp(
           home: PermissionScreen(camera: false, input: input),
-          routes: {'S18': (_) => const Text('Text signs result')},
+          routes: {
+            'S18': (_) => const TranscriptScreen(),
+            'SS03': (_) => const Text('History saved'),
+          },
         ),
       ),
     );
@@ -90,10 +96,37 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Lưu'));
     await tester.pumpAndSettle();
     expect(state.transcript, 'Xin chào, tôi là An');
-    expect(find.text('Text signs result'), findsOneWidget);
+    final save = find.text('Lưu lịch sử');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(state.history.single.content, 'Xin chào, tôi là An');
+    expect(state.history.single.label, 'Văn bản');
     expect(input.requests, 0);
     expect(state.microphoneAllowed, isFalse);
   });
+  testWidgets('denied Android microphone points to app settings', (
+    tester,
+  ) async {
+    final input = FakeSpeech(
+      denial: mediaAccessError('permission', device: 'microphone').message,
+    );
+    final state = AppState();
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      AppScope(
+        state: state,
+        child: MaterialApp(home: PermissionScreen(camera: false, input: input)),
+      ),
+    );
+    await tester.tap(find.text('Cho phép microphone'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Thông tin ứng dụng → Quyền → Microphone'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Chrome'), findsNothing);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
   testWidgets(
     'cached grants do not bypass the consent page; defer opens no device',
     (tester) async {
@@ -246,7 +279,10 @@ void main() {
           state: state,
           child: MaterialApp(
             home: SpeechCaptureScreen(input: input),
-            routes: {'S18': (_) => Text(state.transcript)},
+            routes: {
+              'S18': (_) => const TranscriptScreen(),
+              'SS03': (_) => const Text('History saved'),
+            },
           ),
         ),
       );
@@ -267,6 +303,11 @@ void main() {
       await tester.tap(find.text('Xem hình ảnh'));
       await tester.pumpAndSettle();
       expect(state.transcript, 'Tôi muốn uống nước');
+      final save = find.text('Lưu lịch sử');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(state.history.single.label, 'Giọng nói → Ký hiệu');
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     },

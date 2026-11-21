@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -10,6 +11,17 @@ import '../../widgets/ui.dart';
 import '../../widgets/device_permission_page.dart';
 import '../../services/sign_ai/speech_input.dart';
 import 'sign_sequence_panel.dart';
+
+String microphoneRecoveryMessage(String error) {
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    final message = error.toLowerCase();
+    if (message.contains('cài đặt trang web') ||
+        message.contains('quyền trang web')) {
+      return 'Chưa truy cập được microphone. Mở Cài đặt Android → Ứng dụng → SignVoice → Thông tin ứng dụng → Quyền → Microphone, chọn Cho phép rồi thử lại.';
+    }
+  }
+  return error;
+}
 
 class SpeechCaptureScreen extends StatefulWidget {
   const SpeechCaptureScreen({super.key, this.listening = false, this.input});
@@ -65,7 +77,10 @@ class _SpeechCaptureScreenState extends State<SpeechCaptureScreen>
   void _result() {
     if (_input.text.trim().isEmpty) return;
     final state = AppScope.of(context);
-    state.update(() => state.transcript = _input.text.trim());
+    state.update(() {
+      state.transcript = _input.text.trim();
+      state.transcriptDirection = ConversationDirection.speechToText;
+    });
     openScreen(context, 'S18', replace: true);
   }
 
@@ -77,7 +92,10 @@ class _SpeechCaptureScreenState extends State<SpeechCaptureScreen>
       initial: state.transcript,
     );
     if (!mounted || text == null || text.trim().isEmpty) return;
-    state.update(() => state.transcript = text.trim());
+    state.update(() {
+      state.transcript = text.trim();
+      state.transcriptDirection = ConversationDirection.text;
+    });
     openScreen(context, 'S18', replace: true);
   }
 
@@ -127,7 +145,10 @@ class _SpeechCaptureScreenState extends State<SpeechCaptureScreen>
               ),
               const SizedBox(height: 20),
               if (_input.error != null) ...[
-                Notice(_input.error!, color: AppColors.red),
+                Notice(
+                  microphoneRecoveryMessage(_input.error!),
+                  color: AppColors.red,
+                ),
                 const SizedBox(height: 16),
               ],
               if (_input.text.isNotEmpty) ...[
@@ -434,7 +455,7 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
                           }
                           final success = await state.saveConversation(
                             text,
-                            ConversationDirection.speechToText,
+                            state.transcriptDirection,
                           );
                           if (!context.mounted) return;
                           if (success) {

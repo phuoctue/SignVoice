@@ -9,6 +9,7 @@ import '../../widgets/ui.dart';
 import '../../widgets/device_permission_page.dart';
 import '../../services/sign_ai/speech_output.dart';
 import '../../services/sign_ai/speech_input.dart';
+import '../speech/speech_screens.dart';
 import 'live_camera_screen.dart';
 
 class PermissionScreen extends StatefulWidget {
@@ -42,7 +43,9 @@ class _PermissionScreenState extends State<PermissionScreen> {
         openScreen(context, 'S16', replace: true);
       } else {
         setState(
-          () => _error = _input.error ?? 'Chưa được cấp quyền microphone.',
+          () => _error = microphoneRecoveryMessage(
+            _input.error ?? 'Chưa được cấp quyền microphone.',
+          ),
         );
       }
     } finally {
@@ -79,7 +82,10 @@ class _PermissionScreenState extends State<PermissionScreen> {
                 if (!context.mounted || text == null || text.trim().isEmpty) {
                   return;
                 }
-                state.update(() => state.transcript = text.trim());
+                state.update(() {
+                  state.transcript = text.trim();
+                  state.transcriptDirection = ConversationDirection.text;
+                });
                 openScreen(context, 'S18', replace: true);
               },
       ),
