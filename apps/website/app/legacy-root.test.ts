@@ -3,12 +3,14 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { legacyRootScript } from "./legacy-root.ts";
 
-function loadRoot(hash: string) {
+function loadRoot(hash: string, oauthReturn: string | null = null) {
   const destinations: string[] = [];
   const location = { pathname: "/", hash, replace: (url: string) => destinations.push(url) };
   let onHashChange: (() => void) | undefined;
   runInNewContext(legacyRootScript, {
     location,
+    URLSearchParams,
+    sessionStorage: { getItem: (key: string) => key === "signvoice.next-oauth-return" ? oauthReturn : null },
     addEventListener: (event: string, callback: () => void) => {
       assert.equal(event, "hashchange");
       onHashChange = callback;
@@ -28,6 +30,13 @@ test("leaves normal landing anchors on the public shell", () => {
   for (const hash of ["", "#about", "#//external.example", "#S05-extra"]) {
     assert.deepEqual(loadRoot(hash).destinations, []);
   }
+});
+
+test("routes only OAuth callbacks started in Next to the Next login shell", () => {
+  assert.deepEqual(loadRoot("#/oauth-complete", "").destinations, ["/dang-nhap?oauth="]);
+  assert.deepEqual(loadRoot("#/oauth-complete?error=OAUTH_CANCELLED&returnTo=//external.example", "/dictionary").destinations,
+    ["/dang-nhap?oauth=OAUTH_CANCELLED&returnTo=%2Fdictionary"]);
+  assert.deepEqual(loadRoot("#/oauth-complete/other", "").destinations, ["/legacy-web#/oauth-complete/other"]);
 });
 
 test("forwards hash changes while the root shell is already open", () => {

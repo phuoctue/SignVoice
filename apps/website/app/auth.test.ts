@@ -1,6 +1,6 @@
 ﻿import assert from "node:assert/strict";
 import { test } from "node:test";
-import { authMessage, authUrl, legacyDestination, validateAuth } from "../lib/auth-rules.ts";
+import { authMessage, authUrl, legacyDestination, signedInDestination, validateAuth } from "../lib/auth-rules.ts";
 import { clearSessionHint, finishGuestOperation, guestOperation, publishSession } from "../lib/auth-session.ts";
 
 const form = { email: " A+b@Example.COM ", password: "longpass1", displayName: " Tên ", confirmation: "longpass1", accepted: true };
@@ -40,7 +40,18 @@ test("allowlists known Flutter destinations and replaces invalid ones with dashb
     "/app/", "/app/unknown", "/app?returnTo=/profile", "/app#fragment"]) {
     assert.equal(legacyDestination(input), "/legacy-web#/dashboard");
     assert.equal(authUrl("login", input), "/dang-nhap");
+    assert.equal(signedInDestination(input), "/app");
   }
+});
+
+test("sends signed-in users to Next Home or an allowlisted Flutter screen", () => {
+  for (const input of [undefined, "/app", "/dashboard", "/home"]) {
+    assert.equal(signedInDestination(input), "/app");
+  }
+  for (const path of ["/dictionary", "/learn", "/profile", "/collections", `/collections/shared/${"a".repeat(32)}`]) {
+    assert.equal(signedInDestination(path), `/legacy-web#${path}`);
+  }
+  assert.equal(authUrl("login", "/home"), "/dang-nhap");
 });
 
 test("maps rate limiting, lockout and invalid credentials without exposing upstream messages", () => {

@@ -2,7 +2,7 @@
 import { type AuthMode, safeReturn } from "../../lib/auth-rules";
 import { AuthShell } from "../../components/auth-shell";
 
-export type AuthPageProps = { searchParams: Promise<{ returnTo?: string | string[]; reason?: string | string[] }> };
+export type AuthPageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 const descriptions: Record<string, string> = {
   "Đăng nhập": "Đăng nhập tài khoản SignVoice để tiếp tục học và giao tiếp bằng ngôn ngữ ký hiệu Việt Nam.",
@@ -21,5 +21,7 @@ export function authMetadata(title: string): Metadata {
 export async function renderAuthPage(mode: AuthMode, { searchParams }: AuthPageProps) {
   const params = await searchParams;
   const returnTo = safeReturn(params.returnTo);
-  return <AuthShell initialMode={mode} returnTo={returnTo} expired={mode === "login" && params.reason === "expired"} />;
+  const oauthResult = mode === "login" && typeof params.oauth === "string" ? params.oauth : undefined;
+  return <AuthShell initialMode={mode} returnTo={returnTo} oauthResult={oauthResult}
+    expired={mode === "login" && params.reason === "expired"} />;
 }

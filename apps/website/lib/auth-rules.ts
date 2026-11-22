@@ -55,6 +55,7 @@ export function safeReturn(value: unknown): string | undefined {
 }
 
 export const sessionExpired = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+export const oauthReturnKey = "signvoice.next-oauth-return";
 
 export function authUrl(mode: AuthMode, returnTo: unknown, expired = false) {
   const destination = safeReturn(returnTo);
@@ -68,18 +69,27 @@ export function legacyDestination(returnTo: unknown) {
   return `/legacy-web#${migratedAppRoute(returnTo)?.legacy ?? safeReturn(returnTo) ?? "/dashboard"}`;
 }
 
+export function signedInDestination(returnTo: unknown) {
+  const destination = safeReturn(returnTo);
+  if (destination === undefined || destination === "/dashboard") return "/app";
+  return migratedAppRoute(destination)?.next ?? legacyDestination(destination);
+}
+
 const messages: Record<string, string> = {
   AUTH_INVALID_CREDENTIALS: "Email hoặc mật khẩu không đúng.",
   AUTH_EMAIL_ALREADY_EXISTS: "Email này đã được sử dụng.",
   USER_DISABLED: "Tài khoản hiện không thể đăng nhập.",
   VALIDATION_ERROR: "Vui lòng kiểm tra lại thông tin đã nhập.",
+  OAUTH_CANCELLED: "Bạn đã hủy đăng nhập. Có thể thử lại hoặc dùng email.",
+  OAUTH_ACCOUNT_COLLISION: "Email này đã có tài khoản. Hãy đăng nhập bằng phương thức đã đăng ký. Liên kết tài khoản cần xác minh riêng.",
+  OAUTH_STATE_INVALID: "Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng bắt đầu lại.",
   GUEST_TRIAL_COOLDOWN: "Thiết bị này chưa đến thời điểm được dùng thử lại.",
   GUEST_GRANT_STALE: "Trạng thái dùng thử đã thay đổi. Vui lòng xác nhận lại.",
   GUEST_GRANT_ALREADY_COMMITTED: "Yêu cầu dùng thử trước đó đã được ghi nhận. Hãy kiểm tra trạng thái trước khi tiếp tục.",
   GUEST_GRANTS_PAUSED: "Tính năng dùng thử đang tạm dừng. Vui lòng thử lại sau.",
 };
 
-export function authMessage(mode: AuthMode | "guest", status: number, code = "", retryAfter?: string | null) {
+export function authMessage(mode: AuthMode | "guest" | "oauth", status: number, code = "", retryAfter?: string | null) {
   if (status === 429 || code === "TOO_MANY_REQUESTS") {
     const seconds = retryAfter && /^\d{1,6}$/.test(retryAfter) ? Number(retryAfter) : 0;
     return seconds > 0 ? `Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau ${seconds} giây.`
@@ -98,5 +108,6 @@ export function authMessage(mode: AuthMode | "guest", status: number, code = "",
     register: "Không thể tạo tài khoản. Vui lòng thử lại.",
     forgot: "Không thể gửi yêu cầu đặt lại mật khẩu. Vui lòng thử lại.",
     guest: "Chưa xác nhận được lượt thử. Hãy kiểm tra kết nối và thử lại cùng yêu cầu.",
+    oauth: "Không hoàn tất được đăng nhập Google/Facebook. Vui lòng thử lại.",
   }[mode];
 }

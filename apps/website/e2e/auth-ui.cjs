@@ -372,6 +372,46 @@ async function runTransitionAndInteractiveChecks(browser, site) {
   console.log("PASS desktop 650ms transition, midpoint swap, reversal, reduced-motion immediate swap, eye toggle, inline validation, theme toggle");
 }
 
+async function runOAuthBackCheck(browser, site) {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    const returnKey = "signvoice.next-oauth-return";
+    const providerUrl = "http://oauth-provider.test/authorize";
+    const userId = "1123456789abcdef01234567";
+    await page.route(site + "/api/v1/auth/oauth/providers", (route) =>
+      route.fulfill({ json: { success: true, data: { google: true, facebook: false } } }));
+    await page.route(site + "/api/v1/auth/oauth/google/start", (route) =>
+      route.fulfill({ status: 302, headers: { location: providerUrl } }));
+    await page.route(providerUrl, (route) =>
+      route.fulfill({ contentType: "text/html", body: `<a href="${site}/#/oauth-complete">Continue</a>` }));
+    await page.route(site + "/api/v1/auth/oauth/complete", (route) =>
+      route.fulfill({ json: { success: true, data: { user: { id: userId, role: "USER" } } } }));
+    await page.route(site + "/app", (route) => route.fulfill({ body: "App" }));
+
+    const loginUrl = site + "/dang-nhap";
+    const startOAuth = async () => {
+      await page.getByTestId("auth-google").click();
+      await page.waitForURL(providerUrl);
+    };
+    await page.goto(loginUrl);
+    await startOAuth();
+    await page.goBack();
+    await page.waitForURL(loginUrl);
+    await page.getByTestId("auth-google").waitFor();
+    await page.waitForFunction((key) => sessionStorage.getItem(key) === null, returnKey, { timeout: 5000 });
+
+    await startOAuth();
+    await page.getByRole("link", { name: "Continue" }).click();
+    await page.waitForURL(site + "/app");
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("flutter.user_id"))), userId);
+    assert.equal(await page.evaluate((key) => sessionStorage.getItem(key), returnKey), null);
+  } finally {
+    await context.close();
+  }
+  console.log("PASS OAuth Back clears the return key and a subsequent OAuth completes in Next");
+}
+
 async function runMobileSwitchChecks(browser, site, onWidthDone) {
   for (const width of [320, 360, 390, 430]) {
     for (const colorScheme of ["light", "dark"]) {
@@ -792,6 +832,7 @@ async function runWithOrigin(site) {
     ignoreDefaultArgs: ["--disable-back-forward-cache"],
   });
   try {
+    await runOAuthBackCheck(browser, site);
     await runMatrixChecks(browser, site);
     await runMobileSwitchChecks(browser, site);
     await runTransitionAndInteractiveChecks(browser, site);
@@ -823,6 +864,7 @@ async function runStandalone() {
     NEXT_PROXY_ORIGIN: nextOrigin,
     PUBLIC_ORIGIN: site,
     CORS_ALLOWED_ORIGINS: site,
+    OAUTH_FRONTEND_ORIGIN: site,
     PASSWORD_RESET_ORIGIN: site,
     SMTP_HOST: "127.0.0.1",
     SMTP_PORT: "587",
@@ -881,6 +923,7 @@ async function runStandalone() {
       ignoreDefaultArgs: ["--disable-back-forward-cache"],
     });
     try {
+      await runOAuthBackCheck(browser, site);
       await runMatrixChecks(browser, site, async () => { currentApp = await createApp(); });
       currentApp = await createApp();
       await runMobileSwitchChecks(browser, site, async () => { currentApp = await createApp(); });

@@ -1,8 +1,10 @@
 ﻿import { authMessage, type AuthMode } from "./auth-rules.ts";
 import { record } from "./auth-session.ts";
 
-type Operation = AuthMode | "guest";
-const endpoints: Record<Operation, string> = { login: "login", register: "register", forgot: "forgot-password", guest: "guest" };
+type Operation = AuthMode | "guest" | "oauth";
+const endpoints: Record<Operation, string> = {
+  login: "login", register: "register", forgot: "forgot-password", guest: "guest", oauth: "oauth/complete",
+};
 
 export class AuthRequestError extends Error {
   readonly status: number;

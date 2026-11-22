@@ -112,6 +112,59 @@ async function run() {
     await page.locator("h1").first().waitFor();
     assert.doesNotMatch(await page.locator("body").ariaSnapshot(), /Web Auth Throwaway/);
 
+    for (const [query, destination] of [["", "/app"], ["?returnTo=%2Fdashboard", "/app"],
+      ["?returnTo=%2Fdictionary", "/legacy-web#/dictionary"], ["?returnTo=%2F%2Fexternal.invalid", "/app"]]) {
+      step = `email login landing ${query || "default"}`;
+      const loginContext = await browser.newContext({ reducedMotion: "reduce" });
+      const loginTab = await loginContext.newPage();
+      await loginTab.goto(site + "/dang-nhap" + query);
+      await loginTab.getByLabel("Email", { exact: true }).fill(email);
+      await loginTab.getByLabel("Mật khẩu", { exact: true }).fill(password);
+      const response = await authResponse(loginTab, "login", () => loginTab.getByTestId("auth-submit").click());
+      assert.equal(response.status(), 200);
+      await loginTab.waitForURL(site + destination);
+      if (destination === "/app") await loginTab.getByTestId("app-display-name").waitFor();
+      if (!query) {
+        step = "signed-in user returns to Next Home from login";
+        await loginTab.goto(site + "/dang-nhap");
+        await loginTab.waitForURL(site + "/app");
+        await loginTab.getByTestId("app-display-name").waitFor();
+      }
+      await loginContext.close();
+    }
+
+    for (const [provider, returnTo, destination] of [["google", "", "/app"], ["facebook", "/dictionary", "/legacy-web#/dictionary"],
+      ["google", "/dashboard", null]]) {
+      step = `${provider} OAuth ${destination ?? "cancelled"}`;
+      const oauthContext = await browser.newContext({ reducedMotion: "reduce" });
+      const oauthTab = await oauthContext.newPage();
+      await oauthTab.route(site + "/api/v1/auth/oauth/providers", (route) =>
+        route.fulfill({ json: { success: true, data: { google: true, facebook: true } } }));
+      await oauthTab.route(site + `/api/v1/auth/oauth/${provider}/start`, async (route) => {
+        // Stand in for the external provider and backend callback. Complete and refresh the real test session.
+        if (destination) {
+          const session = await oauthContext.request.post(site + "/api/v1/auth/login", { data: { email, password } });
+          assert.equal(session.status(), 200);
+        }
+        await route.fulfill({ status: 303,
+          headers: { location: site + "/#/oauth-complete" + (destination ? "" : "?error=OAUTH_CANCELLED") } });
+      });
+      const loginUrl = site + "/dang-nhap" + (returnTo ? `?${new URLSearchParams({ returnTo })}` : "");
+      await oauthTab.goto(loginUrl);
+      const clickProvider = () => oauthTab.getByTestId(`auth-${provider}`).click();
+      if (destination) {
+        const complete = await authResponse(oauthTab, "oauth/complete", clickProvider);
+        assert.equal(complete.status(), 200);
+        await oauthTab.waitForURL(site + destination);
+        if (destination === "/app") await oauthTab.getByTestId("app-display-name").waitFor();
+      } else {
+        await clickProvider();
+        await oauthTab.getByText("Bạn đã hủy đăng nhập. Có thể thử lại hoặc dùng email.").waitFor();
+        assert.equal(oauthTab.url(), loginUrl);
+      }
+      await oauthContext.close();
+    }
+
     step = "guest consent and Flutter handoff";
     const guestContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const guestPage = await guestContext.newPage();
@@ -134,7 +187,7 @@ async function run() {
     await guestData.click();
     await guestPage.waitForURL(site + "/legacy-web#/profile");
     assert.equal(await guestPage.evaluate(() => localStorage.getItem("flutter.signvoice_guest_grant_pending")), null);
-    console.log("PASS mode history, forgot password, registration, email login, Flutter handoff, logout and Back, guest consent");
+    console.log("PASS mode history, forgot password, registration, signed-in landing, OAuth completion, Flutter handoff, logout and Back, guest consent");
   } finally {
     await browser.close();
   }

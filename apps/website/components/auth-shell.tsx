@@ -1,10 +1,11 @@
 ﻿"use client";
 
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { migratedAppRoute } from "../lib/app-routes";
 import { AuthRequestError, oauthProviders, requestAuth } from "../lib/auth-api";
 import {
-  authMessage, type AuthMode, authUrl, type FieldErrors, legacyDestination, sessionExpired, sharedCollectionReturn, validateAuth,
+  authMessage, type AuthMode, authUrl, type FieldErrors, legacyDestination, oauthReturnKey, sessionExpired, signedInDestination,
+  validateAuth,
 } from "../lib/auth-rules";
 import { clearSessionHint, finishGuestOperation, guestOperation, hasSessionHint, publishSession } from "../lib/auth-session";
 import { ThemeToggle } from "./ui/site-navigation";
@@ -22,7 +23,7 @@ const guestConsent = "Bạn được dùng thử 10 phút. Đóng ứng dụng k
 const TRANSITION_DURATION_MS = 650;
 
 type Provider = "google" | "facebook";
-type AuthShellProps = { initialMode: AuthMode; returnTo?: string; expired?: boolean };
+type AuthShellProps = { initialMode: AuthMode; returnTo?: string; expired?: boolean; oauthResult?: string };
 
 function legacyAuth(mode: "login" | "register", returnTo?: string) {
   const legacyReturn = migratedAppRoute(returnTo)?.legacy ?? returnTo;
@@ -105,7 +106,7 @@ function ExploreIcon() {
   );
 }
 
-export function AuthShell({ initialMode, returnTo, expired }: AuthShellProps) {
+export function AuthShell({ initialMode, returnTo, expired, oauthResult }: AuthShellProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [displayMode, setDisplayMode] = useState<AuthMode>(initialMode);
   const [moving, setMoving] = useState(false);
@@ -159,12 +160,36 @@ export function AuthShell({ initialMode, returnTo, expired }: AuthShellProps) {
     setMoving(false);
   }, [applyProgress]);
 
+  const completeOAuth = useEffectEvent(async (error: string) => {
+    if (error) {
+      setMessage(authMessage("oauth", 0, error));
+      return;
+    }
+    if (!begin()) return;
+    try {
+      const data = await requestAuth("oauth", {});
+      if (!departing.current) handoff(data.user);
+    } catch (error) {
+      if (!departing.current) setMessage(error instanceof AuthRequestError ? error.message : authMessage("oauth", 0));
+    } finally {
+      end();
+    }
+  });
+
   useEffect(() => {
     if (initialMode === "forgot") return;
+    if (oauthResult === undefined) {
+      try {
+        window.sessionStorage.removeItem(oauthReturnKey);
+      } catch { /* The OAuth return hint is optional. */ }
+    }
     try {
-      if (hasSessionHint(window.localStorage)) {
-        const app = initialMode === "login" ? migratedAppRoute(returnTo) : undefined;
-        window.location.replace(app?.next ?? legacyAuth(initialMode, returnTo));
+      if (oauthResult !== undefined && window.sessionStorage.getItem(oauthReturnKey) === (returnTo ?? "")) {
+        window.sessionStorage.removeItem(oauthReturnKey);
+        window.history.replaceState(null, "", authUrl("login", returnTo));
+        void completeOAuth(oauthResult);
+      } else if (hasSessionHint(window.localStorage)) {
+        window.location.replace(initialMode === "login" ? signedInDestination(returnTo) : legacyAuth(initialMode, returnTo));
         return;
       }
     } catch {
@@ -176,7 +201,7 @@ export function AuthShell({ initialMode, returnTo, expired }: AuthShellProps) {
       if (!controller.signal.aborted) setProviderError(true);
     });
     return () => controller.abort();
-  }, [initialMode, returnTo]);
+  }, [initialMode, oauthResult, returnTo]);
 
   useEffect(() => {
     const clearForm = () => {
@@ -278,7 +303,7 @@ export function AuthShell({ initialMode, returnTo, expired }: AuthShellProps) {
 
   function continueExistingSession(next: "login" | "register") {
     if (!hasSessionHint(window.localStorage)) return false;
-    window.location.replace(legacyAuth(next, returnTo));
+    window.location.replace(next === "login" ? signedInDestination(returnTo) : legacyAuth(next, returnTo));
     return true;
   }
 
@@ -325,9 +350,11 @@ export function AuthShell({ initialMode, returnTo, expired }: AuthShellProps) {
       setGuestFallback(true);
       return false;
     }
-    try { window.sessionStorage.removeItem(collectionReturnKey); } catch { /* Optional OAuth return hint. */ }
-    const app = guest ? undefined : migratedAppRoute(returnTo);
-    window.location.replace(app?.next ?? legacyDestination(returnTo));
+    try {
+      window.sessionStorage.removeItem(collectionReturnKey);
+      window.sessionStorage.removeItem(oauthReturnKey);
+    } catch { /* Optional OAuth return hints. */ }
+    window.location.replace(guest ? legacyDestination(returnTo) : signedInDestination(returnTo));
     return true;
   }
 
@@ -386,9 +413,8 @@ export function AuthShell({ initialMode, returnTo, expired }: AuthShellProps) {
     try {
       if (continueExistingSession(isRegistration ? "register" : "login")) return;
       try {
-        if (sharedCollectionReturn(returnTo)) window.sessionStorage.setItem(collectionReturnKey, returnTo);
-        else window.sessionStorage.removeItem(collectionReturnKey);
-      } catch { /* OAuth can continue without the optional collection return. */ }
+        window.sessionStorage.setItem(oauthReturnKey, returnTo ?? "");
+      } catch { /* The legacy callback can still complete when session storage is unavailable. */ }
       window.location.assign(`/api/v1/auth/oauth/${provider}/start`);
     } catch {
       setMessage("Không mở được trang đăng nhập. Vui lòng thử lại.");
