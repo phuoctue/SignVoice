@@ -5,6 +5,7 @@ import {
 	featuredEntries,
 } from "@signvoice/api-client/featured";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AppLink } from "../../../components/app-link";
 import { useAppAccount } from "../../../components/app-session-guard";
 import { useDesktopLayout } from "../../../components/app-shell";
 import { Button } from "../../../components/ui-app/button";
@@ -12,6 +13,7 @@ import {
 	MaterialIcon,
 	type MaterialIconName,
 } from "../../../components/ui-app/material-icon";
+import { signCollectionsRoute, topicHref } from "../../../lib/app-routes";
 import { record } from "../../../lib/auth-session";
 import { Activity, DailyGoals } from "./learning-summary";
 
@@ -57,7 +59,7 @@ const tools = [
 	{
 		title: "Bộ sưu tập của bạn",
 		description: "Gom ký hiệu theo tình huống và ôn tập theo cách của bạn.",
-		route: "/learn?tab=2",
+		route: signCollectionsRoute.next,
 		icon: "collections_bookmark_outlined",
 	},
 ] as const;
@@ -238,17 +240,17 @@ function DashboardHeading({ name }: { name: string }) {
 					<p>Mỗi ký hiệu mới là một cách để kết nối.</p>
 				</div>
 				<Button asChild className="home-continue">
-					<a
+					<AppLink
 						href={
-							topicId
-								? `/legacy-web#/learn/topic/${topicId}?study=1`
+							typeof topicId === "string" && idPattern.test(topicId)
+								? topicHref(topicId, true)
 								: "/app/tu-dien"
 						}
 						data-testid="home-continue"
 					>
 						<MaterialIcon name="school_outlined" className="size-[18px]" />
 						{topicId ? "Tiếp tục học" : "Khám phá bài học"}
-					</a>
+					</AppLink>
 				</Button>
 			</div>
 			<section className="home-learning" aria-label="Tiến độ học tập" tabIndex={-1} ref={focusTarget}>
@@ -326,8 +328,8 @@ function DashboardHeading({ name }: { name: string }) {
 			</section>
 			<div className="home-shortcuts" data-testid="home-shortcuts">
 				{tools.map(({ title, description, route, icon }) => (
-					<a
-						href={`/legacy-web#${route}`}
+					<AppLink
+						href={route === signCollectionsRoute.next ? route : `/legacy-web#${route}`}
 						className="home-card home-shortcut"
 						key={route}
 					>
@@ -338,7 +340,7 @@ function DashboardHeading({ name }: { name: string }) {
 							Mở công cụ{" "}
 							<MaterialIcon name="arrow_forward" className="size-[18px]" />
 						</span>
-					</a>
+					</AppLink>
 				))}
 			</div>
 		</>
@@ -371,7 +373,7 @@ function MobileGreeting({ name }: { name: string }) {
 							<MaterialIcon name={icon} className="size-[26px]" />
 							<h3>{mobileTitle}</h3>
 							<p>{mobileDescription}</p>
-							<Button asChild className="home-feature-button">
+							<Button asChild variant="ghost" className="home-feature-button">
 								<a href={`/legacy-web#${route}`}>{action} →</a>
 							</Button>
 						</article>
@@ -385,7 +387,7 @@ function MobileGreeting({ name }: { name: string }) {
 function DictionaryTile({ entry }: { entry: FeaturedEntry }) {
 	const [status, setStatus] = useState(entry.posterPath ? "loading" : "missing");
 	return (
-		<a
+		<AppLink
 			href={`/app/tu-dien/${entry.id}`}
 			className="home-card home-word"
 		>
@@ -411,7 +413,7 @@ function DictionaryTile({ entry }: { entry: FeaturedEntry }) {
 				)}
 			</span>
 			<span className="home-word-label">{entry.word}</span>
-		</a>
+		</AppLink>
 	);
 }
 
@@ -429,9 +431,9 @@ function Dictionary({ desktop }: { desktop: boolean }) {
 			<div className="home-section-title">
 				<h2 id="home-dictionary-title">Khám phá từ điển</h2>
 				<Button asChild variant="ghost" className="home-text-button">
-					<a href="/app/tu-dien">
+					<AppLink href="/app/tu-dien">
 						{desktop ? "Mở từ điển" : "Xem tất cả"}
-					</a>
+					</AppLink>
 				</Button>
 			</div>
 			<div className="sr-only" role="status">

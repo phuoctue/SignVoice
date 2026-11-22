@@ -6,7 +6,7 @@ import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { addRequestId } from './common/middlewares/requestLogger';
 
-const authPath = /^\/(?:(?:dang-nhap|dang-ky|quen-mat-khau|app(?:\/tu-dien(?:\/[a-fA-F\d]{24})?)?)\/?|app\/tu-dien\/kham-pha)$/;
+const authPath = /^\/(?:(?:dang-nhap|dang-ky|quen-mat-khau|app(?:\/tu-dien(?:\/[a-fA-F\d]{24})?)?)\/?|app\/tu-dien\/(?:kham-pha|dang-hoc|lich-su-hoc-tap|tien-do|chu-de\/[a-fA-F\d]{24}|bo-suu-tap(?:\/them\/[a-fA-F\d]{24})?))$/;
 const allowedPath = /^(?:\/$|\/tu-dien(?:\/.*)?$|\/_next\/.*$|\/robots\.txt$|\/sitemap\.xml$|\/website-assets\/(?:signvoice-mark\.svg|share\.png)$)/;
 const isNextPath = (path: string) => allowedPath.test(path) || authPath.test(path);
 const legacyDictionaryPath = /^\/dictionary(?:\/(browse|[a-fA-F\d]{24}))?\/?$/;

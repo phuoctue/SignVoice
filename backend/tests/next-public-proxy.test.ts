@@ -205,6 +205,35 @@ describe('opt-in Next public routing', () => {
     expect(hits).toHaveLength(count);
   });
 
+  it('serves exact studying and topic documents for GET and HEAD only', async () => {
+    const studying = '/app/tu-dien/dang-hoc';
+    const topic = '/app/tu-dien/chu-de/0123456789ABCDEF01234567';
+    const history = '/app/tu-dien/lich-su-hoc-tap';
+    const insights = '/app/tu-dien/tien-do';
+    const collections = '/app/tu-dien/bo-suu-tap';
+    const save = `${collections}/them/0123456789ABCDEF01234567`;
+    for (const path of [studying, topic, `${topic}?study=1`, history, `${history}?entryId=0123456789ABCDEF01234567`, insights, collections, save]) {
+      await request(enabled).get(path).expect(200, /Next shell/).expect('Cache-Control', 'no-store');
+      await request(enabled).head(path).expect(200).expect('Cache-Control', 'no-store');
+      expect(hits.at(-1)).toMatchObject({ url: path, method: 'HEAD' });
+      await request(enabled).post(path).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
+    }
+    const count = hits.length;
+    for (const path of [
+      `${studying}/`, `${studying}/extra`, `${studying}-extra`, `${topic}/`, `${topic}/extra`,
+      `${topic}0`, `${topic.slice(0, -1)}g`, `${topic.slice(0, -1)}%37`,
+      `${topic.replace('/chu-de/', '/chu-de%2f')}`, '/app/tu-dien/%64ang-hoc',
+      `${history}/`, `${history}/extra`, `${history}-extra`, '/app/tu-dien/%6Cich-su-hoc-tap',
+      `${insights}/`, `${insights}/extra`, `${insights}-extra`, '/app/tu-dien/%74ien-do',
+        `${collections}/`, `${collections}-extra`, `${collections}/0123456789abcdef01234567`,
+        `${save}/`, `${save}/extra`, `${save}0`, `${save.slice(0, -1)}g`,
+        `${save.replace('/them/', '/them%2f')}`, `${save.slice(0, -1)}%37`,
+    ]) {
+      await request(enabled).get(path).expect(200, /Flutter shell/);
+    }
+    expect(hits).toHaveLength(count);
+  });
+
   it('preserves only redirects to allowed same-origin auth documents', async () => {
     await request(enabled).get('/dang-nhap?redirect=allowed').expect(307)
       .expect('Location', '/dang-ky?from=login#form');

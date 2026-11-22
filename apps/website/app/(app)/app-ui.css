@@ -11,22 +11,23 @@
 @source "../../components/ui-app";
 @source "../../lib/notify.ts";
 
-/* Flutter Material 3 colorScheme (lib/core/theme.dart, seed #2563EB) scoped under .app-ui-scope so :root stays untouched. */
+/* Flutter Material 3 text and accents with the landing page's surfaces. */
 .app-ui-scope {
   font-family: "SignVoice Roboto", Roboto, Arial, sans-serif;
-  --ui-background: #f8fafc;
+  --ui-background: var(--page);
   --ui-foreground: #0f172a;
-  --ui-card: #ffffff;
+  --ui-card: var(--surface);
   --ui-card-foreground: #0f172a;
-  --ui-popover: #ffffff;
+  --ui-popover: var(--surface);
   --ui-popover-foreground: #0f172a;
   --ui-primary: #2563eb;
   --ui-primary-foreground: #ffffff;
+  --ui-primary-text: light-dark(#1d4ed8, var(--ui-primary));
   --ui-primary-container: #dbe1ff;
   --ui-on-primary-container: #324478;
-  --ui-secondary: #ffffff;
+  --ui-secondary: var(--surface);
   --ui-secondary-foreground: #0f172a;
-  --ui-muted: #f1f5f9;
+  --ui-muted: var(--canvas);
   --ui-muted-foreground: #475569;
   --ui-accent: #dbe1ff;
   --ui-accent-foreground: #324478;
@@ -40,26 +41,22 @@
   --ui-snackbar-fg: #f8fafc;
   --ui-snackbar-muted: #cbd5e1;
   --ui-radius: 12px;
-  --ui-menu: #eeedf4;
+  --ui-menu: var(--surface);
   --ui-badge: #ba1a1a;
   --ui-badge-text: white;
   --ui-primary-track: #dbe1ff;
+  --ui-chip: var(--ui-muted);
 }
 
 :root[data-theme="dark"] .app-ui-scope {
-  --ui-background: #0f172a;
   --ui-foreground: #f8fafc;
-  --ui-card: #1e293b;
   --ui-card-foreground: #f8fafc;
-  --ui-popover: #1e293b;
   --ui-popover-foreground: #f8fafc;
   --ui-primary: #93b4ff;
   --ui-primary-foreground: #0f172a;
   --ui-primary-container: #324478;
   --ui-on-primary-container: #dbe1ff;
-  --ui-secondary: #1e293b;
   --ui-secondary-foreground: #f8fafc;
-  --ui-muted: #1a2436;
   --ui-muted-foreground: #cbd5e1;
   --ui-accent: #324478;
   --ui-accent-foreground: #dbe1ff;
@@ -72,27 +69,22 @@
   --ui-snackbar-bg: #e2e8f0;
   --ui-snackbar-fg: #0f172a;
   --ui-snackbar-muted: #475569;
-  --ui-menu: #1e1f25;
   --ui-badge: #ffb4ab;
   --ui-badge-text: #420005;
   --ui-primary-track: #45464f;
+  --ui-chip: #30313a;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .app-ui-scope {
-    --ui-background: #0f172a;
     --ui-foreground: #f8fafc;
-    --ui-card: #1e293b;
     --ui-card-foreground: #f8fafc;
-    --ui-popover: #1e293b;
     --ui-popover-foreground: #f8fafc;
     --ui-primary: #93b4ff;
     --ui-primary-foreground: #0f172a;
     --ui-primary-container: #324478;
     --ui-on-primary-container: #dbe1ff;
-    --ui-secondary: #1e293b;
     --ui-secondary-foreground: #f8fafc;
-    --ui-muted: #1a2436;
     --ui-muted-foreground: #cbd5e1;
     --ui-accent: #324478;
     --ui-accent-foreground: #dbe1ff;
@@ -105,10 +97,10 @@
     --ui-snackbar-bg: #e2e8f0;
     --ui-snackbar-fg: #0f172a;
     --ui-snackbar-muted: #475569;
-    --ui-menu: #1e1f25;
     --ui-badge: #ffb4ab;
     --ui-badge-text: #420005;
     --ui-primary-track: #45464f;
+    --ui-chip: #30313a;
   }
 }
 
@@ -147,6 +139,15 @@
 .app-ui-scope aside a.app-brand,
 .app-ui-scope header[data-testid="app-header"] a.app-breadcrumb-home {
   color: var(--ui-primary);
+}
+
+.app-ui-scope :where([data-slot="button"][data-variant="default"]) {
+  background-color: var(--ui-primary);
+  color: var(--ui-primary-foreground);
+}
+
+.app-ui-scope :where([data-slot="button"][data-variant="default"]:hover:not(:disabled)) {
+  background-color: color-mix(in srgb, var(--ui-primary) 90%, black);
 }
 
 .app-ui-scope .app-header-action {

@@ -1,20 +1,14 @@
 "use client";
 
-import { ChartNoAxesCombined, Compass, ScrollText, UsersRound } from "lucide-react";
+import { UsersRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
-import { AppHeaderContent } from "../../../../components/app-shell";
 import { Button } from "../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
+import { topicHref } from "../../../../lib/app-routes";
+import { LearningRefresh, LearningTabs } from "./learn-controls";
 import { decodeTopicPage, decodeTopicProgress, topicColumns, topicSearch } from "./learning-hub";
-
-const tabs = [
-  { label: "Khám phá", href: "/app/tu-dien", icon: <Compass /> },
-  { label: "Đang học", href: "/legacy-web#/learn?tab=1", icon: <MaterialIcon name="school_outlined" /> },
-  { label: "Bộ sưu tập", href: "/legacy-web#/learn?tab=2", icon: <MaterialIcon name="collections_bookmark_outlined" /> },
-  { label: "Tiến độ", href: "/legacy-web#/learn/insights", icon: <ChartNoAxesCombined /> },
-  { label: "Lịch sử học tập", href: "/legacy-web#/learn/history", icon: <ScrollText /> },
-] as const;
 
 type Topics = NonNullable<ReturnType<typeof decodeTopicPage>>;
 type Progress = NonNullable<ReturnType<typeof decodeTopicProgress>>;
@@ -80,22 +74,8 @@ export default function LearningHub() {
 
   return (
     <div className="app-learning-hub" data-testid="learning-hub">
-      <AppHeaderContent actions={
-        <button type="button" className="app-header-action hub-refresh-mobile" title="Làm mới" aria-label="Làm mới" disabled={busy} onClick={refresh}>
-          <MaterialIcon name="refresh" className="size-6" />
-        </button>
-      } />
-      <div className="hub-toolbar">
-        <Button variant="ghost" className="hub-text-button" onClick={refresh} disabled={busy}>
-          <MaterialIcon name="refresh" className="size-[18px]" />
-          Làm mới
-        </Button>
-      </div>
-      <nav className="hub-tabs" aria-label="Trung tâm học">
-        {tabs.map(({ label, href, icon }, index) => (
-          <a href={href} key={href} aria-current={index === 0 ? "page" : undefined}>{icon}{label}</a>
-        ))}
-      </nav>
+      <LearningRefresh refresh={refresh} busy={busy} />
+      <LearningTabs selected={0} />
       <h1>Học ký hiệu theo chủ đề</h1>
       <p className="hub-intro">Chọn một chủ đề gần gũi. Xem ảnh, video và học từng nhóm 10 từ.</p>
       <search>
@@ -138,7 +118,7 @@ export default function LearningHub() {
             {results.items.map((topic) => {
               const counts = progress?.get(topic.id);
               return (
-                <a href={`/legacy-web#/learn/topic/${topic.id}`} className="hub-card" key={topic.id}>
+                <AppLink href={topicHref(topic.id)} className="hub-card" key={topic.id}>
                   <TopicPhoto key={topic.imagePath} src={topic.imagePath} />
                   <div className="hub-card-body">
                     <h2>{topic.name}</h2>
@@ -152,7 +132,7 @@ export default function LearningHub() {
                       </>
                     )}
                   </div>
-                </a>
+                </AppLink>
               );
             })}
           </div>

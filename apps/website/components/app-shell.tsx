@@ -4,10 +4,11 @@ import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
-import { appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes, screenHref, staffRoute } from "../lib/app-routes";
+import { appTitle, desktopRoutes, dictionaryBrowseRoute, learningHistoryRoute, learningInsightsRoute, mobileRoutes, screenHref, staffRoute, studyingRoute, topicPath } from "../lib/app-routes";
 import { readSessionHints, record } from "../lib/auth-session";
 import { notify } from "../lib/notify";
 import { cn } from "../lib/ui-utils";
+import { AppLink } from "./app-link";
 import { useAppAccount } from "./app-session-guard";
 import {
   DropdownMenu,
@@ -93,9 +94,9 @@ const iconAction = "app-header-action inline-flex size-10 shrink-0 items-center 
 
 function HeaderLink({ href, label, icon }: { href: string; label: string; icon: MaterialIconName }) {
   return (
-    <a href={href} aria-label={label} title={label} className={iconAction}>
+    <AppLink href={href} aria-label={label} title={label} className={iconAction}>
       <MaterialIcon name={icon} className="size-6 shrink-0" />
-    </a>
+    </AppLink>
   );
 }
 
@@ -225,9 +226,13 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
   const avatarInitial = trimmedName ? Array.from(trimmedName)[0].toUpperCase() : "S";
   const isCurrentRoute = (href: string) =>
     href === "/app" ? path === "/app" : path === href || path.startsWith(`${href}/`);
-  const hub = path === dictionary;
+  const hub = path === dictionary || path === studyingRoute.next;
   const list = path === browse;
-  const detail = !list && path.startsWith(`${dictionary}/`);
+  const dictionaryDetail = /^\/app\/tu-dien\/[a-fA-F0-9]{24}$/.test(path);
+  const savingEntry = /^\/app\/tu-dien\/bo-suu-tap\/them\/([a-fA-F0-9]{24})$/.exec(path)?.[1];
+  const topic = path.startsWith(`${topicPath}/`);
+  const learningSecondary = path === learningHistoryRoute.next || path === learningInsightsRoute.next;
+  const detail = dictionaryDetail || topic || learningSecondary;
   const currentTitle = appTitle(path, desktop);
   const title = (
     <>
@@ -256,19 +261,19 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
         </>
       )}
       <DropdownMenuItem asChild className="gap-3">
-        <a data-slot="dropdown-menu-item" href={profile.href} className="no-underline">
+        <AppLink data-slot="dropdown-menu-item" href={profile.href} className="no-underline">
           <MaterialIcon name="person_outline" className="size-5 shrink-0 text-muted-foreground" />
           <span>{profile.label}</span>
-        </a>
+        </AppLink>
       </DropdownMenuItem>
       {includeSummary && (
         <>
           {history && (
             <DropdownMenuItem asChild className="gap-3">
-              <a data-slot="dropdown-menu-item" href={history.href} className="no-underline">
+              <AppLink data-slot="dropdown-menu-item" href={history.href} className="no-underline">
                 <MaterialIcon name="history" className="size-5 shrink-0 text-muted-foreground" />
                 <span>{history.label}</span>
-              </a>
+              </AppLink>
             </DropdownMenuItem>
           )}
           <DropdownMenuItem asChild className="gap-3">
@@ -330,8 +335,9 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
     </div>
   );
 
-  const back = (list || detail) && (
-    <HeaderLink href={list ? dictionary : browse} label="Quay lại" icon="chevron_left" />
+  const back = (list || detail || savingEntry) && (!desktop || path !== learningInsightsRoute.next) && (
+    <HeaderLink href={savingEntry ? `${dictionary}/${savingEntry}` : dictionaryDetail ? browse : learningSecondary ? studyingRoute.next : dictionary}
+      label="Quay lại" icon="chevron_left" />
   );
 
   const layout = desktop ? (
@@ -343,7 +349,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
         <aside
           data-expanded={expanded ? "true" : "false"}
           className={cn(
-            "sticky top-0 z-20 flex h-dvh shrink-0 flex-col overflow-hidden border-r border-border bg-card transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+            "sticky top-0 z-20 flex h-dvh shrink-0 flex-col overflow-hidden border-r border-border bg-muted transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
             expanded ? "w-[248px]" : "w-[80px]",
           )}
         >
@@ -377,7 +383,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
                   const icon = desktopIcons[route.id] ?? desktopIcons.dashboard;
                   return (
                     <li key={route.id} className="mb-2">
-                      <a
+                      <AppLink
                         href={href}
                         aria-current={current ? "page" : undefined}
                         aria-label={route.label}
@@ -397,7 +403,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
                       >
                         <MaterialIcon name={icon.default} className="size-6 shrink-0" />
                         <span className={cn("ml-3 truncate", !expanded && "sr-only")}>{route.label}</span>
-                      </a>
+                      </AppLink>
                     </li>
                   );
                 })}
@@ -465,17 +471,17 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
         <div className="flex min-w-0 flex-1 flex-col">
           <header
             data-testid="app-header"
-            className="sticky top-0 z-10 flex h-[57px] shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4"
+            className="sticky top-0 z-10 flex h-[57px] shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4"
           >
             <div className="flex min-w-0 items-center">
               {back}
-              <a
+              <AppLink
                 href="/app"
                 className="app-breadcrumb-home inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-lg px-3 text-sm no-underline hover:bg-foreground/[0.08]"
               >
                 <MaterialIcon name="home_outlined" className="size-[18px] shrink-0" />
                 <span>SignVoice</span>
-              </a>
+              </AppLink>
               <MaterialIcon name="chevron_right" className="mx-2 size-4 shrink-0 text-foreground" />
               {title}
             </div>
@@ -495,7 +501,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
 
       <header
         data-testid="app-header"
-        className="sticky top-0 z-10 flex h-[57px] shrink-0 items-center justify-between gap-1 border-b border-border bg-card pl-2 pr-5"
+        className="sticky top-0 z-10 flex h-[57px] shrink-0 items-center justify-between gap-1 border-b border-border bg-background pl-2 pr-5"
       >
         <div className={cn("flex min-w-0 items-center", back ? "gap-4" : "pl-2")}>
           {back}
@@ -520,7 +526,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
             const icon = mobileIcons[route.id] ?? mobileIcons.home;
             return (
               <li key={route.id} className="flex">
-                <a
+                <AppLink
                   href={href}
                   aria-current={current ? "page" : undefined}
                   className={cn(
@@ -544,7 +550,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
                     <MaterialIcon name={current ? icon.selected : icon.default} className="size-6 shrink-0" />
                   </span>
                   <span className="max-w-full truncate text-[11px] leading-[14px] font-semibold">{route.label}</span>
-                </a>
+                </AppLink>
               </li>
             );
           })}

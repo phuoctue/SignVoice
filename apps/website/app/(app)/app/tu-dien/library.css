@@ -3,7 +3,7 @@
   --lib-track: #dde1f9;
   --lib-photo: #f4f3fa;
   --lib-photo-card: #f2f5fc;
-  --lib-card-surface: #f7f9ff;
+  --lib-card-surface: var(--ui-card);
   container-type: inline-size;
   font-size: 14px;
   line-height: 1.43;
@@ -15,7 +15,6 @@
   --lib-track: #3f4f72;
   --lib-photo: #1a1b21;
   --lib-photo-card: #182235;
-  --lib-card-surface: #1e293b;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -24,7 +23,6 @@
     --lib-track: #3f4f72;
     --lib-photo: #1a1b21;
     --lib-photo-card: #182235;
-    --lib-card-surface: #1e293b;
   }
 }
 
@@ -773,7 +771,7 @@
   padding: 5px 10px;
   border-radius: 30px;
   background: color-mix(in srgb, var(--ui-primary) 8%, transparent);
-  color: var(--ui-primary);
+  color: var(--ui-primary-text);
   font-size: 11px;
   font-weight: 700;
 }

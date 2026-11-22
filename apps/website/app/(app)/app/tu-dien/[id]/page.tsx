@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { rememberCollectionOrigin } from "../bo-suu-tap/collection-return";
 import { AppHeaderContent } from "../../../../../components/app-shell";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import {
@@ -12,6 +13,7 @@ import {
 } from "../../../../../components/ui/media-credit";
 import { SignVideo } from "../../../../../components/ui/sign-video";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
+import { saveToCollectionHref } from "../../../../../lib/app-routes";
 import { dictionaryId, splitEntryNotes } from "../../../../../lib/dictionary-query";
 import { notify } from "../../../../../lib/notify";
 import {
@@ -284,7 +286,7 @@ export default function AppDictionaryDetailPage() {
 						>
 							Thử lại
 						</button>
-						<Link href="/app/tu-dien/kham-pha" className="lib-text-btn">
+						<Link href="/app/tu-dien/kham-pha" prefetch={false} className="lib-text-btn">
 							Quay lại từ điển
 						</Link>
 					</div>
@@ -311,14 +313,16 @@ export default function AppDictionaryDetailPage() {
 			<AppHeaderContent
 				title={entry.word}
 				actions={<>
-					<a
-						href={`/legacy-web#/collections/save/${entry.id}`}
+					<Link
+						href={saveToCollectionHref(entry.id)}
+						prefetch={false}
+						onNavigate={() => rememberCollectionOrigin(entry.id)}
 						className="app-header-action lib-icon-action"
 						aria-label="Thêm vào bộ sưu tập"
 						title="Thêm vào bộ sưu tập"
 					>
 						<MaterialIcon name="playlist_add" className="size-6" />
-					</a>
+					</Link>
 					<button
 						type="button"
 						className="app-header-action lib-icon-action"

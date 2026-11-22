@@ -4,7 +4,7 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from "
 import { purgeAppHistory } from "../lib/app-history";
 import { appRoutes, screenHref } from "../lib/app-routes";
 import { createAppSession } from "../lib/app-session";
-import { authUrl, legacyDestination } from "../lib/auth-rules";
+import { authUrl, legacyDestination, safeReturn } from "../lib/auth-rules";
 import { clearSessionHint, readSessionHints } from "../lib/auth-session";
 import { AppShell } from "./app-shell";
 
@@ -15,6 +15,11 @@ type AppAccount = {
   request: ReturnType<typeof createAppSession>["request"];
 };
 const AccountContext = createContext<AppAccount | null>(null);
+
+function currentReturnPath() {
+  const { pathname, search } = window.location;
+  return safeReturn(pathname + search) ?? pathname;
+}
 
 export function useAppAccount() {
   const account = useContext(AccountContext);
@@ -60,7 +65,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       leaving = true;
       cover();
       clearHints();
-      purgeAppHistory(authUrl("login", window.location.pathname, true));
+      purgeAppHistory(authUrl("login", currentReturnPath(), true));
     });
 
     async function logout() {
@@ -115,7 +120,8 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       } else if (result.status === "unavailable") {
         setView({ status: "unavailable" });
       } else if (result.status !== "expired") {
-        window.location.replace(result.status === "guest" ? legacyDestination(path) : authUrl("login", path));
+        const returnTo = currentReturnPath();
+        window.location.replace(result.status === "guest" ? legacyDestination(returnTo) : authUrl("login", returnTo));
       }
     }
     queueMicrotask(() => { void restore(); });

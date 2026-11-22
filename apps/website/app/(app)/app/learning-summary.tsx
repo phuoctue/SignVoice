@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import { AppLink } from "../../../components/app-link";
 import { Button } from "../../../components/ui-app/button";
 import {
 	MaterialIcon,
 	type MaterialIconName,
 } from "../../../components/ui-app/material-icon";
+import { learningInsightsRoute } from "../../../lib/app-routes";
 
 type LearningRecord = Record<string, unknown>;
-const insightsHref = "/legacy-web#/learn/insights";
 const syncTime = new Intl.DateTimeFormat("vi-VN", {
 	hour: "2-digit",
 	minute: "2-digit",
@@ -74,11 +75,13 @@ export function DailyGoals({
 	goals,
 	error,
 	loadedAt,
+	onEdit,
 }: {
 	today?: LearningRecord;
 	goals?: LearningRecord;
 	error?: string;
 	loadedAt?: Date;
+	onEdit?: () => void;
 }) {
 	const fresh = count(today, "newWords");
 	const review = count(today, "reviewed");
@@ -102,12 +105,14 @@ export function DailyGoals({
 						<p>{dateLabel(today.date)}</p>
 					) : null}
 				</div>
-				<Button asChild variant="ghost" className="home-text-button">
-					<a href={insightsHref}>
+				{onEdit ? <Button variant="ghost" className="home-text-button" onClick={onEdit}>
+					<MaterialIcon name="tune_rounded" className="size-[18px]" /> Đổi mục tiêu
+				</Button> : <Button asChild variant="ghost" className="home-text-button">
+					<AppLink href={learningInsightsRoute.next}>
 						<MaterialIcon name="tune_rounded" className="size-[18px]" /> Xem
 						&amp; đổi mục tiêu
-					</a>
-				</Button>
+					</AppLink>
+				</Button>}
 			</div>
 			<Goal
 				done={fresh}
@@ -162,7 +167,7 @@ export function DailyGoals({
 	);
 }
 
-function Chart({ days }: { days: LearningRecord[] }) {
+export function LearningActivityChart({ days, onOpen }: { days: LearningRecord[]; onOpen?: (date: unknown) => void }) {
 	const [selected, setSelected] = useState<number>();
 	const columns = useRef<HTMLDivElement>(null);
 	useEffect(() => {
@@ -189,7 +194,7 @@ function Chart({ days }: { days: LearningRecord[] }) {
 						// biome-ignore lint/suspicious/noArrayIndexKey: Chart positions distinguish missing or duplicate dates.
 						key={`${dateLabel(day.date)}:${index}`}
 						type="button"
-						onClick={() => setSelected(index)}
+						onClick={() => { setSelected(index); onOpen?.(day.date); }}
 						aria-pressed={index === active}
 						aria-label={`${dateLabel(day.date)}: học ${count(day, "learned")} từ, ôn ${count(day, "reviewed")} từ`}
 						title={`${dateLabel(day.date)}: học ${count(day, "learned")}, ôn ${count(day, "reviewed")}`}
@@ -235,12 +240,12 @@ export function Activity({ days }: { days: LearningRecord[] }) {
 			<h2 id="home-activity-title">Hoạt động 7 ngày</h2>
 			<p>Số từ mới và từ đã ôn mỗi ngày</p>
 			{days.length ? (
-				<Chart days={days} />
+				<LearningActivityChart days={days} />
 			) : (
 				<p className="home-activity-empty">Chưa có hoạt động trong kỳ.</p>
 			)}
 			<Button asChild variant="ghost" className="home-text-button">
-				<a href={insightsHref}>Xem tiến độ chi tiết</a>
+				<AppLink href={learningInsightsRoute.next}>Xem tiến độ chi tiết</AppLink>
 			</Button>
 		</section>
 	);

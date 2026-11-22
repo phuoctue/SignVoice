@@ -492,6 +492,7 @@ export default function AppDictionaryPage() {
 								<div className="lib-card-body">
 									<Link
 										href={`/app/tu-dien/${entry.id}`}
+										prefetch={false}
 										className="lib-card-link"
 									>
 										<div className="lib-card-word">{entry.word}</div>

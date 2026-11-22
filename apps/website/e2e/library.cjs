@@ -141,7 +141,7 @@ async function seedLibrary(site, mongoose) {
   };
 }
 
-async function checkContrast(page, selectors) {
+async function checkContrast(page, selectors, { reportOnly = false } = {}) {
   const ratios = await page.evaluate((sels) => {
     const canvas = document.createElement("canvas").getContext("2d");
     function rgba(color) {
@@ -154,31 +154,149 @@ async function checkContrast(page, selectors) {
       const lin = [r, g, b].map((c) => c / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
       return lin[0] * 0.2126 + lin[1] * 0.7152 + lin[2] * 0.0722;
     }
-    function bgOf(el) {
+    function backgroundsOf(el) {
       let node = el;
       const layers = [];
       while (node) {
-        const [r, g, b, a] = rgba(getComputedStyle(node).backgroundColor);
-        if (a > 0) layers.push([r, g, b, a / 255]);
+        const style = getComputedStyle(node);
+        const stops = style.backgroundImage.match(/\brgba?\([^)]+\)/g);
+        // The overview uses opaque sRGB gradient stops. Check the least favorable stop.
+        if (stops?.length && stops.every((stop) => rgba(stop)[3] === 255)) {
+          layers.push(stops.map(rgba));
+          break;
+        }
+        const [r, g, b, a] = rgba(style.backgroundColor);
+        if (a > 0) layers.push([[r, g, b, a]]);
         if (a === 255) break;
         node = node.parentElement;
       }
-      let out = [255, 255, 255];
-      for (const [r, g, b, a] of layers.reverse()) {
-        out = [Math.round(r * a + out[0] * (1 - a)), Math.round(g * a + out[1] * (1 - a)), Math.round(b * a + out[2] * (1 - a))];
+      let backgrounds = [[255, 255, 255]];
+      for (const colors of layers.reverse()) {
+        backgrounds = backgrounds.flatMap((under) => colors.map((color) => {
+          const alpha = color[3] / 255;
+          return under.map((channel, i) => color[i] * alpha + channel * (1 - alpha));
+        }));
       }
-      return out;
+      return backgrounds;
     }
-    return sels.map((sel) => {
-      const el = document.querySelector(sel);
-      const [fr, fg, fb] = rgba(getComputedStyle(el).color);
-      const [br, bg, bb] = bgOf(el);
-      const l1 = luminance(fr, fg, fb);
-      const l2 = luminance(br, bg, bb);
-      return { sel, ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) };
+    const targets = new Map();
+    if (sels) {
+      for (const sel of sels) {
+        const el = document.querySelector(sel);
+        if (!el) throw new Error(`Missing contrast target: ${sel}`);
+        targets.set(el, { text: sel });
+      }
+    } else {
+      for (const root of document.querySelectorAll("main, [data-testid=app-header], [role=dialog]")) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const el = node.parentElement;
+          const text = node.textContent.trim();
+          if (!text || el.closest("script, style, option, svg, [hidden]") ||
+              (el.closest('[aria-hidden="true"]') && !el.matches(".collection-field-count"))) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          if (range.getClientRects().length) {
+            const previous = targets.get(el)?.text;
+            targets.set(el, { text: previous ? `${previous} ${text}` : text });
+          }
+        }
+        for (const el of root.querySelectorAll("input:not([type=hidden]), textarea, select")) {
+          if (!el.getClientRects().length) continue;
+          if (el.value) targets.set(el, { text: el.getAttribute("aria-label") || "Field value" });
+          else if (el.placeholder) targets.set(el, { text: el.placeholder, pseudo: "::placeholder" });
+        }
+        for (const control of root.querySelectorAll("button[aria-label], a[aria-label]")) {
+          if (control.textContent.trim() || !control.getClientRects().length) continue;
+          const icon = control.querySelector("svg");
+          if (icon) targets.set(icon, { text: control.getAttribute("aria-label"), icon: true });
+        }
+      }
+    }
+    return [...targets].flatMap(([el, { text, pseudo, icon }]) => {
+      if (!sels && (getComputedStyle(el).visibility !== "visible" ||
+          el.closest(":disabled, [aria-disabled=true], [inert]"))) return [];
+      const style = getComputedStyle(el, pseudo);
+      const [fr, fg, fb, alpha] = rgba(style.color);
+      const opacity = (alpha / 255) * Number(style.opacity);
+      const contrast = backgroundsOf(el).map(([br, bg, bb]) => {
+        const l1 = luminance(fr * opacity + br * (1 - opacity), fg * opacity + bg * (1 - opacity), fb * opacity + bb * (1 - opacity));
+        const l2 = luminance(br, bg, bb);
+        return { background: [br, bg, bb], ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) };
+      }).sort((a, b) => a.ratio - b.ratio)[0];
+      const size = parseFloat(style.fontSize);
+      const minimum = size >= 24 || (size >= 18.67 && Number(style.fontWeight) >= 700) ? 3 : 4.5;
+      const control = el.closest("a, button, summary, label, input, textarea, select");
+      const kind = icon ? "icon"
+        : el.closest(".hub-tabs a, .lib-chip, .lib-badge") ? "chip"
+        : control?.matches(".bg-primary, [data-variant=default], .home-primary-button") ? "primary"
+          : control?.matches("[data-slot=button]") ? "secondary"
+            : control?.tagName === "A" ? "link"
+              : control?.matches("button, summary") ? "button" : "label";
+      return [{ text, kind, minimum: icon ? 4.5 : minimum, foreground: style.color, ...contrast }];
     });
   }, selectors);
-  assert.ok(ratios.every((item) => item.ratio >= 4.5), `AA contrast failed: ${JSON.stringify(ratios)}`);
+  assert.ok(ratios.length, "Expected visible contrast targets");
+  const failed = ratios.filter((item) => item.ratio < item.minimum);
+  if (!reportOnly) assert.deepEqual(failed, [], `AA contrast failed: ${JSON.stringify(failed)}`);
+  return ratios;
+}
+
+async function checkAppNavigation(page, site, seed) {
+  let refresh = 0;
+  let me = 0;
+  const count = (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname === "/api/v1/auth/refresh" && request.method() === "POST") refresh++;
+    if (pathname === "/api/v1/auth/me" && request.method() === "GET") me++;
+  };
+  page.on("request", count);
+  try {
+    await page.goto(site + "/app");
+    await page.getByTestId("home-goals").waitFor();
+    assert.deepEqual({ refresh, me }, { refresh: 1, me: 1 });
+    await page.evaluate(() => {
+      document.documentElement.dataset.appNavigation = "ready";
+      new MutationObserver(() => {
+        if (document.querySelector('[data-testid="app-loading"]')) {
+          document.documentElement.dataset.appNavigation = "loading";
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    const check = async (path) => {
+      await page.waitForURL(site + path);
+      await page.getByTestId("app-shell").waitFor();
+      assert.deepEqual({ refresh, me }, { refresh: 1, me: 1 }, path);
+      assert.equal(await page.locator("html").getAttribute("data-app-navigation"), "ready", path);
+    };
+    const nav = page.getByTestId("app-nav");
+    const header = page.getByTestId("app-header");
+    await nav.locator('a[href="/app/tu-dien"]').click();
+    await check("/app/tu-dien");
+    await header.getByRole("link", { name: "Khám phá ký hiệu" }).click();
+    await check("/app/tu-dien/kham-pha");
+    const detailPath = `/app/tu-dien/${seed.greetingId}`;
+    await page.getByTestId("library-grid").locator(`a[href="${detailPath}"]`).click();
+    await check(detailPath);
+    await header.locator('a[href="/app"]').click();
+    await check("/app");
+    await page.goBack();
+    await check(detailPath);
+    await page.goForward();
+    await check("/app");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await nav.getByRole("link", { name: "Từ điển", exact: true }).click();
+    await check("/app/tu-dien");
+    await nav.getByRole("link", { name: "Trang chủ", exact: true }).click();
+    await check("/app");
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await nav.getByRole("link", { name: "Thư viện ký hiệu", exact: true }).click();
+    await header.getByRole("link", { name: "Khám phá ký hiệu" }).click();
+    await check("/app/tu-dien/kham-pha");
+    console.log("PASS app navigation, Back/Forward and mobile tabs share one refresh and /me check");
+  } finally {
+    page.off("request", count);
+  }
 }
 
 async function runLibraryChecks(browser, site, seed) {
@@ -231,6 +349,9 @@ async function runLibraryChecks(browser, site, seed) {
       page.getByTestId("auth-submit").click(),
     ]);
     await page.waitForURL(`${site}/app/tu-dien/kham-pha`);
+    await page.getByTestId("library-grid").waitFor();
+    await page.waitForLoadState("networkidle");
+    await checkAppNavigation(page, site, seed);
 
     // 3. Initial list load + HTML escaping + nav active state
     await page.getByTestId("library-grid").waitFor();
@@ -241,7 +362,11 @@ async function runLibraryChecks(browser, site, seed) {
     assert.equal(await page.locator("b").filter({ hasText: "Ký hiệu thử" }).count(), 0);
     assert.ok((await page.getByTestId("library-attribution").textContent()).includes("QIPEDC"));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1440);
-    const listSelectors = [".lib-header h1", ".lib-subtitle", ".lib-chip", ".lib-card-word", ".lib-card-topic", ".lib-preview-btn", ".lib-count"];
+    const listSelectors = [
+      ".app-brand", ".app-nav-sidebar[aria-current=page]", ".app-nav-sidebar:not([aria-current])",
+      ".app-breadcrumb-home", ".app-page-title-fallback",
+      ".lib-header h1", ".lib-subtitle", ".lib-chip", ".lib-card-word", ".lib-card-topic", ".lib-preview-btn", ".lib-count",
+    ];
     await checkContrast(page, listSelectors);
     await saveShot(page, "LIB-desktop-light.png");
     await saveShot(page, "LIB-fix1-desktop-light.png");
@@ -391,7 +516,7 @@ async function runLibraryChecks(browser, site, seed) {
     await sourceDetails.locator("summary").click();
     assert.equal(await sourceDetails.getByRole("link", { name: "Apache 2.0" }).getAttribute("href"), "/sign-media/license/apache-2.0");
     await sourceDetails.locator("summary").click();
-    assert.equal(await page.locator(`a[href="/legacy-web#/collections/save/${seed.greetingId}"]`).count(), 1);
+    assert.equal(await page.locator(`a[href="/app/tu-dien/bo-suu-tap/them/${seed.greetingId}"]`).count(), 1);
     await saveShot(page, "LIB-detail-desktop-light.png");
     await page.emulateMedia({ colorScheme: "dark" });
     await saveShot(page, "LIB-detail-desktop-dark.png");

@@ -97,7 +97,7 @@ async function checkHome(page) {
     releaseHistory();
     await page.getByTestId("home-goals").waitFor();
     step = "Home displays read-only data and the matching Flutter study route";
-    assert.equal(await page.getByTestId("home-continue").getAttribute("href"), `/legacy-web#/learn/topic/${topic}?study=1`);
+    assert.equal(await page.getByTestId("home-continue").getAttribute("href"), `/app/tu-dien/chu-de/${topic}?study=1`);
     await page.getByText("Đã học 3/5 từ mới", { exact: true }).waitFor();
     assert.equal(await page.getByTestId("home-remembered").textContent(), "7");
     const chart = page.getByTestId("home-activity");

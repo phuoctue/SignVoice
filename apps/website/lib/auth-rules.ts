@@ -46,7 +46,21 @@ const appReturns = new Map([
   ["/app", "/dashboard"],
   ["/app/tu-dien", "/dictionary"],
   ["/app/tu-dien/kham-pha", "/dictionary/browse"],
+  ["/app/tu-dien/dang-hoc", "/learn?tab=1"],
+  ["/app/tu-dien/lich-su-hoc-tap", "/learn/history"],
+  ["/app/tu-dien/tien-do", "/learn/insights"],
+  ["/app/tu-dien/bo-suu-tap", "/learn?tab=2"],
 ]);
+
+function learningReturn(value: unknown) {
+  if (typeof value !== "string") return;
+  const topic = /^\/app\/tu-dien\/chu-de\/([a-fA-F0-9]{24})(\?study=1)?$/.exec(value);
+  if (topic?.[0] === value) return `/learn/topic/${topic[1]}${topic[2] ?? ""}`;
+  const history = /^\/app\/tu-dien\/lich-su-hoc-tap\?entryId=([a-fA-F0-9]{24})$/.exec(value);
+  if (history?.[0] === value) return `/learn/history?entryId=${history[1]}`;
+  const save = /^\/app\/tu-dien\/bo-suu-tap\/them\/([a-fA-F0-9]{24})$/.exec(value);
+  if (save?.[0] === value) return `/collections/save/${save[1]}`;
+}
 
 export function sharedCollectionReturn(value: unknown): value is string {
   return typeof value === "string" && value.length === 52 && /^\/collections\/shared\/[a-f0-9]{32}$/.test(value);
@@ -57,8 +71,9 @@ export function dictionaryEntryReturn(value: unknown): value is string {
 }
 
 export function safeReturn(value: unknown): string | undefined {
-  return (typeof value === "string" && (destinations.has(value) || appReturns.has(value))) ||
-    sharedCollectionReturn(value) || dictionaryEntryReturn(value) ? value : undefined;
+  if (typeof value !== "string") return;
+  if (destinations.has(value) || appReturns.has(value) || sharedCollectionReturn(value) ||
+      dictionaryEntryReturn(value) || learningReturn(value)) return value;
 }
 
 export const sessionExpired = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
@@ -76,7 +91,7 @@ function legacyReturnPath(returnTo: unknown) {
   const destination = safeReturn(returnTo);
   if (!destination) return;
   return appReturns.get(destination) ??
-    (dictionaryEntryReturn(destination) ? `/dictionary/${destination.slice(13)}` : destination);
+    (dictionaryEntryReturn(destination) ? `/dictionary/${destination.slice(13)}` : learningReturn(destination) ?? destination);
 }
 
 export function legacyDestination(returnTo: unknown) {
@@ -92,7 +107,7 @@ export function legacyAuth(mode: "login" | "register", returnTo?: string) {
 export function signedInDestination(returnTo: unknown) {
   const destination = safeReturn(returnTo);
   if (destination === undefined || destination === "/dashboard") return "/app";
-  return appReturns.has(destination) || dictionaryEntryReturn(destination)
+  return appReturns.has(destination) || dictionaryEntryReturn(destination) || learningReturn(destination)
     ? destination : legacyDestination(destination);
 }
 

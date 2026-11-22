@@ -112,6 +112,50 @@ test("sends Flutter auth back to the same dictionary entry", () => {
   }
 });
 
+test("allowlists studying and topic returns and preserves only the Flutter study query", () => {
+  const id = "51A110CA1D1C7000000000FF";
+  const studying = "/app/tu-dien/dang-hoc";
+  const topic = `/app/tu-dien/chu-de/${id}`;
+  const history = "/app/tu-dien/lich-su-hoc-tap";
+  for (const [route, legacy] of [
+    [studying, "/learn?tab=1"],
+    [topic, `/learn/topic/${id}`],
+    [`${topic}?study=1`, `/learn/topic/${id}?study=1`],
+    [history, "/learn/history"],
+    [`${history}?entryId=${id}`, `/learn/history?entryId=${id}`],
+    ["/app/tu-dien/tien-do", "/learn/insights"],
+  ]) {
+    assert.equal(safeReturn(route), route);
+    assert.equal(signedInDestination(route), route);
+    assert.equal(legacyDestination(route), `/legacy-web#${legacy}`);
+    assert.equal(legacyAuth("login", route), `/legacy-web#/login?returnTo=${encodeURIComponent(legacy)}`);
+  }
+  for (const invalid of [
+    `${studying}/`, `${studying}-extra`, `${studying}?tab=1`, `${topic}/`, `${topic}/extra`, `${topic}#study=1`,
+    `${topic}?study=0`, `${topic}?study=1&study=1`, `${topic}?study=1\n`, `${topic}\n`,
+    `/app/tu-dien/chu-de/%35${id.slice(1)}`, `/app/tu-dien/chu-de/${id.slice(1)}`,
+    `${history}/`, `${history}?entryId=${id}&entryId=${id}`, `${history}?entryId=${id}\n`,
+    `${history}?entryId=${id}#extra`, `${history}?entryId=${id.slice(1)}`, "/app/tu-dien/tien-do/extra",
+  ]) {
+    assert.equal(safeReturn(invalid), undefined);
+    assert.equal(signedInDestination(invalid), "/app");
+  }
+});
+
+test("returns to exactly the collection list and save screen for a dictionary entry", () => {
+  const list = "/app/tu-dien/bo-suu-tap";
+  const id = "51A110CA1D1C7000000000FF";
+  const save = `${list}/them/${id}`;
+  assert.equal(safeReturn(list), list);
+  assert.equal(signedInDestination(save), save);
+  assert.equal(legacyDestination(list), "/legacy-web#/learn?tab=2");
+  assert.equal(legacyDestination(save), `/legacy-web#/collections/save/${id}`);
+  for (const variant of [
+    `${list}/`, `${list}/${id}`, `${save}/`, `${save}0`, `${save}?x=1`,
+    `${save}\n`, `${list}/them/%35${id.slice(1)}`, `${list}/them/${id.slice(1)}g`,
+  ]) assert.equal(safeReturn(variant), undefined);
+});
+
 test("maps rate limiting, lockout and invalid credentials without exposing upstream messages", () => {
   assert.match(authMessage("login", 429, "UNRECOGNIZED", "43"), /43 giây/);
   assert.match(authMessage("login", 423), /khóa/);
