@@ -126,7 +126,13 @@ async function run() {
     console.log("Created 1 disposable guest");
     await guestPage.waitForURL(site + "/legacy-web#/dashboard");
     await enableFlutterSemantics(guestPage);
-    await guestPage.getByRole("button", { name: "Menu tài khoản" }).waitFor();
+    await guestPage.getByRole("button", { name: "Menu tài khoản" }).click();
+    const guestData = guestPage.getByLabel("Dữ liệu khách và thời hạn", { exact: true });
+    await guestData.waitFor();
+    assert.equal(await guestPage.getByLabel("Lịch học", { exact: true }).count(), 0);
+    assert.equal(await guestPage.getByLabel("Hồ sơ", { exact: true }).count(), 0);
+    await guestData.click();
+    await guestPage.waitForURL(site + "/legacy-web#/profile");
     assert.equal(await guestPage.evaluate(() => localStorage.getItem("flutter.signvoice_guest_grant_pending")), null);
     console.log("PASS mode history, forgot password, registration, email login, Flutter handoff, logout and Back, guest consent");
   } finally {

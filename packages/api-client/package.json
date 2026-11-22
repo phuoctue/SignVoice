@@ -4,8 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    "types": "./src/index.ts",
-    "default": "./dist/index.js"
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./featured": {
+      "types": "./src/featured.ts",
+      "default": "./dist/featured.js"
+    }
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

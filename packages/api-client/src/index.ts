@@ -1,11 +1,11 @@
 import "server-only";
+import { managedMedia, picture } from "./featured.ts";
 
 const difficulties = ["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const;
 const sorts = ["word_asc", "word_desc"] as const;
 const objectId = /^[a-f\d]{24}$/i;
 const categorySlug = /^[a-z0-9-]+$/;
 const video = /^\/sign-media\/[a-f\d]{64}(?:-[1-5])?\.mp4$/;
-const picture = /^\/sign-media\/[a-f\d]{64}(?:-[1-5])?\.jpg$/;
 
 export type DictionaryDifficulty = (typeof difficulties)[number];
 export type DictionaryListQuery = {
@@ -98,14 +98,6 @@ function publicId(value: unknown): string {
 function projectCategory(value: unknown): PublicCategory {
   const category = record(value);
   return { id: publicId(category._id), name: text(category.name), slug: text(category.slug) };
-}
-
-function managedMedia(value: unknown, pattern: RegExp): string | undefined {
-  if (typeof value !== "string") return;
-  if (pattern.test(value)) return value;
-  // Validate the stored path as written, before URL parsing can normalize it.
-  const path = /^https?:\/\/[^/?#@\\\s]+(\/.*)$/i.exec(value)?.[1];
-  if (path && pattern.test(path) && URL.canParse(value)) return path;
 }
 
 function projectEntry(value: unknown): PublicDictionaryEntry {

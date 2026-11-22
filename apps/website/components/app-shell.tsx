@@ -2,7 +2,9 @@
 
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
+import { accountMenuLinks } from "../lib/app-account-menu";
 import { desktopRoutes, mobileRoutes, screenHref } from "../lib/app-routes";
+import { readSessionHints } from "../lib/auth-session";
 import { notify } from "../lib/notify";
 import { cn } from "../lib/ui-utils";
 import { useAppAccount } from "./app-session-guard";
@@ -18,12 +20,15 @@ import { MaterialIcon, type MaterialIconName } from "./ui-app/material-icon";
 const SIDEBAR_STORAGE_KEY = "web_sidebar_expanded";
 const THEME_STORAGE_KEY = "signvoice-theme";
 const DESKTOP_QUERY = "(min-width: 900px)";
+const staffRoute = { id: "admin", label: "Quản trị", next: "/app/quan-tri", legacy: "/admin", migrated: false } as const;
+const staffIcon = { default: "admin_panel_settings_outlined", selected: "admin_panel_settings_outlined" } as const;
 
 const desktopIcons: Record<string, { default: MaterialIconName; selected: MaterialIconName }> = {
   dashboard: { default: "dashboard_outlined", selected: "dashboard" },
   communicate: { default: "forum_outlined", selected: "forum" },
   dictionary: { default: "menu_book_outlined", selected: "menu_book" },
   history: { default: "history", selected: "history" },
+  admin: staffIcon,
 };
 
 const mobileIcons: Record<string, { default: MaterialIconName; selected: MaterialIconName }> = {
@@ -31,6 +36,7 @@ const mobileIcons: Record<string, { default: MaterialIconName; selected: Materia
   dictionary: { default: "menu_book_outlined", selected: "menu_book" },
   history: { default: "history", selected: "history" },
   profile: { default: "person_outline", selected: "person" },
+  admin: staffIcon,
 };
 
 function readSidebarExpanded() {
@@ -47,7 +53,7 @@ function resolveDarkTheme() {
   return theme ? theme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
-function useDesktopLayout() {
+export function useDesktopLayout() {
   const [desktop, setDesktop] = useState(() =>
     typeof window !== "undefined" ? window.matchMedia(DESKTOP_QUERY).matches : true,
   );
@@ -61,6 +67,16 @@ function useDesktopLayout() {
   }, []);
 
   return desktop;
+}
+
+function showStaffLink() {
+  try {
+    // A session hint only controls link visibility. Flutter verifies navigation.
+    const role = readSessionHints(window.localStorage).role;
+    return role === '"STAFF"' || role === '"ADMIN"';
+  } catch {
+    return false;
+  }
 }
 
 function useAppTheme() {
@@ -115,10 +131,12 @@ function NotificationBellPlaceholder() {
 
 export function AppShell({ children, onLogout }: { children: ReactNode; onLogout: () => Promise<void> }) {
   const path = usePathname();
-  const { displayName } = useAppAccount();
+  const { displayName, email, isGuest } = useAppAccount();
+  const { profile, study } = accountMenuLinks(isGuest);
   const desktop = useDesktopLayout();
   const [expanded, setExpanded] = useState(readSidebarExpanded);
   const { dark, toggleTheme } = useAppTheme();
+  const staff = showStaffLink();
 
   useEffect(() => {
     const handleOffline = () => {
@@ -171,25 +189,30 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
             >
               {avatarInitial}
             </span>
-            <span className="truncate text-sm font-bold text-foreground">{displayName}</span>
+            <div className="min-w-0">
+              <div className="truncate text-sm font-bold text-foreground">{displayName}</div>
+              {email && <div className="mt-1 truncate text-xs text-muted-foreground">{email}</div>}
+            </div>
           </div>
           <DropdownMenuSeparator />
         </>
       )}
       <DropdownMenuItem asChild className="gap-3">
-        <a data-slot="dropdown-menu-item" href="/legacy-web#/profile" className="no-underline">
+        <a data-slot="dropdown-menu-item" href={profile.href} className="no-underline">
           <MaterialIcon name="person_outline" className="size-5 shrink-0 text-muted-foreground" />
-          <span>Hồ sơ</span>
+          <span>{profile.label}</span>
         </a>
       </DropdownMenuItem>
       {includeSummary && (
         <>
-          <DropdownMenuItem asChild className="gap-3">
-            <a data-slot="dropdown-menu-item" href="/legacy-web#/study-reminder" className="no-underline">
-              <MaterialIcon name="event_note_outlined" className="size-5 shrink-0 text-muted-foreground" />
-              <span>Lịch học</span>
-            </a>
-          </DropdownMenuItem>
+          {study && (
+            <DropdownMenuItem asChild className="gap-3">
+              <a data-slot="dropdown-menu-item" href={study.href} className="no-underline">
+                <MaterialIcon name="event_note_outlined" className="size-5 shrink-0 text-muted-foreground" />
+                <span>{study.label}</span>
+              </a>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem asChild className="gap-3">
             <a data-slot="dropdown-menu-item" href="/legacy-web#/S27" className="no-underline">
               <MaterialIcon name="headphones_outlined" className="size-5 shrink-0 text-muted-foreground" />
@@ -267,7 +290,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
 
             <nav aria-label="Điều hướng học tập" data-testid="app-nav" className="flex-1 overflow-y-auto p-3">
               <ul className="m-0 list-none p-0">
-                {desktopRoutes.map((route) => {
+                {(staff ? [...desktopRoutes, staffRoute] : desktopRoutes).map((route) => {
                   const href = screenHref(route);
                   const current = href === path;
                   const icon = desktopIcons[route.id] ?? desktopIcons.dashboard;
@@ -394,7 +417,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
                     </span>
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent side="bottom" align="end" sideOffset={8} className="min-w-[260px] rounded-2xl p-1.5">
+                <DropdownMenuContent side="bottom" align="end" sideOffset={8} className="min-w-[260px] max-w-[320px] rounded-2xl p-1.5">
                   {renderAccountMenuItems(true)}
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -428,6 +451,16 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
         </a>
 
         <div className="flex shrink-0 items-center gap-1">
+          <div className="mr-3 flex items-center">
+            <a href="/legacy-web#/notifications" aria-label="Mở trang thông báo"
+              className="app-home-mobile-notifications flex size-10 items-center justify-center rounded-full no-underline hover:bg-foreground/[0.08]">
+              <MaterialIcon name="notifications_none" className="size-6" />
+            </a>
+            <a href="/legacy-web#/profile" aria-label="Mở hồ sơ"
+              className="app-home-mobile-profile flex size-9 items-center justify-center rounded-full text-[13px] font-bold no-underline">
+              {avatarInitial}
+            </a>
+          </div>
           <NotificationBellPlaceholder />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -446,7 +479,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
                 </span>
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="bottom" align="end" sideOffset={8} className="min-w-[260px] rounded-2xl p-1.5">
+            <DropdownMenuContent side="bottom" align="end" sideOffset={8} className="min-w-[260px] max-w-[320px] rounded-2xl p-1.5">
               {renderAccountMenuItems(true)}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -462,8 +495,8 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
         data-testid="app-nav"
         className="sticky bottom-0 z-10 shrink-0 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]"
       >
-        <ul className="m-0 grid h-[72px] list-none grid-cols-4 p-0">
-          {mobileRoutes.map((route) => {
+        <ul className={cn("m-0 grid h-[72px] list-none p-0", staff ? "grid-cols-5" : "grid-cols-4")}>
+          {(staff ? [...mobileRoutes, staffRoute] : mobileRoutes).map((route) => {
             const href = screenHref(route);
             const current = href === path;
             const icon = mobileIcons[route.id] ?? mobileIcons.home;

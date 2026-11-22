@@ -1,8 +1,589 @@
 "use client";
 
+import {
+	type FeaturedEntry,
+	featuredEntries,
+} from "@signvoice/api-client/featured";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../components/app-session-guard";
+import { useDesktopLayout } from "../../../components/app-shell";
+import { Button } from "../../../components/ui-app/button";
+import {
+	MaterialIcon,
+	type MaterialIconName,
+} from "../../../components/ui-app/material-icon";
+import { record } from "../../../lib/auth-session";
+import { Activity, DailyGoals } from "./learning-summary";
+
+type Request = ReturnType<typeof useAppAccount>["request"];
+const learningError = "Chưa cập nhật được tiến độ. Hãy thử lại.";
+const dictionaryError = "Chưa tải được từ điển.";
+const historyError = "Không thể tải dữ liệu. Vui lòng thử lại.";
+const idPattern = /^[a-f\d]{24}$/i;
+const date = new Intl.DateTimeFormat("vi-VN", {
+	day: "2-digit",
+	month: "2-digit",
+	year: "numeric",
+});
+const time = new Intl.DateTimeFormat("vi-VN", {
+	hour: "2-digit",
+	minute: "2-digit",
+	hourCycle: "h23",
+});
+const day = new Intl.DateTimeFormat("vi-VN", {
+	day: "2-digit",
+	month: "2-digit",
+});
+
+const tools = [
+	{
+		title: "Ký hiệu thành giọng nói",
+		description: "Mở camera để nhận diện và chuyển ký hiệu thành lời nói.",
+		mobileTitle: "Ký hiệu → Giọng nói",
+		mobileDescription: "Chuyển ký hiệu tay thành văn bản và lời nói.",
+		action: "Bắt đầu nhận diện",
+		route: "/sign-to-speech",
+		icon: "back_hand_outlined",
+	},
+	{
+		title: "Giọng nói thành ký hiệu",
+		description: "Nói hoặc nhập nội dung để xem video ký hiệu.",
+		mobileTitle: "Giọng nói → Hình ảnh",
+		mobileDescription: "Nói hoặc nhập văn bản để xem ảnh và video ký hiệu.",
+		action: "Nói hoặc nhập văn bản",
+		route: "/speech-to-sign",
+		icon: "mic_none",
+	},
+	{
+		title: "Bộ sưu tập của bạn",
+		description: "Gom ký hiệu theo tình huống và ôn tập theo cách của bạn.",
+		route: "/learn?tab=2",
+		icon: "collections_bookmark_outlined",
+	},
+] as const;
+
+const metrics = [
+	{ id: "remembered", label: "Tổng đã nhớ", icon: "task_alt" },
+	{ id: "review", label: "Cần ôn", icon: "event_repeat_outlined" },
+] as const;
+
+function records(value: unknown): Record<string, unknown>[] {
+	return Array.isArray(value)
+		? value.map(record).filter((item) => item !== undefined)
+		: [];
+}
+
+function readLearning(request: Request, signal: AbortSignal) {
+	return Promise.all([
+		request("/api/v1/learning/insights?days=7&page=1", record, { signal }),
+		request("/api/v1/learning/progress?page=1&stage=ALL", record, { signal }),
+	]);
+}
+
+function readDictionary(request: Request, signal: AbortSignal) {
+	return request("/api/v1/dictionary/popular?limit=6", featuredEntries, {
+		signal,
+	});
+}
+
+function readHistory(request: Request, signal: AbortSignal) {
+	return request(
+		"/api/v1/conversations?page=1&limit=20",
+		(value) => {
+			const items = record(value)?.items;
+			if (!Array.isArray(items)) return;
+			const conversations = records(items)
+				.flatMap(({ _id, content, createdAt, direction }) => {
+					if (
+						typeof _id !== "string" ||
+						!idPattern.test(_id) ||
+						typeof content !== "string" ||
+						typeof createdAt !== "string" ||
+						!Number.isFinite(Date.parse(createdAt))
+					)
+						return [];
+					return {
+						id: _id,
+						content,
+						createdAt: new Date(createdAt),
+						direction,
+					};
+				})
+				.slice(0, 3);
+			if (items.length && !conversations.length) return;
+			return conversations;
+		},
+		{ signal },
+	);
+}
+
+function useHomeRead<T>(
+	read: (request: Request, signal: AbortSignal) => Promise<T>,
+	message: string,
+	refreshOnVisible = false,
+) {
+	const { request } = useAppAccount();
+	const [state, setState] = useState<{
+		data?: T;
+		loadedAt?: Date;
+		busy: boolean;
+		error?: string;
+	}>({ busy: true });
+	const pending = useRef<AbortController | null>(null);
+	const lastLoaded = useRef(0);
+	const load = useCallback(async () => {
+		if (pending.current) return;
+		const controller = new AbortController();
+		pending.current = controller;
+		setState((previous) => ({ ...previous, busy: true, error: undefined }));
+		try {
+			const data = await read(request, controller.signal);
+			if (controller.signal.aborted) return;
+			const loadedAt = new Date();
+			lastLoaded.current = loadedAt.getTime();
+			setState({ data, loadedAt, busy: false });
+		} catch {
+			if (controller.signal.aborted) return;
+			setState((previous) => ({ ...previous, error: message, busy: false }));
+		} finally {
+			if (pending.current === controller) pending.current = null;
+		}
+	}, [request, read, message]);
+
+	useEffect(() => {
+		void load();
+		function refresh() {
+			if (
+				document.visibilityState === "visible" &&
+				Date.now() - lastLoaded.current >= 30_000
+			)
+				void load();
+		}
+		if (refreshOnVisible) {
+			document.addEventListener("visibilitychange", refresh);
+			window.addEventListener("focus", refresh);
+		}
+		return () => {
+			pending.current?.abort();
+			pending.current = null;
+			document.removeEventListener("visibilitychange", refresh);
+			window.removeEventListener("focus", refresh);
+		};
+	}, [load, refreshOnVisible]);
+
+	return { ...state, load };
+}
+
+function Progress({ label, testId }: { label: string; testId: string }) {
+	return (
+		<div
+			className="home-progress"
+			role="progressbar"
+			aria-label={label}
+			data-testid={testId}
+		/>
+	);
+}
+
+function Retry({ onRetry }: { onRetry: () => void }) {
+	return (
+		<Button
+			type="button"
+			variant="ghost"
+			className="home-text-button"
+			onClick={onRetry}
+		>
+			Thử lại
+		</Button>
+	);
+}
+
+function DashboardHeading({ name }: { name: string }) {
+	const learning = useHomeRead(readLearning, learningError, true);
+	const focusTarget = useRef<HTMLElement>(null);
+	const [insights, progress] = learning.data ?? [];
+	const summary = record(progress?.summary);
+	const continuing = records(progress?.items).find((row) => {
+		const stats = record(row.summary);
+		const topic = record(row.topic) ?? row;
+		return (
+			typeof topic._id === "string" &&
+			idPattern.test(topic._id) &&
+			(Number(stats?.learning) > 0 || Number(stats?.review) > 0)
+		);
+	});
+	const topicId = continuing && (record(continuing.topic) ?? continuing)._id;
+	const now = new Date();
+	return (
+		<>
+			<div className="home-toolbar">
+				<Button
+					type="button"
+					variant="ghost"
+					className="home-text-button"
+					disabled={learning.busy}
+					onClick={learning.load}
+					data-testid="home-refresh"
+				>
+					<MaterialIcon name="refresh" className="size-[18px]" /> Cập nhật tổng
+					quan
+				</Button>
+			</div>
+			<div className="home-intro">
+				<div>
+					<p>{date.format(now)}</p>
+					<h1>
+						Xin chào, <span data-testid="app-display-name">{name}</span>
+					</h1>
+					<p>Mỗi ký hiệu mới là một cách để kết nối.</p>
+				</div>
+				<Button asChild className="home-continue">
+					<a
+						href={
+							topicId
+								? `/legacy-web#/learn/topic/${topicId}?study=1`
+								: "/legacy-web#/learn"
+						}
+						data-testid="home-continue"
+					>
+						<MaterialIcon name="school_outlined" className="size-[18px]" />
+						{topicId ? "Tiếp tục học" : "Khám phá bài học"}
+					</a>
+				</Button>
+			</div>
+			<section className="home-learning" aria-label="Tiến độ học tập" tabIndex={-1} ref={focusTarget}>
+				<div className="sr-only" role="status">
+					{learning.busy ? "Đang tải tổng quan" : ""}
+				</div>
+				<div className="h-1">
+					{learning.busy && (
+						<Progress label="Đang tải tổng quan" testId="home-progress" />
+					)}
+				</div>
+				{learning.error && (
+					<div className="home-error" data-testid="home-error">
+						<div className="home-notice" role="status">
+							<MaterialIcon name="info_outline" className="size-[19px]" />
+							{learning.error}
+						</div>
+						<Retry onRetry={() => {
+							focusTarget.current?.focus({ preventScroll: true });
+							void learning.load();
+						}} />
+					</div>
+				)}
+				{learning.busy && !learning.data && (
+					<div
+						className="home-learning-grid home-skeletons"
+						aria-hidden="true"
+						data-testid="home-skeleton"
+					>
+						{["goals", "activity"].map((item) => (
+							<div className="home-card home-skeleton-card" key={item}>
+								<span className="home-skeleton h-6 w-[180px]" />
+								<span className="home-skeleton mt-7 h-20 w-full" />
+								<span className="home-skeleton mt-4 h-20 w-full" />
+								<span className="home-skeleton mt-auto h-3.5 w-40" />
+							</div>
+						))}
+					</div>
+				)}
+				{insights && (
+					<div className="home-learning-grid">
+						<DailyGoals
+							today={record(insights.today)}
+							goals={record(insights.goals)}
+							error={learning.error}
+							loadedAt={learning.loadedAt}
+						/>
+						<Activity days={records(insights.activity).slice(0, 7)} />
+					</div>
+				)}
+				<div className="home-metrics" data-testid="home-metrics">
+					{metrics.map(({ id, label, icon }) => (
+						<div key={id} className="home-card">
+							<MaterialIcon name={icon} className="home-icon size-6" />
+							<div className="home-metric-value" data-testid={`home-${id}`}>
+								{learning.data ? (
+									typeof summary?.[id] === "number" ? (
+										summary[id]
+									) : (
+										0
+									)
+								) : learning.busy ? (
+									<span
+										aria-hidden="true"
+										className="home-skeleton h-[34px] w-[72px]"
+									/>
+								) : (
+									"Chưa có dữ liệu"
+								)}
+							</div>
+							{label}
+						</div>
+					))}
+				</div>
+			</section>
+			<div className="home-shortcuts" data-testid="home-shortcuts">
+				{tools.map(({ title, description, route, icon }) => (
+					<a
+						href={`/legacy-web#${route}`}
+						className="home-card home-shortcut"
+						key={route}
+					>
+						<MaterialIcon name={icon} className="home-icon size-7" />
+						<h2>{title}</h2>
+						<p>{description}</p>
+						<span className="home-tool-action">
+							Mở công cụ{" "}
+							<MaterialIcon name="arrow_forward" className="size-[18px]" />
+						</span>
+					</a>
+				))}
+			</div>
+		</>
+	);
+}
+
+function MobileGreeting({ name }: { name: string }) {
+	const hour = new Date().getHours();
+	return (
+		<>
+			<p>
+				{hour < 12
+					? "Chào buổi sáng,"
+					: hour < 18
+						? "Chào buổi chiều,"
+						: "Chào buổi tối,"}
+			</p>
+			<h1>
+				<span data-testid="app-display-name">{name}</span>{" "}
+				<span aria-hidden="true">👋</span>
+			</h1>
+			<h2 className="home-mobile-prompt">
+				Hôm nay bạn muốn giao tiếp như thế nào?
+			</h2>
+			<div className="home-features" data-testid="home-features">
+				{[tools[0], tools[1]].map(
+					({ mobileTitle, mobileDescription, icon, route, action }) => (
+						<article className="home-feature" key={route}>
+							<MaterialIcon name={icon} className="home-feature-watermark" />
+							<MaterialIcon name={icon} className="size-[26px]" />
+							<h3>{mobileTitle}</h3>
+							<p>{mobileDescription}</p>
+							<Button asChild className="home-feature-button">
+								<a href={`/legacy-web#${route}`}>{action} →</a>
+							</Button>
+						</article>
+					),
+				)}
+			</div>
+		</>
+	);
+}
+
+function DictionaryTile({ entry }: { entry: FeaturedEntry }) {
+	const [status, setStatus] = useState(entry.posterPath ? "loading" : "missing");
+	return (
+		<a
+			href={`/legacy-web#/dictionary/${entry.id}`}
+			className="home-card home-word"
+		>
+			<span className="home-word-photo" aria-hidden="true">
+				{entry.posterPath && status !== "missing" && (
+					// biome-ignore lint/performance/noImgElement: Managed posters already have their own bounded media route.
+					<img
+						width={160}
+						height={100}
+						loading="lazy"
+						src={entry.posterPath}
+						alt=""
+						data-ready={status === "ready"}
+						onLoad={() => setStatus("ready")}
+						onError={() => setStatus("missing")}
+					/>
+				)}
+				{status !== "ready" && (
+					<>
+						<MaterialIcon name="sign_language_outlined" className="size-8" />
+						<small>{status === "loading" ? "Đang tải ảnh" : "Chưa có ảnh"}</small>
+					</>
+				)}
+			</span>
+			<span className="home-word-label">{entry.word}</span>
+		</a>
+	);
+}
+
+function Dictionary({ desktop }: { desktop: boolean }) {
+	const dictionary = useHomeRead(readDictionary, dictionaryError);
+	const focusTarget = useRef<HTMLElement>(null);
+	return (
+		<section
+			className="home-dictionary"
+			data-testid="home-dictionary"
+			aria-labelledby="home-dictionary-title"
+			tabIndex={-1}
+			ref={focusTarget}
+		>
+			<div className="home-section-title">
+				<h2 id="home-dictionary-title">Khám phá từ điển</h2>
+				<Button asChild variant="ghost" className="home-text-button">
+					<a href="/legacy-web#/dictionary">
+						{desktop ? "Mở từ điển" : "Xem tất cả"}
+					</a>
+				</Button>
+			</div>
+			<div className="sr-only" role="status">
+				{dictionary.busy ? "Đang tải từ điển" : ""}
+			</div>
+			{dictionary.busy ? (
+				<div className="p-4">
+					<Progress label="Đang tải từ điển" testId="home-dictionary-loading" />
+				</div>
+			) : dictionary.error ? (
+				<div className="home-error" data-testid="home-dictionary-error">
+					<p role="status">{dictionary.error}</p>
+					<Retry onRetry={() => {
+						focusTarget.current?.focus({ preventScroll: true });
+						void dictionary.load();
+					}} />
+				</div>
+			) : dictionary.data?.length ? (
+				<div className="home-words" data-testid="home-words">
+					{dictionary.data.map((entry) => (
+						<DictionaryTile key={`${entry.id}:${entry.posterPath ?? ""}`} entry={entry} />
+					))}
+				</div>
+			) : (
+				<p role="status">Chưa có ký hiệu được xuất bản.</p>
+			)}
+		</section>
+	);
+}
+
+const conversationKinds: Record<
+	string,
+	{ label: string; icon: MaterialIconName }
+> = {
+	SIGN_TO_SPEECH: { label: "Ký hiệu → Giọng nói", icon: "back_hand_outlined" },
+	SPEECH_TO_TEXT: { label: "Giọng nói → Ký hiệu", icon: "mic_none" },
+	TEXT: { label: "Văn bản", icon: "text_fields" },
+};
+
+function RecentHistory({ desktop }: { desktop: boolean }) {
+	const { data, busy, error, load } = useHomeRead(readHistory, historyError);
+	const focusTarget = useRef<HTMLElement>(null);
+	const items = data?.slice(0, desktop ? 3 : 2) ?? [];
+	return (
+		<section
+			className="home-history"
+			data-testid="home-history"
+			aria-labelledby="home-history-title"
+			tabIndex={-1}
+			ref={focusTarget}
+		>
+			<div className="home-section-title">
+				<h2 id="home-history-title">
+					{desktop ? "Hội thoại gần đây" : "Lịch sử gần đây"}
+				</h2>
+				<Button asChild variant="ghost" className="home-text-button">
+					<a href="/legacy-web#/history">
+						{desktop ? "Xem lịch sử hội thoại" : "Xem tất cả"}
+					</a>
+				</Button>
+			</div>
+			{busy ? (
+				<div className="home-card">
+					<Progress label="Đang tải lịch sử hội thoại" testId="home-history-loading" />
+				</div>
+			) : error ? (
+				<div className="home-card home-error" data-testid="home-history-error">
+					<p role="alert">{error}</p>
+					<Retry onRetry={() => {
+						focusTarget.current?.focus({ preventScroll: true });
+						void load();
+					}} />
+				</div>
+			) : items.length === 0 ? (
+				<div className="home-card" data-testid="home-history-empty">
+					{desktop ? (
+						"Các hội thoại bạn lưu sẽ xuất hiện tại đây."
+					) : (
+						<div className="home-history-empty">
+							<MaterialIcon
+								name="history"
+								className="size-[58px]"
+							/>
+							<h3>Chưa có lịch sử hội thoại</h3>
+							<p>Lưu kết quả phiên dịch để xem lại tại đây.</p>
+						</div>
+					)}
+				</div>
+			) : (
+				<div className="home-conversations">
+					{items.map(({ id, direction, content, createdAt }) => {
+						const kind =
+							direction === "SIGN_TO_SPEECH"
+								? conversationKinds.SIGN_TO_SPEECH
+								: direction === "SPEECH_TO_TEXT"
+									? conversationKinds.SPEECH_TO_TEXT
+									: conversationKinds.TEXT;
+						const stamp =
+							Date.now() - createdAt.getTime() < 60_000
+								? "Vừa xong"
+								: `${time.format(createdAt)} • ${day.format(createdAt)}`;
+						return (
+							<a
+								className="home-card home-conversation"
+								href={`/legacy-web#/conversations/${id}`}
+								key={id}
+							>
+								<span
+									className="home-conversation-kind"
+									data-direction={
+										direction === "SIGN_TO_SPEECH" ? "sign" : "other"
+									}
+								>
+									{desktop && (
+										<MaterialIcon
+											name={kind.icon}
+											className="home-icon size-6"
+										/>
+									)}
+									<span>{kind.label}</span>
+									{desktop && (
+										<MaterialIcon
+											name="arrow_forward"
+											className="size-[18px]"
+										/>
+									)}
+								</span>
+								<strong>
+									{desktop && !content ? "Hội thoại chưa có nội dung" : content}
+								</strong>
+								<time dateTime={createdAt.toISOString()}>{stamp}</time>
+							</a>
+						);
+					})}
+				</div>
+			)}
+		</section>
+	);
+}
 
 export default function AppHome() {
-  const { displayName } = useAppAccount();
-  return <h1 data-testid="app-display-name">{displayName}</h1>;
+	const { displayName } = useAppAccount();
+	const desktop = useDesktopLayout();
+	return (
+		<div className="app-home" data-testid="app-home">
+			{desktop ? (
+				<DashboardHeading name={displayName} />
+			) : (
+				<MobileGreeting name={displayName} />
+			)}
+			<Dictionary desktop={desktop} />
+			<RecentHistory desktop={desktop} />
+		</div>
+	);
 }

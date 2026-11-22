@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
+const { join } = require("node:path");
 const { chromium } = require(process.env.W3_PLAYWRIGHT || "playwright");
 
 const site = process.env.W3_LOCAL_ORIGIN;
@@ -7,11 +8,209 @@ assert.match(site ?? "", /^http:\/\/127\.0\.0\.1:\d+$/, "Use the isolated standa
 assert.equal(process.env.WEB_AUTH_DISPOSABLE_DATABASE, "1", "Requires a disposable local database");
 const app = site + "/app";
 const login = site + "/dang-nhap?returnTo=%2Fapp";
-const name = "APP-0 Test Account";
-const email = `app0-${randomUUID()}@example.invalid`;
+const name = process.env.HOME_SCREENSHOT_DIR || process.env.HOME_FIX1_SCREENSHOT_DIR ? "Minh Anh" : "APP-0 Test Account";
+const email = `minh.anh+${randomUUID().slice(0, 8)}@example.invalid`;
 const password = `A1${randomUUID()}`;
 const accountApi = "/api/v1/auth/";
 let step = "browser startup";
+
+async function checkHome(page) {
+  const topic = "51a110ca1d1c700000000001";
+  const activeDay = "21/11/2026";
+  const insights = {
+    today: { date: "2026-11-21", newWords: 3, reviewed: 2 },
+    goals: { newWords: 5, reviewWords: 10 },
+    activity: Array.from({ length: 7 }, (_, index) => ({
+      date: index === 0 ? null : index === 1 ? {} : `2026-11-${15 + index}`,
+      learned: index === 6 ? 3 : 0, reviewed: index === 6 ? 2 : 0,
+    })),
+  };
+  let release;
+  const loading = new Promise((resolve) => { release = resolve; });
+  let releaseDictionary;
+  const loadingDictionary = new Promise((resolve) => { releaseDictionary = resolve; });
+  let releaseHistory;
+  const loadingHistory = new Promise((resolve) => { releaseHistory = resolve; });
+  let releasePoster;
+  const loadingPoster = new Promise((resolve) => { releasePoster = resolve; });
+  let mode = "loading";
+  const captures = process.env.HOME_SCREENSHOT_DIR;
+  const fixCaptures = process.env.HOME_FIX1_SCREENSHOT_DIR;
+  const captureHistory = async (name) => {
+    if (!fixCaptures) return;
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await page.getByTestId("home-history").screenshot({
+      path: join(fixCaptures, `HOME-fix1-history-${name}.png`),
+    });
+  };
+  const capture = (name) => captures && page.screenshot({ path: join(captures, `HOME-${name}.png`) });
+  const routes = "**/api/v1/{learning/insights?*,learning/progress?*,dictionary/popular?*,conversations?*}";
+  const poster = `/sign-media/${"1".repeat(64)}.jpg`;
+  const serve = async (route) => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    assert.equal(request.method(), "GET");
+    if (mode === "loading" && pathname === "/api/v1/learning/insights") await loading;
+    if (mode === "loading" && pathname === "/api/v1/conversations") await loadingHistory;
+    if (mode === "dictionary-loading" && pathname === "/api/v1/dictionary/popular") await loadingDictionary;
+    if (mode === "error" || (mode === "background-error" && pathname.startsWith("/api/v1/learning/"))) {
+      await route.fulfill({ status: 503, json: { success: false } });
+      return;
+    }
+    const empty = mode === "empty";
+    const data = {
+      "/api/v1/learning/insights": empty ? { ...insights, activity: [] } : insights,
+      "/api/v1/learning/progress": empty
+        ? { items: [], summary: { remembered: 0, review: 0 } }
+        : { items: [{ topic: { _id: topic }, summary: { learning: 3 } }], summary: { remembered: 7, review: 2 } },
+      "/api/v1/dictionary/popular": empty ? [] : [
+        { _id: topic, word: "Xin chào" },
+        { _id: "51a110ca1d1c700000000002", word: "Cảm ơn" },
+        { _id: "51a110ca1d1c700000000003", word: "Tạm biệt", thumbnailUrl: site + poster },
+      ],
+      "/api/v1/conversations": { items: empty ? [] : [
+        { _id: topic, direction: "SIGN_TO_SPEECH", content: "<b>Hội thoại thử</b>", createdAt: "2026-11-21T14:00:00Z" },
+      ] },
+    }[pathname];
+    await route.fulfill({ json: { success: true, data } });
+  };
+  await page.route(routes, serve);
+  await page.route(site + poster, async (route) => {
+    await loadingPoster;
+    await route.fulfill({ path: join(__dirname, "fixtures", "sign.jpg") });
+  });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  if (captures) await page.clock.setFixedTime(new Date(2026, 10, 21, 20));
+  try {
+    step = "Home shows progress and skeleton while insights are pending";
+    await page.reload();
+    await page.getByTestId("home-skeleton").waitFor();
+    assert.equal(await page.getByTestId("home-progress").getAttribute("aria-label"), "Đang tải tổng quan");
+    await page.getByRole("progressbar", { name: "Đang tải lịch sử hội thoại" }).waitFor();
+    assert.equal(await page.getByTestId("home-history-empty").count(), 0);
+    await capture("desktop-loading-light");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await capture("desktop-loading-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    mode = "ready";
+    release();
+    releaseHistory();
+    await page.getByTestId("home-goals").waitFor();
+    step = "Home displays read-only data and the matching Flutter study route";
+    assert.equal(await page.getByTestId("home-continue").getAttribute("href"), `/legacy-web#/learn/topic/${topic}?study=1`);
+    await page.getByText("Đã học 3/5 từ mới", { exact: true }).waitFor();
+    assert.equal(await page.getByTestId("home-remembered").textContent(), "7");
+    const chart = page.getByTestId("home-activity");
+    assert.equal(await chart.getByRole("button", { name: /Chưa có ngày/ }).count(), 2);
+    assert.equal(await chart.getByRole("button", { name: new RegExp(activeDay) }).getAttribute("aria-pressed"), "true");
+    const dayBefore = chart.getByRole("button", { name: /20\/11\/2026/ });
+    await dayBefore.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await dayBefore.getAttribute("aria-pressed"), "true");
+    await chart.getByRole("button", { name: new RegExp(activeDay) }).click();
+    const tile = page.getByTestId("home-dictionary").getByRole("link", { name: "Tạm biệt", exact: true });
+    await tile.scrollIntoViewIfNeeded();
+    await tile.getByText("Đang tải ảnh", { exact: true }).waitFor();
+    releasePoster();
+    await tile.getByText("Đang tải ảnh", { exact: true }).waitFor({ state: "hidden" });
+    assert.equal(await tile.locator("img").getAttribute("src"), poster);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByText("<b>Hội thoại thử</b>", { exact: true }).waitFor();
+    assert.equal(await page.locator("b").filter({ hasText: "Hội thoại thử" }).count(), 0);
+    await capture("desktop-light");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await capture("desktop-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+
+    step = "Home background refresh failures stay inline without toast";
+    const toasts = page.locator("[data-sonner-toast]");
+    await page.clock.setFixedTime(new Date((await page.evaluate(() => Date.now())) + 31_000));
+    mode = "background-error";
+    for (const event of ["visibilitychange", "focus"]) {
+      const response = page.waitForResponse((result) => new URL(result.url()).pathname === "/api/v1/learning/insights");
+      await page.evaluate((event) => {
+        (event === "focus" ? window : document).dispatchEvent(new Event(event));
+      }, event);
+      assert.equal((await response).status(), 503);
+      await page.getByTestId("home-error").getByRole("status").waitFor();
+      assert.equal(await toasts.count(), 0);
+    }
+    await page.getByTestId("home-goals").waitFor();
+
+    await page.emulateMedia({ colorScheme: "dark" });
+    mode = "dictionary-loading";
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId("home-features").waitFor();
+    await page.getByTestId("home-dictionary-loading").waitFor();
+    await capture("mobile-loading-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await capture("mobile-loading-light");
+    mode = "ready";
+    releaseDictionary();
+    await page.getByTestId("home-dictionary").getByRole("link", { name: "Xin chào", exact: true }).waitFor();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await capture("mobile-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await capture("mobile-light");
+
+    step = "Home errors keep Flutter's retry affordance and announce the error";
+    mode = "error";
+    await page.reload();
+    await page.getByTestId("home-dictionary-error").waitFor();
+    const historyError = page.getByTestId("home-history-error");
+    const historyRetry = historyError.getByRole("button", { name: "Thử lại" });
+    assert.equal(await historyError.getByRole("alert").textContent(), "Không thể tải dữ liệu. Vui lòng thử lại.");
+    assert.equal(await page.getByTestId("home-history-empty").count(), 0);
+    await captureHistory("mobile");
+    await capture("mobile-error-light");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await capture("mobile-error-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.getByTestId("home-error").waitFor();
+    assert.equal(await toasts.count(), 0);
+    await captureHistory("desktop");
+    await capture("desktop-error-light");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await capture("desktop-error-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+
+    step = "Home recovers from errors and displays empty learning, dictionary and history";
+    mode = "ready";
+    await historyRetry.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await page.getByTestId("home-history").evaluate((element) => element === document.activeElement), true);
+    await page.getByText("<b>Hội thoại thử</b>", { exact: true }).waitFor();
+    assert.equal(await historyError.count(), 0);
+    mode = "empty";
+    await page.getByTestId("home-error").getByRole("button", { name: "Thử lại" }).click();
+    assert.equal(await page.getByRole("region", { name: "Tiến độ học tập" }).evaluate((element) => element === document.activeElement), true);
+    await page.getByTestId("home-dictionary-error").getByRole("button", { name: "Thử lại" }).click();
+    await page.getByText("Chưa có hoạt động trong kỳ.").waitFor();
+    await page.getByText("Chưa có ký hiệu được xuất bản.").waitFor();
+    assert.equal(await page.getByTestId("home-remembered").textContent(), "0");
+    await page.reload();
+    await page.getByTestId("home-history-empty").waitFor();
+    await capture("desktop-empty-light");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await capture("desktop-empty-dark");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByText("Chưa có lịch sử hội thoại").waitFor();
+    await page.getByText("Chưa có ký hiệu được xuất bản.").waitFor();
+    await capture("mobile-empty-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await capture("mobile-empty-light");
+    console.log("PASS Home loading, API data, retry, error, and empty states");
+  } finally {
+    release();
+    releaseHistory();
+    releaseDictionary();
+    releasePoster();
+    await page.unroute(routes, serve);
+    await page.unroute(site + poster);
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+}
 
 const responseFor = (page, endpoint) =>
   page.waitForResponse((response) => new URL(response.url()).pathname === accountApi + endpoint);
@@ -28,6 +227,10 @@ async function run() {
       if (event.type() !== "error") return;
       const location = event.location().url;
       if (location === site + accountApi + "refresh" && /Failed to load resource:.*(?:400|401)/.test(event.text())) {
+        rejectedRequests++;
+      } else if (["Home errors keep Flutter's retry affordance and announce the error",
+          "Home background refresh failures stay inline without toast"].includes(step) &&
+          location.startsWith(site + "/api/v1/") && /Failed to load resource:.*503/.test(event.text())) {
         rejectedRequests++;
       } else {
         errors.push(event.text().startsWith("Failed to load resource") ? "unexpected resource error" : "console error");
@@ -61,10 +264,8 @@ async function run() {
     console.log("Created 1 disposable registered account");
     await page.waitForURL(login);
     await page.getByTestId("auth-notice").waitFor();
-    await page.goBack({ waitUntil: "commit" });
 
     step = "login and verify the guard waits for /me";
-    await page.goto(login);
     let allowUser;
     const waiting = new Promise((resolve) => { allowUser = resolve; });
     await page.route("**/api/v1/auth/me", async (route) => {
@@ -78,11 +279,19 @@ async function run() {
     await page.waitForURL(app);
     await page.getByTestId("app-loading").waitFor();
     assert.equal(await page.getByTestId("app-shell").count(), 0);
+    const homeRead = Promise.all(
+      ["learning/insights", "learning/progress", "dictionary/popular", "conversations"].map((endpoint) =>
+        page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/" + endpoint),
+      ),
+    );
     allowUser();
+    await page.getByTestId("app-display-name").waitFor();
     assert.equal(await page.getByTestId("app-display-name").textContent(), name);
     const links = await page.getByTestId("app-nav").getByRole("link").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
     assert.deepEqual(links, ["/app", "/legacy-web#/communicate", "/legacy-web#/dictionary", "/legacy-web#/history"]);
     assert.equal(await page.evaluate(() => Object.keys(localStorage).some((key) => /(?:access|refresh)_token/.test(key))), false);
+    assert.deepEqual((await homeRead).map((response) => response.status()), [200, 200, 200, 200]);
+    await checkHome(page);
 
     step = "desktop sidebar collapse/expand persistence, brand logo, icons, and padding";
     const sidebar = page.locator('[data-testid="app-shell"] aside');
@@ -112,6 +321,17 @@ async function run() {
     await accountTrigger.focus();
     await page.keyboard.press("Enter");
     await page.getByTestId("app-logout").waitFor({ state: "visible" });
+    const menu = page.getByRole("menu");
+    await menu.getByText(email, { exact: true }).waitFor();
+    assert.equal(await menu.getByText(name, { exact: true }).count(), 1);
+    assert.equal(await menu.locator('a[href^="mailto:"]').count(), 0);
+    assert.equal(await page.evaluate((email) => [
+      location.href, JSON.stringify(history.state), ...Object.values(localStorage), ...Object.values(sessionStorage),
+    ].some((value) => value?.includes(email)), email), false);
+    if (process.env.HOME_FIX1_SCREENSHOT_DIR) {
+      await page.getByTestId("home-goals").waitFor();
+      await page.screenshot({ path: join(process.env.HOME_FIX1_SCREENSHOT_DIR, "HOME-fix1-avatar-email.png") });
+    }
     const menuItems = await page.locator('[role="menu"] [role="menuitem"]').evaluateAll((nodes) =>
       nodes.map((node) => ({
         text: node.textContent.trim(),
@@ -190,6 +410,9 @@ async function run() {
     step = "mobile header text-only brand, bottom navigation bar layout, icons, and AA contrast";
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForFunction(() => document.querySelector('[data-testid="app-shell"] aside') === null);
+    await page.getByTestId("app-account-menu").click();
+    await page.getByRole("menu").getByText(email, { exact: true }).waitFor();
+    await page.keyboard.press("Escape");
     assert.equal(await page.locator('[data-testid="app-header"] .app-brand img, [data-testid="app-header"] .app-brand svg').count(), 0);
     assert.equal((await page.locator('[data-testid="app-header"] .app-brand').textContent()).trim(), "SignVoice");
     assert.deepEqual(
@@ -215,6 +438,20 @@ async function run() {
     assert.equal(mobileMetrics.mainPadding, "20px");
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.waitForFunction(() => document.querySelector('[data-testid="app-shell"] aside') !== null);
+
+    step = "show the legacy staff link on desktop and mobile from the existing role hint";
+    await page.evaluate(() => localStorage.setItem("flutter.user_role", JSON.stringify("STAFF")));
+    await page.reload();
+    const administration = page.getByTestId("app-nav").getByRole("link", { name: "Quản trị" });
+    assert.equal(await administration.getAttribute("href"), "/legacy-web#/admin");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => document.querySelector('[data-testid="app-shell"] aside') === null);
+    assert.equal(await administration.getAttribute("href"), "/legacy-web#/admin");
+    await page.evaluate(() => localStorage.setItem("flutter.user_role", JSON.stringify("USER")));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.reload();
+    await page.getByTestId("app-display-name").waitFor();
+    assert.equal(await administration.count(), 0);
 
     step = "archive a signed-in Next document and observe bfcache restoration";
     const archived = track(await context.newPage());
@@ -265,6 +502,7 @@ async function run() {
     await page.goBack({ waitUntil: "commit" });
     await page.waitForURL(site + "/", { waitUntil: "commit" });
     assert.equal(await page.getByTestId("app-display-name").count(), 0);
+    assert.equal(await page.getByText(email, { exact: true }).count(), 0);
 
     step = "Back into the archived tab forces a fresh guard before account data";
     await archived.goBack({ waitUntil: "commit" });

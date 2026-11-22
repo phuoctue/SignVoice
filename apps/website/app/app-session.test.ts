@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { accountMenuLinks } from "../lib/app-account-menu.ts";
 import { appRoutes, desktopRoutes, mobileRoutes, screenHref } from "../lib/app-routes.ts";
 import { createAppSession } from "../lib/app-session.ts";
 import { sessionExpired } from "../lib/auth-rules.ts";
@@ -23,7 +24,18 @@ test("uses Flutter's routes until a single screen is cut over", () => {
   assert.equal(screenHref({ ...desktopRoutes[2], migrated: true }), "/app/tu-dien");
 });
 
-test("guard only fetches with a hint and returns verified name or Flutter guest handoff", async () => {
+test("uses Flutter's account menu links for registered users and guests", () => {
+  assert.deepEqual(accountMenuLinks(false), {
+    profile: { label: "Hồ sơ", href: "/legacy-web#/profile" },
+    study: { label: "Lịch học", href: "/legacy-web#/study-reminder" },
+  });
+  assert.deepEqual(accountMenuLinks(true), {
+    profile: { label: "Dữ liệu khách và thời hạn", href: "/legacy-web#/profile" },
+    study: null,
+  });
+});
+
+test("guard only fetches with a hint and returns verified account details or Flutter guest handoff", async () => {
   const paths: string[] = [];
   const fixture = (isGuest: boolean) => createAppSession(() => assert.fail("unexpected expiry"), request((path, init) => {
     paths.push(path);
@@ -40,7 +52,9 @@ test("guard only fetches with a hint and returns verified name or Flutter guest 
   }));
   assert.deepEqual(await fixture(false).restore(false), { status: "anonymous" });
   assert.deepEqual(paths, []);
-  assert.deepEqual(await fixture(false).restore(true), { status: "ready", displayName: user.displayName });
+  assert.deepEqual(await fixture(false).restore(true), {
+    status: "ready", displayName: user.displayName, email: user.email, isGuest: false,
+  });
   assert.deepEqual(paths, ["/api/v1/auth/refresh", "/api/v1/auth/me"]);
   assert.deepEqual(await fixture(true).restore(true), { status: "guest" });
 });
@@ -68,7 +82,7 @@ test("restores and cancels requests in browsers without newer AbortSignal method
       reject(new DOMException("Fixture request canceled", "AbortError"));
     }, { once: true }));
   }));
-  assert.deepEqual(await session.restore(true), { status: "ready", displayName: user.displayName });
+  assert.equal((await session.restore(true)).status, "ready");
   const caller = new AbortController();
   const pending = session.request("/api/v1/protected", readObject, { signal: caller.signal });
   caller.abort();

@@ -1,0 +1,14 @@
+Material Icons by Google
+Copyright 2019 Google LLC
+https://github.com/google/material-design-icons
+The upstream Material Icons designs are available under Apache License 2.0.
+The SignVoice learning app uses SVG paths adapted from the Material Icons
+glyph outlines in Flutter's MaterialIcons-Regular.otf, which the Flutter SDK
+distributes with a Creative Commons Attribution 4.0 International notice.
+https://creativecommons.org/licenses/by/4.0/
+
+Roboto by Google
+https://github.com/googlefonts/roboto
+The learning app uses Latin and Vietnamese subsets of Roboto from Flutter.
+
+See LICENSE-Apache-2.0.txt for the Apache License, Version 2.0.

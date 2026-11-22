@@ -10,6 +10,8 @@ import { AppShell } from "./app-shell";
 
 type AppAccount = {
   displayName: string;
+  email: string;
+  isGuest: boolean;
   request: ReturnType<typeof createAppSession>["request"];
 };
 const AccountContext = createContext<AppAccount | null>(null);
@@ -37,7 +39,10 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
     let hints: ReturnType<typeof readSessionHints> | undefined;
     let active = true;
     let leaving = false;
-    const cover = () => { document.documentElement.style.display = "none"; };
+    const cover = () => {
+      document.documentElement.style.display = "none";
+      setView({ status: "loading" });
+    };
 
     function sessionChanged() {
       const current = readSessionHints(window.localStorage);
@@ -105,7 +110,8 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       const result = await session.restore(hints.role !== null);
       if (!active || leaving || checkHints()) return;
       if (result.status === "ready") {
-        setView({ status: "ready", account: { displayName: result.displayName, request: session.request }, logout });
+        const { displayName, email, isGuest } = result;
+        setView({ status: "ready", account: { displayName, email, isGuest, request: session.request }, logout });
       } else if (result.status === "unavailable") {
         setView({ status: "unavailable" });
       } else if (result.status !== "expired") {

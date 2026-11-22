@@ -25,13 +25,11 @@ test("app-ui.css skips Preflight and leaves globals.css untouched", () => {
   assert.doesNotMatch(globalsCss, /tailwindcss|app-ui\.css/);
 });
 
-test("app-shell uses Flutter Material SVG icons and Flutter account menu routes", () => {
+test("app-shell uses Flutter Material SVG icons and Flutter settings routes", () => {
   const appShell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(appShell, /signvoice-mark\.svg|lucide-react/);
   assert.match(appShell, /name="sign_language"/);
   for (const href of [
-    "/legacy-web#/profile",
-    "/legacy-web#/study-reminder",
     "/legacy-web#/S27",
     "/legacy-web#/S28",
   ]) {
