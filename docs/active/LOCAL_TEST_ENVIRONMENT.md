@@ -1,10 +1,16 @@
-# Môi trường test local
+# Môi trường test SignVoice
 
 - Web: http://localhost:3003/#/home
 - API/Swagger: http://localhost:3003/api-docs
-- Database riêng: `signvoice_test`; AI riêng ở cổng `8002`.
+- Database `signvoice_test` trên MongoDB Atlas, project `SignVoice_Testing`, `Cluster0` (M0, Hong Kong). AI dùng cổng `8002`.
 - Tài khoản USER/STAFF/ADMIN: xem `.runtime/testing/accounts.json` trên máy.
 - Bộ mẫu công khai có nhãn QA; dữ liệu cũ trong database test được giữ lại.
+
+Đặt `MONGODB_URI` trong `backend/.env.test` bằng URI Atlas của project `SignVoice_Testing`. Cần Internet, thông tin đăng nhập database hợp lệ và IP hiện tại được phép tại **Database & Network Access > IP Access List** trong Atlas. Sau khi lấy khóa khởi động và kiểm tra cổng 3003/8002, launcher ping Atlas với thời hạn 10 giây, trước khi build Web/backend và khởi động dịch vụ.
+
+URI phải dùng `mongodb+srv://` với đúng một host Atlas và chỉ rõ database `signvoice_test`. TLS được bật mặc định với SRV. Launcher và script chuẩn bị dữ liệu đều từ chối kết nối loopback và cluster trùng với `backend/.env` hoặc `backend/.env.production.local`.
+
+URI chỉ cho phép các tham số `retryWrites`, `w`, `appName`, `authSource=admin`, `maxPoolSize`, `readPreference`, `wtimeoutMS` và `serverSelectionTimeoutMS`. Tên tham số không phân biệt chữ hoa/thường và được kiểm tra sau khi giải mã phần trăm. Mỗi tham số chỉ được xuất hiện một lần.
 
 Khởi động với mã mới (build Web và backend):
 
@@ -21,7 +27,7 @@ node scripts/prepare-test-data.cjs
 node scripts/check-test-environment.cjs
 ```
 
-Script chuẩn bị dữ liệu chỉ chấp nhận database `signvoice_test`. Mật khẩu mẫu được tạo ngẫu nhiên, lưu cục bộ và không đổi khi chạy lại. Không commit `.env.test` hoặc `.runtime`.
+Script chuẩn bị dữ liệu ghi trực tiếp vào database test trên Atlas. Mật khẩu mẫu được tạo ngẫu nhiên, lưu cục bộ và giữ nguyên khi chạy lại. Giữ `.env.test` và `.runtime` ngoài Git.
 
 Test thủ công: đăng nhập từng vai trò; mở từ điển/video; mở bộ QA; học/quiz; đổi mật khẩu; mở lại Web để chọn khách cũ/mới; đăng xuất khách. Khi đóng Web, thời gian khách cũ vẫn chạy. Khi đăng xuất trực tuyến, khách bị xóa trên server.
 

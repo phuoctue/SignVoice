@@ -14,6 +14,7 @@ async function api(route, {token, body, method} = {}) {
 }
 (async () => {
   const ready = await (await fetch(origin + '/health/ready')).json();
+  assert.ok(ready.success && ready.data.database.connected, 'Test database is not connected');
   assert.equal(ready.data.database.name, 'signvoice_test');
   console.log('PASS isolated test database');
   const served = Buffer.from(await (await fetch(origin + '/main.dart.js')).arrayBuffer());

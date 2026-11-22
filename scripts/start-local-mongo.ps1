@@ -1,6 +1,7 @@
 ﻿param([string]$ConfigFile = '.env', [switch]$Seed, [switch]$TestEnvironment, [switch]$Stop, [scriptblock]$OnReady, [switch]$RefreshSeed)
 $ErrorActionPreference = 'Stop'
 if ($RefreshSeed -and (-not $Seed -or $TestEnvironment -or $Stop)) { throw 'RefreshSeed requires Seed in local development mode.' }
+if ($TestEnvironment -and -not $Stop) { throw 'The test environment requires Atlas. Use scripts/start-test-environment.ps1.' }
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 $backendRoot = Join-Path $workspaceRoot 'backend'
 $runtimeRoot = Join-Path $workspaceRoot '.runtime'
@@ -26,7 +27,8 @@ function Read-MongoState([string]$File) {
 
 function Test-MongoUsedByTest([int]$Port) {
     $testServer = Read-MongoState (Join-Path $runtimeRoot 'testing/state.json')
-    if (-not $testServer -or ($Port -and $testServer.mongoPort -and $testServer.mongoPort -ne $Port)) { return $false }
+    if (-not $testServer -or $testServer.mongo -eq 'atlas' -or $null -eq $testServer.mongoPort -or
+        $testServer.mongoPort -ne $Port) { return $false }
     $process = Get-Process -Id $testServer.backendPid -ErrorAction SilentlyContinue
     $started = $testServer.backendStartedUtc -as [datetime]
     return $process -and $started -and $process.StartTime.ToUniversalTime().Ticks -eq $started.ToUniversalTime().Ticks
@@ -88,7 +90,6 @@ if (-not $Stop) {
         throw 'Backend dependencies are missing. Run: npm --prefix backend ci --include=dev'
     }
     $flags = @()
-    if ($TestEnvironment) { $flags += '--test' }
     if ($Seed) { $flags += '--seed' }
     if ($RefreshSeed) { $flags += '--refresh-seed' }
     $targetJson = & $node $helper target $ConfigFile @flags
@@ -134,7 +135,6 @@ try {
     }
 
     $port = [int]$target.port
-    if ($TestEnvironment -and $OnReady -and (Test-MongoUsedByTest)) { throw 'The test backend is already running.' }
     if ($managed -and $record.port -ne $port) { throw 'Managed MongoDB uses a different port. Stop it before changing ports.' }
     if (-not $managed -and -not (Test-PortListening $port)) {
         if ($target.host -notin @('127.0.0.1','localhost')) {

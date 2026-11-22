@@ -49,9 +49,9 @@ $localConfig = Join-Path (Get-Location) 'backend\.env.loopback.local'
 
 Chỉ cấu hình loopback mới chấp nhận `-Seed` và `-RefreshSeed`. `-Seed` thêm 30 mục khi từ điển trống. Thêm cả `-Seed -RefreshSeed` để cập nhật tên, nghĩa và ghi chú của các mục seed nhận diện được, giữ nguyên ID và mục từ ngoài bộ seed.
 
-Dữ liệu ở cổng 27017 được giữ trong `.runtime/mongo-local`. Cổng khác dùng `.runtime/mongo-local-<cổng>`. MongoDB của môi trường test, MongoDB đang được môi trường test sử dụng và các dịch vụ MongoDB hoặc AI do tiến trình khác khởi động tiếp tục chạy sau lệnh dừng Local.
+Dữ liệu ở cổng 27017 được giữ trong `.runtime/mongo-local`. Cổng khác dùng `.runtime/mongo-local-<cổng>`. Lệnh dừng Local giữ các thư mục dữ liệu và các dịch vụ MongoDB hoặc AI do tiến trình khác khởi động.
 
-Sau khi dừng các ứng dụng đang dùng MongoDB của môi trường test, có thể dừng tiến trình đó bằng `.\scripts\start-local-mongo.ps1 -Stop -TestEnvironment`.
+Môi trường test dùng database `signvoice_test` trong project Atlas `SignVoice_Testing`. Launcher test cần Internet và IP được cấp quyền trong **Database & Network Access > IP Access List**. URI test phải dùng một host Atlas qua `mongodb+srv://` và TLS, với cluster riêng và không có SOCKS proxy. Xem [cách khởi động và các kiểm tra an toàn](active/LOCAL_TEST_ENVIRONMENT.md).
 
 ## Khôi phục từ điển thật trên Windows
 

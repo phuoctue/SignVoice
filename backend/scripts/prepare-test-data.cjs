@@ -2,10 +2,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const dotenv = require('dotenv');
+const { readTestAtlasConfig, atlasConnectionError, connectionOptions, formatTestAtlasError } = require('./test-atlas-target.cjs');
 const root = path.resolve(__dirname, '../..');
-const config = dotenv.parse(fs.readFileSync(path.join(root, 'backend/.env.test')));
-if (new URL(config.MONGODB_URI).pathname !== '/signvoice_test') throw Error('Expected signvoice_test database');
+let config;
+try { config = readTestAtlasConfig(); }
+catch (error) { console.error(error.message); process.exit(1); }
 Object.assign(process.env, config, {NODE_ENV: 'test', SIGNVOICE_ENV_FILE: path.join(root, 'backend/.env.test')});
 require('tsx/cjs');
 const mongoose = require('mongoose');
@@ -17,7 +18,8 @@ const {DictionaryEntry} = require('../src/models/DictionaryEntry.model.ts');
 const {importReferenceRows, validateReferenceRows} = require('./import-sign-library.ts');
 
 (async () => {
-  await mongoose.connect(config.MONGODB_URI);
+  try { await mongoose.connect(config.MONGODB_URI, connectionOptions); }
+  catch (error) { console.error(atlasConnectionError(error)); process.exitCode = 1; return; }
   const credentialsFile = path.join(root, '.runtime/testing/accounts.json');
   const saved = fs.existsSync(credentialsFile) ? JSON.parse(fs.readFileSync(credentialsFile, 'utf8')) : [];
   const accounts = [];
@@ -48,5 +50,7 @@ const {importReferenceRows, validateReferenceRows} = require('./import-sign-libr
   }}, {upsert: true});
   console.log(JSON.stringify({database: mongoose.connection.name, accounts: accounts.length,
     publishedEntries: await DictionaryEntry.countDocuments({status: 'PUBLISHED'}), credentialsFile}));
-})().catch(error => { console.error(error.name + ': ' + error.message.replace(/mongodb(?:\+srv)?:\/\/\S+/gi, '[redacted]')); process.exitCode = 1; })
-  .finally(() => mongoose.disconnect());
+})().finally(() => mongoose.disconnect()).catch(error => {
+  console.error(formatTestAtlasError(error, config.MONGODB_URI));
+  process.exitCode = 1;
+});

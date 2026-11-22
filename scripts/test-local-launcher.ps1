@@ -90,6 +90,72 @@ process.exitCode = 1;
     Assert-True ($message -match 'MONGODB_URI.*JWT_ACCESS_SECRET.*JWT_REFRESH_SECRET' -and
         -not (Test-Path -LiteralPath $observed)) 'Missing settings were not reported together before startup.'
     Write-Host 'PASS: Local defaults, explicit overrides, config preservation, production/remote refusal, and redacted backend error tail.'
+
+    $testScript = Join-Path $scripts 'start-test-environment.ps1'
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'start-test-environment.ps1') -Destination $testScript
+    Set-Content -LiteralPath (Join-Path $backend '.env.test') 'MONGODB_URI=mongodb+srv://u:p@cluster-x.example.mongodb.net/signvoice_test'
+    $checkMarker = Join-Path $backend 'atlas-checked'
+    Set-Content -LiteralPath (Join-Path $backend 'scripts/test-atlas-target.cjs') "require('node:fs').writeFileSync(require('node:path').join(__dirname, '../atlas-checked'), 'ok');"
+    & {
+        $started = [Collections.Generic.List[string]]::new()
+        $builds = [Collections.Generic.List[string]]::new()
+        $occupiedPort = $null
+        function Get-NetTCPConnection {
+            param($State,$LocalPort)
+            Assert-True (-not (Test-Path -LiteralPath $checkMarker)) 'A port was checked after the Atlas preflight.'
+            if ($LocalPort -eq $occupiedPort -or ($LocalPort -eq 8002 -and $started.Contains('AI'))) { return $true }
+        }
+        function flutter.bat {
+            Assert-True (Test-Path -LiteralPath $checkMarker) 'Flutter built before the Atlas preflight.'
+            $builds.Add('Web')
+            $global:LASTEXITCODE = 0
+        }
+        function npm.cmd {
+            Assert-True (Test-Path -LiteralPath $checkMarker) 'The backend built before the Atlas preflight.'
+            $builds.Add('backend')
+            $global:LASTEXITCODE = 0
+        }
+        function Invoke-RestMethod {
+            param($Uri,$TimeoutSec)
+            if ($Uri -match ':8002/') { return @{ ready = $started.Contains('AI') } }
+            return @{ success = $started.Contains('backend'); data = @{ database = @{ connected = $true; name = 'signvoice_test' } } }
+        }
+        function Start-Process {
+            param($FilePath,[switch]$PassThru,$WorkingDirectory,$ArgumentList,$RedirectStandardOutput,$RedirectStandardError,$WindowStyle)
+            Assert-True (Test-Path -LiteralPath $checkMarker) 'A service started before the Atlas check.'
+            if ($PassThru) {
+                $started.Add('backend')
+                return [pscustomobject]@{ Id = $PID; StartTime = (Get-Process -Id $PID).StartTime; HasExited = $false }
+            }
+            $started.Add('AI')
+        }
+        $testStatePath = Join-Path $root '.runtime/testing/state.json'
+        for ($attempt = 0; $attempt -lt 2; $attempt++) {
+            if ($attempt -eq 1) { $started.Add('AI') }
+            & $testScript -SkipBuild:($attempt -ne 0)
+            $testState = Get-Content -Raw -LiteralPath $testStatePath | ConvertFrom-Json
+            Assert-True (($started -join ',') -eq 'AI,backend' -and $testState.mongo -eq 'atlas' -and
+                $testState.PSObject.Properties.Name -contains 'mongoPort' -and $null -eq $testState.mongoPort -and
+                $testState.backendPid -eq $PID -and $testState.backendStartedUtc -and
+                $testState.port -eq 3003 -and $testState.aiPort -eq 8002 -and $testState.database -eq 'signvoice_test') 'Test launcher did not publish the Atlas state.'
+            $started.Clear()
+            Remove-Item -LiteralPath $checkMarker
+        }
+        Assert-True (($builds -join ',') -eq 'Web,backend') 'The normal build or SkipBuild path was lost.'
+        $builds.Clear()
+        $occupiedPort = 8002
+        $testFailure = ''
+        try { & $testScript } catch { $testFailure = $_.Exception.Message }
+        Assert-True ($testFailure -match '8002 occupied' -and -not (Test-Path -LiteralPath $checkMarker) -and
+            $builds.Count -eq 0 -and $started.Count -eq 0) 'An occupied AI port reached the Atlas preflight or startup.'
+        $occupiedPort = $null
+        Set-Content -LiteralPath (Join-Path $backend 'scripts/test-atlas-target.cjs') 'process.exitCode = 1;'
+        $testFailure = ''
+        try { & $testScript } catch { $testFailure = $_.Exception.Message }
+        Assert-True ($testFailure -match 'Atlas preflight failed' -and $builds.Count -eq 0 -and
+            $started.Count -eq 0) 'An Atlas preflight failure reached a build or service startup.'
+    }
+    Write-Host 'PASS: Port checks precede Atlas preflight, which precedes builds and startup.'
 } finally {
     foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key,$saved[$key],'Process') }
     if (Test-Path -LiteralPath $modules) { (Get-Item -LiteralPath $modules).Delete() }

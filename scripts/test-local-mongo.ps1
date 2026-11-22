@@ -9,7 +9,6 @@ $stopper = Join-Path $scripts 'stop-public-server.ps1'
 $config = Join-Path $backend 'mongo.fixture'
 $state = Join-Path $root '.runtime/local-mongo.json'
 $testing = Join-Path $root '.runtime/testing'
-$testMongoState = Join-Path $testing 'local-mongo.json'
 $testServerState = Join-Path $testing 'state.json'
 $previousPath = $env:PATH
 $previousBinary = $env:SIGNVOICE_MONGOD
@@ -49,7 +48,7 @@ try {
     Assert-LaunchError 'loopback'
     Assert-True (-not (Test-Path -LiteralPath $state)) 'Refusal created MongoDB state.'
     Set-Content -LiteralPath $config 'MONGODB_URI=mongodb+srv://example.invalid/signvoice_test'
-    Assert-LaunchError 'loopback' -TestEnvironment
+    Assert-LaunchError 'requires Atlas' -TestEnvironment
     Assert-True (-not (Test-Path -LiteralPath $state)) 'Refused test configuration created MongoDB state.'
     Set-Content -LiteralPath $config "MONGODB_URI=mongodb://127.0.0.1:$port/signvoice?replicaSet=rs0&proxyHost=example.invalid"
     Assert-LaunchError 'loopback'
@@ -83,7 +82,7 @@ try {
     $env:PATH = $previousPath
     $env:SIGNVOICE_MONGOD = $previousBinary
     $env:USERPROFILE = $previousProfile
-    Write-Host 'PASS: non-loopback refusal in both modes, proxy refusal, binary precedence, missing-binary guidance'
+    Write-Host 'PASS: Local non-loopback and proxy refusal, retired test startup, binary precedence, missing-binary guidance'
 
     if ($Live) {
         Set-Location $backend
@@ -94,10 +93,6 @@ try {
         $dataPath = Join-Path $root ".runtime\mongo-local-$port"
         Assert-True ($managed.commandLine -like ('*' + $dataPath + '*')) 'Data path was not rooted at the launcher workspace.'
         Assert-True ($managed.owner -eq 'local-launcher') 'Local mongod is missing its launcher owner.'
-        $testConfig = Join-Path $backend 'test.fixture'
-        Set-Content -LiteralPath $testConfig "MONGODB_URI=mongodb://127.0.0.1:$port/signvoice_test?replicaSet=rs0"
-        $testOutput = & $launcher -ConfigFile $testConfig -TestEnvironment 6>&1 | Out-String
-        Assert-True ($testOutput -notmatch 'start-local-mongo\.ps1.*-Seed') 'The test environment suggested a development dictionary seed.'
         & $launcher -ConfigFile $config -Seed
         $refreshTest = Join-Path $backend 'scripts/test-refresh-local-dictionary.cjs'
         & node (Join-Path $backend 'node_modules/tsx/dist/cli.mjs') $refreshTest prepare $port
@@ -135,42 +130,25 @@ try {
         Set-Content -LiteralPath $state $firstState
 
         New-Item -ItemType Directory -Path $testing -Force | Out-Null
-        & $launcher -ConfigFile $testConfig -TestEnvironment -OnReady {
-            param([int]$MongoPort)
-            @{ backendPid=$PID; backendStartedUtc=(Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o'); mongoPort=$MongoPort } |
-                ConvertTo-Json | Set-Content -LiteralPath $testServerState
-        }
-        $duplicateError = ''
-        try { & $launcher -ConfigFile $testConfig -TestEnvironment -OnReady { throw 'Duplicate backend callback ran.' } }
-        catch { $duplicateError = $_.Exception.Message }
-        Assert-True ($duplicateError -match 'test backend is already running') 'A second test launch could replace the active backend record.'
+        $testBackend = @{ backendPid=$PID; backendStartedUtc=(Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o'); mongoPort=$port }
+        $testBackend | ConvertTo-Json | Set-Content -LiteralPath $testServerState
         $output = & $stopper -Local 6>&1 | Out-String
-        Assert-True (Get-Process -Id $managed.processId -ErrorAction SilentlyContinue) 'Local stop killed the mongod used by the test backend.'
-        Assert-True ($output -match 'test environment') 'Local stop did not explain why shared MongoDB stayed running.'
-        $staleTestServer = Get-Content -LiteralPath $testServerState -Raw | ConvertFrom-Json
-        $staleTestServer.backendStartedUtc = ([datetime]$staleTestServer.backendStartedUtc).AddSeconds(-1).ToString('o')
-        $staleTestServer | ConvertTo-Json | Set-Content -LiteralPath $testServerState
-
-        $testPort = Get-FreePort
-        Set-Content -LiteralPath $testConfig "MONGODB_URI=mongodb://127.0.0.1:$testPort/signvoice_test?replicaSet=rs0"
-        & $launcher -ConfigFile $testConfig -TestEnvironment
-        $testMongo = Get-Content -LiteralPath $testMongoState -Raw | ConvertFrom-Json
-        Assert-True ($testMongo.owner -eq 'test-environment' -and $testMongo.processId -ne $managed.processId) 'Test mongod did not get separate ownership.'
-
-        $output = & $stopper -Local 6>&1 | Out-String
-        Assert-True (-not (Get-Process -Id $managed.processId -ErrorAction SilentlyContinue)) 'Managed mongod did not stop.'
-        Assert-True (Get-Process -Id $testMongo.processId -ErrorAction SilentlyContinue) 'Local stop killed test-owned mongod.'
-        Assert-True ($output -match 'Test environment MongoDB.*kept running') 'Local stop did not report the preserved test mongod.'
+        Assert-True (Get-Process -Id $managed.processId -ErrorAction SilentlyContinue) 'Local stop killed the mongod used by a legacy test backend.'
+        Assert-True ($output -match 'test environment') 'Local stop did not explain why legacy MongoDB stayed running.'
+        $testBackend.mongo = 'atlas'
+        $testBackend.mongoPort = $null
+        $testBackend | ConvertTo-Json | Set-Content -LiteralPath $testServerState
+        & $stopper -Local
+        Assert-True (-not (Get-Process -Id $managed.processId -ErrorAction SilentlyContinue)) 'Atlas test state blocked managed Local MongoDB shutdown.'
         Assert-True (Test-Path -LiteralPath (Join-Path $dataPath 'WiredTiger')) 'Stop removed MongoDB data.'
         Set-Content -LiteralPath $config "MONGODB_URI=mongodb://127.0.0.1:$unrelatedPort/signvoice"
         Assert-LaunchError 'readiness or seed failed'
         Assert-True (-not (Test-Path -LiteralPath $state) -and -not $unrelated.HasExited) 'Standalone refusal modified the existing listener.'
-        Write-Host 'PASS: rs0 startup, seed, repeat startup, shared and test-owned MongoDB, guarded stop, retained data, standalone refusal'
+        Write-Host 'PASS: rs0 startup, seed, repeat startup, legacy protection, Atlas-aware Local stop, retained data, standalone refusal'
     }
 } finally {
     try {
         if (Test-Path -LiteralPath $testServerState) { Remove-Item -LiteralPath $testServerState }
-        if (Test-Path -LiteralPath $testMongoState) { & $launcher -Stop -TestEnvironment }
         if ($firstState -and (Get-Process -Id ($firstState | ConvertFrom-Json).processId -ErrorAction SilentlyContinue)) {
             Set-Content -LiteralPath $state $firstState
             & $stopper -Local

@@ -12,7 +12,7 @@ const options = { directConnection: true, serverSelectionTimeoutMS: 1500, timeou
 const setName = 'rs0';
 const isLoopback = host => host === 'localhost' || host === '::1' || (isIP(host ?? '') === 4 && host.startsWith('127.'));
 
-function readTarget(file, testEnvironment) {
+function readTarget(file) {
   let uri;
   let target;
   try {
@@ -21,9 +21,8 @@ function readTarget(file, testEnvironment) {
   } catch {
     throw new SetupError('MONGODB_URI is missing or invalid in the selected configuration file.');
   }
-  if (!target.dbName || /^(admin|config|local)$/i.test(target.dbName) ||
-      (testEnvironment && target.dbName !== 'signvoice_test')) {
-    throw new SetupError('MONGODB_URI must name a development database (signvoice_test for the test environment).');
+  if (!target.dbName || /^(admin|config|local)$/i.test(target.dbName)) {
+    throw new SetupError('MONGODB_URI must name a development database.');
   }
   const [address] = target.hosts;
   if (!uri.startsWith('mongodb://') || target.hosts.length !== 1 || !isLoopback(address?.host) || target.proxyHost) {
@@ -32,10 +31,10 @@ function readTarget(file, testEnvironment) {
   if (target.replicaSet && target.replicaSet !== setName) {
     throw new SetupError('Local MONGODB_URI requires replica set rs0.');
   }
-  return { uri, host: address.host, port: address.port, replicaSet: target.replicaSet };
+  return { uri, host: address.host, port: address.port };
 }
 
-async function waitForPrimary(client, { allowStandalone = false, initiate } = {}) {
+async function waitForPrimary(client, { initiate } = {}) {
   const admin = client.db('admin');
   const deadline = Date.now() + 35000;
   do {
@@ -63,22 +62,20 @@ async function waitForPrimary(client, { allowStandalone = false, initiate } = {}
         })) return;
         throw new SetupError('MongoDB rs0 members must all use loopback addresses.');
       }
-      if (allowStandalone && !hello.msg) return;
       throw new SetupError('MongoDB is running without the required replica set rs0.');
     }
     await delay(250);
   } while (Date.now() < deadline);
-  const expected = allowStandalone ? 'a writable mongod' : 'a writable mongod in replica set rs0';
-  throw new SetupError(`The loopback listener did not respond as ${expected}. Check the MongoDB log in .runtime.`);
+  throw new SetupError('The loopback listener did not respond as a writable mongod in replica set rs0. Check the MongoDB log in .runtime.');
 }
 
 async function main(action, file, ...flags) {
-  const testEnvironment = flags.includes('--test');
+  if (flags.includes('--test')) throw new SetupError('The test environment requires Atlas. Use scripts/start-test-environment.ps1.');
   const refresh = flags.includes('--refresh-seed');
-  if (refresh && (testEnvironment || !flags.includes('--seed'))) {
+  if (refresh && !flags.includes('--seed')) {
     throw new SetupError('RefreshSeed requires Seed in local development mode.');
   }
-  const target = readTarget(file, testEnvironment);
+  const target = readTarget(file);
   if (action === 'target') {
     console.log(JSON.stringify({ host: target.host, port: target.port }));
     return;
@@ -93,8 +90,7 @@ async function main(action, file, ...flags) {
   const client = new mongo.MongoClient(target.uri, options);
   let seedArgs = [];
   try {
-    await waitForPrimary(client, { allowStandalone: testEnvironment && target.port !== 27017 && !target.replicaSet });
-    if (testEnvironment) return;
+    await waitForPrimary(client);
     const entry = await client.db().collection('dictionary_entries').findOne({}, { projection: { _id: 1 } });
     if (entry && !refresh) return;
     if (entry) seedArgs = ['--refresh'];
