@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { accountMenuLinks } from "../lib/app-account-menu.ts";
-import { appRoutes, desktopRoutes, mobileRoutes, screenHref } from "../lib/app-routes.ts";
+import { appRoutes, appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes, screenHref } from "../lib/app-routes.ts";
 import { createAppSession } from "../lib/app-session.ts";
-import { sessionExpired } from "../lib/auth-rules.ts";
+import { legacyDestination, sessionExpired, signedInDestination } from "../lib/auth-rules.ts";
 
 const user = { id: "a".repeat(24), displayName: "Tài khoản thử", isGuest: false, email: "private@example.invalid" };
 const request = (handle: (path: string, init?: RequestInit) => Response | Promise<Response>): typeof fetch =>
@@ -22,16 +22,28 @@ test("uses Flutter's routes until a single screen is cut over", () => {
   ]);
   assert.equal(screenHref({ ...appRoutes[0], migrated: false }), "/legacy-web#/dashboard");
   assert.equal(screenHref({ ...desktopRoutes[2], migrated: false }), "/legacy-web#/dictionary");
+  assert.ok(appRoutes.includes(dictionaryBrowseRoute));
+  assert.equal(signedInDestination(dictionaryBrowseRoute.next), screenHref(dictionaryBrowseRoute));
+  assert.equal(legacyDestination(dictionaryBrowseRoute.next), screenHref({ ...dictionaryBrowseRoute, migrated: false }));
 });
 
-test("uses Flutter's account menu links for registered users and guests", () => {
+test("uses available route labels in the app header", () => {
+  assert.equal(appTitle("/app/giao-tiep", true), "Giao tiếp");
+  assert.equal(appTitle("/app/hoi-thoai", true), "Hội thoại");
+  assert.equal(appTitle("/app/hoi-thoai", false), "Lịch sử");
+  assert.equal(appTitle("/app/ho-so", false), "Cá nhân");
+  assert.equal(appTitle("/app/tu-dien/kham-pha", false), "Từ điển ký hiệu");
+  assert.equal(appTitle("/app/tu-dien/51a110ca1d1c700000000001", true), "Chi tiết ký hiệu");
+});
+
+test("uses the requested account menu links for registered users and guests", () => {
   assert.deepEqual(accountMenuLinks(false), {
     profile: { label: "Hồ sơ", href: "/legacy-web#/profile" },
-    study: { label: "Lịch học", href: "/legacy-web#/study-reminder" },
+    history: { label: "Lịch sử", href: "/legacy-web#/history" },
   });
   assert.deepEqual(accountMenuLinks(true), {
     profile: { label: "Dữ liệu khách và thời hạn", href: "/legacy-web#/profile" },
-    study: null,
+    history: null,
   });
 });
 

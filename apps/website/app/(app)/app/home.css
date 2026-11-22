@@ -19,18 +19,10 @@
   font-display: swap;
 }
 
-.app-ui-scope:has(.app-home) { font-family: "SignVoice Roboto", Roboto, Arial, sans-serif; }
-.app-ui-scope a.app-home-mobile-notifications { color: var(--ui-foreground); }
-.app-ui-scope a.app-home-mobile-profile,
-.app-ui-scope:has(.app-home) :is([data-testid="app-account-menu"], [data-testid="app-sidebar-account-menu"]) > span[aria-hidden="true"] {
-  background: #2563eb;
-  color: white;
-}
-
 .app-home {
   --home-skeleton: #e3e2e9;
   --home-track: #dde1f9;
-  --home-photo: #f4f3fa;
+  --home-photo: #f1f3fb;
   --home-green: #15803d;
   --home-teal: #087f6e;
   container-type: inline-size;
@@ -42,7 +34,6 @@
 :root[data-theme="dark"] .app-home {
   --home-skeleton: #45464f;
   --home-track: #3f4f72;
-  --home-photo: #1a1b21;
   --home-green: #86efac;
   --home-teal: #5eead4;
 }
@@ -51,7 +42,6 @@
   :root:not([data-theme="light"]) .app-home {
     --home-skeleton: #45464f;
     --home-track: #3f4f72;
-    --home-photo: #1a1b21;
     --home-green: #86efac;
     --home-teal: #5eead4;
   }
@@ -176,8 +166,7 @@ a.home-card:hover { background: color-mix(in srgb, var(--ui-primary) 6%, var(--u
   background: linear-gradient(90deg, #2563eb, #1e51c1);
   color: white;
 }
-.home-feature:nth-child(2) { background: linear-gradient(90deg, #14b8a6, #109788); }
-.home-feature:nth-child(2) :is(h3, p) { text-shadow: 0 0 2px #075b55, 0 1px 2px #075b55, 0 0 4px #075b55; }
+.home-feature:nth-child(2) { background: linear-gradient(90deg, #087f73, #08746b); }
 .home-feature-watermark { position: absolute; top: 22px; right: 22px; width: 72px; height: 72px; opacity: .157; }
 .home-feature h3 { position: relative; margin: 10px 0 6px; font-size: 21px; }
 .home-feature p { position: relative; color: inherit; font-size: 13px; font-weight: 500; line-height: 1.5; }

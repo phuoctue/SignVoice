@@ -60,7 +60,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       leaving = true;
       cover();
       clearHints();
-      purgeAppHistory(authUrl("login", path, true));
+      purgeAppHistory(authUrl("login", window.location.pathname, true));
     });
 
     async function logout() {

@@ -301,7 +301,7 @@ async function run() {
     assert.equal(await sidebar.locator('.app-brand svg[data-icon="sign_language"]').evaluate((el) => getComputedStyle(el.parentElement).backgroundColor), "rgba(0, 0, 0, 0)");
     assert.deepEqual(
       await page.locator('[data-testid="app-nav"] a svg').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-icon"))),
-      ["dashboard", "forum_outlined", "menu_book_outlined", "history"],
+      ["dashboard_outlined", "forum_outlined", "menu_book_outlined", "history"],
     );
     assert.equal(await page.evaluate(() => localStorage.getItem("web_sidebar_expanded")), null);
     assert.equal(await page.getByTestId("app-main").evaluate((el) => getComputedStyle(el).paddingLeft), "32px");
@@ -316,7 +316,7 @@ async function run() {
     assert.equal(await page.evaluate(() => localStorage.getItem("web_sidebar_expanded")), "false");
     await page.evaluate(() => localStorage.removeItem("web_sidebar_expanded"));
 
-    step = "account dropdown items, keyboard navigation, theme toggle, focus return, and sonner notify";
+    step = "account dropdown items, keyboard navigation, focus return, and sonner notify";
     const accountTrigger = page.getByTestId("app-account-menu");
     await accountTrigger.focus();
     await page.keyboard.press("Enter");
@@ -341,24 +341,13 @@ async function run() {
     );
     assert.deepEqual(menuItems, [
       { text: "Hồ sơ", href: "/legacy-web#/profile", icon: "person_outline" },
-      { text: "Lịch học", href: "/legacy-web#/study-reminder", icon: "event_note_outlined" },
+      { text: "Lịch sử", href: "/legacy-web#/history", icon: "history" },
       { text: "Cài đặt giọng nói", href: "/legacy-web#/S27", icon: "headphones_outlined" },
       { text: "Giao diện & Trợ năng", href: "/legacy-web#/S28", icon: "accessibility_new_outlined" },
-      { text: "Giao diện tối", href: null, icon: "dark_mode_outlined" },
       { text: "Đăng xuất", href: null, icon: "logout" },
     ]);
     await page.keyboard.press("ArrowDown");
-    await page.waitForFunction(() => document.activeElement?.getAttribute("href") === "/legacy-web#/study-reminder");
-    await page.getByTestId("app-theme-toggle").click();
-    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
-    await page.getByTestId("app-account-menu").click();
-    assert.equal((await page.getByTestId("app-theme-toggle").textContent()).trim(), "Giao diện sáng");
-    await page.getByTestId("app-theme-toggle").click();
-    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
-    await page.evaluate(() => { delete document.documentElement.dataset.theme; localStorage.removeItem("signvoice-theme"); });
-    await accountTrigger.focus();
-    await page.keyboard.press("Enter");
-    await page.getByTestId("app-logout").waitFor({ state: "visible" });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("href") === "/legacy-web#/history");
     await page.keyboard.press("Escape");
     await page.getByTestId("app-logout").waitFor({ state: "hidden" });
     await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "app-account-menu");
@@ -432,7 +421,7 @@ async function run() {
         mainPadding: getComputedStyle(main).paddingLeft,
       };
     });
-    assert.equal(mobileMetrics.navHeight, 73);
+    assert.equal(mobileMetrics.navHeight, 72);
     assert.equal(mobileMetrics.navBottom, 844);
     assert.equal(mobileMetrics.scrollWidth, 390);
     assert.equal(mobileMetrics.mainPadding, "20px");

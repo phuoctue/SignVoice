@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const { createServer } = require("node:http");
 const { createRequire } = require("node:module");
 const os = require("node:os");
+const { runLearningHubChecks } = require("./learning-hub.cjs");
 const path = require("node:path");
 
 const playwrightPath = process.env.W3_PLAYWRIGHT;
@@ -140,6 +141,46 @@ async function seedLibrary(site, mongoose) {
   };
 }
 
+async function checkContrast(page, selectors) {
+  const ratios = await page.evaluate((sels) => {
+    const canvas = document.createElement("canvas").getContext("2d");
+    function rgba(color) {
+      canvas.clearRect(0, 0, 1, 1);
+      canvas.fillStyle = color;
+      canvas.fillRect(0, 0, 1, 1);
+      return Array.from(canvas.getImageData(0, 0, 1, 1).data);
+    }
+    function luminance(r, g, b) {
+      const lin = [r, g, b].map((c) => c / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return lin[0] * 0.2126 + lin[1] * 0.7152 + lin[2] * 0.0722;
+    }
+    function bgOf(el) {
+      let node = el;
+      const layers = [];
+      while (node) {
+        const [r, g, b, a] = rgba(getComputedStyle(node).backgroundColor);
+        if (a > 0) layers.push([r, g, b, a / 255]);
+        if (a === 255) break;
+        node = node.parentElement;
+      }
+      let out = [255, 255, 255];
+      for (const [r, g, b, a] of layers.reverse()) {
+        out = [Math.round(r * a + out[0] * (1 - a)), Math.round(g * a + out[1] * (1 - a)), Math.round(b * a + out[2] * (1 - a))];
+      }
+      return out;
+    }
+    return sels.map((sel) => {
+      const el = document.querySelector(sel);
+      const [fr, fg, fb] = rgba(getComputedStyle(el).color);
+      const [br, bg, bb] = bgOf(el);
+      const l1 = luminance(fr, fg, fb);
+      const l2 = luminance(br, bg, bb);
+      return { sel, ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) };
+    });
+  }, selectors);
+  assert.ok(ratios.every((item) => item.ratio >= 4.5), `AA contrast failed: ${JSON.stringify(ratios)}`);
+}
+
 async function runLibraryChecks(browser, site, seed) {
   const email = `lib.test+${randomUUID().slice(0, 8)}@example.invalid`;
   const password = `A1${randomUUID()}`;
@@ -167,13 +208,13 @@ async function runLibraryChecks(browser, site, seed) {
   });
 
   try {
-    // 1. Logged-out guard check on /app/tu-dien
-    const unauth = await page.goto(`${site}/app/tu-dien`, { waitUntil: "commit" });
+    // 1. Logged-out guard check on the flat catalog
+    const unauth = await page.goto(`${site}/app/tu-dien/kham-pha`, { waitUntil: "commit" });
     assert.equal(unauth.headers()["cache-control"], "no-store");
     await page.waitForURL((url) => url.pathname === "/dang-nhap", { waitUntil: "commit" });
 
     // 2. Register & sign in
-    await page.goto(`${site}/dang-ky?returnTo=%2Fapp%2Ftu-dien`);
+    await page.goto(`${site}/dang-ky?returnTo=%2Fapp%2Ftu-dien%2Fkham-pha`);
     await page.getByLabel("Tên hiển thị").fill("Minh Anh");
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
@@ -189,7 +230,7 @@ async function runLibraryChecks(browser, site, seed) {
       page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/auth/login"),
       page.getByTestId("auth-submit").click(),
     ]);
-    await page.waitForURL(`${site}/app/tu-dien`);
+    await page.waitForURL(`${site}/app/tu-dien/kham-pha`);
 
     // 3. Initial list load + HTML escaping + nav active state
     await page.getByTestId("library-grid").waitFor();
@@ -200,51 +241,12 @@ async function runLibraryChecks(browser, site, seed) {
     assert.equal(await page.locator("b").filter({ hasText: "Ký hiệu thử" }).count(), 0);
     assert.ok((await page.getByTestId("library-attribution").textContent()).includes("QIPEDC"));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1440);
-    const checkContrast = async (selectors) => {
-      const ratios = await page.evaluate((sels) => {
-        const canvas = document.createElement("canvas").getContext("2d");
-        function rgba(color) {
-          canvas.clearRect(0, 0, 1, 1);
-          canvas.fillStyle = color;
-          canvas.fillRect(0, 0, 1, 1);
-          return Array.from(canvas.getImageData(0, 0, 1, 1).data);
-        }
-        function luminance(r, g, b) {
-          const lin = [r, g, b].map((c) => c / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-          return lin[0] * 0.2126 + lin[1] * 0.7152 + lin[2] * 0.0722;
-        }
-        function bgOf(el) {
-          let node = el;
-          const layers = [];
-          while (node) {
-            const [r, g, b, a] = rgba(getComputedStyle(node).backgroundColor);
-            if (a > 0) layers.push([r, g, b, a / 255]);
-            if (a === 255) break;
-            node = node.parentElement;
-          }
-          let out = [255, 255, 255];
-          for (const [r, g, b, a] of layers.reverse()) {
-            out = [Math.round(r * a + out[0] * (1 - a)), Math.round(g * a + out[1] * (1 - a)), Math.round(b * a + out[2] * (1 - a))];
-          }
-          return out;
-        }
-        return sels.map((sel) => {
-          const el = document.querySelector(sel);
-          const [fr, fg, fb] = rgba(getComputedStyle(el).color);
-          const [br, bg, bb] = bgOf(el);
-          const l1 = luminance(fr, fg, fb);
-          const l2 = luminance(br, bg, bb);
-          return { sel, ratio: Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2)) };
-        });
-      }, selectors);
-      assert.ok(ratios.every((item) => item.ratio >= 4.5), `AA contrast failed: ${JSON.stringify(ratios)}`);
-    };
     const listSelectors = [".lib-header h1", ".lib-subtitle", ".lib-chip", ".lib-card-word", ".lib-card-topic", ".lib-preview-btn", ".lib-count"];
-    await checkContrast(listSelectors);
+    await checkContrast(page, listSelectors);
     await saveShot(page, "LIB-desktop-light.png");
     await saveShot(page, "LIB-fix1-desktop-light.png");
     await page.emulateMedia({ colorScheme: "dark" });
-    await checkContrast(listSelectors);
+    await checkContrast(page, listSelectors);
     await saveShot(page, "LIB-desktop-dark.png");
     await page.emulateMedia({ colorScheme: "light" });
 
@@ -376,10 +378,19 @@ async function runLibraryChecks(browser, site, seed) {
     assert.ok(mediaBox);
     await page.mouse.click(mediaBox.x + mediaBox.width / 2, mediaBox.y + mediaBox.height / 2);
     await page.waitForURL(`${site}/app/tu-dien/${seed.greetingId}`);
+    const detailHeading = page.getByTestId("app-header").getByRole("heading", { name: "Xin chào" });
+    await detailHeading.waitFor();
+    assert.equal(await detailHeading.evaluate((heading) => getComputedStyle(heading).fontSize), "18px");
     await page.getByTestId("library-detail").waitFor();
     assert.ok(detailAuthHeaders.length >= 1 && detailAuthHeaders.every((h) => h === null), `Expected no Authorization header on public detail fetch, got: ${JSON.stringify(detailAuthHeaders)}`);
     assert.equal(await page.getByTestId("app-nav").locator('a[href="/app/tu-dien"]').getAttribute("aria-current"), "page");
     assert.ok((await page.getByTestId("detail-attribution").textContent()).includes("QIPEDC"));
+    const guidance = page.locator("section").filter({ has: page.getByRole("heading", { name: "Hướng dẫn thực hiện" }) });
+    await guidance.getByText(/^Nguồn: KhangCN\/Video_VSL/).waitFor();
+    const sourceDetails = page.locator(".lib-source-details");
+    await sourceDetails.locator("summary").click();
+    assert.equal(await sourceDetails.getByRole("link", { name: "Apache 2.0" }).getAttribute("href"), "/sign-media/license/apache-2.0");
+    await sourceDetails.locator("summary").click();
     assert.equal(await page.locator(`a[href="/legacy-web#/collections/save/${seed.greetingId}"]`).count(), 1);
     await saveShot(page, "LIB-detail-desktop-light.png");
     await page.emulateMedia({ colorScheme: "dark" });
@@ -573,14 +584,13 @@ async function run() {
   const { MongoMemoryReplSet } = backend("mongodb-memory-server-core");
   const mongoose = backend("mongoose");
   const mongo = await MongoMemoryReplSet.create({
-    replSet: { count: 1, name: "rs0", ip: "127.0.0.1", dbPath: path.join(scratch, "db") },
+    replSet: { count: 1, name: "rs0", ip: "127.0.0.1" },
     binary: { version: "7.0.24", systemBinary: mongoBinary },
   });
   let ingress;
   let next;
   let seed;
   try {
-    fs.mkdirSync(path.join(scratch, "db"), { recursive: true });
     fs.writeFileSync(process.env.SIGNVOICE_ENV_FILE, "");
     if (fs.existsSync(path.join(flutter, "main.dart.js"))) {
       fs.cpSync(flutter, process.env.WEB_BUILD_DIR, { recursive: true });
@@ -592,7 +602,7 @@ async function run() {
     seed = await seedLibrary(site, mongoose);
 
     const { createApp } = backend("./dist/app.js");
-    const app = await createApp();
+    let app = await createApp();
     ingress = createServer({ keepAliveTimeout: 30_000 }, (req, res) => app(req, res)).listen(apiPort, "127.0.0.1");
     await once(ingress, "listening");
     next = spawn(
@@ -613,11 +623,14 @@ async function run() {
     });
     try {
       await runLibraryChecks(browser, site, seed);
+      // Each suite gets its own production proxy limiter on the disposable origin.
+      app = await createApp();
+      await runLearningHubChecks({ browser, site, seed, backend, checkContrast });
     } finally {
       await browser.close();
     }
 
-    // Also run updated app-shell.cjs against the same isolated server
+    app = await createApp();
     const appShell = spawn(process.execPath, [path.join(__dirname, "app-shell.cjs")], {
       stdio: "inherit",
       windowsHide: true,

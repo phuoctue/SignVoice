@@ -242,7 +242,7 @@ function DashboardHeading({ name }: { name: string }) {
 						href={
 							topicId
 								? `/legacy-web#/learn/topic/${topicId}?study=1`
-								: "/legacy-web#/learn"
+								: "/app/tu-dien"
 						}
 						data-testid="home-continue"
 					>

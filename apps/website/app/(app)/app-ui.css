@@ -4,6 +4,7 @@
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "./app/home.css";
 @import "./app/tu-dien/library.css";
+@import "./app/tu-dien/learning-hub.css";
 
 @source "./";
 @source "../../components/app-shell.tsx";
@@ -12,6 +13,7 @@
 
 /* Flutter Material 3 colorScheme (lib/core/theme.dart, seed #2563EB) scoped under .app-ui-scope so :root stays untouched. */
 .app-ui-scope {
+  font-family: "SignVoice Roboto", Roboto, Arial, sans-serif;
   --ui-background: #f8fafc;
   --ui-foreground: #0f172a;
   --ui-card: #ffffff;
@@ -38,6 +40,10 @@
   --ui-snackbar-fg: #f8fafc;
   --ui-snackbar-muted: #cbd5e1;
   --ui-radius: 12px;
+  --ui-menu: #eeedf4;
+  --ui-badge: #ba1a1a;
+  --ui-badge-text: white;
+  --ui-primary-track: #dbe1ff;
 }
 
 :root[data-theme="dark"] .app-ui-scope {
@@ -66,6 +72,10 @@
   --ui-snackbar-bg: #e2e8f0;
   --ui-snackbar-fg: #0f172a;
   --ui-snackbar-muted: #475569;
+  --ui-menu: #1e1f25;
+  --ui-badge: #ffb4ab;
+  --ui-badge-text: #420005;
+  --ui-primary-track: #45464f;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -95,6 +105,10 @@
     --ui-snackbar-bg: #e2e8f0;
     --ui-snackbar-fg: #0f172a;
     --ui-snackbar-muted: #475569;
+    --ui-menu: #1e1f25;
+    --ui-badge: #ffb4ab;
+    --ui-badge-text: #420005;
+    --ui-primary-track: #45464f;
   }
 }
 
@@ -135,11 +149,44 @@
   color: var(--ui-primary);
 }
 
-.app-ui-scope header[data-testid="app-header"] a.app-brand {
+.app-ui-scope .app-header-action {
+  color: var(--ui-foreground);
+  padding: 0;
+}
+
+.app-ui-scope .app-header-action:disabled {
+  opacity: .45;
+}
+
+.app-page-title:not(:empty) + .app-page-title-fallback { display: none; }
+.app-page-title h1 { font-size: 18px; line-height: 1.25; letter-spacing: normal; }
+
+.app-avatar {
+  background: #2563eb;
+  color: white;
+}
+
+.app-notification-badge {
+  position: absolute;
+  top: 4px;
+  left: 21px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: var(--ui-badge);
+  color: var(--ui-badge-text);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.app-account-panel { background: var(--ui-menu); }
+.app-account-panel [role="menuitem"] { min-height: 48px; padding-inline: 14px; font-weight: 400; }
+
+.app-ui-scope nav[data-testid="app-nav"] a.app-nav-bottom {
   color: var(--ui-foreground);
 }
 
-.app-ui-scope nav[data-testid="app-nav"] a {
+.app-ui-scope nav[data-testid="app-nav"] a.app-nav-sidebar {
   color: var(--ui-muted-foreground);
 }
 

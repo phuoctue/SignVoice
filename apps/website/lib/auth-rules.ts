@@ -1,6 +1,4 @@
-﻿import { migratedAppRoute } from "./app-routes.ts";
-
-export const authPaths = {
+﻿export const authPaths = {
   login: "/dang-nhap",
   register: "/dang-ky",
   forgot: "/quen-mat-khau",
@@ -44,6 +42,11 @@ export function validateAuth(mode: AuthMode, input: FormInput) {
 }
 
 const destinations = new Set(["/dashboard", "/profile", "/dictionary", "/learn", "/collections"]);
+const appReturns = new Map([
+  ["/app", "/dashboard"],
+  ["/app/tu-dien", "/dictionary"],
+  ["/app/tu-dien/kham-pha", "/dictionary/browse"],
+]);
 
 export function sharedCollectionReturn(value: unknown): value is string {
   return typeof value === "string" && value.length === 52 && /^\/collections\/shared\/[a-f0-9]{32}$/.test(value);
@@ -54,7 +57,7 @@ export function dictionaryEntryReturn(value: unknown): value is string {
 }
 
 export function safeReturn(value: unknown): string | undefined {
-  return (typeof value === "string" && (destinations.has(value) || migratedAppRoute(value))) ||
+  return (typeof value === "string" && (destinations.has(value) || appReturns.has(value))) ||
     sharedCollectionReturn(value) || dictionaryEntryReturn(value) ? value : undefined;
 }
 
@@ -70,8 +73,10 @@ export function authUrl(mode: AuthMode, returnTo: unknown, expired = false) {
 }
 
 function legacyReturnPath(returnTo: unknown) {
-  return migratedAppRoute(returnTo)?.legacy ??
-    (dictionaryEntryReturn(returnTo) ? `/dictionary/${returnTo.slice(13)}` : safeReturn(returnTo));
+  const destination = safeReturn(returnTo);
+  if (!destination) return;
+  return appReturns.get(destination) ??
+    (dictionaryEntryReturn(destination) ? `/dictionary/${destination.slice(13)}` : destination);
 }
 
 export function legacyDestination(returnTo: unknown) {
@@ -87,8 +92,8 @@ export function legacyAuth(mode: "login" | "register", returnTo?: string) {
 export function signedInDestination(returnTo: unknown) {
   const destination = safeReturn(returnTo);
   if (destination === undefined || destination === "/dashboard") return "/app";
-  return migratedAppRoute(destination)?.next ??
-    (dictionaryEntryReturn(destination) ? destination : legacyDestination(destination));
+  return appReturns.has(destination) || dictionaryEntryReturn(destination)
+    ? destination : legacyDestination(destination);
 }
 
 const messages: Record<string, string> = {

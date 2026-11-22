@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AppHeaderContent } from "../../../../../components/app-shell";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import {
 	MediaCredit,
+	mediaSources,
 	SampleMediaCredit,
 } from "../../../../../components/ui/media-credit";
 import { SignVideo } from "../../../../../components/ui/sign-video";
@@ -35,6 +37,7 @@ export default function AppDictionaryDetailPage() {
 	const [favorite, setFavorite] = useState(false);
 	const [savingFavorite, setSavingFavorite] = useState(false);
 	const [imageIndex, setImageIndex] = useState(0);
+	const swipeStart = useRef<number | null>(null);
 
 	const [videoOpen, setVideoOpen] = useState(false);
 	const videoTriggerRef = useRef<HTMLButtonElement>(null);
@@ -281,7 +284,7 @@ export default function AppDictionaryDetailPage() {
 						>
 							Thử lại
 						</button>
-						<Link href="/app/tu-dien" className="lib-text-btn">
+						<Link href="/app/tu-dien/kham-pha" className="lib-text-btn">
 							Quay lại từ điển
 						</Link>
 					</div>
@@ -297,27 +300,20 @@ export default function AppDictionaryDetailPage() {
 			: [];
 	const currentPicture = pictures[imageIndex];
 	const { guidance, technical, licensePaths } = splitEntryNotes(entry.notes);
-	const hasSourceInfo = Boolean(technical || licensePaths.length);
+	const source = technical?.match(/\bNguồn:.*?(?= (?:Archive không kèm|Video bỏ âm thanh|Nhãn theo nguồn|SHA256 gốc:|Giấy phép:)|$)/iu)?.[0];
+	const otherTechnical = source ? technical?.replace(source, "").trim() : technical;
+	const creditNotes = source ?? entry.notes;
+	const hasSourceInfo = Boolean(otherTechnical || licensePaths.length ||
+		mediaSources.some(({ prefix }) => creditNotes?.startsWith(prefix)));
 
 	return (
-		<div className="app-library" data-testid="library-detail">
-			<div className="lib-detail-top">
-				<div className="lib-detail-title-row">
-					<Link
-						href="/app/tu-dien"
-						className="lib-icon-action"
-						aria-label="Quay lại"
-						title="Quay lại"
-					>
-						<MaterialIcon name="chevron_left" className="size-6" />
-					</Link>
-					<h1>{entry.word}</h1>
-				</div>
-
-				<div className="lib-detail-actions">
+		<div className="app-library lib-detail" data-testid="library-detail">
+			<AppHeaderContent
+				title={entry.word}
+				actions={<>
 					<a
 						href={`/legacy-web#/collections/save/${entry.id}`}
-						className="lib-icon-action"
+						className="app-header-action lib-icon-action"
 						aria-label="Thêm vào bộ sưu tập"
 						title="Thêm vào bộ sưu tập"
 					>
@@ -325,7 +321,7 @@ export default function AppDictionaryDetailPage() {
 					</a>
 					<button
 						type="button"
-						className="lib-icon-action"
+						className="app-header-action lib-icon-action"
 						data-testid="detail-favorite"
 						data-active={favorite}
 						aria-label={favorite ? "Bỏ yêu thích" : "Yêu thích"}
@@ -338,9 +334,8 @@ export default function AppDictionaryDetailPage() {
 							className="size-6"
 						/>
 					</button>
-				</div>
-			</div>
-
+				</>}
+			/>
 			<div className="lib-badge-row">
 				<span className="lib-badge">{entry.categoryName}</span>
 				<button
@@ -355,7 +350,18 @@ export default function AppDictionaryDetailPage() {
 				</button>
 			</div>
 
-			<div className="lib-gallery-box" data-testid="detail-gallery">
+			<div
+				className="lib-gallery-box"
+				data-testid="detail-gallery"
+				onTouchStart={(event) => { swipeStart.current = event.touches[0]?.clientX ?? null; }}
+				onTouchEnd={(event) => {
+					const start = swipeStart.current;
+					swipeStart.current = null;
+					const end = event.changedTouches[0]?.clientX;
+					if (start === null || end === undefined || Math.abs(end - start) < 40) return;
+					setImageIndex((current) => Math.max(0, Math.min(pictures.length - 1, current + (end < start ? 1 : -1))));
+				}}
+			>
 				{currentPicture ? (
 					// biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
 					<img
@@ -421,6 +427,7 @@ export default function AppDictionaryDetailPage() {
 				<p>
 					{guidance || "Chưa có hướng dẫn chi tiết cho ký hiệu này."}
 				</p>
+				{source && <p>{source}</p>}
 			</section>
 
 			{entry.usageExample.trim() && (
@@ -433,8 +440,8 @@ export default function AppDictionaryDetailPage() {
 			{hasSourceInfo && (
 				<details className="lib-source-details">
 					<summary>Thông tin nguồn &amp; giấy phép</summary>
-					<MediaCredit notes={entry.notes} licensePaths={licensePaths} />
-					{technical && <p className="mt-2 text-xs text-muted-foreground">{technical}</p>}
+					<MediaCredit notes={creditNotes} licensePaths={licensePaths} />
+					{otherTechnical && <p className="mt-2 text-xs text-muted-foreground">{otherTechnical}</p>}
 				</details>
 			)}
 

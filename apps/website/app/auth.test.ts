@@ -57,10 +57,15 @@ test("sends signed-in users to Next Home or an allowlisted Flutter screen", () =
 test("allowlists /app/tu-dien and /app/tu-dien/<24-hex> in safeReturn while rejecting invalid variants", () => {
   const lowerId = "51a110ca1d1c700000000001";
   const upperId = "51A110CA1D1C7000000000FF";
+  assert.equal(safeReturn("/app"), "/app");
   assert.equal(safeReturn("/app/tu-dien"), "/app/tu-dien");
   assert.equal(signedInDestination("/app/tu-dien"), "/app/tu-dien");
   assert.equal(legacyDestination("/app/tu-dien"), "/legacy-web#/dictionary");
   assert.equal(authUrl("login", "/app/tu-dien"), "/dang-nhap?returnTo=%2Fapp%2Ftu-dien");
+  assert.equal(safeReturn("/app/tu-dien/kham-pha"), "/app/tu-dien/kham-pha");
+  assert.equal(signedInDestination("/app/tu-dien/kham-pha"), "/app/tu-dien/kham-pha");
+  assert.equal(legacyDestination("/app/tu-dien/kham-pha"), "/legacy-web#/dictionary/browse");
+  assert.equal(legacyAuth("login", "/app/tu-dien/kham-pha"), "/legacy-web#/login?returnTo=%2Fdictionary%2Fbrowse");
 
   for (const detail of [`/app/tu-dien/${lowerId}`, `/app/tu-dien/${upperId}`]) {
     assert.equal(safeReturn(detail), detail);
@@ -71,6 +76,12 @@ test("allowlists /app/tu-dien and /app/tu-dien/<24-hex> in safeReturn while reje
 
   for (const invalid of [
     "/app/tu-dien/",
+    "/app/tu-dien/kham-pha/",
+    "/app/tu-dien/kham-pha/extra",
+    "/app/tu-dien/kham-pha?x=1",
+    "/app/tu-dien/kham-pha#x",
+    "/app/tu-dien/kham-pha-other",
+    "/app/tu-dien/%6bham-pha",
     `/app/tu-dien/${lowerId}/`,
     `/app/tu-dien/${lowerId}/extra`,
     `/app/tu-dien/${"a".repeat(23)}`,
@@ -78,6 +89,8 @@ test("allowlists /app/tu-dien and /app/tu-dien/<24-hex> in safeReturn while reje
     `/app/tu-dien/${"g".repeat(24)}`,
     `/app/tu-dien/${lowerId}?x=1`,
     `/app/tu-dien/${lowerId}#frag`,
+    `/app/tu-dien/${lowerId}\n`,
+    `/app/tu-dien//${lowerId}`,
     `//app/tu-dien/${lowerId}`,
     `/\\app/tu-dien/${lowerId}`,
     `/app/tu-dien/%351a110ca1d1c700000000001`,

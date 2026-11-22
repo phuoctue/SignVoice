@@ -1,10 +1,11 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
-import { desktopRoutes, mobileRoutes, screenHref } from "../lib/app-routes";
-import { readSessionHints } from "../lib/auth-session";
+import { appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes, screenHref, staffRoute } from "../lib/app-routes";
+import { readSessionHints, record } from "../lib/auth-session";
 import { notify } from "../lib/notify";
 import { cn } from "../lib/ui-utils";
 import { useAppAccount } from "./app-session-guard";
@@ -18,10 +19,13 @@ import {
 import { MaterialIcon, type MaterialIconName } from "./ui-app/material-icon";
 
 const SIDEBAR_STORAGE_KEY = "web_sidebar_expanded";
-const THEME_STORAGE_KEY = "signvoice-theme";
 const DESKTOP_QUERY = "(min-width: 900px)";
-const staffRoute = { id: "admin", label: "Quản trị", next: "/app/quan-tri", legacy: "/admin", migrated: false } as const;
+const dictionary = "/app/tu-dien";
+const browse = dictionaryBrowseRoute.next;
 const staffIcon = { default: "admin_panel_settings_outlined", selected: "admin_panel_settings_outlined" } as const;
+const NOTIFICATION_INTERVAL = 60_000;
+const NOTIFICATION_VISIBILITY_AGE = 30_000;
+const NOTIFICATION_MAX_BACKOFF = 300_000;
 
 const desktopIcons: Record<string, { default: MaterialIconName; selected: MaterialIconName }> = {
   dashboard: { default: "dashboard_outlined", selected: "dashboard" },
@@ -45,12 +49,6 @@ function readSidebarExpanded() {
   } catch {
     return false;
   }
-}
-
-function resolveDarkTheme() {
-  if (typeof document === "undefined") return false;
-  const theme = document.documentElement.dataset.theme;
-  return theme ? theme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
 export function useDesktopLayout() {
@@ -79,63 +77,113 @@ function showStaffLink() {
   }
 }
 
-function useAppTheme() {
-  const [dark, setDark] = useState(false);
+const HeaderSlots = createContext<{ title: HTMLElement | null; actions: HTMLElement | null } | null>(null);
 
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const sync = () => setDark(resolveDarkTheme());
-    sync();
-
-    const observer = new MutationObserver(sync);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    media.addEventListener("change", sync);
-    return () => {
-      observer.disconnect();
-      media.removeEventListener("change", sync);
-    };
-  }, []);
-
-  function toggleTheme() {
-    const root = document.documentElement;
-    const next =
-      getComputedStyle(root).colorScheme === "dark" ||
-      (!root.dataset.theme && window.matchMedia("(prefers-color-scheme: dark)").matches)
-        ? "light"
-        : "dark";
-    root.dataset.theme = next;
-    setDark(next === "dark");
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, next);
-    } catch {
-      /* The current page still updates. */
-    }
-  }
-
-  return { dark, toggleTheme };
+export function AppHeaderContent({ title, actions }: { title?: string; actions?: ReactNode }) {
+  const slots = useContext(HeaderSlots);
+  return (
+    <>
+      {title && slots?.title && createPortal(<h1 className="truncate text-[18px] font-bold">{title}</h1>, slots.title)}
+      {slots?.actions && createPortal(actions, slots.actions)}
+    </>
+  );
 }
 
-function NotificationBellPlaceholder() {
+const iconAction = "app-header-action inline-flex size-10 shrink-0 items-center justify-center rounded-full border-0 bg-transparent no-underline hover:bg-foreground/[0.08]";
+
+function HeaderLink({ href, label, icon }: { href: string; label: string; icon: MaterialIconName }) {
   return (
-    <button
-      type="button"
+    <a href={href} aria-label={label} title={label} className={iconAction}>
+      <MaterialIcon name={icon} className="size-6 shrink-0" />
+    </a>
+  );
+}
+
+function useUnreadNotifications() {
+  const { request, isGuest } = useAppAccount();
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (isGuest) return;
+    const controller = new AbortController();
+    let timer: number | undefined;
+    let busy = false;
+    let lastStarted = -Infinity;
+    let nextPoll = 0;
+    let delay = NOTIFICATION_INTERVAL;
+
+    function schedule() {
+      window.clearTimeout(timer);
+      if (controller.signal.aborted || document.hidden || busy) return;
+      timer = window.setTimeout(load, Math.max(0, nextPoll - Date.now()));
+    }
+
+    async function load() {
+      window.clearTimeout(timer);
+      if (busy || document.hidden || controller.signal.aborted) return;
+      busy = true;
+      lastStarted = Date.now();
+      try {
+        const count = await request("/api/v1/users/notifications", (value) => {
+          const unread = record(value)?.unread;
+          if (typeof unread === "number" && Number.isSafeInteger(unread) && unread >= 0) return unread;
+        }, { signal: controller.signal });
+        if (!controller.signal.aborted) setUnread(count);
+        delay = NOTIFICATION_INTERVAL;
+      } catch {
+        // Keep the last known badge when the inbox cannot be refreshed.
+        delay = Math.min(delay * 2, NOTIFICATION_MAX_BACKOFF);
+      } finally {
+        nextPoll = Date.now() + delay;
+        busy = false;
+        schedule();
+      }
+    }
+
+    function onVisibilityChange() {
+      if (!document.hidden && delay === NOTIFICATION_INTERVAL &&
+          Date.now() - lastStarted > NOTIFICATION_VISIBILITY_AGE) {
+        void load();
+      } else {
+        schedule();
+      }
+    }
+
+    void load();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [request, isGuest]);
+  return unread;
+}
+
+function NotificationBell({ unread }: { unread: number }) {
+  const label = unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo";
+  return (
+    <a
+      href="/legacy-web#/notifications"
       data-testid="app-notifications"
-      aria-label="Thông báo"
-      title="Thông báo"
-      className="inline-flex size-11 items-center justify-center rounded-full border-0 bg-transparent text-foreground transition-colors motion-reduce:transition-none hover:bg-foreground/[0.08]"
+      aria-label={label}
+      title={label}
+      className={cn(iconAction, "relative")}
     >
       <MaterialIcon name="notifications_none" className="size-6 shrink-0" />
-    </button>
+      {unread > 0 && <span className="app-notification-badge" aria-hidden="true">{unread > 99 ? "99+" : unread}</span>}
+    </a>
   );
 }
 
 export function AppShell({ children, onLogout }: { children: ReactNode; onLogout: () => Promise<void> }) {
   const path = usePathname();
   const { displayName, email, isGuest } = useAppAccount();
-  const { profile, study } = accountMenuLinks(isGuest);
+  const { profile, history } = accountMenuLinks(isGuest);
   const desktop = useDesktopLayout();
+  const unread = useUnreadNotifications();
   const [expanded, setExpanded] = useState(readSidebarExpanded);
-  const { dark, toggleTheme } = useAppTheme();
+  const [headerTitle, setHeaderTitle] = useState<HTMLElement | null>(null);
+  const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null);
   const staff = showStaffLink();
 
   useEffect(() => {
@@ -177,13 +225,16 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
   const avatarInitial = trimmedName ? Array.from(trimmedName)[0].toUpperCase() : "S";
   const isCurrentRoute = (href: string) =>
     href === "/app" ? path === "/app" : path === href || path.startsWith(`${href}/`);
-  const currentRoute = desktopRoutes.find((route) => isCurrentRoute(screenHref(route)));
-  const currentTitle =
-    path === "/app/tu-dien"
-      ? "Từ điển ký hiệu"
-      : path.startsWith("/app/tu-dien/")
-        ? "Chi tiết ký hiệu"
-        : (currentRoute?.label ?? "Tổng quan");
+  const hub = path === dictionary;
+  const list = path === browse;
+  const detail = !list && path.startsWith(`${dictionary}/`);
+  const currentTitle = appTitle(path, desktop);
+  const title = (
+    <>
+      <div ref={setHeaderTitle} className="app-page-title min-w-0" />
+      <span className="app-page-title-fallback truncate text-[18px] font-bold">{currentTitle}</span>
+    </>
+  );
 
   const renderAccountMenuItems = (includeSummary: boolean) => (
     <>
@@ -192,7 +243,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
           <div className="flex items-center gap-3 px-3 py-2">
             <span
               aria-hidden="true"
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-[15px] font-bold text-primary-foreground"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full app-avatar text-[15px] font-bold"
             >
               {avatarInitial}
             </span>
@@ -212,11 +263,11 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
       </DropdownMenuItem>
       {includeSummary && (
         <>
-          {study && (
+          {history && (
             <DropdownMenuItem asChild className="gap-3">
-              <a data-slot="dropdown-menu-item" href={study.href} className="no-underline">
-                <MaterialIcon name="event_note_outlined" className="size-5 shrink-0 text-muted-foreground" />
-                <span>{study.label}</span>
+              <a data-slot="dropdown-menu-item" href={history.href} className="no-underline">
+                <MaterialIcon name="history" className="size-5 shrink-0 text-muted-foreground" />
+                <span>{history.label}</span>
               </a>
             </DropdownMenuItem>
           )}
@@ -234,17 +285,6 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
           </DropdownMenuItem>
         </>
       )}
-      <DropdownMenuItem
-        data-testid="app-theme-toggle"
-        onSelect={toggleTheme}
-        className="gap-3"
-      >
-        <MaterialIcon
-          name={dark ? "light_mode_outlined" : "dark_mode_outlined"}
-          className="size-5 shrink-0 text-muted-foreground"
-        />
-        <span>{dark ? "Giao diện sáng" : "Giao diện tối"}</span>
-      </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem
         data-testid="app-logout"
@@ -259,8 +299,42 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
     </>
   );
 
-  if (desktop) {
-    return (
+  const headerMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          data-testid="app-account-menu"
+          aria-label="Menu tài khoản"
+          title="Menu tài khoản"
+          className={cn(iconAction, "ml-2")}
+        >
+          <span aria-hidden="true" className="app-avatar flex size-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold">
+            {avatarInitial}
+          </span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="bottom" align="end" sideOffset={8} className="app-account-panel min-w-[280px] max-w-[320px] rounded-2xl p-0">
+        {renderAccountMenuItems(true)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  const actions = (
+    <div className="flex shrink-0 items-center">
+      {hub && <HeaderLink href={browse} label="Khám phá ký hiệu" icon="menu_book_outlined" />}
+      <div className="flex items-center" ref={setHeaderActions} />
+      {hub && <HeaderLink href="/legacy-web#/favorites" label="Ký hiệu yêu thích" icon="favorite_border" />}
+      {!isGuest && <NotificationBell unread={unread} />}
+      {headerMenu}
+    </div>
+  );
+
+  const back = (list || detail) && (
+    <HeaderLink href={list ? dictionary : browse} label="Quay lại" icon="chevron_left" />
+  );
+
+  const layout = desktop ? (
       <div data-testid="app-shell" className="app-ui-scope flex min-h-dvh bg-background text-foreground">
         <button className="skip" type="button" onClick={() => document.getElementById("noi-dung")?.focus()}>
           Đến nội dung chính
@@ -309,7 +383,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
                         aria-label={route.label}
                         title={expanded ? undefined : route.label}
                         className={cn(
-                          "app-nav-sidebar flex min-h-[52px] items-center rounded-[12px] px-4 py-[14px] text-sm font-medium no-underline transition-[width,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+                          "app-nav-sidebar flex min-h-[52px] items-center rounded-[12px] px-4 py-[14px] text-sm font-normal no-underline transition-[width,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                           expanded ? "w-[224px]" : "w-[56px]",
                           current
                             ? "bg-[var(--ui-primary-container)] text-[var(--ui-on-primary-container)]"
@@ -321,7 +395,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
                           }
                         }}
                       >
-                        <MaterialIcon name={current ? icon.selected : icon.default} className="size-6 shrink-0" />
+                        <MaterialIcon name={icon.default} className="size-6 shrink-0" />
                         <span className={cn("ml-3 truncate", !expanded && "sr-only")}>{route.label}</span>
                       </a>
                     </li>
@@ -368,7 +442,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
                   >
                     <span
                       aria-hidden="true"
-                      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-bold text-primary-foreground"
+                      className="flex size-9 shrink-0 items-center justify-center rounded-full app-avatar text-[13px] font-bold"
                     >
                       {avatarInitial}
                     </span>
@@ -380,7 +454,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
                     )}
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent side="top" align="start" sideOffset={8} className="min-w-[232px] rounded-2xl p-1.5">
+                <DropdownMenuContent side="top" align="start" sideOffset={8} className="app-account-panel min-w-[232px] rounded-2xl p-0">
                   {renderAccountMenuItems(false)}
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -394,41 +468,18 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
             className="sticky top-0 z-10 flex h-[57px] shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4"
           >
             <div className="flex min-w-0 items-center">
+              {back}
               <a
                 href="/app"
-                className="app-breadcrumb-home inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium no-underline hover:bg-foreground/[0.08]"
+                className="app-breadcrumb-home inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-lg px-3 text-sm no-underline hover:bg-foreground/[0.08]"
               >
                 <MaterialIcon name="home_outlined" className="size-[18px] shrink-0" />
                 <span>SignVoice</span>
               </a>
-              <MaterialIcon name="chevron_right" className="mx-2 size-4 shrink-0 text-muted-foreground" />
-              <span className="truncate text-[18px] font-bold text-foreground">{currentTitle}</span>
+              <MaterialIcon name="chevron_right" className="mx-2 size-4 shrink-0 text-foreground" />
+              {title}
             </div>
-
-            <div className="flex shrink-0 items-center gap-1">
-              <NotificationBellPlaceholder />
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    data-testid="app-account-menu"
-                    aria-label="Menu tài khoản"
-                    title="Menu tài khoản"
-                    className="inline-flex size-11 items-center justify-center rounded-full border-0 bg-transparent p-1 text-foreground transition-colors motion-reduce:transition-none hover:bg-foreground/[0.08]"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="flex size-9 items-center justify-center rounded-full bg-primary text-[13px] font-bold text-primary-foreground"
-                    >
-                      {avatarInitial}
-                    </span>
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent side="bottom" align="end" sideOffset={8} className="min-w-[260px] max-w-[320px] rounded-2xl p-1.5">
-                  {renderAccountMenuItems(true)}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
+            {actions}
           </header>
 
           <main id="noi-dung" tabIndex={-1} data-testid="app-main" className="mx-auto w-full max-w-[1440px] flex-1 p-8">
@@ -436,10 +487,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
           </main>
         </div>
       </div>
-    );
-  }
-
-  return (
+  ) : (
     <div data-testid="app-shell" className="app-ui-scope flex min-h-dvh flex-col bg-background text-foreground">
       <button className="skip" type="button" onClick={() => document.getElementById("noi-dung")?.focus()}>
         Đến nội dung chính
@@ -447,60 +495,23 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
 
       <header
         data-testid="app-header"
-        className="sticky top-0 z-10 flex h-[57px] shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4"
+        className="sticky top-0 z-10 flex h-[57px] shrink-0 items-center justify-between gap-1 border-b border-border bg-card pl-2 pr-5"
       >
-        <a
-          href="/"
-          aria-label="Về trang giới thiệu SignVoice"
-          className="app-brand inline-flex min-h-[44px] shrink-0 items-center text-[18px] font-bold tracking-tight text-foreground no-underline"
-        >
-          <span>SignVoice</span>
-        </a>
-
-        <div className="flex shrink-0 items-center gap-1">
-          <div className="mr-3 flex items-center">
-            <a href="/legacy-web#/notifications" aria-label="Mở trang thông báo"
-              className="app-home-mobile-notifications flex size-10 items-center justify-center rounded-full no-underline hover:bg-foreground/[0.08]">
-              <MaterialIcon name="notifications_none" className="size-6" />
-            </a>
-            <a href="/legacy-web#/profile" aria-label="Mở hồ sơ"
-              className="app-home-mobile-profile flex size-9 items-center justify-center rounded-full text-[13px] font-bold no-underline">
-              {avatarInitial}
-            </a>
-          </div>
-          <NotificationBellPlaceholder />
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                data-testid="app-account-menu"
-                aria-label="Menu tài khoản"
-                title="Menu tài khoản"
-                className="inline-flex size-11 items-center justify-center rounded-full border-0 bg-transparent p-1 text-foreground transition-colors motion-reduce:transition-none hover:bg-foreground/[0.08]"
-              >
-                <span
-                  aria-hidden="true"
-                  className="flex size-9 items-center justify-center rounded-full bg-primary text-[13px] font-bold text-primary-foreground"
-                >
-                  {avatarInitial}
-                </span>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="bottom" align="end" sideOffset={8} className="min-w-[260px] max-w-[320px] rounded-2xl p-1.5">
-              {renderAccountMenuItems(true)}
-            </DropdownMenuContent>
-          </DropdownMenu>
+        <div className={cn("flex min-w-0 items-center", back ? "gap-4" : "pl-2")}>
+          {back}
+          {path === "/app" ? <span className="app-brand truncate text-[18px] font-bold">SignVoice</span> : title}
         </div>
+        {actions}
       </header>
 
       <main id="noi-dung" tabIndex={-1} data-testid="app-main" className="w-full flex-1 p-5">
         {children}
       </main>
 
-      <nav
+      {!detail && <nav
         aria-label="Điều hướng học tập"
         data-testid="app-nav"
-        className="sticky bottom-0 z-10 shrink-0 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]"
+        className="sticky bottom-0 z-10 shrink-0 bg-card pb-[env(safe-area-inset-bottom)]"
       >
         <ul className={cn("m-0 grid h-[72px] list-none p-0", staff ? "grid-cols-5" : "grid-cols-4")}>
           {(staff ? [...mobileRoutes, staffRoute] : mobileRoutes).map((route) => {
@@ -538,7 +549,9 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
             );
           })}
         </ul>
-      </nav>
+      </nav>}
     </div>
   );
+
+  return <HeaderSlots.Provider value={{ title: headerTitle, actions: headerActions }}>{layout}</HeaderSlots.Provider>;
 }
