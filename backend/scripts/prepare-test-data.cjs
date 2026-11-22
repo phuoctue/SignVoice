@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { readTestAtlasConfig, atlasConnectionError, connectionOptions, formatTestAtlasError } = require('./test-atlas-target.cjs');
+const { ensureSrvResolvable } = require('./test-dns-fallback.cjs');
 const root = path.resolve(__dirname, '../..');
 let config;
 try { config = readTestAtlasConfig(); }
@@ -18,6 +19,7 @@ const {DictionaryEntry} = require('../src/models/DictionaryEntry.model.ts');
 const {importReferenceRows, validateReferenceRows} = require('./import-sign-library.ts');
 
 (async () => {
+  await ensureSrvResolvable(new URL(config.MONGODB_URI).hostname);
   try { await mongoose.connect(config.MONGODB_URI, connectionOptions); }
   catch (error) { console.error(atlasConnectionError(error)); process.exitCode = 1; return; }
   const credentialsFile = path.join(root, '.runtime/testing/accounts.json');

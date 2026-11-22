@@ -11,13 +11,17 @@ const backendRoot = path.resolve(__dirname, '..');
 const scratch = mkdtempSync(path.join(tmpdir(), 'signvoice-env-unit-'));
 const configFile = path.join(scratch, 'dummy-config');
 const emptyConfig = path.join(scratch, 'empty-config');
+const testAtlasUri = 'mongodb+srv://u:p@cluster-x.example.mongodb.net/signvoice_test';
 writeFileSync(configFile, 'NODE_ENV=production\nMONGODB_URI=mongodb://localhost/file_database\n');
 writeFileSync(emptyConfig, '');
+const atlasFlagConfig = path.join(scratch, 'atlas-flag-config');
+writeFileSync(atlasFlagConfig, 'SIGNVOICE_LOCAL_ATLAS=true\n');
 
 async function load(overrides: Record<string, string | undefined> = {}) {
   vi.resetModules();
   process.env = { ...originalEnv, SIGNVOICE_ENV_FILE: configFile, NODE_ENV: 'test',
     MONGODB_URI: 'mongodb://127.0.0.1/signvoice_test_unit', ...overrides };
+  if (!Object.hasOwn(overrides, 'SIGNVOICE_LOCAL_ATLAS')) delete process.env.SIGNVOICE_LOCAL_ATLAS;
   for (const [key, value] of Object.entries(overrides)) if (value === undefined) delete process.env[key];
   return import('../src/config/env');
 }
@@ -85,9 +89,48 @@ describe('nonproduction MongoDB boundary (configuration only)', () => {
     expect(env.LISTEN_HOST).toBe('127.0.0.1');
   });
 
-  it('still rejects Atlas in tests even with the Local launcher setting', async () => {
-    await expect(load({ SIGNVOICE_LOCAL_ATLAS: 'true', MONGODB_URI: 'mongodb+srv://cluster.example.mongodb.net/' }))
+  it('allows test Atlas with the process flag and exactly the signvoice_test database', async () => {
+    const { env, validateEnv } = await load({ SIGNVOICE_LOCAL_ATLAS: 'true', MONGODB_URI: testAtlasUri });
+    expect(env.isLocalAtlas).toBe(true);
+    expect(env.LISTEN_HOST).toBe('127.0.0.1');
+    expect(() => validateEnv()).not.toThrow();
+  });
+
+  it('ignores the Atlas flag when only the env file sets it for NODE_ENV=test (fails closed to loopback)', async () => {
+    await expect(load({ SIGNVOICE_ENV_FILE: atlasFlagConfig, MONGODB_URI: testAtlasUri }))
       .rejects.toThrow(/MONGODB_URI.*loopback/);
+  });
+
+  it('still honours the Atlas flag from an env file in development (Local mode unchanged)', async () => {
+    const { env } = await load({ NODE_ENV: 'development', SIGNVOICE_ENV_FILE: atlasFlagConfig,
+      MONGODB_URI: 'mongodb+srv://cluster.example.mongodb.net/' });
+    expect(env.isLocalAtlas).toBe(true);
+  });
+
+  it('rejects the Atlas flag in production even when only the env file sets it', async () => {
+    await expect(load({ NODE_ENV: 'production', SIGNVOICE_ENV_FILE: atlasFlagConfig, MONGODB_URI: testAtlasUri }))
+      .rejects.toThrow(/SIGNVOICE_LOCAL_ATLAS.*production/);
+  });
+
+  it.each(['', 'signvoice', 'test', 'admin', 'signvoice_test_', 'signvoice_test_isolated_1', 'SIGNVOICE_TEST'])('rejects test Atlas database %j', async database => {
+    await expect(load({ SIGNVOICE_LOCAL_ATLAS: 'true',
+      MONGODB_URI: new URL(`/${database}`, testAtlasUri).href }))
+      .rejects.toThrow(/signvoice_test/);
+  });
+
+  it.each([undefined, 'false'])('still requires loopback when the test Atlas flag is %j', async flag => {
+    await expect(load({ SIGNVOICE_LOCAL_ATLAS: flag, MONGODB_URI: testAtlasUri }))
+      .rejects.toThrow(/MONGODB_URI.*loopback/);
+  });
+
+  it.each(['tls=false', 'proxyHost=127.0.0.1', 'proxyHost=proxy.example'])('rejects test Atlas with %s', async option => {
+    await expect(load({ SIGNVOICE_LOCAL_ATLAS: 'true', MONGODB_URI: `${testAtlasUri}?${option}` }))
+      .rejects.toThrow(/Atlas.*TLS.*SOCKS/);
+  });
+
+  it('rejects opting into Local Atlas in production', async () => {
+    await expect(load({ NODE_ENV: 'production', SIGNVOICE_LOCAL_ATLAS: 'true', MONGODB_URI: testAtlasUri }))
+      .rejects.toThrow(/SIGNVOICE_LOCAL_ATLAS.*production/);
   });
 });
 

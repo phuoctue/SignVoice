@@ -2,7 +2,7 @@ import dotenv from 'dotenv';
 import { statSync } from 'node:fs';
 import { isIP } from 'node:net';
 import path from 'node:path';
-import { isAtlasMongoUri, localMongoClient } from './local-mongo';
+import { isAtlasMongoUri, isTestAtlasDatabase, localMongoClient } from './local-mongo';
 
 // Resolve source and compiled config paths from the backend root, never cwd.
 const backendRoot = path.resolve(__dirname, '../..');
@@ -10,6 +10,8 @@ const explicitEnvFile = process.env.SIGNVOICE_ENV_FILE;
 if (explicitEnvFile !== undefined && !explicitEnvFile.trim()) {
   throw new Error('SIGNVOICE_ENV_FILE must not be blank; no fallback is allowed');
 }
+// The test Atlas opt-in must come from the launcher's process environment, never from an env file.
+const localAtlasFromProcess = process.env.SIGNVOICE_LOCAL_ATLAS === 'true';
 // Process environment wins; dotenv fills missing variables without overriding them.
 const loaded = dotenv.config({ path: path.resolve(backendRoot, explicitEnvFile || '.env') });
 if (explicitEnvFile && loaded.error) {
@@ -17,7 +19,9 @@ if (explicitEnvFile && loaded.error) {
 }
 
 const DEV_MONGODB_URI = 'mongodb://signvoice:dev_password@localhost:27017/signvoice?authSource=admin';
-const isLocalAtlas = process.env.NODE_ENV === 'development' && process.env.SIGNVOICE_LOCAL_ATLAS === 'true';
+const localAtlasRequested = process.env.SIGNVOICE_LOCAL_ATLAS === 'true';
+const isLocalAtlas = process.env.NODE_ENV === 'development' ? localAtlasRequested
+  : process.env.NODE_ENV === 'test' ? localAtlasFromProcess : false;
 const WEAK_ADMIN_PASSWORDS = new Set(['admin123456', 'admin', 'password', 'changeme']);
 
 export function parseTrustProxy(raw: string | undefined): false | number | string {
@@ -109,8 +113,13 @@ export const env = {
   SWAGGER_ENABLED: process.env.SWAGGER_ENABLED === 'true',
 };
 
-if (env.isLocalAtlas) {
+if (env.isProduction && localAtlasRequested) {
+  throw new Error('SIGNVOICE_LOCAL_ATLAS=true is not allowed in production.');
+} else if (env.isLocalAtlas) {
   if (!isAtlasMongoUri(env.MONGODB_URI)) throw new Error('Local Atlas requires a valid Atlas SRV URI with TLS and no SOCKS proxy.');
+  if (env.isTest && !isTestAtlasDatabase(new URL(env.MONGODB_URI).pathname.slice(1))) {
+    throw new Error('Test Atlas requires the database signvoice_test in MONGODB_URI.');
+  }
 } else if (!env.isProduction) {
   localMongoClient(env.MONGODB_URI);
 }

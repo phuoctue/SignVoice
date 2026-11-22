@@ -3,6 +3,7 @@ const { isIPv4 } = require('node:net');
 const path = require('node:path');
 const { parse } = require('dotenv');
 const { mongo } = require('mongoose');
+const { ensureSrvResolvable, SrvResolutionError } = require('./test-dns-fallback.cjs');
 
 const connectionOptions = { serverSelectionTimeoutMS: 8000, connectTimeoutMS: 8000, timeoutMS: 9000 };
 const allowedQueryOptions = new Set([
@@ -122,22 +123,27 @@ function formatTestAtlasError(error, uri) {
 }
 
 if (require.main === module) {
+  let probingSrv = false;
   const deadline = setTimeout(() => {
-    console.error(timeoutMessage);
-    process.exit(1);
+    console.error(probingSrv ? new SrvResolutionError('Truy vấn quá thời hạn.').message : timeoutMessage);
+    process.exit(probingSrv ? 2 : 1);
   }, 10000);
   (async () => {
     const { MONGODB_URI } = readTestAtlasConfig();
+    probingSrv = true;
+    await ensureSrvResolvable(new URL(MONGODB_URI).hostname);
+    probingSrv = false;
     try {
       const client = new mongo.MongoClient(MONGODB_URI, connectionOptions);
       try { await client.db().command({ ping: 1 }); }
       finally { await client.close(); }
     } catch (error) {
+      if (error.syscall === 'querySrv') throw new SrvResolutionError('Truy vấn SRV của MongoDB thất bại.');
       throw new Error(atlasConnectionError(error));
     }
   })().catch(error => {
     console.error(error.message);
-    process.exitCode = 1;
+    process.exitCode = error instanceof SrvResolutionError ? 2 : 1;
   }).finally(() => clearTimeout(deadline));
 }
 

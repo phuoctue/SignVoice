@@ -1,12 +1,15 @@
 import dns from 'node:dns';
 import mongoose from 'mongoose';
 import { env } from './env';
+import { isTestAtlasDatabase, isTestMongoDatabase } from './local-mongo';
 
-// Ensure DNS resolution succeeds for mongodb+srv
-try {
-  dns.setServers(['8.8.8.8', '8.8.4.4']);
-} catch {
-  // Ignore fallback
+// The Atlas test launcher has already selected a resolver that can resolve its SRV target.
+if (!(env.isTest && env.isLocalAtlas)) {
+  try {
+    dns.setServers(['8.8.8.8', '8.8.4.4']);
+  } catch {
+    // Fall back to the system resolver.
+  }
 }
 
 /**
@@ -14,13 +17,15 @@ try {
  */
 export async function connectDatabase(): Promise<void> {
   try {
-    if (process.env.NODE_ENV === 'test' && !/^signvoice_test(?:_[a-z0-9_]+)?$/i.test(new URL(env.MONGODB_URI).pathname.slice(1))) {
+    const testDatabase = new URL(env.MONGODB_URI).pathname.slice(1);
+    if (process.env.NODE_ENV === 'test' && !(env.isLocalAtlas ? isTestAtlasDatabase(testDatabase) : isTestMongoDatabase(testDatabase))) {
       throw new Error('Refusing to connect tests to a non-test database');
     }
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         await mongoose.connect(env.MONGODB_URI, {
-          ...(env.isLocalAtlas ? { dbName: 'signvoice', autoCreate: false, autoIndex: false } : {}),
+          ...(env.isLocalAtlas ? { autoCreate: false, autoIndex: false } : {}),
+          ...(env.isLocalAtlas && !env.isTest ? { dbName: 'signvoice' } : {}),
           maxPoolSize: 10,
           // Cold DNS/TLS through a tunnel/VPN can exceed five seconds even
           // when Atlas is reachable. Keep this bounded, below HTTP's 30s budget.

@@ -19,6 +19,7 @@ try {
     }
     $node = (Get-Command node).Source
     & $node (Join-Path $backendRoot 'scripts/test-atlas-target.cjs')
+    if ($LASTEXITCODE -eq 2) { throw 'Atlas preflight failed during DNS SRV resolution. Disable WARP/VPN or change DNS (TEST_DNS_SERVERS).' }
     if ($LASTEXITCODE -ne 0) { throw 'Atlas preflight failed. See the message above.' }
     if (-not $SkipBuild) {
         Push-Location $workspaceRoot

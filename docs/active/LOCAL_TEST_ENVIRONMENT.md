@@ -10,6 +10,10 @@
 
 URI phải dùng `mongodb+srv://` với đúng một host Atlas và chỉ rõ database `signvoice_test`. TLS được bật mặc định với SRV. Launcher và script chuẩn bị dữ liệu đều từ chối kết nối loopback và cluster trùng với `backend/.env` hoặc `backend/.env.production.local`.
 
+Launcher đặt `SIGNVOICE_LOCAL_ATLAS=true` cho backend ở chế độ `NODE_ENV=test` sau khi xác minh cấu hình Atlas và DNS SRV. Ở `NODE_ENV=test`, backend chỉ nhận cờ này từ biến môi trường của tiến trình (không nhận từ file `.env`) và chỉ cho phép đúng database `signvoice_test` (không hậu tố, phân biệt hoa/thường). Production gặp cờ này sẽ báo lỗi.
+
+WARP/VPN có thể chặn truy vấn DNS SRV của Node.js. Khi gặp lỗi DNS có thể thử lại, các script test tự thử DNS công cộng `1.1.1.1` và `8.8.8.8`. Đặt biến môi trường `TEST_DNS_SERVERS` bằng danh sách địa chỉ DNS phân cách bằng dấu phẩy để dùng bộ phân giải khác.
+
 URI chỉ cho phép các tham số `retryWrites`, `w`, `appName`, `authSource=admin`, `maxPoolSize`, `readPreference`, `wtimeoutMS` và `serverSelectionTimeoutMS`. Tên tham số không phân biệt chữ hoa/thường và được kiểm tra sau khi giải mã phần trăm. Mỗi tham số chỉ được xuất hiện một lần.
 
 Khởi động với mã mới (build Web và backend):

@@ -28,6 +28,15 @@ export function isAtlasMongoUri(uri: string): boolean {
   }
 }
 
+export function isTestMongoDatabase(name: string): boolean {
+  return /^signvoice_test(?:_[a-z0-9_]+)?$/i.test(name);
+}
+
+// The shared Atlas test cluster accepts exactly one database, matching the test launcher.
+export function isTestAtlasDatabase(name: string): boolean {
+  return name === 'signvoice_test';
+}
+
 export async function checkLocalReplicaSet(uri: string): Promise<void> {
   const client = localMongoClient(uri, { directConnection: true, serverSelectionTimeoutMS: 3000 });
   try {

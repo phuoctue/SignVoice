@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
+const dns = require('node:dns');
 const { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -8,6 +9,58 @@ const { readTestAtlasConfig, atlasConnectionError, formatTestAtlasError } = requ
 
 const host = 'cluster-x.example.mongodb.net';
 const valid = `mongodb+srv://u:fixture-secret@${host}/signvoice_test`;
+
+for (const [label, codes, override, expectedServers] of [
+  ['keeps working local DNS', [], undefined, null],
+  ['retries a refused lookup', ['ECONNREFUSED'], undefined, ['1.1.1.1', '8.8.8.8']],
+  ['uses the configured resolvers', ['ETIMEOUT'], ' 9.9.9.9, 149.112.112.112 ', ['9.9.9.9', '149.112.112.112']],
+  ['reports both DNS failures safely', ['ENOTFOUND', 'ESERVFAIL'], undefined, ['1.1.1.1', '8.8.8.8']],
+  ['reports a non-retryable DNS failure', ['ENODATA'], undefined, null],
+]) {
+  test(label, async t => {
+    const { ensureSrvResolvable } = require('./test-dns-fallback.cjs');
+    const previousOverride = process.env.TEST_DNS_SERVERS;
+    if (override === undefined) delete process.env.TEST_DNS_SERVERS;
+    else process.env.TEST_DNS_SERVERS = override;
+    t.after(() => {
+      if (previousOverride === undefined) delete process.env.TEST_DNS_SERVERS;
+      else process.env.TEST_DNS_SERVERS = previousOverride;
+    });
+
+    let attempt = 0;
+    const resolveSrv = t.mock.method(dns.promises.Resolver.prototype, 'resolveSrv', async () => {
+      const code = codes[attempt++];
+      if (code) throw Object.assign(new Error(valid), { code });
+      return [{ name: 'sample-node.example', port: 27017 }];
+    });
+    t.mock.method(dns, 'getServers', () => ['127.0.0.1']);
+    const probeServers = t.mock.method(dns.promises.Resolver.prototype, 'setServers', () => {});
+    const setServers = t.mock.method(dns, 'setServers', () => {});
+    const log = t.mock.method(console, 'log', () => {});
+    if (codes.length === 2 || codes[0] === 'ENODATA') {
+      await assert.rejects(ensureSrvResolvable(host), error => {
+        assert.match(error.message, /DNS SRV.*WARP\/VPN/);
+        for (const code of codes) assert.ok(error.message.includes(code));
+        assert.doesNotMatch(error.message, /fixture-secret|mongodb\.net|mongodb\+srv:\/\//);
+        assert.equal(error.cause, undefined);
+        return true;
+      });
+      assert.equal(log.mock.callCount(), 0);
+    } else {
+      await ensureSrvResolvable(host);
+      const notices = log.mock.calls.map(call => call.arguments);
+      assert.deepEqual(notices, expectedServers
+        ? [['DNS cục bộ chặn truy vấn SRV; dùng DNS công cộng cho kết nối Atlas']]
+        : []);
+    }
+    assert.deepEqual(resolveSrv.mock.calls.map(call => call.arguments),
+      Array.from({ length: expectedServers ? 2 : 1 }, () => [`_mongodb._tcp.${host}`]));
+    assert.deepEqual(probeServers.mock.calls.map(call => call.arguments),
+      expectedServers ? [[['127.0.0.1']], [expectedServers]] : [[['127.0.0.1']]]);
+    assert.deepEqual(setServers.mock.calls.map(call => call.arguments),
+      expectedServers ? [[expectedServers]] : []);
+  });
+}
 
 function writeFixture(t, uri, protectedConfig = {}) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'signvoice-atlas-'));
@@ -98,12 +151,12 @@ test('redacts MongoDB URIs, credentials and Atlas hosts while keeping the error 
   assert.doesNotMatch(message, /mongodb(?:\+srv)?:\/\//i);
 });
 
-for (const script of ['test-atlas-target.cjs', 'start-test-server.cjs', 'prepare-test-data.cjs']) {
+for (const script of ['test-atlas-target.cjs', 'start-test-server.cjs', 'prepare-test-data.cjs', 'check-test-environment.cjs']) {
   test(`${script} refuses a loopback config before startup`, t => {
     const root = writeFixture(t, 'mongodb://u:fixture-secret@localhost/signvoice_test');
     const scripts = path.join(root, 'scripts');
     mkdirSync(scripts);
-    for (const file of new Set(['test-atlas-target.cjs', script])) {
+    for (const file of new Set(['test-atlas-target.cjs', 'test-dns-fallback.cjs', script])) {
       copyFileSync(path.join(__dirname, file), path.join(scripts, file));
     }
     const result = spawnSync(process.execPath, [path.join(scripts, script)], {

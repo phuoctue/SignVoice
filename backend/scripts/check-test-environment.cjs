@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { readTestAtlasConfig } = require('./test-atlas-target.cjs');
+const { ensureSrvResolvable } = require('./test-dns-fallback.cjs');
 const root = path.resolve(__dirname, '../..');
 const origin = 'http://localhost:3003';
 async function api(route, {token, body, method} = {}) {
@@ -13,6 +15,8 @@ async function api(route, {token, body, method} = {}) {
   return {status: response.status, body: await response.json()};
 }
 (async () => {
+  const { MONGODB_URI } = readTestAtlasConfig();
+  await ensureSrvResolvable(new URL(MONGODB_URI).hostname);
   const ready = await (await fetch(origin + '/health/ready')).json();
   assert.ok(ready.success && ready.data.database.connected, 'Test database is not connected');
   assert.equal(ready.data.database.name, 'signvoice_test');

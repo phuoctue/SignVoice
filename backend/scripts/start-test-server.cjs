@@ -2,7 +2,8 @@ const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const util = require('node:util');
-const { readTestAtlasConfig } = require('./test-atlas-target.cjs');
+const { readTestAtlasConfig, formatTestAtlasError } = require('./test-atlas-target.cjs');
+const { ensureSrvResolvable } = require('./test-dns-fallback.cjs');
 const envPath = path.resolve(__dirname, '../.env.test');
 let config;
 try { config = readTestAtlasConfig(); }
@@ -12,7 +13,7 @@ const signing = fs.existsSync(signingPath) ? JSON.parse(fs.readFileSync(signingP
 const { password } = new URL(config.MONGODB_URI);
 const secrets = new Set([password, decodeURIComponent(password)].filter(Boolean));
 for (const key of Object.keys(process.env)) {
-  if (/^(SMTP_|GOOGLE_|FACEBOOK_|FIREBASE_|JWT_|MONGODB_|TEST_MONGODB_|ADMIN_|SIGNVOICE_ENV_FILE)/.test(key)) delete process.env[key];
+  if (/^(SMTP_|GOOGLE_|FACEBOOK_|FIREBASE_|JWT_|MONGODB_|TEST_MONGODB_|ADMIN_|SESSION_CHAIN_|SIGNVOICE_ENV_FILE)/.test(key)) delete process.env[key];
 }
 Object.assign(process.env, config, {
   SIGNVOICE_ENV_FILE: envPath, NODE_ENV: 'test', PORT: '3003',
@@ -20,6 +21,9 @@ Object.assign(process.env, config, {
   JWT_REFRESH_SECRET: config.JWT_REFRESH_SECRET || crypto.randomBytes(48).toString('hex'),
   AI_PUBLIC_PROXY: 'true', AI_PROXY_TARGET: 'http://127.0.0.1:8002',
   ANDROID_APP_LINK_SHA256: config.ANDROID_APP_LINK_SHA256 || signing?.sha256 || '',
+  SESSION_CHAIN_MODE: config.SESSION_CHAIN_MODE || 'compat',
+  SESSION_CHAIN_CONTROL_DB: config.SESSION_CHAIN_CONTROL_DB || 'signvoice_test_control',
+  SESSION_CHAIN_CONTROL_COLLECTION: config.SESSION_CHAIN_CONTROL_COLLECTION || 'transitions',
 });
 for (const method of ['log', 'info', 'warn', 'error', 'debug']) {
   const original = console[method].bind(console);
@@ -29,4 +33,12 @@ for (const method of ['log', 'info', 'warn', 'error', 'debug']) {
     original(message);
   };
 }
-require('../dist/server.js').startServer();
+ensureSrvResolvable(new URL(config.MONGODB_URI).hostname)
+  .then(() => {
+    process.env.SIGNVOICE_LOCAL_ATLAS = 'true';
+    return require('../dist/server.js').startServer();
+  })
+  .catch(error => {
+    console.error(formatTestAtlasError(error, config.MONGODB_URI));
+    process.exitCode = 1;
+  });
