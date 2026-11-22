@@ -288,7 +288,7 @@ async function run() {
     await page.getByTestId("app-display-name").waitFor();
     assert.equal(await page.getByTestId("app-display-name").textContent(), name);
     const links = await page.getByTestId("app-nav").getByRole("link").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
-    assert.deepEqual(links, ["/app", "/legacy-web#/communicate", "/legacy-web#/dictionary", "/legacy-web#/history"]);
+    assert.deepEqual(links, ["/app", "/legacy-web#/communicate", "/app/tu-dien", "/legacy-web#/history"]);
     assert.equal(await page.evaluate(() => Object.keys(localStorage).some((key) => /(?:access|refresh)_token/.test(key))), false);
     assert.deepEqual((await homeRead).map((response) => response.status()), [200, 200, 200, 200]);
     await checkHome(page);
@@ -420,7 +420,7 @@ async function run() {
       ["home", "menu_book_outlined", "history", "person_outline"],
     );
     const mobileLinks = await page.getByTestId("app-nav").getByRole("link").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
-    assert.deepEqual(mobileLinks, ["/app", "/legacy-web#/dictionary", "/legacy-web#/history", "/legacy-web#/profile"]);
+    assert.deepEqual(mobileLinks, ["/app", "/app/tu-dien", "/legacy-web#/history", "/legacy-web#/profile"]);
     const mobileMetrics = await page.evaluate(() => {
       const nav = document.querySelector('[data-testid="app-nav"]').getBoundingClientRect();
       const main = document.querySelector('[data-testid="app-main"]');

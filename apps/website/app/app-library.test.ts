@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+	buildDictionaryApiUrl,
+	decodeCategories,
+	decodeFavoriteBatch,
+	decodeFavoriteIds,
+	decodeLibraryDetail,
+	decodeLibraryEntry,
+	decodeLibraryPage,
+	paginationNumbers,
+	prioritizeTopicChips,
+} from "./(app)/app/tu-dien/library.ts";
+
+const idA = "51a110ca1d1c700000000001";
+const idB = "51a110ca1d1c700000000002";
+const sha = "a".repeat(64);
+
+test("decodes active categories and filters out zero-word topics", () => {
+	const topics = decodeCategories([
+		{ _id: idA, name: "Giao tiếp", slug: "giao-tiep", wordCount: 12 },
+		{ _id: idB, name: "Trống", slug: "trong", wordCount: 0 },
+	]);
+	assert.deepEqual(topics, [{ id: idA, name: "Giao tiếp", slug: "giao-tiep" }]);
+	assert.equal(decodeCategories({ invalid: true }), undefined);
+});
+
+test("filters media paths to managed /sign-media URLs only", () => {
+	const entry = decodeLibraryEntry({
+		_id: idA,
+		word: "<b>Xin chào</b>",
+		definition: "Chào hỏi",
+		usageExample: "Xin chào bạn",
+		categoryId: { _id: idB, name: "Giao tiếp" },
+		thumbnailUrl: `https://evil.example/elsewhere/${sha}.jpg`,
+		videoUrl: `https://local.test/sign-media/${sha}.mp4`,
+		imageUrls: [
+			`/sign-media/${sha}-1.jpg`,
+			"javascript:alert(1)",
+			`/sign-media/${sha}-2.jpg`,
+		],
+	});
+	assert.ok(entry);
+	assert.equal(entry.word, "<b>Xin chào</b>");
+	assert.equal(entry.posterPath, undefined);
+	assert.equal(entry.videoPath, `/sign-media/${sha}.mp4`);
+	assert.deepEqual(entry.imagePaths, [
+		`/sign-media/${sha}-1.jpg`,
+		`/sign-media/${sha}-2.jpg`,
+	]);
+});
+
+test("decodes dictionary pagination and rejects invalid payloads", () => {
+	const page = decodeLibraryPage({
+		success: true,
+		data: [{ _id: idA, word: "Xin chào", definition: "Chào" }],
+		pagination: { total: 41, limit: 20, skip: 0 },
+	});
+	assert.equal(page?.total, 41);
+	assert.equal(page?.pages, 3);
+	assert.equal(decodeLibraryPage({ success: false, data: [] }), undefined);
+});
+
+test("prioritizes Flutter topic chips, pagination numbers, and query parameters", () => {
+	const ranked = prioritizeTopicChips([
+		{ id: "1", name: "Số đếm", slug: "so-dem" },
+		{ id: "2", name: "Gia đình", slug: "gia-dinh" },
+		{ id: "3", name: "Thực phẩm", slug: "thuc-pham" },
+		{ id: "4", name: "Cảm xúc", slug: "cam-xuc" },
+		{ id: "5", name: "Giao tiếp", slug: "giao-tiep" },
+		{ id: "6", name: "Đời sống", slug: "doi-song" },
+	]);
+	assert.deepEqual(
+		ranked.map((topic) => topic.name),
+		["Gia đình", "Cảm xúc", "Giao tiếp", "Đời sống", "Số đếm"],
+	);
+	assert.deepEqual(paginationNumbers(1, 10), [1, 2, 10]);
+	assert.deepEqual(paginationNumbers(5, 10), [1, 4, 5, 6, 10]);
+	assert.equal(
+		buildDictionaryApiUrl({
+			page: 2,
+			search: " xin chào ",
+			categoryId: idA,
+			sort: "word_asc",
+		}),
+		`/api/v1/dictionary?limit=20&skip=20&search=xin+ch%C3%A0o&categoryId=${idA}&sort=word_asc`,
+	);
+	assert.deepEqual(
+		[...(decodeFavoriteIds([{ entryId: idA }, { entry: { _id: idB } }]) ?? [])],
+		[idA, idB],
+	);
+	const fullBatch = decodeFavoriteBatch(
+		Array.from({ length: 100 }, (_, i) => ({
+			entryId: `51a110ca1d1c700000000${String(i).padStart(3, "0")}`,
+		})),
+	);
+	assert.equal(fullBatch?.count, 100);
+	assert.equal(fullBatch?.ids.size, 100);
+
+	const detail = decodeLibraryDetail({
+		success: true,
+		data: { _id: idA, word: "Xin chào", definition: "Chào hỏi" },
+	});
+	assert.equal(detail?.id, idA);
+	assert.equal(detail?.categoryName, "Danh mục");
+	assert.equal(decodeLibraryDetail({ success: false, data: null }), undefined);
+});

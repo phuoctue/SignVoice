@@ -1,6 +1,6 @@
 ﻿import assert from "node:assert/strict";
 import { test } from "node:test";
-import { authMessage, authUrl, legacyDestination, signedInDestination, validateAuth } from "../lib/auth-rules.ts";
+import { authMessage, authUrl, legacyAuth, legacyDestination, safeReturn, signedInDestination, validateAuth } from "../lib/auth-rules.ts";
 import { clearSessionHint, finishGuestOperation, guestOperation, publishSession } from "../lib/auth-session.ts";
 
 const form = { email: " A+b@Example.COM ", password: "longpass1", displayName: " Tên ", confirmation: "longpass1", accepted: true };
@@ -52,6 +52,51 @@ test("sends signed-in users to Next Home or an allowlisted Flutter screen", () =
     assert.equal(signedInDestination(path), `/legacy-web#${path}`);
   }
   assert.equal(authUrl("login", "/home"), "/dang-nhap");
+});
+
+test("allowlists /app/tu-dien and /app/tu-dien/<24-hex> in safeReturn while rejecting invalid variants", () => {
+  const lowerId = "51a110ca1d1c700000000001";
+  const upperId = "51A110CA1D1C7000000000FF";
+  assert.equal(safeReturn("/app/tu-dien"), "/app/tu-dien");
+  assert.equal(signedInDestination("/app/tu-dien"), "/app/tu-dien");
+  assert.equal(legacyDestination("/app/tu-dien"), "/legacy-web#/dictionary");
+  assert.equal(authUrl("login", "/app/tu-dien"), "/dang-nhap?returnTo=%2Fapp%2Ftu-dien");
+
+  for (const detail of [`/app/tu-dien/${lowerId}`, `/app/tu-dien/${upperId}`]) {
+    assert.equal(safeReturn(detail), detail);
+    assert.equal(signedInDestination(detail), detail);
+    assert.equal(legacyDestination(detail), `/legacy-web#/dictionary/${detail.slice(13)}`);
+    assert.equal(authUrl("login", detail), `/dang-nhap?returnTo=${encodeURIComponent(detail)}`);
+  }
+
+  for (const invalid of [
+    "/app/tu-dien/",
+    `/app/tu-dien/${lowerId}/`,
+    `/app/tu-dien/${lowerId}/extra`,
+    `/app/tu-dien/${"a".repeat(23)}`,
+    `/app/tu-dien/${"a".repeat(25)}`,
+    `/app/tu-dien/${"g".repeat(24)}`,
+    `/app/tu-dien/${lowerId}?x=1`,
+    `/app/tu-dien/${lowerId}#frag`,
+    `//app/tu-dien/${lowerId}`,
+    `/\\app/tu-dien/${lowerId}`,
+    `/app/tu-dien/%351a110ca1d1c700000000001`,
+    `https://example.invalid/app/tu-dien/${lowerId}`,
+  ]) {
+    assert.equal(safeReturn(invalid), undefined);
+    assert.equal(signedInDestination(invalid), "/app");
+    assert.equal(legacyDestination(invalid), "/legacy-web#/dashboard");
+  }
+});
+
+test("sends Flutter auth back to the same dictionary entry", () => {
+  const id = "51A110CA1D1C7000000000FF";
+  for (const mode of ["login", "register"] as const) {
+    assert.equal(legacyAuth(mode, `/app/tu-dien/${id}`), `/legacy-web#/${mode}?returnTo=%2Fdictionary%2F${id}`);
+    assert.equal(legacyAuth(mode, "/app/tu-dien"), `/legacy-web#/${mode}?returnTo=%2Fdictionary`);
+    assert.equal(legacyAuth(mode, "/profile"), `/legacy-web#/${mode}?returnTo=%2Fprofile`);
+    assert.equal(legacyAuth(mode), `/legacy-web#/${mode}`);
+  }
 });
 
 test("maps rate limiting, lockout and invalid credentials without exposing upstream messages", () => {

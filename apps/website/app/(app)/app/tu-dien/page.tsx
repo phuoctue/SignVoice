@@ -1,0 +1,598 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useAppAccount } from "../../../../components/app-session-guard";
+import { SampleMediaCredit } from "../../../../components/ui/media-credit";
+import { MaterialIcon } from "../../../../components/ui-app/material-icon";
+import { notify } from "../../../../lib/notify";
+import {
+	buildDictionaryApiUrl,
+	decodeCategories,
+	decodeFavoriteBatch,
+	decodeLibraryPage,
+	favoritesPageSize,
+	type LibraryEntry,
+	type LibrarySort,
+	type LibraryTopic,
+	libraryPageSize,
+	maxFavoritesPages,
+	paginationNumbers,
+	prioritizeTopicChips,
+} from "./library";
+import { SelectField, SignPreview } from "./library-controls";
+
+export default function AppDictionaryPage() {
+	const { request } = useAppAccount();
+	const [query, setQuery] = useState("");
+	const [categoryId, setCategoryId] = useState<string>("");
+	const [sort, setSort] = useState<LibrarySort>("");
+	const [page, setPage] = useState(1);
+	const [pageInput, setPageInput] = useState("1");
+	const [pages, setPages] = useState(1);
+	const [total, setTotal] = useState(0);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState<string | null>(null);
+	const [catalog, setCatalog] = useState<LibraryEntry[]>([]);
+	const [topics, setTopics] = useState<LibraryTopic[]>([]);
+	const [favorites, setFavorites] = useState<Set<string>>(() => new Set());
+	const [togglingId, setTogglingId] = useState<string | null>(null);
+
+	const categoriesLoadedRef = useRef(false);
+	const requestSeqRef = useRef(0);
+	const debounceRef = useRef<number | null>(null);
+	const controllerRef = useRef<AbortController | null>(null);
+	const favoritesControllerRef = useRef<AbortController | null>(null);
+	const favoritesLoadRef = useRef<Promise<Set<string> | undefined> | null>(null);
+	const searchInputRef = useRef<HTMLInputElement>(null);
+	const gridTopRef = useRef<HTMLDivElement>(null);
+	const stateRef = useRef({ query, categoryId, sort, page });
+	stateRef.current = { query, categoryId, sort, page };
+
+	const loadFavorites = useCallback(async () => {
+		favoritesControllerRef.current?.abort();
+		const controller = new AbortController();
+		favoritesControllerRef.current = controller;
+		try {
+			const allIds = new Set<string>();
+			for (let page = 0; page < maxFavoritesPages; page++) {
+				const batch = await request(
+					`/api/v1/favorites?limit=${favoritesPageSize}&skip=${page * favoritesPageSize}`,
+					decodeFavoriteBatch,
+					{ signal: controller.signal },
+				);
+				if (controller.signal.aborted) return;
+				for (const id of batch.ids) allIds.add(id);
+				if (batch.count < favoritesPageSize) break;
+			}
+			setFavorites(allIds);
+			return allIds;
+		} catch {
+			// Initial favorites read stays silent without toast.
+		}
+	}, [request]);
+
+	const load = useCallback(
+		async (overrides?: {
+			query?: string;
+			categoryId?: string;
+			sort?: LibrarySort;
+			page?: number;
+			refreshCategories?: boolean;
+			scrollToGrid?: boolean;
+		}) => {
+			if (debounceRef.current !== null) {
+				window.clearTimeout(debounceRef.current);
+				debounceRef.current = null;
+			}
+			controllerRef.current?.abort();
+			const controller = new AbortController();
+			controllerRef.current = controller;
+			const seq = ++requestSeqRef.current;
+
+			const nextQuery = overrides?.query ?? stateRef.current.query;
+			let nextCategoryId = overrides?.categoryId ?? stateRef.current.categoryId;
+			const nextSort = overrides?.sort ?? stateRef.current.sort;
+			let nextPage = overrides?.page ?? stateRef.current.page;
+
+			if (overrides?.refreshCategories) {
+				categoriesLoadedRef.current = false;
+			}
+			setLoading(true);
+			setError(null);
+
+			try {
+				if (!categoriesLoadedRef.current) {
+					const loadedTopics = await request(
+						"/api/v1/categories",
+						decodeCategories,
+						{ signal: controller.signal },
+					);
+					if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+					setTopics(loadedTopics);
+					categoriesLoadedRef.current = true;
+					if (
+						nextCategoryId &&
+						!loadedTopics.some((topic) => topic.id === nextCategoryId)
+					) {
+						nextCategoryId = "";
+						nextPage = 1;
+						setCategoryId("");
+						setPage(1);
+					}
+				}
+
+				const apiUrl = buildDictionaryApiUrl({
+					page: nextPage,
+					search: nextQuery,
+					categoryId: nextCategoryId || undefined,
+					sort: nextSort,
+				});
+				const response = await fetch(apiUrl, {
+					method: "GET",
+					headers: { accept: "application/json" },
+					credentials: "omit",
+					cache: "no-store",
+					redirect: "error",
+					signal: controller.signal,
+				});
+				if (!response.ok) {
+					throw new Error("Không tải được từ điển. Hãy thử lại.");
+				}
+				const decoded = decodeLibraryPage(
+					await response.json().catch(() => null),
+				);
+				if (!decoded) {
+					throw new Error("Không tải được từ điển. Hãy thử lại.");
+				}
+				if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+				setTotal(decoded.total);
+				setPages(decoded.pages);
+				setCatalog(decoded.items);
+				setPageInput(String(nextPage));
+				setLoading(false);
+
+				if (overrides?.scrollToGrid && gridTopRef.current) {
+					const reduced = window.matchMedia(
+						"(prefers-reduced-motion: reduce)",
+					).matches;
+					gridTopRef.current.scrollIntoView({
+						behavior: reduced ? "auto" : "smooth",
+						block: "start",
+					});
+				}
+			} catch (err) {
+				if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+				const message =
+					err instanceof Error && err.message
+						? err.message
+						: "Không tải được từ điển. Hãy thử lại.";
+				setError(message);
+				setLoading(false);
+			}
+		},
+		[request],
+	);
+
+	useEffect(() => {
+		void load();
+		const pending = loadFavorites();
+		favoritesLoadRef.current = pending;
+		void pending.then(() => {
+			if (favoritesLoadRef.current === pending) favoritesLoadRef.current = null;
+		});
+		return () => {
+			if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
+			controllerRef.current?.abort();
+			favoritesControllerRef.current?.abort();
+		};
+	}, [load, loadFavorites]);
+
+	useEffect(() => {
+		function onKeyDown(event: KeyboardEvent) {
+			if (
+				event.key !== "/" ||
+				event.metaKey ||
+				event.ctrlKey ||
+				event.altKey
+			) {
+				return;
+			}
+			if (
+				document.querySelector('[role="dialog"][aria-modal="true"]') ||
+				searchInputRef.current?.closest("[inert]")
+			) {
+				return;
+			}
+			const target = event.target as HTMLElement | null;
+			const tag = target?.tagName;
+			if (
+				tag === "INPUT" ||
+				tag === "TEXTAREA" ||
+				tag === "SELECT" ||
+				target?.isContentEditable
+			) {
+				return;
+			}
+			event.preventDefault();
+			searchInputRef.current?.focus();
+		}
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, []);
+
+	function handleSearchChange(value: string, immediate = false) {
+		requestSeqRef.current++;
+		setQuery(value);
+		setPage(1);
+		setLoading(true);
+		setError(null);
+		if (debounceRef.current !== null) {
+			window.clearTimeout(debounceRef.current);
+			debounceRef.current = null;
+		}
+		if (immediate) {
+			void load({ query: value, page: 1 });
+		} else {
+			debounceRef.current = window.setTimeout(() => {
+				void load({ query: value, page: 1 });
+			}, 350);
+		}
+	}
+
+	function handlePageChange(nextPage: number) {
+		if (loading || nextPage < 1 || nextPage > pages || nextPage === page) {
+			setPageInput(String(page));
+			return;
+		}
+		setPage(nextPage);
+		void load({ page: nextPage, scrollToGrid: true });
+	}
+
+	async function toggleFavorite(entry: LibraryEntry) {
+		if (togglingId) return;
+		const controller = favoritesControllerRef.current;
+		setTogglingId(entry.id);
+		try {
+			const loaded = await favoritesLoadRef.current;
+			if (controller?.signal.aborted) return;
+			const enabled = !(loaded ?? favorites).has(entry.id);
+			if (enabled) {
+				await request("/api/v1/favorites", (v) => v, {
+					method: "POST",
+					body: { entryId: entry.id },
+				});
+			} else {
+				await request(`/api/v1/favorites/${entry.id}`, (v) => v, {
+					method: "DELETE",
+				});
+			}
+			setFavorites((prev) => {
+				const next = new Set(prev);
+				if (enabled) next.add(entry.id);
+				else next.delete(entry.id);
+				return next;
+			});
+		} catch {
+			notify.error("Không lưu được yêu thích.");
+		} finally {
+			setTogglingId(null);
+		}
+	}
+
+	const topicOptions = [
+		{ value: "", label: "Tất cả chủ đề" },
+		...topics.map((topic) => ({ value: topic.id, label: topic.name })),
+	];
+	const sortOptions: { value: LibrarySort; label: string }[] = [
+		{ value: "", label: "Mới xuất bản" },
+		{ value: "word_asc", label: "Tên: A–Z" },
+		{ value: "word_desc", label: "Tên: Z–A" },
+	];
+	const chipTopics = prioritizeTopicChips(topics);
+	const rangeStart = total === 0 ? 0 : (page - 1) * libraryPageSize + 1;
+	const rangeEnd = Math.max(
+		0,
+		Math.min(total, (page - 1) * libraryPageSize + catalog.length),
+	);
+	const pageNumbers = paginationNumbers(page, pages);
+
+	return (
+		<div className="app-library" data-testid="app-library">
+			<div className="lib-header">
+				<div>
+					<h1>Từ điển ký hiệu</h1>
+					<p className="lib-subtitle">
+						Xem rõ động tác, khám phá từ theo chủ đề.
+					</p>
+				</div>
+				<button
+					type="button"
+					className="lib-text-btn"
+					data-testid="library-refresh"
+					disabled={loading}
+					onClick={() => void load({ refreshCategories: true })}
+				>
+					<MaterialIcon name="refresh" className="size-[18px]" />
+					<span>Làm mới</span>
+				</button>
+			</div>
+
+			<div className="lib-toolbar">
+				<form
+					className="lib-field-wrap"
+					onSubmit={(event) => {
+						event.preventDefault();
+						handleSearchChange(query, true);
+					}}
+				>
+					<label htmlFor="library-search" className="lib-field-label">
+						Tìm kiếm ký hiệu
+					</label>
+					<div className="lib-field-box">
+						<MaterialIcon
+							name="search"
+							className="size-5 shrink-0 text-muted-foreground"
+						/>
+						<input
+							ref={searchInputRef}
+							id="library-search"
+							data-testid="library-search"
+							type="search"
+							className="lib-field-input"
+							placeholder="Nhập từ tiếng Việt"
+							value={query}
+							onChange={(event) => handleSearchChange(event.target.value)}
+						/>
+						{query === "" ? (
+							<span
+								className="inline-flex size-10 items-center justify-center text-muted-foreground"
+								title="Phím / để tìm kiếm"
+							>
+								<MaterialIcon name="keyboard" className="size-5" />
+							</span>
+						) : (
+							<button
+								type="button"
+								className="lib-field-icon-btn"
+								aria-label="Xóa tìm kiếm"
+								onClick={() => {
+									handleSearchChange("", true);
+									searchInputRef.current?.focus();
+								}}
+							>
+								<MaterialIcon name="close" className="size-5" />
+							</button>
+						)}
+					</div>
+				</form>
+
+				<div className="lib-filter-pair">
+					<SelectField
+						label="Chủ đề"
+						value={categoryId}
+						options={topicOptions}
+						disabled={loading}
+						searchable
+						testId="library-category-select"
+						onChange={(next) => {
+							setCategoryId(next);
+							setPage(1);
+							void load({ categoryId: next, page: 1 });
+						}}
+					/>
+
+					<SelectField
+						label="Sắp xếp"
+						value={sort}
+						options={sortOptions}
+						disabled={loading}
+						testId="library-sort-select"
+						onChange={(next) => {
+							const nextSort = next as LibrarySort;
+							setSort(nextSort);
+							setPage(1);
+							void load({ sort: nextSort, page: 1 });
+						}}
+					/>
+				</div>
+			</div>
+
+			{chipTopics.length > 0 && (
+				<fieldset className="lib-chips">
+					<legend className="sr-only">Chủ đề phổ biến</legend>
+					{chipTopics.map((topic) => {
+						const selected = categoryId === topic.id;
+						return (
+							<button
+								key={topic.id}
+								type="button"
+								className="lib-chip"
+								aria-pressed={selected}
+								disabled={loading}
+								onClick={() => {
+									const next = selected ? "" : topic.id;
+									setCategoryId(next);
+									setPage(1);
+									void load({ categoryId: next, page: 1 });
+								}}
+							>
+								{topic.name}
+							</button>
+						);
+					})}
+				</fieldset>
+			)}
+
+			<div className="lib-progress-slot">
+				{loading && (
+					<div
+						className="lib-progress"
+						role="progressbar"
+						aria-label="Đang tải từ điển"
+						data-testid="library-progress"
+					/>
+				)}
+			</div>
+
+			<p className="lib-count" role="status" data-testid="library-count">
+				{loading && catalog.length === 0
+					? "Đang mở thư viện…"
+					: `${rangeStart}–${rangeEnd} / ${total.toLocaleString("vi-VN")} ký hiệu${query ? ` · “${query}”` : ""}`}
+			</p>
+
+			{error && (
+				<div className="lib-notice" role="alert" data-testid="library-error">
+					<div className="lib-notice-msg">
+						<MaterialIcon name="info_outline" className="size-[19px]" />
+						<span>{error}</span>
+					</div>
+					<button
+						type="button"
+						className="lib-text-btn"
+						onClick={() => void load()}
+					>
+						Thử lại
+					</button>
+				</div>
+			)}
+
+			{catalog.length === 0 && !loading && !error && (
+				<div className="lib-empty" data-testid="library-empty">
+					<MaterialIcon name="search" className="size-[58px]" />
+					<h2>Không tìm thấy ký hiệu</h2>
+					<p>Thử từ khóa hoặc chủ đề khác.</p>
+				</div>
+			)}
+
+			{loading && catalog.length === 0 && (
+				<div
+					className="lib-skeletons"
+					aria-hidden="true"
+					data-testid="library-skeleton"
+				>
+					{[0, 1, 2, 3, 4, 5, 6, 7].map((slot) => (
+						<div key={`skeleton-${slot}`} className="lib-skeleton-card" />
+					))}
+				</div>
+			)}
+
+			{catalog.length > 0 && (
+				<div
+					ref={gridTopRef}
+					className="lib-grid"
+					data-loading={loading}
+					data-testid="library-grid"
+				>
+					{catalog.map((entry) => {
+						const isFav = favorites.has(entry.id);
+						return (
+							<article key={entry.id} className="lib-card">
+								<SignPreview entry={entry} />
+								<div className="lib-card-body">
+									<Link
+										href={`/app/tu-dien/${entry.id}`}
+										className="lib-card-link"
+									>
+										<div className="lib-card-word">{entry.word}</div>
+										<div className="lib-card-topic">{entry.categoryName}</div>
+									</Link>
+									<button
+										type="button"
+										className="lib-fav-btn"
+										aria-label={
+											isFav
+												? `Bỏ yêu thích ${entry.word}`
+												: `Yêu thích ${entry.word}`
+										}
+										aria-pressed={isFav}
+										disabled={togglingId === entry.id}
+										onClick={() => void toggleFavorite(entry)}
+									>
+										<MaterialIcon
+											name={isFav ? "favorite" : "favorite_border"}
+											className="size-6"
+										/>
+									</button>
+								</div>
+							</article>
+						);
+					})}
+				</div>
+			)}
+
+			{pages > 1 && (
+				<nav
+					className="lib-pager"
+					aria-label="Phân trang từ điển"
+					data-testid="library-pagination"
+				>
+					<button
+						type="button"
+						className="lib-page-btn"
+						aria-label="Trang trước"
+						disabled={loading || page <= 1}
+						onClick={() => handlePageChange(page - 1)}
+					>
+						<MaterialIcon name="chevron_left" className="size-5" />
+					</button>
+					{pageNumbers.map((num) => (
+						<button
+							key={num}
+							type="button"
+							className="lib-page-btn"
+							aria-current={num === page ? "page" : undefined}
+							disabled={loading}
+							onClick={() => handlePageChange(num)}
+						>
+							{num}
+						</button>
+					))}
+					<button
+						type="button"
+						className="lib-page-btn"
+						aria-label="Trang sau"
+						disabled={loading || page >= pages}
+						onClick={() => handlePageChange(page + 1)}
+					>
+						<MaterialIcon name="chevron_right" className="size-5" />
+					</button>
+
+					<form
+						className="lib-page-jump"
+						onSubmit={(event) => {
+							event.preventDefault();
+							const parsed = Number.parseInt(pageInput, 10);
+							handlePageChange(Number.isFinite(parsed) ? parsed : page);
+						}}
+					>
+						<div className="lib-field-wrap">
+							<label htmlFor="library-page-input" className="lib-field-label">
+								Đến trang
+							</label>
+							<div className="lib-field-box">
+								<input
+									id="library-page-input"
+									data-testid="library-page-input"
+									type="text"
+									inputMode="numeric"
+									className="lib-field-input"
+									disabled={loading}
+									value={pageInput}
+									onChange={(event) => setPageInput(event.target.value)}
+								/>
+							</div>
+						</div>
+						<span>/ {pages}</span>
+					</form>
+				</nav>
+			)}
+
+			{catalog.some((entry) => entry.videoPath) && (
+				<div className="lib-credit" data-testid="library-attribution">
+					<SampleMediaCredit />
+				</div>
+			)}
+		</div>
+	);
+}

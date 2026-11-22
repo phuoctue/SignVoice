@@ -1,10 +1,9 @@
 ﻿"use client";
 
 import { type FormEvent, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { migratedAppRoute } from "../lib/app-routes";
 import { AuthRequestError, oauthProviders, requestAuth } from "../lib/auth-api";
 import {
-  authMessage, type AuthMode, authUrl, type FieldErrors, legacyDestination, oauthReturnKey, sessionExpired, signedInDestination,
+  authMessage, type AuthMode, authUrl, type FieldErrors, legacyAuth, legacyDestination, oauthReturnKey, sessionExpired, signedInDestination,
   validateAuth,
 } from "../lib/auth-rules";
 import { clearSessionHint, finishGuestOperation, guestOperation, hasSessionHint, publishSession } from "../lib/auth-session";
@@ -24,12 +23,6 @@ const TRANSITION_DURATION_MS = 650;
 
 type Provider = "google" | "facebook";
 type AuthShellProps = { initialMode: AuthMode; returnTo?: string; expired?: boolean; oauthResult?: string };
-
-function legacyAuth(mode: "login" | "register", returnTo?: string) {
-  const legacyReturn = migratedAppRoute(returnTo)?.legacy ?? returnTo;
-  const query = legacyReturn ? `?${new URLSearchParams({ returnTo: legacyReturn })}` : "";
-  return `/legacy-web#/${mode}${query}`;
-}
 
 /** Evaluates Flutter Curves.easeInOutCubic / CSS cubic-bezier(0.645, 0.045, 0.355, 1). */
 function easeInOutCubicBezier(x: number): number {

@@ -175,8 +175,15 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
 
   const trimmedName = displayName.trim();
   const avatarInitial = trimmedName ? Array.from(trimmedName)[0].toUpperCase() : "S";
-  const currentRoute = desktopRoutes.find((route) => screenHref(route) === path);
-  const currentTitle = currentRoute?.label ?? "Tổng quan";
+  const isCurrentRoute = (href: string) =>
+    href === "/app" ? path === "/app" : path === href || path.startsWith(`${href}/`);
+  const currentRoute = desktopRoutes.find((route) => isCurrentRoute(screenHref(route)));
+  const currentTitle =
+    path === "/app/tu-dien"
+      ? "Từ điển ký hiệu"
+      : path.startsWith("/app/tu-dien/")
+        ? "Chi tiết ký hiệu"
+        : (currentRoute?.label ?? "Tổng quan");
 
   const renderAccountMenuItems = (includeSummary: boolean) => (
     <>
@@ -292,7 +299,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
               <ul className="m-0 list-none p-0">
                 {(staff ? [...desktopRoutes, staffRoute] : desktopRoutes).map((route) => {
                   const href = screenHref(route);
-                  const current = href === path;
+                  const current = isCurrentRoute(href);
                   const icon = desktopIcons[route.id] ?? desktopIcons.dashboard;
                   return (
                     <li key={route.id} className="mb-2">
@@ -498,7 +505,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
         <ul className={cn("m-0 grid h-[72px] list-none p-0", staff ? "grid-cols-5" : "grid-cols-4")}>
           {(staff ? [...mobileRoutes, staffRoute] : mobileRoutes).map((route) => {
             const href = screenHref(route);
-            const current = href === path;
+            const current = isCurrentRoute(href);
             const icon = mobileIcons[route.id] ?? mobileIcons.home;
             return (
               <li key={route.id} className="flex">

@@ -49,9 +49,13 @@ export function sharedCollectionReturn(value: unknown): value is string {
   return typeof value === "string" && value.length === 52 && /^\/collections\/shared\/[a-f0-9]{32}$/.test(value);
 }
 
+export function dictionaryEntryReturn(value: unknown): value is string {
+  return typeof value === "string" && value.length === 37 && /^\/app\/tu-dien\/[a-fA-F0-9]{24}$/.test(value);
+}
+
 export function safeReturn(value: unknown): string | undefined {
   return (typeof value === "string" && (destinations.has(value) || migratedAppRoute(value))) ||
-    sharedCollectionReturn(value) ? value : undefined;
+    sharedCollectionReturn(value) || dictionaryEntryReturn(value) ? value : undefined;
 }
 
 export const sessionExpired = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
@@ -65,14 +69,26 @@ export function authUrl(mode: AuthMode, returnTo: unknown, expired = false) {
   return authPaths[mode] + (query.size ? `?${query}` : "");
 }
 
+function legacyReturnPath(returnTo: unknown) {
+  return migratedAppRoute(returnTo)?.legacy ??
+    (dictionaryEntryReturn(returnTo) ? `/dictionary/${returnTo.slice(13)}` : safeReturn(returnTo));
+}
+
 export function legacyDestination(returnTo: unknown) {
-  return `/legacy-web#${migratedAppRoute(returnTo)?.legacy ?? safeReturn(returnTo) ?? "/dashboard"}`;
+  return `/legacy-web#${legacyReturnPath(returnTo) ?? "/dashboard"}`;
+}
+
+export function legacyAuth(mode: "login" | "register", returnTo?: string) {
+  const legacyReturn = legacyReturnPath(returnTo);
+  const query = legacyReturn ? `?${new URLSearchParams({ returnTo: legacyReturn })}` : "";
+  return `/legacy-web#/${mode}${query}`;
 }
 
 export function signedInDestination(returnTo: unknown) {
   const destination = safeReturn(returnTo);
   if (destination === undefined || destination === "/dashboard") return "/app";
-  return migratedAppRoute(destination)?.next ?? legacyDestination(destination);
+  return migratedAppRoute(destination)?.next ??
+    (dictionaryEntryReturn(destination) ? destination : legacyDestination(destination));
 }
 
 const messages: Record<string, string> = {

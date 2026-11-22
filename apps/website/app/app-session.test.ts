@@ -15,13 +15,13 @@ const readObject = (value: unknown) => value && typeof value === "object" ? valu
 
 test("uses Flutter's routes until a single screen is cut over", () => {
   assert.deepEqual(desktopRoutes.map((route) => screenHref(route)), [
-    "/app", "/legacy-web#/communicate", "/legacy-web#/dictionary", "/legacy-web#/history",
+    "/app", "/legacy-web#/communicate", "/app/tu-dien", "/legacy-web#/history",
   ]);
   assert.deepEqual(mobileRoutes.map((route) => screenHref(route)), [
-    "/app", "/legacy-web#/dictionary", "/legacy-web#/history", "/legacy-web#/profile",
+    "/app", "/app/tu-dien", "/legacy-web#/history", "/legacy-web#/profile",
   ]);
   assert.equal(screenHref({ ...appRoutes[0], migrated: false }), "/legacy-web#/dashboard");
-  assert.equal(screenHref({ ...desktopRoutes[2], migrated: true }), "/app/tu-dien");
+  assert.equal(screenHref({ ...desktopRoutes[2], migrated: false }), "/legacy-web#/dictionary");
 });
 
 test("uses Flutter's account menu links for registered users and guests", () => {

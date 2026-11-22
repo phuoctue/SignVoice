@@ -386,7 +386,7 @@ function DictionaryTile({ entry }: { entry: FeaturedEntry }) {
 	const [status, setStatus] = useState(entry.posterPath ? "loading" : "missing");
 	return (
 		<a
-			href={`/legacy-web#/dictionary/${entry.id}`}
+			href={`/app/tu-dien/${entry.id}`}
 			className="home-card home-word"
 		>
 			<span className="home-word-photo" aria-hidden="true">
@@ -429,7 +429,7 @@ function Dictionary({ desktop }: { desktop: boolean }) {
 			<div className="home-section-title">
 				<h2 id="home-dictionary-title">Khám phá từ điển</h2>
 				<Button asChild variant="ghost" className="home-text-button">
-					<a href="/legacy-web#/dictionary">
+					<a href="/app/tu-dien">
 						{desktop ? "Mở từ điển" : "Xem tất cả"}
 					</a>
 				</Button>

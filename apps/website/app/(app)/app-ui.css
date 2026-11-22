@@ -3,6 +3,7 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "./app/home.css";
+@import "./app/tu-dien/library.css";
 
 @source "./";
 @source "../../components/app-shell.tsx";

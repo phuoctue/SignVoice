@@ -182,16 +182,25 @@ describe('opt-in Next public routing', () => {
     expect(hits).toHaveLength(count);
   });
 
-  it('admits only the exact app document and keeps it uncached', async () => {
-    await request(enabled).get('/app').expect(200, /Next shell/).expect('Cache-Control', 'no-store');
-    expect(hits.at(-1)).toMatchObject({ url: '/app', method: 'GET' });
+  it('admits only the exact app documents and keeps them uncached', async () => {
+    for (const path of ['/app', '/app/', '/app/tu-dien', '/app/tu-dien/', '/app/tu-dien/0123456789abcdef01234567']) {
+      await request(enabled).get(path).expect(200, /Next shell/).expect('Cache-Control', 'no-store');
+      expect(hits.at(-1)).toMatchObject({ url: path, method: 'GET' });
+    }
     await request(enabled).head('/app/').expect(200).expect('Cache-Control', 'no-store');
     expect(hits.at(-1)).toMatchObject({ url: '/app/', method: 'HEAD' });
+    await request(enabled).head('/app/tu-dien/0123456789ABCDEF01234567/').expect(200).expect('Cache-Control', 'no-store');
+    expect(hits.at(-1)).toMatchObject({ url: '/app/tu-dien/0123456789ABCDEF01234567/', method: 'HEAD' });
     const count = hits.length;
-    for (const path of ['/app/unknown', '/App', '/app-extra', '/app/%2fapi', '/app//']) {
+    for (const path of [
+      '/app/unknown', '/App', '/app-extra', '/app/%2fapi', '/app//',
+      '/app/tu-dien/unknown', '/app/tu-dien/0123456789abcdef01234567/extra', '/app/tu-dien-extra', '/app/tu-dien/%2e%2e',
+    ]) {
       await request(enabled).get(path).expect(200, /Flutter shell/);
     }
-    await request(enabled).post('/app').send({ test: true }).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
+    for (const path of ['/app', '/app/tu-dien', '/app/tu-dien/0123456789abcdef01234567']) {
+      await request(enabled).post(path).send({ test: true }).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
+    }
     expect(hits).toHaveLength(count);
   });
 
