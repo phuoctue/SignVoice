@@ -5,12 +5,16 @@ import * as trials from '../src/services/guest-trial.service';
 import {UserRole} from '../src/models/User.model';
 import {AppError} from '../src/common/errors/AppError';
 import express from 'express';
+import jwt from 'jsonwebtoken';
 import { createServer, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { once } from 'node:events';
 import WebSocket, { WebSocketServer } from 'ws';
 import { attachAiPublicProxy } from '../src/ai-public-proxy';
+import { requestLogger } from '../src/common/middlewares/requestLogger';
+import { env } from '../src/config/env';
 
+const authorizeTicket = trials.authorizeAiTicket;
 const servers: Server[] = [];
 const sockets: WebSocket[] = [];
 beforeEach(() => {
@@ -32,7 +36,8 @@ afterEach(async () => {
   })));
 });
 async function stack() {
-  const requests: { url: string; origin?: string; body: string }[] = [];
+  const requests: { url: string; origin?: string; body: string; protocols?: string }[] = [];
+  const proxyRequests: { url?: string; protocols?: string; rawHeaders: string[] }[] = [];
   const upstream = createServer((req, res) => {
     let body = ''; req.on('data', chunk => { body += chunk; });
     req.on('end', () => { requests.push({ url: req.url!, origin: req.headers.origin, body }); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ ready: true })); });
@@ -41,23 +46,114 @@ async function stack() {
   const ws = new WebSocketServer({ server: upstream, path: '/v1/stream' });
   ws.on('connection', (socket, req) => {
     sockets.push(socket);
-    requests.push({ url: req.url!, origin: req.headers.origin, body: '' });
+    requests.push({ url: req.url!, origin: req.headers.origin, body: '', protocols: req.headers['sec-websocket-protocol'] });
     socket.on('message', (data, binary) => socket.send(data, { binary }));
   });
   const app = express();
   const proxy = attachAiPublicProxy(app, { target, publicOrigin: 'https://phone.conveyor.cloud', port: 3001 });
   const server = createServer(app); proxy.attach(server);
-  return { url: await listen(server), requests };
+  server.on('upgrade', req => {
+    proxyRequests.push({ url: req.url, protocols: req.headers['sec-websocket-protocol'], rawHeaders: [...req.rawHeaders] });
+  });
+  return { url: await listen(server), requests, proxyRequests };
 }
+
+const streamPath = '/sign-ai/v1/stream';
+const protocol = 'signvoice-ai.v2';
+const validTicket = 'fixture.valid.signature';
+const expiredTicket = jwt.sign({ purpose: 'ai_stream', userId: new Types.ObjectId().toString(), family: 'fixture' },
+  env.JWT_ACCESS_SECRET, { algorithm: 'HS256', expiresIn: -1 });
+const socketUrl = (url: string, path = streamPath) => url.replace('http:', 'ws:') + path;
+const offer = (ticket: string) => [protocol, 'ticket.' + ticket];
+
+function trackSocket(url: string, protocols?: string[]) {
+  const socket = new WebSocket(url, protocols);
+  socket.on('error', () => { /* Rejected upgrades are asserted on their response. */ });
+  sockets.push(socket);
+  return socket;
+}
+
+async function expectForbidden(url: string, protocols?: string[]) {
+  const [, response] = await once(trackSocket(url, protocols), 'unexpected-response');
+  expect(response.statusCode).toBe(403);
+  expect(response.headers['sec-websocket-protocol']).toBeUndefined();
+  response.resume();
+}
+
 describe('Public AI transport proxy', () => {
-  it('cuts off an already-open guest socket at its server deadline', async () => {
+  it.each(['query', 'subprotocol'])('cuts off an already-open guest socket at its server deadline (%s)', async (transport) => {
     vi.spyOn(trials, 'authorizeAiTicket').mockImplementation(async () => ({expiresAt: new Date(Date.now() + 1000)}));
     const {url} = await stack();
-    const socket = new WebSocket(url.replace('http:', 'ws:') + '/sign-ai/v1/stream?ticket=test');
-    sockets.push(socket); await once(socket, 'open');
+    const socket = transport === 'query' ? trackSocket(socketUrl(url, streamPath + '?ticket=' + validTicket))
+      : trackSocket(socketUrl(url), offer(validTicket));
+    await once(socket, 'open');
     const upstream = sockets.find(item => item !== socket)!;
     await Promise.all([once(socket, 'close'), once(upstream, 'close')]);
     expect(socket.readyState).toBe(WebSocket.CLOSED);
+  });
+
+  it('authenticates and strips the private subprotocol before forwarding', async () => {
+    const { url, requests, proxyRequests } = await stack();
+    const socket = trackSocket(socketUrl(url), offer(validTicket));
+    await once(socket, 'open');
+    expect(socket.protocol).toBe(protocol);
+    expect(trials.authorizeAiTicket).toHaveBeenCalledWith(validTicket);
+    expect(requests[0]).toMatchObject({ url: '/v1/stream', protocols: undefined });
+    expect(proxyRequests[0]).toMatchObject({ url: streamPath, protocols: undefined });
+    expect(JSON.stringify(proxyRequests)).not.toContain(validTicket);
+    expect(JSON.stringify(proxyRequests).toLowerCase()).not.toContain('sec-websocket-protocol');
+  });
+
+  it.each(['query', 'subprotocol'])('handles missing, invalid, expired and reused tickets identically (%s)', async (transport) => {
+    vi.spyOn(trials, 'authorizeAiTicket').mockImplementation(async ticket => {
+      if (ticket !== validTicket) return authorizeTicket(ticket);
+      return { expiresAt: undefined };
+    });
+    const { url, requests } = await stack();
+    const connect = (ticket?: string): [string, string[]?] => transport === 'query'
+      ? [socketUrl(url, streamPath + (ticket ? '?ticket=' + ticket : ''))]
+      : [socketUrl(url), ticket ? offer(ticket) : [protocol]];
+    await expectForbidden(...connect());
+    await expectForbidden(...connect('fixture.invalid.signature'));
+    await expectForbidden(...connect(expiredTicket));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const socket = trackSocket(...connect(validTicket));
+      await once(socket, 'open');
+      expect(socket.protocol).toBe(transport === 'query' ? '' : protocol);
+    }
+    expect(requests.map(request => request.url)).toEqual(['/v1/stream', '/v1/stream']);
+  });
+
+  it('rejects ambiguous or unknown subprotocols without authenticating either credential', async () => {
+    const { url, requests } = await stack();
+    await expectForbidden(socketUrl(url), ['unknown', 'ticket.' + validTicket]);
+    await expectForbidden(socketUrl(url, streamPath + '?ticket=' + validTicket), offer(expiredTicket));
+    await expectForbidden(socketUrl(url, streamPath + '?ticket=' + expiredTicket), offer(validTicket));
+    expect(trials.authorizeAiTicket).not.toHaveBeenCalled();
+    expect(requests).toEqual([]);
+  });
+
+  it('redacts ticket and protocol values from HTTP debug logs', async () => {
+    const prior = env.LOG_LEVEL;
+    env.LOG_LEVEL = 'debug';
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const app = express();
+      app.use(express.json(), requestLogger);
+      app.post('/log-check', (_req, res) => { res.sendStatus(204); });
+      const url = await listen(createServer(app));
+      const response = await fetch(url + '/log-check?ticket=' + validTicket, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Sec-WebSocket-Protocol': offer(validTicket).join(',') },
+        body: JSON.stringify({ 'Sec-WebSocket-Protocol': validTicket }),
+      });
+      expect(response.status).toBe(204);
+      const rendered = JSON.stringify(log.mock.calls);
+      expect(rendered).toContain('REDACTED');
+      expect(rendered).not.toContain(validTicket);
+    } finally {
+      env.LOG_LEVEL = prior;
+    }
   });
   it('rejects inference without an authenticated session or valid stream ticket', async () => {
     vi.spyOn(authentication, 'requireAuth').mockImplementation(async (_req, _res, next) => next(new AppError('Auth required', 401)));

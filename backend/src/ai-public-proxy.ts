@@ -4,7 +4,11 @@ import { Application } from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import {env} from './config/env';
 import {requireAuth} from './common/middlewares/auth.middleware';
+import {redactWebSocketProtocols} from './common/middlewares/requestLogger';
 import {assertTrialActive, authorizeAiTicket} from './services/guest-trial.service';
+
+const streamProtocol = 'signvoice-ai.v2';
+const ticketProtocol = /^ticket\.([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/;
 
 /** Transport only: model inference remains in the separate loopback AI service. */
 export function attachAiPublicProxy(
@@ -27,6 +31,7 @@ export function attachAiPublicProxy(
     return (req.method === 'GET' && path === `${prefix}/health`) ||
       (req.method === 'POST' && path === `${prefix}/v1/compose`);
   };
+  const negotiatedStreams = new WeakSet<IncomingMessage>();
   const proxy = createProxyMiddleware<IncomingMessage, ServerResponse>({
     target: target.origin,
     changeOrigin: true,
@@ -38,9 +43,11 @@ export function attachAiPublicProxy(
       // The edge validates browser origins. The upstream is a server-to-server
       // loopback connection, so it does not need the public browser Origin.
       proxyReq: (req) => req.removeHeader('origin'),
-      proxyReqWs: (outgoing, _incoming, socket) => {
+      proxyReqWs: (outgoing, incoming, socket) => {
         outgoing.removeHeader('origin');
-        outgoing.once('upgrade', (_response, upstream) => {
+        outgoing.prependOnceListener('upgrade', (response, upstream) => {
+          // Negotiate at the public edge without offering the credential or protocol to Python.
+          if (negotiatedStreams.has(incoming)) response.headers['sec-websocket-protocol'] = streamProtocol;
           // Abrupt downstream expiry must also release the AI worker upstream.
           socket.once('close', () => upstream.destroy());
           if (socket.destroyed) upstream.destroy();
@@ -51,6 +58,7 @@ export function attachAiPublicProxy(
   // Register before JSON parsers: POST bodies must be streamed, not consumed.
   app.use('/sign-ai', async (req, res, next) => {
     try {
+      redactWebSocketProtocols(req);
       if (!originAllowed(req)) { res.status(403).json({ error: 'AI origin is not allowed' }); return; }
       // Conveyor may forward absolute-form request targets. Keep only their path;
       // the upstream host remains the fixed loopback target above.
@@ -69,14 +77,28 @@ export function attachAiPublicProxy(
   return {
     attach(server) {
       server.on('upgrade', async (req, socket, head) => {
+        const protocols = redactWebSocketProtocols(req);
+        const rawTarget = req.url || '/';
+        req.url = rawTarget.split('?')[0];
         try {
-          const url = new URL(req.url || '/', 'http://localhost');
+          const url = new URL(rawTarget, 'http://localhost');
           req.url = url.pathname;
           if (req.method !== 'GET' || req.url !== '/sign-ai/v1/stream' || !originAllowed(req)) {
             socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
             return;
           }
-          const lease = await authorizeAiTicket(url.searchParams.get('ticket') || '');
+          let ticket = url.searchParams.get('ticket') || '';
+          if (protocols !== undefined) {
+            const offers = protocols.split(',').map(offer => offer.trim());
+            const credential = offers.length === 2 && offers[0] === streamProtocol &&
+              offers[1].length <= 2048 && ticketProtocol.exec(offers[1]);
+            // A request carrying both mechanisms is ambiguous, even if the query ticket is empty.
+            if (url.searchParams.has('ticket') || !credential) throw new Error('Invalid stream credentials');
+            ticket = credential[1];
+            negotiatedStreams.add(req);
+          }
+          const lease = await authorizeAiTicket(ticket);
+          if (socket.destroyed) return;
           if (lease.expiresAt) {
             const remaining = lease.expiresAt.getTime() - Date.now();
             if (remaining <= 0) throw new Error('Trial expired');

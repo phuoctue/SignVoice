@@ -1,3 +1,4 @@
+import type { IncomingMessage } from 'node:http';
 import { Request, Response, NextFunction } from 'express';
 import { env } from '../../config/env';
 
@@ -48,16 +49,30 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
 function sanitizeBody(body: unknown): unknown {
   if (!body || typeof body !== 'object') return body;
 
-  const sensitiveFields = ['idToken', 'challenge', 'nonce', 'avatarImage', 'deviceKey', 'ticket', 'password', 'newPassword', 'currentPassword', 'passwordHash', 'token', 'refreshToken', 'secret', 'code', 'state', 'client_secret', 'access_token', 'id_token', 'input_token', 'code_verifier'];
+  const sensitiveFields = ['idToken', 'challenge', 'nonce', 'avatarImage', 'deviceKey', 'ticket', 'password', 'newPassword', 'currentPassword', 'passwordHash', 'token', 'refreshToken', 'secret', 'code', 'state', 'client_secret', 'access_token', 'id_token', 'input_token', 'code_verifier', 'sec-websocket-protocol']
+    .map(field => field.toLowerCase());
   const sanitized: Record<string, unknown> = { ...body };
 
-  for (const field of sensitiveFields) {
-    if (field in sanitized) {
+  for (const field of Object.keys(sanitized)) {
+    if (sensitiveFields.includes(field.toLowerCase())) {
       sanitized[field] = '***REDACTED***';
     }
   }
 
   return sanitized;
+}
+
+/** Consume the credential header before an upgrade can reach a proxy or request log. */
+export function redactWebSocketProtocols(req: IncomingMessage) {
+  const header = 'sec-websocket-protocol';
+  const protocols = req.headers[header];
+  if (protocols === undefined) return;
+  delete req.headers[header];
+  delete req.headersDistinct[header];
+  for (let index = req.rawHeaders.length - 2; index >= 0; index -= 2) {
+    if (req.rawHeaders[index].toLowerCase() === header) req.rawHeaders.splice(index, 2);
+  }
+  return protocols;
 }
 
 /**

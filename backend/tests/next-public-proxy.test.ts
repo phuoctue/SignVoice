@@ -78,7 +78,7 @@ beforeAll(async () => {
       return;
     }
     res.writeHead(req.url === '/tu-dien/missing' ? 404 : 200, {
-      'Content-Type': 'text/html',
+      'Content-Type': req.headers.rsc === '1' && req.url?.includes('ky-hieu-thanh-giong-noi') ? 'text/x-component' : 'text/html',
       'Cache-Control': 'public, max-age=31536000, immutable',
       'Set-Cookie': 'private=value',
       'Content-Security-Policy': 'default-src *',
@@ -180,6 +180,44 @@ describe('opt-in Next public routing', () => {
     }
   });
 
+  it('allows camera only on the exact HTML camera document', async () => {
+    const cameraApp = await createApp();
+    const camera = '/app/giao-tiep/ky-hieu-thanh-giong-noi';
+    for (const method of ['get', 'head'] as const) {
+      await request(cameraApp)[method](camera).expect(200)
+        .expect('Permissions-Policy', 'camera=(self), microphone=(self)');
+      await request(cameraApp)[method](camera + '?from=home').expect(200)
+        .expect('Permissions-Policy', 'camera=(self), microphone=(self)');
+      await request(cameraApp)[method](camera).set('RSC', '1').expect(200)
+        .expect('Permissions-Policy', 'camera=(), microphone=(self)');
+    }
+    await request(cameraApp).get('/app/giao-tiep').expect(200)
+      .expect('Permissions-Policy', 'camera=(), microphone=(self)');
+    await request(cameraApp).post(camera).expect(405)
+      .expect('Permissions-Policy', 'camera=(), microphone=(self)');
+    const count = hits.length;
+    for (const path of [
+      camera + '/extra', camera + '/', camera.toUpperCase(), camera + '%2f', camera.replace('/ky-', '%2fky-'),
+    ]) {
+      for (const method of ['get', 'head'] as const) {
+        const response = await request(cameraApp)[method](path);
+        expect(response.headers['permissions-policy']).toBeUndefined();
+      }
+    }
+    expect(hits).toHaveLength(count);
+  });
+
+  it('leaves the camera policy of Flutter documents alone', async () => {
+    const count = hits.length;
+    for (const path of ['/legacy-web', '/legacy-web/', '/fallback-flutter-route']) {
+      const html = await request(enabled).get(path).expect(200, /Flutter shell/);
+      const head = await request(enabled).head(path).expect(200);
+      expect(html.headers['permissions-policy']).toBeUndefined();
+      expect(head.headers['permissions-policy']).toBeUndefined();
+    }
+    expect(hits).toHaveLength(count);
+  });
+
   it('keeps neighboring paths and auth document POSTs away from Next', async () => {
     const count = hits.length;
     for (const path of ['/dang-nhap/x', '/dang-ky-extra', '/QUEN-MAT-KHAU', '/dat-lai-mat-khau/x', '/dat-lai-mat-khau%2f', '/DAT-LAI-MAT-KHAU']) {
@@ -252,7 +290,7 @@ describe('opt-in Next public routing', () => {
       collection, `${collection}/them`, `${collection}/tu-rieng`,
       '/app/tu-dien/bo-suu-tap/kham-pha', `/app/tu-dien/bo-suu-tap/chia-se/${shareCode}`,
       '/app/tu-dien/yeu-thich', '/app/tu-dien/on-tap', `/app/tu-dien/on-tap/${id}`,
-      '/app/ho-so', '/app/ho-so/chinh-sua', '/app/ho-so/mat-khau', '/app/ho-so/quyen-rieng-tu', '/app/ho-so/giong-doc', '/app/ho-so/giao-dien', '/app/ho-so/dong-bo', '/app/ho-so/lich-hoc', '/app/ho-so/thong-tin', '/app/thong-bao',
+      '/app/ho-so', '/app/ho-so/chuyen-tai-khoan', '/app/ho-so/chinh-sua', '/app/ho-so/mat-khau', '/app/ho-so/quyen-rieng-tu', '/app/ho-so/giong-doc', '/app/ho-so/giao-dien', '/app/ho-so/dong-bo', '/app/ho-so/lich-hoc', '/app/ho-so/thong-tin', '/app/thong-bao',
       '/app/giao-tiep', '/app/giao-tiep/ky-hieu-thanh-giong-noi', '/app/giao-tiep/giong-noi-thanh-ky-hieu', '/app/hoi-thoai', `/app/hoi-thoai/${id}`,
       '/app/quan-tri', '/app/quan-tri/noi-dung', `/app/quan-tri/noi-dung/${id}`, '/app/quan-tri/nguoi-dung', `/app/quan-tri/nguoi-dung/${id}`,
       '/app/quan-tri/tai-khoan', '/app/quan-tri/vai-tro', '/app/quan-tri/tu-dien', '/app/quan-tri/danh-muc', '/app/quan-tri/phien-dang-nhap',
@@ -266,13 +304,15 @@ describe('opt-in Next public routing', () => {
     await request(app).post('/app/tu-dien/bo-suu-tap/kham-pha').expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
     await request(app).post(`/app/tu-dien/bo-suu-tap/chia-se/${shareCode}`).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
     await request(app).post(`${collection}/tu-rieng`).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
+    await request(app).post('/app/ho-so/chuyen-tai-khoan').expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
+    await request(app).head('/app/ho-so/chuyen-tai-khoan').expect(200).expect('Cache-Control', 'no-store');
     await request(app).post('/app/quan-tri/tai-khoan').expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
     const count = hits.length;
     for (const path of [`${collection}g`, `${collection}/them/extra`, `${collection}/tu-rieng/`, `${collection}/tu-rieng/extra`,
       '/app/tu-dien/bo-suu-tap/kham-pha/', '/app/tu-dien/bo-suu-tap/kham-pha/extra', '/app/tu-dien/bo-suu-tap/chia-se',
       `/app/tu-dien/bo-suu-tap/chia-se/${shareCode.toUpperCase()}`, `/app/tu-dien/bo-suu-tap/chia-se/${shareCode.slice(1)}`,
       `/app/tu-dien/bo-suu-tap/chia-se/${shareCode}0`, `/app/tu-dien/bo-suu-tap/chia-se/${shareCode}/extra`,
-      `/app/tu-dien/bo-suu-tap/chia-se/${shareCode.slice(0, -1)}g`, '/app/ho-so/other', '/app/ho-so/giong-doc/extra', '/app/ho-so/dong-bo/', '/app/ho-so/lich-hoc/', '/app/ho-so/thong-tin/x', '/app/thong-bao/extra', '/app/tu-dien/on-tap/unknown',
+      `/app/tu-dien/bo-suu-tap/chia-se/${shareCode.slice(0, -1)}g`, '/app/ho-so/other', '/app/ho-so/chuyen-tai-khoan/', '/app/ho-so/chuyen-tai-khoan/extra', '/app/ho-so/chuyen-tai-khoanx', '/app/ho-so/xchuyen-tai-khoan', '/app/ho-so/%63huyen-tai-khoan', '/x/app/ho-so/chuyen-tai-khoan', '/app/ho-so/giong-doc/extra', '/app/ho-so/dong-bo/', '/app/ho-so/lich-hoc/', '/app/ho-so/thong-tin/x', '/app/thong-bao/extra', '/app/tu-dien/on-tap/unknown',
       '/app/giao-tiep/extra', '/app/giao-tiep/ky-hieu-thanh-giong-noi/', '/app/giao-tiep/giong-noi-thanh-ky-hieu/extra', '/app/hoi-thoai/unknown', `/app/hoi-thoai/${id}/extra`,
       '/app/quan-tri/', '/app/quan-tri/extra', '/app/quan-tri/noi-dung/', `/app/quan-tri/noi-dung/${id}/extra`, '/app/quan-tri/nguoi-dung/unknown',
       '/app/quan-tri/tai-khoan/', `/app/quan-tri/tai-khoan/${id}`, '/app/quan-tri/vai-tro/extra', '/app/quan-tri/tu-dien/', '/app/quan-tri/danh-muc/extra',

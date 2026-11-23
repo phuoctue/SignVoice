@@ -7,11 +7,12 @@ import helmet from 'helmet';
 import { addRequestId } from './common/middlewares/requestLogger';
 
 const authPath = /^\/(?:(?:dang-nhap|dang-ky|quen-mat-khau|dat-lai-mat-khau|app(?:\/tu-dien(?:\/[a-fA-F\d]{24})?)?)\/?|app\/tu-dien\/(?:kham-pha|dang-hoc|lich-su-hoc-tap|tien-do|chu-de\/[a-fA-F\d]{24}|bo-suu-tap(?:\/them\/[a-fA-F\d]{24})?))$/;
-const migratedAppPath = /^\/app\/(?:ho-so(?:\/(?:chinh-sua|mat-khau|quyen-rieng-tu|giong-doc|giao-dien|dong-bo|lich-hoc|thong-tin))?|thong-bao|giao-tiep(?:\/(?:ky-hieu-thanh-giong-noi|giong-noi-thanh-ky-hieu))?|hoi-thoai(?:\/[a-fA-F\d]{24})?|quan-tri(?:\/(?:(?:noi-dung|nguoi-dung|bo-suu-tap)(?:\/[a-fA-F\d]{24})?|tai-khoan|vai-tro|tu-dien|danh-muc|phien-dang-nhap))?|tu-dien\/(?:yeu-thich|on-tap(?:\/[a-fA-F\d]{24})?|bo-suu-tap\/(?:kham-pha|chia-se\/[a-f0-9]{32}|[a-fA-F\d]{24}(?:\/(?:them|tu-rieng))?)))$/;
+const migratedAppPath = /^\/app\/(?:ho-so(?:\/(?:chuyen-tai-khoan|chinh-sua|mat-khau|quyen-rieng-tu|giong-doc|giao-dien|dong-bo|lich-hoc|thong-tin))?|thong-bao|giao-tiep(?:\/(?:ky-hieu-thanh-giong-noi|giong-noi-thanh-ky-hieu))?|hoi-thoai(?:\/[a-fA-F\d]{24})?|quan-tri(?:\/(?:(?:noi-dung|nguoi-dung|bo-suu-tap)(?:\/[a-fA-F\d]{24})?|tai-khoan|vai-tro|tu-dien|danh-muc|phien-dang-nhap))?|tu-dien\/(?:yeu-thich|on-tap(?:\/[a-fA-F\d]{24})?|bo-suu-tap\/(?:kham-pha|chia-se\/[a-f0-9]{32}|[a-fA-F\d]{24}(?:\/(?:them|tu-rieng))?)))$/;
 const allowedPath = /^(?:\/$|\/tu-dien(?:\/.*)?$|\/_next\/.*$|\/robots\.txt$|\/sitemap\.xml$|\/website-assets\/(?:signvoice-mark\.svg|share\.png)$)/;
 const isAppDocument = (path: string) => authPath.test(path) || migratedAppPath.test(path);
 const isNextPath = (path: string) => allowedPath.test(path) || isAppDocument(path);
 const isAppPath = (path: string) => path === '/app' || path.startsWith('/app/');
+const cameraPath = '/app/giao-tiep/ky-hieu-thanh-giong-noi';
 const legacyDictionaryPath = /^\/dictionary(?:\/(browse|[a-fA-F\d]{24}))?\/?$/;
 const requestHeaders = [
   'accept', 'accept-encoding', 'accept-language', 'if-modified-since', 'if-none-match',
@@ -161,6 +162,10 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       }
       if (headers.vary) res.vary(headers.vary);
       delete headers.vary;
+      if (req.originalUrl.split('?')[0] === cameraPath && req.get('RSC') !== '1' &&
+          incoming.statusCode === 200 && /^text\/html(?:;|$)/i.test(incoming.headers['content-type'] ?? '')) {
+        res.set('Permissions-Policy', 'camera=(self), microphone=(self)');
+      }
       res.status(incoming.statusCode ?? 503).set(headers);
       res.flushHeaders();
       incoming.once('error', unavailable);
@@ -204,7 +209,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
     protect(req, res, () => {
       res.set({
         'Cache-Control': 'no-store',
-        // Per-document policy, but the app navigates client-side, so the speech page can be reached from any /app document: allow the microphone for the signed-in app only (it is requested solely by the speech page on a click). Public pages and the camera stay blocked.
+        // Speech uses client-side navigation, so microphone access remains scoped to /app documents.
         'Permissions-Policy': `camera=(), microphone=${isAppPath(path) ? '(self)' : '()'}`,
       }).vary('Origin');
       if (!safePath(path)) { res.sendStatus(400); return; }
