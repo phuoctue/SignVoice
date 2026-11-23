@@ -127,7 +127,7 @@ export default function PrivacyPage() {
       </p>
       <div className="account-tile-stack">
         <AccountTile icon={Camera} label="Camera" href="/legacy-web#/S09" />
-        <AccountTile icon="mic_none" label="Microphone" href="/legacy-web#/speech-to-sign" />
+        <AccountTile icon="mic_none" label="Microphone" href="/app/giao-tiep/giong-noi-thanh-ky-hieu" />
       </div>
     </div>
     <div className="account-tile-stack">

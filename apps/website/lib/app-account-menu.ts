@@ -6,6 +6,6 @@ export function accountMenuLinks(isGuest: boolean) {
       label: isGuest ? "Dữ liệu khách và thời hạn" : "Hồ sơ",
       href: isGuest ? `/legacy-web#${profileRoute.legacy}` : screenHref(profileRoute),
     },
-    history: isGuest ? null : { label: "Lịch sử", href: "/legacy-web#/history" },
+    history: isGuest ? null : { label: "Lịch sử", href: "/app/hoi-thoai" },
   };
 }

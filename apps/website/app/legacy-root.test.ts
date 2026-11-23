@@ -20,10 +20,17 @@ function loadRoot(hash: string, oauthReturn: string | null = null) {
 }
 
 test("forwards legacy root fragments verbatim to the same-origin Flutter shell", () => {
-  for (const hash of ["#S05", "#/S05", "#/dictionary/browse", "#/oauth-complete", "#/reset-password?token=test%20value"]) {
+  for (const hash of ["#S05", "#/S05", "#/dictionary/browse", "#/oauth-complete"]) {
     const { destinations } = loadRoot(hash);
     assert.deepEqual(destinations, [`/legacy-web${hash}`]);
   }
+});
+
+test("routes reset links to the Next page keeping the token only in the fragment", () => {
+  const token = "a".repeat(64);
+  assert.deepEqual(loadRoot(`#/reset-password?token=${token}`).destinations, [`/dat-lai-mat-khau#token=${token}`]);
+  assert.deepEqual(loadRoot("#/reset-password?token=bad").destinations, ["/dat-lai-mat-khau"]);
+  assert.deepEqual(loadRoot("#/reset-password").destinations, ["/dat-lai-mat-khau"]);
 });
 
 test("leaves normal landing anchors on the public shell", () => {

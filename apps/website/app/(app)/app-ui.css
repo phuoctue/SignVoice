@@ -2,7 +2,6 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
-@import "./app/home.css";
 @import "./app/tu-dien/library.css";
 @import "./app/tu-dien/learning-hub.css";
 
@@ -10,6 +9,42 @@
 @source "../../components/app-shell.tsx";
 @source "../../components/ui-app";
 @source "../../lib/notify.ts";
+
+@font-face {
+  font-family: "SignVoice Roboto";
+  src: url("./app/roboto-regular.woff") format("woff");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "SignVoice Roboto";
+  src: url("./app/roboto-medium.woff") format("woff");
+  font-weight: 500 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "SignVoice Roboto";
+  src: url("./app/roboto-bold.woff") format("woff");
+  font-weight: 700 900;
+  font-display: swap;
+}
+
+.app-session-preview {
+  min-height: 100dvh;
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+}
+.app-session-preview header {
+  display: flex;
+  align-items: center;
+  min-height: 57px;
+  padding-inline: 16px;
+  border-bottom: 1px solid var(--ui-border);
+}
+.app-session-preview h1 { font-size: 18px; font-weight: 700; letter-spacing: normal; }
+.app-session-preview main { padding: 20px; font-family: var(--font); }
 
 /* Flutter Material 3 text and accents with the landing page's surfaces. */
 .app-ui-scope {

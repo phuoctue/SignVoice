@@ -24,7 +24,7 @@ export const profileRoute = mobileRoutes[3];
 export const profileEditPath = "/app/ho-so/chinh-sua";
 export const passwordPath = "/app/ho-so/mat-khau";
 export const privacyPath = "/app/ho-so/quyen-rieng-tu";
-export const profileSubPaths = ["/app/ho-so/giong-doc", "/app/ho-so/giao-dien", "/app/ho-so/dong-bo"];
+export const profileSubPaths = ["/app/ho-so/giong-doc", "/app/ho-so/giao-dien", "/app/ho-so/dong-bo", "/app/ho-so/lich-hoc", "/app/ho-so/thong-tin"];
 export const notificationsRoute = {
   id: "notifications", label: "Thông báo", next: "/app/thong-bao", legacy: "/notifications", migrated: true,
 } as const satisfies AppRoute;
@@ -57,8 +57,19 @@ export const collectionDetailRoute = {
   id: "collection-detail", label: "Chi tiết bộ sưu tập", next: signCollectionsRoute.next, legacy: "/collections", migrated: true,
 } as const satisfies AppRoute;
 
+export const collectionDiscoverPath = `${signCollectionsRoute.next}/kham-pha` as const;
+export const collectionSharedPath = `${signCollectionsRoute.next}/chia-se` as const;
+
 export function collectionHref(id: string) {
   return `${screenHref(collectionDetailRoute)}/${id}`;
+}
+
+export function collectionSharedHref(code: string) {
+  return `${collectionSharedPath}/${code}`;
+}
+
+export function collectionPersonalHref(id: string) {
+  return `${collectionHref(id)}/tu-rieng`;
 }
 
 export const reviewPlaceholderRoute = {
@@ -84,6 +95,13 @@ export function topicHref(id: string, study = false) {
 export const staffRoute = { id: "admin", label: "Quản trị", next: "/app/quan-tri", legacy: "/admin", migrated: true } as const satisfies AppRoute;
 export const staffContentPath = "/app/quan-tri/noi-dung";
 export const staffUsersPath = "/app/quan-tri/nguoi-dung";
+export const adminUsersPath = "/app/quan-tri/tai-khoan";
+export const adminRolesPath = "/app/quan-tri/vai-tro";
+export const adminDictionaryPath = "/app/quan-tri/tu-dien";
+export const adminCategoriesPath = "/app/quan-tri/danh-muc";
+export const adminSessionsPath = "/app/quan-tri/phien-dang-nhap";
+export const adminCollectionsPath = "/app/quan-tri/bo-suu-tap";
+export const adminResourcePaths = [adminUsersPath, adminRolesPath, adminDictionaryPath, adminCategoriesPath, adminSessionsPath, adminCollectionsPath];
 
 export const appRoutes: readonly AppRoute[] = [
   ...desktopRoutes,
@@ -108,6 +126,13 @@ export function appTitle(path: string, desktop: boolean) {
   if (path === speechToSignPath) return "Giọng nói thành ký hiệu";
   if (path === staffContentPath || path.startsWith(`${staffContentPath}/`)) return "Quản lý nội dung";
   if (path === staffUsersPath || path.startsWith(`${staffUsersPath}/`)) return "Người dùng";
+  if (path === adminUsersPath) return "Tài khoản";
+  if (path === adminRolesPath) return "Role & phân quyền";
+  if (path === adminDictionaryPath) return "Từ điển";
+  if (path === adminCategoriesPath) return "Danh mục";
+  if (path === adminSessionsPath) return "Phiên đăng nhập";
+  if (path === adminCollectionsPath) return "Bộ sưu tập công khai";
+  if (/^\/app\/quan-tri\/bo-suu-tap\/[a-f0-9]{24}$/i.test(path)) return "Kiểm duyệt bộ";
   if (path === dictionaryBrowseRoute.next) return dictionaryBrowseRoute.label;
   if (path === studyingRoute.next) return studyingRoute.label;
   if (path === favoritesRoute.next) return favoritesRoute.label;
@@ -116,9 +141,13 @@ export function appTitle(path: string, desktop: boolean) {
   if (path === privacyPath) return "Quyền riêng tư";
   if (path === profileRoute.next && desktop) return "Hồ sơ";
   if (path === reviewPlaceholderRoute.next || path.startsWith(`${reviewPlaceholderRoute.next}/`)) return reviewPlaceholderRoute.label;
+  if (path === collectionDiscoverPath) return "Bộ sưu tập công khai";
+  if (/^\/app\/tu-dien\/bo-suu-tap\/chia-se\/[a-f0-9]{32}$/.test(path)) return "Bộ được chia sẻ";
   if (path.startsWith(`${signCollectionsRoute.next}/them/`)) return "Thêm vào bộ";
   if (path.startsWith(`${collectionDetailRoute.next}/`)) {
-    return path.endsWith("/them") ? "Chọn từ thư viện" : collectionDetailRoute.label;
+    if (path.endsWith("/them")) return "Chọn từ thư viện";
+    if (path.endsWith("/tu-rieng")) return "Từ riêng đã có";
+    return collectionDetailRoute.label;
   }
   if (path.startsWith(`${topicPath}/`)) return "Chủ đề ký hiệu";
   if (/^\/app\/tu-dien\/[a-f0-9]{24}$/i.test(path)) return "Chi tiết ký hiệu";

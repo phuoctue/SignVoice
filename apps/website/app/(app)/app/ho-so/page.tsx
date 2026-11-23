@@ -36,12 +36,12 @@ export default function ProfilePage() {
           <h2>Ứng dụng</h2>
           <AccountTile href="/app/ho-so/giong-doc" label="Cài đặt giọng nói" icon="headphones_outlined" />
           <AccountTile href="/app/ho-so/giao-dien" label="Giao diện & Trợ năng" icon="light_mode_outlined" />
-          <AccountTile href="/legacy-web#/study-reminder" label="Lịch học" icon="notifications_none" />
+          <AccountTile href="/app/ho-so/lich-hoc" label="Lịch học" icon="notifications_none" />
           <AccountTile href="/app/ho-so/dong-bo" label="Đồng bộ dữ liệu" icon="sync_rounded" />
         </section>
         <section className="account-group">
           <h2>Khác</h2>
-          <AccountTile href="/legacy-web#/S31" label="Thông tin ứng dụng" icon="info_outline" />
+          <AccountTile href="/app/ho-so/thong-tin" label="Thông tin ứng dụng" icon="info_outline" />
           <Button variant="ghost" className="account-danger" onClick={() => void logout()}>
             <MaterialIcon name="logout" className="size-5" />Đăng xuất
           </Button>

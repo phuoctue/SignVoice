@@ -1,4 +1,5 @@
 import { oauthReturnKey } from "../lib/auth-rules.ts";
+import { resetPasswordPath } from "../lib/reset-password.ts";
 
 export const legacyRootScript = `(() => {
   const forwardLegacyHash = () => {
@@ -13,6 +14,12 @@ export const legacyRootScript = `(() => {
           location.replace("/dang-nhap?" + query);
           return;
         }
+      }
+      if (route === "#/reset-password") {
+        // Only the fragment carries the token; the Next page reads and clears it.
+        const token = new URLSearchParams(params).get("token") ?? "";
+        location.replace(${JSON.stringify(resetPasswordPath)} + (/^[a-f0-9]{64}$/.test(token) ? "#token=" + token : ""));
+        return;
       }
       location.replace("/legacy-web" + location.hash);
     }

@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+	adminCategoriesPath,
+	adminCollectionsPath,
+	adminDictionaryPath,
+	adminRolesPath,
+	adminSessionsPath,
+	adminUsersPath,
 	appTitle,
 	screenHref,
 	staffContentPath,
@@ -8,17 +14,29 @@ import {
 	staffUsersPath,
 } from "../lib/app-routes.ts";
 import {
+	buildAdminListUrl,
 	buildAdminModules,
+	buildCollectionModerationUrl,
 	buildDashboardStatCards,
 	buildStaffListUrl,
 	buildStaffQuickActions,
+	canDeleteAdminRecord,
 	canEditStaffContent,
+	canResetAdminUserPassword,
+	canShowAdminRowActions,
 	decodeAdminAuth,
+	decodeAdminPageData,
 	decodeAdminStats,
 	decodeStaffContentDetail,
 	decodeStaffPage,
 	decodeStaffUserDetail,
+	formatAdminRecordSubtitle,
+	formatAdminRecordTitle,
+	formatModerationHistoryTitle,
 	formatStaffStatus,
+	validateAdminEditorForm,
+	validateAdminNewPassword,
+	validateModerationReason,
 	validateRejectReason,
 } from "./(app)/app/quan-tri/quan-tri-data.ts";
 
@@ -34,6 +52,16 @@ test("resolves staff and admin route titles and migrated href", () => {
 	assert.equal(
 		appTitle(`${staffUsersPath}/51a110ca1d1c700000000001`, false),
 		"Người dùng",
+	);
+	assert.equal(appTitle(adminUsersPath, true), "Tài khoản");
+	assert.equal(appTitle(adminRolesPath, true), "Role & phân quyền");
+	assert.equal(appTitle(adminDictionaryPath, true), "Từ điển");
+	assert.equal(appTitle(adminCategoriesPath, true), "Danh mục");
+	assert.equal(appTitle(adminSessionsPath, true), "Phiên đăng nhập");
+	assert.equal(appTitle(adminCollectionsPath, true), "Bộ sưu tập công khai");
+	assert.equal(
+		appTitle(`${adminCollectionsPath}/51a110ca1d1c700000000001`, false),
+		"Kiểm duyệt bộ",
 	);
 });
 
@@ -121,7 +149,15 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 	);
 	assert.equal(
 		staffModules.find((item) => item.key === "dictionary")?.href,
-		"/legacy-web#/admin/dictionary",
+		"/app/quan-tri/tu-dien",
+	);
+	assert.equal(
+		staffModules.find((item) => item.key === "categories")?.href,
+		"/app/quan-tri/danh-muc",
+	);
+	assert.equal(
+		staffModules.find((item) => item.key === "collections")?.href,
+		"/app/quan-tri/bo-suu-tap",
 	);
 	assert.equal(
 		staffModules.find((item) => item.key === "content")?.href,
@@ -130,15 +166,15 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 
 	const adminModules = buildAdminModules(adminAuth);
 	assert.deepEqual(
-		adminModules.map((item) => item.key),
+		adminModules.map((item) => [item.key, item.href]),
 		[
-			"users",
-			"roles",
-			"dictionary",
-			"categories",
-			"collections",
-			"sessions",
-			"content",
+			["users", "/app/quan-tri/tai-khoan"],
+			["roles", "/app/quan-tri/vai-tro"],
+			["dictionary", "/app/quan-tri/tu-dien"],
+			["categories", "/app/quan-tri/danh-muc"],
+			["collections", "/app/quan-tri/bo-suu-tap"],
+			["sessions", "/app/quan-tri/phien-dang-nhap"],
+			["content", "/app/quan-tri/noi-dung"],
 		],
 	);
 
@@ -247,6 +283,30 @@ test("builds staff workspace URLs and decodes pages and details", () => {
 	assert.equal(canEditStaffContent(ownerStaff, detail), true);
 	assert.equal(canEditStaffContent(otherStaff, detail), false);
 	assert.equal(canEditStaffContent(adminAuth, detail), true);
+	const staffNoPublish = decodeAdminAuth({
+		id: "51a110ca1d1c700000000002",
+		role: "STAFF",
+		customRoleId: "51a110ca1d1c700000000099",
+		permissions: ["staff:access", "dictionary:read", "dictionary:write"],
+	});
+	assert.equal(
+		canEditStaffContent(staffNoPublish, { ...detail, status: "PUBLISHED" }),
+		false,
+	);
+	const backendDetail = decodeStaffContentDetail({
+		_id: "51a110ca1d1c700000000010",
+		word: "đại sứ",
+		definition: "Đại diện ngoại giao",
+		status: "DRAFT",
+		usageExample: "Đại sứ thiện chí.",
+		notes: "Giữ bàn tay thẳng.",
+		videoUrl: "https://example.invalid/dai-su.mp4",
+		categoryId: { _id: "51a110ca1d1c700000000021", name: "Từ điển ký hiệu" },
+		createdBy: { _id: "51a110ca1d1c700000000002" },
+	});
+	assert.equal(backendDetail.examples, "Đại sứ thiện chí.");
+	assert.equal(backendDetail.instructions, "Giữ bàn tay thẳng.");
+	assert.equal(backendDetail.rawRecord.word, "đại sứ");
 
 	const userDetail = decodeStaffUserDetail({
 		item: {
@@ -263,3 +323,251 @@ test("builds staff workspace URLs and decodes pages and details", () => {
 	assert.equal(validateRejectReason("   "), "Vui lòng nhập lý do.");
 	assert.equal(validateRejectReason("Thiếu video minh họa"), null);
 });
+
+test("formats, validates, and guards Stage 2 admin resources and permissions", () => {
+	assert.equal(
+		buildAdminListUrl("dictionary", {
+			page: 3,
+			limit: 25,
+			search: " cảm ơn ",
+			status: "PUBLISHED",
+		}),
+		"/api/v1/admin/dictionary?page=3&limit=25&search=c%E1%BA%A3m+%C6%A1n&status=PUBLISHED",
+	);
+	assert.equal(
+		buildAdminListUrl("roles", {
+			page: 1,
+			search: "biên tập",
+		}),
+		"/api/v1/admin/roles?page=1&limit=20&search=bi%C3%AAn+t%E1%BA%ADp",
+	);
+
+	const pageData = decodeAdminPageData(
+		{
+			items: [{ _id: "51a110ca1d1c700000000001", word: "xin chào" }],
+			pagination: { total: 3425, page: 2, pages: 137 },
+		},
+		"dictionary",
+	);
+	assert.equal(pageData.total, 3425);
+	assert.equal(pageData.page, 2);
+	assert.equal(pageData.pages, 137);
+	assert.equal(pageData.items.length, 1);
+
+	const customRoleList = [
+		{ _id: "51a110ca1d1c700000000022", name: "Biên tập viên" },
+	];
+	const userItem = {
+		_id: "51a110ca1d1c700000000001",
+		displayName: "QA ADMIN",
+		email: "qa-admin@signvoice.test",
+		role: "STAFF",
+		customRoleId: "51a110ca1d1c700000000022",
+		status: "ACTIVE",
+		accountType: "LOCAL",
+		isGuest: false,
+	};
+	assert.equal(formatAdminRecordTitle("users", userItem), "QA ADMIN");
+	assert.equal(
+		formatAdminRecordSubtitle("users", userItem, customRoleList),
+		"qa-admin@signvoice.test\nBiên tập viên · Hoạt động",
+	);
+
+	const roleItem = {
+		_id: "51a110ca1d1c700000000021",
+		name: "Quản trị viên",
+		key: "ADMIN",
+		description: "Toàn quyền hệ thống",
+		system: true,
+		permissions: ["admin:access", "users:read"],
+	};
+	assert.equal(formatAdminRecordTitle("roles", roleItem), "Quản trị viên");
+	assert.equal(
+		formatAdminRecordSubtitle("roles", roleItem),
+		"ADMIN · 2 quyền · Hệ thống\nToàn quyền hệ thống",
+	);
+
+	const dictItem = {
+		_id: "51a110ca1d1c700000000031",
+		word: "a dua",
+		definition: "Bắt chước theo người khác",
+		status: "PUBLISHED",
+		categoryId: { name: "Từ điển ký hiệu" },
+	};
+	assert.equal(formatAdminRecordTitle("dictionary", dictItem), "a dua");
+	assert.equal(
+		formatAdminRecordSubtitle("dictionary", dictItem),
+		"Từ điển ký hiệu · Đã xuất bản\nBắt chước theo người khác",
+	);
+
+	const sessionItem = {
+		_id: "51a110ca1d1c700000000051",
+		userId: { displayName: "QA USER", email: "qa-user@signvoice.test" },
+		sessionType: "REGISTERED",
+		deviceInfo: "Chrome Desktop",
+	};
+	assert.equal(formatAdminRecordTitle("sessions", sessionItem), "QA USER");
+	assert.equal(
+		formatAdminRecordSubtitle("sessions", sessionItem),
+		"qa-user@signvoice.test\nREGISTERED · Chrome Desktop",
+	);
+
+	const adminAuth = decodeAdminAuth({
+		id: "51a110ca1d1c700000000090",
+		role: "ADMIN",
+	});
+	const staffNoPublish = decodeAdminAuth({
+		id: "51a110ca1d1c700000000091",
+		role: "STAFF",
+		customRoleId: "51a110ca1d1c700000000099",
+		permissions: ["staff:access", "dictionary:read", "dictionary:write"],
+	});
+	assert.equal(canShowAdminRowActions("roles", roleItem, adminAuth), false);
+	assert.equal(
+		canShowAdminRowActions("dictionary", dictItem, staffNoPublish),
+		false,
+	);
+	assert.equal(
+		canShowAdminRowActions(
+			"dictionary",
+			{ ...dictItem, status: "DRAFT" },
+			staffNoPublish,
+		),
+		true,
+	);
+	assert.equal(canResetAdminUserPassword(userItem, adminAuth), true);
+	assert.equal(
+		canResetAdminUserPassword({ ...userItem, isGuest: true }, adminAuth),
+		false,
+	);
+	assert.equal(
+		canDeleteAdminRecord(
+			"users",
+			{ ...userItem, _id: "51a110ca1d1c700000000090" },
+			adminAuth,
+		),
+		false,
+	);
+	assert.equal(canDeleteAdminRecord("users", userItem, adminAuth), true);
+
+	assert.deepEqual(validateAdminNewPassword("short", ""), {
+		password: "Mật khẩu cần ít nhất 8 ký tự.",
+		repeat: "Vui lòng nhập lại mật khẩu mới.",
+	});
+	assert.deepEqual(validateAdminNewPassword("allletters", "allletters"), {
+		password: "Mật khẩu cần có chữ cái và chữ số.",
+	});
+	assert.deepEqual(validateAdminNewPassword("ValidPass123", "Mismatch123"), {
+		repeat: "Mật khẩu nhập lại chưa khớp.",
+	});
+	assert.equal(validateAdminNewPassword("ValidPass123", "ValidPass123"), null);
+
+	const emptyFields = {
+		name: "",
+		key: "",
+		description: "",
+		email: "",
+		displayName: "",
+		password: "",
+		word: "",
+		definition: "",
+		videoUrl: "",
+		thumbnailUrl: "",
+		usageExample: "",
+		tags: "",
+		slug: "",
+		sortOrder: "0",
+		status: "ACTIVE",
+		difficulty: "BEGINNER",
+		role: "USER",
+		category: "",
+		permissions: [] as string[],
+	};
+	assert.equal(
+		validateAdminEditorForm(
+			"users",
+			{
+				...emptyFields,
+				displayName: "Test User",
+				email: "invalid",
+				password: "ValidPass123",
+			},
+			{ editing: false },
+		).errors.email,
+		"Email không hợp lệ.",
+	);
+	assert.equal(
+		validateAdminEditorForm(
+			"roles",
+			{
+				...emptyFields,
+				name: "Reviewer",
+				key: "ADMIN",
+			},
+			{ editing: false },
+		).errors.key,
+		"Mã role gồm chữ, số, dấu _; không dùng USER/STAFF/ADMIN.",
+	);
+	assert.equal(
+		validateAdminEditorForm(
+			"dictionary",
+			{
+				...emptyFields,
+				word: "xin chào",
+				definition: "Lời chào thân thiện",
+				videoUrl: "https://example.com/sign.mp4",
+				category: "",
+			},
+			{ editing: false },
+		).errors.category,
+		"Vui lòng chọn Danh mục.",
+	);
+	assert.equal(
+		validateAdminEditorForm(
+			"categories",
+			{
+				...emptyFields,
+				name: "Chào hỏi",
+				slug: "chao-hoi",
+				sortOrder: "abc",
+			},
+			{ editing: false },
+		).errors.sortOrder,
+		"Nhập số nguyên từ 0 đến 10000.",
+	);
+});
+
+test("builds and validates public collection moderation helpers", () => {
+	assert.equal(
+		buildCollectionModerationUrl("", {
+			page: 1,
+			search: " y tế ",
+			status: "HIDDEN",
+		}),
+		"/api/v1/admin/collections?page=1&search=y+t%E1%BA%BF&status=HIDDEN",
+	);
+	assert.equal(
+		validateModerationReason("ngắn"),
+		"Nhập lý do rõ ràng, ít nhất 5 ký tự.",
+	);
+	assert.equal(
+		validateModerationReason("Nội dung chứa từ ngữ chưa phù hợp"),
+		null,
+	);
+	assert.equal(
+		formatModerationHistoryTitle({
+			action: "COLLECTION_MODERATION",
+			from: "CLEAR",
+			to: "HIDDEN",
+		}),
+		"Cho phép chia sẻ → Ẩn khỏi khám phá",
+	);
+	assert.equal(
+		formatModerationHistoryTitle({
+			action: "COLLECTION_REPORT_RESOLVE",
+			to: "DISMISSED",
+		}),
+		"Xử lý báo cáo: Không ghi nhận vi phạm",
+	);
+});
+

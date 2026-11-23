@@ -202,6 +202,42 @@
 	color: #0d9488;
 }
 
+.comm-perm-notice-red {
+	border-color: color-mix(in srgb, var(--ui-destructive) 40%, var(--ui-border));
+	background: color-mix(in srgb, var(--ui-destructive) 8%, var(--ui-card));
+}
+
+.comm-perm-notice-red svg {
+	color: var(--ui-destructive-text);
+}
+
+.comm-btn-teal {
+	background: #14b8a6;
+	color: #042f2c;
+}
+
+.comm-btn-stop {
+	background: var(--ui-destructive);
+	color: var(--ui-destructive-foreground);
+}
+
+@keyframes comm-orb-pulse {
+	50% {
+		transform: scale(1.12);
+		opacity: 0.55;
+	}
+}
+
+.comm-orb-live {
+	animation: comm-orb-pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.comm-orb-live {
+		animation: none;
+	}
+}
+
 .comm-perm-subnote {
 	margin: 12px 0 0;
 	color: var(--ui-muted-foreground);

@@ -54,6 +54,7 @@ const appReturns = new Map([
   ["/app/tu-dien/lich-su-hoc-tap", "/learn/history"],
   ["/app/tu-dien/tien-do", "/learn/insights"],
   ["/app/tu-dien/bo-suu-tap", "/learn?tab=2"],
+  ["/app/tu-dien/bo-suu-tap/kham-pha", "/collections/discover"],
   ["/app/tu-dien/yeu-thich", "/favorites"],
   ["/app/tu-dien/on-tap", "/learn?tab=1"],
   ["/app/ho-so", "/profile"],
@@ -63,14 +64,24 @@ const appReturns = new Map([
   ["/app/ho-so/giong-doc", "/S27"],
   ["/app/ho-so/giao-dien", "/S28"],
   ["/app/ho-so/dong-bo", "/S29"],
+  ["/app/ho-so/lich-hoc", "/study-reminder"],
+  ["/app/ho-so/thong-tin", "/S31"],
   ["/app/thong-bao", "/notifications"],
   ["/app/quan-tri", "/admin"],
   ["/app/quan-tri/noi-dung", "/staff/content"],
   ["/app/quan-tri/nguoi-dung", "/staff/users"],
+  ["/app/quan-tri/tai-khoan", "/admin/users"],
+  ["/app/quan-tri/vai-tro", "/admin/roles"],
+  ["/app/quan-tri/tu-dien", "/admin/dictionary"],
+  ["/app/quan-tri/danh-muc", "/admin/categories"],
+  ["/app/quan-tri/phien-dang-nhap", "/admin/sessions"],
+  ["/app/quan-tri/bo-suu-tap", "/admin/collections"],
 ]);
 
 function learningReturn(value: unknown) {
   if (typeof value !== "string") return;
+  const adminCollection = /^\/app\/quan-tri\/bo-suu-tap\/([a-fA-F0-9]{24})$/.exec(value);
+  if (adminCollection?.[0] === value) return `/admin/collections/${adminCollection[1]}`;
   const staff = /^\/app\/quan-tri\/(noi-dung|nguoi-dung)\/([a-fA-F0-9]{24})$/.exec(value);
   if (staff?.[0] === value) return `/staff/${staff[1] === "noi-dung" ? "content" : "users"}/${staff[2]}`;
   const conversation = /^\/app\/hoi-thoai\/([a-fA-F0-9]{24})$/.exec(value);
@@ -81,8 +92,12 @@ function learningReturn(value: unknown) {
   if (history?.[0] === value) return `/learn/history?entryId=${history[1]}`;
   const save = /^\/app\/tu-dien\/bo-suu-tap\/them\/([a-fA-F0-9]{24})$/.exec(value);
   if (save?.[0] === value) return `/collections/save/${save[1]}`;
-  const collection = /^\/app\/tu-dien\/bo-suu-tap\/([a-fA-F0-9]{24})(\/them)?$/.exec(value);
-  if (collection?.[0] === value) return `/collections/${collection[1]}${collection[2] ? "/add" : ""}`;
+  const shared = /^\/app\/tu-dien\/bo-suu-tap\/chia-se\/([a-f0-9]{32})$/.exec(value);
+  if (shared?.[0] === value) return `/collections/shared/${shared[1]}`;
+  const collection = /^\/app\/tu-dien\/bo-suu-tap\/([a-fA-F0-9]{24})(\/them|\/tu-rieng)?$/.exec(value);
+  if (collection?.[0] === value) {
+    return `/collections/${collection[1]}${collection[2] === "/them" ? "/add" : collection[2] === "/tu-rieng" ? "/personal" : ""}`;
+  }
   const review = /^\/app\/tu-dien\/on-tap\/([a-fA-F0-9]{24})$/.exec(value);
   if (review?.[0] === value) return `/learn/quiz/${review[1]}`;
 }

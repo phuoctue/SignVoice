@@ -39,7 +39,7 @@ test("uses available route labels in the app header", () => {
 test("uses the requested account menu links for registered users and guests", () => {
   assert.deepEqual(accountMenuLinks(false), {
     profile: { label: "Hồ sơ", href: "/app/ho-so" },
-    history: { label: "Lịch sử", href: "/legacy-web#/history" },
+    history: { label: "Lịch sử", href: "/app/hoi-thoai" },
   });
   assert.deepEqual(accountMenuLinks(true), {
     profile: { label: "Dữ liệu khách và thời hạn", href: "/legacy-web#/profile" },

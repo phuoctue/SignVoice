@@ -742,3 +742,13 @@
     transition: none;
   }
 }
+
+.reset-icon {
+  display: grid;
+  place-items: center;
+  color: var(--blue);
+}
+
+.reset-icon[data-done="true"] {
+  color: light-dark(#15803d, #4ade80);
+}

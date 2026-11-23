@@ -9,7 +9,7 @@ import {
 	RotateCcw,
 	Save,
 	Shield,
-	Smartphone,
+	Square,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
@@ -22,6 +22,7 @@ import {
 	writeCommunicateDraft,
 } from "../../../../../lib/communicate-draft";
 import { notify } from "../../../../../lib/notify";
+import { speechFailureMessages } from "../../../../../lib/speech-input";
 import { decodeConversation } from "../../hoi-thoai/conversation-data";
 import {
 	buildPlaybackItems,
@@ -36,6 +37,7 @@ import {
 	visibleSignSegments,
 } from "../sign-sequence-data";
 import "../giao-tiep.css";
+import { useSpeechRecognition } from "./use-speech-recognition";
 
 const ModalDialog = dynamic(() =>
 	import("../../tu-dien/library-controls").then((module) => module.ModalDialog),
@@ -107,6 +109,29 @@ export default function SpeechToSignPage() {
 		initialIndex: number;
 		playSequence: boolean;
 	}>({ open: false, items: [], initialIndex: 0, playSequence: false });
+
+	const speech = useSpeechRecognition((heard) => {
+		setText(heard);
+		writeCommunicateDraft(id, heard);
+		setFieldError(undefined);
+		setSavedConversationId(undefined);
+	});
+	const micFailure = !speech.listening && speech.failure
+		? speechFailureMessages[speech.failure]
+		: speech.supported === false
+			? "Trình duyệt này chưa hỗ trợ nhận dạng giọng nói. Hãy dùng Chrome hoặc Edge, hoặc nhập văn bản ở khung bên dưới để xem ký hiệu."
+			: undefined;
+	const retrying = speech.failure !== undefined && !speech.listening;
+	const micTitle = speech.listening ? "Đang lắng nghe…" : retrying ? "Chưa ghi nhận được" : "Cho phép sử dụng microphone";
+	const micDescription = speech.listening
+		? "Hãy nói rõ ràng bằng tiếng Việt. Văn bản sẽ hiện ở khung bên dưới."
+		: "Bật microphone để nhận lời nói và xem ký hiệu tương ứng.";
+	const micButton = speech.listening ? "Dừng ghi nhận" : retrying ? "Thử lại" : "Cho phép microphone";
+
+	function toggleListening() {
+		if (speech.listening) speech.stop();
+		else speech.start(text);
+	}
 
 	const abortRef = useRef<AbortController | null>(null);
 	const requestVersion = useRef(0);
@@ -212,19 +237,28 @@ export default function SpeechToSignPage() {
 		<div className="comm-page" data-testid="speech-to-sign-page">
 			<AppHeaderContent title="Giọng nói thành ký hiệu" />
 
-			<div className="comm-perm-wrap">
+			<div className="comm-perm-wrap" data-testid="speech-mic-panel">
 				<div className="comm-orb comm-orb-teal" aria-hidden="true">
-					<span className="comm-orb-ring comm-orb-ring-outer" />
-					<span className="comm-orb-ring comm-orb-ring-mid" />
+					<span className={`comm-orb-ring comm-orb-ring-outer${speech.listening ? " comm-orb-live" : ""}`} />
+					<span className={`comm-orb-ring comm-orb-ring-mid${speech.listening ? " comm-orb-live" : ""}`} />
 					<span className="comm-orb-core">
 						<MaterialIcon name="mic_none" className="size-8" />
 					</span>
 				</div>
 
-				<h2 className="comm-perm-title">Cho phép sử dụng microphone</h2>
-				<p className="comm-perm-desc">
-					Bật microphone để nhận lời nói và xem ký hiệu tương ứng.
-				</p>
+				<h2 className="comm-perm-title">{micTitle}</h2>
+				<p className="comm-perm-desc" role="status">{micDescription}</p>
+
+				{micFailure && (
+					<div
+						className="comm-perm-notice comm-perm-notice-red"
+						role="alert"
+						data-testid="speech-mic-error"
+					>
+						<MaterialIcon name="info_outline" className="size-5 shrink-0" />
+						<span>{micFailure}</span>
+					</div>
+				)}
 
 				<div className="comm-perm-notice comm-perm-notice-teal">
 					<Shield size={19} className="shrink-0" aria-hidden="true" />
@@ -235,35 +269,22 @@ export default function SpeechToSignPage() {
 				</div>
 
 				<p className="comm-perm-subnote">
-					Nhận giọng nói có thể cần kết nối Internet.
+					Nhận giọng nói có thể cần kết nối Internet. Âm thanh không được lưu
+					và không gửi lên máy chủ SignVoice.
 				</p>
 
-				<section
-					className="comm-upcoming-card comm-perm-upcoming"
-					aria-label="Trạng thái nhận giọng nói trên web"
-					data-testid="communicate-speech-upcoming"
-				>
-					<div className="comm-upcoming-head">
-						<span className="comm-badge comm-badge-pending">
-							Sẽ có trên web
-						</span>
-					</div>
-					<h3>Giọng nói thành ký hiệu (Micro)</h3>
-					<p>
-						Ghi nhận giọng nói tiếng Việt qua microphone đang được thử nghiệm kỹ
-						thuật cho trình duyệt web (W9) và không yêu cầu quyền microphone.
-					</p>
-					<div className="comm-android-guide">
-						<Smartphone size={18} className="shrink-0" aria-hidden="true" />
-						<span>
-							Hướng dẫn: Bạn có thể nhập văn bản trực tiếp ở khung bên dưới để
-							xem ký hiệu ngay trên web, hoặc dùng ứng dụng SignVoice trên
-							Android để nói qua microphone.
-						</span>
-					</div>
-				</section>
-
 				<div className="comm-perm-actions">
+					{speech.supported && (
+						<button
+							type="button"
+							className={`comm-btn comm-btn-full ${speech.listening ? "comm-btn-stop" : "comm-btn-teal"}`}
+							data-testid="speech-mic-toggle"
+							onClick={toggleListening}
+						>
+							{speech.listening ? <Square size={18} aria-hidden="true" /> : <MaterialIcon name="mic_none" className="size-5" />}
+							<span>{micButton}</span>
+						</button>
+					)}
 					<button
 						type="button"
 						className="comm-perm-type-btn"
@@ -320,6 +341,7 @@ export default function SpeechToSignPage() {
 						className="comm-textarea"
 						style={{ fontSize: `${fontSize}px` }}
 						value={text}
+						readOnly={speech.listening}
 						placeholder="Nhập văn bản tiếng Việt để xem chuỗi ký hiệu..."
 						aria-invalid={fieldError ? "true" : undefined}
 						aria-describedby={

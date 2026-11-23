@@ -9,7 +9,7 @@ import { AppHeaderContent } from "../../../../../components/app-shell";
 import { Button } from "../../../../../components/ui-app/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../../../../components/ui-app/dropdown-menu";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
-import { collectionHref, reviewPlaceholderRoute, signCollectionsRoute } from "../../../../../lib/app-routes";
+import { collectionHref, collectionPersonalHref, reviewPlaceholderRoute, signCollectionsRoute } from "../../../../../lib/app-routes";
 import { record } from "../../../../../lib/auth-session";
 import { notify } from "../../../../../lib/notify";
 import { stageLabels } from "../learn-data";
@@ -18,8 +18,15 @@ import { WordPreviewContent } from "../learn-preview";
 import { topicSearch } from "../learning-hub";
 import { ModalDialog } from "../library-controls";
 import { useLearningPage } from "../use-learning-page";
-import { type CollectionItem, decodeCollection, decodePrivatePhoto } from "./collection-data";
+import {
+  type CollectionItem,
+  decodeCollection,
+  decodePersonalWordDetail,
+  decodePrivatePhoto,
+  type PersonalWordRecord,
+} from "./collection-data";
 import { CollectionEditor, CollectionPhoto } from "./collection-editor";
+import { PersonalWordEditor } from "./collection-personal-editor";
 import { CollectionShare } from "./collection-share";
 import "./collection-detail.css";
 
@@ -73,6 +80,7 @@ export function CollectionDetail({ id }: { id: string }) {
   const { data, busy, failed, reload } = useLearningPage(`${api}?${new URLSearchParams({ page: String(page), search })}`, decodeCollection);
   const [lastCollection, setLastCollection] = useState<NonNullable<typeof data>["collection"]>();
   const [panel, setPanel] = useState<Panel>();
+  const [personalEditor, setPersonalEditor] = useState<PersonalWordRecord | "create">();
   const [preview, setPreview] = useState<string>();
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
@@ -104,6 +112,25 @@ export function CollectionDetail({ id }: { id: string }) {
     setError("");
     if (next.type === "note") setNote(next.item.personalNote);
     setPanel(next);
+  }
+  function editPersonalWord(item: CollectionItem) {
+    if (!item.personal) return;
+    if (item.imageDeferred) {
+      void run(async (signal) => {
+        const full = await request(`${api}/personal-words/${item.id}`, decodePersonalWordDetail, { signal });
+        if (!signal.aborted) setPersonalEditor(full);
+      }, "Chưa tải được dữ liệu từ riêng. Hãy thử lại.");
+      return;
+    }
+    setPersonalEditor({
+      id: item.id,
+      word: item.word,
+      definition: item.definition,
+      usageExample: item.usageExample,
+      notes: item.notes ?? "",
+      imageUrl: item.personalImage ?? "",
+      videoUrl: item.personalVideoUrl,
+    });
   }
   function find(value: string) {
     if (value === search && page === 1) reload();
@@ -166,15 +193,17 @@ export function CollectionDetail({ id }: { id: string }) {
             <p>{item.personal ? "Từ riêng · chỉ bạn thấy" : stageLabels[item.stage]}</p>
           </div>
           <CollectionMenu label={`Tùy chọn ký hiệu ${item.word}`} disabled={pending}>
-            {!item.personal && <DropdownMenuItem onSelect={() => open({ type: "note", item })}>Ghi chú riêng</DropdownMenuItem>}
+            {item.personal
+              ? <DropdownMenuItem onSelect={() => editPersonalWord(item)}>Chỉnh sửa từ riêng</DropdownMenuItem>
+              : <DropdownMenuItem onSelect={() => open({ type: "note", item })}>Ghi chú riêng</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => open({ type: "remove", item })}>{item.personal ? "Xóa từ riêng" : "Bỏ khỏi bộ"}</DropdownMenuItem>
           </CollectionMenu>
         </div>
         {item.personalNote && <p className="learn-definition">{item.personalNote}</p>}
-        {!item.personal && <Button variant="outline" disabled={pending} onClick={() => open({ type: "note", item })}>
+        <Button variant="outline" disabled={pending} onClick={() => item.personal ? editPersonalWord(item) : open({ type: "note", item })}>
           <MaterialIcon name="edit_note" className="size-5" />
-          {item.personalNote ? "Sửa ghi chú" : "Thêm ghi chú"}
-        </Button>}
+          {item.personal ? "Chỉnh sửa từ riêng" : item.personalNote ? "Sửa ghi chú" : "Thêm ghi chú"}
+        </Button>
         <Button className="collection-preview-button" variant="ghost" aria-expanded={preview === item.id}
           aria-controls={`collection-sample-${item.id}`} onClick={() => setPreview((previous) => previous === item.id ? undefined : item.id)}>
           Xem mẫu ký hiệu<ChevronDown aria-hidden="true" />
@@ -192,14 +221,20 @@ export function CollectionDetail({ id }: { id: string }) {
     {panel?.type === "edit" && collection && <CollectionEditor collection={collection} close={() => setPanel(undefined)}
       saved={() => { setPanel(undefined); reload(); notify.success("Đã lưu bộ sưu tập."); }} />}
     {panel?.type === "share" && collection && <CollectionShare collection={collection} close={() => { setPanel(undefined); reload(); }} />}
+    {personalEditor && <PersonalWordEditor
+      collectionId={id}
+      word={personalEditor === "create" ? undefined : personalEditor}
+      close={() => setPersonalEditor(undefined)}
+      saved={() => { setPersonalEditor(undefined); reload(); }}
+    />}
     {panel && panel.type !== "edit" && panel.type !== "share" && <ModalDialog open ariaLabel={title} canClose={!pending} dismissOnBackdrop={false}
       onClose={() => setPanel(undefined)} panelClassName="learn-goal-form collection-editor">
       <h2>{title}</h2>
       {panel.type === "add" && <div className="collection-panel-actions">
         <Button asChild><AppLink href={`${collectionHref(id)}/them`}>Chọn từ thư viện</AppLink></Button>
-        <Button variant="outline" asChild><AppLink href={`/legacy-web#/collections/${id}`}>Tạo từ riêng trên Flutter Web</AppLink></Button>
-        <Button variant="outline" asChild><AppLink href={`/legacy-web#/collections/${id}/personal`}>Thêm từ riêng đã có</AppLink></Button>
-        <p>Từ riêng chỉ bạn nhìn thấy.</p>
+        <Button variant="outline" type="button" data-testid="collection-add-create-personal" onClick={() => { setPanel(undefined); setPersonalEditor("create"); }}>Tạo từ riêng</Button>
+        <Button variant="outline" asChild><AppLink href={collectionPersonalHref(id)} data-testid="collection-add-existing-personal">Thêm từ riêng đã có</AppLink></Button>
+        <p>Từ riêng chỉ bạn nhìn thấy. Các từ đã tạo trước đây vẫn nằm trong “Thêm từ riêng đã có”.</p>
       </div>}
       {panel.type === "delete" && <p>Các từ trong từ điển, ghi chú và tiến độ vẫn được giữ. Từ riêng được giữ trong danh sách chưa xếp bộ.</p>}
       {panel.type === "remove" && <p>{panel.item.personal ? "Từ riêng và ảnh của từ sẽ bị xóa khỏi tài khoản. Thao tác này không thể hoàn tác." : "Bạn vẫn tìm được ký hiệu này trong từ điển."}</p>}

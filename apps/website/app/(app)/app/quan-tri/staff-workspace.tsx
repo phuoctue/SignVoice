@@ -8,6 +8,7 @@ import { useAppAccount } from "../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../components/app-shell";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import { notify } from "../../../../lib/notify";
+import { AdminResourceEditor } from "./admin-resource-workspace";
 import {
 	type AdminAuth,
 	buildStaffListUrl,
@@ -57,6 +58,7 @@ export function StaffWorkspace({
 	const [rejectReason, setRejectReason] = useState("");
 	const [rejectError, setRejectError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
+	const [editingContent, setEditingContent] = useState(false);
 
 	const validId = !id || /^[a-fA-F\d]{24}$/.test(id);
 	const abortRef = useRef<AbortController | null>(null);
@@ -235,6 +237,33 @@ export function StaffWorkspace({
 	const showEditAction =
 		Boolean(auth && contentDetail && canEditStaffContent(auth, contentDetail));
 
+	if (
+		editingContent &&
+		id &&
+		validId &&
+		resource === "content" &&
+		auth &&
+		contentDetail &&
+		showEditAction
+	) {
+		return (
+			<AdminResourceEditor
+				resource="dictionary"
+				record={contentDetail.rawRecord}
+				auth={auth}
+				saveEndpoint={`/api/v1/staff/content/${id}`}
+				backLabel="Quay lại chi tiết"
+				confirmOnSave
+				onCancel={() => setEditingContent(false)}
+				onSaved={async () => {
+					setEditingContent(false);
+					notify.success("Đã lưu thay đổi nội dung.");
+					await load();
+				}}
+			/>
+		);
+	}
+
 	return (
 		<div
 			className="qt-page"
@@ -378,7 +407,7 @@ export function StaffWorkspace({
 							})}
 							{canCreateContent && (
 								<AppLink
-									href="/legacy-web#/admin/dictionary"
+									href="/app/quan-tri/tu-dien"
 									className="qt-btn qt-btn-primary"
 									data-testid="staff-add-draft"
 								>
@@ -497,13 +526,15 @@ export function StaffWorkspace({
 
 					<div className="qt-detail-actions">
 						{showEditAction && (
-							<AppLink
-								href={`/legacy-web#/staff/content/${id}`}
+							<button
+								type="button"
 								className="qt-btn qt-btn-primary"
+								disabled={submitting}
 								data-testid="staff-content-edit"
+								onClick={() => setEditingContent(true)}
 							>
 								Chỉnh sửa
-							</AppLink>
+							</button>
 						)}
 						{showPublishAction && (
 							<button

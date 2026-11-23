@@ -303,7 +303,7 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     await shareDialog.getByRole("alert").waitFor();
     await page.keyboard.press("Escape");
     await shareDialog.waitFor({ state: "detached" });
-    assert.equal(await collectionList.getByRole("link", { name: "Khám phá bộ công khai" }).getAttribute("href"), "/legacy-web#/collections/discover");
+    assert.equal(await collectionList.getByRole("link", { name: "Khám phá bộ công khai" }).getAttribute("href"), "/app/tu-dien/bo-suu-tap/kham-pha");
 
     const signDetail = `${hubPath}/${seed.greetingId}`;
     await page.goto(site + browsePath);

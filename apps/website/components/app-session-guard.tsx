@@ -1,8 +1,9 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { purgeAppHistory } from "../lib/app-history";
-import { appRoutes, screenHref } from "../lib/app-routes";
+import { appRoutes, appTitle, screenHref } from "../lib/app-routes";
 import { createAppSession } from "../lib/app-session";
 import { authUrl, legacyDestination, safeReturn } from "../lib/auth-rules";
 import { clearSessionHint, readSessionHints } from "../lib/auth-session";
@@ -35,6 +36,7 @@ type View =
   | { status: "ready"; account: AppAccount; logout: () => Promise<void> };
 
 export function AppSessionGuard({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const [view, setView] = useState<View>({ status: "loading" });
 
   useEffect(() => {
@@ -154,5 +156,8 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       <button type="button" onClick={() => window.location.reload()}>Thử lại</button>
     </main>;
   }
-  return <main aria-busy="true" data-testid="app-loading"><p role="status">Đang xác minh phiên đăng nhập…</p></main>;
+  return <div className="app-ui-scope app-session-preview">
+    <header><h1>{appTitle(pathname, true)}</h1></header>
+    <main aria-busy="true" data-testid="app-loading"><p role="status">Đang xác minh phiên đăng nhập…</p></main>
+  </div>;
 }

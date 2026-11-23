@@ -146,6 +146,113 @@ export function buildDashboardStatCards(
 	return cards;
 }
 
+export const adminStatusLabels: Record<string, string> = {
+	ACTIVE: "Hoạt động",
+	SUSPENDED: "Đã khóa",
+	DELETED: "Đã xóa",
+	DRAFT: "Bản nháp",
+	PUBLISHED: "Đã xuất bản",
+	ARCHIVED: "Lưu trữ",
+	BEGINNER: "Cơ bản",
+	INTERMEDIATE: "Trung bình",
+	ADVANCED: "Nâng cao",
+};
+
+export const adminPermissionLabels: Record<string, string> = {
+	"admin:access": "Quản trị tài khoản, role và phiên đăng nhập (ADMIN)",
+	"staff:access": "Truy cập tab Quản trị nội dung (STAFF)",
+	"users:read": "Xem tài khoản",
+	"users:write": "Thêm, sửa, xóa tài khoản và gán role",
+	"roles:read": "Xem role",
+	"roles:write": "Thêm, sửa, xóa role",
+	"dictionary:read": "Xem toàn bộ từ điển",
+	"dictionary:write": "Thêm, sửa, xóa mục từ điển",
+	"content:publish": "Xuất bản và quản lý nội dung công khai",
+	"categories:read": "Xem danh mục",
+	"categories:write": "Thêm, sửa, xóa danh mục",
+	"sessions:read": "Xem phiên đăng nhập",
+	"sessions:write": "Thu hồi phiên đăng nhập",
+	"collections:read": "Xem bộ công khai, báo cáo và lịch sử kiểm duyệt",
+	"collections:moderate": "Ẩn, chặn, khôi phục bộ và xử lý báo cáo",
+};
+
+export const adminPermissionGroups: ReadonlyArray<{
+	title: string;
+	permissions: readonly string[];
+}> = [
+	{
+		title: "Khu vực truy cập",
+		permissions: ["admin:access", "staff:access"],
+	},
+	{
+		title: "Tài khoản và phiên đăng nhập",
+		permissions: [
+			"users:read",
+			"users:write",
+			"sessions:read",
+			"sessions:write",
+		],
+	},
+	{
+		title: "Role và phân quyền",
+		permissions: ["roles:read", "roles:write"],
+	},
+	{
+		title: "Từ điển và xuất bản",
+		permissions: ["dictionary:read", "dictionary:write", "content:publish"],
+	},
+	{
+		title: "Danh mục",
+		permissions: ["categories:read", "categories:write"],
+	},
+	{
+		title: "Bộ sưu tập công khai",
+		permissions: ["collections:read", "collections:moderate"],
+	},
+];
+
+export type AdminResourceType =
+	| "users"
+	| "roles"
+	| "dictionary"
+	| "categories"
+	| "sessions";
+
+export const adminResourceMeta: Record<
+	AdminResourceType,
+	{
+		title: string;
+		description: string;
+		adminOnly: boolean;
+	}
+> = {
+	users: {
+		title: "Tài khoản",
+		description: "Tạo tài khoản, gán role và khóa tài khoản",
+		adminOnly: true,
+	},
+	roles: {
+		title: "Role & phân quyền",
+		description: "Tạo role tùy chỉnh và chọn bộ quyền",
+		adminOnly: true,
+	},
+	dictionary: {
+		title: "Từ điển",
+		description: "Thêm, sửa, xóa và xuất bản mục từ",
+		adminOnly: false,
+	},
+	categories: {
+		title: "Danh mục",
+		description: "Sắp xếp và quản lý chủ đề từ điển",
+		adminOnly: false,
+	},
+	sessions: {
+		title: "Phiên đăng nhập",
+		description: "Xem thiết bị và thu hồi phiên",
+		adminOnly: true,
+	},
+};
+
 export type AdminModuleCard = {
 	key:
 		| "users"
@@ -168,8 +275,8 @@ export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
 			key: "users",
 			title: "Tài khoản",
 			subtitle: "Tạo tài khoản, gán role và khóa tài khoản",
-			href: "/legacy-web#/admin/users",
-			migrated: false,
+			href: "/app/quan-tri/tai-khoan",
+			migrated: true,
 		});
 	}
 	if (auth.isAdmin && auth.can("roles:read")) {
@@ -177,8 +284,8 @@ export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
 			key: "roles",
 			title: "Role & phân quyền",
 			subtitle: "Tạo role tùy chỉnh và chọn bộ quyền",
-			href: "/legacy-web#/admin/roles",
-			migrated: false,
+			href: "/app/quan-tri/vai-tro",
+			migrated: true,
 		});
 	}
 	if (auth.can("dictionary:read")) {
@@ -186,8 +293,8 @@ export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
 			key: "dictionary",
 			title: "Từ điển",
 			subtitle: "Thêm, sửa, xóa và xuất bản mục từ",
-			href: "/legacy-web#/admin/dictionary",
-			migrated: false,
+			href: "/app/quan-tri/tu-dien",
+			migrated: true,
 		});
 	}
 	if (auth.can("categories:read")) {
@@ -195,8 +302,8 @@ export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
 			key: "categories",
 			title: "Danh mục",
 			subtitle: "Sắp xếp và quản lý chủ đề từ điển",
-			href: "/legacy-web#/admin/categories",
-			migrated: false,
+			href: "/app/quan-tri/danh-muc",
+			migrated: true,
 		});
 	}
 	if (auth.can("collections:read")) {
@@ -204,17 +311,17 @@ export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
 			key: "collections",
 			title: "Bộ sưu tập công khai",
 			subtitle: "Xem nội dung, xử lý báo cáo và kiểm duyệt chia sẻ",
-			href: "/legacy-web#/admin/collections",
-			migrated: false,
+			href: "/app/quan-tri/bo-suu-tap",
+			migrated: true,
 		});
 	}
 	if (auth.isAdmin && auth.can("sessions:read")) {
 		modules.push({
 			key: "sessions",
 			title: "Phiên đăng nhập",
-			subtitle: "Thu hồi refresh token và đăng xuất thiết bị",
-			href: "/legacy-web#/admin/sessions",
-			migrated: false,
+			subtitle: "Xem thiết bị và thu hồi phiên",
+			href: "/app/quan-tri/phien-dang-nhap",
+			migrated: true,
 		});
 	}
 	if (auth.can("dictionary:read")) {
@@ -409,6 +516,7 @@ export type StaffContentDetail = {
 	instructions: string;
 	videoUrl: string;
 	createdBy: string;
+	rawRecord: AdminRecord;
 };
 
 export function decodeStaffContentDetail(value: unknown): StaffContentDetail {
@@ -420,7 +528,10 @@ export function decodeStaffContentDetail(value: unknown): StaffContentDetail {
 	const status = nonEmptyString(item.status) ?? "";
 	const statusLabel = formatStaffStatus(status);
 	let examples = "Chưa có";
-	if (Array.isArray(item.examples)) {
+	const usageExample = nonEmptyString(item.usageExample);
+	if (usageExample) {
+		examples = usageExample;
+	} else if (Array.isArray(item.examples)) {
 		const parts = item.examples
 			.map((entry) => (typeof entry === "string" ? entry.trim() : ""))
 			.filter((entry) => entry.length > 0);
@@ -428,7 +539,8 @@ export function decodeStaffContentDetail(value: unknown): StaffContentDetail {
 	} else if (nonEmptyString(item.examples)) {
 		examples = nonEmptyString(item.examples) ?? "Chưa có";
 	}
-	const instructions = nonEmptyString(item.instructions) ?? "Chưa có";
+	const instructions =
+		nonEmptyString(item.notes) ?? nonEmptyString(item.instructions) ?? "Chưa có";
 	const videoUrl = nonEmptyString(item.videoUrl) ?? "Chưa có";
 	const creator = item.createdBy;
 	const creatorRecord = record(creator);
@@ -447,6 +559,7 @@ export function decodeStaffContentDetail(value: unknown): StaffContentDetail {
 		instructions,
 		videoUrl,
 		createdBy,
+		rawRecord: item,
 	};
 }
 
@@ -455,6 +568,12 @@ export function canEditStaffContent(
 	detail: StaffContentDetail,
 ): boolean {
 	if (!auth.can("dictionary:write")) return false;
+	if (
+		detail.status.toUpperCase() === "PUBLISHED" &&
+		!auth.can("content:publish")
+	) {
+		return false;
+	}
 	if (auth.isAdmin) return true;
 	return Boolean(auth.id && detail.createdBy && detail.createdBy === auth.id);
 }
@@ -494,4 +613,537 @@ export function validateRejectReason(reason: string): string | null {
 	if (trimmed.length === 0) return "Vui lòng nhập lý do.";
 	if (trimmed.length > 1000) return "Lý do tối đa 1000 ký tự.";
 	return null;
+}
+
+export type AdminRecord = Record<string, unknown>;
+
+export type AdminPageData = {
+	items: AdminRecord[];
+	page: number;
+	pages: number;
+	total: number;
+};
+
+export function recordId(value: unknown): string {
+	const map = record(value);
+	if (map && typeof map._id === "string") return map._id.trim();
+	if (map && typeof map.id === "string") return map.id.trim();
+	if (typeof value === "string") return value.trim();
+	return "";
+}
+
+export function buildAdminListUrl(
+	resource: AdminResourceType,
+	{
+		page = 1,
+		limit = 20,
+		search = "",
+		status = "",
+	}: {
+		page?: number;
+		limit?: number;
+		search?: string;
+		status?: string;
+	} = {},
+): `/api/v1/${string}` {
+	const params = new URLSearchParams();
+	params.set("page", String(Math.max(1, Math.trunc(page))));
+	params.set("limit", String(Math.max(1, Math.trunc(limit))));
+	const trimmedSearch = search.trim();
+	if (trimmedSearch.length > 0) {
+		params.set("search", trimmedSearch);
+	}
+	const trimmedStatus = status.trim();
+	if (trimmedStatus.length > 0) {
+		params.set("status", trimmedStatus);
+	}
+	return `/api/v1/admin/${resource}?${params.toString()}`;
+}
+
+export function decodeAdminPageData(
+	value: unknown,
+	resource: AdminResourceType,
+): AdminPageData {
+	if (Array.isArray(value)) {
+		const items = value
+			.map((entry) => record(entry))
+			.filter((entry): entry is AdminRecord => entry !== undefined);
+		return {
+			items,
+			page: 1,
+			pages: 1,
+			total: items.length,
+		};
+	}
+	const root = record(value) ?? {};
+	const key =
+		resource === "users"
+			? "users"
+			: resource === "sessions"
+				? "sessions"
+				: "items";
+	const rawList = Array.isArray(root[key])
+		? (root[key] as unknown[])
+		: Array.isArray(root.items)
+			? (root.items as unknown[])
+			: [];
+	const items = rawList
+		.map((entry) => record(entry))
+		.filter((entry): entry is AdminRecord => entry !== undefined);
+	const pagination = record(root.pagination);
+	const total = safeCount(pagination?.total ?? root.total ?? items.length);
+	const page = Math.max(1, safeCount(pagination?.page ?? root.page) || 1);
+	const pages = Math.max(
+		1,
+		safeCount(pagination?.pages ?? pagination?.totalPages ?? root.pages) || 1,
+	);
+	return {
+		items,
+		page,
+		pages,
+		total,
+	};
+}
+
+export function decodeAdminRecordList(value: unknown): AdminRecord[] {
+	if (!Array.isArray(value)) return [];
+	return value
+		.map((entry) => record(entry))
+		.filter((entry): entry is AdminRecord => entry !== undefined);
+}
+
+export function formatAdminRecordTitle(
+	resource: AdminResourceType,
+	row: AdminRecord,
+): string {
+	switch (resource) {
+		case "users":
+			return typeof row.displayName === "string" && row.displayName.trim()
+				? row.displayName.trim()
+				: "Tài khoản";
+		case "dictionary":
+			return typeof row.word === "string" && row.word.trim()
+				? row.word.trim()
+				: "Mục từ";
+		case "sessions": {
+			const user = record(row.userId);
+			if (user && typeof user.displayName === "string" && user.displayName.trim()) {
+				return user.displayName.trim();
+			}
+			return "Phiên đăng nhập";
+		}
+		case "roles":
+		case "categories":
+			return typeof row.name === "string" && row.name.trim()
+				? row.name.trim()
+				: "Chưa đặt tên";
+	}
+}
+
+export function resolveAdminUserRoleLabel(
+	row: AdminRecord,
+	roles: readonly AdminRecord[],
+): string {
+	const customId = recordId(row.customRoleId);
+	for (const role of roles) {
+		if (recordId(role._id) === customId && typeof role.name === "string") {
+			return role.name;
+		}
+	}
+	if (customId.length > 0) return "Role tùy chỉnh";
+	return typeof row.role === "string" ? row.role : "USER";
+}
+
+export function formatAdminRecordSubtitle(
+	resource: AdminResourceType,
+	row: AdminRecord,
+	roles: readonly AdminRecord[] = [],
+): string {
+	const statusRaw = typeof row.status === "string" ? row.status : "";
+	const statusText = adminStatusLabels[statusRaw] ?? statusRaw;
+	switch (resource) {
+		case "users": {
+			const emailText =
+				typeof row.email === "string" && row.email.trim().length > 0
+					? row.email.trim()
+					: "Tài khoản dùng thử";
+			return `${emailText}\n${resolveAdminUserRoleLabel(row, roles)} · ${statusText}`;
+		}
+		case "roles": {
+			const key = typeof row.key === "string" ? row.key : "";
+			const permsCount = Array.isArray(row.permissions)
+				? row.permissions.length
+				: 0;
+			const sys = row.system === true ? " · Hệ thống" : "";
+			const desc = typeof row.description === "string" ? row.description : "";
+			return `${key} · ${permsCount} quyền${sys}\n${desc}`;
+		}
+		case "dictionary": {
+			const cat = record(row.categoryId);
+			const catName =
+				cat && typeof cat.name === "string" && cat.name.trim()
+					? cat.name.trim()
+					: "Danh mục";
+			const def = typeof row.definition === "string" ? row.definition : "";
+			return `${catName} · ${statusText}\n${def}`;
+		}
+		case "categories": {
+			const slug = typeof row.slug === "string" ? row.slug : "";
+			const wordCount = safeCount(row.wordCount);
+			return `${slug} · ${statusText}\n${wordCount} mục đã xuất bản`;
+		}
+		case "sessions": {
+			const user = record(row.userId);
+			const email =
+				user && typeof user.email === "string" ? user.email.trim() : "";
+			const sessionType =
+				typeof row.sessionType === "string" ? row.sessionType : "";
+			const device =
+				typeof row.deviceInfo === "string" && row.deviceInfo.trim()
+					? row.deviceInfo.trim()
+					: "Thiết bị";
+			return `${email}\n${sessionType} · ${device}`;
+		}
+	}
+}
+
+export function canShowAdminRowActions(
+	resource: AdminResourceType,
+	row: AdminRecord,
+	auth: AdminAuth,
+): boolean {
+	if (!auth.can(`${resource}:write`)) return false;
+	if (row.system === true) return false;
+	if (
+		resource === "dictionary" &&
+		row.status === "PUBLISHED" &&
+		!auth.can("content:publish")
+	) {
+		return false;
+	}
+	return true;
+}
+
+export function canResetAdminUserPassword(
+	row: AdminRecord,
+	auth: AdminAuth,
+): boolean {
+	return (
+		row.accountType === "LOCAL" &&
+		row.isGuest !== true &&
+		row.status !== "DELETED" &&
+		recordId(row._id) !== auth.id
+	);
+}
+
+export function canDeleteAdminRecord(
+	resource: AdminResourceType,
+	row: AdminRecord,
+	auth: AdminAuth,
+): boolean {
+	if (resource === "users" && recordId(row._id) === auth.id) {
+		return false;
+	}
+	return true;
+}
+
+export function validateAdminNewPassword(
+	password: string,
+	repeat: string,
+): { password?: string; repeat?: string } | null {
+	const errors: { password?: string; repeat?: string } = {};
+	if (password.length < 8) {
+		errors.password = "Mật khẩu cần ít nhất 8 ký tự.";
+	} else if (password.length > 128) {
+		errors.password = "Mật khẩu tối đa 128 ký tự.";
+	} else if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+		errors.password = "Mật khẩu cần có chữ cái và chữ số.";
+	}
+	if (!repeat) {
+		errors.repeat = "Vui lòng nhập lại mật khẩu mới.";
+	} else if (repeat !== password) {
+		errors.repeat = "Mật khẩu nhập lại chưa khớp.";
+	}
+	return Object.keys(errors).length > 0 ? errors : null;
+}
+
+export type AdminEditorFields = {
+	name: string;
+	key: string;
+	description: string;
+	email: string;
+	displayName: string;
+	password: string;
+	word: string;
+	definition: string;
+	videoUrl: string;
+	thumbnailUrl: string;
+	usageExample: string;
+	tags: string;
+	slug: string;
+	sortOrder: string;
+	status: string;
+	difficulty: string;
+	role: string;
+	category: string;
+	permissions: string[];
+};
+
+export function validateAdminField(
+	key: string,
+	rawValue: string,
+	{
+		min = 0,
+		max = 500,
+		email = false,
+		url = false,
+		password = false,
+	}: {
+		min?: number;
+		max?: number;
+		email?: boolean;
+		url?: boolean;
+		password?: boolean;
+	} = {},
+): string | null {
+	const input = rawValue.trim();
+	if (input.length < min) return `Cần ít nhất ${min} ký tự.`;
+	if (input.length > max) return `Tối đa ${max} ký tự.`;
+	if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input)) {
+		return "Email không hợp lệ.";
+	}
+	if (url && input.length > 0) {
+		try {
+			const parsed = new URL(input);
+			if (
+				(parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+				!parsed.hostname
+			) {
+				return "Nhập URL http hoặc https hợp lệ.";
+			}
+		} catch {
+			return "Nhập URL http hoặc https hợp lệ.";
+		}
+	}
+	if (password && (!/[a-zA-Z]/.test(input) || !/[0-9]/.test(input))) {
+		return "Mật khẩu cần có chữ và số.";
+	}
+	if (key === "key") {
+		const upper = input.toUpperCase();
+		if (
+			!/^[A-Z][A-Z0-9_]{1,39}$/.test(upper) ||
+			["USER", "STAFF", "ADMIN"].includes(upper)
+		) {
+			return "Mã role gồm chữ, số, dấu _; không dùng USER/STAFF/ADMIN.";
+		}
+	}
+	if (key === "slug" && !/^[a-z0-9-]+$/.test(input)) {
+		return "Dùng chữ thường, số và dấu -.";
+	}
+	if (key === "sortOrder") {
+		const num = Number(input);
+		if (!Number.isInteger(num) || num < 0 || num > 10000 || !/^\d+$/.test(input)) {
+			return "Nhập số nguyên từ 0 đến 10000.";
+		}
+	}
+	return null;
+}
+
+export function validateAdminEditorForm(
+	resource: Exclude<AdminResourceType, "sessions">,
+	fields: AdminEditorFields,
+	{
+		editing,
+		isGuest = false,
+		ownAccount = false,
+	}: {
+		editing: boolean;
+		isGuest?: boolean;
+		ownAccount?: boolean;
+	},
+): { errors: Record<string, string>; body?: AdminRecord } {
+	const errors: Record<string, string> = {};
+	function check(
+		key: keyof AdminEditorFields,
+		opts?: {
+			min?: number;
+			max?: number;
+			email?: boolean;
+			url?: boolean;
+			password?: boolean;
+		},
+	) {
+		const val = String(fields[key] ?? "");
+		const err = validateAdminField(key, val, opts);
+		if (err) errors[key] = err;
+	}
+
+	switch (resource) {
+		case "roles": {
+			check("name", { min: 2, max: 50 });
+			check("key", { min: 2, max: 40 });
+			check("description", { min: 0, max: 500 });
+			if (Object.keys(errors).length > 0) return { errors };
+			return {
+				errors,
+				body: {
+					name: fields.name.trim(),
+					key: fields.key.trim().toUpperCase(),
+					description: fields.description.trim(),
+					permissions: [...new Set(fields.permissions)],
+				},
+			};
+		}
+		case "users": {
+			check("displayName", { min: 2, max: 50 });
+			if (!isGuest) {
+				check("email", { min: 1, max: 254, email: true });
+			}
+			if (!editing) {
+				check("password", { min: 8, max: 128, password: true });
+			}
+			if (!fields.role.trim()) {
+				errors.role = "Vui lòng chọn Role.";
+			}
+			if (Object.keys(errors).length > 0) return { errors };
+			const body: AdminRecord = {
+				...(isGuest ? {} : { email: fields.email.trim().toLowerCase() }),
+				displayName: fields.displayName.trim(),
+				...(editing ? {} : { password: fields.password }),
+				...(editing && !ownAccount ? { status: fields.status } : {}),
+			};
+			return { errors, body };
+		}
+		case "dictionary": {
+			check("word", { min: 1, max: 200 });
+			check("definition", { min: 5, max: 2000 });
+			check("videoUrl", { min: 1, max: 2000, url: true });
+			check("thumbnailUrl", { min: 0, max: 2000, url: true });
+			check("tags", { min: 0, max: 1000 });
+			check("usageExample", { min: 0, max: 1000 });
+			if (!fields.category.trim()) {
+				errors.category = "Vui lòng chọn Danh mục.";
+			}
+			if (Object.keys(errors).length > 0) return { errors };
+			return {
+				errors,
+				body: {
+					word: fields.word.trim(),
+					definition: fields.definition.trim(),
+					videoUrl: fields.videoUrl.trim(),
+					thumbnailUrl: fields.thumbnailUrl.trim(),
+					categoryId: fields.category.trim(),
+					difficulty: fields.difficulty,
+					status: fields.status,
+					tags: fields.tags
+						.trim()
+						.split(",")
+						.map((tag) => tag.trim())
+						.filter((tag) => tag.length > 0),
+					usageExample: fields.usageExample.trim(),
+				},
+			};
+		}
+		case "categories": {
+			check("name", { min: 2, max: 50 });
+			check("slug", { min: 1, max: 80 });
+			check("description", { min: 0, max: 500 });
+			check("sortOrder", { min: 1, max: 5 });
+			if (Object.keys(errors).length > 0) return { errors };
+			return {
+				errors,
+				body: {
+					name: fields.name.trim(),
+					slug: fields.slug.trim(),
+					description: fields.description.trim(),
+					sortOrder: Number.parseInt(fields.sortOrder.trim(), 10),
+					status: fields.status,
+				},
+			};
+		}
+	}
+}
+
+export const moderationLabels: Record<string, string> = {
+	CLEAR: "Cho phép chia sẻ",
+	HIDDEN: "Ẩn khỏi khám phá",
+	BLOCKED: "Chặn chia sẻ",
+};
+
+export const reportStatusLabels: Record<string, string> = {
+	OPEN: "Chưa xử lý",
+	RESOLVED: "Đã xử lý",
+	DISMISSED: "Không ghi nhận vi phạm",
+};
+
+export const reportCategoryLabels: Record<string, string> = {
+	INAPPROPRIATE: "Nội dung không phù hợp",
+	MISLEADING: "Nội dung sai hoặc gây hiểu nhầm",
+	SPAM: "Quảng cáo, spam",
+	COPYRIGHT: "Vi phạm bản quyền",
+	OTHER: "Vấn đề khác",
+};
+
+export function formatModerationDate(value: unknown): string {
+	if (typeof value !== "string" || !value.trim()) return "";
+	const date = new Date(value);
+	if (Number.isNaN(date.getTime())) return "";
+	const day = date.getDate();
+	const month = date.getMonth() + 1;
+	const year = date.getFullYear();
+	const hours = String(date.getHours()).padStart(2, "0");
+	const minutes = String(date.getMinutes()).padStart(2, "0");
+	return `${day}/${month}/${year} ${hours}:${minutes}`;
+}
+
+export function buildCollectionModerationUrl(
+	suffix = "",
+	{
+		page = 1,
+		search = "",
+		status,
+	}: {
+		page?: number;
+		search?: string;
+		status?: string;
+	} = {},
+): `/api/v1/${string}` {
+	const params = new URLSearchParams();
+	params.set("page", String(Math.max(1, Math.trunc(page))));
+	const trimmedSearch = search.trim();
+	if (trimmedSearch.length > 0) {
+		params.set("search", trimmedSearch);
+	}
+	if (status && status.trim().length > 0) {
+		params.set("status", status.trim());
+	}
+	return `/api/v1/admin/collections${suffix}?${params.toString()}`;
+}
+
+export function validateModerationReason(reason: string): string | null {
+	const trimmed = reason.trim();
+	if (trimmed.length < 5) {
+		return "Nhập lý do rõ ràng, ít nhất 5 ký tự.";
+	}
+	if (trimmed.length > 1000) {
+		return "Lý do tối đa 1000 ký tự.";
+	}
+	return null;
+}
+
+export function formatModerationHistoryTitle(row: AdminRecord): string {
+	const action = typeof row.action === "string" ? row.action : "";
+	if (action === "COLLECTION_MODERATION") {
+		const fromLabel =
+			moderationLabels[String(row.from ?? "")] ?? String(row.from ?? "");
+		const toLabel =
+			moderationLabels[String(row.to ?? "")] ?? String(row.to ?? "");
+		return `${fromLabel} → ${toLabel}`;
+	}
+	if (action === "COLLECTION_REPORT_RESOLVE") {
+		const toLabel =
+			reportStatusLabels[String(row.to ?? "")] ?? String(row.to ?? "");
+		return `Xử lý báo cáo: ${toLabel}`;
+	}
+	return "Chủ bộ gửi lại để kiểm tra";
 }

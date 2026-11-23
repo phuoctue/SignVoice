@@ -14,8 +14,9 @@ import {
 	MaterialIcon,
 	type MaterialIconName,
 } from "../../../components/ui-app/material-icon";
-import { signCollectionsRoute, topicHref } from "../../../lib/app-routes";
+import { signCollectionsRoute, speechToSignPath, topicHref } from "../../../lib/app-routes";
 import { record } from "../../../lib/auth-session";
+import "./home.css";
 
 const Activity = dynamic(() => import("./learning-summary").then((module) => module.Activity));
 const DailyGoals = dynamic(() => import("./learning-summary").then((module) => module.DailyGoals));
@@ -56,7 +57,7 @@ const tools = [
 		mobileTitle: "Giọng nói → Hình ảnh",
 		mobileDescription: "Nói hoặc nhập văn bản để xem ảnh và video ký hiệu.",
 		action: "Nói hoặc nhập văn bản",
-		route: "/speech-to-sign",
+		route: speechToSignPath,
 		icon: "mic_none",
 	},
 	{
@@ -332,7 +333,7 @@ function DashboardHeading({ name }: { name: string }) {
 			<div className="home-shortcuts" data-testid="home-shortcuts">
 				{tools.map(({ title, description, route, icon }) => (
 					<AppLink
-						href={route === signCollectionsRoute.next ? route : `/legacy-web#${route}`}
+						href={route.startsWith("/app") ? route : `/legacy-web#${route}`}
 						className="home-card home-shortcut"
 						key={route}
 					>
@@ -377,7 +378,7 @@ function MobileGreeting({ name }: { name: string }) {
 							<h3>{mobileTitle}</h3>
 							<p>{mobileDescription}</p>
 							<Button asChild variant="ghost" className="home-feature-button">
-								<a href={`/legacy-web#${route}`}>{action} →</a>
+								<AppLink href={route.startsWith("/app") ? route : `/legacy-web#${route}`}>{action} →</AppLink>
 							</Button>
 						</article>
 					),
@@ -493,9 +494,9 @@ function RecentHistory({ desktop }: { desktop: boolean }) {
 					{desktop ? "Hội thoại gần đây" : "Lịch sử gần đây"}
 				</h2>
 				<Button asChild variant="ghost" className="home-text-button">
-					<a href="/legacy-web#/history">
+					<AppLink href="/app/hoi-thoai">
 						{desktop ? "Xem lịch sử hội thoại" : "Xem tất cả"}
-					</a>
+					</AppLink>
 				</Button>
 			</div>
 			{busy ? (
@@ -539,9 +540,9 @@ function RecentHistory({ desktop }: { desktop: boolean }) {
 								? "Vừa xong"
 								: `${time.format(createdAt)} • ${day.format(createdAt)}`;
 						return (
-							<a
+							<AppLink
 								className="home-card home-conversation"
-								href={`/legacy-web#/conversations/${id}`}
+								href={`/app/hoi-thoai/${id}`}
 								key={id}
 							>
 								<span
@@ -568,7 +569,7 @@ function RecentHistory({ desktop }: { desktop: boolean }) {
 									{desktop && !content ? "Hội thoại chưa có nội dung" : content}
 								</strong>
 								<time dateTime={createdAt.toISOString()}>{stamp}</time>
-							</a>
+							</AppLink>
 						);
 					})}
 				</div>

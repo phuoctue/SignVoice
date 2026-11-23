@@ -288,7 +288,7 @@ async function run() {
     await page.getByTestId("app-display-name").waitFor();
     assert.equal(await page.getByTestId("app-display-name").textContent(), name);
     const links = await page.getByTestId("app-nav").getByRole("link").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
-    assert.deepEqual(links, ["/app", "/legacy-web#/communicate", "/app/tu-dien", "/legacy-web#/history"]);
+    assert.deepEqual(links, ["/app", "/app/giao-tiep", "/app/tu-dien", "/app/hoi-thoai"]);
     assert.equal(await page.evaluate(() => Object.keys(localStorage).some((key) => /(?:access|refresh)_token/.test(key))), false);
     assert.deepEqual((await homeRead).map((response) => response.status()), [200, 200, 200, 200]);
     await checkHome(page);
@@ -341,13 +341,13 @@ async function run() {
     );
     assert.deepEqual(menuItems, [
       { text: "Hồ sơ", href: "/app/ho-so", icon: "person_outline" },
-      { text: "Lịch sử", href: "/legacy-web#/history", icon: "history" },
-      { text: "Cài đặt giọng nói", href: "/legacy-web#/S27", icon: "headphones_outlined" },
-      { text: "Giao diện & Trợ năng", href: "/legacy-web#/S28", icon: "accessibility_new_outlined" },
+      { text: "Lịch sử", href: "/app/hoi-thoai", icon: "history" },
+      { text: "Cài đặt giọng nói", href: "/app/ho-so/giong-doc", icon: "headphones_outlined" },
+      { text: "Giao diện & Trợ năng", href: "/app/ho-so/giao-dien", icon: "accessibility_new_outlined" },
       { text: "Đăng xuất", href: null, icon: "logout" },
     ]);
     await page.keyboard.press("ArrowDown");
-    await page.waitForFunction(() => document.activeElement?.getAttribute("href") === "/legacy-web#/history");
+    await page.waitForFunction(() => document.activeElement?.getAttribute("href") === "/app/hoi-thoai");
     await page.keyboard.press("Escape");
     await page.getByTestId("app-logout").waitFor({ state: "hidden" });
     await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "app-account-menu");
@@ -409,7 +409,7 @@ async function run() {
       ["home", "menu_book_outlined", "history", "person_outline"],
     );
     const mobileLinks = await page.getByTestId("app-nav").getByRole("link").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
-    assert.deepEqual(mobileLinks, ["/app", "/app/tu-dien", "/legacy-web#/history", "/app/ho-so"]);
+    assert.deepEqual(mobileLinks, ["/app", "/app/tu-dien", "/app/hoi-thoai", "/app/ho-so"]);
     const mobileMetrics = await page.evaluate(() => {
       const nav = document.querySelector('[data-testid="app-nav"]').getBoundingClientRect();
       const main = document.querySelector('[data-testid="app-main"]');
@@ -432,10 +432,10 @@ async function run() {
     await page.evaluate(() => localStorage.setItem("flutter.user_role", JSON.stringify("STAFF")));
     await page.reload();
     const administration = page.getByTestId("app-nav").getByRole("link", { name: "Quản trị" });
-    assert.equal(await administration.getAttribute("href"), "/legacy-web#/admin");
+    assert.equal(await administration.getAttribute("href"), "/app/quan-tri");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForFunction(() => document.querySelector('[data-testid="app-shell"] aside') === null);
-    assert.equal(await administration.getAttribute("href"), "/legacy-web#/admin");
+    assert.equal(await administration.getAttribute("href"), "/app/quan-tri");
     await page.evaluate(() => localStorage.setItem("flutter.user_role", JSON.stringify("USER")));
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.reload();

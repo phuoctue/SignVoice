@@ -63,9 +63,66 @@ button.collection-picker-clear:hover:not(:disabled) { background: var(--ui-accen
 .collection-share details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .collection-share .collection-danger { color: var(--ui-destructive-text); }
 .collection-share { width: min(100%, 448px); }
+.collection-discover { max-width: 1120px; margin-inline: auto; }
+.collection-discover > * { margin-block-end: 20px; }
+.collection-discover-head h2 { margin: 0; font-size: 28px; line-height: 1.25; }
+.collection-discover-head p { margin: 8px 0 0; color: var(--ui-muted-foreground); }
+.collection-discover-title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.collection-discover-refresh { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.collection-discover-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.collection-info .collection-discover-cta { color: var(--ui-primary); font-weight: 600; margin-top: 2px; }
+.collection-shared-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 12px; }
+.collection-shared-back { display: inline-flex; align-items: center; gap: 6px; padding-inline: 8px; text-decoration: none; cursor: pointer; }
+.collection-shared-report-desktop { min-height: 44px; color: var(--ui-foreground); border: 1px solid transparent; background: transparent; }
+.collection-shared-report-desktop:hover:not(:disabled) { background: var(--ui-accent); color: var(--ui-accent-foreground); }
+.collection-shared-header { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.collection-shared-header h2 { margin: 0; font-size: 24px; line-height: 1.3; }
+.collection-shared-avatar { display: flex; justify-content: center; margin-bottom: 6px; }
+.collection-shared-avatar .collection-photo { width: 88px; height: 88px; }
+.collection-shared-desc, .collection-shared-note { margin: 0; color: var(--ui-muted-foreground); }
+.collection-shared-count { margin: 0; font-weight: 500; }
+.collection-shared-cta { margin-top: 6px; }
+.collection-shared-cta > button { width: min(100%, 560px); min-height: 48px; border-radius: 12px; border: 1px solid transparent; }
+.collection-shared-word { padding: 14px 16px; }
+.collection-shared-toggle {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-foreground);
+  text-align: left;
+  cursor: pointer;
+}
+.collection-shared-toggle .collection-photo { width: 48px; height: 52px; }
+.collection-shared-word-title { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.collection-shared-toggle[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.collection-select {
+  min-height: 44px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--ui-input);
+  border-radius: 10px;
+  background: var(--ui-card);
+  color: var(--ui-foreground);
+  font: inherit;
+}
+.collection-field-error { margin: -6px 0 12px; color: var(--ui-destructive-text); font-size: 13px; font-weight: 500; }
+.collection-personal-editor { width: min(100%, 540px); max-height: min(90dvh, 760px); }
+.collection-personal-photo { display: grid; gap: 10px; justify-items: stretch; margin-block: 12px; }
+.collection-personal-photo .collection-photo { width: min(100%, 240px); height: 160px; margin-inline: auto; }
+.collection-personal-photo > button { min-height: 44px; }
+.collection-picker-def { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--ui-muted-foreground); font-size: 13px; }
+@media (max-width: 899px) {
+  .collection-discover-refresh, .collection-shared-report-desktop { display: none; }
+}
 @media (max-width: 599px) {
   .collection-detail-actions { grid-template-columns: 1fr; }
   .collection-share { width: min(100%, calc(100vw - 40px)); }
+  .collection-personal-editor { width: min(100%, calc(100vw - 32px)); }
   .collection-picker { min-height: calc(100dvh - 97px); }
   .collection-picker-footer button { width: 100%; }
 }

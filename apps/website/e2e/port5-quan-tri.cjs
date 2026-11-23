@@ -461,7 +461,7 @@ async function run() {
 			assert.equal(await page.getByTestId("staff-tab-users").count(), 0);
 			assert.equal(
 				await page.getByTestId("staff-add-draft").getAttribute("href"),
-				"/legacy-web#/admin/dictionary",
+				"/app/quan-tri/tu-dien",
 			);
 
 			await checkContrast(page);

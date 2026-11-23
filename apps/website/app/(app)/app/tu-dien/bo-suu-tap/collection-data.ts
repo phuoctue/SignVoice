@@ -6,6 +6,30 @@ import { decodeLibraryEntry, isObjectId } from "../library.ts";
 const avatarPattern = /^data:image\/(?:jpeg|png|webp);base64,(?:[a-zA-Z\d+/]{4}){3,24576}(?:[a-zA-Z\d+/]{2}==|[a-zA-Z\d+/]{3}=)?$/;
 const codePattern = /^[a-f\d]{32}$/;
 
+export const reportCategoryLabels: Record<string, string> = {
+  INAPPROPRIATE: "Nội dung không phù hợp",
+  MISLEADING: "Nội dung sai hoặc gây hiểu nhầm",
+  SPAM: "Quảng cáo, spam",
+  COPYRIGHT: "Vi phạm bản quyền",
+  OTHER: "Vấn đề khác",
+};
+
+export function isShareCode(value: unknown): value is string {
+  return typeof value === "string" && value.length === 32 && codePattern.test(value);
+}
+
+export function safeHttpsUrl(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  if (trimmed.length > 2000) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
 export function collectionId(value: unknown) {
   const id = record(value)?._id;
   return isObjectId(id) && id.length === 24 ? id : undefined;
@@ -29,6 +53,28 @@ export function decodeCollections(value: unknown) {
       thumbnail: managedMedia(item.thumbnailUrl, picture),
       total: count(item.wordCount), review: count(item.reviewCount), personal: count(item.personalWordCount),
       sharing: item.discoverable === true ? "Công khai trong khám phá" : item.shared === true ? "Chia sẻ bằng liên kết" : "",
+    }];
+  });
+  if (data.items.length && !items.length) return;
+  return { items, ...pagination(data.pagination) };
+}
+
+export function decodePublicCollections(value: unknown) {
+  const data = record(value);
+  if (!Array.isArray(data?.items)) return;
+  const items = data.items.flatMap((rowValue: unknown) => {
+    const item = record(rowValue);
+    const id = collectionId(item);
+    const shareCode = isShareCode(item?.shareCode) ? item.shareCode : undefined;
+    if (!item || !id || !shareCode || typeof item.name !== "string") return [];
+    return [{
+      id,
+      name: item.name,
+      description: text(item.description),
+      shareCode,
+      avatar: collectionAvatar(item.avatarImage),
+      thumbnail: managedMedia(item.thumbnailUrl, picture),
+      total: count(item.wordCount),
     }];
   });
   if (data.items.length && !items.length) return;
@@ -61,15 +107,61 @@ export function decodePrivatePhoto(value: unknown) {
   return { image: source === data?.[0] && (data[1].length + data[2].length) % 4 === 0 ? source : undefined };
 }
 
+export type PersonalWordRecord = {
+  id: string;
+  word: string;
+  definition: string;
+  usageExample: string;
+  notes: string;
+  imageUrl: string;
+  videoUrl: string;
+};
+
+export function decodePersonalWordDetail(value: unknown): PersonalWordRecord | undefined {
+  const row = record(value);
+  const id = collectionId(row);
+  if (!row || !id || typeof row.word !== "string") return;
+  const rawVideo = text(row.videoUrl);
+  return {
+    id,
+    word: row.word,
+    definition: text(row.definition),
+    usageExample: text(row.usageExample),
+    notes: text(row.notes),
+    imageUrl: decodePrivatePhoto(row).image ?? "",
+    videoUrl: safeHttpsUrl(rawVideo) ? rawVideo : "",
+  };
+}
+
+export function decodeAvailablePersonalWords(value: unknown) {
+  const data = record(value);
+  if (!Array.isArray(data?.items)) return;
+  const items = data.items.flatMap((rowValue: unknown) => {
+    const item = record(rowValue);
+    const id = collectionId(item);
+    if (!item || !id || typeof item.word !== "string") return [];
+    return [{
+      id,
+      word: item.word,
+      definition: text(item.definition),
+      usageExample: text(item.usageExample),
+    }];
+  });
+  if (data.items.length && !items.length) return;
+  return { items, ...pagination(data.pagination) };
+}
+
 function decodeCollectionItem(value: unknown) {
   const row = record(value);
   const entry = decodeLibraryEntry(row);
   if (!row || !entry) return;
+  const rawVideo = text(row.videoUrl);
   return {
     ...entry, inCollection: row.inCollection === true, personal: row.isPersonal === true,
     stage: row.stage === "REMEMBERED" || row.stage === "REVIEW" ? row.stage : "LEARNING",
     personalNote: text(row.personalNote),
     personalImage: row.isPersonal === true ? decodePrivatePhoto(row).image : undefined,
+    personalVideoUrl: row.isPersonal === true && safeHttpsUrl(rawVideo) ? rawVideo : "",
     imageDeferred: row.isPersonal === true && row.imageDeferred === true,
   } as const;
 }
@@ -85,6 +177,74 @@ export function decodeCollection(value: unknown) {
   return { collection: { ...collection, review: count(record(data.summary)?.review) }, items, ...pagination(data.pagination) };
 }
 
+export function decodeSharedCollection(value: unknown) {
+  const data = record(value);
+  const collection = decodeCollectionMetadata(data?.collection);
+  if (!collection || !Array.isArray(data?.items)) return;
+  const items = data.items.flatMap((row: unknown) => decodeLibraryEntry(row) ?? []);
+  if (data.items.length > 0 && !items.length) return;
+  return { collection, items, ...pagination(data.pagination) };
+}
+
+export function decodeImportedCollection(value: unknown) {
+  const row = record(value);
+  const id = collectionId(row);
+  if (!row || !id) return;
+  return { id, alreadySaved: row.alreadySaved === true };
+}
+
+export type PersonalWordFormInput = {
+  word: string;
+  definition: string;
+  usageExample: string;
+  notes: string;
+  imageUrl: string;
+  videoUrl: string;
+};
+
+export function validatePersonalWord(input: PersonalWordFormInput) {
+  const errors: Partial<Record<keyof PersonalWordFormInput, string>> = {};
+  const word = input.word.trim();
+  const definition = input.definition.trim();
+  const usageExample = input.usageExample.trim();
+  const notes = input.notes.trim();
+  const videoUrl = input.videoUrl.trim();
+  if (!word) errors.word = "Nhập từ bạn muốn học.";
+  else if (word.length > 100) errors.word = "Từ hoặc cụm từ tối đa 100 ký tự.";
+  if (!definition) errors.definition = "Thêm ý nghĩa để dễ ôn tập.";
+  else if (definition.length > 2000) errors.definition = "Ý nghĩa tối đa 2000 ký tự.";
+  if (usageExample.length > 1000) errors.usageExample = "Câu ví dụ tối đa 1000 ký tự.";
+  if (notes.length > 2000) errors.notes = "Mẹo ghi nhớ tối đa 2000 ký tự.";
+  if (videoUrl && !safeHttpsUrl(videoUrl)) errors.videoUrl = "Nhập link bắt đầu bằng https://";
+  if (Object.keys(errors).length) return { errors };
+  return {
+    errors,
+    body: {
+      word,
+      definition,
+      usageExample,
+      notes,
+      imageUrl: input.imageUrl,
+      videoUrl,
+    },
+  };
+}
+
+export function validateReportForm(category: string, details: string) {
+  const errors: { category?: string; details?: string } = {};
+  if (!Object.hasOwn(reportCategoryLabels, category)) {
+    errors.category = "Chọn vấn đề cần kiểm tra.";
+  }
+  const trimmed = details.trim();
+  if (category === "OTHER" && trimmed.length < 5) {
+    errors.details = "Mô tả vấn đề bằng ít nhất 5 ký tự.";
+  } else if (trimmed.length > 1000) {
+    errors.details = "Mô tả tối đa 1000 ký tự.";
+  }
+  if (Object.keys(errors).length) return { errors };
+  return { errors, body: { category, details: trimmed } };
+}
+
 export function sharedCode(input: string) {
   const value = input.trim();
   if (value.length === 32 && codePattern.test(value)) return value;
@@ -92,6 +252,8 @@ export function sharedCode(input: string) {
   const url = new URL(value, "https://signvoice.invalid");
   if (url.protocol !== "https:" && url.protocol !== "http:") return;
   const path = url.hash.startsWith("#/") ? url.hash.slice(1).split("?")[0] : url.pathname;
-  const code = /^\/collections\/shared\/([a-f\d]{32})$/.exec(path);
-  if (code?.[0] === path) return code[1];
+  const legacy = /^\/collections\/shared\/([a-f\d]{32})$/.exec(path);
+  if (legacy?.[0] === path) return legacy[1];
+  const next = /^\/app\/tu-dien\/bo-suu-tap\/chia-se\/([a-f\d]{32})$/.exec(path);
+  if (next?.[0] === path) return next[1];
 }

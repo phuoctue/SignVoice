@@ -30,8 +30,8 @@ test("app-shell uses Flutter Material SVG icons and Flutter settings routes", ()
   assert.doesNotMatch(appShell, /signvoice-mark\.svg|lucide-react/);
   assert.match(appShell, /name="sign_language"/);
   for (const href of [
-    "/legacy-web#/S27",
-    "/legacy-web#/S28",
+    "/app/ho-so/giong-doc",
+    "/app/ho-so/giao-dien",
   ]) {
     assert.ok(appShell.includes(`href="${href}"`), `missing ${href}`);
   }

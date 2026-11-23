@@ -506,9 +506,8 @@ async function run() {
     await page.waitForURL(`${site}/app/giao-tiep/giong-noi-thanh-ky-hieu`);
     await page.getByTestId("speech-to-sign-page").waitFor();
     await page.getByRole("heading", { name: "Cho phép sử dụng microphone" }).waitFor();
-    const speechUpcoming = page.getByTestId("communicate-speech-upcoming");
-    assert.match(await speechUpcoming.textContent(), /Sẽ có trên web/);
-    assert.match(await speechUpcoming.textContent(), /Android/);
+    // NEXT-PORT-8 replaced the "coming soon" block with the live microphone button; nothing asks for permission on load.
+    await page.getByTestId("speech-mic-panel").waitFor();
     assert.equal(await page.evaluate(() => window.__mediaPermissionCalls), 0);
 
     await checkContrast(page);

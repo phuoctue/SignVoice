@@ -1,13 +1,13 @@
 "use client";
 
-import { ChevronRight, Globe, Link2, Plus } from "lucide-react";
+import { ChevronRight, ClipboardPaste, Globe, Link2, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
-import { collectionHref } from "../../../../../lib/app-routes";
+import { collectionDiscoverPath, collectionHref, collectionSharedHref } from "../../../../../lib/app-routes";
 import { record } from "../../../../../lib/auth-session";
 import { notify } from "../../../../../lib/notify";
 import { LearningError, LearningPager, LearningRefresh, LearningTabs } from "../learn-controls";
@@ -19,30 +19,58 @@ import { CollectionEditor, CollectionPhoto } from "./collection-editor";
 import { markCollectionPicker } from "./collection-return";
 
 const collectionsApi = "/api/v1/sign-collections";
-const discover = "/legacy-web#/collections/discover";
 
-function ShareCodeDialog({ close }: { close: () => void }) {
+function ShareCodeDialog({ close, openShared }: { close: () => void; openShared: (code: string) => void }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
-  return <ModalDialog open onClose={close} ariaLabel="Nhận bộ sưu tập" panelClassName="learn-goal-form collection-editor">
+  const [pasting, setPasting] = useState(false);
+
+  async function pasteFromClipboard() {
+    if (pasting) return;
+    setPasting(true);
+    setError("");
+    try {
+      const copied = (await navigator.clipboard.readText()).trim();
+      if (!copied) {
+        setError("Chưa có mã hoặc liên kết trong bộ nhớ sao chép.");
+      } else if (copied.length > 4096) {
+        setError("Nội dung quá dài. Hãy sao chép riêng liên kết của bộ.");
+      } else {
+        setValue(copied);
+        if (!sharedCode(copied)) {
+          setError("Dùng liên kết bộ sưu tập hoặc mã chia sẻ gồm 32 ký tự.");
+        }
+      }
+    } catch {
+      setError("Không đọc được bộ nhớ sao chép. Nhấn giữ trong ô để dán.");
+    } finally {
+      setPasting(false);
+    }
+  }
+
+  return <ModalDialog open onClose={close} ariaLabel="Nhận bộ sưu tập" testId="share-code-dialog" panelClassName="learn-goal-form collection-editor">
     <h2>Nhận bộ sưu tập</h2>
     <p>Dán liên kết hoặc mã bạn nhận để xem trước bộ của người khác.</p>
     <form onSubmit={(event) => {
       event.preventDefault();
       const code = sharedCode(value);
-      if (code) window.location.assign(`/legacy-web#/collections/shared/${code}`);
+      if (code) openShared(code);
       else setError("Dùng liên kết bộ sưu tập hoặc mã chia sẻ gồm 32 ký tự.");
     }}>
       <label>Liên kết hoặc mã chia sẻ
-        <textarea value={value} rows={2} maxLength={4096}
+        <textarea value={value} rows={2} maxLength={4096} placeholder="Dán vào đây" disabled={pasting}
+          data-testid="share-code-input"
           onChange={(event) => { setValue(event.currentTarget.value); setError(""); }} />
       </label>
-      {error && <p className="hub-error" role="alert">{error}</p>}
+      <Button variant="outline" type="button" disabled={pasting} onClick={() => void pasteFromClipboard()}>
+        <ClipboardPaste size={18} aria-hidden="true" />{pasting ? "Đang dán…" : "Dán từ bộ nhớ"}
+      </Button>
+      {error && <p className="hub-error" role="alert" data-testid="share-code-error">{error}</p>}
       <div className="learn-dialog-actions">
         <Button variant="ghost" type="button" onClick={close}>Đóng</Button>
-        <Button type="submit" disabled={!value.trim()}>Xem trước bộ sưu tập</Button>
+        <Button type="submit" disabled={!value.trim() || pasting} data-testid="share-code-submit">Xem trước bộ sưu tập</Button>
       </div>
-      <AppLink className="hub-text-button" href={discover}>Khám phá bộ công khai</AppLink>
+      <AppLink className="hub-text-button" href={collectionDiscoverPath}>Khám phá bộ công khai</AppLink>
     </form>
   </ModalDialog>;
 }
@@ -134,7 +162,7 @@ export function CollectionList({ entryId }: { entryId?: string }) {
         <Plus aria-hidden="true" />Tạo bộ sưu tập
       </Button>
       {!entryId && <>
-        <Button variant="outline" asChild><AppLink href={discover}><Globe aria-hidden="true" />Khám phá bộ công khai</AppLink></Button>
+        <Button variant="outline" asChild><AppLink href={collectionDiscoverPath}><Globe aria-hidden="true" />Khám phá bộ công khai</AppLink></Button>
         <Button variant="ghost" className="hub-text-button collection-code" onClick={() => setHasCode(true)}><Link2 aria-hidden="true" />Tôi có mã hoặc liên kết</Button>
       </>}
     </div>
@@ -195,6 +223,9 @@ export function CollectionList({ entryId }: { entryId?: string }) {
         router.push(collectionHref(id));
       }
     }} />}
-    {hasCode && <ShareCodeDialog close={() => setHasCode(false)} />}
+    {hasCode && <ShareCodeDialog close={() => setHasCode(false)} openShared={(code) => {
+      setHasCode(false);
+      router.push(collectionSharedHref(code));
+    }} />}
   </div>;
 }

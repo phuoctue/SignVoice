@@ -232,6 +232,10 @@ main { overflow-wrap: anywhere; }
 .entry:is(:hover, :focus-within) { border-color: var(--hover-border); }
 .entry:has(a:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
 .entry a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.results .entry:nth-child(n + 5) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 260px;
+}
 .entry-preview, .entry-art {
   width: 100%; aspect-ratio: 16 / 9;
   border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;

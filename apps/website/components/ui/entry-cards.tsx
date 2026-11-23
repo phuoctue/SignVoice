@@ -18,8 +18,8 @@ export function subjectTheme(name: string) {
   }
 }
 
-export function EntryArtwork({ entry, detail = false, eager = false, priority = false }: {
-  entry: PublicDictionaryEntry; detail?: boolean; eager?: boolean; priority?: boolean;
+export function EntryArtwork({ entry, detail = false, priority = false }: {
+  entry: PublicDictionaryEntry; detail?: boolean; priority?: boolean;
 }) {
   const preview = entry.posterPath ?? entry.imagePaths[0];
   const { icon } = subjectTheme(entry.category.name);
@@ -27,8 +27,8 @@ export function EntryArtwork({ entry, detail = false, eager = false, priority = 
   if (preview) {
     // biome-ignore lint/performance/noImgElement: Express serves and caches managed dictionary media.
     return <img className="entry-preview" src={preview} alt={detail ? `Ảnh minh họa cho ${entry.word}` : ""}
-      loading={eager || priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined}
-      decoding={eager || priority ? undefined : "async"} />;
+      width={320} height={180} loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : undefined} decoding={priority ? undefined : "async"} />;
   }
 
   return <div className="entry-art" aria-hidden="true">
@@ -43,7 +43,7 @@ export function EntryCards({ entries, prioritizeFirstRow = false }: {
   const firstImage = prioritizeFirstRow ? entries.slice(0, 2).findIndex((entry) => entry.posterPath || entry.imagePaths[0]) : -1;
   return <div className="entries">
     {entries.map((entry, index) => <article className="entry" key={entry.id}>
-      <EntryArtwork entry={entry} eager={prioritizeFirstRow && index < 2} priority={index === firstImage} />
+      <EntryArtwork entry={entry} priority={index === firstImage} />
       <div className="entry-copy">
         <div className="entry-tags">
           <span className="tag">{entry.category.name}</span>

@@ -178,3 +178,19 @@ button.account-notification { cursor: pointer; }
 .account-field-icon { position: absolute; inset-block: 0; inset-inline-start: 14px; margin-block: auto; color: var(--ui-primary); pointer-events: none; }
 .account-form .account-password-field input:not([type="file"]) { padding-inline-start: 46px; }
 .account-form button[type="submit"], .account-prefs > button { width: 100%; max-width: 420px; justify-self: start; }
+
+.account-reminder { max-width: 880px; display: grid; gap: 20px; }
+.account-reminder .account-card .account-card { gap: 12px; display: grid; }
+.account-reminder #reminder-time { min-height: 52px; padding-inline: 12px; font-size: 25px; font-weight: 700; }
+.account-muted { color: var(--ui-muted-foreground); }
+.account-reminder-save { display: flex; justify-content: flex-end; }
+.account-reminder-save button { width: 280px; max-width: 100%; }
+@media (max-width: 760px) { .account-reminder-save button { width: 100%; } }
+.account-about-head { display: grid; justify-items: center; gap: 6px; text-align: center; margin-block: 8px; }
+.account-about-head .account-tile-icon { flex: none; width: 72px; height: 72px; border-radius: 22px; }
+.account-about-head h2 { font-size: 28px; }
+.account-about-head p { color: var(--ui-muted-foreground); }
+.account-warning { border-color: color-mix(in srgb, #d97706 45%, var(--ui-border)); background: color-mix(in srgb, #d97706 10%, var(--ui-card)); }
+.account-warning svg { color: #d97706; }
+.account-tile-stack .account-tile[href] { order: 0; }
+.account-prefs > section.account-card { display: grid; gap: 12px; }

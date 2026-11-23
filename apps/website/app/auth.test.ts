@@ -152,8 +152,17 @@ test("returns to the collection list, detail, or picker without arbitrary paths"
   assert.equal(legacyDestination(save), `/legacy-web#/collections/save/${id}`);
   assert.equal(signedInDestination(`${list}/${id}`), `${list}/${id}`);
   assert.equal(legacyDestination(`${list}/${id}/them`), `/legacy-web#/collections/${id}/add`);
+  assert.equal(signedInDestination(`${list}/${id}/tu-rieng`), `${list}/${id}/tu-rieng`);
+  assert.equal(legacyDestination(`${list}/${id}/tu-rieng`), `/legacy-web#/collections/${id}/personal`);
+  assert.equal(signedInDestination(`${list}/kham-pha`), `${list}/kham-pha`);
+  assert.equal(legacyDestination(`${list}/kham-pha`), "/legacy-web#/collections/discover");
+  const code = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
+  assert.equal(signedInDestination(`${list}/chia-se/${code}`), `${list}/chia-se/${code}`);
+  assert.equal(legacyDestination(`${list}/chia-se/${code}`), `/legacy-web#/collections/shared/${code}`);
   for (const variant of [
-    `${list}/`, `${list}/${id}/other`, `${save}/`, `${save}0`, `${save}?x=1`,
+    `${list}/`, `${list}/${id}/other`, `${list}/${id}/tu-rieng/`, `${list}/kham-pha/`,
+    `${list}/chia-se/${code.toUpperCase()}`, `${list}/chia-se/${code}0`, `${list}/chia-se/${code}/extra`,
+    `${save}/`, `${save}0`, `${save}?x=1`,
     `${save}\n`, `${list}/them/%35${id.slice(1)}`, `${list}/them/${id.slice(1)}g`,
   ]) assert.equal(safeReturn(variant), undefined);
 });

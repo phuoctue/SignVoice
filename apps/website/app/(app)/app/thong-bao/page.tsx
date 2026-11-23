@@ -86,7 +86,7 @@ export default function NotificationsPage() {
     <section className="account-card">
       <h2>Lịch học của bạn</h2>
       <p>{enabled && settings.data?.reminder ? `Nhắc học lúc ${settings.data.reminder}` : "Chọn giờ học để duy trì thói quen mỗi ngày."}</p>
-      <Button variant="ghost" className="hub-text-button" asChild><AppLink href="/legacy-web#/study-reminder">
+      <Button variant="ghost" className="hub-text-button" asChild><AppLink href="/app/ho-so/lich-hoc">
         <Clock aria-hidden="true" />Đặt lịch học
       </AppLink></Button>
     </section>
