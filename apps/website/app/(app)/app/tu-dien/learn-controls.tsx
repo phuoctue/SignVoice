@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartNoAxesCombined, Compass, ScrollText } from "lucide-react";
+import { BookOpen, ChartNoAxesCombined, Compass, LibraryBig, ScrollText } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { AppHeaderContent } from "../../../../components/app-shell";
@@ -9,19 +9,23 @@ import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import { learningHistoryRoute, learningInsightsRoute, signCollectionsRoute, studyingRoute } from "../../../../lib/app-routes";
 
 const tabs = [
-  { label: "Khám phá", href: "/app/tu-dien", icon: <Compass /> },
-  { label: "Đang học", href: studyingRoute.next, icon: <MaterialIcon name="school_outlined" /> },
-  { label: "Bộ sưu tập", href: signCollectionsRoute.next, icon: <MaterialIcon name="collections_bookmark_outlined" /> },
-  { label: "Tiến độ", href: learningInsightsRoute.next, icon: <ChartNoAxesCombined /> },
-  { label: "Lịch sử học tập", href: learningHistoryRoute.next, icon: <ScrollText /> },
+  { label: "Khám phá", href: "/app/tu-dien", Icon: Compass },
+  { label: "Đang học", href: studyingRoute.next, Icon: BookOpen },
+  { label: "Bộ sưu tập", href: signCollectionsRoute.next, Icon: LibraryBig },
+  { label: "Tiến độ", href: learningInsightsRoute.next, Icon: ChartNoAxesCombined },
+  { label: "Lịch sử học tập", href: learningHistoryRoute.next, Icon: ScrollText },
 ] as const;
 
-export function LearningTabs({ selected }: { selected: number }) {
-  return <nav className="hub-tabs" aria-label="Trung tâm học">
-    {tabs.map(({ label, href, icon }, index) => (
-      <AppLink href={href} key={href} aria-current={index === selected ? "page" : undefined}>{icon}{label}</AppLink>
-    ))}
-  </nav>;
+export function LearningTabs({ selected, mobileSecondary = false }: { selected: number; mobileSecondary?: boolean }) {
+  const links = tabs.map(({ label, href, Icon }, index) => (
+    <AppLink href={href} key={href} aria-current={index === selected ? "page" : undefined}>
+      <Icon strokeWidth={1.85} aria-hidden="true" />{label}
+    </AppLink>
+  ));
+  return <>
+    <nav className="hub-tabs" aria-label="Trung tâm học">{links}</nav>
+    {mobileSecondary && <nav className="hub-secondary-tabs" aria-label="Theo dõi học tập">{links.slice(3)}</nav>}
+  </>;
 }
 
 export function LearningRefresh({ refresh, busy, title, toolbar = true }: {

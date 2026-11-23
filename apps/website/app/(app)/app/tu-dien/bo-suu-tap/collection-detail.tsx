@@ -200,14 +200,16 @@ export function CollectionDetail({ id }: { id: string }) {
           </CollectionMenu>
         </div>
         {item.personalNote && <p className="learn-definition">{item.personalNote}</p>}
-        <Button variant="outline" disabled={pending} onClick={() => item.personal ? editPersonalWord(item) : open({ type: "note", item })}>
-          <MaterialIcon name="edit_note" className="size-5" />
-          {item.personal ? "Chỉnh sửa từ riêng" : item.personalNote ? "Sửa ghi chú" : "Thêm ghi chú"}
-        </Button>
-        <Button className="collection-preview-button" variant="ghost" aria-expanded={preview === item.id}
-          aria-controls={`collection-sample-${item.id}`} onClick={() => setPreview((previous) => previous === item.id ? undefined : item.id)}>
-          Xem mẫu ký hiệu<ChevronDown aria-hidden="true" />
-        </Button>
+        <div className="collection-entry-actions">
+          <Button variant="outline" disabled={pending} onClick={() => item.personal ? editPersonalWord(item) : open({ type: "note", item })}>
+            <MaterialIcon name="edit_note" className="size-5" />
+            {item.personal ? "Chỉnh sửa từ riêng" : item.personalNote ? "Sửa ghi chú" : "Thêm ghi chú"}
+          </Button>
+          <Button className="collection-preview-button" variant="ghost" aria-expanded={preview === item.id}
+            aria-controls={`collection-sample-${item.id}`} onClick={() => setPreview((previous) => previous === item.id ? undefined : item.id)}>
+            Xem mẫu ký hiệu<ChevronDown aria-hidden="true" />
+          </Button>
+        </div>
         <div className="collection-example" id={`collection-sample-${item.id}`} hidden={preview !== item.id}>
           {preview === item.id && <>
             {item.imageDeferred ? <DeferredPhoto collectionId={id} item={item} />

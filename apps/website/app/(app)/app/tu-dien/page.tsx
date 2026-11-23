@@ -1,14 +1,15 @@
 "use client";
 
-import { UsersRound } from "lucide-react";
+import { Heart, RefreshCw, UsersRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { Button } from "../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
-import { topicHref } from "../../../../lib/app-routes";
-import { LearningRefresh, LearningTabs } from "./learn-controls";
+import { favoritesRoute, topicHref } from "../../../../lib/app-routes";
+import { LearningTabs } from "./learn-controls";
 import { decodeTopicPage, decodeTopicProgress, topicColumns, topicSearch } from "./learning-hub";
+import { ListSkeleton } from "./list-skeleton";
 
 type Topics = NonNullable<ReturnType<typeof decodeTopicPage>>;
 type Progress = NonNullable<ReturnType<typeof decodeTopicProgress>>;
@@ -74,9 +75,18 @@ export default function LearningHub() {
 
   return (
     <div className="app-learning-hub" data-testid="learning-hub">
-      <LearningRefresh refresh={refresh} busy={busy} />
-      <LearningTabs selected={0} />
-      <h1>Học ký hiệu theo chủ đề</h1>
+      <LearningTabs selected={0} mobileSecondary />
+      <div className="hub-page-heading">
+        <h1>Học ký hiệu theo chủ đề</h1>
+        <div className="hub-page-actions">
+          <Button asChild variant="ghost" className="hub-text-button hub-mobile-favorites">
+            <AppLink href={favoritesRoute.next}><Heart aria-hidden="true" />{favoritesRoute.label}</AppLink>
+          </Button>
+          <Button variant="ghost" className="hub-text-button" onClick={refresh} disabled={busy}>
+            <RefreshCw aria-hidden="true" />Làm mới
+          </Button>
+        </div>
+      </div>
       <p className="hub-intro">Chọn một chủ đề gần gũi. Xem ảnh, video và học từng nhóm 10 từ.</p>
       <search>
       <form className="hub-search" onSubmit={(event) => { event.preventDefault(); submit(search); }}>
@@ -98,8 +108,9 @@ export default function LearningHub() {
         </button>
       </form>
       </search>
+      <p className="sr-only" role="status">{busy ? "Đang tải chủ đề" : ""}</p>
       <section className="hub-results" aria-label="Chủ đề" aria-busy={busy}>
-        {busy && <div className="lib-progress" role="progressbar" aria-label="Đang tải chủ đề" />}
+        {busy && <ListSkeleton variant="topics" />}
         {failed && (
           <div className="hub-error">
             <p role="alert">Chưa tải được nội dung. Hãy thử lại.</p>

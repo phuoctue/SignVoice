@@ -16,7 +16,7 @@ import {
 import { notify } from "../lib/notify";
 import { AppLink } from "./app-link";
 import { AccountContext, useAppAccount } from "./app-session-guard";
-import { AppHeaderContent, AppShell } from "./app-shell";
+import { AppShell } from "./app-shell";
 import { Button } from "./ui-app/button";
 import "./guest-area.css";
 
@@ -344,7 +344,9 @@ function GuestGate({ children }: { children: ReactNode }) {
   if (access === "public" || (access === "trial" && guest.trial && !guest.ended)) return children;
   const permanent = access === "account";
   const draft = guest.ended && !permanent ? readCommunicateDraft(id).trim() : "";
-  const title = permanent ? "Cần tài khoản cá nhân" : guest.ended ? "Đã hết thời gian dùng thử" : "Dùng thử 10 phút";
+  const title = permanent ? "Cần tài khoản cá nhân"
+    : guest.failed ? "Chưa kiểm tra được phiên dùng thử"
+      : guest.ended ? "Đã hết thời gian dùng thử" : "Đang kiểm tra phiên dùng thử";
   async function copy() {
     try {
       await navigator.clipboard.writeText(draft);
@@ -354,12 +356,13 @@ function GuestGate({ children }: { children: ReactNode }) {
     }
   }
   return <div className="guest-lock" data-testid="guest-lock" data-access={access}>
-    <AppHeaderContent title={title} />
-    <LockKeyhole size={48} aria-hidden="true" />
-    <h2>{permanent ? "Lưu dữ liệu với tài khoản của bạn" : guest.ended ? "Tiếp tục cùng SignVoice" : "Đang kiểm tra phiên dùng thử"}</h2>
+    <span className="guest-lock-icon"><LockKeyhole size={26} aria-hidden="true" /></span>
+    <h1>{title}</h1>
+    {permanent && <p className="guest-lock-intro">Đăng nhập hoặc tạo tài khoản để dùng tính năng này và lưu dữ liệu của bạn.</p>}
+    {!permanent && guest.ended && !guest.failed && <h2>Tiếp tục cùng SignVoice</h2>}
     <GuestPanel />
     {draft && <div className="guest-draft" data-testid="guest-draft">
-      <h3>Bản nháp của bạn</h3>
+      <h2>Bản nháp của bạn</h2>
       <p>{draft}</p>
       <Button variant="ghost" onClick={() => void copy()}>Sao chép bản nháp</Button>
     </div>}
@@ -391,16 +394,17 @@ export function GuestPanel({ compact = false, dismissible = false }: { compact?:
     setHidden(true);
   }
 
-  const action = (testId: string, label: string, onClick: () => void) =>
-    <Button type="button" variant="outline" data-testid={testId} disabled={busy} onClick={onClick}>{label}</Button>;
+  const action = (testId: string, label: string, onClick: () => void, variant: "default" | "outline" | "ghost" = "outline") =>
+    <Button type="button" variant={variant} data-testid={testId} disabled={busy} onClick={onClick}>{label}</Button>;
   const link = (testId: string, label: string) =>
-    <Button asChild variant="outline"><AppLink data-testid={testId} href={guestConvertPath}>{label}</AppLink></Button>;
+    <Button asChild><AppLink data-testid={testId} href={guestConvertPath}>{label}</AppLink></Button>;
 
   return <section className="guest-panel" data-testid="guest-panel" aria-label="Dữ liệu khách và thời hạn">
-    <h3>{!trial ? "Đang kiểm tra tài khoản khách"
+    <h2>{failed && !trial ? "Trạng thái phiên dùng thử"
+      : !trial ? "Đang kiểm tra tài khoản khách"
       : trial.dataState === "legacy_unknown" && !trial.dataRetainedUntil ? "Chưa xác định thời hạn dữ liệu khách"
         : trial.dataState === "expired" ? "Đã hết quyền truy cập dữ liệu khách"
-          : ended ? "Lượt thử đã kết thúc" : "Bạn đang dùng tài khoản khách"}</h3>
+          : ended ? "Lượt thử đã kết thúc" : "Bạn đang dùng tài khoản khách"}</h2>
     {trial && <div className="guest-facts">
       {running && <p role="timer" aria-live="off" data-testid="guest-remaining">Dùng thử · còn {guestClock(guest.seconds)}</p>}
       {failed && <p>Thông tin xác nhận gần nhất; chưa kiểm tra lại được với máy chủ.</p>}
@@ -410,20 +414,20 @@ export function GuestPanel({ compact = false, dismissible = false }: { compact?:
     </div>}
     {(loading || busy) && <div className="lib-progress" role="progressbar" aria-label="Đang kiểm tra với máy chủ" />}
     {failed && <p role="alert">Không thể kiểm tra trạng thái. Vui lòng kiểm tra kết nối.</p>}
-    {failed && !unknown && action("guest-retry", "Thử lại", () => void guest.reload())}
+    {failed && !unknown && action("guest-retry", "Thử lại", () => void guest.reload(), "default")}
     <p role="status" hidden={!message}>{message}</p>
-    {unknown && action("guest-reconcile", "Kiểm tra trạng thái", () => void guest.reload())}
+    {unknown && action("guest-reconcile", "Kiểm tra trạng thái", () => void guest.reload(), "default")}
     {!compact && !loading && !unknown && !failed && action("guest-refresh", "Cập nhật trạng thái", () => void guest.reload())}
     {guest.allows("convert") && link("guest-convert", "Đăng ký tài khoản mới để giữ dữ liệu")}
     {!compact && <>
       {!failed && !unknown && trial?.dataState === "expired" && link("guest-register-fresh", "Tạo tài khoản mới không giữ dữ liệu khách")}
       {guest.allows("discard") && action("guest-discard", "Bỏ dữ liệu khách", () => guest.ask("discard"))}
       {guest.allows("new_trial") && action("guest-replace", "Bắt đầu lượt thử mới 10 phút", () => guest.ask("replace"))}
-      <p>{guestLoginNotice}</p>
       {action("guest-login", "Đăng nhập tài khoản có sẵn", guest.login)}
-      <p>{privacySummary}</p>
-      <details><summary>Chi tiết</summary><p>{privacyNotice}</p></details>
-      {action("guest-logout", "Thoát chế độ khách", () => void logout())}
+      <details className="guest-policy"><summary>Chi tiết lưu dữ liệu</summary>
+        <p>{privacySummary}</p><p>{guestLoginNotice}</p><p>{privacyNotice}</p>
+      </details>
+      {action("guest-logout", "Thoát chế độ khách", () => void logout(), "ghost")}
     </>}
     {canHide && <Button type="button" variant="ghost" data-testid="guest-hide" onClick={hide}>Ẩn nhắc nhở</Button>}
   </section>;

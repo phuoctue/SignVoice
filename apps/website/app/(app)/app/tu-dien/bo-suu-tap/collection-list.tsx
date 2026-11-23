@@ -13,6 +13,7 @@ import { notify } from "../../../../../lib/notify";
 import { LearningError, LearningPager, LearningRefresh, LearningTabs } from "../learn-controls";
 import { topicColumns, topicSearch } from "../learning-hub";
 import { ModalDialog } from "../library-controls";
+import { ListSkeleton } from "../list-skeleton";
 import { useLearningPage } from "../use-learning-page";
 import { decodeCollections, sharedCode } from "./collection-data";
 import { CollectionEditor, CollectionPhoto } from "./collection-editor";
@@ -176,8 +177,9 @@ export function CollectionList({ entryId }: { entryId?: string }) {
         <Button variant="ghost" className="hub-text-button collection-code" onClick={() => setHasCode(true)}><Link2 aria-hidden="true" />Tôi có mã hoặc liên kết</Button>
       </>}
     </div>
+    <p className="sr-only" role="status">{busy ? "Đang tải bộ sưu tập" : ""}</p>
     <section aria-label="Danh sách bộ sưu tập" aria-busy={busy || Boolean(saving)}>
-      {busy && <div className="lib-progress" role="progressbar" aria-label="Đang tải bộ sưu tập" />}
+      {busy && <ListSkeleton variant="collections" />}
       {failed && <LearningError message="Chưa tải được bộ sưu tập. Hãy thử lại." retry={reload} />}
       {saveError && <div className="hub-error">
         <p role="alert">Chưa thêm được ký hiệu. Hãy thử lại.</p>

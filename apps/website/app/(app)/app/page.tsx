@@ -46,7 +46,6 @@ const tools = [
 	{
 		title: "Ký hiệu thành giọng nói",
 		description: "Mở camera để nhận diện và chuyển ký hiệu thành lời nói.",
-		mobileTitle: "Ký hiệu → Giọng nói",
 		mobileDescription: "Chuyển ký hiệu tay thành văn bản và lời nói.",
 		action: "Bắt đầu nhận diện",
 		route: "/app/giao-tiep/ky-hieu-thanh-giong-noi",
@@ -55,7 +54,6 @@ const tools = [
 	{
 		title: "Giọng nói thành ký hiệu",
 		description: "Nói hoặc nhập nội dung để xem video ký hiệu.",
-		mobileTitle: "Giọng nói → Hình ảnh",
 		mobileDescription: "Nói hoặc nhập văn bản để xem ảnh và video ký hiệu.",
 		action: "Nói hoặc nhập văn bản",
 		route: speechToSignPath,
@@ -232,8 +230,7 @@ function DashboardHeading({ name }: { name: string }) {
 					onClick={learning.load}
 					data-testid="home-refresh"
 				>
-					<MaterialIcon name="refresh" className="size-[18px]" /> Cập nhật tổng
-					quan
+					<MaterialIcon name="refresh" className="size-[18px]" /> Làm mới
 				</Button>
 			</div>
 			<div className="home-intro">
@@ -341,7 +338,7 @@ function Shortcuts() {
 			<div className="home-shortcuts" data-testid="home-shortcuts">
 				{tools.map(({ title, description, route, icon }) => (
 					<AppLink
-						href={route.startsWith("/app") ? route : `/legacy-web#${route}`}
+						href={route}
 						className="home-card home-shortcut"
 						key={route}
 					>
@@ -364,8 +361,7 @@ function GuestHeading() {
 		<>
 			<div className="home-toolbar">
 				<Button type="button" variant="ghost" className="home-text-button" disabled>
-					<MaterialIcon name="refresh" className="size-[18px]" /> Cập nhật tổng
-					quan
+					<MaterialIcon name="refresh" className="size-[18px]" /> Làm mới
 				</Button>
 			</div>
 			<div className="home-intro">
@@ -404,22 +400,21 @@ function MobileGreeting({ name }: { name: string }) {
 						: "Chào buổi tối,"}
 			</p>
 			<h1>
-				<span data-testid="app-display-name">{name}</span>{" "}
-				<span aria-hidden="true">👋</span>
+				<span data-testid="app-display-name">{name}</span>
 			</h1>
 			<h2 className="home-mobile-prompt">
 				Hôm nay bạn muốn giao tiếp như thế nào?
 			</h2>
 			<div className="home-features" data-testid="home-features">
 				{[tools[0], tools[1]].map(
-					({ mobileTitle, mobileDescription, icon, route, action }) => (
+					({ title, mobileDescription, icon, route, action }) => (
 						<article className="home-feature" key={route}>
 							<MaterialIcon name={icon} className="home-feature-watermark" />
 							<MaterialIcon name={icon} className="size-[26px]" />
-							<h3>{mobileTitle}</h3>
+							<h3>{title}</h3>
 							<p>{mobileDescription}</p>
 							<Button asChild variant="ghost" className="home-feature-button">
-								<AppLink href={route.startsWith("/app") ? route : `/legacy-web#${route}`}>{action} →</AppLink>
+								<AppLink href={route}>{action} →</AppLink>
 							</Button>
 						</article>
 					),
@@ -462,7 +457,7 @@ function DictionaryTile({ entry }: { entry: FeaturedEntry }) {
 	);
 }
 
-function Dictionary({ desktop }: { desktop: boolean }) {
+function Dictionary() {
 	const dictionary = useHomeRead(readDictionary, dictionaryError);
 	const focusTarget = useRef<HTMLElement>(null);
 	return (
@@ -474,11 +469,9 @@ function Dictionary({ desktop }: { desktop: boolean }) {
 			ref={focusTarget}
 		>
 			<div className="home-section-title">
-				<h2 id="home-dictionary-title">Khám phá từ điển</h2>
+				<h2 id="home-dictionary-title">Từ điển ký hiệu</h2>
 				<Button asChild variant="ghost" className="home-text-button">
-					<AppLink href="/app/tu-dien">
-						{desktop ? "Mở từ điển" : "Xem tất cả"}
-					</AppLink>
+					<AppLink href="/app/tu-dien">Mở từ điển</AppLink>
 				</Button>
 			</div>
 			<div className="sr-only" role="status">
@@ -531,13 +524,9 @@ function RecentHistory({ desktop }: { desktop: boolean }) {
 			ref={focusTarget}
 		>
 			<div className="home-section-title">
-				<h2 id="home-history-title">
-					{desktop ? "Hội thoại gần đây" : "Lịch sử gần đây"}
-				</h2>
+				<h2 id="home-history-title">Hội thoại gần đây</h2>
 				<Button asChild variant="ghost" className="home-text-button">
-					<AppLink href="/app/hoi-thoai">
-						{desktop ? "Xem lịch sử hội thoại" : "Xem tất cả"}
-					</AppLink>
+					<AppLink href="/app/hoi-thoai">Xem lịch sử hội thoại</AppLink>
 				</Button>
 			</div>
 			{busy ? (
@@ -632,7 +621,7 @@ export default function AppHome() {
 			) : (
 				<MobileGreeting name={displayName} />
 			)}
-			<Dictionary desktop={desktop} />
+			<Dictionary />
 			<RecentHistory desktop={desktop} />
 		</div>
 	);

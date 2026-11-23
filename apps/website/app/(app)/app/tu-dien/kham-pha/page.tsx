@@ -21,6 +21,7 @@ import {
 	prioritizeTopicChips,
 } from "../library";
 import { SelectField, SignPreview } from "../library-controls";
+import { ListSkeleton } from "../list-skeleton";
 
 export default function AppDictionaryPage() {
 	const { isGuest, request } = useAppAccount();
@@ -471,15 +472,7 @@ export default function AppDictionaryPage() {
 			)}
 
 			{loading && catalog.length === 0 && (
-				<div
-					className="lib-skeletons"
-					aria-hidden="true"
-					data-testid="library-skeleton"
-				>
-					{[0, 1, 2, 3, 4, 5, 6, 7].map((slot) => (
-						<div key={`skeleton-${slot}`} className="lib-skeleton-card" />
-					))}
-				</div>
+				<ListSkeleton variant="browse" />
 			)}
 
 			{catalog.length > 0 && (

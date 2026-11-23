@@ -200,6 +200,8 @@ export function SelectField({
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const searchInputRef = useRef<HTMLInputElement>(null);
 	const labelId = useId();
+	const valueId = `${labelId}-value`;
+	const searchLabelId = `${labelId}-search`;
 	const currentLabel =
 		options.find((opt) => opt.value === value)?.label ??
 		`Chọn ${label.toLowerCase()}`;
@@ -224,7 +226,7 @@ export function SelectField({
 				className="lib-field-box"
 				data-testid={testId}
 				data-open={open}
-				aria-labelledby={labelId}
+				aria-labelledby={`${labelId} ${valueId}`}
 				aria-haspopup="listbox"
 				aria-expanded={open}
 				aria-disabled={disabled ? "true" : undefined}
@@ -232,7 +234,7 @@ export function SelectField({
 					if (!disabled) setOpen(true);
 				}}
 			>
-				<span className="lib-select-value">{currentLabel}</span>
+				<span id={valueId} className="lib-select-value">{currentLabel}</span>
 				<MaterialIcon
 					name={open ? "expand_less" : "expand_more"}
 					className="size-[22px] shrink-0 text-muted-foreground"
@@ -261,7 +263,7 @@ export function SelectField({
 				{showSearch && (
 					<div className="lib-modal-search">
 						<div className="lib-field-wrap">
-							<span className="lib-field-label">Tìm trong danh sách</span>
+							<span id={searchLabelId} className="lib-field-label">Tìm trong danh sách</span>
 							<div className="lib-field-box">
 								<MaterialIcon
 									name="search"
@@ -270,6 +272,7 @@ export function SelectField({
 								<input
 									ref={searchInputRef}
 									type="search"
+									aria-labelledby={searchLabelId}
 									className="lib-field-input"
 									value={search}
 									onChange={(event) => setSearch(event.target.value)}

@@ -1,8 +1,8 @@
 .guest-panel {
   display: grid;
-  gap: 8px;
-  padding: 16px;
-  border-radius: 12px;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--ui-radius-control);
   border: 1px solid var(--ui-border);
   background: color-mix(in srgb, var(--ui-primary) 5%, var(--ui-card));
   color: var(--ui-foreground);
@@ -10,9 +10,11 @@
   font-size: 14px;
   line-height: 1.45;
 }
-.guest-panel :is(h3, p), .guest-lock :is(h2, h3, p), .guest-dialog :is(h2, p) { margin: 0; overflow-wrap: anywhere; }
-.guest-panel h3 { font-size: 16px; font-weight: 500; }
-.guest-panel [data-slot="button"] { min-height: 48px; height: auto; border-radius: 999px; white-space: normal; text-align: center; text-decoration: none; }
+.guest-panel :is(h2, p), .guest-lock :is(h1, h2, p), .guest-dialog :is(h2, p) { margin: 0; overflow-wrap: anywhere; }
+.guest-panel h2 { font-size: var(--text-base); font-weight: var(--weight-semibold); }
+.guest-panel [data-slot="button"] { min-height: var(--touch-min); height: auto; border-radius: var(--ui-radius-control); white-space: normal; text-align: center; text-decoration: none; }
+.guest-panel [data-variant="default"] { background: var(--ui-primary); color: var(--ui-primary-foreground); }
+.guest-panel [data-variant="default"]:hover:not(:disabled) { filter: brightness(.94); }
 .guest-panel [data-variant="outline"] { background: transparent; border: 1px solid var(--ui-input); color: var(--ui-primary-text); font-weight: 500; }
 .guest-panel [data-variant="outline"]:hover:not(:disabled) { background: var(--ui-accent); color: var(--ui-accent-foreground); }
 .guest-panel [data-variant="ghost"], .guest-lock > [data-slot="button"], .guest-draft [data-slot="button"], .guest-dialog [data-slot="button"] {
@@ -25,6 +27,8 @@
   background: var(--ui-accent);
   color: var(--ui-accent-foreground);
 }
+.guest-panel [data-testid="guest-logout"] { color: var(--ui-destructive-text); }
+.guest-policy { border-top: 1px solid var(--ui-border); }
 .guest-panel summary, .guest-banner > summary {
   display: flex;
   min-height: 48px;
@@ -53,12 +57,29 @@
   margin-inline: auto;
   padding: 20px;
   border: 1px solid var(--ui-border);
-  border-radius: 20px;
+  border-radius: var(--ui-radius-card);
   background: var(--ui-card);
   color: var(--ui-foreground);
 }
-.guest-lock > h2 { font-size: 22px; text-align: center; }
+.guest-lock-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: var(--ui-radius-media);
+  background: var(--ui-primary-container);
+  color: var(--ui-on-primary-container);
+}
+.guest-lock > h1 { font-size: var(--text-xl); font-weight: var(--weight-bold); text-align: center; }
+.guest-lock-intro { color: var(--ui-muted-foreground); text-align: center; }
 .guest-lock > .guest-panel { width: 100%; }
+.guest-lock > [data-slot="button"], .guest-draft [data-slot="button"], .guest-dialog [data-slot="button"] {
+  min-height: var(--touch-min);
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: center;
+}
 .guest-draft { display: grid; width: 100%; gap: 8px; }
 .guest-draft p { white-space: pre-wrap; user-select: text; }
 .guest-draft [data-slot="button"] { justify-self: start; }
@@ -84,7 +105,7 @@
   .account-identity.guest-identity { padding: 4px 0 0; }
 }
 .guest-convert > form { display: grid; gap: 16px; padding: 24px; }
-.guest-convert .account-card h2 { font-size: 22px; text-align: center; }
+.guest-convert .account-card h2 { font-size: var(--text-xl); font-weight: var(--weight-bold); text-align: center; }
 .guest-convert [data-slot="button"] { min-height: 48px; }
 .guest-convert [data-slot="button"][data-variant="ghost"] { color: var(--ui-primary-text); }
 .guest-convert [data-variant="outline"] { margin-top: 8px; background: transparent; border: 1px solid var(--ui-input); }
@@ -103,7 +124,7 @@
 }
 .guest-field input[aria-invalid="true"] { border-color: var(--ui-destructive-text); }
 .guest-field input::placeholder { color: var(--ui-muted-foreground); opacity: 1; }
-.guest-field [data-slot="button"] { position: absolute; inset: 2px 2px 2px auto; min-height: 44px; }
+.guest-field [data-slot="button"] { position: absolute; inset: 2px 2px 2px auto; min-height: var(--touch-min); min-width: var(--touch-min); }
 .guest-field small, .guest-convert p[role="alert"] { color: var(--ui-destructive-text); font-weight: 500; }
 .guest-check { display: flex; gap: 12px; align-items: center; min-height: 44px; color: var(--ui-muted-foreground); font-size: 14px; }
 .guest-check input { flex: none; width: 20px; height: 20px; accent-color: var(--ui-primary); }
