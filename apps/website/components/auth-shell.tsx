@@ -7,8 +7,6 @@ import {
   validateAuth,
 } from "../lib/auth-rules";
 import { clearSessionHint, finishGuestOperation, guestOperation, hasSessionHint, publishSession } from "../lib/auth-session";
-import { ThemeToggle } from "./ui/site-navigation";
-import "../app/(auth)/auth.css";
 
 const headings = { login: "Đăng nhập", register: "Tạo tài khoản", forgot: "Quên mật khẩu?" };
 const panelTitles: Record<AuthMode, string> = {
@@ -219,7 +217,7 @@ export function AuthShell({ initialMode, returnTo, expired, oauthResult }: AuthS
       setTextScaled(scaled);
       const desktop = window.innerWidth >= 900 && !scaled;
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (!desktop || reduced) stopTransition(modeRef.current);
+      if (frameRef.current && (!desktop || reduced)) stopTransition(modeRef.current);
     };
     checkViewportAndMotion();
     const widthQuery = window.matchMedia("(min-width: 900px)");
@@ -467,332 +465,300 @@ export function AuthShell({ initialMode, returnTo, expired, oauthResult }: AuthS
   });
 
   return (
-    <div className="auth-viewport">
-      <div className="auth-backdrop-glow" aria-hidden="true" />
-      <a className="skip" href="#noi-dung">Đến nội dung chính</a>
-      <header className="site-header auth-header">
-        <div className="wrap mast">
-          <a className="brand" href="/">
-            {/* biome-ignore lint/performance/noImgElement: A tiny local SVG already fits its delivery format. */}
-            <img src="/website-assets/signvoice-mark.svg" width={38} height={38} alt="" />
-            <span>SignVoice</span>
-          </a>
-          <div className="mast-actions">
-            <a className="auth-nav-link" href="/tu-dien">Từ điển</a>
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
-
-      <main id="noi-dung" tabIndex={-1} className="auth-shell" data-mode={mode} data-testid="auth-shell">
-        <div
-          ref={card}
-          className={`auth-card${isForgot ? " auth-card-forgot" : ""}${textScaled ? " auth-text-scaled" : ""}`}
-        >
-          <section className="auth-form-panel" aria-labelledby="auth-heading" inert={moving}>
-            <div className="auth-form-inner">
-              <div className="auth-form-head">
-                {!showingRegistration && (
-                  <span className="auth-logo-badge" aria-hidden="true">
-                    {/* biome-ignore lint/performance/noImgElement: A tiny local SVG already fits its delivery format. */}
-                    <img src="/website-assets/signvoice-mark.svg" width={28} height={28} alt="" />
-                  </span>
-                )}
-                <h1 id="auth-heading">{panelTitles[displayMode]}</h1>
-                {showingForgot && <p className="auth-subtitle">{forgotSubtitle}</p>}
-              </div>
-
-              {!isForgot && (
-                <div className="auth-mobile-switch" data-testid="auth-mode-tabs">
-                  <button
-                    type="button"
-                    className="auth-mobile-tab"
-                    aria-pressed={!isRegistration}
-                    disabled={busy}
-                    data-testid="auth-tab-login"
-                    onClick={() => switchMode("login")}
-                  >
-                    Đăng nhập
-                  </button>
-                  <button
-                    type="button"
-                    className="auth-mobile-tab"
-                    aria-pressed={isRegistration}
-                    disabled={busy}
-                    data-testid="auth-tab-register"
-                    onClick={() => switchMode("register")}
-                  >
-                    Đăng ký
-                  </button>
-                </div>
+    <main id="noi-dung" tabIndex={-1} className="auth-shell" data-mode={mode} data-testid="auth-shell">
+      <div
+        ref={card}
+        className={`auth-card${isForgot ? " auth-card-forgot" : ""}${textScaled ? " auth-text-scaled" : ""}`}
+      >
+        <section className="auth-form-panel" aria-labelledby="auth-heading" inert={moving}>
+          <div className="auth-form-inner">
+            <div className="auth-form-head">
+              {!showingRegistration && (
+                <span className="auth-logo-badge" aria-hidden="true">
+                  {/* biome-ignore lint/performance/noImgElement: A tiny local SVG already fits its delivery format. */}
+                  <img src="/website-assets/signvoice-mark.svg" width={28} height={28} alt="" />
+                </span>
               )}
-
-              {!showingForgot && (
-                <>
-                  <div className="auth-providers">
-                    <div className="auth-provider-row">
-                      {(["google", "facebook"] as const).map((provider) => {
-                        const name = provider === "google" ? "Google" : "Facebook";
-                        const label = `Tiếp tục với ${name}`;
-                        const unavailable = providers?.[provider] === false;
-                        const unavailableText = `${name} hiện chưa sẵn sàng.`;
-                        return (
-                          <div key={provider} className="auth-provider-item">
-                            <button
-                              type="button"
-                              className="auth-provider-btn"
-                              disabled={busy || !providers?.[provider]}
-                              aria-label={label}
-                              title={unavailable ? `${label} (${unavailableText})` : label}
-                              aria-describedby={unavailable ? `auth-${provider}-unavailable` : undefined}
-                              data-testid={`auth-${provider}`}
-                              onClick={() => startOAuth(provider)}
-                            >
-                              {provider === "google" ? <GoogleMark /> : <FacebookMark />}
-                            </button>
-                            {unavailable && (
-                              <span id={`auth-${provider}-unavailable`} className="sr-only">
-                                {unavailableText}
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                    {providerError && (
-                      <p role="status" className="auth-provider-error">
-                        Không tải được trạng thái Google/Facebook. Đăng nhập email vẫn khả dụng.
-                      </p>
-                    )}
-                  </div>
-                  <div className="auth-divider" aria-hidden="true"><span>hoặc dùng email</span></div>
-                </>
-              )}
-
-              <form ref={form} className="auth-form" method="post" noValidate onSubmit={submit} aria-busy={busy} data-testid="auth-form">
-                {!isForgot && (
-                  <div className="auth-field" hidden={!showingRegistration}>
-                    <label htmlFor="auth-name">Tên hiển thị</label>
-                    <input
-                      id="auth-name"
-                      name="displayName"
-                      autoComplete="name"
-                      placeholder="Nguyễn Văn A"
-                      disabled={busy}
-                      onChange={() => clearFieldError("displayName")}
-                      {...errorProps("displayName")}
-                    />
-                    {fieldError("displayName")}
-                  </div>
-                )}
-                <div className="auth-field">
-                  <label htmlFor="auth-email">Email</label>
-                  <input
-                    id="auth-email"
-                    name="email"
-                    type="email"
-                    autoComplete={showingForgot ? "email" : "username"}
-                    placeholder="email@example.com"
-                    required
-                    disabled={busy}
-                    onChange={() => clearFieldError("email")}
-                    {...errorProps("email")}
-                  />
-                  {fieldError("email")}
-                </div>
-                {!isForgot && (
-                  <>
-                    <div className="auth-field">
-                      <label htmlFor="auth-password">Mật khẩu</label>
-                      <div className="auth-input-wrap">
-                        <input
-                          id="auth-password"
-                          name="password"
-                          type={visible ? "text" : "password"}
-                          autoComplete={showingRegistration ? "new-password" : "current-password"}
-                          placeholder="••••••••"
-                          required
-                          disabled={busy}
-                          onChange={() => clearFieldError("password")}
-                          {...errorProps("password")}
-                        />
-                        <button
-                          type="button"
-                          className="auth-eye-btn"
-                          disabled={busy}
-                          aria-controls="auth-password"
-                          aria-pressed={visible}
-                          aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                          title={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                          onClick={() => setVisible(!visible)}
-                          data-testid="auth-show-password"
-                        >
-                          <EyeIcon open={visible} />
-                        </button>
-                      </div>
-                      {fieldError("password")}
-                    </div>
-                    <div className="auth-field" hidden={!showingRegistration}>
-                      <label htmlFor="auth-confirmation">Nhập lại mật khẩu</label>
-                      <div className="auth-input-wrap">
-                        <input
-                          id="auth-confirmation"
-                          name="confirmation"
-                          type={confirmationVisible ? "text" : "password"}
-                          autoComplete="new-password"
-                          placeholder="Nhập lại mật khẩu"
-                          disabled={busy || !showingRegistration}
-                          onChange={() => clearFieldError("confirmation")}
-                          {...errorProps("confirmation")}
-                        />
-                        <button
-                          type="button"
-                          className="auth-eye-btn"
-                          disabled={busy}
-                          aria-controls="auth-confirmation"
-                          aria-pressed={confirmationVisible}
-                          aria-label={confirmationVisible ? "Ẩn mật khẩu nhập lại" : "Hiện mật khẩu nhập lại"}
-                          title={confirmationVisible ? "Ẩn mật khẩu nhập lại" : "Hiện mật khẩu nhập lại"}
-                          onClick={() => setConfirmationVisible(!confirmationVisible)}
-                        >
-                          <EyeIcon open={confirmationVisible} />
-                        </button>
-                      </div>
-                      {fieldError("confirmation")}
-                    </div>
-                    <div className="auth-field" hidden={!showingRegistration}>
-                      <label className="auth-checkbox">
-                        <input
-                          type="checkbox"
-                          name="accepted"
-                          checked={accepted}
-                          disabled={busy}
-                          onChange={(event) => {
-                            setAccepted(event.target.checked);
-                            clearFieldError("accepted");
-                          }}
-                          {...errorProps("accepted")}
-                        />
-                        <span>Tôi đồng ý với Điều khoản dịch vụ và Chính sách quyền riêng tư.</span>
-                      </label>
-                      {fieldError("accepted")}
-                    </div>
-                  </>
-                )}
-
-                {displayMode === "login" && (
-                  <div className="auth-forgot-row">
-                    <a className="auth-link" href={authUrl("forgot", returnTo)}>Quên mật khẩu?</a>
-                  </div>
-                )}
-
-                {message && <p className="auth-alert auth-alert-error" role="alert" data-testid="auth-error">{message}</p>}
-                {notice && <p className="auth-alert auth-alert-success" role="status" data-testid="auth-notice">{notice}</p>}
-
-                <button type="submit" className="button primary auth-submit" disabled={busy} data-testid="auth-submit">
-                  {busy && <span className="auth-spinner" aria-hidden="true" />}
-                  <span>{showingForgot ? "Gửi yêu cầu đặt lại mật khẩu" : headings[displayMode]}</span>
-                </button>
-              </form>
-
-              {isForgot ? (
-                <a className="auth-link auth-forgot-back" href={authUrl("login", returnTo)}>Về trang đăng nhập</a>
-              ) : (
-                <>
-                  <p className="auth-mobile-text-switch">
-                    <span>{showingRegistration ? "Đã có tài khoản?" : "Chưa có tài khoản?"}</span>{" "}
-                    <button
-                      type="button"
-                      className="auth-inline-switch-btn"
-                      disabled={busy}
-                      data-testid="auth-mobile-text-switch"
-                      onClick={() => switchMode(isRegistration ? "login" : "register")}
-                    >
-                      {showingRegistration ? "Đăng nhập" : "Đăng ký"}
-                    </button>
-                  </p>
-                  <div className="auth-secondary-actions" hidden={showingRegistration}>
-                    <button
-                      type="button"
-                      className="button secondary auth-guest-btn"
-                      disabled={busy}
-                      data-testid="auth-guest"
-                      onClick={() => openGuest(false)}
-                    >
-                      <ExploreIcon />
-                      <span>Khám phá bản dùng thử</span>
-                    </button>
-                    {guestFailed && (
-                      <button type="button" className="auth-text-btn" disabled={busy} onClick={() => openGuest(true)}>
-                        Bắt đầu yêu cầu riêng mới (không khôi phục dữ liệu cũ)
-                      </button>
-                    )}
-                  </div>
-                  {guestFallback && (
-                    <a className="auth-link auth-forgot-back" href={legacyAuth(isRegistration ? "register" : "login", returnTo)}>
-                      Mở trang đăng nhập Flutter
-                    </a>
-                  )}
-                  <dialog ref={dialog} className="auth-dialog" aria-labelledby="auth-guest-heading" aria-describedby="auth-guest-consent">
-                    <h2 id="auth-guest-heading">
-                      {separate ? "Bắt đầu một yêu cầu riêng mới?" : "Dùng thử SignVoice trong 10 phút"}
-                    </h2>
-                    <p id="auth-guest-consent">
-                      {separate && "Bạn đang bỏ việc thử lại yêu cầu cũ chưa rõ kết quả. Yêu cầu mới không khôi phục, chuyển hay xóa dữ liệu của khách cũ và vẫn phải chờ đủ thời gian máy chủ quy định. "}
-                      {guestConsent}
-                    </p>
-                    <div className="auth-dialog-actions">
-                      <button type="button" className="button secondary" onClick={() => dialog.current?.close()}>Để sau</button>
-                      <button type="button" className="button primary" onClick={startGuest} data-testid="auth-confirm-guest">Vào dùng thử</button>
-                    </div>
-                  </dialog>
-                </>
-              )}
+              <h1 id="auth-heading">{panelTitles[displayMode]}</h1>
+              {showingForgot && <p className="auth-subtitle">{forgotSubtitle}</p>}
             </div>
-          </section>
 
-          {!isForgot && (
-            <aside className="auth-switch-panel">
-              <div className="auth-switch-inner">
-                <div className="auth-brand-emblem">
-                  <BrandHandMark />
-                </div>
-                <h2 className="auth-switch-title">
-                  {showingRegistration ? "Chào mừng trở lại!" : "Kết nối không khoảng cách"}
-                </h2>
-                <p className="auth-switch-copy">
-                  {showingRegistration
-                    ? "Đăng nhập để tiếp tục hành trình học và giao tiếp của bạn."
-                    : "Cùng khám phá ngôn ngữ ký hiệu Việt Nam theo nhịp của bạn."}
-                </p>
+            {!isForgot && (
+              <div className="auth-mobile-switch" data-testid="auth-mode-tabs">
                 <button
                   type="button"
-                  className="auth-switch-btn"
+                  className="auth-mobile-tab"
+                  aria-pressed={!isRegistration}
                   disabled={busy}
-                  data-testid="auth-switch"
-                  onClick={() => switchMode(isRegistration ? "login" : "register")}
+                  data-testid="auth-tab-login"
+                  onClick={() => switchMode("login")}
                 >
-                  {showingRegistration ? "Tôi đã có tài khoản" : "Tạo tài khoản mới"}
+                  Đăng nhập
+                </button>
+                <button
+                  type="button"
+                  className="auth-mobile-tab"
+                  aria-pressed={isRegistration}
+                  disabled={busy}
+                  data-testid="auth-tab-register"
+                  onClick={() => switchMode("register")}
+                >
+                  Đăng ký
                 </button>
               </div>
-            </aside>
-          )}
-        </div>
-      </main>
+            )}
 
-      <footer className="auth-footer">
-        <div className="wrap auth-footer-inner">
-          <div className="auth-footer-copy">
-            <span>SignVoice · Học ngôn ngữ ký hiệu Việt Nam.</span>
-            <p className="footer-sources">Nguồn video tham khảo: QIPEDC, KhangCN/Video_VSL (Apache 2.0) và namwu/ViSignLanguage-Video (CC BY 4.0).</p>
+            {!showingForgot && (
+              <>
+                <div className="auth-providers">
+                  <div className="auth-provider-row">
+                    {(["google", "facebook"] as const).map((provider) => {
+                      const name = provider === "google" ? "Google" : "Facebook";
+                      const label = `Tiếp tục với ${name}`;
+                      const unavailable = providers?.[provider] === false;
+                      const unavailableText = `${name} hiện chưa sẵn sàng.`;
+                      return (
+                        <div key={provider} className="auth-provider-item">
+                          <button
+                            type="button"
+                            className="auth-provider-btn"
+                            disabled={busy || !providers?.[provider]}
+                            aria-label={label}
+                            title={unavailable ? `${label} (${unavailableText})` : label}
+                            aria-describedby={unavailable ? `auth-${provider}-unavailable` : undefined}
+                            data-testid={`auth-${provider}`}
+                            onClick={() => startOAuth(provider)}
+                          >
+                            {provider === "google" ? <GoogleMark /> : <FacebookMark />}
+                          </button>
+                          {unavailable && (
+                            <span id={`auth-${provider}-unavailable`} className="sr-only">
+                              {unavailableText}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {providerError && (
+                    <p role="status" className="auth-provider-error">
+                      Không tải được trạng thái Google/Facebook. Đăng nhập email vẫn khả dụng.
+                    </p>
+                  )}
+                </div>
+                <div className="auth-divider" aria-hidden="true"><span>hoặc dùng email</span></div>
+              </>
+            )}
+
+            <form ref={form} className="auth-form" method="post" noValidate onSubmit={submit} aria-busy={busy} data-testid="auth-form">
+              {!isForgot && (
+                <div className="auth-field" hidden={!showingRegistration}>
+                  <label htmlFor="auth-name">Tên hiển thị</label>
+                  <input
+                    id="auth-name"
+                    name="displayName"
+                    autoComplete="name"
+                    placeholder="Nguyễn Văn A"
+                    disabled={busy}
+                    onChange={() => clearFieldError("displayName")}
+                    {...errorProps("displayName")}
+                  />
+                  {fieldError("displayName")}
+                </div>
+              )}
+              <div className="auth-field">
+                <label htmlFor="auth-email">Email</label>
+                <input
+                  id="auth-email"
+                  name="email"
+                  type="email"
+                  autoComplete={showingForgot ? "email" : "username"}
+                  placeholder="email@example.com"
+                  required
+                  disabled={busy}
+                  onChange={() => clearFieldError("email")}
+                  {...errorProps("email")}
+                />
+                {fieldError("email")}
+              </div>
+              {!isForgot && (
+                <>
+                  <div className="auth-field">
+                    <label htmlFor="auth-password">Mật khẩu</label>
+                    <div className="auth-input-wrap">
+                      <input
+                        id="auth-password"
+                        name="password"
+                        type={visible ? "text" : "password"}
+                        autoComplete={showingRegistration ? "new-password" : "current-password"}
+                        placeholder="••••••••"
+                        required
+                        disabled={busy}
+                        onChange={() => clearFieldError("password")}
+                        {...errorProps("password")}
+                      />
+                      <button
+                        type="button"
+                        className="auth-eye-btn"
+                        disabled={busy}
+                        aria-controls="auth-password"
+                        aria-pressed={visible}
+                        aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                        title={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                        onClick={() => setVisible(!visible)}
+                        data-testid="auth-show-password"
+                      >
+                        <EyeIcon open={visible} />
+                      </button>
+                    </div>
+                    {fieldError("password")}
+                  </div>
+                  <div className="auth-field" hidden={!showingRegistration}>
+                    <label htmlFor="auth-confirmation">Nhập lại mật khẩu</label>
+                    <div className="auth-input-wrap">
+                      <input
+                        id="auth-confirmation"
+                        name="confirmation"
+                        type={confirmationVisible ? "text" : "password"}
+                        autoComplete="new-password"
+                        placeholder="Nhập lại mật khẩu"
+                        disabled={busy || !showingRegistration}
+                        onChange={() => clearFieldError("confirmation")}
+                        {...errorProps("confirmation")}
+                      />
+                      <button
+                        type="button"
+                        className="auth-eye-btn"
+                        disabled={busy}
+                        aria-controls="auth-confirmation"
+                        aria-pressed={confirmationVisible}
+                        aria-label={confirmationVisible ? "Ẩn mật khẩu nhập lại" : "Hiện mật khẩu nhập lại"}
+                        title={confirmationVisible ? "Ẩn mật khẩu nhập lại" : "Hiện mật khẩu nhập lại"}
+                        onClick={() => setConfirmationVisible(!confirmationVisible)}
+                      >
+                        <EyeIcon open={confirmationVisible} />
+                      </button>
+                    </div>
+                    {fieldError("confirmation")}
+                  </div>
+                  <div className="auth-field" hidden={!showingRegistration}>
+                    <label className="auth-checkbox">
+                      <input
+                        type="checkbox"
+                        name="accepted"
+                        checked={accepted}
+                        disabled={busy}
+                        onChange={(event) => {
+                          setAccepted(event.target.checked);
+                          clearFieldError("accepted");
+                        }}
+                        {...errorProps("accepted")}
+                      />
+                      <span>Tôi đồng ý với Điều khoản dịch vụ và Chính sách quyền riêng tư.</span>
+                    </label>
+                    {fieldError("accepted")}
+                  </div>
+                </>
+              )}
+
+              {displayMode === "login" && (
+                <div className="auth-forgot-row">
+                  <a className="auth-link" href={authUrl("forgot", returnTo)}>Quên mật khẩu?</a>
+                </div>
+              )}
+
+              {message && <p className="auth-alert auth-alert-error" role="alert" data-testid="auth-error">{message}</p>}
+              {notice && <p className="auth-alert auth-alert-success" role="status" data-testid="auth-notice">{notice}</p>}
+
+              <button type="submit" className="button primary auth-submit" disabled={busy} data-testid="auth-submit">
+                {busy && <span className="auth-spinner" aria-hidden="true" />}
+                <span>{showingForgot ? "Gửi yêu cầu đặt lại mật khẩu" : headings[displayMode]}</span>
+              </button>
+            </form>
+
+            {isForgot ? (
+              <a className="auth-link auth-forgot-back" href={authUrl("login", returnTo)}>Về trang đăng nhập</a>
+            ) : (
+              <>
+                <p className="auth-mobile-text-switch">
+                  <span>{showingRegistration ? "Đã có tài khoản?" : "Chưa có tài khoản?"}</span>{" "}
+                  <button
+                    type="button"
+                    className="auth-inline-switch-btn"
+                    disabled={busy}
+                    data-testid="auth-mobile-text-switch"
+                    onClick={() => switchMode(isRegistration ? "login" : "register")}
+                  >
+                    {showingRegistration ? "Đăng nhập" : "Đăng ký"}
+                  </button>
+                </p>
+                <div className="auth-secondary-actions" hidden={showingRegistration}>
+                  <button
+                    type="button"
+                    className="button secondary auth-guest-btn"
+                    disabled={busy}
+                    data-testid="auth-guest"
+                    onClick={() => openGuest(false)}
+                  >
+                    <ExploreIcon />
+                    <span>Khám phá bản dùng thử</span>
+                  </button>
+                  {guestFailed && (
+                    <button type="button" className="auth-text-btn" disabled={busy} onClick={() => openGuest(true)}>
+                      Bắt đầu yêu cầu riêng mới (không khôi phục dữ liệu cũ)
+                    </button>
+                  )}
+                </div>
+                {guestFallback && (
+                  <a className="auth-link auth-forgot-back" href={legacyAuth(isRegistration ? "register" : "login", returnTo)}>
+                    Mở trang đăng nhập Flutter
+                  </a>
+                )}
+                <dialog ref={dialog} className="auth-dialog" aria-labelledby="auth-guest-heading" aria-describedby="auth-guest-consent">
+                  <h2 id="auth-guest-heading">
+                    {separate ? "Bắt đầu một yêu cầu riêng mới?" : "Dùng thử SignVoice trong 10 phút"}
+                  </h2>
+                  <p id="auth-guest-consent">
+                    {separate && "Bạn đang bỏ việc thử lại yêu cầu cũ chưa rõ kết quả. Yêu cầu mới không khôi phục, chuyển hay xóa dữ liệu của khách cũ và vẫn phải chờ đủ thời gian máy chủ quy định. "}
+                    {guestConsent}
+                  </p>
+                  <div className="auth-dialog-actions">
+                    <button type="button" className="button secondary" onClick={() => dialog.current?.close()}>Để sau</button>
+                    <button type="button" className="button primary" onClick={startGuest} data-testid="auth-confirm-guest">Vào dùng thử</button>
+                  </div>
+                </dialog>
+              </>
+            )}
           </div>
-          <nav className="auth-footer-links" aria-label="Liên kết hỗ trợ">
-            <a href="/tu-dien">Từ điển</a>
-            <a href="/privacy">Quyền riêng tư</a>
-            <a href="/data-deletion">Xóa dữ liệu</a>
-          </nav>
-        </div>
-      </footer>
-    </div>
+        </section>
+
+        {!isForgot && (
+          <aside className="auth-switch-panel">
+            <div className="auth-switch-inner">
+              <div className="auth-brand-emblem">
+                <BrandHandMark />
+              </div>
+              <h2 className="auth-switch-title">
+                {showingRegistration ? "Chào mừng trở lại!" : "Kết nối không khoảng cách"}
+              </h2>
+              <p className="auth-switch-copy">
+                {showingRegistration
+                  ? "Đăng nhập để tiếp tục hành trình học và giao tiếp của bạn."
+                  : "Cùng khám phá ngôn ngữ ký hiệu Việt Nam theo nhịp của bạn."}
+              </p>
+              <button
+                type="button"
+                className="auth-switch-btn"
+                disabled={busy}
+                data-testid="auth-switch"
+                onClick={() => switchMode(isRegistration ? "login" : "register")}
+              >
+                {showingRegistration ? "Tôi đã có tài khoản" : "Tạo tài khoản mới"}
+              </button>
+            </div>
+          </aside>
+        )}
+      </div>
+    </main>
   );
 }

@@ -1,0 +1,548 @@
+.qt-page {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	max-width: 1120px;
+	margin: 0 auto;
+	color: var(--foreground);
+}
+
+.qt-unauthorized {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 360px;
+	padding: 24px;
+	text-align: center;
+	font-size: 0.9375rem;
+	color: var(--foreground);
+}
+
+.qt-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.qt-refresh-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-height: 38px;
+	padding: 0 12px;
+	border-radius: 999px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--primary);
+	font-size: 0.875rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.qt-refresh-btn:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.qt-refresh-btn:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.qt-refresh-btn:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.qt-heading h2 {
+	margin: 0;
+	font-size: 1.5rem;
+	line-height: 2rem;
+	font-weight: 700;
+	color: var(--foreground);
+}
+
+.qt-heading p {
+	margin: 4px 0 0;
+	font-size: 0.875rem;
+	line-height: 1.25rem;
+	color: var(--muted-foreground);
+}
+
+.qt-progress-slot {
+	min-height: 4px;
+}
+
+.qt-progress {
+	height: 4px;
+	width: 100%;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--primary) 24%, transparent);
+	overflow: hidden;
+	position: relative;
+}
+
+.qt-progress::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	width: 45%;
+	background: var(--primary);
+	border-radius: 999px;
+	animation: qt-progress-slide 1.1s infinite ease-in-out;
+}
+
+@keyframes qt-progress-slide {
+	0% {
+		transform: translateX(-100%);
+	}
+	100% {
+		transform: translateX(240%);
+	}
+}
+
+.qt-error-card {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 14px 16px;
+	border-radius: 16px;
+	border: 1px solid var(--border);
+	background: var(--card);
+	color: var(--card-foreground);
+}
+
+.qt-error-msg {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 0.875rem;
+	font-weight: 500;
+}
+
+.qt-stats-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+}
+
+@media (max-width: 319px) {
+	.qt-stats-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (min-width: 700px) {
+	.qt-stats-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+.qt-stat-card {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	padding: 16px;
+	border-radius: 16px;
+	border: 1px solid var(--border);
+	background: var(--card);
+	color: var(--card-foreground);
+}
+
+.qt-stat-icon {
+	color: var(--primary);
+	margin-bottom: 10px;
+}
+
+.qt-stat-value {
+	font-size: 1.75rem;
+	line-height: 2.15rem;
+	font-weight: 700;
+	color: var(--card-foreground);
+}
+
+.qt-stat-label {
+	margin-top: 2px;
+	font-size: 0.875rem;
+	line-height: 1.25rem;
+	color: var(--muted-foreground);
+}
+
+.qt-section-title {
+	margin: 8px 0 0;
+	font-size: 1.25rem;
+	line-height: 1.75rem;
+	font-weight: 700;
+	color: var(--foreground);
+}
+
+.qt-module-list {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.qt-module-card {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 16px 20px;
+	border-radius: 16px;
+	border: 1px solid var(--border);
+	background: var(--card);
+	color: var(--card-foreground);
+	text-decoration: none;
+}
+
+.qt-module-card:hover {
+	border-color: var(--primary);
+}
+
+.qt-module-card:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.qt-module-main {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	min-width: 0;
+}
+
+.qt-module-icon {
+	color: var(--primary);
+	flex-shrink: 0;
+}
+
+.qt-module-text {
+	min-width: 0;
+}
+
+.qt-module-title {
+	display: block;
+	font-size: 1rem;
+	line-height: 1.4rem;
+	font-weight: 600;
+	color: var(--card-foreground);
+}
+
+.qt-module-subtitle {
+	display: block;
+	margin-top: 2px;
+	font-size: 0.875rem;
+	line-height: 1.25rem;
+	color: var(--muted-foreground);
+}
+
+.qt-module-chevron {
+	color: var(--muted-foreground);
+	flex-shrink: 0;
+}
+
+.qt-switcher {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.qt-tab-link {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 36px;
+	padding: 0 12px;
+	border-radius: 999px;
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--primary);
+	text-decoration: none;
+}
+
+.qt-tab-link[aria-current="page"] {
+	background: var(--ui-primary-container);
+	color: var(--ui-on-primary-container);
+}
+
+.qt-tab-link:hover {
+	background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.qt-tab-link:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.qt-search-form {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 48px;
+	padding: 0 14px;
+	border-radius: 12px;
+	border: 1px solid var(--border);
+	background: var(--card);
+	color: var(--card-foreground);
+}
+
+.qt-search-form:focus-within {
+	border-color: var(--primary);
+	outline: 2px solid var(--ring);
+	outline-offset: 1px;
+}
+
+.qt-search-input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	background: transparent;
+	color: var(--card-foreground);
+	font-size: 0.9375rem;
+	outline: none;
+}
+
+.qt-search-input::placeholder {
+	color: var(--muted-foreground);
+}
+
+.qt-search-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 999px;
+	border: 0;
+	background: transparent;
+	color: var(--muted-foreground);
+	cursor: pointer;
+}
+
+.qt-search-btn:hover {
+	color: var(--foreground);
+	background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+.qt-filters-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.qt-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 34px;
+	padding: 0 12px;
+	border-radius: 8px;
+	border: 1px solid var(--border);
+	background: var(--card);
+	color: var(--card-foreground);
+	font-size: 0.875rem;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.qt-chip[aria-pressed="true"] {
+	border-color: transparent;
+	background: var(--ui-primary-container);
+	color: var(--ui-on-primary-container);
+	font-weight: 600;
+}
+
+.qt-chip:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.qt-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-height: 36px;
+	padding: 0 16px;
+	border-radius: 999px;
+	font-size: 0.875rem;
+	font-weight: 600;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.qt-btn:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.qt-btn:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.qt-btn-primary {
+	border: 1px solid transparent;
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+
+.qt-btn-outline {
+	border: 1px solid var(--border);
+	background: var(--card);
+	color: var(--primary);
+}
+
+.qt-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.qt-list-card {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 14px 18px;
+	border-radius: 12px;
+	border: 1px solid var(--border);
+	background: var(--card);
+	color: var(--card-foreground);
+	text-decoration: none;
+}
+
+.qt-list-card:hover {
+	border-color: var(--primary);
+}
+
+.qt-list-card:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.qt-list-title {
+	display: block;
+	font-size: 1rem;
+	line-height: 1.4rem;
+	font-weight: 500;
+	color: var(--card-foreground);
+}
+
+.qt-list-subtitle {
+	display: block;
+	margin-top: 2px;
+	font-size: 0.8125rem;
+	line-height: 1.15rem;
+	color: var(--muted-foreground);
+}
+
+.qt-empty {
+	padding: 36px 16px;
+	text-align: center;
+	font-size: 0.9375rem;
+	color: var(--muted-foreground);
+}
+
+.qt-pager {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	padding-top: 8px;
+}
+
+.qt-pager-info {
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--foreground);
+}
+
+.qt-detail-list {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 4px 0;
+}
+
+.qt-detail-row {
+	margin: 0;
+	font-size: 0.9375rem;
+	line-height: 1.5rem;
+	color: var(--foreground);
+	word-break: break-word;
+}
+
+.qt-detail-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	padding-top: 8px;
+}
+
+.qt-dialog {
+	max-width: 440px;
+	width: 100%;
+	padding: 24px;
+	border-radius: 20px;
+	border: 1px solid var(--border);
+	background: var(--card);
+	color: var(--card-foreground);
+}
+
+.qt-dialog h2 {
+	margin: 0;
+	font-size: 1.25rem;
+	line-height: 1.75rem;
+	font-weight: 700;
+	color: var(--card-foreground);
+}
+
+.qt-dialog p {
+	margin: 8px 0 0;
+	font-size: 0.9375rem;
+	line-height: 1.4rem;
+	color: var(--muted-foreground);
+}
+
+.qt-dialog-textarea {
+	width: 100%;
+	margin-top: 12px;
+	padding: 10px 12px;
+	border-radius: 12px;
+	border: 1px solid var(--border);
+	background: var(--background);
+	color: var(--foreground);
+	font-size: 0.9375rem;
+	line-height: 1.4rem;
+	resize: vertical;
+}
+
+.qt-dialog-textarea:focus-visible {
+	outline: 2px solid var(--ring);
+	border-color: var(--primary);
+}
+
+.qt-dialog-error {
+	margin-top: 6px;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--ui-destructive-text);
+}
+
+.qt-dialog-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 10px;
+	margin-top: 20px;
+}

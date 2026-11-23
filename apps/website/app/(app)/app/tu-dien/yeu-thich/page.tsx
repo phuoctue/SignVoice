@@ -107,7 +107,7 @@ export default function FavoritesPage() {
     {error && <p className="hub-error" role="alert">{error}</p>}
     <p className="favorites-count" aria-live="polite">
       {truncated && `Đang hiển thị ${entries.length} mục đầu. `}
-      {(value || !truncated) && `${visible.length} ký hiệu${value ? " phù hợp" : ""}`}
+      {(value || !truncated) && `${visible.length ? `1–${visible.length} / ` : ""}${visible.length} ký hiệu${value ? " phù hợp" : ""}`}
     </p>
     {!loading && !failed && !visible.length && <div className="lib-empty" role="status">
       <MaterialIcon name={value ? "search" : "favorite_border"} className="size-[58px]" />

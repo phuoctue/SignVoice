@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, type MouseEvent, useEffect, useOptimistic, useRef, useTransition } from "react";
+import { type FormEvent, type MouseEvent, type ReactNode, useEffect, useOptimistic, useRef, useTransition } from "react";
 import { subjectTheme } from "../../components/ui/entry-cards";
 import { Icon } from "../../components/ui/icon";
 import { type CatalogQuery, dictionaryHref, dictionaryPath, readDictionaryQuery } from "../../lib/dictionary-query";
@@ -9,6 +9,19 @@ import { type CatalogQuery, dictionaryHref, dictionaryPath, readDictionaryQuery 
 const sortLabels = { word_asc: "A–Z", word_desc: "Z–A" } as const;
 const allSubjects = "Tất cả chủ đề";
 const selectedSubject = "Chủ đề đã chọn";
+
+function plainClick(event: MouseEvent<HTMLAnchorElement>) {
+  return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
+}
+
+export function CatalogPageLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
+  const router = useRouter();
+  return <a className={className} href={href} onClick={(event) => {
+    if (!plainClick(event)) return;
+    event.preventDefault();
+    router.push(href);
+  }}>{children}</a>;
+}
 
 function SelectChevron() {
   return <svg className="select-chevron" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -49,7 +62,7 @@ export function CatalogToolbar({ query, categories, total }: {
   }
 
   function follow(event: MouseEvent<HTMLAnchorElement>, next: CatalogQuery) {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (!plainClick(event)) return;
     event.preventDefault();
     navigate(next);
   }

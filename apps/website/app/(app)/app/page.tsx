@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import {
 	type FeaturedEntry,
 	featuredEntries,
@@ -15,7 +16,9 @@ import {
 } from "../../../components/ui-app/material-icon";
 import { signCollectionsRoute, topicHref } from "../../../lib/app-routes";
 import { record } from "../../../lib/auth-session";
-import { Activity, DailyGoals } from "./learning-summary";
+
+const Activity = dynamic(() => import("./learning-summary").then((module) => module.Activity));
+const DailyGoals = dynamic(() => import("./learning-summary").then((module) => module.DailyGoals));
 
 type Request = ReturnType<typeof useAppAccount>["request"];
 const learningError = "Chưa cập nhật được tiến độ. Hãy thử lại.";

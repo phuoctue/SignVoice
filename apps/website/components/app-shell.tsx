@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
-import { appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, learningHistoryRoute, learningInsightsRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, reviewPlaceholderRoute, screenHref, signCollectionsRoute, staffRoute, studyingRoute, topicPath } from "../lib/app-routes";
+import { appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, learningHistoryRoute, learningInsightsRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, screenHref, signCollectionsRoute, signToSpeechPath, speechToSignPath, staffContentPath, staffRoute, staffUsersPath, studyingRoute, topicPath } from "../lib/app-routes";
 import { readSessionHints, record } from "../lib/auth-session";
 import { notify } from "../lib/notify";
 import { cn } from "../lib/ui-utils";
@@ -256,13 +256,17 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
   const savingEntry = /^\/app\/tu-dien\/bo-suu-tap\/them\/([a-fA-F0-9]{24})$/.exec(path)?.[1];
   const collectionDetail = /^\/app\/tu-dien\/bo-suu-tap\/[a-f0-9]{24}$/i.test(path);
   const collectionPicker = /^\/app\/tu-dien\/bo-suu-tap\/([a-f0-9]{24})\/them$/i.exec(path)?.[1];
-  const accountBack = path === passwordPath ? profileEditPath : path === profileEditPath || path === privacyPath ? profileRoute.next : undefined;
+  const accountBack = path === passwordPath ? profileEditPath : path === profileEditPath || path === privacyPath || profileSubPaths.includes(path) ? profileRoute.next : undefined;
   const review = path === reviewPlaceholderRoute.next || path.startsWith(`${reviewPlaceholderRoute.next}/`);
   const topic = path.startsWith(`${topicPath}/`);
   const learningSecondary = path === learningHistoryRoute.next || path === learningInsightsRoute.next;
   const conversationDetail = /^\/app\/hoi-thoai\/[a-f0-9]{24}$/i.test(path);
+  const communicateDetail = path === signToSpeechPath || path === speechToSignPath;
+  const staffList = path === staffContentPath || path === staffUsersPath;
+  const staffContentDetail = /^\/app\/quan-tri\/noi-dung\/[a-f0-9]{24}$/i.test(path);
+  const staffUserDetail = /^\/app\/quan-tri\/nguoi-dung\/[a-f0-9]{24}$/i.test(path);
   const detail = collectionDetail || collectionPicker || dictionaryDetail || topic || learningSecondary || accountBack || path === favoritesRoute.next ||
-    path === notificationsRoute.next || review || conversationDetail;
+    path === notificationsRoute.next || review || conversationDetail || communicateDetail || staffList || staffContentDetail || staffUserDetail;
   const currentTitle = appTitle(path, desktop);
   const title = (
     <>
@@ -366,7 +370,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
   );
 
   const back = (list || detail || savingEntry) && (!desktop || path !== learningInsightsRoute.next) && (
-    <HeaderLink href={accountBack ?? (conversationDetail ? "/app/hoi-thoai" : path === notificationsRoute.next ? "/app" : collectionPicker ? collectionHref(collectionPicker) :
+    <HeaderLink href={accountBack ?? (staffContentDetail ? staffContentPath : staffUserDetail ? staffUsersPath : staffList ? staffRoute.next : communicateDetail ? "/app/giao-tiep" : conversationDetail ? "/app/hoi-thoai" : path === notificationsRoute.next ? "/app" : collectionPicker ? collectionHref(collectionPicker) :
       savingEntry ? `${dictionary}/${savingEntry}` : collectionDetail ? signCollectionsRoute.next : dictionaryDetail ? browse : learningSecondary ? studyingRoute.next : dictionary)}
       label="Quay lại" icon="chevron_left" />
   );
@@ -514,6 +518,10 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
                 <span>SignVoice</span>
               </AppLink>
               <MaterialIcon name="chevron_right" className="mx-2 size-4 shrink-0 text-foreground" />
+              {(path === profileEditPath || path === passwordPath || path === privacyPath || profileSubPaths.includes(path)) && <>
+                <AppLink href={profileRoute.next} className="app-breadcrumb-home inline-flex min-h-[40px] shrink-0 items-center rounded-lg px-3 text-sm no-underline hover:bg-foreground/[0.08]">Hồ sơ</AppLink>
+                <MaterialIcon name="chevron_right" className="mx-2 size-4 shrink-0 text-foreground" />
+              </>}
               {title}
             </div>
             {actions}

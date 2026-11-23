@@ -257,7 +257,7 @@ async function run() {
 
     const { createApp } = backend("./dist/app.js");
     const app = await createApp();
-    const port4RoutePattern = /^\/app\/(?:hoi-thoai(?:\/[a-fA-F\d]{24})?|giao-tiep)$/;
+    const port4RoutePattern = /^\/app\/(?:hoi-thoai(?:\/[a-fA-F\d]{24})?|giao-tiep(?:\/(?:ky-hieu-thanh-giong-noi|giong-noi-thanh-ky-hieu))?)$/;
     ingress = createServer({ keepAliveTimeout: 30_000 }, (req, res) => {
       const reqPath = (req.url || "").split("?")[0];
       if ((req.method === "GET" || req.method === "HEAD") && port4RoutePattern.test(reqPath)) {
@@ -440,33 +440,99 @@ async function run() {
     await favToggle.click();
     await page.getByRole("button", { name: "Thêm yêu thích" }).waitFor();
 
-    // 3. Giao tiếp screen /app/giao-tiep
+    // 3. Giao tiếp hub screen /app/giao-tiep
     await page.getByTestId("app-nav").getByRole("link", { name: "Giao tiếp" }).click();
     await page.waitForURL(`${site}/app/giao-tiep`);
     await page.getByTestId("communicate-page").waitFor();
+    await page.getByRole("heading", { name: "Bạn muốn giao tiếp theo cách nào?" }).waitFor();
+    await page.getByText("Chọn công cụ phù hợp. Camera và microphone chỉ bật khi bạn cho phép.").waitFor();
+    const cardSign = page.getByTestId("communicate-card-sign-to-speech");
+    const cardSpeech = page.getByTestId("communicate-card-speech-to-sign");
+    await cardSign.waitFor();
+    await cardSpeech.waitFor();
+    assert.equal(await page.getByTestId("communicate-textarea").count(), 0);
+    assert.equal(await page.evaluate(() => window.__mediaPermissionCalls), 0);
 
-    // Verify camera & microphone upcoming status blocks and 0 permission requests
+    await checkContrast(page);
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-hub-next-desktop-light.png") });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await checkContrast(page);
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-hub-next-desktop-dark.png") });
+    await page.emulateMedia({ colorScheme: "light" });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await checkContrast(page);
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-hub-next-mobile-light.png") });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await checkContrast(page);
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-hub-next-mobile-dark.png") });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // 4. Sub-route Ký hiệu thành giọng nói (/app/giao-tiep/ky-hieu-thanh-giong-noi)
+    await cardSign.click();
+    await page.waitForURL(`${site}/app/giao-tiep/ky-hieu-thanh-giong-noi`);
+    await page.getByTestId("sign-to-speech-page").waitFor();
+    await page.getByRole("heading", { name: "Cho phép sử dụng camera" }).waitFor();
     const cameraUpcoming = page.getByTestId("communicate-camera-upcoming");
-    const speechUpcoming = page.getByTestId("communicate-speech-upcoming");
     assert.match(await cameraUpcoming.textContent(), /Sẽ có trên web/);
     assert.match(await cameraUpcoming.textContent(), /Android/);
+    assert.equal(await page.evaluate(() => window.__mediaPermissionCalls), 0);
+
+    await checkContrast(page);
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-camera-next-desktop-light.png") });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await checkContrast(page);
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-camera-next-desktop-dark.png") });
+    await page.emulateMedia({ colorScheme: "light" });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.getByTestId("app-nav").count(), 0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await checkContrast(page);
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-camera-next-mobile-light.png") });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await checkContrast(page);
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-camera-next-mobile-dark.png") });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    await page.getByRole("link", { name: "Để sau" }).click();
+    await page.waitForURL(`${site}/app/giao-tiep`);
+
+    // 5. Sub-route Giọng nói thành ký hiệu (/app/giao-tiep/giong-noi-thanh-ky-hieu)
+    await page.getByTestId("communicate-card-speech-to-sign").click();
+    await page.waitForURL(`${site}/app/giao-tiep/giong-noi-thanh-ky-hieu`);
+    await page.getByTestId("speech-to-sign-page").waitFor();
+    await page.getByRole("heading", { name: "Cho phép sử dụng microphone" }).waitFor();
+    const speechUpcoming = page.getByTestId("communicate-speech-upcoming");
     assert.match(await speechUpcoming.textContent(), /Sẽ có trên web/);
     assert.match(await speechUpcoming.textContent(), /Android/);
     assert.equal(await page.evaluate(() => window.__mediaPermissionCalls), 0);
 
     await checkContrast(page);
-    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4-giao-tiep-hub-next-desktop-light.png") });
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-speech-permission-next-desktop-light.png") });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await checkContrast(page);
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-speech-permission-next-desktop-dark.png") });
+    await page.emulateMedia({ colorScheme: "light" });
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.emulateMedia({ colorScheme: "dark" });
+    assert.equal(await page.getByTestId("app-nav").count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     await checkContrast(page);
-    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4-giao-tiep-hub-next-mobile-dark.png") });
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-speech-permission-next-mobile-light.png") });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await checkContrast(page);
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-speech-permission-next-mobile-dark.png") });
     await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // Validation: empty/whitespace and > 2000 chars
+    // Click "Nhập văn bản để xem ký hiệu" to focus textarea
+    await page.getByRole("button", { name: "Nhập văn bản để xem ký hiệu" }).click();
     const textarea = page.getByTestId("communicate-textarea");
+    assert.equal(await textarea.evaluate((el) => el === document.activeElement), true);
     await textarea.fill("   ");
     await page.getByTestId("communicate-submit").click();
     await page.getByTestId("communicate-field-error").waitFor();
@@ -491,10 +557,10 @@ async function run() {
     await page.getByText("Đánh vần thay thế").waitFor();
 
     await checkContrast(page);
-    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4-giao-tiep-sequence-next-desktop-light.png") });
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-speech-transcript-next-desktop-light.png") });
     await page.emulateMedia({ colorScheme: "dark" });
     await checkContrast(page);
-    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4-giao-tiep-sequence-next-desktop-dark.png") });
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-speech-transcript-next-desktop-dark.png") });
     await page.emulateMedia({ colorScheme: "light" });
 
     // Play sequence dialog ("Xem lần lượt")
@@ -503,7 +569,6 @@ async function run() {
     await dialog.waitFor();
     await dialog.getByRole("heading", { name: "1/5: Xin chào" }).waitFor();
     await checkContrast(page);
-    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4-giao-tiep-player-next-desktop-light.png") });
     await dialog.getByRole("button", { name: "Tiếp", exact: true }).click();
     await dialog.getByRole("heading", { name: "2/5: cảm ơn" }).waitFor();
     await dialog.getByRole("button", { name: "Tiếp", exact: true }).click();
@@ -511,17 +576,17 @@ async function run() {
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
 
-    // Mobile sequence screenshots
+    // Mobile transcript & sequence screenshots
     await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     await checkContrast(page);
-    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4-giao-tiep-sequence-next-mobile-light.png") });
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-speech-transcript-next-mobile-light.png") });
     await page.emulateMedia({ colorScheme: "dark" });
     await checkContrast(page);
-    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4-giao-tiep-sequence-next-mobile-dark.png") });
+    await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-speech-transcript-next-mobile-dark.png") });
     await page.emulateMedia({ colorScheme: "light" });
 
-    // Save conversation history from /app/giao-tiep and open detail
+    // Save conversation history from /app/giao-tiep/giong-noi-thanh-ky-hieu and open detail
     await page.setViewportSize({ width: 1440, height: 900 });
     const [saveRes] = await Promise.all([
       page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/conversations" && r.request().method() === "POST"),

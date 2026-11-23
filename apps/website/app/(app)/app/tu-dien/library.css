@@ -912,3 +912,4 @@
 .favorites-count { margin-block: 32px 16px; color: var(--ui-muted-foreground); }
 .favorites-search { margin-top: 24px; }
 .favorites-search kbd { padding-inline: 12px; color: var(--ui-muted-foreground); }
+[data-testid="favorite-library"] .lib-header h2 { font-size: 24px; }

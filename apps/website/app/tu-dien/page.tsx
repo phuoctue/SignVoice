@@ -1,5 +1,4 @@
 import type { DictionaryPage } from "@signvoice/api-client";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ActionLink, guestEntry, guestLabel } from "../../components/ui/action-link";
 import { DictionaryRetry } from "../../components/ui/dictionary-state";
@@ -10,7 +9,7 @@ import {
 } from "../../lib/dictionary-query";
 import { loadCatalogDefaultPage, pageDictionary } from "../../lib/public-dictionary";
 import { pageMetadata } from "../../lib/site-metadata";
-import { CatalogToolbar } from "./catalog-toolbar";
+import { CatalogPageLink, CatalogToolbar } from "./catalog-toolbar";
 
 export const dynamic = "force-dynamic";
 type CatalogProps = { searchParams: Promise<SearchParams> };
@@ -72,15 +71,15 @@ function CatalogResults({ query, result }: { query: CatalogQuery; result: Dictio
     </div>
     {!result ? <DictionaryRetry href={href} title="Không tải được kết quả" /> :
       outOfRange ? <div className="notice"><p>Trang này không có kết quả.</p>
-      <Link href={dictionaryHref(query, 1)} prefetch={false}>Về trang 1</Link></div> :
+      <CatalogPageLink href={dictionaryHref(query, 1)}>Về trang 1</CatalogPageLink></div> :
       result.entries.length ? <EntryCards entries={result.entries} prioritizeFirstRow /> :
         <div className="notice">{filtered ? <>
           <p>Không tìm thấy mục từ phù hợp.</p><p>Thử từ khác hoặc xóa bộ lọc.</p>
         </> : <p>Chưa có mục từ công khai.</p>}</div>}
     {!outOfRange && totalPages > 1 && <nav className="pagination" aria-label="Phân trang">
       <p>Trang {page} / {totalPages}</p>
-      {page > 1 && <Link className="button secondary" href={dictionaryHref(query, page - 1)} prefetch={false}>Trang trước <span aria-hidden="true">←</span></Link>}
-      {page < totalPages && <Link className="button secondary" href={dictionaryHref(query, page + 1)} prefetch={false}>Trang sau <span aria-hidden="true">→</span></Link>}
+      {page > 1 && <CatalogPageLink className="button secondary" href={dictionaryHref(query, page - 1)}>Trang trước <span aria-hidden="true">←</span></CatalogPageLink>}
+      {page < totalPages && <CatalogPageLink className="button secondary" href={dictionaryHref(query, page + 1)}>Trang sau <span aria-hidden="true">→</span></CatalogPageLink>}
     </nav>}
   </>;
 }

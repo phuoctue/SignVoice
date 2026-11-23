@@ -145,7 +145,36 @@ button.account-notification { cursor: pointer; }
 @media (max-width: 899px) {
   .account-profile-layout { grid-template-columns: 1fr; gap: 22px; }
   .account-identity { border: 0; background: transparent; padding: 12px 0 0; }
+  .account-group { display: contents; }
   .account-group h2 { display: none; }
-  .account-group { gap: 16px; }
-  .account-group + .account-group { margin-top: 16px; }
+  /* Flutter's mobile profile is one flat list with Quyền riêng tư after Đồng bộ. */
+  .account-groups { display: flex; flex-direction: column; gap: 16px; }
+  .account-tile[href$="quyen-rieng-tu"] { order: 1; }
+  .account-group:last-child > * { order: 2; }
 }
+.account-prefs { display: grid; gap: 16px; }
+.account-slider { display: grid; gap: 6px; font-weight: 600; }
+.account-slider input { width: 100%; min-height: 44px; accent-color: var(--ui-primary); }
+.account-chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.account-chip {
+  min-height: 44px; padding: 0 18px; border: 1px solid var(--ui-border); border-radius: 999px;
+  background: var(--ui-card); color: var(--ui-foreground); font: inherit; font-weight: 600; cursor: pointer;
+}
+.account-chip[aria-pressed="true"] { background: var(--ui-primary); border-color: var(--ui-primary); color: var(--ui-primary-foreground, #fff); }
+.account-chip:focus-visible { outline: 2px solid var(--ui-ring); outline-offset: 2px; }
+@media (min-width: 900px) {
+  .account-identity small { padding: 5px 12px; border-radius: 999px; background: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-card)); font-weight: 600; }
+  .account-role-code { display: none; }
+}
+.account-chip { border-radius: 10px; min-height: 40px; padding: 0 16px; }
+.account-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--ui-primary) 16%, var(--ui-card)); border-color: transparent; color: var(--ui-foreground); }
+.account-chip[aria-pressed="true"]::before { content: "✓ "; }
+.account-sync-head { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--ui-border); border-radius: 20px; }
+.account-sync-head p { font-size: 12px; }
+.account-sync-head h2 { font-size: 15px; }
+.account-privacy.account-privacy, .account-password.account-password { max-width: none; }
+.account-inbox.account-inbox { max-width: none; }
+.account-password-field > label { inset: auto; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.account-field-icon { position: absolute; inset-block: 0; inset-inline-start: 14px; margin-block: auto; color: var(--ui-primary); pointer-events: none; }
+.account-form .account-password-field input:not([type="file"]) { padding-inline-start: 46px; }
+.account-form button[type="submit"], .account-prefs > button { width: 100%; max-width: 420px; justify-self: start; }

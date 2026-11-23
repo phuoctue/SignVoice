@@ -45,6 +45,8 @@ const destinations = new Set(["/dashboard", "/profile", "/dictionary", "/learn",
 const appReturns = new Map([
   ["/app", "/dashboard"],
   ["/app/giao-tiep", "/communicate"],
+  ["/app/giao-tiep/ky-hieu-thanh-giong-noi", "/sign-to-speech"],
+  ["/app/giao-tiep/giong-noi-thanh-ky-hieu", "/speech-to-sign"],
   ["/app/hoi-thoai", "/history"],
   ["/app/tu-dien", "/dictionary"],
   ["/app/tu-dien/kham-pha", "/dictionary/browse"],
@@ -58,11 +60,19 @@ const appReturns = new Map([
   ["/app/ho-so/chinh-sua", "/profile/edit"],
   ["/app/ho-so/mat-khau", "/change-password"],
   ["/app/ho-so/quyen-rieng-tu", "/S30"],
+  ["/app/ho-so/giong-doc", "/S27"],
+  ["/app/ho-so/giao-dien", "/S28"],
+  ["/app/ho-so/dong-bo", "/S29"],
   ["/app/thong-bao", "/notifications"],
+  ["/app/quan-tri", "/admin"],
+  ["/app/quan-tri/noi-dung", "/staff/content"],
+  ["/app/quan-tri/nguoi-dung", "/staff/users"],
 ]);
 
 function learningReturn(value: unknown) {
   if (typeof value !== "string") return;
+  const staff = /^\/app\/quan-tri\/(noi-dung|nguoi-dung)\/([a-fA-F0-9]{24})$/.exec(value);
+  if (staff?.[0] === value) return `/staff/${staff[1] === "noi-dung" ? "content" : "users"}/${staff[2]}`;
   const conversation = /^\/app\/hoi-thoai\/([a-fA-F0-9]{24})$/.exec(value);
   if (conversation?.[0] === value) return `/conversations/${conversation[1]}`;
   const topic = /^\/app\/tu-dien\/chu-de\/([a-fA-F0-9]{24})(\?study=1)?$/.exec(value);

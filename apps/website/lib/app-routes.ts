@@ -24,6 +24,7 @@ export const profileRoute = mobileRoutes[3];
 export const profileEditPath = "/app/ho-so/chinh-sua";
 export const passwordPath = "/app/ho-so/mat-khau";
 export const privacyPath = "/app/ho-so/quyen-rieng-tu";
+export const profileSubPaths = ["/app/ho-so/giong-doc", "/app/ho-so/giao-dien", "/app/ho-so/dong-bo"];
 export const notificationsRoute = {
   id: "notifications", label: "Thông báo", next: "/app/thong-bao", legacy: "/notifications", migrated: true,
 } as const satisfies AppRoute;
@@ -73,12 +74,16 @@ export function learningHistoryHref(id?: string) {
 }
 
 export const topicPath = "/app/tu-dien/chu-de";
+export const signToSpeechPath = "/app/giao-tiep/ky-hieu-thanh-giong-noi";
+export const speechToSignPath = "/app/giao-tiep/giong-noi-thanh-ky-hieu";
 
 export function topicHref(id: string, study = false) {
   return `${topicPath}/${id}${study ? "?study=1" : ""}`;
 }
 
-export const staffRoute = { id: "admin", label: "Quản trị", next: "/app/quan-tri", legacy: "/admin", migrated: false } as const satisfies AppRoute;
+export const staffRoute = { id: "admin", label: "Quản trị", next: "/app/quan-tri", legacy: "/admin", migrated: true } as const satisfies AppRoute;
+export const staffContentPath = "/app/quan-tri/noi-dung";
+export const staffUsersPath = "/app/quan-tri/nguoi-dung";
 
 export const appRoutes: readonly AppRoute[] = [
   ...desktopRoutes,
@@ -99,6 +104,10 @@ export function screenHref(route: AppRoute) {
 
 export function appTitle(path: string, desktop: boolean) {
   if (path === "/app/tu-dien") return "Khám phá ký hiệu";
+  if (path === signToSpeechPath) return "Ký hiệu thành giọng nói";
+  if (path === speechToSignPath) return "Giọng nói thành ký hiệu";
+  if (path === staffContentPath || path.startsWith(`${staffContentPath}/`)) return "Quản lý nội dung";
+  if (path === staffUsersPath || path.startsWith(`${staffUsersPath}/`)) return "Người dùng";
   if (path === dictionaryBrowseRoute.next) return dictionaryBrowseRoute.label;
   if (path === studyingRoute.next) return studyingRoute.label;
   if (path === favoritesRoute.next) return favoritesRoute.label;

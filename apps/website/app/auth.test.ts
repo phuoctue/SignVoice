@@ -171,6 +171,13 @@ test("returns to communication and conversation routes with exact paths", () => 
   const id = "51a110ca1d1c700000000001";
   for (const [path, legacy] of [
     ["/app/giao-tiep", "/communicate"],
+    ["/app/giao-tiep/ky-hieu-thanh-giong-noi", "/sign-to-speech"],
+    ["/app/giao-tiep/giong-noi-thanh-ky-hieu", "/speech-to-sign"],
+    ["/app/quan-tri", "/admin"],
+    ["/app/quan-tri/noi-dung", "/staff/content"],
+    ["/app/quan-tri/nguoi-dung", "/staff/users"],
+    [`/app/quan-tri/noi-dung/${id}`, `/staff/content/${id}`],
+    [`/app/quan-tri/nguoi-dung/${id.toUpperCase()}`, `/staff/users/${id.toUpperCase()}`],
     [list, "/history"],
     [`${list}/${id}`, `/conversations/${id}`],
     [`${list}/${id.toUpperCase()}`, `/conversations/${id.toUpperCase()}`],
@@ -182,6 +189,9 @@ test("returns to communication and conversation routes with exact paths", () => 
   }
   for (const path of [
     "/app/GIAO-TIEP", "/app/giao-tiep/extra", "/app/giao-tiep%2f",
+    "/app/giao-tiep/ky-hieu-thanh-giong-noi/", "/app/giao-tiep/giong-noi-thanh-ky-hieu/extra",
+    "/app/QUAN-TRI", "/app/quan-tri/", "/app/quan-tri/extra",
+    "/app/quan-tri/noi-dung/", `/app/quan-tri/noi-dung/${id}/extra`, `/app/quan-tri/nguoi-dung/${id.slice(1)}`,
     "/app/Hoi-Thoai", `/app/HOI-THOAI/${id}`, `${list}/${id}/extra`,
     `${list}/${id}/`, `${list}/${id}\n`, `${list}/${id}?x=1`, `${list}/${id}#extra`,
     `${list}/${id.slice(1)}`, `${list}/${id}a`, `${list}/${id.slice(1)}g`,

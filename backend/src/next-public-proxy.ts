@@ -7,7 +7,7 @@ import helmet from 'helmet';
 import { addRequestId } from './common/middlewares/requestLogger';
 
 const authPath = /^\/(?:(?:dang-nhap|dang-ky|quen-mat-khau|app(?:\/tu-dien(?:\/[a-fA-F\d]{24})?)?)\/?|app\/tu-dien\/(?:kham-pha|dang-hoc|lich-su-hoc-tap|tien-do|chu-de\/[a-fA-F\d]{24}|bo-suu-tap(?:\/them\/[a-fA-F\d]{24})?))$/;
-const migratedAppPath = /^\/app\/(?:ho-so(?:\/(?:chinh-sua|mat-khau|quyen-rieng-tu))?|thong-bao|giao-tiep|hoi-thoai(?:\/[a-fA-F\d]{24})?|tu-dien\/(?:yeu-thich|on-tap(?:\/[a-fA-F\d]{24})?|bo-suu-tap\/[a-fA-F\d]{24}(?:\/them)?))$/;
+const migratedAppPath = /^\/app\/(?:ho-so(?:\/(?:chinh-sua|mat-khau|quyen-rieng-tu|giong-doc|giao-dien|dong-bo))?|thong-bao|giao-tiep(?:\/(?:ky-hieu-thanh-giong-noi|giong-noi-thanh-ky-hieu))?|hoi-thoai(?:\/[a-fA-F\d]{24})?|quan-tri(?:\/(?:noi-dung|nguoi-dung)(?:\/[a-fA-F\d]{24})?)?|tu-dien\/(?:yeu-thich|on-tap(?:\/[a-fA-F\d]{24})?|bo-suu-tap\/[a-fA-F\d]{24}(?:\/them)?))$/;
 const allowedPath = /^(?:\/$|\/tu-dien(?:\/.*)?$|\/_next\/.*$|\/robots\.txt$|\/sitemap\.xml$|\/website-assets\/(?:signvoice-mark\.svg|share\.png)$)/;
 const isAppDocument = (path: string) => authPath.test(path) || migratedAppPath.test(path);
 const isNextPath = (path: string) => allowedPath.test(path) || isAppDocument(path);

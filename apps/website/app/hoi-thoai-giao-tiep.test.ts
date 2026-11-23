@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+	appTitle,
+	signToSpeechPath,
+	speechToSignPath,
+} from "../lib/app-routes.ts";
+import {
 	buildPlaybackItems,
 	decodeSignSequence,
 	segmentAttribution,
@@ -174,4 +179,12 @@ test("decodes sign-sequence segments, filters managed media, and flattens finger
 	assert.equal(playback.length, 3);
 	assert.equal(playback[1].text, "N · đánh vần “Nam”");
 	assert.equal(playback[1].videoPath, `/sign-media/${sha}-1.mp4`);
+});
+
+test("maps communication hub and sub-routes to exact titles", () => {
+	assert.equal(signToSpeechPath, "/app/giao-tiep/ky-hieu-thanh-giong-noi");
+	assert.equal(speechToSignPath, "/app/giao-tiep/giong-noi-thanh-ky-hieu");
+	assert.equal(appTitle("/app/giao-tiep", true), "Giao tiếp");
+	assert.equal(appTitle(signToSpeechPath, true), "Ký hiệu thành giọng nói");
+	assert.equal(appTitle(speechToSignPath, false), "Giọng nói thành ký hiệu");
 });

@@ -249,6 +249,15 @@ async function capture(browser, colorScheme) {
     await go(profilePath); await heading(page, state.user.displayName); await capture("profile");
     await go(profilePath + "/chinh-sua"); await page.getByLabel("Họ và tên").waitFor(); await capture("profile-edit");
     await go(profilePath + "/mat-khau"); await page.getByLabel("Mật khẩu hiện tại", { exact: true }).waitFor(); await capture("account-password");
+    await go(profilePath + "/giong-doc"); await page.getByLabel("Tốc độ đọc", { exact: false }).waitFor(); await capture("voice-settings");
+    await page.getByRole("switch", { name: /Tự động phát/ }).click(); await page.waitForFunction(() => document.querySelector("#auto-speak")?.checked === true);
+    assert.equal(state.settings.autoSpeak, true);
+    await go(profilePath + "/giao-dien"); await page.getByRole("button", { name: "Tối", exact: true }).click();
+    await page.waitForFunction(() => document.documentElement.dataset.theme === "dark"); assert.equal(state.settings.theme, "DARK");
+    await page.getByRole("button", { name: "20", exact: true }).click(); await page.waitForFunction(() => document.querySelector('[aria-label="Cỡ chữ"] [aria-pressed="true"]')?.textContent === "20");
+    await capture("appearance"); await page.getByRole("button", { name: "Hệ thống", exact: true }).click();
+    await page.waitForFunction(() => !document.documentElement.dataset.theme); assert.equal(state.settings.theme, "SYSTEM");
+    await go(profilePath + "/dong-bo"); await page.getByText("Tải gần nhất").waitFor(); await capture("sync");
     state.user.accountType = "GOOGLE";
     await go(profilePath + "/mat-khau"); await heading(page, "Tạo mật khẩu đăng nhập"); await page.getByLabel("Mật khẩu mới", { exact: true }).waitFor(); await capture("account-google-password");
     state.user.accountType = "LOCAL";

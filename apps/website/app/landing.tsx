@@ -6,6 +6,7 @@ import { Icon } from "../components/ui/icon";
 import { entryDescription } from "../lib/dictionary-query";
 import { HandDemo, SignSimulationSvg } from "./hand-demo";
 import { LandingMotion } from "./landing-motion";
+import "./landing.css";
 
 const strip = ["Tra cứu", "Quan sát", "Luyện tập", "Giao tiếp", "Từ điển ký hiệu"];
 

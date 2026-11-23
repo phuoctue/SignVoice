@@ -240,8 +240,9 @@ describe('opt-in Next public routing', () => {
     const collection = `/app/tu-dien/bo-suu-tap/${id}`;
     for (const path of [
       collection, `${collection}/them`, '/app/tu-dien/yeu-thich', '/app/tu-dien/on-tap', `/app/tu-dien/on-tap/${id}`,
-      '/app/ho-so', '/app/ho-so/chinh-sua', '/app/ho-so/mat-khau', '/app/ho-so/quyen-rieng-tu', '/app/thong-bao',
-      '/app/giao-tiep', '/app/hoi-thoai', `/app/hoi-thoai/${id}`,
+      '/app/ho-so', '/app/ho-so/chinh-sua', '/app/ho-so/mat-khau', '/app/ho-so/quyen-rieng-tu', '/app/ho-so/giong-doc', '/app/ho-so/giao-dien', '/app/ho-so/dong-bo', '/app/thong-bao',
+      '/app/giao-tiep', '/app/giao-tiep/ky-hieu-thanh-giong-noi', '/app/giao-tiep/giong-noi-thanh-ky-hieu', '/app/hoi-thoai', `/app/hoi-thoai/${id}`,
+      '/app/quan-tri', '/app/quan-tri/noi-dung', `/app/quan-tri/noi-dung/${id}`, '/app/quan-tri/nguoi-dung', `/app/quan-tri/nguoi-dung/${id}`,
     ]) {
       await request(app).get(path).set('Cookie', 'signvoice_refresh=fixture').expect(200, /Next shell/).expect('Cache-Control', 'no-store');
       expect(hits.at(-1)).toMatchObject({ url: path, method: 'GET' });
@@ -249,8 +250,11 @@ describe('opt-in Next public routing', () => {
     }
     await request(app).post(collection).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
     const count = hits.length;
-    for (const path of [`${collection}g`, `${collection}/them/extra`, '/app/ho-so/other', '/app/thong-bao/extra', '/app/tu-dien/on-tap/unknown',
-      '/app/giao-tiep/extra', '/app/hoi-thoai/unknown', `/app/hoi-thoai/${id}/extra`]) {
+    for (const path of [`${collection}g`, `${collection}/them/extra`, '/app/ho-so/other', '/app/ho-so/giong-doc/extra', '/app/ho-so/dong-bo/', '/app/thong-bao/extra', '/app/tu-dien/on-tap/unknown',
+      '/app/giao-tiep/extra', '/app/giao-tiep/ky-hieu-thanh-giong-noi/', '/app/giao-tiep/giong-noi-thanh-ky-hieu/extra', '/app/hoi-thoai/unknown', `/app/hoi-thoai/${id}/extra`,
+      '/app/quan-tri/', '/app/quan-tri/extra', '/app/quan-tri/noi-dung/', `/app/quan-tri/noi-dung/${id}/extra`, '/app/quan-tri/nguoi-dung/unknown',
+      '/app/ho-so/giao-dien/extra', '/app/ho-so/giao-dien/', `/app/hoi-thoai/${id.slice(1)}`, `/app/hoi-thoai/${id}0`,
+      `/app/quan-tri/noi-dung/${id.slice(1)}`, `/app/quan-tri/nguoi-dung/${id}0`, `/app/hoi-thoai/${id.slice(0, -2)}%2f1`, '/app/quan-tri%2fnoi-dung']) {
       await request(app).get(path).expect(200, /Flutter shell/);
     }
     expect(hits).toHaveLength(count);

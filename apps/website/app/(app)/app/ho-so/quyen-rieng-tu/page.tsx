@@ -123,7 +123,7 @@ export default function PrivacyPage() {
     </div>
     <div>
       <p className="account-notice"><MaterialIcon name="info_outline" className="size-5" />
-        <span>Camera và microphone chỉ được yêu cầu khi bạn dùng chức năng tương ứng. Camera được xử lý bởi dịch vụ AI. Nhận dạng giọng nói có thể dùng dịch vụ của trình duyệt.</span>
+        <span>Camera và microphone chỉ được yêu cầu khi bạn dùng chức năng tương ứng. Camera được xử lý bởi dịch vụ AI; nhận dạng giọng nói có thể dùng dịch vụ của trình duyệt.</span>
       </p>
       <div className="account-tile-stack">
         <AccountTile icon={Camera} label="Camera" href="/legacy-web#/S09" />

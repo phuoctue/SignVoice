@@ -19,7 +19,8 @@ function PasswordField({ label, value, change, disabled, current = false, hint }
   return <div className="account-password-field">
     <label htmlFor={id}>{label}</label>
     <div>
-      <input id={id} type={visible ? "text" : "password"} autoComplete={current ? "current-password" : "new-password"} required
+      <LockKeyhole className="account-field-icon" size={20} aria-hidden="true" />
+      <input id={id} placeholder={label} type={visible ? "text" : "password"} autoComplete={current ? "current-password" : "new-password"} required
         aria-describedby={hint ? `${id}-hint` : undefined} maxLength={128} value={value} readOnly={disabled}
         onChange={(event) => change(event.currentTarget.value)} />
       <Button variant="ghost" type="button" size="icon" disabled={disabled} aria-label={`${visible ? "Ẩn" : "Hiện"} ${label.toLocaleLowerCase("vi")}`}

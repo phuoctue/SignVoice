@@ -1,13 +1,13 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Check, ExternalLink, History as HistoryIcon, Trash2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../components/app-shell";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import { notify } from "../../../../lib/notify";
-import { ModalDialog } from "../tu-dien/library-controls";
 import {
 	buildConversationsUrl,
 	type ConversationFilter,
@@ -21,6 +21,8 @@ import {
 	sortConversationsPage,
 } from "./conversation-data";
 import "./hoi-thoai.css";
+
+const ModalDialog = dynamic(() => import("../tu-dien/library-controls").then((module) => module.ModalDialog));
 
 export default function ConversationsPage() {
 	const { request } = useAppAccount();
@@ -591,8 +593,8 @@ export default function ConversationsPage() {
 				</button>
 			</div>
 
-			<ModalDialog
-				open={deleteTarget !== null}
+			{deleteTarget !== null && <ModalDialog
+				open
 				onClose={() => {
 					if (!mutatingId) setDeleteTarget(null);
 				}}
@@ -621,10 +623,10 @@ export default function ConversationsPage() {
 						Xóa hội thoại
 					</button>
 				</div>
-			</ModalDialog>
+			</ModalDialog>}
 
-			<ModalDialog
-				open={confirmClearAll}
+			{confirmClearAll && <ModalDialog
+				open
 				onClose={() => {
 					if (!clearing) setConfirmClearAll(false);
 				}}
@@ -656,7 +658,7 @@ export default function ConversationsPage() {
 						Xóa {total} hội thoại
 					</button>
 				</div>
-			</ModalDialog>
+			</ModalDialog>}
 		</div>
 	);
 }

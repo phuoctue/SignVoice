@@ -24,7 +24,7 @@ export default function ProfilePage() {
         <ProfileAvatar name={name} color={settings.data?.color ?? 0} image={profile.data?.avatar} />
         <h2>{name}</h2>
         <p>{profile.data?.email ?? email}</p>
-        {profile.data && <small>{profile.data.roleLabel} · {profile.data.role}</small>}
+        {profile.data && <small>{profile.data.roleLabel}<span className="account-role-code"> · {profile.data.role}</span></small>}
       </section>
       <div className="account-groups">
         <section className="account-group">
@@ -34,10 +34,10 @@ export default function ProfilePage() {
         </section>
         <section className="account-group">
           <h2>Ứng dụng</h2>
-          <AccountTile href="/legacy-web#/S27" label="Cài đặt giọng nói" icon="headphones_outlined" />
-          <AccountTile href="/legacy-web#/S28" label="Giao diện & Trợ năng" icon="light_mode_outlined" />
+          <AccountTile href="/app/ho-so/giong-doc" label="Cài đặt giọng nói" icon="headphones_outlined" />
+          <AccountTile href="/app/ho-so/giao-dien" label="Giao diện & Trợ năng" icon="light_mode_outlined" />
           <AccountTile href="/legacy-web#/study-reminder" label="Lịch học" icon="notifications_none" />
-          <AccountTile href="/legacy-web#/S29" label="Đồng bộ dữ liệu" icon="sync_rounded" />
+          <AccountTile href="/app/ho-so/dong-bo" label="Đồng bộ dữ liệu" icon="sync_rounded" />
         </section>
         <section className="account-group">
           <h2>Khác</h2>
