@@ -102,6 +102,7 @@
   font-size: 16px;
 }
 .guest-field input[aria-invalid="true"] { border-color: var(--ui-destructive-text); }
+.guest-field input::placeholder { color: var(--ui-muted-foreground); opacity: 1; }
 .guest-field [data-slot="button"] { position: absolute; inset: 2px 2px 2px auto; min-height: 44px; }
 .guest-field small, .guest-convert p[role="alert"] { color: var(--ui-destructive-text); font-weight: 500; }
 .guest-check { display: flex; gap: 12px; align-items: center; min-height: 44px; color: var(--ui-muted-foreground); font-size: 14px; }

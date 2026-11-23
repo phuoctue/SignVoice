@@ -419,7 +419,7 @@
 }
 .collection-outlined-field:focus-within > .collection-field-label { color: var(--ui-primary); }
 .collection-editor .collection-outlined-field :is(input, textarea) { padding-top: 12px; }
-.collection-editor .collection-outlined-field input::placeholder { color: var(--ui-muted-foreground); opacity: 1; }
+.collection-editor .collection-outlined-field :is(input, textarea)::placeholder { color: var(--ui-muted-foreground); opacity: 1; }
 .collection-editor .collection-cancel {
   background: transparent;
   color: var(--ui-primary);

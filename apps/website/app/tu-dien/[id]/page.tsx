@@ -1,6 +1,6 @@
-import { DictionaryApiError } from "@signvoice/api-client";
+import { DictionaryApiError, type PublicDictionaryEntry } from "@signvoice/api-client";
 import { notFound } from "next/navigation";
-import { cache } from "react";
+import { cache, type ReactNode, Suspense } from "react";
 import { ActionLink } from "../../../components/ui/action-link";
 import { DictionaryRetry } from "../../../components/ui/dictionary-state";
 import { EntryArtwork, EntryCards } from "../../../components/ui/entry-cards";
@@ -38,6 +38,17 @@ export async function generateMetadata({ params }: DetailProps) {
   return pageMetadata(`/tu-dien/${entry.id}`, `${entry.word} – Ký hiệu | SignVoice`, description);
 }
 
+async function RelatedSigns({ entry, fallback }: { entry: PublicDictionaryEntry; fallback: ReactNode }) {
+  try {
+    const { entries } = await publicDictionary(undefined, undefined, { timeoutMs: 2_000 })
+      .list({ categoryId: entry.category.id, limit: 4 });
+    const related = entries.filter(({ id }) => id !== entry.id).slice(0, 3);
+    return related.length ? <EntryCards entries={related} /> : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export default async function Detail({ params }: DetailProps) {
   const id = dictionaryId((await params).id);
   if (!id) notFound();
@@ -51,11 +62,8 @@ export default async function Detail({ params }: DetailProps) {
       <DictionaryRetry href={`/tu-dien/${id}`} title="Không tải được ký hiệu" />
     </section>
   </SiteFrame></div>;
-  const related = await publicDictionary(undefined, undefined, { timeoutMs: 2_000 })
-    .list({ categoryId: entry.category.id, limit: 4 })
-    .then(({ entries }) => entries.filter(({ id }) => id !== entry.id).slice(0, 3))
-    .catch(() => []);
   const subjectHref = `/tu-dien?categoryId=${entry.category.id}`;
+  const relatedFallback = <ActionLink href={subjectHref}>Xem tất cả ký hiệu trong chủ đề</ActionLink>;
   const leadImage = entry.videoPath ? undefined : entry.posterPath ?? entry.imagePaths[0];
   const galleryImages = [...new Set(entry.imagePaths)].filter(src => src !== leadImage);
   const gallery = galleryImages.length > 0 && <div className="sign-gallery">
@@ -112,9 +120,12 @@ export default async function Detail({ params }: DetailProps) {
           )}
         </div>
       </div>
-      {related.length > 0 && <section className="related" aria-labelledby="related-title">
-        <h2 id="related-title">Ký hiệu cùng chủ đề</h2><EntryCards entries={related} />
-      </section>}
+      <section className="related" aria-labelledby="related-title">
+        <h2 id="related-title">Ký hiệu cùng chủ đề</h2>
+        <Suspense fallback={relatedFallback}>
+          <RelatedSigns entry={entry} fallback={relatedFallback} />
+        </Suspense>
+      </section>
       <aside className="more" aria-labelledby="more-title">
         <div><h2 id="more-title">Tra thêm ký hiệu</h2><p>Tìm từ khác hoặc duyệt theo chủ đề.</p></div>
         <ActionLink href="/tu-dien">Quay lại từ điển</ActionLink>

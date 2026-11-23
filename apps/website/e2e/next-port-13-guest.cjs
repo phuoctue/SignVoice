@@ -129,6 +129,39 @@ const tests = {
     await done();
   },
 
+  async "guest conversion placeholders meet AA in both themes"(browser) {
+    const { page, done } = await open(browser);
+    await page.goto(`${site}/app/ho-so/chuyen-tai-khoan`);
+    const field = page.locator(".guest-field input[name=email]:enabled");
+    await field.waitFor();
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      const ratio = await field.evaluate((element) => {
+        const canvas = document.createElement("canvas").getContext("2d");
+        function rgba(color) {
+          canvas.clearRect(0, 0, 1, 1);
+          canvas.fillStyle = color;
+          canvas.fillRect(0, 0, 1, 1);
+          return Array.from(canvas.getImageData(0, 0, 1, 1).data);
+        }
+        function luminance(channels) {
+          const linear = channels.map((channel) => channel / 255)
+            .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+        }
+        const background = rgba(getComputedStyle(element).backgroundColor).slice(0, 3);
+        const placeholder = getComputedStyle(element, "::placeholder");
+        const color = rgba(placeholder.color);
+        const opacity = color[3] / 255 * Number(placeholder.opacity);
+        const front = luminance(background.map((channel, index) => channel * (1 - opacity) + color[index] * opacity));
+        const back = luminance(background);
+        return (Math.max(front, back) + 0.05) / (Math.min(front, back) + 0.05);
+      });
+      assert.ok(ratio >= 4.5, `${colorScheme} guest placeholder contrast ${ratio.toFixed(2)}:1`);
+    }
+    await done();
+  },
+
   async "an ending trial unmounts the tool, keeps the draft and blocks further use"(browser) {
     let ended = false;
     const { page, count, done } = await open(browser, { trial: () => ended ? status("retained") : status("active", 6000) });

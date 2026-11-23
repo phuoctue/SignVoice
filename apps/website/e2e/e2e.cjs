@@ -8,7 +8,7 @@ const { createRequire } = require("node:module");
 const { connect, createServer: createTcpServer } = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
-const { checkBrowserHistory, checkGuestLogoutHistory, checkRegisteredLogoutHistory } = require("./browser-history.cjs");
+const { checkBrowserHistory, checkGuestLogoutHistory } = require("./browser-history.cjs");
 
 const { chromium } = require(process.env.W3_PLAYWRIGHT || "playwright");
 const root = path.resolve(__dirname, "../../..");
@@ -22,8 +22,6 @@ const backend = createRequire(path.join(root, "backend/package.json"));
 const chrome = process.env.W3_CHROME;
 const lighthouse = process.env.W3_LIGHTHOUSE;
 const mongoBinary = process.env.MONGOMS_SYSTEM_BINARY;
-const flutter = path.resolve(process.env.W3_FLUTTER_WEB || path.join(root, "build/web"));
-const flutterApiOrigin = process.env.W3_FLUTTER_API_ORIGIN;
 const output = process.env.W3_OUTPUT_DIR && path.resolve(process.env.W3_OUTPUT_DIR);
 const sectionCaptureStyle = ".site-header, .skip { visibility: hidden !important; }";
 const scratch = localSite ? undefined : fs.mkdtempSync(path.join(os.tmpdir(), "signvoice-w3-e2e-"));
@@ -155,6 +153,17 @@ async function checkDictionaryLatency(mongoCommands, delayNextApi) {
     delayNextApi(0);
   }
   if (failures.length) deferred.push("Slow dictionary data must render through Express: " + failures.join(", "));
+
+  delayNextApi(2_150, true);
+  try {
+    const result = await timeResponse(detail);
+    console.log("Optional dictionary data delayed", result.status, result.headersMs, result.totalMs);
+    assert.equal(result.status, 200, "a slow related-signs request must not hold the detail document");
+    assert.match(result.body, /<h1>Xin chào<\/h1>/);
+    assert.match(result.body, /Xem tất cả ký hiệu trong chủ đề/);
+  } finally {
+    delayNextApi(0);
+  }
 
   const timings = [];
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -306,7 +315,7 @@ async function checkIngress(browser) {
   const checks = [
     ["/dictionary/browse?search=xin", 308, "/tu-dien?search=xin"],
     ["/dictionary/" + greeting.toUpperCase(), 308, detail],
-    ["/dictionary", 302, "/legacy-web#/dictionary"],
+    ["/dictionary", 308, "/tu-dien"],
   ];
   for (const [route, status, location] of checks) {
     const response = await fetch(site + route, { redirect: "manual" });
@@ -332,14 +341,14 @@ async function checkIngress(browser) {
   assert.ok(staticBatch.every(response => response.ok));
   await Promise.all(staticBatch.map(response => response.arrayBuffer()));
 
-  await checkFlutterLinks(browser);
+  await checkLegacyLinks(browser);
   const reduced = await browser.newContext({ reducedMotion: "reduce" });
   await checkHandDemo(await reduced.newPage());
   await reduced.close();
-  console.log("PASS looping hand playback, static reduced-motion hand, no landing video requests, Express redirects, Range 206, 12 concurrent assets and Flutter bridge");
+  console.log("PASS looping hand playback, static reduced-motion hand, no landing video requests, Express redirects, Range 206, 12 concurrent assets and old Flutter links");
 }
 
-async function checkFlutterLinks(browser, width = 1440) {
+async function checkLegacyLinks(browser, width = 1440) {
   const context = await browser.newContext({ viewport: { width, height: 844 } });
   await context.route("**/*", route => {
     const request = route.request();
@@ -357,19 +366,15 @@ async function checkFlutterLinks(browser, width = 1440) {
   await page.getByTestId("auth-confirm-guest").waitFor();
   await page.getByRole("button", { name: "Để sau", exact: true }).click();
 
-  const enableSemantics = () => page.locator("flt-semantics-placeholder").first()
-    .evaluate(element => element.click(), { timeout: 30000 });
-  const trialText = width >= 900 ? "Khám phá bản dùng thử" : "Dùng thử không cần tài khoản";
-  for (const [fragment, text] of [["#S05", trialText], ["#/oauth-complete?error=fixture"]]) {
+  // Links shared by the Android app and old bookmarks open Next screens; unknown ones never leave the site.
+  const code = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
+  for (const [fragment, path, returnTo] of [["#S05", "/dang-nhap"], ["#/register", "/dang-ky"], ["#/dictionary/browse", "/tu-dien"],
+    ["#/dictionary/" + greeting, detail], ["#/profile", "/dang-nhap", "/profile"], ["#/collections/shared/" + code, "/dang-nhap", "/collections/shared/" + code],
+    ["#/oauth-complete?error=fixture", "/dang-nhap"], ["#/%3Cscript%3E", "/"]]) {
     await page.goto(site + "/" + fragment);
-    await page.waitForURL(url => url.pathname === "/legacy-web");
-    assert.equal(await page.locator('script[src="flutter_bootstrap.js"]').count(), 1);
-    if (text) {
-      await enableSemantics();
-      await page.getByText(text, { exact: true }).first().waitFor({ timeout: 30000 });
-    } else {
-      assert.equal(new URL(page.url()).hash, fragment);
-    }
+    await page.waitForURL(url => url.pathname === path && url.hash === "");
+    assert.equal(new URL(page.url()).searchParams.get("returnTo"), returnTo ?? null);
+    assert.equal(await page.locator('script[src="flutter_bootstrap.js"]').count(), 0);
   }
   // Both reset-link shapes end on the Next form, which then removes the token from the address bar.
   for (const link of ["/#/reset-password?token=" + "a".repeat(64), "/auth/reset-password#token=" + "b".repeat(64)]) {
@@ -713,12 +718,6 @@ async function checkLocalLauncher() {
     const history = await browser.newPage();
     await checkBrowserHistory(history, site);
     await history.context().close();
-    for (const expired of [false, true]) {
-      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-      try { await checkRegisteredLogoutHistory(page, site, expired); }
-      finally { await page.context().close(); }
-    }
-    console.log("PASS fixture-account logout and 401 history, and anonymous dictionary/shared collection routes");
     for (const fromDictionary of [false, true]) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       try { await checkGuestLogoutHistory(await context.newPage(), site, fromDictionary); }
@@ -800,15 +799,11 @@ async function checkLocalLauncher() {
         assert.deepEqual(errors, [], `browser console at ${width} ${colorScheme}`);
         await page.close();
       }
-      await checkFlutterLinks(browser, width);
+      await checkLegacyLinks(browser, width);
     }
     if (realDictionary) await checkRealDictionary(browser, total);
-    const direct = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await visit(direct, "/legacy-web");
-    await direct.waitForURL("**/legacy-web#/login");
-    await direct.close();
     assert.deepEqual(deferred, []);
-    console.log("PASS local launcher, one Back, layout and console at 1440/768/390, guest consent, Flutter login/OAuth/reset links");
+    console.log("PASS local launcher, one Back, layout and console at 1440/768/390, guest consent and old Flutter links");
   } finally {
     await browser.close();
   }
@@ -878,6 +873,7 @@ async function run() {
   let mongoProxy;
   let mongoDelay = 0;
   let apiDelay = 0;
+  let delayRelated = false;
   const mongoCommands = [];
   let simulateOutage = false;
   let delaySitemapPage = false;
@@ -885,14 +881,9 @@ async function run() {
   let apiReads = 0;
   try {
     fs.writeFileSync(process.env.SIGNVOICE_ENV_FILE, "");
-    assert.ok(fs.existsSync(path.join(flutter, "main.dart.js")), `Flutter web build missing at ${flutter}`);
-    fs.cpSync(flutter, process.env.WEB_BUILD_DIR, { recursive: true });
-    if (flutterApiOrigin) {
-      const flutterJs = path.join(process.env.WEB_BUILD_DIR, "main.dart.js");
-      const compiledFlutter = fs.readFileSync(flutterJs, "utf8");
-      assert.ok(compiledFlutter.includes(flutterApiOrigin));
-      fs.writeFileSync(flutterJs, compiledFlutter.replaceAll(flutterApiOrigin, site + "/api/v1"));
-    }
+    // Express still needs a web folder to start; no check opens it.
+    fs.mkdirSync(process.env.WEB_BUILD_DIR, { recursive: true });
+    fs.writeFileSync(path.join(process.env.WEB_BUILD_DIR, "index.html"), "<!doctype html><html><body></body></html>");
     await mongo.start();
     console.log("Disposable Mongo:", mongo.instanceInfo.instance.mongodProcess.pid, scratch, mediaFile);
     mongoProxy = mongoLatencyProxy(mongo.instanceInfo.port, () => mongoDelay);
@@ -957,7 +948,10 @@ async function run() {
           setTimeout(() => { if (!response.destroyed) app(request, response); }, 1_150);
           return;
         }
-        if (apiDelay && (request.url.startsWith("/api/v1/dictionary/") || request.url.includes("search=sitemap&"))) {
+        const delayTarget = delayRelated
+          ? request.url === `/api/v1/dictionary?categoryId=${communication}&limit=4`
+          : request.url.startsWith("/api/v1/dictionary/") || request.url.includes("search=sitemap&");
+        if (apiDelay && delayTarget) {
           setTimeout(() => { if (!response.destroyed) app(request, response); }, apiDelay);
           return;
         }
@@ -1009,7 +1003,7 @@ async function run() {
     // Measure latency in a fresh ingress rate-limit window after the browser checks.
     app = await createApp();
     mongoDelay = 150;
-    await checkDictionaryLatency(mongoCommands, delay => { apiDelay = delay; });
+    await checkDictionaryLatency(mongoCommands, (delay, related = false) => { apiDelay = delay; delayRelated = related; });
     const latencySitemap = await timeResponse("/sitemap.xml");
     assert.equal(latencySitemap.status, 200);
     assert.match(latencySitemap.body, /<\/urlset>/);

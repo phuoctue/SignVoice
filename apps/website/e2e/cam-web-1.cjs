@@ -21,9 +21,9 @@ const shotDir = process.env.CAM_WEB_IMAGE_DIR;
 const ticket = "fixture.fake.signature";
 const user = { id: "a".repeat(24), email: "camera@example.invalid", displayName: "Học viên", role: "USER", isGuest: false };
 
-async function setUp(context) {
+async function setUp(context, { switchSources = false } = {}) {
   const fixture = { signedIn: true, transport: "ready", result: null, tickets: 0, connected: 0, closed: 0, frames: 0, modes: [] };
-  await context.addInitScript((id) => {
+  await context.addInitScript(({ id, switchSources }) => {
     if (!sessionStorage.getItem("camera-fixture")) {
       localStorage.setItem("flutter.user_id", JSON.stringify(id));
       localStorage.setItem("flutter.user_role", JSON.stringify("USER"));
@@ -33,23 +33,45 @@ async function setUp(context) {
       if (event.persisted) sessionStorage.setItem("camera-persisted", "1");
     });
     const nativeMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-    const enumerate = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
-    navigator.mediaDevices.enumerateDevices = async () => [
-      ...await enumerate(), { kind: "videoinput", deviceId: "second-fixture" },
-    ];
     const checks = window.cameraChecks = { calls: [], tracks: [], stopCount: 0, speech: [] };
+    if (switchSources) navigator.mediaDevices.enumerateDevices = async () => [
+      { kind: "videoinput", deviceId: "front-fixture" },
+      { kind: "videoinput", deviceId: "second-fixture" },
+    ];
     navigator.mediaDevices.getUserMedia = async (constraints) => {
       checks.calls.push(constraints);
       if (checks.failure) throw new DOMException("Fixture", checks.failure);
       if (checks.delay) await new Promise((resolve) => { checks.resolve = resolve; });
       const alternate = constraints.video?.deviceId?.exact === "second-fixture";
       if (alternate && checks.missingCamera) throw new DOMException("Camera disconnected", checks.missingCamera);
-      const video = alternate ? true : constraints.video;
-      const stream = await nativeMedia({ ...constraints, video });
+      let stream;
+      let paintTimer;
+      if (switchSources) {
+        // Chromium's native fake camera is one device. Use distinct sources for the switch assertions.
+        const canvas = document.createElement("canvas");
+        canvas.width = 640;
+        canvas.height = 480;
+        const pixels = canvas.getContext("2d");
+        stream = canvas.captureStream(10);
+        const track = stream.getVideoTracks()[0];
+        const settings = track.getSettings.bind(track);
+        track.getSettings = () => ({ ...settings(), deviceId: alternate ? "second-fixture" : "front-fixture",
+          facingMode: alternate ? "environment" : "user" });
+        let frame = 0;
+        function paint() {
+          pixels.fillStyle = alternate ? "#164e63" : "#14532d";
+          pixels.fillRect(0, 0, 640, 480);
+          pixels.fillStyle = "#ffffff";
+          pixels.fillRect(frame++ % 620, 200, 20, 20);
+        }
+        paint();
+        paintTimer = setInterval(paint, 100);
+      } else stream = await nativeMedia(constraints);
       for (const track of stream.getTracks()) {
         checks.tracks.push(track);
         const stop = track.stop.bind(track);
         track.stop = () => {
+          clearInterval(paintTimer);
           checks.stopCount++;
           sessionStorage.setItem("camera-stops", String(Number(sessionStorage.getItem("camera-stops") || 0) + 1));
           stop();
@@ -58,7 +80,7 @@ async function setUp(context) {
       return stream;
     };
     window.speechSynthesis.speak = ({ lang, text }) => { checks.speech.push({ lang, text }); };
-  }, user.id);
+  }, { id: user.id, switchSources });
 
   await context.route("**/api/v1/**", (route) => {
     const api = new URL(route.request().url()).pathname;
@@ -110,7 +132,7 @@ async function documentClick(page, nextURL, click) {
 
 async function browserCoverage(browser, origin) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const fixture = await setUp(context);
+  const fixture = await setUp(context, { switchSources: true });
   const head = await context.request.head(origin + camera);
   assert.equal(head.status(), 200);
   assert.equal(head.headers()["permissions-policy"], "camera=(self), microphone=(self)");
@@ -204,6 +226,11 @@ async function browserCoverage(browser, origin) {
   assert.equal(constraints.audio, false);
   assert.equal(constraints.video.deviceId.exact, "second-fixture");
 
+  await page.getByRole("button", { name: "Đổi camera" }).click();
+  await grant(page).click();
+  await page.getByTestId("camera-result").waitFor();
+  assert.equal(await page.evaluate(() => window.cameraChecks.calls.at(-1).video.deviceId.exact), "front-fixture");
+
   for (const failure of ["OverconstrainedError", "NotFoundError"]) {
     await page.getByRole("button", { name: "Đổi camera" }).click();
     await grant(page).waitFor();
@@ -212,7 +239,7 @@ async function browserCoverage(browser, origin) {
       return window.cameraChecks.calls.length;
     }, failure);
     await grant(page).click();
-    await page.getByTestId("camera-result").waitFor({ timeout: 5000 });
+    await page.getByTestId("camera-result").waitFor();
     const attempts = await page.evaluate((before) => window.cameraChecks.calls.slice(before), beforeFallback);
     assert.equal(attempts.length, 2);
     assert.equal(attempts[0].video.deviceId.exact, "second-fixture");
