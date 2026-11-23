@@ -15,8 +15,15 @@ export const metadata: Metadata = {
 };
 
 const themeScript = `try {
+  const root = document.documentElement;
   const theme = localStorage.getItem("signvoice-theme");
-  if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  if (theme === "light" || theme === "dark") root.dataset.theme = theme;
+  const rawSize = localStorage.getItem("signvoice-font-size");
+  if (rawSize && /^\\d+(?:\\.\\d+)?$/.test(rawSize.trim())) {
+    const size = Number(rawSize);
+    if (Number.isFinite(size) && size >= 12 && size <= 24) root.style.setProperty("--app-font-scale", String(size / 16));
+  }
+  if (localStorage.getItem("signvoice-contrast") === "high") root.dataset.contrast = "high";
 } catch {}`;
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

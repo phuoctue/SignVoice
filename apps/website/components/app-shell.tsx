@@ -1,11 +1,12 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
 import { adminCollectionsPath, adminResourcePaths, appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, learningHistoryRoute, learningInsightsRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, signToSpeechPath, speechToSignPath, staffContentPath, staffRoute, staffUsersPath, studyingRoute, topicPath } from "../lib/app-routes";
 import { readSessionHints, record } from "../lib/auth-session";
+import { syncDisplayPrefsFromStorage } from "../lib/display-prefs";
 import { notify } from "../lib/notify";
 import { cn } from "../lib/ui-utils";
 import { AppLink } from "./app-link";
@@ -98,7 +99,9 @@ export function AppHeaderContent({ title, actions }: { title?: string; actions?:
 const iconAction = "app-header-action inline-flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-transparent no-underline hover:bg-foreground/[0.08]";
 
 function AppThemeToggle() {
+  const { request } = useAppAccount();
   const [dark, setDark] = useState<boolean>();
+  const syncRequest = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const scheme = window.matchMedia("(prefers-color-scheme: dark)");
@@ -117,14 +120,13 @@ function AppThemeToggle() {
     };
   }, []);
 
-  const label = dark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối";
   return (
     <button
       type="button"
       data-testid="app-theme-toggle"
-      aria-label={label}
+      aria-label="Chế độ tối"
       aria-pressed={dark}
-      title={label}
+      title="Chế độ tối"
       className={iconAction}
       onClick={() => {
         const root = document.documentElement;
@@ -138,6 +140,16 @@ function AppThemeToggle() {
           /* Keep UI theme updated even when storage is unavailable. */
         }
         window.dispatchEvent(new Event("signvoice:theme-change"));
+        syncRequest.current?.abort();
+        const controller = new AbortController();
+        syncRequest.current = controller;
+        void request("/api/v1/users/settings", record, {
+          method: "PATCH",
+          body: { theme: next === "dark" ? "DARK" : "LIGHT" },
+          signal: controller.signal,
+        }).catch(() => {
+          /* Local theme is already applied; do not block UI on sync failures. */
+        });
       }}
     >
       <span className="app-theme-sun"><MaterialIcon name="light_mode_outlined" className="size-6 shrink-0" /></span>
@@ -266,17 +278,9 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const staff = showStaffLink();
 
   useEffect(() => {
-    try {
-      const storedSize = Number(window.localStorage.getItem("signvoice-font-size"));
-      if (Number.isFinite(storedSize) && storedSize >= 12 && storedSize <= 24) {
-        document.documentElement.style.setProperty("--app-font-scale", String(storedSize / 16));
-      }
-      if (window.localStorage.getItem("signvoice-contrast") === "high") {
-        document.documentElement.dataset.contrast = "high";
-      }
-    } catch {
-      /* Keep defaults when localStorage is unavailable. */
-    }
+    syncDisplayPrefsFromStorage();
+    window.addEventListener("storage", syncDisplayPrefsFromStorage);
+    return () => window.removeEventListener("storage", syncDisplayPrefsFromStorage);
   }, []);
 
   useEffect(() => {

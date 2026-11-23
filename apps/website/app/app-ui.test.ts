@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { publishSession } from "../lib/auth-session.ts";
+import { clearDisplayPrefs, parseFontSize } from "../lib/display-prefs.ts";
 import { notify } from "../lib/notify.ts";
 import { cn } from "../lib/ui-utils.ts";
 
@@ -34,5 +36,60 @@ test("app-shell uses Flutter Material SVG icons and Flutter settings routes", ()
     "/app/ho-so/giao-dien",
   ]) {
     assert.ok(appShell.includes(`href="${href}"`), `missing ${href}`);
+  }
+});
+
+test("layout inline themeScript applies allowlisted font-size and high-contrast before first paint", () => {
+  const layout = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
+  assert.match(layout, /signvoice-font-size/);
+  assert.match(layout, /size >= 12 && size <= 24/);
+  assert.match(layout, /--app-font-scale/);
+  assert.match(layout, /signvoice-contrast.*===.*"high"/);
+  assert.match(layout, /<script nonce=\{nonce\} dangerouslySetInnerHTML=\{\{ __html: themeScript \}\} \/>/);
+});
+
+test("display-prefs parses allowlisted font sizes and clears user display prefs while keeping theme", () => {
+  assert.equal(parseFontSize("20"), 20);
+  assert.equal(parseFontSize("12"), 12);
+  assert.equal(parseFontSize("24"), 24);
+  for (const bad of [null, "", "11", "25", "NaN", "20px", "0x14", "1e2", "20;color:red"]) {
+    assert.equal(parseFontSize(bad), null);
+  }
+  const entries = new Map<string, string>([
+    ["signvoice-font-size", "20"],
+    ["signvoice-contrast", "high"],
+    ["signvoice-theme", "dark"],
+  ]);
+  const store = {
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: (key: string, value: string) => { entries.set(key, value); },
+    removeItem: (key: string) => { entries.delete(key); },
+  };
+  clearDisplayPrefs(store);
+  assert.equal(entries.has("signvoice-font-size"), false);
+  assert.equal(entries.has("signvoice-contrast"), false);
+  assert.equal(entries.get("signvoice-theme"), "dark");
+
+  entries.set("signvoice-font-size", "22");
+  entries.set("signvoice-contrast", "high");
+  assert.equal(publishSession(store, { id: "a".repeat(24), role: "USER" }), true);
+  assert.equal(entries.has("signvoice-font-size"), false);
+  assert.equal(entries.has("signvoice-contrast"), false);
+  assert.equal(entries.get("signvoice-theme"), "dark");
+});
+
+test("app-shell theme toggle uses fixed aria-label with aria-pressed and syncs settings", () => {
+  const appShell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
+  assert.match(appShell, /data-testid="app-theme-toggle"[\s\S]*?aria-label="Chế độ tối"[\s\S]*?aria-pressed=\{dark\}/);
+  assert.match(appShell, /\/api\/v1\/users\/settings/);
+});
+
+test("list skeletons expose visually hidden loading status outside aria-hidden", () => {
+  const appSkeleton = readFileSync(new URL("../components/ui-app/list-skeleton.tsx", import.meta.url), "utf8");
+  const dictSkeleton = readFileSync(new URL("./(app)/app/tu-dien/list-skeleton.tsx", import.meta.url), "utf8");
+  for (const src of [appSkeleton, dictSkeleton]) {
+    assert.match(src, /className="sr-only" role="status"/);
+    assert.match(src, /Đang tải…/);
+    assert.match(src, /aria-hidden="true"/);
   }
 });

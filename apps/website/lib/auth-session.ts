@@ -26,13 +26,19 @@ export function clearSessionHint(store: BrowserPreferences) {
 
 export function publishSession(store: BrowserPreferences, value: unknown) {
   try {
+    const previousId = store.getItem(userIdKey);
     clearSessionHint(store);
     const user = record(value);
     const id = user?.id;
     const role = typeof user?.role === "string" ? user.role.toUpperCase() : "";
     if (typeof id !== "string" || id.length !== 24 || !/^[a-f0-9]+$/.test(id) ||
         !["USER", "STAFF", "ADMIN"].includes(role)) return false;
-    store.setItem(userIdKey, JSON.stringify(id));
+    const serializedId = JSON.stringify(id);
+    if (previousId !== serializedId) {
+      store.removeItem("signvoice-font-size");
+      store.removeItem("signvoice-contrast");
+    }
+    store.setItem(userIdKey, serializedId);
     // Flutter uses the role hint as the signal to refresh, so publish it last.
     store.setItem(userRoleKey, JSON.stringify(role));
     return true;

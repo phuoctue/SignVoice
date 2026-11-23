@@ -30,6 +30,13 @@
 .app-ui-scope {
   font-family: var(--font);
   font-size: calc(1rem * var(--app-font-scale, 1));
+  --text-xs: calc(0.75rem * var(--app-font-scale, 1));
+  --text-sm: calc(0.875rem * var(--app-font-scale, 1));
+  --text-base: calc(1rem * var(--app-font-scale, 1));
+  --text-lg: calc(1.125rem * var(--app-font-scale, 1));
+  --text-xl: calc(1.25rem * var(--app-font-scale, 1));
+  --text-2xl: calc(1.5rem * var(--app-font-scale, 1));
+  --text-3xl: calc(1.875rem * var(--app-font-scale, 1));
   --ui-background: var(--page);
   --ui-foreground: var(--ink);
   --ui-card: var(--surface);
@@ -93,6 +100,11 @@
   --ui-badge-text: light-dark(#ffffff, #420005);
   --ui-primary-track: var(--track-bg);
   --ui-chip: var(--surface-chip);
+}
+
+/* Propagate --app-font-scale to module containers that otherwise reset font-size to fixed 14px. */
+.app-ui-scope :is(.app-home, .app-library, .app-learning-hub, .conv-page, .comm-page) {
+  font-size: calc(0.875rem * var(--app-font-scale, 1));
 }
 
 @supports not (color: light-dark(#000, #fff)) {

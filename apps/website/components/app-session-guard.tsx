@@ -9,6 +9,7 @@ import { createAppSession } from "../lib/app-session";
 import { type AuthNotice, authUrl, safeReturn } from "../lib/auth-rules";
 import { clearSessionHint, publishSession, readSessionHints } from "../lib/auth-session";
 import { readCommunicateDraft, writeCommunicateDraft } from "../lib/communicate-draft";
+import { clearDisplayPrefs } from "../lib/display-prefs";
 import { guestDeniedEvent } from "../lib/guest";
 import { AppShell } from "./app-shell";
 
@@ -77,6 +78,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       leaving = true;
       cover();
       writeCommunicateDraft(null, "");
+      clearDisplayPrefs();
       clearHints();
       purgeAppHistory(authUrl("login", currentReturnPath(), notice));
     }, undefined, () => window.dispatchEvent(new Event(guestDeniedEvent)));
@@ -86,6 +88,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       leaving = true;
       hide();
       writeCommunicateDraft(null, "");
+      clearDisplayPrefs();
       clearHints();
       purgeAppHistory(destination);
     }
@@ -95,6 +98,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       leaving = true;
       hide();
       writeCommunicateDraft(null, "");
+      clearDisplayPrefs();
       // Another tab may have signed in meanwhile; never overwrite its identity.
       if (!sessionChanged()) publishSession(window.localStorage, user);
       purgeAppHistory("/app");
@@ -109,6 +113,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       leaving = true;
       cover();
       writeCommunicateDraft(null, "");
+      clearDisplayPrefs();
       clearHints();
       await session.logout();
       purgeAppHistory(destination);
@@ -134,6 +139,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       leaving = true;
       hide();
       writeCommunicateDraft(null, "");
+      clearDisplayPrefs();
       purgeAppHistory("/");
       return true;
     }
@@ -164,6 +170,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
         setView({ status: "unavailable" });
       } else if (result.status !== "expired") {
         writeCommunicateDraft(null, "");
+        clearDisplayPrefs();
         window.location.replace(authUrl("login", currentReturnPath()));
       }
     }

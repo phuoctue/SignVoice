@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { AppHeaderContent } from "../../../../../components/app-shell";
+import { applyDisplayPrefs } from "../../../../../lib/display-prefs";
 import { PreferencesFrame, Switch, usePreferences } from "../preferences";
 
 const modes = [["SYSTEM", "Hệ thống"], ["LIGHT", "Sáng"], ["DARK", "Tối"]] as const;
@@ -14,19 +15,6 @@ function applyTheme(mode: string) {
     if (mode === "SYSTEM") { delete root.dataset.theme; localStorage.removeItem("signvoice-theme"); }
     else { root.dataset.theme = mode.toLowerCase(); localStorage.setItem("signvoice-theme", mode.toLowerCase()); }
     window.dispatchEvent(new Event("signvoice:theme-change"));
-  } catch { /* The current page still updates. */ }
-}
-
-function applyDisplayPrefs(fontSize: number, highContrast: boolean) {
-  const root = document.documentElement;
-  const clamped = Math.min(24, Math.max(12, Math.round(fontSize)));
-  root.style.setProperty("--app-font-scale", String(clamped / 16));
-  if (highContrast) root.dataset.contrast = "high";
-  else delete root.dataset.contrast;
-  try {
-    localStorage.setItem("signvoice-font-size", String(clamped));
-    if (highContrast) localStorage.setItem("signvoice-contrast", "high");
-    else localStorage.removeItem("signvoice-contrast");
   } catch { /* The current page still updates. */ }
 }
 
@@ -53,7 +41,7 @@ export default function AppearancePage() {
       </fieldset>
       <Switch id="high-contrast" label="Tương phản cao" checked={data.highContrast} disabled={saving}
         change={(highContrast) => void save({ highContrast }).then((ok) => ok && applyDisplayPrefs(data.fontSize, highContrast))} />
-      <p className="account-notice">Chủ đề, cỡ chữ và tương phản cao được áp dụng ngay trên web và đồng bộ với tài khoản SignVoice của bạn.</p>
+      <p className="account-notice">Chủ đề được áp dụng toàn web; cỡ chữ (áp dụng cho nội dung chính trong ứng dụng) và tương phản cao được áp dụng ngay và đồng bộ với tài khoản SignVoice của bạn.</p>
     </>}
   </PreferencesFrame>;
 }

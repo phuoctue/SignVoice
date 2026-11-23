@@ -186,7 +186,7 @@ export default function AdminDashboardPage() {
 			{busy && !stats && (
 				<>
 					<ListSkeleton variant="stats" count={5} />
-					<ListSkeleton variant="rows" count={4} />
+					<ListSkeleton variant="rows" count={4} label="" />
 				</>
 			)}
 
