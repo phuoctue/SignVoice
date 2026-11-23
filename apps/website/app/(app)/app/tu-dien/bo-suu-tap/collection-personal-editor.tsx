@@ -173,7 +173,21 @@ export function PersonalWordEditor({
         </div>
       ) : (
         <>
-          <h2>{title}</h2>
+          <div className="collection-dialog-head collection-dialog-head-leading">
+            <Button
+              variant="ghost"
+              size="icon"
+              type="button"
+              className="collection-dialog-close"
+              aria-label="Đóng"
+              title="Đóng"
+              disabled={busy}
+              onClick={requestClose}
+            >
+              <X size={20} aria-hidden="true" />
+            </Button>
+            <h2>{title}</h2>
+          </div>
           <p>Tạo thẻ học theo cách của bạn. Chỉ tài khoản của bạn nhìn thấy những từ này.</p>
           <form onSubmit={(event) => void handleSubmit(event)} noValidate>
             <label htmlFor={`${idPrefix}-word`} className="collection-outlined-field">
@@ -290,6 +304,9 @@ export function PersonalWordEditor({
                 data-testid="personal-word-input-video"
                 onChange={(event) => update("videoUrl", event.currentTarget.value)}
               />
+              <span className="collection-field-count" aria-hidden="true">
+                {fields.videoUrl.length}/2000
+              </span>
             </label>
             {fieldErrors.videoUrl && (
               <p className="collection-field-error" role="alert" data-testid="personal-word-error-video">
@@ -324,15 +341,10 @@ export function PersonalWordEditor({
               </p>
             )}
 
-            <div className="learn-dialog-actions">
-              <Button variant="ghost" className="collection-cancel" type="button" disabled={busy} onClick={requestClose}>
-                Đóng
-              </Button>
-              <Button type="submit" disabled={busy} data-testid="personal-word-save">
-                <Check size={16} aria-hidden="true" />
-                {saving ? "Đang lưu…" : "Lưu từ"}
-              </Button>
-            </div>
+            <Button type="submit" className="collection-dialog-submit" disabled={busy} data-testid="personal-word-save">
+              <Check size={18} aria-hidden="true" />
+              {saving ? "Đang lưu…" : "Lưu từ"}
+            </Button>
           </form>
         </>
       )}

@@ -187,7 +187,7 @@ function NotificationBell({ unread }: { unread: number }) {
   );
 }
 
-export function AppShell({ children, onLogout }: { children: ReactNode; onLogout: () => Promise<void> }) {
+export function AppShell({ children, onLogout, banner }: { children: ReactNode; onLogout: () => Promise<void>; banner?: ReactNode }) {
   const path = usePathname();
   const account = useAppAccount();
   const { isGuest } = account;
@@ -505,6 +505,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
+          {banner}
           <header
             data-testid="app-header"
             className="sticky top-0 z-10 flex h-[57px] shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4"
@@ -547,6 +548,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
         Đến nội dung chính
       </button>
 
+      {banner}
       <header
         data-testid="app-header"
         className="sticky top-0 z-10 flex h-[57px] shrink-0 items-center justify-between gap-1 border-b border-border bg-background pl-2 pr-5"

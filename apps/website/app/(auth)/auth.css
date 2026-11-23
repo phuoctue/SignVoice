@@ -590,6 +590,17 @@
 }
 
 /* Guest consent dialog */
+.auth-guest-btn:disabled {
+  opacity: .5;
+}
+
+.auth-guest-notice {
+  margin-bottom: 16px;
+  font-size: .9rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
 .auth-dialog {
   width: min(calc(100% - 28px), 440px);
   padding: clamp(20px, 3vw, 28px);

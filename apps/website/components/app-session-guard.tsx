@@ -1,24 +1,36 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { purgeAppHistory } from "../lib/app-history";
 import { appRoutes, appTitle, screenHref } from "../lib/app-routes";
 import { createAppSession } from "../lib/app-session";
-import { authUrl, legacyDestination, safeReturn } from "../lib/auth-rules";
-import { clearSessionHint, readSessionHints } from "../lib/auth-session";
+import { type AuthNotice, authUrl, safeReturn } from "../lib/auth-rules";
+import { clearSessionHint, publishSession, readSessionHints } from "../lib/auth-session";
 import { readCommunicateDraft, writeCommunicateDraft } from "../lib/communicate-draft";
+import { guestDeniedEvent } from "../lib/guest";
 import { AppShell } from "./app-shell";
+
+// Guest code loads only for guest sessions; children wait for it, so the gate cannot be skipped.
+const GuestArea = dynamic(() => import("./guest-area").then((module) => module.GuestArea), { ssr: false });
 
 type AppAccount = {
   id: string | null;
   displayName: string;
   email: string;
   isGuest: boolean;
+  sessionCutoffAt: string | null;
   request: ReturnType<typeof createAppSession>["request"];
   logout: (destination?: "/" | "/dang-nhap") => Promise<void>;
+  /** Drops a session the server already ended and leaves no protected history entry. */
+  end: (destination: string) => void;
+  /** Reloads the app as the guest who replaced this one. */
+  switchUser: (user: unknown) => void;
+  /** Chooses the login notice used if the next request finds the session gone. */
+  expireWith: (reason: AuthNotice) => void;
 };
-const AccountContext = createContext<AppAccount | null>(null);
+export const AccountContext = createContext<AppAccount | null>(null);
 
 function currentReturnPath() {
   const { pathname, search } = window.location;
@@ -49,6 +61,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
     let hints: ReturnType<typeof readSessionHints> | undefined;
     let active = true;
     let leaving = false;
+    let notice: AuthNotice = "expired";
     const cover = () => {
       document.documentElement.style.display = "none";
       setView({ status: "loading" });
@@ -71,8 +84,31 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       cover();
       writeCommunicateDraft(null, "");
       clearHints();
-      purgeAppHistory(authUrl("login", currentReturnPath(), true));
-    });
+      purgeAppHistory(authUrl("login", currentReturnPath(), notice));
+    }, undefined, () => window.dispatchEvent(new Event(guestDeniedEvent)));
+
+    function end(destination: string) {
+      if (!active || leaving) return;
+      leaving = true;
+      hide();
+      writeCommunicateDraft(null, "");
+      clearHints();
+      purgeAppHistory(destination);
+    }
+
+    function switchUser(user: unknown) {
+      if (!active || leaving) return;
+      leaving = true;
+      hide();
+      writeCommunicateDraft(null, "");
+      // Another tab may have signed in meanwhile; never overwrite its identity.
+      if (!sessionChanged()) publishSession(window.localStorage, user);
+      purgeAppHistory("/app");
+    }
+
+    function expireWith(reason: AuthNotice) {
+      notice = reason;
+    }
 
     async function logout(destination: "/" | "/dang-nhap" = "/") {
       if (leaving) return;
@@ -123,15 +159,18 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       const result = await session.restore(hints.role !== null);
       if (!active || leaving || checkHints()) return;
       if (result.status === "ready") {
-        const { id, displayName, email, isGuest } = result;
+        const { id, email, isGuest, sessionCutoffAt } = result;
+        if (isGuest) notice = "guest-expired";
         readCommunicateDraft(id);
-        setView({ status: "ready", account: { id, displayName, email, isGuest, request: session.request, logout }, logout });
+        setView({ status: "ready", logout, account: {
+          id, displayName: isGuest ? "Khách" : result.displayName, email, isGuest, sessionCutoffAt,
+          request: session.request, logout, end, switchUser, expireWith,
+        } });
       } else if (result.status === "unavailable") {
         setView({ status: "unavailable" });
       } else if (result.status !== "expired") {
         writeCommunicateDraft(null, "");
-        const returnTo = currentReturnPath();
-        window.location.replace(result.status === "guest" ? legacyDestination(returnTo) : authUrl("login", returnTo));
+        window.location.replace(authUrl("login", currentReturnPath()));
       }
     }
     queueMicrotask(() => { void restore(); });
@@ -147,7 +186,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
 
   if (view.status === "ready") {
     return <AccountContext.Provider value={view.account}>
-      <AppShell onLogout={view.logout}>{children}</AppShell>
+      {view.account.isGuest ? <GuestArea>{children}</GuestArea> : <AppShell onLogout={view.logout}>{children}</AppShell>}
     </AccountContext.Provider>;
   }
   if (view.status === "unavailable") {

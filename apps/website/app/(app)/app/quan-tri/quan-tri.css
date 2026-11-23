@@ -24,6 +24,10 @@
 	max-width: none;
 }
 
+.qt-editor-page {
+	max-width: 1040px;
+}
+
 .qt-unauthorized {
 	display: flex;
 	align-items: center;
@@ -126,9 +130,9 @@
 	justify-content: space-between;
 	gap: 12px;
 	padding: 14px 16px;
-	border-radius: 16px;
-	border: 1px solid var(--border);
-	background: var(--card);
+	border-radius: 14px;
+	border: 1px solid color-mix(in srgb, var(--primary) 24%, var(--border));
+	background: color-mix(in srgb, var(--primary) 8%, var(--card));
 	color: var(--card-foreground);
 }
 
@@ -137,7 +141,12 @@
 	align-items: center;
 	gap: 10px;
 	font-size: 0.875rem;
-	font-weight: 500;
+	font-weight: 400;
+}
+
+.qt-error-msg svg {
+	color: var(--primary);
+	flex-shrink: 0;
 }
 
 .qt-stats-grid {
@@ -418,6 +427,16 @@
 	color: var(--primary);
 }
 
+.qt-btn-text {
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--primary);
+}
+
+.qt-btn-text:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
 .qt-list {
 	display: flex;
 	flex-direction: column;
@@ -537,8 +556,9 @@
 	padding: 10px 12px;
 	border-radius: 12px;
 	border: 1px solid var(--border);
-	background: var(--background);
+	background: var(--card);
 	color: var(--foreground);
+	font-family: inherit;
 	font-size: 0.9375rem;
 	line-height: 1.4rem;
 	resize: vertical;
@@ -554,6 +574,20 @@
 	font-size: 0.8125rem;
 	font-weight: 600;
 	color: var(--ui-destructive-text);
+}
+
+.qt-dialog-counter {
+	align-self: flex-end;
+	margin-top: 4px;
+	font-size: 0.75rem;
+	color: var(--muted-foreground);
+}
+
+.qt-dialog-submit-full {
+	width: 100%;
+	min-height: 48px;
+	border-radius: 12px;
+	margin-top: 6px;
 }
 
 .qt-dialog-actions {
@@ -576,7 +610,7 @@
 	margin: 0;
 	font-size: 1rem;
 	line-height: 1.5rem;
-	font-weight: 600;
+	font-weight: 500;
 	color: var(--foreground);
 }
 
@@ -626,7 +660,7 @@
 	justify-content: space-between;
 	gap: 16px;
 	padding: 16px 20px;
-	border-radius: 16px;
+	border-radius: 20px;
 	border: 1px solid var(--border);
 	background: var(--card);
 	color: var(--card-foreground);
@@ -661,7 +695,7 @@
 	margin: 0;
 	font-size: 1rem;
 	line-height: 1.4rem;
-	font-weight: 600;
+	font-weight: 400;
 	color: var(--card-foreground);
 	word-break: break-word;
 }
@@ -710,19 +744,20 @@
 	align-items: center;
 	justify-content: center;
 	gap: 10px;
-	padding: 40px 16px;
+	padding: 48px 16px;
 	text-align: center;
-	border-radius: 16px;
-	border: 1px dashed var(--border);
-	background: var(--card);
-	color: var(--card-foreground);
+	color: var(--foreground);
+}
+
+.qt-empty-icon {
+	color: var(--muted-foreground);
 }
 
 .qt-empty-box h3 {
-	margin: 0;
+	margin: 4px 0 0;
 	font-size: 1.125rem;
 	font-weight: 700;
-	color: var(--card-foreground);
+	color: var(--foreground);
 }
 
 .qt-empty-box p {
@@ -873,7 +908,7 @@
 	flex-direction: column;
 	gap: 16px;
 	padding: 16px 20px;
-	border-radius: 16px;
+	border-radius: 20px;
 	border: 1px solid var(--border);
 	background: var(--card);
 	color: var(--card-foreground);
@@ -917,9 +952,9 @@
 	gap: 8px;
 	min-height: 48px;
 	padding: 0 12px;
-	border-radius: 12px;
+	border-radius: 14px;
 	border: 1px solid var(--border);
-	background: var(--background);
+	background: var(--card);
 	color: var(--foreground);
 }
 
@@ -936,6 +971,7 @@
 	border: 0;
 	background: transparent;
 	color: var(--foreground);
+	font-family: inherit;
 	font-size: 0.9375rem;
 	outline: none;
 }
@@ -943,10 +979,11 @@
 .qt-field-textarea {
 	width: 100%;
 	padding: 10px 12px;
-	border-radius: 12px;
+	border-radius: 14px;
 	border: 1px solid var(--border);
-	background: var(--background);
+	background: var(--card);
 	color: var(--foreground);
+	font-family: inherit;
 	font-size: 0.9375rem;
 	line-height: 1.45rem;
 	resize: vertical;
@@ -975,7 +1012,14 @@
 	align-items: center;
 	justify-content: flex-end;
 	gap: 12px;
-	padding-top: 8px;
+	padding-top: 12px;
+}
+
+@media (min-width: 640px) {
+	.qt-editor-actions .qt-btn-add {
+		min-width: 240px;
+		border-radius: 14px;
+	}
 }
 
 .qt-perm-picker {
@@ -1028,7 +1072,6 @@
 	flex-direction: column;
 	gap: 6px;
 	padding: 4px 14px 14px;
-	border-top: 1px solid var(--border);
 }
 
 .qt-perm-toggle-all {
@@ -1050,12 +1093,20 @@
 .qt-perm-item {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	justify-content: space-between;
+	gap: 12px;
 	padding: 8px 10px;
 	border-radius: 10px;
 	font-size: 0.875rem;
 	color: var(--card-foreground);
 	cursor: pointer;
+}
+
+.qt-perm-item input {
+	width: 18px;
+	height: 18px;
+	flex-shrink: 0;
+	accent-color: var(--primary);
 }
 
 .qt-perm-item:hover {
@@ -1072,7 +1123,7 @@
 	flex-direction: column;
 	gap: 16px;
 	padding: 20px;
-	border-radius: 16px;
+	border-radius: 20px;
 	border: 1px solid var(--border);
 	background: var(--card);
 	color: var(--card-foreground);
@@ -1169,7 +1220,7 @@
 	justify-content: space-between;
 	gap: 12px;
 	padding: 16px 20px;
-	border-radius: 16px;
+	border-radius: 20px;
 	border: 1px solid var(--border);
 	background: var(--card);
 	color: var(--card-foreground);
@@ -1189,7 +1240,7 @@
 }
 
 .qt-mod-word-card {
-	border-radius: 16px;
+	border-radius: 20px;
 	border: 1px solid var(--border);
 	background: var(--card);
 	color: var(--card-foreground);
@@ -1208,9 +1259,17 @@
 	background: transparent;
 	color: var(--card-foreground);
 	font-size: 1rem;
-	font-weight: 600;
+	font-weight: 400;
 	text-align: left;
 	cursor: pointer;
+}
+
+.qt-report-actions {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin-top: 8px;
+	max-width: 560px;
 }
 
 .qt-mod-word-body {

@@ -66,9 +66,16 @@ function ReportCollectionDialog({
         notify.success("Đã ghi nhận báo cáo. Nhân viên sẽ kiểm tra nội dung.");
         close();
       }
-    } catch {
+    } catch (failure) {
       if (!controller.signal.aborted) {
-        setError("Chưa gửi được báo cáo. Hãy thử lại.");
+        const errCode = record(failure)?.code;
+        setError(
+          errCode === "COLLECTION_REPORT_OWN"
+            ? "Bạn có thể chỉnh sửa hoặc ngừng chia sẻ bộ của mình."
+            : errCode === "AUTH_GUEST_RESTRICTED"
+              ? "Đăng nhập tài khoản chính thức để gửi báo cáo."
+              : "Chưa gửi được báo cáo. Hãy thử lại.",
+        );
       }
     } finally {
       if (!controller.signal.aborted) {
@@ -148,13 +155,13 @@ function ReportCollectionDialog({
             {error}
           </p>
         )}
+        <Button type="submit" className="collection-dialog-submit" disabled={busy} data-testid="shared-report-submit">
+          <Flag size={18} aria-hidden="true" />
+          {busy ? "Đang gửi…" : "Gửi báo cáo"}
+        </Button>
         <div className="learn-dialog-actions">
-          <Button variant="ghost" type="button" disabled={busy} onClick={close}>
+          <Button variant="ghost" className="collection-cancel" type="button" disabled={busy} onClick={close}>
             Hủy
-          </Button>
-          <Button type="submit" disabled={busy} data-testid="shared-report-submit">
-            <Flag size={16} aria-hidden="true" />
-            {busy ? "Đang gửi…" : "Gửi báo cáo"}
           </Button>
         </div>
       </form>

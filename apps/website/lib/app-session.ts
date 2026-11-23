@@ -5,21 +5,23 @@ import { record } from "./auth-session.ts";
 type ApiPath = `/api/v1/${string}`;
 type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal };
 type GuardResult =
-  | { status: "anonymous" | "guest" | "expired" | "unavailable" }
-  | { status: "ready"; id: string | null; displayName: string; email: string; isGuest: false };
+  | { status: "anonymous" | "expired" | "unavailable" }
+  | { status: "ready"; id: string | null; displayName: string; email: string; isGuest: boolean; sessionCutoffAt: string | null };
 
 export class ApiError extends Error {
   readonly status: number;
   readonly code: unknown;
+  readonly data?: Record<string, unknown>;
 
-  constructor(status: number, code: unknown) {
+  constructor(status: number, code: unknown, data?: Record<string, unknown>) {
     super("Không thể tải dữ liệu. Vui lòng thử lại.");
     this.status = status;
     this.code = code;
+    this.data = data;
   }
 }
 
-export function createAppSession(onExpired: () => void, fetchApi: typeof fetch = fetch) {
+export function createAppSession(onExpired: () => void, fetchApi: typeof fetch = fetch, onGuestDenied?: () => void) {
   let access: string | undefined;
   let refreshing: Promise<void> | undefined;
   let signingOut = false;
@@ -66,7 +68,7 @@ export function createAppSession(onExpired: () => void, fetchApi: typeof fetch =
       });
       const payload = record(await response.json().catch(() => null));
       if (!response.ok || payload?.success !== true) {
-        throw new ApiError(response.status, record(payload?.error)?.code);
+        throw new ApiError(response.status, record(payload?.error)?.code, record(payload?.data));
       }
       return payload.data;
     } finally {
@@ -100,7 +102,10 @@ export function createAppSession(onExpired: () => void, fetchApi: typeof fetch =
         if (lifetime.signal.aborted || (signingOut && !duringLogout)) throw new Error(sessionExpired);
         return result;
       } catch (error) {
-        if (!(error instanceof ApiError) || error.status !== 401) throw error;
+        if (!(error instanceof ApiError) || error.status !== 401) {
+          if (error instanceof ApiError && (error.code === "GUEST_TRIAL_EXPIRED" || error.code === "GUEST_DATA_EXPIRED")) onGuestDenied?.();
+          throw error;
+        }
         if (signingOut && !duringLogout) throw new Error(sessionExpired);
         if ((error.code !== "AUTH_TOKEN_EXPIRED" && error.code !== "TOKEN_EXPIRED") || attempt > 0) expire();
         if (access === used) await refresh();
@@ -119,11 +124,13 @@ export function createAppSession(onExpired: () => void, fetchApi: typeof fetch =
     try {
       if (!access) await refresh();
       const user = record(await authorized("/api/v1/auth/me"));
-      if (user?.isGuest === true) return { status: "guest" };
-      if (user?.isGuest === false && typeof user.displayName === "string" && user.displayName.trim()) {
+      const id = typeof user?.id === "string" && user.id ? user.id : null;
+      if (typeof user?.isGuest === "boolean" && (id || !user.isGuest) && typeof user.displayName === "string" && user.displayName.trim()) {
         return {
-          status: "ready", id: typeof user.id === "string" && user.id ? user.id : null, displayName: user.displayName,
+          status: "ready", id, displayName: user.displayName,
           email: typeof user.email === "string" ? user.email : "", isGuest: user.isGuest,
+          sessionCutoffAt: typeof user.legacyGuestSessionCutoffAt === "string" && Number.isFinite(Date.parse(user.legacyGuestSessionCutoffAt))
+            ? user.legacyGuestSessionCutoffAt : null,
         };
       }
       return { status: "unavailable" };

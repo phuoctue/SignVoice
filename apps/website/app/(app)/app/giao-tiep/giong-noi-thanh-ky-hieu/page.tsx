@@ -12,11 +12,13 @@ import {
 	Square,
 } from "lucide-react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../../components/app-shell";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
+import { guestConvertPath } from "../../../../../lib/app-routes";
 import {
 	readCommunicateDraft,
 	writeCommunicateDraft,
@@ -91,7 +93,8 @@ function ReferenceImages({ urls, word }: { urls: string[]; word: string }) {
 }
 
 export default function SpeechToSignPage() {
-	const { id, request } = useAppAccount();
+	const { id, isGuest, request } = useAppAccount();
+	const router = useRouter();
 	const [text, setText] = useState(() => readCommunicateDraft(id));
 	const [fontSize, setFontSize] = useState(24);
 	const [fieldError, setFieldError] = useState<string | undefined>();
@@ -204,6 +207,10 @@ export default function SpeechToSignPage() {
 	}
 
 	async function handleSaveHistory() {
+		if (isGuest) {
+			router.push(guestConvertPath);
+			return;
+		}
 		const check = validateSignSequenceInput(text);
 		if (check.error) {
 			setFieldError(check.error);

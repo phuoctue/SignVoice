@@ -4,7 +4,7 @@ export function accountMenuLinks(isGuest: boolean) {
   return {
     profile: {
       label: isGuest ? "Dữ liệu khách và thời hạn" : "Hồ sơ",
-      href: isGuest ? `/legacy-web#${profileRoute.legacy}` : screenHref(profileRoute),
+      href: screenHref(profileRoute),
     },
     history: isGuest ? null : { label: "Lịch sử", href: "/app/hoi-thoai" },
   };

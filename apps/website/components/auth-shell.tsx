@@ -3,10 +3,12 @@
 import { type FormEvent, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AuthRequestError, oauthProviders, requestAuth } from "../lib/auth-api";
 import {
-  authMessage, type AuthMode, authUrl, type FieldErrors, legacyAuth, legacyDestination, oauthReturnKey, sessionExpired, signedInDestination,
+  authMessage, type AuthMode, authUrl, type FieldErrors, legacyAuth, oauthReturnKey, signedInDestination,
   validateAuth,
 } from "../lib/auth-rules";
-import { clearSessionHint, finishGuestOperation, guestOperation, hasSessionHint, publishSession } from "../lib/auth-session";
+import { guestConvertPath } from "../lib/app-routes";
+import { clearGuestLogin, clearSessionHint, finishGuestOperation, guestLoginAllowed, guestOperation, hasSessionHint, publishSession } from "../lib/auth-session";
+import { guestConsent, guestLoginNotice } from "../lib/guest";
 
 const headings = { login: "Đăng nhập", register: "Tạo tài khoản", forgot: "Quên mật khẩu?" };
 const panelTitles: Record<AuthMode, string> = {
@@ -16,11 +18,10 @@ const panelTitles: Record<AuthMode, string> = {
 };
 const forgotSubtitle = "Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu.";
 const collectionReturnKey = "signvoice.collection-return";
-const guestConsent = "Bạn được dùng thử 10 phút. Đóng ứng dụng không làm dừng hay đặt lại thời gian. Dữ liệu khách được giữ 7 ngày; muốn giữ lâu hơn, hãy tạo tài khoản. Mỗi thiết bị được thử lại sau 24 giờ.";
 const TRANSITION_DURATION_MS = 650;
 
 type Provider = "google" | "facebook";
-type AuthShellProps = { initialMode: AuthMode; returnTo?: string; expired?: boolean; oauthResult?: string };
+type AuthShellProps = { initialMode: AuthMode; returnTo?: string; initialNotice?: string; oauthResult?: string };
 
 /** Evaluates Flutter Curves.easeInOutCubic / CSS cubic-bezier(0.645, 0.045, 0.355, 1). */
 function easeInOutCubicBezier(x: number): number {
@@ -97,7 +98,7 @@ function ExploreIcon() {
   );
 }
 
-export function AuthShell({ initialMode, returnTo, expired, oauthResult }: AuthShellProps) {
+export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResult }: AuthShellProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [displayMode, setDisplayMode] = useState<AuthMode>(initialMode);
   const [moving, setMoving] = useState(false);
@@ -108,12 +109,13 @@ export function AuthShell({ initialMode, returnTo, expired, oauthResult }: AuthS
   const [accepted, setAccepted] = useState(true);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState("");
-  const [notice, setNotice] = useState(expired ? sessionExpired : "");
+  const [notice, setNotice] = useState(initialNotice);
   const [providers, setProviders] = useState<Awaited<ReturnType<typeof oauthProviders>>>();
   const [providerError, setProviderError] = useState(false);
   const [guestFailed, setGuestFailed] = useState(false);
   const [guestFallback, setGuestFallback] = useState(false);
   const [separate, setSeparate] = useState(false);
+  const [guestLogin, setGuestLogin] = useState(false);
 
   const form = useRef<HTMLFormElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -175,12 +177,14 @@ export function AuthShell({ initialMode, returnTo, expired, oauthResult }: AuthS
       } catch { /* The OAuth return hint is optional. */ }
     }
     try {
+      const overGuest = initialMode === "login" && guestLoginAllowed(window.localStorage, window.sessionStorage);
+      setGuestLogin(overGuest);
       if (oauthResult !== undefined && window.sessionStorage.getItem(oauthReturnKey) === (returnTo ?? "")) {
         window.sessionStorage.removeItem(oauthReturnKey);
         window.history.replaceState(null, "", authUrl("login", returnTo));
         void completeOAuth(oauthResult);
-      } else if (hasSessionHint(window.localStorage)) {
-        window.location.replace(initialMode === "login" ? signedInDestination(returnTo) : legacyAuth(initialMode, returnTo));
+      } else if (hasSessionHint(window.localStorage) && !overGuest) {
+        window.location.replace(initialMode === "login" ? signedInDestination(returnTo) : guestConvertPath);
         return;
       }
     } catch {
@@ -293,13 +297,19 @@ export function AuthShell({ initialMode, returnTo, expired, oauthResult }: AuthS
   }
 
   function continueExistingSession(next: "login" | "register") {
-    if (!hasSessionHint(window.localStorage)) return false;
-    window.location.replace(next === "login" ? signedInDestination(returnTo) : legacyAuth(next, returnTo));
+    if (!hasSessionHint(window.localStorage) ||
+        (next === "login" && guestLoginAllowed(window.localStorage, window.sessionStorage))) return false;
+    window.location.replace(next === "login" ? signedInDestination(returnTo) : guestConvertPath);
     return true;
   }
 
   function switchMode(next: "login" | "register") {
     if (next === mode && !moving) return;
+    if (next === "register" && guestLogin) {
+      // Registering over a guest session keeps its data only through conversion.
+      window.location.assign(guestConvertPath);
+      return;
+    }
     window.history.replaceState(null, "", authUrl(next, returnTo));
     document.title = `${headings[next]} | SignVoice`;
     setMode(next);
@@ -335,7 +345,7 @@ export function AuthShell({ initialMode, returnTo, expired, oauthResult }: AuthS
     if (!departing.current) setBusy(false);
   }
 
-  function handoff(user: unknown, guest = false) {
+  function handoff(user: unknown) {
     if (!publishSession(window.localStorage, user)) {
       setMessage("Không thể chuyển phiên đăng nhập. Hãy mở trang đăng nhập Flutter và thử lại.");
       setGuestFallback(true);
@@ -344,8 +354,9 @@ export function AuthShell({ initialMode, returnTo, expired, oauthResult }: AuthS
     try {
       window.sessionStorage.removeItem(collectionReturnKey);
       window.sessionStorage.removeItem(oauthReturnKey);
+      clearGuestLogin(window.sessionStorage);
     } catch { /* Optional OAuth return hints. */ }
-    window.location.replace(guest ? legacyDestination(returnTo) : signedInDestination(returnTo));
+    window.location.replace(signedInDestination(returnTo));
     return true;
   }
 
@@ -425,21 +436,26 @@ export function AuthShell({ initialMode, returnTo, expired, oauthResult }: AuthS
     setGuestFailed(false);
     setGuestFallback(false);
     try {
-      if (continueExistingSession("login")) return;
       const store = window.localStorage;
+      // A new guest over a current one needs the app's own discard consent, even when login over it is allowed.
+      if (hasSessionHint(store)) {
+        window.location.replace(signedInDestination(returnTo));
+        return;
+      }
       let operation: ReturnType<typeof guestOperation>;
       try {
         operation = guestOperation(store, separate);
       } catch {
-        setMessage("Không thể xác minh yêu cầu dùng thử đang chờ. Hãy tiếp tục trong Flutter.");
-        setGuestFallback(true);
+        // The separate-request button below asks for the consent that may abandon the pending request.
+        setMessage("Chưa xác minh được yêu cầu dùng thử đang chờ. Hãy xác nhận một yêu cầu riêng mới.");
+        setGuestFailed(true);
         return;
       }
       try {
         const data = await requestAuth("guest", operation);
         if (departing.current) return;
         finishGuestOperation(store, operation.requestKey);
-        handoff(data.user, true);
+        handoff(data.user);
       } catch (error) {
         if (departing.current) return;
         if (error instanceof AuthRequestError && error.status === 409) {
@@ -472,6 +488,7 @@ export function AuthShell({ initialMode, returnTo, expired, oauthResult }: AuthS
       >
         <section className="auth-form-panel" aria-labelledby="auth-heading" inert={moving}>
           <div className="auth-form-inner">
+            {guestLogin && <p className="auth-guest-notice" role="note" data-testid="auth-guest-notice">{guestLoginNotice}</p>}
             <div className="auth-form-head">
               {!showingRegistration && (
                 <span className="auth-logo-badge" aria-hidden="true">
@@ -696,7 +713,7 @@ export function AuthShell({ initialMode, returnTo, expired, oauthResult }: AuthS
                   <button
                     type="button"
                     className="button secondary auth-guest-btn"
-                    disabled={busy}
+                    disabled={busy || guestLogin}
                     data-testid="auth-guest"
                     onClick={() => openGuest(false)}
                   >

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, MoreVertical } from "lucide-react";
+import { Archive, BookOpen, ChevronDown, MoreVertical, Pencil, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
@@ -141,7 +141,7 @@ export function CollectionDetail({ id }: { id: string }) {
   const collection = data?.collection ?? lastCollection;
   const destructive = panel?.type === "delete" || panel?.type === "remove";
   const title = panel?.type === "review" ? "Gửi lại nội dung để kiểm tra?" : panel?.type === "delete" ? "Xóa bộ sưu tập?" : panel?.type === "remove"
-    ? (panel.item.personal ? "Xóa từ riêng?" : "Bỏ ký hiệu khỏi bộ?") : panel?.type === "note" ? "Ghi chú riêng" : "Thêm từ vào bộ";
+    ? (panel.item.personal ? "Xóa từ riêng?" : "Bỏ ký hiệu khỏi bộ?") : panel?.type === "note" ? "Ghi chú của bạn" : "Thêm từ vào bộ";
 
   return <div className="app-learning-hub collection-detail" aria-busy={busy}>
     <AppHeaderContent title={collection?.name ?? "Bộ sưu tập"} actions={collection && <CollectionMenu label="Quản lý bộ" disabled={pending}>
@@ -182,7 +182,7 @@ export function CollectionDetail({ id }: { id: string }) {
     {data && !data.items.length && !busy && !failed && <div className="lib-empty" role="status">
       <MaterialIcon name="collections_bookmark_outlined" className="size-[58px]" />
       <h3>{search ? "Không tìm thấy ký hiệu" : "Bộ sưu tập đang trống"}</h3>
-      <p>{search ? "Thử tên hoặc cách gọi khác." : "Bấm Thêm từ để chọn ký hiệu thư viện hoặc thêm từ riêng."}</p>
+      <p>{search ? "Thử tên hoặc cách gọi khác." : "Bấm Thêm từ để chọn ký hiệu thư viện hoặc tạo từ riêng có ảnh, video và ví dụ của bạn."}</p>
     </div>}
     {data && <div className="learn-word-grid">
       {data.items.map((item) => <article className="learn-word-card collection-entry" key={item.id}>
@@ -229,18 +229,25 @@ export function CollectionDetail({ id }: { id: string }) {
     />}
     {panel && panel.type !== "edit" && panel.type !== "share" && <ModalDialog open ariaLabel={title} canClose={!pending} dismissOnBackdrop={false}
       onClose={() => setPanel(undefined)} panelClassName="learn-goal-form collection-editor">
-      <h2>{title}</h2>
+      {panel.type === "add" ? <div className="collection-dialog-head">
+        <h2>{title}</h2>
+        <Button variant="ghost" size="icon" type="button" className="collection-dialog-close" aria-label="Đóng" title="Đóng"
+          onClick={() => setPanel(undefined)}>
+          <X size={20} aria-hidden="true" />
+        </Button>
+      </div> : <h2>{title}</h2>}
       {panel.type === "add" && <div className="collection-panel-actions">
-        <Button asChild><AppLink href={`${collectionHref(id)}/them`}>Chọn từ thư viện</AppLink></Button>
-        <Button variant="outline" type="button" data-testid="collection-add-create-personal" onClick={() => { setPanel(undefined); setPersonalEditor("create"); }}>Tạo từ riêng</Button>
-        <Button variant="outline" asChild><AppLink href={collectionPersonalHref(id)} data-testid="collection-add-existing-personal">Thêm từ riêng đã có</AppLink></Button>
+        <Button asChild><AppLink href={`${collectionHref(id)}/them`}><BookOpen size={18} aria-hidden="true" />Chọn từ thư viện</AppLink></Button>
+        <Button variant="outline" type="button" data-testid="collection-add-create-personal" onClick={() => { setPanel(undefined); setPersonalEditor("create"); }}><Pencil size={18} aria-hidden="true" />Tạo từ riêng</Button>
+        <Button variant="outline" asChild><AppLink href={collectionPersonalHref(id)} data-testid="collection-add-existing-personal"><Archive size={18} aria-hidden="true" />Thêm từ riêng đã có</AppLink></Button>
         <p>Từ riêng chỉ bạn nhìn thấy. Các từ đã tạo trước đây vẫn nằm trong “Thêm từ riêng đã có”.</p>
       </div>}
-      {panel.type === "delete" && <p>Các từ trong từ điển, ghi chú và tiến độ vẫn được giữ. Từ riêng được giữ trong danh sách chưa xếp bộ.</p>}
+      {panel.type === "delete" && <p>Các từ trong từ điển, ghi chú và tiến độ vẫn được giữ. Từ riêng sẽ được giữ trong danh sách chưa xếp bộ để bạn thêm lại vào bộ khác.</p>}
       {panel.type === "remove" && <p>{panel.item.personal ? "Từ riêng và ảnh của từ sẽ bị xóa khỏi tài khoản. Thao tác này không thể hoàn tác." : "Bạn vẫn tìm được ký hiệu này trong từ điển."}</p>}
-      {panel.type === "review" && <p>Gửi tên, ảnh đại diện, mô tả và các từ thư viện hiện tại cho quản trị. Từ riêng, ghi chú và tiến độ không được gửi.</p>}
+      {panel.type === "review" && <p>Gửi tên, ảnh đại diện, mô tả và các từ thư viện hiện tại cho quản trị. Từ riêng, ghi chú và tiến độ không được gửi. Bộ vẫn giữ trạng thái hiện tại trong lúc chờ.</p>}
+      {panel.type === "note" && <p>Chỉ bạn nhìn thấy ghi chú này, kể cả khi chia sẻ bộ.</p>}
       {error && <p className="hub-error" role="alert">{error}</p>}
-      <form onSubmit={(event) => {
+      {panel.type !== "add" && <form onSubmit={(event) => {
         event.preventDefault();
         void run(async (signal) => {
           if (panel.type === "delete") {
@@ -260,17 +267,20 @@ export function CollectionDetail({ id }: { id: string }) {
           if (!signal.aborted) { setPanel(undefined); reload(); }
         }, "Chưa lưu được thay đổi. Hãy thử lại.");
       }}>
-        {panel.type === "note" && <label>Ghi chú của bạn<textarea rows={4} value={note} maxLength={1000}
-          readOnly={pending} onChange={(event) => setNote(event.currentTarget.value)} /></label>}
+        {panel.type === "note" && <label className="collection-outlined-field">
+          <span className="collection-field-label">Cách nhớ, ngữ cảnh hoặc từ hay nhầm</span>
+          <textarea rows={4} value={note} maxLength={2000} readOnly={pending} onChange={(event) => setNote(event.currentTarget.value)} />
+          <span className="collection-field-count" aria-hidden="true">{note.length}/2000</span>
+        </label>}
         <div className="learn-dialog-actions">
-          <Button variant="ghost" type="button" disabled={pending} onClick={() => setPanel(undefined)}>
-            {destructive ? "Giữ lại" : panel.type === "add" ? "Đóng" : "Hủy"}
+          <Button variant="ghost" className="collection-cancel" type="button" disabled={pending} onClick={() => setPanel(undefined)}>
+            {destructive ? "Giữ lại" : panel.type === "review" ? "Chỉnh sửa tiếp" : "Hủy"}
           </Button>
-          {panel.type !== "add" && <Button variant={destructive ? "destructive" : "default"} type="submit" disabled={pending}>
-            {pending ? "Đang xử lý…" : destructive ? "Xóa" : panel.type === "review" ? "Gửi kiểm tra" : "Lưu ghi chú"}
-          </Button>}
+          <Button variant={destructive ? "destructive" : "default"} type="submit" disabled={pending}>
+            {pending ? "Đang lưu…" : destructive ? "Xóa" : panel.type === "review" ? "Gửi kiểm tra" : "Lưu ghi chú"}
+          </Button>
         </div>
-      </form>
+      </form>}
     </ModalDialog>}
   </div>;
 }

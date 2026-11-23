@@ -23,7 +23,7 @@ import {
 import { SelectField, SignPreview } from "../library-controls";
 
 export default function AppDictionaryPage() {
-	const { request } = useAppAccount();
+	const { isGuest, request } = useAppAccount();
 	const [query, setQuery] = useState("");
 	const [categoryId, setCategoryId] = useState<string>("");
 	const [sort, setSort] = useState<LibrarySort>("");
@@ -50,6 +50,7 @@ export default function AppDictionaryPage() {
 	stateRef.current = { query, categoryId, sort, page };
 
 	const loadFavorites = useCallback(async () => {
+		if (isGuest) return;
 		favoritesControllerRef.current?.abort();
 		const controller = new AbortController();
 		favoritesControllerRef.current = controller;
@@ -70,7 +71,7 @@ export default function AppDictionaryPage() {
 		} catch {
 			// Initial favorites read stays silent without toast.
 		}
-	}, [request]);
+	}, [isGuest, request]);
 
 	const load = useCallback(
 		async (overrides?: {
@@ -251,6 +252,10 @@ export default function AppDictionaryPage() {
 
 	async function toggleFavorite(entry: LibraryEntry) {
 		if (togglingId) return;
+		if (isGuest) {
+			notify.info("Đăng nhập để lưu ký hiệu yêu thích và xem lại trên các thiết bị của bạn.");
+			return;
+		}
 		const controller = favoritesControllerRef.current;
 		setTogglingId(entry.id);
 		try {

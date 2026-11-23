@@ -18,7 +18,7 @@ const useCases = [
 
 const questions: [string, ReactNode][] = [
   ["Tra từ điển có cần đăng nhập không?", "Bạn có thể tìm và đọc các mục từ công khai mà không cần tài khoản."],
-  ["Làm sao để dùng thử bằng tài khoản khách?", <>Chọn <a href={guestEntry}>{guestLabel}</a> để mở ứng dụng, sau đó đọc và xác nhận điều kiện dùng thử. Phiên khách kéo dài 10 phút kể từ lúc xác nhận.</>],
+  ["Làm sao để dùng thử bằng tài khoản khách?", <>Chọn <a href={guestEntry}>{guestLabel}</a> để mở trang đăng nhập, bấm “Khám phá bản dùng thử” rồi đọc và xác nhận điều kiện dùng thử. Phiên khách kéo dài 10 phút kể từ lúc xác nhận.</>],
   ["Khi nào ứng dụng dùng camera?", "Ứng dụng chỉ yêu cầu quyền camera khi bạn mở công cụ nhận diện. Bạn vẫn có thể đọc từ điển nếu từ chối cấp quyền."],
   ["Tôi có thể học khi mất mạng không?", "Bạn có thể xem lại nội dung đã lưu trong bộ nhớ đệm ở những màn hình có hỗ trợ. Tra cứu mục từ mới và nhận diện qua máy chủ cần kết nối mạng."],
 ];

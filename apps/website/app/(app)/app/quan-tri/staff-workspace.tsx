@@ -18,6 +18,7 @@ import {
 	decodeStaffContentDetail,
 	decodeStaffPage,
 	decodeStaffUserDetail,
+	mapAdminApiError,
 	type StaffContentDetail,
 	type StaffListPage,
 	type StaffResource,
@@ -143,9 +144,15 @@ export function StaffWorkspace({
 						return;
 					setListPage(result);
 				}
-			} catch {
+			} catch (err) {
 				if (controller.signal.aborted || version !== versionRef.current) return;
-				setError("Không thể tải dữ liệu nhân viên.");
+				setError(
+					mapAdminApiError(
+						err,
+						"Không thể tải dữ liệu nhân viên.",
+						"staff",
+					),
+				);
 			} finally {
 				if (!controller.signal.aborted && version === versionRef.current) {
 					setBusy(false);
@@ -174,8 +181,8 @@ export function StaffWorkspace({
 			setConfirmApprove(false);
 			notify.success("Đã xuất bản nội dung.");
 			await load();
-		} catch {
-			notify.error("Thao tác thất bại.");
+		} catch (err) {
+			notify.error(mapAdminApiError(err, "Thao tác thất bại.", "staff"));
 		} finally {
 			setSubmitting(false);
 		}
@@ -203,8 +210,8 @@ export function StaffWorkspace({
 			setRejectReason("");
 			notify.success("Đã chuyển mục từ về bản nháp.");
 			await load();
-		} catch {
-			notify.error("Thao tác thất bại.");
+		} catch (err) {
+			setRejectError(mapAdminApiError(err, "Thao tác thất bại.", "staff"));
 		} finally {
 			setSubmitting(false);
 		}
@@ -338,7 +345,7 @@ export function StaffWorkspace({
 					</div>
 					<button
 						type="button"
-						className="qt-btn qt-btn-outline"
+						className="qt-btn qt-btn-text"
 						onClick={() => void load()}
 					>
 						Thử lại
@@ -594,7 +601,7 @@ export function StaffWorkspace({
 					<div className="qt-dialog-actions">
 						<button
 							type="button"
-							className="qt-btn qt-btn-outline"
+							className="qt-btn qt-btn-text"
 							disabled={submitting}
 							onClick={() => setConfirmApprove(false)}
 						>
@@ -625,19 +632,24 @@ export function StaffWorkspace({
 					panelClassName="qt-dialog"
 				>
 					<h2>Lý do từ chối</h2>
-					<textarea
-						className="qt-dialog-textarea"
-						rows={3}
-						maxLength={1000}
-						value={rejectReason}
-						placeholder="Nhập lý do để lưu lịch sử kiểm duyệt"
-						aria-label="Lý do từ chối"
-						data-testid="staff-reject-reason"
-						onChange={(event) => {
-							setRejectReason(event.currentTarget.value);
-							if (rejectError) setRejectError(null);
-						}}
-					/>
+					<div className="qt-field">
+						<textarea
+							className="qt-dialog-textarea"
+							rows={3}
+							maxLength={1000}
+							value={rejectReason}
+							placeholder="Nhập lý do để lưu lịch sử kiểm duyệt"
+							aria-label="Lý do từ chối"
+							data-testid="staff-reject-reason"
+							onChange={(event) => {
+								setRejectReason(event.currentTarget.value);
+								if (rejectError) setRejectError(null);
+							}}
+						/>
+						<span className="qt-dialog-counter" aria-hidden="true">
+							{rejectReason.length}/1000
+						</span>
+					</div>
 					{rejectError && (
 						<div
 							className="qt-dialog-error"
@@ -650,7 +662,7 @@ export function StaffWorkspace({
 					<div className="qt-dialog-actions">
 						<button
 							type="button"
-							className="qt-btn qt-btn-outline"
+							className="qt-btn qt-btn-text"
 							disabled={submitting}
 							onClick={() => setRejectDialogOpen(false)}
 						>
@@ -663,7 +675,7 @@ export function StaffWorkspace({
 							data-testid="staff-reject-confirm"
 							onClick={() => void handleReject()}
 						>
-							Xác nhận
+							{submitting ? "Đang gửi..." : "Xác nhận"}
 						</button>
 					</div>
 				</ModalDialog>

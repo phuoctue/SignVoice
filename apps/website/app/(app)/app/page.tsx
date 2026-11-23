@@ -18,6 +18,7 @@ import { signCollectionsRoute, speechToSignPath, topicHref } from "../../../lib/
 import { record } from "../../../lib/auth-session";
 import "./home.css";
 
+const GuestPanel = dynamic(() => import("../../../components/guest-area").then((module) => module.GuestPanel));
 const Activity = dynamic(() => import("./learning-summary").then((module) => module.Activity));
 const DailyGoals = dynamic(() => import("./learning-summary").then((module) => module.DailyGoals));
 
@@ -48,7 +49,7 @@ const tools = [
 		mobileTitle: "Ký hiệu → Giọng nói",
 		mobileDescription: "Chuyển ký hiệu tay thành văn bản và lời nói.",
 		action: "Bắt đầu nhận diện",
-		route: "/sign-to-speech",
+		route: "/app/giao-tiep/ky-hieu-thanh-giong-noi",
 		icon: "back_hand_outlined",
 	},
 	{
@@ -330,6 +331,13 @@ function DashboardHeading({ name }: { name: string }) {
 					))}
 				</div>
 			</section>
+			<Shortcuts />
+		</>
+	);
+}
+
+function Shortcuts() {
+	return (
 			<div className="home-shortcuts" data-testid="home-shortcuts">
 				{tools.map(({ title, description, route, icon }) => (
 					<AppLink
@@ -347,6 +355,39 @@ function DashboardHeading({ name }: { name: string }) {
 					</AppLink>
 				))}
 			</div>
+	);
+}
+
+/** Learning progress belongs to an account, so a guest never requests it here. */
+function GuestHeading() {
+	return (
+		<>
+			<div className="home-toolbar">
+				<Button type="button" variant="ghost" className="home-text-button" disabled>
+					<MaterialIcon name="refresh" className="size-[18px]" /> Cập nhật tổng
+					quan
+				</Button>
+			</div>
+			<div className="home-intro">
+				<div>
+					<p>{date.format(new Date())}</p>
+					<h1>
+						Xin chào, <span data-testid="app-display-name">bạn</span>
+					</h1>
+					<p>Mỗi ký hiệu mới là một cách để kết nối.</p>
+				</div>
+				<Button asChild className="home-continue">
+					<AppLink href="/app/tu-dien" data-testid="home-continue">
+						<MaterialIcon name="school_outlined" className="size-[18px]" />
+						Khám phá bài học
+					</AppLink>
+				</Button>
+			</div>
+			<p className="home-notice home-guest-notice" data-testid="home-guest-notice">
+				<MaterialIcon name="info_outline" className="size-[19px]" />
+				Đăng ký tài khoản để lưu và theo dõi tiến độ trên các thiết bị.
+			</p>
+			<Shortcuts />
 		</>
 	);
 }
@@ -579,11 +620,14 @@ function RecentHistory({ desktop }: { desktop: boolean }) {
 }
 
 export default function AppHome() {
-	const { displayName } = useAppAccount();
+	const { displayName, isGuest } = useAppAccount();
 	const desktop = useDesktopLayout();
 	return (
 		<div className="app-home" data-testid="app-home">
-			{desktop ? (
+			{isGuest && <GuestPanel compact dismissible />}
+			{desktop && isGuest ? (
+				<GuestHeading />
+			) : desktop ? (
 				<DashboardHeading name={displayName} />
 			) : (
 				<MobileGreeting name={displayName} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, ClipboardPaste, Globe, Link2, Plus } from "lucide-react";
+import { ChevronRight, ClipboardPaste, Eye, Globe, Link2, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
@@ -17,6 +17,7 @@ import { useLearningPage } from "../use-learning-page";
 import { decodeCollections, sharedCode } from "./collection-data";
 import { CollectionEditor, CollectionPhoto } from "./collection-editor";
 import { markCollectionPicker } from "./collection-return";
+import "./collection-detail.css";
 
 const collectionsApi = "/api/v1/sign-collections";
 
@@ -49,7 +50,12 @@ function ShareCodeDialog({ close, openShared }: { close: () => void; openShared:
   }
 
   return <ModalDialog open onClose={close} ariaLabel="Nhận bộ sưu tập" testId="share-code-dialog" panelClassName="learn-goal-form collection-editor">
-    <h2>Nhận bộ sưu tập</h2>
+    <div className="collection-dialog-head">
+      <h2>Nhận bộ sưu tập</h2>
+      <Button variant="ghost" size="icon" type="button" className="collection-dialog-close" aria-label="Đóng hộp nhận bộ" title="Đóng hộp nhận bộ" onClick={close}>
+        <X size={20} aria-hidden="true" />
+      </Button>
+    </div>
     <p>Dán liên kết hoặc mã bạn nhận để xem trước bộ của người khác.</p>
     <form onSubmit={(event) => {
       event.preventDefault();
@@ -57,20 +63,24 @@ function ShareCodeDialog({ close, openShared }: { close: () => void; openShared:
       if (code) openShared(code);
       else setError("Dùng liên kết bộ sưu tập hoặc mã chia sẻ gồm 32 ký tự.");
     }}>
-      <label>Liên kết hoặc mã chia sẻ
+      <label className="collection-outlined-field">
+        <span className="collection-field-label">Liên kết hoặc mã chia sẻ</span>
         <textarea value={value} rows={2} maxLength={4096} placeholder="Dán vào đây" disabled={pasting}
           data-testid="share-code-input"
           onChange={(event) => { setValue(event.currentTarget.value); setError(""); }} />
       </label>
-      <Button variant="outline" type="button" disabled={pasting} onClick={() => void pasteFromClipboard()}>
-        <ClipboardPaste size={18} aria-hidden="true" />{pasting ? "Đang dán…" : "Dán từ bộ nhớ"}
-      </Button>
       {error && <p className="hub-error" role="alert" data-testid="share-code-error">{error}</p>}
-      <div className="learn-dialog-actions">
-        <Button variant="ghost" type="button" onClick={close}>Đóng</Button>
-        <Button type="submit" disabled={!value.trim() || pasting} data-testid="share-code-submit">Xem trước bộ sưu tập</Button>
+      <div className="collection-share-code-actions">
+        <Button variant="outline" type="button" disabled={pasting} onClick={() => void pasteFromClipboard()}>
+          <ClipboardPaste size={18} aria-hidden="true" />{pasting ? "Đang dán…" : "Dán từ bộ nhớ"}
+        </Button>
+        <Button type="submit" disabled={!value.trim() || pasting} data-testid="share-code-submit">
+          <Eye size={18} aria-hidden="true" />Xem trước bộ sưu tập
+        </Button>
+        <Button variant="outline" asChild>
+          <AppLink href={collectionDiscoverPath}><Globe size={18} aria-hidden="true" />Khám phá bộ công khai</AppLink>
+        </Button>
       </div>
-      <AppLink className="hub-text-button" href={collectionDiscoverPath}>Khám phá bộ công khai</AppLink>
     </form>
   </ModalDialog>;
 }

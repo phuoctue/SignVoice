@@ -1147,3 +1147,108 @@ export function formatModerationHistoryTitle(row: AdminRecord): string {
 	}
 	return "Chủ bộ gửi lại để kiểm tra";
 }
+
+export type AdminErrorContext =
+	| "load"
+	| "save"
+	| "delete"
+	| "password"
+	| "moderation"
+	| "staff";
+
+export function mapAdminApiError(
+	error: unknown,
+	fallback: string,
+	context: AdminErrorContext = "save",
+): string {
+	const err = record(error);
+	const code =
+		typeof err?.code === "string" ? err.code.trim().toUpperCase() : "";
+	const status = typeof err?.status === "number" ? err.status : 0;
+
+	switch (code) {
+		case "AUTH_EMAIL_ALREADY_EXISTS":
+			return "Email đã được sử dụng.";
+		case "LAST_ADMIN_REQUIRED":
+			return "Không thể xóa, khóa hoặc hạ quyền quản trị viên hoạt động cuối cùng.";
+		case "ADMIN_PASSWORD_SELF_RESET":
+			return "Hãy dùng Đổi mật khẩu cá nhân và xác nhận mật khẩu hiện tại.";
+		case "AUTH_PASSWORD_NOT_SUPPORTED":
+			return "Chỉ tài khoản email có mật khẩu trong hệ thống mới đặt lại được tại đây.";
+		case "AUTH_PASSWORD_INCORRECT":
+			return "Mật khẩu không chính xác.";
+		case "VALIDATION_PASSWORD_TOO_SHORT":
+			return "Mật khẩu cần ít nhất 8 ký tự.";
+		case "AUTH_SESSION_INVALID":
+			return "Phiên quản trị đã thay đổi. Vui lòng đăng nhập lại.";
+		case "AUTH_FORBIDDEN":
+		case "FORBIDDEN":
+		case "RBAC_INSUFFICIENT_PERMISSIONS":
+		case "RBAC_FORBIDDEN_ACTION":
+			if (context === "password") {
+				return "Bạn không còn quyền đặt lại mật khẩu tài khoản.";
+			}
+			if (context === "delete") {
+				return "Bạn không có quyền xóa dữ liệu này.";
+			}
+			return "Bạn không có quyền thực hiện thao tác này.";
+		case "CATEGORY_NOT_FOUND":
+			return "Cần chọn danh mục đang hoạt động.";
+		case "CATEGORY_SLUG_EXISTS":
+			return "Slug danh mục đã tồn tại.";
+		case "CATEGORY_IN_USE":
+			return "Danh mục đang được sử dụng.";
+		case "COLLECTION_PUBLIC_NOT_FOUND":
+			return "Không tìm thấy bản công khai của bộ.";
+		case "COLLECTION_MODERATION_CONFLICT":
+			return "Bộ đã thay đổi. Hãy đóng để tải lại và kiểm tra trước khi xử lý.";
+		case "COLLECTION_REVIEW_STALE":
+			return "Chủ bộ đã chỉnh sửa sau bản đang kiểm tra. Chủ bộ cần gửi lại trước khi khôi phục.";
+		case "COLLECTION_REPORT_CONFLICT":
+			return "Báo cáo đã được xử lý hoặc không còn khả dụng. Hãy tải lại.";
+		case "DICT_ENTRY_NOT_FOUND":
+			return "Không tìm thấy nội dung.";
+		case "USER_NOT_FOUND":
+			return "Tài khoản không tồn tại.";
+		case "NOT_FOUND":
+			return context === "password"
+				? "Tài khoản không tồn tại."
+				: "Không tìm thấy dữ liệu.";
+		case "CONFLICT":
+			if (context === "moderation") {
+				return "Bộ hoặc báo cáo đã thay đổi. Hãy đóng để tải lại bản mới nhất.";
+			}
+			if (context === "delete") {
+				return "Dữ liệu đang được sử dụng, không thể xóa.";
+			}
+			return "Dữ liệu đã tồn tại hoặc vừa bị thay đổi. Hãy kiểm tra lại.";
+		case "VALIDATION_ERROR":
+		case "BAD_REQUEST":
+			return "Dữ liệu không hợp lệ. Vui lòng kiểm tra lại các trường đã nhập.";
+		default:
+			break;
+	}
+
+	if (status === 409) {
+		if (context === "moderation") {
+			return "Bộ hoặc báo cáo đã thay đổi. Hãy đóng để tải lại bản mới nhất.";
+		}
+		return context === "delete"
+			? "Dữ liệu đang được sử dụng, không thể xóa."
+			: "Dữ liệu đã tồn tại hoặc vừa bị thay đổi. Hãy kiểm tra lại.";
+	}
+	if (status === 403) {
+		return context === "password"
+			? "Bạn không còn quyền đặt lại mật khẩu tài khoản."
+			: "Bạn không có quyền thực hiện thao tác này.";
+	}
+	if (status === 404) {
+		return context === "password"
+			? "Tài khoản không tồn tại."
+			: "Không tìm thấy dữ liệu.";
+	}
+	if (status === 400 || status === 422) {
+		return "Dữ liệu không hợp lệ. Vui lòng kiểm tra lại các trường đã nhập.";
+	}
+	return fallback;
+}

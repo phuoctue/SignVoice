@@ -1,12 +1,13 @@
 "use client";
 
-import { ChevronDown, ChevronUp, Eye, EyeOff } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, EyeOff, Lock } from "lucide-react";
 import dynamic from "next/dynamic";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import {
 	adminPermissionGroups,
 	adminPermissionLabels,
+	mapAdminApiError,
 	validateAdminNewPassword,
 } from "./quan-tri-data";
 
@@ -229,7 +230,7 @@ export function AdminPermissionPicker({
 	return (
 		<div className="qt-perm-picker" data-testid="admin-permission-picker">
 			<div>
-				<h3 className="m-0 text-base font-bold">
+				<h3 className="m-0 text-base font-medium">
 					Bộ quyền · {selected.size} đã chọn
 				</h3>
 				<p className="mt-1 mb-0 text-sm text-muted-foreground">
@@ -296,6 +297,7 @@ export function AdminPermissionPicker({
 											className="qt-perm-item"
 											aria-disabled={!canToggle}
 										>
+											<span>{adminPermissionLabels[perm] ?? perm}</span>
 											<input
 												type="checkbox"
 												checked={checked}
@@ -309,7 +311,6 @@ export function AdminPermissionPicker({
 													onChange(next);
 												}}
 											/>
-											<span>{adminPermissionLabels[perm] ?? perm}</span>
 										</label>
 									);
 								})}
@@ -388,9 +389,11 @@ export function AdminPasswordDialog({
 			setPassword("");
 			setRepeat("");
 			setError(
-				err instanceof Error && err.message
-					? err.message
-					: "Chưa đặt lại được mật khẩu. Hãy thử lại.",
+				mapAdminApiError(
+					err,
+					"Chưa đặt lại được mật khẩu. Hãy thử lại.",
+					"password",
+				),
 			);
 		} finally {
 			setSaving(false);
@@ -425,6 +428,11 @@ export function AdminPasswordDialog({
 						Mật khẩu mới
 					</label>
 					<div className="qt-field-box">
+						<Lock
+							size={18}
+							className="shrink-0 text-muted-foreground"
+							aria-hidden="true"
+						/>
 						<input
 							id={pwdId}
 							type={showPassword ? "text" : "password"}
@@ -475,6 +483,11 @@ export function AdminPasswordDialog({
 						Nhập lại mật khẩu mới
 					</label>
 					<div className="qt-field-box">
+						<Lock
+							size={18}
+							className="shrink-0 text-muted-foreground"
+							aria-hidden="true"
+						/>
 						<input
 							id={repId}
 							type={showRepeat ? "text" : "password"}
@@ -534,7 +547,7 @@ export function AdminPasswordDialog({
 				<div className="qt-dialog-actions">
 					<button
 						type="button"
-						className="qt-btn qt-btn-outline"
+						className="qt-btn qt-btn-text"
 						disabled={saving}
 						onClick={handleClose}
 					>

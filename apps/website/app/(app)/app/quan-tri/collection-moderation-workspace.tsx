@@ -9,6 +9,7 @@ import {
 	ChevronLeft,
 	ChevronRight,
 	ChevronUp,
+	ClipboardCheck,
 	EyeOff,
 	RotateCcw,
 	ShieldAlert,
@@ -28,6 +29,7 @@ import {
 	decodeAdminAuth,
 	formatModerationDate,
 	formatModerationHistoryTitle,
+	mapAdminApiError,
 	moderationLabels,
 	recordId,
 	reportCategoryLabels,
@@ -186,9 +188,15 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 						? Math.trunc(pag.total)
 						: 0,
 				);
-			} catch {
+			} catch (err) {
 				if (controller.signal.aborted || version !== versionRef.current) return;
-				setError("Chưa thực hiện được. Hãy thử lại.");
+				setError(
+					mapAdminApiError(
+						err,
+						"Chưa thực hiện được. Hãy thử lại.",
+						"moderation",
+					),
+				);
 			} finally {
 				if (!controller.signal.aborted && version === versionRef.current) {
 					setLoading(false);
@@ -626,7 +634,7 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 					</div>
 					<button
 						type="button"
-						className="qt-btn qt-btn-outline"
+						className="qt-btn qt-btn-text"
 						disabled={acting}
 						onClick={() => void load(page, query, status, panel, reportStatus)}
 					>
@@ -641,6 +649,11 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 					role="status"
 					data-testid="collection-moderation-empty"
 				>
+					<ClipboardCheck
+						size={52}
+						className="qt-empty-icon"
+						aria-hidden="true"
+					/>
 					<h3>
 						{!detail
 							? "Không có bộ phù hợp"
@@ -825,10 +838,10 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 										</p>
 									)}
 								{repStatus === "OPEN" && canModerate && (
-									<div className="mt-2 flex flex-wrap gap-3">
+									<div className="qt-report-actions">
 										<button
 											type="button"
-											className="qt-btn qt-btn-outline"
+											className="qt-btn qt-btn-outline qt-mod-action-btn"
 											disabled={acting || loading}
 											data-testid={`report-resolve-${repId}`}
 											onClick={() => handleOpenResolveReport(row, "RESOLVED")}
@@ -838,7 +851,7 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 										</button>
 										<button
 											type="button"
-											className="qt-btn qt-btn-outline"
+											className="qt-btn qt-btn-outline qt-mod-action-btn"
 											disabled={acting || loading}
 											data-testid={`report-dismiss-${repId}`}
 											onClick={() => handleOpenResolveReport(row, "DISMISSED")}
@@ -979,9 +992,11 @@ function ModerationReasonDialog({
 			const isConflict = err instanceof ApiError && err.status === 409;
 			setStale(isConflict);
 			setError(
-				isConflict
-					? "Bộ hoặc báo cáo đã thay đổi. Hãy đóng để tải lại bản mới nhất."
-					: "Chưa thực hiện được. Hãy thử lại.",
+				mapAdminApiError(
+					err,
+					"Chưa thực hiện được. Hãy thử lại.",
+					"moderation",
+				),
 			);
 		} finally {
 			setBusy(false);
@@ -1025,6 +1040,9 @@ function ModerationReasonDialog({
 							if (error && !stale) setError(null);
 						}}
 					/>
+					<span className="qt-dialog-counter" aria-hidden="true">
+						{reason.length}/1000
+					</span>
 				</div>
 
 				{error && (
@@ -1037,25 +1055,28 @@ function ModerationReasonDialog({
 					</div>
 				)}
 
+				<button
+					type="submit"
+					className={
+						danger
+							? "qt-btn qt-btn-danger qt-dialog-submit-full"
+							: "qt-btn qt-btn-primary qt-dialog-submit-full"
+					}
+					disabled={busy || stale}
+					data-testid="moderation-reason-submit"
+				>
+					{busy ? "Đang lưu..." : submitLabel}
+				</button>
+
 				<div className="qt-dialog-actions">
 					<button
 						type="button"
-						className="qt-btn qt-btn-outline"
+						className="qt-btn qt-btn-text"
 						disabled={busy}
 						data-testid="moderation-reason-cancel"
 						onClick={onClose}
 					>
 						{stale ? "Đóng để tải lại" : "Hủy"}
-					</button>
-					<button
-						type="submit"
-						className={
-							danger ? "qt-btn qt-btn-danger" : "qt-btn qt-btn-primary"
-						}
-						disabled={busy || stale}
-						data-testid="moderation-reason-submit"
-					>
-						{busy ? "Đang lưu..." : submitLabel}
 					</button>
 				</div>
 			</form>

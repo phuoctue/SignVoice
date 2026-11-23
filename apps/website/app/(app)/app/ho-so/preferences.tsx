@@ -53,7 +53,7 @@ export function PreferencesFrame({ state, children }: { state: ReturnType<typeof
   return <div className="account-page account-narrow account-card account-prefs">
     {(state.busy || state.saving) && <AccountLoading />}
     {state.failed && <LearningError message="Chưa tải được cài đặt. Hãy thử lại." retry={state.reload} />}
-    {state.guest && <p className="account-notice">Bạn đang dùng thử. Các lựa chọn này sẽ được giữ và lưu vào tài khoản khi đăng nhập.</p>}
+    {state.guest && <p className="account-notice">Bạn đang dùng thử. Các lựa chọn này được lưu cùng dữ liệu khách và giữ lại khi bạn đăng ký tài khoản mới.</p>}
     {state.data && children}
   </div>;
 }

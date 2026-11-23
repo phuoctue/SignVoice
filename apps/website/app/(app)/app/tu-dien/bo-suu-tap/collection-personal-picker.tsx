@@ -150,7 +150,6 @@ export function CollectionPersonalPicker({ id }: { id: string }) {
                 <CollectionPhoto />
                 <span>
                   <strong>{item.word}</strong>
-                  {item.definition && <small className="collection-picker-def">{item.definition}</small>}
                 </span>
                 <input
                   type="checkbox"

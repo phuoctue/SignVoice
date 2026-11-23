@@ -1,6 +1,8 @@
 "use client";
 
 import {
+	AlignLeft,
+	ArrowDownWideNarrow,
 	ArrowRight,
 	BookOpen,
 	ChevronLeft,
@@ -11,13 +13,15 @@ import {
 	Folder,
 	Image,
 	Lock,
+	MonitorSmartphone,
 	MoreVertical,
 	Plus,
 	Save,
+	Shapes,
 	ShieldCheck,
-	SlidersHorizontal,
 	User,
 	UserCog,
+	Users,
 } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useAppAccount } from "../../../../components/app-session-guard";
@@ -55,6 +59,7 @@ import {
 	decodeAdminRecordList,
 	formatAdminRecordSubtitle,
 	formatAdminRecordTitle,
+	mapAdminApiError,
 	recordId,
 	validateAdminEditorForm,
 } from "./quan-tri-data";
@@ -62,6 +67,31 @@ import "./quan-tri.css";
 
 function isValidHex24(value: string): boolean {
 	return /^[a-fA-F0-9]{24}$/.test(value);
+}
+
+function renderEmptyIcon(resource: AdminResourceType) {
+	switch (resource) {
+		case "users":
+			return <Users size={52} className="qt-empty-icon" aria-hidden="true" />;
+		case "roles":
+			return (
+				<ShieldCheck size={52} className="qt-empty-icon" aria-hidden="true" />
+			);
+		case "dictionary":
+			return (
+				<BookOpen size={52} className="qt-empty-icon" aria-hidden="true" />
+			);
+		case "categories":
+			return <Shapes size={52} className="qt-empty-icon" aria-hidden="true" />;
+		case "sessions":
+			return (
+				<MonitorSmartphone
+					size={52}
+					className="qt-empty-icon"
+					aria-hidden="true"
+				/>
+			);
+	}
 }
 
 export function AdminResourceWorkspace({
@@ -133,7 +163,7 @@ export function AdminResourceWorkspace({
 				if (resource === "users" && currentAuth.can("roles:read")) {
 					void request(
 						"/api/v1/admin/roles",
-						(raw) => decodeAdminRecordList(raw),
+						(raw) => decodeAdminPageData(raw, "roles").items,
 						{ signal: controller.signal },
 					)
 						.then((roleList) => {
@@ -161,9 +191,15 @@ export function AdminResourceWorkspace({
 				);
 				if (controller.signal.aborted || version !== versionRef.current) return;
 				setData(pageResult);
-			} catch {
+			} catch (err) {
 				if (controller.signal.aborted || version !== versionRef.current) return;
-				setError("Không thể kết nối máy chủ. Hãy thử lại.");
+				setError(
+					mapAdminApiError(
+						err,
+						"Không thể kết nối máy chủ. Hãy thử lại.",
+						"load",
+					),
+				);
 			} finally {
 				if (!controller.signal.aborted && version === versionRef.current) {
 					setLoading(false);
@@ -198,8 +234,14 @@ export function AdminResourceWorkspace({
 			setDeleteTarget(null);
 			setPage(1);
 			await load(1, search, status);
-		} catch {
-			notify.error("Không thể xóa dữ liệu đã chọn. Hãy thử lại.");
+		} catch (err) {
+			notify.error(
+				mapAdminApiError(
+					err,
+					"Không thể xóa dữ liệu đã chọn. Hãy thử lại.",
+					"delete",
+				),
+			);
 		} finally {
 			setMutating(false);
 		}
@@ -403,7 +445,7 @@ export function AdminResourceWorkspace({
 					</div>
 					<button
 						type="button"
-						className="qt-btn qt-btn-outline"
+						className="qt-btn qt-btn-text"
 						onClick={() => void load(page, search, status)}
 					>
 						Thử lại
@@ -417,6 +459,7 @@ export function AdminResourceWorkspace({
 					role="status"
 					data-testid="admin-resource-empty"
 				>
+					{renderEmptyIcon(resource)}
 					<h3>
 						{hasActiveFilters
 							? "Không tìm thấy kết quả"
@@ -625,7 +668,7 @@ export function AdminResourceWorkspace({
 					<div className="qt-dialog-actions">
 						<button
 							type="button"
-							className="qt-btn qt-btn-outline"
+							className="qt-btn qt-btn-text"
 							onClick={() => setRolePreviewRecord(null)}
 						>
 							Đóng
@@ -680,7 +723,7 @@ export function AdminResourceWorkspace({
 					<div className="qt-dialog-actions">
 						<button
 							type="button"
-							className="qt-btn qt-btn-outline"
+							className="qt-btn qt-btn-text"
 							disabled={mutating}
 							onClick={() => setDeleteTarget(null)}
 						>
@@ -823,8 +866,14 @@ export function AdminResourceEditor({
 					category: prev.category || recordId(nextOptions[0]._id),
 				}));
 			}
-		} catch {
-			setError("Không thể kết nối máy chủ. Hãy thử lại.");
+		} catch (err) {
+			setError(
+				mapAdminApiError(
+					err,
+					"Không thể kết nối máy chủ. Hãy thử lại.",
+					"load",
+				),
+			);
 		} finally {
 			setLoadingOptions(false);
 		}
@@ -870,9 +919,15 @@ export function AdminResourceEditor({
 			setPendingConfirm(null);
 			updateField("password", "");
 			await onSaved();
-		} catch {
+		} catch (err) {
 			setPendingConfirm(null);
-			setError("Không thể lưu dữ liệu. Vui lòng kiểm tra và thử lại.");
+			setError(
+				mapAdminApiError(
+					err,
+					"Không thể lưu dữ liệu. Vui lòng kiểm tra và thử lại.",
+					"save",
+				),
+			);
 		} finally {
 			setSaving(false);
 		}
@@ -1009,7 +1064,7 @@ export function AdminResourceEditor({
 	const splitLayout = resource === "users" || resource === "categories";
 
 	return (
-		<div className="qt-page" data-testid={`admin-editor-${resource}`}>
+		<div className="qt-page qt-editor-page" data-testid={`admin-editor-${resource}`}>
 			<AppHeaderContent title={title} />
 
 			<div className="qt-toolbar">
@@ -1191,7 +1246,7 @@ export function AdminResourceEditor({
 
 						<AdminSection
 							title="Phân loại và hiển thị"
-							icon={<Folder size={20} aria-hidden="true" />}
+							icon={<Shapes size={20} aria-hidden="true" />}
 						>
 							{optionsReady && options.length === 0 && (
 								<p className="m-0 text-sm text-muted-foreground">
@@ -1244,7 +1299,7 @@ export function AdminResourceEditor({
 
 						<AdminSection
 							title="Thông tin bổ sung"
-							icon={<SlidersHorizontal size={20} aria-hidden="true" />}
+							icon={<AlignLeft size={20} aria-hidden="true" />}
 						>
 							{renderField("tags", "Từ khóa", {
 								max: 1000,
@@ -1283,7 +1338,7 @@ export function AdminResourceEditor({
 						<div className="qt-editor-col">
 							<AdminSection
 								title="Sắp xếp và hiển thị"
-								icon={<SlidersHorizontal size={20} aria-hidden="true" />}
+								icon={<ArrowDownWideNarrow size={20} aria-hidden="true" />}
 							>
 								{renderField("sortOrder", "Thứ tự hiển thị", {
 									max: 5,
@@ -1308,7 +1363,7 @@ export function AdminResourceEditor({
 				<div className="qt-editor-actions">
 					<button
 						type="button"
-						className="qt-btn qt-btn-outline"
+						className="qt-btn qt-btn-text"
 						disabled={saving}
 						onClick={onCancel}
 					>
@@ -1348,7 +1403,7 @@ export function AdminResourceEditor({
 					<div className="qt-dialog-actions">
 						<button
 							type="button"
-							className="qt-btn qt-btn-outline"
+							className="qt-btn qt-btn-text"
 							disabled={saving}
 							onClick={() => setPendingConfirm(null)}
 						>

@@ -24,7 +24,8 @@ export const profileRoute = mobileRoutes[3];
 export const profileEditPath = "/app/ho-so/chinh-sua";
 export const passwordPath = "/app/ho-so/mat-khau";
 export const privacyPath = "/app/ho-so/quyen-rieng-tu";
-export const profileSubPaths = ["/app/ho-so/giong-doc", "/app/ho-so/giao-dien", "/app/ho-so/dong-bo", "/app/ho-so/lich-hoc", "/app/ho-so/thong-tin"];
+export const guestConvertPath = "/app/ho-so/chuyen-tai-khoan";
+export const profileSubPaths = ["/app/ho-so/giong-doc", "/app/ho-so/giao-dien", "/app/ho-so/dong-bo", "/app/ho-so/lich-hoc", "/app/ho-so/thong-tin", guestConvertPath];
 export const notificationsRoute = {
   id: "notifications", label: "Thông báo", next: "/app/thong-bao", legacy: "/notifications", migrated: true,
 } as const satisfies AppRoute;
@@ -139,6 +140,7 @@ export function appTitle(path: string, desktop: boolean) {
   if (path === profileEditPath) return "Chỉnh sửa hồ sơ";
   if (path === passwordPath) return "Đổi mật khẩu";
   if (path === privacyPath) return "Quyền riêng tư";
+  if (path === guestConvertPath) return "Chuyển thành tài khoản";
   if (path === profileRoute.next && desktop) return "Hồ sơ";
   if (path === reviewPlaceholderRoute.next || path.startsWith(`${reviewPlaceholderRoute.next}/`)) return reviewPlaceholderRoute.label;
   if (path === collectionDiscoverPath) return "Bộ sưu tập công khai";

@@ -58,6 +58,7 @@ const appReturns = new Map([
   ["/app/tu-dien/yeu-thich", "/favorites"],
   ["/app/tu-dien/on-tap", "/learn?tab=1"],
   ["/app/ho-so", "/profile"],
+  ["/app/ho-so/chuyen-tai-khoan", "/register"],
   ["/app/ho-so/chinh-sua", "/profile/edit"],
   ["/app/ho-so/mat-khau", "/change-password"],
   ["/app/ho-so/quyen-rieng-tu", "/S30"],
@@ -117,13 +118,31 @@ export function safeReturn(value: unknown): string | undefined {
 }
 
 export const sessionExpired = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+
+/** Fixed texts selected by the login page's reason parameter. */
+export const authNotices = {
+  expired: sessionExpired,
+  "guest-expired": "Phiên đăng nhập đã hết hạn. Với tài khoản khách, dữ liệu có thể vẫn còn, nhưng không thể xác minh quyền để giữ hoặc xóa dữ liệu lúc này. Vui lòng đăng nhập lại.",
+  "guest-discarded": "Đã xóa dữ liệu khách theo xác nhận của máy chủ.",
+  "guest-discard-unknown": "Chưa xác nhận được việc xóa dữ liệu. Mất phiên không chứng minh dữ liệu đã được xóa.",
+  "guest-replace-unknown": "Chưa xác nhận được lượt mới. Không thể kết luận dữ liệu khách cũ đã bị xóa.",
+  "guest-converted": "Chuyển tài khoản thành công. Đăng nhập bằng email vừa tạo để tiếp tục.",
+  "guest-convert-unknown": "Nếu bạn đã tạo tài khoản, hãy đăng nhập bằng email này.",
+  registered: "Tạo tài khoản thành công. Hãy đăng nhập để tiếp tục.",
+} as const;
+export type AuthNotice = keyof typeof authNotices;
+
+export function authNotice(reason: unknown): string | undefined {
+  if (typeof reason === "string" && Object.hasOwn(authNotices, reason)) return authNotices[reason as AuthNotice];
+}
+
 export const oauthReturnKey = "signvoice.next-oauth-return";
 
-export function authUrl(mode: AuthMode, returnTo: unknown, expired = false) {
+export function authUrl(mode: AuthMode, returnTo: unknown, reason?: AuthNotice) {
   const destination = safeReturn(returnTo);
   const query = new URLSearchParams();
   if (destination) query.set("returnTo", destination);
-  if (expired && mode === "login") query.set("reason", "expired");
+  if (reason && mode === "login") query.set("reason", reason);
   return authPaths[mode] + (query.size ? `?${query}` : "");
 }
 

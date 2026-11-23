@@ -126,7 +126,7 @@ export default function PrivacyPage() {
         <span>Camera và microphone chỉ được yêu cầu khi bạn dùng chức năng tương ứng. Camera được xử lý bởi dịch vụ AI; nhận dạng giọng nói có thể dùng dịch vụ của trình duyệt.</span>
       </p>
       <div className="account-tile-stack">
-        <AccountTile icon={Camera} label="Camera" href="/legacy-web#/S09" />
+        <AccountTile icon={Camera} label="Camera" href="/app/giao-tiep/ky-hieu-thanh-giong-noi" />
         <AccountTile icon="mic_none" label="Microphone" href="/app/giao-tiep/giong-noi-thanh-ky-hieu" />
       </div>
     </div>

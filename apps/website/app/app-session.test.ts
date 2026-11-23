@@ -42,12 +42,12 @@ test("uses the requested account menu links for registered users and guests", ()
     history: { label: "Lịch sử", href: "/app/hoi-thoai" },
   });
   assert.deepEqual(accountMenuLinks(true), {
-    profile: { label: "Dữ liệu khách và thời hạn", href: "/legacy-web#/profile" },
+    profile: { label: "Dữ liệu khách và thời hạn", href: "/app/ho-so" },
     history: null,
   });
 });
 
-test("guard only fetches with a hint and returns verified account details or Flutter guest handoff", async () => {
+test("guard only fetches with a hint and returns verified account or guest details", async () => {
   const paths: string[] = [];
   const fixture = (isGuest: boolean) => createAppSession(() => assert.fail("unexpected expiry"), request((path, init) => {
     paths.push(path);
@@ -65,10 +65,12 @@ test("guard only fetches with a hint and returns verified account details or Flu
   assert.deepEqual(await fixture(false).restore(false), { status: "anonymous" });
   assert.deepEqual(paths, []);
   assert.deepEqual(await fixture(false).restore(true), {
-    status: "ready", id: user.id, displayName: user.displayName, email: user.email, isGuest: false,
+    status: "ready", id: user.id, displayName: user.displayName, email: user.email, isGuest: false, sessionCutoffAt: null,
   });
   assert.deepEqual(paths, ["/api/v1/auth/refresh", "/api/v1/auth/me"]);
-  assert.deepEqual(await fixture(true).restore(true), { status: "guest" });
+  assert.deepEqual(await fixture(true).restore(true), {
+    status: "ready", id: user.id, displayName: user.displayName, email: user.email, isGuest: true, sessionCutoffAt: null,
+  });
 });
 
 test("guard fails closed on temporary failures and ends rejected refreshes", async () => {

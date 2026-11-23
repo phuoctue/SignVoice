@@ -1,5 +1,5 @@
 ﻿import type { Metadata } from "next";
-import { type AuthMode, safeReturn } from "../../lib/auth-rules";
+import { authNotice, type AuthMode, safeReturn } from "../../lib/auth-rules";
 import { AuthShell } from "../../components/auth-shell";
 
 export type AuthPageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -23,5 +23,5 @@ export async function renderAuthPage(mode: AuthMode, { searchParams }: AuthPageP
   const returnTo = safeReturn(params.returnTo);
   const oauthResult = mode === "login" && typeof params.oauth === "string" ? params.oauth : undefined;
   return <AuthShell initialMode={mode} returnTo={returnTo} oauthResult={oauthResult}
-    expired={mode === "login" && params.reason === "expired"} />;
+    initialNotice={mode === "login" ? authNotice(params.reason) : undefined} />;
 }

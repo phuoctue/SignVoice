@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { rememberCollectionOrigin } from "../bo-suu-tap/collection-return";
 import { AppHeaderContent } from "../../../../../components/app-shell";
@@ -13,7 +13,7 @@ import {
 } from "../../../../../components/ui/media-credit";
 import { SignVideo } from "../../../../../components/ui/sign-video";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
-import { saveToCollectionHref } from "../../../../../lib/app-routes";
+import { guestConvertPath, saveToCollectionHref } from "../../../../../lib/app-routes";
 import { dictionaryId, splitEntryNotes } from "../../../../../lib/dictionary-query";
 import { notify } from "../../../../../lib/notify";
 import {
@@ -31,7 +31,8 @@ export default function AppDictionaryDetailPage() {
 	const entryId = dictionaryId(params?.id);
 	const entryIdRef = useRef(entryId);
 	entryIdRef.current = entryId;
-	const { request } = useAppAccount();
+	const { isGuest, request } = useAppAccount();
+	const router = useRouter();
 
 	const [entry, setEntry] = useState<LibraryEntry | null>(null);
 	const [loading, setLoading] = useState(true);
@@ -103,6 +104,7 @@ export default function AppDictionaryDetailPage() {
 			if (controller.signal.aborted) return;
 			setEntry(loaded);
 			setLoading(false);
+			if (isGuest) return;
 
 			const favController = new AbortController();
 			favoritesControllerRef.current = favController;
@@ -134,7 +136,7 @@ export default function AppDictionaryDetailPage() {
 			setError("Không tải được mục từ điển.");
 			setLoading(false);
 		}
-	}, [entryId, request]);
+	}, [entryId, isGuest, request]);
 
 	useEffect(() => {
 		noteSeqRef.current++;
@@ -164,6 +166,10 @@ export default function AppDictionaryDetailPage() {
 
 	async function toggleFavorite() {
 		if (!entry || savingFavorite) return;
+		if (isGuest) {
+			router.push(guestConvertPath);
+			return;
+		}
 		favoritesSeqRef.current++;
 		favoritesControllerRef.current?.abort();
 		const targetId = entry.id;
