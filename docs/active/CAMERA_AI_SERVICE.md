@@ -1,10 +1,18 @@
 # Camera và service AI SignVoice
 
-> Cách cài/chạy hiện hành trên máy khác: [SETUP_AI.md](../active/SETUP_AI.md). Bản phát hành hiện dùng 181 từ và không dùng LM Studio trong nhận diện camera. Nội dung bên dưới là nhật ký triển khai cũ (gồm giai đoạn 144/234 từ và LM Vision), không dùng làm hướng dẫn chọn model hiện tại.
+> Cách cài/chạy hiện hành trên máy khác: [SETUP_AI.md](SETUP_AI.md). Bản phát hành hiện dùng 181 từ và không dùng LM Studio trong nhận diện camera. Từ mục **Chạy trên máy này** trở xuống là nhật ký triển khai cũ, gồm giai đoạn 144/234 từ và LM Vision.
 
-Flutter gửi ảnh trực tiếp đến Python/FastAPI cổng **8001**. Node cổng **3000** quản lý tài khoản, từ điển và lịch sử. Model, OpenCV và kết nối LM Studio chạy trong service Python riêng.
+## Camera web trên Next.js
+
+- Mở **Giao tiếp → Ký hiệu thành giọng nói** ở `/app/giao-tiep/ky-hieu-thanh-giong-noi`. Quyền camera được cấp cho đúng tài liệu Next này. Vào/rời màn dùng tải tài liệu đầy đủ. Chỉ nút **Cho phép camera** mới mở thiết bị. Preview vẫn chạy khi AI mất kết nối. Dừng camera, rời màn, ẩn tab hoặc hết phiên sẽ đóng luồng.
+- Web gửi JPEG toàn khung 640 × 480 khoảng 10 FPS, tối đa một khung chờ ACK `frame_received` của giao thức v2. Theo cấu hình mặc định, SignVoice xử lý khung trong bộ nhớ và không chuyển ảnh ra dịch vụ bên ngoài.
+- Lấy ticket từ `POST /api/v1/guest-trial/ai-ticket` bằng phiên hợp lệ. Next mở `/sign-ai/v1/stream` cùng origin, dùng WSS trên HTTPS và gửi `Sec-WebSocket-Protocol: signvoice-ai.v2, ticket.<JWT>`. Gateway chỉ trả `signvoice-ai.v2` và loại thông tin xác thực trước khi chuyển tiếp sang Python. Client Flutter cũ vẫn dùng `?ticket=<JWT>`. Gửi cả hai cách trong một yêu cầu bị từ chối. Ticket dùng lại được trong 30 giây khi phiên còn hợp lệ.
+
+Việc 4 còn đo độ chính xác với ký hiệu thật, QA điện thoại/WAN/tải đồng thời, review bảo mật và cứng hóa ticket. [Spike camera web](CAMERA_WEB_SPIKE.md)
 
 ## Chạy trên máy này
+
+Trong thiết lập cũ dưới đây, Flutter gửi ảnh trực tiếp đến Python/FastAPI cổng **8001**. Node cổng **3000** quản lý tài khoản, từ điển và lịch sử.
 
 1. Bật backend và database như trước: trong `backend`, chạy `npm run dev`.
 2. Trong LM Studio, nạp **Qwen2.5 VL 7B Instruct**, bật Local Server cổng **1234**. Model Coder/embedding không thay được model Vision.

@@ -6,13 +6,15 @@ Kế hoạch chuyển từng màn hình sang `apps/website` thay thế phương 
 
 | Mốc | Bước theo thứ tự | Trạng thái |
 | --- | --- | --- |
-| W4 | 0. Tạo shell xác thực trong route group, ví dụ `(app)`. Session guard đọc handoff từ `/dang-nhap` (`2d0f85d`). Dùng chung API client, điều hướng, header và theme. Giữ logout và Back purge như vòng 4 (`1c3d26c`). Mỗi màn hình chưa chuyển có đường dẫn dự phòng `/legacy-web#/<route>`. Sau đó đến bước 1, trang chủ sau đăng nhập. | Not started |
-| W5 | 2. Từ điển và thư viện (`lib/features/library`), gồm bộ sưu tập cá nhân và mục yêu thích. | Not started |
-| W6 | 3. Học tập (`lib/features/learning`), gồm ôn tập, quiz và tiến độ. | Not started |
-| W7 | 4. Hồ sơ, thông báo và cài đặt tài khoản (`lib/features/profile`, `lib/features/notifications`, `lib/features/system`), gồm mật khẩu và xóa dữ liệu. | Not started |
-| W8 | 5. Camera nhận diện (`lib/features/recognition`). Trước khi triển khai, thử nghiệm kỹ thuật để kiểm chứng quyền camera, so sánh MediaPipe trong trình duyệt với dịch vụ AI và đo hiệu năng. | Not started |
-| W9 | 6. Giọng nói (`lib/features/speech`). | Not started |
-| W10 | 7. Quản trị và nhân viên (`lib/screens/admin`, `lib/screens/staff`) chuyển sau cùng, có thể tiếp tục dùng Flutter Web đến đợt gỡ. Bước 8 gỡ Flutter Web sau khi mọi màn hình đạt parity, E2E đều đạt và hết thời gian theo dõi ổn định do chủ dự án quyết định. Flutter mobile tiếp tục hoạt động. | Not started |
+| W4 | 0–1. Shell xác thực và trang chủ sau đăng nhập. | Đã chuyển (`dfb2dd5`, `fb71467`, `bddeaa6`). Khu vực khách đã có trên Next (NEXT-PORT-13). Onboarding/splash dành cho Flutter mobile. |
+| W5 | 2. Từ điển, thư viện, bộ sưu tập và mục yêu thích. | Đã chuyển (`0f51933`, `66b1adf`, `6fe80d7`). |
+| W6 | 3. Học tập, tiến độ và ôn tập. | Lịch sử và tiến độ đã có trên Next (`4c06ad2`, `180da7f`). Route **Đang học** và **Ôn tập/quiz** hiện hiển thị “Đang thiết kế lại” theo quyết định của chủ dự án. |
+| W7 | 4. Hồ sơ, thông báo, cài đặt tài khoản và đặt lại mật khẩu. | Đã chuyển (`66b1adf`, `fe7a4d7`, `6fe80d7`). |
+| W8 | 5. Camera Ký hiệu → Giọng nói. | Camera web v1 đã có trên Next (CAM-WEB-1). Việc 4 còn mở, gồm đo độ chính xác thực tế, QA điện thoại/WAN/tải đồng thời, review bảo mật và cứng hóa ticket dùng lại được trong 30 giây. [Spike camera](active/CAMERA_WEB_SPIKE.md#4-kiến-trúc-đề-xuất-và-các-việc-triển-khai) |
+| W9 | 6. Giao tiếp và hội thoại. | Đã chuyển danh sách/chi tiết hội thoại, nhập văn bản và nhận giọng nói bằng microphone (`66b1adf`, `fe7a4d7`, `6fe80d7`). |
+| W10 | 7–8. Quản trị, nhân viên và gỡ Flutter Web. | Quản trị giai đoạn 1 và 2 đã có trên Next (`fe7a4d7`, `6fe80d7` và mã hiện tại). Gỡ Flutter Web vẫn chờ parity, E2E và thời gian theo dõi do chủ dự án quyết định. Flutter mobile tiếp tục hoạt động. |
+
+Trạng thái trên ghi nhận phần đã có trong mã. NEXT-PORT-13, CAM-WEB-1 và các cập nhật quản trị mới được đối chiếu với working tree trên HEAD `6fe80d7`.
 
 **Nghiệm thu từng màn hình.** Lập checklist parity để đối chiếu dữ liệu, trạng thái trống và lỗi, cùng các quyền với màn hình Flutter. Dùng chung header và thiết kế sáng/tối, nội dung tiếng Việt và WCAG mức AA. Kiểm tra đăng nhập, giữ phiên và truy cập bằng URL trực tiếp. Playwright E2E phải bao gồm logout và Back purge, Lighthouse mobile đạt ít nhất 90 điểm. Review bảo mật cho màn hình xử lý xác thực, phiên hoặc dữ liệu cá nhân. Mọi thay đổi hợp đồng backend cần task riêng đã được phê duyệt.
 

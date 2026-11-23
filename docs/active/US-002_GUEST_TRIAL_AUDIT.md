@@ -2,7 +2,11 @@
 
 Task: [`audit/us-002-guest-trial`](../TASKS.md#auditus-002-guest-trial--audit-us-002-guest-trial).
 
-Status: **BLOCKED** — historical audit review **2/2: PASS for documentation only**; product acceptance remains incomplete. Owner decisions F-003..F-005 are now settled below; source/test discrepancies remain **UNFIXED**, runtime acceptance and test execution **NOT_RUN**. New user-authorized policy-delta documentation review is a separate cycle, maximum 2 rounds; verdict is recorded externally in AO, with no delta PASS claimed. No product source or test code changed.
+**Cập nhật 24/11/2026.** Backend đã triển khai policy v1 qua `4d6a15b` (cấp lượt/status/guard), `9f8e666` (discard/chuyển/lượt mới) và `e708f52` (cleanup). Các API hiện có gồm `POST /api/v1/auth/guest`, `GET /api/v1/guest-trial/status`, `POST /api/v1/guest-data/discard` và `POST /api/v1/auth/convert-guest`.
+
+Next đã có khu vực khách với đồng hồ, màn khóa, dữ liệu khách trong Hồ sơ và luồng chuyển tài khoản (báo cáo ngoài repo `NEXT-PORT-13_GUEST_REPORT.md`). F-003 và F-004 bên dưới mô tả luồng trước v1. Theo [policy v1](GUEST_TRIAL_POLICY_20261024.md), khách vẫn bị chặn xóa từng hội thoại; discard là thao tác dữ liệu riêng.
+
+**Hồ sơ audit 06/11/2026.** `BLOCKED`, review tài liệu 2/2 đạt. Các nhãn `UNFIXED` và `NOT_RUN` bên dưới thuộc checkout và vòng audit tháng 11 ban đầu.
 
 ## Audit context and reproducibility
 
