@@ -14,7 +14,7 @@
   background-size: 28px 28px;
 }
 .hero-inner { display: grid; gap: clamp(28px, 4.2vw, 48px); justify-items: center; }
-.hero-copy { max-width: 760px; text-align: center; display: grid; justify-items: center; }
+.hero-copy { width: min(100%, 760px); max-width: 760px; text-align: center; display: grid; justify-items: center; }
 .eyebrow {
   display: inline-flex; align-items: center; gap: 9px;
   padding: 6px 14px; border-radius: 999px;
@@ -23,12 +23,12 @@
   margin-bottom: 20px;
 }
 .eyebrow span, .demo-heading :where(p) span { width: 8px; height: 8px; border-radius: 50%; background: var(--positive); }
-.hero h1 { font-size: clamp(2.35rem, 5.2vw, 4.35rem); }
+.hero h1 { width: 100%; font-size: clamp(2.35rem, 5.2vw, 4.35rem); }
 .hero-line { display: block; clip-path: inset(-.06em -.06em -.16em); }
 .hero-line > span { display: block; }
 .hero-accent { color: var(--primary-hover); }
-.hero .intro { max-width: 52ch; margin-inline: auto; margin-top: 18px; }
-.hero .actions { justify-content: center; }
+.hero .intro { width: min(100%, 52ch); max-width: 52ch; margin-inline: auto; margin-top: 18px; }
+.hero .actions { width: 100%; justify-content: center; }
 
 /* Hero stage */
 .hero-stage {
@@ -39,16 +39,20 @@
   overflow: hidden; contain: layout style;
 }
 .stage-chrome {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 12px 18px; border-bottom: 1px solid rgba(255, 255, 255, .08);
+  display: grid; grid-template-columns: 39px minmax(0, 1fr) 70px; align-items: center; gap: 12px;
+  min-height: 49px; padding: 12px 18px; border-bottom: 1px solid rgba(255, 255, 255, .08);
   background: rgba(5, 7, 26, .6);
 }
-.stage-dots { display: inline-flex; gap: 6px; }
+.stage-dots { display: inline-flex; gap: 6px; justify-self: start; }
 .stage-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .2); display: block; }
-.stage-title { font-size: .78rem; color: #a6b4d6; font-weight: 600; }
+.stage-title { font-size: .78rem; color: #a6b4d6; font-weight: 600; justify-self: center; text-align: center; }
 .stage-badge, .stage-demo-pill, .mockup-demo-tag {
   padding: 2px 9px; border-radius: 999px; font-size: .7rem; font-weight: 600;
   background: rgba(58, 110, 242, .16); border: 1px solid rgba(58, 110, 242, .38); color: #c7d6ff;
+}
+.stage-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 70px; min-height: 24px; justify-self: end; white-space: nowrap;
 }
 .stage-grid {
   display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);

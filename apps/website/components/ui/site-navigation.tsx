@@ -104,7 +104,7 @@ export function SiteNavigation({ current }: { current?: "home" | "dictionary" | 
       }}
     >
       <summary className="mast-icon" aria-label="Mở menu điều hướng" ref={trigger}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+        <svg width={21} height={21} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
           <path d="M4 6h16M4 12h16M4 18h16" />
         </svg>
       </summary>

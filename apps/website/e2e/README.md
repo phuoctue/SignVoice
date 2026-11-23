@@ -24,6 +24,7 @@ The runner copies the workspace to the system temp folder, builds the backend an
 | `port4-hoi-thoai-giao-tiep`, `port5-quan-tri` | Conversations, communicate, staff area | Own Express, MongoDB and Next |
 | `library` | Dictionary screens and `learning-hub.cjs` | Own Express, MongoDB and Next |
 | `app-shell`, `auth` | Session guard, logout, Back, OAuth, guest login | `stack.cjs`: Express, replica set and Next behind the real proxy |
+| `next-port-16-shared` | Public page of a shared collection, old share links, sign-in return | `stack.cjs` |
 | `auth-ui` | Sign-in layout matrix, landing and dictionary pages | Own Express, MongoDB and Next |
 | `e2e` | Public site without JavaScript, ingress, slow database, sitemap | Own Express, MongoDB and Next |
 | `e2e-local` | `e2e.cjs` in launcher mode: header, motion, old Flutter links, `browser-history.cjs` | `stack.cjs` |

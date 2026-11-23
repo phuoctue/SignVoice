@@ -324,6 +324,60 @@ describe('opt-in Next public routing', () => {
     expect(hits).toHaveLength(count);
   });
 
+  it('serves the public shared collection page only for an exact code and keeps it out of indexes', async () => {
+    const app = await createApp();
+    app.set('trust proxy', 'loopback');
+    const code = '0123456789abcdef0123456789abcdef';
+    const shared = `/bo-suu-tap/chia-se/${code}`;
+    for (const method of ['get', 'head'] as const) {
+      const page = await request(app)[method](shared).set('Cookie', 'signvoice_refresh=fixture').set('Authorization', 'Bearer fixture')
+        .expect(200).expect('Cache-Control', 'no-store').expect('X-Robots-Tag', 'noindex, nofollow').expect('Referrer-Policy', 'no-referrer')
+        .expect('Permissions-Policy', 'camera=(), microphone=()');
+      expect(page.headers['set-cookie']).toBeUndefined();
+      expect(page.headers['content-security-policy']).toMatch(/script-src 'self' 'nonce-[^']+';/);
+      expect(page.headers['content-security-policy']).toContain("img-src 'self';");
+      expect(hits.at(-1)).toMatchObject({ url: shared, method: method.toUpperCase() });
+      expect(hits.at(-1)?.headers.cookie).toBeUndefined();
+      expect(hits.at(-1)?.headers.authorization).toBeUndefined();
+    }
+    const count = hits.length;
+    await request(app).post(shared).send({ test: true }).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
+    await request(app).options(shared).set('Origin', 'https://other.example').expect(405);
+    for (const path of [
+      '/bo-suu-tap', '/bo-suu-tap/chia-se', '/bo-suu-tap/chia-se/', '/bo-suu-tap/kham-pha', `${shared}/`, `${shared}/extra`, `${shared}0`,
+      shared.slice(0, -1), `${shared.slice(0, -1)}g`, `${shared.slice(0, -1)}%66`, `/bo-suu-tap/chia-se/${code.toUpperCase()}`,
+      `/BO-SUU-TAP/chia-se/${code}`, `/bo-suu-tap%2fchia-se/${code}`, `/x/bo-suu-tap/chia-se/${code}`, `${shared}%0a`, `/chia-se/${code}`,
+      `/bo-suu-tap/chia-se/${code.slice(0, 24)}`,
+    ]) {
+      const response = await request(app).get(path).expect(200, /Flutter shell/);
+      expect(response.headers['x-robots-tag'], path).toBeUndefined();
+    }
+    expect(hits).toHaveLength(count);
+    expect((await request(app).get('/tu-dien')).headers['x-robots-tag']).toBeUndefined();
+
+    for (let i = 0; i < 60; i++) await request(app).get(shared).set('X-Forwarded-For', '192.0.2.44').expect(200);
+    await request(app).get(shared).set('X-Forwarded-For', '192.0.2.44').expect(429);
+    await request(app).get('/tu-dien').set('X-Forwarded-For', '192.0.2.44').expect(429);
+  });
+
+  it('redirects only exact old shared collection paths to the public page', async () => {
+    const code = '0123456789abcdef0123456789abcdef';
+    const count = hits.length;
+    for (const path of [`/collections/shared/${code}`, `/collections/shared/${code}/`, `/collections/shared/${code}?next=https://elsewhere.test`]) {
+      await request(enabled).get(path).expect(308).expect('Location', `/bo-suu-tap/chia-se/${code}`)
+        .expect('Cache-Control', 'no-store').expect('X-Robots-Tag', 'noindex, nofollow');
+      await request(enabled).head(path).expect(308).expect('Location', `/bo-suu-tap/chia-se/${code}`);
+    }
+    for (const path of [`/collections/shared/${code.toUpperCase()}`, `/collections/shared/${code}0`, `/collections/shared/${code}/x`,
+      `/collections/shared/${code.slice(1)}`, '/collections/shared', '/collections/discover', `/collections/shared//${code}`]) {
+      const response = await request(enabled).get(path);
+      expect(response.headers.location, path).toBeUndefined();
+    }
+    expect((await request(enabled).post(`/collections/shared/${code}`)).headers.location).toBeUndefined();
+    expect((await request(disabled).get(`/collections/shared/${code}`)).headers.location).toBeUndefined();
+    expect(hits).toHaveLength(count);
+  });
+
   it('preserves only redirects to allowed same-origin auth documents', async () => {
     await request(enabled).get('/dang-nhap?redirect=allowed').expect(307)
       .expect('Location', '/dang-ky?from=login#form');

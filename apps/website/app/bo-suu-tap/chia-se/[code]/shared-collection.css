@@ -43,6 +43,11 @@
 .shared-public button.button { font: inherit; font-weight: 600; }
 .shared-public .button:disabled { opacity: .55; cursor: default; }
 
+.shared-problem.shared-no-script { display: none; }
+@media (scripting: none) {
+  .shared-problem.shared-no-script { display: grid; }
+  .shared-count { display: none; }
+}
 @media (max-width: 760px) {
   .shared-words { grid-template-columns: minmax(0, 1fr); }
 }

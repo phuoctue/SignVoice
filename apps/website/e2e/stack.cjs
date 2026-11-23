@@ -78,6 +78,13 @@ async function run() {
         publishedAt: new Date(2020, 0, 1 + index), viewCount: index })),
     ]);
     await DictionaryEntry.init();
+    // A shared collection with two pages, and one that moderation has blocked.
+    const { SignCollection } = backend("./dist/models/SignCollection.model.js");
+    const entryIds = (await DictionaryEntry.find().sort({ word: 1 }).limit(12).select("_id")).map((entry) => entry._id);
+    await SignCollection.insertMany([
+      { userId: defaults.createdBy, name: "Chào hỏi hằng ngày", description: "Các mẫu câu dùng mỗi ngày.", entryIds, shareToken: "a1b2c3d4e5f60718293a4b5c6d7e8f90" },
+      { userId: defaults.createdBy, name: "Bộ bị chặn", entryIds, shareToken: "b1b2c3d4e5f60718293a4b5c6d7e8f90", moderationState: "BLOCKED" },
+    ]);
     const { createApp } = backend("./dist/app.js");
     // One browser run opens more than 60 documents a minute, so requests rotate over apps with separate proxy limiters (backend
     // tests cover the limiter).

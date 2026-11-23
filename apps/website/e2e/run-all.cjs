@@ -33,6 +33,7 @@ const suites = {
   library: { kind: "own", env: { LIB_SKIP_APP_SHELL: "1" } },
   "app-shell": { kind: "stack", env: { WEB_AUTH_DISPOSABLE_DATABASE: "1" } },
   auth: { kind: "stack", env: { WEB_AUTH_DISPOSABLE_DATABASE: "1" } },
+  "next-port-16-shared": { kind: "stack", env: { WEB_AUTH_DISPOSABLE_DATABASE: "1" } },
   "auth-ui": { kind: "own" },
   // Public site and ingress.
   e2e: { kind: "own", ports: ["W3_API_PORT", "W3_NEXT_PORT"] },
@@ -204,7 +205,7 @@ async function runSuite(name, shared) {
     env: {
       ...safeEnv, ...env, W3_PLAYWRIGHT: playwright, W3_CHROME: chrome, ...(mongo && { MONGOMS_SYSTEM_BINARY: mongo }),
       // Every suite with a capture default outside the repository writes into the disposable copy instead.
-      PORT4_IMAGE_DIR: images, PORT5_IMAGE_DIR: images, PORT7_IMAGE_DIR: images, PORT9_IMAGE_DIR: images, PORT10_IMAGE_DIR: images,
+      PORT4_IMAGE_DIR: images, PORT5_IMAGE_DIR: images, PORT7_IMAGE_DIR: images, PORT9_IMAGE_DIR: images, PORT10_IMAGE_DIR: images, PORT16_IMAGE_DIR: images,
       ...(kind !== "own" && { [originKey]: origin }),
       ...Object.fromEntries(await Promise.all(ports.map(async (key) => [key, String(await freePort())]))),
     },

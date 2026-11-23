@@ -25,12 +25,10 @@ export default async function SharedCollectionPage({ params }: { params: Promise
         <span aria-current="page">Bộ được chia sẻ</span>
       </nav>
       <SharedCollection code={code} login={login} />
-      <noscript>
-        <div className="notice shared-problem">
-          <p>Trang này cần JavaScript để tải bộ sưu tập.</p>
-          <a href="/tu-dien">Mở từ điển ký hiệu</a>
-        </div>
-      </noscript>
+      <div className="notice shared-problem shared-no-script">
+        <p>Trang này cần JavaScript để tải bộ sưu tập.</p>
+        <a href="/tu-dien">Mở từ điển ký hiệu</a>
+      </div>
     </div>
   </SiteFrame>;
 }

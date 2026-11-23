@@ -37,7 +37,7 @@ test("reads the public endpoint without credentials", async () => {
 
 test("never calls the API for a value that is not a share code", async () => {
   answer(200, payload({}));
-  for (const value of ["", code.toUpperCase(), `${code}0`, code.slice(1), `${code}\n`, `../${code.slice(3)}`, "%61".repeat(10) + "aa", id]) {
+  for (const value of ["", code.toUpperCase(), `${code}0`, code.slice(1), `${code}\n`, `../${code.slice(3)}`, `${"%61".repeat(10)}aa`, id]) {
     assert.deepEqual(await read(value), { problem: "gone" }, value);
   }
   assert.equal(calls.length, 0);

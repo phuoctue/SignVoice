@@ -127,9 +127,11 @@ Service worker: `flutter_service_worker.js` hiện là bản tự hủy đăng k
 
 ## 6. Link chia sẻ khi chưa đăng nhập (G5)
 
+Đã làm ở NEXT-PORT-16, chờ review bảo mật: `/bo-suu-tap/chia-se/<mã 32 hex>` (chỉ đọc, `noindex`, no-store). `/#/collections/shared/<mã>` và `/collections/shared/<mã>` chuyển tới trang này. Trang khám phá bộ công khai (`/collections/discover`) vẫn cần đăng nhập trên Next.
+
 | Phương án | Tác động | Công sức / rủi ro |
 | --- | --- | --- |
-| **A. Trang công khai chỉ đọc trên Next (đề xuất)**: `/bo-suu-tap/<mã 32 hex>` và `/bo-suu-tap/kham-pha`, đọc API công khai, không gửi Bearer, `noindex`, no-store. Nút "Lưu bộ", "Báo cáo" dẫn tới đăng nhập kèm `returnTo` đã có. | Giữ đúng tính năng Flutter. `legacy-root.ts` chuyển `#/collections/shared/<mã>` sang trang này; người đã đăng nhập vẫn dùng màn trong app. | Vừa. Thêm hai đường neo trong proxy (test dương/âm), tái dùng bộ giải mã `collection-data.ts`. Giới hạn 60 trang HTML/phút/IP của proxy chỉ áp dụng cho `/`, `/tu-dien` và trang app (`next-public-proxy.ts:87-94`), nên phải thêm đường mới vào đó; API đọc công khai chưa có giới hạn riêng, cần reviewer xem. Cần review bảo mật vì hiển thị nội dung người dùng tạo. |
+| **A. Trang công khai chỉ đọc trên Next (đề xuất)**: `/bo-suu-tap/<mã 32 hex>` và `/bo-suu-tap/kham-pha`, đọc API công khai, không gửi Bearer, `noindex`, no-store. Nút "Lưu bộ", "Báo cáo" dẫn tới đăng nhập kèm `returnTo` đã có. | Giữ đúng tính năng Flutter. `legacy-root.ts` chuyển `#/collections/shared/<mã>` sang trang này; người đã đăng nhập vẫn dùng màn trong app. | Vừa. Thêm hai đường neo trong proxy (test dương/âm), tái dùng bộ giải mã `collection-data.ts`. Giới hạn 60 trang HTML/phút/IP của proxy chỉ áp dụng cho `/`, `/tu-dien` và trang app (`next-public-proxy.ts:87-94`), nên phải thêm đường mới vào đó; API đọc công khai có giới hạn riêng 60 lượt/phút/IP (`backend/src/routes/sign-collection.routes.ts:61`), nên dữ liệu phải được gọi từ trình duyệt, không gọi từ Next server. Cần review bảo mật vì hiển thị nội dung người dùng tạo. |
 | B. Đăng nhập hoặc dùng thử kèm `returnTo` (hiện trạng sau NEXT-PORT-14) | Không mất link, nhưng phải có tài khoản hoặc tốn lượt thử 10 phút chỉ để xem. | Không thêm mã. Chủ dự án phải chấp nhận mất tính năng. |
 | C. Chuyển tới `/tu-dien` | Link chia sẻ coi như hỏng. | Không nên. |
 
@@ -144,7 +146,8 @@ Service worker: `flutter_service_worker.js` hiện là bản tự hủy đăng k
 
 ## 8. Kết quả lặp `e2e-local` (NEXT-PORT-15)
 
-8 lượt liên tiếp trên cùng một bản build: 7 đạt, 1 hỏng (lượt 7: `landing CLS 0.0016 at 390 light`). Log từng lượt: `%TEMP%\signvoice-e2e-local-loopun-N*`. Không có lượt nào hỏng ở Back, guard, phiên hay OAuth.
+8 lượt liên tiếp trên cùng một bản build: 7 đạt, 1 hỏng (lượt 7: `landing CLS 0.0016 at 390 light`). Log từng lượt: `%TEMP%\signvoice-e2e-local-loop
+un-N*`. Không có lượt nào hỏng ở Back, guard, phiên hay OAuth.
 
 **Nguyên nhân là sản phẩm, không phải harness.** Trình duyệt vẽ header khi mới nhận một phần HTML. Lúc đó `.mast-actions` chưa đủ nút (hoặc chưa có), rồi phần còn lại tới và flex `space-between` đẩy các phần khác sang vị trí mới.
 
