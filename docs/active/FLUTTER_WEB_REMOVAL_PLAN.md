@@ -1,6 +1,6 @@
 # Kế hoạch gỡ Flutter Web
 
-Kiểm kê tại HEAD `4e75802` cùng thay đổi NEXT-PORT-14 khi đó chưa commit (2026-11-24). Tài liệu này chỉ lập kế hoạch, chưa xóa gì. "Gỡ Flutter Web" là bỏ bản build web và cách phục vụ nó; **ứng dụng Android vẫn là Flutter và phải giữ nguyên hoạt động**.
+Kiểm kê ban đầu tại `4e75802` (2026-11-24); số dòng trong các mục 3 và 4 theo mốc đó. Từ đó NEXT-PORT-14 đã commit (`11e83f0`) và NEXT-PORT-16 đã commit, review độc lập PASS (`11e83f0`, `2eda2ff`, `7f3e275`); mục 6 theo HEAD `7f3e275` cộng commit kế tiếp (che mã chia sẻ trong log). Tài liệu này chỉ lập kế hoạch, chưa xóa gì. "Gỡ Flutter Web" là bỏ bản build web và cách phục vụ nó; **ứng dụng Android vẫn là Flutter và phải giữ nguyên hoạt động**.
 
 ## 1. Điều kiện phải chốt trước khi xóa
 
@@ -10,9 +10,9 @@ Kiểm kê tại HEAD `4e75802` cùng thay đổi NEXT-PORT-14 khi đó chưa co
 | G2 | **Môi trường test :3003 phục vụ Flutter Web** (`start-test-environment.ps1:27` build web; `check-test-environment.cjs:24-27` so `main.dart.js`). | Giảng viên xem môi trường này bằng trình duyệt. | Chuyển sang Next + proxy trước khi xóa; đổi kiểm tra thành `/health` của Next và một trang `/dang-nhap`. |
 | G3 | **Production hiện là bản R7, công tắc website đang tắt** (Flutter ở `/`). | Không deploy từ commit đã gỡ khi Next chưa bật trên production. | Ghi rõ trong ghi chú phát hành: bật Next là điều kiện bắt buộc. Không đụng production trong việc gỡ. |
 | G4 | **APK lấy model từ thư mục web**: `android/app/build.gradle.kts:80` sao chép `../../web/mediapipe/hand_landmarker.task` vào APK; `NativeHandTracker.kt:53` đọc file đó. | Xóa `web/` làm hỏng nhận diện tay trên Android (task `Copy` của Gradle có thể không báo lỗi khi nguồn mất). | Chuyển file **trước tiên**, giữ nguyên byte (mục 3). |
-| G5 | **Link chia sẻ và bộ sưu tập công khai khi chưa đăng nhập.** Flutter cho xem không cần tài khoản; API `GET /api/v1/shared-collections` và `/:code` vẫn công khai. Trên Next, hai màn này nằm sau guard. | Mất một tính năng đang có; người nhận link từ Android bị đưa tới trang đăng nhập. | Xem mục 6. |
+| G5 | **Link chia sẻ khi chưa đăng nhập.** Flutter cho xem không cần tài khoản. | Trang xem link chia sẻ đã có trên Next (NEXT-PORT-16). Trang khám phá bộ công khai trên Next vẫn cần đăng nhập. | Chủ dự án chốt: chấp nhận khám phá cần đăng nhập, hoặc mở task riêng. Xem mục 6. |
 | G6 | Cổng e2e: `node apps/website/e2e/run-all.cjs` đạt toàn bộ. | Lưới an toàn duy nhất sau khi mất Flutter Web. | `auth-ui` còn đỏ vì CLS; kết quả lặp `e2e-local` ở mục 8. |
-| G7 | NEXT-PORT-14 (gỡ link `/legacy-web`) đã commit và qua review bảo mật. | Nếu không, Next vẫn chuyển người dùng sang `/legacy-web`. | Commit gộp trước bước 1. |
+| G7 | NEXT-PORT-14 (gỡ link `/legacy-web`) đã commit (`11e83f0`). | Nếu không, Next vẫn chuyển người dùng sang `/legacy-web`. | Xong phần commit; xác nhận trạng thái review bảo mật với Lead trước bước 1. |
 
 ## 2. Thứ tự commit đề xuất
 
@@ -20,7 +20,7 @@ Tạo và đẩy tag `pre-flutter-web-removal` tại HEAD ngay trước bước 
 
 | Bước | Nội dung | Kiểm tra bắt buộc | Lùi lại |
 | --- | --- | --- | --- |
-| 0 | Chốt G1, G2, G5; commit NEXT-PORT-14; tag. | Toàn bộ mục 7 | – |
+| 0 | Chốt G1, G2 và phần khám phá của G5; tag. NEXT-PORT-14 đã commit (`11e83f0`). | Toàn bộ mục 7 | – |
 | 1 | Chuyển `hand_landmarker.task` và giấy phép sang Android; sửa Gradle. Chưa xóa bản cũ trong `web/`. | SHA-256 của file trong APK; build APK; nhận diện tay trên máy | `git revert` |
 | 2 | Backend: bỏ điều kiện "phải có bản build Flutter" khi bật Next proxy; thay SPA fallback bằng trang 404 hoặc chuyển hướng có danh sách. | `npm test` backend, e2e | `git revert` |
 | 3 | Script Local, Test, Public: bỏ `flutter build web`, bật Next. | `test-local-launcher.ps1`, khởi động thật Local và Test | `git revert` |
@@ -127,13 +127,19 @@ Service worker: `flutter_service_worker.js` hiện là bản tự hủy đăng k
 
 ## 6. Link chia sẻ khi chưa đăng nhập (G5)
 
-Đã làm ở NEXT-PORT-16, chờ review bảo mật: `/bo-suu-tap/chia-se/<mã 32 hex>` (chỉ đọc, `noindex`, no-store). `/#/collections/shared/<mã>` và `/collections/shared/<mã>` chuyển tới trang này. Trang khám phá bộ công khai (`/collections/discover`) vẫn cần đăng nhập trên Next.
+Đã làm ở NEXT-PORT-16 theo phương án A, review độc lập PASS. Trang khám phá bộ công khai (`/collections/discover` của Flutter) không thuộc phần này: trên Next vẫn là `/app/tu-dien/bo-suu-tap/kham-pha`, cần đăng nhập.
 
-| Phương án | Tác động | Công sức / rủi ro |
+| Phương án | Tác động | Trạng thái / rủi ro |
 | --- | --- | --- |
-| **A. Trang công khai chỉ đọc trên Next (đề xuất)**: `/bo-suu-tap/<mã 32 hex>` và `/bo-suu-tap/kham-pha`, đọc API công khai, không gửi Bearer, `noindex`, no-store. Nút "Lưu bộ", "Báo cáo" dẫn tới đăng nhập kèm `returnTo` đã có. | Giữ đúng tính năng Flutter. `legacy-root.ts` chuyển `#/collections/shared/<mã>` sang trang này; người đã đăng nhập vẫn dùng màn trong app. | Vừa. Thêm hai đường neo trong proxy (test dương/âm), tái dùng bộ giải mã `collection-data.ts`. Giới hạn 60 trang HTML/phút/IP của proxy chỉ áp dụng cho `/`, `/tu-dien` và trang app (`next-public-proxy.ts:87-94`), nên phải thêm đường mới vào đó; API đọc công khai có giới hạn riêng 60 lượt/phút/IP (`backend/src/routes/sign-collection.routes.ts:61`), nên dữ liệu phải được gọi từ trình duyệt, không gọi từ Next server. Cần review bảo mật vì hiển thị nội dung người dùng tạo. |
-| B. Đăng nhập hoặc dùng thử kèm `returnTo` (hiện trạng sau NEXT-PORT-14) | Không mất link, nhưng phải có tài khoản hoặc tốn lượt thử 10 phút chỉ để xem. | Không thêm mã. Chủ dự án phải chấp nhận mất tính năng. |
-| C. Chuyển tới `/tu-dien` | Link chia sẻ coi như hỏng. | Không nên. |
+| **A. Trang công khai chỉ đọc trên Next**: `/bo-suu-tap/chia-se/<mã 32 hex>`. Trình duyệt đọc API công khai, không gửi cookie hay Bearer. "Đăng nhập để lưu bản sao" và "Đăng nhập để báo cáo bộ này" kèm `returnTo` về `/app/tu-dien/bo-suu-tap/chia-se/<mã>`. | Giữ việc xem link chia sẻ không cần tài khoản. `/#/collections/shared/<mã>` (Android tạo, `legacy-root.ts`) và `/collections/shared/<mã>` (proxy, 308) mở trang này. Người đã đăng nhập bấm một lần để vào màn trong app. | **Đã làm.** Proxy chỉ nhận mã đúng 32 hex thường, GET/HEAD, và tính vào giới hạn 60 trang HTML/phút/IP (`sharedCollectionPath` và `limitHtml` trong `backend/src/next-public-proxy.ts`). API có giới hạn riêng 60 lượt/phút/IP (`backend/src/routes/sign-collection.routes.ts:61`), nên dữ liệu được gọi từ trình duyệt, không gọi từ Next server. |
+| B. Chỉ đăng nhập hoặc dùng thử kèm `returnTo` | Phải có tài khoản hoặc tốn lượt thử 10 phút chỉ để xem. | Không chọn. |
+| C. Chuyển tới `/tu-dien` | Link chia sẻ coi như hỏng. | Không chọn. |
+
+Mã chia sẻ là URL cấp quyền đọc, nên:
+
+- `robots.txt` **chủ ý** Disallow trang này (không nằm trong danh sách Allow của `apps/website/app/robots.ts`): không cho bot đọc nội dung. `noindex` (meta và `X-Robots-Tag`) chỉ là lớp phụ cho bot vẫn tải trang. Hệ quả chấp nhận: nếu ai đó đăng link công khai, công cụ tìm kiếm có thể biết URL nhưng không đọc được nội dung.
+- Trang trả `no-store`, `Referrer-Policy: no-referrer`; tên bộ không có trong HTML ban đầu và metadata.
+- Log của proxy và API che mã thành `[code]` (`redactShareCodes` trong `backend/src/common/middlewares/requestLogger.ts`).
 
 ## 7. Kiểm chứng cho mỗi bước
 

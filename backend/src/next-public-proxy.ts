@@ -4,7 +4,7 @@ import type { Request, RequestHandler, Response } from 'express';
 import cors from 'cors';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
-import { addRequestId } from './common/middlewares/requestLogger';
+import { addRequestId, redactShareCodes } from './common/middlewares/requestLogger';
 
 const authPath = /^\/(?:(?:dang-nhap|dang-ky|quen-mat-khau|dat-lai-mat-khau|app(?:\/tu-dien(?:\/[a-fA-F\d]{24})?)?)\/?|app\/tu-dien\/(?:kham-pha|dang-hoc|lich-su-hoc-tap|tien-do|chu-de\/[a-fA-F\d]{24}|bo-suu-tap(?:\/them\/[a-fA-F\d]{24})?))$/;
 const migratedAppPath = /^\/app\/(?:ho-so(?:\/(?:chuyen-tai-khoan|chinh-sua|mat-khau|quyen-rieng-tu|giong-doc|giao-dien|dong-bo|lich-hoc|thong-tin))?|thong-bao|giao-tiep(?:\/(?:ky-hieu-thanh-giong-noi|giong-noi-thanh-ky-hieu))?|hoi-thoai(?:\/[a-fA-F\d]{24})?|quan-tri(?:\/(?:(?:noi-dung|nguoi-dung|bo-suu-tap)(?:\/[a-fA-F\d]{24})?|tai-khoan|vai-tro|tu-dien|danh-muc|phien-dang-nhap))?|tu-dien\/(?:yeu-thich|on-tap(?:\/[a-fA-F\d]{24})?|bo-suu-tap\/(?:kham-pha|chia-se\/[a-f0-9]{32}|[a-fA-F\d]{24}(?:\/(?:them|tu-rieng))?)))$/;
@@ -209,7 +209,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       res.once('close', () => console.log(JSON.stringify({
         requestId: req.id,
         method: req.method,
-        path,
+        path: redactShareCodes(path),
         status: res.headersSent ? res.statusCode : 499,
         durationMs: Math.round(performance.now() - started),
       })));

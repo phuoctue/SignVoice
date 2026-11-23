@@ -3,6 +3,14 @@ import { Request, Response, NextFunction } from 'express';
 import { env } from '../../config/env';
 
 /**
+ * A collection share code grants read access, so it must not be readable in logs. Longer mistyped runs may contain one;
+ * 24-hex ids and 64-hex media names stay.
+ */
+export function redactShareCodes(path: string): string {
+  return path.replace(/(?<=\/|%2f)[a-f0-9]{32,63}(?![a-f0-9])/gi, '[code]');
+}
+
+/**
  * Request logging middleware
  * Logs incoming requests and their responses
  */
@@ -16,7 +24,7 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
 
   // Log request
   if (env.LOG_LEVEL === 'debug') {
-    console.log(`→ ${req.method} ${req.path}`, {
+    console.log(`→ ${req.method} ${redactShareCodes(req.path)}`, {
       requestId: req.id,
       ip: req.ip,
       userAgent: req.get('user-agent'),
@@ -24,7 +32,7 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
       body: /\/sign-sequence|\/conversations|\/learning\/(?:my-words|quizzes)/.test(req.path) ? '[Private content redacted]' : sanitizeBody(req.body),
     });
   } else {
-    console.log(`→ ${req.method} ${req.path} [${req.id}]`);
+    console.log(`→ ${req.method} ${redactShareCodes(req.path)} [${req.id}]`);
   }
 
   // Log response
@@ -33,9 +41,9 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
     const logLevel = res.statusCode >= 400 ? 'error' : 'info';
     
     if (logLevel === 'error') {
-      console.error(`← ${req.method} ${req.path} ${res.statusCode} (${duration}ms) [${req.id}]`);
+      console.error(`← ${req.method} ${redactShareCodes(req.path)} ${res.statusCode} (${duration}ms) [${req.id}]`);
     } else if (env.LOG_LEVEL === 'debug' || res.statusCode >= 300) {
-      console.log(`← ${req.method} ${req.path} ${res.statusCode} (${duration}ms) [${req.id}]`);
+      console.log(`← ${req.method} ${redactShareCodes(req.path)} ${res.statusCode} (${duration}ms) [${req.id}]`);
     }
   });
 
