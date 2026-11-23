@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { accountMenuLinks } from "../lib/app-account-menu.ts";
-import { appRoutes, appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes, screenHref } from "../lib/app-routes.ts";
+import { appRoutes, appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes } from "../lib/app-routes.ts";
 import { createAppSession } from "../lib/app-session.ts";
-import { legacyDestination, sessionExpired, signedInDestination } from "../lib/auth-rules.ts";
+import { safeReturn, sessionExpired, signedInDestination } from "../lib/auth-rules.ts";
 
 const user = { id: "a".repeat(24), displayName: "Tài khoản thử", isGuest: false, email: "private@example.invalid" };
 const request = (handle: (path: string, init?: RequestInit) => Response | Promise<Response>): typeof fetch =>
@@ -13,18 +13,16 @@ const rejected = (status: number, code: string) => Response.json({ success: fals
 const tokens = (accessToken: string) => success({ accessToken, refreshToken: "unused-fixture" });
 const readObject = (value: unknown) => value && typeof value === "object" ? value : undefined;
 
-test("uses Flutter's routes until a single screen is cut over", () => {
-  assert.deepEqual(desktopRoutes.map((route) => screenHref(route)), [
+test("navigates only to Next screens", () => {
+  assert.deepEqual(desktopRoutes.map((route) => route.next), [
     "/app", "/app/giao-tiep", "/app/tu-dien", "/app/hoi-thoai",
   ]);
-  assert.deepEqual(mobileRoutes.map((route) => screenHref(route)), [
+  assert.deepEqual(mobileRoutes.map((route) => route.next), [
     "/app", "/app/tu-dien", "/app/hoi-thoai", "/app/ho-so",
   ]);
-  assert.equal(screenHref({ ...appRoutes[0], migrated: false }), "/legacy-web#/dashboard");
-  assert.equal(screenHref({ ...desktopRoutes[2], migrated: false }), "/legacy-web#/dictionary");
+  for (const route of appRoutes) assert.equal(safeReturn(route.next), route.next);
   assert.ok(appRoutes.includes(dictionaryBrowseRoute));
-  assert.equal(signedInDestination(dictionaryBrowseRoute.next), screenHref(dictionaryBrowseRoute));
-  assert.equal(legacyDestination(dictionaryBrowseRoute.next), screenHref({ ...dictionaryBrowseRoute, migrated: false }));
+  assert.equal(signedInDestination(dictionaryBrowseRoute.next), dictionaryBrowseRoute.next);
 });
 
 test("uses available route labels in the app header", () => {

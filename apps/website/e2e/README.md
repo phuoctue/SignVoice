@@ -13,7 +13,7 @@ The runner copies the workspace to the system temp folder, builds the backend an
 - Run some suites: `node apps/website/e2e/run-all.cjs library auth-ui`.
 - While editing tests, keep one copy and skip the builds: `--workspace=<folder> --skip-build` (tests are copied again on each run; remove the folder yourself). `--keep` keeps a temporary copy and its `logs`.
 - Chrome, Playwright and MongoDB 7.0.24 are found in their usual places. Override them with `W3_CHROME`, `W3_PLAYWRIGHT` and `MONGOMS_SYSTEM_BINARY`; nothing is downloaded.
-- `W3_FLUTTER_WEB` points at a Flutter web release built with `API_BASE_URL=/api/v1` (default `build/web`). Only `auth` and `e2e-local` open Flutter screens.
+- No suite opens a Flutter screen or needs a Flutter build. Express still needs a web folder to start, so suites give it a stub page.
 
 | Suite | Covers | Runs against |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ The runner copies the workspace to the system temp folder, builds the backend an
 | `app-shell`, `auth` | Session guard, logout, Back, OAuth, guest login | `stack.cjs`: Express, replica set and Next behind the real proxy |
 | `auth-ui` | Sign-in layout matrix, landing and dictionary pages | Own Express, MongoDB and Next |
 | `e2e` | Public site without JavaScript, ingress, slow database, sitemap | Own Express, MongoDB and Next |
-| `e2e-local` | `e2e.cjs` in launcher mode: header, motion, Flutter links, `browser-history.cjs` | `stack.cjs` |
+| `e2e-local` | `e2e.cjs` in launcher mode: header, motion, old Flutter links, `browser-history.cjs` | `stack.cjs` |
 
 `port9b-flutter-shots.cjs` only captures Flutter reference screenshots and is not part of the run.
 

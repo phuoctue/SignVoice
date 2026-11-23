@@ -649,20 +649,6 @@ async function runLibraryChecks(browser, site, seed) {
     await page.getByText("<script>alert(1)</script> Nghĩa văn bản thuần.").waitFor();
     assert.equal(await page.locator("script").filter({ hasText: "alert(1)" }).count(), 0);
 
-    // Flutter reference screenshots if Flutter build exists
-    if (captureDir && fs.existsSync(path.join(flutter, "main.dart.js"))) {
-      await page.goto(`${site}/legacy-web#/dictionary/browse`, { waitUntil: "networkidle" });
-      await page.waitForTimeout(2500);
-      await saveShot(page, "LIB-flutter-desktop-light.png");
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.waitForTimeout(800);
-      await saveShot(page, "LIB-flutter-mobile-light.png");
-      await page.setViewportSize({ width: 1440, height: 960 });
-      await page.goto(`${site}/legacy-web#/dictionary/${seed.greetingId}`, { waitUntil: "networkidle" });
-      await page.waitForTimeout(2500);
-      await saveShot(page, "LIB-flutter-detail-desktop-light.png");
-    }
-
     assert.deepEqual(errors, []);
     console.log(`PASS library E2E (list, search, filter, sort, pagination, favorites, detail, video, note, empty, error without toast, HTML escaping, ${rejected503} expected 503 diagnostics, 0 errors)`);
   } finally {

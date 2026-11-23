@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { purgeAppHistory } from "../lib/app-history";
-import { appRoutes, appTitle, screenHref } from "../lib/app-routes";
+import { appTitle } from "../lib/app-routes";
 import { createAppSession } from "../lib/app-session";
 import { type AuthNotice, authUrl, safeReturn } from "../lib/auth-rules";
 import { clearSessionHint, publishSession, readSessionHints } from "../lib/auth-session";
@@ -52,12 +52,6 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
   const [view, setView] = useState<View>({ status: "loading" });
 
   useEffect(() => {
-    const path = window.location.pathname;
-    const route = appRoutes.find((entry) => entry.next === path);
-    if (route && !route.migrated) {
-      window.location.replace(screenHref(route));
-      return;
-    }
     let hints: ReturnType<typeof readSessionHints> | undefined;
     let active = true;
     let leaving = false;

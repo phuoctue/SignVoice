@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { appTitle, guestConvertPath } from "../lib/app-routes.ts";
 import { ApiError, createAppSession } from "../lib/app-session.ts";
-import { authNotice, authUrl, legacyDestination, safeReturn, sessionExpired, signedInDestination } from "../lib/auth-rules.ts";
+import { authNotice, authUrl, safeReturn, sessionExpired, signedInDestination } from "../lib/auth-rules.ts";
 import {
   allowGuestLogin, clearGuestLogin, finishGuestOperation, guestLoginAllowed, guestOperation, guestReplacement, observeGuestGrant, publishSession,
 } from "../lib/auth-session.ts";
@@ -82,7 +82,6 @@ test("guest paths are denied unless listed", () => {
 test("the conversion screen is an anchored return and login notices come from a fixed list", () => {
   assert.equal(safeReturn(guestConvertPath), guestConvertPath);
   assert.equal(signedInDestination(guestConvertPath), guestConvertPath);
-  assert.equal(legacyDestination(guestConvertPath), "/legacy-web#/register");
   assert.equal(appTitle(guestConvertPath, true), "Chuyển thành tài khoản");
   for (const path of [`${guestConvertPath}/`, `${guestConvertPath}/x`, `${guestConvertPath}?x=1`, `${guestConvertPath}#x`, `${guestConvertPath}\n`,
     "/app/ho-so/%63huyen-tai-khoan", `https://external.invalid${guestConvertPath}`, `//external.invalid${guestConvertPath}`]) {

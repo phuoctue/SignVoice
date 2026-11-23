@@ -387,7 +387,7 @@ try {
     Write-Host "SignVoice UI + API: $PublicOrigin"
     if ($WebsitePort) {
         Write-Host "Public dictionary: $PublicOrigin/tu-dien"
-        Write-Host "Flutter sign-in and guest entry: $PublicOrigin/legacy-web#/home"
+        Write-Host "Sign-in and guest entry: $PublicOrigin/dang-nhap"
         Write-Host "Next.js loopback: http://127.0.0.1:$WebsitePort"
     }
     if (-not $SkipAi) { Write-Host "AI health: $PublicOrigin/sign-ai/health" }

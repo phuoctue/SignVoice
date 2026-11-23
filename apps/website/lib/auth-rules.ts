@@ -1,4 +1,6 @@
-﻿export const authPaths = {
+﻿import { nextRoute } from "./legacy-routes.ts";
+
+export const authPaths = {
   login: "/dang-nhap",
   register: "/dang-ky",
   forgot: "/quen-mat-khau",
@@ -41,80 +43,51 @@ export function validateAuth(mode: AuthMode, input: FormInput) {
   return { body: { email } };
 }
 
-const destinations = new Set(["/dashboard", "/profile", "/dictionary", "/learn", "/collections"]);
-const appReturns = new Map([
-  ["/app", "/dashboard"],
-  ["/app/giao-tiep", "/communicate"],
-  ["/app/giao-tiep/ky-hieu-thanh-giong-noi", "/sign-to-speech"],
-  ["/app/giao-tiep/giong-noi-thanh-ky-hieu", "/speech-to-sign"],
-  ["/app/hoi-thoai", "/history"],
-  ["/app/tu-dien", "/dictionary"],
-  ["/app/tu-dien/kham-pha", "/dictionary/browse"],
-  ["/app/tu-dien/dang-hoc", "/learn?tab=1"],
-  ["/app/tu-dien/lich-su-hoc-tap", "/learn/history"],
-  ["/app/tu-dien/tien-do", "/learn/insights"],
-  ["/app/tu-dien/bo-suu-tap", "/learn?tab=2"],
-  ["/app/tu-dien/bo-suu-tap/kham-pha", "/collections/discover"],
-  ["/app/tu-dien/yeu-thich", "/favorites"],
-  ["/app/tu-dien/on-tap", "/learn?tab=1"],
-  ["/app/ho-so", "/profile"],
-  ["/app/ho-so/chuyen-tai-khoan", "/register"],
-  ["/app/ho-so/chinh-sua", "/profile/edit"],
-  ["/app/ho-so/mat-khau", "/change-password"],
-  ["/app/ho-so/quyen-rieng-tu", "/S30"],
-  ["/app/ho-so/giong-doc", "/S27"],
-  ["/app/ho-so/giao-dien", "/S28"],
-  ["/app/ho-so/dong-bo", "/S29"],
-  ["/app/ho-so/lich-hoc", "/study-reminder"],
-  ["/app/ho-so/thong-tin", "/S31"],
-  ["/app/thong-bao", "/notifications"],
-  ["/app/quan-tri", "/admin"],
-  ["/app/quan-tri/noi-dung", "/staff/content"],
-  ["/app/quan-tri/nguoi-dung", "/staff/users"],
-  ["/app/quan-tri/tai-khoan", "/admin/users"],
-  ["/app/quan-tri/vai-tro", "/admin/roles"],
-  ["/app/quan-tri/tu-dien", "/admin/dictionary"],
-  ["/app/quan-tri/danh-muc", "/admin/categories"],
-  ["/app/quan-tri/phien-dang-nhap", "/admin/sessions"],
-  ["/app/quan-tri/bo-suu-tap", "/admin/collections"],
+const appPaths = new Set([
+  "/app",
+  "/app/giao-tiep",
+  "/app/giao-tiep/ky-hieu-thanh-giong-noi",
+  "/app/giao-tiep/giong-noi-thanh-ky-hieu",
+  "/app/hoi-thoai",
+  "/app/tu-dien",
+  "/app/tu-dien/kham-pha",
+  "/app/tu-dien/dang-hoc",
+  "/app/tu-dien/lich-su-hoc-tap",
+  "/app/tu-dien/tien-do",
+  "/app/tu-dien/bo-suu-tap",
+  "/app/tu-dien/bo-suu-tap/kham-pha",
+  "/app/tu-dien/yeu-thich",
+  "/app/tu-dien/on-tap",
+  "/app/ho-so",
+  "/app/ho-so/chuyen-tai-khoan",
+  "/app/ho-so/chinh-sua",
+  "/app/ho-so/mat-khau",
+  "/app/ho-so/quyen-rieng-tu",
+  "/app/ho-so/giong-doc",
+  "/app/ho-so/giao-dien",
+  "/app/ho-so/dong-bo",
+  "/app/ho-so/lich-hoc",
+  "/app/ho-so/thong-tin",
+  "/app/thong-bao",
+  "/app/quan-tri",
+  "/app/quan-tri/noi-dung",
+  "/app/quan-tri/nguoi-dung",
+  "/app/quan-tri/tai-khoan",
+  "/app/quan-tri/vai-tro",
+  "/app/quan-tri/tu-dien",
+  "/app/quan-tri/danh-muc",
+  "/app/quan-tri/phien-dang-nhap",
+  "/app/quan-tri/bo-suu-tap",
 ]);
 
-function learningReturn(value: unknown) {
-  if (typeof value !== "string") return;
-  const adminCollection = /^\/app\/quan-tri\/bo-suu-tap\/([a-fA-F0-9]{24})$/.exec(value);
-  if (adminCollection?.[0] === value) return `/admin/collections/${adminCollection[1]}`;
-  const staff = /^\/app\/quan-tri\/(noi-dung|nguoi-dung)\/([a-fA-F0-9]{24})$/.exec(value);
-  if (staff?.[0] === value) return `/staff/${staff[1] === "noi-dung" ? "content" : "users"}/${staff[2]}`;
-  const conversation = /^\/app\/hoi-thoai\/([a-fA-F0-9]{24})$/.exec(value);
-  if (conversation?.[0] === value) return `/conversations/${conversation[1]}`;
-  const topic = /^\/app\/tu-dien\/chu-de\/([a-fA-F0-9]{24})(\?study=1)?$/.exec(value);
-  if (topic?.[0] === value) return `/learn/topic/${topic[1]}${topic[2] ?? ""}`;
-  const history = /^\/app\/tu-dien\/lich-su-hoc-tap\?entryId=([a-fA-F0-9]{24})$/.exec(value);
-  if (history?.[0] === value) return `/learn/history?entryId=${history[1]}`;
-  const save = /^\/app\/tu-dien\/bo-suu-tap\/them\/([a-fA-F0-9]{24})$/.exec(value);
-  if (save?.[0] === value) return `/collections/save/${save[1]}`;
-  const shared = /^\/app\/tu-dien\/bo-suu-tap\/chia-se\/([a-f0-9]{32})$/.exec(value);
-  if (shared?.[0] === value) return `/collections/shared/${shared[1]}`;
-  const collection = /^\/app\/tu-dien\/bo-suu-tap\/([a-fA-F0-9]{24})(\/them|\/tu-rieng)?$/.exec(value);
-  if (collection?.[0] === value) {
-    return `/collections/${collection[1]}${collection[2] === "/them" ? "/add" : collection[2] === "/tu-rieng" ? "/personal" : ""}`;
-  }
-  const review = /^\/app\/tu-dien\/on-tap\/([a-fA-F0-9]{24})$/.exec(value);
-  if (review?.[0] === value) return `/learn/quiz/${review[1]}`;
-}
+const id = "[a-fA-F0-9]{24}";
+const appDetails = new RegExp(`^/app/(?:quan-tri/(?:bo-suu-tap|noi-dung|nguoi-dung)/${id}|hoi-thoai/${id}|tu-dien/(?:${id}|chu-de/${id}(?:\\?study=1)?|` +
+  `lich-su-hoc-tap\\?entryId=${id}|on-tap/${id}|bo-suu-tap/(?:them/${id}|chia-se/[a-f0-9]{32}|${id}(?:/them|/tu-rieng)?)))$`);
 
-export function sharedCollectionReturn(value: unknown): value is string {
-  return typeof value === "string" && value.length === 52 && /^\/collections\/shared\/[a-f0-9]{32}$/.test(value);
-}
-
-export function dictionaryEntryReturn(value: unknown): value is string {
-  return typeof value === "string" && value.length === 37 && /^\/app\/tu-dien\/[a-fA-F0-9]{24}$/.test(value);
-}
-
+/** Returns an allowlisted Next path. Routes from Flutter links become their Next screen. */
 export function safeReturn(value: unknown): string | undefined {
   if (typeof value !== "string") return;
-  if (destinations.has(value) || appReturns.has(value) || sharedCollectionReturn(value) ||
-      dictionaryEntryReturn(value) || learningReturn(value)) return value;
+  return appPaths.has(value) || appDetails.test(value) ? value : nextRoute(value);
 }
 
 export const sessionExpired = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
@@ -146,28 +119,8 @@ export function authUrl(mode: AuthMode, returnTo: unknown, reason?: AuthNotice) 
   return authPaths[mode] + (query.size ? `?${query}` : "");
 }
 
-function legacyReturnPath(returnTo: unknown) {
-  const destination = safeReturn(returnTo);
-  if (!destination) return;
-  return appReturns.get(destination) ??
-    (dictionaryEntryReturn(destination) ? `/dictionary/${destination.slice(13)}` : learningReturn(destination) ?? destination);
-}
-
-export function legacyDestination(returnTo: unknown) {
-  return `/legacy-web#${legacyReturnPath(returnTo) ?? "/dashboard"}`;
-}
-
-export function legacyAuth(mode: "login" | "register", returnTo?: string) {
-  const legacyReturn = legacyReturnPath(returnTo);
-  const query = legacyReturn ? `?${new URLSearchParams({ returnTo: legacyReturn })}` : "";
-  return `/legacy-web#/${mode}${query}`;
-}
-
 export function signedInDestination(returnTo: unknown) {
-  const destination = safeReturn(returnTo);
-  if (destination === undefined || destination === "/dashboard") return "/app";
-  return appReturns.has(destination) || dictionaryEntryReturn(destination) || learningReturn(destination)
-    ? destination : legacyDestination(destination);
+  return safeReturn(returnTo) ?? "/app";
 }
 
 const messages: Record<string, string> = {

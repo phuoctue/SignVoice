@@ -369,7 +369,7 @@ async function checkLegacyLinks(browser, width = 1440) {
   // Links shared by the Android app and old bookmarks open Next screens; unknown ones never leave the site.
   const code = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
   for (const [fragment, path, returnTo] of [["#S05", "/dang-nhap"], ["#/register", "/dang-ky"], ["#/dictionary/browse", "/tu-dien"],
-    ["#/dictionary/" + greeting, detail], ["#/profile", "/dang-nhap", "/profile"], ["#/collections/shared/" + code, "/dang-nhap", "/collections/shared/" + code],
+    ["#/dictionary/" + greeting, detail], ["#/profile", "/dang-nhap", "/profile"], ["#/collections/shared/" + code, "/bo-suu-tap/chia-se/" + code],
     ["#/oauth-complete?error=fixture", "/dang-nhap"], ["#/%3Cscript%3E", "/"]]) {
     await page.goto(site + "/" + fragment);
     await page.waitForURL(url => url.pathname === path && url.hash === "");
@@ -732,8 +732,18 @@ async function checkLocalLauncher() {
         page.on("console", message => { if (message.type() === "error") errors.push("console.error"); });
         await page.addInitScript(() => {
           window.visualShift = 0;
+          window.shiftSources = [];
+          const rect = box => [box.x, box.y, box.width, box.height].map(Math.round).join(",");
           new PerformanceObserver(list => {
-            for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.visualShift += entry.value;
+            for (const entry of list.getEntries()) {
+              if (entry.hadRecentInput) continue;
+              window.visualShift += entry.value;
+              for (const { node, previousRect, currentRect } of entry.sources) {
+                const element = node instanceof Element ? node : node?.parentElement;
+                window.shiftSources.push(`${Math.round(entry.startTime)} ms scroll ${Math.round(scrollY)} ` +
+                  `${element ? element.tagName.toLowerCase() + "." + element.className : "removed node"} ${rect(previousRect)} -> ${rect(currentRect)}`);
+              }
+            }
           }).observe({ type: "layout-shift", buffered: true });
         });
         const capture = async (name, locator = page, style) => {
@@ -782,8 +792,8 @@ async function checkLocalLauncher() {
         assert.ok(camera && camera.height > 120 && quiz && quiz.height > 120, `missing feature cards at ${width}`);
         await capture("features", feature, sectionCaptureStyle);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-        const shift = await page.evaluate(() => window.visualShift);
-        if (shift !== 0) deferred.push(`landing CLS ${shift.toFixed(4)} at ${width} ${colorScheme}`);
+        const { shift, sources } = await page.evaluate(() => ({ shift: window.visualShift, sources: window.shiftSources }));
+        if (shift !== 0) deferred.push(`landing CLS ${shift.toFixed(4)} at ${width} ${colorScheme}: ${sources.join("; ")}`);
 
         await visit(page, "/tu-dien");
         const entry = page.locator(".entry h3 a").first();

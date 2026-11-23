@@ -1,6 +1,6 @@
 ﻿import assert from "node:assert/strict";
 import { test } from "node:test";
-import { authMessage, authUrl, legacyAuth, legacyDestination, safeReturn, signedInDestination, validateAuth } from "../lib/auth-rules.ts";
+import { authMessage, authUrl, safeReturn, signedInDestination, validateAuth } from "../lib/auth-rules.ts";
 import { clearSessionHint, finishGuestOperation, guestOperation, publishSession } from "../lib/auth-session.ts";
 
 const form = { email: " A+b@Example.COM ", password: "longpass1", displayName: " Tên ", confirmation: "longpass1", accepted: true };
@@ -29,29 +29,24 @@ test("validates each backend operation and keeps the password untrimmed", () => 
   assert.ok("errors" in validateAuth("register", { ...form, displayName: "x", accepted: false, confirmation: "" }));
 });
 
-test("allowlists known Flutter destinations and replaces invalid ones with dashboard", () => {
-  const shared = `/collections/shared/${"a".repeat(32)}`;
-  assert.equal(legacyDestination(shared), `/legacy-web#${shared}`);
-  assert.equal(authUrl("register", "/profile"), "/dang-ky?returnTo=%2Fprofile");
-  assert.equal(authUrl("login", "/app"), "/dang-nhap?returnTo=%2Fapp");
-  assert.equal(legacyDestination("/app"), "/legacy-web#/dashboard");
+test("maps known Flutter returns to Next and replaces invalid ones with Home", () => {
+  const code = "a".repeat(32);
+  for (const [input, path] of [
+    [`/collections/shared/${code}`, `/app/tu-dien/bo-suu-tap/chia-se/${code}`], ["/profile", "/app/ho-so"], ["/dictionary", "/app/tu-dien"],
+    ["/learn", "/app/tu-dien"], ["/collections", "/app/tu-dien/bo-suu-tap"], ["/dashboard", "/app"], ["/app", "/app"],
+  ]) {
+    assert.equal(safeReturn(input), path);
+    assert.equal(signedInDestination(input), path);
+    assert.equal(authUrl("login", input), `/dang-nhap?${new URLSearchParams({ returnTo: path })}`);
+  }
+  assert.equal(authUrl("register", "/profile"), "/dang-ky?returnTo=%2Fapp%2Fho-so");
   for (const input of ["//external.invalid", "/\\external.invalid", "/%2f%2fexternal.invalid", "/profile?r=//external.invalid",
-    "javascript:alert(1)", "https://local.invalid/profile", ["/profile", "/dashboard"], "/profile\n", "/admin/users", "/oauth-complete",
-    "/app/", "/app/unknown", "/app?returnTo=/profile", "/app#fragment"]) {
-    assert.equal(legacyDestination(input), "/legacy-web#/dashboard");
+    "javascript:alert(1)", "https://local.invalid/profile", ["/profile", "/dashboard"], "/profile\n", "/admin/unknown", "/oauth-complete",
+    "/app/", "/app/unknown", "/app?returnTo=/profile", "/app#fragment", "/home", "/legacy-web", undefined]) {
+    assert.equal(safeReturn(input), undefined);
     assert.equal(authUrl("login", input), "/dang-nhap");
     assert.equal(signedInDestination(input), "/app");
   }
-});
-
-test("sends signed-in users to Next Home or an allowlisted Flutter screen", () => {
-  for (const input of [undefined, "/app", "/dashboard", "/home"]) {
-    assert.equal(signedInDestination(input), "/app");
-  }
-  for (const path of ["/dictionary", "/learn", "/profile", "/collections", `/collections/shared/${"a".repeat(32)}`]) {
-    assert.equal(signedInDestination(path), `/legacy-web#${path}`);
-  }
-  assert.equal(authUrl("login", "/home"), "/dang-nhap");
 });
 
 test("allowlists /app/tu-dien and /app/tu-dien/<24-hex> in safeReturn while rejecting invalid variants", () => {
@@ -60,17 +55,13 @@ test("allowlists /app/tu-dien and /app/tu-dien/<24-hex> in safeReturn while reje
   assert.equal(safeReturn("/app"), "/app");
   assert.equal(safeReturn("/app/tu-dien"), "/app/tu-dien");
   assert.equal(signedInDestination("/app/tu-dien"), "/app/tu-dien");
-  assert.equal(legacyDestination("/app/tu-dien"), "/legacy-web#/dictionary");
   assert.equal(authUrl("login", "/app/tu-dien"), "/dang-nhap?returnTo=%2Fapp%2Ftu-dien");
   assert.equal(safeReturn("/app/tu-dien/kham-pha"), "/app/tu-dien/kham-pha");
   assert.equal(signedInDestination("/app/tu-dien/kham-pha"), "/app/tu-dien/kham-pha");
-  assert.equal(legacyDestination("/app/tu-dien/kham-pha"), "/legacy-web#/dictionary/browse");
-  assert.equal(legacyAuth("login", "/app/tu-dien/kham-pha"), "/legacy-web#/login?returnTo=%2Fdictionary%2Fbrowse");
 
   for (const detail of [`/app/tu-dien/${lowerId}`, `/app/tu-dien/${upperId}`]) {
     assert.equal(safeReturn(detail), detail);
     assert.equal(signedInDestination(detail), detail);
-    assert.equal(legacyDestination(detail), `/legacy-web#/dictionary/${detail.slice(13)}`);
     assert.equal(authUrl("login", detail), `/dang-nhap?returnTo=${encodeURIComponent(detail)}`);
   }
 
@@ -98,17 +89,6 @@ test("allowlists /app/tu-dien and /app/tu-dien/<24-hex> in safeReturn while reje
   ]) {
     assert.equal(safeReturn(invalid), undefined);
     assert.equal(signedInDestination(invalid), "/app");
-    assert.equal(legacyDestination(invalid), "/legacy-web#/dashboard");
-  }
-});
-
-test("sends Flutter auth back to the same dictionary entry", () => {
-  const id = "51A110CA1D1C7000000000FF";
-  for (const mode of ["login", "register"] as const) {
-    assert.equal(legacyAuth(mode, `/app/tu-dien/${id}`), `/legacy-web#/${mode}?returnTo=%2Fdictionary%2F${id}`);
-    assert.equal(legacyAuth(mode, "/app/tu-dien"), `/legacy-web#/${mode}?returnTo=%2Fdictionary`);
-    assert.equal(legacyAuth(mode, "/profile"), `/legacy-web#/${mode}?returnTo=%2Fprofile`);
-    assert.equal(legacyAuth(mode), `/legacy-web#/${mode}`);
   }
 });
 
@@ -117,7 +97,7 @@ test("allowlists studying and topic returns and preserves only the Flutter study
   const studying = "/app/tu-dien/dang-hoc";
   const topic = `/app/tu-dien/chu-de/${id}`;
   const history = "/app/tu-dien/lich-su-hoc-tap";
-  for (const [route, legacy] of [
+  for (const [route, flutter] of [
     [studying, "/learn?tab=1"],
     [topic, `/learn/topic/${id}`],
     [`${topic}?study=1`, `/learn/topic/${id}?study=1`],
@@ -126,9 +106,8 @@ test("allowlists studying and topic returns and preserves only the Flutter study
     ["/app/tu-dien/tien-do", "/learn/insights"],
   ]) {
     assert.equal(safeReturn(route), route);
+    assert.equal(safeReturn(flutter), route);
     assert.equal(signedInDestination(route), route);
-    assert.equal(legacyDestination(route), `/legacy-web#${legacy}`);
-    assert.equal(legacyAuth("login", route), `/legacy-web#/login?returnTo=${encodeURIComponent(legacy)}`);
   }
   for (const invalid of [
     `${studying}/`, `${studying}-extra`, `${studying}?tab=1`, `${topic}/`, `${topic}/extra`, `${topic}#study=1`,
@@ -148,17 +127,11 @@ test("returns to the collection list, detail, or picker without arbitrary paths"
   const save = `${list}/them/${id}`;
   assert.equal(safeReturn(list), list);
   assert.equal(signedInDestination(save), save);
-  assert.equal(legacyDestination(list), "/legacy-web#/learn?tab=2");
-  assert.equal(legacyDestination(save), `/legacy-web#/collections/save/${id}`);
   assert.equal(signedInDestination(`${list}/${id}`), `${list}/${id}`);
-  assert.equal(legacyDestination(`${list}/${id}/them`), `/legacy-web#/collections/${id}/add`);
   assert.equal(signedInDestination(`${list}/${id}/tu-rieng`), `${list}/${id}/tu-rieng`);
-  assert.equal(legacyDestination(`${list}/${id}/tu-rieng`), `/legacy-web#/collections/${id}/personal`);
   assert.equal(signedInDestination(`${list}/kham-pha`), `${list}/kham-pha`);
-  assert.equal(legacyDestination(`${list}/kham-pha`), "/legacy-web#/collections/discover");
   const code = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
   assert.equal(signedInDestination(`${list}/chia-se/${code}`), `${list}/chia-se/${code}`);
-  assert.equal(legacyDestination(`${list}/chia-se/${code}`), `/legacy-web#/collections/shared/${code}`);
   for (const variant of [
     `${list}/`, `${list}/${id}/other`, `${list}/${id}/tu-rieng/`, `${list}/kham-pha/`,
     `${list}/chia-se/${code.toUpperCase()}`, `${list}/chia-se/${code}0`, `${list}/chia-se/${code}/extra`,
@@ -178,7 +151,7 @@ test("allows only the migrated account and favorites return paths", () => {
 test("returns to communication and conversation routes with exact paths", () => {
   const list = "/app/hoi-thoai";
   const id = "51a110ca1d1c700000000001";
-  for (const [path, legacy] of [
+  for (const [path, flutter] of [
     ["/app/giao-tiep", "/communicate"],
     ["/app/giao-tiep/ky-hieu-thanh-giong-noi", "/sign-to-speech"],
     ["/app/giao-tiep/giong-noi-thanh-ky-hieu", "/speech-to-sign"],
@@ -192,9 +165,9 @@ test("returns to communication and conversation routes with exact paths", () => 
     [`${list}/${id.toUpperCase()}`, `/conversations/${id.toUpperCase()}`],
   ]) {
     assert.equal(safeReturn(path), path);
+    assert.equal(safeReturn(flutter), path);
     assert.equal(signedInDestination(path), path);
     assert.equal(authUrl("login", path), `/dang-nhap?returnTo=${encodeURIComponent(path)}`);
-    assert.equal(legacyDestination(path), `/legacy-web#${legacy}`);
   }
   for (const path of [
     "/app/GIAO-TIEP", "/app/giao-tiep/extra", "/app/giao-tiep%2f",

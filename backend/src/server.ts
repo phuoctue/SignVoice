@@ -1,13 +1,14 @@
 import { Error as MongooseError, mongo } from 'mongoose';
 
 import { createApp } from './app';
-import { env, validateEnv } from './config/env';
+import { env, validateEnv, validateNextProxyConfig } from './config/env';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import {startNotificationDelivery} from './services/notification.service';
 import {ensureLearningIndexes} from './services/learning-indexes.service';
 import {loadChainTransition} from './services/session-chain.service';
 import {startGuestLedgerExporter} from './services/guest-ledger.service';
 import {startGuestCleanup} from './services/guest-cleanup.service';
+import { warmNextDocuments } from './next-document-warmup';
 
 /**
  * Start the server
@@ -32,6 +33,10 @@ async function startServer(): Promise<void> {
 
     // Create Express app
     const app = await createApp();
+
+    // Warm anonymous entry shells before ingress; public dictionary data needs the API listener.
+    const nextTarget = env.isProduction ? validateNextProxyConfig() : undefined;
+    if (nextTarget) await warmNextDocuments(nextTarget);
 
     // Start HTTP server
     const server = app.listen(env.PORT, env.LISTEN_HOST, () => {

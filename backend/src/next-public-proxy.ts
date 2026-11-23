@@ -10,10 +10,13 @@ const authPath = /^\/(?:(?:dang-nhap|dang-ky|quen-mat-khau|dat-lai-mat-khau|app(
 const migratedAppPath = /^\/app\/(?:ho-so(?:\/(?:chuyen-tai-khoan|chinh-sua|mat-khau|quyen-rieng-tu|giong-doc|giao-dien|dong-bo|lich-hoc|thong-tin))?|thong-bao|giao-tiep(?:\/(?:ky-hieu-thanh-giong-noi|giong-noi-thanh-ky-hieu))?|hoi-thoai(?:\/[a-fA-F\d]{24})?|quan-tri(?:\/(?:(?:noi-dung|nguoi-dung|bo-suu-tap)(?:\/[a-fA-F\d]{24})?|tai-khoan|vai-tro|tu-dien|danh-muc|phien-dang-nhap))?|tu-dien\/(?:yeu-thich|on-tap(?:\/[a-fA-F\d]{24})?|bo-suu-tap\/(?:kham-pha|chia-se\/[a-f0-9]{32}|[a-fA-F\d]{24}(?:\/(?:them|tu-rieng))?)))$/;
 const allowedPath = /^(?:\/$|\/tu-dien(?:\/.*)?$|\/_next\/.*$|\/robots\.txt$|\/sitemap\.xml$|\/website-assets\/(?:signvoice-mark\.svg|share\.png)$)/;
 const isAppDocument = (path: string) => authPath.test(path) || migratedAppPath.test(path);
-const isNextPath = (path: string) => allowedPath.test(path) || isAppDocument(path);
+/** Read-only page for a shared collection; the code is a capability, so it is never indexed. */
+const sharedCollectionPath = /^\/bo-suu-tap\/chia-se\/[a-f0-9]{32}$/;
+const isNextPath = (path: string) => allowedPath.test(path) || isAppDocument(path) || sharedCollectionPath.test(path);
 const isAppPath = (path: string) => path === '/app' || path.startsWith('/app/');
 const cameraPath = '/app/giao-tiep/ky-hieu-thanh-giong-noi';
 const legacyDictionaryPath = /^\/dictionary(?:\/(browse|[a-fA-F\d]{24}))?\/?$/;
+const legacySharedPath = /^\/collections\/shared\/([a-f0-9]{32})\/?$/;
 const requestHeaders = [
   'accept', 'accept-encoding', 'accept-language', 'if-modified-since', 'if-none-match',
   'range', 'if-range', 'rsc', 'next-router-state-tree', 'next-router-prefetch',
@@ -90,7 +93,8 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     keyGenerator: req => ipKeyGenerator(req.ip || req.socket.remoteAddress || 'unknown'),
-    skip: req => req.path !== '/' && req.path !== '/tu-dien' && !req.path.startsWith('/tu-dien/') && !isAppDocument(req.path),
+    skip: req => req.path !== '/' && req.path !== '/tu-dien' && !req.path.startsWith('/tu-dien/') && !isAppDocument(req.path) &&
+      !sharedCollectionPath.test(req.path),
   });
   let active = 0;
   let activeStatic = 0;
@@ -181,7 +185,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
     if (legacy && (req.method === 'GET' || req.method === 'HEAD')) {
       const entry = legacy[1];
       res.set('Cache-Control', 'no-store');
-      if (!entry) { res.redirect(302, '/legacy-web#/dictionary'); return; }
+      if (!entry) { res.redirect(308, '/tu-dien'); return; }
       if (entry !== 'browse') { res.redirect(308, `/tu-dien/${entry.toLowerCase()}`); return; }
       const params = new URLSearchParams(query.join('?'));
       const allowed = new URLSearchParams();
@@ -190,6 +194,12 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
         if (value) allowed.set(key, value.slice(0, 200));
       }
       res.redirect(308, allowed.size ? `/tu-dien?${allowed}` : '/tu-dien');
+      return;
+    }
+    const legacyShared = legacySharedPath.exec(path);
+    if (legacyShared && (req.method === 'GET' || req.method === 'HEAD')) {
+      res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
+      res.redirect(308, `/bo-suu-tap/chia-se/${legacyShared[1]}`);
       return;
     }
     if (!isNextPath(path)) return next();
@@ -212,6 +222,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
         // Speech uses client-side navigation, so microphone access remains scoped to /app documents.
         'Permissions-Policy': `camera=(), microphone=${isAppPath(path) ? '(self)' : '()'}`,
       }).vary('Origin');
+      if (sharedCollectionPath.test(path)) res.set('X-Robots-Tag', 'noindex, nofollow');
       if (!safePath(path)) { res.sendStatus(400); return; }
       // cors() ends any OPTIONS request, so restrict preflights before calling it.
       if (req.method === 'OPTIONS' && (!req.headers.origin || !origins.includes(req.headers.origin))) {

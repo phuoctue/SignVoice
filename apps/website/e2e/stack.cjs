@@ -26,13 +26,10 @@ async function run() {
   const nextPort = await freePort();
   const site = `http://127.0.0.1:${port}`;
   const base = { ...process.env };
-  const flutter = process.env.W3_FLUTTER_WEB;
+  // Express still needs a web folder to start; no suite opens it.
   const web = path.join(scratch, "web");
-  if (flutter && fs.existsSync(path.join(flutter, "main.dart.js"))) fs.cpSync(flutter, web, { recursive: true });
-  else {
-    fs.mkdirSync(web);
-    fs.writeFileSync(path.join(web, "index.html"), "<!doctype html><html><body></body></html>");
-  }
+  fs.mkdirSync(web);
+  fs.writeFileSync(path.join(web, "index.html"), "<!doctype html><html><body></body></html>");
   fs.writeFileSync(path.join(scratch, "empty.env"), "");
   Object.assign(process.env, {
     NODE_ENV: "test", PORT: String(port), SERVE_WEB: "true", WEB_BUILD_DIR: web, SIGNVOICE_ENV_FILE: path.join(scratch, "empty.env"),
@@ -83,8 +80,7 @@ async function run() {
     await DictionaryEntry.init();
     const { createApp } = backend("./dist/app.js");
     // One browser run opens more than 60 documents a minute, so requests rotate over apps with separate proxy limiters (backend
-    // tests cover the limiter). All are built before listening: createApp compresses the Flutter bundle synchronously, and that
-    // pause would make the proxy reuse sockets that Next has already closed.
+    // tests cover the limiter).
     const apps = [];
     while (apps.length < 4) apps.push(await createApp());
     server = createServer({ keepAliveTimeout: 30_000 }, (request, response) =>
@@ -95,7 +91,9 @@ async function run() {
       env: { ...base, NODE_ENV: "production", API_INTERNAL_ORIGIN: site, WEBSITE_CANONICAL_ORIGIN: site, WEBSITE_INDEXABLE: "true" },
     });
     for (let attempt = 0; attempt < 80; attempt++) {
-      if (await fetch(`http://127.0.0.1:${nextPort}/health`).then((response) => response.ok, () => false)) {
+      const ready = (url) => fetch(url).then((response) => response.ok, () => false);
+      // The proxy gives Next two seconds; the first render of a route can exceed that on a busy machine, so it is warmed before any suite.
+      if (await ready(`http://127.0.0.1:${nextPort}/health`) && await ready(`${site}/`) && await ready(`${site}/app`) && await ready(`${site}/tu-dien`)) {
         process.send(site);
         return;
       }

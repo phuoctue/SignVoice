@@ -2,22 +2,20 @@ type AppRoute = {
   id: string;
   label: string;
   next: `/app${string}`;
-  legacy: `/${string}`;
-  migrated: boolean;
 };
 
 export const desktopRoutes: readonly AppRoute[] = [
-  { id: "dashboard", label: "Tổng quan", next: "/app", legacy: "/dashboard", migrated: true },
-  { id: "communicate", label: "Giao tiếp", next: "/app/giao-tiep", legacy: "/communicate", migrated: true },
-  { id: "dictionary", label: "Thư viện ký hiệu", next: "/app/tu-dien", legacy: "/dictionary", migrated: true },
-  { id: "history", label: "Hội thoại", next: "/app/hoi-thoai", legacy: "/history", migrated: true },
+  { id: "dashboard", label: "Tổng quan", next: "/app" },
+  { id: "communicate", label: "Giao tiếp", next: "/app/giao-tiep" },
+  { id: "dictionary", label: "Thư viện ký hiệu", next: "/app/tu-dien" },
+  { id: "history", label: "Hội thoại", next: "/app/hoi-thoai" },
 ];
 
 export const mobileRoutes: readonly AppRoute[] = [
-  { id: "home", label: "Trang chủ", next: "/app", legacy: "/dashboard", migrated: true },
-  { id: "dictionary", label: "Từ điển", next: "/app/tu-dien", legacy: "/dictionary", migrated: true },
-  { id: "history", label: "Lịch sử", next: "/app/hoi-thoai", legacy: "/history", migrated: true },
-  { id: "profile", label: "Cá nhân", next: "/app/ho-so", legacy: "/profile", migrated: true },
+  { id: "home", label: "Trang chủ", next: "/app" },
+  { id: "dictionary", label: "Từ điển", next: "/app/tu-dien" },
+  { id: "history", label: "Lịch sử", next: "/app/hoi-thoai" },
+  { id: "profile", label: "Cá nhân", next: "/app/ho-so" },
 ];
 
 export const profileRoute = mobileRoutes[3];
@@ -27,42 +25,42 @@ export const privacyPath = "/app/ho-so/quyen-rieng-tu";
 export const guestConvertPath = "/app/ho-so/chuyen-tai-khoan";
 export const profileSubPaths = ["/app/ho-so/giong-doc", "/app/ho-so/giao-dien", "/app/ho-so/dong-bo", "/app/ho-so/lich-hoc", "/app/ho-so/thong-tin", guestConvertPath];
 export const notificationsRoute = {
-  id: "notifications", label: "Thông báo", next: "/app/thong-bao", legacy: "/notifications", migrated: true,
+  id: "notifications", label: "Thông báo", next: "/app/thong-bao",
 } as const satisfies AppRoute;
 
 export const dictionaryBrowseRoute = {
-  id: "dictionary-browse", label: "Từ điển ký hiệu", next: "/app/tu-dien/kham-pha", legacy: "/dictionary/browse", migrated: true,
+  id: "dictionary-browse", label: "Từ điển ký hiệu", next: "/app/tu-dien/kham-pha",
 } as const satisfies AppRoute;
 
 export const favoritesRoute = {
-  id: "favorites", label: "Ký hiệu yêu thích", next: "/app/tu-dien/yeu-thich", legacy: "/favorites", migrated: true,
+  id: "favorites", label: "Ký hiệu yêu thích", next: "/app/tu-dien/yeu-thich",
 } as const satisfies AppRoute;
 
 export const studyingRoute = {
-  id: "studying", label: "Đang học", next: "/app/tu-dien/dang-hoc", legacy: "/learn?tab=1", migrated: true,
+  id: "studying", label: "Đang học", next: "/app/tu-dien/dang-hoc",
 } as const satisfies AppRoute;
 
 export const learningHistoryRoute = {
-  id: "learning-history", label: "Lịch sử học tập", next: "/app/tu-dien/lich-su-hoc-tap", legacy: "/learn/history", migrated: true,
+  id: "learning-history", label: "Lịch sử học tập", next: "/app/tu-dien/lich-su-hoc-tap",
 } as const satisfies AppRoute;
 
 export const learningInsightsRoute = {
-  id: "learning-insights", label: "Thống kê & mục tiêu", next: "/app/tu-dien/tien-do", legacy: "/learn/insights", migrated: true,
+  id: "learning-insights", label: "Thống kê & mục tiêu", next: "/app/tu-dien/tien-do",
 } as const satisfies AppRoute;
 
 export const signCollectionsRoute = {
-  id: "collections", label: "Bộ sưu tập", next: "/app/tu-dien/bo-suu-tap", legacy: "/learn?tab=2", migrated: true,
+  id: "collections", label: "Bộ sưu tập", next: "/app/tu-dien/bo-suu-tap",
 } as const satisfies AppRoute;
 
 export const collectionDetailRoute = {
-  id: "collection-detail", label: "Chi tiết bộ sưu tập", next: signCollectionsRoute.next, legacy: "/collections", migrated: true,
+  id: "collection-detail", label: "Chi tiết bộ sưu tập", next: signCollectionsRoute.next,
 } as const satisfies AppRoute;
 
 export const collectionDiscoverPath = `${signCollectionsRoute.next}/kham-pha` as const;
 export const collectionSharedPath = `${signCollectionsRoute.next}/chia-se` as const;
 
 export function collectionHref(id: string) {
-  return `${screenHref(collectionDetailRoute)}/${id}`;
+  return `${collectionDetailRoute.next}/${id}`;
 }
 
 export function collectionSharedHref(code: string) {
@@ -74,7 +72,7 @@ export function collectionPersonalHref(id: string) {
 }
 
 export const reviewPlaceholderRoute = {
-  id: "review", label: "Ôn tập", next: "/app/tu-dien/on-tap", legacy: "/learn/quiz", migrated: true,
+  id: "review", label: "Ôn tập", next: "/app/tu-dien/on-tap",
 } as const satisfies AppRoute;
 
 export function saveToCollectionHref(entryId: string) {
@@ -93,7 +91,7 @@ export function topicHref(id: string, study = false) {
   return `${topicPath}/${id}${study ? "?study=1" : ""}`;
 }
 
-export const staffRoute = { id: "admin", label: "Quản trị", next: "/app/quan-tri", legacy: "/admin", migrated: true } as const satisfies AppRoute;
+export const staffRoute = { id: "admin", label: "Quản trị", next: "/app/quan-tri" } as const satisfies AppRoute;
 export const staffContentPath = "/app/quan-tri/noi-dung";
 export const staffUsersPath = "/app/quan-tri/nguoi-dung";
 export const adminUsersPath = "/app/quan-tri/tai-khoan";
@@ -116,10 +114,6 @@ export const appRoutes: readonly AppRoute[] = [
   learningInsightsRoute,
   signCollectionsRoute,
 ];
-
-export function screenHref(route: AppRoute) {
-  return route.migrated ? route.next : `/legacy-web#${route.legacy}`;
-}
 
 export function appTitle(path: string, desktop: boolean) {
   if (path === "/app/tu-dien") return "Khám phá ký hiệu";

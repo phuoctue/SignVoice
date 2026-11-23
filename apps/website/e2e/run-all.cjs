@@ -16,7 +16,6 @@ const playwright = firstExisting(process.env.W3_PLAYWRIGHT, path.join(root, "nod
   ...(fs.existsSync(npx) ? fs.readdirSync(npx).map((entry) => path.join(npx, entry, "node_modules/playwright")) : []));
 const chrome = firstExisting(process.env.W3_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome");
 const mongo = firstExisting(process.env.MONGOMS_SYSTEM_BINARY, path.join(home, ".cache/mongodb-binaries/mongod-x64-win32-7.0.24.exe"));
-const flutter = path.resolve(process.env.W3_FLUTTER_WEB || path.join(root, "build/web"));
 
 // "next" suites drive one shared Next listener, "stack" suites get stack.cjs, "own" suites start their own Express, Mongo and Next.
 const suites = {
@@ -183,7 +182,7 @@ async function startNext() {
 async function startStack(name) {
   const child = start([path.join(website, "e2e/stack.cjs")], {
     cwd: website, stdio: ["ignore", fs.openSync(path.join(logs, `${name}-stack.log`), "w"), fs.openSync(path.join(logs, `${name}-stack-error.log`), "w"), "ipc"],
-    env: { ...safeEnv, ...(mongo && { MONGOMS_SYSTEM_BINARY: mongo }), W3_FLUTTER_WEB: flutter },
+    env: { ...safeEnv, ...(mongo && { MONGOMS_SYSTEM_BINARY: mongo }) },
   });
   const origin = await new Promise((resolve, reject) => {
     child.once("message", resolve);
@@ -203,7 +202,7 @@ async function runSuite(name, shared) {
   const child = start([path.join(website, "e2e", `${source}.cjs`)], {
     cwd: website, stdio: ["ignore", log, log],
     env: {
-      ...safeEnv, ...env, W3_PLAYWRIGHT: playwright, W3_CHROME: chrome, ...(mongo && { MONGOMS_SYSTEM_BINARY: mongo }), W3_FLUTTER_WEB: flutter,
+      ...safeEnv, ...env, W3_PLAYWRIGHT: playwright, W3_CHROME: chrome, ...(mongo && { MONGOMS_SYSTEM_BINARY: mongo }),
       // Every suite with a capture default outside the repository writes into the disposable copy instead.
       PORT4_IMAGE_DIR: images, PORT5_IMAGE_DIR: images, PORT7_IMAGE_DIR: images, PORT9_IMAGE_DIR: images, PORT10_IMAGE_DIR: images,
       ...(kind !== "own" && { [originKey]: origin }),

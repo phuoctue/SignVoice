@@ -11,8 +11,6 @@ const authResponse = (page, endpoint, action) => Promise.all([
   page.waitForResponse((response) => new URL(response.url()).pathname === `/api/v1/auth/${endpoint}`),
   action(),
 ]).then(([response]) => response);
-const enableFlutterSemantics = (page) => page.locator("flt-semantics-placeholder").first()
-  .evaluate((element) => element.click(), { timeout: 30000 });
 
 async function run() {
   const browser = await chromium.launch({
@@ -81,31 +79,27 @@ async function run() {
     assert.equal(failure.status(), 401);
     await page.getByText("Email hoặc mật khẩu không đúng.").waitFor();
 
-    step = "successful email login and Flutter cookie refresh";
+    step = "successful email login returns to the Next screen of a Flutter route";
     await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
     const refresh = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/auth/refresh" &&
       response.request().method() === "POST");
     const login = await authResponse(page, "login", () => page.getByTestId("auth-submit").click());
     assert.equal(login.status(), 200);
     assert.equal((await refresh).status(), 200);
-    await page.waitForURL(site + "/legacy-web#/profile");
-    await enableFlutterSemantics(page);
-    await page.getByRole("img", { name: new RegExp(name) }).first().waitFor({ timeout: 30000 });
+    await page.waitForURL(site + "/app/ho-so");
+    await page.getByRole("heading", { name }).waitFor();
     assert.equal(await page.evaluate(() => {
       return typeof JSON.parse(localStorage.getItem("flutter.user_id")) === "string" &&
         JSON.parse(localStorage.getItem("flutter.user_role")) === "USER" &&
         !Object.keys(localStorage).some((key) => /(?:access|refresh)_token/.test(key));
     }), true);
 
-    step = "Flutter logout and Back";
-    const signedIn = await page.getByRole("button", { name: "Đăng xuất", exact: true }).first();
-    await signedIn.click();
-    await page.getByText("Đăng xuất?", { exact: true }).waitFor();
-    await page.waitForTimeout(300);
-    const logout = await authResponse(page, "logout", () => page.getByRole("button", { name: "Đăng xuất", exact: true }).last().click());
+    step = "logout and Back";
+    await page.getByTestId("app-account-menu").click();
+    const logout = await authResponse(page, "logout", () => page.getByTestId("app-logout").click());
     assert.equal(logout.status(), 200);
-    await page.waitForURL(site + "/legacy-web#/login");
-    await page.waitForFunction(() => document.documentElement.style.display !== "none" && document.querySelector("flt-semantics-placeholder"));
+    await page.waitForURL(site + "/", { waitUntil: "commit" });
+    await page.locator(".hero h1").waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem("flutter.user_role")), null);
     await page.goBack({ waitUntil: "commit" });
     await page.waitForURL(site + "/", { waitUntil: "commit" });
@@ -113,7 +107,7 @@ async function run() {
     assert.doesNotMatch(await page.locator("body").ariaSnapshot(), /Web Auth Throwaway/);
 
     for (const [query, destination] of [["", "/app"], ["?returnTo=%2Fdashboard", "/app"],
-      ["?returnTo=%2Fdictionary", "/legacy-web#/dictionary"], ["?returnTo=%2F%2Fexternal.invalid", "/app"]]) {
+      ["?returnTo=%2Fdictionary", "/app/tu-dien"], ["?returnTo=%2F%2Fexternal.invalid", "/app"]]) {
       step = `email login landing ${query || "default"}`;
       const loginContext = await browser.newContext({ reducedMotion: "reduce" });
       const loginTab = await loginContext.newPage();
@@ -133,7 +127,7 @@ async function run() {
       await loginContext.close();
     }
 
-    for (const [provider, returnTo, destination] of [["google", "", "/app"], ["facebook", "/dictionary", "/legacy-web#/dictionary"],
+    for (const [provider, returnTo, destination] of [["google", "", "/app"], ["facebook", "/dictionary", "/app/tu-dien"],
       ["google", "/dashboard", null]]) {
       step = `${provider} OAuth ${destination ?? "cancelled"}`;
       const oauthContext = await browser.newContext({ reducedMotion: "reduce" });
@@ -160,7 +154,7 @@ async function run() {
       } else {
         await clickProvider();
         await oauthTab.getByText("Bạn đã hủy đăng nhập. Có thể thử lại hoặc dùng email.").waitFor();
-        assert.equal(oauthTab.url(), loginUrl);
+        assert.equal(oauthTab.url(), site + "/dang-nhap?returnTo=%2Fapp", "The Flutter return is replaced by its Next path");
       }
       await oauthContext.close();
     }
@@ -183,7 +177,7 @@ async function run() {
     await guestPage.waitForURL(site + "/app/ho-so");
     await guestPage.getByTestId("guest-remaining").waitFor();
     assert.equal(await guestPage.evaluate(() => localStorage.getItem("flutter.signvoice_guest_grant_pending")), null);
-    console.log("PASS mode history, forgot password, registration, signed-in landing, OAuth completion, Flutter handoff, logout and Back, guest consent");
+    console.log("PASS mode history, forgot password, registration, signed-in landing, OAuth completion, Flutter returns, logout and Back, guest consent");
   } finally {
     await browser.close();
   }

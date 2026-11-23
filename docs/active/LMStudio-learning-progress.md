@@ -59,7 +59,7 @@ Sau khi chuẩn bị database, media và các công cụ theo [setup](../active/
 .\scripts\start-signvoice.ps1 Local
 ```
 
-3. Mở **http://127.0.0.1:3002/legacy-web#/login** trên máy chạy SignVoice, đăng nhập tài khoản của mình.
+3. Mở **http://127.0.0.1:3002/dang-nhap** trên máy chạy SignVoice, đăng nhập tài khoản của mình.
 4. Vào **Từ điển → Khám phá**, chọn một chủ đề và **Bắt đầu học**. Xem ảnh/video, tự đánh giá **Đã nhớ** hoặc **Ôn tập**. Các từ chưa đánh giá nằm ở **Đang học**.
 5. Vào tab **Đang học**, bấm **Phân tích tiến độ cá nhân**. Xem tỷ lệ đã nhớ, số chủ đề đã bắt đầu, nhận xét và các chủ đề cần chú ý. Kết quả AI có nhãn **Phân tích từ LM Studio**; nếu AI chưa sẵn sàng, vẫn có **Phân tích từ số liệu**.
 6. Bấm **Gợi ý ôn tập** nếu cần kế hoạch ôn ngắn. Phản hồi có nhãn **Gợi ý từ LM Studio** hoặc **Lộ trình ôn tập cơ bản** khi dùng quy tắc.

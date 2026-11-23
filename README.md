@@ -92,8 +92,8 @@ cd .\SignVoice
 Launcher dùng Atlas từ `backend/.env` nếu cấu hình URI Atlas SRV. Với MongoDB loopback, launcher khởi động replica set `rs0` khi cần và hỗ trợ `-Seed` để thêm 30 mục từ mẫu vào từ điển trống.
 
 Mở trang giới thiệu Next.js tại `http://127.0.0.1:3002/`, từ điển tại
-`http://127.0.0.1:3002/tu-dien` và đăng nhập hoặc dùng thử trong Flutter tại
-`http://127.0.0.1:3002/legacy-web#/home`. Next.js chạy nội bộ ở cổng `3003`,
+`http://127.0.0.1:3002/tu-dien` và đăng nhập hoặc dùng thử tại
+`http://127.0.0.1:3002/dang-nhap`. Next.js chạy nội bộ ở cổng `3003`,
 Express ở `3002` và AI ở `8001`.
 
 Khởi động lại với `-SkipBuild` sau khi đã build. Dùng `-WebsitePort 3013`
@@ -140,20 +140,19 @@ ID emulator có thể khác `emulator-5554`; dùng `flutter devices` để lấy
 
 ## Route chính
 
-Các trang công khai Next.js dùng đường dẫn thường. Flutter Web dùng hash URL:
+Web dùng ứng dụng Next.js:
 
 | Route | Mục đích |
 | --- | --- |
 | `/` | Trang giới thiệu Next.js |
 | `/tu-dien` | Từ điển công khai Next.js |
-| `/legacy-web#/login` | Đăng nhập và dùng thử Flutter |
-| `/legacy-web#/register` | Tạo tài khoản |
-| `/legacy-web#/dashboard` | Tổng quan sau đăng nhập |
-| `/legacy-web#/dictionary` | Trung tâm thư viện hoặc từ điển theo phiên |
-| `/legacy-web#/dictionary/browse` | Duyệt từ điển Flutter |
-| `/legacy-web#/profile` | Hồ sơ và cài đặt |
+| `/dang-nhap` | Đăng nhập và dùng thử |
+| `/dang-ky` | Tạo tài khoản |
+| `/app` | Tổng quan sau đăng nhập |
+| `/app/tu-dien` | Thư viện ký hiệu |
+| `/app/ho-so` | Hồ sơ và cài đặt |
 
-Các alias cũ vẫn được adapter điều hướng tiếp nhận để không làm hỏng liên kết hiện có.
+Liên kết hash cũ của Flutter được chuyển sang màn hình Next.js tương ứng.
 
 ## Kiểm thử và kiểm tra chất lượng
 

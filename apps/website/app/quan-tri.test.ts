@@ -8,7 +8,6 @@ import {
 	adminSessionsPath,
 	adminUsersPath,
 	appTitle,
-	screenHref,
 	staffContentPath,
 	staffRoute,
 	staffUsersPath,
@@ -41,7 +40,7 @@ import {
 } from "./(app)/app/quan-tri/quan-tri-data.ts";
 
 test("resolves staff and admin route titles and migrated href", () => {
-	assert.equal(screenHref(staffRoute), "/app/quan-tri");
+	assert.equal(staffRoute.next, "/app/quan-tri");
 	assert.equal(appTitle("/app/quan-tri", true), "Quản trị");
 	assert.equal(appTitle(staffContentPath, true), "Quản lý nội dung");
 	assert.equal(

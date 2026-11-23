@@ -449,7 +449,14 @@ describe('opt-in Next public routing', () => {
   });
 
   it('redirects only recognized legacy dictionary URLs when Next is enabled', async () => {
-    await request(enabled).get('/dictionary').expect(302).expect('Location', '/legacy-web#/dictionary');
+    await request(enabled).get('/dictionary?next=https://elsewhere.test').expect(308).expect('Location', '/tu-dien').expect('Cache-Control', 'no-store');
+    await request(enabled).head('/dictionary/').expect(308).expect('Location', '/tu-dien');
+    for (const url of ['/dictionaryx', '/x/dictionary', '/dictionary%2f', '/Dictionary']) {
+      const response = await request(enabled).get(url);
+      expect(response.headers.location, url).toBeUndefined();
+    }
+    const posted = await request(enabled).post('/dictionary');
+    expect(posted.headers.location).toBeUndefined();
     await request(enabled).get('/dictionary/browse?search=xin+chao&next=https://elsewhere.test')
       .expect(308).expect('Location', '/tu-dien?search=xin+chao');
     await request(enabled).get('/dictionary/0123456789ABCDEF01234567')

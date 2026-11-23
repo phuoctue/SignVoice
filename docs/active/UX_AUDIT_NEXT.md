@@ -357,3 +357,37 @@ Các nhóm việc được thiết kế để có thể chia **4–5 worker ch�
 ### Kiểm chứng bắt buộc cho mỗi đợt triển khai (Pha 2)
 1. `apps/website`: `npm run typecheck`, `npm run lint` (0 cảnh báo), `npm test`.
 2. Chụp ảnh trước/sau trên cả 4 tổ hợp (`desktop-light`, `desktop-dark`, `mobile-light`, `mobile-dark`) với kiểm tra tự động: `overflowPx === 0`, `contrastFailures === 0`, `h1Count === 1`, `smallTargets === 0` (`>= 44px` trên mobile), `runningAnimations === 0` khi bật `prefers-reduced-motion: reduce`.
+
+## Hiệu năng sau UX
+
+### Thời gian đến byte đầu khi Next khởi động nguội
+
+Đo trên bản Next.js production Webpack cô lập của `fa5066b`. Với mỗi route, khởi động lại Next 3 lần cho mỗi lối vào và gửi GET đầu tiên sau khi Next `/health` và Express `/health/ready` đã đạt. Cột đã ấm đo GET kế tiếp trong cùng tiến trình. MongoDB dùng dữ liệu thử cục bộ.
+
+| Route | Trực tiếp, nguội (ms) | Qua proxy, nguội (ms) | Qua proxy, đã ấm (ms) |
+| --- | ---: | ---: | ---: |
+| `/app` | 399 | 457 | 48 |
+| `/app/tu-dien` | 424 | 432 | 53 |
+| `/tu-dien/<id>` | 490 | 615 | 86 |
+| `/dang-nhap` | 407 | 432 | 55 |
+| `/app/tu-dien/kham-pha` | 449 | 448 | 47 |
+
+Số liệu là trung vị. Cả 30 GET lạnh trả 200, lần chậm nhất qua proxy mất 746 ms. Hai lần 503 trong suite `library` trước đó xảy ra ở 2.098 và 2.115 ms sau khi Next đã qua `/health`, khớp hạn chờ header 2 giây khi route chưa từng render. Bản đo hiện tại không tái hiện 503.
+
+Express production gửi GET ẩn danh cho `/app`, `/app/tu-dien`, `/app/tu-dien/kham-pha` và `/dang-nhap` tới địa chỉ Next loopback đã kiểm tra trong cấu hình trước khi mở cổng. Bước này dùng chung ngân sách 5 giây và báo cảnh báo nếu thất bại để API vẫn khởi động. Giữ hạn chờ proxy 2 giây. Chi tiết từ điển công khai cần API đang hoạt động nên nằm ngoài đợt làm ấm trước khi mở cổng.
+
+Kiểm tra với Next production mới khởi động và API chưa lắng nghe cho kết quả làm ấm 637 ms. Sau khi mở Express, cả bốn GET qua proxy trả 200 với TTFB 38–61 ms.
+
+### Lighthouse mobile
+
+Lighthouse 13.6.0, mobile với throttling mô phỏng của PERF-2, 3 lượt mỗi route sau khi làm ấm Next và xóa cache trình duyệt mỗi lượt. Từ điển công khai dùng API loopback ở chế độ chỉ đọc như PERF-2. Các trang `/app/*` dùng tài khoản thử và MongoDB dùng riêng. Cả 15 lượt kết thúc đúng URL, không có lỗi runtime.
+
+| Route | PERF-2 | Ba lượt sau UX | Trung vị sau UX | Chênh lệch | LCP (ms) | TBT (ms) |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| `/dang-nhap` | 87 | 80 / 79 / 83 | 80 | −7 | 947 | 863 |
+| `/tu-dien` | 72 | 73 / 75 / 75 | 75 | +3 | 3.821 | 536 |
+| `/app` | 56 | 59 / 58 / 63 | 59 | +3 | 4.635 | 1.223 |
+| `/app/tu-dien` | 64 | 62 / 64 / 62 | 62 | −2 | 4.084 | 1.284 |
+| `/app/ho-so` | 78 | 75 / 76 / 77 | 76 | −2 | 1.107 | 1.170 |
+
+LCP và TBT là trung vị của ba lượt sau UX. Bản production Turbopack cô lập lỗi `useContext` khi prerender `/_global-error`, nên lần này build `fa5066b` bằng Webpack. PERF-2 dùng Turbopack cho cột đối chiếu, vì vậy chênh lệch gồm cả ảnh hưởng của bundler và tải máy. Cả năm trang còn dưới mục tiêu 90 điểm. Báo cáo JSON của lượt đo nằm trong `%TEMP%\signvoice-perf-ux-fa5066b`.
