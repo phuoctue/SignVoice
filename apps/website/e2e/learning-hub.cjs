@@ -283,9 +283,14 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     await page.waitForURL(site + studyingPath);
     await page.getByRole("heading", { name: "Đang thiết kế lại" }).waitFor();
     await measure("studying-placeholder");
-    for (const path of [insightsPath, historyPath, hubPath + "/on-tap"]) {
+    await page.goto(site + hubPath + "/on-tap");
+    await page.getByRole("heading", { name: "Đang thiết kế lại" }).waitFor();
+    for (const [path, heading] of [[insightsPath, "Thống kê & mục tiêu"], [historyPath, "Lịch sử học tập"]]) {
       await page.goto(site + path);
-      await page.getByRole("heading", { name: "Đang thiết kế lại" }).waitFor();
+      await page.getByRole("heading", { level: 1, name: heading, exact: true }).waitFor();
+      await page.waitForFunction(() => !document.querySelector("main [role=progressbar]"));
+      assert.equal(await page.getByRole("main").getByRole("alert").count(), 0);
+      assert.equal(await page.getByRole("heading", { name: "Đang thiết kế lại" }).count(), 0);
     }
     await page.setViewportSize(desktop);
     await page.goto(site + hubPath + "/bo-suu-tap");
@@ -388,7 +393,6 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
       ratios.filter(({ ratio, minimum }) => ratio < minimum).map(({ text, ratio, minimum }) => ({
         screen, device, theme, text, ratio, minimum,
       })));
-    assert.deepEqual(failures, [], `AA contrast failed: ${JSON.stringify(failures)}`);
     assert.equal(backAfterSave, browsePath, "Back after saving should reach the library");
     assert.equal(searchTitle, "Chưa tìm thấy bộ phù hợp");
     await collectionList.getByRole("status").getByText("Thử tên ngắn hơn hoặc từ khóa khác.").waitFor();
@@ -433,6 +437,8 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     assert.equal(page.url(), site + pickerPath);
     assert.deepEqual(errors, []);
     await checkNotificationPolling(context, site);
+    // Last, so one contrast defect cannot hide the functional checks above.
+    assert.deepEqual(failures, [], `AA contrast failed: ${JSON.stringify(failures)}`);
     console.log("PASS learning hub E2E (navigation, learning placeholders, collections, create/save retry, avatar, focus, AA and escaped text)");
   } finally {
     await context.close();

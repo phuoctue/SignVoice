@@ -3,18 +3,12 @@ const assert = require("node:assert/strict");
 async function checkBrowserHistory(page, site) {
   const devtools = await page.context().newCDPSession(page);
   const currentIndex = async () => (await devtools.send("Page.getNavigationHistory")).currentIndex;
-  for (const entry of ["home", "login"]) {
+  for (const [entry, selector] of [["guest", 'main a[href="/dang-nhap"]'], ["login", '.mast a[href="/dang-nhap"]']]) {
     await page.goto(site + "/");
     const index = await currentIndex();
-    if (entry === "login") {
-      await page.locator('.mast a[href="/dang-nhap"]').click();
-      await page.waitForURL(site + "/dang-nhap");
-      await page.getByTestId("auth-form").waitFor();
-    } else {
-      await page.locator('a[href="/legacy-web#/home"]').first().click();
-      await page.waitForURL("**/legacy-web#/login");
-      await page.locator("flt-semantics-placeholder").first().waitFor({ state: "attached" });
-    }
+    await page.locator(selector).first().click();
+    await page.waitForURL(site + "/dang-nhap");
+    await page.getByTestId("auth-form").waitFor();
     assert.equal(await currentIndex(), index + 1,
       `${entry} should add only one browser history entry`);
     await page.goBack({ waitUntil: "commit" });
@@ -34,82 +28,103 @@ async function checkBrowserHistory(page, site) {
 }
 
 async function checkGuestLogoutHistory(page, site, fromDictionary = false) {
-  const publicPath = fromDictionary ? "/tu-dien" : "/";
+  const historyOf = async tab => {
+    const session = await tab.context().newCDPSession(tab);
+    return () => session.send("Page.getNavigationHistory");
+  };
+  const readHistory = await historyOf(page);
+  const before = (await readHistory()).entries.length;
   await page.goto(site + "/");
   if (fromDictionary) await page.locator('.desktop-navigation a[href="/tu-dien"]').click();
   await page.locator('.mast a[href="/dang-nhap"]').click();
-  const semantics = () => page.locator("flt-semantics-placeholder").first()
-    .evaluate(element => element.click(), { timeout: 30000 });
-  const text = value => page.getByText(value, { exact: true }).first();
   await page.getByTestId("auth-guest").click();
   await page.getByTestId("auth-confirm-guest").click();
-  await page.waitForURL("**/legacy-web#/dashboard", { timeout: 30000 });
-  await semantics();
-  const account = page.getByRole("button", { name: "Menu tài khoản" });
-  await account.waitFor({ timeout: 30000 });
-  await text("Mở từ điển").click();
-  await page.waitForURL("**/legacy-web#/dictionary");
+  await page.waitForURL(site + "/app", { timeout: 30000 });
+  await page.getByTestId("app-home").waitFor({ timeout: 30000 });
+  await page.getByTestId("guest-banner").waitFor();
+  // Chrome rarely caches a no-store document, so exercise the persisted lifecycle explicitly as well as through Back below.
+  const covered = await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    return getComputedStyle(document.documentElement).display;
+  });
+  assert.equal(covered, "none", "A guest document entering the cache must be covered");
+  const rechecked = page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/auth/me");
+  await page.evaluate(() => { setTimeout(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })), 0); });
+  assert.equal((await rechecked).status(), 200, "A restored document must verify the session again");
+  await page.getByTestId("guest-banner").waitFor({ timeout: 30000 });
+  const signedIn = await readHistory();
+  assert.equal(new URL(signedIn.entries[signedIn.currentIndex].url).pathname, "/app");
+  assert.equal(signedIn.entries.length, before + (fromDictionary ? 3 : 2), "Guest login must replace the sign-in entry");
+
   const archived = fromDictionary ? await page.context().newPage() : null;
   if (archived) {
     await archived.addInitScript(() => window.addEventListener("pageshow", event => {
       if (event.persisted) sessionStorage.setItem("test-bfcache-cover", document.documentElement.style.display);
     }));
-    const response = await archived.goto(site + "/legacy-web#/profile");
+    const response = await archived.goto(site + "/app/ho-so");
     assert.equal(response.headers()["cache-control"], "no-store");
-    await archived.locator("flt-semantics-placeholder").first()
-      .evaluate(element => element.click(), { timeout: 30000 });
-    await archived.getByRole("button", { name: "Menu tài khoản" }).waitFor({ timeout: 30000 });
+    await archived.getByTestId("guest-remaining").waitFor({ timeout: 30000 });
     await archived.goto(site + "/tu-dien");
+    await archived.locator(".entry").first().waitFor();
     // Reboot the active tab with the cookie rotated by the archived tab.
-    await page.reload();
-    await semantics();
-  }
-  if (fromDictionary) {
     await page.bringToFront();
-    await page.goto(site + "/legacy-web#/profile", { waitUntil: "commit" });
-    await text("Thoát chế độ khách").click();
+    await page.reload();
+    await page.getByTestId("guest-banner").waitFor({ timeout: 30000 });
+    await page.getByTestId("app-account-menu").click();
+    await page.getByRole("menuitem", { name: "Dữ liệu khách và thời hạn" }).click();
+    await page.waitForURL(site + "/app/ho-so");
+    await page.getByTestId("guest-remaining").waitFor({ timeout: 30000 });
+    await page.getByTestId("guest-logout").click();
   } else {
-    const bounds = await account.boundingBox({ timeout: 30000 });
-    assert.ok(bounds);
-    await account.click();
-    // CanvasKit does not expose this nested popup in the DOM.
-    await page.waitForTimeout(350);
-    await page.mouse.click(bounds.x - 120, bounds.y + 318);
+    await page.getByTestId("app-account-menu").click();
+    await page.getByTestId("app-logout").click();
   }
-  await text("Thoát chế độ khách?").waitFor();
-  // The semantics bounds can lead the painted Flutter dialog during its transition.
-  await page.waitForTimeout(300);
+  const inApp = (await readHistory()).entries.length;
   const [logout] = await Promise.all([
     page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/auth/logout"),
-    page.getByRole("button", { name: "Đăng xuất", exact: true }).last().click(),
+    page.getByTestId("guest-confirm").click(),
   ]);
   assert.ok(logout.ok(), "The guest session must be signed out on the server");
-  await page.waitForURL(url => url.hash === "#/login", { timeout: 30000 });
-  await page.waitForFunction(() => document.documentElement.style.display !== "none" &&
-    document.querySelector("flt-semantics-placeholder"), null, { timeout: 30000 });
-  const devtools = await page.context().newCDPSession(page);
-  const { entries } = await devtools.send("Page.getNavigationHistory");
-  const flutterEntries = entries.map(entry => new URL(entry.url)).filter(url => url.pathname === "/legacy-web");
-  assert.ok(flutterEntries.every(url => url.hash === "#/login"), "Only signed-out Flutter entries may remain after logout");
-  await page.goBack({ waitUntil: "commit" });
-  await page.waitForURL(site + publicPath, { waitUntil: "commit" });
-  if (fromDictionary) {
+  await page.waitForURL(site + "/", { timeout: 30000, waitUntil: "commit" });
+  // The purge replaces the current entry, pushes the landing page and reloads the replaced entry through one Back.
+  await page.waitForFunction(() => performance.getEntriesByType("navigation")[0]?.type !== undefined && document.readyState === "complete" &&
+    document.documentElement.style.display !== "none" && document.querySelector(".hero h1"), null, { timeout: 15000 });
+  await page.waitForTimeout(2000);
+  const signedOut = await readHistory();
+  const paths = signedOut.entries.map(entry => new URL(entry.url).pathname);
+  assert.equal(paths[signedOut.currentIndex], "/");
+  assert.equal(signedOut.entries.length, inApp + 1, "Only the landing page may follow the purged entry");
+  assert.deepEqual(paths.slice(signedOut.currentIndex), ["/", "/"], "Forward must not reach a guest screen");
+  assert.equal(await page.evaluate(() => localStorage.getItem("flutter.user_role")), null);
+  const isProtected = path => path === "/app" || path.startsWith("/app/");
+  // Only the screens left inside the app before the one that signed out may remain, and each is checked below.
+  assert.deepEqual(paths.filter(isProtected), fromDictionary ? ["/app"] : []);
+  const guestScreen = tab => tab.locator('[data-testid="app-shell"], [data-testid^="guest-"]').count();
+
+  for (let index = signedOut.currentIndex - 1; paths[index] !== "blank" && index >= 0; index--) {
     await page.goBack({ waitUntil: "commit" });
-    await page.waitForURL(site + "/", { waitUntil: "commit" });
+    if (isProtected(paths[index])) {
+      await page.waitForURL(url => url.pathname === "/dang-nhap", { timeout: 30000, waitUntil: "commit" });
+      await page.getByTestId("auth-form").waitFor();
+      assert.equal((await readHistory()).entries.length, signedOut.entries.length, "The protected redirect must replace its history entry");
+    } else {
+      await page.waitForURL(site + paths[index], { waitUntil: "commit" });
+    }
+    assert.equal(await guestScreen(page), 0, `Back to ${paths[index]} must not restore a guest screen`);
   }
+
   if (archived) {
-    const browser = await archived.context().newCDPSession(archived);
-    const historySize = async () => (await browser.send("Page.getNavigationHistory")).entries.length;
-    const before = await historySize();
+    const readArchived = await historyOf(archived);
+    const size = (await readArchived()).entries.length;
     await archived.goBack({ waitUntil: "commit" });
-    await archived.waitForURL(url => url.hash.startsWith("#/login?returnTo="), { timeout: 30000, waitUntil: "commit" });
-    await archived.locator("flt-semantics-placeholder").first()
-      .evaluate(element => element.click(), { timeout: 30000 });
-    await archived.getByText("Khám phá bản dùng thử", { exact: true }).first().waitFor({ timeout: 30000 });
-    assert.equal(await archived.getByRole("button", { name: "Menu tài khoản" }).count(), 0);
+    await archived.waitForURL(url => url.pathname === "/dang-nhap" && url.searchParams.get("returnTo") === "/app/ho-so",
+      { timeout: 30000, waitUntil: "commit" });
+    await archived.getByTestId("auth-guest").waitFor({ timeout: 30000 });
+    assert.equal(await guestScreen(archived), 0);
     const cover = await archived.evaluate(() => sessionStorage.getItem("test-bfcache-cover"));
     if (cover !== null) assert.equal(cover, "none", "The cached document must be covered before restoring auth");
-    assert.equal(await historySize(), before, "The protected deep-link redirect must replace its history entry");
+    assert.equal((await readArchived()).entries.length, size, "The protected deep-link redirect must replace its history entry");
+
     await archived.close();
   }
 }
@@ -206,7 +221,7 @@ async function checkRegisteredLogoutHistory(page, site, expire = false) {
   const browser = await page.context().newCDPSession(page);
   const { entries } = await browser.send("Page.getNavigationHistory");
   assert.ok(entries.filter(entry => new URL(entry.url).pathname === "/legacy-web")
-    .every(entry => new URL(entry.url).hash === "#/login"), "The signed-in history must be purged");
+    .every(entry => /^#\/login(?:\?returnTo=S25)?$/.test(new URL(entry.url).hash)), "Only signed-out Flutter entries may remain");
   await page.goBack({ waitUntil: "commit" });
   await page.waitForURL(site + "/", { waitUntil: "commit" });
   await page.locator(".hero h1").waitFor();

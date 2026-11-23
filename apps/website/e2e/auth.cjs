@@ -165,7 +165,7 @@ async function run() {
       await oauthContext.close();
     }
 
-    step = "guest consent and Flutter handoff";
+    step = "guest consent and Next handoff";
     const guestContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const guestPage = await guestContext.newPage();
     await guestPage.goto(site + "/dang-nhap");
@@ -177,15 +177,11 @@ async function run() {
     const guest = await authResponse(guestPage, "guest", () => guestPage.getByTestId("auth-confirm-guest").click());
     assert.equal(guest.status(), 201);
     console.log("Created 1 disposable guest");
-    await guestPage.waitForURL(site + "/legacy-web#/dashboard");
-    await enableFlutterSemantics(guestPage);
-    await guestPage.getByRole("button", { name: "Menu tài khoản" }).click();
-    const guestData = guestPage.getByLabel("Dữ liệu khách và thời hạn", { exact: true });
-    await guestData.waitFor();
-    assert.equal(await guestPage.getByLabel("Lịch học", { exact: true }).count(), 0);
-    assert.equal(await guestPage.getByLabel("Hồ sơ", { exact: true }).count(), 0);
-    await guestData.click();
-    await guestPage.waitForURL(site + "/legacy-web#/profile");
+    await guestPage.waitForURL(site + "/app");
+    await guestPage.getByTestId("app-account-menu").click();
+    await guestPage.getByText("Dữ liệu khách và thời hạn", { exact: true }).click();
+    await guestPage.waitForURL(site + "/app/ho-so");
+    await guestPage.getByTestId("guest-remaining").waitFor();
     assert.equal(await guestPage.evaluate(() => localStorage.getItem("flutter.signvoice_guest_grant_pending")), null);
     console.log("PASS mode history, forgot password, registration, signed-in landing, OAuth completion, Flutter handoff, logout and Back, guest consent");
   } finally {

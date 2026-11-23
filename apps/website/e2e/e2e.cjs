@@ -108,6 +108,9 @@ async function explainDictionaryQueries(model, activeCategoryIds) {
   }
 }
 
+// Reported after the remaining checks, so one slow page cannot hide them.
+const deferred = [];
+
 async function checkDictionaryLatency(mongoCommands, delayNextApi) {
   for (const [label, path] of [
     ["list", "?limit=20"],
@@ -139,28 +142,27 @@ async function checkDictionaryLatency(mongoCommands, delayNextApi) {
     if (result.status !== 200 || !expected.test(result.body)) failures.push(route);
   }
 
-  // The catalog has the regular ingress deadline. Detail still streams its shell.
+  // Both pages have the regular ingress deadline: detail keeps its meta description inside the initial head.
   delayNextApi(2_150);
   try {
     const catalogResponse = await timeResponse(checks[1][0]);
     assert.equal(catalogResponse.status, 503);
     assert.match(catalogResponse.body, /Không tải được kết quả/);
     const detailResponse = await timeResponse(detail);
-    assert.equal(detailResponse.status, 200);
-    assert.ok(detailResponse.shellMs < 2_000 && detailResponse.totalMs > 2_000);
-    assert.match(detailResponse.body, checks[3][1]);
+    assert.equal(detailResponse.status, 503);
+    assert.match(detailResponse.body, /Không tải được ký hiệu/);
   } finally {
     delayNextApi(0);
   }
-  assert.deepEqual(failures, [], "Slow dictionary data must render through Express");
+  if (failures.length) deferred.push("Slow dictionary data must render through Express: " + failures.join(", "));
 
   const timings = [];
   for (let attempt = 0; attempt < 20; attempt++) {
     const [route, expected] = checks[attempt % checks.length];
     const result = await timeResponse(route);
-    assert.equal(result.status, 200, route);
-    assert.match(result.body, expected);
-    assert.ok(result.headersMs < 2_000, route);
+    if (result.status !== 200 || !expected.test(result.body) || result.headersMs >= 2_000) {
+      deferred.push(`Slow dictionary request ${route}: ${result.status}, headers after ${result.headersMs} ms`);
+    }
     timings.push([result.headersMs, result.totalMs]);
   }
   console.log("Mongo latency HTTP 20/20; max headers/body ms", Math.max(...timings.map(([headers]) => headers)),
@@ -177,7 +179,7 @@ async function waitFor(url) {
 
 async function visit(page, route, status = 200) {
   const response = await page.goto(site + route);
-  assert.equal(response.status(), status, route);
+  if (response.status() !== status) assert.fail(`${route}: ${response.status()} ${(await response.text()).slice(0, 200)}`);
   if (status === 200 && /^\/tu-dien(?:[/?]|$)/.test(route)) {
     await page.locator(".dictionary-loaded").waitFor();
   }
@@ -200,7 +202,7 @@ async function checkSite(browser) {
   assert.match(await page.locator("h1").innerText(), /Hiểu nhau hơn/);
   assert.equal(await page.locator("main .actions").getByRole("link", { name: "Dùng thử tài khoản khách" }).count(), 2);
   for (const link of await page.getByRole("link", { name: "Dùng thử tài khoản khách" }).all()) {
-    assert.equal(await link.getAttribute("href"), "/legacy-web#/home");
+    assert.equal(await link.getAttribute("href"), "/dang-nhap");
   }
   for (const link of await page.getByRole("link", { name: "Tra từ điển", exact: true }).all()) {
     assert.equal(await link.getAttribute("href"), "/tu-dien");
@@ -210,7 +212,7 @@ async function checkSite(browser) {
   assert.equal(await page.locator(":focus").evaluate(node => getComputedStyle(node).outlineWidth), "3px");
   await page.keyboard.press("Enter");
   assert.equal(await page.locator(":focus").getAttribute("id"), "noi-dung");
-  const faq = page.getByText("Tra từ điển có cần đăng nhập không?", { exact: true });
+  const faq = page.locator("summary", { hasText: "Tra từ điển có cần đăng nhập không?" });
   await faq.focus();
   await page.keyboard.press("Enter");
   assert.equal(await page.locator("details[open]").count(), 1);
@@ -285,16 +287,16 @@ async function checkHandDemo(page) {
   assert.match(response.headers()["content-security-policy"], /script-src 'self' 'nonce-/);
   assert.equal(await page.locator(".hero video, .sample-band video").count(), 0);
   const reduced = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const hand = page.locator(".hand-landmarks");
+  // The hero shares its skeleton with the camera and quiz mockups.
+  const hand = page.locator(".demo-frame .hand-landmarks");
   assert.equal(await page.locator(".demo-frame button, .demo-frame a").count(), 0);
   assert.equal(await page.locator("#demo-word").innerText(), "Xin chào");
   if (reduced) {
-    assert.equal(await hand.evaluate(element => getComputedStyle(element).animationName), "none");
+    assert.equal(await hand.getAttribute("data-animating"), "false");
   } else {
-    assert.equal(await hand.evaluate(element => getComputedStyle(element).animationIterationCount), "infinite");
-    const before = await hand.evaluate(element => getComputedStyle(element).transform);
-    await page.waitForFunction(initial =>
-      getComputedStyle(document.querySelector(".hand-landmarks")).transform !== initial, before);
+    await page.locator('.demo-frame .hand-landmarks[data-animating="true"]').waitFor();
+    const before = await page.locator(".demo-frame .hand-bones").getAttribute("d");
+    await page.waitForFunction(initial => document.querySelector(".demo-frame .hand-bones").getAttribute("d") !== initial, before);
   }
   assert.ok(mediaRequests.every(url => /\.(?:jpe?g|webp|png|avif)$/i.test(new URL(url).pathname)));
   page.off("request", onRequest);
@@ -348,21 +350,17 @@ async function checkFlutterLinks(browser, width = 1440) {
   if (localSite) await visit(page, "/");
   else await checkHandDemo(page);
   const widget = page.getByRole("link", { name: "Dùng thử tài khoản khách" }).first();
-  assert.equal(await widget.getAttribute("href"), "/legacy-web#/home");
+  assert.equal(await widget.getAttribute("href"), "/dang-nhap");
   await widget.click();
-  await page.waitForURL("**/legacy-web#/login");
+  await page.waitForURL(site + "/dang-nhap");
+  await page.getByTestId("auth-guest").click();
+  await page.getByTestId("auth-confirm-guest").waitFor();
+  await page.getByRole("button", { name: "Để sau", exact: true }).click();
+
   const enableSemantics = () => page.locator("flt-semantics-placeholder").first()
     .evaluate(element => element.click(), { timeout: 30000 });
-  await enableSemantics();
   const trialText = width >= 900 ? "Khám phá bản dùng thử" : "Dùng thử không cần tài khoản";
-  const trial = page.getByText(trialText, { exact: true }).first();
-  await trial.waitFor({ timeout: 30000 });
-  await trial.click();
-  await page.getByText("Vào dùng thử", { exact: true }).first().waitFor();
-  await page.getByText("Để sau", { exact: true }).first().click();
-
-  for (const [fragment, text] of [["#S05", trialText], ["#/oauth-complete?error=fixture"],
-    ["#/reset-password?token=" + "a".repeat(64), "Tạo mật khẩu mới"]]) {
+  for (const [fragment, text] of [["#S05", trialText], ["#/oauth-complete?error=fixture"]]) {
     await page.goto(site + "/" + fragment);
     await page.waitForURL(url => url.pathname === "/legacy-web");
     assert.equal(await page.locator('script[src="flutter_bootstrap.js"]').count(), 1);
@@ -373,8 +371,12 @@ async function checkFlutterLinks(browser, width = 1440) {
       assert.equal(new URL(page.url()).hash, fragment);
     }
   }
-  await page.goto(site + "/auth/reset-password#token=" + "b".repeat(64));
-  await page.waitForURL(url => url.pathname === "/legacy-web" && url.hash === "#/reset-password?token=" + "b".repeat(64));
+  // Both reset-link shapes end on the Next form, which then removes the token from the address bar.
+  for (const link of ["/#/reset-password?token=" + "a".repeat(64), "/auth/reset-password#token=" + "b".repeat(64)]) {
+    await page.goto(site + link);
+    await page.waitForURL(site + "/dat-lai-mat-khau");
+    await page.locator("#reset-password").waitFor();
+  }
   await context.close();
 }
 
@@ -553,7 +555,7 @@ async function checkHeader(browser) {
         if (mobile && !await navigation.isVisible()) await menu.click();
         await navigation.locator(`a[href="${hash}"]`).click();
         await page.waitForURL(url => url.hash === hash);
-        await page.waitForFunction(hash => [...document.querySelectorAll(`a[href="${hash}"]`)].every(link =>
+        await page.waitForFunction(hash => [...document.querySelectorAll(`.section-navigation a[href="${hash}"]`)].every(link =>
           link.getAttribute("aria-current") === "location"), hash);
         assert.ok((await page.locator(hash).boundingBox()).y >= 60);
       }
@@ -688,9 +690,8 @@ async function checkLocalLauncher() {
   assert.equal(guestPreflight.status, 204);
   assert.equal(guestPreflight.headers.get("access-control-allow-origin"), site);
   assert.equal(guestPreflight.headers.get("access-control-allow-credentials"), "true");
-  for (const path of ["/app", "/app/future"]) {
-    assert.equal((await fetch(site + path)).status, 404, `${path} is reserved for the future web app`);
-  }
+  assert.match(await (await fetch(site + "/app")).text(), /\/_next\/static\//, "/app is served by Next");
+  assert.doesNotMatch(await (await fetch(site + "/app/future")).text(), /\/_next\/static\//, "unlisted app paths never reach Next");
   if (process.env.W3_LOCAL_SKIP_AI !== "1") {
     const ai = await fetch(site + "/sign-ai/health");
     assert.equal(ai.status, 200);
@@ -782,7 +783,8 @@ async function checkLocalLauncher() {
         assert.ok(camera && camera.height > 120 && quiz && quiz.height > 120, `missing feature cards at ${width}`);
         await capture("features", feature, sectionCaptureStyle);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-        assert.equal(await page.evaluate(() => window.visualShift), 0, `landing CLS at ${width} ${colorScheme}`);
+        const shift = await page.evaluate(() => window.visualShift);
+        if (shift !== 0) deferred.push(`landing CLS ${shift.toFixed(4)} at ${width} ${colorScheme}`);
 
         await visit(page, "/tu-dien");
         const entry = page.locator(".entry h3 a").first();
@@ -805,6 +807,7 @@ async function checkLocalLauncher() {
     await visit(direct, "/legacy-web");
     await direct.waitForURL("**/legacy-web#/login");
     await direct.close();
+    assert.deepEqual(deferred, []);
     console.log("PASS local launcher, one Back, layout and console at 1440/768/390, guest consent, Flutter login/OAuth/reset links");
   } finally {
     await browser.close();
@@ -1066,6 +1069,7 @@ async function run() {
     await retryPage.close();
     assert.equal((await fetch(site + "/health/live")).status, 200);
     console.log("PASS credentials stripped for HTML/RSC, SSR leaves viewCount unchanged, inline retry and landing fallback");
+    assert.deepEqual(deferred, []);
   } finally {
     if (browser) await browser.close();
     if (next && next.exitCode === null) { const closed = once(next, "exit"); next.kill(); await closed; }

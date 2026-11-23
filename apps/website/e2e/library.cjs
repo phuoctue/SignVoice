@@ -755,6 +755,8 @@ async function run() {
       await browser.close();
     }
 
+    // run-all.cjs runs app-shell.cjs as its own suite.
+    if (process.env.LIB_SKIP_APP_SHELL === "1") return;
     app = await createApp();
     const appShell = spawn(process.execPath, [path.join(__dirname, "app-shell.cjs")], {
       stdio: "inherit",

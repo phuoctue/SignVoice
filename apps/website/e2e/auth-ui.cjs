@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
+const { createHash } = require("node:crypto");
 const { once } = require("node:events");
 const fs = require("node:fs");
 const { createServer } = require("node:http");
@@ -60,6 +61,12 @@ async function capture(target, file, options = {}) {
   if (!output && !copyOutput) return;
   const buffer = await target.screenshot({ animations: "disabled", ...options });
   saveShot(file, buffer);
+}
+
+// Reported after every other check: a shift depends on machine speed and must not hide the rest of the matrix.
+const layoutShifts = [];
+function assertNoLayoutShift() {
+  assert.deepEqual(layoutShifts, []);
 }
 
 async function measureContrast(page) {
@@ -155,7 +162,7 @@ async function runMatrixChecks(browser, site, onWidthDone) {
             const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
             assert.equal(scrollWidth, width, `horizontal overflow on ${route} at ${width} (${colorScheme}, ${reducedMotion}): ${scrollWidth}`);
             const cls = await page.evaluate(() => window.visualShift);
-            assert.equal(cls, 0, `CLS > 0 (${cls}) on ${route} at ${width} (${colorScheme}, ${reducedMotion})`);
+            if (cls !== 0) layoutShifts.push(`CLS ${cls.toFixed(4)} on ${route} at ${width} (${colorScheme}, ${reducedMotion})`);
 
             // Footer must carry full credit on every auth page
             assert.ok((await page.locator("footer").innerText()).includes(fullCreditText), `missing full footer credit on ${route}`);
@@ -243,7 +250,7 @@ async function runMatrixChecks(browser, site, onWidthDone) {
     }
     if (onWidthDone) await onWidthDone();
   }
-  console.log("PASS matrix 320/360/390/430/768/1440 x light/dark x reduced-motion on/off: 0 console errors, CLS 0, no overflow, AA contrast, copy/balance");
+  console.log("PASS matrix 320/360/390/430/768/1440 x light/dark x reduced-motion on/off: 0 console errors, no overflow, AA contrast, copy/balance");
 }
 
 async function runTransitionAndInteractiveChecks(browser, site) {
@@ -579,7 +586,7 @@ async function runLandingAndDictionaryChecks(browser, site) {
         await assertHeaderNoOverlapOrWrap(page, width);
         await assertSimulationHeadCentered(page, width);
         const cls = await page.evaluate(() => window.visualShift);
-        assert.equal(cls, 0, `CLS > 0 (${cls}) on / at ${width} (${colorScheme})`);
+        if (cls !== 0) layoutShifts.push(`CLS ${cls.toFixed(4)} on / at ${width} (${colorScheme})`);
 
         if (width === 1440) {
           const headerMetrics = await page.evaluate(() => {
@@ -794,8 +801,24 @@ async function seedReferenceSamples(site) {
   );
 
   const libFile = path.join(root, ".runtime/speech-sign-library/shared-20261024/library.json");
-  const rows = fs.existsSync(libFile) ? JSON.parse(fs.readFileSync(libFile, "utf8")) : [];
   const wanted = ["chào mừng", "tạm biệt", "chúc mừng", "giúp đỡ", "cảm ơn", "xin chào"];
+  const copied = [];
+  let rows = fs.existsSync(libFile) ? JSON.parse(fs.readFileSync(libFile, "utf8")) : undefined;
+  if (!rows) {
+    // Without the reference library, the same words use the generated fixture media.
+    const video = path.join(__dirname, "fixtures/sign.mp4");
+    const image = path.join(__dirname, "fixtures/sign.jpg");
+    const sha = createHash("sha256").update(fs.readFileSync(video)).digest("hex");
+    const mediaDir = path.join(root, ".runtime/sign-library-media");
+    fs.mkdirSync(mediaDir, { recursive: true });
+    for (const name of [`${sha}.mp4`, ...[1, 2, 3, 4, 5].map((n) => `${sha}-${n}.jpg`)]) {
+      const target = path.join(mediaDir, name);
+      if (fs.existsSync(target)) continue;
+      fs.copyFileSync(name.endsWith(".mp4") ? video : image, target);
+      copied.push(target);
+    }
+    rows = wanted.map((word) => ({ word, source: "KhangCN/Video_VSL", source_url: "https://fixture.invalid/source", license: "apache-2.0", media_id: sha, source_sha256: sha }));
+  }
   const docs = [];
   for (const [idx, word] of wanted.entries()) {
     const row = rows.find((r) => r.word.toLowerCase() === word);
@@ -824,6 +847,7 @@ async function seedReferenceSamples(site) {
     await DictionaryEntry.insertMany(docs);
     await DictionaryEntry.init();
   }
+  return () => { for (const file of copied) fs.rmSync(file, { force: true }); };
 }
 
 async function runWithOrigin(site) {
@@ -841,6 +865,7 @@ async function runWithOrigin(site) {
     await browser.close();
   }
   await runLighthouseAudits(site);
+  assertNoLayoutShift();
 }
 
 async function runStandalone() {
@@ -889,6 +914,7 @@ async function runStandalone() {
   });
   let ingress;
   let next;
+  let cleanupMedia;
   try {
     fs.writeFileSync(process.env.SIGNVOICE_ENV_FILE, "");
     if (fs.existsSync(path.join(flutter, "main.dart.js"))) {
@@ -899,7 +925,7 @@ async function runStandalone() {
     }
     const mongodPid = mongo.servers?.[0]?.instanceInfo?.instance?.mongodProcess?.pid;
     await mongoose.connect(mongo.getUri("signvoice_auth_ui"));
-    await seedReferenceSamples(site);
+    cleanupMedia = await seedReferenceSamples(site);
 
     const { createApp } = backend("./dist/app.js");
     let currentApp = await createApp();
@@ -953,6 +979,7 @@ async function runStandalone() {
       const [code] = await once(authE2e, "exit");
       assert.equal(code, 0, "e2e/auth.cjs failed");
     }
+    assertNoLayoutShift();
   } finally {
     if (next && next.exitCode === null) {
       const closed = once(next, "exit");
@@ -966,6 +993,7 @@ async function runStandalone() {
     }
     await mongoose.disconnect().catch(() => {});
     await mongo.stop();
+    cleanupMedia?.();
     fs.rmSync(scratch, { recursive: true, force: true });
     console.log("Cleaned isolated workspace:", scratch);
   }

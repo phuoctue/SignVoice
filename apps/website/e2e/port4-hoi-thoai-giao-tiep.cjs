@@ -471,13 +471,14 @@ async function run() {
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // 4. Sub-route Ký hiệu thành giọng nói (/app/giao-tiep/ky-hieu-thanh-giong-noi)
+    const cameraDocument = page.waitForRequest((req) => req.isNavigationRequest() && req.url().endsWith("/app/giao-tiep/ky-hieu-thanh-giong-noi"));
     await cardSign.click();
+    await cameraDocument;
     await page.waitForURL(`${site}/app/giao-tiep/ky-hieu-thanh-giong-noi`);
     await page.getByTestId("sign-to-speech-page").waitFor();
     await page.getByRole("heading", { name: "Cho phép sử dụng camera" }).waitFor();
-    const cameraUpcoming = page.getByTestId("communicate-camera-upcoming");
-    assert.match(await cameraUpcoming.textContent(), /Sẽ có trên web/);
-    assert.match(await cameraUpcoming.textContent(), /Android/);
+    await page.getByRole("button", { name: "Cho phép camera", exact: true }).waitFor();
+    await page.getByText(/dịch vụ AI của SignVoice/).waitFor();
     assert.equal(await page.evaluate(() => window.__mediaPermissionCalls), 0);
 
     await checkContrast(page);
@@ -498,7 +499,9 @@ async function run() {
     await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize({ width: 1440, height: 900 });
 
+    const hubDocument = page.waitForRequest((req) => req.isNavigationRequest() && req.url() === `${site}/app/giao-tiep`);
     await page.getByRole("link", { name: "Để sau" }).click();
+    await hubDocument;
     await page.waitForURL(`${site}/app/giao-tiep`);
 
     // 5. Sub-route Giọng nói thành ký hiệu (/app/giao-tiep/giong-noi-thanh-ky-hieu)

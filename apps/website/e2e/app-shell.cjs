@@ -511,7 +511,7 @@ async function run() {
     assert.equal(await page.getByTestId("app-display-name").count(), 0);
     assert.equal(await page.evaluate(() => localStorage.getItem("flutter.user_role")), null);
 
-    step = "guest login and app visits stay on Flutter";
+    step = "guest login and app visits stay in Next behind the trial gate";
     const guestContext = await browser.newContext({ reducedMotion: "reduce" });
     const guestPage = track(await guestContext.newPage());
     await guestPage.goto(login);
@@ -519,10 +519,10 @@ async function run() {
     const [guest] = await Promise.all([responseFor(guestPage, "guest"), guestPage.getByTestId("auth-confirm-guest").click()]);
     assert.equal(guest.status(), 201);
     console.log("Created 1 disposable guest");
-    await guestPage.waitForURL(site + "/legacy-web#/dashboard", { waitUntil: "commit" });
-    await guestPage.goto(app, { waitUntil: "commit" });
-    await guestPage.waitForURL(site + "/legacy-web#/dashboard", { waitUntil: "commit" });
-    assert.equal(await guestPage.getByTestId("app-display-name").count(), 0);
+    await guestPage.waitForURL(app);
+    await guestPage.getByTestId("guest-banner").waitFor();
+    await guestPage.goto(app + "/hoi-thoai");
+    await guestPage.locator('[data-testid="guest-lock"][data-access="account"]').waitFor();
 
     step = "browser diagnostics";
     assert.deepEqual(errors, []);
