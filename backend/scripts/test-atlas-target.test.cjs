@@ -156,7 +156,7 @@ for (const script of ['test-atlas-target.cjs', 'start-test-server.cjs', 'prepare
     const root = writeFixture(t, 'mongodb://u:fixture-secret@localhost/signvoice_test');
     const scripts = path.join(root, 'scripts');
     mkdirSync(scripts);
-    for (const file of new Set(['test-atlas-target.cjs', 'test-dns-fallback.cjs', script])) {
+    for (const file of new Set(['test-atlas-target.cjs', 'test-dns-fallback.cjs', 'test-website.cjs', script])) {
       copyFileSync(path.join(__dirname, file), path.join(scripts, file));
     }
     const result = spawnSync(process.execPath, [path.join(scripts, script)], {

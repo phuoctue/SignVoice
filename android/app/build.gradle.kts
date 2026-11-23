@@ -15,11 +15,14 @@ val signVoiceTargetAbis = providers.gradleProperty("target-platform")
         }
     }
 val signVoiceSplitPerAbi = providers.gradleProperty("split-per-abi").orElse("false").get().toBoolean()
+val handModelAssets = file("hand-model/assets")
+check(handModelAssets.resolve("hand_landmarker.task").isFile) {
+    "Missing Android hand model: android/app/hand-model/assets/hand_landmarker.task"
+}
 
 android {
     buildFeatures { resValues = true }
-    // Bundle exactly the same verified hand model as the web detector.
-    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("handModelAssets").get().asFile)
+    sourceSets.getByName("main").assets.srcDir(handModelAssets)
     namespace = "com.example.sign_voice"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -75,12 +78,6 @@ kotlin {
 flutter {
     source = "../.."
 }
-
-val bundleHandModel by tasks.registering(Copy::class) {
-    from("../../web/mediapipe/hand_landmarker.task")
-    into(layout.buildDirectory.dir("handModelAssets"))
-}
-tasks.named("preBuild").configure { dependsOn(bundleHandModel) }
 
 dependencies {
     implementation("androidx.credentials:credentials:1.6.0")

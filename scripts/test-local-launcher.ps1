@@ -93,12 +93,16 @@ process.exitCode = 1;
 
     $testScript = Join-Path $scripts 'start-test-environment.ps1'
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'start-test-environment.ps1') -Destination $testScript
+    $testNextBuild = Join-Path $root 'apps/website/.next'
+    New-Item -ItemType Directory -Path $testNextBuild -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $testNextBuild 'BUILD_ID') 'fixture'
     Set-Content -LiteralPath (Join-Path $backend '.env.test') 'MONGODB_URI=mongodb+srv://u:p@cluster-x.example.mongodb.net/signvoice_test'
     $checkMarker = Join-Path $backend 'atlas-checked'
     Set-Content -LiteralPath (Join-Path $backend 'scripts/test-atlas-target.cjs') "require('node:fs').writeFileSync(require('node:path').join(__dirname, '../atlas-checked'), 'ok');"
     & {
         $started = [Collections.Generic.List[string]]::new()
         $builds = [Collections.Generic.List[string]]::new()
+        $websiteFlags = [Collections.Generic.List[string]]::new()
         $occupiedPort = $null
         function Get-NetTCPConnection {
             param($State,$LocalPort)
@@ -111,8 +115,8 @@ process.exitCode = 1;
             $global:LASTEXITCODE = 0
         }
         function npm.cmd {
-            Assert-True (Test-Path -LiteralPath $checkMarker) 'The backend built before the Atlas preflight.'
-            $builds.Add('backend')
+            Assert-True (Test-Path -LiteralPath $checkMarker) 'An npm build started before the Atlas preflight.'
+            $builds.Add($(if ((Get-Location).ProviderPath -eq $root) { 'Next' } else { 'backend' }))
             $global:LASTEXITCODE = 0
         }
         function Invoke-RestMethod {
@@ -125,24 +129,38 @@ process.exitCode = 1;
             Assert-True (Test-Path -LiteralPath $checkMarker) 'A service started before the Atlas check.'
             if ($PassThru) {
                 $started.Add('backend')
+                $websiteFlags.Add($ArgumentList[1])
                 return [pscustomobject]@{ Id = $PID; StartTime = (Get-Process -Id $PID).StartTime; HasExited = $false }
             }
             $started.Add('AI')
         }
         $testStatePath = Join-Path $root '.runtime/testing/state.json'
-        for ($attempt = 0; $attempt -lt 2; $attempt++) {
-            if ($attempt -eq 1) { $started.Add('AI') }
-            & $testScript -SkipBuild:($attempt -ne 0)
+        $modes = @(
+            @{ args=@{}; port=3004 },
+            @{ args=@{ SkipBuild=$true; WebsitePort=3014 }; port=3014 },
+            @{ args=@{ FlutterWeb=$true }; port=$null }
+        )
+        foreach ($mode in $modes) {
+            if ($websiteFlags.Count) { $started.Add('AI') }
+            $launchArgs = $mode.args
+            & $testScript @launchArgs
             $testState = Get-Content -Raw -LiteralPath $testStatePath | ConvertFrom-Json
             Assert-True (($started -join ',') -eq 'AI,backend' -and $testState.mongo -eq 'atlas' -and
                 $testState.PSObject.Properties.Name -contains 'mongoPort' -and $null -eq $testState.mongoPort -and
                 $testState.backendPid -eq $PID -and $testState.backendStartedUtc -and
-                $testState.port -eq 3003 -and $testState.aiPort -eq 8002 -and $testState.database -eq 'signvoice_test') 'Test launcher did not publish the Atlas state.'
+                $testState.port -eq 3003 -and $testState.aiPort -eq 8002 -and $testState.database -eq 'signvoice_test' -and
+                $testState.websitePort -eq $mode.port) 'Test launcher did not publish the Atlas and web state.'
             $started.Clear()
             Remove-Item -LiteralPath $checkMarker
         }
-        Assert-True (($builds -join ',') -eq 'Web,backend') 'The normal build or SkipBuild path was lost.'
+        Assert-True (($builds -join ',') -eq 'Web,Next,backend,Web,backend') 'Next, Flutter fallback or SkipBuild did not follow the expected builds.'
+        Assert-True (($websiteFlags -join ',') -eq '--website-port=3004,--website-port=3014,--flutter-web') 'The launcher did not pass the selected web mode.'
         $builds.Clear()
+        $occupiedPort = 3004
+        $testFailure = ''
+        try { & $testScript } catch { $testFailure = $_.Exception.Message }
+        Assert-True ($testFailure -match 'Next port 3004 occupied' -and -not (Test-Path -LiteralPath $checkMarker) -and
+            $builds.Count -eq 0 -and $started.Count -eq 0) 'An occupied Next port reached the Atlas preflight or startup.'
         $occupiedPort = 8002
         $testFailure = ''
         try { & $testScript } catch { $testFailure = $_.Exception.Message }

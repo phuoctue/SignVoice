@@ -4,8 +4,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { readTestAtlasConfig } = require('./test-atlas-target.cjs');
 const { ensureSrvResolvable } = require('./test-dns-fallback.cjs');
+const { testOrigin: origin, testWebsitePort, checkTestWebsite } = require('./test-website.cjs');
 const root = path.resolve(__dirname, '../..');
-const origin = 'http://localhost:3003';
 async function api(route, {token, body, method} = {}) {
   const response = await fetch(origin + '/api/v1' + route, {
     method: method || (body ? 'POST' : 'GET'),
@@ -15,16 +15,15 @@ async function api(route, {token, body, method} = {}) {
   return {status: response.status, body: await response.json()};
 }
 (async () => {
+  const websitePort = testWebsitePort(process.argv.slice(2));
   const { MONGODB_URI } = readTestAtlasConfig();
   await ensureSrvResolvable(new URL(MONGODB_URI).hostname);
   const ready = await (await fetch(origin + '/health/ready')).json();
   assert.ok(ready.success && ready.data.database.connected, 'Test database is not connected');
   assert.equal(ready.data.database.name, 'signvoice_test');
   console.log('PASS isolated test database');
-  const served = Buffer.from(await (await fetch(origin + '/main.dart.js')).arrayBuffer());
-  const digest = value => crypto.createHash('sha256').update(value).digest('hex');
-  assert.equal(digest(served), digest(fs.readFileSync(path.join(root, 'build/web/main.dart.js'))));
-  console.log('PASS current Web build');
+  await checkTestWebsite(root, websitePort);
+  console.log(websitePort === null ? 'PASS current Flutter Web build' : 'PASS Next health and proxied sign-in');
   const dictionary = await api('/dictionary?limit=1');
   assert.equal(dictionary.status, 200);
   assert.equal((await api('/shared-collections')).status, 200);
