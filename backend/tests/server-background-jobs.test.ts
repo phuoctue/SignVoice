@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mongoose from 'mongoose';
 import { startServer } from '../src/server';
-import { env } from '../src/config/env';
+import { env, validateNextProxyConfig } from '../src/config/env';
 import { createApp } from '../src/app';
+import { warmNextDocuments } from '../src/next-document-warmup';
 import { ensureLearningIndexes } from '../src/services/learning-indexes.service';
 import { startNotificationDelivery } from '../src/services/notification.service';
 import { startGuestLedgerExporter } from '../src/services/guest-ledger.service';
@@ -11,7 +12,9 @@ import { startGuestCleanup } from '../src/services/guest-cleanup.service';
 vi.mock('../src/config/env', () => ({
   env: { isProduction: false, NODE_ENV: 'development', PORT: 3002 },
   validateEnv: vi.fn(),
+  validateNextProxyConfig: vi.fn(),
 }));
+vi.mock('../src/next-document-warmup', () => ({ warmNextDocuments: vi.fn() }));
 vi.mock('../src/app', () => ({
   createApp: vi.fn(async () => ({ listen: vi.fn(), locals: {} })),
 }));
@@ -29,6 +32,8 @@ describe('server background jobs', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
+    vi.mocked(validateNextProxyConfig).mockReset();
+    vi.mocked(warmNextDocuments).mockReset();
   });
 
   it.each([[false, false], [true, false], [false, true]])('starts jobs only in production (%s), skips indexes only on Local Atlas (%s)', async (isProduction, isLocalAtlas) => {
@@ -45,6 +50,30 @@ describe('server background jobs', () => {
     expect(startNotificationDelivery).toHaveBeenCalledTimes(expectedStarts);
     expect(startGuestLedgerExporter).toHaveBeenCalledTimes(expectedStarts);
     expect(startGuestCleanup).toHaveBeenCalledTimes(expectedStarts);
+    // The Next listener is read in production only, and nothing is warmed while the proxy is off.
+    expect(validateNextProxyConfig).toHaveBeenCalledTimes(expectedStarts);
+    expect(warmNextDocuments).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('warms the Next documents before accepting requests, in production only (%s)', async isProduction => {
+    env.isProduction = isProduction;
+    env.isLocalAtlas = false;
+    vi.spyOn(process, 'on').mockReturnValue(process);
+    const target = new URL('http://127.0.0.1:3003');
+    vi.mocked(validateNextProxyConfig).mockReturnValueOnce(target);
+    const listen = vi.fn();
+    vi.mocked(createApp).mockResolvedValueOnce({ listen, locals: {} } as unknown as Awaited<ReturnType<typeof createApp>>);
+    const order: string[] = [];
+    vi.mocked(warmNextDocuments).mockImplementationOnce(async () => {
+      await new Promise(resolve => setImmediate(resolve));
+      order.push('warm');
+    });
+    listen.mockImplementationOnce(() => { order.push('listen'); });
+
+    await startServer();
+
+    expect(order).toEqual(isProduction ? ['warm', 'listen'] : ['listen']);
+    expect(vi.mocked(warmNextDocuments).mock.calls).toEqual(isProduction ? [[target]] : []);
   });
 
   it('logs only the error name for an unhandled Mongo rejection and exits', async () => {

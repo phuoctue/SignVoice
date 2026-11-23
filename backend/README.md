@@ -151,11 +151,16 @@ See [docs/FRONTEND_INTEGRATION_HANDOFF.md](docs/FRONTEND_INTEGRATION_HANDOFF.md)
 npm test
 
 # Run specific test file
-npm test auth.test.ts
+npm test -- tests/auth.test.ts
+
+# Test database guard (node:test, not part of npm test)
+node --test scripts/test-atlas-target.test.cjs
 
 # Watch mode
 npm run test:watch
 ```
+
+`npm test` runs `scripts/test-isolated.cjs`: it starts a disposable MongoDB on loopback, ignores `.env` files and stops after 900 seconds. The full run takes about 10 minutes.
 
 **Test Files:**
 - `tests/auth.test.ts` - Authentication tests
