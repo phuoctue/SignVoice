@@ -21,7 +21,7 @@ const previous = {
   proxyOrigin: env.NEXT_PROXY_ORIGIN,
 };
 const previewOrigin = 'http://127.0.0.1:43210';
-const authPaths = ['/dang-nhap', '/dang-ky', '/quen-mat-khau'];
+const authPaths = ['/dang-nhap', '/dang-ky', '/quen-mat-khau', '/dat-lai-mat-khau'];
 const authRedirects = new Map([
   ['/dang-nhap?redirect=allowed', '/dang-ky?from=login#form'],
   ['/dang-nhap?redirect=nested', '/dang-ky/details'],
@@ -164,16 +164,25 @@ describe('opt-in Next public routing', () => {
 
   it('forwards the exact auth documents and keeps them uncached', async () => {
     for (const path of authPaths) {
-      await request(enabled).get(path).expect(200, /Next shell/).expect('Cache-Control', 'no-store');
+      await request(enabled).get(path).expect(200, /Next shell/).expect('Cache-Control', 'no-store').expect('Referrer-Policy', 'no-referrer');
       expect(hits.at(-1)).toMatchObject({ url: path, method: 'GET' });
       await request(enabled).head(`${path}/`).expect(200).expect('Cache-Control', 'no-store');
       expect(hits.at(-1)).toMatchObject({ url: `${path}/`, method: 'HEAD' });
     }
   });
 
+  it('allows the microphone only for signed-in app documents', async () => {
+    for (const path of ['/app/giao-tiep/giong-noi-thanh-ky-hieu']) {
+      await request(enabled).get(path).expect(200).expect('Permissions-Policy', 'camera=(), microphone=(self)');
+    }
+    for (const path of ['/tu-dien']) {
+      await request(enabled).get(path).expect(200).expect('Permissions-Policy', 'camera=(), microphone=()');
+    }
+  });
+
   it('keeps neighboring paths and auth document POSTs away from Next', async () => {
     const count = hits.length;
-    for (const path of ['/dang-nhap/x', '/dang-ky-extra', '/QUEN-MAT-KHAU']) {
+    for (const path of ['/dang-nhap/x', '/dang-ky-extra', '/QUEN-MAT-KHAU', '/dat-lai-mat-khau/x', '/dat-lai-mat-khau%2f', '/DAT-LAI-MAT-KHAU']) {
       await request(enabled).get(path).expect(200, /Flutter shell/);
     }
     for (const path of authPaths) {
@@ -237,22 +246,37 @@ describe('opt-in Next public routing', () => {
   it('forwards only the newly migrated collection, account and library documents', async () => {
     const app = await createApp();
     const id = '0123456789abcdef01234567';
+    const shareCode = '0123456789abcdef0123456789abcdef';
     const collection = `/app/tu-dien/bo-suu-tap/${id}`;
     for (const path of [
-      collection, `${collection}/them`, '/app/tu-dien/yeu-thich', '/app/tu-dien/on-tap', `/app/tu-dien/on-tap/${id}`,
-      '/app/ho-so', '/app/ho-so/chinh-sua', '/app/ho-so/mat-khau', '/app/ho-so/quyen-rieng-tu', '/app/ho-so/giong-doc', '/app/ho-so/giao-dien', '/app/ho-so/dong-bo', '/app/thong-bao',
+      collection, `${collection}/them`, `${collection}/tu-rieng`,
+      '/app/tu-dien/bo-suu-tap/kham-pha', `/app/tu-dien/bo-suu-tap/chia-se/${shareCode}`,
+      '/app/tu-dien/yeu-thich', '/app/tu-dien/on-tap', `/app/tu-dien/on-tap/${id}`,
+      '/app/ho-so', '/app/ho-so/chinh-sua', '/app/ho-so/mat-khau', '/app/ho-so/quyen-rieng-tu', '/app/ho-so/giong-doc', '/app/ho-so/giao-dien', '/app/ho-so/dong-bo', '/app/ho-so/lich-hoc', '/app/ho-so/thong-tin', '/app/thong-bao',
       '/app/giao-tiep', '/app/giao-tiep/ky-hieu-thanh-giong-noi', '/app/giao-tiep/giong-noi-thanh-ky-hieu', '/app/hoi-thoai', `/app/hoi-thoai/${id}`,
       '/app/quan-tri', '/app/quan-tri/noi-dung', `/app/quan-tri/noi-dung/${id}`, '/app/quan-tri/nguoi-dung', `/app/quan-tri/nguoi-dung/${id}`,
+      '/app/quan-tri/tai-khoan', '/app/quan-tri/vai-tro', '/app/quan-tri/tu-dien', '/app/quan-tri/danh-muc', '/app/quan-tri/phien-dang-nhap',
+      '/app/quan-tri/bo-suu-tap', `/app/quan-tri/bo-suu-tap/${id}`,
     ]) {
       await request(app).get(path).set('Cookie', 'signvoice_refresh=fixture').expect(200, /Next shell/).expect('Cache-Control', 'no-store');
       expect(hits.at(-1)).toMatchObject({ url: path, method: 'GET' });
       expect(hits.at(-1)?.headers.cookie).toBeUndefined();
     }
     await request(app).post(collection).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
+    await request(app).post('/app/tu-dien/bo-suu-tap/kham-pha').expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
+    await request(app).post(`/app/tu-dien/bo-suu-tap/chia-se/${shareCode}`).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
+    await request(app).post(`${collection}/tu-rieng`).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
+    await request(app).post('/app/quan-tri/tai-khoan').expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
     const count = hits.length;
-    for (const path of [`${collection}g`, `${collection}/them/extra`, '/app/ho-so/other', '/app/ho-so/giong-doc/extra', '/app/ho-so/dong-bo/', '/app/thong-bao/extra', '/app/tu-dien/on-tap/unknown',
+    for (const path of [`${collection}g`, `${collection}/them/extra`, `${collection}/tu-rieng/`, `${collection}/tu-rieng/extra`,
+      '/app/tu-dien/bo-suu-tap/kham-pha/', '/app/tu-dien/bo-suu-tap/kham-pha/extra', '/app/tu-dien/bo-suu-tap/chia-se',
+      `/app/tu-dien/bo-suu-tap/chia-se/${shareCode.toUpperCase()}`, `/app/tu-dien/bo-suu-tap/chia-se/${shareCode.slice(1)}`,
+      `/app/tu-dien/bo-suu-tap/chia-se/${shareCode}0`, `/app/tu-dien/bo-suu-tap/chia-se/${shareCode}/extra`,
+      `/app/tu-dien/bo-suu-tap/chia-se/${shareCode.slice(0, -1)}g`, '/app/ho-so/other', '/app/ho-so/giong-doc/extra', '/app/ho-so/dong-bo/', '/app/ho-so/lich-hoc/', '/app/ho-so/thong-tin/x', '/app/thong-bao/extra', '/app/tu-dien/on-tap/unknown',
       '/app/giao-tiep/extra', '/app/giao-tiep/ky-hieu-thanh-giong-noi/', '/app/giao-tiep/giong-noi-thanh-ky-hieu/extra', '/app/hoi-thoai/unknown', `/app/hoi-thoai/${id}/extra`,
       '/app/quan-tri/', '/app/quan-tri/extra', '/app/quan-tri/noi-dung/', `/app/quan-tri/noi-dung/${id}/extra`, '/app/quan-tri/nguoi-dung/unknown',
+      '/app/quan-tri/tai-khoan/', `/app/quan-tri/tai-khoan/${id}`, '/app/quan-tri/vai-tro/extra', '/app/quan-tri/tu-dien/', '/app/quan-tri/danh-muc/extra',
+      '/app/quan-tri/phien-dang-nhap/', '/app/quan-tri/bo-suu-tap/', '/app/quan-tri/bo-suu-tap/unknown', `/app/quan-tri/bo-suu-tap/${id}/extra`, `/app/quan-tri/bo-suu-tap/${id}0`,
       '/app/ho-so/giao-dien/extra', '/app/ho-so/giao-dien/', `/app/hoi-thoai/${id.slice(1)}`, `/app/hoi-thoai/${id}0`,
       `/app/quan-tri/noi-dung/${id.slice(1)}`, `/app/quan-tri/nguoi-dung/${id}0`, `/app/hoi-thoai/${id.slice(0, -2)}%2f1`, '/app/quan-tri%2fnoi-dung']) {
       await request(app).get(path).expect(200, /Flutter shell/);
