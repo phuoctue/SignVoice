@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
-import { appTitle, desktopRoutes, dictionaryBrowseRoute, learningHistoryRoute, learningInsightsRoute, mobileRoutes, screenHref, staffRoute, studyingRoute, topicPath } from "../lib/app-routes";
+import { appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, learningHistoryRoute, learningInsightsRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, reviewPlaceholderRoute, screenHref, signCollectionsRoute, staffRoute, studyingRoute, topicPath } from "../lib/app-routes";
 import { readSessionHints, record } from "../lib/auth-session";
 import { notify } from "../lib/notify";
 import { cn } from "../lib/ui-utils";
@@ -111,6 +111,7 @@ function useUnreadNotifications() {
     let lastStarted = -Infinity;
     let nextPoll = 0;
     let delay = NOTIFICATION_INTERVAL;
+    let reread = false;
 
     function schedule() {
       window.clearTimeout(timer);
@@ -136,7 +137,10 @@ function useUnreadNotifications() {
       } finally {
         nextPoll = Date.now() + delay;
         busy = false;
-        schedule();
+        if (reread) {
+          reread = false;
+          void load();
+        } else schedule();
       }
     }
 
@@ -149,12 +153,19 @@ function useUnreadNotifications() {
       }
     }
 
+    function onRead() {
+      if (busy) reread = true;
+      else void load();
+    }
+
     void load();
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("signvoice:notifications-read", onRead);
     return () => {
       controller.abort();
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("signvoice:notifications-read", onRead);
     };
   }, [request, isGuest]);
   return unread;
@@ -163,8 +174,8 @@ function useUnreadNotifications() {
 function NotificationBell({ unread }: { unread: number }) {
   const label = unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo";
   return (
-    <a
-      href="/legacy-web#/notifications"
+    <AppLink
+      href={screenHref(notificationsRoute)}
       data-testid="app-notifications"
       aria-label={label}
       title={label}
@@ -172,13 +183,26 @@ function NotificationBell({ unread }: { unread: number }) {
     >
       <MaterialIcon name="notifications_none" className="size-6 shrink-0" />
       {unread > 0 && <span className="app-notification-badge" aria-hidden="true">{unread > 99 ? "99+" : unread}</span>}
-    </a>
+    </AppLink>
   );
 }
 
 export function AppShell({ children, onLogout }: { children: ReactNode; onLogout: () => Promise<void> }) {
   const path = usePathname();
-  const { displayName, email, isGuest } = useAppAccount();
+  const account = useAppAccount();
+  const { isGuest } = account;
+  const [savedProfile, setSavedProfile] = useState<{ displayName: string; email: string }>();
+  const { displayName, email } = savedProfile ?? account;
+  useEffect(() => {
+    function profileSaved(event: Event) {
+      const detail = event instanceof CustomEvent ? record(event.detail) : undefined;
+      if (typeof detail?.displayName === "string" && typeof detail.email === "string") {
+        setSavedProfile({ displayName: detail.displayName, email: detail.email });
+      }
+    }
+    window.addEventListener("signvoice:profile-saved", profileSaved);
+    return () => window.removeEventListener("signvoice:profile-saved", profileSaved);
+  }, []);
   const { profile, history } = accountMenuLinks(isGuest);
   const desktop = useDesktopLayout();
   const unread = useUnreadNotifications();
@@ -227,12 +251,18 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
   const isCurrentRoute = (href: string) =>
     href === "/app" ? path === "/app" : path === href || path.startsWith(`${href}/`);
   const hub = path === dictionary || path === studyingRoute.next;
-  const list = path === browse;
+  const list = path === browse || path === favoritesRoute.next;
   const dictionaryDetail = /^\/app\/tu-dien\/[a-fA-F0-9]{24}$/.test(path);
   const savingEntry = /^\/app\/tu-dien\/bo-suu-tap\/them\/([a-fA-F0-9]{24})$/.exec(path)?.[1];
+  const collectionDetail = /^\/app\/tu-dien\/bo-suu-tap\/[a-f0-9]{24}$/i.test(path);
+  const collectionPicker = /^\/app\/tu-dien\/bo-suu-tap\/([a-f0-9]{24})\/them$/i.exec(path)?.[1];
+  const accountBack = path === passwordPath ? profileEditPath : path === profileEditPath || path === privacyPath ? profileRoute.next : undefined;
+  const review = path === reviewPlaceholderRoute.next || path.startsWith(`${reviewPlaceholderRoute.next}/`);
   const topic = path.startsWith(`${topicPath}/`);
   const learningSecondary = path === learningHistoryRoute.next || path === learningInsightsRoute.next;
-  const detail = dictionaryDetail || topic || learningSecondary;
+  const conversationDetail = /^\/app\/hoi-thoai\/[a-f0-9]{24}$/i.test(path);
+  const detail = collectionDetail || collectionPicker || dictionaryDetail || topic || learningSecondary || accountBack || path === favoritesRoute.next ||
+    path === notificationsRoute.next || review || conversationDetail;
   const currentTitle = appTitle(path, desktop);
   const title = (
     <>
@@ -329,14 +359,15 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
     <div className="flex shrink-0 items-center">
       {hub && <HeaderLink href={browse} label="Khám phá ký hiệu" icon="menu_book_outlined" />}
       <div className="flex items-center" ref={setHeaderActions} />
-      {hub && <HeaderLink href="/legacy-web#/favorites" label="Ký hiệu yêu thích" icon="favorite_border" />}
+      {(hub || path === browse) && <HeaderLink href={screenHref(favoritesRoute)} label={favoritesRoute.label} icon="favorite_border" />}
       {!isGuest && <NotificationBell unread={unread} />}
       {headerMenu}
     </div>
   );
 
   const back = (list || detail || savingEntry) && (!desktop || path !== learningInsightsRoute.next) && (
-    <HeaderLink href={savingEntry ? `${dictionary}/${savingEntry}` : dictionaryDetail ? browse : learningSecondary ? studyingRoute.next : dictionary}
+    <HeaderLink href={accountBack ?? (conversationDetail ? "/app/hoi-thoai" : path === notificationsRoute.next ? "/app" : collectionPicker ? collectionHref(collectionPicker) :
+      savingEntry ? `${dictionary}/${savingEntry}` : collectionDetail ? signCollectionsRoute.next : dictionaryDetail ? browse : learningSecondary ? studyingRoute.next : dictionary)}
       label="Quay lại" icon="chevron_left" />
   );
 

@@ -7,8 +7,10 @@ import helmet from 'helmet';
 import { addRequestId } from './common/middlewares/requestLogger';
 
 const authPath = /^\/(?:(?:dang-nhap|dang-ky|quen-mat-khau|app(?:\/tu-dien(?:\/[a-fA-F\d]{24})?)?)\/?|app\/tu-dien\/(?:kham-pha|dang-hoc|lich-su-hoc-tap|tien-do|chu-de\/[a-fA-F\d]{24}|bo-suu-tap(?:\/them\/[a-fA-F\d]{24})?))$/;
+const migratedAppPath = /^\/app\/(?:ho-so(?:\/(?:chinh-sua|mat-khau|quyen-rieng-tu))?|thong-bao|giao-tiep|hoi-thoai(?:\/[a-fA-F\d]{24})?|tu-dien\/(?:yeu-thich|on-tap(?:\/[a-fA-F\d]{24})?|bo-suu-tap\/[a-fA-F\d]{24}(?:\/them)?))$/;
 const allowedPath = /^(?:\/$|\/tu-dien(?:\/.*)?$|\/_next\/.*$|\/robots\.txt$|\/sitemap\.xml$|\/website-assets\/(?:signvoice-mark\.svg|share\.png)$)/;
-const isNextPath = (path: string) => allowedPath.test(path) || authPath.test(path);
+const isAppDocument = (path: string) => authPath.test(path) || migratedAppPath.test(path);
+const isNextPath = (path: string) => allowedPath.test(path) || isAppDocument(path);
 const legacyDictionaryPath = /^\/dictionary(?:\/(browse|[a-fA-F\d]{24}))?\/?$/;
 const requestHeaders = [
   'accept', 'accept-encoding', 'accept-language', 'if-modified-since', 'if-none-match',
@@ -86,7 +88,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     keyGenerator: req => ipKeyGenerator(req.ip || req.socket.remoteAddress || 'unknown'),
-    skip: req => req.path !== '/' && req.path !== '/tu-dien' && !req.path.startsWith('/tu-dien/') && !authPath.test(req.path),
+    skip: req => req.path !== '/' && req.path !== '/tu-dien' && !req.path.startsWith('/tu-dien/') && !isAppDocument(req.path),
   });
   let active = 0;
   let activeStatic = 0;

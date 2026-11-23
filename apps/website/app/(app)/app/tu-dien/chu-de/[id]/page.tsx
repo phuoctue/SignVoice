@@ -7,12 +7,13 @@ import { AppLink } from "../../../../../../components/app-link";
 import { useAppAccount } from "../../../../../../components/app-session-guard";
 import { Button } from "../../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../../components/ui-app/material-icon";
-import { learningHistoryHref, topicHref } from "../../../../../../lib/app-routes";
+import { learningHistoryHref, reviewPlaceholderRoute, topicHref } from "../../../../../../lib/app-routes";
 import { record } from "../../../../../../lib/auth-session";
 import { notify } from "../../../../../../lib/notify";
 import { LearningError, LearningPager, LearningRefresh, ProgressSummary } from "../../learn-controls";
 import { decodeTopic, type Stage, stageLabels } from "../../learn-data";
 import { LearningPhoto, WordPreview } from "../../learn-preview";
+import LearningRedesign from "../../learning-redesign";
 import { type LibraryEntry, isObjectId } from "../../library";
 import { useLearningPage } from "../../use-learning-page";
 
@@ -56,15 +57,7 @@ function Topic({ id, study }: { id: string; study: boolean }) {
   }
 
   function start() {
-    void write("start", "Chưa bắt đầu được chủ đề. Hãy thử lại.", async (signal) => {
-      if (!data?.enrolled) {
-        await request(`/api/v1/learning/topics/${id}/start`, record, { method: "POST", signal });
-      }
-      if (!signal.aborted) {
-        if (study) reload();
-        else router.push(topicHref(id, true));
-      }
-    });
+    router.push(topicHref(id, true));
   }
 
   function rate(wordId: string, next: "REMEMBERED" | "REVIEW") {
@@ -74,14 +67,6 @@ function Topic({ id, study }: { id: string; study: boolean }) {
         notify.success(`Đã lưu: ${stageLabels[next]}`);
         reload();
       }
-    });
-  }
-
-  function quiz() {
-    void write("quiz", "Chưa mở được bài ôn tập. Hãy thử lại.", async (signal) => {
-      const result = await request(`/api/v1/learning/topics/${id}/quiz`, record, { method: "POST", body: { format: "VIDEO_RECALL" }, signal });
-      if (!isObjectId(result._id)) throw new Error("Mã bài ôn tập không hợp lệ.");
-      if (!signal.aborted) window.location.assign(`/legacy-web#/learn/quiz/${result._id}`);
     });
   }
 
@@ -121,7 +106,7 @@ function Topic({ id, study }: { id: string; study: boolean }) {
       </div>}
       {enrolled && stage === "REVIEW" && !!data.items.length && <div className="learn-topic-quiz">
         <p className="hub-error">Xem ký hiệu, tự nhập nghĩa bạn nhớ rồi đối chiếu. Mỗi lượt tối đa 10 từ; có gợi ý khi cần.</p>
-        <Button className="learn-action" disabled={disabled} onClick={quiz}>{saving === "quiz" ? "Đang mở…" : "Bắt đầu quiz ôn tập"}</Button>
+        <Button className="learn-action" asChild><AppLink href={reviewPlaceholderRoute.next}>Bắt đầu quiz ôn tập</AppLink></Button>
       </div>}
       <div className="learn-word-grid">
         {data.items.map((word) => <article className="learn-word-card" key={word.id}>
@@ -167,5 +152,6 @@ export default function TopicPage() {
     return <div className="lib-empty" role="alert"><h1>Không tìm thấy chủ đề</h1></div>;
   }
   const id = params.id.toLowerCase();
-  return <Topic key={`${id}:${study}`} id={id} study={study} />;
+  if (study) return <LearningRedesign />;
+  return <Topic key={id} id={id} study={false} />;
 }

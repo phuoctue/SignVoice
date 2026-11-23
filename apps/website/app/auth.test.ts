@@ -142,7 +142,7 @@ test("allowlists studying and topic returns and preserves only the Flutter study
   }
 });
 
-test("returns to exactly the collection list and save screen for a dictionary entry", () => {
+test("returns to the collection list, detail, or picker without arbitrary paths", () => {
   const list = "/app/tu-dien/bo-suu-tap";
   const id = "51A110CA1D1C7000000000FF";
   const save = `${list}/them/${id}`;
@@ -150,10 +150,47 @@ test("returns to exactly the collection list and save screen for a dictionary en
   assert.equal(signedInDestination(save), save);
   assert.equal(legacyDestination(list), "/legacy-web#/learn?tab=2");
   assert.equal(legacyDestination(save), `/legacy-web#/collections/save/${id}`);
+  assert.equal(signedInDestination(`${list}/${id}`), `${list}/${id}`);
+  assert.equal(legacyDestination(`${list}/${id}/them`), `/legacy-web#/collections/${id}/add`);
   for (const variant of [
-    `${list}/`, `${list}/${id}`, `${save}/`, `${save}0`, `${save}?x=1`,
+    `${list}/`, `${list}/${id}/other`, `${save}/`, `${save}0`, `${save}?x=1`,
     `${save}\n`, `${list}/them/%35${id.slice(1)}`, `${list}/them/${id.slice(1)}g`,
   ]) assert.equal(safeReturn(variant), undefined);
+});
+
+test("allows only the migrated account and favorites return paths", () => {
+  for (const path of ["/app/ho-so", "/app/ho-so/chinh-sua", "/app/ho-so/mat-khau", "/app/ho-so/quyen-rieng-tu",
+    "/app/thong-bao", "/app/tu-dien/yeu-thich"]) {
+    assert.equal(signedInDestination(path), path);
+    assert.equal(safeReturn(`${path}?returnTo=//example.invalid`), undefined);
+  }
+});
+
+test("returns to communication and conversation routes with exact paths", () => {
+  const list = "/app/hoi-thoai";
+  const id = "51a110ca1d1c700000000001";
+  for (const [path, legacy] of [
+    ["/app/giao-tiep", "/communicate"],
+    [list, "/history"],
+    [`${list}/${id}`, `/conversations/${id}`],
+    [`${list}/${id.toUpperCase()}`, `/conversations/${id.toUpperCase()}`],
+  ]) {
+    assert.equal(safeReturn(path), path);
+    assert.equal(signedInDestination(path), path);
+    assert.equal(authUrl("login", path), `/dang-nhap?returnTo=${encodeURIComponent(path)}`);
+    assert.equal(legacyDestination(path), `/legacy-web#${legacy}`);
+  }
+  for (const path of [
+    "/app/GIAO-TIEP", "/app/giao-tiep/extra", "/app/giao-tiep%2f",
+    "/app/Hoi-Thoai", `/app/HOI-THOAI/${id}`, `${list}/${id}/extra`,
+    `${list}/${id}/`, `${list}/${id}\n`, `${list}/${id}?x=1`, `${list}/${id}#extra`,
+    `${list}/${id.slice(1)}`, `${list}/${id}a`, `${list}/${id.slice(1)}g`,
+    `${list}%2f${id}`, `${list}/%2F${id}`, `${list}//${id}`, `/${list}/${id}`,
+  ]) {
+    assert.equal(safeReturn(path), undefined);
+    assert.equal(authUrl("login", path), "/dang-nhap");
+    assert.equal(signedInDestination(path), "/app");
+  }
 });
 
 test("maps rate limiting, lockout and invalid credentials without exposing upstream messages", () => {

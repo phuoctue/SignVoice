@@ -4,6 +4,7 @@ import {
 	buildDictionaryApiUrl,
 	decodeCategories,
 	decodeFavoriteBatch,
+	decodeFavoriteEntries,
 	decodeFavoriteIds,
 	decodeLibraryDetail,
 	decodeLibraryEntry,
@@ -15,6 +16,13 @@ import {
 const idA = "51a110ca1d1c700000000001";
 const idB = "51a110ca1d1c700000000002";
 const sha = "a".repeat(64);
+
+test("favorites list uses published entries inside the favorites response", () => {
+	const entry = { _id: idA, word: "Xin chào", definition: "Chào hỏi" };
+	assert.equal(decodeFavoriteEntries([{ entryId: idA, entry }])?.[0]?.word, "Xin chào");
+	assert.deepEqual(decodeFavoriteEntries([]), []);
+	assert.equal(decodeFavoriteEntries([{ entryId: idA }]), undefined);
+});
 
 test("decodes active categories and filters out zero-word topics", () => {
 	const topics = decodeCategories([

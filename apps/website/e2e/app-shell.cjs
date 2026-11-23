@@ -340,7 +340,7 @@ async function run() {
       })),
     );
     assert.deepEqual(menuItems, [
-      { text: "Hồ sơ", href: "/legacy-web#/profile", icon: "person_outline" },
+      { text: "Hồ sơ", href: "/app/ho-so", icon: "person_outline" },
       { text: "Lịch sử", href: "/legacy-web#/history", icon: "history" },
       { text: "Cài đặt giọng nói", href: "/legacy-web#/S27", icon: "headphones_outlined" },
       { text: "Giao diện & Trợ năng", href: "/legacy-web#/S28", icon: "accessibility_new_outlined" },
@@ -409,7 +409,7 @@ async function run() {
       ["home", "menu_book_outlined", "history", "person_outline"],
     );
     const mobileLinks = await page.getByTestId("app-nav").getByRole("link").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
-    assert.deepEqual(mobileLinks, ["/app", "/app/tu-dien", "/legacy-web#/history", "/legacy-web#/profile"]);
+    assert.deepEqual(mobileLinks, ["/app", "/app/tu-dien", "/legacy-web#/history", "/app/ho-so"]);
     const mobileMetrics = await page.evaluate(() => {
       const nav = document.querySelector('[data-testid="app-nav"]').getBoundingClientRect();
       const main = document.querySelector('[data-testid="app-main"]');

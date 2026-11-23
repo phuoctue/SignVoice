@@ -1,0 +1,144 @@
+"use client";
+
+import { ImagePlus, LockKeyhole } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useAppAccount } from "../../../../../components/app-session-guard";
+import { Button } from "../../../../../components/ui-app/button";
+import { passwordPath } from "../../../../../lib/app-routes";
+import { record } from "../../../../../lib/auth-session";
+import { notify } from "../../../../../lib/notify";
+import { resizeAvatar } from "../../tu-dien/bo-suu-tap/collection-editor";
+import { LearningError } from "../../tu-dien/learn-controls";
+import { useLearningPage } from "../../tu-dien/use-learning-page";
+import { AccountLoading, AccountTile, avatarColors, decodeAccountSettings, decodeProfile, ProfileAvatar } from "../account-ui";
+
+type Profile = NonNullable<ReturnType<typeof decodeProfile>>;
+
+function ProfileEditor({ initial, initialColor }: { initial: Profile; initialColor: number }) {
+  const { request } = useAppAccount();
+  const [saved, setSaved] = useState(initial);
+  const [savedColor, setSavedColor] = useState(initialColor);
+  const [name, setName] = useState(initial.name);
+  const [email, setEmail] = useState(initial.email);
+  const [password, setPassword] = useState("");
+  const [avatar, setAvatar] = useState(initial.avatar);
+  const [preview, setPreview] = useState<string>();
+  const [removeAvatar, setRemoveAvatar] = useState(false);
+  const [color, setColor] = useState(initialColor);
+  const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [error, setError] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
+  const controller = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; controller.current?.abort(); }; }, []);
+  const local = saved.accountType === "LOCAL";
+  const emailChanged = local && email.trim().toLowerCase() !== saved.email;
+
+  async function pick(file: File) {
+    setPicking(true);
+    setError("");
+    try {
+      const raster = await resizeAvatar(file, 512);
+      if (!raster) throw new Error("Invalid avatar");
+      if (mounted.current) { setPreview(raster); setRemoveAvatar(false); }
+    } catch {
+      if (mounted.current) setError("Chưa chọn được ảnh. Hãy chọn ảnh JPG, PNG hoặc WebP không quá 12 MB.");
+    } finally {
+      if (mounted.current) setPicking(false);
+    }
+  }
+
+  async function save() {
+    if (controller.current || picking) return;
+    if (name.trim().length < 2 || name.trim().length > 50) {
+      setError("Tên cần từ 2 đến 50 ký tự.");
+      return;
+    }
+    const action = new AbortController();
+    controller.current = action;
+    setBusy(true);
+    setError("");
+    let profileSaved = false;
+    try {
+      if (name.trim() !== saved.name || emailChanged || preview || removeAvatar) {
+        const updated = await request("/api/v1/users/profile", decodeProfile, {
+          method: "PATCH", signal: action.signal,
+          body: {
+            displayName: name.trim(), ...(preview ? { avatarImage: preview } : removeAvatar ? { avatarUrl: "" } : {}),
+            ...(emailChanged ? { email: email.trim().toLowerCase(), currentPassword: password } : {}),
+          },
+        });
+        if (action.signal.aborted) return;
+        profileSaved = true;
+        setSaved(updated);
+        setName(updated.name);
+        setEmail(updated.email);
+        setPassword("");
+        setAvatar(updated.avatar);
+        setPreview(undefined);
+        setRemoveAvatar(false);
+        window.dispatchEvent(new CustomEvent("signvoice:profile-saved", { detail: { displayName: updated.name, email: updated.email } }));
+      }
+      if (savedColor !== color) {
+        const updated = await request("/api/v1/users/settings", decodeAccountSettings, { method: "PATCH", body: { avatarColor: color }, signal: action.signal });
+        if (action.signal.aborted) return;
+        setSavedColor(updated.color);
+      }
+      if (!action.signal.aborted) notify.success("Đã lưu hồ sơ trên máy chủ.");
+    } catch (failure) {
+      const code = record(failure)?.code;
+      if (!action.signal.aborted) setError(profileSaved ? "Đã lưu hồ sơ. Chưa lưu được màu ảnh đại diện, hãy thử lại."
+        : code === "PASSWORD_PROOF_INVALID" ? "Mật khẩu hiện tại không đúng."
+        : code === "AUTH_EMAIL_ALREADY_EXISTS" ? "Email này đã được sử dụng." : "Không lưu được hồ sơ. Hãy thử lại.");
+    } finally {
+      if (!action.signal.aborted) { controller.current = null; setBusy(false); }
+    }
+  }
+
+  return <section className="account-card">
+    <form className="account-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      <div className="account-avatar-tools">
+        <ProfileAvatar name={name} color={color} image={avatar} preview={preview} />
+        <input type="file" accept="image/jpeg,image/png,image/webp" ref={fileInput} hidden disabled={busy || picking}
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (file) void pick(file);
+          }} />
+        <Button type="button" variant="outline" disabled={busy || picking} onClick={() => fileInput.current?.click()}>
+          <ImagePlus aria-hidden="true" />{picking ? "Đang chọn ảnh…" : "Chọn ảnh đại diện"}
+        </Button>
+        {(preview || avatar) && <Button variant="ghost" type="button" disabled={busy || picking} onClick={() => {
+          setPreview(undefined); setAvatar(""); setRemoveAvatar(Boolean(saved.avatar));
+        }}>Bỏ ảnh đại diện</Button>}
+        <fieldset className="account-avatars"><legend className="sr-only">Màu ảnh đại diện</legend>
+          {avatarColors.map((value, index) => <button key={value} type="button" aria-label={`Màu đại diện ${index + 1}`}
+            aria-pressed={color === index} disabled={busy} onClick={() => setColor(index)}>
+            <span style={{ backgroundColor: value }}>{color === index ? "✓" : ""}</span>
+          </button>)}
+        </fieldset>
+      </div>
+      <label><span>Họ và tên</span><input autoComplete="name" required minLength={2} maxLength={50} value={name} readOnly={busy} onChange={(event) => setName(event.currentTarget.value)} /></label>
+      <label><span>Email</span><input type="email" autoComplete="email" required={local} maxLength={254} value={email} readOnly={busy || !local} onChange={(event) => setEmail(event.currentTarget.value)} /></label>
+      {emailChanged && <label><span>Mật khẩu hiện tại để đổi email</span><input type="password" autoComplete="current-password" required maxLength={128}
+        value={password} readOnly={busy} onChange={(event) => setPassword(event.currentTarget.value)} /></label>}
+      {error && <p className="hub-error" role="alert">{error}</p>}
+      <Button type="submit" disabled={busy || picking}>{busy ? "Đang lưu…" : "Lưu thay đổi"}</Button>
+    </form>
+    {(local || saved.accountType === "GOOGLE") && <div className="account-security">
+      <h2>Đăng nhập &amp; bảo mật</h2>
+      <AccountTile href={passwordPath} icon={LockKeyhole} label={local ? "Đổi mật khẩu" : "Tạo mật khẩu đăng nhập"} />
+    </div>}
+  </section>;
+}
+
+export default function EditProfilePage() {
+  const profile = useLearningPage("/api/v1/users/profile", decodeProfile);
+  const settings = useLearningPage("/api/v1/users/settings", decodeAccountSettings);
+  return <div className="account-page account-narrow">
+    {(profile.busy || settings.busy) && <AccountLoading />}
+    {(profile.failed || settings.failed) && <LearningError message="Chưa tải được hồ sơ. Hãy thử lại." retry={() => { profile.reload(); settings.reload(); }} />}
+    {profile.data && settings.data && <ProfileEditor initial={profile.data} initialColor={settings.data.color} />}
+  </div>;
+}

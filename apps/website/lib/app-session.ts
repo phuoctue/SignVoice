@@ -6,9 +6,9 @@ type ApiPath = `/api/v1/${string}`;
 type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal };
 type GuardResult =
   | { status: "anonymous" | "guest" | "expired" | "unavailable" }
-  | { status: "ready"; displayName: string; email: string; isGuest: false };
+  | { status: "ready"; id: string | null; displayName: string; email: string; isGuest: false };
 
-class ApiError extends Error {
+export class ApiError extends Error {
   readonly status: number;
   readonly code: unknown;
 
@@ -122,7 +122,7 @@ export function createAppSession(onExpired: () => void, fetchApi: typeof fetch =
       if (user?.isGuest === true) return { status: "guest" };
       if (user?.isGuest === false && typeof user.displayName === "string" && user.displayName.trim()) {
         return {
-          status: "ready", displayName: user.displayName,
+          status: "ready", id: typeof user.id === "string" && user.id ? user.id : null, displayName: user.displayName,
           email: typeof user.email === "string" ? user.email : "", isGuest: user.isGuest,
         };
       }

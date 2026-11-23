@@ -1,0 +1,69 @@
+"use client";
+
+import { ChevronRight, type LucideIcon } from "lucide-react";
+import { type ComponentProps, useState } from "react";
+import { AppLink } from "../../../../components/app-link";
+import { MaterialIcon } from "../../../../components/ui-app/material-icon";
+import { record } from "../../../../lib/auth-session";
+import { CollectionPhoto } from "../tu-dien/bo-suu-tap/collection-editor";
+import { text } from "../tu-dien/learn-data";
+import { isObjectId } from "../tu-dien/library";
+import "./account.css";
+
+export const avatarColors = ["#245de9", "#087f75", "#7535d8", "#0a7d3f"] as const;
+const avatarPath = /^\/user-media\/avatars\/([a-f\d]{24})\/[a-f\d]{64}\.(?:jpg|png|webp)$/;
+
+export function decodeProfile(value: unknown) {
+  const row = record(value);
+  const id = row?._id ?? row?.id;
+  if (!isObjectId(id) || id.length !== 24 || typeof row?.displayName !== "string") return;
+  const avatar = text(row.avatarUrl);
+  const match = avatarPath.exec(avatar);
+  return {
+    id, name: row.displayName, email: text(row.email), avatar: match?.[0] === avatar && match[1] === id ? avatar : "",
+    accountType: text(row.accountType), role: text(row.role), isGuest: row.isGuest === true,
+    roleLabel: text(row.customRoleName) || (row.role === "ADMIN" ? "Quản trị viên" : row.role === "STAFF" ? "Nhân viên" : "Người dùng"),
+  };
+}
+
+export function decodeAccountSettings(value: unknown) {
+  const row = record(value);
+  if (!row) return;
+  const color = typeof row.avatarColor === "number" && Number.isInteger(row.avatarColor) && row.avatarColor >= 0 && row.avatarColor < avatarColors.length
+    ? row.avatarColor : 0;
+  const reminder = record(row.studyReminder);
+  const hour = reminder?.hour;
+  const minute = reminder?.minute;
+  return {
+    color, notifications: row.notificationsEnabled !== false,
+    reminder: reminder?.enabled === true && typeof hour === "number" && typeof minute === "number"
+      ? `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}` : "",
+  };
+}
+
+export function ProfileAvatar({ name, color, image, preview }: { name: string; color: number; image?: string; preview?: string }) {
+  const [failed, setFailed] = useState("");
+  return <span className="account-avatar" aria-hidden="true" style={{ backgroundColor: avatarColors[color] }}>
+    {preview ? <CollectionPhoto avatar={preview} /> : image && image !== failed
+      // biome-ignore lint/performance/noImgElement: The validated account-scoped raster is already served by Express.
+      ? <img src={image} alt="" width={88} height={88} onError={() => setFailed(image)} />
+      : Array.from(name.trim())[0]?.toUpperCase() || "S"}
+  </span>;
+}
+
+type TileProps = { label: string; icon: ComponentProps<typeof MaterialIcon>["name"] | LucideIcon } &
+  ({ href: string; onClick?: never; disabled?: never } | { href?: never; onClick: () => void; disabled?: boolean });
+
+export function AccountTile({ label, icon, href, onClick, disabled }: TileProps) {
+  const Icon = typeof icon === "string" ? undefined : icon;
+  const content = <>
+    <span className="account-tile-icon">{typeof icon === "string" ? <MaterialIcon name={icon} className="size-6" /> : Icon && <Icon size={21} aria-hidden="true" />}</span>
+    <span>{label}</span><ChevronRight size={18} aria-hidden="true" />
+  </>;
+  return href ? <AppLink className="account-tile" href={href}>{content}</AppLink>
+    : <button className="account-tile" type="button" onClick={onClick} disabled={disabled}>{content}</button>;
+}
+
+export function AccountLoading() {
+  return <div className="lib-progress" role="progressbar" aria-label="Đang tải" />;
+}

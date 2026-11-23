@@ -1,7 +1,7 @@
 import { managedMedia, picture } from "@signvoice/api-client/featured";
 import { record } from "../../../../../lib/auth-session.ts";
-import { count, pagination } from "../learn-data.ts";
-import { isObjectId } from "../library.ts";
+import { count, pagination, text } from "../learn-data.ts";
+import { decodeLibraryEntry, isObjectId } from "../library.ts";
 
 const avatarPattern = /^data:image\/(?:jpeg|png|webp);base64,(?:[a-zA-Z\d+/]{4}){3,24576}(?:[a-zA-Z\d+/]{2}==|[a-zA-Z\d+/]{3}=)?$/;
 const codePattern = /^[a-f\d]{32}$/;
@@ -33,6 +33,56 @@ export function decodeCollections(value: unknown) {
   });
   if (data.items.length && !items.length) return;
   return { items, ...pagination(data.pagination) };
+}
+
+export function decodeCollectionMetadata(value: unknown) {
+  const row = record(value);
+  const id = collectionId(row);
+  if (!row || !id || typeof row.name !== "string") return;
+  const total = count(row.wordCount);
+  const personal = count(row.personalWordCount);
+  return {
+    id, name: row.name, description: text(row.description),
+    avatar: collectionAvatar(row.avatarImage), thumbnail: managedMedia(row.thumbnailUrl, picture),
+    total, personal, libraryCount: row.libraryWordCount === undefined ? Math.max(0, total - personal) : count(row.libraryWordCount),
+    review: count(row.reviewCount),
+    shareCode: sharedCode(text(row.shareCode)),
+    discovery: (row.discoveryRequested ?? row.discoverable) === true,
+    moderation: text(row.moderationState),
+    moderationReason: text(row.moderationReason),
+    reviewRequested: Boolean(row.reviewRequestedAt),
+  };
+}
+
+export function decodePrivatePhoto(value: unknown) {
+  const source = text(record(value)?.imageUrl);
+  if (source.length > 1_500_000) return { image: undefined };
+  const data = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+)(={0,2})$/.exec(source);
+  return { image: source === data?.[0] && (data[1].length + data[2].length) % 4 === 0 ? source : undefined };
+}
+
+function decodeCollectionItem(value: unknown) {
+  const row = record(value);
+  const entry = decodeLibraryEntry(row);
+  if (!row || !entry) return;
+  return {
+    ...entry, inCollection: row.inCollection === true, personal: row.isPersonal === true,
+    stage: row.stage === "REMEMBERED" || row.stage === "REVIEW" ? row.stage : "LEARNING",
+    personalNote: text(row.personalNote),
+    personalImage: row.isPersonal === true ? decodePrivatePhoto(row).image : undefined,
+    imageDeferred: row.isPersonal === true && row.imageDeferred === true,
+  } as const;
+}
+
+export type CollectionItem = NonNullable<ReturnType<typeof decodeCollectionItem>>;
+
+export function decodeCollection(value: unknown) {
+  const data = record(value);
+  const collection = decodeCollectionMetadata(data?.collection);
+  if (!collection || !Array.isArray(data?.items)) return;
+  const items = data.items.flatMap((row: unknown) => decodeCollectionItem(row) ?? []);
+  if (data.items.length > 0 && !items.length) return;
+  return { collection: { ...collection, review: count(record(data.summary)?.review) }, items, ...pagination(data.pagination) };
 }
 
 export function sharedCode(input: string) {

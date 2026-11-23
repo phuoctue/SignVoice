@@ -122,8 +122,6 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
   const mobile = { width: 390, height: 844 };
   const readings = [];
   const screenshots = process.env.W3_LEARN2_OUTPUT;
-  let insightsBack;
-  let historyBack;
   async function measure(screen, shot, ready = async () => {}) {
     const initialViewport = page.viewportSize();
     const initialTheme = await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
@@ -169,7 +167,7 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
     await page.getByTestId("auth-submit").click();
     await page.waitForURL(site + studyPath);
-    await page.getByRole("heading", { name: "Danh sách học · 12 từ" }).waitFor();
+    await page.getByRole("heading", { name: "Đang thiết kế lại" }).waitFor();
     await measure("topic-study");
     await page.getByRole("link", { name: "Quay lại", exact: true }).click();
     await page.waitForURL(site + hubPath);
@@ -195,8 +193,8 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     await enrolled.locator("img").waitFor();
     await page.waitForFunction(() => document.querySelector(".hub-photo img")?.naturalWidth > 0);
     await expectBadge(page);
-    assert.equal(await page.getByTestId("app-notifications").getAttribute("href"), "/legacy-web#/notifications");
-    assert.equal(await page.getByRole("link", { name: "Ký hiệu yêu thích" }).getAttribute("href"), "/legacy-web#/favorites");
+    assert.equal(await page.getByTestId("app-notifications").getAttribute("href"), "/app/thong-bao");
+    assert.equal(await page.getByRole("link", { name: "Ký hiệu yêu thích" }).getAttribute("href"), "/app/tu-dien/yeu-thich");
 
     const contrast = [".app-learning-hub h1", ".hub-intro", ".hub-tabs a", ".hub-tabs a:nth-child(2)", ".hub-search input",
       ".hub-card h2", ".hub-card strong", ".hub-learners", ".hub-card .lib-badge", ".hub-card small", ".app-notification-badge"];
@@ -283,108 +281,14 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     await page.getByText("25 chủ đề · 10 chủ đề/trang", { exact: true }).waitFor();
     await tabs.getByRole("link", { name: "Đang học", exact: true }).click();
     await page.waitForURL(site + studyingPath);
-    await page.getByText("Đã nhớ 1 / 13 từ").waitFor();
-    await measure("studying");
-    assert.equal(await tabs.getByRole("link", { name: "Đang học", exact: true }).getAttribute("aria-current"), "page");
-    assert.equal(await page.getByRole("link", { name: "Lịch sử học tập", exact: true }).getAttribute("href"), historyPath);
-    assert.equal(await page.getByRole("link", { name: "Thống kê & mục tiêu", exact: true }).getAttribute("href"), insightsPath);
-    await page.route("**/api/v1/learning/analysis", (route) => {
-      assert.equal(route.request().method(), "POST");
-      assert.match(route.request().headers().authorization, /^Bearer /);
-      const body = route.request().postDataJSON();
-      assert.equal(body.async, true);
-      assert.match(body.requestKey, /^[a-f0-9]{32}$/);
-      return route.fulfill({ status: 202, json: { success: true, data: { state: "pending", id: "11111111-2222-4333-8444-555555555555" } } });
-    }, { times: 1 });
-    await page.route("**/api/v1/learning/ai-jobs/11111111-2222-4333-8444-555555555555", (route) =>
-      route.fulfill({ json: { success: true, data: { state: "completed", result: { source: "rules", analysis: "<b>Gợi ý mẫu</b>" } } } }),
-    { times: 1 });
-    await page.getByRole("button", { name: "Phân tích tiến độ cá nhân" }).click();
-    assert.equal(await page.getByRole("button", { name: "Gợi ý ôn tập" }).isDisabled(), true);
-    await page.getByText("<b>Gợi ý mẫu</b>", { exact: true }).waitFor();
-    assert.equal(await page.locator("b").filter({ hasText: "Gợi ý mẫu" }).count(), 0);
-
-    await page.getByTestId("learn-studying-topics").getByRole("link").filter({ hasText: "Giao tiếp" }).click();
-    await page.waitForURL(site + studyPath);
-    const rating = page.getByRole("button", { name: /^Đã nhớ: / }).first();
-    await rating.waitFor();
-    const wordCard = page.locator(".learn-word-card").first();
-    const preview = wordCard.getByRole("button", { name: "Xem ký hiệu & ví dụ" });
-    await preview.click();
-    const dialog = page.getByRole("dialog");
-    await dialog.waitFor();
-    await measure("word-preview", undefined, async () => {
-      if (!await dialog.isVisible()) await preview.click();
-      await dialog.waitFor();
-    });
-    assert.equal(await page.getByTestId("app-shell").evaluate((element) => Boolean(element.closest("[inert]"))), true);
-    await page.keyboard.press("Escape");
-    await dialog.waitFor({ state: "detached" });
-    assert.equal(await preview.evaluate((element) => element === document.activeElement), true);
-    await page.route("**/api/v1/learning/words/*/progress", (route) =>
-      route.fulfill({ status: 503, json: { success: false } }), { times: 1 });
-    await rating.click();
-    await page.getByRole("alert").filter({ hasText: "Chưa lưu được đánh giá" }).first().waitFor();
-    const saved = page.waitForResponse((result) => /\/learning\/words\/[a-f0-9]{24}\/progress$/.test(result.url()));
-    await rating.click();
-    assert.equal((await saved).status(), 200);
-    await page.getByRole("heading", { name: "Danh sách học · 11 từ" }).waitFor();
-    await page.getByRole("link", { name: "Xem danh sách từ trong chủ đề" }).click();
-    await page.waitForURL(site + studyPath.split("?")[0]);
-    await page.getByText("13 từ · 1 người đã tham gia").waitFor();
-    await measure("topic");
-
-    await page.goto(site + studyingPath);
-    await page.getByRole("link", { name: "Thống kê & mục tiêu", exact: true }).click();
-    await page.waitForURL(site + insightsPath);
-    await page.getByRole("button", { name: "Đổi mục tiêu" }).waitFor();
+    await page.getByRole("heading", { name: "Đang thiết kế lại" }).waitFor();
+    await measure("studying-placeholder");
+    for (const path of [insightsPath, historyPath, hubPath + "/on-tap"]) {
+      await page.goto(site + path);
+      await page.getByRole("heading", { name: "Đang thiết kế lại" }).waitFor();
+    }
     await page.setViewportSize(desktop);
-    insightsBack = await page.getByTestId("app-header").getByRole("link", { name: "Quay lại" }).count();
-    await measure("insights", "tien-do-toi");
-    await page.setViewportSize(mobile);
-    await page.getByRole("button", { name: "Đổi mục tiêu" }).click();
-    const goal = page.getByRole("dialog", { name: "Mục tiêu mỗi ngày" });
-    await measure("goal-dialog", undefined, async () => {
-      if (!await goal.isVisible()) await page.getByRole("button", { name: "Đổi mục tiêu" }).click();
-      await goal.waitFor();
-    });
-    await goal.getByLabel("Từ mới/ngày").fill("6");
-    await goal.getByLabel("Từ ôn/ngày").fill("12");
-    await page.route("**/api/v1/learning/goals", (route) =>
-      route.fulfill({ status: 503, json: { success: false } }), { times: 1 });
-    await goal.getByRole("button", { name: "Lưu", exact: true }).click();
-    await goal.getByRole("alert").getByText("Chưa lưu được mục tiêu. Hãy thử lại.").waitFor();
-    assert.equal(await goal.getByLabel("Từ mới/ngày").inputValue(), "6");
-    assert.equal(await goal.getByLabel("Từ ôn/ngày").inputValue(), "12");
-    const storedGoal = page.waitForResponse((result) => result.url().endsWith("/learning/goals") && result.request().method() === "PATCH");
-    await goal.getByRole("button", { name: "Lưu", exact: true }).click();
-    assert.equal((await storedGoal).status(), 200);
-    await goal.waitFor({ state: "detached" });
-
-    const chart = page.getByRole("region", { name: "Hoạt động học và ôn" });
-    await chart.getByRole("combobox", { name: "Khoảng thời gian" }).selectOption("30");
-    const activeDay = chart.getByRole("button", { name: /học [1-9]\d* từ/ }).last();
-    await activeDay.click();
-    const day = page.getByTestId("learn-day");
-    const history = day.getByRole("link", { name: "Lịch sử từ" }).first();
-    await history.waitFor();
-    const historyHref = await history.getAttribute("href");
-    assert.match(historyHref, /\/lich-su-hoc-tap\?entryId=[a-f0-9]{24}$/);
-    await history.click();
-    await page.waitForURL(site + historyHref);
-    await page.getByTestId("learn-history-cards").getByText("Tự đánh giá", { exact: true }).first().waitFor();
-    await measure("word-history");
-    await page.getByRole("link", { name: "Xem tất cả lịch sử" }).click();
-    await page.waitForURL(site + historyPath);
-    await page.getByRole("searchbox", { name: "Tìm từ hoặc chủ đề" }).fill("không có bản ghi này");
-    await page.getByText("Chưa tìm thấy bản ghi", { exact: true }).waitFor();
-    await page.getByRole("searchbox", { name: "Tìm từ hoặc chủ đề" }).fill("");
-    await page.getByTestId("learn-history-cards").getByText("Tự đánh giá", { exact: true }).first().waitFor();
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.getByTestId("learn-history-table").getByRole("columnheader", { name: "Hoạt động" }).waitFor();
-    historyBack = await page.getByTestId("app-header").getByRole("link", { name: "Quay lại" }).count();
-    await measure("history");
-    await page.getByRole("navigation", { name: "Trung tâm học" }).getByRole("link", { name: "Bộ sưu tập" }).click();
+    await page.goto(site + hubPath + "/bo-suu-tap");
     const collectionList = page.getByTestId("collection-list");
     await collectionList.getByText("Bắt đầu với một bộ nhỏ", { exact: true }).waitFor();
     await measure("collections-empty");
@@ -458,8 +362,14 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     await collectionRow.getByText("1 ký hiệu · 0 cần ôn", { exact: true }).waitFor();
     await collectionRow.locator("canvas").waitFor({ state: "visible" });
     assert.equal(await collectionRow.count(), 1);
-    assert.match(await collectionRow.getAttribute("href"), /^\/legacy-web#\/collections\/[a-f\d]{24}$/);
+    assert.match(await collectionRow.getAttribute("href"), /^\/app\/tu-dien\/bo-suu-tap\/[a-f\d]{24}$/);
     await measure("collections", "bo-suu-tap-toi");
+    const collectionPath = await collectionRow.getAttribute("href");
+    await collectionRow.click();
+    await page.waitForURL(site + collectionPath);
+    await page.getByRole("link", { name: "Xin chào", exact: true }).waitFor();
+    await page.getByRole("link", { name: "Quay lại", exact: true }).click();
+    await collectionRow.waitFor();
     for (const reading of readings.filter(({ screen }) => screen === "collections")) {
       for (const [kind, text] of [["primary", "Tạo bộ sưu tập"], ["secondary", "Khám phá bộ công khai"], ["chip", "Bộ sưu tập"]]) {
         assert.ok(reading.ratios.some((sample) => sample.kind === kind && sample.text === text),
@@ -482,8 +392,6 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     assert.equal(backAfterSave, browsePath, "Back after saving should reach the library");
     assert.equal(searchTitle, "Chưa tìm thấy bộ phù hợp");
     await collectionList.getByRole("status").getByText("Thử tên ngắn hơn hoặc từ khóa khác.").waitFor();
-    assert.equal(insightsBack, 0, "Flutter insights is a desktop root");
-    assert.equal(historyBack, 1, "Flutter history keeps its desktop back button");
 
     const pickerPath = `${hubPath}/bo-suu-tap/them/${seed.greetingId}`;
     await page.goto(site + pickerPath);
@@ -525,7 +433,7 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     assert.equal(page.url(), site + pickerPath);
     assert.deepEqual(errors, []);
     await checkNotificationPolling(context, site);
-    console.log("PASS learning hub E2E (navigation, studying, topic, goals, history, collections, create/save retry, avatar, focus, AA and escaped text)");
+    console.log("PASS learning hub E2E (navigation, learning placeholders, collections, create/save retry, avatar, focus, AA and escaped text)");
   } finally {
     await context.close();
   }

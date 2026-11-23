@@ -7,9 +7,9 @@ import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { notify } from "../../../../../lib/notify";
 import { ModalDialog } from "../library-controls";
-import { collectionAvatar, collectionId, decodeCollections } from "./collection-data";
+import { collectionAvatar, collectionId, type decodeCollectionMetadata, decodeCollections } from "./collection-data";
 
-export function CollectionPhoto({ avatar, thumbnail }: { avatar?: string; thumbnail?: string }) {
+export function CollectionPhoto({ avatar, thumbnail, label }: { avatar?: string; thumbnail?: string; label?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [painted, setPainted] = useState<string>();
   const [unavailable, setUnavailable] = useState(false);
@@ -37,7 +37,7 @@ export function CollectionPhoto({ avatar, thumbnail }: { avatar?: string; thumbn
     return () => { active = false; };
   }, [avatar]);
   const showAvatar = Boolean(avatar && painted === avatar);
-  return <span className="collection-photo" aria-hidden="true">
+  return <span className="collection-photo" role="img" aria-label={label} aria-hidden={label ? undefined : true}>
     {avatar && <canvas ref={canvas} width={128} height={128} hidden={!showAvatar} />}
     {!showAvatar && (thumbnail && !unavailable
       // biome-ignore lint/performance/noImgElement: Managed photos are served by Express.
@@ -46,11 +46,11 @@ export function CollectionPhoto({ avatar, thumbnail }: { avatar?: string; thumbn
   </span>;
 }
 
-async function resizeAvatar(file: File) {
+export async function resizeAvatar(file: File, maxDimension = 128) {
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 12 * 1024 * 1024) return;
   const image = await createImageBitmap(file);
   try {
-    const scale = Math.min(1, 128 / image.width, 128 / image.height);
+    const scale = Math.min(1, maxDimension / image.width, maxDimension / image.height);
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.width * scale));
     canvas.height = Math.max(1, Math.round(image.height * scale));
@@ -59,17 +59,23 @@ async function resizeAvatar(file: File) {
     context.fillStyle = "#fff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return collectionAvatar(canvas.toDataURL("image/jpeg", 0.8));
+    const raster = canvas.toDataURL("image/jpeg", 0.8);
+    const base64 = raster.slice(raster.indexOf(",") + 1).replace(/=+$/, "");
+    return maxDimension === 128 ? collectionAvatar(raster)
+      : Math.floor(base64.length * 3 / 4) <= 512 * 1024 ? raster : undefined;
   } finally {
     image.close();
   }
 }
 
-export function CollectionEditor({ close, created }: { close: () => void; created: (id: string) => void }) {
+export function CollectionEditor({ close, saved, collection }: {
+  close: () => void; saved: (id: string) => void; collection?: NonNullable<ReturnType<typeof decodeCollectionMetadata>>;
+}) {
   const { request } = useAppAccount();
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [avatar, setAvatar] = useState<string>();
+  const [name, setName] = useState(collection?.name ?? "");
+  const [description, setDescription] = useState(collection?.description ?? "");
+  const [avatar, setAvatar] = useState(collection?.avatar);
+  const [avatarChanged, setAvatarChanged] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const action = useRef<AbortController>(null);
@@ -104,7 +110,12 @@ export function CollectionEditor({ close, created }: { close: () => void; create
       return;
     }
     void run(async (signal) => {
-      const body = { name: name.trim(), description: description.trim(), avatarImage: avatar ?? "" };
+      const body = { name: name.trim(), description: description.trim(), ...(avatarChanged || !collection ? { avatarImage: avatar ?? "" } : {}) };
+      if (collection) {
+        const id = await request(`/api/v1/sign-collections/${collection.id}`, collectionId, { method: "PATCH", body, signal });
+        if (!signal.aborted) saved(id);
+        return;
+      }
       if (uncertainNames.current.has(body.name)) {
         const candidates = await request(
           `/api/v1/sign-collections?page=1&search=${encodeURIComponent(body.name)}`, decodeCollections, { signal },
@@ -118,13 +129,14 @@ export function CollectionEditor({ close, created }: { close: () => void; create
       uncertainNames.current.add(body.name);
       const id = await request("/api/v1/sign-collections", collectionId, { method: "POST", body, signal });
       uncertainNames.current.delete(body.name);
-      if (!signal.aborted) created(id);
-    }, "Chưa xác nhận được bộ sưu tập đã tạo. Hãy kiểm tra danh sách trước khi thử lại.");
+      if (!signal.aborted) saved(id);
+    }, collection ? "Chưa lưu được bộ sưu tập. Hãy thử lại." : "Chưa xác nhận được bộ sưu tập đã tạo. Hãy kiểm tra danh sách trước khi thử lại.");
   }
 
+  const title = collection ? "Chỉnh sửa bộ" : "Tạo bộ sưu tập";
   return <ModalDialog open onClose={close} canClose={!busy} dismissOnBackdrop={false}
-    ariaLabel="Tạo bộ sưu tập" panelClassName="learn-goal-form collection-editor">
-    <h2>Tạo bộ sưu tập</h2>
+    ariaLabel={title} panelClassName="learn-goal-form collection-editor">
+    <h2>{title}</h2>
     <form onSubmit={(event) => { event.preventDefault(); save(); }}>
       <CollectionPhoto avatar={avatar} />
       <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} hidden
@@ -134,13 +146,13 @@ export function CollectionEditor({ close, created }: { close: () => void; create
           if (file) void run(async (signal) => {
             const image = await resizeAvatar(file);
             if (!image) throw new Error("Invalid avatar");
-            if (!signal.aborted) setAvatar(image);
+            if (!signal.aborted) { setAvatar(image); setAvatarChanged(true); }
           }, "Chưa chọn được ảnh. Hãy chọn ảnh JPG, PNG hoặc WebP không quá 12 MB.");
         }} />
       <Button variant="outline" type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
         <ImagePlus aria-hidden="true" />{avatar ? "Đổi ảnh đại diện" : "Thêm ảnh đại diện"}
       </Button>
-      {avatar && <Button variant="outline" type="button" disabled={busy} onClick={() => setAvatar(undefined)}>
+      {avatar && <Button variant="outline" type="button" disabled={busy} onClick={() => { setAvatar(undefined); setAvatarChanged(true); }}>
         <X aria-hidden="true" />Bỏ ảnh đại diện
       </Button>}
       <label className="collection-outlined-field">

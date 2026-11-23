@@ -8,20 +8,32 @@ type AppRoute = {
 
 export const desktopRoutes: readonly AppRoute[] = [
   { id: "dashboard", label: "Tổng quan", next: "/app", legacy: "/dashboard", migrated: true },
-  { id: "communicate", label: "Giao tiếp", next: "/app/giao-tiep", legacy: "/communicate", migrated: false },
+  { id: "communicate", label: "Giao tiếp", next: "/app/giao-tiep", legacy: "/communicate", migrated: true },
   { id: "dictionary", label: "Thư viện ký hiệu", next: "/app/tu-dien", legacy: "/dictionary", migrated: true },
-  { id: "history", label: "Hội thoại", next: "/app/hoi-thoai", legacy: "/history", migrated: false },
+  { id: "history", label: "Hội thoại", next: "/app/hoi-thoai", legacy: "/history", migrated: true },
 ];
 
 export const mobileRoutes: readonly AppRoute[] = [
   { id: "home", label: "Trang chủ", next: "/app", legacy: "/dashboard", migrated: true },
   { id: "dictionary", label: "Từ điển", next: "/app/tu-dien", legacy: "/dictionary", migrated: true },
-  { id: "history", label: "Lịch sử", next: "/app/hoi-thoai", legacy: "/history", migrated: false },
-  { id: "profile", label: "Cá nhân", next: "/app/ho-so", legacy: "/profile", migrated: false },
+  { id: "history", label: "Lịch sử", next: "/app/hoi-thoai", legacy: "/history", migrated: true },
+  { id: "profile", label: "Cá nhân", next: "/app/ho-so", legacy: "/profile", migrated: true },
 ];
+
+export const profileRoute = mobileRoutes[3];
+export const profileEditPath = "/app/ho-so/chinh-sua";
+export const passwordPath = "/app/ho-so/mat-khau";
+export const privacyPath = "/app/ho-so/quyen-rieng-tu";
+export const notificationsRoute = {
+  id: "notifications", label: "Thông báo", next: "/app/thong-bao", legacy: "/notifications", migrated: true,
+} as const satisfies AppRoute;
 
 export const dictionaryBrowseRoute = {
   id: "dictionary-browse", label: "Từ điển ký hiệu", next: "/app/tu-dien/kham-pha", legacy: "/dictionary/browse", migrated: true,
+} as const satisfies AppRoute;
+
+export const favoritesRoute = {
+  id: "favorites", label: "Ký hiệu yêu thích", next: "/app/tu-dien/yeu-thich", legacy: "/favorites", migrated: true,
 } as const satisfies AppRoute;
 
 export const studyingRoute = {
@@ -38,6 +50,18 @@ export const learningInsightsRoute = {
 
 export const signCollectionsRoute = {
   id: "collections", label: "Bộ sưu tập", next: "/app/tu-dien/bo-suu-tap", legacy: "/learn?tab=2", migrated: true,
+} as const satisfies AppRoute;
+
+export const collectionDetailRoute = {
+  id: "collection-detail", label: "Chi tiết bộ sưu tập", next: signCollectionsRoute.next, legacy: "/collections", migrated: true,
+} as const satisfies AppRoute;
+
+export function collectionHref(id: string) {
+  return `${screenHref(collectionDetailRoute)}/${id}`;
+}
+
+export const reviewPlaceholderRoute = {
+  id: "review", label: "Ôn tập", next: "/app/tu-dien/on-tap", legacy: "/learn/quiz", migrated: true,
 } as const satisfies AppRoute;
 
 export function saveToCollectionHref(entryId: string) {
@@ -60,6 +84,9 @@ export const appRoutes: readonly AppRoute[] = [
   ...desktopRoutes,
   mobileRoutes[3],
   dictionaryBrowseRoute,
+  favoritesRoute,
+  notificationsRoute,
+  reviewPlaceholderRoute,
   studyingRoute,
   learningHistoryRoute,
   learningInsightsRoute,
@@ -74,7 +101,16 @@ export function appTitle(path: string, desktop: boolean) {
   if (path === "/app/tu-dien") return "Khám phá ký hiệu";
   if (path === dictionaryBrowseRoute.next) return dictionaryBrowseRoute.label;
   if (path === studyingRoute.next) return studyingRoute.label;
+  if (path === favoritesRoute.next) return favoritesRoute.label;
+  if (path === profileEditPath) return "Chỉnh sửa hồ sơ";
+  if (path === passwordPath) return "Đổi mật khẩu";
+  if (path === privacyPath) return "Quyền riêng tư";
+  if (path === profileRoute.next && desktop) return "Hồ sơ";
+  if (path === reviewPlaceholderRoute.next || path.startsWith(`${reviewPlaceholderRoute.next}/`)) return reviewPlaceholderRoute.label;
   if (path.startsWith(`${signCollectionsRoute.next}/them/`)) return "Thêm vào bộ";
+  if (path.startsWith(`${collectionDetailRoute.next}/`)) {
+    return path.endsWith("/them") ? "Chọn từ thư viện" : collectionDetailRoute.label;
+  }
   if (path.startsWith(`${topicPath}/`)) return "Chủ đề ký hiệu";
   if (/^\/app\/tu-dien\/[a-f0-9]{24}$/i.test(path)) return "Chi tiết ký hiệu";
   const currentRoute = [...(desktop ? [] : mobileRoutes), ...appRoutes, staffRoute]

@@ -44,22 +44,37 @@ export function validateAuth(mode: AuthMode, input: FormInput) {
 const destinations = new Set(["/dashboard", "/profile", "/dictionary", "/learn", "/collections"]);
 const appReturns = new Map([
   ["/app", "/dashboard"],
+  ["/app/giao-tiep", "/communicate"],
+  ["/app/hoi-thoai", "/history"],
   ["/app/tu-dien", "/dictionary"],
   ["/app/tu-dien/kham-pha", "/dictionary/browse"],
   ["/app/tu-dien/dang-hoc", "/learn?tab=1"],
   ["/app/tu-dien/lich-su-hoc-tap", "/learn/history"],
   ["/app/tu-dien/tien-do", "/learn/insights"],
   ["/app/tu-dien/bo-suu-tap", "/learn?tab=2"],
+  ["/app/tu-dien/yeu-thich", "/favorites"],
+  ["/app/tu-dien/on-tap", "/learn?tab=1"],
+  ["/app/ho-so", "/profile"],
+  ["/app/ho-so/chinh-sua", "/profile/edit"],
+  ["/app/ho-so/mat-khau", "/change-password"],
+  ["/app/ho-so/quyen-rieng-tu", "/S30"],
+  ["/app/thong-bao", "/notifications"],
 ]);
 
 function learningReturn(value: unknown) {
   if (typeof value !== "string") return;
+  const conversation = /^\/app\/hoi-thoai\/([a-fA-F0-9]{24})$/.exec(value);
+  if (conversation?.[0] === value) return `/conversations/${conversation[1]}`;
   const topic = /^\/app\/tu-dien\/chu-de\/([a-fA-F0-9]{24})(\?study=1)?$/.exec(value);
   if (topic?.[0] === value) return `/learn/topic/${topic[1]}${topic[2] ?? ""}`;
   const history = /^\/app\/tu-dien\/lich-su-hoc-tap\?entryId=([a-fA-F0-9]{24})$/.exec(value);
   if (history?.[0] === value) return `/learn/history?entryId=${history[1]}`;
   const save = /^\/app\/tu-dien\/bo-suu-tap\/them\/([a-fA-F0-9]{24})$/.exec(value);
   if (save?.[0] === value) return `/collections/save/${save[1]}`;
+  const collection = /^\/app\/tu-dien\/bo-suu-tap\/([a-fA-F0-9]{24})(\/them)?$/.exec(value);
+  if (collection?.[0] === value) return `/collections/${collection[1]}${collection[2] ? "/add" : ""}`;
+  const review = /^\/app\/tu-dien\/on-tap\/([a-fA-F0-9]{24})$/.exec(value);
+  if (review?.[0] === value) return `/learn/quiz/${review[1]}`;
 }
 
 export function sharedCollectionReturn(value: unknown): value is string {

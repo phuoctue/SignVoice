@@ -7,6 +7,7 @@ import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
+import { collectionHref } from "../../../../../lib/app-routes";
 import { record } from "../../../../../lib/auth-session";
 import { notify } from "../../../../../lib/notify";
 import { LearningError, LearningPager, LearningRefresh, LearningTabs } from "../learn-controls";
@@ -19,7 +20,6 @@ import { markCollectionPicker } from "./collection-return";
 
 const collectionsApi = "/api/v1/sign-collections";
 const discover = "/legacy-web#/collections/discover";
-const legacyCollection = (id: string) => `/legacy-web#/collections/${id}`;
 
 function ShareCodeDialog({ close }: { close: () => void }) {
   const [value, setValue] = useState("");
@@ -174,8 +174,8 @@ export function CollectionList({ entryId }: { entryId?: string }) {
             return <article className="collection-card" key={row.id}>
               {entryId
                 ? <button type="button" disabled={Boolean(saving)} onClick={() => void addEntry(row.id)}>{content}</button>
-                : <AppLink href={legacyCollection(row.id)}>{content}</AppLink>}
-              {!entryId && row.total === 0 && <AppLink className="hub-text-button collection-first" href={`${legacyCollection(row.id)}/add`}>
+                : <AppLink href={collectionHref(row.id)}>{content}</AppLink>}
+              {!entryId && row.total === 0 && <AppLink className="hub-text-button collection-first" href={`${collectionHref(row.id)}/them`}>
                 <Plus size={18} aria-hidden="true" />Thêm ký hiệu đầu tiên
               </AppLink>}
             </article>;
@@ -186,13 +186,13 @@ export function CollectionList({ entryId }: { entryId?: string }) {
         </LearningPager>
       </>}
     </section>
-    {editor && <CollectionEditor close={() => setEditor(false)} created={(id) => {
+    {editor && <CollectionEditor close={() => setEditor(false)} saved={(id) => {
       setEditor(false);
       if (entryId) {
         reload();
         void addEntry(id);
       } else {
-        window.location.assign(legacyCollection(id));
+        router.push(collectionHref(id));
       }
     }} />}
     {hasCode && <ShareCodeDialog close={() => setHasCode(false)} />}

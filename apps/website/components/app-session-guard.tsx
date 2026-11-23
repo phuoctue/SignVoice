@@ -6,13 +6,16 @@ import { appRoutes, screenHref } from "../lib/app-routes";
 import { createAppSession } from "../lib/app-session";
 import { authUrl, legacyDestination, safeReturn } from "../lib/auth-rules";
 import { clearSessionHint, readSessionHints } from "../lib/auth-session";
+import { readCommunicateDraft, writeCommunicateDraft } from "../lib/communicate-draft";
 import { AppShell } from "./app-shell";
 
 type AppAccount = {
+  id: string | null;
   displayName: string;
   email: string;
   isGuest: boolean;
   request: ReturnType<typeof createAppSession>["request"];
+  logout: (destination?: "/" | "/dang-nhap") => Promise<void>;
 };
 const AccountContext = createContext<AppAccount | null>(null);
 
@@ -64,17 +67,19 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       if (!active || leaving) return;
       leaving = true;
       cover();
+      writeCommunicateDraft(null, "");
       clearHints();
       purgeAppHistory(authUrl("login", currentReturnPath(), true));
     });
 
-    async function logout() {
+    async function logout(destination: "/" | "/dang-nhap" = "/") {
       if (leaving) return;
       leaving = true;
       cover();
+      writeCommunicateDraft(null, "");
       clearHints();
       await session.logout();
-      purgeAppHistory("/");
+      purgeAppHistory(destination);
     }
 
     function hide() {
@@ -96,6 +101,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       } catch { /* Fail closed if preferences are no longer accessible. */ }
       leaving = true;
       hide();
+      writeCommunicateDraft(null, "");
       purgeAppHistory("/");
       return true;
     }
@@ -115,11 +121,13 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       const result = await session.restore(hints.role !== null);
       if (!active || leaving || checkHints()) return;
       if (result.status === "ready") {
-        const { displayName, email, isGuest } = result;
-        setView({ status: "ready", account: { displayName, email, isGuest, request: session.request }, logout });
+        const { id, displayName, email, isGuest } = result;
+        readCommunicateDraft(id);
+        setView({ status: "ready", account: { id, displayName, email, isGuest, request: session.request, logout }, logout });
       } else if (result.status === "unavailable") {
         setView({ status: "unavailable" });
       } else if (result.status !== "expired") {
+        writeCommunicateDraft(null, "");
         const returnTo = currentReturnPath();
         window.location.replace(result.status === "guest" ? legacyDestination(returnTo) : authUrl("login", returnTo));
       }

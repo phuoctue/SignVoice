@@ -15,10 +15,10 @@ const readObject = (value: unknown) => value && typeof value === "object" ? valu
 
 test("uses Flutter's routes until a single screen is cut over", () => {
   assert.deepEqual(desktopRoutes.map((route) => screenHref(route)), [
-    "/app", "/legacy-web#/communicate", "/app/tu-dien", "/legacy-web#/history",
+    "/app", "/app/giao-tiep", "/app/tu-dien", "/app/hoi-thoai",
   ]);
   assert.deepEqual(mobileRoutes.map((route) => screenHref(route)), [
-    "/app", "/app/tu-dien", "/legacy-web#/history", "/legacy-web#/profile",
+    "/app", "/app/tu-dien", "/app/hoi-thoai", "/app/ho-so",
   ]);
   assert.equal(screenHref({ ...appRoutes[0], migrated: false }), "/legacy-web#/dashboard");
   assert.equal(screenHref({ ...desktopRoutes[2], migrated: false }), "/legacy-web#/dictionary");
@@ -38,7 +38,7 @@ test("uses available route labels in the app header", () => {
 
 test("uses the requested account menu links for registered users and guests", () => {
   assert.deepEqual(accountMenuLinks(false), {
-    profile: { label: "Hồ sơ", href: "/legacy-web#/profile" },
+    profile: { label: "Hồ sơ", href: "/app/ho-so" },
     history: { label: "Lịch sử", href: "/legacy-web#/history" },
   });
   assert.deepEqual(accountMenuLinks(true), {
@@ -65,7 +65,7 @@ test("guard only fetches with a hint and returns verified account details or Flu
   assert.deepEqual(await fixture(false).restore(false), { status: "anonymous" });
   assert.deepEqual(paths, []);
   assert.deepEqual(await fixture(false).restore(true), {
-    status: "ready", displayName: user.displayName, email: user.email, isGuest: false,
+    status: "ready", id: user.id, displayName: user.displayName, email: user.email, isGuest: false,
   });
   assert.deepEqual(paths, ["/api/v1/auth/refresh", "/api/v1/auth/me"]);
   assert.deepEqual(await fixture(true).restore(true), { status: "guest" });

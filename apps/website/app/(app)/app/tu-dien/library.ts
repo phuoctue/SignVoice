@@ -145,6 +145,17 @@ export function decodeFavoriteIds(value: unknown): Set<string> | undefined {
 	return decodeFavoriteBatch(value)?.ids;
 }
 
+export function decodeFavoriteEntries(value: unknown): LibraryEntry[] | undefined {
+	if (!Array.isArray(value)) return;
+	const items: LibraryEntry[] = [];
+	for (const raw of value) {
+		const entry = decodeLibraryEntry(record(raw)?.entry);
+		if (!entry) return;
+		items.push(entry);
+	}
+	return items;
+}
+
 export function decodeSignNote(value: unknown): string | undefined {
 	const item = record(value);
 	if (!item) return;

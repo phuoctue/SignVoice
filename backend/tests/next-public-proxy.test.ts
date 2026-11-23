@@ -225,11 +225,33 @@ describe('opt-in Next public routing', () => {
       `${topic.replace('/chu-de/', '/chu-de%2f')}`, '/app/tu-dien/%64ang-hoc',
       `${history}/`, `${history}/extra`, `${history}-extra`, '/app/tu-dien/%6Cich-su-hoc-tap',
       `${insights}/`, `${insights}/extra`, `${insights}-extra`, '/app/tu-dien/%74ien-do',
-        `${collections}/`, `${collections}-extra`, `${collections}/0123456789abcdef01234567`,
+        `${collections}/`, `${collections}-extra`, `${collections}/0123456789abcdef01234567/extra`,
         `${save}/`, `${save}/extra`, `${save}0`, `${save.slice(0, -1)}g`,
         `${save.replace('/them/', '/them%2f')}`, `${save.slice(0, -1)}%37`,
     ]) {
       await request(enabled).get(path).expect(200, /Flutter shell/);
+    }
+    expect(hits).toHaveLength(count);
+  });
+
+  it('forwards only the newly migrated collection, account and library documents', async () => {
+    const app = await createApp();
+    const id = '0123456789abcdef01234567';
+    const collection = `/app/tu-dien/bo-suu-tap/${id}`;
+    for (const path of [
+      collection, `${collection}/them`, '/app/tu-dien/yeu-thich', '/app/tu-dien/on-tap', `/app/tu-dien/on-tap/${id}`,
+      '/app/ho-so', '/app/ho-so/chinh-sua', '/app/ho-so/mat-khau', '/app/ho-so/quyen-rieng-tu', '/app/thong-bao',
+      '/app/giao-tiep', '/app/hoi-thoai', `/app/hoi-thoai/${id}`,
+    ]) {
+      await request(app).get(path).set('Cookie', 'signvoice_refresh=fixture').expect(200, /Next shell/).expect('Cache-Control', 'no-store');
+      expect(hits.at(-1)).toMatchObject({ url: path, method: 'GET' });
+      expect(hits.at(-1)?.headers.cookie).toBeUndefined();
+    }
+    await request(app).post(collection).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
+    const count = hits.length;
+    for (const path of [`${collection}g`, `${collection}/them/extra`, '/app/ho-so/other', '/app/thong-bao/extra', '/app/tu-dien/on-tap/unknown',
+      '/app/giao-tiep/extra', '/app/hoi-thoai/unknown', `/app/hoi-thoai/${id}/extra`]) {
+      await request(app).get(path).expect(200, /Flutter shell/);
     }
     expect(hits).toHaveLength(count);
   });
