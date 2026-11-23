@@ -34,6 +34,8 @@ main { overflow-wrap: anywhere; }
   --mast-login-w: 128px;
   --mast-actions-gap: 12px;
   --mast-actions-w: calc(var(--mast-icon-w) + var(--mast-actions-gap) + var(--mast-login-w));
+  --nav-gap: clamp(14px, 2.2vw, 34px);
+  --mast-nav-w: calc(468px + 5 * var(--nav-gap));
   --auth-link-w: 92px;
   position: sticky; z-index: 6; top: 0; height: var(--mast-size); isolation: isolate;
 }
@@ -57,8 +59,11 @@ main { overflow-wrap: anywhere; }
 }
 .brand img { width: 38px; height: 38px; }
 .desktop-navigation {
-  display: flex; align-items: center; justify-content: center;
-  gap: clamp(14px, 2.2vw, 34px); min-width: 0;
+  display: flex; align-items: center; justify-content: flex-start;
+  gap: var(--nav-gap); min-width: 0;
+}
+.desktop-navigation[data-nav-count="5"] {
+  --mast-nav-w: calc(404px + 4 * var(--nav-gap));
 }
 .mast-actions {
   display: grid;
@@ -69,7 +74,7 @@ main { overflow-wrap: anywhere; }
   flex: none;
 }
 .mast > .brand { grid-column: 1; justify-self: start; }
-.mast > .desktop-navigation { grid-column: 2; justify-self: stretch; width: 100%; }
+.mast > .desktop-navigation { grid-column: 2; justify-self: center; width: min(100%, var(--mast-nav-w)); }
 .mast > .mast-actions { grid-column: 3; justify-self: stretch; }
 .auth-header .mast {
   grid-template-columns: minmax(0, 1fr) calc(var(--auth-link-w) + var(--mast-actions-gap) + var(--mast-icon-w));
@@ -118,13 +123,17 @@ main { overflow-wrap: anywhere; }
   :root { --mast-size: 74px; }
   .site-header {
     --mast-icon-w: 44px;
-    --mast-login-w: 106px;
+    --mast-login-w: 104px;
     --mast-actions-gap: 8px;
+    --nav-gap: clamp(6px, 1.1vw, 16px);
+    --mast-nav-w: calc(356px + 5 * var(--nav-gap));
   }
-  .mast { gap: 12px; }
+  .desktop-navigation[data-nav-count="5"] {
+    --mast-nav-w: calc(308px + 4 * var(--nav-gap));
+  }
+  .mast { gap: 6px; }
   .brand { gap: 9px; font-size: 1.18rem; }
   .brand img { width: 32px; height: 32px; }
-  .desktop-navigation { gap: clamp(8px, 1.3vw, 16px); }
   .mast :where(nav) a { font-size: clamp(.82rem, 1.05vw, .92rem); padding-inline: 2px; min-height: 44px; }
   .mast-login { padding-inline: 10px; font-size: .88rem; }
 }
@@ -134,11 +143,15 @@ main { overflow-wrap: anywhere; }
     --mast-icon-w: var(--touch-min);
     --mast-login-w: 92px;
     --mast-actions-gap: 6px;
+    --nav-gap: clamp(5px, .9vw, 10px);
+    --mast-nav-w: calc(296px + 5 * var(--nav-gap));
+  }
+  .desktop-navigation[data-nav-count="5"] {
+    --mast-nav-w: calc(256px + 4 * var(--nav-gap));
   }
   .mast { gap: 6px; }
   .brand { gap: 6px; font-size: 1rem; }
   .brand img { width: 24px; height: 24px; }
-  .desktop-navigation { gap: clamp(5px, .9vw, 10px); }
   .mast :where(nav) a { font-size: clamp(.73rem, .98vw, .82rem); padding-inline: 0; min-height: var(--touch-min); }
   .mast-login { padding-inline: 8px; font-size: .8rem; }
 }

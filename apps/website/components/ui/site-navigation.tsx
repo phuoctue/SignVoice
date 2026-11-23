@@ -90,7 +90,11 @@ export function SiteNavigation({ current }: { current?: "home" | "dictionary" | 
   };
 
   return <>
-    <nav className="section-navigation desktop-navigation" aria-label="Điều hướng chính">
+    <nav
+      className="section-navigation desktop-navigation"
+      data-nav-count={current === "home" ? "6" : "5"}
+      aria-label="Điều hướng chính"
+    >
       {renderLinks(false)}
     </nav>
     <details
