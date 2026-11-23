@@ -1,12 +1,12 @@
 "use client";
 
-import { Clock } from "lucide-react";
+import { Bell, BookOpen, Clock, GraduationCap, Info } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { Button } from "../../../../components/ui-app/button";
-import { MaterialIcon } from "../../../../components/ui-app/material-icon";
+import { ListSkeleton } from "../../../../components/ui-app/list-skeleton";
 import { studyingRoute } from "../../../../lib/app-routes";
 import { record } from "../../../../lib/auth-session";
 import { AccountLoading, decodeAccountSettings } from "../ho-so/account-ui";
@@ -87,23 +87,26 @@ export default function NotificationsPage() {
       <h2>Lịch học của bạn</h2>
       <p>{enabled && settings.data?.reminder ? `Nhắc học lúc ${settings.data.reminder}` : "Chọn giờ học để duy trì thói quen mỗi ngày."}</p>
       <Button variant="ghost" className="hub-text-button" asChild><AppLink href="/app/ho-so/lich-hoc">
-        <Clock aria-hidden="true" />Đặt lịch học
+        <Clock size={18} strokeWidth={1.85} aria-hidden="true" />Đặt lịch học
       </AppLink></Button>
+      <p className="account-note-inline">
+        <Info size={16} strokeWidth={1.85} aria-hidden="true" />
+        <span>Thông báo đẩy ngoài màn hình hỗ trợ trên ứng dụng Android; bạn vẫn có thể xem toàn bộ hộp thư tại đây.</span>
+      </p>
     </section>
-    <p className="account-notice"><MaterialIcon name="info_outline" className="size-5" />
-      <span>Thông báo trên màn hình điện thoại dùng trong ứng dụng Android. Bạn vẫn có thể xem thông báo tại đây.</span>
-    </p>
     {(inbox.busy || settings.busy) && <AccountLoading />}
+    {inbox.busy && !inbox.data && <ListSkeleton variant="rows" count={3} />}
     {(inbox.failed || settings.failed) && <LearningError message="Chưa tải được thông báo. Hãy thử lại." retry={reload} />}
     {error && <p className="hub-error" role="alert">{error}</p>}
     {!inbox.busy && !inbox.failed && inbox.data?.length === 0 && <div className="lib-empty" role="status">
-      <MaterialIcon name="notifications_none" className="size-[58px]" />
+      <Bell size={52} strokeWidth={1.6} aria-hidden="true" />
       <h2>Chưa có thông báo</h2><p>Từ mới và lời nhắc ôn tập sẽ xuất hiện tại đây.</p>
     </div>}
     {inbox.data?.map((item) => {
       const read = item.read || acknowledged.has(item.id);
+      const ItemIcon = item.review ? GraduationCap : BookOpen;
       const content = <>
-        <MaterialIcon name={item.review ? "school_outlined" : "menu_book_outlined"} className="size-6" />
+        <ItemIcon size={22} strokeWidth={1.85} aria-hidden="true" />
         <span><strong>{item.title}</strong><span>{item.body}</span><small>{read ? "Đã đọc" : "Chưa đọc"}</small></span>
       </>;
       return read && !item.learning

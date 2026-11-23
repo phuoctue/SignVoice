@@ -49,7 +49,9 @@
   margin-inline: auto;
   padding-block: clamp(20px, 3.5vw, 44px);
   display: grid;
-  place-items: center;
+  align-items: start;
+  align-content: start;
+  justify-items: center;
 }
 
 .auth-card {
@@ -227,7 +229,7 @@
 }
 
 .auth-input-wrap input {
-  padding-inline-end: 48px;
+  padding-inline-end: 50px;
 }
 
 .auth-field input:not([type="checkbox"])::placeholder {
@@ -251,11 +253,11 @@
 
 .auth-eye-btn {
   position: absolute;
-  inset-inline-end: 3px;
+  inset-inline-end: 1px;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--touch-min);
+  height: var(--touch-min);
   padding: 0;
   border: 0;
   border-radius: 9px;
@@ -310,7 +312,7 @@
 .auth-link {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: var(--touch-min);
   font-size: .86rem;
   font-weight: 600;
   color: var(--primary-hover);
@@ -681,6 +683,10 @@
 
 /* Desktop gate: >= 900px and normal text scale (< 1.6) */
 @media (min-width: 900px) {
+  .auth-shell {
+    padding-block: clamp(24px, 4.5vh, 52px) clamp(20px, 3.5vw, 44px);
+  }
+
   .auth-card:not(.auth-card-forgot):not(.auth-text-scaled) {
     min-height: 660px;
     border-radius: var(--radius-panel);
@@ -713,6 +719,19 @@
 }
 
 @media (max-width: 767px) {
+  .auth-shell {
+    padding-block: 14px 22px;
+  }
+
+  .auth-form-panel {
+    padding: 20px 16px;
+  }
+
+  .auth-form-inner,
+  .auth-form {
+    gap: 11px;
+  }
+
   .auth-mobile-switch {
     display: grid;
   }

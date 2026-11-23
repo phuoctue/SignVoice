@@ -3,6 +3,7 @@
 import { ImagePlus, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
+import { AppHeaderContent } from "../../../../../components/app-shell";
 import { Button } from "../../../../../components/ui-app/button";
 import { passwordPath } from "../../../../../lib/app-routes";
 import { record } from "../../../../../lib/auth-session";
@@ -137,6 +138,7 @@ export default function EditProfilePage() {
   const profile = useLearningPage("/api/v1/users/profile", decodeProfile);
   const settings = useLearningPage("/api/v1/users/settings", decodeAccountSettings);
   return <div className="account-page account-narrow">
+    <AppHeaderContent title="Chỉnh sửa hồ sơ" />
     {(profile.busy || settings.busy) && <AccountLoading />}
     {(profile.failed || settings.failed) && <LearningError message="Chưa tải được hồ sơ. Hãy thử lại." retry={() => { profile.reload(); settings.reload(); }} />}
     {profile.data && settings.data && <ProfileEditor initial={profile.data} initialColor={settings.data.color} />}

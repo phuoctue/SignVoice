@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
-import { adminCollectionsPath, adminResourcePaths, appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, learningHistoryRoute, learningInsightsRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, screenHref, signCollectionsRoute, signToSpeechPath, speechToSignPath, staffContentPath, staffRoute, staffUsersPath, studyingRoute, topicPath } from "../lib/app-routes";
+import { adminCollectionsPath, adminResourcePaths, appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, learningHistoryRoute, learningInsightsRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, signToSpeechPath, speechToSignPath, staffContentPath, staffRoute, staffUsersPath, studyingRoute, topicPath } from "../lib/app-routes";
 import { readSessionHints, record } from "../lib/auth-session";
 import { notify } from "../lib/notify";
 import { cn } from "../lib/ui-utils";
@@ -70,7 +70,7 @@ export function useDesktopLayout() {
 
 function showStaffLink() {
   try {
-    // A session hint only controls link visibility. Flutter verifies navigation.
+    // A session hint only controls link visibility. The API verifies access.
     const role = readSessionHints(window.localStorage).role;
     return role === '"STAFF"' || role === '"ADMIN"';
   } catch {
@@ -78,19 +78,73 @@ function showStaffLink() {
   }
 }
 
-const HeaderSlots = createContext<{ title: HTMLElement | null; actions: HTMLElement | null } | null>(null);
+const HeaderSlots = createContext<{ title: HTMLElement | null; actions: HTMLElement | null; renderHeading: boolean } | null>(null);
 
 export function AppHeaderContent({ title, actions }: { title?: string; actions?: ReactNode }) {
   const slots = useContext(HeaderSlots);
   return (
     <>
-      {title && slots?.title && createPortal(<h1 className="truncate text-[18px] font-bold">{title}</h1>, slots.title)}
+      {title && slots?.title && createPortal(
+        slots.renderHeading
+          ? <h1 className="truncate text-[18px] font-bold">{title}</h1>
+          : <span className="truncate text-[18px] font-bold">{title}</span>,
+        slots.title,
+      )}
       {slots?.actions && createPortal(actions, slots.actions)}
     </>
   );
 }
 
-const iconAction = "app-header-action inline-flex size-10 shrink-0 items-center justify-center rounded-full border-0 bg-transparent no-underline hover:bg-foreground/[0.08]";
+const iconAction = "app-header-action inline-flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-transparent no-underline hover:bg-foreground/[0.08]";
+
+function AppThemeToggle() {
+  const [dark, setDark] = useState<boolean>();
+
+  useEffect(() => {
+    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => {
+      const theme = document.documentElement.dataset.theme;
+      setDark(theme ? theme === "dark" : scheme.matches);
+    };
+    sync();
+    scheme.addEventListener("change", sync);
+    window.addEventListener("signvoice:theme-change", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      scheme.removeEventListener("change", sync);
+      window.removeEventListener("signvoice:theme-change", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  const label = dark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối";
+  return (
+    <button
+      type="button"
+      data-testid="app-theme-toggle"
+      aria-label={label}
+      aria-pressed={dark}
+      title={label}
+      className={iconAction}
+      onClick={() => {
+        const root = document.documentElement;
+        const next = getComputedStyle(root).colorScheme === "dark" ||
+          (!root.dataset.theme && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "light" : "dark";
+        root.dataset.theme = next;
+        setDark(next === "dark");
+        try {
+          window.localStorage.setItem("signvoice-theme", next);
+        } catch {
+          /* Keep UI theme updated even when storage is unavailable. */
+        }
+        window.dispatchEvent(new Event("signvoice:theme-change"));
+      }}
+    >
+      <span className="app-theme-sun"><MaterialIcon name="light_mode_outlined" className="size-6 shrink-0" /></span>
+      <span className="app-theme-moon"><MaterialIcon name="dark_mode_outlined" className="size-6 shrink-0" /></span>
+    </button>
+  );
+}
 
 function HeaderLink({ href, label, icon }: { href: string; label: string; icon: MaterialIconName }) {
   return (
@@ -175,7 +229,7 @@ function NotificationBell({ unread }: { unread: number }) {
   const label = unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo";
   return (
     <AppLink
-      href={screenHref(notificationsRoute)}
+      href={notificationsRoute.next}
       data-testid="app-notifications"
       aria-label={label}
       title={label}
@@ -210,6 +264,20 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const [headerTitle, setHeaderTitle] = useState<HTMLElement | null>(null);
   const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null);
   const staff = showStaffLink();
+
+  useEffect(() => {
+    try {
+      const storedSize = Number(window.localStorage.getItem("signvoice-font-size"));
+      if (Number.isFinite(storedSize) && storedSize >= 12 && storedSize <= 24) {
+        document.documentElement.style.setProperty("--app-font-scale", String(storedSize / 16));
+      }
+      if (window.localStorage.getItem("signvoice-contrast") === "high") {
+        document.documentElement.dataset.contrast = "high";
+      }
+    } catch {
+      /* Keep defaults when localStorage is unavailable. */
+    }
+  }, []);
 
   useEffect(() => {
     const handleOffline = () => {
@@ -364,11 +432,17 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
     <div className="flex shrink-0 items-center">
       {hub && <HeaderLink href={browse} label="Khám phá ký hiệu" icon="menu_book_outlined" />}
       <div className="flex items-center" ref={setHeaderActions} />
-      {(hub || path === browse) && <HeaderLink href={screenHref(favoritesRoute)} label={favoritesRoute.label} icon="favorite_border" />}
+      {(hub || path === browse) && <HeaderLink href={favoritesRoute.next} label={favoritesRoute.label} icon="favorite_border" />}
+      {(desktop || !hub) && <AppThemeToggle />}
       {!isGuest && <NotificationBell unread={unread} />}
       {headerMenu}
     </div>
   );
+
+  const ownsMainHeading = path === "/app" || path === "/app/giao-tiep" || path === dictionary || path === studyingRoute.next || path === browse;
+  const dictionarySubpage = path.startsWith(`${dictionary}/`);
+  const collectionSubpage = path.startsWith(`${signCollectionsRoute.next}/`);
+  const breadcrumbLink = "app-breadcrumb-home inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm no-underline hover:bg-foreground/[0.08]";
 
   const back = (list || detail || savingEntry) && (!desktop || path !== learningInsightsRoute.next) && (
     <HeaderLink href={accountBack ?? (adminCollectionDetail ? adminCollectionsPath : staffContentDetail ? staffContentPath : staffUserDetail ? staffUsersPath : staffList ? staffRoute.next : communicateDetail ? "/app/giao-tiep" : conversationDetail ? "/app/hoi-thoai" : path === notificationsRoute.next ? "/app" : collectionPicker ? collectionHref(collectionPicker) :
@@ -414,7 +488,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
             <nav aria-label="Điều hướng học tập" data-testid="app-nav" className="flex-1 overflow-y-auto p-3">
               <ul className="m-0 list-none p-0">
                 {(staff ? [...desktopRoutes, staffRoute] : desktopRoutes).map((route) => {
-                  const href = screenHref(route);
+                  const href = route.next;
                   const current = isCurrentRoute(href);
                   const icon = desktopIcons[route.id] ?? desktopIcons.dashboard;
                   return (
@@ -512,25 +586,34 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
           >
             <div className="flex min-w-0 items-center">
               {back}
-              <AppLink
-                href="/app"
-                className="app-breadcrumb-home inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-lg px-3 text-sm no-underline hover:bg-foreground/[0.08]"
-              >
+              <AppLink href="/app" className={breadcrumbLink}>
                 <MaterialIcon name="home_outlined" className="size-[18px] shrink-0" />
                 <span>SignVoice</span>
               </AppLink>
-              <MaterialIcon name="chevron_right" className="mx-2 size-4 shrink-0 text-foreground" />
-              {(path === profileEditPath || path === passwordPath || path === privacyPath || profileSubPaths.includes(path)) && <>
-                <AppLink href={profileRoute.next} className="app-breadcrumb-home inline-flex min-h-[40px] shrink-0 items-center rounded-lg px-3 text-sm no-underline hover:bg-foreground/[0.08]">Hồ sơ</AppLink>
-                <MaterialIcon name="chevron_right" className="mx-2 size-4 shrink-0 text-foreground" />
+              <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
+              {dictionarySubpage && <>
+                <AppLink href={dictionary} className={breadcrumbLink}>Thư viện ký hiệu</AppLink>
+                <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
               </>}
-              {(adminResourcePaths.includes(path) || adminCollectionDetail) && <>
-                <AppLink href={staffRoute.next} className="app-breadcrumb-home inline-flex min-h-[40px] shrink-0 items-center rounded-lg px-3 text-sm no-underline hover:bg-foreground/[0.08]">Quản trị</AppLink>
-                <MaterialIcon name="chevron_right" className="mx-2 size-4 shrink-0 text-foreground" />
+              {collectionSubpage && <>
+                <AppLink href={signCollectionsRoute.next} className={breadcrumbLink}>Bộ sưu tập</AppLink>
+                <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
+              </>}
+              {conversationDetail && <>
+                <AppLink href="/app/hoi-thoai" className={breadcrumbLink}>Hội thoại</AppLink>
+                <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
+              </>}
+              {(path === profileEditPath || path === passwordPath || path === privacyPath || profileSubPaths.includes(path)) && <>
+                <AppLink href={profileRoute.next} className={breadcrumbLink}>Hồ sơ</AppLink>
+                <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
+              </>}
+              {(staffList || staffContentDetail || staffUserDetail || adminCollectionDetail) && <>
+                <AppLink href={staffRoute.next} className={breadcrumbLink}>Quản trị</AppLink>
+                <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
               </>}
               {(path === speechToSignPath || path === signToSpeechPath) && <>
-                <AppLink href="/app/giao-tiep" className="app-breadcrumb-home inline-flex min-h-[40px] shrink-0 items-center rounded-lg px-3 text-sm no-underline hover:bg-foreground/[0.08]">Giao tiếp</AppLink>
-                <MaterialIcon name="chevron_right" className="mx-2 size-4 shrink-0 text-foreground" />
+                <AppLink href="/app/giao-tiep" className={breadcrumbLink}>Giao tiếp</AppLink>
+                <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
               </>}
               {title}
             </div>
@@ -567,11 +650,11 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
       {!detail && <nav
         aria-label="Điều hướng học tập"
         data-testid="app-nav"
-        className="sticky bottom-0 z-10 shrink-0 bg-card pb-[env(safe-area-inset-bottom)]"
+        className="app-bottom-nav sticky bottom-0 z-10 shrink-0 bg-card pb-[env(safe-area-inset-bottom)]"
       >
         <ul className={cn("m-0 grid h-[72px] list-none p-0", staff ? "grid-cols-5" : "grid-cols-4")}>
           {(staff ? [...mobileRoutes, staffRoute] : mobileRoutes).map((route) => {
-            const href = screenHref(route);
+            const href = route.next;
             const current = isCurrentRoute(href);
             const icon = mobileIcons[route.id] ?? mobileIcons.home;
             return (
@@ -609,5 +692,5 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
     </div>
   );
 
-  return <HeaderSlots.Provider value={{ title: headerTitle, actions: headerActions }}>{layout}</HeaderSlots.Provider>;
+  return <HeaderSlots.Provider value={{ title: headerTitle, actions: headerActions, renderHeading: !ownsMainHeading }}>{layout}</HeaderSlots.Provider>;
 }

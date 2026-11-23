@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../components/app-shell";
+import { ListSkeleton } from "../../../../components/ui-app/list-skeleton";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import { notify } from "../../../../lib/notify";
 import { AdminResourceEditor } from "./admin-resource-workspace";
@@ -282,8 +283,8 @@ export function StaffWorkspace({
 					<button
 						type="button"
 						className="app-header-action hub-refresh-mobile"
-						title="Tải lại"
-						aria-label="Tải lại"
+						title="Làm mới"
+						aria-label="Làm mới"
 						disabled={busy}
 						onClick={() => void load()}
 					>
@@ -301,7 +302,7 @@ export function StaffWorkspace({
 					data-testid="staff-workspace-refresh"
 				>
 					<MaterialIcon name="refresh" className="size-[18px]" />
-					<span>Tải lại</span>
+					<span>Làm mới</span>
 				</button>
 			</div>
 
@@ -424,6 +425,8 @@ export function StaffWorkspace({
 							)}
 						</fieldset>
 					)}
+
+					{busy && !listPage && <ListSkeleton variant="rows" count={5} />}
 
 					{!busy && !error && listPage && listPage.items.length === 0 && (
 						<div

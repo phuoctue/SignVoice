@@ -3,7 +3,7 @@
 import { type FormEvent, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AuthRequestError, oauthProviders, requestAuth } from "../lib/auth-api";
 import {
-  authMessage, type AuthMode, authUrl, type FieldErrors, legacyAuth, oauthReturnKey, signedInDestination,
+  authMessage, type AuthMode, authUrl, type FieldErrors, oauthReturnKey, signedInDestination,
   validateAuth,
 } from "../lib/auth-rules";
 import { guestConvertPath } from "../lib/app-routes";
@@ -113,7 +113,6 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
   const [providers, setProviders] = useState<Awaited<ReturnType<typeof oauthProviders>>>();
   const [providerError, setProviderError] = useState(false);
   const [guestFailed, setGuestFailed] = useState(false);
-  const [guestFallback, setGuestFallback] = useState(false);
   const [separate, setSeparate] = useState(false);
   const [guestLogin, setGuestLogin] = useState(false);
 
@@ -188,8 +187,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
         return;
       }
     } catch {
-      setMessage("Trình duyệt không cho phép lưu phiên. Hãy cho phép lưu dữ liệu hoặc mở trang đăng nhập Flutter.");
-      setGuestFallback(true);
+      setMessage("Trình duyệt không cho phép lưu phiên. Hãy cho phép trang này lưu dữ liệu rồi tải lại.");
     }
     const controller = new AbortController();
     void oauthProviders(controller.signal).then(setProviders).catch(() => {
@@ -317,7 +315,6 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
     setMessage("");
     setNotice("");
     setGuestFailed(false);
-    setGuestFallback(false);
     runTransition(next);
   }
 
@@ -347,8 +344,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
 
   function handoff(user: unknown) {
     if (!publishSession(window.localStorage, user)) {
-      setMessage("Không thể chuyển phiên đăng nhập. Hãy mở trang đăng nhập Flutter và thử lại.");
-      setGuestFallback(true);
+      setMessage("Không thể lưu phiên đăng nhập. Hãy cho phép trang này lưu dữ liệu rồi thử lại.");
       return false;
     }
     try {
@@ -416,7 +412,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
       if (continueExistingSession(isRegistration ? "register" : "login")) return;
       try {
         window.sessionStorage.setItem(oauthReturnKey, returnTo ?? "");
-      } catch { /* The legacy callback can still complete when session storage is unavailable. */ }
+      } catch { /* Without session storage the callback returns to the sign-in page. */ }
       window.location.assign(`/api/v1/auth/oauth/${provider}/start`);
     } catch {
       setMessage("Không mở được trang đăng nhập. Vui lòng thử lại.");
@@ -434,7 +430,6 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
     dialog.current?.close();
     if (!begin()) return;
     setGuestFailed(false);
-    setGuestFallback(false);
     try {
       const store = window.localStorage;
       // A new guest over a current one needs the app's own discard consent, even when login over it is allowed.
@@ -559,7 +554,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                   </div>
                   {providerError && (
                     <p role="status" className="auth-provider-error">
-                      Không tải được trạng thái Google/Facebook. Đăng nhập email vẫn khả dụng.
+                      Đăng nhập Google/Facebook tạm thời chưa sẵn sàng. Bạn vẫn có thể dùng email.
                     </p>
                   )}
                 </div>
@@ -726,11 +721,6 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                     </button>
                   )}
                 </div>
-                {guestFallback && (
-                  <a className="auth-link auth-forgot-back" href={legacyAuth(isRegistration ? "register" : "login", returnTo)}>
-                    Mở trang đăng nhập Flutter
-                  </a>
-                )}
                 <dialog ref={dialog} className="auth-dialog" aria-labelledby="auth-guest-heading" aria-describedby="auth-guest-consent">
                   <h2 id="auth-guest-heading">
                     {separate ? "Bắt đầu một yêu cầu riêng mới?" : "Dùng thử SignVoice trong 10 phút"}

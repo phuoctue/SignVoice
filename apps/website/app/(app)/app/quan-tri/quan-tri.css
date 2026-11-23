@@ -51,8 +51,8 @@
 	align-items: center;
 	justify-content: center;
 	gap: 6px;
-	min-height: 38px;
-	padding: 0 12px;
+	min-height: var(--touch-min);
+	padding: 0 14px;
 	border-radius: 999px;
 	border: 1px solid transparent;
 	background: transparent;
@@ -163,7 +163,7 @@
 
 @media (min-width: 700px) {
 	.qt-stats-grid {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 	}
 }
 
@@ -281,8 +281,8 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	min-height: 36px;
-	padding: 0 12px;
+	min-height: var(--touch-min);
+	padding: 0 14px;
 	border-radius: 999px;
 	font-size: 0.875rem;
 	font-weight: 600;
@@ -340,8 +340,8 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 36px;
-	height: 36px;
+	width: var(--touch-min);
+	height: var(--touch-min);
 	border-radius: 999px;
 	border: 0;
 	background: transparent;
@@ -368,9 +368,9 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	min-height: 34px;
-	padding: 0 12px;
-	border-radius: 8px;
+	min-height: var(--touch-min);
+	padding: 0 14px;
+	border-radius: var(--ui-radius-chip);
 	border: 1px solid var(--border);
 	background: var(--card);
 	color: var(--card-foreground);
@@ -396,7 +396,7 @@
 	align-items: center;
 	justify-content: center;
 	gap: 6px;
-	min-height: 36px;
+	min-height: var(--touch-min);
 	padding: 0 16px;
 	border-radius: 999px;
 	font-size: 0.875rem;
@@ -713,8 +713,8 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 40px;
-	height: 40px;
+	width: var(--touch-min);
+	height: var(--touch-min);
 	flex-shrink: 0;
 	border-radius: 999px;
 	border: 0;

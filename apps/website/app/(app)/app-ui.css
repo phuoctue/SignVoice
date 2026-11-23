@@ -29,6 +29,7 @@
 /* Unified app design tokens inheriting from theme-tokens.css (Be Vietnam Pro + Landing surfaces & brand palette). */
 .app-ui-scope {
   font-family: var(--font);
+  font-size: calc(1rem * var(--app-font-scale, 1));
   --ui-background: var(--page);
   --ui-foreground: var(--ink);
   --ui-card: var(--surface);
@@ -175,6 +176,8 @@
 .app-ui-scope .app-header-action {
   color: var(--ui-foreground);
   padding: 0;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
 }
 
 .app-ui-scope .app-header-action:disabled {
@@ -182,7 +185,71 @@
 }
 
 .app-page-title:not(:empty) + .app-page-title-fallback { display: none; }
-.app-page-title h1 { font-size: 18px; line-height: 1.25; letter-spacing: normal; }
+.app-page-title :is(h1, span) { font-size: 18px; line-height: 1.25; letter-spacing: normal; }
+
+.app-theme-sun { display: none; }
+.app-theme-moon { display: contents; }
+:root[data-theme="dark"] .app-theme-moon { display: none; }
+:root[data-theme="dark"] .app-theme-sun { display: contents; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .app-theme-moon { display: none; }
+  :root:not([data-theme="light"]) .app-theme-sun { display: contents; }
+}
+
+.app-bottom-nav {
+  box-shadow: inset 0 1px 0 var(--ui-border), 0 -4px 16px var(--shadow);
+}
+
+/* UX-18: Live high-contrast mode in /app/* when enabled from Appearance settings. */
+:root[data-contrast="high"] .app-ui-scope {
+  --ui-border: var(--border-strong);
+  --ui-muted-foreground: var(--ink);
+  --ui-primary: var(--brand-primary-text);
+}
+
+/* UX-14: Unified list/stat skeletons across /app/* (static under prefers-reduced-motion: reduce). */
+.app-skeleton-list,
+.app-skeleton-grid {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.app-skeleton-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.app-skeleton-card {
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-card);
+  box-shadow: var(--ui-shadow-card);
+}
+.app-skeleton-stat {
+  min-height: 112px;
+}
+.app-skeleton-line {
+  display: block;
+  height: 14px;
+  border-radius: var(--ui-radius-xs);
+  background: var(--ui-media-surface);
+}
+.app-skeleton-icon { width: 28px; height: 28px; border-radius: 10px; }
+.app-skeleton-num { width: 64px; height: 26px; }
+.app-skeleton-title { width: 42%; height: 18px; }
+.app-skeleton-mid { width: 76%; }
+.app-skeleton-short { width: 32%; }
+@media (prefers-reduced-motion: no-preference) {
+  .app-skeleton-line {
+    animation: app-skeleton-pulse 1.5s ease-in-out infinite;
+  }
+}
+@keyframes app-skeleton-pulse {
+  50% { opacity: 0.55; }
+}
 
 .app-avatar {
   background: var(--button-hover);
@@ -191,8 +258,8 @@
 
 .app-notification-badge {
   position: absolute;
-  top: 4px;
-  left: 21px;
+  top: 5px;
+  left: 23px;
   min-width: 16px;
   padding: 0 4px;
   border-radius: var(--ui-radius-chip);
@@ -370,7 +437,7 @@
   :root .app-ui-scope *::after {
     animation-duration: 0.01ms;
     animation-iteration-count: 1;
-    transition-duration: 0.01ms;
+    transition: none;
     scroll-behavior: auto;
   }
   [data-sonner-toaster].app-ui-scope [data-sonner-toast][data-mounted="true"] {

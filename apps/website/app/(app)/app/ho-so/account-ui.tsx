@@ -57,7 +57,7 @@ type TileProps = { label: string; icon: ComponentProps<typeof MaterialIcon>["nam
 export function AccountTile({ label, icon, href, onClick, disabled }: TileProps) {
   const Icon = typeof icon === "string" ? undefined : icon;
   const content = <>
-    <span className="account-tile-icon">{typeof icon === "string" ? <MaterialIcon name={icon} className="size-6" /> : Icon && <Icon size={21} aria-hidden="true" />}</span>
+    <span className="account-tile-icon">{typeof icon === "string" ? <MaterialIcon name={icon} className="size-6" /> : Icon && <Icon size={20} strokeWidth={1.85} aria-hidden="true" />}</span>
     <span>{label}</span><ChevronRight size={18} aria-hidden="true" />
   </>;
   return href ? <AppLink className="account-tile" href={href}>{content}</AppLink>

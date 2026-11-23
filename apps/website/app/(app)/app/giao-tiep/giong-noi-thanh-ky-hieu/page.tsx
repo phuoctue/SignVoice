@@ -60,7 +60,10 @@ function ReferenceImages({ urls, word }: { urls: string[]; word: string }) {
 				<img
 					src={urls[safeIndex]}
 					alt={`${word}, ảnh ${safeIndex + 1}`}
+					width={480}
+					height={270}
 					loading="lazy"
+					decoding="async"
 				/>
 			</div>
 			{urls.length > 1 && (
@@ -244,47 +247,31 @@ export default function SpeechToSignPage() {
 		<div className="comm-page" data-testid="speech-to-sign-page">
 			<AppHeaderContent title="Giọng nói thành ký hiệu" />
 
-			<div className="comm-perm-wrap" data-testid="speech-mic-panel">
-				<div className="comm-orb comm-orb-teal" aria-hidden="true">
-					<span className={`comm-orb-ring comm-orb-ring-outer${speech.listening ? " comm-orb-live" : ""}`} />
-					<span className={`comm-orb-ring comm-orb-ring-mid${speech.listening ? " comm-orb-live" : ""}`} />
-					<span className="comm-orb-core">
-						<MaterialIcon name="mic_none" className="size-8" />
-					</span>
-				</div>
-
-				<h2 className="comm-perm-title">{micTitle}</h2>
-				<p className="comm-perm-desc" role="status">{micDescription}</p>
-
-				{micFailure && (
-					<div
-						className="comm-perm-notice comm-perm-notice-red"
-						role="alert"
-						data-testid="speech-mic-error"
-					>
-						<MaterialIcon name="info_outline" className="size-5 shrink-0" />
-						<span>{micFailure}</span>
+			<section className="comm-mic-banner" data-testid="speech-mic-panel" aria-label="Điều khiển microphone">
+				<div className="comm-mic-banner-main">
+					<div className="comm-orb comm-orb-teal comm-orb-compact" aria-hidden="true">
+						<span className={`comm-orb-ring comm-orb-ring-outer${speech.listening ? " comm-orb-live" : ""}`} />
+						<span className="comm-orb-core">
+							<MaterialIcon name="mic_none" className="size-6" />
+						</span>
 					</div>
-				)}
-
-				<div className="comm-perm-notice comm-perm-notice-teal">
-					<Shield size={19} className="shrink-0" aria-hidden="true" />
-					<span>
-						Khi trình duyệt hỏi quyền truy cập, hãy chọn Cho phép. Bạn có thể
-						thay đổi quyền bất cứ lúc nào.
-					</span>
+					<div className="comm-mic-copy">
+						<h2 className="comm-mic-title">{micTitle}</h2>
+						<p className="comm-mic-desc" role="status">{micDescription}</p>
+						<p className="comm-mic-note">
+							<Shield size={15} className="shrink-0" aria-hidden="true" />
+							<span>
+								Âm thanh không được lưu hay gửi lên máy chủ SignVoice; bạn có thể đổi quyền bất cứ lúc nào.
+							</span>
+						</p>
+					</div>
 				</div>
 
-				<p className="comm-perm-subnote">
-					Nhận giọng nói có thể cần kết nối Internet. Âm thanh không được lưu
-					và không gửi lên máy chủ SignVoice.
-				</p>
-
-				<div className="comm-perm-actions">
+				<div className="comm-mic-actions">
 					{speech.supported && (
 						<button
 							type="button"
-							className={`comm-btn comm-btn-full ${speech.listening ? "comm-btn-stop" : "comm-btn-teal"}`}
+							className={`comm-btn ${speech.listening ? "comm-btn-stop" : "comm-btn-teal"}`}
 							data-testid="speech-mic-toggle"
 							onClick={toggleListening}
 						>
@@ -292,19 +279,32 @@ export default function SpeechToSignPage() {
 							<span>{micButton}</span>
 						</button>
 					)}
-					<button
-						type="button"
-						className="comm-perm-type-btn"
-						onClick={() => textareaRef.current?.focus()}
-					>
-						<MaterialIcon name="keyboard" className="size-5 shrink-0" />
-						<span>Nhập văn bản để xem ký hiệu</span>
-					</button>
-					<AppLink href="/app/giao-tiep" className="comm-perm-later">
-						Để sau
-					</AppLink>
+					<div className="comm-mic-secondary">
+						<button
+							type="button"
+							className="comm-perm-type-btn"
+							onClick={() => textareaRef.current?.focus()}
+						>
+							<MaterialIcon name="keyboard" className="size-5 shrink-0" />
+							<span>Nhập văn bản để xem ký hiệu</span>
+						</button>
+						<AppLink href="/app/giao-tiep" className="comm-perm-later">
+							Để sau
+						</AppLink>
+					</div>
 				</div>
-			</div>
+
+				{micFailure && (
+					<div
+						className="comm-perm-notice comm-perm-notice-red comm-mic-error"
+						role="alert"
+						data-testid="speech-mic-error"
+					>
+						<MaterialIcon name="info_outline" className="size-5 shrink-0" />
+						<span>{micFailure}</span>
+					</div>
+				)}
+			</section>
 
 			<section
 				className="comm-workspace"

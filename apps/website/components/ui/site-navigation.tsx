@@ -46,6 +46,17 @@ export function SiteNavigation({ current }: { current?: "home" | "dictionary" | 
     };
   }, [current]);
 
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const node = menu.current;
+      if (node?.open && event.target instanceof Node && !node.contains(event.target)) {
+        node.open = false;
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, []);
+
   const closeMobileMenu = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (menu.current) menu.current.open = false;
@@ -115,7 +126,11 @@ export function ThemeToggle() {
     }
     sync();
     scheme.addEventListener("change", sync);
-    return () => scheme.removeEventListener("change", sync);
+    window.addEventListener("signvoice:theme-change", sync);
+    return () => {
+      scheme.removeEventListener("change", sync);
+      window.removeEventListener("signvoice:theme-change", sync);
+    };
   }, []);
 
   return <button
@@ -131,6 +146,7 @@ export function ThemeToggle() {
       root.dataset.theme = next;
       setDark(next === "dark");
       try { localStorage.setItem("signvoice-theme", next); } catch { /* The current page still updates. */ }
+      window.dispatchEvent(new Event("signvoice:theme-change"));
     }}
   >
     <span className="theme-sun"><Icon name="sun" /></span>

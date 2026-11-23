@@ -32,6 +32,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "../../../../components/ui-app/dropdown-menu";
+import { ListSkeleton } from "../../../../components/ui-app/list-skeleton";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import { notify } from "../../../../lib/notify";
 import {
@@ -436,6 +437,8 @@ export function AdminResourceWorkspace({
 					/>
 				</div>
 			)}
+
+			{loading && !data && <ListSkeleton variant="rows" count={5} />}
 
 			{error && (
 				<div className="qt-error-card" data-testid="admin-resource-error">

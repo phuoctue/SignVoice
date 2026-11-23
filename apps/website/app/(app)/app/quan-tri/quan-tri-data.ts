@@ -159,12 +159,12 @@ export const adminStatusLabels: Record<string, string> = {
 };
 
 export const adminPermissionLabels: Record<string, string> = {
-	"admin:access": "Quản trị tài khoản, role và phiên đăng nhập (ADMIN)",
+	"admin:access": "Quản trị tài khoản, vai trò và phiên đăng nhập (ADMIN)",
 	"staff:access": "Truy cập tab Quản trị nội dung (STAFF)",
 	"users:read": "Xem tài khoản",
-	"users:write": "Thêm, sửa, xóa tài khoản và gán role",
-	"roles:read": "Xem role",
-	"roles:write": "Thêm, sửa, xóa role",
+	"users:write": "Thêm, sửa, xóa tài khoản và gán vai trò",
+	"roles:read": "Xem vai trò",
+	"roles:write": "Thêm, sửa, xóa vai trò",
 	"dictionary:read": "Xem toàn bộ từ điển",
 	"dictionary:write": "Thêm, sửa, xóa mục từ điển",
 	"content:publish": "Xuất bản và quản lý nội dung công khai",
@@ -194,7 +194,7 @@ export const adminPermissionGroups: ReadonlyArray<{
 		],
 	},
 	{
-		title: "Role và phân quyền",
+		title: "Vai trò và phân quyền",
 		permissions: ["roles:read", "roles:write"],
 	},
 	{
@@ -228,12 +228,12 @@ export const adminResourceMeta: Record<
 > = {
 	users: {
 		title: "Tài khoản",
-		description: "Tạo tài khoản, gán role và khóa tài khoản",
+		description: "Tạo tài khoản, gán vai trò và khóa tài khoản",
 		adminOnly: true,
 	},
 	roles: {
-		title: "Role & phân quyền",
-		description: "Tạo role tùy chỉnh và chọn bộ quyền",
+		title: "Vai trò & phân quyền",
+		description: "Tạo vai trò tùy chỉnh và chọn bộ quyền",
 		adminOnly: true,
 	},
 	dictionary: {
@@ -274,7 +274,7 @@ export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
 		modules.push({
 			key: "users",
 			title: "Tài khoản",
-			subtitle: "Tạo tài khoản, gán role và khóa tài khoản",
+			subtitle: "Tạo tài khoản, gán vai trò và khóa tài khoản",
 			href: "/app/quan-tri/tai-khoan",
 			migrated: true,
 		});
@@ -282,8 +282,8 @@ export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
 	if (auth.isAdmin && auth.can("roles:read")) {
 		modules.push({
 			key: "roles",
-			title: "Role & phân quyền",
-			subtitle: "Tạo role tùy chỉnh và chọn bộ quyền",
+			title: "Vai trò & phân quyền",
+			subtitle: "Tạo vai trò tùy chỉnh và chọn bộ quyền",
 			href: "/app/quan-tri/vai-tro",
 			migrated: true,
 		});

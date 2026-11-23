@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../components/app-shell";
+import { ListSkeleton } from "../../../../components/ui-app/list-skeleton";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import {
 	type AdminAuth,
@@ -180,6 +181,13 @@ export default function AdminDashboardPage() {
 						data-testid="quan-tri-loading"
 					/>
 				</div>
+			)}
+
+			{busy && !stats && (
+				<>
+					<ListSkeleton variant="stats" count={5} />
+					<ListSkeleton variant="rows" count={4} />
+				</>
 			)}
 
 			{error && (

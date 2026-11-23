@@ -5,7 +5,8 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
-import { AppHeaderContent } from "../../../../components/app-shell";
+import { AppHeaderContent, useDesktopLayout } from "../../../../components/app-shell";
+import { ListSkeleton } from "../../../../components/ui-app/list-skeleton";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import { notify } from "../../../../lib/notify";
 import {
@@ -26,6 +27,7 @@ const ModalDialog = dynamic(() => import("../tu-dien/library-controls").then((mo
 
 export default function ConversationsPage() {
 	const { request } = useAppAccount();
+	const desktop = useDesktopLayout();
 	const [input, setInput] = useState("");
 	const [search, setSearch] = useState("");
 	const [filter, setFilter] = useState<ConversationFilter>("ALL");
@@ -198,12 +200,13 @@ export default function ConversationsPage() {
 	return (
 		<div className="conv-page" data-testid="conversations-page">
 			<AppHeaderContent
+				title={desktop ? "Hội thoại" : "Lịch sử"}
 				actions={
 					<button
 						type="button"
 						className="app-header-action hub-refresh-mobile"
-						title="Tải lại"
-						aria-label="Tải lại"
+						title="Làm mới"
+						aria-label="Làm mới"
 						disabled={busy}
 						onClick={() => void load()}
 					>
@@ -221,7 +224,7 @@ export default function ConversationsPage() {
 					data-testid="conversations-refresh"
 				>
 					<MaterialIcon name="refresh" className="size-[18px]" />
-					<span>Tải lại</span>
+					<span>Làm mới</span>
 				</button>
 			</div>
 
@@ -293,6 +296,8 @@ export default function ConversationsPage() {
 					/>
 				)}
 			</div>
+
+			{busy && !data && <ListSkeleton variant="rows" count={4} />}
 
 			{error && (
 				<div className="lib-notice" data-testid="conversations-error">

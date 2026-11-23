@@ -1,10 +1,10 @@
 "use client";
 
-import { Camera, CircleHelp, Download, Laptop, Shield, Trash2, UserMinus } from "lucide-react";
+import { Camera, CircleHelp, Download, History, Info, Laptop, Mic, Shield, Trash2, UserMinus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
+import { AppHeaderContent } from "../../../../../components/app-shell";
 import { Button } from "../../../../../components/ui-app/button";
-import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { record } from "../../../../../lib/auth-session";
 import { text } from "../../tu-dien/learn-data";
 import { LearningError } from "../../tu-dien/learn-controls";
@@ -117,17 +117,18 @@ export default function PrivacyPage() {
   }
 
   return <div className="account-page account-privacy">
+    <AppHeaderContent title="Quyền riêng tư" />
     <div className="account-tile-stack">
       <AccountTile icon={Shield} label="Chính sách quyền riêng tư" href="/privacy" />
       <AccountTile icon={CircleHelp} label="Hướng dẫn xóa dữ liệu" href="/data-deletion" />
     </div>
     <div>
-      <p className="account-notice"><MaterialIcon name="info_outline" className="size-5" />
+      <p className="account-notice"><Info size={20} strokeWidth={1.85} aria-hidden="true" />
         <span>Camera và microphone chỉ được yêu cầu khi bạn dùng chức năng tương ứng. Camera được xử lý bởi dịch vụ AI; nhận dạng giọng nói có thể dùng dịch vụ của trình duyệt.</span>
       </p>
       <div className="account-tile-stack">
         <AccountTile icon={Camera} label="Camera" href="/app/giao-tiep/ky-hieu-thanh-giong-noi" />
-        <AccountTile icon="mic_none" label="Microphone" href="/app/giao-tiep/giong-noi-thanh-ky-hieu" />
+        <AccountTile icon={Mic} label="Microphone" href="/app/giao-tiep/giong-noi-thanh-ky-hieu" />
       </div>
     </div>
     <div className="account-tile-stack">
@@ -142,7 +143,7 @@ export default function PrivacyPage() {
         </div>
         <Button variant="outline" type="button" disabled={pending} onClick={() => open("session", session.id)}>Thu hồi</Button>
       </div>)}
-      <AccountTile icon="history" label="Xóa lịch sử hội thoại" onClick={() => open("history")} disabled={pending} />
+      <AccountTile icon={History} label="Xóa lịch sử hội thoại" onClick={() => open("history")} disabled={pending} />
       <AccountTile icon={Trash2} label="Xóa dữ liệu cá nhân" onClick={() => open("data")} disabled={pending} />
       <AccountTile icon={UserMinus} label="Xóa tài khoản" onClick={() => open("account")} disabled={pending || !profile.data || profile.busy} />
     </div>

@@ -100,7 +100,7 @@
 .stage-dict-entry p { margin-top: 4px; font-size: .82rem; color: #a6b4d6; line-height: 1.45; }
 .stage-dict-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .stage-dict-links a {
-  display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 4px 12px;
+  display: inline-flex; align-items: center; gap: 5px; min-height: var(--touch-min); padding: 6px 14px;
   border-radius: 999px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .05);
   color: #dbe7ff; font-size: .78rem; font-weight: 600; text-decoration: none;
 }
