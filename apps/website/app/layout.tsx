@@ -6,6 +6,7 @@ import "./globals.css";
 // The Express ingress supplies a different script nonce for each HTML response.
 export const dynamic = "force-dynamic";
 
+const bodyFont = new URL("../public/website-assets/be-vietnam-pro-400.woff2", import.meta.url);
 const headingFont = new URL("../public/website-assets/be-vietnam-pro-600.woff2", import.meta.url);
 
 export const metadata: Metadata = {
@@ -25,6 +26,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <meta name="color-scheme" content="light dark" />
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Fixed, nonce-bearing script applies the stored scheme before first paint. */}
       <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
+      <link rel="preload" href={bodyFont.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
       <link rel="preload" href={headingFont.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
     </head>
     <body>{children}</body>

@@ -20,7 +20,7 @@ main { overflow-wrap: anywhere; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 .skip {
   position: fixed; z-index: 10; inset: 10px auto auto 10px; padding: 10px 16px;
-  transform: translateY(-170%); background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  transform: translateY(-170%); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xs);
 }
 .skip:focus { transform: none; }
 
@@ -56,13 +56,13 @@ main { overflow-wrap: anywhere; }
 }
 .mast-login {
   display: inline-grid; place-items: center; min-height: 46px; padding-inline: 20px;
-  border-radius: 12px; color: #fff; background: var(--blue);
+  border-radius: var(--radius-control); color: #fff; background: var(--blue);
   font-size: 1rem; font-weight: 600; text-decoration: none; white-space: nowrap;
 }
 .mast-login:hover { background: var(--button-hover); }
 .mast-icon {
   display: grid; place-items: center; min-width: 46px; min-height: 46px; padding: 0;
-  color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-control);
 }
 .mast-icon:hover { border-color: var(--hover-border); }
 .mast-icon::-webkit-details-marker { display: none; }
@@ -411,5 +411,6 @@ main { overflow-wrap: anywhere; }
   .mast-login { padding-inline: 8px; font-size: .74rem; min-height: 38px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
   .button, .entry { transition-property: background-color, color, border-color; }
 }

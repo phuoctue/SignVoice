@@ -1,4 +1,4 @@
-/* App-scoped Tailwind v4 + shadcn tokens without Preflight so public/auth styles stay untouched. */
+/* App-scoped Tailwind v4 + unified SignVoice tokens without Preflight so public/auth styles stay untouched. */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
@@ -10,132 +10,113 @@
 @source "../../components/ui-app";
 @source "../../lib/notify.ts";
 
-@font-face {
-  font-family: "SignVoice Roboto";
-  src: url("./app/roboto-regular.woff") format("woff");
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "SignVoice Roboto";
-  src: url("./app/roboto-medium.woff") format("woff");
-  font-weight: 500 600;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "SignVoice Roboto";
-  src: url("./app/roboto-bold.woff") format("woff");
-  font-weight: 700 900;
-  font-display: swap;
-}
-
 .app-session-preview {
   min-height: 100dvh;
   background: var(--ui-background);
   color: var(--ui-foreground);
+  font-family: var(--font);
 }
 .app-session-preview header {
   display: flex;
   align-items: center;
   min-height: 57px;
-  padding-inline: 16px;
+  padding-inline: var(--space-4);
   border-bottom: 1px solid var(--ui-border);
 }
-.app-session-preview h1 { font-size: 18px; font-weight: 700; letter-spacing: normal; }
-.app-session-preview main { padding: 20px; font-family: var(--font); }
+.app-session-preview h1 { font-size: 18px; font-weight: 600; letter-spacing: normal; }
+.app-session-preview main { padding: var(--space-5); font-family: var(--font); }
 
-/* Flutter Material 3 text and accents with the landing page's surfaces. */
+/* Unified app design tokens inheriting from theme-tokens.css (Be Vietnam Pro + Landing surfaces & brand palette). */
 .app-ui-scope {
-  font-family: "SignVoice Roboto", Roboto, Arial, sans-serif;
+  font-family: var(--font);
   --ui-background: var(--page);
-  --ui-foreground: #0f172a;
+  --ui-foreground: var(--ink);
   --ui-card: var(--surface);
-  --ui-card-foreground: #0f172a;
-  --ui-popover: var(--surface);
-  --ui-popover-foreground: #0f172a;
-  --ui-primary: #2563eb;
-  --ui-primary-foreground: #ffffff;
-  --ui-primary-text: light-dark(#1d4ed8, var(--ui-primary));
-  --ui-primary-container: #dbe1ff;
-  --ui-on-primary-container: #324478;
+  --ui-card-foreground: var(--ink);
+  --ui-popover: var(--surface-elevated);
+  --ui-popover-foreground: var(--ink);
+  --ui-primary: var(--brand-primary);
+  --ui-primary-foreground: var(--brand-primary-fg);
+  --ui-primary-text: var(--brand-primary-text);
+  --ui-primary-container: var(--brand-primary-soft);
+  --ui-on-primary-container: var(--brand-primary-soft-fg);
   --ui-secondary: var(--surface);
-  --ui-secondary-foreground: #0f172a;
+  --ui-secondary-foreground: var(--ink);
   --ui-muted: var(--canvas);
-  --ui-muted-foreground: #475569;
-  --ui-accent: #dbe1ff;
-  --ui-accent-foreground: #324478;
-  --ui-destructive: #ba1a1a;
-  --ui-destructive-foreground: #ffffff;
-  --ui-destructive-text: #ba1a1a;
-  --ui-border: #c5c6d0;
-  --ui-input: #757680;
-  --ui-ring: #1e40af;
-  --ui-snackbar-bg: #2f3036;
-  --ui-snackbar-fg: #f8fafc;
-  --ui-snackbar-muted: #cbd5e1;
-  --ui-radius: 12px;
-  --ui-menu: var(--surface);
-  --ui-badge: #ba1a1a;
-  --ui-badge-text: white;
-  --ui-primary-track: #dbe1ff;
-  --ui-chip: var(--ui-muted);
+  --ui-muted-foreground: var(--muted);
+  --ui-accent: var(--brand-primary-soft);
+  --ui-accent-foreground: var(--brand-primary-soft-fg);
+  --ui-destructive: var(--danger);
+  --ui-destructive-foreground: var(--danger-fg);
+  --ui-destructive-text: var(--danger-text);
+  --ui-border: var(--border-subtle);
+  --ui-hover-border: var(--hover-border);
+  --ui-input: var(--border-strong);
+  --ui-ring: var(--focus);
+
+  /* Adaptive media & semantic accent tokens (UX-01, UX-05) */
+  --ui-media-surface: var(--media-surface);
+  --ui-media-muted: var(--media-muted);
+  --ui-teal: var(--teal);
+  --ui-teal-fg: var(--teal-fg);
+  --ui-teal-text: var(--teal-text);
+  --ui-teal-soft: var(--teal-soft);
+  --ui-teal-soft-fg: var(--teal-soft-fg);
+  --ui-success: var(--success);
+  --ui-success-fg: var(--success-fg);
+  --ui-success-soft: var(--success-soft);
+  --ui-success-soft-fg: var(--success-soft-fg);
+  --ui-warning: var(--warning);
+  --ui-warning-fg: var(--warning-fg);
+  --ui-warning-text: var(--warning-text);
+  --ui-warning-soft: var(--warning-soft);
+
+  /* Unified radii & elevation (UX-04, UX-05) */
+  --ui-radius: var(--radius-control);
+  --ui-radius-xs: var(--radius-xs);
+  --ui-radius-chip: var(--radius-chip);
+  --ui-radius-control: var(--radius-control);
+  --ui-radius-media: var(--radius-media);
+  --ui-radius-card: var(--radius-card);
+  --ui-radius-panel: var(--radius-panel);
+  --ui-radius-pill: var(--radius-pill);
+  --ui-shadow-card: var(--elevation-card);
+  --ui-shadow-popover: var(--elevation-popover);
+  --ui-shadow-dialog: var(--elevation-dialog);
+
+  --ui-snackbar-bg: light-dark(#1e293b, #e2e8f0);
+  --ui-snackbar-fg: light-dark(#f8fafc, #0f172a);
+  --ui-snackbar-muted: light-dark(#cbd5e1, #475569);
+  --ui-menu: var(--surface-elevated);
+  --ui-badge: light-dark(#ba1a1a, #ffb4ab);
+  --ui-badge-text: light-dark(#ffffff, #420005);
+  --ui-primary-track: var(--track-bg);
+  --ui-chip: var(--surface-chip);
 }
 
-:root[data-theme="dark"] .app-ui-scope {
-  --ui-foreground: #f8fafc;
-  --ui-card-foreground: #f8fafc;
-  --ui-popover-foreground: #f8fafc;
-  --ui-primary: #93b4ff;
-  --ui-primary-foreground: #0f172a;
-  --ui-primary-container: #324478;
-  --ui-on-primary-container: #dbe1ff;
-  --ui-secondary-foreground: #f8fafc;
-  --ui-muted-foreground: #cbd5e1;
-  --ui-accent: #324478;
-  --ui-accent-foreground: #dbe1ff;
-  --ui-destructive: #dc2626;
-  --ui-destructive-foreground: #ffffff;
-  --ui-destructive-text: #ffb4ab;
-  --ui-border: #45464f;
-  --ui-input: #8f909a;
-  --ui-ring: #93c5fd;
-  --ui-snackbar-bg: #e2e8f0;
-  --ui-snackbar-fg: #0f172a;
-  --ui-snackbar-muted: #475569;
-  --ui-badge: #ffb4ab;
-  --ui-badge-text: #420005;
-  --ui-primary-track: #45464f;
-  --ui-chip: #30313a;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .app-ui-scope {
-    --ui-foreground: #f8fafc;
-    --ui-card-foreground: #f8fafc;
-    --ui-popover-foreground: #f8fafc;
-    --ui-primary: #93b4ff;
-    --ui-primary-foreground: #0f172a;
-    --ui-primary-container: #324478;
-    --ui-on-primary-container: #dbe1ff;
-    --ui-secondary-foreground: #f8fafc;
-    --ui-muted-foreground: #cbd5e1;
-    --ui-accent: #324478;
-    --ui-accent-foreground: #dbe1ff;
-    --ui-destructive: #dc2626;
-    --ui-destructive-foreground: #ffffff;
-    --ui-destructive-text: #ffb4ab;
-    --ui-border: #45464f;
-    --ui-input: #8f909a;
-    --ui-ring: #93c5fd;
+@supports not (color: light-dark(#000, #fff)) {
+  .app-ui-scope {
+    --ui-snackbar-bg: #1e293b;
+    --ui-snackbar-fg: #f8fafc;
+    --ui-snackbar-muted: #cbd5e1;
+    --ui-badge: #ba1a1a;
+    --ui-badge-text: #ffffff;
+  }
+  :root[data-theme="dark"] .app-ui-scope {
     --ui-snackbar-bg: #e2e8f0;
     --ui-snackbar-fg: #0f172a;
     --ui-snackbar-muted: #475569;
     --ui-badge: #ffb4ab;
     --ui-badge-text: #420005;
-    --ui-primary-track: #45464f;
-    --ui-chip: #30313a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .app-ui-scope {
+      --ui-snackbar-bg: #e2e8f0;
+      --ui-snackbar-fg: #0f172a;
+      --ui-snackbar-muted: #475569;
+      --ui-badge: #ffb4ab;
+      --ui-badge-text: #420005;
+    }
   }
 }
 
@@ -160,14 +141,20 @@
   --color-input: var(--ui-input);
   --color-ring: var(--ui-ring);
   --font-sans: var(--font);
-  --radius-sm: calc(var(--ui-radius) - 4px);
-  --radius-md: calc(var(--ui-radius) - 2px);
-  --radius-lg: var(--ui-radius);
-  --radius-xl: calc(var(--ui-radius) + 4px);
+  --radius-sm: var(--ui-radius-xs);
+  --radius-md: var(--ui-radius-chip);
+  --radius-lg: var(--ui-radius-control);
+  --radius-xl: var(--ui-radius-media);
 }
 
 [data-sonner-toaster].app-ui-scope {
   font-family: var(--font);
+}
+
+/* Unified focus ring across /app/* (keeps shell negative-offset override below). */
+.app-ui-scope :focus-visible {
+  outline: 2px solid var(--ui-ring);
+  outline-offset: 2px;
 }
 
 /* Override unlayered `a { color: var(--primary-hover) }` from globals.css inside the app shell. */
@@ -198,8 +185,8 @@
 .app-page-title h1 { font-size: 18px; line-height: 1.25; letter-spacing: normal; }
 
 .app-avatar {
-  background: #2563eb;
-  color: white;
+  background: var(--button-hover);
+  color: var(--on-primary);
 }
 
 .app-notification-badge {
@@ -208,14 +195,18 @@
   left: 21px;
   min-width: 16px;
   padding: 0 4px;
-  border-radius: 10px;
+  border-radius: var(--ui-radius-chip);
   background: var(--ui-badge);
   color: var(--ui-badge-text);
   font-size: 11px;
   line-height: 16px;
 }
 
-.app-account-panel { background: var(--ui-menu); }
+.app-account-panel {
+  background: var(--ui-menu);
+  border-color: var(--ui-border);
+  box-shadow: var(--ui-shadow-popover);
+}
 .app-account-panel [role="menuitem"] { min-height: 48px; padding-inline: 14px; font-weight: 400; }
 
 .app-ui-scope nav[data-testid="app-nav"] a.app-nav-bottom {
@@ -250,6 +241,104 @@
   outline-offset: -3px;
 }
 
+/* UX-01: Adaptive media boxes across app modules (replaces hard #f1f3fb white surfaces in dark mode). */
+.app-ui-scope .home-word-photo,
+.app-ui-scope .hub-photo,
+.app-ui-scope .learn-topic-cover,
+.app-ui-scope .learn-word-photo,
+.app-ui-scope .lib-gallery-box,
+.app-ui-scope .comm-gallery-frame {
+  background: var(--ui-media-surface);
+  color: var(--ui-media-muted);
+}
+
+/* UX-04: Harmonized card elevation with Landing (--card-glow) and subtle dark-mode polish. */
+.app-ui-scope :is(
+  .home-card,
+  .hub-grid > a,
+  .learn-panel,
+  .learn-word-card,
+  .collection-card,
+  .lib-card,
+  .account-card,
+  .account-tile,
+  .conv-table-card,
+  .conv-card,
+  .conv-detail-card,
+  .comm-hub-card,
+  .comm-workspace,
+  .comm-upcoming-card,
+  .qt-stat-card,
+  .qt-module-card,
+  .qt-resource-card
+) {
+  box-shadow: var(--ui-shadow-card);
+}
+
+@media (min-width: 900px) {
+  .app-ui-scope .account-identity {
+    box-shadow: var(--ui-shadow-card);
+  }
+}
+
+/* UX-05: Unified teal CTA polarity aligned with primary camera CTA. */
+.app-ui-scope .comm-btn-teal {
+  background: var(--ui-teal);
+  color: var(--ui-teal-fg);
+}
+
+/* UX-25: Subtle micro-transitions for interactive cards, tiles, chips, nav, buttons & switches. */
+@media (prefers-reduced-motion: no-preference) {
+  .app-ui-scope :is(
+    a.home-card,
+    .hub-grid > a,
+    .hub-tabs a,
+    .lib-card,
+    .lib-chip,
+    .collection-card > :is(a, button),
+    .account-tile,
+    button.account-notification,
+    .account-chip,
+    .conv-chip,
+    .conv-row,
+    .comm-hub-card,
+    .qt-module-card,
+    .qt-list-card,
+    .qt-resource-card-clickable,
+    .qt-chip,
+    nav[data-testid="app-nav"] a,
+    [data-slot="button"]
+  ) {
+    transition:
+      background-color var(--motion-fast) ease,
+      border-color var(--motion-fast) ease,
+      color var(--motion-fast) ease,
+      box-shadow var(--motion-fast) ease;
+  }
+
+  .app-ui-scope :is(
+    a.home-card,
+    .hub-grid > a,
+    .lib-card,
+    .comm-hub-card,
+    .qt-module-card,
+    .account-tile:not(:disabled)
+  ):hover {
+    border-color: var(--ui-hover-border);
+  }
+
+  .app-ui-scope .account-switch-row input {
+    transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease;
+  }
+  .app-ui-scope .account-switch-row input::before {
+    transition: transform var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) ease;
+  }
+  .app-ui-scope .account-switch-row input:checked::before {
+    margin-inline-start: 3px;
+    transform: translateX(22px);
+  }
+}
+
 /* Material 3 SnackBar style for Sonner in (app). */
 [data-sonner-toaster].app-ui-scope [data-sonner-toast] {
   background: var(--ui-snackbar-bg);
@@ -276,6 +365,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root .app-ui-scope *,
+  :root .app-ui-scope *::before,
+  :root .app-ui-scope *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
   [data-sonner-toaster].app-ui-scope [data-sonner-toast][data-mounted="true"] {
     transition: none;
   }

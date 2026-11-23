@@ -8,6 +8,24 @@
 
 ---
 
+## Design tokens chuẩn (chốt ở Đợt 1 — `UX-W1`)
+
+Nguồn chuẩn duy nhất đặt tại `apps/website/app/theme-tokens.css` và ánh xạ sang `--ui-*` tại `apps/website/app/(app)/app-ui.css` để các đợt 2A–2D chỉ cần tái sử dụng, không tự khai báo mã màu/bo góc cứng:
+
+| Nhóm | Token gốc (`theme-tokens.css`) | Token app (`app-ui.css`) | Giá trị chuẩn (Light / Dark) |
+| --- | --- | --- | --- |
+| **Font & Type** | `--font`, `--text-xs..3xl`, `--weight-regular..extrabold` | `--font-sans: var(--font)` | `"Be Vietnam Pro"` duy nhất (`400 500`, `600 700`, `800 900`, `font-display: optional`; bỏ `SignVoice Roboto`) |
+| **Màu thương hiệu** | `--blue`, `--brand-primary`, `--brand-primary-fg`, `--brand-primary-text`, `--brand-primary-soft`, `--brand-primary-soft-fg` | `--ui-primary`, `--ui-primary-foreground`, `--ui-primary-text`, `--ui-primary-container`, `--ui-on-primary-container` | Primary `#2958d8` / `#93b4ff`; Text `#1d4ed8` / `#93b4ff` (`>= 5.1:1` trên nền tint); Soft `#e5edff` / `#1d2b57` |
+| **Màu ngữ nghĩa** | `--teal*`, `--success*`, `--warning*`, `--danger*` | `--ui-teal*`, `--ui-success*`, `--ui-warning*`, `--ui-destructive*` | Teal `#0d7c72`/`#5eead4` (chữ `#fff`/`#042f2c`, text `#0f665a`/`#5eead4`); Success `#0f7a46`/`#47cc88`; Warning `#b45309`/`#fbbf24`; Danger `#ba1a1a`/`#dc2626` |
+| **Bề mặt & Ảnh** | `--page`, `--canvas`, `--surface`, `--surface-elevated`, `--surface-chip`, `--media-surface`, `--media-muted`, `--track-bg` | `--ui-background`, `--ui-muted`, `--ui-card`, `--ui-popover`, `--ui-chip`, `--ui-media-surface`, `--ui-media-muted`, `--ui-primary-track` | Page `#f8fafc`/`#05071a`; Card `#fff`/`#0a0e28`; Media `#f1f5fb`/`#131a3a` + chữ `#475569`/`#a6b4d6` |
+| **Viền & Focus** | `--border`, `--border-subtle`, `--border-strong`, `--hover-border`, `--focus` | `--ui-border`, `--ui-input`, `--ui-hover-border`, `--ui-ring` | Border `#dce4f2` / `rgba(255,255,255,.10)`; Hover `#9fb5df` / `rgba(58,110,242,.50)`; Focus `#1e40af` / `#8db2ff` |
+| **Bo góc** | `--radius-xs`, `--radius-chip`, `--radius-control`, `--radius-media`, `--radius-card`, `--radius-panel`, `--radius-pill` | `--ui-radius-*` | `8px` / `10px` / `12px` / `16px` / `20px` / `28px` / `999px` |
+| **Bóng & Độ sâu** | `--card-glow`, `--elevation-card`, `--elevation-popover`, `--elevation-dialog` | `--ui-shadow-card`, `--ui-shadow-popover`, `--ui-shadow-dialog` | Đồng bộ `--card-glow` Landing cho thẻ chính (desktop/mobile), popover và dialog |
+| **Khoảng cách & Chạm** | `--space-1..10`, `--touch-min`, `--press-target` | Dùng trực tiếp `var(--space-*)`, `var(--touch-min)` | Bậc `4/8/12/16/20/24/32/40px`; vùng chạm tối thiểu `44px` (`--touch-min`) |
+| **Chuyển động** | `--motion-fast`, `--motion-base`, `--motion-ease` | Gated `@media (prefers-reduced-motion: no-preference)` + tắt phòng vệ ở `reduce` | `160ms` / `220ms` / `cubic-bezier(.22,1,.36,1)` |
+
+---
+
 ## Tóm tắt điều hành
 
 | Chỉ số đo tự động (86 màn) | Kết quả | Nhận xét nhanh |
