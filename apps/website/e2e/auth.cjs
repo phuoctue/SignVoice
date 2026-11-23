@@ -1,6 +1,7 @@
 ﻿const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { chromium } = require(process.env.W3_PLAYWRIGHT || "playwright");
+const { checkRegisteredLogoutHistory } = require("./browser-history.cjs");
 
 const site = process.env.W3_LOCAL_ORIGIN;
 assert.match(site ?? "", /^http:\/\/127\.0\.0\.1:\d+$/, "Use the isolated standard local launcher");
@@ -106,6 +107,14 @@ async function run() {
     await page.locator("h1").first().waitFor();
     assert.doesNotMatch(await page.locator("body").ariaSnapshot(), /Web Auth Throwaway/);
 
+    for (const expire of [false, true]) {
+      step = `registered account history after ${expire ? "an expired session" : "logout"}`;
+      const historyContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+      const restored = await checkRegisteredLogoutHistory(await historyContext.newPage(), site, { email, password, name }, expire);
+      await historyContext.close();
+      console.log(`PASS ${step}; native bfcache restore observed: ${restored}`);
+    }
+
     for (const [query, destination] of [["", "/app"], ["?returnTo=%2Fdashboard", "/app"],
       ["?returnTo=%2Fdictionary", "/app/tu-dien"], ["?returnTo=%2F%2Fexternal.invalid", "/app"]]) {
       step = `email login landing ${query || "default"}`;
@@ -177,7 +186,7 @@ async function run() {
     await guestPage.waitForURL(site + "/app/ho-so");
     await guestPage.getByTestId("guest-remaining").waitFor();
     assert.equal(await guestPage.evaluate(() => localStorage.getItem("flutter.signvoice_guest_grant_pending")), null);
-    console.log("PASS mode history, forgot password, registration, signed-in landing, OAuth completion, Flutter returns, logout and Back, guest consent");
+    console.log("PASS mode history, forgot password, registration, signed-in landing, OAuth completion, Flutter returns, logout, expiry and Back, guest consent");
   } finally {
     await browser.close();
   }
