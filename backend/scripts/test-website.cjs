@@ -30,6 +30,14 @@ async function nextHealthy(port) {
   return response.ok && (await response.json().catch(() => null))?.status === 'ok';
 }
 
+function websiteEnvironment(apiPort, canonicalOrigin) {
+  // Pass OS settings and explicit website settings only, never backend credentials.
+  const systemEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+    /^(SYSTEMROOT|WINDIR|COMSPEC|PATH|PATHEXT|TEMP|TMP|USERPROFILE|LOCALAPPDATA|APPDATA)$/i.test(key)));
+  return { ...systemEnv, NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1',
+    API_INTERNAL_ORIGIN: nextOrigin(apiPort), WEBSITE_CANONICAL_ORIGIN: canonicalOrigin, WEBSITE_INDEXABLE: 'false' };
+}
+
 async function startTestWebsite(root, port) {
   const website = path.join(root, 'apps/website');
   if (!fs.existsSync(path.join(website, '.next/BUILD_ID'))) {
@@ -42,13 +50,9 @@ async function startTestWebsite(root, port) {
     probe.once('error', () => reject(new Error(`Next port ${port} is unavailable; existing processes were left running.`)));
     probe.listen(port, '127.0.0.1', () => probe.close(resolve));
   });
-  // The website needs loopback URLs, never the backend's Atlas or auth configuration.
-  const systemEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-    /^(SYSTEMROOT|WINDIR|COMSPEC|PATH|PATHEXT|TEMP|TMP|USERPROFILE|LOCALAPPDATA|APPDATA)$/i.test(key)));
   const next = spawn(process.execPath, [cli, 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
     cwd: website, windowsHide: true, stdio: 'inherit',
-    env: { ...systemEnv, NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1',
-      API_INTERNAL_ORIGIN: 'http://127.0.0.1:3003', WEBSITE_CANONICAL_ORIGIN: testOrigin, WEBSITE_INDEXABLE: 'false' },
+    env: websiteEnvironment(3003, testOrigin),
   });
   let spawnFailed = false;
   next.once('error', () => { spawnFailed = true; });
@@ -86,3 +90,8 @@ async function checkTestWebsite(root, port, origin = testOrigin) {
 }
 
 module.exports = { testOrigin, testWebsitePort, nextOrigin, startTestWebsite, checkTestWebsite };
+
+if (require.main === module) {
+  const [apiPort, canonicalOrigin] = process.argv.slice(2);
+  process.stdout.write(JSON.stringify(websiteEnvironment(apiPort, canonicalOrigin)));
+}

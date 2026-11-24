@@ -21,7 +21,7 @@ if ($serverProcess) {
         if ($Local) { Wait-Process -Id $serverState.processId -Timeout 10 -ErrorAction SilentlyContinue }
     }
 }
-if ($Local -and $serverState.managedWebsite) {
+if ($serverState.managedWebsite) {
     . (Join-Path $PSScriptRoot 'local-website-process.ps1')
     Stop-Website $serverState.managedWebsite
 }

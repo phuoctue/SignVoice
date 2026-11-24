@@ -408,6 +408,29 @@ describe('opt-in Next public routing', () => {
     expect(hits).toHaveLength(count);
   });
 
+  it('proxies Conveyor absolute-form targets under the same document and path protections', async () => {
+    const server = createServer(enabled);
+    const origin = await listen(server);
+    try {
+      const cameraPath = '/app/giao-tiep/ky-hieu-thanh-giong-noi';
+      const response = await rawGet(origin, `https://fixture.conveyor.cloud${cameraPath}?from=fixture`);
+      expect(await readBody(response)).toBe('Next shell');
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['content-security-policy']).toContain("'nonce-");
+      expect(response.headers['referrer-policy']).toBe('no-referrer');
+      expect(response.headers.ratelimit).toBeDefined();
+      expect(response.headers['permissions-policy']).toBe('camera=(self), microphone=(self)');
+      expect(hits.at(-1)?.url).toBe(`${cameraPath}?from=fixture`);
+      const count = hits.length;
+      const unsafe = await rawGet(origin, `${origin}/tu-dien/%2e%2e/tu-dien`);
+      await readBody(unsafe);
+      expect(unsafe.statusCode).toBe(400);
+      expect(hits).toHaveLength(count);
+    } finally {
+      await close(server);
+    }
+  });
+
   it('streams the entire 6 KB response after timely headers and preserves static caching', async () => {
     const res = await request(enabled).get('/_next/static/slow.js').timeout({ deadline: 7000 }).expect(200);
     expect(res.text).toBe('x'.repeat(6000));

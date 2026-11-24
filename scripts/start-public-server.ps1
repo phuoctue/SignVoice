@@ -9,10 +9,14 @@
     [ValidateRange(0,65535)][int]$WebsitePort = 0,
     [string]$LocalConfigFile = '',
     [switch]$Seed,
-    [switch]$RefreshSeed
+    [switch]$RefreshSeed,
+    [switch]$FlutterWeb
 )
 $ErrorActionPreference = 'Stop'
-$configureNextProxy = $PSBoundParameters.ContainsKey('WebsitePort')
+$explicitWebsitePort = $PSBoundParameters.ContainsKey('WebsitePort')
+$configureNextProxy = -not $NoTunnel -or $explicitWebsitePort
+if ($FlutterWeb -and ($NoTunnel -or $explicitWebsitePort)) { throw 'Use -FlutterWeb only in Public mode and without -WebsitePort.' }
+if (-not $NoTunnel -and -not $FlutterWeb -and -not $explicitWebsitePort) { $WebsitePort = 3005 }
 if (-not $NoTunnel -and [string]::IsNullOrWhiteSpace($TrustProxy)) {
     throw 'Public mode requires -TrustProxy for a verified proxy chain. Verify Conveyor X-Forwarded-For behavior first; never use true.'
 }
@@ -43,8 +47,8 @@ if (-not $NoTunnel) {
     if (-not $validProxy) { throw 'Public mode requires a valid trusted proxy chain (1..16 or proxy IP/subnets); false/true are unsafe for this tunnel.' }
 }
 if ($Port -eq $AiPort) { throw 'Public and AI service ports must be different.' }
-if ($WebsitePort -and (-not $NoTunnel -or $WebsitePort -in @($Port,$AiPort))) {
-    throw 'WebsitePort requires local mode and must differ from the Express and AI ports.'
+if ($WebsitePort -and $WebsitePort -in @($Port,$AiPort)) {
+    throw 'WebsitePort must differ from the Express and AI ports.'
 }
 if ($LocalConfigFile -and -not $NoTunnel) { throw 'LocalConfigFile requires local mode.' }
 if ($Seed -and -not ($NoTunnel -and $configureNextProxy)) { throw 'Seed requires the SignVoice Local launcher.' }
@@ -52,6 +56,7 @@ if ($RefreshSeed -and -not $Seed) { throw 'RefreshSeed requires Seed in local de
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 $backendRoot = Join-Path $workspaceRoot 'backend'
 $websiteRoot = Join-Path $workspaceRoot 'apps/website'
+$websiteBuild = Join-Path $websiteRoot '.next/BUILD_ID'
 $envFile = Join-Path $backendRoot $(if ($NoTunnel) { '.env' } else { '.env.production.local' })
 if ($LocalConfigFile) {
     $envFile = if ([IO.Path]::IsPathRooted($LocalConfigFile)) { $LocalConfigFile }
@@ -63,7 +68,7 @@ if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) {
     if ($NoTunnel) { throw 'Missing backend/.env. Copy backend/.env.example to backend/.env and configure it first.' }
     throw 'Missing backend/.env.production.local; production startup refused without fallback.'
 }
-if ($NoTunnel) { . (Join-Path $PSScriptRoot 'local-website-process.ps1') }
+. (Join-Path $PSScriptRoot 'local-website-process.ps1')
 if ((-not $NoTunnel -or -not $SkipAi) -and -not (Test-Path -LiteralPath $aiPython)) {
     throw 'AI Python environment is missing. Install Python 3.11, then run: .\scripts\setup-ai-service.ps1 -Python (py -3.11 -c "import sys; print(sys.executable)")'
 }
@@ -134,9 +139,25 @@ function Set-LaunchEnvironment {
     $env:PASSWORD_RESET_ORIGIN = $PublicOrigin
     $env:AI_PUBLIC_PROXY = if ($SkipAi) { 'false' } else { 'true' }
     $env:AI_PROXY_TARGET = "http://127.0.0.1:$AiPort"
-    if ($NoTunnel -and $configureNextProxy) {
+    if ($configureNextProxy) {
         $env:NEXT_PROXY_ENABLED = if ($WebsitePort) { 'true' } else { 'false' }
-        if ($WebsitePort) { $env:NEXT_PROXY_ORIGIN = "http://127.0.0.1:$WebsitePort" }
+        $env:NEXT_PROXY_ORIGIN = if ($WebsitePort) { "http://127.0.0.1:$WebsitePort" } else { '' }
+    }
+}
+function Invoke-WithPublicWebsiteEnvironment([string]$CanonicalOrigin, [scriptblock]$Action) {
+    $envJson = & $nodeExecutable (Join-Path $backendRoot 'scripts/test-website.cjs') $Port $CanonicalOrigin
+    if ($LASTEXITCODE -or -not $envJson) { throw 'Could not prepare the public Next environment.' }
+    $websiteEnv = $envJson | ConvertFrom-Json
+    $inherited = [Environment]::GetEnvironmentVariables('Process')
+    try {
+        foreach ($key in $inherited.Keys) { [Environment]::SetEnvironmentVariable($key, $null, 'Process') }
+        foreach ($setting in $websiteEnv.PSObject.Properties) {
+            [Environment]::SetEnvironmentVariable($setting.Name, $setting.Value, 'Process')
+        }
+        & $Action
+    } finally {
+        foreach ($setting in $websiteEnv.PSObject.Properties) { [Environment]::SetEnvironmentVariable($setting.Name, $null, 'Process') }
+        foreach ($key in $inherited.Keys) { [Environment]::SetEnvironmentVariable($key, $inherited[$key], 'Process') }
     }
 }
 $serverProcess = $null; $newAiWrapper = $null; $newTunnel = $null; $newTunnelWrapper = $null
@@ -155,6 +176,18 @@ Push-Location $workspaceRoot
 try {
     $nodeExecutable = (Get-Command node -CommandType Application | Select-Object -First 1).Source
     if (-not $nodeExecutable) { throw 'Node executable could not be resolved.' }
+    if (-not $NoTunnel -and $WebsitePort -and $SkipBuild -and -not (Test-Path -LiteralPath $websiteBuild -PathType Leaf)) {
+        throw 'Next production build is missing. Run without -SkipBuild.'
+    }
+    if (-not $NoTunnel -and $WebsitePort -and
+        [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $WebsitePort) {
+        $previousWebsite = Get-WebsiteProcess $oldState.managedWebsite.process $websiteCliPattern
+        $websiteListeners = Get-NetTCPConnection -State Listen -LocalPort $WebsitePort -ErrorAction SilentlyContinue
+        if (-not $previousWebsite -or $oldState.managedWebsite.port -ne $WebsitePort -or -not $websiteListeners -or
+            ($websiteListeners | Where-Object { $_.OwningProcess -ne $previousWebsite.Id -or $_.LocalAddress -ne '127.0.0.1' })) {
+            throw "Next.js port $WebsitePort is used by another process; it was not stopped."
+        }
+    }
     $listener = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue
     if ($NoTunnel) {
         if ($listener -and (-not $oldState -or -not (Record-Alive $oldState) -or
@@ -167,7 +200,7 @@ try {
         }
     } elseif ($listener) {
         $current = if ($oldState) { Get-CimInstance Win32_Process -Filter "ProcessId = $($oldState.processId)" -ErrorAction SilentlyContinue } else { $null }
-        if (-not $current -or $current.Name -ne 'node.exe' -or $current.CommandLine -notmatch 'dist/server\.js' -or
+        if (-not $current -or -not (Record-Alive $oldState) -or $current.Name -ne 'node.exe' -or $current.CommandLine -notmatch 'dist/server\.js' -or
             -not ($listener | Where-Object OwningProcess -eq $oldState.processId)) {
             throw "Port $Port is used by another process; it was not stopped."
         }
@@ -207,23 +240,38 @@ try {
         if ($localConfig.atlas -and $Seed) { throw 'Các tùy chọn -Seed và -RefreshSeed yêu cầu URI MongoDB trỏ đến loopback.' }
         if ($oldState) { & (Join-Path $PSScriptRoot 'stop-public-server.ps1') -Local -KeepServices }
     }
+    if (-not $NoTunnel) { Stop-Website $oldState.managedWebsite }
     if ($WebsitePort) {
         if ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $WebsitePort) {
             throw "Next.js port $WebsitePort is used by another process; it was not stopped."
         }
-        $PublicOrigin = "http://127.0.0.1:$Port"
-        $env:API_INTERNAL_ORIGIN = $PublicOrigin
-        $env:WEBSITE_CANONICAL_ORIGIN = $PublicOrigin
-        if (-not $SkipBuild -and -not (Test-Path -LiteralPath 'node_modules/.bin/next.cmd')) {
-            & npm.cmd ci --include=dev
-            if ($LASTEXITCODE) { throw 'Website dependency installation failed.' }
+        $loopbackOrigin = "http://127.0.0.1:$Port"
+        if ($NoTunnel) {
+            $PublicOrigin = $loopbackOrigin
+            $env:API_INTERNAL_ORIGIN = $loopbackOrigin
+            $env:WEBSITE_CANONICAL_ORIGIN = $loopbackOrigin
         }
         if (-not $SkipBuild) {
-            $env:NODE_ENV = 'production'
-            & npm.cmd run build
-            if ($LASTEXITCODE) { throw 'Website build failed.' }
-        } elseif (-not (Test-Path -LiteralPath 'packages/api-client/dist/index.js')) {
+            $buildWebsite = {
+                if (-not (Test-Path -LiteralPath 'node_modules/.bin/next.cmd')) {
+                    & npm.cmd ci --include=dev
+                    if ($LASTEXITCODE) { throw 'Website dependency installation failed.' }
+                }
+                $env:NODE_ENV = 'production'
+                & npm.cmd run build
+                if ($LASTEXITCODE) { throw 'Website build failed.' }
+            }
+            if ($NoTunnel) {
+                & $buildWebsite
+            } else {
+                $buildOrigin = if ($PublicOrigin) { $PublicOrigin } else { $loopbackOrigin }
+                Invoke-WithPublicWebsiteEnvironment $buildOrigin $buildWebsite
+            }
+        } elseif ($NoTunnel -and -not (Test-Path -LiteralPath 'packages/api-client/dist/index.js')) {
             throw 'Website workspace outputs are missing. Run without -SkipBuild.'
+        }
+        if (-not $NoTunnel -and -not $SkipBuild -and -not (Test-Path -LiteralPath $websiteBuild -PathType Leaf)) {
+            throw 'Next production build is missing. Run without -SkipBuild.'
         }
     }
     if (-not $SkipBuild) {
@@ -280,29 +328,6 @@ try {
     } else {
         Write-Host 'Starting UI/API preview without starting the AI service.'
     }
-    if ($WebsitePort) {
-        $nextCli = & $nodeExecutable -p "require.resolve('next/dist/bin/next')"
-        if ($LASTEXITCODE) { throw 'Next.js dependencies are missing. Run without -SkipBuild.' }
-        $nextMode = if (Test-Path -LiteralPath (Join-Path $websiteRoot '.next/BUILD_ID')) { 'start' } else { 'dev' }
-        $env:NODE_ENV = if ($nextMode -eq 'start') { 'production' } else { 'development' }
-        $websiteProcess = Start-Process -FilePath $nodeExecutable -WindowStyle Hidden -PassThru -WorkingDirectory $websiteRoot `
-            -ArgumentList @("`"$nextCli`"",$nextMode,'--hostname','127.0.0.1','--port',"$WebsitePort") `
-            -RedirectStandardOutput (Join-Path $runtimeRoot 'local-website.log') `
-            -RedirectStandardError (Join-Path $runtimeRoot 'local-website.error.log')
-        $managedWebsite = @{ process = (Process-Record $websiteProcess.Id); port = $WebsitePort; dev = $nextMode -eq 'dev' }
-        $nextHealth = Wait-Health "http://127.0.0.1:$WebsitePort/health" 120 $websiteProcess.Id
-        if ($nextHealth.status -ne 'ok') { throw 'Next.js is not ready. Check .runtime/local-website logs.' }
-        if ($managedWebsite.dev) {
-            $worker = Get-WebsiteWorkers $websiteProcess | Select-Object -First 1
-            if (-not $worker) { throw 'Could not identify the Next.js dev worker.' }
-            $managedWebsite.worker = Process-Record $worker.Id
-        }
-        $websiteListenerId = if ($managedWebsite.dev) { $managedWebsite.worker.processId } else { $websiteProcess.Id }
-        if (-not (Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort $WebsitePort -ErrorAction SilentlyContinue |
-                Where-Object OwningProcess -eq $websiteListenerId)) {
-            throw 'The Next.js loopback listener does not match the process just started.'
-        }
-    }
     if (-not $NoTunnel) {
         $conveyor = Join-Path $workspaceRoot '.tools\conveyor\conveyorcli.exe'
         if (-not (Test-Path -LiteralPath $conveyor)) { throw 'Conveyor CLI is missing.' }
@@ -352,6 +377,35 @@ try {
         }
     }
     if (-not $PublicOrigin) { $PublicOrigin = "http://localhost:$Port" }
+    if ($WebsitePort) {
+        $nextMode = if ($NoTunnel -and -not (Test-Path -LiteralPath $websiteBuild -PathType Leaf)) { 'dev' } else { 'start' }
+        $websiteLog = if ($NoTunnel) { 'local-website' } else { 'public-website' }
+        $startWebsite = {
+            $nextCli = & $nodeExecutable -p "require.resolve('next/dist/bin/next')"
+            if ($LASTEXITCODE) { throw 'Next.js dependencies are missing. Run without -SkipBuild.' }
+            Start-Process -FilePath $nodeExecutable -WindowStyle Hidden -PassThru -WorkingDirectory $websiteRoot `
+                -ArgumentList @("`"$nextCli`"",$nextMode,'--hostname','127.0.0.1','--port',"$WebsitePort") `
+                -RedirectStandardOutput (Join-Path $runtimeRoot "$websiteLog.log") `
+                -RedirectStandardError (Join-Path $runtimeRoot "$websiteLog.error.log")
+        }
+        $websiteProcess = if ($NoTunnel) {
+            $env:NODE_ENV = if ($nextMode -eq 'start') { 'production' } else { 'development' }
+            & $startWebsite
+        } else { Invoke-WithPublicWebsiteEnvironment $PublicOrigin $startWebsite }
+        $managedWebsite = @{ process = (Process-Record $websiteProcess.Id); port = $WebsitePort; dev = $nextMode -eq 'dev' }
+        $nextHealth = Wait-Health "http://127.0.0.1:$WebsitePort/health" 120 $websiteProcess.Id
+        if ($nextHealth.status -ne 'ok') { throw "Next.js is not ready. Check .runtime/$websiteLog logs." }
+        if ($managedWebsite.dev) {
+            $worker = Get-WebsiteWorkers $websiteProcess | Select-Object -First 1
+            if (-not $worker) { throw 'Could not identify the Next.js dev worker.' }
+            $managedWebsite.worker = Process-Record $worker.Id
+        }
+        $websiteListenerId = if ($managedWebsite.dev) { $managedWebsite.worker.processId } else { $websiteProcess.Id }
+        if (-not (Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort $WebsitePort -ErrorAction SilentlyContinue |
+                Where-Object OwningProcess -eq $websiteListenerId)) {
+            throw 'The Next.js loopback listener does not match the process just started.'
+        }
+    }
     Set-LaunchEnvironment
     if ($NoTunnel) {
         foreach ($setting in $localConfig.defaults.PSObject.Properties) {

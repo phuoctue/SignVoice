@@ -100,7 +100,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
   let activeStatic = 0;
   let activeSitemap = 0;
 
-  function forward(req: Request, res: Response, nonce: string): void {
+  function forward(req: Request, res: Response, nonce: string, requestTarget: string): void {
     const isStatic = req.path.startsWith('/_next/static/') || req.path.startsWith('/website-assets/');
     const isSitemap = req.path === '/sitemap.xml';
     const isDictionary = /^\/tu-dien(?:\/|$)/.test(req.path);
@@ -113,7 +113,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
     }
     const upstream = request(target, {
       method: req.method,
-      path: req.originalUrl,
+      path: requestTarget,
       headers: {
         ...keepHeaders(req.headers, requestHeaders),
         // Next applies the ingress nonce to its framework scripts during SSR.
@@ -166,7 +166,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       }
       if (headers.vary) res.vary(headers.vary);
       delete headers.vary;
-      if (req.originalUrl.split('?')[0] === cameraPath && req.get('RSC') !== '1' &&
+      if (req.path === cameraPath && req.get('RSC') !== '1' &&
           incoming.statusCode === 200 && /^text\/html(?:;|$)/i.test(incoming.headers['content-type'] ?? '')) {
         res.set('Permissions-Policy', 'camera=(self), microphone=(self)');
       }
@@ -180,7 +180,10 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
   }
 
   return (req, res, next) => {
-    const [path, ...query] = req.originalUrl.split('?');
+    // Conveyor can send absolute-form targets. Strip the authority without normalizing paths before safePath.
+    const pathAndQuery = req.originalUrl.replace(/^https?:\/\/[^/?#\\\s]+(?=\/|\?|$)/i, '');
+    const requestTarget = pathAndQuery.startsWith('?') ? `/${pathAndQuery}` : pathAndQuery || '/';
+    const [path, ...query] = requestTarget.split('?');
     const legacy = legacyDictionaryPath.exec(path);
     if (legacy && (req.method === 'GET' || req.method === 'HEAD')) {
       const entry = legacy[1];
@@ -237,7 +240,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
 
         void limitHtml(req, res, error => {
           if (error) { next(error); return; }
-          if (!res.destroyed) forward(req, res, nonce);
+          if (!res.destroyed) forward(req, res, nonce, requestTarget);
         });
       });
     });

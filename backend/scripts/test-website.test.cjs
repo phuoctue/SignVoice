@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { once } = require('node:events');
 const { mkdtemp, mkdir, rm, writeFile } = require('node:fs/promises');
 const { createServer } = require('node:http');
@@ -27,6 +27,25 @@ test('the test website defaults to a separate port and supports explicit Flutter
     assert.throws(() => testWebsitePort([`--website-port=${port}`]), /distinct/);
   }
   assert.throws(() => testWebsitePort(['--flutter-web', '--website-port=3104']), /distinct/);
+});
+
+test('the Public launcher gets the shared production environment with only its explicit origins', () => {
+  const result = spawnSync(process.execPath, [require.resolve('./test-website.cjs'),
+    '3101', 'https://fixture.conveyor.cloud'], {
+    encoding: 'utf8',
+    env: { ...process.env, MONGODB_URI: 'fixture-uri', JWT_ACCESS_SECRET: 'fixture-jwt',
+      SMTP_PASSWORD: 'fixture-smtp', SIGNVOICE_ENV_FILE: 'fixture-file', NODE_OPTIONS: '--trace-warnings',
+      WEBSITE_INDEXABLE: 'true', API_INTERNAL_ORIGIN: 'https://example.invalid' },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const env = JSON.parse(result.stdout);
+  assert.equal(env.NODE_ENV, 'production');
+  assert.equal(env.API_INTERNAL_ORIGIN, 'http://127.0.0.1:3101');
+  assert.equal(env.WEBSITE_CANONICAL_ORIGIN, 'https://fixture.conveyor.cloud');
+  assert.equal(env.WEBSITE_INDEXABLE, 'false');
+  for (const key of ['MONGODB_URI', 'JWT_ACCESS_SECRET', 'SMTP_PASSWORD', 'SIGNVOICE_ENV_FILE', 'NODE_OPTIONS']) {
+    assert.equal(env[key], undefined);
+  }
 });
 
 test('the Next check requires direct health and the proxied Next sign-in document', async t => {

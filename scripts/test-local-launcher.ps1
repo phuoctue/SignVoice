@@ -6,7 +6,8 @@ $backend = Join-Path $root 'backend'
 $config = Join-Path $backend 'fixture.env'
 $observed = Join-Path $backend 'observed.json'
 $keys = @('NODE_ENV','SIGNVOICE_ENV_FILE','MONGODB_URI','JWT_ACCESS_SECRET','JWT_REFRESH_SECRET',
-    'SESSION_CHAIN_MODE','SESSION_CHAIN_CONTROL_DB','SESSION_CHAIN_CONTROL_COLLECTION')
+    'SESSION_CHAIN_MODE','SESSION_CHAIN_CONTROL_DB','SESSION_CHAIN_CONTROL_COLLECTION',
+    'SMTP_PASS','NEXT_PROXY_ENABLED','NEXT_PROXY_ORIGIN')
 $saved = @{}
 
 function Assert-True($Condition, [string]$Message) {
@@ -174,6 +175,138 @@ process.exitCode = 1;
             $started.Count -eq 0) 'An Atlas preflight failure reached a build or service startup.'
     }
     Write-Host 'PASS: Port checks precede Atlas preflight, which precedes builds and startup.'
+
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'start-signvoice.ps1') -Destination $scripts
+    Copy-Item -LiteralPath (Join-Path $repo 'backend/scripts/test-website.cjs') -Destination (Join-Path $backend 'scripts')
+    & {
+        $statePath = Join-Path $root '.runtime/public-server.json'
+        $productionPath = Join-Path $backend '.env.production.local'
+        $calls = [Collections.Generic.List[string]]::new()
+        $fixtureWebsite = @{}
+        $expectedNextPort = 3105
+        $apiPort = 3101
+        $origin = 'https://fixture.conveyor.cloud'
+        $env:MONGODB_URI = 'fixture-mongo'
+        $env:JWT_ACCESS_SECRET = 'fixture-jwt'
+        $env:SMTP_PASS = 'fixture-smtp'
+        $env:NEXT_PROXY_ENABLED = 'true'
+        $env:NEXT_PROXY_ORIGIN = 'http://127.0.0.1:3199'
+        function Test-Path {
+            param([string]$LiteralPath,$PathType)
+            if ($LiteralPath -eq $productionPath -or $LiteralPath -match '\\(python|conveyorcli)\.exe$') { return $true }
+            Microsoft.PowerShell.Management\Test-Path @PSBoundParameters
+        }
+        function Get-NetTCPConnection {
+            [CmdletBinding()]
+            param($State,$LocalPort,$LocalAddress)
+            if ($LocalPort -eq 3105) { NetTCPIP\Get-NetTCPConnection @PSBoundParameters }
+        }
+        function Get-CimInstance {
+            [CmdletBinding()]
+            param($ClassName,$Filter)
+            if ($Filter -eq "Name = 'conveyorcli.exe'") { return @{ CommandLine = "conveyorcli -p ${apiPort}i" } }
+            if ($Filter -eq "ProcessId = $($fixtureWebsite.process.Id)") { CimCmdlets\Get-CimInstance @PSBoundParameters; return }
+            throw "Unexpected CIM lookup: $Filter"
+        }
+        function Invoke-RestMethod {
+            param($Uri,$TimeoutSec)
+            if ($Uri -eq 'http://127.0.0.1:3105/health') { return Microsoft.PowerShell.Utility\Invoke-RestMethod @PSBoundParameters }
+            if ($Uri -eq "http://127.0.0.1:$apiPort/health/ready") { return @{ success = $true } }
+            throw "Unexpected HTTP call: $Uri"
+        }
+        function Start-Process {
+            param($FilePath,[switch]$PassThru,$WorkingDirectory,$ArgumentList,$RedirectStandardOutput,$RedirectStandardError,$WindowStyle)
+            if ($ArgumentList -eq 'dist/server.js') {
+                $calls.Add('backend')
+                $expectedEnabled = if ($expectedNextPort) { 'true' } else { 'false' }
+                $expectedOrigin = if ($expectedNextPort) { "http://127.0.0.1:$expectedNextPort" } else { '' }
+                Assert-True ($env:NODE_ENV -eq 'production' -and $env:TRUST_PROXY -eq 'loopback' -and
+                    $env:PUBLIC_ORIGIN -eq $origin -and $env:SERVE_WEB -eq 'true' -and
+                    $env:NEXT_PROXY_ENABLED -eq $expectedEnabled -and [string]$env:NEXT_PROXY_ORIGIN -eq $expectedOrigin -and
+                    $env:SIGNVOICE_ENV_FILE -eq $productionPath -and $env:MONGODB_URI -eq 'fixture-mongo') 'Public Express received incorrect proxy settings.'
+                return [pscustomobject]@{ Id = $PID; HasExited = $false }
+            }
+            if ($WorkingDirectory -eq (Join-Path $root 'apps/website')) {
+                $calls.Add('Next')
+                $fixtureWebsite.process = Microsoft.PowerShell.Management\Start-Process @PSBoundParameters
+                return $fixtureWebsite.process
+            }
+            throw "Unexpected process launch: $FilePath"
+        }
+        function Stop-Process {
+            param($InputObject)
+            Assert-True ($InputObject -and $InputObject.Id -eq $fixtureWebsite.process.Id) 'Attempted to stop a process outside the Public fixture.'
+            Microsoft.PowerShell.Management\Stop-Process -InputObject $InputObject
+        }
+        function npm.cmd {
+            if ((Get-Location).ProviderPath -eq $root) {
+                Assert-True ($env:NODE_ENV -eq 'production' -and -not $env:MONGODB_URI -and
+                    -not $env:JWT_ACCESS_SECRET -and -not $env:SMTP_PASS) 'The Public Next build inherited backend credentials.'
+                if ($args[0] -eq 'run') { $calls.Add('Next build') }
+            }
+            $global:LASTEXITCODE = 0
+        }
+        function flutter { $global:LASTEXITCODE = 0 }
+
+        $cliPath = Join-Path $root 'node_modules/next/dist/bin'
+        New-Item -ItemType Directory -Path $cliPath -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $cliPath 'next') -Value @'
+const assert = require('node:assert/strict');
+assert.deepEqual(process.argv.slice(2), ['start', '--hostname', '127.0.0.1', '--port', '3105']);
+assert.equal(process.env.NODE_ENV, 'production');
+assert.equal(process.env.API_INTERNAL_ORIGIN, 'http://127.0.0.1:3101');
+assert.equal(process.env.WEBSITE_CANONICAL_ORIGIN, 'https://fixture.conveyor.cloud');
+assert.equal(process.env.WEBSITE_INDEXABLE, 'false');
+for (const key of ['MONGODB_URI', 'JWT_ACCESS_SECRET', 'SMTP_PASS', 'SIGNVOICE_ENV_FILE']) {
+  assert.equal(process.env[key], undefined);
+}
+require('node:http').createServer((req, res) => {
+  assert.equal(req.url, '/health');
+  res.setHeader('content-type', 'application/json');
+  res.end('{"status":"ok"}');
+}).listen(3105, '127.0.0.1');
+'@
+        $publicArgs = @{ SkipAi=$true; SkipBuild=$true; Port=$apiPort; AiPort=3181; PublicOrigin=$origin; TrustProxy='loopback' }
+        $publicScript = Join-Path $scripts 'start-public-server.ps1'
+        $message = ''
+        try { & $publicScript -Port 3005 -TrustProxy loopback } catch { $message = $_.Exception.Message }
+        Assert-True ($message -match 'WebsitePort must differ' -and $calls.Count -eq 0) 'Public did not default to a distinct Next port.'
+        Remove-Item -LiteralPath (Join-Path $testNextBuild 'BUILD_ID')
+        $message = ''
+        try { & $publicScript @publicArgs -WebsitePort $expectedNextPort } catch { $message = $_.Exception.Message }
+        Assert-True ($message -match 'Next production build is missing' -and $calls.Count -eq 0) 'Public started with no Next production build.'
+        Set-Content -LiteralPath (Join-Path $testNextBuild 'BUILD_ID') 'fixture'
+        try {
+            $publicArgs.SkipBuild = $false
+            & $publicScript @publicArgs -WebsitePort $expectedNextPort
+            $publicState = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+            Assert-True (($calls -join ',') -eq 'Next build,Next,backend' -and $publicState.managedWebsite.port -eq 3105 -and
+                $publicState.publicOrigin -eq $origin) 'Public did not record the Next process and tunnel origin.'
+
+            $calls.Clear()
+            $expectedNextPort = $null
+            $publicArgs.SkipBuild = $true
+            & $publicScript @publicArgs -FlutterWeb
+            $publicState = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+            Assert-True (($calls -join ',') -eq 'backend' -and -not $publicState.managedWebsite -and $fixtureWebsite.process.HasExited -and
+                $env:NEXT_PROXY_ORIGIN -eq 'http://127.0.0.1:3199' -and $env:SMTP_PASS -eq 'fixture-smtp') 'Flutter fallback left Next running or leaked environment overrides.'
+        } finally {
+            if ($fixtureWebsite.process -and -not $fixtureWebsite.process.HasExited) { Stop-Process -InputObject $fixtureWebsite.process }
+        }
+
+        Set-Content -LiteralPath $publicScript -Value @'
+param([switch]$SkipBuild,[string]$PublicOrigin,[string]$TrustProxy,[switch]$FlutterWeb,[int]$WebsitePort)
+[pscustomobject]@{ FlutterWeb = $FlutterWeb.IsPresent; WebsitePort = $WebsitePort; TrustProxy = $TrustProxy }
+'@
+        $signvoice = Join-Path $scripts 'start-signvoice.ps1'
+        $defaults = & $signvoice Public -TrustProxy loopback
+        Assert-True (-not $defaults.FlutterWeb -and $defaults.TrustProxy -eq 'loopback') 'The Public wrapper did not use the default web mode or preserve trust.'
+        $explicit = & $signvoice Public -TrustProxy loopback -WebsitePort 3105
+        Assert-True ($explicit.WebsitePort -eq 3105) 'The Public wrapper dropped the custom Next port.'
+        $fallback = & $signvoice Public -TrustProxy loopback -FlutterWeb
+        Assert-True ($fallback.FlutterWeb) 'The Public wrapper dropped the Flutter fallback flag.'
+    }
+    Write-Host 'PASS: Public Next isolation, loopback proxy and explicit Flutter fallback.'
 } finally {
     foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key,$saved[$key],'Process') }
     if (Test-Path -LiteralPath $modules) { (Get-Item -LiteralPath $modules).Delete() }

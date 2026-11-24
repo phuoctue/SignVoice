@@ -3,12 +3,12 @@
 Tại `E:\WorkSpace\SignVoice\SignVoice`:
 
 ```powershell
-.\scripts\start-public-server.ps1
+.\scripts\start-public-server.ps1 -TrustProxy loopback
 ```
 
-Script build web release với API `/api/v1` và AI `/sign-ai`, build backend, kiểm tra model đã chọn, dùng lại AI hợp lệ đang chạy hoặc mở service AI riêng, mở Conveyor nếu cần, đọc URL được cấp và khởi động server public cổng 3001. URL in cuối lệnh là URL hiện tại, có thể khác tên cũ mỗi khi tạo tunnel mới. Không cần chạy Conveyor hoặc Chay_AI_Service.bat riêng. Cần Node/npm, Flutter, database/backend đã cấu hình và môi trường Python AI đã cài như trước. Lần đầu trên máy chưa đăng nhập Conveyor, chạy `.\.tools\conveyor\conveyorcli.exe config -s` một lần.
+Script build Next production, Flutter Web và backend, kiểm tra model AI và dùng lại AI hoặc Conveyor nếu đã sẵn sàng. Express (3001) proxy sang Next (`127.0.0.1:3005`) và AI (`127.0.0.1:8001`). Next nhận các thiết lập website qua danh sách biến môi trường cho phép. Dùng `-WebsitePort <cổng>` để chọn cổng Next riêng hoặc `-FlutterWeb` để dùng giao diện cũ. Giữ `-TrustProxy loopback` cho chuỗi Conveyor loopback đã xác minh. Lần đầu trên máy chưa đăng nhập Conveyor, chạy `.\.tools\conveyor\conveyorcli.exe config -s` một lần.
 
-Mở URL HTTPS được in trên điện thoại bằng Chrome → nhận diện → đồng ý màn xin quyền camera. Địa chỉ AI sẽ là `https://TEN.conveyor.cloud/sign-ai`. Chỉ khi đã build thành công bản mới và chưa đổi code mới dùng `-SkipBuild` để khởi động nhanh. `-NoTunnel` dành cho kiểm thử local; nó không tạo URL public dùng camera trên điện thoại.
+Mở `/dang-nhap` trên URL HTTPS được in ra. Trong màn nhận diện trên điện thoại, chấp nhận yêu cầu quyền camera. Địa chỉ AI là `https://TEN.conveyor.cloud/sign-ai`. Chỉ dùng `-SkipBuild` khi đã có bản build phù hợp với chế độ đã chọn. `-NoTunnel` dùng để kiểm thử cục bộ.
 
 Dừng các tiến trình do script quản lý:
 
@@ -16,7 +16,7 @@ Dừng các tiến trình do script quản lý:
 .\scripts\stop-public-server.ps1
 ```
 
-Service AI hoặc tunnel đã bật thủ công trước đó được dùng lại và không bị dừng. Có thể dùng `-KeepServices` để giữ các service phụ khi dừng Node. Nếu một tunnel Conveyor bật thủ công mà script chưa biết URL, truyền `-PublicOrigin https://TEN.conveyor.cloud` một lần. Tắt tunnel thủ công nếu muốn script tự quản lý hoàn toàn.
+Lệnh dừng đóng Express và Next do launcher quản lý. Dùng `-KeepServices` để giữ AI và tunnel. Các tiến trình AI và Conveyor bật thủ công được dùng lại. Nếu script chưa biết URL của tunnel đã mở, truyền `-PublicOrigin https://TEN.conveyor.cloud` một lần.
 
 ## Kiến trúc
 

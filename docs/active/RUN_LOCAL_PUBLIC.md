@@ -14,23 +14,24 @@ AI chạy riêng cổng8001. Không cần Conveyor hoặc mở thêm terminal. V
 cho MongoDB cloud và dịch vụ nhận giọng nói khi thiết bị yêu cầu.
 
 ```powershell
-.\scripts\start-signvoice.ps1 Public
+.\scripts\start-signvoice.ps1 Public -TrustProxy loopback
 ```
 
-Script build giao diện release và backend, chạy server3001, AI8001, Conveyor,
-in link HTTPS để mở trên điện thoại. Reuse AI đang đúng model; không chạy hai model.
-Giữ máy chủ hoạt động khi dùng link public. Lệnh public cũ vẫn dùng được:
-`.\scripts\start-public-server.ps1`.
+Conveyor chuyển truy cập HTTPS vào Express (3001). Express phục vụ API và
+proxy giao diện Next production trên `127.0.0.1:3005`, với AI ở cổng 8001.
+Mở `/dang-nhap` trên URL HTTPS được in ra. Có thể đặt cổng Next riêng bằng
+`-WebsitePort <cổng>` hoặc dùng `-FlutterWeb` trong giai đoạn chuyển tiếp.
+Lệnh trực tiếp là `.\scripts\start-public-server.ps1 -TrustProxy loopback`.
 
 Đã có build và chỉ muốn bật lại server, không lấy thay đổi source mới:
 
 ```powershell
 .\scripts\start-signvoice.ps1 Local -SkipBuild
-.\scripts\start-signvoice.ps1 Public -SkipBuild
+.\scripts\start-signvoice.ps1 Public -SkipBuild -TrustProxy loopback
 ```
 
-Hai dòng là hai lựa chọn, không phải bắt buộc chạy cả hai. Bản build dùng chung
-`build/web` với `/api/v1` và `/sign-ai`, nên dùng được ở cả local3002 và public.
+Public mặc định cần bản build Next production. Bản Flutter dùng chung ở
+`build/web`, với `/api/v1` và `/sign-ai`.
 Muốn cập nhật source, chạy lại lệnh không có `-SkipBuild`, rồi tải lại trang.
 Nếu đồng thời build cả hai chế độ, hãy chạy tuần tự để tránh ghi cùng thư mục build.
 
@@ -46,7 +47,7 @@ Dừng server local3002, giữ AI để không ảnh hưởng chế độ khác.
 .\scripts\stop-public-server.ps1 -KeepServices
 ```
 
-Dừng backend public3001, giữ AI và tunnel. Muốn dừng cả các dịch vụ do script
+Dừng Express và Next của Public, giữ AI và tunnel. Muốn dừng cả các dịch vụ do script
 public quản lý, dùng `.\scripts\stop-public-server.ps1` khi không có app khác dùng AI.
 Script không tự dừng AI/tunnel do người dùng mở riêng.
 
