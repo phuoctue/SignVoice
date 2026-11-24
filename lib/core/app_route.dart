@@ -28,7 +28,7 @@ class AppRoute {
           }.contains(path)) {
         return AppRoute._(uri, screenId: path, known: true);
       }
-      if (path == '/oauth-complete' || path == '/reset-password') {
+      if (path == '/reset-password') {
         return AppRoute._(uri, known: true);
       }
       final parts = uri.pathSegments;

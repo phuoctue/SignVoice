@@ -22,7 +22,6 @@ import 'core/theme.dart';
 import 'core/navigation.dart';
 import 'core/password_reset_link.dart';
 import 'features/auth/auth_screens.dart';
-import 'features/auth/oauth_complete_screen.dart';
 import 'features/auth/change_password_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/home/communication_hub.dart';
@@ -161,10 +160,7 @@ class _SignVoiceAppState extends State<SignVoiceApp>
       }
     });
     auth.addListener(_syncUser);
-    final callback =
-        Uri.base.path == '/oauth-complete' ||
-        Uri.base.fragment.split('?').first == '/oauth-complete';
-    if (auth.state == AuthState.initial && !callback) {
+    if (auth.state == AuthState.initial) {
       unawaited(auth.initialize());
     }
     _syncUser();
@@ -257,10 +253,7 @@ class _SignVoiceAppState extends State<SignVoiceApp>
         ),
       );
     }
-    if (route.uri.path == '/oauth-complete') {
-      return OAuthCompleteScreen(error: route.uri.queryParameters['error']);
-    }
-    if (route.uri.path == '/reset-password') {
+if (route.uri.path == '/reset-password') {
       return ResetPasswordScreen(
         token: route.uri.queryParameters['token'] ?? '',
       );

@@ -335,7 +335,7 @@ class _AuthScreenState extends State<AuthScreen> {
     }
     toast(
       context,
-      'OAuth hiện hỗ trợ trên web. Vui lòng đăng nhập email trong ứng dụng.',
+      'Ứng dụng hiện hỗ trợ đăng nhập Google và email. Vui lòng chọn một trong hai.',
     );
   }
 

@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
-import 'package:sign_voice/features/auth/oauth_complete_screen.dart';
 import 'package:sign_voice/features/auth/auth_screens.dart';
 import 'package:sign_voice/providers/auth_provider.dart';
 import 'package:sign_voice/services/api/api_client.dart';
@@ -58,7 +57,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           find.text(
-            'OAuth hiện hỗ trợ trên web. Vui lòng đăng nhập email trong ứng dụng.',
+            'Ứng dụng hiện hỗ trợ đăng nhập Google và email. Vui lòng chọn một trong hai.',
           ),
           findsOneWidget,
         );
@@ -218,68 +217,6 @@ void main() {
         'facebook': false,
       });
       expect(store.accessToken, isNull);
-      api.dispose();
-    },
-  );
-  testWidgets(
-    'callback cancellation shows safe explanation without session completion',
-    (tester) async {
-      final api = ApiClient(
-        tokenStorage: MemoryTokenStore(),
-        client: MockClient((_) async => throw StateError('Must not call API')),
-      );
-      final auth = AuthProvider(
-        authService: AuthService(
-          apiClient: api,
-          tokenStorage: MemoryTokenStore(),
-        ),
-      );
-      await tester.pumpWidget(
-        ChangeNotifierProvider.value(
-          value: auth,
-          child: const MaterialApp(
-            home: OAuthCompleteScreen(error: 'OAUTH_CANCELLED'),
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(find.textContaining('Bạn đã hủy đăng nhập'), findsOneWidget);
-      expect(find.text('Quay lại đăng nhập'), findsOneWidget);
-      expect(auth.isAuthenticated, isFalse);
-      await tester.pumpWidget(const SizedBox());
-      auth.dispose();
-      api.dispose();
-    },
-  );
-  testWidgets(
-    'callback failed completion stays unauthenticated with retry navigation',
-    (tester) async {
-      final store = MemoryTokenStore();
-      final api = ApiClient(
-        tokenStorage: store,
-        client: MockClient(
-          (_) async => http.Response(
-            '{"error":{"code":"OAUTH_SESSION_MISSING","message":"Phiên không tồn tại"}}',
-            401,
-            headers: {'content-type': 'application/json; charset=utf-8'},
-          ),
-        ),
-      );
-      final auth = AuthProvider(
-        authService: AuthService(apiClient: api, tokenStorage: store),
-      );
-      await tester.pumpWidget(
-        ChangeNotifierProvider.value(
-          value: auth,
-          child: const MaterialApp(home: OAuthCompleteScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Phiên không tồn tại'), findsOneWidget);
-      expect(auth.isAuthenticated, isFalse);
-      expect(store.accessToken, isNull);
-      await tester.pumpWidget(const SizedBox());
-      auth.dispose();
       api.dispose();
     },
   );

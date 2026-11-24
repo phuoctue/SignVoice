@@ -104,6 +104,5 @@ void main() {
     expect(AppRoute.parse('admin?source=link').screenId, 'admin');
     expect(AppRoute.parse('catalog').screenId, 'catalog');
     expect(AppRoute.parse('/reset-password?token=abc').known, isTrue);
-    expect(AppRoute.parse('/oauth-complete?error=denied').known, isTrue);
   });
 }
