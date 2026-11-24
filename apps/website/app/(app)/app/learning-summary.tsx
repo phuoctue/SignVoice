@@ -7,6 +7,8 @@ import {
 } from "../../../components/ui-app/material-icon";
 import { learningInsightsRoute } from "../../../lib/app-routes";
 import { lazyDateFormat } from "../../../lib/lazy-date-format";
+// These blocks also render outside Home, so they bring their own styles.
+import "./home.css";
 
 type LearningRecord = Record<string, unknown>;
 const syncTime = lazyDateFormat({

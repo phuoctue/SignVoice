@@ -291,6 +291,12 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
       await page.waitForFunction(() => !document.querySelector("main [role=progressbar]"));
       assert.equal(await page.getByRole("main").getByRole("alert").count(), 0);
       assert.equal(await page.getByRole("heading", { name: "Đang thiết kế lại" }).count(), 0);
+      if (path !== insightsPath) continue;
+      // A direct visit must not depend on styles that Home loaded earlier.
+      const goals = await page.getByTestId("home-goals").evaluate((card) => [
+        getComputedStyle(card).borderTopWidth, getComputedStyle(card.querySelector("h2")).fontSize,
+      ]);
+      assert.deepEqual(goals, ["1px", "22px"]);
     }
     await page.setViewportSize(desktop);
     await page.goto(site + hubPath + "/bo-suu-tap");
