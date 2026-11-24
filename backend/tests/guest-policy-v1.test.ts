@@ -222,9 +222,10 @@ describe('guest policy v1 grant and status', () => {
   });
 
   it('uses the persistent device cookie for cooldown and recovers only through validated refresh', async () => {
+    const origin = 'http://localhost:3002';
     await request(app).options('/api/v1/auth/guest')
-      .set('Origin', 'http://localhost:8080').set('Access-Control-Request-Method', 'POST')
-      .expect('Access-Control-Allow-Origin', 'http://localhost:8080')
+      .set('Origin', origin).set('Access-Control-Request-Method', 'POST')
+      .expect('Access-Control-Allow-Origin', origin)
       .expect('Access-Control-Allow-Credentials', 'true').expect(204);
     const a = await guest();
     expect(a.cookies).toHaveLength(2);
@@ -237,7 +238,7 @@ describe('guest policy v1 grant and status', () => {
     const refresh = a.cookies.find((v: string) => v.startsWith('signvoice_refresh='))!.split(';')[0];
     await request(app).post('/api/v1/auth/guest').set('Cookie', device).send(grantBody()).expect(409);
     await request(app).post('/api/v1/auth/refresh').set('Cookie', refresh).send({}).expect(403);
-    const recovered = await request(app).post('/api/v1/auth/refresh').set('Origin', 'http://localhost:8080').set('Cookie', refresh).send({}).expect(200);
+    const recovered = await request(app).post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', refresh).send({}).expect(200);
     expect((await status({...a, tokens: recovered.body.data}).expect(200)).body.data.dataState).toBe('trial_active');
     await request(app).post('/api/v1/auth/guest').set('Cookie', device).send(a.body).expect(409);
   });

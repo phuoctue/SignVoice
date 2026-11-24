@@ -118,8 +118,6 @@ async function run() {
     NODE_ENV: "production",
     PORT: String(apiPort),
     HOST: "127.0.0.1",
-    SERVE_WEB: "true",
-    WEB_BUILD_DIR: path.join(scratch, "flutter-web"),
     SIGNVOICE_ENV_FILE: path.join(scratch, "empty.env"),
     NEXT_PROXY_ENABLED: "true",
     NEXT_PROXY_ORIGIN: nextOrigin,
@@ -157,8 +155,6 @@ async function run() {
   const createdMedia = [];
   try {
     fs.writeFileSync(process.env.SIGNVOICE_ENV_FILE, "");
-    fs.mkdirSync(process.env.WEB_BUILD_DIR, { recursive: true });
-    fs.writeFileSync(path.join(process.env.WEB_BUILD_DIR, "index.html"), "<!doctype html><html><body></body></html>");
     await mongoose.connect(mongo.getUri("signvoice_port4_e2e"));
 
     const { Category } = backend("./dist/models/Category.model.js");

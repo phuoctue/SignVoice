@@ -18,7 +18,6 @@ const output = process.env.W3_OUTPUT_DIR && path.resolve(process.env.W3_OUTPUT_D
 const copyOutput = process.env.AUTH_UI_COPY_DIR && path.resolve(process.env.AUTH_UI_COPY_DIR);
 const localSite = process.env.W3_LOCAL_ORIGIN;
 const mongoBinary = process.env.MONGOMS_SYSTEM_BINARY;
-const flutter = path.resolve(process.env.W3_FLUTTER_WEB || path.join(root, "build/web"));
 const runAuthE2e = process.env.RUN_AUTH_E2E === "1";
 const sectionCaptureStyle = ".site-header, .skip { visibility: hidden !important; }";
 const fullCreditText = "Nguồn video tham khảo: QIPEDC, KhangCN/Video_VSL (Apache 2.0) và namwu/ViSignLanguage-Video (CC BY 4.0).";
@@ -885,8 +884,6 @@ async function runStandalone() {
     ...(mongoBinary && { MONGOMS_SYSTEM_BINARY: mongoBinary }),
     MONGOMS_RUNTIME_DOWNLOAD: "false",
     PORT: String(apiPort),
-    SERVE_WEB: "true",
-    WEB_BUILD_DIR: path.join(scratch, "flutter-web"),
     SIGNVOICE_ENV_FILE: path.join(scratch, "empty.env"),
     NEXT_PROXY_ENABLED: "true",
     NEXT_PROXY_ORIGIN: nextOrigin,
@@ -920,12 +917,6 @@ async function runStandalone() {
   let cleanupMedia;
   try {
     fs.writeFileSync(process.env.SIGNVOICE_ENV_FILE, "");
-    if (fs.existsSync(path.join(flutter, "main.dart.js"))) {
-      fs.cpSync(flutter, process.env.WEB_BUILD_DIR, { recursive: true });
-    } else {
-      fs.mkdirSync(process.env.WEB_BUILD_DIR, { recursive: true });
-      fs.writeFileSync(path.join(process.env.WEB_BUILD_DIR, "index.html"), "<!doctype html><html><body></body></html>");
-    }
     const mongodPid = mongo.servers?.[0]?.instanceInfo?.instance?.mongodProcess?.pid;
     await mongoose.connect(mongo.getUri("signvoice_auth_ui"));
     cleanupMedia = await seedReferenceSamples(site);

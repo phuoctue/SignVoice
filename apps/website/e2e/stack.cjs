@@ -26,13 +26,9 @@ async function run() {
   const nextPort = await freePort();
   const site = `http://127.0.0.1:${port}`;
   const base = { ...process.env };
-  // Express still needs a web folder to start; no suite opens it.
-  const web = path.join(scratch, "web");
-  fs.mkdirSync(web);
-  fs.writeFileSync(path.join(web, "index.html"), "<!doctype html><html><body></body></html>");
   fs.writeFileSync(path.join(scratch, "empty.env"), "");
   Object.assign(process.env, {
-    NODE_ENV: "test", PORT: String(port), SERVE_WEB: "true", WEB_BUILD_DIR: web, SIGNVOICE_ENV_FILE: path.join(scratch, "empty.env"),
+    NODE_ENV: "test", PORT: String(port), SIGNVOICE_ENV_FILE: path.join(scratch, "empty.env"),
     NEXT_PROXY_ENABLED: "true", NEXT_PROXY_ORIGIN: `http://127.0.0.1:${nextPort}`, PUBLIC_ORIGIN: site, CORS_ALLOWED_ORIGINS: site,
     OAUTH_FRONTEND_ORIGIN: site, PASSWORD_RESET_ORIGIN: site, AI_PUBLIC_PROXY: "false", SWAGGER_ENABLED: "false",
     ANDROID_APP_LINK_SHA256: Array(32).fill("AA").join(":"), MONGOMS_RUNTIME_DOWNLOAD: "false",

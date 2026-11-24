@@ -19,6 +19,7 @@ if (explicitEnvFile && loaded.error) {
 
 const DEV_MONGODB_URI = 'mongodb://signvoice:dev_password@localhost:27017/signvoice?authSource=admin';
 const localAtlasRequested = process.env.SIGNVOICE_LOCAL_ATLAS === 'true';
+const webOrigin = process.env.WEB_ORIGIN || 'http://localhost:3002';
 const isLocalAtlas = process.env.NODE_ENV === 'development' ? localAtlasRequested
   : process.env.NODE_ENV === 'test' ? localAtlasFromProcess : false;
 const WEAK_ADMIN_PASSWORDS = new Set(['admin123456', 'admin', 'password', 'changeme']);
@@ -53,8 +54,6 @@ export const env = {
   // Server
   PORT: parseInt(process.env.PORT || '3000', 10),
   LISTEN_HOST: process.env.NODE_ENV === 'production' || isLocalAtlas ? '127.0.0.1' : '0.0.0.0',
-  SERVE_WEB: process.env.SERVE_WEB === 'true',
-  WEB_BUILD_DIR: process.env.WEB_BUILD_DIR || '',
   NEXT_PROXY_ENABLED: process.env.NEXT_PROXY_ENABLED === 'true',
   NEXT_PROXY_ORIGIN: process.env.NEXT_PROXY_ORIGIN,
   PUBLIC_ORIGIN: process.env.PUBLIC_ORIGIN || '',
@@ -67,7 +66,7 @@ export const env = {
   SMTP_USER: process.env.SMTP_USER || '',
   SMTP_PASS: process.env.SMTP_PASS || '',
   SMTP_FROM: process.env.SMTP_FROM || process.env.SMTP_USER || '',
-  PASSWORD_RESET_ORIGIN: process.env.PASSWORD_RESET_ORIGIN || process.env.PUBLIC_ORIGIN || process.env.WEB_ORIGIN || 'http://localhost:8080',
+  PASSWORD_RESET_ORIGIN: process.env.PASSWORD_RESET_ORIGIN || process.env.PUBLIC_ORIGIN || webOrigin,
 
   // Database (the local credential fallback is never used in production)
   MONGODB_URI: process.env.MONGODB_URI || (process.env.NODE_ENV === 'production' ? '' : DEV_MONGODB_URI),
@@ -79,9 +78,9 @@ export const env = {
   JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
 
   // CORS
-  WEB_ORIGIN: process.env.WEB_ORIGIN || 'http://localhost:8080',
+  WEB_ORIGIN: webOrigin,
   CORS_ALLOWED_ORIGINS: [
-    ...(process.env.CORS_ALLOWED_ORIGINS || 'http://localhost:8080,http://localhost:3000').split(','),
+    ...(process.env.CORS_ALLOWED_ORIGINS || 'http://localhost:3002,http://localhost:3000').split(','),
     process.env.PUBLIC_ORIGIN || '',
   ].map(origin => origin.trim()).filter(Boolean),
 
@@ -125,10 +124,6 @@ if (env.isProduction && localAtlasRequested) {
 
 function isLoopbackHost(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
-}
-
-export function flutterWebRoot(): string {
-  return env.WEB_BUILD_DIR ? path.resolve(env.WEB_BUILD_DIR) : path.resolve(backendRoot, '../build/web');
 }
 
 export function validateNextProxyConfig(): URL | undefined {

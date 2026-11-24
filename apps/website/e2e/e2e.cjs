@@ -869,7 +869,7 @@ async function run() {
   const allow = /^(SYSTEMROOT|WINDIR|COMSPEC|PATH|PATHEXT|TEMP|TMP|USERPROFILE|HOME|LOCALAPPDATA|APPDATA|NUMBER_OF_PROCESSORS|PROCESSOR_ARCHITECTURE)$/i;
   const safeEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => allow.test(key)));
   process.env = { ...safeEnv, NODE_ENV: "test", ...(mongoBinary && { MONGOMS_SYSTEM_BINARY: mongoBinary }),
-    MONGOMS_RUNTIME_DOWNLOAD: "false", PORT: String(apiPort), SERVE_WEB: "true", WEB_BUILD_DIR: path.join(scratch, "flutter-web"),
+    MONGOMS_RUNTIME_DOWNLOAD: "false", PORT: String(apiPort),
     SIGNVOICE_ENV_FILE: path.join(scratch, "empty.env"), NEXT_PROXY_ENABLED: "true", NEXT_PROXY_ORIGIN: nextOrigin,
     PUBLIC_ORIGIN: site, PASSWORD_RESET_ORIGIN: site, AI_PUBLIC_PROXY: "false",
     ANDROID_APP_LINK_SHA256: Array(32).fill("AA").join(":"), SWAGGER_ENABLED: "false",
@@ -891,9 +891,6 @@ async function run() {
   let apiReads = 0;
   try {
     fs.writeFileSync(process.env.SIGNVOICE_ENV_FILE, "");
-    // Express still needs a web folder to start; no check opens it.
-    fs.mkdirSync(process.env.WEB_BUILD_DIR, { recursive: true });
-    fs.writeFileSync(path.join(process.env.WEB_BUILD_DIR, "index.html"), "<!doctype html><html><body></body></html>");
     await mongo.start();
     console.log("Disposable Mongo:", mongo.instanceInfo.instance.mongodProcess.pid, scratch, mediaFile);
     mongoProxy = mongoLatencyProxy(mongo.instanceInfo.port, () => mongoDelay);

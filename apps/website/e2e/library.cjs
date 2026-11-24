@@ -15,7 +15,6 @@ const root = path.resolve(__dirname, "../../..");
 const backend = createRequire(path.join(root, "backend/package.json"));
 const chrome = process.env.W3_CHROME;
 const mongoBinary = process.env.MONGOMS_SYSTEM_BINARY;
-const flutter = path.resolve(process.env.W3_FLUTTER_WEB || path.join(root, "build/web"));
 const captureDir = process.env.LIB_SCREENSHOT_DIR && path.resolve(process.env.LIB_SCREENSHOT_DIR);
 
 async function findFreePort() {
@@ -667,8 +666,6 @@ async function run() {
     NODE_ENV: "production",
     PORT: String(apiPort),
     HOST: "127.0.0.1",
-    SERVE_WEB: "true",
-    WEB_BUILD_DIR: path.join(scratch, "flutter-web"),
     SIGNVOICE_ENV_FILE: path.join(scratch, "empty.env"),
     NEXT_PROXY_ENABLED: "true",
     NEXT_PROXY_ORIGIN: nextOrigin,
@@ -703,12 +700,6 @@ async function run() {
   let seed;
   try {
     fs.writeFileSync(process.env.SIGNVOICE_ENV_FILE, "");
-    if (fs.existsSync(path.join(flutter, "main.dart.js"))) {
-      fs.cpSync(flutter, process.env.WEB_BUILD_DIR, { recursive: true });
-    } else {
-      fs.mkdirSync(process.env.WEB_BUILD_DIR, { recursive: true });
-      fs.writeFileSync(path.join(process.env.WEB_BUILD_DIR, "index.html"), "<!doctype html><html><body></body></html>");
-    }
     await mongoose.connect(mongo.getUri("signvoice_lib_e2e"));
     seed = await seedLibrary(site, mongoose);
 

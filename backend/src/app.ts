@@ -2,15 +2,13 @@ import express, { Application } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import { env, flutterWebRoot, validateNextProxyConfig } from './config/env';
+import { env, validateNextProxyConfig } from './config/env';
 import { errorHandler, notFoundHandler } from './common/middlewares/errorHandler';
 import { requestLogger, addRequestId } from './common/middlewares/requestLogger';
 import { isDatabaseReady, getDatabaseInfo } from './config/database';
 import { setupSwagger } from './config/swagger';
 import { attachAiPublicProxy } from './ai-public-proxy';
 import { createNextPublicProxy } from './next-public-proxy';
-import { serveDetectorAssets } from './detector-assets';
-import {serveWebStartupAssets} from './web-startup-assets';
 import { servePublicInformation } from './public-information';
 import {createAvatarMediaRouter} from './services/avatar-media.service';
 import {dictionaryCompression} from './common/middlewares/dictionary-compression';
@@ -32,17 +30,17 @@ export async function createApp(): Promise<Application> {
   const aiSocketOrigin = aiOrigin.replace(/^http/, 'ws');
   const publicSocketOrigin = env.PUBLIC_ORIGIN ? new URL(env.PUBLIC_ORIGIN).origin.replace(/^http/, 'ws') : '';
 
-  // Security middleware with Swagger UI and Flutter Web exception
+  // Swagger UI uses inline styles and scripts. The Next proxy sets its own CSP.
   app.use(helmet({
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-        scriptSrc: ["'self'", "'unsafe-inline'", ...(env.SERVE_WEB ? ["'wasm-unsafe-eval'", 'https://cdn.jsdelivr.net'] : [])],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        scriptSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", "data:", "blob:", "https:"],
-        connectSrc: ["'self'", aiOrigin, aiSocketOrigin, publicSocketOrigin, 'http://127.0.0.1:8001', 'ws://127.0.0.1:8001', "blob:", "data:", "https:", 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'].filter(Boolean),
+        connectSrc: ["'self'", aiOrigin, aiSocketOrigin, publicSocketOrigin, 'http://127.0.0.1:8001', 'ws://127.0.0.1:8001', "blob:", "data:", "https:"].filter(Boolean),
         workerSrc: ["'self'", "blob:"],
-        fontSrc: ["'self'", "data:", 'https://fonts.gstatic.com'],
+        fontSrc: ["'self'", "data:"],
         mediaSrc: ["'self'", "blob:", "data:", "https:", ...(!env.isProduction ? ['http:'] : [])],
         upgradeInsecureRequests: env.isProduction ? [] : null,
       },
@@ -159,18 +157,41 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/admin/collections', (await import('./routes/collection-moderation.routes')).default);
   app.use('/api/v1/admin', (await import('./routes/admin.routes')).default);
 
-  if (env.SERVE_WEB) {
-    const webRoot = flutterWebRoot();
-    serveDetectorAssets(app, webRoot);
-    serveWebStartupAssets(app, webRoot);
-    app.use(express.static(webRoot, {
-      index: false,
-      setHeaders: (res, filePath) => {
-        if (/\.html$/.test(filePath)) res.setHeader('Cache-Control', 'no-store');
-        else if (/\.(js|json)$/.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
-      },
-    }));
-  }
+  // Browsers with an old registration need an update that unregisters it.
+  app.get(/^\/flutter_service_worker\.js$/, (_req, res) => {
+    res.set('Cache-Control', 'no-store').type('application/javascript').send(`'use strict';
+
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        await self.registration.unregister();
+      } catch (e) {
+        console.warn('Failed to unregister the service worker:', e);
+      }
+
+      try {
+        const clients = await self.clients.matchAll({
+          type: 'window',
+        });
+        // Reload clients to ensure they are not using the old service worker.
+        clients.forEach((client) => {
+          if (client.url && 'navigate' in client) {
+            client.navigate(client.url);
+          }
+        });
+      } catch (e) {
+        console.warn('Failed to navigate some service worker clients:', e);
+      }
+    })()
+  );
+});
+`);
+  });
 
   // 404 handler
   app.use(notFoundHandler);

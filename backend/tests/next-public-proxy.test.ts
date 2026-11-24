@@ -1,9 +1,6 @@
 import { once } from 'node:events';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, IncomingHttpHeaders, IncomingMessage, request as httpRequest, Server, ServerResponse } from 'node:http';
 import { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import type { Application } from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -11,10 +8,7 @@ import WebSocket from 'ws';
 import { createApp } from '../src/app';
 import { env } from '../src/config/env';
 
-const webRoot = mkdtempSync(path.join(tmpdir(), 'signvoice-next-test-'));
 const previous = {
-  serveWeb: env.SERVE_WEB,
-  webRoot: env.WEB_BUILD_DIR,
   origins: env.CORS_ALLOWED_ORIGINS,
   swagger: env.SWAGGER_ENABLED,
   proxyEnabled: env.NEXT_PROXY_ENABLED,
@@ -62,9 +56,6 @@ async function readBody(response: IncomingMessage): Promise<string> {
 }
 
 beforeAll(async () => {
-  writeFileSync(path.join(webRoot, 'index.html'), '<html>Flutter shell</html>');
-  env.SERVE_WEB = true;
-  env.WEB_BUILD_DIR = webRoot;
   env.CORS_ALLOWED_ORIGINS = [previewOrigin];
   env.SWAGGER_ENABLED = true;
   vi.stubEnv('PRIVACY_OPERATOR_NAME', 'Test operator');
@@ -128,14 +119,11 @@ beforeAll(async () => {
 
 afterAll(async () => {
   vi.unstubAllEnvs();
-  env.SERVE_WEB = previous.serveWeb;
-  env.WEB_BUILD_DIR = previous.webRoot;
   env.CORS_ALLOWED_ORIGINS = previous.origins;
   env.SWAGGER_ENABLED = previous.swagger;
   env.NEXT_PROXY_ENABLED = previous.proxyEnabled;
   env.NEXT_PROXY_ORIGIN = previous.proxyOrigin;
   await Promise.all([close(upstream), close(ai), ...(stalled.listening ? [close(stalled)] : [])]);
-  rmSync(webRoot, { recursive: true, force: true });
 });
 
 describe('opt-in Next public routing', () => {
@@ -561,19 +549,6 @@ describe('opt-in Next public routing', () => {
     await request(disabled).get('/dictionary/browse').expect(404);
   });
 
-  it('enables the proxy without a Flutter build or hosting flag', async () => {
-    try {
-      env.SERVE_WEB = false;
-      env.WEB_BUILD_DIR = path.join(webRoot, 'missing');
-      const app = await createApp();
-      await request(app).get('/').expect(200, /Next shell/);
-      await request(app).get('/legacy-web').expect(404);
-    } finally {
-      env.SERVE_WEB = true;
-      env.WEB_BUILD_DIR = webRoot;
-    }
-  });
-
   it.each(['development', 'test', 'production'])('rejects unknown app paths in %s', async mode => {
     const previous = { isDevelopment: env.isDevelopment, isProduction: env.isProduction, isTest: env.isTest };
     try {
@@ -605,6 +580,11 @@ describe('opt-in Next public routing', () => {
       expect(proxied.text, url).not.toContain('Next shell');
     }
     await request(enabled).get('/data-deletion').expect(200, /href="\/#S05"/);
+    for (const url of ['/api-docs/', '/privacy', '/auth/reset-password']) {
+      const document = await request(enabled).get(url).expect(200).expect('Content-Type', /html/);
+      expect(document.headers['content-security-policy']).toContain("'unsafe-inline'");
+      expect(document.headers['content-security-policy']).not.toMatch(/wasm-unsafe-eval|cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com/);
+    }
     await request(enabled).get('/api-docs/').expect(200, /SignVoice API Documentation/);
     await request(enabled).get('/legacy-web').expect(404);
 
@@ -669,7 +649,7 @@ describe('opt-in Next public routing', () => {
     expect(foreign.headers['access-control-allow-origin']).toBeUndefined();
     const api = await request(enabled).get('/health/live').set('Origin', previewOrigin).expect(200);
     expect(api.headers['access-control-allow-credentials']).toBe('true');
-    expect(api.headers['content-security-policy']).toContain("'wasm-unsafe-eval'");
+    expect(api.headers['content-security-policy']).toContain("script-src 'self' 'unsafe-inline'");
   });
 
   it('returns bounded 503 for Next failures while leaving Express live', async () => {
