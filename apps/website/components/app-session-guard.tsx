@@ -166,6 +166,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
           id, displayName: isGuest ? "Khách" : result.displayName, email, isGuest, sessionCutoffAt,
           request: session.request, logout, end, switchUser, expireWith,
         } });
+        void session.restoreDisplayPrefs(isGuest, () => active && !leaving && !sessionChanged());
       } else if (result.status === "unavailable") {
         setView({ status: "unavailable" });
       } else if (result.status !== "expired") {

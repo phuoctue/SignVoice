@@ -17,6 +17,9 @@ $explicitWebsitePort = $PSBoundParameters.ContainsKey('WebsitePort')
 $configureNextProxy = -not $NoTunnel -or $explicitWebsitePort
 if ($FlutterWeb -and ($NoTunnel -or $explicitWebsitePort)) { throw 'Use -FlutterWeb only in Public mode and without -WebsitePort.' }
 if (-not $NoTunnel -and -not $FlutterWeb -and -not $explicitWebsitePort) { $WebsitePort = 3005 }
+if (-not $NoTunnel -and $explicitWebsitePort -and $WebsitePort -in @(3002,3003,3004,8001,8002)) {
+    throw "WebsitePort $WebsitePort is reserved for Local/Test services. Choose a different port for Public Next."
+}
 if (-not $NoTunnel -and [string]::IsNullOrWhiteSpace($TrustProxy)) {
     throw 'Public mode requires -TrustProxy for a verified proxy chain. Verify Conveyor X-Forwarded-For behavior first; never use true.'
 }

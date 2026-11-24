@@ -1,6 +1,7 @@
 import { browserRequest } from "./auth-api.ts";
 import { sessionExpired } from "./auth-rules.ts";
 import { record } from "./auth-session.ts";
+import { loadDisplayPrefs } from "./display-prefs.ts";
 
 type ApiPath = `/api/v1/${string}`;
 type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal };
@@ -139,6 +140,16 @@ export function createAppSession(onExpired: () => void, fetchApi: typeof fetch =
     }
   }
 
+  function restoreDisplayPrefs(isGuest: boolean, isCurrent: () => boolean) {
+    const bearer = access;
+    if (isGuest || !bearer) return;
+    // An optional settings read must not run the session expiry or refresh handlers.
+    return loadDisplayPrefs(
+      () => send("/api/v1/users/settings", {}, bearer),
+      () => !lifetime.signal.aborted && !signingOut && isCurrent(),
+    );
+  }
+
   async function logout() {
     if (signingOut) return;
     signingOut = true;
@@ -152,5 +163,5 @@ export function createAppSession(onExpired: () => void, fetchApi: typeof fetch =
     }
   }
 
-  return { restore, request, logout, close };
+  return { restore, restoreDisplayPrefs, request, logout, close };
 }

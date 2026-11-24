@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { accountMenuLinks } from "../lib/app-account-menu.ts";
 import { appRoutes, appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes } from "../lib/app-routes.ts";
 import { createAppSession } from "../lib/app-session.ts";
 import { safeReturn, sessionExpired, signedInDestination } from "../lib/auth-rules.ts";
+import { publishSession, readSessionHints } from "../lib/auth-session.ts";
+import { applyDisplayPrefs, loadDisplayPrefs } from "../lib/display-prefs.ts";
 
 const user = { id: "a".repeat(24), displayName: "Tài khoản thử", isGuest: false, email: "private@example.invalid" };
 const request = (handle: (path: string, init?: RequestInit) => Response | Promise<Response>): typeof fetch =>
@@ -12,6 +14,29 @@ const success = (data: unknown) => Response.json({ success: true, data });
 const rejected = (status: number, code: string) => Response.json({ success: false, error: { code } }, { status });
 const tokens = (accessToken: string) => success({ accessToken, refreshToken: "unused-fixture" });
 const readObject = (value: unknown) => value && typeof value === "object" ? value : undefined;
+
+function displayFixture(t: TestContext) {
+  const entries = new Map<string, string>();
+  const store = {
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: (key: string, value: string) => { entries.set(key, value); },
+    removeItem: (key: string) => { entries.delete(key); },
+  };
+  const styles = new Map<string, string>();
+  const dataset: Record<string, string> = {};
+  Object.assign(globalThis, {
+    window: { localStorage: store },
+    document: { documentElement: { dataset, style: {
+      setProperty: (key: string, value: string) => { styles.set(key, value); },
+      removeProperty: (key: string) => { styles.delete(key); },
+    } } },
+  });
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, "window");
+    Reflect.deleteProperty(globalThis, "document");
+  });
+  return { store, styles, dataset };
+}
 
 test("navigates only to Next screens", () => {
   assert.deepEqual(desktopRoutes.map((route) => route.next), [
@@ -82,6 +107,83 @@ test("guard fails closed on temporary failures and ends rejected refreshes", asy
   const session = createAppSession(() => assert.fail("unexpected expiry"), request((path) =>
     path.endsWith("/refresh") ? tokens("fixture") : success({ ...user, displayName: null })));
   assert.deepEqual(await session.restore(true), { status: "unavailable" });
+});
+
+test("restores verified account display settings in the background and ignores a settings failure", async (t) => {
+  const { store, styles, dataset } = displayFixture(t);
+  const pending = Promise.withResolvers<Response>();
+  let reads = 0;
+  const session = createAppSession(() => assert.fail("settings must not expire the session"), request((path, init) => {
+    if (path === "/api/v1/auth/refresh") return tokens("fixture");
+    if (path === "/api/v1/auth/me") return success(user);
+    assert.equal(path, "/api/v1/users/settings");
+    assert.equal(init?.method, "GET");
+    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer fixture");
+    return ++reads === 1 ? pending.promise : rejected(401, "AUTH_SESSION_INVALID");
+  }));
+  const result = await session.restore(true);
+  assert.equal(result.status, "ready");
+  assert.equal(reads, 0);
+  const loading = session.restoreDisplayPrefs(result.isGuest, () => true);
+  assert.equal(store.getItem("signvoice-font-size"), null);
+  pending.resolve(success({ fontSize: 20, highContrast: true }));
+  await loading;
+  assert.equal(store.getItem("signvoice-font-size"), "20");
+  assert.equal(store.getItem("signvoice-contrast"), "high");
+  assert.equal(styles.get("--app-font-scale"), "1.25");
+  assert.equal(dataset.contrast, "high");
+  await session.restoreDisplayPrefs(result.isGuest, () => true);
+  assert.equal(reads, 2);
+  assert.equal(store.getItem("signvoice-font-size"), "20");
+  assert.equal((await session.restore(true)).status, "ready");
+});
+
+test("does not request display settings for a verified guest", async () => {
+  const paths: string[] = [];
+  const session = createAppSession(() => assert.fail("unexpected expiry"), request((path) => {
+    paths.push(path);
+    return path.endsWith("/refresh") ? tokens("fixture") : success({ ...user, isGuest: true });
+  }));
+  const result = await session.restore(true);
+  assert.equal(result.status, "ready");
+  await session.restoreDisplayPrefs(result.isGuest, () => true);
+  assert.deepEqual(paths, ["/api/v1/auth/refresh", "/api/v1/auth/me"]);
+});
+
+test("a late display settings response cannot repopulate preferences after switching accounts", async (t) => {
+  const { store, styles, dataset } = displayFixture(t);
+  const pending = Promise.withResolvers<Response>();
+  const session = createAppSession(() => assert.fail("unexpected expiry"), request((path) => {
+    if (path === "/api/v1/auth/refresh") return tokens("fixture");
+    if (path === "/api/v1/auth/me") return success(user);
+    return pending.promise;
+  }));
+  assert.equal(publishSession(store, { id: user.id, role: "USER" }), true);
+  store.setItem("signvoice-font-size", "22");
+  store.setItem("signvoice-contrast", "high");
+  const { id } = readSessionHints(store);
+  const result = await session.restore(true);
+  assert.equal(result.status, "ready");
+  const loading = session.restoreDisplayPrefs(result.isGuest, () => readSessionHints(store).id === id);
+  assert.equal(publishSession(store, { id: "b".repeat(24), role: "USER" }), true);
+  pending.resolve(success({ fontSize: 24, highContrast: true }));
+  await loading;
+  assert.equal(store.getItem("signvoice-font-size"), null);
+  assert.equal(store.getItem("signvoice-contrast"), null);
+  assert.equal(styles.get("--app-font-scale"), undefined);
+  assert.equal(dataset.contrast, undefined);
+});
+
+test("a background display settings response preserves a newer local choice", async (t) => {
+  const { store, styles } = displayFixture(t);
+  const pending = Promise.withResolvers<unknown>();
+  const loading = loadDisplayPrefs(() => pending.promise, () => true);
+  applyDisplayPrefs(18, false);
+  pending.resolve({ fontSize: 24, highContrast: true });
+  await loading;
+  assert.equal(store.getItem("signvoice-font-size"), "18");
+  assert.equal(store.getItem("signvoice-contrast"), null);
+  assert.equal(styles.get("--app-font-scale"), "1.125");
 });
 
 test("restores and cancels requests in browsers without newer AbortSignal methods", async (t) => {

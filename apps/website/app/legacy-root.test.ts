@@ -13,12 +13,13 @@ const code = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
 function loadRoot(hash: string, oauthReturn: string | null = null) {
   const destinations: string[] = [];
   const location = { pathname: "/", hash, replace: (url: string) => destinations.push(url) };
-  let onHashChange: (() => void) | undefined;
+  let onHashChange: ((event: { newURL: string }) => void) | undefined;
   runInNewContext(legacyRootScript, {
     location,
+    URL,
     URLSearchParams,
     sessionStorage: { getItem: (key: string) => key === "signvoice.next-oauth-return" ? oauthReturn : null },
-    addEventListener: (event: string, callback: () => void) => {
+    addEventListener: (event: string, callback: (event: { newURL: string }) => void) => {
       assert.equal(event, "hashchange");
       onHashChange = callback;
     },
@@ -93,10 +94,19 @@ test("forwards hash changes while the root shell is already open", () => {
   const { destinations, location, onHashChange } = loadRoot("");
   assert.ok(onHashChange);
   location.hash = "#S05";
-  onHashChange();
+  const event = { newURL: "https://signvoice.test/#S05" };
+  onHashChange(event);
   location.pathname = "/tu-dien";
-  onHashChange();
+  onHashChange(event);
   assert.deepEqual(destinations, ["/dang-nhap"]);
+});
+
+test("forwards an old reset link when hydration clears the hash before hashchange", () => {
+  const { destinations, onHashChange } = loadRoot("");
+  assert.ok(onHashChange);
+  const token = "a".repeat(64);
+  onHashChange({ newURL: `https://signvoice.test/#/reset-password?token=${token}` });
+  assert.deepEqual(destinations, [`/dat-lai-mat-khau#token=${token}`]);
 });
 
 test("every mapped Flutter route lands on an allowlisted Next path and look-alikes do not", () => {

@@ -14,6 +14,7 @@ const isAppDocument = (path: string) => authPath.test(path) || migratedAppPath.t
 const sharedCollectionPath = /^\/bo-suu-tap\/chia-se\/[a-f0-9]{32}$/;
 const isNextPath = (path: string) => allowedPath.test(path) || isAppDocument(path) || sharedCollectionPath.test(path);
 const isAppPath = (path: string) => path === '/app' || path.startsWith('/app/');
+const isDictionaryPath = (path: string) => path === '/tu-dien' || path.startsWith('/tu-dien/');
 const cameraPath = '/app/giao-tiep/ky-hieu-thanh-giong-noi';
 const legacyDictionaryPath = /^\/dictionary(?:\/(browse|[a-fA-F\d]{24}))?\/?$/;
 const legacySharedPath = /^\/collections\/shared\/([a-f0-9]{32})\/?$/;
@@ -93,19 +94,17 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     keyGenerator: req => ipKeyGenerator(req.ip || req.socket.remoteAddress || 'unknown'),
-    skip: req => req.path !== '/' && req.path !== '/tu-dien' && !req.path.startsWith('/tu-dien/') && !isAppDocument(req.path) &&
-      !sharedCollectionPath.test(req.path),
+    skip: (_req, res) => !res.locals.limitNextHtml,
   });
   let active = 0;
   let activeStatic = 0;
   let activeSitemap = 0;
 
-  function forward(req: Request, res: Response, nonce: string, requestTarget: string): void {
-    const isStatic = req.path.startsWith('/_next/static/') || req.path.startsWith('/website-assets/');
-    const isSitemap = req.path === '/sitemap.xml';
-    const isDictionary = /^\/tu-dien(?:\/|$)/.test(req.path);
-    const isDetail = /^\/tu-dien\/[^/]+\/?$/.test(req.path);
-    const isDictionaryDocument = isDictionary && req.get('RSC') !== '1';
+  function forward(req: Request, res: Response, nonce: string, path: string, requestTarget: string): void {
+    const isStatic = path.startsWith('/_next/static/') || path.startsWith('/website-assets/');
+    const isSitemap = path === '/sitemap.xml';
+    const isDetail = /^\/tu-dien\/[^/]+\/?$/.test(path);
+    const isDictionaryDocument = isDictionaryPath(path) && req.get('RSC') !== '1';
     if ((isStatic && activeStatic >= 32) || (isSitemap && activeSitemap >= 1) ||
       (!isStatic && !isSitemap && active >= 4)) {
       res.status(503).set('Retry-After', '1').type('text').send('Public website is busy');
@@ -166,7 +165,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       }
       if (headers.vary) res.vary(headers.vary);
       delete headers.vary;
-      if (req.path === cameraPath && req.get('RSC') !== '1' &&
+      if (path === cameraPath && req.get('RSC') !== '1' &&
           incoming.statusCode === 200 && /^text\/html(?:;|$)/i.test(incoming.headers['content-type'] ?? '')) {
         res.set('Permissions-Policy', 'camera=(self), microphone=(self)');
       }
@@ -238,9 +237,10 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
           return;
         }
 
+        res.locals.limitNextHtml = path === '/' || isDictionaryPath(path) || isAppDocument(path) || sharedCollectionPath.test(path);
         void limitHtml(req, res, error => {
           if (error) { next(error); return; }
-          if (!res.destroyed) forward(req, res, nonce, requestTarget);
+          if (!res.destroyed) forward(req, res, nonce, path, requestTarget);
         });
       });
     });

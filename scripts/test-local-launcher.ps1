@@ -272,6 +272,11 @@ require('node:http').createServer((req, res) => {
         try { & $publicScript -Port 3005 -TrustProxy loopback } catch { $message = $_.Exception.Message }
         Assert-True ($message -match 'WebsitePort must differ' -and $calls.Count -eq 0) 'Public did not default to a distinct Next port.'
         Remove-Item -LiteralPath (Join-Path $testNextBuild 'BUILD_ID')
+        foreach ($reservedPort in @(3002,3003,3004,8001,8002)) {
+            $message = ''
+            try { & $publicScript @publicArgs -WebsitePort $reservedPort } catch { $message = $_.Exception.Message }
+            Assert-True ($message -match "WebsitePort $reservedPort is reserved" -and $calls.Count -eq 0) "Public did not refuse reserved website port $reservedPort before startup."
+        }
         $message = ''
         try { & $publicScript @publicArgs -WebsitePort $expectedNextPort } catch { $message = $_.Exception.Message }
         Assert-True ($message -match 'Next production build is missing' -and $calls.Count -eq 0) 'Public started with no Next production build.'

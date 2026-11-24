@@ -10,9 +10,9 @@ export const legacyRootScript = `(() => {
   const routePattern = new RegExp("^/(?:SS?[0-9]{2}|" + word + "(?:/(?:" + hex + "|" + word + ")){0,3})$");
   const queryPattern = /^(?:tab=[0-2]|study=1|entryId=[a-fA-F0-9]{24})$/;
   const withSlash = (route) => route.startsWith("/") ? route : "/" + route;
-  const forwardLegacyHash = () => {
-    if (location.pathname !== "/" || !/^#(?:\\/(?![\\/\\\\])|SS?\\d{2}(?:[/?]|$))/.test(location.hash)) return;
-    const [hash, query = ""] = location.hash.split("?", 2);
+  const forwardLegacyHash = (fragment) => {
+    if (location.pathname !== "/" || !/^#(?:\\/(?![\\/\\\\])|SS?\\d{2}(?:[/?]|$))/.test(fragment)) return;
+    const [hash, query = ""] = fragment.split("?", 2);
     const params = new URLSearchParams(query);
     const route = withSlash(hash.slice(1));
     if (route === "/oauth-complete") {
@@ -49,6 +49,7 @@ export const legacyRootScript = `(() => {
     // The sign-in page maps the route through its allowlist and skips the form for a signed-in visitor.
     location.replace(accepts && known ? signIn + "?" + new URLSearchParams({ returnTo: destination }) : open ?? "/");
   };
-  forwardLegacyHash();
-  addEventListener("hashchange", forwardLegacyHash);
+  forwardLegacyHash(location.hash);
+  // Next hydration can clear the fragment before the queued hashchange runs.
+  addEventListener("hashchange", ({ newURL }) => forwardLegacyHash(location.hash || new URL(newURL).hash));
 })();`;

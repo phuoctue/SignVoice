@@ -1,6 +1,6 @@
 import { once } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, get, IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from 'node:http';
+import { createServer, IncomingHttpHeaders, IncomingMessage, request as httpRequest, Server, ServerResponse } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -49,9 +49,9 @@ async function close(server: Server): Promise<void> {
   });
 }
 
-function rawGet(origin: string, url: string): Promise<IncomingMessage> {
+function rawRequest(origin: string, url: string, method = 'GET'): Promise<IncomingMessage> {
   return new Promise((resolve, reject) => {
-    get(new URL(origin), { path: url }, resolve).once('error', reject);
+    httpRequest(new URL(origin), { path: url, method }, resolve).once('error', reject).end();
   });
 }
 
@@ -394,12 +394,12 @@ describe('opt-in Next public routing', () => {
     try {
       for (const url of ['/tu-dien/%2e%2e', '/tu-dien/%2E%2e', '/tu-dien/..%2f',
         '/tu-dien/a/../..', '/tu-dien//x', '/tu-dien/%5c', '/tu-dien/%00', '/tu-dien/end%']) {
-        const res = await rawGet(origin, url);
+        const res = await rawRequest(origin, url);
         await readBody(res);
         expect(res.statusCode, url).toBe(400);
       }
       for (const url of ['//tu-dien', '/TU-DIEN']) {
-        const res = await rawGet(origin, url);
+        const res = await rawRequest(origin, url);
         expect(await readBody(res), url).toContain('Flutter shell');
       }
     } finally {
@@ -409,11 +409,11 @@ describe('opt-in Next public routing', () => {
   });
 
   it('proxies Conveyor absolute-form targets under the same document and path protections', async () => {
-    const server = createServer(enabled);
+    const server = createServer(await createApp());
     const origin = await listen(server);
     try {
       const cameraPath = '/app/giao-tiep/ky-hieu-thanh-giong-noi';
-      const response = await rawGet(origin, `https://fixture.conveyor.cloud${cameraPath}?from=fixture`);
+      const response = await rawRequest(origin, `https://fixture.conveyor.cloud${cameraPath}?from=fixture`);
       expect(await readBody(response)).toBe('Next shell');
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.headers['content-security-policy']).toContain("'nonce-");
@@ -422,10 +422,27 @@ describe('opt-in Next public routing', () => {
       expect(response.headers['permissions-policy']).toBe('camera=(self), microphone=(self)');
       expect(hits.at(-1)?.url).toBe(`${cameraPath}?from=fixture`);
       const count = hits.length;
-      const unsafe = await rawGet(origin, `${origin}/tu-dien/%2e%2e/tu-dien`);
-      await readBody(unsafe);
-      expect(unsafe.statusCode).toBe(400);
+      for (const [target, status] of [
+        [`${origin}/tu-dien/%2e%2e/tu-dien`, 400],
+        ['http://x/api/v1/not-a-next-page', 404],
+        ['http://x//', 200],
+      ] as const) {
+        const rejected = await rawRequest(origin, target);
+        const body = await readBody(rejected);
+        expect(rejected.statusCode, target).toBe(status);
+        expect(body, target).not.toBe('Next shell');
+      }
+      const post = await rawRequest(origin, 'http://x/tu-dien', 'POST');
+      await readBody(post);
+      expect(post.statusCode).toBe(405);
+      expect(post.headers.allow).toBe('GET, HEAD, OPTIONS');
       expect(hits).toHaveLength(count);
+
+      const root = await rawRequest(origin, 'http://x?q');
+      expect(await readBody(root)).toBe('Next shell');
+      expect(root.statusCode).toBe(200);
+      expect(root.headers.ratelimit).toBeDefined();
+      expect(hits.at(-1)?.url).toBe('/?q');
     } finally {
       await close(server);
     }
@@ -484,13 +501,13 @@ describe('opt-in Next public routing', () => {
     const server = createServer(enabled);
     const origin = await listen(server);
     try {
-      const active = await Promise.all(Array.from({ length: 4 }, () => rawGet(origin, '/tu-dien/hold')));
-      const saturated = await rawGet(origin, '/tu-dien');
+      const active = await Promise.all(Array.from({ length: 4 }, () => rawRequest(origin, '/tu-dien/hold')));
+      const saturated = await rawRequest(origin, '/tu-dien');
       await readBody(saturated);
       expect(saturated.statusCode).toBe(503);
       expect(held).toHaveLength(4);
       const assets = await Promise.all(Array.from({ length: 10 }, (_, index) =>
-        rawGet(origin, `/_next/static/chunk-${index}.js`)));
+        rawRequest(origin, `/_next/static/chunk-${index}.js`)));
       expect(assets.map(response => response.statusCode)).toEqual(Array<number>(10).fill(200));
       await Promise.all(assets.map(readBody));
       await request(enabled).get('/health/live').expect(200);
@@ -507,10 +524,10 @@ describe('opt-in Next public routing', () => {
     const server = createServer(enabled);
     const origin = await listen(server);
     try {
-      const sitemap = await rawGet(origin, '/sitemap.xml?hold');
+      const sitemap = await rawRequest(origin, '/sitemap.xml?hold');
       expect(sitemap.statusCode).toBe(200);
       await request(enabled).get('/sitemap.xml').expect(503);
-      const docs = await Promise.all(Array.from({ length: 4 }, () => rawGet(origin, '/tu-dien/hold')));
+      const docs = await Promise.all(Array.from({ length: 4 }, () => rawRequest(origin, '/tu-dien/hold')));
       expect(docs.map(response => response.statusCode)).toEqual([200, 200, 200, 200]);
       heldSitemap?.end('sitemap');
       expect(await readBody(sitemap)).toBe('sitemap');
