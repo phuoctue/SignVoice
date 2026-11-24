@@ -1,6 +1,6 @@
 import type { PublicDictionaryEntry } from "@signvoice/api-client";
 import { entryDescription } from "../../lib/dictionary-query";
-import { Icon } from "./icon";
+import { Arrow, Icon } from "./icon";
 
 export function subjectTheme(name: string) {
   switch (name.toLocaleLowerCase("vi")) {
@@ -49,7 +49,7 @@ export function EntryCards({ entries, prioritizeFirstRow = false }: {
           <span className="tag">{entry.category.name}</span>
           {entry.videoPath && <span className="tag video-tag"><Icon name="play" /> Có video</span>}
         </div>
-        <h3><a href={`/tu-dien/${entry.id}`}>{entry.word}<span aria-hidden="true">↗</span></a></h3>
+        <h3><a href={`/tu-dien/${entry.id}`}>{entry.word}<span aria-hidden="true"><Arrow name="out" /></span></a></h3>
         <p>{entryDescription(entry)}</p>
       </div>
     </article>)}

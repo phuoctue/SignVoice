@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Toaster as SonnerToaster, type ToasterProps } from "sonner";
+import { Toaster as SonnerToaster, toast, type ToasterProps } from "sonner";
+import { connectToaster } from "../../lib/notify";
 
 function resolveAppTheme(): "light" | "dark" {
   if (typeof document === "undefined") return "light";
@@ -12,6 +13,9 @@ function resolveAppTheme(): "light" | "dark" {
 
 export function AppToaster(props: ToasterProps) {
   const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  // Child effects run first, so Sonner is already listening when queued toasts arrive.
+  useEffect(() => connectToaster((kind, message, options) => { toast[kind](message, options); }), []);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");

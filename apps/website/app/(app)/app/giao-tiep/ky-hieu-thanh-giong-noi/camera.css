@@ -109,7 +109,7 @@
 .camera-result .camera-word {
   color: var(--ui-primary);
   font-size: 26px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .camera-result .camera-waiting {

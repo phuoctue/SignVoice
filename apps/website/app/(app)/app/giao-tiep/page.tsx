@@ -6,6 +6,7 @@ import {
 	type MaterialIconName,
 } from "../../../../components/ui-app/material-icon";
 import {
+	appIntros,
 	signToSpeechPath,
 	speechToSignPath,
 } from "../../../../lib/app-routes";
@@ -41,10 +42,8 @@ export default function CommunicateHubPage() {
 	return (
 		<div className="comm-page" data-testid="communicate-page">
 			<div className="comm-intro">
-				<h1>Bạn muốn giao tiếp theo cách nào?</h1>
-				<p>
-					Chọn công cụ phù hợp. Camera và microphone chỉ bật khi bạn cho phép.
-				</p>
+				<h1>{appIntros.communicateTitle}</h1>
+				<p>{appIntros.communicate}</p>
 			</div>
 
 			<div className="comm-hub-grid" data-testid="communicate-hub-grid">

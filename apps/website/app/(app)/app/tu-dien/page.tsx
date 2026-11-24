@@ -6,7 +6,8 @@ import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { Button } from "../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
-import { favoritesRoute, topicHref } from "../../../../lib/app-routes";
+import { progressRead } from "../../../../lib/app-reads";
+import { appIntros, favoritesRoute, topicHref } from "../../../../lib/app-routes";
 import { LearningTabs } from "./learn-controls";
 import { decodeTopicPage, decodeTopicProgress, topicColumns, topicSearch } from "./learning-hub";
 import { ListSkeleton } from "./list-skeleton";
@@ -55,7 +56,7 @@ export default function LearningHub() {
   useEffect(() => {
     const controller = new AbortController();
     if (revision > 0) setProgress(undefined);
-    void request("/api/v1/learning/progress?page=1&stage=ALL", decodeTopicProgress, { signal: controller.signal })
+    void request(progressRead, decodeTopicProgress, { signal: controller.signal })
       .then((data) => { if (!controller.signal.aborted) setProgress(data); })
       .catch(() => {});
     return () => controller.abort();
@@ -77,7 +78,7 @@ export default function LearningHub() {
     <div className="app-learning-hub" data-testid="learning-hub">
       <LearningTabs selected={0} mobileSecondary />
       <div className="hub-page-heading">
-        <h1>Học ký hiệu theo chủ đề</h1>
+        <h1>{appIntros.dictionaryTitle}</h1>
         <div className="hub-page-actions">
           <Button asChild variant="ghost" className="hub-text-button hub-mobile-favorites">
             <AppLink href={favoritesRoute.next}><Heart aria-hidden="true" />{favoritesRoute.label}</AppLink>
@@ -87,7 +88,7 @@ export default function LearningHub() {
           </Button>
         </div>
       </div>
-      <p className="hub-intro">Chọn một chủ đề gần gũi. Xem ảnh, video và học từng nhóm 10 từ.</p>
+      <p className="hub-intro">{appIntros.dictionary}</p>
       <search>
       <form className="hub-search" onSubmit={(event) => { event.preventDefault(); submit(search); }}>
         <MaterialIcon name="search" className="size-6" />

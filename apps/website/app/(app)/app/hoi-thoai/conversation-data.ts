@@ -1,5 +1,6 @@
 import type { MaterialIconName } from "../../../../components/ui-app/material-icon";
 import { record } from "../../../../lib/auth-session.ts";
+import { lazyDateFormat } from "../../../../lib/lazy-date-format.ts";
 
 export type ConversationDirection = "SIGN_TO_SPEECH" | "SPEECH_TO_TEXT" | "TEXT";
 export type ConversationFilter = "ALL" | ConversationDirection | "FAVORITE";
@@ -28,18 +29,18 @@ export type ConversationPage = {
 export const conversationPageSizes = [10, 20, 50] as const;
 const objectIdPattern = /^[a-f\d]{24}$/i;
 
-const dayMonthFormat = new Intl.DateTimeFormat("vi-VN", {
+const dayMonthFormat = lazyDateFormat({
 	day: "2-digit",
 	month: "2-digit",
 });
 
-const fullDateFormat = new Intl.DateTimeFormat("vi-VN", {
+const fullDateFormat = lazyDateFormat({
 	day: "2-digit",
 	month: "2-digit",
 	year: "numeric",
 });
 
-const timeFormat = new Intl.DateTimeFormat("vi-VN", {
+const timeFormat = lazyDateFormat({
 	hour: "2-digit",
 	minute: "2-digit",
 	hourCycle: "h23",
@@ -91,11 +92,11 @@ export function formatRelativeConversationTime(
 	nowMs = Date.now(),
 ): string {
 	if (nowMs - createdAt.getTime() < 60_000) return "Vừa xong";
-	return `${timeFormat.format(createdAt)} • ${dayMonthFormat.format(createdAt)}`;
+	return `${timeFormat().format(createdAt)} • ${dayMonthFormat().format(createdAt)}`;
 }
 
 export function formatTableConversationTime(createdAt: Date): string {
-	return `${fullDateFormat.format(createdAt)} ${timeFormat.format(createdAt)}`;
+	return `${fullDateFormat().format(createdAt)} ${timeFormat().format(createdAt)}`;
 }
 
 export function formatShortConversationContent(content: string): string {

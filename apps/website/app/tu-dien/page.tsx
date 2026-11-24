@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ActionLink, guestEntry, guestLabel } from "../../components/ui/action-link";
 import { DictionaryRetry } from "../../components/ui/dictionary-state";
 import { EntryCards } from "../../components/ui/entry-cards";
+import { Arrow } from "../../components/ui/icon";
 import { SiteFrame } from "../../components/ui/site-frame";
 import {
   type CatalogQuery, dictionaryHref, dictionaryPath, maxPage, pageSize, readDictionaryQuery, readPageCount, type SearchParams,
@@ -47,7 +48,7 @@ export default async function Catalog({ searchParams }: CatalogProps) {
         <div className="split catalog-heading">
           <div><h1>Từ điển ký hiệu</h1>
             <p className="intro">Tra từ trong đời sống, theo chủ đề hoặc bằng tên mục từ.</p></div>
-          <ActionLink href={guestEntry} arrow="↗">{guestLabel}</ActionLink>
+          <ActionLink href={guestEntry} arrow="out">{guestLabel}</ActionLink>
         </div>
         <CatalogToolbar query={query} categories={categories} total={result?.pagination.total} />
       </div>
@@ -78,8 +79,8 @@ function CatalogResults({ query, result }: { query: CatalogQuery; result: Dictio
         </> : <p>Chưa có mục từ công khai.</p>}</div>}
     {!outOfRange && totalPages > 1 && <nav className="pagination" aria-label="Phân trang">
       <p>Trang {page} / {totalPages}</p>
-      {page > 1 && <CatalogPageLink className="button secondary" href={dictionaryHref(query, page - 1)}>Trang trước <span aria-hidden="true">←</span></CatalogPageLink>}
-      {page < totalPages && <CatalogPageLink className="button secondary" href={dictionaryHref(query, page + 1)}>Trang sau <span aria-hidden="true">→</span></CatalogPageLink>}
+      {page > 1 && <CatalogPageLink className="button secondary" href={dictionaryHref(query, page - 1)}>Trang trước <Arrow name="previous" /></CatalogPageLink>}
+      {page < totalPages && <CatalogPageLink className="button secondary" href={dictionaryHref(query, page + 1)}>Trang sau <Arrow name="next" /></CatalogPageLink>}
     </nav>}
   </>;
 }

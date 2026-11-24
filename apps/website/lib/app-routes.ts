@@ -151,3 +151,13 @@ export function appTitle(path: string, desktop: boolean) {
     .find((route) => path === route.next || (route.next !== "/app" && path.startsWith(`${route.next}/`)));
   return currentRoute?.label ?? "SignVoice";
 }
+
+/** Page introductions shared with the session preview. */
+export const appIntros = {
+  home: "Hôm nay bạn muốn giao tiếp như thế nào?",
+  communicateTitle: "Bạn muốn giao tiếp theo cách nào?",
+  communicate: "Chọn công cụ phù hợp. Camera và microphone chỉ bật khi bạn cho phép.",
+  dictionaryTitle: "Học ký hiệu theo chủ đề",
+  dictionary: "Chọn một chủ đề gần gũi. Xem ảnh, video và học từng nhóm 10 từ.",
+  other: "Nội dung của bạn sẽ hiện ra sau khi xác minh xong. Bước này bảo vệ dữ liệu tài khoản trên thiết bị dùng chung.",
+} as const;

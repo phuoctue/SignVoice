@@ -1,27 +1,22 @@
 "use client";
 
+import { clsx } from "clsx";
 import { usePathname } from "next/navigation";
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { cloneElement, createContext, type ComponentPropsWithRef, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
 import { adminCollectionsPath, adminResourcePaths, appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, learningHistoryRoute, learningInsightsRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, signToSpeechPath, speechToSignPath, staffContentPath, staffRoute, staffUsersPath, studyingRoute, topicPath } from "../lib/app-routes";
 import { readSessionHints, record } from "../lib/auth-session";
 import { syncDisplayPrefsFromStorage } from "../lib/display-prefs";
 import { notify } from "../lib/notify";
-import { cn } from "../lib/ui-utils";
+import { onIdle } from "../lib/on-idle";
+import type { AccountMenu, AccountMenuProps } from "./app-account-menu";
 import { AppLink } from "./app-link";
 import { useAppAccount } from "./app-session-guard";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "./ui-app/dropdown-menu";
 import { MaterialIcon, type MaterialIconName } from "./ui-app/material-icon";
 
 const SIDEBAR_STORAGE_KEY = "web_sidebar_expanded";
-const DESKTOP_QUERY = "(min-width: 900px)";
+export const desktopQuery = "(min-width: 900px)";
 const dictionary = "/app/tu-dien";
 const browse = dictionaryBrowseRoute.next;
 const staffIcon = { default: "admin_panel_settings_outlined", selected: "admin_panel_settings_outlined" } as const;
@@ -55,11 +50,11 @@ function readSidebarExpanded() {
 
 export function useDesktopLayout() {
   const [desktop, setDesktop] = useState(() =>
-    typeof window !== "undefined" ? window.matchMedia(DESKTOP_QUERY).matches : true,
+    typeof window !== "undefined" ? window.matchMedia(desktopQuery).matches : true,
   );
 
   useEffect(() => {
-    const media = window.matchMedia(DESKTOP_QUERY);
+    const media = window.matchMedia(desktopQuery);
     const update = () => setDesktop(media.matches);
     update();
     media.addEventListener("change", update);
@@ -245,12 +240,57 @@ function NotificationBell({ unread }: { unread: number }) {
       data-testid="app-notifications"
       aria-label={label}
       title={label}
-      className={cn(iconAction, "relative")}
+      className={clsx(iconAction, "relative")}
     >
       <MaterialIcon name="notifications_none" className="size-6 shrink-0" />
       {unread > 0 && <span className="app-notification-badge" aria-hidden="true">{unread > 99 ? "99+" : unread}</span>}
     </AppLink>
   );
+}
+
+let loadedMenu: typeof AccountMenu | undefined;
+
+/** Shows the trigger at once and loads the menu library on the first intent to use it, or once the page is idle. */
+function LazyAccountMenu({ trigger, ...props }: Omit<AccountMenuProps, "trigger"> & { trigger: ReactElement<ComponentPropsWithRef<"button">> }) {
+  const [Menu, setMenu] = useState(() => loadedMenu);
+  const [open, setOpen] = useState<"pointer" | "keyboard">();
+  const button = useRef<HTMLButtonElement>(null);
+  const focused = useRef(false);
+
+  const load = useCallback(() => import("./app-account-menu").then((module) => {
+    loadedMenu = module.AccountMenu;
+    // The menu brings its own trigger element, so focus must move with it.
+    focused.current = document.activeElement === button.current;
+    setMenu(() => module.AccountMenu);
+  }), []);
+
+  useEffect(() => {
+    if (!Menu) return onIdle(() => { load().catch(() => {}); });
+    if (focused.current && open !== "pointer") button.current?.focus();
+    focused.current = false;
+    // The menu moves focus to its first item only when it sees the key press itself.
+    if (open === "keyboard") button.current?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  }, [Menu, load, open]);
+
+  const prepare = () => { load().catch(() => {}); };
+  const show = (by: "pointer" | "keyboard") => {
+    setOpen(by);
+    load().catch(() => {
+      setOpen(undefined);
+      notify.error("Không mở được menu tài khoản. Vui lòng thử lại.");
+    });
+  };
+
+  if (Menu) return <Menu {...props} trigger={cloneElement(trigger, { ref: button })} defaultOpen={open === "pointer"} />;
+  return cloneElement(trigger, {
+    ref: button,
+    "aria-haspopup": "menu",
+    "aria-expanded": false,
+    onPointerEnter: prepare,
+    onFocus: prepare,
+    onPointerDown: (event) => { if (event.button === 0 && !event.ctrlKey) show("pointer"); },
+    onClick: (event) => { if (event.detail === 0) show("keyboard"); },
+  });
 }
 
 export function AppShell({ children, onLogout, banner }: { children: ReactNode; onLogout: () => Promise<void>; banner?: ReactNode }) {
@@ -269,7 +309,6 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
     window.addEventListener("signvoice:profile-saved", profileSaved);
     return () => window.removeEventListener("signvoice:profile-saved", profileSaved);
   }, []);
-  const { profile, history } = accountMenuLinks(isGuest);
   const desktop = useDesktopLayout();
   const unread = useUnreadNotifications();
   const [expanded, setExpanded] = useState(readSidebarExpanded);
@@ -348,88 +387,29 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
     </>
   );
 
-  const renderAccountMenuItems = (includeSummary: boolean) => (
-    <>
-      {includeSummary && (
-        <>
-          <div className="flex items-center gap-3 px-3 py-2">
-            <span
-              aria-hidden="true"
-              className="flex size-11 shrink-0 items-center justify-center rounded-full app-avatar text-[15px] font-bold"
-            >
-              {avatarInitial}
-            </span>
-            <div className="min-w-0">
-              <div className="truncate text-sm font-bold text-foreground">{displayName}</div>
-              {email && <div className="mt-1 truncate text-xs text-muted-foreground">{email}</div>}
-            </div>
-          </div>
-          <DropdownMenuSeparator />
-        </>
-      )}
-      <DropdownMenuItem asChild className="gap-3">
-        <AppLink data-slot="dropdown-menu-item" href={profile.href} className="no-underline">
-          <MaterialIcon name="person_outline" className="size-5 shrink-0 text-muted-foreground" />
-          <span>{profile.label}</span>
-        </AppLink>
-      </DropdownMenuItem>
-      {includeSummary && (
-        <>
-          {history && (
-            <DropdownMenuItem asChild className="gap-3">
-              <AppLink data-slot="dropdown-menu-item" href={history.href} className="no-underline">
-                <MaterialIcon name="history" className="size-5 shrink-0 text-muted-foreground" />
-                <span>{history.label}</span>
-              </AppLink>
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem asChild className="gap-3">
-            <AppLink data-slot="dropdown-menu-item" href="/app/ho-so/giong-doc" className="no-underline">
-              <MaterialIcon name="headphones_outlined" className="size-5 shrink-0 text-muted-foreground" />
-              <span>Cài đặt giọng nói</span>
-            </AppLink>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild className="gap-3">
-            <AppLink data-slot="dropdown-menu-item" href="/app/ho-so/giao-dien" className="no-underline">
-              <MaterialIcon name="accessibility_new_outlined" className="size-5 shrink-0 text-muted-foreground" />
-              <span>Giao diện &amp; Trợ năng</span>
-            </AppLink>
-          </DropdownMenuItem>
-        </>
-      )}
-      <DropdownMenuSeparator />
-      <DropdownMenuItem
-        data-testid="app-logout"
-        onSelect={() => {
-          void handleLogout();
-        }}
-        className="gap-3 text-[var(--ui-destructive-text)] focus:text-[var(--ui-destructive-text)]"
-      >
-        <MaterialIcon name="logout" className="size-5 shrink-0" />
-        <span>Đăng xuất</span>
-      </DropdownMenuItem>
-    </>
-  );
+  const accountMenu = {
+    avatarInitial, displayName, email, links: accountMenuLinks(isGuest),
+    onLogout: () => { void handleLogout(); },
+  };
 
   const headerMenu = (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <LazyAccountMenu
+      {...accountMenu}
+      full
+      trigger={
         <button
           type="button"
           data-testid="app-account-menu"
           aria-label="Menu tài khoản"
           title="Menu tài khoản"
-          className={cn(iconAction, "ml-2")}
+          className={clsx(iconAction, "ml-2")}
         >
           <span aria-hidden="true" className="app-avatar flex size-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold">
             {avatarInitial}
           </span>
         </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="bottom" align="end" sideOffset={8} className="app-account-panel min-w-[280px] max-w-[320px] rounded-2xl p-0">
-        {renderAccountMenuItems(true)}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    />
   );
 
   const actions = (
@@ -462,7 +442,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
 
         <aside
           data-expanded={expanded ? "true" : "false"}
-          className={cn(
+          className={clsx(
             "sticky top-0 z-20 flex h-dvh shrink-0 flex-col overflow-hidden border-r border-border bg-muted transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
             expanded ? "w-[248px]" : "w-[80px]",
           )}
@@ -478,8 +458,8 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
                 <MaterialIcon name="sign_language" className="size-7 shrink-0" />
               </span>
               <span
-                className={cn(
-                  "truncate pr-3 text-[22px] leading-[28px] font-extrabold tracking-tight text-primary",
+                className={clsx(
+                  "truncate pr-3 text-[22px] leading-[28px] font-bold tracking-tight text-primary",
                   !expanded && "sr-only",
                 )}
               >
@@ -502,7 +482,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
                         aria-current={current ? "page" : undefined}
                         aria-label={route.label}
                         title={expanded ? undefined : route.label}
-                        className={cn(
+                        className={clsx(
                           "app-nav-sidebar flex min-h-[52px] items-center rounded-[12px] px-4 py-[14px] text-sm font-normal no-underline transition-[width,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                           expanded ? "w-[224px]" : "w-[56px]",
                           current
@@ -516,7 +496,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
                         }}
                       >
                         <MaterialIcon name={icon.default} className="size-6 shrink-0" />
-                        <span className={cn("ml-3 truncate", !expanded && "sr-only")}>{route.label}</span>
+                        <span className={clsx("ml-3 truncate", !expanded && "sr-only")}>{route.label}</span>
                       </AppLink>
                     </li>
                   );
@@ -533,7 +513,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
               aria-expanded={expanded}
               aria-label={expanded ? "Thu gọn thanh điều hướng" : "Mở thanh điều hướng"}
               title={expanded ? "Thu gọn thanh điều hướng" : "Mở thanh điều hướng"}
-              className={cn(
+              className={clsx(
                 "flex h-[52px] shrink-0 items-center justify-center gap-2 border-0 bg-transparent text-sm font-semibold text-primary transition-[width,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-foreground/[0.08] motion-reduce:transition-none",
                 expanded ? "w-[248px] px-4" : "w-[80px]",
               )}
@@ -543,19 +523,21 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
             </button>
 
             <div
-              className={cn(
+              className={clsx(
                 "shrink-0 px-2 pb-2 transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                 expanded ? "w-[248px]" : "w-[80px]",
               )}
             >
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+              <LazyAccountMenu
+                {...accountMenu}
+                full={false}
+                trigger={
                   <button
                     type="button"
                     data-testid="app-sidebar-account-menu"
                     aria-label="Tài khoản trên thanh điều hướng"
                     title="Tài khoản trên thanh điều hướng"
-                    className={cn(
+                    className={clsx(
                       "flex min-h-[52px] w-full items-center rounded-[12px] border-0 bg-transparent p-2 text-left text-sm font-medium text-foreground transition-colors motion-reduce:transition-none hover:bg-foreground/[0.08]",
                       !expanded && "justify-center",
                     )}
@@ -573,11 +555,8 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
                       </>
                     )}
                   </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent side="top" align="start" sideOffset={8} className="app-account-panel min-w-[232px] rounded-2xl p-0">
-                  {renderAccountMenuItems(false)}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                }
+              />
             </div>
           </div>
         </aside>
@@ -640,7 +619,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
         data-testid="app-header"
         className="sticky top-0 z-10 flex h-[57px] shrink-0 items-center justify-between gap-1 border-b border-border bg-background pl-2 pr-5"
       >
-        <div className={cn("flex min-w-0 items-center", back ? "gap-4" : "pl-2")}>
+        <div className={clsx("flex min-w-0 items-center", back ? "gap-4" : "pl-2")}>
           {back}
           {path === "/app" ? <span className="app-brand truncate text-[18px] font-bold">SignVoice</span> : title}
         </div>
@@ -656,7 +635,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
         data-testid="app-nav"
         className="app-bottom-nav sticky bottom-0 z-10 shrink-0 bg-card pb-[env(safe-area-inset-bottom)]"
       >
-        <ul className={cn("m-0 grid h-[72px] list-none p-0", staff ? "grid-cols-5" : "grid-cols-4")}>
+        <ul className={clsx("m-0 grid h-[72px] list-none p-0", staff ? "grid-cols-5" : "grid-cols-4")}>
           {(staff ? [...mobileRoutes, staffRoute] : mobileRoutes).map((route) => {
             const href = route.next;
             const current = isCurrentRoute(href);
@@ -666,7 +645,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
                 <AppLink
                   href={href}
                   aria-current={current ? "page" : undefined}
-                  className={cn(
+                  className={clsx(
                     "app-nav-bottom flex flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 no-underline",
                     current ? "text-foreground" : "text-muted-foreground",
                   )}
@@ -677,7 +656,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
                   }}
                 >
                   <span
-                    className={cn(
+                    className={clsx(
                       "flex h-8 w-16 max-w-full items-center justify-center rounded-[16px] transition-colors motion-reduce:transition-none",
                       current
                         ? "bg-[var(--ui-primary-container)] text-[var(--ui-on-primary-container)]"

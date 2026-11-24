@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { accountMenuLinks } from "../lib/app-account-menu.ts";
+import { conversationsRead, earlyReads, topicsRead } from "../lib/app-reads.ts";
 import { appRoutes, appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes } from "../lib/app-routes.ts";
 import { createAppSession } from "../lib/app-session.ts";
 import { safeReturn, sessionExpired, signedInDestination } from "../lib/auth-rules.ts";
-import { publishSession, readSessionHints } from "../lib/auth-session.ts";
+import { clearSessionHint, isMemberHint, publishSession, readSessionHints, rememberMember } from "../lib/auth-session.ts";
 import { applyDisplayPrefs, loadDisplayPrefs } from "../lib/display-prefs.ts";
+import { buildConversationsUrl } from "./(app)/app/hoi-thoai/conversation-data.ts";
 
 const user = { id: "a".repeat(24), displayName: "Tài khoản thử", isGuest: false, email: "private@example.invalid" };
 const request = (handle: (path: string, init?: RequestInit) => Response | Promise<Response>): typeof fetch =>
@@ -262,4 +264,102 @@ test("API client rejects paths outside the API namespace before sending credenti
   await assert.rejects(session.request("/api/v1/../elsewhere", readObject));
   await assert.rejects(session.request("/api/v1/%2e%2e/elsewhere", readObject));
   await assert.rejects(session.request("/api/v1/protected#fragment", readObject));
+});
+
+test("early reads start beside /me, wait for it, and serve one request each", async () => {
+  const me = Promise.withResolvers<Response>();
+  const reads: string[] = [];
+  const session = createAppSession(() => assert.fail("unexpected expiry"), request((path, init) => {
+    if (path.endsWith("/refresh")) return tokens("fixture");
+    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer fixture");
+    if (path.endsWith("/me")) return me.promise;
+    reads.push(path);
+    return success({ read: reads.length });
+  }));
+  const restoring = session.restore(true, ["/api/v1/one", "/api/v1/two", "/api/v1/three"]);
+  await new Promise((resolve) => setTimeout(resolve));
+  assert.deepEqual(reads, ["/api/v1/one", "/api/v1/two", "/api/v1/three"]);
+  // Nothing can take an early result before /me has verified the account.
+  assert.deepEqual(await session.request("/api/v1/one", readObject), { read: 4 });
+  me.resolve(success(user));
+  assert.equal((await restoring).status, "ready");
+  assert.deepEqual(await session.request("/api/v1/one", readObject), { read: 1 });
+  assert.deepEqual(await session.request("/api/v1/one", readObject), { read: 5 });
+  assert.deepEqual(await session.request("/api/v1/two", readObject, { method: "PATCH" }), { read: 6 });
+  assert.deepEqual(await session.request("/api/v1/two", readObject), { read: 2 });
+  const caller = new AbortController();
+  caller.abort();
+  await assert.rejects(session.request("/api/v1/three", readObject, { signal: caller.signal }), { name: "AbortError" });
+});
+
+test("early reads are canceled and dropped when /me does not verify the account", async () => {
+  for (const reply of [() => rejected(503, "FIXTURE"), () => rejected(401, "AUTH_SESSION_INVALID"), () => success({ ...user, displayName: null })]) {
+    let canceled = 0;
+    let reads = 0;
+    const session = createAppSession(() => {}, request((path, init) => {
+      if (path.endsWith("/refresh")) return tokens("fixture");
+      if (path.endsWith("/me")) return reply();
+      if (++reads > 1) return success({ fresh: true });
+      return new Promise((_, reject) => init?.signal?.addEventListener("abort", () => {
+        canceled++;
+        reject(new DOMException("Fixture request canceled", "AbortError"));
+      }, { once: true }));
+    }));
+    assert.notEqual((await session.restore(true, ["/api/v1/private"])).status, "ready");
+    assert.equal(canceled, 1);
+    const late = session.request("/api/v1/private", readObject);
+    await late.then((value) => assert.deepEqual(value, { fresh: true }), () => {});
+  }
+});
+
+test("a guest discards early reads, a failed one falls back, and logout ends them", async () => {
+  const run = async (isGuest: boolean, fail = false) => {
+    let reads = 0;
+    const session = createAppSession(() => assert.fail("unexpected expiry"), request((path) => {
+      if (path.endsWith("/refresh")) return tokens("fixture");
+      if (path.endsWith("/me")) return success({ ...user, isGuest });
+      if (path.endsWith("/logout")) return success({});
+      return ++reads === 1 && fail ? rejected(401, "AUTH_SESSION_INVALID") : success({ read: reads });
+    }));
+    assert.equal((await session.restore(true, ["/api/v1/private"])).status, "ready");
+    return session;
+  };
+  assert.deepEqual(await (await run(true)).request("/api/v1/private", readObject), { read: 2 });
+  assert.deepEqual(await (await run(false, true)).request("/api/v1/private", readObject), { read: 2 });
+  const session = await run(false);
+  const pending = session.request("/api/v1/private", readObject);
+  const rejection = assert.rejects(pending, { message: sessionExpired });
+  const leaving = session.logout();
+  await Promise.all([rejection, leaving]);
+  await assert.rejects(session.request("/api/v1/private", readObject), { message: sessionExpired });
+});
+
+test("only an id the server called a full account may start early reads", () => {
+  const entries = new Map<string, string>();
+  const store = {
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: (key: string, value: string) => { entries.set(key, value); },
+    removeItem: (key: string) => { entries.delete(key); },
+  };
+  publishSession(store, { id: user.id, role: "USER", isGuest: true });
+  assert.equal(isMemberHint(store), false);
+  publishSession(store, { id: user.id, role: "USER" });
+  assert.equal(isMemberHint(store), false);
+  rememberMember(store, "b".repeat(24));
+  assert.equal(isMemberHint(store), false);
+  publishSession(store, { id: user.id, role: "USER", isGuest: false });
+  assert.equal(isMemberHint(store), true);
+  publishSession(store, { id: "b".repeat(24), role: "USER", isGuest: true });
+  assert.equal(isMemberHint(store), false);
+  rememberMember(store, "b".repeat(24));
+  clearSessionHint(store);
+  assert.equal(entries.size, 0);
+});
+
+test("early reads match the first requests of their screens", () => {
+  assert.equal(conversationsRead, buildConversationsUrl({}));
+  assert.equal(topicsRead, `/api/v1/learning/topics?${new URLSearchParams({ page: "1", search: "" })}`);
+  assert.deepEqual(earlyReads("/app", false), ["/api/v1/dictionary/popular?limit=6", conversationsRead]);
+  assert.equal(earlyReads("/app", true).length, 4);
+  for (const path of ["/app/quan-tri", "/app/ho-so/mat-khau", "/app/thong-bao", "/"]) assert.deepEqual(earlyReads(path, true), []);
 });

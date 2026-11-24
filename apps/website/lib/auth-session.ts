@@ -1,6 +1,8 @@
 ﻿type BrowserPreferences = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const userIdKey = "flutter.user_id";
 const userRoleKey = "flutter.user_role";
+// Same value as userIdKey once the server has said that this id is not a guest.
+const memberKey = "signvoice.member";
 const deviceKeyName = "flutter.signvoice_guest_trial_device";
 const pendingKey = "flutter.signvoice_guest_grant_pending";
 const observedKey = "flutter.signvoice_guest_grant_next";
@@ -22,6 +24,18 @@ export function readSessionHints(store: BrowserPreferences) {
 export function clearSessionHint(store: BrowserPreferences) {
   store.removeItem(userRoleKey);
   store.removeItem(userIdKey);
+  store.removeItem(memberKey);
+}
+
+/** Only decides which reads may start early; the API still authorizes each one. */
+export function isMemberHint(store: BrowserPreferences) {
+  const id = store.getItem(userIdKey);
+  return id !== null && id === store.getItem(memberKey);
+}
+
+export function rememberMember(store: BrowserPreferences, id: string) {
+  const value = JSON.stringify(id);
+  if (store.getItem(userIdKey) === value) store.setItem(memberKey, value);
 }
 
 export function publishSession(store: BrowserPreferences, value: unknown) {
@@ -39,6 +53,7 @@ export function publishSession(store: BrowserPreferences, value: unknown) {
       store.removeItem("signvoice-contrast");
     }
     store.setItem(userIdKey, serializedId);
+    if (user?.isGuest === false) rememberMember(store, id);
     // Flutter uses the role hint as the signal to refresh, so publish it last.
     store.setItem(userRoleKey, JSON.stringify(role));
     return true;

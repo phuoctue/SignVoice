@@ -2,7 +2,7 @@ import type { PublicDictionaryEntry } from "@signvoice/api-client";
 import type { ReactNode } from "react";
 import { ActionLink, guestEntry, guestLabel } from "../components/ui/action-link";
 import { EntryArtwork, EntryCards } from "../components/ui/entry-cards";
-import { Icon } from "../components/ui/icon";
+import { Arrow, Icon } from "../components/ui/icon";
 import { entryDescription } from "../lib/dictionary-query";
 import { HandDemo, SignSimulationSvg } from "./hand-demo";
 import { LandingMotion } from "./landing-motion";
@@ -105,7 +105,7 @@ function QuizMockup() {
 
 function LandingActions() {
   return <div className="actions">
-    <ActionLink href={guestEntry} primary arrow="↗">{guestLabel}</ActionLink>
+    <ActionLink href={guestEntry} primary arrow="out">{guestLabel}</ActionLink>
     <ActionLink href="/tu-dien">Tra từ điển</ActionLink>
   </div>;
 }
@@ -168,7 +168,7 @@ export function Landing({ samples, total, topics, greeting, observe }: {
                 </div>
                 <div className="stage-dict-links">
                   <a href={quickEntry ? `/tu-dien/${quickEntry.id}` : "/tu-dien"}>
-                    Xem ký hiệu <span aria-hidden="true">↗</span>
+                    Xem ký hiệu <span aria-hidden="true"><Arrow name="out" /></span>
                   </a>
                   <a href="/tu-dien?search=c%E1%BA%A3m+%C6%A1n">Cảm ơn</a>
                 </div>
@@ -211,7 +211,7 @@ export function Landing({ samples, total, topics, greeting, observe }: {
             <div className="step-icon"><Icon name="search" /></div>
           </div>
           <div><h3>Tra cứu</h3><p>Tìm một lời chào hoặc duyệt chủ đề bạn quan tâm.</p>
-            <a href="/tu-dien">Mở từ điển <span className="step-arrow" aria-hidden="true">↗</span></a></div>
+            <a href="/tu-dien">Mở từ điển <span className="step-arrow" aria-hidden="true"><Arrow name="out" /></span></a></div>
         </article>
         <article className="step step-watch">
           <div className="step-watch-copy">
@@ -224,7 +224,7 @@ export function Landing({ samples, total, topics, greeting, observe }: {
           {sample ? <a className="step-example" href={`/tu-dien/${sample.id}`}>
             <EntryArtwork entry={sample} />
             <span className="step-example-label"><span><small>Video ký hiệu</small><strong>{sample.word}</strong></span><Icon name="play" /></span>
-          </a> : <a className="step-fallback" href="#tu-dien-mau">Xem mục từ mẫu <span className="step-arrow" aria-hidden="true">↓</span></a>}
+          </a> : <a className="step-fallback" href="#tu-dien-mau">Xem mục từ mẫu <span className="step-arrow" aria-hidden="true"><Arrow name="down" /></span></a>}
         </article>
         <article className="step step-practice">
           <div className="step-rail" aria-hidden="true">
@@ -232,7 +232,7 @@ export function Landing({ samples, total, topics, greeting, observe }: {
             <div className="step-icon"><Icon name="cards" /></div>
           </div>
           <div><h3>Luyện tập</h3><p>Thử nhớ nghĩa của từ và đối chiếu với mẫu trong bài ôn tập.</p>
-            <a href={guestEntry}>{guestLabel} <span className="step-arrow" aria-hidden="true">↗</span></a></div>
+            <a href={guestEntry}>{guestLabel} <span className="step-arrow" aria-hidden="true"><Arrow name="out" /></span></a></div>
         </article>
       </div>
     </section>
@@ -255,7 +255,7 @@ export function Landing({ samples, total, topics, greeting, observe }: {
               <Icon name="book" />
               <h3>Từ điển theo chủ đề</h3>
               <p>Duyệt từ vựng theo từng chủ đề đời sống, đọc nghĩa, xem 5 ảnh theo thứ tự thời gian và phát video ký hiệu.</p>
-              <a href="/tu-dien">Khám phá từ điển <span aria-hidden="true">↗</span></a>
+              <a href="/tu-dien">Khám phá từ điển <span aria-hidden="true"><Arrow name="out" /></span></a>
             </div>
           </article>
 
@@ -264,7 +264,7 @@ export function Landing({ samples, total, topics, greeting, observe }: {
               <Icon name="camera" />
               <h3>Nhận diện qua camera</h3>
               <p>Mở camera khi bạn sẵn sàng để hệ thống đọc khung hình qua máy chủ AI và trả về từ ký hiệu nhận diện được.</p>
-              <a href={guestEntry}>Dùng thử camera <span aria-hidden="true">↗</span></a>
+              <a href={guestEntry}>Dùng thử camera <span aria-hidden="true"><Arrow name="out" /></span></a>
             </div>
             <CameraMockup />
           </article>
@@ -275,7 +275,7 @@ export function Landing({ samples, total, topics, greeting, observe }: {
               <Icon name="cards" />
               <h3>Nhớ từ qua bài ôn tập</h3>
               <p>Xem lại video mẫu, chọn đáp án đúng và kiểm tra độ ghi nhớ từng từ bạn đang theo học.</p>
-              <a href={guestEntry}>Thử bài ôn tập <span aria-hidden="true">↗</span></a>
+              <a href={guestEntry}>Thử bài ôn tập <span aria-hidden="true"><Arrow name="out" /></span></a>
             </div>
           </article>
 

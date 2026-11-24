@@ -6,9 +6,10 @@ import {
 	type MaterialIconName,
 } from "../../../components/ui-app/material-icon";
 import { learningInsightsRoute } from "../../../lib/app-routes";
+import { lazyDateFormat } from "../../../lib/lazy-date-format";
 
 type LearningRecord = Record<string, unknown>;
-const syncTime = new Intl.DateTimeFormat("vi-VN", {
+const syncTime = lazyDateFormat({
 	hour: "2-digit",
 	minute: "2-digit",
 	second: "2-digit",
@@ -145,7 +146,7 @@ export function DailyGoals({
 				</span>
 				{loadedAt && (
 					<time dateTime={loadedAt.toISOString()}>
-						· {syncTime.format(loadedAt)}
+						· {syncTime().format(loadedAt)}
 					</time>
 				)}
 			</div>

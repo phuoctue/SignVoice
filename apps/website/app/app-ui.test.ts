@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { publishSession } from "../lib/auth-session.ts";
 import { clearDisplayPrefs, parseFontSize } from "../lib/display-prefs.ts";
-import { notify } from "../lib/notify.ts";
+import { connectToaster, notify, onToastWaiting } from "../lib/notify.ts";
 import { cn } from "../lib/ui-utils.ts";
 
 test("cn merges conflicting Tailwind classes cleanly", () => {
@@ -16,6 +16,21 @@ test("notify exposes typed variants for success, error, info, and warning", () =
   for (const kind of ["success", "error", "info", "warning"] as const) {
     assert.equal(typeof notify[kind], "function");
   }
+});
+
+test("toasts raised before the toaster loads wake it and arrive once, in order", () => {
+  const shown: string[] = [];
+  let woken = 0;
+  notify.error("một");
+  const stop = onToastWaiting(() => { woken++; });
+  notify.info("hai");
+  assert.equal(woken, 2);
+  const disconnect = connectToaster((kind, message) => { shown.push(`${kind} ${message}`); });
+  notify.success("ba");
+  assert.deepEqual(shown, ["error một", "info hai", "success ba"]);
+  assert.equal(woken, 2);
+  disconnect();
+  stop();
 });
 
 test("app-ui.css skips Preflight and leaves globals.css untouched", () => {
@@ -31,11 +46,12 @@ test("app-shell uses Flutter Material SVG icons and Flutter settings routes", ()
   const appShell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(appShell, /signvoice-mark\.svg|lucide-react/);
   assert.match(appShell, /name="sign_language"/);
+  const accountMenu = readFileSync(new URL("../components/app-account-menu.tsx", import.meta.url), "utf8");
   for (const href of [
     "/app/ho-so/giong-doc",
     "/app/ho-so/giao-dien",
   ]) {
-    assert.ok(appShell.includes(`href="${href}"`), `missing ${href}`);
+    assert.ok(accountMenu.includes(`href="${href}"`), `missing ${href}`);
   }
 });
 

@@ -3,7 +3,8 @@ import { sessionExpired } from "./auth-rules.ts";
 import { record } from "./auth-session.ts";
 import { loadDisplayPrefs } from "./display-prefs.ts";
 
-type ApiPath = `/api/v1/${string}`;
+export type ApiPath = `/api/v1/${string}`;
+const earlyLifetime = 10_000;
 type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal };
 type GuardResult =
   | { status: "anonymous" | "expired" | "unavailable" }
@@ -26,10 +27,13 @@ export function createAppSession(onExpired: () => void, fetchApi: typeof fetch =
   let access: string | undefined;
   let refreshing: Promise<void> | undefined;
   let signingOut = false;
+  let verified = false;
+  const early = new Map<string, { startedAt: number; token: string | undefined; data: Promise<unknown> }>();
   const lifetime = new AbortController();
 
   function close() {
     access = undefined;
+    early.clear();
     lifetime.abort();
   }
 
@@ -114,19 +118,42 @@ export function createAppSession(onExpired: () => void, fetchApi: typeof fetch =
     }
   }
 
+  /** Takes a read started before /me finished. A failed one falls back to the normal request and its expiry handling. */
+  async function takeEarly(path: ApiPath, options?: ApiOptions) {
+    const read = verified && (options?.method ?? "GET") === "GET" ? early.get(path) : undefined;
+    if (!read) return authorized(path, options);
+    early.delete(path);
+    // A read sent with another token (refresh in between) may belong to another account.
+    if (read.token !== access || Date.now() - read.startedAt > earlyLifetime) return authorized(path, options);
+    const result = await read.data.catch(() => authorized(path, options));
+    if (options?.signal?.aborted) throw new DOMException("The request was canceled", "AbortError");
+    if (lifetime.signal.aborted || signingOut) throw new Error(sessionExpired);
+    return result;
+  }
+
   async function request<T>(path: ApiPath, decode: (value: unknown) => T | undefined, options?: ApiOptions): Promise<T> {
-    const data = decode(await authorized(path, options));
+    const data = decode(await takeEarly(path, options));
     if (data === undefined) throw new Error("Phản hồi máy chủ không hợp lệ.");
     return data;
   }
 
-  async function restore(hasHint: boolean): Promise<GuardResult> {
+  /** Early reads travel beside /me, but nothing can take their results until it has verified the account. */
+  async function restore(hasHint: boolean, earlyPaths: readonly ApiPath[] = []): Promise<GuardResult> {
     if (!hasHint) return { status: "anonymous" };
+    verified = false;
+    const unverified = new AbortController();
     try {
       if (!access) await refresh();
+      for (const path of earlyPaths) {
+        const data = send(path, { signal: unverified.signal }, access);
+        data.catch(() => {});
+        early.set(path, { startedAt: Date.now(), token: access, data });
+      }
       const user = record(await authorized("/api/v1/auth/me"));
       const id = typeof user?.id === "string" && user.id ? user.id : null;
       if (typeof user?.isGuest === "boolean" && (id || !user.isGuest) && typeof user.displayName === "string" && user.displayName.trim()) {
+        verified = true;
+        if (user.isGuest) early.clear();
         return {
           status: "ready", id, displayName: user.displayName,
           email: typeof user.email === "string" ? user.email : "", isGuest: user.isGuest,
@@ -137,6 +164,11 @@ export function createAppSession(onExpired: () => void, fetchApi: typeof fetch =
       return { status: "unavailable" };
     } catch {
       return { status: lifetime.signal.aborted ? "expired" : "unavailable" };
+    } finally {
+      if (!verified) {
+        early.clear();
+        unverified.abort();
+      }
     }
   }
 

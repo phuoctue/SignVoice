@@ -2,16 +2,17 @@
 
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, type ReactNode, startTransition, useContext, useEffect, useState } from "react";
 import { purgeAppHistory } from "../lib/app-history";
-import { appTitle } from "../lib/app-routes";
+import { earlyReads } from "../lib/app-reads";
 import { createAppSession } from "../lib/app-session";
 import { type AuthNotice, authUrl, safeReturn } from "../lib/auth-rules";
-import { clearSessionHint, publishSession, readSessionHints } from "../lib/auth-session";
+import { clearSessionHint, isMemberHint, publishSession, readSessionHints, rememberMember } from "../lib/auth-session";
 import { readCommunicateDraft, writeCommunicateDraft } from "../lib/communicate-draft";
 import { clearDisplayPrefs } from "../lib/display-prefs";
 import { guestDeniedEvent } from "../lib/guest";
-import { AppShell } from "./app-shell";
+import { SessionPreview } from "./app-session-preview";
+import { AppShell, desktopQuery } from "./app-shell";
 
 // Guest code loads only for guest sessions; children wait for it, so the gate cannot be skipped.
 const GuestArea = dynamic(() => import("./guest-area").then((module) => module.GuestArea), { ssr: false });
@@ -150,22 +151,32 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
 
     async function restore() {
       if (!active) return;
+      let early: ReturnType<typeof earlyReads>;
       try {
         hints = readSessionHints(window.localStorage);
+        // Guests never send account reads, so an id of unknown type starts nothing early.
+        early = isMemberHint(window.localStorage)
+          ? earlyReads(window.location.pathname, window.matchMedia(desktopQuery).matches) : [];
       } catch {
         setView({ status: "unavailable" });
         return;
       }
-      const result = await session.restore(hints.role !== null);
+      const result = await session.restore(hints.role !== null, early);
       if (!active || leaving || checkHints()) return;
       if (result.status === "ready") {
         const { id, email, isGuest, sessionCutoffAt } = result;
         if (isGuest) notice = "guest-expired";
+        else if (id) {
+          try {
+            rememberMember(window.localStorage, id);
+          } catch { /* The hint only speeds up the next visit. */ }
+        }
         readCommunicateDraft(id);
-        setView({ status: "ready", logout, account: {
+        // A transition renders the shell in short slices; cover() is urgent and still replaces it at once.
+        startTransition(() => setView({ status: "ready", logout, account: {
           id, displayName: isGuest ? "Khách" : result.displayName, email, isGuest, sessionCutoffAt,
           request: session.request, logout, end, switchUser, expireWith,
-        } });
+        } }));
         void session.restoreDisplayPrefs(isGuest, () => active && !leaving && !sessionChanged());
       } else if (result.status === "unavailable") {
         setView({ status: "unavailable" });
@@ -197,8 +208,5 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       <button type="button" onClick={() => window.location.reload()}>Thử lại</button>
     </main>;
   }
-  return <div className="app-ui-scope app-session-preview">
-    <header><h1>{appTitle(pathname, true)}</h1></header>
-    <main aria-busy="true" data-testid="app-loading"><p role="status">Đang xác minh phiên đăng nhập…</p></main>
-  </div>;
+  return <SessionPreview path={pathname} />;
 }

@@ -274,16 +274,27 @@ async function run() {
     }, { times: 1 });
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
-    const [signedIn] = await Promise.all([responseFor(page, "login"), page.getByTestId("auth-submit").click()]);
-    assert.equal(signedIn.status(), 200);
-    await page.waitForURL(app);
-    await page.getByTestId("app-loading").waitFor();
-    assert.equal(await page.getByTestId("app-shell").count(), 0);
+    const homeReads = [];
+    const countRead = (request) => {
+      const { pathname } = new URL(request.url());
+      if (/^\/api\/v1\/(?:learning\/|dictionary\/popular|conversations)/.test(pathname)) homeReads.push(pathname);
+    };
+    page.on("request", countRead);
     const homeRead = Promise.all(
       ["learning/insights", "learning/progress", "dictionary/popular", "conversations"].map((endpoint) =>
         page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/" + endpoint),
       ),
     );
+    const [signedIn] = await Promise.all([responseFor(page, "login"), page.getByTestId("auth-submit").click()]);
+    assert.equal(signedIn.status(), 200);
+    await page.waitForURL(app);
+    await page.getByTestId("app-loading").waitFor();
+    // The first reads finish beside /me, and none of them is shown before it answers.
+    await homeRead;
+    await page.waitForTimeout(300);
+    assert.equal(await page.getByTestId("app-shell").count(), 0);
+    assert.equal(await page.getByTestId("app-home").count(), 0);
+    assert.equal((await page.locator("body").innerText()).includes(name), false);
     allowUser();
     await page.getByTestId("app-display-name").waitFor();
     assert.equal(await page.getByTestId("app-display-name").textContent(), name);
@@ -291,6 +302,9 @@ async function run() {
     assert.deepEqual(links, ["/app", "/app/giao-tiep", "/app/tu-dien", "/app/hoi-thoai"]);
     assert.equal(await page.evaluate(() => Object.keys(localStorage).some((key) => /(?:access|refresh)_token/.test(key))), false);
     assert.deepEqual((await homeRead).map((response) => response.status()), [200, 200, 200, 200]);
+    await page.getByTestId("home-goals").waitFor();
+    page.off("request", countRead);
+    assert.equal(homeReads.length, 4, `Each first read is sent once: ${homeReads}`);
     await checkHome(page);
 
     step = "desktop sidebar collapse/expand persistence, brand logo, icons, and padding";

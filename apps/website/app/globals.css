@@ -9,6 +9,7 @@
 html { scroll-padding-top: calc(var(--mast-size) + 16px); background: var(--page); }
 body { margin: 0; font: 400 16px/1.6 var(--font); color: var(--ink); background: var(--page); }
 img { display: block; max-width: 100%; height: auto; }
+.arrow { vertical-align: -.125em; }
 a { color: var(--primary-hover); }
 button, input, select { font: inherit; }
 button, select, summary { cursor: pointer; }

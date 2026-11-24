@@ -7,6 +7,7 @@
 
 @source "./";
 @source "../../components/app-shell.tsx";
+@source "../../components/app-account-menu.tsx";
 @source "../../components/ui-app";
 @source "../../lib/notify.ts";
 
@@ -23,7 +24,17 @@
   padding-inline: var(--space-4);
   border-bottom: 1px solid var(--ui-border);
 }
-.app-session-preview h1 { font-size: 18px; font-weight: 600; letter-spacing: normal; }
+.app-session-preview header > * { font-size: 18px; font-weight: 600; letter-spacing: normal; }
+.app-session-note { margin-top: var(--space-4); font-size: 14px; line-height: 1.6; }
+/* A page's own stylesheet loads with the page, so the preview repeats the few rules its introduction needs. */
+.app-session-preview .home-mobile-prompt { margin: 24px 0 15px; font-size: 18px; font-weight: 700; line-height: 1.3; letter-spacing: .15px; }
+.app-session-preview .comm-intro { margin-top: var(--space-4); }
+.app-session-preview .comm-intro h1 { font-size: 28px; font-weight: 700; line-height: 1.3; }
+.app-session-preview .comm-intro p { margin-top: 12px; font-size: 14px; line-height: 1.6; }
+@media (min-width: 900px) {
+  .app-session-preview main { padding: 32px; }
+  .app-session-preview .home-mobile-prompt { display: none; }
+}
 .app-session-preview main { padding: var(--space-5); font-family: var(--font); }
 
 /* Unified app design tokens inheriting from theme-tokens.css (Be Vietnam Pro + Landing surfaces & brand palette). */

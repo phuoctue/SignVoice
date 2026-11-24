@@ -1,4 +1,5 @@
 import { record } from "./auth-session.ts";
+import { lazyDateFormat } from "./lazy-date-format.ts";
 
 export const guestConsent = "Bạn được dùng thử 10 phút. Đóng ứng dụng không làm dừng hay đặt lại thời gian. Dữ liệu khách được giữ 7 ngày; muốn giữ lâu hơn, hãy tạo tài khoản. Mỗi thiết bị được thử lại sau 24 giờ.";
 export const guestLoginNotice = "Dữ liệu khách KHÔNG được chuyển sang tài khoản có sẵn. Đăng nhập có thể khiến bạn không thể quay lại dữ liệu khách này. Đăng ký tài khoản mới để giữ dữ liệu; bỏ dữ liệu cần xác nhận riêng.";
@@ -56,13 +57,13 @@ export function guestAccess(path: string, study: boolean): "public" | "trial" | 
   return trialPaths.test(path) ? "trial" : "account";
 }
 
-const dateFormat = new Intl.DateTimeFormat("vi-VN", {
+const dateFormat = lazyDateFormat({
   hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric", hourCycle: "h23",
 });
 
 export function guestDate(value: string | null | undefined) {
   if (!value) return "chưa xác định từ máy chủ";
-  const parts = Object.fromEntries(dateFormat.formatToParts(new Date(value)).map((part) => [part.type, part.value]));
+  const parts = Object.fromEntries(dateFormat().formatToParts(new Date(value)).map((part) => [part.type, part.value]));
   return `${parts.hour}:${parts.minute} ${parts.day}/${parts.month}/${parts.year}`;
 }
 

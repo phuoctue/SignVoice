@@ -26,7 +26,7 @@
 .app-library h1,
 .app-library h2,
 .app-library h3 {
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.3;
   letter-spacing: 0.15px;
 }
@@ -342,7 +342,7 @@
 .lib-empty h2 {
   margin-top: 18px;
   font-size: 19px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .lib-empty p {
@@ -844,7 +844,7 @@
 
 .lib-detail-section h2 {
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .lib-detail-section p {

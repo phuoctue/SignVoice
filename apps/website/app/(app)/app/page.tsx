@@ -14,8 +14,10 @@ import {
 	MaterialIcon,
 	type MaterialIconName,
 } from "../../../components/ui-app/material-icon";
-import { signCollectionsRoute, speechToSignPath, topicHref } from "../../../lib/app-routes";
+import { conversationsRead, insightsRead, popularRead, progressRead } from "../../../lib/app-reads";
+import { appIntros, signCollectionsRoute, speechToSignPath, topicHref } from "../../../lib/app-routes";
 import { record } from "../../../lib/auth-session";
+import { lazyDateFormat } from "../../../lib/lazy-date-format";
 import "./home.css";
 
 const GuestPanel = dynamic(() => import("../../../components/guest-area").then((module) => module.GuestPanel));
@@ -27,17 +29,17 @@ const learningError = "Chưa cập nhật được tiến độ. Hãy thử lạ
 const dictionaryError = "Chưa tải được từ điển.";
 const historyError = "Không thể tải dữ liệu. Vui lòng thử lại.";
 const idPattern = /^[a-f\d]{24}$/i;
-const date = new Intl.DateTimeFormat("vi-VN", {
+const date = lazyDateFormat({
 	day: "2-digit",
 	month: "2-digit",
 	year: "numeric",
 });
-const time = new Intl.DateTimeFormat("vi-VN", {
+const time = lazyDateFormat({
 	hour: "2-digit",
 	minute: "2-digit",
 	hourCycle: "h23",
 });
-const day = new Intl.DateTimeFormat("vi-VN", {
+const day = lazyDateFormat({
 	day: "2-digit",
 	month: "2-digit",
 });
@@ -80,20 +82,20 @@ function records(value: unknown): Record<string, unknown>[] {
 
 function readLearning(request: Request, signal: AbortSignal) {
 	return Promise.all([
-		request("/api/v1/learning/insights?days=7&page=1", record, { signal }),
-		request("/api/v1/learning/progress?page=1&stage=ALL", record, { signal }),
+		request(insightsRead, record, { signal }),
+		request(progressRead, record, { signal }),
 	]);
 }
 
 function readDictionary(request: Request, signal: AbortSignal) {
-	return request("/api/v1/dictionary/popular?limit=6", featuredEntries, {
+	return request(popularRead, featuredEntries, {
 		signal,
 	});
 }
 
 function readHistory(request: Request, signal: AbortSignal) {
 	return request(
-		"/api/v1/conversations?page=1&limit=20",
+		conversationsRead,
 		(value) => {
 			const items = record(value)?.items;
 			if (!Array.isArray(items)) return;
@@ -235,7 +237,7 @@ function DashboardHeading({ name }: { name: string }) {
 			</div>
 			<div className="home-intro">
 				<div>
-					<p>{date.format(now)}</p>
+					<p>{date().format(now)}</p>
 					<h1>
 						Xin chào, <span data-testid="app-display-name">{name}</span>
 					</h1>
@@ -366,7 +368,7 @@ function GuestHeading() {
 			</div>
 			<div className="home-intro">
 				<div>
-					<p>{date.format(new Date())}</p>
+					<p>{date().format(new Date())}</p>
 					<h1>
 						Xin chào, <span data-testid="app-display-name">bạn</span>
 					</h1>
@@ -403,7 +405,7 @@ function MobileGreeting({ name }: { name: string }) {
 				<span data-testid="app-display-name">{name}</span>
 			</h1>
 			<h2 className="home-mobile-prompt">
-				Hôm nay bạn muốn giao tiếp như thế nào?
+				{appIntros.home}
 			</h2>
 			<div className="home-features" data-testid="home-features">
 				{[tools[0], tools[1]].map(
@@ -414,7 +416,7 @@ function MobileGreeting({ name }: { name: string }) {
 							<h3>{title}</h3>
 							<p>{mobileDescription}</p>
 							<Button asChild variant="ghost" className="home-feature-button">
-								<AppLink href={route}>{action} →</AppLink>
+								<AppLink href={route}>{action} <MaterialIcon name="arrow_forward" className="size-[18px]" /></AppLink>
 							</Button>
 						</article>
 					),
@@ -568,7 +570,7 @@ function RecentHistory({ desktop }: { desktop: boolean }) {
 						const stamp =
 							Date.now() - createdAt.getTime() < 60_000
 								? "Vừa xong"
-								: `${time.format(createdAt)} • ${day.format(createdAt)}`;
+								: `${time().format(createdAt)} • ${day().format(createdAt)}`;
 						return (
 							<AppLink
 								className="home-card home-conversation"

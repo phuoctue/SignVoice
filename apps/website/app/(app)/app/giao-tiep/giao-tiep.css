@@ -10,7 +10,7 @@
 .comm-intro h1 {
 	margin: 0;
 	font-size: 28px;
-	font-weight: 800;
+	font-weight: 700;
 	line-height: 1.3;
 }
 
@@ -58,7 +58,7 @@
 	margin: 20px 0 0;
 	color: var(--ui-foreground);
 	font-size: 22px;
-	font-weight: 800;
+	font-weight: 700;
 	line-height: 1.3;
 }
 
@@ -253,7 +253,7 @@
 .comm-perm-title {
 	margin: 20px 0 0;
 	font-size: 26px;
-	font-weight: 800;
+	font-weight: 700;
 	line-height: 1.3;
 }
 
@@ -723,7 +723,7 @@
 .comm-upcoming-card h3 {
 	margin: 14px 0 8px;
 	font-size: 19px;
-	font-weight: 800;
+	font-weight: 700;
 }
 
 .comm-upcoming-card p {

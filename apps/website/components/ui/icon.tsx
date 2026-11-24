@@ -21,3 +21,14 @@ export function Icon({ name }: { name: keyof typeof shapes }) {
     {shapes[name]}
   </svg>;
 }
+
+const arrows = { out: "M7 17 17 7M9 7h8v8", next: "M4 12h16m-6-6 6 6-6 6", previous: "M20 12H4m6-6-6 6 6 6", down: "M12 4v16m-6-6 6 6 6-6" };
+export type ArrowName = keyof typeof arrows;
+
+/** The web font has no arrows, and looking them up in system fonts slows the first layout. */
+export function Arrow({ name }: { name: ArrowName }) {
+  return <svg className="arrow" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={arrows[name]} />
+  </svg>;
+}

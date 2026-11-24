@@ -1,0 +1,98 @@
+"use client";
+
+import type { ReactElement } from "react";
+import type { accountMenuLinks } from "../lib/app-account-menu";
+import { AppLink } from "./app-link";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui-app/dropdown-menu";
+import { MaterialIcon } from "./ui-app/material-icon";
+
+export type AccountMenuProps = {
+  trigger: ReactElement;
+  /** The header menu also shows the account summary and settings; the sidebar menu is the short one. */
+  full: boolean;
+  avatarInitial: string;
+  displayName: string;
+  email: string;
+  links: ReturnType<typeof accountMenuLinks>;
+  onLogout: () => void;
+};
+
+/** Loaded by app-shell on demand: the menu library is not needed to show a screen. */
+export function AccountMenu({
+  trigger, full, avatarInitial, displayName, email, links: { profile, history }, onLogout, defaultOpen,
+}: AccountMenuProps & { defaultOpen: boolean }) {
+  return (
+    <DropdownMenu defaultOpen={defaultOpen}>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+      <DropdownMenuContent
+        side={full ? "bottom" : "top"}
+        align={full ? "end" : "start"}
+        sideOffset={8}
+        className={`app-account-panel ${full ? "min-w-[280px] max-w-[320px]" : "min-w-[232px]"} rounded-2xl p-0`}
+      >
+        {full && (
+          <>
+            <div className="flex items-center gap-3 px-3 py-2">
+              <span
+                aria-hidden="true"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full app-avatar text-[15px] font-bold"
+              >
+                {avatarInitial}
+              </span>
+              <div className="min-w-0">
+                <div className="truncate text-sm font-bold text-foreground">{displayName}</div>
+                {email && <div className="mt-1 truncate text-xs text-muted-foreground">{email}</div>}
+              </div>
+            </div>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuItem asChild className="gap-3">
+          <AppLink data-slot="dropdown-menu-item" href={profile.href} className="no-underline">
+            <MaterialIcon name="person_outline" className="size-5 shrink-0 text-muted-foreground" />
+            <span>{profile.label}</span>
+          </AppLink>
+        </DropdownMenuItem>
+        {full && (
+          <>
+            {history && (
+              <DropdownMenuItem asChild className="gap-3">
+                <AppLink data-slot="dropdown-menu-item" href={history.href} className="no-underline">
+                  <MaterialIcon name="history" className="size-5 shrink-0 text-muted-foreground" />
+                  <span>{history.label}</span>
+                </AppLink>
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem asChild className="gap-3">
+              <AppLink data-slot="dropdown-menu-item" href="/app/ho-so/giong-doc" className="no-underline">
+                <MaterialIcon name="headphones_outlined" className="size-5 shrink-0 text-muted-foreground" />
+                <span>Cài đặt giọng nói</span>
+              </AppLink>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className="gap-3">
+              <AppLink data-slot="dropdown-menu-item" href="/app/ho-so/giao-dien" className="no-underline">
+                <MaterialIcon name="accessibility_new_outlined" className="size-5 shrink-0 text-muted-foreground" />
+                <span>Giao diện &amp; Trợ năng</span>
+              </AppLink>
+            </DropdownMenuItem>
+          </>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          data-testid="app-logout"
+          onSelect={onLogout}
+          className="gap-3 text-[var(--ui-destructive-text)] focus:text-[var(--ui-destructive-text)]"
+        >
+          <MaterialIcon name="logout" className="size-5 shrink-0" />
+          <span>Đăng xuất</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

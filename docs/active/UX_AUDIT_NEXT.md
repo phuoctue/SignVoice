@@ -391,3 +391,48 @@ Lighthouse 13.6.0, mobile với throttling mô phỏng của PERF-2, 3 lượt m
 | `/app/ho-so` | 78 | 75 / 76 / 77 | 76 | −2 | 1.107 | 1.170 |
 
 LCP và TBT là trung vị của ba lượt sau UX. Bản production Turbopack cô lập lỗi `useContext` khi prerender `/_global-error`, nên lần này build `fa5066b` bằng Webpack. PERF-2 dùng Turbopack cho cột đối chiếu, vì vậy chênh lệch gồm cả ảnh hưởng của bundler và tải máy. Cả năm trang còn dưới mục tiêu 90 điểm. Báo cáo JSON của lượt đo nằm trong `%TEMP%\signvoice-perf-ux-fa5066b`.
+
+## Hiệu năng sau PERF-3
+
+Lighthouse 13.6.0 mobile, throttling mô phỏng mặc định. Bản production Turbopack cô lập, Express + proxy + MongoDB thử cục bộ, 36 mục từ dùng ảnh thật. "Trước" là `3400c57`, "sau" là bản PERF-3, đo xen kẽ trong cùng đợt, 3 lượt mỗi trang, trung vị. `benchmarkIndex` 1.184–1.328 ở cả hai bản. Số "trước" cao hơn bảng "sau UX" vì máy ít tải hơn và dữ liệu thử khác, nên chỉ so hai cột trong bảng này.
+
+| Trang | Điểm trước (3 lượt) | Điểm sau (3 lượt) | LCP trước → sau (ms) | TBT trước → sau (ms) | JS trước → sau (KB) | A11y sau |
+| --- | --- | --- | --- | --- | --- | ---: |
+| `/dang-nhap` | 94/93/94 → **94** | 98/97/97 → **97** | 924 → 926 | 299 → 182 | 159 → 159 | 100 |
+| `/tu-dien` | 86/89/90 → **89** | 90/91/91 → **91** | 2.785 → 2.791 | 307 → 263 | 148 → 148 | 100 |
+| `/app` | 67/68/70 → **68** | 98/98/98 → **98** | 4.400 → 1.079 | 655 → 141 | 227 → 191 | 100 |
+| `/app/giao-tiep` | 80/79/79 → **79** | 95/95/95 → **95** | 3.344 → 1.074 | 519 → 265 | 222 → 186 | 100 |
+| `/app/hoi-thoai` | 72/71/71 → **71** | 94/93/95 → **94** | 3.948 → 1.076 | 648 → 276 | 228 → 191 | 100 |
+| `/app/tu-dien` | 77/79/77 → **77** | 98/96/98 → **98** | 3.642 → 923 | 535 → 175 | 229 → 194 | 100 |
+| `/app/ho-so` | 83/83/84 → **83** | 94/94/94 → **94** | 1.077 → 1.074 | 660 → 281 | 237 → 202 | 100 |
+
+LCP của trang `/app` giảm mạnh vì phần chữ lớn nhất nay là lời giới thiệu tĩnh có trong lần vẽ đầu, không phải vì dữ liệu đến sớm chừng đó. Thời gian thật tới khi thấy khung và dữ liệu, đo với mạng 150 ms/1,6 Mbps và CPU chậm 4 lần (5 lượt, trung vị, ms):
+
+| Trang | Khung ứng dụng trước → sau | Dữ liệu trước → sau |
+| --- | --- | --- |
+| `/app` | 4.456 → 3.832 | 5.076 → 4.406 |
+| `/app/giao-tiep` | 4.350 → 3.678 | 4.350 → 3.678 |
+| `/app/hoi-thoai` | 4.441 → 3.734 | 4.869 → 4.059 |
+| `/app/tu-dien` | 4.462 → 3.803 | 4.954 → 4.037 |
+| `/app/ho-so` | 4.546 → 3.901 | 5.005 → 4.240 |
+
+Trong phép đo này FCP của `/app/*` tăng 30–170 ms (ví dụ `/app/tu-dien` 940 → 1.108), vì khung chờ có thêm chữ. FCP của Lighthouse không đổi.
+
+### Thay đổi
+
+- `Intl.DateTimeFormat("vi-VN")` được tạo khi dùng lần đầu. Trước đó `lib/guest.ts` tạo ở cấp module, tốn khoảng 39 ms thật trên `/dang-nhap` và mọi trang `/app`.
+- Radix dropdown + tailwind-merge (menu tài khoản) và Sonner tải khi cần, hoặc sau 3 giây khi máy rảnh. Shell và `Button` dùng `clsx`. So computed style 731 nút/liên kết trên 20 trang × 2 khung: chỉ khác 2 nút trang chủ, rộng thêm 7 px do mũi tên thành icon.
+- Khung ứng dụng render trong `startTransition`, nên chia thành lát ngắn thay vì một tác vụ dài.
+- Khung chờ phiên có lời giới thiệu tĩnh cùng chữ và cỡ chữ với trang thật. `/app/hoi-thoai` và `/app/ho-so` không có lời giới thiệu nên dùng câu chung.
+- Sau khi refresh, các GET đầu của `/app`, `/app/tu-dien`, `/app/hoi-thoai`, `/app/ho-so` chạy song song với `/auth/me`. Kết quả nằm trong bộ nhớ của phiên, chỉ giao ra khi `/me` đạt, bị hủy khi `/me` lỗi, đăng xuất hoặc đóng phiên, và dùng một lần trong 10 giây. Khách không gửi đọc sớm.
+- Mũi tên `↗ → ← ↓` thành SVG. Font web không có các ký tự này và việc tra font hệ thống tốn khoảng 40 ms layout trên `/tu-dien`.
+- Weight 800 trong `/app` thành 700. Trước đây lần tải đầu thường hiện Arial vì file 800 tới muộn (`font-display: optional`); nay dùng file 600 đã preload và bớt một lượt tải 29 KB.
+- Mục E không sửa: static có `immutable`, HTML/JS/CSS và JSON GET lớn đã gzip, proxy tới Next dùng keep-alive mặc định của Node.
+
+### Còn lại
+
+- `/tu-dien` quanh 90 vì LCP là ảnh thẻ đầu. Ảnh tới sớm (khoảng 200 ms khi không throttle) nhưng khung hình đầu phải chờ raster bóng đổ, gradient và bo góc bằng phần mềm của Chrome headless (bỏ hết bóng đổ giảm khoảng 190 ms FCP). Không bỏ thiết kế để đổi điểm.
+- Phần JS nền Next/React còn khoảng 117 KB và một tác vụ 65–75 ms khi khởi động. Không sửa được nếu không đổi framework.
+- Phần lớn thời gian chờ còn lại của `/app` là tải JS, rồi `refresh` (khoảng 480 ms) và `/me` (khoảng 310 ms) ngay cả khi không throttle. Muốn nhanh hơn phải tối ưu hai API này ở backend.
+- `GET /dictionary/popular?limit=6` trả khoảng 128 KB (76 KB gzip) trong dữ liệu thử dù trang chủ chỉ dùng id, từ và ảnh. Cần task API riêng.
+- CLS 0,023–0,028 ở `/app`, `/app/hoi-thoai`, `/app/ho-so` khi dữ liệu thay khung chờ (không đổi, dưới ngưỡng 0,1).

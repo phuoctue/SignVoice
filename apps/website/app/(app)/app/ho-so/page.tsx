@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { AppHeaderContent, useDesktopLayout } from "../../../../components/app-shell";
 import { Button } from "../../../../components/ui-app/button";
+import { profileRead, settingsRead } from "../../../../lib/app-reads";
 import { privacyPath, profileEditPath } from "../../../../lib/app-routes";
 import { LearningError, LearningRefresh } from "../tu-dien/learn-controls";
 import { useLearningPage } from "../tu-dien/use-learning-page";
@@ -62,8 +63,8 @@ export default function ProfilePage() {
 function AccountProfile() {
   const { displayName, email } = useAppAccount();
   const desktop = useDesktopLayout();
-  const profile = useLearningPage("/api/v1/users/profile", decodeProfile);
-  const settings = useLearningPage("/api/v1/users/settings", decodeAccountSettings);
+  const profile = useLearningPage(profileRead, decodeProfile);
+  const settings = useLearningPage(settingsRead, decodeAccountSettings);
   const reload = () => { profile.reload(); settings.reload(); };
   const name = profile.data?.name ?? displayName;
   return <div className="account-page account-overview">
