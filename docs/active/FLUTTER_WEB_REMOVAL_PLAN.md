@@ -1,5 +1,31 @@
 # Kế hoạch gỡ Flutter Web
 
+## Trạng thái (2026-11-24)
+
+| Bước | Trạng thái | Commit |
+| --- | --- | --- |
+| 0 | Xong. Tag đường lui `pre-flutter-web-removal` | `9df429b` |
+| 1 | Xong. Model tay ở `android/app/hand-model` | `bb49600` |
+| 2 | Xong. 404 thay cho Flutter fallback | `f0748aa` |
+| 3 | Xong. Script Local/Test/Public bắt buộc Next | `ac437a7` |
+| 4 | Xong. Backend bỏ phục vụ Flutter Web | `a87140b` |
+| 5 | Xong trong working tree, chờ commit. Xóa `web/`, test và script chỉ-web, mục `web` trong `.metadata` | – |
+| 6 | Xong trong working tree, chờ commit. Tài liệu và README | – |
+| 7 | Chưa làm (tùy chọn). Dọn mã chỉ-web trong `lib/` | – |
+
+Ghi chú bước 5: `app-icon.svg` chuyển tới `assets/brand/`. Harness `tcn180_camera_main.dart` chuyển từ `test_browser/` sang `test/` vì test mobile `camera_diagnostic_screen_test.dart` dùng nó. Gói `web` trong `pubspec.yaml` giữ lại vì `lib/**/*_web.dart` còn dùng. `test_js/install_sign_library_media.test.cjs` giữ lại.
+
+Còn lại:
+
+- `scripts/start-tcn180-camera-test.ps1` chạy `flutter run -d web-server` nên không còn chạy được. Cần hỏi nhóm AI trước khi xóa (mục 4.3).
+- Dòng cuối `android/app/hand-model/README.txt` còn nhắc bản sao `web/mediapipe`.
+- `build/web` trên máy không nằm trong git, có thể xóa tay.
+- Nhận diện tay trên thiết bị sau khi xóa: NOT_RUN.
+
+> **CẢNH BÁO PHÁT HÀNH.** Từ commit `f0748aa`, Express không còn phục vụ giao diện Flutter. Production hiện chạy bản R7 với Flutter ở `/`. Nếu deploy từ mã này khi Next chưa chạy và chưa đặt `NEXT_PROXY_ENABLED=true` cùng `NEXT_PROXY_ORIGIN`, các trang web, kể cả `/`, trả **404**. Next là **điều kiện bắt buộc** trước khi phát hành. Đường lui: tag `pre-flutter-web-removal`.
+
+Các mục dưới đây là kế hoạch ban đầu, giữ để đối chiếu.
+
 Kiểm kê ban đầu tại `4e75802` (2026-11-24); số dòng trong các mục 3 và 4 theo mốc đó. Từ đó NEXT-PORT-14 đã commit (`11e83f0`) và NEXT-PORT-16 đã commit, review độc lập PASS (`11e83f0`, `2eda2ff`, `7f3e275`); mục 6 theo HEAD `7f3e275` cộng commit kế tiếp (che mã chia sẻ trong log). Tài liệu này chỉ lập kế hoạch, chưa xóa gì. "Gỡ Flutter Web" là bỏ bản build web và cách phục vụ nó; **ứng dụng Android vẫn là Flutter và phải giữ nguyên hoạt động**.
 
 ## 1. Điều kiện phải chốt trước khi xóa

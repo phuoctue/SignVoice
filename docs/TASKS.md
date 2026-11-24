@@ -12,13 +12,13 @@ Kế hoạch chuyển từng màn hình sang `apps/website` thay thế phương 
 | W7 | 4. Hồ sơ, thông báo, cài đặt tài khoản và đặt lại mật khẩu. | Đã chuyển (`66b1adf`, `fe7a4d7`, `6fe80d7`). |
 | W8 | 5. Camera Ký hiệu → Giọng nói. | Camera web v1 đã có trên Next (CAM-WEB-1). Việc 4 còn mở, gồm đo độ chính xác thực tế, QA điện thoại/WAN/tải đồng thời, review bảo mật và cứng hóa ticket dùng lại được trong 30 giây. [Spike camera](active/CAMERA_WEB_SPIKE.md#4-kiến-trúc-đề-xuất-và-các-việc-triển-khai) |
 | W9 | 6. Giao tiếp và hội thoại. | Đã chuyển danh sách/chi tiết hội thoại, nhập văn bản và nhận giọng nói bằng microphone (`66b1adf`, `fe7a4d7`, `6fe80d7`). |
-| W10 | 7–8. Quản trị, nhân viên và gỡ Flutter Web. | Quản trị giai đoạn 1 và 2 đã có trên Next (`fe7a4d7`, `6fe80d7` và mã hiện tại). Gỡ Flutter Web vẫn chờ parity, E2E và thời gian theo dõi do chủ dự án quyết định. Flutter mobile tiếp tục hoạt động. |
+| W10 | 7–8. Quản trị, nhân viên và gỡ Flutter Web. | Quản trị giai đoạn 1 và 2 đã có trên Next (`fe7a4d7`, `6fe80d7` và mã hiện tại). Bước 8 (gỡ Flutter Web) hoàn tất trong mã nguồn ngày 2026-11-24 (`f0748aa`, `ac437a7`, `a87140b` và commit bước 5–6). Dọn mã chỉ-web trong `lib/` (bước 7) chưa làm. Production R7 còn dùng Flutter, phải bật Next trước khi deploy; xem [kế hoạch gỡ](active/FLUTTER_WEB_REMOVAL_PLAN.md). Flutter mobile tiếp tục hoạt động. |
 
 Trạng thái trên ghi nhận phần đã có trong mã. NEXT-PORT-13, CAM-WEB-1 và các cập nhật quản trị mới được đối chiếu với working tree trên HEAD `6fe80d7`.
 
 **Nghiệm thu từng màn hình.** Lập checklist parity để đối chiếu dữ liệu, trạng thái trống và lỗi, cùng các quyền với màn hình Flutter. Dùng chung header và thiết kế sáng/tối, nội dung tiếng Việt và WCAG mức AA. Kiểm tra đăng nhập, giữ phiên và truy cập bằng URL trực tiếp. Playwright E2E phải bao gồm logout và Back purge, Lighthouse mobile đạt ít nhất 90 điểm. Review bảo mật cho màn hình xử lý xác thực, phiên hoặc dữ liệu cá nhân. Mọi thay đổi hợp đồng backend cần task riêng đã được phê duyệt.
 
-**Bàn giao từng màn hình.** Codex phụ trách logic, dữ liệu và kiểm thử, Antigravity phụ trách giao diện, Sonnet review độc lập. Chủ dự án duyệt trước khi commit hoặc push, với phê duyệt tường minh cho xác thực, bảo mật hoặc cấu hình. Chỉ sau khi review đạt mới redirect `/legacy-web#/x` sang route Next.js tương ứng. Rollback bằng cách hoàn tác redirect của màn hình đó.
+**Bàn giao từng màn hình.** Codex phụ trách logic, dữ liệu và kiểm thử, Antigravity phụ trách giao diện, Sonnet review độc lập. Chủ dự án duyệt trước khi commit hoặc push, với phê duyệt tường minh cho xác thực, bảo mật hoặc cấu hình. Các liên kết Flutter cũ được chuyển sang route Next.js; đường lui là tag `pre-flutter-web-removal`.
 
 ## SEC-PUBLIC-BIND-20261110 — Loopback production listener
 

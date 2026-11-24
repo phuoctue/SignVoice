@@ -1,6 +1,6 @@
 # ADR — Web học tập dùng Next.js
 
-Chủ dự án chốt quyết định ngày 2026-11-20. Việc chuyển màn hình học chưa bắt đầu.
+Chủ dự án chốt quyết định ngày 2026-11-20. Bước 8 (gỡ Flutter Web) hoàn tất trong mã nguồn ngày 2026-11-24; các đoạn nhắc `/legacy-web` bên dưới là bối cảnh lúc quyết định. Xem [kế hoạch gỡ](../active/FLUTTER_WEB_REMOVAL_PLAN.md).
 
 ## Bối cảnh
 

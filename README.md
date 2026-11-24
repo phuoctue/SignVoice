@@ -6,13 +6,14 @@ SignVoice là ứng dụng học và giao tiếp bằng ngôn ngữ ký hiệu V
 
 ```text
 SignVoice/
-├─ lib/                         Flutter client: Web, Android và desktop
+├─ lib/                         Ứng dụng di động Flutter (Android)
 │  ├─ app.dart                  Khởi tạo ứng dụng và route
 │  ├─ core/                     Theme, navigation, link/deep-link
 │  ├─ features/                 Màn hình theo nghiệp vụ
 │  ├─ providers/                Trạng thái phiên và tài khoản
 │  ├─ services/                 HTTP client và các service nghiệp vụ
 │  └─ widgets/                  Component dùng chung và access gate
+├─ apps/website/                Ứng dụng web Next.js
 ├─ android/                     Native Android, Firebase và MediaPipe
 ├─ backend/                     Node.js + Express + TypeScript
 │  ├─ src/routes/               Định tuyến API
@@ -29,9 +30,11 @@ SignVoice/
 Luồng chính:
 
 ```text
-Flutter Web/Android ──HTTP──> Backend API ──> MongoDB
-         │                         │
-         └─────── /sign-ai ────────┴──> AI service Python
+Trình duyệt ──> Express ──> Next.js (cổng nội bộ)
+
+Next.js / Flutter Android ──HTTP──> Backend API ──> MongoDB
+         │                                │
+         └─────────── /sign-ai ───────────┴──> AI service Python
 ```
 
 Backend là nguồn quyết định cuối cùng cho xác thực, quyền truy cập, phiên khách, dữ liệu học tập và giới hạn thời gian. Client chỉ giữ trạng thái hiển thị và gọi API hiện có.
@@ -76,11 +79,11 @@ GOOGLE_APPLICATION_CREDENTIALS=C:/Users/<user>/.signvoice/firebase/firebase-admi
 
 ### Flutter
 
-Client Web dùng API cùng origin khi chạy qua server local. Khi chạy trực tiếp trên Android Emulator, máy host được truy cập qua `10.0.2.2`.
+Flutter chỉ dùng cho ứng dụng di động. Khi chạy trên Android Emulator, máy host được truy cập qua `10.0.2.2`.
 
 ## Chạy local
 
-### Next.js + Flutter Web + Backend + AI
+### Next.js + Backend + AI
 
 Sau khi [cấu hình môi trường local](docs/LOCAL_DEVELOPMENT.md), vào thư mục gốc của repo. Ví dụ từ thư mục cha:
 
@@ -97,7 +100,7 @@ Mở trang giới thiệu Next.js tại `http://127.0.0.1:3002/`, từ điển t
 Express ở `3002` và AI ở `8001`.
 
 Khởi động lại với `-SkipBuild` sau khi đã build. Dùng `-WebsitePort 3013`
-để đổi cổng nội bộ của Next.js, hoặc `-NoWebsite` để Express mở thẳng Flutter.
+để đổi cổng nội bộ của Next.js.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-signvoice.ps1 Local -SkipBuild
@@ -168,7 +171,7 @@ npm test
 npm run build
 ```
 
-Để mở website cùng Express và Flutter qua một origin, dùng launcher ở phần **Chạy local**.
+Để mở website cùng Express qua một origin, dùng launcher ở phần **Chạy local**.
 
 ### Kiểm tra Flutter và backend
 
@@ -197,6 +200,8 @@ node scripts/check-readme-download-links.cjs --ref HEAD
 Widget test chỉ xác nhận render, tương tác, route, trạng thái lỗi/loading và responsive. Browser test phải chạy riêng trên Chrome/Playwright; không dùng widget test để kết luận FPS hoặc hiệu năng thiết bị thật.
 
 ## Bảo mật và phát hành
+
+> **CẢNH BÁO PHÁT HÀNH.** Từ commit `f0748aa`, Express không còn phục vụ giao diện Flutter. Production hiện chạy bản R7 với Flutter ở `/`. Nếu deploy từ mã này khi Next chưa chạy và chưa đặt `NEXT_PROXY_ENABLED=true` cùng `NEXT_PROXY_ORIGIN`, các trang web, kể cả `/`, trả **404**. Next là **điều kiện bắt buộc** trước khi phát hành. Đường lui: tag `pre-flutter-web-removal`.
 
 - Không commit `backend/.env`, `.env.test`, Firebase Admin private key, OAuth client secret, token hoặc dữ liệu database.
 - Không đặt credential trong `lib/`, `android/` hoặc README.

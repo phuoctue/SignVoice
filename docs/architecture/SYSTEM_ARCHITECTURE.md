@@ -16,7 +16,7 @@
 ┌─────────────────────────────────────────────────────────────────┐
 │                         CLIENT LAYER                             │
 ├──────────────────────┬──────────────────────────────────────────┤
-│   Flutter Web App    │      Flutter Mobile App                  │
+│   Next.js Web App    │      Flutter Mobile App                  │
 │   (Browser)          │      (Android/iOS)                       │
 │                      │                                          │
 │   - Chrome/Edge      │      - Native camera/mic                │
@@ -806,8 +806,8 @@ DATABASE_CONNECTION_ERROR
 ┌──────────────────────────────────────────┐
 │  Developer Machine (Windows)             │
 │                                          │
-│  ├─ Flutter App                          │
-│  │  └─ flutter run -d chrome            │
+│  ├─ Next.js web + Flutter Android        │
+│  │  └─ scripts/start-signvoice.ps1      │
 │  │                                       │
 │  ├─ Backend API                          │
 │  │  └─ npm run dev (port 3000)          │

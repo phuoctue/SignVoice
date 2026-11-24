@@ -16,13 +16,13 @@ WARP/VPN có thể chặn truy vấn DNS SRV của Node.js. Khi gặp lỗi DNS 
 
 URI chỉ cho phép các tham số `retryWrites`, `w`, `appName`, `authSource=admin`, `maxPoolSize`, `readPreference`, `wtimeoutMS` và `serverSelectionTimeoutMS`. Tên tham số không phân biệt chữ hoa/thường và được kiểm tra sau khi giải mã phần trăm. Mỗi tham số chỉ được xuất hiện một lần.
 
-Khởi động với mã mới. Launcher build Next và backend, đồng thời giữ bản build Flutter Web cho các đường dẫn cũ trong giai đoạn chuyển tiếp.
+Khởi động với mã mới. Launcher build Next và backend. Các đường dẫn hash cũ của Flutter do trang gốc Next chuyển tiếp.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-test-environment.ps1
 ```
 
-Dùng `-SkipBuild` khi đã có các bản build. Dùng `-WebsitePort 3014` khi cần đổi cổng Next loopback. Cổng Next phải khác 3003 và 8002. Dùng `-FlutterWeb` để mở Flutter Web trực tiếp tại http://localhost:3003/#/home.
+Dùng `-SkipBuild` khi đã có các bản build. Dùng `-WebsitePort 3014` khi cần đổi cổng Next loopback. Cổng Next phải khác 3003 và 8002.
 
 Nếu cổng 3003 hoặc cổng Next đã bị chiếm, launcher giữ nguyên tiến trình hiện có. Khi tự dừng bản test Next, đối chiếu PID và thời điểm khởi động trong `.runtime/testing/state.json` rồi dừng cây tiến trình backend để đóng cả Next. AI dùng tiến trình riêng ở cổng 8002.
 
@@ -33,7 +33,7 @@ node scripts/prepare-test-data.cjs
 node scripts/check-test-environment.cjs
 ```
 
-Kiểm tra mặc định đọc `/health` của Next trên loopback và xác nhận `/dang-nhap` qua cổng 3003 được Next phục vụ. Truyền `--website-port=3014` nếu launcher dùng cổng khác, hoặc `--flutter-web` nếu đã khởi động chế độ Flutter.
+Kiểm tra mặc định đọc `/health` của Next trên loopback và xác nhận `/dang-nhap` qua cổng 3003 được Next phục vụ. Truyền `--website-port=3014` nếu launcher dùng cổng khác.
 
 Script chuẩn bị dữ liệu ghi trực tiếp vào database test trên Atlas. Mật khẩu mẫu được tạo ngẫu nhiên, lưu cục bộ và giữ nguyên khi chạy lại. Giữ `.env.test` và `.runtime` ngoài Git.
 

@@ -152,12 +152,12 @@ Sau khi lần build Android đầu hoàn tất, mở terminal thứ ba:
 
 ```powershell
 Set-Location 'E:\WorkSpace\SignVoice\SignVoice'
-flutter run -d chrome --release --web-port 8080 --dart-define=API_BASE_URL=http://localhost:3000/api/v1 --dart-define=AI_SERVICE_URL=http://localhost:8001
+.\scripts\start-signvoice.ps1 Local
 ```
 
-Hoặc chọn cấu hình **SignVoice Web - Release (8080)** trong VS Code Run and Debug. File `.vscode/launch.json` đã có cấu hình này.
+Mở `http://127.0.0.1:3002`. Cấu hình **SignVoice Web - Release (8080)** trong `.vscode/launch.json` trên máy chạy Flutter Web và không còn dùng được.
 
-Hai giao diện dùng chung backend **3000** và AI **8001**, chỉ khởi động mỗi service một lần. Web dùng **8080**; không gán `AI_SERVICE_URL` về 8080. Nếu 8080 đang có Flutter cũ, dùng cửa sổ cũ hoặc dừng phiên cũ bằng `q`/Ctrl+C trước khi chạy phiên mới.
+Web Local chạy Express riêng ở **3002** (Next nội bộ 3003) và dùng chung AI **8001**; backend **3000** phục vụ ứng dụng Android.
 
 Để so FPS khách quan, khi đo điện thoại hãy rời màn camera ở web; khi đo web hãy rời màn camera điện thoại. Hai giao diện vẫn có thể mở. Chạy đồng thời hai camera sẽ chia tài nguyên máy tính/AI và không phản ánh riêng hiệu năng một thiết bị.
 

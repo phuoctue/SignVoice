@@ -67,17 +67,17 @@ Compose mở MongoDB **chỉ trên 127.0.0.1:27017**, tự tạo replica set `rs
 
 Kiểm tra `http://localhost:3000/api-docs`. SMTP và Google/Facebook OAuth là tùy chọn; cần thông tin riêng nếu bật các chức năng đó. Không commit `.env`.
 
-## 4. Flutter Web
+## 4. Web Next.js
 
-Terminal 3, tại thư mục project, trong khi AI/backend vẫn chạy:
+Chạy từ thư mục project (launcher tự bật backend và dùng lại AI đang chạy):
 
 ```powershell
-.\scripts\run-ai-web.ps1
+.\scripts\start-signvoice.ps1 Local
 ```
 
-Mặc định chạy release Chrome cổng 8080; AI cổng **8001** và API cổng **3000**. Chọn Dùng thử/đăng nhập, mở Ký hiệu → Giọng nói và bấm cấp quyền camera. Quyền camera thật do trình duyệt/OS quyết định; nếu trước đó đã cấp, trình duyệt có thể không hỏi lại. Mở cài đặt website để thu hồi/cấp lại. Không đặt `AI_SERVICE_URL=http://localhost:8080` vì đó là giao diện Flutter.
+Mở `http://127.0.0.1:3002/dang-nhap`; Next chạy nội bộ ở cổng 3003 và AI ở cổng **8001**. Chọn Dùng thử/đăng nhập, mở Ký hiệu → Giọng nói và bấm cấp quyền camera. Quyền camera thật do trình duyệt/OS quyết định; nếu trước đó đã cấp, trình duyệt có thể không hỏi lại. Mở cài đặt website để thu hồi/cấp lại.
 
-Port bận: dừng đúng phiên cũ bằng `q`/Ctrl+C hoặc chọn `-WebPort 8081` và thêm origin đó vào cấu hình CORS backend/AI. Tránh mở hai ứng dụng cùng chiếm webcam. TTS phụ thuộc giọng tiếng Việt được cài trên thiết bị/trình duyệt.
+Cổng Next bận: dùng `-WebsitePort 3013`. Tránh mở hai ứng dụng cùng chiếm webcam. TTS phụ thuộc giọng tiếng Việt được cài trên thiết bị/trình duyệt.
 
 ## 5. Android emulator và điện thoại
 
@@ -90,7 +90,6 @@ Port bận: dừng đúng phiên cũ bằng `q`/Ctrl+C hoặc chọn `-WebPort 8
 
 ```powershell
 .\ai_service\.venv\Scripts\python.exe -m unittest discover -s ai_service -t . -p 'test_*.py'
-node --test test_js/signvoice_hand_worker.test.cjs
 flutter test
 ```
 

@@ -3,7 +3,7 @@ info:
   title: SignVoice REST API
   version: 1.0.0
   description: |
-    REST API phục vụ ứng dụng SignVoice Flutter Android và Flutter Web.
+    REST API phục vụ ứng dụng SignVoice Flutter Android và web Next.js.
 
     ## Xác thực (Authentication)
 

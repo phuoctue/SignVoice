@@ -1,6 +1,6 @@
 # Google/Facebook OAuth setup
 
-This implementation supports Flutter **web** in the same browser that starts login,
+This implementation supports the Next.js **web** app in the same browser that starts login,
 and Google sign-in on **Android** through Credential Manager.
 It uses Node.js + Express + TypeScript and the existing SignVoice JWT/AuthSession database.
 Live Google/Meta account sign-in still requires verification on the target device.
@@ -45,7 +45,7 @@ Put these only in `backend/.env`, then restart the backend. Never put secrets in
 | `PUBLIC_ORIGIN` | Public Conveyor HTTPS origin when serving public web; blank for local development |
 
 Existing `MONGODB_URI`, distinct strong `JWT_ACCESS_SECRET`/`JWT_REFRESH_SECRET`, `PORT`,
-`NODE_ENV` and optional `SERVE_WEB` remain required by the normal backend. Provider credentials
+`NODE_ENV` remain required by the normal backend. Provider credentials
 may all be blank: backend starts and email/password, password reset and guest still work.
 An incomplete provider is disabled; unsafe configured URLs produce `OAUTH_CONFIGURATION_INVALID`
 on its start endpoint. Availability returns only `google`/`facebook` booleans.
@@ -62,12 +62,13 @@ Local development example (Google; actual credentials are intentionally omitted)
 ```dotenv
 NODE_ENV=development
 PORT=3000
-SERVE_WEB=false
 PUBLIC_ORIGIN=
-WEB_ORIGIN=http://localhost:8080
-CORS_ALLOWED_ORIGINS=http://localhost:8080,http://localhost:3000
+WEB_ORIGIN=http://localhost:3000
+CORS_ALLOWED_ORIGINS=http://localhost:3000
 OAUTH_BACKEND_ORIGIN=http://localhost:3000
-OAUTH_FRONTEND_ORIGIN=http://localhost:8080
+OAUTH_FRONTEND_ORIGIN=http://localhost:3000
+NEXT_PROXY_ENABLED=true
+NEXT_PROXY_ORIGIN=http://127.0.0.1:3003
 OAUTH_STATE_TTL_SECONDS=600
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
@@ -78,12 +79,13 @@ GOOGLE_CALLBACK_URL=
 FACEBOOK_CALLBACK_URL=
 ```
 
-Run `npm install` then `npm run dev` in `backend`; run
-`flutter run -d chrome --web-port 8080 --dart-define=API_BASE_URL=http://localhost:3000/api/v1`
-in the project directory. Browser OAuth callback route is `/#/oauth-complete`.
+Run `npm install` then `npm run dev` in `backend`. From the project directory, after `npm ci` and
+`npm run build`, start Next with `PORT=3003`, `API_INTERNAL_ORIGIN=http://127.0.0.1:3000` and
+`WEBSITE_CANONICAL_ORIGIN=http://localhost:3000` in the environment:
+`npm start --workspace @signvoice/website`. Open `http://localhost:3000`. Browser OAuth callback route is `/#/oauth-complete`.
 
-For Conveyor, build Flutter with `flutter build web --dart-define=API_BASE_URL=/api/v1`;
-serve that build using `SERVE_WEB=true`, point Conveyor at the backend port, and set
+For Conveyor, use `scripts/start-public-server.ps1`, which builds and starts Next behind Express.
+If you start the processes yourself, point Conveyor at the backend port, enable the Next proxy and set
 `PUBLIC_ORIGIN`, `WEB_ORIGIN`, `OAUTH_BACKEND_ORIGIN`, `OAUTH_FRONTEND_ORIGIN` and
 `CORS_ALLOWED_ORIGINS` to the exact same current `https://YOUR-HOST.conveyor.cloud` origin.
 Use `NODE_ENV=production` for public deployment. Secure cookies are also used whenever the

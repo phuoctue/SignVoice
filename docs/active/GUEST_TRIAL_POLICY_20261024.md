@@ -65,16 +65,15 @@ Gateway loại ticket khỏi request chuyển tiếp và log ứng dụng. Đị
 
 Gateway `/sign-ai` mặc định được gắn trong backend, trước JSON parser và sau CORS. Service AI giữ loopback `127.0.0.1:8001`; truy cập từ app qua gateway có xác thực. Cấu hình `AI_PUBLIC_PROXY=false` sẽ tắt gateway.
 
-Web cùng origin dùng cấu hình build hiện tại:
+Web Next.js chạy cùng origin bằng launcher:
 
 ```powershell
-flutter build web --release --no-pub --no-web-resources-cdn --dart-define=API_BASE_URL=/api/v1 --dart-define=AI_SERVICE_URL=/sign-ai
+.\scripts\start-signvoice.ps1 Local
 ```
 
-Khi chạy riêng frontend/backend hoặc Android emulator, trỏ AI tới gateway của backend:
+Khi chạy Android emulator, trỏ AI tới gateway của backend:
 
 ```powershell
-flutter run -d chrome --web-port 8080 --dart-define=API_BASE_URL=http://localhost:3000/api/v1 --dart-define=AI_SERVICE_URL=http://localhost:3000/sign-ai
 flutter run -d <android-device> --dart-define=API_BASE_URL=http://10.0.2.2:3000/api/v1 --dart-define=AI_SERVICE_URL=http://10.0.2.2:3000/sign-ai
 ```
 

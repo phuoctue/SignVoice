@@ -1,6 +1,6 @@
 # Chạy local
 
-Cần Node.js 22.18+ (npm 10+), Flutter và Python 3.11.
+Cần Node.js 22.18+ (npm 10+) và Python 3.11. Chỉ cần Flutter khi chạy ứng dụng Android.
 
 Tạo `backend/.env` từ `backend/.env.example`. Điền URI Atlas dạng `mongodb+srv` vào `MONGODB_URI`. Backend chọn database `signvoice` kể cả khi URI không có tên database. Đặt `JWT_ACCESS_SECRET` và `JWT_REFRESH_SECRET` là hai khóa phát triển khác nhau, mỗi khóa ít nhất 32 ký tự.
 
@@ -30,7 +30,7 @@ Những lần sau chỉ cần chạy `.\scripts\start-signvoice.ps1 Local`. Vớ
 
 Các liên kết Flutter cũ như `/#S05`, liên kết chia sẻ bộ sưu tập và liên kết đặt lại mật khẩu được chuyển sang màn hình Next.js tương ứng. Phương án dành `/app` cho SPA React + Vite đã được thay thế theo [quyết định về web học tập](decisions/ADR-next-learning-app.md).
 
-Launcher build Next.js, Flutter Web và backend. Với `-SkipBuild`, launcher dùng kết quả build hiện có, hoặc dùng Next dev nếu chỉ thiếu bản build Next.js. Dùng `-WebsitePort 3013` để đổi cổng nội bộ Next.js và `-NoWebsite` để Express mở Flutter trực tiếp.
+Launcher build Next.js và backend. Với `-SkipBuild`, launcher dùng kết quả build hiện có, hoặc dùng Next dev nếu chỉ thiếu bản build Next.js. Dùng `-WebsitePort 3013` để đổi cổng nội bộ Next.js.
 
 Dừng Express, Next.js, MongoDB và AI do launcher Local quản lý:
 

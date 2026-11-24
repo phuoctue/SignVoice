@@ -1,14 +1,16 @@
 # Public SignVoice bằng một lệnh
 
+> **CẢNH BÁO PHÁT HÀNH.** Từ commit `f0748aa`, Express không còn phục vụ giao diện Flutter. Production hiện chạy bản R7 với Flutter ở `/`. Nếu deploy từ mã này khi Next chưa chạy và chưa đặt `NEXT_PROXY_ENABLED=true` cùng `NEXT_PROXY_ORIGIN`, các trang web, kể cả `/`, trả **404**. Next là **điều kiện bắt buộc** trước khi phát hành. Đường lui: tag `pre-flutter-web-removal`.
+
 Tại `E:\WorkSpace\SignVoice\SignVoice`:
 
 ```powershell
 .\scripts\start-public-server.ps1 -TrustProxy loopback
 ```
 
-Script build Next production, Flutter Web và backend, kiểm tra model AI và dùng lại AI hoặc Conveyor nếu đã sẵn sàng. Express (3001) proxy sang Next (`127.0.0.1:3005`) và AI (`127.0.0.1:8001`). Next nhận các thiết lập website qua danh sách biến môi trường cho phép. Dùng `-WebsitePort <cổng>` để chọn cổng Next riêng hoặc `-FlutterWeb` để dùng giao diện cũ. Giữ `-TrustProxy loopback` cho chuỗi Conveyor loopback đã xác minh. Lần đầu trên máy chưa đăng nhập Conveyor, chạy `.\.tools\conveyor\conveyorcli.exe config -s` một lần.
+Script build Next production và backend, kiểm tra model AI và dùng lại AI hoặc Conveyor nếu đã sẵn sàng. Express (3001) proxy sang Next (`127.0.0.1:3005`) và AI (`127.0.0.1:8001`). Next nhận các thiết lập website qua danh sách biến môi trường cho phép. Dùng `-WebsitePort <cổng>` để chọn cổng Next riêng. Giữ `-TrustProxy loopback` cho chuỗi Conveyor loopback đã xác minh. Lần đầu trên máy chưa đăng nhập Conveyor, chạy `.\.tools\conveyor\conveyorcli.exe config -s` một lần.
 
-Mở `/dang-nhap` trên URL HTTPS được in ra. Trong màn nhận diện trên điện thoại, chấp nhận yêu cầu quyền camera. Địa chỉ AI là `https://TEN.conveyor.cloud/sign-ai`. Chỉ dùng `-SkipBuild` khi đã có bản build phù hợp với chế độ đã chọn. `-NoTunnel` dùng để kiểm thử cục bộ.
+Mở `/dang-nhap` trên URL HTTPS được in ra. Trong màn nhận diện trên điện thoại, chấp nhận yêu cầu quyền camera. Địa chỉ AI là `https://TEN.conveyor.cloud/sign-ai`. Chỉ dùng `-SkipBuild` khi đã có bản build Next production và backend. `-NoTunnel` dùng để kiểm thử cục bộ.
 
 Dừng các tiến trình do script quản lý:
 

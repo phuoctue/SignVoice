@@ -69,7 +69,7 @@ Nếu có gói media khác ngày, ưu tiên đường dẫn và quy trình trong
 Cho luồng Từ điển + LMS:
 
 - Git nếu nhận source qua Git.
-- Node.js **20 trở lên**, npm **10 trở lên**.
+- Node.js **22.18 trở lên**, npm **10 trở lên**.
 - Flutter có Dart thỏa `^3.13.2` trong `pubspec.yaml`, cùng Chrome hoặc Edge.
 - LM Studio và runtime tương thích model tải về trên máy xử lý AI. Nếu dùng chung LM Studio theo phần 11.1, máy chạy SignVoice không cần cài LM Studio hoặc tải model GGUF.
 - MongoDB **replica set** hoặc MongoDB Atlas riêng. MongoDB standalone không đủ cho các giao dịch của dự án.
@@ -126,10 +126,11 @@ Tạo `backend/.env` mới. Các giá trị bên dưới dành cho luồng chạ
 ```dotenv
 NODE_ENV=development
 PORT=3000
-SERVE_WEB=true
+NEXT_PROXY_ENABLED=true
+NEXT_PROXY_ORIGIN=http://127.0.0.1:3003
 PUBLIC_ORIGIN=http://localhost:3000
 WEB_ORIGIN=http://localhost:3000
-CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8080
+CORS_ALLOWED_ORIGINS=http://localhost:3000
 
 MONGODB_URI=mongodb://127.0.0.1:27017/signvoice?replicaSet=rs0
 JWT_ACCESS_SECRET=THAY_BANG_CHUOI_NGAU_NHIEN_RIENG_THU_NHAT
@@ -229,13 +230,23 @@ Giữ MongoDB và LM Studio đang chạy. Từ gốc dự án:
 
 ```powershell
 Set-Location "D:\Projects\SignVoice"
-flutter build web --release --dart-define=API_BASE_URL=/api/v1 --dart-define=AI_SERVICE_URL=/sign-ai --no-web-resources-cdn
+npm.cmd ci
+npm.cmd run build
 Push-Location .\backend
 npm.cmd run build
 npm.cmd run start
 ```
 
-Giữ terminal cuối mở. `.env` ở phần 4 cho phép backend phục vụ cùng lúc web/API tại **http://localhost:3000**. Chế độ này dùng được Từ điển và phân tích tiến độ; chức năng nhận diện camera Python chưa được khởi động.
+Mở terminal thứ hai tại gốc dự án để chạy Next.js:
+
+```powershell
+$env:PORT = '3003'
+$env:API_INTERNAL_ORIGIN = 'http://127.0.0.1:3000'
+$env:WEBSITE_CANONICAL_ORIGIN = 'http://localhost:3000'
+npm.cmd start --workspace @signvoice/website
+```
+
+Giữ cả hai terminal mở. `.env` ở phần 4 cho backend chuyển tiếp giao diện Next, nên web/API cùng ở **http://localhost:3000**. Chế độ này dùng được Từ điển và phân tích tiến độ; chức năng nhận diện camera Python chưa được khởi động.
 
 Terminal khác kiểm tra:
 
@@ -245,7 +256,7 @@ Invoke-RestMethod http://localhost:3000/health/ready
 
 Mong đợi `success: true`. Chỉ `/health/live` thành công chưa chứng minh database đã sẵn sàng.
 
-Sau khi sửa `backend/.env` hoặc backend source: Ctrl+C terminal đang chạy, build lại backend nếu sửa source, rồi `npm.cmd run start` lại. Sửa giao diện thì build lại Flutter web.
+Sau khi sửa `backend/.env` hoặc backend source: Ctrl+C terminal đang chạy, build lại backend nếu sửa source, rồi `npm.cmd run start` lại. Sửa giao diện thì build lại bằng `npm.cmd run build` ở gốc dự án rồi chạy lại terminal Next.
 
 ## 8. Kiểm tra chức năng trên tài khoản người nhận
 
@@ -267,7 +278,7 @@ Với chế độ tối thiểu ở phần 7:
 
 1. Bật database. Nếu dùng Docker local: mở Docker Desktop rồi `docker compose up -d --wait` tại `backend`.
 2. Mở LM Studio, nạp model SignVoice và bật API server cổng 1235.
-3. Tại `backend`, chạy `npm.cmd run start` nếu đã có bản build mới nhất.
+3. Tại `backend`, chạy `npm.cmd run start` nếu đã có bản build mới nhất, rồi chạy terminal Next như phần 7.
 4. Mở web đúng địa chỉ; đăng nhập bằng tài khoản của mình.
 
 Dừng backend chạy thủ công bằng **Ctrl+C** trong đúng terminal. Script `stop-public-server.ps1` chỉ dừng server do bộ script quản lý, không quản lý lệnh `npm start` thủ công này. LM Studio và MongoDB được dừng riêng khi không dùng.
@@ -295,7 +306,7 @@ Mở **http://localhost:3002**. Script Local ghi đè cổng/origin của lần 
 Public qua Conveyor cần cài Conveyor CLI ở `.tools/conveyor/conveyorcli.exe` và đăng nhập tài khoản tunnel của người nhận theo [CONVEYOR_PUBLISHING.md](../active/CONVEYOR_PUBLISHING.md). Sau đó:
 
 ```powershell
-.\scripts\start-signvoice.ps1 Public
+.\scripts\start-signvoice.ps1 Public -TrustProxy loopback
 ```
 
 Mở link HTTPS do script in ra; backend vẫn gọi LM Studio trên chính máy server. Dùng `-SkipBuild` chỉ khi đã build đúng bản source hiện tại.
@@ -382,7 +393,8 @@ Dùng chế độ chạy tối thiểu thủ công ở cổng 3000 để cấu h
 Set-Location "D:\Projects\SignVoice\backend"
 $env:NODE_ENV = 'development'
 $env:PORT = '3000'
-$env:SERVE_WEB = 'true'
+$env:NEXT_PROXY_ENABLED = 'true'
+$env:NEXT_PROXY_ORIGIN = 'http://127.0.0.1:3003'
 $env:PUBLIC_ORIGIN = 'http://192.168.1.10:3000'
 $env:WEB_ORIGIN = 'http://192.168.1.10:3000'
 $env:CORS_ALLOWED_ORIGINS = 'http://192.168.1.10:3000,http://localhost:3000'
@@ -390,6 +402,8 @@ $env:PASSWORD_RESET_ORIGIN = 'http://192.168.1.10:3000'
 $env:AI_PUBLIC_PROXY = 'false'
 npm.cmd run start
 ```
+
+   Chạy Next ở terminal thứ hai như phần 7, đổi `WEBSITE_CANONICAL_ORIGIN` thành `http://192.168.1.10:3000`.
 
 3. Nếu Windows Firewall chặn, cho phép backend cổng 3000 trên mạng **Private**. Ví dụ lệnh dưới chạy trong PowerShell Administrator trên server, chỉ khi cần:
 
@@ -427,7 +441,7 @@ Phần LAN là hướng dẫn cấu hình theo source; cần kiểm tra lại tr
 | AI camera báo khác code/model | Dừng đúng dịch vụ camera cũ rồi chạy lại; không tắt tất cả tiến trình Python/Node. |
 | Máy khách thấy web nhưng đăng nhập/ghi lỗi | Kiểm tra WEB_ORIGIN/CORS đúng IP/port, dùng cùng origin và không bị script Local ghi đè. |
 | Vượt giới hạn yêu cầu AI | Chờ một phút rồi thử; phân tích giới hạn 3 yêu cầu/phút/tài khoản, gợi ý ôn giới hạn 6 yêu cầu/phút theo IP. |
-| Vẫn thấy giao diện cũ | Build lại Flutter web, khởi động lại backend nếu sửa code/config và tải lại trang. |
+| Vẫn thấy giao diện cũ | Build lại Next (`npm.cmd run build` ở gốc dự án), khởi động lại Next và backend nếu sửa code/config rồi tải lại trang. |
 
 LM Studio chạy model đã tải được khi offline, nhưng Atlas, OAuth, SMTP và Conveyor vẫn cần Internet. Nếu cần mất Internet vẫn dùng được tiến độ/từ điển, chuẩn bị MongoDB local replica set, media, source, model và dependency từ trước. Xem [tài liệu offline LM Studio](https://lmstudio.ai/docs/app/offline).
 

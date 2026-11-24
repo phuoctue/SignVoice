@@ -17,11 +17,7 @@ Trong thiết lập cũ dưới đây, Flutter gửi ảnh trực tiếp đến 
 1. Bật backend và database như trước: trong `backend`, chạy `npm run dev`.
 2. Trong LM Studio, nạp **Qwen2.5 VL 7B Instruct**, bật Local Server cổng **1234**. Model Coder/embedding không thay được model Vision.
 3. Chạy `Chay_AI_Service.bat`. Model mặc định ở thư mục cha `E:\WorkSpace\SignVoice`. Nếu service còn chạy mã cũ, dừng cửa sổ service và mở lại.
-4. Chạy `Chay_App_AI_Web.bat`, hoặc:
-
-   ```powershell
-   flutter run -d chrome --web-port 8080 --dart-define=API_BASE_URL=http://localhost:3000/api/v1 --dart-define=AI_SERVICE_URL=http://localhost:8001
-   ```
+4. Trên web, chạy `.\scripts\start-signvoice.ps1 Local` và mở `http://127.0.0.1:3002`. Flutter Web đã được gỡ ngày 2026-11-24; các ghi chú về cổng 8080 bên dưới chỉ là lịch sử.
 
 5. Mở **Ký hiệu → Giọng nói**. Màn hình giải thích quyền hiện trước; chỉ bấm **Cho phép camera** mới mở thiết bị và kết nối AI. Có thể chọn **Để sau** để quay lại. Nút đổi camera nằm trên khung ảnh. Màn hình chỉ có một kết quả, **Thêm vào câu**, nút đọc tiếng Việt và **Thử lại**.
 6. Cài đặt góc phải chứa địa chỉ AI, chế độ Từ/Chữ/Số, đối chiếu ảnh LM Studio, lớp vẽ OpenCV và tự đọc. Đổi chế độ/camera tạo phiên mới để không trộn buffer cũ.
