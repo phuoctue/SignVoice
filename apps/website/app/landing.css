@@ -29,11 +29,33 @@
 .hero-line > span { display: block; }
 .hero-accent { color: var(--primary-hover); }
 .hero .intro { width: min(100%, 52ch); max-width: 52ch; margin-inline: auto; margin-top: 18px; }
-.hero .actions { width: 100%; justify-content: center; }
+.hero .actions {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+}
+.hero .actions .button {
+  min-height: 48px;
+  padding: 10px 22px;
+}
+.hero .secondary {
+  border-color: var(--control-border);
+  background: var(--surface-elevated);
+  color: var(--ink);
+}
+.hero .secondary:hover {
+  border-color: var(--primary-hover);
+  background: var(--tag-bg);
+  color: var(--primary-hover);
+}
 @media (min-width: 561px) {
-  .hero .actions { width: min(100%, 426px); justify-content: flex-start; }
-  .hero .actions .primary { min-width: 262px; }
-  .hero .actions .secondary { min-width: 152px; }
+  .hero .actions { flex-wrap: nowrap; }
+  .hero .actions .button { white-space: nowrap; }
+  .hero .actions .primary { min-width: 276px; }
+  .hero .actions .secondary { min-width: 168px; }
 }
 
 /* Hero stage */
@@ -447,9 +469,8 @@ main:has(.motion-strip :checked) :is(
   .last-cta { flex-direction: column; align-items: flex-start; }
 }
 @media (max-width: 560px) {
-  .hero .actions { gap: 8px; margin-top: 20px; }
-  .hero .actions .button { padding-inline: 12px; }
-  .hero .actions .primary { min-width: min(100%, 250px); }
+  .hero .actions { gap: 10px; margin-top: 20px; }
+  .hero .actions .button { width: min(100%, 296px); padding-inline: 16px; }
   .mockup-dict-cards { grid-template-columns: 1fr 1fr; }
   .mockup-dict-card:last-child { display: none; }
 }

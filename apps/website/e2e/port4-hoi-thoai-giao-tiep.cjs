@@ -543,7 +543,19 @@ async function run() {
     assert.equal(await page.getByTestId("communicate-input").inputValue(), "");
     assert.deepEqual(await page.getByTestId("communicate-segment-card").getByRole("heading").allTextContents(), ["Xin chào", "cảm ơn", "Nam"]);
     await page.getByText("3 ký hiệu", { exact: true }).waitFor();
+    const results = page.getByTestId("communicate-sequence-results");
+    const cards = page.getByTestId("communicate-segment-card");
+    assert.equal(await results.locator("button, a").first().getAttribute("data-testid"), "communicate-play-all");
+    const heights = () => cards.evaluateAll((all) => [...new Set(all.map((card) => Math.round(card.getBoundingClientRect().height)))]);
+    assert.equal((await heights()).length, 1, "Cards share one height");
+    const toggle = cards.filter({ hasText: "Nam" }).getByRole("button", { name: "Chi tiết phụ của Nam" });
+    const closed = await heights();
+    await toggle.press("Enter");
     await page.getByText("Đánh vần thay thế").waitFor();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+    assert.deepEqual(await heights(), closed, "Opening the details does not resize cards");
+    const detail = cards.first().getByRole("link", { name: "Chi tiết Xin chào" });
+    assert.match(await detail.getAttribute("href"), /^\/app\/tu-dien\/[a-f\d]{24}\?from=%2Fapp%2Fgiao-tiep%2Fgiong-noi-thanh-ky-hieu$/);
 
     await checkContrast(page);
     await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-speech-transcript-next-desktop-light.png") });

@@ -200,6 +200,14 @@ export function segmentAttribution(item: SignSegmentItem): string | undefined {
 	return item.attribution;
 }
 
+/** Short state on the card; the full message is in its details. */
+export function segmentBadge(type: SignSegmentItem["type"]): string | undefined {
+	if (type === "fingerspelling") return "Đánh vần";
+	if (type === "ambiguous") return "Nhiều mẫu";
+	if (type === "missing_media") return "Chưa có hình";
+	if (type === "missing") return "Chưa có ký hiệu";
+}
+
 export function segmentStatusMessage(type: SignSegmentItem["type"]): string {
 	if (type === "ambiguous") {
 		return "Có nhiều mẫu cùng tên; cần duyệt biến thể trước khi hiển thị.";

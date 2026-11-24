@@ -23,9 +23,11 @@ import {
 	canEditStaffContent,
 	canResetAdminUserPassword,
 	canShowAdminRowActions,
+	collectionAvatarInitial,
 	decodeAdminAuth,
 	decodeAdminPageData,
 	decodeAdminStats,
+	decodeCollectionAvatarDataUrl,
 	decodeDashboardDrafts,
 	decodeDashboardReportedCollections,
 	decodeStaffContentDetail,
@@ -35,6 +37,7 @@ import {
 	formatAdminRecordTitle,
 	formatModerationHistoryTitle,
 	formatStaffStatus,
+	isSameOriginCollectionMedia,
 	validateAdminEditorForm,
 	validateAdminNewPassword,
 	validateModerationReason,
@@ -127,7 +130,6 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 		[
 			["dictionary", 3425],
 			["published", 3420],
-			["pending", 5],
 		],
 	);
 
@@ -138,7 +140,6 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 			["users", 24],
 			["dictionary", 3425],
 			["published", 3420],
-			["pending", 5],
 			["sessions", 20],
 		],
 	);
@@ -146,7 +147,7 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 	const staffModules = buildAdminModules(staffAuth);
 	assert.deepEqual(
 		staffModules.map((item) => item.key),
-		["dictionary", "categories", "collections", "content"],
+		["dictionary", "categories", "collections"],
 	);
 	assert.equal(
 		staffModules.find((item) => item.key === "dictionary")?.href,
@@ -160,10 +161,6 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 		staffModules.find((item) => item.key === "collections")?.href,
 		"/app/quan-tri/bo-suu-tap",
 	);
-	assert.equal(
-		staffModules.find((item) => item.key === "content")?.href,
-		"/app/quan-tri/noi-dung",
-	);
 
 	const adminModules = buildAdminModules(adminAuth);
 	assert.deepEqual(
@@ -175,7 +172,6 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 			["categories", "/app/quan-tri/danh-muc"],
 			["collections", "/app/quan-tri/bo-suu-tap"],
 			["sessions", "/app/quan-tri/phien-dang-nhap"],
-			["content", "/app/quan-tri/noi-dung"],
 		],
 	);
 });
@@ -253,7 +249,7 @@ test("builds staff workspace URLs and decodes pages and details", () => {
 		},
 	});
 	assert.equal(detail.word, "cảm ơn");
-	assert.equal(detail.statusLabel, "Bản nháp");
+	assert.equal(detail.statusLabel, "Chưa xuất bản");
 	assert.equal(detail.examples, "Cảm ơn bạn; Xin cảm ơn");
 
 	const ownerStaff = decodeAdminAuth({
@@ -571,8 +567,7 @@ test("decodes overview drafts, reported collections, clickable KPI links, and ba
 		[
 			["users", "/app/quan-tri/tai-khoan"],
 			["dictionary", "/app/quan-tri/tu-dien"],
-			["published", "/app/quan-tri/noi-dung?filter=published"],
-			["pending", "/app/quan-tri/noi-dung?filter=pending"],
+			["published", "/app/quan-tri/tu-dien?status=PUBLISHED"],
 			["sessions", "/app/quan-tri/phien-dang-nhap"],
 		],
 	);
@@ -621,5 +616,27 @@ test("decodes overview drafts, reported collections, clickable KPI links, and ba
 	assert.equal(adminStatusTone("ADMIN"), "blue");
 	assert.equal(adminStatusTone("STAFF"), "teal");
 	assert.equal(adminStatusTone("ARCHIVED"), "neutral");
+});
+
+test("validates collection moderation avatars and computes fallback initials safely", () => {
+	const validPng =
+		"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+	assert.deepEqual(decodeCollectionAvatarDataUrl(validPng), {
+		mime: "image/png",
+		base64:
+			"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+	});
+	assert.equal(decodeCollectionAvatarDataUrl("data:image/svg+xml;base64,PHN2Zz4="), null);
+	assert.equal(decodeCollectionAvatarDataUrl("data:image/png;base64,AAAA"), null);
+	assert.equal(decodeCollectionAvatarDataUrl("https://evil.invalid/a.png"), null);
+
+	assert.equal(isSameOriginCollectionMedia("/user-media/avatars/abc/def.png"), true);
+	assert.equal(isSameOriginCollectionMedia("/sign-media/abc.jpg"), true);
+	assert.equal(isSameOriginCollectionMedia("https://evil.invalid/a.png"), false);
+	assert.equal(isSameOriginCollectionMedia("/other/path.png"), false);
+
+	assert.equal(collectionAvatarInitial("giao tiep co ban"), "G");
+	assert.equal(collectionAvatarInitial("  đời sống "), "Đ");
+	assert.equal(collectionAvatarInitial("   "), "B");
 });
 

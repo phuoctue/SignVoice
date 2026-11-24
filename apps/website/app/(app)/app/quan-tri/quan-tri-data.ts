@@ -116,7 +116,7 @@ export function decodeAdminStats(value: unknown): AdminStats {
 }
 
 export type DashboardStatCard = {
-	id: "users" | "dictionary" | "published" | "pending" | "sessions";
+	id: "users" | "dictionary" | "published" | "sessions";
 	label: string;
 	hint: string;
 	href: `/app/quan-tri${string}`;
@@ -149,16 +149,9 @@ export function buildDashboardStatCards(
 			{
 				id: "published",
 				label: "Số mục đã xuất bản",
-				hint: "Xem nội dung đã xuất bản",
-				href: "/app/quan-tri/noi-dung?filter=published",
+				hint: "Xem mục từ đã xuất bản",
+				href: "/app/quan-tri/tu-dien?status=PUBLISHED",
 				value: stats.contentPublished,
-			},
-			{
-				id: "pending",
-				label: "Bản nháp",
-				hint: "Duyệt bản nháp chờ xuất bản",
-				href: "/app/quan-tri/noi-dung?filter=pending",
-				value: stats.contentPending,
 			},
 		);
 	}
@@ -292,7 +285,7 @@ export const adminStatusLabels: Record<string, string> = {
 	ACTIVE: "Hoạt động",
 	SUSPENDED: "Đã khóa",
 	DELETED: "Đã xóa",
-	DRAFT: "Bản nháp",
+	DRAFT: "Chưa xuất bản",
 	PUBLISHED: "Đã xuất bản",
 	ARCHIVED: "Lưu trữ",
 	BEGINNER: "Cơ bản",
@@ -452,13 +445,6 @@ export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
 			href: "/app/quan-tri/phien-dang-nhap",
 		});
 	}
-	if (auth.can("dictionary:read")) {
-		modules.push({
-			key: "content",
-			title: "Duyệt nội dung",
-			href: "/app/quan-tri/noi-dung",
-		});
-	}
 	return modules;
 }
 
@@ -466,7 +452,6 @@ export type StaffResource = "content" | "users";
 
 export const contentStatusFilters = [
 	{ id: "", label: "Tất cả" },
-	{ id: "DRAFT", label: "Bản nháp" },
 	{ id: "PUBLISHED", label: "Đã xuất bản" },
 	{ id: "ARCHIVED", label: "Lưu trữ" },
 ] as const;
@@ -476,7 +461,7 @@ export function formatStaffStatus(status: unknown): string {
 	switch (raw.toUpperCase()) {
 		case "DRAFT":
 		case "PENDING":
-			return "Bản nháp";
+			return "Chưa xuất bản";
 		case "PUBLISHED":
 		case "APPROVED":
 			return "Đã xuất bản";
@@ -1238,6 +1223,33 @@ export function formatModerationHistoryTitle(row: AdminRecord): string {
 	return "Chủ bộ gửi lại để kiểm tra";
 }
 
+const avatarDataUrlPattern =
+	/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
+
+export function decodeCollectionAvatarDataUrl(
+	value: unknown,
+): { mime: string; base64: string } | null {
+	if (typeof value !== "string" || value.length > 100_000) return null;
+	const match = avatarDataUrlPattern.exec(value);
+	if (!match || match[2].length < 16 || match[2].length % 4 !== 0) return null;
+	return { mime: `image/${match[1]}`, base64: match[2] };
+}
+
+export function isSameOriginCollectionMedia(value: unknown): value is string {
+	return (
+		typeof value === "string" &&
+		/^\/(?:sign-media|user-media)\/(?!.*(?:\.\.|%2e|%2f|%5c))[^\s"'<>\\]+$/i.test(value)
+	);
+}
+
+export function collectionAvatarInitial(name: unknown): string {
+	if (typeof name === "string") {
+		const match = name.trim().match(/[\p{L}\p{N}]/u);
+		if (match) return match[0].toLocaleUpperCase("vi-VN");
+	}
+	return "B";
+}
+
 export type AdminErrorContext =
 	| "load"
 	| "save"
@@ -1341,4 +1353,46 @@ export function mapAdminApiError(
 		return "Dữ liệu không hợp lệ. Vui lòng kiểm tra lại các trường đã nhập.";
 	}
 	return fallback;
+}
+
+export const maxAvatarSidePx = 4096;
+
+/** Reads pixel size from the file header so a tiny file that expands to a huge bitmap is never decoded. */
+export function readAvatarDimensions(bytes: Uint8Array): { width: number; height: number } | null {
+	const u16 = (i: number) => (bytes[i] << 8) | bytes[i + 1];
+	const u32 = (i: number) => ((bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3]) >>> 0;
+	if (bytes.length > 24 && u32(0) === 0x89504e47 && u32(12) === 0x49484452) {
+		return { width: u32(16), height: u32(20) };
+	}
+	if (bytes.length > 30 && u32(0) === 0x52494646 && u32(8) === 0x57454250) {
+		const kind = u32(12);
+		if (kind === 0x56503858) {
+			return { width: 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)), height: 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16)) };
+		}
+		if (kind === 0x56503820) {
+			return { width: (bytes[26] | (bytes[27] << 8)) & 0x3fff, height: (bytes[28] | (bytes[29] << 8)) & 0x3fff };
+		}
+		if (kind === 0x5650384c && bytes[20] === 0x2f) {
+			const bits = bytes[21] | (bytes[22] << 8) | (bytes[23] << 16) | (bytes[24] << 24);
+			return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >>> 14) & 0x3fff) };
+		}
+		return null;
+	}
+	if (bytes.length > 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+		let i = 2;
+		while (i + 9 < bytes.length) {
+			if (bytes[i] !== 0xff) return null;
+			const marker = bytes[i + 1];
+			if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+				return { height: u16(i + 5), width: u16(i + 7) };
+			}
+			i += 2 + u16(i + 2);
+		}
+	}
+	return null;
+}
+
+export function avatarSizeAllowed(bytes: Uint8Array): boolean {
+	const size = readAvatarDimensions(bytes);
+	return size !== null && size.width > 0 && size.height > 0 && size.width <= maxAvatarSidePx && size.height <= maxAvatarSidePx;
 }

@@ -12,6 +12,7 @@ import {
 	ChevronUp,
 	ClipboardCheck,
 	EyeOff,
+	FolderHeart,
 	RefreshCw,
 	RotateCcw,
 	ShieldAlert,
@@ -34,9 +35,13 @@ import {
 	type AdminRecord,
 	adminStatusTone,
 	buildCollectionModerationUrl,
+	collectionAvatarInitial,
 	decodeAdminAuth,
+	avatarSizeAllowed,
+	decodeCollectionAvatarDataUrl,
 	formatModerationDate,
 	formatModerationHistoryTitle,
+	isSameOriginCollectionMedia,
 	mapAdminApiError,
 	moderationLabels,
 	recordId,
@@ -48,6 +53,119 @@ import "./quan-tri.css";
 
 function isValidHex24(value: string): boolean {
 	return /^[a-fA-F0-9]{24}$/.test(value);
+}
+
+/**
+ * Renders a collection avatar safely under CSP `img-src 'self'`.
+ * Validated `data:image/*` rasters are decoded off-DOM onto `<canvas>`;
+ * missing or broken images render an icon + initial placeholder instead of broken alt text.
+ */
+function CollectionModerationAvatar({
+	src,
+	name,
+	size = "lg",
+	decorative = false,
+}: {
+	src: unknown;
+	name: string;
+	size?: "sm" | "lg";
+	decorative?: boolean;
+}) {
+	const canvasRef = useRef<HTMLCanvasElement>(null);
+	const rawSrc = typeof src === "string" ? src : "";
+	const hasDataUrl = decodeCollectionAvatarDataUrl(rawSrc) !== null;
+	const sameOriginUrl =
+		!hasDataUrl && isSameOriginCollectionMedia(src) ? src : "";
+	const [paintedSrc, setPaintedSrc] = useState("");
+	const [failedImgSrc, setFailedImgSrc] = useState("");
+
+	useEffect(() => {
+		const parsed = decodeCollectionAvatarDataUrl(rawSrc);
+		if (!parsed) return;
+		let active = true;
+		try {
+			const binary = atob(parsed.base64);
+			const bytes = new Uint8Array(binary.length);
+			for (let i = 0; i < binary.length; i++) {
+				bytes[i] = binary.charCodeAt(i);
+			}
+			if (!avatarSizeAllowed(bytes)) return;
+			void createImageBitmap(new Blob([bytes], { type: parsed.mime }))
+				.then((image) => {
+					const canvas = canvasRef.current;
+					const ctx = canvas?.getContext("2d");
+					try {
+						if (!active || !canvas || !ctx) return;
+						const dim = canvas.width;
+						const scale = Math.max(dim / image.width, dim / image.height);
+						const w = image.width * scale;
+						const h = image.height * scale;
+						ctx.clearRect(0, 0, dim, dim);
+						ctx.drawImage(image, (dim - w) / 2, (dim - h) / 2, w, h);
+						setPaintedSrc(rawSrc);
+					} finally {
+						image.close();
+					}
+				})
+				.catch(() => {
+					/* Invalid raster falls back to placeholder */
+				});
+		} catch {
+			/* Malformed base64 falls back to placeholder */
+		}
+		return () => {
+			active = false;
+		};
+	}, [rawSrc]);
+
+	const showCanvas = Boolean(hasDataUrl && paintedSrc === rawSrc);
+	const showImg = Boolean(sameOriginUrl && failedImgSrc !== sameOriginUrl);
+	const initial = collectionAvatarInitial(name);
+	const label = `Ảnh đại diện bộ ${name || "sưu tập"}`;
+
+	return (
+		<span
+			className={
+				size === "sm" ? "qt-mod-avatar qt-mod-avatar-sm" : "qt-mod-avatar"
+			}
+			role="img"
+			aria-label={decorative ? undefined : label}
+			aria-hidden={decorative ? true : undefined}
+			data-testid={
+				size === "sm"
+					? "collection-list-avatar"
+					: "collection-detail-avatar"
+			}
+		>
+			{hasDataUrl && (
+				<canvas
+					ref={canvasRef}
+					width={168}
+					height={168}
+					className="qt-mod-avatar-canvas"
+					hidden={!showCanvas}
+				/>
+			)}
+			{showImg && (
+				// biome-ignore lint/performance/noImgElement: Same-origin media with fallback
+				<img
+					src={sameOriginUrl}
+					alt=""
+					onError={() => setFailedImgSrc(sameOriginUrl)}
+				/>
+			)}
+			{!showCanvas && !showImg && (
+				<span
+					className="qt-mod-avatar-placeholder"
+					aria-hidden="true"
+					data-testid="collection-avatar-placeholder"
+				>
+					<FolderHeart size={size === "sm" ? 16 : 22} />
+					<span className="qt-mod-avatar-initial">{initial}</span>
+				</span>
+			)}
+		</span>
+	);
 }
 
 export function CollectionModerationWorkspace({ id }: { id?: string }) {
@@ -458,21 +576,11 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 						className="qt-mod-header-card"
 						data-testid="collection-moderation-header"
 					>
-						<div className="qt-mod-avatar" aria-hidden="true">
-							{typeof collection.avatarImage === "string" &&
-							collection.avatarImage.startsWith("data:image/") ? (
-								// biome-ignore lint/performance/noImgElement: Data URL avatar preview
-								<img
-									src={collection.avatarImage}
-									alt={`Ảnh đại diện bộ ${String(collection.name ?? "")}`}
-								/>
-							) : (
-								<MaterialIcon
-									name="sign_language_outlined"
-									className="size-8"
-								/>
-							)}
-						</div>
+						<CollectionModerationAvatar
+							src={collection.avatarImage}
+							name={String(collection.name ?? "")}
+							size="lg"
+						/>
 
 						<div className="qt-mod-info">
 							<div className="qt-resource-title-row">
@@ -705,21 +813,12 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 								data-testid={`collection-item-${rowId}`}
 							>
 								<div className="qt-mod-list-left">
-									<div
-										className="qt-mod-avatar qt-mod-avatar-sm"
-										aria-hidden="true"
-									>
-										{typeof row.avatarImage === "string" &&
-										row.avatarImage.startsWith("data:image/") ? (
-											// biome-ignore lint/performance/noImgElement: Data URL avatar preview
-											<img src={row.avatarImage} alt="" />
-										) : (
-											<MaterialIcon
-												name="sign_language_outlined"
-												className="size-7"
-											/>
-										)}
-									</div>
+									<CollectionModerationAvatar
+										src={row.avatarImage}
+										name={String(row.name ?? "")}
+										size="sm"
+										decorative
+									/>
 									<div className="qt-resource-body">
 										<div className="qt-resource-title-row">
 											<span className="qt-resource-title">

@@ -1,21 +1,35 @@
 "use client";
 
+import {
+	ArrowLeft,
+	BookmarkPlus,
+	ChevronDown,
+	Heart,
+	NotebookPen,
+	Play,
+	X,
+} from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { rememberCollectionOrigin } from "../bo-suu-tap/collection-return";
-import { AppHeaderContent } from "../../../../../components/app-shell";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
+import { AppHeaderContent } from "../../../../../components/app-shell";
 import {
 	MediaCredit,
 	mediaSources,
 	SampleMediaCredit,
 } from "../../../../../components/ui/media-credit";
-import { SignVideo } from "../../../../../components/ui/sign-video";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { guestConvertPath, saveToCollectionHref } from "../../../../../lib/app-routes";
+import {
+	backLabelForPath,
+	defaultDictionaryBackPath,
+	hasSameOriginHistory,
+	safeFromPath,
+} from "../../../../../lib/back-target";
 import { dictionaryId, splitEntryNotes } from "../../../../../lib/dictionary-query";
 import { notify } from "../../../../../lib/notify";
+import { rememberCollectionOrigin } from "../bo-suu-tap/collection-return";
 import {
 	decodeFavoriteBatch,
 	decodeLibraryDetail,
@@ -26,13 +40,17 @@ import {
 } from "../library";
 import { ModalDialog } from "../library-controls";
 
-export default function AppDictionaryDetailPage() {
+function DictionaryDetailContent() {
 	const params = useParams<{ id?: string }>();
+	const searchParams = useSearchParams();
 	const entryId = dictionaryId(params?.id);
 	const entryIdRef = useRef(entryId);
 	entryIdRef.current = entryId;
 	const { isGuest, request } = useAppAccount();
 	const router = useRouter();
+
+	const fromTarget = safeFromPath(searchParams.get("from"));
+	const backLabel = backLabelForPath(fromTarget);
 
 	const [entry, setEntry] = useState<LibraryEntry | null>(null);
 	const [loading, setLoading] = useState(true);
@@ -43,8 +61,10 @@ export default function AppDictionaryDetailPage() {
 	const swipeStart = useRef<number | null>(null);
 
 	const [videoOpen, setVideoOpen] = useState(false);
+	const [videoError, setVideoError] = useState(false);
+	const videoRef = useRef<HTMLVideoElement>(null);
 	const videoTriggerRef = useRef<HTMLButtonElement>(null);
-	const videoCloseRef = useRef<HTMLButtonElement>(null);
+	const restoreVideoFocusRef = useRef(false);
 
 	const [noteOpen, setNoteOpen] = useState(false);
 	const [noteText, setNoteText] = useState("");
@@ -142,7 +162,9 @@ export default function AppDictionaryDetailPage() {
 		noteSeqRef.current++;
 		noteAbortRef.current?.abort();
 		noteAbortRef.current = null;
+		restoreVideoFocusRef.current = false;
 		setVideoOpen(false);
+		setVideoError(false);
 		setNoteOpen(false);
 		setNoteText("");
 		setNoteLoading(false);
@@ -159,10 +181,52 @@ export default function AppDictionaryDetailPage() {
 	}, [load]);
 
 	useEffect(() => {
+		if (!videoOpen) {
+			if (restoreVideoFocusRef.current) {
+				restoreVideoFocusRef.current = false;
+				videoTriggerRef.current?.focus();
+			}
+			return;
+		}
+		const video = videoRef.current;
+		if (!video) return;
+		const playPromise = video.play();
+		if (playPromise && typeof playPromise.catch === "function") {
+			playPromise.catch(() => {
+				// Autoplay may be blocked by browser policy; native controls stay available.
+			});
+		}
+	}, [videoOpen]);
+
+	useEffect(() => {
 		if (noteOpen && noteReady) {
 			noteTextareaRef.current?.focus();
 		}
 	}, [noteOpen, noteReady]);
+
+	function handleBack() {
+		if (fromTarget) {
+			router.push(fromTarget);
+			return;
+		}
+		if (hasSameOriginHistory()) {
+			router.back();
+			return;
+		}
+		router.push(defaultDictionaryBackPath);
+	}
+
+	function openInlineVideo() {
+		if (!entry?.videoPath) return;
+		setVideoError(false);
+		setVideoOpen(true);
+	}
+
+	function closeInlineVideo() {
+		restoreVideoFocusRef.current = true;
+		setVideoOpen(false);
+		setVideoError(false);
+	}
 
 	async function toggleFavorite() {
 		if (!entry || savingFavorite) return;
@@ -292,8 +356,12 @@ export default function AppDictionaryDetailPage() {
 						>
 							Thử lại
 						</button>
-						<Link href="/app/tu-dien/kham-pha" prefetch={false} className="lib-text-btn">
-							Quay lại từ điển
+						<Link
+							href={fromTarget ?? defaultDictionaryBackPath}
+							prefetch={false}
+							className="lib-text-btn"
+						>
+							Quay lại {backLabel}
 						</Link>
 					</div>
 				</div>
@@ -308,200 +376,242 @@ export default function AppDictionaryDetailPage() {
 			: [];
 	const currentPicture = pictures[imageIndex];
 	const { guidance, technical, licensePaths } = splitEntryNotes(entry.notes);
-	const source = technical?.match(/\bNguồn:.*?(?= (?:Archive không kèm|Video bỏ âm thanh|Nhãn theo nguồn|SHA256 gốc:|Giấy phép:)|$)/iu)?.[0];
+	const source = technical?.match(
+		/\bNguồn:.*?(?= (?:Archive không kèm|Video bỏ âm thanh|Nhãn theo nguồn|SHA256 gốc:|Giấy phép:)|$)/iu,
+	)?.[0];
 	const otherTechnical = source ? technical?.replace(source, "").trim() : technical;
 	const creditNotes = source ?? entry.notes;
-	const hasSourceInfo = Boolean(otherTechnical || licensePaths.length ||
-		mediaSources.some(({ prefix }) => creditNotes?.startsWith(prefix)));
+	const matchedKnownSource = mediaSources.some(({ prefix }) =>
+		creditNotes?.startsWith(prefix),
+	);
+	const hasSourceInfo = Boolean(
+		source || otherTechnical || licensePaths.length || matchedKnownSource || entry.videoPath,
+	);
+	const showingVideo = Boolean(videoOpen && entry.videoPath);
 
 	return (
 		<div className="app-library lib-detail" data-testid="library-detail">
-			<AppHeaderContent
-				title={entry.word}
-				actions={<>
-					<Link
-						href={saveToCollectionHref(entry.id)}
-						prefetch={false}
-						onNavigate={() => rememberCollectionOrigin(entry.id)}
-						className="app-header-action lib-icon-action"
-						aria-label="Thêm vào bộ sưu tập"
-						title="Thêm vào bộ sưu tập"
-					>
-						<MaterialIcon name="playlist_add" className="size-6" />
-					</Link>
+			<AppHeaderContent title={entry.word} />
+
+			<div className="lib-detail-topbar">
+				<button
+					type="button"
+					className="lib-back-btn"
+					data-testid="detail-back"
+					onClick={handleBack}
+				>
+					<ArrowLeft size={17} aria-hidden="true" />
+					<span>Quay lại {backLabel}</span>
+				</button>
+
+				<div className="lib-detail-actions">
 					<button
 						type="button"
-						className="app-header-action lib-icon-action"
+						className="lib-action-btn"
 						data-testid="detail-favorite"
 						data-active={favorite}
-						aria-label={favorite ? "Bỏ yêu thích" : "Yêu thích"}
 						aria-pressed={favorite}
 						disabled={savingFavorite}
 						onClick={() => void toggleFavorite()}
 					>
-						<MaterialIcon
-							name={favorite ? "favorite" : "favorite_border"}
-							className="size-6"
+						<Heart
+							size={17}
+							aria-hidden="true"
+							fill={favorite ? "currentColor" : "none"}
 						/>
+						<span>{favorite ? "Bỏ yêu thích" : "Yêu thích"}</span>
 					</button>
-				</>}
-			/>
-			<div className="lib-badge-row">
+					<Link
+						href={saveToCollectionHref(entry.id)}
+						prefetch={false}
+						onNavigate={() => rememberCollectionOrigin(entry.id)}
+						className="lib-action-btn"
+						data-testid="detail-collection-link"
+					>
+						<BookmarkPlus size={17} aria-hidden="true" />
+						<span>Thêm vào bộ sưu tập</span>
+					</Link>
+					<button
+						ref={noteTriggerRef}
+						type="button"
+						className="lib-action-btn"
+						data-testid="detail-note-button"
+						onClick={openNoteDialog}
+					>
+						<NotebookPen size={17} aria-hidden="true" />
+						<span>Ghi chú riêng</span>
+					</button>
+				</div>
+			</div>
+
+			<div className="lib-detail-head">
 				<span className="lib-badge">{entry.categoryName}</span>
-				<button
-					ref={noteTriggerRef}
-					type="button"
-					className="lib-text-btn"
-					data-testid="detail-note-button"
-					onClick={openNoteDialog}
-				>
-					<MaterialIcon name="edit_note" className="size-[18px]" />
-					<span>Ghi chú riêng</span>
-				</button>
+				<p className="lib-detail-word">{entry.word}</p>
 			</div>
 
-			<div
-				className="lib-gallery-box"
-				data-testid="detail-gallery"
-				onTouchStart={(event) => { swipeStart.current = event.touches[0]?.clientX ?? null; }}
-				onTouchEnd={(event) => {
-					const start = swipeStart.current;
-					swipeStart.current = null;
-					const end = event.changedTouches[0]?.clientX;
-					if (start === null || end === undefined || Math.abs(end - start) < 40) return;
-					setImageIndex((current) => Math.max(0, Math.min(pictures.length - 1, current + (end < start ? 1 : -1))));
-				}}
-			>
-				{currentPicture ? (
-					// biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
-					<img
-						src={currentPicture}
-						alt={`Ảnh ký hiệu ${entry.word}, ảnh ${imageIndex + 1}`}
-					/>
-				) : (
-					<MaterialIcon name="sign_language" className="size-[72px]" />
-				)}
-			</div>
+			<div className="lib-detail-grid">
+				<section className="lib-detail-card lib-media-card" aria-label="Hình ảnh và video ký hiệu">
+					{showingVideo && entry.videoPath ? (
+						<div className="lib-gallery-box lib-media-video-wrap" data-testid="detail-inline-video-wrap">
+							{/* biome-ignore lint/a11y/useMediaCaption: The approved DTO has no caption track; movement guidance is displayed beside the video. */}
+							<video
+								ref={videoRef}
+								className="lib-inline-video"
+								data-testid="detail-inline-video"
+								src={entry.videoPath}
+								poster={entry.posterPath}
+								aria-label={`Video ký hiệu ${entry.word}`}
+								controls
+								autoPlay
+								playsInline
+								onError={() => setVideoError(true)}
+								onPlay={() => setVideoError(false)}
+							/>
+						</div>
+					) : (
+						<div
+							className="lib-gallery-box"
+							data-testid="detail-gallery"
+							onTouchStart={(event) => {
+								swipeStart.current = event.touches[0]?.clientX ?? null;
+							}}
+							onTouchEnd={(event) => {
+								const start = swipeStart.current;
+								swipeStart.current = null;
+								const end = event.changedTouches[0]?.clientX;
+								if (start === null || end === undefined || Math.abs(end - start) < 40) return;
+								setImageIndex((current) =>
+									Math.max(0, Math.min(pictures.length - 1, current + (end < start ? 1 : -1))),
+								);
+							}}
+						>
+							{currentPicture ? (
+								// biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
+								<img
+									src={currentPicture}
+									alt={`Ảnh ký hiệu ${entry.word}, ảnh ${imageIndex + 1}`}
+								/>
+							) : (
+								<MaterialIcon name="sign_language" className="size-[72px]" />
+							)}
+						</div>
+					)}
 
-			{pictures.length > 1 && (
-				<div className="lib-gallery-nav">
-					<button
-						type="button"
-						className="lib-icon-action"
-						aria-label="Ảnh trước"
-						disabled={imageIndex === 0}
-						onClick={() => setImageIndex((prev) => Math.max(0, prev - 1))}
-					>
-						<MaterialIcon name="chevron_left" className="size-5" />
-					</button>
-					<span>
-						Ảnh {imageIndex + 1}/{pictures.length} · Vuốt để xem thứ tự động tác
-					</span>
-					<button
-						type="button"
-						className="lib-icon-action"
-						aria-label="Ảnh tiếp"
-						disabled={imageIndex === pictures.length - 1}
-						onClick={() =>
-							setImageIndex((prev) => Math.min(pictures.length - 1, prev + 1))
-						}
-					>
-						<MaterialIcon name="chevron_right" className="size-5" />
-					</button>
-				</div>
-			)}
+					{videoError && showingVideo && (
+						<p className="lib-video-error" role="alert">
+							Không phát được video. Vui lòng thử lại hoặc xem ảnh ký hiệu.
+						</p>
+					)}
 
-			<div>
-				<button
-					ref={videoTriggerRef}
-					type="button"
-					className="lib-video-cta"
-					data-testid="detail-video-button"
-					disabled={!entry.videoPath}
-					onClick={() => setVideoOpen(true)}
-				>
-					<MaterialIcon name="play_circle_outline" className="size-[19px]" />
-					<span>
-						{entry.videoPath ? "Mở video ký hiệu" : "Chưa có video ký hiệu"}
-					</span>
-				</button>
-			</div>
+					{!showingVideo && pictures.length > 1 && (
+						<div className="lib-gallery-nav">
+							<button
+								type="button"
+								className="lib-icon-action"
+								aria-label="Ảnh trước"
+								disabled={imageIndex === 0}
+								onClick={() => setImageIndex((prev) => Math.max(0, prev - 1))}
+							>
+								<MaterialIcon name="chevron_left" className="size-5" />
+							</button>
+							<span>
+								Ảnh {imageIndex + 1}/{pictures.length}
+							</span>
+							<button
+								type="button"
+								className="lib-icon-action"
+								aria-label="Ảnh tiếp"
+								disabled={imageIndex === pictures.length - 1}
+								onClick={() =>
+									setImageIndex((prev) => Math.min(pictures.length - 1, prev + 1))
+								}
+							>
+								<MaterialIcon name="chevron_right" className="size-5" />
+							</button>
+						</div>
+					)}
 
-			<section className="lib-detail-section">
-				<h2>Ý nghĩa</h2>
-				<p>{entry.definition}</p>
-			</section>
-
-			<section className="lib-detail-section">
-				<h2>Hướng dẫn thực hiện</h2>
-				<p>
-					{guidance || "Chưa có hướng dẫn chi tiết cho ký hiệu này."}
-				</p>
-				{source && <p>{source}</p>}
-			</section>
-
-			{entry.usageExample.trim() && (
-				<section className="lib-detail-section">
-					<h2>Ví dụ</h2>
-					<p>{entry.usageExample}</p>
+					<div className="lib-media-actions">
+						{showingVideo ? (
+							<button
+								type="button"
+								className="lib-video-close"
+								data-testid="detail-video-close"
+								onClick={closeInlineVideo}
+							>
+								<X size={18} aria-hidden="true" />
+								<span>Đóng video</span>
+							</button>
+						) : (
+							<button
+								ref={videoTriggerRef}
+								type="button"
+								className="lib-video-cta"
+								data-testid="detail-video-button"
+								disabled={!entry.videoPath}
+								onClick={openInlineVideo}
+							>
+								<Play size={18} aria-hidden="true" />
+								<span>
+									{entry.videoPath ? "Mở video ký hiệu" : "Chưa có video ký hiệu"}
+								</span>
+							</button>
+						)}
+					</div>
 				</section>
-			)}
 
-			{hasSourceInfo && (
-				<details className="lib-source-details">
-					<summary>Thông tin nguồn &amp; giấy phép</summary>
-					<MediaCredit notes={creditNotes} licensePaths={licensePaths} />
-					{otherTechnical && <p className="mt-2 text-xs text-muted-foreground">{otherTechnical}</p>}
-				</details>
-			)}
+				<div className="lib-info-col">
+					<div className="lib-detail-card lib-info-card">
+						<section className="lib-detail-section">
+							<h2>Ý nghĩa</h2>
+							<p>{entry.definition}</p>
+						</section>
 
-			{entry.videoPath && (
-				<div className="lib-credit" data-testid="detail-attribution">
-					<SampleMediaCredit />
-				</div>
-			)}
+						<section className="lib-detail-section">
+							<h2>Hướng dẫn thực hiện</h2>
+							<p>
+								{guidance || "Chưa có hướng dẫn chi tiết cho ký hiệu này."}
+							</p>
+						</section>
 
-			<ModalDialog
-				open={Boolean(videoOpen && entry.videoPath)}
-				onClose={() => setVideoOpen(false)}
-				ariaLabel={`1/1: ${entry.word}`}
-				testId="detail-video-dialog"
-				panelClassName="lib-video-dialog"
-				initialFocusRef={videoCloseRef}
-				returnFocusRef={videoTriggerRef}
-			>
-				<div className="lib-modal-head p-0">
-					<h2>1/1: {entry.word}</h2>
-					<button
-						ref={videoCloseRef}
-						type="button"
-						className="lib-field-icon-btn"
-						aria-label="Đóng"
-						onClick={() => setVideoOpen(false)}
-					>
-						<MaterialIcon name="close" className="size-5" />
-					</button>
+						{entry.usageExample.trim() && (
+							<section className="lib-detail-section">
+								<h2>Ví dụ</h2>
+								<blockquote className="lib-detail-example">
+									{entry.usageExample}
+								</blockquote>
+							</section>
+						)}
+					</div>
+
+					{hasSourceInfo && (
+						<details className="lib-source-details">
+							<summary>
+								<span>Thông tin nguồn &amp; giấy phép</span>
+								<ChevronDown
+									size={18}
+									aria-hidden="true"
+									className="lib-source-chevron"
+								/>
+							</summary>
+							<div className="lib-source-body">
+								<MediaCredit notes={creditNotes} licensePaths={licensePaths} />
+								{!matchedKnownSource && source && (
+									<p className="lib-source-meta">{source}</p>
+								)}
+								{otherTechnical && (
+									<p className="lib-source-meta">{otherTechnical}</p>
+								)}
+								{entry.videoPath && (
+									<div className="lib-source-sample" data-testid="detail-attribution">
+										<SampleMediaCredit />
+									</div>
+								)}
+							</div>
+						</details>
+					)}
 				</div>
-				{entry.videoPath && (
-					<SignVideo
-						src={entry.videoPath}
-						poster={entry.posterPath}
-						label={`Video ký hiệu ${entry.word}`}
-					/>
-				)}
-				<div className="text-xs text-muted-foreground">
-					<SampleMediaCredit />
-				</div>
-				<div className="lib-dialog-actions">
-					<button
-						type="button"
-						className="lib-text-btn"
-						onClick={() => setVideoOpen(false)}
-					>
-						Đóng
-					</button>
-				</div>
-			</ModalDialog>
+			</div>
 
 			<ModalDialog
 				open={noteOpen}
@@ -571,5 +681,19 @@ export default function AppDictionaryDetailPage() {
 				</div>
 			</ModalDialog>
 		</div>
+	);
+}
+
+export default function AppDictionaryDetailPage() {
+	return (
+		<Suspense
+			fallback={
+				<div className="app-library" data-testid="library-detail-loading">
+					<div className="lib-progress" role="progressbar" aria-label="Đang tải ký hiệu" />
+				</div>
+			}
+		>
+			<DictionaryDetailContent />
+		</Suspense>
 	);
 }

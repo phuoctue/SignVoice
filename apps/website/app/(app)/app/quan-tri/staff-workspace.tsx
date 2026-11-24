@@ -8,7 +8,6 @@ import {
 	Edit3,
 	Hand,
 	ImageOff,
-	Plus,
 	RefreshCw,
 	Send,
 	User,
@@ -224,7 +223,7 @@ export function StaffWorkspace({
 			);
 			setRejectDialogOpen(false);
 			setRejectReason("");
-			notify.success("Đã chuyển mục từ về bản nháp.");
+			notify.success("Đã chuyển mục từ về trạng thái chưa xuất bản.");
 			await load();
 		} catch (err) {
 			setRejectError(mapAdminApiError(err, "Thao tác thất bại.", "staff"));
@@ -249,13 +248,12 @@ export function StaffWorkspace({
 				? "Chi tiết người dùng"
 				: "Tra cứu người dùng"
 			: id
-				? "Xem trước & duyệt nội dung"
-				: "Duyệt nội dung từ điển";
+				? "Chi tiết mục từ điển"
+				: "Quản lý nội dung từ điển";
 	const subtitle =
 		resource === "users"
 			? "Tra cứu thông tin tài khoản người dùng phục vụ hỗ trợ."
-			: "Kiểm tra các bản nháp mới, xem trước ký hiệu và xuất bản theo quyền được cấp.";
-	const canViewUsers = Boolean(auth?.isAdmin && auth.can("users:read"));
+			: "Xem trước ký hiệu, chỉnh sửa hoặc thay đổi trạng thái xuất bản theo quyền được cấp.";
 	const canPublish = Boolean(auth?.can("content:publish"));
 	const canCreateContent = Boolean(auth?.can("dictionary:write"));
 	const statusUpper = contentDetail?.status.toUpperCase() ?? "";
@@ -314,12 +312,14 @@ export function StaffWorkspace({
 							href={
 								resource === "users"
 									? "/app/quan-tri/nguoi-dung"
-									: "/app/quan-tri/noi-dung"
+									: "/app/quan-tri/tu-dien"
 							}
 							className="qt-btn qt-btn-outline"
 						>
 							<ArrowLeft size={16} aria-hidden="true" />
-							<span>Quay lại danh sách</span>
+							<span>
+								{resource === "users" ? "Quay lại danh sách" : "Quay lại từ điển"}
+							</span>
 						</AppLink>
 					)}
 					<button
@@ -332,41 +332,8 @@ export function StaffWorkspace({
 						<RefreshCw size={16} aria-hidden="true" />
 						<span>Làm mới</span>
 					</button>
-					{!id && resource === "content" && canCreateContent && (
-						<AppLink
-							href="/app/quan-tri/tu-dien"
-							className="qt-btn qt-btn-primary"
-							data-testid="staff-add-draft"
-						>
-							<Plus size={18} aria-hidden="true" />
-							<span>Thêm bản nháp</span>
-						</AppLink>
-					)}
 				</div>
 			</div>
-
-			{!id && (
-				<nav className="qt-switcher" aria-label="Chuyển phân hệ nhân viên">
-					<AppLink
-						href="/app/quan-tri/noi-dung"
-						className="qt-tab-link"
-						aria-current={resource === "content" ? "page" : undefined}
-						data-testid="staff-tab-content"
-					>
-						Nội dung
-					</AppLink>
-					{canViewUsers && (
-						<AppLink
-							href="/app/quan-tri/nguoi-dung"
-							className="qt-tab-link"
-							aria-current={resource === "users" ? "page" : undefined}
-							data-testid="staff-tab-users"
-						>
-							Người dùng
-						</AppLink>
-					)}
-				</nav>
-			)}
 
 			{busy && (
 				<div className="qt-progress-slot">
@@ -672,7 +639,7 @@ export function StaffWorkspace({
 										setRejectDialogOpen(true);
 									}}
 								>
-									Từ chối / trả về bản nháp
+									Gỡ xuất bản
 								</button>
 							)}
 						</div>

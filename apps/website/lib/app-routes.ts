@@ -163,5 +163,4 @@ export const appIntros = {
   communicate: "Chuyển đổi linh hoạt giữa nhận diện ký hiệu qua camera và giọng nói / văn bản.",
   dictionaryTitle: "Học ký hiệu theo chủ đề",
   dictionary: "Chọn một chủ đề gần gũi. Xem ảnh, video và học từng nhóm 10 từ.",
-  other: "Nội dung của bạn sẽ hiện ra sau khi xác minh xong. Bước này bảo vệ dữ liệu tài khoản trên thiết bị dùng chung.",
 } as const;

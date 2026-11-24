@@ -55,7 +55,13 @@
 .account-form, .account-avatar-tools { display: grid; gap: 16px; }
 .account-avatar-tools { grid-template-columns: auto 1fr; align-items: center; justify-items: start; gap: 10px 14px; }
 .account-avatar-tools .account-avatar { grid-row: span 3; }
-.account-avatar-tools > button { min-height: 44px; }
+.account-avatar-pick { position: relative; grid-row: span 3; width: 88px; height: 88px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.account-avatar-pick .account-avatar { transition: filter .15s; }
+.account-avatar-pick:hover:not(:disabled) .account-avatar { filter: brightness(.85); }
+.account-avatar-pick:focus-visible { outline: 3px solid var(--ui-ring, var(--ui-primary)); outline-offset: 3px; }
+.account-avatar-pick:disabled { cursor: default; opacity: .65; }
+.account-avatar-badge { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid var(--ui-card); border-radius: 50%; color: var(--ui-primary-foreground, white); background: var(--ui-primary); }
+.account-avatar-tools > button:not(.account-avatar-pick) { min-height: 44px; }
 .account-avatars { display: flex; flex-wrap: wrap; margin: 0; padding: 0; border: 0; }
 .account-avatars button { display: grid; place-items: center; width: var(--touch-min); height: var(--touch-min); border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
 .account-avatars span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: white; font-weight: 700; }
@@ -277,6 +283,15 @@ button.account-notification { cursor: pointer; }
   .account-detail > h3 { display: none; }
   .account-fields { grid-template-columns: 1fr; }
   .account-avatar-tools { grid-template-columns: 1fr; justify-items: center; }
-  .account-avatar-tools .account-avatar { grid-row: auto; }
+  .account-avatar-tools .account-avatar, .account-avatar-pick { grid-row: auto; }
   .account-menu-item[data-selected="true"] .account-menu-chevron { transform: rotate(90deg); }
 }
+
+.account-perm { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-card); background: var(--ui-card); }
+.account-perm-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.account-perm-head strong { display: inline-flex; gap: 8px; align-items: center; }
+.account-perm-state { padding: 2px 10px; border-radius: 999px; font-size: .85em; font-weight: 600; background: var(--ui-accent); color: var(--ui-foreground); }
+.account-perm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-perm small, .account-perm li { color: var(--ui-muted-foreground); }
+.account-perm ul { margin: 0; padding-inline-start: 20px; }
+.account-perm video { width: 100%; max-width: 320px; border-radius: 12px; background: #000; }

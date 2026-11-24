@@ -121,18 +121,21 @@ function getResourceHeading(
 export function AdminResourceWorkspace({
 	resource,
 	review = false,
+	initialStatus,
 }: {
 	resource: AdminResourceType;
 	review?: boolean;
+	initialStatus?: string;
 }) {
 	const { request } = useAppAccount();
 	const desktop = useDesktopLayout();
+	const defaultStatus = initialStatus ?? (review ? "DRAFT" : "");
 	const [auth, setAuth] = useState<AdminAuth | null>(null);
 	const [data, setData] = useState<AdminPageData | null>(null);
 	const [roles, setRoles] = useState<AdminRecord[]>([]);
 	const [input, setInput] = useState("");
 	const [search, setSearch] = useState("");
-	const [status, setStatus] = useState<string>(review ? "DRAFT" : "");
+	const [status, setStatus] = useState<string>(defaultStatus);
 	const [page, setPage] = useState(1);
 	const [loading, setLoading] = useState(true);
 	const [mutating, setMutating] = useState(false);
@@ -165,7 +168,7 @@ export function AdminResourceWorkspace({
 		async (
 			targetPage = 1,
 			targetSearch = "",
-			targetStatus = review ? "DRAFT" : "",
+			targetStatus = defaultStatus,
 		) => {
 			abortRef.current?.abort();
 			const controller = new AbortController();
@@ -231,7 +234,7 @@ export function AdminResourceWorkspace({
 				}
 			}
 		},
-		[request, isAuthorized, resource, review],
+		[request, isAuthorized, resource, defaultStatus],
 	);
 
 	useEffect(() => {
@@ -316,7 +319,7 @@ export function AdminResourceWorkspace({
 	const canWrite = Boolean(auth?.can(`${resource}:write`));
 	const filters =
 		resource === "dictionary"
-			? ["DRAFT", "PUBLISHED", "ARCHIVED"]
+			? ["PUBLISHED", "ARCHIVED"]
 			: resource === "users"
 				? ["ACTIVE", "SUSPENDED", "DELETED"]
 				: [];
@@ -1102,7 +1105,12 @@ export function AdminResourceEditor({
 		slug: String(existing.slug ?? ""),
 		sortOrder: String(existing.sortOrder ?? 0),
 		status: String(
-			existing.status ?? (resource === "dictionary" ? "DRAFT" : "ACTIVE"),
+			existing.status ??
+				(resource === "dictionary"
+					? auth.can("content:publish")
+						? "PUBLISHED"
+						: "DRAFT"
+					: "ACTIVE"),
 		),
 		difficulty: String(existing.difficulty ?? "BEGINNER"),
 		role: recordId(existing.customRoleId)
@@ -1609,8 +1617,14 @@ export function AdminResourceEditor({
 								disabled={saving}
 								testId="admin-field-status"
 								options={[
-									"DRAFT",
-									...(auth.can("content:publish") ? ["PUBLISHED"] : []),
+									...(auth.can("content:publish")
+										? [
+												...(editing && existing.status === "DRAFT"
+													? ["DRAFT"]
+													: []),
+												"PUBLISHED",
+											]
+										: ["DRAFT"]),
 									"ARCHIVED",
 								].map((st) => ({
 									value: st,
@@ -1619,7 +1633,9 @@ export function AdminResourceEditor({
 								onChange={(val) => updateField("status", val)}
 							/>
 							<p className="m-0 text-sm text-muted-foreground">
-								Bản nháp chưa xuất hiện trong từ điển công khai.
+								{auth.can("content:publish")
+									? "Mục ở trạng thái Đã xuất bản sẽ hiển thị trong từ điển công khai."
+									: "Vai trò hiện tại lưu mục mới ở trạng thái chưa xuất bản cho tới khi được xuất bản."}
 							</p>
 						</AdminSection>
 

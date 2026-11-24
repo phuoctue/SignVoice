@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Info, type LucideIcon, LogOut, Palette, RefreshCw, Shield, User, Volume2 } from "lucide-react";
+import { BellRing, ChevronRight, Info, type LucideIcon, LogOut, Palette, RefreshCw, Shield, User, Volume2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { type ReactNode, useEffect, useState } from "react";
 import { useAppAccount } from "../../../../components/app-session-guard";
@@ -14,22 +14,24 @@ import { AboutPanel } from "./panels/about-panel";
 import { AppearancePanel } from "./panels/appearance-panel";
 import { PrivacyPanel } from "./panels/privacy-panel";
 import { ProfilePanel } from "./panels/profile-panel";
+import { ReminderPanel } from "./panels/reminder-panel";
 import { SyncPanel } from "./panels/sync-panel";
 import { VoicePanel } from "./panels/voice-panel";
 
 const GuestPanel = dynamic(() => import("../../../../components/guest-area").then((module) => module.GuestPanel));
 
-type Section = "ho-so" | "giong-doc" | "giao-dien" | "dong-bo" | "quyen-rieng-tu" | "thong-tin";
+type Section = "ho-so" | "giong-doc" | "giao-dien" | "lich-hoc" | "dong-bo" | "quyen-rieng-tu" | "thong-tin";
 const sections: readonly { id: Section; title: string; hint: string; icon: LucideIcon; guest?: true }[] = [
   { id: "ho-so", title: "Hồ sơ", hint: "Thông tin tài khoản và vai trò sử dụng", icon: User },
   { id: "giong-doc", title: "Giọng đọc", hint: "Tốc độ, cao độ và tự động phát âm thanh", icon: Volume2, guest: true },
   { id: "giao-dien", title: "Giao diện & Trợ năng", hint: "Chế độ tối, cỡ chữ và độ tương phản cao", icon: Palette, guest: true },
+  { id: "lich-hoc", title: "Lịch nhắc học", hint: "Giờ và ngày nhắc học", icon: BellRing },
   { id: "dong-bo", title: "Đồng bộ", hint: "Trạng thái sao lưu từ điển & hội thoại", icon: RefreshCw },
   { id: "quyen-rieng-tu", title: "Quyền riêng tư", hint: "Quyền Camera, Micro và dữ liệu cá nhân", icon: Shield },
   { id: "thong-tin", title: "Thông tin ứng dụng", hint: "Phiên bản SignVoice Web & hỗ trợ", icon: Info },
 ];
-// Old routes redirect here with ?muc=<old section>; these two used to be separate screens inside another section.
-const legacy: Record<string, { section: Section; password?: true }> = { "lich-hoc": { section: "giao-dien" }, "mat-khau": { section: "ho-so", password: true } };
+// Old routes redirect here with ?muc=<old section>; the password form used to be a separate screen inside the profile section.
+const legacy: Record<string, { section: Section; password?: true }> = { "mat-khau": { section: "ho-so", password: true } };
 
 function readQuery(guest: boolean) {
   const value = new URLSearchParams(window.location.search).get("muc") ?? "";
@@ -65,7 +67,8 @@ function HubView({ guest, name, color, image, line, synced, top, renderProfile }
     switch (id) {
       case "ho-so": return renderProfile(password);
       case "giong-doc": return <VoicePanel />;
-      case "giao-dien": return <AppearancePanel reminder={!guest} />;
+      case "giao-dien": return <AppearancePanel />;
+      case "lich-hoc": return <ReminderPanel />;
       case "dong-bo": return <SyncPanel />;
       case "quyen-rieng-tu": return <PrivacyPanel />;
       case "thong-tin": return <AboutPanel />;

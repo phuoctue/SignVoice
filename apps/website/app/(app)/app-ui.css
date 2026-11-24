@@ -12,33 +12,49 @@
 @source "../../components/ui-app";
 @source "../../lib/notify.ts";
 
+/* The frame before the session is verified. It reuses the shell classes, so nothing moves when the shell replaces it. */
 .app-session-preview {
+  display: flex;
   min-height: 100dvh;
   background: var(--ui-background);
   color: var(--ui-foreground);
   font-family: var(--font);
 }
-.app-session-preview header {
-  display: flex;
-  align-items: center;
-  min-height: 57px;
-  padding-inline: var(--space-5);
-  border-bottom: 1px solid var(--ui-border);
-  background: var(--ui-card);
-}
-.app-session-preview header > * { font-size: 20px; font-weight: 700; letter-spacing: normal; }
-.app-session-note { margin-top: var(--space-4); font-size: 14px; line-height: 1.6; }
+.app-session-preview .app-sidebar { display: none; }
+.app-preview-body { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.app-session-preview .app-header { height: 57px; gap: 4px; padding-inline: 20px 12px; }
+.app-session-preview main { flex: 1; padding: 20px; font-family: var(--font); }
+.app-preview-title { display: block; margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: normal; }
+.app-session-preview .app-preview-account { width: 44px; height: 44px; border-radius: var(--ui-radius-control); }
+.app-ui-scope .app-preview-nav ul { margin: 0; padding: 0; list-style: none; }
+.app-preview-nav li > span { color: var(--ui-muted-foreground); }
+.app-preview-nav li > span.is-current { background: var(--ui-primary-container); color: var(--ui-primary-text); }
+.app-ui-scope .app-bottom-nav.app-preview-nav ul { display: grid; height: 72px; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; padding-inline: 8px; }
+.app-session-preview .app-bottom-nav { position: sticky; bottom: 0; padding-bottom: env(safe-area-inset-bottom); background: var(--ui-card); }
+.app-preview-blocks { display: grid; gap: 12px; margin-top: 24px; }
+.app-preview-blocks > div { display: grid; gap: 24px; margin-top: 12px; }
+/* Static and without glow: painting them must not delay the shell that follows. */
+.app-session-preview .app-skeleton-line { animation: none; }
+.app-preview-blocks .app-skeleton-card { min-height: 220px; box-shadow: none; }
 /* A page's own stylesheet loads with the page, so the preview repeats the few rules its introduction needs. */
 .app-session-preview .home-mobile-prompt { margin: 24px 0 15px; font-size: 18px; font-weight: 700; line-height: 1.3; letter-spacing: .15px; }
-.app-session-preview .comm-intro { margin-top: var(--space-4); }
 .app-session-preview .comm-intro h1 { font-size: 24px; font-weight: 700; line-height: 1.3; }
 .app-session-preview .comm-intro p { margin-top: 4px; font-size: 16px; line-height: 1.5; }
-@media (min-width: 900px) {
-  .app-session-preview header { min-height: 64px; padding-inline: var(--space-8); }
-  .app-session-preview main { padding: 32px; }
-  .app-session-preview .home-mobile-prompt { display: none; }
+@media (max-width: 899.98px) {
+  .app-session-preview .app-preview-desktop { display: none; }
+  /* The brand takes the place of the title, which stays readable for assistive technology. */
+  .app-preview-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-.app-session-preview main { padding: var(--space-5); font-family: var(--font); }
+@media (min-width: 900px) {
+  .app-session-preview .app-sidebar { display: flex; }
+  .app-session-preview .app-preview-body .app-preview-mobile { display: none; }
+  .app-session-preview .app-header { height: 64px; gap: 16px; padding-inline: 32px; }
+  .app-session-preview main { width: 100%; max-width: 1440px; margin-inline: auto; padding: 32px; }
+  .app-session-preview .home-mobile-prompt { display: none; }
+  .app-preview-title { font-size: 20px; }
+  .app-session-preview .app-preview-account { width: 122px; }
+  .app-preview-blocks > div { grid-template-columns: 1fr 1fr; }
+}
 
 /* Unified app design tokens inheriting from theme-tokens.css (Be Vietnam Pro + Landing surfaces & brand palette). */
 .app-ui-scope {
@@ -240,7 +256,7 @@
   opacity: .45;
 }
 
-.app-theme-text,
+.app-dictionary-text,
 .app-account-label { display: none; }
 
 .app-ui-scope .app-account-trigger {
@@ -249,14 +265,17 @@
 
 @media (min-width: 900px) {
   .app-header-actions { gap: 8px; }
-  .app-theme-text,
   .app-account-label { display: inline; }
-  .app-ui-scope .app-theme-toggle { gap: 8px; padding: 0 12px; }
   .app-ui-scope .app-account-trigger {
     gap: 10px;
     padding: 5px 14px 5px 8px;
     border: 1px solid var(--ui-border);
   }
+}
+
+@media (min-width: 1200px) {
+  .app-dictionary-text { display: inline; }
+  .app-ui-scope .app-dictionary-link { gap: 8px; padding: 0 12px; }
 }
 
 .app-page-title:not(:empty) + .app-page-title-fallback { display: none; }
@@ -363,15 +382,6 @@
 .app-goal > div { height: 8px; overflow: hidden; border-radius: 999px; background: var(--ui-primary-track); }
 .app-goal > div > span { display: block; height: 100%; border-radius: 999px; background: #14b8a6; }
 
-.app-theme-sun { display: none; }
-.app-theme-moon { display: contents; }
-:root[data-theme="dark"] .app-theme-moon { display: none; }
-:root[data-theme="dark"] .app-theme-sun { display: contents; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .app-theme-moon { display: none; }
-  :root:not([data-theme="light"]) .app-theme-sun { display: contents; }
-}
-
 .app-bottom-nav {
   box-shadow: inset 0 1px 0 var(--ui-border), 0 -4px 16px var(--shadow);
 }
@@ -451,28 +461,36 @@
   top: calc(100% + 10px);
   right: 0;
   z-index: 30;
-  width: min(360px, calc(100vw - 24px));
-  max-height: min(70dvh, 480px);
-  padding: 16px;
+  width: min(440px, calc(100vw - 24px));
+  max-height: 70dvh;
+  padding: 0 20px;
   overflow-y: auto;
   border: 1px solid var(--ui-border);
   border-radius: 20px;
   background: var(--ui-popover);
   color: var(--ui-popover-foreground);
   box-shadow: var(--ui-shadow-popover);
-  font-size: 14px;
+  font-size: 15px;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
 }
 
 .app-notifications-panel:focus { outline: none; }
 
+/* The title and the link stay in view while the list scrolls. */
 .app-notifications-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 14px 10px;
+  background: var(--ui-popover);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.app-notifications-head h2 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: normal; }
+.app-notifications-head h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: normal; }
 
 .app-ui-scope :is(.app-notifications-head button, .app-notifications-all) {
   display: inline-flex;
@@ -484,27 +502,27 @@
   border-radius: 8px;
   background: transparent;
   color: var(--ui-primary-text);
-  font: 600 13px/1.25 var(--font);
+  font: 600 14px/1.25 var(--font);
   text-decoration: none;
   cursor: pointer;
 }
 
-.app-ui-scope .app-notifications-all { display: flex; margin-top: 4px; }
+.app-ui-scope .app-notifications-panel .app-notifications-all { position: sticky; bottom: 0; display: flex; min-height: 56px; border-radius: 0; background: var(--ui-popover); }
 .app-ui-scope :is(.app-notifications-head button, .app-notifications-all):hover { text-decoration: underline; }
-.app-notifications-panel > p { margin: 0; padding: 12px; border-radius: 12px; background: var(--ui-media-surface); color: var(--ui-muted-foreground); }
-.app-notifications-panel ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.app-notifications-panel > p { margin: 0; padding: 16px; border-radius: 12px; background: var(--ui-media-surface); color: var(--ui-muted-foreground); }
+.app-notifications-panel ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 
 .app-ui-scope .app-notice {
   display: flex;
   width: 100%;
   align-items: flex-start;
-  gap: 10px;
-  padding: 12px;
+  gap: 12px;
+  padding: 16px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--ui-media-surface);
   color: var(--ui-muted-foreground);
-  font: 400 13px/1.55 var(--font);
+  font: 400 14px/1.6 var(--font);
   text-align: left;
   text-decoration: none;
   overflow-wrap: anywhere;
@@ -512,7 +530,7 @@
 
 .app-ui-scope :is(a, button).app-notice { cursor: pointer; }
 .app-ui-scope :is(a, button).app-notice:hover { background: var(--ui-primary-container); color: var(--ui-on-primary-container); }
-.app-notice strong { display: block; color: var(--ui-foreground); font-weight: 600; }
+.app-notice strong { display: block; margin-bottom: 2px; color: var(--ui-foreground); font-size: 15px; font-weight: 600; }
 
 .app-notice-dot {
   width: 8px;

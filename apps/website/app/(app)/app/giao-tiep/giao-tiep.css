@@ -202,7 +202,7 @@
 	flex: none;
 }
 
-.comm-btn:disabled {
+.comm-btn:is(:disabled, [aria-disabled="true"]) {
 	opacity: 0.5;
 	cursor: default;
 }
@@ -227,7 +227,7 @@
 	color: var(--ui-foreground);
 }
 
-.comm-btn:is(.comm-btn-primary, .comm-btn-teal):hover:not(:disabled) {
+.comm-btn:is(.comm-btn-primary, .comm-btn-teal):hover:not(:disabled, [aria-disabled="true"]) {
 	filter: brightness(0.94);
 }
 
@@ -343,10 +343,6 @@
 	font-size: 13px;
 }
 
-.comm-segment-card .comm-details p {
-	white-space: pre-wrap;
-}
-
 .comm-details ol {
 	padding-left: 20px;
 }
@@ -428,6 +424,7 @@
 .comm-translate,
 .comm-transcript {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 8px;
 }
 
@@ -553,115 +550,220 @@
 	gap: 14px;
 }
 
+.comm-grid-micro:has(.comm-results) {
+	align-items: start;
+}
+
+/* Dense flow lets the cards after an open one fill its row, above the full-width details. */
 .comm-segment-list {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-	align-items: start;
-	gap: 14px;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-auto-flow: row dense;
+	gap: 12px;
+}
+
+@container (min-width: 480px) {
+	.comm-segment-list {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+@container (min-width: 640px) {
+	.comm-segment-list {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+@container (min-width: 800px) {
+	.comm-segment-list {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@container (min-width: 960px) {
+	.comm-segment-list {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
 }
 
 .comm-segment-card {
+	display: flex;
+	flex-direction: column;
 	overflow: hidden;
 	border: 1px solid var(--ui-border);
-	border-radius: 16px;
+	border-radius: 14px;
 	background: var(--ui-media-surface);
+}
+
+.comm-segment-card[data-open="true"] {
+	border-color: var(--ui-teal-text);
 }
 
 .comm-segment-media {
 	position: relative;
 	display: grid;
-	min-height: 128px;
-	place-items: center;
-	border-bottom: 1px solid var(--ui-border);
-	background: linear-gradient(135deg, light-dark(#f0fdfa, #0e2c33), light-dark(#eff6ff, #131a3a));
-}
-
-.app-ui-scope .comm-segment-play {
-	position: absolute;
-	top: 6px;
-	right: 6px;
-	display: inline-flex;
-	min-height: 44px;
-	align-items: center;
-	gap: 6px;
-	padding: 0 14px;
-	border: 0;
-	border-radius: 999px;
-	background: rgba(15, 23, 42, 0.86);
-	color: #fff;
-	font: 600 12px/1 var(--font);
-	cursor: pointer;
-}
-
-.app-ui-scope .comm-segment-play:hover {
-	background: #0f172a;
-}
-
-.comm-segment-body {
-	display: grid;
-	gap: 6px;
-	padding: 14px;
-}
-
-.comm-segment-title {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-}
-
-.comm-segment-title h3 {
-	margin: 0;
-	font-size: 16px;
-	font-weight: 700;
-}
-
-.comm-segment-msg {
-	margin: 0;
-	color: var(--ui-muted-foreground);
-	font-size: 12px;
-}
-
-.comm-letter-chips {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-}
-
-.comm-letter-chip {
-	padding: 4px 10px;
-	border: 1px solid var(--ui-border);
-	border-radius: 8px;
-	background: var(--ui-card);
-	font-size: 12px;
-	font-weight: 500;
-}
-
-.comm-gallery {
-	width: 100%;
-}
-
-.comm-gallery-frame {
-	display: grid;
 	aspect-ratio: 16 / 9;
 	place-items: center;
 	overflow: hidden;
-	background: var(--ui-media-surface);
-	color: var(--ui-media-muted);
+	background: linear-gradient(135deg, light-dark(#f0fdfa, #0e2c33), light-dark(#eff6ff, #131a3a));
 }
 
-.comm-gallery-frame img {
+.comm-segment-media img {
+	position: absolute;
+	inset: 0;
 	width: 100%;
 	height: 100%;
 	object-fit: contain;
 }
 
-.comm-gallery-nav {
+.comm-segment-media .comm-segment-hand {
+	width: 36px;
+	height: 36px;
+	margin-top: 24px;
+	border-radius: 12px;
+}
+
+.comm-segment-badge {
+	position: absolute;
+	top: 6px;
+	left: 6px;
+	padding: 3px 8px;
+	border-radius: 999px;
+	background: rgba(15, 23, 42, 0.86);
+	color: #fff;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.app-ui-scope .comm-segment-play {
+	position: absolute;
+	inset: 0;
 	display: flex;
-	align-items: center;
-	justify-content: space-between;
+	align-items: flex-end;
+	justify-content: flex-end;
+	padding: 6px;
+	border: 0;
+	background: transparent;
+	color: #fff;
+	cursor: pointer;
+}
+
+.app-ui-scope .comm-segment-play:focus-visible {
+	outline-offset: -3px;
+}
+
+.comm-segment-play span {
+	display: grid;
+	width: 36px;
+	height: 36px;
+	place-items: center;
+	border-radius: 50%;
+	background: rgba(15, 23, 42, 0.86);
+}
+
+.comm-segment-play:hover span {
+	background: #0f172a;
+}
+
+.comm-segment-card h3 {
+	margin: 0;
+	padding: 10px 10px 8px;
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.35;
+}
+
+.comm-segment-actions {
+	display: flex;
 	gap: 8px;
-	padding: 4px 8px;
+	margin-top: auto;
+	padding: 0 10px 10px;
+}
+
+.comm-segment-actions .comm-btn {
+	min-width: 44px;
+	flex: 1;
+	padding: 6px 8px;
+	white-space: nowrap;
+}
+
+.comm-segment-actions a + .comm-segment-toggle {
+	flex: none;
+}
+
+@container (max-width: 340px) {
+	.comm-segment-actions {
+		gap: 4px;
+		padding: 0 6px 6px;
+	}
+	.comm-segment-actions .comm-btn {
+		padding: 6px 2px;
+	}
+}
+
+.comm-segment-toggle[aria-expanded="true"] svg {
+	transform: rotate(180deg);
+}
+
+.comm-segment-more {
+	display: grid;
+	grid-column: 1 / -1;
+	gap: 8px;
+	padding: 14px;
+	border: 1px solid var(--ui-teal-text);
+	border-radius: 14px;
+	background: var(--ui-card);
+}
+
+.comm-segment-more :is(h4, h5, p, figure) {
+	margin: 0;
+}
+
+.comm-segment-more h4 {
+	font-size: 15px;
+	font-weight: 700;
+}
+
+.comm-segment-more h5 {
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.comm-segment-more :is(p, h4 span) {
+	color: var(--ui-muted-foreground);
+	font-size: 13px;
+	font-weight: 400;
+}
+
+.comm-segment-more .comm-credit {
+	white-space: pre-wrap;
+}
+
+.comm-figures {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+	gap: 8px;
+}
+
+.comm-figures img {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 16 / 9;
+	border-radius: 8px;
+	object-fit: contain;
+}
+
+.comm-figures figcaption {
+	margin-top: 4px;
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.comm-segment-msg {
+	margin: 0;
+	color: var(--ui-muted-foreground);
 	font-size: 12px;
 }
 

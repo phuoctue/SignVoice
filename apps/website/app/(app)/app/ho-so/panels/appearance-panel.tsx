@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import { applyDisplayPrefs } from "../../../../../lib/display-prefs";
 import { PreferencesFrame, Switch, usePreferences } from "../preferences";
-import { ReminderPanel } from "./reminder-panel";
 
 const modes = [["SYSTEM", "Hệ thống"], ["LIGHT", "Sáng"], ["DARK", "Tối"]] as const;
 const sizes = [14, 16, 18, 20, 22, 24];
@@ -18,7 +17,7 @@ function applyTheme(mode: string) {
   } catch { /* The current page still updates. */ }
 }
 
-export function AppearancePanel({ reminder }: { reminder: boolean }) {
+export function AppearancePanel() {
   const state = usePreferences();
   const { data, saving, save } = state;
 
@@ -42,6 +41,5 @@ export function AppearancePanel({ reminder }: { reminder: boolean }) {
         change={(highContrast) => void save({ highContrast }).then((ok) => ok && applyDisplayPrefs(data.fontSize, highContrast))} />
       <p className="account-notice">Chủ đề được áp dụng toàn web; cỡ chữ (áp dụng cho nội dung chính trong ứng dụng) và tương phản cao được áp dụng ngay và đồng bộ với tài khoản SignVoice của bạn.</p>
     </>}
-    {reminder && <ReminderPanel />}
   </PreferencesFrame>;
 }

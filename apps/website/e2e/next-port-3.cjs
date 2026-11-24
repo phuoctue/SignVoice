@@ -261,7 +261,7 @@ async function capture(browser, colorScheme) {
     state.user.accountType = "GOOGLE";
     await go(profilePath + "/mat-khau"); await heading(page, "Tạo mật khẩu đăng nhập"); await page.getByLabel("Mật khẩu mới", { exact: true }).waitFor(); await capture("account-google-password");
     state.user.accountType = "LOCAL";
-    await go(profilePath + "/quyen-rieng-tu"); await click(page, "Xóa dữ liệu cá nhân"); await heading(page, "Xóa dữ liệu?"); await capture("account-delete-confirm"); await click(page, "Hủy");
+    await go(profilePath + "/quyen-rieng-tu"); await click(page, "Xóa lịch sử hội thoại"); await heading(page, "Xóa lịch sử?"); await capture("account-delete-confirm"); await click(page, "Hủy");
     await capture("account-data");
     await go("/app/thong-bao"); await page.getByText("Lịch học hôm nay", { exact: true }).waitFor(); await capture("notifications");
     state.notice = null;
@@ -365,11 +365,11 @@ async function exercise(browser) {
     assert.equal(state.user.displayName, "Minh Anh Mới");
     assert.equal(state.settings.avatarColor, 1);
     await go(profilePath + "/quyen-rieng-tu");
-    await click(page, "Xóa dữ liệu cá nhân"); await click(page, "Hủy");
-    assert.equal(state.dataDeleted, false);
-    await click(page, "Xóa dữ liệu cá nhân"); await click(page, "Xóa dữ liệu");
-    await page.getByRole("status").filter({ hasText: "Đã xóa dữ liệu trên máy chủ." }).waitFor();
-    assert.equal(state.dataDeleted, true);
+    await click(page, "Xóa lịch sử hội thoại"); await click(page, "Hủy");
+    assert.notEqual(state.historyDeleted, true);
+    await click(page, "Xóa lịch sử hội thoại"); await click(page, "Xóa lịch sử");
+    await page.getByRole("status").filter({ hasText: "Đã xóa lịch sử hội thoại." }).waitFor();
+    assert.equal(state.historyDeleted, true);
     console.log("PASS notification preferences/read, profile email proof and color, data confirmation");
 
     await go(profilePath + "/mat-khau");

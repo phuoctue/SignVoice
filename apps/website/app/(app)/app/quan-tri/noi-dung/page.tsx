@@ -2,20 +2,22 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { StaffWorkspace } from "../staff-workspace";
+import { AdminResourceWorkspace } from "../admin-resource-workspace";
 
 const filters: Record<string, string> = {
-	pending: "DRAFT",
 	published: "PUBLISHED",
+	archived: "ARCHIVED",
 };
 
 function StaffContentListContent() {
-	const filter = useSearchParams().get("filter") ?? "";
+	const params = useSearchParams();
+	const filter = (params.get("filter") ?? "").trim().toLowerCase();
+	const initialStatus = filters[filter] ?? "";
 	return (
-		<StaffWorkspace
-			key={filter}
-			resource="content"
-			initialStatus={filters[filter]}
+		<AdminResourceWorkspace
+			key={initialStatus}
+			resource="dictionary"
+			initialStatus={initialStatus}
 		/>
 	);
 }

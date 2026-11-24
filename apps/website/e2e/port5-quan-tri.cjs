@@ -363,7 +363,7 @@ async function run() {
 			});
 
 			await page.goto(`${site}/app/quan-tri/noi-dung`);
-			await page.getByTestId("staff-workspace-unauthorized").waitFor();
+			await page.getByTestId("admin-resource-unauthorized").waitFor();
 			await page.goto(`${site}/app/quan-tri/nguoi-dung`);
 			await page.getByTestId("staff-workspace-unauthorized").waitFor();
 			await context.close();
@@ -409,13 +409,29 @@ async function run() {
 				await page.getByTestId("quan-tri-stat-published").count(),
 				1,
 			);
-			assert.equal(await page.getByTestId("quan-tri-stat-pending").count(), 1);
+			assert.equal(
+				await page.getByTestId("quan-tri-stat-published").getAttribute("href"),
+				"/app/quan-tri/tu-dien?status=PUBLISHED",
+			);
+			assert.equal(
+				await page.getByTestId("quan-tri-stat-pending").count(),
+				0,
+				"Redundant draft stat card must be removed",
+			);
 			assert.equal(await page.getByTestId("admin-nav-users").count(), 0);
 			assert.equal(await page.getByTestId("admin-nav-roles").count(), 0);
 			assert.equal(await page.getByTestId("admin-nav-sessions").count(), 0);
 			assert.equal(await page.getByTestId("admin-nav-dictionary").count(), 1);
-			assert.equal(await page.getByTestId("admin-nav-content").count(), 1);
-			assert.equal(await page.getByTestId("quan-tri-drafts-panel").count(), 1);
+			assert.equal(
+				await page.getByTestId("admin-nav-content").count(),
+				0,
+				"Duplicate Duyệt nội dung sidebar link must be removed",
+			);
+			assert.equal(
+				await page.getByTestId("quan-tri-drafts-panel").count(),
+				0,
+				"Redundant drafts panel must be removed",
+			);
 			assert.equal(await page.getByTestId("quan-tri-reported-panel").count(), 1);
 
 			await checkContrast(page);
@@ -437,18 +453,16 @@ async function run() {
 				),
 			});
 
-			// Navigate to /app/quan-tri/noi-dung
+			// Navigate to unified /app/quan-tri/tu-dien (and verify /app/quan-tri/noi-dung maps to it without duplicate tabs/draft CTA)
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await page.emulateMedia({ colorScheme: "light" });
-			await page.getByTestId("admin-nav-content").waitFor();
-			await page.getByTestId("admin-nav-content").click();
-			await page.waitForURL(`${site}/app/quan-tri/noi-dung`);
-			await page.getByTestId("staff-workspace-items").waitFor();
+			await page.getByTestId("admin-nav-dictionary").waitFor();
+			await page.getByTestId("admin-nav-dictionary").click();
+			await page.waitForURL(`${site}/app/quan-tri/tu-dien`);
+			await page.getByTestId("admin-resource-items").waitFor();
 			assert.equal(await page.getByTestId("staff-tab-users").count(), 0);
-			assert.equal(
-				await page.getByTestId("staff-add-draft").getAttribute("href"),
-				"/app/quan-tri/tu-dien",
-			);
+			assert.equal(await page.getByTestId("staff-add-draft").count(), 0);
+			assert.equal(await page.getByTestId("admin-resource-add").count(), 1);
 
 			await checkContrast(page);
 			await page.screenshot({
@@ -460,7 +474,7 @@ async function run() {
 
 			await page.setViewportSize({ width: 390, height: 844 });
 			await page.emulateMedia({ colorScheme: "dark" });
-			await page.getByTestId("staff-workspace-items").waitFor();
+			await page.getByTestId("admin-resource-items").waitFor();
 			await checkContrast(page);
 			await page.screenshot({
 				path: path.join(
@@ -469,24 +483,24 @@ async function run() {
 				),
 			});
 
-			// Filter by DRAFT and search
+			// Filter by PUBLISHED via inline dropdown (no DRAFT option)
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await page.emulateMedia({ colorScheme: "light" });
-			await page.getByTestId("staff-workspace-items").waitFor();
-			await page.getByTestId("staff-filter-DRAFT").click();
-			await page
-				.getByTestId(`staff-item-${publishedId}`)
-				.waitFor({ state: "detached" });
-			await page.getByTestId(`staff-item-${draftId}`).waitFor();
+			await page.getByTestId("admin-resource-items").waitFor();
+			await page.getByTestId("admin-resource-status-filter").click();
+			await page.getByTestId("admin-resource-status-filter-option-PUBLISHED").waitFor();
 			assert.equal(
-				await page.getByTestId(`staff-item-${publishedId}`).count(),
+				await page.getByTestId("admin-resource-status-filter-option-DRAFT").count(),
 				0,
 			);
+			await page.getByTestId("admin-resource-status-filter-option-PUBLISHED").click();
+			await page
+				.getByTestId(`admin-item-${draftId}`)
+				.waitFor({ state: "detached" });
+			await page.getByTestId(`admin-item-${publishedId}`).waitFor();
 
-			// Open content detail
-			await page.getByTestId("staff-filter-ALL").click();
-			await page.getByTestId(`staff-item-${publishedId}`).waitFor();
-			await page.getByTestId(`staff-item-${publishedId}`).click();
+			// Open content detail deep-link directly (/app/quan-tri/noi-dung/:id)
+			await page.goto(`${site}/app/quan-tri/noi-dung/${publishedId}`);
 			await page.waitForURL(`${site}/app/quan-tri/noi-dung/${publishedId}`);
 			await page.getByTestId("staff-content-detail").waitFor();
 			assert.match(
@@ -513,7 +527,7 @@ async function run() {
 				),
 			});
 
-			// Test reject modal validation + submission, then approve modal submission
+			// Test unpublish modal validation + submission, then re-publish modal submission
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await page.emulateMedia({ colorScheme: "light" });
 			await page.getByTestId("staff-content-detail").waitFor();
@@ -534,7 +548,7 @@ async function run() {
 			await page.getByTestId("staff-content-approve").waitFor();
 			assert.match(
 				await page.getByTestId("staff-content-detail").textContent(),
-				/Trạng thái: Bản nháp/,
+				/Trạng thái: Chưa xuất bản/,
 			);
 
 			// Re-publish via approve dialog
@@ -572,7 +586,6 @@ async function run() {
 				"users",
 				"dictionary",
 				"published",
-				"pending",
 				"sessions",
 			]) {
 				assert.equal(
@@ -581,6 +594,7 @@ async function run() {
 					`ADMIN must see stat ${statId}`,
 				);
 			}
+			assert.equal(await page.getByTestId("quan-tri-stat-pending").count(), 0);
 			for (const modKey of [
 				"overview",
 				"users",
@@ -589,7 +603,6 @@ async function run() {
 				"categories",
 				"collections",
 				"sessions",
-				"content",
 			]) {
 				assert.equal(
 					await page.getByTestId(`admin-nav-${modKey}`).count(),
@@ -597,7 +610,8 @@ async function run() {
 					`ADMIN must see sidebar link ${modKey}`,
 				);
 			}
-			assert.equal(await page.getByTestId("quan-tri-drafts-panel").count(), 1);
+			assert.equal(await page.getByTestId("admin-nav-content").count(), 0);
+			assert.equal(await page.getByTestId("quan-tri-drafts-panel").count(), 0);
 			assert.equal(await page.getByTestId("quan-tri-reported-panel").count(), 1);
 			assert.equal(
 				await page.getByTestId("admin-back-to-app").getAttribute("href"),
@@ -629,7 +643,7 @@ async function run() {
 			await page.goto(`${site}/app/quan-tri/nguoi-dung`);
 			await page.waitForURL(`${site}/app/quan-tri/nguoi-dung`);
 			await page.getByTestId("staff-workspace-items").waitFor();
-			assert.equal(await page.getByTestId("staff-tab-users").count(), 1);
+			assert.equal(await page.getByTestId("staff-tab-users").count(), 0);
 
 			await checkContrast(page);
 			await page.screenshot({

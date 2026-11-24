@@ -1,14 +1,15 @@
 "use client";
 
 import { clsx } from "clsx";
-import { BookOpen, Hand, History, House, type LucideIcon, MessageSquare, Moon, Shield, Sun, User } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { BookOpen, Hand, History, House, type LucideIcon, MessageSquare, Shield, User } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { cloneElement, createContext, type ComponentPropsWithRef, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
 import { insightsRead } from "../lib/app-reads";
 import { appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, isCommunicatePath, learningHistoryRoute, learningInsightsRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, staffRoute, studyingRoute, topicPath } from "../lib/app-routes";
 import { readSessionHints, record } from "../lib/auth-session";
+import { backLabelForPath, safeFromPath } from "../lib/back-target";
 import { syncDisplayPrefsFromStorage } from "../lib/display-prefs";
 import { notify } from "../lib/notify";
 import { onIdle } from "../lib/on-idle";
@@ -21,7 +22,7 @@ import { MaterialIcon, type MaterialIconName } from "./ui-app/material-icon";
 export const desktopQuery = "(min-width: 900px)";
 const dictionary = "/app/tu-dien";
 const browse = dictionaryBrowseRoute.next;
-const routeIcons: Record<string, LucideIcon> = {
+export const routeIcons: Record<string, LucideIcon> = {
   dashboard: House, home: House, communicate: MessageSquare, dictionary: BookOpen, history: History, profile: User, admin: Shield,
 };
 
@@ -102,64 +103,18 @@ export function AppHeaderContent({ title, actions }: { title?: string; actions?:
   );
 }
 
+export const dictionaryLabel = "Khám phá từ điển";
 const iconAction = "app-header-action app-header-icon no-underline";
 
-export function AppThemeToggle() {
-  const { request } = useAppAccount();
-  const [dark, setDark] = useState<boolean>();
-  const syncRequest = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
-    const sync = () => {
-      const theme = document.documentElement.dataset.theme;
-      setDark(theme ? theme === "dark" : scheme.matches);
-    };
-    sync();
-    scheme.addEventListener("change", sync);
-    window.addEventListener("signvoice:theme-change", sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      scheme.removeEventListener("change", sync);
-      window.removeEventListener("signvoice:theme-change", sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
-
+/** On every signed-in screen, the administration area included. */
+export function AppDictionaryLink() {
+  const path = usePathname();
   return (
-    <button
-      type="button"
-      data-testid="app-theme-toggle"
-      aria-label={dark ? "Chế độ sáng" : "Chế độ tối"}
-      title={dark ? "Chế độ sáng" : "Chế độ tối"}
-      className={clsx(iconAction, "app-theme-toggle")}
-      onClick={() => {
-        const root = document.documentElement;
-        const next = getComputedStyle(root).colorScheme === "dark" ||
-          (!root.dataset.theme && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "light" : "dark";
-        root.dataset.theme = next;
-        setDark(next === "dark");
-        try {
-          window.localStorage.setItem("signvoice-theme", next);
-        } catch {
-          /* Keep UI theme updated even when storage is unavailable. */
-        }
-        window.dispatchEvent(new Event("signvoice:theme-change"));
-        syncRequest.current?.abort();
-        const controller = new AbortController();
-        syncRequest.current = controller;
-        void request("/api/v1/users/settings", record, {
-          method: "PATCH",
-          body: { theme: next === "dark" ? "DARK" : "LIGHT" },
-          signal: controller.signal,
-        }).catch(() => {
-          /* Local theme is already applied; do not block UI on sync failures. */
-        });
-      }}
-    >
-      <span className="app-theme-sun"><Sun size={18} aria-hidden="true" /><span className="app-theme-text">Sáng</span></span>
-      <span className="app-theme-moon"><Moon size={18} aria-hidden="true" /><span className="app-theme-text">Tối</span></span>
-    </button>
+    <AppLink href={browse} aria-label={dictionaryLabel} title={dictionaryLabel} aria-current={path === browse ? "page" : undefined}
+      data-testid="app-dictionary-link" className={clsx(iconAction, "app-dictionary-link")}>
+      <BookOpen size={20} aria-hidden="true" />
+      <span className="app-dictionary-text">{dictionaryLabel}</span>
+    </AppLink>
   );
 }
 
@@ -240,6 +195,7 @@ export function AppAccountMenu() {
 
 export function AppShell({ children, onLogout, banner }: { children: ReactNode; onLogout: () => Promise<void>; banner?: ReactNode }) {
   const path = usePathname();
+  const from = safeFromPath(useSearchParams().get("from"));
   const account = useAppAccount();
   const { isGuest } = account;
   const [savedProfile, setSavedProfile] = useState<{ displayName: string; email: string }>();
@@ -323,11 +279,10 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
 
   const actions = (
     <div className="app-header-actions">
-      {hub && <HeaderLink href={browse} label="Khám phá ký hiệu" icon="menu_book_outlined" />}
       <div className="flex items-center" ref={setHeaderActions} />
       {(hub || path === browse) && <HeaderLink href={favoritesRoute.next} label={favoritesRoute.label} icon="favorite_border" />}
+      <AppDictionaryLink />
       <NotificationBell />
-      {(desktop || !hub) && <AppThemeToggle />}
       <AppAccountMenu />
     </div>
   );
@@ -339,7 +294,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
 
   const back = (list || detail || savingEntry) && (!desktop || path !== learningInsightsRoute.next) && (
     <HeaderLink href={accountBack ?? (conversationDetail ? "/app/hoi-thoai" : path === notificationsRoute.next ? "/app" : collectionPicker ? collectionHref(collectionPicker) :
-      savingEntry ? `${dictionary}/${savingEntry}` : collectionDetail ? signCollectionsRoute.next : dictionaryDetail ? browse : learningSecondary ? studyingRoute.next : dictionary)}
+      savingEntry ? `${dictionary}/${savingEntry}` : collectionDetail ? signCollectionsRoute.next : dictionaryDetail ? from ?? browse : learningSecondary ? studyingRoute.next : dictionary)}
       label="Quay lại" icon="chevron_left" />
   );
 
@@ -411,7 +366,9 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
             <div className="flex min-w-0 items-center">
               {back}
               {dictionarySubpage && <>
-                <AppLink href={dictionary} className={breadcrumbLink}>Từ điển</AppLink>
+                {dictionaryDetail && from
+                  ? <AppLink href={from} className={breadcrumbLink}>{backLabelForPath(from)}</AppLink>
+                  : <AppLink href={dictionary} className={breadcrumbLink}>Từ điển</AppLink>}
                 <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
               </>}
               {collectionSubpage && <>

@@ -1,5 +1,8 @@
+import { clsx } from "clsx";
+import { Bell, BookOpen, Hand } from "lucide-react";
 import type { ReactNode } from "react";
-import { appIntros, appTitle, isCommunicatePath } from "../lib/app-routes";
+import { appIntros, appTitle, desktopRoutes, isCommunicatePath, mobileRoutes, staffRoute } from "../lib/app-routes";
+import { dictionaryLabel, routeIcons } from "./app-shell";
 
 /** Static introductions without account data, in the markup of their page, so the main text is in the first paint. */
 const intros: Record<string, ReactNode> = {
@@ -14,16 +17,64 @@ const communicateIntro = <div className="comm-page"><div className="comm-intro">
   <h1>{appIntros.communicateTitle}</h1><p>{appIntros.communicate}</p>
 </div></div>;
 
-/** Shown until the session is verified. Also rendered on the server. */
+const isCurrent = (path: string, href: string) => path === href || (href !== "/app" && path.startsWith(`${href}/`));
+
+/** Not links: leaving while the session refresh is in flight could lose the rotated cookie. */
+function PreviewNav({ routes, path, item }: { routes: typeof desktopRoutes; path: string; item: string }) {
+  return <ul>{routes.map(({ id, label, next }) => {
+    const Icon = routeIcons[id];
+    return <li key={id}>
+      <span className={clsx(item, isCurrent(path, next) && "is-current")}><Icon size={20} /><span>{label}</span></span>
+    </li>;
+  })}</ul>;
+}
+
+/** The frame of the app without any account data, shown until the session is verified. Also rendered on the server. */
 export function SessionPreview({ path }: { path: string }) {
-  const title = appTitle(path, true);
   const communicate = isCommunicatePath(path);
-  const ownsHeading = communicate || path === "/app/tu-dien";
+  const staff = isCurrent(path, staffRoute.next);
+  const Title = communicate || path === "/app/tu-dien" ? "span" : "h1";
+  const brandHeader = path === "/app" || communicate;
+  const tabs = brandHeader || mobileRoutes.some(({ next }) => next === path);
   return <div className="app-ui-scope app-session-preview">
-    <header>{ownsHeading ? <span>{title}</span> : <h1>{title}</h1>}</header>
-    <main aria-busy="true" data-testid="app-loading">
-      <p role="status">Đang xác minh phiên đăng nhập…</p>
-      {communicate ? communicateIntro : intros[path] ?? <p className="app-session-note">{appIntros.other}</p>}
-    </main>
+    <div className="app-sidebar" aria-hidden="true">
+      {!staff && <>
+        <span className="app-brand">
+          <span className="app-brand-mark"><Hand size={21} /></span>
+          <span><strong>SignVoice</strong><small>Giao tiếp ký hiệu Việt</small></span>
+        </span>
+        <div className="app-preview-nav"><PreviewNav routes={desktopRoutes} path={path} item="app-nav-sidebar" /></div>
+      </>}
+    </div>
+    <div className="app-preview-body">
+      <header className="app-header">
+        <div className="min-w-0">
+          {brandHeader && <span className="app-brand app-preview-mobile" aria-hidden="true">
+            <span className="app-brand-mark"><Hand size={17} /></span><strong>SignVoice</strong>
+          </span>}
+          <Title className={clsx("app-preview-title truncate", brandHeader && "app-preview-sr")}>
+            <span className="app-preview-desktop">{appTitle(path, true)}</span>
+            <span className="app-preview-mobile">{appTitle(path, false)}</span>
+          </Title>
+        </div>
+        <div className="app-header-actions" aria-hidden="true">
+          <span className="app-header-action app-dictionary-link"><BookOpen size={20} /><span className="app-dictionary-text">{dictionaryLabel}</span></span>
+          <span className="app-header-action"><Bell size={20} /></span>
+          <span className="app-skeleton-line app-preview-account" />
+        </div>
+      </header>
+      <main aria-busy="true" data-testid="app-loading">
+        <p role="status" className="sr-only">Đang xác minh phiên đăng nhập…</p>
+        {communicate ? communicateIntro : intros[path]}
+        <div className="app-preview-blocks" aria-hidden="true">
+          <span className="app-skeleton-line app-skeleton-title" />
+          <span className="app-skeleton-line app-skeleton-mid" />
+          <div><span className="app-skeleton-card" /><span className="app-skeleton-card" /></div>
+        </div>
+      </main>
+      {tabs && <div className="app-bottom-nav app-preview-nav app-preview-mobile" aria-hidden="true">
+        <PreviewNav routes={mobileRoutes} path={communicate ? "/app" : path} item="app-nav-bottom" />
+      </div>}
+    </div>
   </div>;
 }

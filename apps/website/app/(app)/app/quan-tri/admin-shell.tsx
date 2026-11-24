@@ -23,7 +23,7 @@ import { NotificationBell } from "../../../../components/app-notifications";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import {
 	AppAccountMenu,
-	AppThemeToggle,
+	AppDictionaryLink,
 	useDesktopLayout,
 } from "../../../../components/app-shell";
 import { AdminBadge, ModalDialog } from "./admin-ui";
@@ -351,8 +351,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
 						)}
 					</div>
 					<div className="app-header-actions">
+						<AppDictionaryLink />
 						<NotificationBell />
-						<AppThemeToggle />
 						<AppAccountMenu />
 						{!desktop && (
 							<AppLink

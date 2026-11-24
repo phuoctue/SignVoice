@@ -295,6 +295,11 @@ async function run() {
     assert.equal(await page.getByTestId("app-shell").count(), 0);
     assert.equal(await page.getByTestId("app-home").count(), 0);
     assert.equal((await page.locator("body").innerText()).includes(name), false);
+    // The frame is already there, but nothing in it can be used or names an account or a role.
+    const preview = page.locator(".app-session-preview");
+    assert.deepEqual(await preview.locator(".app-sidebar .app-preview-nav li").allTextContents(), ["Trang chủ", "Giao tiếp", "Từ điển", "Hội thoại"]);
+    assert.equal(await preview.locator("a, button, input, [tabindex]").count(), 0);
+    assert.equal(Math.round((await preview.locator(".app-sidebar").boundingBox()).width), 256);
     allowUser();
     await page.getByTestId("app-display-name").waitFor();
     assert.equal(await page.getByTestId("app-display-name").textContent(), name);
@@ -317,14 +322,22 @@ async function run() {
     await page.getByTestId("app-goal").getByText(/^Đã học \d+\/\d+ ký hiệu mới$/).waitFor();
     assert.equal(await page.getByTestId("app-main").evaluate((el) => getComputedStyle(el).paddingLeft), "32px");
 
+    step = "header links to the dictionary beside the bell and has no theme toggle";
+    const headerActions = page.locator('[data-testid="app-header"] .app-header-actions');
+    assert.equal(await headerActions.getByRole("button", { name: /Chế độ/ }).count(), 0);
+    const dictionaryLink = headerActions.getByRole("link", { name: "Khám phá từ điển", exact: true });
+    assert.equal(await dictionaryLink.getAttribute("href"), "/app/tu-dien/kham-pha");
+
     step = "notifications open below the bell without leaving the page";
     const bell = page.getByTestId("app-notifications");
+    assert.ok((await dictionaryLink.boundingBox()).x < (await bell.boundingBox()).x);
     await bell.press("Enter");
     const inbox = page.getByRole("dialog", { name: "Thông báo" });
     await inbox.getByRole("link", { name: "Xem tất cả" }).waitFor();
     assert.equal(page.url(), app);
     assert.equal(await bell.getAttribute("aria-expanded"), "true");
     assert.ok((await inbox.boundingBox()).y >= (await bell.boundingBox()).y + (await bell.boundingBox()).height);
+    assert.equal(Math.round((await inbox.boundingBox()).width), 440);
     await page.keyboard.press("Escape");
     await inbox.waitFor({ state: "detached" });
     assert.equal(await bell.evaluate((button) => button === document.activeElement), true);

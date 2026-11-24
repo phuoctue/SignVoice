@@ -91,10 +91,17 @@ test("display-prefs parses allowlisted font sizes and clears user display prefs 
   assert.equal(entries.get("signvoice-theme"), "dark");
 });
 
-test("app-shell theme toggle names the theme it switches to and syncs settings", () => {
-  const appShell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
-  assert.match(appShell, /data-testid="app-theme-toggle"[\s\S]*?aria-label=\{dark \? "Chế độ sáng" : "Chế độ tối"\}/);
-  assert.match(appShell, /\/api\/v1\/users\/settings/);
+test("headers keep the dictionary link beside the bell and leave the theme to the appearance settings", () => {
+  for (const file of ["../components/app-shell.tsx", "./(app)/app/quan-tri/admin-shell.tsx"]) {
+    const shell = readFileSync(new URL(file, import.meta.url), "utf8");
+    assert.match(shell, /<AppDictionaryLink \/>\s*<NotificationBell \/>/);
+    assert.doesNotMatch(shell, /theme-toggle|ThemeToggle/);
+  }
+});
+
+test("session preview never reads account data", () => {
+  const preview = readFileSync(new URL("../components/app-session-preview.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(preview, /useAppAccount|useContext|localStorage|sessionStorage|fetch\(|request\(/);
 });
 
 test("list skeletons expose visually hidden loading status outside aria-hidden", () => {

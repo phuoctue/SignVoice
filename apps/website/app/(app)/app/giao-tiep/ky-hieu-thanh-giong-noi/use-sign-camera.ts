@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { sessionExpired } from "../../../../../lib/auth-rules";
 import { record } from "../../../../../lib/auth-session";
-import { type CameraMode, captureCameraFrame, openCameraStream, type StreamState } from "./camera-stream";
+import { type CameraMode, captureCameraFrame, isResting, openCameraStream, type SignRest, type StreamState } from "./camera-stream";
 import { useHandOverlay } from "./use-hand-overlay";
 
 type CameraTarget = { facing: "user" | "environment"; deviceId?: string };
@@ -47,6 +47,7 @@ export function useSignCamera(showHands: boolean) {
   const [status, setStatus] = useState<StreamState>();
   const [hands, setHands] = useState<number | null>(null);
   const [label, setLabel] = useState<string | null>(null);
+  const [resting, setResting] = useState(false);
   const [mode, setMode] = useState<CameraMode>("words");
   const [target, setTarget] = useState<CameraTarget>(defaultCamera);
   const [alternate, setAlternate] = useState<CameraTarget | null>(null);
@@ -54,6 +55,7 @@ export function useSignCamera(showHands: boolean) {
   const [quality, setQuality] = useState("");
   const camera = useRef<AbortController | null>(null);
   const ai = useRef<AbortController | null>(null);
+  const rest = useRef<SignRest | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
   const { canvas: overlay, openCvCanvas, preparing: preparingOverlay, drawService } = useHandOverlay(video, showHands && phase === "preview");
@@ -73,15 +75,21 @@ export function useSignCamera(showHands: boolean) {
     if (video.current) video.current.srcObject = null;
   }, []);
 
+  const endRest = useCallback(() => {
+    rest.current = null;
+    setResting(false);
+  }, []);
+
   const stop = useCallback(() => {
     release();
+    endRest();
     setPhase("permission");
     setStatus(undefined);
     setProblem(null);
     setLabel(null);
     setHands(null);
     setAlternate(null);
-  }, [release]);
+  }, [endRest, release]);
 
   useEffect(() => {
     const visibility = () => { if (document.hidden) stop(); };
@@ -124,6 +132,7 @@ export function useSignCamera(showHands: boolean) {
     ai.current?.abort();
     const controller = new AbortController();
     ai.current = controller;
+    endRest();
     setHands(null);
     setLabel(null);
     openCameraStream({
@@ -149,6 +158,10 @@ export function useSignCamera(showHands: boolean) {
       onResult: (result) => {
         setHands(result.hands);
         drawService(result);
+        if (rest.current) {
+          if (isResting(rest.current, result.label, performance.now())) return;
+          endRest();
+        }
         if (result.label) setLabel((current) => current ?? result.label);
       },
     });
@@ -213,6 +226,15 @@ export function useSignCamera(showHands: boolean) {
     }
   }
 
+  /** The open stream goes on to the next sign. */
+  function next() {
+    if (!label) return;
+    const now = performance.now();
+    rest.current = { label, start: now, seen: now };
+    setResting(true);
+    setLabel(null);
+  }
+
   function changeMode(next: CameraMode) {
     setMode(next);
     recognize(next);
@@ -224,6 +246,6 @@ export function useSignCamera(showHands: boolean) {
     stop();
   }
 
-  return { phase, problem, status, hands, label, mode, mirrored, quality, canSwitch: alternate !== null,
-    overlay, openCvCanvas, preparingOverlay, attachVideo, allow, stop, switchCamera, changeMode, retry: () => recognize(mode) };
+  return { phase, problem, status, hands, label, resting, mode, mirrored, quality, canSwitch: alternate !== null,
+    overlay, openCvCanvas, preparingOverlay, attachVideo, allow, stop, switchCamera, changeMode, next, retry: () => recognize(mode) };
 }

@@ -258,8 +258,24 @@ async function browserCoverage(browser, origin) {
   await page.getByTestId("camera-result").waitFor();
   await page.getByRole("button", { name: "Đọc tiếng Việt" }).press("Enter");
   assert.deepEqual(await page.evaluate(() => window.cameraChecks.speech), [{ lang: "vi-VN", text: "xin chào" }]);
-  await page.getByRole("button", { name: "Thêm vào câu" }).press("Enter");
-  await page.getByRole("button", { name: "Thêm vào câu" }).press("Enter");
+  const add = page.getByRole("button", { name: "Thêm vào câu" });
+  const connections = fixture.connected;
+  await add.press("Enter");
+  // The next sign follows on the open stream. A pose still held is not read again until the hands lower.
+  await page.waitForTimeout(1_500);
+  assert.equal(await page.getByTestId("camera-result").count(), 0);
+  assert.ok(await add.evaluate((button) => document.activeElement === button));
+  await add.press("Enter");
+  await page.getByRole("heading", { name: "Câu đang ghép (1 cụm)" }).waitFor();
+  fixture.result = null;
+  await page.getByText("Đưa một hoặc hai tay vào khung hình", { exact: true }).last().waitFor();
+  fixture.result = "xin chào";
+  await page.getByTestId("camera-result").waitFor();
+  assert.equal(fixture.connected, connections);
+  await add.press("Enter");
+  fixture.result = "cảm ơn";
+  await page.getByTestId("camera-result").filter({ hasText: "cảm ơn" }).waitFor();
+  fixture.result = "xin chào";
   await page.getByRole("heading", { name: "Câu đang ghép (2 cụm)" }).waitFor();
   await page.getByRole("button", { name: "Phát giọng nói" }).press("Enter");
   assert.equal(await page.evaluate(() => window.cameraChecks.speech.at(-1).text), "xin chào xin chào");
@@ -303,8 +319,12 @@ async function browserCoverage(browser, origin) {
     assert.equal(attempts[1].video.deviceId, undefined);
   }
 
+  await page.getByRole("button", { name: "Thêm vào câu" }).click();
   await page.getByRole("button", { name: "Dừng camera" }).click();
   await grant(page).waitFor();
+  const sent = fixture.frames;
+  await page.waitForTimeout(500);
+  assert.equal(fixture.frames, sent, "A stopped camera sends nothing, also right after a sign was added");
   assert.ok(await page.evaluate(() => window.cameraChecks.tracks.every((track) => track.readyState === "ended")));
   await grant(page).click();
   await page.getByTestId("camera-result").waitFor();

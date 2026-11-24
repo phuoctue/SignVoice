@@ -330,6 +330,7 @@ function createFixtureStore() {
 				_id: colId1,
 				name: "Ký hiệu y tế khẩn cấp",
 				description: "Bộ từ vựng dùng trong bệnh viện và cấp cứu",
+				avatarImage: `data:image/jpeg;base64,${fs.readFileSync(path.join(__dirname, "fixtures/sign.jpg")).toString("base64")}`,
 				wordCount: 12,
 				openReports: 1,
 				moderationState: "CLEAR",
@@ -351,6 +352,7 @@ function createFixtureStore() {
 				_id: colId2,
 				name: "Từ vựng lớp học mùa thu",
 				description: "Tổng hợp từ vựng buổi sinh hoạt câu lạc bộ",
+				avatarImage: "data:image/png;base64,AAAA",
 				wordCount: 8,
 				openReports: 0,
 				moderationState: "HIDDEN",
@@ -1207,6 +1209,22 @@ async function run() {
 			await page.goto(`${site}/app/quan-tri/bo-suu-tap`);
 			await page.getByTestId("collection-moderation-list").waitFor();
 			await page.getByTestId("collection-moderation-items").waitFor();
+			await page
+				.getByTestId(`collection-item-${colId1}`)
+				.locator("canvas:not([hidden])")
+				.waitFor();
+			assert.equal(
+				await page
+					.getByTestId(`collection-item-${colId2}`)
+					.getByTestId("collection-avatar-placeholder")
+					.textContent(),
+				"T",
+			);
+			assert.equal(
+				await page.locator('[data-testid="collection-list-avatar"] img').count(),
+				0,
+				"Inline data:image avatars must render via canvas or placeholder, never broken img",
+			);
 			await checkContrast(page);
 			await page.screenshot({
 				path: path.join(
@@ -1232,6 +1250,14 @@ async function run() {
 			await page.waitForURL(`${site}/app/quan-tri/bo-suu-tap/${colId1}`);
 			await page.getByTestId("collection-moderation-detail").waitFor();
 			await page.getByTestId("collection-moderation-header").waitFor();
+			await page
+				.getByTestId("collection-detail-avatar")
+				.locator("canvas:not([hidden])")
+				.waitFor();
+			assert.equal(
+				await page.locator('[data-testid="collection-detail-avatar"] img').count(),
+				0,
+			);
 			await checkContrast(page);
 			await page.screenshot({
 				path: path.join(

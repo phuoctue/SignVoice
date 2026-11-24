@@ -840,12 +840,6 @@
 	gap: 16px;
 }
 
-@media (min-width: 960px) {
-	.qt-overview-panels {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-}
-
 .qt-panel-card {
 	display: flex;
 	flex-direction: column;
@@ -1920,6 +1914,7 @@
 	height: 84px;
 	flex-shrink: 0;
 	border-radius: 16px;
+	border: 1px solid var(--qt-accent-blue-bd);
 	background: var(--qt-accent-blue-bg);
 	color: var(--qt-accent-blue-fg);
 	overflow: hidden;
@@ -1931,10 +1926,38 @@
 	border-radius: 14px;
 }
 
-.qt-mod-avatar img {
+.qt-mod-avatar img,
+.qt-mod-avatar-canvas {
 	width: 100%;
 	height: 100%;
+	display: block;
 	object-fit: cover;
+}
+
+.qt-mod-avatar-placeholder {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	width: 100%;
+	height: 100%;
+	color: var(--qt-accent-blue-fg);
+}
+
+.qt-mod-avatar-initial {
+	font-size: 1.25rem;
+	line-height: 1.1;
+	font-weight: 800;
+	letter-spacing: -0.02em;
+}
+
+.qt-mod-avatar-sm .qt-mod-avatar-placeholder {
+	gap: 1px;
+}
+
+.qt-mod-avatar-sm .qt-mod-avatar-initial {
+	font-size: 0.9375rem;
 }
 
 .qt-mod-info {

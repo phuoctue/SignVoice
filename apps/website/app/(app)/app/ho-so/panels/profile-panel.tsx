@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ImagePlus, LockKeyhole } from "lucide-react";
+import { Camera, ChevronDown, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
@@ -98,16 +98,16 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
   return <>
     <form className="account-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <div className="account-avatar-tools">
-        <ProfileAvatar name={name} color={color} image={avatar} preview={preview} />
+        <button type="button" className="account-avatar-pick" aria-label={picking ? "Đang chọn ảnh…" : "Đổi ảnh đại diện"} disabled={busy || picking} onClick={() => fileInput.current?.click()}>
+          <ProfileAvatar name={name} color={color} image={avatar} preview={preview} />
+          <span className="account-avatar-badge" aria-hidden="true"><Camera size={16} strokeWidth={2} /></span>
+        </button>
         <input type="file" accept="image/jpeg,image/png,image/webp" ref={fileInput} hidden disabled={busy || picking}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";
             if (file) void pick(file);
           }} />
-        <Button type="button" variant="outline" disabled={busy || picking} onClick={() => fileInput.current?.click()}>
-          <ImagePlus aria-hidden="true" />{picking ? "Đang chọn ảnh…" : "Chọn ảnh đại diện"}
-        </Button>
         {(preview || avatar) && <Button variant="ghost" type="button" disabled={busy || picking} onClick={() => {
           setPreview(undefined); setAvatar(""); setRemoveAvatar(Boolean(saved.avatar));
         }}>Bỏ ảnh đại diện</Button>}

@@ -2,6 +2,7 @@
 
 import {
 	BookmarkCheck,
+	ChevronDown,
 	Copy,
 	Hand,
 	ListVideo,
@@ -16,10 +17,11 @@ import {
 	Square,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Fragment, type FormEvent, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
+import { speechToSignPath } from "../../../../../lib/app-routes";
 import {
 	readCommunicateDraft,
 	writeCommunicateDraft,
@@ -34,6 +36,7 @@ import {
 	type PlaybackSequenceItem,
 	type SignSegmentItem,
 	segmentAttribution,
+	segmentBadge,
 	segmentPictures,
 	segmentStatusMessage,
 	validateSignSequenceInput,
@@ -51,46 +54,54 @@ const SequenceVideoDialog = dynamic(() =>
 	),
 );
 
-function ReferenceImages({ urls, word }: { urls: string[]; word: string }) {
-	const [index, setIndex] = useState(0);
-	const safeIndex = Math.min(index, Math.max(0, urls.length - 1));
+/** Letters or extra pictures, then notes and credits. It opens as a full row below the cards, which keep their size. */
+function SegmentMore({ id, item }: { id: string; item: SignSegmentItem }) {
+	const spelling = item.type === "fingerspelling";
+	const found = item.type === "sign" || spelling;
+	const attribution = found ? segmentAttribution(item) : undefined;
+	const figures = spelling
+		? item.letters.map((letter) => ({
+				id: letter.id,
+				src: letter.posterPath ?? letter.imagePaths[0],
+				alt: `Chữ ${letter.word.toUpperCase()}`,
+				caption: `${letter.text} (chữ ${letter.word.toUpperCase()})`,
+			}))
+		: found && item.imagePaths.length > 1
+			? item.imagePaths.map((src, index) => ({
+					id: src,
+					src,
+					alt: `${item.word ?? item.text}, ảnh ${index + 1}`,
+					caption: `Ảnh ${index + 1}`,
+				}))
+			: [];
 	return (
-		<div className="comm-gallery">
-			<div className="comm-gallery-frame">
-				{/* biome-ignore lint/performance/noImgElement: Managed /sign-media reference frames are served directly by Express. */}
-				<img
-					src={urls[safeIndex]}
-					alt={`${word}, ảnh ${safeIndex + 1}`}
-					width={480}
-					height={270}
-					loading="lazy"
-					decoding="async"
-				/>
-			</div>
-			{urls.length > 1 && (
-				<div className="comm-gallery-nav">
-					<button
-						type="button"
-						className="comm-icon-btn"
-						aria-label="Ảnh trước"
-						disabled={safeIndex === 0}
-						onClick={() => setIndex(Math.max(0, safeIndex - 1))}
-					>
-						<MaterialIcon name="chevron_left" className="size-5" />
-					</button>
-					<span>Ảnh {safeIndex + 1}/{urls.length}</span>
-					<button
-						type="button"
-						className="comm-icon-btn"
-						aria-label="Ảnh tiếp"
-						disabled={safeIndex >= urls.length - 1}
-						onClick={() => setIndex(Math.min(urls.length - 1, safeIndex + 1))}
-					>
-						<MaterialIcon name="chevron_right" className="size-5" />
-					</button>
+		<section id={id} className="comm-segment-more" aria-label={`Thông tin về ${item.text}`}>
+			<h4>{item.text}{spelling && <span> · Đánh vần thay thế</span>}</h4>
+			{!found && <p>{segmentStatusMessage(item.type)}</p>}
+			{figures.length > 0 && (
+				<div className="comm-figures">
+					{figures.map(({ id: key, src, alt, caption }) => (
+						<figure key={key}>
+							{/* biome-ignore lint/performance/noImgElement: Managed /sign-media reference frames are served directly by Express. */}
+							{src && <img src={src} alt={alt} width={160} height={90} loading="lazy" decoding="async" />}
+							<figcaption>{caption}</figcaption>
+						</figure>
+					))}
 				</div>
 			)}
-		</div>
+			{spelling && item.hasTone && (
+				<p>Ảnh thể hiện chữ cái cơ bản; dấu thanh được giữ trong văn bản.</p>
+			)}
+			{found && !spelling && item.posterPath && item.imagePaths.length === 0 && (
+				<p>Ảnh xem trước; xem video để theo dõi động tác.</p>
+			)}
+			{attribution && (
+				<>
+					<h5>Nguồn và giấy phép</h5>
+					<p className="comm-credit">{attribution}</p>
+				</>
+			)}
+		</section>
 	);
 }
 
@@ -103,6 +114,7 @@ export default function SpeechToSignPage() {
 	const [fontSize, setFontSize] = useState(16);
 	const [fieldError, setFieldError] = useState<string | undefined>();
 	const [segments, setSegments] = useState<SignSegmentItem[] | null>(null);
+	const [openMore, setOpenMore] = useState<string | null>(null);
 	const [lookedUp, setLookedUp] = useState("");
 	const [loadingSequence, setLoadingSequence] = useState(false);
 	const [sequenceError, setSequenceError] = useState<string | undefined>();
@@ -198,6 +210,7 @@ export default function SpeechToSignPage() {
 			if (controller.signal.aborted || version !== requestVersion.current)
 				return;
 			setSegments(data.segments);
+			setOpenMore(null);
 			setLookedUp(source);
 		} catch {
 			if (controller.signal.aborted || version !== requestVersion.current)
@@ -444,125 +457,9 @@ export default function SpeechToSignPage() {
 								<p role="status">Không có từ để tra ký hiệu.</p>
 							) : (
 								<>
-									<div className="comm-segment-list">
-										{items.map((item, idx) => {
-											const spelling = item.type === "fingerspelling";
-											const found = item.type === "sign" || spelling;
-											const pictures = found ? segmentPictures(item) : [];
-											const attribution = segmentAttribution(item);
-											const hasVideo =
-												found &&
-												(Boolean(item.videoPath) ||
-													(spelling &&
-														item.letters.some((letter) =>
-															Boolean(letter.videoPath),
-														)));
-
-											return (
-												<article
-													key={item.id}
-													className="comm-segment-card"
-													data-testid="communicate-segment-card"
-												>
-													<div className="comm-segment-media">
-														{pictures.length > 0 ? (
-															<ReferenceImages
-																urls={pictures}
-																word={
-																	spelling
-																		? `Đánh vần ${item.text}`
-																		: (item.word ?? item.text)
-																}
-															/>
-														) : (
-															<span className="comm-segment-hand"><Hand size={24} aria-hidden="true" /></span>
-														)}
-														{hasVideo && (
-															<button
-																type="button"
-																className="comm-segment-play"
-																onClick={() => {
-																	if (spelling) {
-																		setDialogState({
-																			open: true,
-																			items: buildPlaybackItems([item]),
-																			initialIndex: 0,
-																			playSequence: true,
-																		});
-																	} else {
-																		const targetIdx = buildPlaybackItems(
-																			items.slice(0, idx),
-																		).length;
-																		setDialogState({
-																			open: true,
-																			items: allPlaybackItems,
-																			initialIndex: targetIdx,
-																			playSequence: false,
-																		});
-																	}
-																}}
-															>
-																<Play size={12} fill="currentColor" aria-hidden="true" />
-																{spelling ? "Xem đánh vần" : "Video"}
-																<span className="sr-only"> {item.text}</span>
-															</button>
-														)}
-													</div>
-													<div className="comm-segment-body">
-														<div className="comm-segment-title">
-															<h3>{item.text}</h3>
-															{item.entryId && (
-																<AppLink href={`/app/tu-dien/${item.entryId}`} className="comm-btn comm-btn-outline comm-btn-small">
-																	Chi tiết<span className="sr-only"> {item.text}</span>
-																</AppLink>
-															)}
-														</div>
-														{!found && (
-															<p className="comm-segment-msg">
-																{segmentStatusMessage(item.type)}
-															</p>
-														)}
-														{spelling && (
-															<>
-																<p className="comm-segment-msg">Đánh vần thay thế</p>
-																<div className="comm-letter-chips">
-																	{item.letters.map((letter) => (
-																		<span
-																			key={letter.id}
-																			className="comm-letter-chip"
-																		>
-																			{letter.text} (chữ{" "}
-																			{letter.word.toUpperCase()})
-																		</span>
-																	))}
-																</div>
-																{item.hasTone && (
-																	<p className="comm-segment-msg">
-																		Ảnh thể hiện chữ cái cơ bản; dấu thanh được
-																		giữ trong văn bản.
-																	</p>
-																)}
-															</>
-														)}
-														{found && !spelling && pictures.length > 0 && item.imagePaths.length === 0 && (
-															<p className="comm-segment-msg">
-																Ảnh xem trước; xem video để theo dõi động tác.
-															</p>
-														)}
-														{found && attribution && (
-															<details className="comm-details">
-																<summary>Nguồn và giấy phép</summary>
-																<p>{attribution}</p>
-															</details>
-														)}
-													</div>
-												</article>
-											);
-										})}
-									</div>
 									<button
 										type="button"
-										className="comm-btn comm-btn-outline comm-btn-full"
+										className="comm-btn comm-btn-teal comm-btn-full"
 										data-testid="communicate-play-all"
 										onClick={() =>
 											setDialogState({
@@ -576,6 +473,112 @@ export default function SpeechToSignPage() {
 										<ListVideo size={18} aria-hidden="true" />
 										Xem lần lượt
 									</button>
+									<div className="comm-segment-list">
+										{items.map((item, idx) => {
+											const spelling = item.type === "fingerspelling";
+											const found = item.type === "sign" || spelling;
+											const [picture] = found ? segmentPictures(item) : [];
+											const badge = segmentBadge(item.type);
+											const moreId = `comm-more-${idx}`;
+											const open = openMore === item.id;
+											const hasMore =
+												!found ||
+												spelling ||
+												item.imagePaths.length > 1 ||
+												(item.imagePaths.length === 0 && Boolean(item.posterPath)) ||
+												Boolean(segmentAttribution(item));
+											const hasVideo =
+												found &&
+												(Boolean(item.videoPath) ||
+													(spelling &&
+														item.letters.some((letter) =>
+															Boolean(letter.videoPath),
+														)));
+
+											return (
+												<Fragment key={item.id}>
+													<article
+														className="comm-segment-card"
+														data-open={open}
+														data-testid="communicate-segment-card"
+													>
+														<div className="comm-segment-media">
+															{picture ? (
+																// biome-ignore lint/performance/noImgElement: Managed /sign-media reference frames are served directly by Express.
+																<img
+																	src={picture}
+																	alt={`${spelling ? `Đánh vần ${item.text}` : (item.word ?? item.text)}, ảnh 1`}
+																	width={480}
+																	height={270}
+																	loading="lazy"
+																	decoding="async"
+																/>
+															) : (
+																<span className="comm-segment-hand"><Hand size={24} aria-hidden="true" /></span>
+															)}
+															{badge && <span className="comm-segment-badge">{badge}</span>}
+															{hasVideo && (
+																<button
+																	type="button"
+																	className="comm-segment-play"
+																	aria-label={`${spelling ? "Xem đánh vần" : "Xem video"} ${item.text}`}
+																	title={spelling ? "Xem đánh vần" : "Xem video"}
+																	onClick={() => {
+																		if (spelling) {
+																			setDialogState({
+																				open: true,
+																				items: buildPlaybackItems([item]),
+																				initialIndex: 0,
+																				playSequence: true,
+																			});
+																		} else {
+																			const targetIdx = buildPlaybackItems(
+																				items.slice(0, idx),
+																			).length;
+																			setDialogState({
+																				open: true,
+																				items: allPlaybackItems,
+																				initialIndex: targetIdx,
+																				playSequence: false,
+																			});
+																		}
+																	}}
+																>
+																	<span><Play size={16} fill="currentColor" aria-hidden="true" /></span>
+																</button>
+															)}
+														</div>
+														<h3>{item.text}</h3>
+														<div className="comm-segment-actions">
+															{item.entryId && (
+																<AppLink
+																	href={`/app/tu-dien/${item.entryId}?from=${encodeURIComponent(speechToSignPath)}`}
+																	className="comm-btn comm-btn-outline comm-btn-small"
+																>
+																	Chi tiết<span className="sr-only"> {item.text}</span>
+																</AppLink>
+															)}
+															{hasMore && (
+																<button
+																	type="button"
+																	className="comm-btn comm-btn-outline comm-btn-small comm-segment-toggle"
+																	aria-expanded={open}
+																	aria-controls={open ? moreId : undefined}
+																	title="Thông tin thêm"
+																	onClick={() => setOpenMore(open ? null : item.id)}
+																>
+																	<span className={item.entryId ? "sr-only" : undefined}>Chi tiết</span>
+																	<span className="sr-only"> phụ của {item.text}</span>
+																	<ChevronDown size={18} aria-hidden="true" />
+																</button>
+															)}
+														</div>
+													</article>
+													{open && <SegmentMore id={moreId} item={item} />}
+												</Fragment>
+											);
+										})}
+									</div>
 									<p className="comm-segment-msg">
 										Ký hiệu theo từ/cụm từ trong văn bản. Chưa phải bản dịch ngữ
 										pháp ngôn ngữ ký hiệu.

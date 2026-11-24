@@ -233,7 +233,7 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     assert.equal(await page.getByTestId("app-account-menu").count(), 1);
     await page.goto(site + hubPath);
     await expectBadge(page);
-    await page.getByRole("link", { name: "Khám phá ký hiệu", exact: true }).click();
+    await page.getByRole("link", { name: "Khám phá từ điển", exact: true }).click();
     await page.waitForURL(site + browsePath);
     await page.getByTestId("library-grid").waitFor();
     await measure("library");

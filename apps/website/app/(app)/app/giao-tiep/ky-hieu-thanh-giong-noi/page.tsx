@@ -21,6 +21,7 @@ const modes = Object.entries({
   words: "Từ / cụm từ", letters: "Chữ cái", digits: "Chữ số", all: "Tất cả",
 } satisfies Record<CameraMode, string>) as [CameraMode, string][];
 
+const addedHint = "Đã thêm. Hạ tay hoặc đổi sang ký hiệu kế tiếp.";
 const noHands = "Đưa một hoặc hai tay vào khung hình";
 const skeletonKey = "signvoice-camera-skeleton";
 const startKey = "signvoice-camera-start";
@@ -62,11 +63,11 @@ export default function SignToSpeechPage() {
   const intro = camera.phase === "permission";
   const requesting = camera.phase === "requesting";
   const live = camera.phase === "preview";
-  const { label, status } = camera;
-  const lost = status === "ready" && camera.hands === 0 && !label;
+  const { label, resting, status } = camera;
+  const lost = status === "ready" && camera.hands === 0 && !label && !resting;
   const error = status && status in connectionErrors ? connectionErrors[status as keyof typeof connectionErrors] : undefined;
   const waiting = requesting ? "Đang chờ quyền camera…"
-    : status === "connecting" ? "Camera đã mở. Đang kết nối AI…" : "Đang nhận diện ký hiệu…";
+    : status === "connecting" ? "Camera đã mở. Đang kết nối AI…" : resting ? addedHint : "Đang nhận diện ký hiệu…";
   const pill = label ? "Nhận diện thành công" : error ? "Cần thử lại" : lost ? "Không thấy tay"
     : status === "connecting" ? "Đang kết nối AI" : camera.quality;
   const tone = label ? "success" : error ? "error" : lost ? "unclear" : undefined;
@@ -195,7 +196,7 @@ export default function SignToSpeechPage() {
             <div className="camera-actions">
               {live ? <>
                 <button type="button" className="comm-btn comm-btn-primary" disabled={status === "connecting"} onClick={camera.retry}>
-                  <RefreshCw size={16} aria-hidden="true" />{label ? "Nhận diện tiếp" : "Thử lại"}
+                  <RefreshCw size={16} aria-hidden="true" />Thử lại
                 </button>
                 <button type="button" className="comm-btn comm-btn-outline" onClick={() => {
                   moveFocus.current = true; stopReading(); camera.stop();
@@ -252,7 +253,11 @@ export default function SignToSpeechPage() {
             <p className="camera-word" data-testid={label ? "camera-result" : undefined}>{label ?? "—"}</p>
             {error ? <p role="alert">{error}</p> : !label && live && <p>{lost ? noHands : waiting}</p>}
             <div className="camera-result-actions">
-              <button type="button" className="comm-btn comm-btn-primary" disabled={!label} onClick={() => label && changeSentence([...sentence, label])}>
+              <button type="button" className="comm-btn comm-btn-primary" aria-disabled={!label} onClick={() => {
+                if (!label) return;
+                changeSentence([...sentence, label]);
+                camera.next();
+              }}>
                 <Plus size={17} aria-hidden="true" />Thêm vào câu
               </button>
               {label && <button type="button" className="comm-icon-btn" aria-label="Đọc tiếng Việt" title="Đọc tiếng Việt" onClick={() => speak(label)}>
