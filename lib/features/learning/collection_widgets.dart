@@ -1,7 +1,6 @@
 import '../../core/navigation.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../widgets/web_workspace.dart';
 
@@ -162,7 +161,7 @@ class LearningTabs extends StatelessWidget {
               hoverColor: scheme.primary.withAlpha(20),
               onTap: () {
                 if (!active) {
-                  if (kIsWeb || WebWorkspaceScope.contains(context)) {
+                  if (WebWorkspaceScope.contains(context)) {
                     if (i == 4) {
                       pushAppRoute(context, paths[i]);
                     } else {

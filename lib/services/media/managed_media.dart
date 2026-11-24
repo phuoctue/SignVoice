@@ -3,9 +3,7 @@ import 'dart:typed_data';
 
 import '../api/api_config.dart';
 import 'video_byte_cache.dart';
-import 'media_file_store_stub.dart'
-    if (dart.library.io) 'media_file_store_io.dart'
-    as storage;
+import 'media_file_store_io.dart' as storage;
 
 final managedMediaBytes = VideoByteCache(
   maxBytes: 16 * 1024 * 1024,

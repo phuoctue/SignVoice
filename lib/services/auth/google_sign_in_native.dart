@@ -7,7 +7,7 @@ class NativeGoogleSignIn {
   const NativeGoogleSignIn();
   static const _channel = MethodChannel('signvoice/google');
   static bool get supported =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      defaultTargetPlatform == TargetPlatform.android;
 
   Future<String> signIn({
     required String clientId,

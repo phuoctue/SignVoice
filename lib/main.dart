@@ -10,7 +10,7 @@ import 'services/notifications/notification_background.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+  if (defaultTargetPlatform == TargetPlatform.android) {
     FirebaseMessaging.onBackgroundMessage(handleBackgroundPush);
   }
   await GuestPreferences.restore();

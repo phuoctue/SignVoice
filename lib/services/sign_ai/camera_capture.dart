@@ -1,6 +1,4 @@
-import 'camera_capture_native.dart'
-    if (dart.library.js_interop) 'camera_capture_web.dart'
-    as platform;
+import 'camera_capture_native.dart' as platform;
 import 'camera_types.dart';
 export 'camera_types.dart';
 

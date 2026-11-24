@@ -38,7 +38,7 @@ class NotificationService extends ChangeNotifier {
   final void Function(String route) onOpen;
   final _local = FlutterLocalNotificationsPlugin();
   bool get supported =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      defaultTargetPlatform == TargetPlatform.android;
   bool permissionGranted = false, exact = false, pushReady = false;
   int scheduledReminderCount = 0;
   DateTime? nextReminder;

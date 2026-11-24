@@ -11,7 +11,9 @@
 | 4 | Xong. Backend bỏ phục vụ Flutter Web | `a87140b` |
 | 5 | Xong trong working tree, chờ commit. Xóa `web/`, test và script chỉ-web, mục `web` trong `.metadata` | – |
 | 6 | Xong trong working tree, chờ commit. Tài liệu và README | – |
-| 7 | Chưa làm (tùy chọn). Dọn mã chỉ-web trong `lib/` | – |
+| 7 | Xong trong working tree, chờ commit. Dọn mã chỉ-web trong `lib/` và `test/` | – |
+
+Ghi chú bước 7: xóa 11 file `lib/services/**` (9 bản `*_web.dart`, `video_source_stub`, `media_file_store_stub`) và đơn giản hóa import có điều kiện. Gấp các nhánh `kIsWeb` rõ ràng (app, main, ui, guest_data_panel, learning_*, profile_*, speech, notification/google/speech_output, sign_video_source, device_permission_page); bỏ test `skip: !kIsWeb` và hai biểu thức `kIsWeb` trong test. Gỡ phụ thuộc trực tiếp `web` khỏi `pubspec.yaml` (vẫn là transitive, cùng phiên bản). Kết quả: analyze chỉ còn 1 info cũ, `flutter test` 674 đạt/1 bỏ qua, build APK debug và release OK, `hand_landmarker.task` đúng SHA-256, danh sách `.so` không đổi. **Còn giữ vì chưa chứng minh được là chết hoặc cần viết lại UI:** `kIsWeb` trong `secure_token_storage`, `api_client` (`useRefreshCookie`), `auth_service.startOAuth`, `sign_ai_config`, `notification_service.webInbox` (tham số được test tiêm), nhánh desktop trong `auth_screens`, `home_screen`, `admin_management_screens`, `device_permission_page` (animate); `webRouting`/`go_router` và các widget `web_*` (test VM dùng).
 
 Ghi chú bước 5: `app-icon.svg` chuyển tới `assets/brand/`. Harness `tcn180_camera_main.dart` chuyển từ `test_browser/` sang `test/` vì test mobile `camera_diagnostic_screen_test.dart` dùng nó. Gói `web` trong `pubspec.yaml` giữ lại vì `lib/**/*_web.dart` còn dùng. `test_js/install_sign_library_media.test.cjs` giữ lại.
 

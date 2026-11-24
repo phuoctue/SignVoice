@@ -240,7 +240,7 @@ class _SignVoiceAppState extends State<SignVoiceApp>
   @override
   void initState() {
     super.initState();
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    if (defaultTargetPlatform == TargetPlatform.android) {
       _authLinks.setMethodCallHandler((call) async {
         if (call.method == 'open') _receiveResetLink(call.arguments);
       });
@@ -309,9 +309,6 @@ class _SignVoiceAppState extends State<SignVoiceApp>
     }
     if (_notificationsStarted && lifecycle == AppLifecycleState.resumed) {
       auth.refreshUser().then((_) => auth.loadGuestTrial());
-      if (kIsWeb && state.persisted && auth.isAuthenticated && !state.syncing) {
-        unawaited(state.synchronize());
-      }
       notifications.refreshInbox();
       notifications.retry();
     }
@@ -319,7 +316,7 @@ class _SignVoiceAppState extends State<SignVoiceApp>
 
   @override
   void dispose() {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    if (defaultTargetPlatform == TargetPlatform.android) {
       _authLinks.setMethodCallHandler(null);
     }
     WidgetsBinding.instance.removeObserver(this);
@@ -465,12 +462,9 @@ class _SignVoiceAppState extends State<SignVoiceApp>
       ),
       child: navigator!,
     );
-    // Web owns the full browser viewport; pages adapt to its constraints.
-    if (kIsWeb) return content;
     return LayoutBuilder(
       builder: (context, constraints) {
         final desktopFrame =
-            kIsWeb ||
             switch (defaultTargetPlatform) {
               TargetPlatform.windows ||
               TargetPlatform.macOS ||

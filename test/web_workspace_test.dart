@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
@@ -159,38 +157,4 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-  testWidgets(
-    'browser owns viewport and switches to compact navigation on resize',
-    (tester) async {
-      tester.view.physicalSize = const Size(1440, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final auth = await authenticatedProvider();
-      addTearDown(auth.dispose);
-      await tester.pumpWidget(
-        SignVoiceApp(
-          initialScreen: 'S08',
-          state: AppState(),
-          auth: auth,
-          adminService: DemoDictionaryService(),
-          learningService: DemoLearningService(),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(WebWorkspace), findsOneWidget);
-      expect(
-        tester.getSize(find.byType(Scaffold).first).width,
-        greaterThan(1000),
-      );
-      expect(find.byType(NavigationBar), findsNothing);
-      tester.view.physicalSize = const Size(390, 844);
-      await tester.pumpAndSettle();
-      expect(find.byType(WebWorkspace), findsNothing);
-      expect(find.byType(NavigationBar), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
-    },
-    skip: !kIsWeb,
-  );
 }

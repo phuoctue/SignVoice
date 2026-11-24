@@ -1,6 +1,4 @@
-import 'collection_return_route_stub.dart'
-    if (dart.library.js_interop) 'collection_return_route_web.dart'
-    as platform;
+import 'collection_return_route_stub.dart' as platform;
 
 String? validCollectionReturnRoute(String? value) =>
     value != null &&

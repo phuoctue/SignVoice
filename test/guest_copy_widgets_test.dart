@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -242,11 +241,7 @@ void main() {
             rejectGrant: reject,
             child: const AuthScreen(),
           );
-          final start = find.text(
-            desktop && kIsWeb
-                ? 'Khám phá bản dùng thử'
-                : 'Dùng thử không cần tài khoản',
-          );
+          final start = find.text('Dùng thử không cần tài khoản');
           await tester.ensureVisible(start);
           await tester.tap(start);
           await tester.pumpAndSettle();

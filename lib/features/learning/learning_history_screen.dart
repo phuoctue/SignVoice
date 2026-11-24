@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -48,17 +47,7 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
   }
 
   Future<void> restoreSize() async {
-    if (!kIsWeb) {
-      await load();
-      return;
-    }
-    try {
-      final saved = (await SharedPreferences.getInstance()).getInt(
-        'learning.history.pageSize',
-      );
-      if (mounted && [10, 20, 50].contains(saved)) pageSize = saved!;
-    } catch (_) {}
-    if (mounted) await load();
+    await load();
   }
 
   Future<void> changeSize(int value) async {

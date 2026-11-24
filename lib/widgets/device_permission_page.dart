@@ -90,7 +90,7 @@ class DevicePermissionPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!kIsWeb && !isDesktopLayout(context)) return mobilePage(context);
+    if (!isDesktopLayout(context)) return mobilePage(context);
     final device = camera ? 'camera' : 'microphone';
     final color = camera ? AppColors.blue : AppColors.teal;
     return AppPage(

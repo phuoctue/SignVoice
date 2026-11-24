@@ -1,8 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/navigation.dart';
 import '../providers/auth_provider.dart';
@@ -82,22 +80,6 @@ class GuestDataPanel extends StatefulWidget {
 }
 
 class _GuestDataPanelState extends State<GuestDataPanel> {
-  bool webDismissed = false;
-  @override
-  void initState() {
-    super.initState();
-    if (kIsWeb && widget.compact) {
-      SharedPreferences.getInstance().then((prefs) {
-        final until = prefs.getInt('guest_notice_dismissed_until');
-        if (mounted &&
-            until != null &&
-            DateTime.now().millisecondsSinceEpoch < until) {
-          setState(() => webDismissed = true);
-        }
-      });
-    }
-  }
-
   Future<void> confirmLoss(AuthProvider auth, {required bool replace}) async {
     final epoch = auth.accountEpoch;
     final version = auth.trial?.dataVersion;
@@ -157,7 +139,7 @@ class _GuestDataPanelState extends State<GuestDataPanel> {
         !dated &&
         trial?.dataState == 'trial_active' &&
         !auth.trialExpired;
-    if (dismissible && (auth.noticeDismissed || webDismissed)) {
+    if (dismissible && auth.noticeDismissed) {
       return const SizedBox.shrink();
     }
     final stale = auth.trialError != null || auth.trialLoading;
@@ -306,15 +288,6 @@ class _GuestDataPanelState extends State<GuestDataPanel> {
               TextButton(
                 onPressed: () async {
                   auth.dismissGuestNotice();
-                  if (kIsWeb) {
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setInt(
-                      'guest_notice_dismissed_until',
-                      DateTime.now()
-                          .add(const Duration(hours: 24))
-                          .millisecondsSinceEpoch,
-                    );
-                  }
                 },
                 child: const Text('Ẩn nhắc nhở'),
               ),

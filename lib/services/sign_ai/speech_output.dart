@@ -21,7 +21,7 @@ class SpeechOutput {
   int _generation = 0;
   bool _refreshEngine = false;
   bool get canOpenVoiceSettings =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      defaultTargetPlatform == TargetPlatform.android;
 
   Future<bool> _tryVietnamese() async {
     for (final language in ['vi-VN', 'vi']) {

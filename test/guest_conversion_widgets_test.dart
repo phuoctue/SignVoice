@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -267,9 +266,7 @@ void main() {
     testWidgets(
       'conversion ${entry.key} scale ${scenario.scale} preserves inputs and reports only acknowledged success',
       (tester) async {
-        tester.view.physicalSize = kIsWeb
-            ? const Size(1440, 1000)
-            : const Size(390, 844);
+        tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);

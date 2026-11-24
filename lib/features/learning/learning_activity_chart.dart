@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 
 import 'package:intl/intl.dart';
 
@@ -267,12 +266,8 @@ class _LearningActivityChartState extends State<LearningActivityChart> {
         ),
         Text(
           widget.onDaySelected == null
-              ? (kIsWeb
-                    ? 'Rê chuột hoặc nhấp cột để xem từng ngày.'
-                    : 'Chạm cột để xem từng ngày; vuốt ngang khi cần.')
-              : (kIsWeb
-                    ? 'Nhấp một ngày để xem các từ đã học và ôn.'
-                    : 'Chạm vào một ngày để xem các từ đã học và ôn.'),
+              ? 'Chạm cột để xem từng ngày; vuốt ngang khi cần.'
+              : 'Chạm vào một ngày để xem các từ đã học và ôn.',
         ),
       ],
     );

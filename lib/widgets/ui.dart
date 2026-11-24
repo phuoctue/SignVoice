@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import 'package:toastification/toastification.dart';
 
@@ -17,7 +16,7 @@ import '../services/notifications/notification_service.dart';
 import 'package:go_router/go_router.dart';
 
 bool isDesktopLayout(BuildContext context) =>
-    (kIsWeb || WebWorkspaceScope.contains(context)) &&
+    WebWorkspaceScope.contains(context) &&
     MediaQuery.sizeOf(context).width >= 900;
 
 EdgeInsets pageInsets(BuildContext context) =>
@@ -110,7 +109,7 @@ class AppPage extends StatelessWidget {
         MediaQuery.sizeOf(context).width >= 900;
     final workspace = desktop && context.watch<AuthProvider>().isAuthenticated;
     final webAccount =
-        (kIsWeb || WebWorkspaceScope.contains(context) || preferDesktop) &&
+        (WebWorkspaceScope.contains(context) || preferDesktop) &&
         context.watch<AuthProvider>().isAuthenticated;
     final uri =
         GoRouter.maybeOf(context)?.routerDelegate.currentConfiguration.uri ??
@@ -319,7 +318,7 @@ class AdaptiveCardGrid extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       var columns =
-          (kIsWeb || preferDesktop) &&
+          preferDesktop &&
               constraints.maxWidth >= 720 &&
               MediaQuery.textScalerOf(context).scale(1) < 1.6
           ? ((constraints.maxWidth + 16) / 376).floor().clamp(1, 3)

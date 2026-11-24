@@ -13,7 +13,7 @@ import '../../services/sign_ai/speech_input.dart';
 import 'sign_sequence_panel.dart';
 
 String microphoneRecoveryMessage(String error) {
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+  if (defaultTargetPlatform == TargetPlatform.android) {
     final message = error.toLowerCase();
     if (message.contains('cài đặt trang web') ||
         message.contains('quyền trang web')) {
