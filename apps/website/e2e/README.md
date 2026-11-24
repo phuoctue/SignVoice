@@ -29,8 +29,6 @@ The runner copies the workspace to the system temp folder, builds the backend an
 | `e2e` | Public site without JavaScript, ingress, slow database, sitemap | Own Express, MongoDB and Next |
 | `e2e-local` | `e2e.cjs` in launcher mode: header, motion, old Flutter links, `browser-history.cjs` | `stack.cjs` |
 
-`port9b-flutter-shots.cjs` only captures Flutter reference screenshots and is not part of the run.
-
 Layout shifts, contrast and slow-page failures are reported at the end of their suite, so one of them does not hide the checks that follow.
 
 ## Notes

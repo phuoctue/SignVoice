@@ -10,7 +10,7 @@ import 'package:sign_voice/features/recognition/live_camera_screen.dart';
 import 'package:sign_voice/services/sign_ai/camera_types.dart';
 
 import 'media_permissions_test.dart' show FakeCamera;
-import '../test_browser/tcn180_camera_main.dart' as camera_harness;
+import 'tcn180_camera_main.dart' as camera_harness;
 import 'toast_fixtures.dart';
 
 class _Channel implements WebSocketChannel {

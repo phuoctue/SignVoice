@@ -6,7 +6,9 @@ process.env.SIGNVOICE_ENV_FILE = envFile;
 process.env.PORT = '3001';
 process.env.NODE_ENV = 'production';
 process.env.NEXT_PROXY_ENABLED = 'true';
-const websitePort = 3005;
+// 3005 is the default Next port of scripts/start-public-server.ps1.
+const websitePort = 3006;
+// startWebsite() always sets WEBSITE_INDEXABLE=false: fine for a tunnel, not for a permanent public domain.
 process.env.NEXT_PROXY_ORIGIN = `http://127.0.0.1:${websitePort}`;
 // Supply PUBLIC_ORIGIN from your own tunnel; never reuse another machine's URL.
 process.env.PUBLIC_ORIGIN ||= 'http://localhost:3001';

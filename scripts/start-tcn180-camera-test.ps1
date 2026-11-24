@@ -38,7 +38,7 @@ if ($serviceListener) {
 }
 
 if (-not (Get-NetTCPConnection -State Listen -LocalPort 8081 -ErrorAction SilentlyContinue)) {
-  $webCommand = "& '" + $flutter.Replace("'", "''") + "' run -t test_browser/tcn180_camera_main.dart -d web-server --web-hostname 127.0.0.1 --web-port 8081 --dart-define=AI_SERVICE_URL=http://127.0.0.1:8002 --dart-define=CAMERA_DIAGNOSTICS=true --dart-define=CAMERA_PHASE_PACING=true --dart-define=CAMERA_VERIFY_SMALL_TRACKS=true"
+  $webCommand = "& '" + $flutter.Replace("'", "''") + "' run -t test/tcn180_camera_main.dart -d web-server --web-hostname 127.0.0.1 --web-port 8081 --dart-define=AI_SERVICE_URL=http://127.0.0.1:8002 --dart-define=CAMERA_DIAGNOSTICS=true --dart-define=CAMERA_PHASE_PACING=true --dart-define=CAMERA_VERIFY_SMALL_TRACKS=true"
   $web = Start-Process -FilePath powershell.exe -WindowStyle Hidden -PassThru -WorkingDirectory $projectRoot -ArgumentList @(
     '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $webCommand
   ) -RedirectStandardOutput (Join-Path $testRoot 'web.stdout.log') -RedirectStandardError (Join-Path $testRoot 'web.stderr.log')
