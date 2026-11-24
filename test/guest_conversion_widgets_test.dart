@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/features/auth/auth_screens.dart';
-import 'package:sign_voice/features/auth/web_auth_layout.dart';
 import 'package:sign_voice/providers/auth_provider.dart';
 import 'package:sign_voice/services/api/api_client.dart';
 import 'package:sign_voice/services/auth/auth_service.dart';
@@ -28,7 +27,6 @@ class GuestHarness {
     ..refreshToken = 'refresh';
   late final api = ApiClient(
     tokenStorage: store,
-    useRefreshCookie: false,
     client: MockClient((r) async {
       paths.add(r.url.path);
       if (r.url.path.endsWith('/me')) {
@@ -167,79 +165,6 @@ void main() {
       },
     );
   }
-  testWidgets(
-    'desktop register form receives pointer activation after sliding right',
-    (tester) async {
-      tester.view.physicalSize = const Size(1440, 1000);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      var pressed = false;
-      final h = GuestHarness();
-      await h.mount(
-        tester,
-        WebAuthLayout(
-          register: true,
-          busy: false,
-          onSwitch: () {},
-          form: FilledButton(
-            onPressed: () => pressed = true,
-            child: const Text('Gửi chuyển tài khoản'),
-          ),
-        ),
-      );
-      await tester.tap(find.text('Gửi chuyển tài khoản'));
-      await tester.pumpAndSettle();
-      expect(pressed, true);
-      await h.dispose(tester);
-    },
-  );
-  testWidgets(
-    'desktop tall conversion form stays tappable after scrolling at 200%',
-    (tester) async {
-      tester.view.physicalSize = const Size(1440, 1000);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      var submitted = false;
-      final h = GuestHarness();
-      await h.mount(
-        tester,
-        WebAuthLayout(
-          register: true,
-          busy: false,
-          onSwitch: () {},
-          form: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < 10; i++)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: TextField(
-                    decoration: InputDecoration(
-                      labelText: 'Thông tin tài khoản',
-                    ),
-                  ),
-                ),
-              FilledButton(
-                key: const ValueKey('tall-submit'),
-                onPressed: () => submitted = true,
-                child: const Text('Gửi thông tin tài khoản'),
-              ),
-            ],
-          ),
-        ),
-        scale: 2,
-      );
-      final button = find.byKey(const ValueKey('tall-submit'));
-      await tester.ensureVisible(button);
-      await tester.pumpAndSettle();
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-      expect(submitted, true);
-      await h.dispose(tester);
-    },
-  );
   final outcomes = <String, Future<http.Response> Function()>{
     'success': () async =>
         ok({'user': testUser().toJson(), 'loginRequired': true}),

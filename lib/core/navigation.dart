@@ -1,25 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-
-class AppRouteExitController {
-  Future<bool> Function()? handler;
-  Future<bool> allowExit() async => await handler?.call() ?? true;
-}
-
-class AppRouteExitScope extends InheritedWidget {
-  const AppRouteExitScope({
-    super.key,
-    required this.controller,
-    required super.child,
-  });
-  final AppRouteExitController controller;
-  static AppRouteExitController? maybeOf(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<AppRouteExitScope>()
-      ?.controller;
-  @override
-  bool updateShouldNotify(AppRouteExitScope oldWidget) =>
-      controller != oldWidget.controller;
-}
 
 const webPaths = <String, String>{
   'S01': '/home',
@@ -61,10 +40,7 @@ Future<T?> pushAppRoute<T extends Object?>(
   String id, {
   Object? arguments,
 }) {
-  final router = GoRouter.maybeOf(context);
-  return router != null
-      ? router.push<T>(webLocation(id), extra: arguments)
-      : Navigator.of(context).pushNamed<T>(id, arguments: arguments);
+  return Navigator.of(context).pushNamed<T>(id, arguments: arguments);
 }
 
 Future<T?> replaceAppRoute<T extends Object?, TO extends Object?>(
@@ -73,12 +49,8 @@ Future<T?> replaceAppRoute<T extends Object?, TO extends Object?>(
   Object? arguments,
   TO? result,
 }) {
-  final router = GoRouter.maybeOf(context);
-  return router != null
-      ? router.pushReplacement<T>(webLocation(id), extra: arguments)
-      : Navigator.of(
-          context,
-        ).pushReplacementNamed<T, TO>(id, arguments: arguments, result: result);
+  return Navigator.of(context)
+      .pushReplacementNamed<T, TO>(id, arguments: arguments, result: result);
 }
 
 const screenNames = <String, String>{
@@ -137,12 +109,7 @@ String authLocation({bool register = false, String? returnRoute}) => Uri(
 ).toString();
 
 void openRoot(BuildContext context, String id) {
-  final router = GoRouter.maybeOf(context);
-  if (router != null) {
-    router.go(webLocation(id));
-  } else {
-    Navigator.of(context).pushNamedAndRemoveUntil(id, (route) => false);
-  }
+  Navigator.of(context).pushNamedAndRemoveUntil(id, (route) => false);
 }
 
 void backOrHome(BuildContext context) {

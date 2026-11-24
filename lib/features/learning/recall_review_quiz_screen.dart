@@ -38,15 +38,6 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   bool loading = true, adviceBusy = false, leaving = false;
   bool showFrames = false, practiceOpen = false, exitConfirmed = false;
   LearningService get service => context.read<LearningService>();
-  AppRouteExitController? exitGuard;
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    exitGuard?.handler = null;
-    exitGuard = AppRouteExitScope.maybeOf(context);
-    exitGuard?.handler = prepareExit;
-  }
-
   bool get busy => pending != null;
   bool get dirty => !listEquals(answers, saved);
   bool get completed => quiz?['status'] == 'COMPLETED';
@@ -76,7 +67,6 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
 
   @override
   void dispose() {
-    exitGuard?.handler = null;
     input.dispose();
     focus.dispose();
     scroll.dispose();

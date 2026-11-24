@@ -240,7 +240,6 @@ class FakeAuthService extends AuthService {
         apiClient: ApiClient(
           client: MockClient((_) async => http.Response('{}', 500)),
           tokenStorage: MemoryTokenStore(),
-          useRefreshCookie: false,
         ),
         tokenStorage: MemoryTokenStore(),
       );

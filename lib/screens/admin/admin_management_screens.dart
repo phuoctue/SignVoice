@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
@@ -232,10 +231,6 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
     final auth = context.watch<AuthProvider>(),
         canWrite = context.watch<AuthProvider>().can('$resource:write');
     final module = adminModules[resource]!;
-    final wideRows =
-        kIsWeb &&
-        MediaQuery.sizeOf(context).width >= 1100 &&
-        MediaQuery.textScalerOf(context).scale(1) < 1.6;
     final filters = resource == 'dictionary'
         ? ['DRAFT', 'PUBLISHED', 'ARCHIVED']
         : resource == 'users'
@@ -376,57 +371,18 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
                   label: const Text('Xóa bộ lọc'),
                 ),
             ],
-            if (wideRows && (_data?.items.isNotEmpty ?? false))
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 12, 64, 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Tên / nội dung',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        'Thông tin & trạng thái',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             for (final record in _data?.items ?? <AdminRecord>[])
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: AppCard(
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: wideRows
-                        ? Row(
-                            children: [
-                              Expanded(child: Text(_title(record))),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                flex: 2,
-                                child: Text(
-                                  _subtitle(record),
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                ),
-                              ),
-                            ],
-                          )
-                        : Text(_title(record)),
-                    subtitle: wideRows
-                        ? null
-                        : Text(
-                            _subtitle(record),
-                            maxLines: 4,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                    title: Text(_title(record)),
+                    subtitle: Text(
+                      _subtitle(record),
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     onTap: resource == 'roles'
                         ? () => showDialog<void>(
                             context: context,

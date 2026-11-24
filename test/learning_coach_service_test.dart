@@ -111,7 +111,6 @@ void main() {
     final client = ApiClient(
       client: transport,
       tokenStorage: MemoryTokenStore(),
-      useRefreshCookie: false,
     );
     final service = LearningService(client: client);
     LearningRecord? result;

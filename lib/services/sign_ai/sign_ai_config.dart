@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 import '../api/api_config.dart';
 
 class SignAiConfig {
@@ -10,18 +8,13 @@ class SignAiConfig {
 
   static String get defaultUrl {
     if (configuredUrl.isNotEmpty) {
-      if (kIsWeb &&
-          configuredUrl.startsWith('/') &&
-          !configuredUrl.startsWith('//')) {
-        return Uri.base.resolve(configuredUrl).toString();
-      }
       return configuredUrl;
     }
     return gatewayUrl;
   }
 
   static Uri socketUri(String base, {Uri? appUri}) {
-    final app = appUri ?? (kIsWeb ? Uri.base : null);
+    final app = appUri;
     final input = base.trim();
     final uri = input.startsWith('/') && !input.startsWith('//') && app != null
         ? app.resolve(input)

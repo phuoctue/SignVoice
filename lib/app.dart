@@ -6,7 +6,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
-import 'package:go_router/go_router.dart';
 
 import 'providers/auth_provider.dart';
 import 'screens/admin/admin_dashboard_screen.dart';
@@ -36,7 +35,6 @@ import 'features/recognition/live_camera_screen.dart';
 import 'widgets/guest_access_gate.dart';
 import 'widgets/guest_data_panel.dart' show confirmGuestLogout;
 import 'widgets/ui.dart';
-import 'widgets/web_workspace.dart';
 import 'features/learning/learning_hub.dart';
 import 'features/learning/learning_history_screen.dart';
 import 'features/learning/learning_insights_screen.dart';
@@ -58,7 +56,6 @@ class SignVoiceApp extends StatefulWidget {
     this.staffService,
     this.learningService,
     this.enableLibraryUpdates = false,
-    this.webRouting,
   });
   final String initialScreen;
   final AppState? state;
@@ -67,7 +64,6 @@ class SignVoiceApp extends StatefulWidget {
   final StaffWorkspaceService? staffService;
   final LearningService? learningService;
   final bool enableLibraryUpdates;
-  final bool? webRouting;
   @override
   State<SignVoiceApp> createState() => _SignVoiceAppState();
 }
@@ -76,100 +72,8 @@ class _SignVoiceAppState extends State<SignVoiceApp>
     with WidgetsBindingObserver {
   static final _adminResources = [...adminModules.keys, 'content'];
   final navigatorKey = GlobalKey<NavigatorState>();
-  final _exitGuards = <String, AppRouteExitController>{};
-  String? _renderedWebLocation;
-  Future<void>? _sessionRestore;
-  bool get useWebRouter => widget.webRouting ?? kIsWeb;
-  late final GoRouter webRouter = GoRouter(
-    navigatorKey: navigatorKey,
-    initialLocation: webLocation(widget.initialScreen),
-    refreshListenable: auth,
-    redirect: (context, state) async {
-      if (state.uri.path == '/') {
-        return widget.initialScreen == 'S01' ? '/home' : null;
-      }
-      if (state.uri.path == '/welcome') {
-        return state.uri.replace(path: '/home').toString();
-      }
-      final location = legacyLocation(state.uri.toString());
-      final canonical = webLocation(location);
-      if (canonical != state.uri.toString()) return canonical;
-      if (auth.isRestoringSession) await _sessionRestore;
-      if (auth.state == AuthState.unauthenticated) {
-        final route = AppRoute.parse(location, adminResources: _adminResources);
-        if (route.known && !_publicWebRoute(route)) {
-          return webLocation(authLocation(returnRoute: location));
-        }
-      }
-      final previous = _renderedWebLocation;
-      if (previous != null && Uri.parse(previous).path != state.uri.path) {
-        final guard = _exitGuards[Uri.parse(previous).path];
-        if (guard?.handler != null && !await guard!.allowExit()) {
-          return previous;
-        }
-      }
-      return null;
-    },
-    routes: [
-      ShellRoute(
-        builder: (context, route, child) =>
-            _WebShell(uri: route.uri, child: child),
-        routes: [
-          for (final path in [
-            '/',
-            '/:section',
-            '/:section/:id',
-            '/:section/:id/:action',
-          ])
-            GoRoute(
-              path: path,
-              onExit: (context, state) async {
-                final key = state.uri.path;
-                final allowed =
-                    auth.state == AuthState.unauthenticated ||
-                    (await _exitGuards[key]?.allowExit() ?? true);
-                if (allowed) _exitGuards.remove(key);
-                return allowed;
-              },
-              pageBuilder: (context, state) {
-                _renderedWebLocation = state.uri.toString();
-                return CustomTransitionPage<void>(
-                  transitionDuration: const Duration(milliseconds: 160),
-                  reverseTransitionDuration: const Duration(milliseconds: 100),
-                  transitionsBuilder: (context, animation, secondary, child) =>
-                      MediaQuery.disableAnimationsOf(context)
-                      ? child
-                      : FadeTransition(opacity: animation, child: child),
-                  key: ValueKey('${state.pageKey.value}:${state.uri.path}'),
-                  name: legacyLocation(state.uri.toString()),
-                  arguments: state.extra,
-                  child: AppRouteExitScope(
-                    controller: _exitGuards.putIfAbsent(
-                      state.uri.path,
-                      AppRouteExitController.new,
-                    ),
-                    child: _screen(
-                      RouteSettings(
-                        name: legacyLocation(state.uri.toString()),
-                        arguments: state.extra,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-        ],
-      ),
-    ],
-    errorBuilder: (context, state) =>
-        _screen(RouteSettings(name: state.uri.toString())),
-  );
   void _openNotification(String route) {
-    if (useWebRouter) {
-      webRouter.push(webLocation(route));
-    } else {
-      navigatorKey.currentState?.pushNamed(route);
-    }
+    navigatorKey.currentState?.pushNamed(route);
   }
 
   String? pendingNotificationRoute;
@@ -249,7 +153,6 @@ class _SignVoiceAppState extends State<SignVoiceApp>
           .then(_receiveResetLink)
           .catchError((Object _) {});
     }
-    if (useWebRouter) GoRouter.optionURLReflectsImperativeAPIs = true;
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (pendingNotificationRoute != null && mounted) {
@@ -262,7 +165,7 @@ class _SignVoiceAppState extends State<SignVoiceApp>
         Uri.base.path == '/oauth-complete' ||
         Uri.base.fragment.split('?').first == '/oauth-complete';
     if (auth.state == AuthState.initial && !callback) {
-      _sessionRestore = auth.initialize();
+      unawaited(auth.initialize());
     }
     _syncUser();
     _watchLibrary();
@@ -321,7 +224,6 @@ class _SignVoiceAppState extends State<SignVoiceApp>
     }
     WidgetsBinding.instance.removeObserver(this);
     notifications.dispose();
-    if (useWebRouter) webRouter.dispose();
     _libraryTimer?.cancel();
     auth.removeListener(_syncUser);
     if (widget.auth == null) auth.dispose();
@@ -404,51 +306,28 @@ class _SignVoiceAppState extends State<SignVoiceApp>
       state: state,
       child: AnimatedBuilder(
         animation: state,
-        builder: (context, child) => useWebRouter
-            ? MaterialApp.router(
-                routerConfig: webRouter,
-                title: 'SignVoice',
-                debugShowCheckedModeBanner: false,
-                locale: const Locale('vi'),
-                supportedLocales: const [Locale('vi'), Locale('en')],
-                localizationsDelegates: const [
-                  GlobalMaterialLocalizations.delegate,
-                  GlobalWidgetsLocalizations.delegate,
-                  GlobalCupertinoLocalizations.delegate,
-                ],
-                theme: makeTheme(dark: false, highContrast: state.highContrast),
-                darkTheme: makeTheme(
-                  dark: true,
-                  highContrast: state.highContrast,
-                ),
-                themeMode: state.themeMode,
-                builder: _appBuilder,
-              )
-            : MaterialApp(
-                title: 'SignVoice',
-                navigatorKey: navigatorKey,
-                debugShowCheckedModeBanner: false,
-                locale: const Locale('vi'),
-                supportedLocales: const [Locale('vi'), Locale('en')],
-                localizationsDelegates: const [
-                  GlobalMaterialLocalizations.delegate,
-                  GlobalWidgetsLocalizations.delegate,
-                  GlobalCupertinoLocalizations.delegate,
-                ],
-                theme: makeTheme(dark: false, highContrast: state.highContrast),
-                darkTheme: makeTheme(
-                  dark: true,
-                  highContrast: state.highContrast,
-                ),
-                themeMode: state.themeMode,
-                // Share route parsing for startup links and navigation within the app.
-                // A reset/OAuth link must never mount a splash timer behind its page.
-                onGenerateInitialRoutes: (location) => [
-                  _route(RouteSettings(name: location)),
-                ],
-                onGenerateRoute: _route,
-                builder: _appBuilder,
-              ),
+        builder: (context, child) => MaterialApp(
+          title: 'SignVoice',
+          navigatorKey: navigatorKey,
+          debugShowCheckedModeBanner: false,
+          locale: const Locale('vi'),
+          supportedLocales: const [Locale('vi'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          theme: makeTheme(dark: false, highContrast: state.highContrast),
+          darkTheme: makeTheme(dark: true, highContrast: state.highContrast),
+          themeMode: state.themeMode,
+          // Share route parsing for startup links and navigation within the app.
+          // A reset/OAuth link must never mount a splash timer behind its page.
+          onGenerateInitialRoutes: (location) => [
+            _route(RouteSettings(name: location)),
+          ],
+          onGenerateRoute: _route,
+          builder: _appBuilder,
+        ),
       ),
     ),
   );
@@ -464,13 +343,12 @@ class _SignVoiceAppState extends State<SignVoiceApp>
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        final desktopFrame =
-            switch (defaultTargetPlatform) {
-              TargetPlatform.windows ||
-              TargetPlatform.macOS ||
-              TargetPlatform.linux => true,
-              _ => false,
-            };
+        final desktopFrame = switch (defaultTargetPlatform) {
+          TargetPlatform.windows ||
+          TargetPlatform.macOS ||
+          TargetPlatform.linux => true,
+          _ => false,
+        };
         if (!desktopFrame || constraints.maxWidth < 600) return content;
         return ColoredBox(
           color: const Color(0xFFE2E8F0),
@@ -496,61 +374,6 @@ class _SignVoiceAppState extends State<SignVoiceApp>
           ),
         );
       },
-    );
-  }
-}
-
-bool _publicWebRoute(AppRoute route) {
-  return const {
-        'S01',
-        'S02',
-        'S03',
-        'S04',
-        'S05',
-        'S06',
-        'S07',
-        'S22',
-      }.contains(route.screenId) ||
-      const {
-        '/reset-password',
-        '/oauth-complete',
-        '/collections/discover',
-      }.contains(route.uri.path) ||
-      route.uri.path.startsWith('/collections/shared/') ||
-      route.uri.path.startsWith('/dictionary/');
-}
-
-class _WebShell extends StatelessWidget {
-  const _WebShell({required this.uri, required this.child});
-  final Uri uri;
-  final Widget child;
-  @override
-  Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
-    final publicAuth = const {
-      '/login',
-      '/register',
-      '/welcome',
-      '/home',
-      '/forgot-password',
-      '/reset-password',
-      '/oauth-complete',
-    }.contains(uri.path);
-    final page =
-        MediaQuery.sizeOf(context).width < 900 ||
-            !auth.isAuthenticated ||
-            publicAuth
-        ? child
-        : WebWorkspace(uri: uri, child: child);
-    final title = uri.path.startsWith('/learn/quiz/')
-        ? 'Ôn ký hiệu'
-        : uri.path.startsWith('/learn/topic/')
-        ? 'Học ký hiệu'
-        : screenNames[legacyLocation(uri.path)] ?? 'SignVoice';
-    return Title(
-      title: title == 'SignVoice' ? title : '$title · SignVoice',
-      color: Theme.of(context).colorScheme.primary,
-      child: page,
     );
   }
 }

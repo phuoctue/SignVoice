@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -113,7 +112,6 @@ class _WebWorkspaceState extends State<WebWorkspace> {
     final auth = context.watch<AuthProvider>();
     final uri =
         widget.uri ??
-        GoRouter.maybeOf(context)?.routerDelegate.currentConfiguration.uri ??
         Uri.parse(webLocation(ModalRoute.of(context)?.settings.name ?? 'S08'));
     final scheme = Theme.of(context).colorScheme;
     final entries = <(String, IconData, String)>[

@@ -23,7 +23,6 @@ void main() {
     final store = MemoryTokenStore();
     final api = ApiClient(
       tokenStorage: store,
-      useRefreshCookie: false,
       client: MockClient((request) async {
         expect(request.url.path, endsWith('/auth/forgot-password'));
         expect(jsonDecode(request.body), {'email': 'user@example.com'});
@@ -52,7 +51,6 @@ void main() {
       final store = MemoryTokenStore();
       final api = ApiClient(
         tokenStorage: store,
-        useRefreshCookie: false,
         client: MockClient(
           (_) async => http.Response(
             jsonEncode({
@@ -90,7 +88,6 @@ void main() {
         ..role = 'USER';
       final api = ApiClient(
         tokenStorage: store,
-        useRefreshCookie: false,
         client: MockClient((request) async {
           requests++;
           expect(request.url.path, endsWith('/auth/reset-password'));

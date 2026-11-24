@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
@@ -14,7 +12,6 @@ import '../../core/app_route.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 import '../../services/auth/collection_return_route.dart';
-import 'web_auth_layout.dart';
 
 String? validateEmail(String? value) {
   if (value == null || value.trim().isEmpty) return 'Vui lòng nhập email.';
@@ -60,16 +57,7 @@ class _SplashScreenState extends State<SplashScreen> {
       if (!mounted) return;
       scheduled = false;
       if (!auth!.isLoading && auth!.state != AuthState.initial) {
-        final hasRouter = GoRouter.maybeOf(context) != null;
-        final destination = auth!.isAuthenticated
-            ? 'S08'
-            : (kIsWeb || hasRouter ? 'S05' : 'S02');
-        if (hasRouter) {
-          // Session restoration replaces the splash entry in browser history.
-          Router.neglect(context, () => openRoot(context, destination));
-        } else {
-          openRoot(context, destination);
-        }
+        openRoot(context, auth!.isAuthenticated ? 'S08' : 'S02');
       }
     });
   }
@@ -316,7 +304,8 @@ class _AuthScreenState extends State<AuthScreen> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => oauthError = 'Không tải được trạng thái Google/Facebook. Đăng nhập email vẫn khả dụng.',
+          () => oauthError =
+              'Không tải được trạng thái Google/Facebook. Đăng nhập email vẫn khả dụng.',
         );
       }
     }
@@ -328,48 +317,26 @@ class _AuthScreenState extends State<AuthScreen> {
       toast(context, 'Vui lòng đồng ý với điều khoản để tiếp tục.');
       return;
     }
-    if (!kIsWeb) {
-      if (provider == 'google' && NativeGoogleSignIn.supported) {
-        setState(() => busy = true);
-        final auth = context.read<AuthProvider>();
-        try {
-          final ok = await auth.loginWithGoogle();
-          if (!mounted) return;
-          if (ok) {
-            finishLogin();
-          } else {
-            toast(context, auth.errorMessage ?? 'Không đăng nhập được Google.');
-          }
-        } finally {
-          if (mounted) setState(() => busy = false);
+    if (provider == 'google' && NativeGoogleSignIn.supported) {
+      setState(() => busy = true);
+      final auth = context.read<AuthProvider>();
+      try {
+        final ok = await auth.loginWithGoogle();
+        if (!mounted) return;
+        if (ok) {
+          finishLogin();
+        } else {
+          toast(context, auth.errorMessage ?? 'Không đăng nhập được Google.');
         }
-        return;
+      } finally {
+        if (mounted) setState(() => busy = false);
       }
-      toast(
-        context,
-        'OAuth hiện hỗ trợ trên web. Vui lòng đăng nhập email trong ứng dụng.',
-      );
       return;
     }
-    if (oauth?[provider] != true) {
-      toast(
-        context,
-        oauthError ??
-            'Đăng nhập bằng ${provider == 'google' ? 'Google' : 'Facebook'} hiện chưa sẵn sàng. Vui lòng chọn email hoặc dùng thử.',
-      );
-      return;
-    }
-    setState(() => busy = true);
-    try {
-      saveCollectionReturnRoute(widget.returnRoute);
-      await context.read<AuthProvider>().startOAuth(provider);
-    } catch (_) {
-      if (mounted) {
-        toast(context, 'Không mở được trang đăng nhập. Vui lòng thử lại.');
-      }
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
+    toast(
+      context,
+      'OAuth hiện hỗ trợ trên web. Vui lòng đăng nhập email trong ứng dụng.',
+    );
   }
 
   final _loginForm = GlobalKey<FormState>();
@@ -549,10 +516,6 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final desktop =
-        kIsWeb &&
-        MediaQuery.sizeOf(context).width >= 900 &&
-        MediaQuery.textScalerOf(context).scale(1) < 1.6;
     final formContent = Form(
       key: form,
       child: Column(
@@ -612,57 +575,12 @@ class _AuthScreenState extends State<AuthScreen> {
             const SizedBox(height: 20),
           ],
           if (!registering) ...[
-            if (!desktop) ...[
-              const Center(child: Logo(size: 58)),
-              const SizedBox(height: 18),
-            ],
-            if (desktop) ...[
-              const Center(child: Logo(size: 42)),
-              const SizedBox(height: 16),
-              const Heading(
-                'Tiếp tục hành trình\ncùng SignVoice',
-                center: true,
-                size: 28,
-              ),
-              const SizedBox(height: 10),
-              const BodyText(
-                'Đăng nhập để tiếp tục học và giao tiếp bằng ngôn ngữ ký hiệu.',
-                center: true,
-              ),
-            ] else
-              const Heading('Đăng nhập SignVoice', center: true),
-            if (!desktop) ...[
-              const SizedBox(height: 6),
-              const BodyText('Tiếp tục kết nối cùng SignVoice.', center: true),
-            ],
+            const Center(child: Logo(size: 58)),
+            const SizedBox(height: 18),
+            const Heading('Đăng nhập SignVoice', center: true),
+            const SizedBox(height: 6),
+            const BodyText('Tiếp tục kết nối cùng SignVoice.', center: true),
             const SizedBox(height: 24),
-          ] else ...[
-            if (desktop && !conversionMode) ...[
-              const Heading('Tạo tài khoản', center: true),
-              const SizedBox(height: 20),
-            ],
-          ],
-          if (desktop && !registering) ...[
-            WebSocialSignIn(
-              busy: busy,
-              onGoogle: () => socialLogin('google'),
-              onFacebook: () => socialLogin('facebook'),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                const Expanded(child: Divider()),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    'hoặc dùng email',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-                const Expanded(child: Divider()),
-              ],
-            ),
-            const SizedBox(height: 20),
           ],
           if (registering) ...[
             _field(
@@ -789,7 +707,7 @@ class _AuthScreenState extends State<AuthScreen> {
             busy: busy,
             onPressed: submit,
           ),
-          if (!desktop && !registering) ...[
+          if (!registering) ...[
             const SizedBox(height: 20),
             Row(
               children: [
@@ -823,38 +741,28 @@ class _AuthScreenState extends State<AuthScreen> {
           ],
           if (!registering) ...[
             const SizedBox(height: 18),
-            if (!desktop)
-              TextButton(
-                onPressed: busy
-                    ? null
-                    : () => widget.returnRoute == null
-                          ? openScreen(context, 'S06')
-                          : Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => AuthScreen(
-                                  register: true,
-                                  returnRoute: widget.returnRoute,
-                                ),
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () => widget.returnRoute == null
+                        ? openScreen(context, 'S06')
+                        : Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => AuthScreen(
+                                register: true,
+                                returnRoute: widget.returnRoute,
                               ),
                             ),
-                child: const Text('Chưa có tài khoản? Đăng ký'),
-              ),
-            if (desktop)
-              TextButton.icon(
-                onPressed: busy || auth.user != null
-                    ? null
-                    : () => enterGuest(),
-                icon: const Icon(Icons.explore_outlined, size: 18),
-                label: const Text('Khám phá bản dùng thử'),
-              )
-            else
-              TextButton(
-                onPressed: busy || context.watch<AuthProvider>().user != null
-                    ? null
-                    : () => enterGuest(),
-                child: const Text('Dùng thử không cần tài khoản'),
-              ),
+                          ),
+              child: const Text('Chưa có tài khoản? Đăng ký'),
+            ),
+            TextButton(
+              onPressed: busy || context.watch<AuthProvider>().user != null
+                  ? null
+                  : () => enterGuest(),
+              child: const Text('Dùng thử không cần tài khoản'),
+            ),
             if (formMessage != null &&
                 context.watch<AuthProvider>().user == null)
               TextButton(
@@ -867,22 +775,6 @@ class _AuthScreenState extends State<AuthScreen> {
         ],
       ),
     );
-    if (desktop) {
-      return WebAuthLayout(
-        register: registering,
-        form: formContent,
-        busy: busy,
-        onSwitch: () {
-          if (!busy) {
-            setState(() {
-              registering = !registering;
-              fieldErrors.clear();
-              formMessage = null;
-            });
-          }
-        },
-      );
-    }
     return AppPage(
       title: registering
           ? conversionMode

@@ -78,7 +78,6 @@ void main() {
       final paths = <String>[];
       final api = ApiClient(
         tokenStorage: store,
-        useRefreshCookie: false,
         client: MockClient((request) async {
           paths.add(request.url.path);
           if (request.url.path.endsWith('/login')) {
@@ -169,7 +168,6 @@ void main() {
       final store = MemoryTokenStore();
       final api = ApiClient(
         tokenStorage: store,
-        useRefreshCookie: true,
         client: MockClient((req) async {
           expect(req.method, 'POST');
           expect(req.url.path, '/api/v1/auth/oauth/complete');

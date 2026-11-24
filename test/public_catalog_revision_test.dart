@@ -76,7 +76,6 @@ void main() {
       addTearDown(state.dispose);
       await tester.pumpWidget(
         SignVoiceApp(
-          webRouting: true,
           initialScreen: '/collections/shared/dddddddddddddddddddddddddddddddd',
           auth: auth,
           state: state,
@@ -96,7 +95,7 @@ void main() {
     },
   );
 
-  testWidgets('public collections header brand returns to sign-in', (
+  testWidgets('public collections header brand returns to the start screen', (
     tester,
   ) async {
     final auth = AuthProvider(authService: FakeAuthService());
@@ -105,7 +104,6 @@ void main() {
     addTearDown(state.dispose);
     await tester.pumpWidget(
       SignVoiceApp(
-        webRouting: true,
         initialScreen: '/collections/discover',
         auth: auth,
         state: state,
@@ -119,7 +117,7 @@ void main() {
     expect(find.text('Đăng nhập'), findsOneWidget);
     await tester.tap(find.byType(PublicHeaderBrand));
     await tester.pumpAndSettle();
-    expect(find.byType(AuthScreen), findsOneWidget);
+    expect(find.byType(OnboardingScreen), findsOneWidget);
     expect(auth.isAuthenticated, isFalse);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -145,8 +143,7 @@ void main() {
               service = PublicDictionaryFixture();
           await tester.pumpWidget(
             SignVoiceApp(
-              webRouting: true,
-              initialScreen: '/dictionary',
+              initialScreen: 'S22',
               auth: auth,
               state: state,
               adminService: service,
@@ -206,8 +203,7 @@ void main() {
           service = PublicDictionaryFixture();
       await tester.pumpWidget(
         SignVoiceApp(
-          webRouting: true,
-          initialScreen: '/dictionary',
+          initialScreen: 'S22',
           auth: auth,
           state: state,
           adminService: service,

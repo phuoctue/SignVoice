@@ -107,7 +107,6 @@ void main() {
       final service = StartupUserDataService(
         apiClient: ApiClient(
           tokenStorage: MemoryTokenStore(),
-          useRefreshCookie: false,
           client: MockClient((request) async {
             paths.add(request.url.path);
             return http.Response(
@@ -144,7 +143,6 @@ void main() {
       final service = StartupUserDataService(
         apiClient: ApiClient(
           tokenStorage: MemoryTokenStore(),
-          useRefreshCookie: false,
           client: MockClient((request) async {
             final path = request.url.path;
             paths.add(path);

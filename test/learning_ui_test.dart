@@ -7,7 +7,6 @@ import 'package:sign_voice/app.dart';
 import 'package:sign_voice/widgets/ui.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/features/learning/learning_hub.dart';
-import 'package:sign_voice/features/learning/learning_history_screen.dart';
 import 'package:sign_voice/features/learning/topic_learning_screen.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
 
@@ -68,11 +67,8 @@ void main() {
     WidgetTester tester,
     DemoLearningService service, {
     String screen = 'S22',
-    bool web = false,
   }) async {
-    tester.view.physicalSize = web
-        ? const Size(1440, 1000)
-        : const Size(390, 844);
+    tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -83,88 +79,11 @@ void main() {
         auth: auth,
         state: AppState(),
         initialScreen: screen,
-        webRouting: web,
         learningService: service,
       ),
     );
     await tester.pumpAndSettle();
   }
-
-  testWidgets('desktop word history returns to the previous topic and filter', (
-    tester,
-  ) async {
-    await mount(
-      tester,
-      HistoryLearningService()..enrolled = true,
-      web: true,
-      screen: '/learn/topic/${DemoLearningService.topicId}?study=1',
-    );
-    final all = find.widgetWithText(ChoiceChip, 'Tất cả');
-    await tester.ensureVisible(all);
-    await tester.tap(all);
-    await tester.pumpAndSettle();
-    final history = find.text('Lịch sử từ này').first;
-    await tester.ensureVisible(history);
-    await tester.tap(history);
-    await tester.pumpAndSettle();
-    expect(find.byType(LearningHistoryScreen), findsOneWidget);
-    expect(find.byTooltip('Quay lại'), findsOneWidget);
-    await tester.tap(find.byTooltip('Quay lại'));
-    await tester.pumpAndSettle();
-    expect(find.byType(TopicLearningScreen), findsOneWidget);
-    await tester.scrollUntilVisible(
-      all,
-      -250,
-      scrollable: find
-          .descendant(
-            of: find.byType(TopicLearningScreen),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    expect(tester.widget<ChoiceChip>(all).selected, isTrue);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('desktop empty history root has Back with a home fallback', (
-    tester,
-  ) async {
-    await mount(
-      tester,
-      HistoryLearningService(),
-      web: true,
-      screen: '/learn/history',
-    );
-    expect(find.byType(LearningHistoryScreen), findsOneWidget);
-    expect(find.text('Chưa có lịch sử học tập'), findsOneWidget);
-    expect(find.byTooltip('Quay lại'), findsOneWidget);
-    await tester.tap(find.byTooltip('Quay lại'));
-    await tester.pumpAndSettle();
-    expect(find.byType(LearningHistoryScreen), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets(
-    'history opened from learning root keeps Back to its previous tab',
-    (tester) async {
-      await mount(
-        tester,
-        HistoryLearningService()..enrolled = true,
-        web: true,
-        screen: '/learn?tab=1',
-      );
-      final link = find.text('Lịch sử học tập').first;
-      await tester.ensureVisible(link);
-      await tester.tap(link);
-      await tester.pumpAndSettle();
-      expect(find.byType(LearningHistoryScreen), findsOneWidget);
-      expect(find.byTooltip('Quay lại'), findsOneWidget);
-      await tester.tap(find.byTooltip('Quay lại'));
-      await tester.pumpAndSettle();
-      expect(find.byType(LearningHub), findsOneWidget);
-      expect(find.byType(LearningHistoryScreen), findsNothing);
-    },
-  );
 
   testWidgets(
     'saved feedback waits for the write but never waits for a second page read',

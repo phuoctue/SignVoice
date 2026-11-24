@@ -14,71 +14,62 @@ import 'auth_fixtures.dart';
 import 'toast_fixtures.dart';
 
 void main() {
-  for (final cookie in [false, true]) {
-    test(
-      'registration stays signed out for cookie=$cookie and only login stores tokens',
-      () async {
-        final store = MemoryTokenStore();
-        final api = ApiClient(
-          tokenStorage: store,
-          useRefreshCookie: cookie,
-          client: MockClient((req) async {
-            final body = jsonDecode(req.body) as Map;
-            expect(body['email'], 'new@example.com');
-            if (req.url.path.endsWith('/register')) {
-              expect(body['requireLogin'], true);
-              return http.Response(
-                jsonEncode({
-                  'success': true,
-                  'data': {'user': testUser().toJson(), 'loginRequired': true},
-                }),
-                201,
-              );
-            }
-            expect(req.url.path, endsWith('/login'));
-            return http.Response(
-              jsonEncode({
-                'success': true,
-                'data': {
-                  'user': testUser().toJson(),
-                  'tokens': {
-                    'accessToken': 'access',
-                    'refreshToken': 'refresh',
-                  },
-                },
-              }),
-              200,
-            );
+  test('registration stays signed out and only login stores tokens', () async {
+    final store = MemoryTokenStore();
+    final api = ApiClient(
+      tokenStorage: store,
+      client: MockClient((req) async {
+        final body = jsonDecode(req.body) as Map;
+        expect(body['email'], 'new@example.com');
+        if (req.url.path.endsWith('/register')) {
+          expect(body['requireLogin'], true);
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {'user': testUser().toJson(), 'loginRequired': true},
+            }),
+            201,
+          );
+        }
+        expect(req.url.path, endsWith('/login'));
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'user': testUser().toJson(),
+              'tokens': {'accessToken': 'access', 'refreshToken': 'refresh'},
+            },
           }),
+          200,
         );
-        final auth = AuthProvider(
-          authService: AuthService(apiClient: api, tokenStorage: store),
-        );
-        final states = <AuthState>[];
-        auth.addListener(() => states.add(auth.state));
-        expect(
-          await auth.register(
-            email: 'new@example.com',
-            password: 'Test1234',
-            displayName: 'New user',
-          ),
-          true,
-        );
-        expect(auth.isAuthenticated, false);
-        expect(states, isNot(contains(AuthState.authenticated)));
-        expect(store.accessToken, isNull);
-        expect(store.refreshToken, isNull);
-        expect(
-          await auth.login(email: 'new@example.com', password: 'Test1234'),
-          true,
-        );
-        expect(auth.isAuthenticated, true);
-        expect(store.accessToken, 'access');
-        auth.dispose();
-        api.dispose();
-      },
+      }),
     );
-  }
+    final auth = AuthProvider(
+      authService: AuthService(apiClient: api, tokenStorage: store),
+    );
+    final states = <AuthState>[];
+    auth.addListener(() => states.add(auth.state));
+    expect(
+      await auth.register(
+        email: 'new@example.com',
+        password: 'Test1234',
+        displayName: 'New user',
+      ),
+      true,
+    );
+    expect(auth.isAuthenticated, false);
+    expect(states, isNot(contains(AuthState.authenticated)));
+    expect(store.accessToken, isNull);
+    expect(store.refreshToken, isNull);
+    expect(
+      await auth.login(email: 'new@example.com', password: 'Test1234'),
+      true,
+    );
+    expect(auth.isAuthenticated, true);
+    expect(store.accessToken, 'access');
+    auth.dispose();
+    api.dispose();
+  });
 
   testWidgets(
     'registration returns to login, retains email and clears passwords',

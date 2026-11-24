@@ -15,7 +15,6 @@ import '../../core/app_state.dart';
 import '../../core/navigation.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
-import '../../widgets/web_history_table.dart';
 import '../../services/admin/admin_workspace_service.dart';
 import '../../services/api/api_exception.dart';
 import '../../services/api/api_config.dart';
@@ -69,9 +68,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final desktopTable =
-        isDesktopLayout(context) &&
-        MediaQuery.textScalerOf(context).scale(1) < 1.6;
     final items = state.history
         .where(
           (item) =>
@@ -212,156 +208,62 @@ class _HistoryScreenState extends State<HistoryScreen> {
               description:
                   'Lưu nội dung từ một phiên giao tiếp để xem lại tại đây.',
             ),
-          if (desktopTable && items.isNotEmpty)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                WebHistoryTable(
-                  items: items,
-                  total: state.persisted ? state.historyTotal : items.length,
-                  onOpen: (item) {
-                    state.selectConversation(item);
-                    openScreen(context, '/conversations/${item.id}');
-                  },
-                  onFavorite: (item) async {
-                    final success = await state.toggleConversation(item);
-                    if (!mounted) return;
-                    setState(() {});
-                    if (!success && context.mounted) {
-                      toast(context, state.error ?? 'Không lưu được thay đổi.');
-                    }
-                  },
-                  onDelete: (item) async {
-                    if (await confirm(
-                      context,
-                      title: 'Xóa hội thoại?',
-                      destructive: true,
-                      message: 'Hội thoại này sẽ được xóa khỏi lịch sử.',
-                    )) {
-                      if (!context.mounted) return;
-                      if (!await state.removeConversation(item.id) &&
-                          context.mounted) {
-                        toast(
-                          context,
-                          state.error ?? 'Chưa xóa được hội thoại.',
-                        );
-                      }
-                      if (mounted) setState(() {});
-                    }
-                  },
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Wrap(
-                    spacing: 16,
-                    runSpacing: 12,
-                    alignment: WrapAlignment.end,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      const Text('Hiển thị'),
-                      DropdownButton<int>(
-                        value: state.historyPageSize,
-                        items: [10, 20, 50]
-                            .map(
-                              (n) =>
-                                  DropdownMenuItem(value: n, child: Text('$n')),
-                            )
-                            .toList(),
-                        onChanged: state.syncing
-                            ? null
-                            : (n) => _load(page: 1, pageSize: n),
+          for (final item in items)
+            Card(
+              child: ListTile(
+                title: Text(item.content),
+                subtitle: Text('${item.label}\n${item.time}'),
+                isThreeLine: true,
+                onTap: () {
+                  state.selectConversation(item);
+                  openScreen(context, '/conversations/${item.id}');
+                },
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: item.favorite ? 'Bỏ yêu thích' : 'Yêu thích',
+                      icon: Icon(
+                        item.favorite ? Icons.favorite : Icons.favorite_border,
                       ),
-                      if (state.persisted && state.historyPages > 1)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Trang trước',
-                              onPressed: state.syncing || state.historyPage <= 1
-                                  ? null
-                                  : () => _load(page: state.historyPage - 1),
-                              icon: const Icon(Icons.chevron_left),
-                            ),
-                            Text(
-                              'Trang ${state.historyPage}/${state.historyPages}',
-                            ),
-                            IconButton(
-                              tooltip: 'Trang sau',
-                              onPressed:
-                                  state.syncing ||
-                                      state.historyPage >= state.historyPages
-                                  ? null
-                                  : () => _load(page: state.historyPage + 1),
-                              icon: const Icon(Icons.chevron_right),
-                            ),
-                          ],
+                      onPressed: () async {
+                        final success = await state.toggleConversation(item);
+                        if (mounted) setState(() {});
+                        if (!success && context.mounted) {
+                          toast(
+                            context,
+                            state.error ?? 'Không lưu được thay đổi.',
+                          );
+                        }
+                      },
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: 'Thao tác hội thoại',
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Xóa hội thoại'),
                         ),
-                    ],
-                  ),
-                ),
-              ],
-            )
-          else
-            for (final item in items)
-              Card(
-                child: ListTile(
-                  title: Text(item.content),
-                  subtitle: Text('${item.label}\n${item.time}'),
-                  isThreeLine: true,
-                  onTap: () {
-                    state.selectConversation(item);
-                    openScreen(context, '/conversations/${item.id}');
-                  },
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: item.favorite ? 'Bỏ yêu thích' : 'Yêu thích',
-                        icon: Icon(
-                          item.favorite
-                              ? Icons.favorite
-                              : Icons.favorite_border,
-                        ),
-                        onPressed: () async {
-                          final success = await state.toggleConversation(item);
-                          if (mounted) setState(() {});
-                          if (!success && context.mounted) {
-                            toast(
+                      ],
+                      onSelected: (_) async {
+                        if (await confirm(
                               context,
-                              state.error ?? 'Không lưu được thay đổi.',
-                            );
-                          }
-                        },
-                      ),
-                      PopupMenuButton<String>(
-                        tooltip: 'Thao tác hội thoại',
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: Text('Xóa hội thoại'),
-                          ),
-                        ],
-                        onSelected: (_) async {
-                          if (await confirm(
-                                context,
-                                title: 'Xóa hội thoại?',
-                                message:
-                                    'Hội thoại này sẽ được xóa khỏi lịch sử.',
-                                destructive: true,
-                              ) &&
-                              context.mounted) {
-                            await state.removeConversation(item.id);
-                            if (mounted) setState(() {});
-                          }
-                        },
-                      ),
-                    ],
-                  ),
+                              title: 'Xóa hội thoại?',
+                              message:
+                                  'Hội thoại này sẽ được xóa khỏi lịch sử.',
+                              destructive: true,
+                            ) &&
+                            context.mounted) {
+                          await state.removeConversation(item.id);
+                          if (mounted) setState(() {});
+                        }
+                      },
+                    ),
+                  ],
                 ),
               ),
-          if (!desktopTable &&
-              state.persisted &&
-              state.historyPage < state.historyPages)
+            ),
+          if (state.persisted && state.historyPage < state.historyPages)
             TextButton(
               onPressed: state.syncing
                   ? null

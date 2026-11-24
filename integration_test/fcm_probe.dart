@@ -36,7 +36,7 @@ Future<void> main() async {
     tokens.accessToken = data['accessToken'] as String?;
     tokens.refreshToken = data['refreshToken'] as String?;
   }
-  final api = ApiClient(tokenStorage: tokens, useRefreshCookie: false);
+  final api = ApiClient(tokenStorage: tokens);
   final service = AuthService(apiClient: api, tokenStorage: tokens);
   final auth = AuthProvider(authService: service);
   try {

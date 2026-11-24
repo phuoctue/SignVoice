@@ -45,7 +45,7 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final store = MemoryTokenStore();
-      final api = ApiClient(tokenStorage: store, useRefreshCookie: false);
+      final api = ApiClient(tokenStorage: store);
       final auth = AuthProvider(
         authService: AuthService(apiClient: api, tokenStorage: store),
       );
@@ -120,7 +120,7 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final store = MemoryTokenStore();
-      final api = ApiClient(tokenStorage: store, useRefreshCookie: false);
+      final api = ApiClient(tokenStorage: store);
       final auth = AuthProvider(
         authService: AuthService(apiClient: api, tokenStorage: store),
       );
@@ -181,10 +181,7 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final store = MemoryTokenStore();
-      final originalApi = ApiClient(
-        tokenStorage: store,
-        useRefreshCookie: false,
-      );
+      final originalApi = ApiClient(tokenStorage: store);
       final originalAuth = AuthProvider(
         authService: AuthService(apiClient: originalApi, tokenStorage: store),
       );
@@ -201,7 +198,7 @@ void main() {
       );
       originalAuth.dispose();
       originalApi.dispose();
-      final api = ApiClient(tokenStorage: store, useRefreshCookie: false);
+      final api = ApiClient(tokenStorage: store);
       final auth = AuthProvider(
         authService: AuthService(apiClient: api, tokenStorage: store),
       );

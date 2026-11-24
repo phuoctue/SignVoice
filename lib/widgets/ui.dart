@@ -13,8 +13,6 @@ import 'web_account_menu.dart';
 import 'notification_bell.dart';
 import '../services/notifications/notification_service.dart';
 
-import 'package:go_router/go_router.dart';
-
 bool isDesktopLayout(BuildContext context) =>
     WebWorkspaceScope.contains(context) &&
     MediaQuery.sizeOf(context).width >= 900;
@@ -52,12 +50,7 @@ Future<T?> showAdaptivePanel<T>({
 }
 
 bool isRootPage(BuildContext context) {
-  final uri = Uri.parse(
-    ModalRoute.of(context)?.settings.name ??
-        GoRouter.maybeOf(context)?.routerDelegate.currentConfiguration.uri
-            .toString() ??
-        '',
-  );
+  final uri = Uri.parse(ModalRoute.of(context)?.settings.name ?? '');
   return const {
     'S08',
     'S10',
@@ -111,9 +104,9 @@ class AppPage extends StatelessWidget {
     final webAccount =
         (WebWorkspaceScope.contains(context) || preferDesktop) &&
         context.watch<AuthProvider>().isAuthenticated;
-    final uri =
-        GoRouter.maybeOf(context)?.routerDelegate.currentConfiguration.uri ??
-        Uri.parse(webLocation(ModalRoute.of(context)?.settings.name ?? ''));
+    final uri = Uri.parse(
+      webLocation(ModalRoute.of(context)?.settings.name ?? ''),
+    );
     final (
       parentLabel,
       parentPath,

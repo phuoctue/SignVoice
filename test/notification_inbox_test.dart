@@ -49,8 +49,7 @@ void main() {
       final state = AppState(service: fixture.service)
         ..bindAccount(testUser().id, asGuest: false);
       await state.synchronize();
-      final service = NotificationService(state, onOpen: (_) {}, webInbox: true)
-        ..start();
+      final service = NotificationService(state, onOpen: (_) {})..start();
       await tester.pumpWidget(
         ChangeNotifierProvider.value(
           value: service,
@@ -66,9 +65,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(service.unreadCount, 0);
       fixture.due = true;
-      await tester.pump(const Duration(seconds: 30));
-      await tester.pumpAndSettle();
-      // Widget clock advances the timer; force bypasses the wall-clock cache TTL.
       await service.loadInbox(force: true);
       await tester.pumpAndSettle();
       expect(service.unreadCount, 1);
@@ -110,8 +106,7 @@ void main() {
       ..bindAccount(testUser().id, asGuest: false);
     await state.synchronize();
     fixture.pending = Completer<http.Response>();
-    final service = NotificationService(state, onOpen: (_) {}, webInbox: true)
-      ..start();
+    final service = NotificationService(state, onOpen: (_) {})..start();
     final loading = service.loadInbox(force: true);
     state.unbindAccount();
     fixture.pending!.complete(

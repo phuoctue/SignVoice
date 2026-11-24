@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 
 import '../core/navigation.dart';
 import '../core/theme.dart';
@@ -120,8 +119,6 @@ class DevicePermissionPage extends StatelessWidget {
                     child: PulseOrb(
                       icon: camera ? Icons.videocam_outlined : Icons.mic_none,
                       color: color,
-                      animate:
-                          kIsWeb && !MediaQuery.disableAnimationsOf(context),
                     ),
                   ),
                 ),

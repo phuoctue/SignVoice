@@ -15,7 +15,6 @@ class ApiClient {
   static ApiClient? _instance;
   final http.Client _client;
   final TokenStore _tokenStorage;
-  final bool useRefreshCookie;
   final ValueNotifier<int> sessionInvalidated = ValueNotifier(0);
   final ValueNotifier<int> guestTrialExpired = ValueNotifier(0);
   final ValueNotifier<int> libraryChanged = ValueNotifier(0);
@@ -75,12 +74,9 @@ class ApiClient {
     return result.future;
   }
 
-  ApiClient({
-    http.Client? client,
-    TokenStore? tokenStorage,
-    this.useRefreshCookie = kIsWeb,
-  }) : _client = client ?? createHttpClient(),
-       _tokenStorage = tokenStorage ?? SecureTokenStorage.instance;
+  ApiClient({http.Client? client, TokenStore? tokenStorage})
+    : _client = client ?? createHttpClient(),
+      _tokenStorage = tokenStorage ?? SecureTokenStorage.instance;
 
   static ApiClient get instance {
     _instance ??= ApiClient();
@@ -90,7 +86,7 @@ class ApiClient {
   /// Build full URL
   String _buildUrl(String endpoint) {
     final url = '${ApiConfig.baseUrl}$endpoint';
-    return kIsWeb ? Uri.base.resolve(url).toString() : url;
+    return url;
   }
 
   /// Get headers with optional authentication
@@ -260,14 +256,14 @@ class ApiClient {
   Future<void> _performRefresh(int epoch) async {
     try {
       final refresh = await _tokenStorage.getRefreshToken();
-      if (!useRefreshCookie && refresh == null) {
+      if (refresh == null) {
         throw UnauthorizedException(message: 'Vui lòng đăng nhập lại.');
       }
       final response = await _client
           .post(
             Uri.parse(_buildUrl('${ApiConfig.authEndpoint}/refresh')),
             headers: await _getHeaders(includeAuth: false),
-            body: jsonEncode(refresh == null ? {} : {'refreshToken': refresh}),
+            body: jsonEncode({'refreshToken': refresh}),
           )
           .timeout(ApiConfig.receiveTimeout);
       final data = _handleResponse(response);

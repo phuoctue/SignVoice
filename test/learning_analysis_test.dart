@@ -255,7 +255,6 @@ void main() {
     final client = ApiClient(
       client: transport,
       tokenStorage: MemoryTokenStore(),
-      useRefreshCookie: false,
     );
     LearningRecord? result;
     Object? error;

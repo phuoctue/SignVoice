@@ -12,33 +12,23 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/app_state.dart';
-import '../platform/page_visibility.dart';
 import 'notification_background.dart';
 import 'push_notice.dart';
 
 /// Coordinates one device with the current account. Operations are serialized so
 /// a late save or login cannot leave the previous account's alarms installed.
 class NotificationService extends ChangeNotifier {
-  NotificationService(
-    this.state, {
-    required this.onOpen,
-    this.webInbox = kIsWeb,
-  });
-  final bool webInbox;
+  NotificationService(this.state, {required this.onOpen});
   List<Map<String, dynamic>> inbox = [];
   bool inboxLoading = false;
   String? inboxError;
   int get unreadCount => inbox.where((item) => item['read'] != true).length;
-  Timer? _inboxTimer;
-  void Function()? _cancelVisibility;
   DateTime? _inboxLoadedAt;
   int _inboxGeneration = 0;
-  String? _inboxOwner, _inboxPlan;
   final AppState state;
   final void Function(String route) onOpen;
   final _local = FlutterLocalNotificationsPlugin();
-  bool get supported =>
-      defaultTargetPlatform == TargetPlatform.android;
+  bool get supported => defaultTargetPlatform == TargetPlatform.android;
   bool permissionGranted = false, exact = false, pushReady = false;
   int scheduledReminderCount = 0;
   DateTime? nextReminder;
@@ -66,13 +56,6 @@ class NotificationService extends ChangeNotifier {
   void start() {
     state.addListener(refresh);
     refresh();
-    if (webInbox) {
-      _inboxTimer = Timer.periodic(
-        const Duration(seconds: 30),
-        (_) => loadInbox(),
-      );
-      _cancelVisibility = onPageVisible(() => loadInbox(force: true));
-    }
   }
 
   Future<void> loadInbox({bool force = false}) async {
@@ -130,24 +113,6 @@ class NotificationService extends ChangeNotifier {
     } catch (_) {
       return false;
     }
-  }
-
-  void _refreshWebInbox() {
-    final owner = '${state.accountId}:${state.accountEpoch}';
-    if (_inboxOwner != owner || state.guest || !state.ready) {
-      _inboxOwner = owner;
-      _inboxGeneration++;
-      inbox = [];
-      inboxLoading = false;
-      inboxError = null;
-      _inboxLoadedAt = null;
-      _inboxPlan = null;
-      _notify();
-    }
-    final plan = jsonEncode(state.studyReminder.toJson());
-    final changed = _inboxPlan != plan;
-    _inboxPlan = plan;
-    unawaited(loadInbox(force: changed));
   }
 
   void _notify() {
@@ -334,7 +299,6 @@ class NotificationService extends ChangeNotifier {
   }
 
   void refresh() {
-    if (webInbox && !_disposed) _refreshWebInbox();
     if (!supported || !state.persisted || _disposed) return;
     final signature =
         '${state.accountId}:${state.ready}:${state.guest}:${state.notificationsEnabled}:${jsonEncode(state.studyReminder.toJson())}';
@@ -552,8 +516,6 @@ class NotificationService extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _inboxGeneration++;
-    _inboxTimer?.cancel();
-    _cancelVisibility?.call();
     _generation++;
     state.removeListener(refresh);
     _tokens?.cancel();

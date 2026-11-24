@@ -5,11 +5,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sign_voice/app.dart';
-import 'package:sign_voice/features/auth/auth_screens.dart';
 import 'package:sign_voice/features/home/home_screen.dart';
 import 'package:sign_voice/providers/auth_provider.dart';
 import 'package:sign_voice/services/api/api_client.dart';
@@ -33,7 +31,6 @@ void main() {
     final store = MemoryTokenStore();
     final api = ApiClient(
       tokenStorage: store,
-      useRefreshCookie: false,
       client: MockClient((request) async {
         expect(request.url.path, '/api/v1/auth/login');
         expect(request.headers['Authorization'], isNull);
@@ -68,7 +65,6 @@ void main() {
       final allowRefresh = Completer<void>();
       final api = ApiClient(
         tokenStorage: store,
-        useRefreshCookie: false,
         client: MockClient((request) async {
           if (request.url.path.endsWith('/refresh')) {
             refreshes++;
@@ -108,7 +104,6 @@ void main() {
     var refreshes = 0;
     final api = ApiClient(
       tokenStorage: store,
-      useRefreshCookie: false,
       client: MockClient((request) async {
         if (request.url.path.endsWith('/refresh')) {
           refreshes++;
@@ -135,7 +130,6 @@ void main() {
         ..refreshToken = 'refresh';
       final api = ApiClient(
         tokenStorage: store,
-        useRefreshCookie: false,
         client: MockClient((request) async {
           if (request.url.path.endsWith('/refresh')) {
             return http.Response('{}', 401);
@@ -163,54 +157,6 @@ void main() {
     },
   );
 
-  test(
-    'browser restoration refreshes using cookies without a body token',
-    () async {
-      final store = MemoryTokenStore()..role = 'USER';
-      var refreshes = 0;
-      final api = ApiClient(
-        tokenStorage: store,
-        useRefreshCookie: true,
-        client: MockClient((request) async {
-          if (request.url.path.endsWith('/refresh')) {
-            refreshes++;
-            expect(jsonDecode(request.body), isEmpty);
-            return success({
-              'accessToken': 'access',
-              'refreshToken': 'refresh',
-            });
-          }
-          expect(request.headers['Authorization'], 'Bearer access');
-          return success(testUser().toJson());
-        }),
-      );
-      final service = AuthService(apiClient: api, tokenStorage: store);
-      expect((await service.restoreSession())!.id, testUser().id);
-      expect(refreshes, 1);
-      api.dispose();
-    },
-  );
-
-  test(
-    'a signed-out browser does not restore a remaining server cookie',
-    () async {
-      var requests = 0;
-      final store = MemoryTokenStore();
-      final api = ApiClient(
-        tokenStorage: store,
-        useRefreshCookie: true,
-        client: MockClient((_) async {
-          requests++;
-          return http.Response('{}', 500);
-        }),
-      );
-      final service = AuthService(apiClient: api, tokenStorage: store);
-      expect(await service.restoreSession(), isNull);
-      expect(requests, 0);
-      api.dispose();
-    },
-  );
-
   test('logout waits for rotation and revokes the resulting session', () async {
     final store = MemoryTokenStore()
       ..accessToken = 'old'
@@ -220,7 +166,6 @@ void main() {
     var loggedOut = false;
     final api = ApiClient(
       tokenStorage: store,
-      useRefreshCookie: false,
       client: MockClient((request) async {
         if (request.url.path.endsWith('/refresh')) {
           refreshStarted.complete();
@@ -262,7 +207,6 @@ void main() {
       var logouts = 0;
       final api = ApiClient(
         tokenStorage: store,
-        useRefreshCookie: false,
         client: MockClient((request) async {
           if (request.url.path.endsWith('/refresh')) {
             refreshes++;
@@ -292,7 +236,6 @@ void main() {
       ..refreshToken = 'refresh';
     final api = ApiClient(
       tokenStorage: store,
-      useRefreshCookie: false,
       client: MockClient((_) async => throw http.ClientException('offline')),
     );
     await expectLater(api.refreshToken(), throwsA(isA<NetworkException>()));
@@ -308,7 +251,6 @@ void main() {
         ..refreshToken = 'refresh';
       final api = ApiClient(
         tokenStorage: store,
-        useRefreshCookie: false,
         client: MockClient((_) async => throw http.ClientException('offline')),
       );
       final provider = AuthProvider(
@@ -329,7 +271,6 @@ void main() {
     var requests = 0;
     final api = ApiClient(
       tokenStorage: store,
-      useRefreshCookie: false,
       client: MockClient((_) async {
         requests++;
         await release.future;
@@ -364,32 +305,6 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     auth.dispose();
   });
-
-  testWidgets(
-    'web guard redirects a protected deep link and keeps its destination',
-    (tester) async {
-      final auth = AuthProvider(authService: FakeAuthService());
-      await auth.initialize();
-      await tester.pumpWidget(
-        SignVoiceApp(
-          initialScreen: 'S25',
-          webRouting: true,
-          auth: auth,
-          state: AppState(),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final screen = find.byType(AuthScreen);
-      final uri = GoRouter.of(tester.element(screen))
-          .routerDelegate
-          .currentConfiguration
-          .uri;
-      expect(uri.path, '/login');
-      expect(tester.widget<AuthScreen>(screen).returnRoute, 'S25');
-      await tester.pumpWidget(const SizedBox.shrink());
-      auth.dispose();
-    },
-  );
 
   testWidgets('USER cannot open admin or staff routes', (tester) async {
     final auth = await authenticatedProvider();

@@ -55,7 +55,6 @@ void main() {
     final writes = <String>[];
     final api = ApiClient(
       tokenStorage: store,
-      useRefreshCookie: false,
       client: MockClient((r) async {
         final path = r.url.path;
         if (r.method != 'GET') writes.add('${r.method} $path');
@@ -138,7 +137,6 @@ void main() {
         ..refreshToken = 'refresh';
       final api = ApiClient(
         tokenStorage: store,
-        useRefreshCookie: false,
         client: MockClient((r) async {
           paths.add(r.url.path);
           if (r.url.path.endsWith('/refresh')) {
@@ -176,7 +174,6 @@ void main() {
         ..refreshToken = 'refresh';
       final api = ApiClient(
         tokenStorage: store,
-        useRefreshCookie: false,
         client: MockClient((r) async {
           paths.add(r.url.path);
           if (!expired && r.url.path.endsWith('/me')) {

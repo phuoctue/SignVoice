@@ -41,7 +41,6 @@ class UserDataFixture {
   late final api = ApiClient(
     client: MockClient(handle),
     tokenStorage: MemoryTokenStore(),
-    useRefreshCookie: false,
   );
   late final service = UserDataService(apiClient: api);
   Future<http.Response> handle(http.Request request) async {
@@ -189,7 +188,6 @@ void main() {
         return deferred.future;
       }),
       tokenStorage: store,
-      useRefreshCookie: false,
     );
     api.sessionInvalidated.addListener(() => invalidations++);
     final old = api.patch('/users/profile', body: {'displayName': 'Account A'});
@@ -229,7 +227,6 @@ void main() {
     final api = ApiClient(
       client: MockClient((_) => deferred.future),
       tokenStorage: store,
-      useRefreshCookie: false,
     );
     final old = api.refreshToken();
     await Future<void>.delayed(Duration.zero);
@@ -263,7 +260,6 @@ void main() {
         }),
       ),
       tokenStorage: MemoryTokenStore(),
-      useRefreshCookie: false,
     );
     final stats = await StaffService(apiClient: api).getStats();
     expect(stats.content.pending, 2);
@@ -367,7 +363,6 @@ void main() {
           return ok({});
         }),
         tokenStorage: store,
-        useRefreshCookie: false,
       );
       final state = AppState();
       await tester.pumpWidget(

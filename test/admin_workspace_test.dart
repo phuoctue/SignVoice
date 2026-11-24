@@ -23,7 +23,6 @@ AdminWorkspaceService serviceFor(
   apiClient: ApiClient(
     client: MockClient(handler),
     tokenStorage: MemoryTokenStore(),
-    useRefreshCookie: false,
   ),
 );
 http.Response response(dynamic data, {int code = 200}) => http.Response(

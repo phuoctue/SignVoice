@@ -8,7 +8,6 @@ import '../services/auth/auth_service.dart';
 import '../services/api/api_exception.dart';
 import '../services/auth/guest_trial_access.dart';
 import '../services/auth/guest_grant_operation.dart';
-import '../services/platform/session_history.dart';
 
 enum AuthState { initial, loading, authenticated, unauthenticated, error }
 
@@ -155,8 +154,6 @@ class AuthProvider extends ChangeNotifier {
   void _sessionExpired() {
     if (_logout != null) return;
     // Guest conversion and discard can invalidate the session before their result arrives.
-    final purgeHistory =
-        _user != null && _conversionEpoch != _epoch && _discardEpoch != _epoch;
     _restoringSession = false;
     _clearTrial();
     if (_conversionEpoch == _epoch) {
@@ -169,7 +166,6 @@ class AuthProvider extends ChangeNotifier {
     _user = null;
     _state = AuthState.unauthenticated;
     _errorMessage = 'Phiên đăng nhập đã hết hạn. Với tài khoản khách, dữ liệu có thể vẫn còn, nhưng không thể xác minh quyền để giữ hoặc xóa dữ liệu lúc này. Vui lòng đăng nhập lại.';
-    if (purgeHistory) finishBrowserLogout();
     _notify();
   }
 
@@ -454,7 +450,6 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> startOAuth(String provider) => _authService.startOAuth(provider);
   Future<bool> completeOAuth() => _authenticate(_authService.completeOAuth);
   Future<bool> loginWithGoogle() => _authenticate(_authService.signInGoogle);
   Future<bool> linkGoogle() async {
@@ -534,7 +529,6 @@ class AuthProvider extends ChangeNotifier {
         _user = null;
         _state = AuthState.unauthenticated;
         _errorMessage = null;
-        finishBrowserLogout();
         _notify();
       }
     }

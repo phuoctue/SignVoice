@@ -10,7 +10,6 @@ import 'guest_grant_operation.dart';
 import 'google_sign_in_native.dart';
 
 import 'package:flutter/foundation.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Authentication service
 class AuthService {
@@ -89,23 +88,6 @@ class AuthService {
     };
   }
 
-  Future<void> startOAuth(String provider) async {
-    if (!kIsWeb) {
-      throw UnsupportedError(
-        'OAuth hiện hỗ trợ trình duyệt web. Hãy dùng email trên ứng dụng.',
-      );
-    }
-    if (!const ['google', 'facebook'].contains(provider)) {
-      throw ArgumentError('Unknown OAuth provider');
-    }
-    final url = Uri.base.resolve(
-      '${ApiConfig.baseUrl}/auth/oauth/$provider/start',
-    );
-    if (!await launchUrl(url, webOnlyWindowName: '_self')) {
-      throw StateError('Không mở được trang đăng nhập.');
-    }
-  }
-
   Future<UserModel> completeOAuth() async {
     final epoch = _apiClient.beginAuthentication();
     final response = await _apiClient.post(
@@ -129,16 +111,7 @@ class AuthService {
 
   Future<UserModel?> restoreSession() async {
     if (!await _tokenStorage.isAuthenticated()) {
-      // Metadata permits attempting cookie refresh; authorization comes from /me.
-      // Its absence also records an intentional logout, including while offline.
-      if (_apiClient.useRefreshCookie &&
-          await _tokenStorage.getUserRole() == null) {
-        return null;
-      }
-      if (!_apiClient.useRefreshCookie &&
-          await _tokenStorage.getRefreshToken() == null) {
-        return null;
-      }
+      if (await _tokenStorage.getRefreshToken() == null) return null;
       await _apiClient.refreshToken();
     }
     return getCurrentUser();

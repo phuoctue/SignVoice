@@ -2,10 +2,6 @@ import '../../widgets/guest_data_panel.dart';
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-
-import 'web_dashboard.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -58,9 +54,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    if (kIsWeb && MediaQuery.sizeOf(context).width >= 900) {
-      return const WebDashboard();
-    }
     final name = state.guest ? 'Khách' : state.name;
     final hour = DateTime.now().hour;
     final greeting = hour < 12
