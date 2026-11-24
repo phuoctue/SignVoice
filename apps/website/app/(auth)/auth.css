@@ -82,7 +82,7 @@
   min-width: 0;
   padding: clamp(24px, 4vw, 44px) clamp(18px, 4vw, 48px);
   display: grid;
-  align-content: center;
+  align-content: start;
   opacity: var(--auth-form-opacity);
 }
 
@@ -90,6 +90,7 @@
   width: min(100%, 400px);
   margin-inline: auto;
   display: grid;
+  align-content: start;
   gap: 14px;
 }
 
@@ -111,7 +112,14 @@
   box-shadow: var(--card-glow);
 }
 
+.auth-logo-badge img {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
 .auth-form-head h1 {
+  width: 100%;
   font-size: clamp(1.42rem, 2.4vw, 1.82rem);
   font-weight: 600;
   line-height: 1.2;
@@ -120,10 +128,10 @@
 }
 
 .auth-subtitle {
+  width: min(100%, 36ch);
   font-size: .92rem;
   line-height: 1.5;
   color: var(--muted);
-  max-width: 36ch;
 }
 
 .auth-providers {
@@ -132,7 +140,8 @@
 }
 
 .auth-provider-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, 54px);
   justify-content: center;
   gap: 12px;
 }
@@ -150,6 +159,12 @@
   transition: border-color var(--motion-fast) ease, background-color var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
 
+.auth-provider-btn svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
 .auth-provider-btn:hover:not(:disabled) {
   border-color: var(--hover-border);
   background: var(--surface);
@@ -163,6 +178,8 @@
 .auth-provider-item {
   position: relative;
   display: inline-grid;
+  width: 54px;
+  height: 48px;
 }
 
 .auth-provider-error {
@@ -265,6 +282,12 @@
   color: var(--muted);
 }
 
+.auth-eye-btn svg {
+  width: 19px;
+  height: 19px;
+  display: block;
+}
+
 .auth-eye-btn:hover:not(:disabled) {
   color: var(--ink);
   background: var(--canvas);
@@ -351,16 +374,13 @@
   font-size: .95rem;
 }
 
-.auth-shell .button:hover span {
-  transform: none;
-}
-
 .auth-submit:disabled {
   cursor: progress;
   opacity: .8;
 }
 
 .auth-spinner {
+  flex: none;
   width: 16px;
   height: 16px;
   border: 2px solid rgba(255, 255, 255, .35);
@@ -381,9 +401,26 @@
   justify-items: center;
 }
 
-.auth-guest-btn {
+.auth-shell .auth-guest-btn {
+  /* Fixed tracks reserve label width before HTML streaming finishes, keeping the icon stationary. */
+  display: grid;
+  grid-template-columns: 18px min(12.2em, calc(100% - 28px));
+  align-items: center;
+  justify-content: center;
   width: 100%;
+  min-height: var(--press-target);
   font-size: .9rem;
+}
+
+.auth-guest-btn svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  flex: none;
+}
+
+.auth-guest-btn span {
+  text-align: start;
 }
 
 .auth-text-btn {
@@ -460,20 +497,30 @@
 }
 
 .auth-mobile-text-switch {
-  flex-wrap: wrap;
+  grid-template-columns: minmax(0, 9.6em) minmax(0, 6.6em);
   align-items: center;
   justify-content: center;
   gap: 2px 6px;
+  min-height: 44px;
   margin-top: -2px;
   font-size: .86rem;
   color: var(--muted);
   text-align: center;
 }
 
+.auth-mobile-text-switch > span {
+  justify-self: end;
+}
+
+.auth-shell .button:hover span {
+  transform: none;
+}
+
 .auth-inline-switch-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  justify-self: start;
   min-height: 44px;
   padding: 4px 8px;
   border: 0;
@@ -484,6 +531,7 @@
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 4px;
+  white-space: nowrap;
 }
 
 .auth-inline-switch-btn:hover:not(:disabled) {
@@ -505,7 +553,9 @@
   position: relative;
   overflow: hidden;
   display: grid;
-  place-items: center;
+  align-content: start;
+  align-items: start;
+  justify-items: center;
   padding: 24px clamp(18px, 3.6vw, 40px);
   color: #fff;
   background-color: #1E40AF;
@@ -529,9 +579,10 @@
   position: relative;
   z-index: 1;
   display: grid;
+  align-content: start;
   justify-items: center;
   gap: 12px;
-  max-width: 34ch;
+  width: min(100%, 34ch);
 }
 
 .auth-brand-emblem {
@@ -545,7 +596,14 @@
   box-shadow: inset 0 -8px 20px rgba(15, 23, 42, .18);
 }
 
+.auth-brand-emblem svg {
+  width: 36px;
+  height: 36px;
+  display: block;
+}
+
 .auth-switch-title {
+  width: 100%;
   font-size: clamp(1.2rem, 2.2vw, 1.65rem);
   font-weight: 600;
   line-height: 1.25;
@@ -554,6 +612,7 @@
 }
 
 .auth-switch-copy {
+  width: 100%;
   font-size: .92rem;
   line-height: 1.55;
   color: rgba(255, 255, 255, .92);
@@ -563,7 +622,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 184px;
+  min-width: 196px;
   min-height: var(--press-target);
   padding: 10px 22px;
   margin-top: 4px;
@@ -657,7 +716,9 @@
 
 .auth-footer-copy {
   display: grid;
+  align-content: start;
   gap: 2px;
+  min-height: 44px;
 }
 
 .auth-footer-links {
@@ -704,7 +765,8 @@
     inset-inline-start: 0;
     width: 50%;
     z-index: 2;
-    padding: 48px 36px;
+    /* Fixed top padding keeps the brand copy visually centered without content-dependent vertical shifts. */
+    padding: 212px 36px 48px;
     transform: translateX(calc((1 - var(--auth-t)) * 100%));
     border-top-left-radius: calc((1 - var(--auth-t)) * 100px);
     border-bottom-left-radius: calc((1 - var(--auth-t)) * 100px);
@@ -737,7 +799,12 @@
   }
 
   .auth-mobile-text-switch {
+    display: grid;
+  }
+
+  .auth-card.auth-text-scaled .auth-mobile-text-switch {
     display: flex;
+    flex-wrap: wrap;
   }
 
   .auth-switch-panel {
@@ -776,7 +843,15 @@
 .reset-icon {
   display: grid;
   place-items: center;
+  width: 64px;
+  height: 64px;
   color: var(--blue);
+}
+
+.reset-icon svg {
+  width: 64px;
+  height: 64px;
+  display: block;
 }
 
 .reset-icon[data-done="true"] {

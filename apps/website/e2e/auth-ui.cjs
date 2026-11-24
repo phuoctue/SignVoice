@@ -69,6 +69,23 @@ function assertNoLayoutShift() {
   assert.deepEqual(layoutShifts, []);
 }
 
+/** Runs in the page. Records which elements moved so a rare shift can be traced from the log alone. */
+function observeLayoutShift() {
+  window.visualShift = 0;
+  window.shiftSources = [];
+  const rect = (box) => [box.x, box.y, box.width, box.height].map(Math.round).join(",");
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) {
+      if (entry.hadRecentInput) continue;
+      window.visualShift += entry.value;
+      for (const { node, previousRect, currentRect } of entry.sources) {
+        const element = node instanceof Element ? node : node?.parentElement;
+        window.shiftSources.push(`${Math.round(entry.startTime)} ms ${element ? `${element.tagName.toLowerCase()}.${element.className}` : "removed node"} ${rect(previousRect)} -> ${rect(currentRect)}`);
+      }
+    }
+  }).observe({ type: "layout-shift", buffered: true });
+}
+
 async function measureContrast(page) {
   return page.evaluate(() => {
     const canvas = document.createElement("canvas").getContext("2d");
@@ -147,22 +164,15 @@ async function runMatrixChecks(browser, site, onWidthDone) {
           page.on("console", (msg) => {
             if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
           });
-          await page.addInitScript(() => {
-            window.visualShift = 0;
-            new PerformanceObserver((list) => {
-              for (const entry of list.getEntries()) {
-                if (!entry.hadRecentInput) window.visualShift += entry.value;
-              }
-            }).observe({ type: "layout-shift", buffered: true });
-          });
+          await page.addInitScript(observeLayoutShift);
 
           for (const route of ["/dang-nhap", "/dang-ky", "/quen-mat-khau"]) {
             await page.goto(site + route, { waitUntil: "networkidle" });
             await page.getByTestId("auth-form").waitFor();
             const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
             assert.equal(scrollWidth, width, `horizontal overflow on ${route} at ${width} (${colorScheme}, ${reducedMotion}): ${scrollWidth}`);
-            const cls = await page.evaluate(() => window.visualShift);
-            if (cls !== 0) layoutShifts.push(`CLS ${cls.toFixed(4)} on ${route} at ${width} (${colorScheme}, ${reducedMotion})`);
+            const { cls, sources } = await page.evaluate(() => ({ cls: window.visualShift, sources: window.shiftSources }));
+            if (cls !== 0) layoutShifts.push(`CLS ${cls.toFixed(4)} on ${route} at ${width} (${colorScheme}, ${reducedMotion}): ${sources.join("; ")}`);
 
             // Footer must carry full credit on every auth page
             assert.ok((await page.locator("footer").innerText()).includes(fullCreditText), `missing full footer credit on ${route}`);
@@ -573,20 +583,13 @@ async function runLandingAndDictionaryChecks(browser, site) {
         page.on("console", (msg) => {
           if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
         });
-        await page.addInitScript(() => {
-          window.visualShift = 0;
-          new PerformanceObserver((list) => {
-            for (const entry of list.getEntries()) {
-              if (!entry.hadRecentInput) window.visualShift += entry.value;
-            }
-          }).observe({ type: "layout-shift", buffered: true });
-        });
+        await page.addInitScript(observeLayoutShift);
         await page.goto(`${site}/`, { waitUntil: "networkidle" });
 
         await assertHeaderNoOverlapOrWrap(page, width);
         await assertSimulationHeadCentered(page, width);
-        const cls = await page.evaluate(() => window.visualShift);
-        if (cls !== 0) layoutShifts.push(`CLS ${cls.toFixed(4)} on / at ${width} (${colorScheme})`);
+        const { cls, sources } = await page.evaluate(() => ({ cls: window.visualShift, sources: window.shiftSources }));
+        if (cls !== 0) layoutShifts.push(`CLS ${cls.toFixed(4)} on / at ${width} (${colorScheme}): ${sources.join("; ")}`);
 
         if (width === 1440) {
           const headerMetrics = await page.evaluate(() => {
