@@ -1,4 +1,4 @@
-param([switch]$SkipBuild, [switch]$FlutterWeb, [ValidateRange(1,65535)][int]$WebsitePort = 3004)
+param([switch]$SkipBuild, [ValidateRange(1,65535)][int]$WebsitePort = 3004)
 $ErrorActionPreference = 'Stop'
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 $backendRoot = Join-Path $workspaceRoot 'backend'
@@ -13,11 +13,9 @@ try {
 }
 try {
     if (Get-NetTCPConnection -State Listen -LocalPort 3003 -ErrorAction SilentlyContinue) { throw 'Port 3003 occupied; existing process left running.' }
-    if (-not $FlutterWeb) {
-        if ($WebsitePort -in @(3003,8002)) { throw 'WebsitePort must differ from ports 3003 and 8002.' }
-        if (Get-NetTCPConnection -State Listen -LocalPort $WebsitePort -ErrorAction SilentlyContinue) {
-            throw "Next port $WebsitePort occupied; existing process left running."
-        }
+    if ($WebsitePort -in @(3003,8002)) { throw 'WebsitePort must differ from ports 3003 and 8002.' }
+    if (Get-NetTCPConnection -State Listen -LocalPort $WebsitePort -ErrorAction SilentlyContinue) {
+        throw "Next port $WebsitePort occupied; existing process left running."
     }
     $aiHealth = $null
     if (Get-NetTCPConnection -State Listen -LocalPort 8002 -ErrorAction SilentlyContinue) {
@@ -31,18 +29,14 @@ try {
     if (-not $SkipBuild) {
         Push-Location $workspaceRoot
         try {
-            & flutter.bat build web --release --no-wasm-dry-run --no-web-resources-cdn --dart-define=API_BASE_URL=/api/v1 --dart-define=AI_SERVICE_URL=/sign-ai
-            if ($LASTEXITCODE) { throw 'Web build failed.' }
-            if (-not $FlutterWeb) {
-                & npm.cmd run build
-                if ($LASTEXITCODE) { throw 'Next build failed.' }
-            }
+            & npm.cmd run build
+            if ($LASTEXITCODE) { throw 'Next build failed.' }
         } finally { Pop-Location }
         Push-Location $backendRoot
         try { & npm.cmd run build; if ($LASTEXITCODE) { throw 'Backend build failed.' } }
         finally { Pop-Location }
     }
-    if (-not $FlutterWeb -and -not (Test-Path -LiteralPath (Join-Path $workspaceRoot 'apps/website/.next/BUILD_ID') -PathType Leaf)) {
+    if (-not (Test-Path -LiteralPath (Join-Path $workspaceRoot 'apps/website/.next/BUILD_ID') -PathType Leaf)) {
         throw 'Next production build is missing. Run without -SkipBuild.'
     }
     if (-not $aiHealth.ready) {
@@ -52,9 +46,8 @@ try {
             -RedirectStandardOutput (Join-Path $testingRoot 'ai.log') -RedirectStandardError (Join-Path $testingRoot 'ai.error.log')
     }
     $launcher = Join-Path $backendRoot 'scripts\start-test-server.cjs'
-    $websiteFlag = if ($FlutterWeb) { '--flutter-web' } else { "--website-port=$WebsitePort" }
     $server = Start-Process $node -WindowStyle Hidden -PassThru -WorkingDirectory $backendRoot `
-        -ArgumentList @("`"$launcher`"", $websiteFlag) `
+        -ArgumentList @("`"$launcher`"", "--website-port=$WebsitePort") `
         -RedirectStandardOutput (Join-Path $testingRoot 'backend.log') -RedirectStandardError (Join-Path $testingRoot 'backend.error.log')
     Write-Host 'Test backend launched: port 3003; AI port 8002; logs .runtime/testing'
     foreach ($endpoint in @('http://127.0.0.1:3003/health/ready','http://127.0.0.1:8002/health')) {
@@ -76,19 +69,17 @@ try {
 
     $stateFile = Join-Path $testingRoot 'state.json'
     $stateTemp = "$stateFile.tmp"
-    $activeWebsitePort = if ($FlutterWeb) { $null } else { $WebsitePort }
     try {
         @{ backendPid=$server.Id; backendStartedUtc=$server.StartTime.ToUniversalTime().ToString('o');
             mongoPort=$null; mongo='atlas'; port=3003; aiPort=8002; database='signvoice_test';
-            websitePort=$activeWebsitePort } |
+            websitePort=$WebsitePort } |
             ConvertTo-Json | Set-Content -LiteralPath $stateTemp
         if ([IO.File]::Exists($stateFile)) { [IO.File]::Replace($stateTemp, $stateFile, [NullString]::Value) }
         else { [IO.File]::Move($stateTemp, $stateFile) }
     } finally {
         if (Test-Path -LiteralPath $stateTemp) { Remove-Item -LiteralPath $stateTemp -ErrorAction SilentlyContinue }
     }
-    if ($FlutterWeb) { Write-Host 'Web sign-in: http://localhost:3003/#/home' }
-    else { Write-Host 'Web sign-in: http://localhost:3003/dang-nhap' }
+    Write-Host 'Web sign-in: http://localhost:3003/dang-nhap'
 } catch {
     if ($server -and -not $server.HasExited) { & taskkill.exe /PID $server.Id /T /F | Out-Null }
     throw

@@ -18,7 +18,7 @@ function Invoke-Fixture([string[]]$ConfigLines) {
     Set-Content -LiteralPath $config -Value $ConfigLines -Encoding Ascii
     if (Test-Path -LiteralPath $observed) { Remove-Item -LiteralPath $observed }
     try {
-        & (Join-Path $scripts 'start-public-server.ps1') -NoTunnel -SkipAi -SkipBuild -Port $port -LocalConfigFile $config
+        & (Join-Path $scripts 'start-public-server.ps1') -NoTunnel -SkipAi -SkipBuild -Port $port -WebsitePort $localWebsitePort -LocalConfigFile $config
         throw 'Fixture unexpectedly returned without a startup error.'
     } catch { return $_.Exception.Message }
 }
@@ -34,15 +34,17 @@ try {
     }
     $preflight = Join-Path $repo 'backend/scripts/local-launch-env.cjs'
     if (Test-Path -LiteralPath $preflight) { Copy-Item -LiteralPath $preflight -Destination (Join-Path $backend 'scripts') }
+    Set-Content -LiteralPath (Join-Path $scripts 'start-local-mongo.ps1') 'param($ConfigFile, [switch]$Seed, [switch]$RefreshSeed)'
     Copy-Item -LiteralPath (Join-Path $repo 'backend/dist/config/local-mongo.js') -Destination (Join-Path $backend 'dist/config')
+    Add-Content -LiteralPath (Join-Path $backend 'dist/config/local-mongo.js') "`nexports.checkLocalReplicaSet = async () => {};"
     $modules = Join-Path $backend 'node_modules'
     New-Item -ItemType Junction -Path $modules -Target (Join-Path $repo 'backend/node_modules') | Out-Null
-    Set-Content -LiteralPath (Join-Path $backend 'dist/config/env.js') -Value 'exports.validateEnv = () => {};'
+    Set-Content -LiteralPath (Join-Path $backend 'dist/config/env.js') -Value 'exports.env = {}; exports.validateEnv = () => {};'
     Set-Content -LiteralPath (Join-Path $backend 'dist/server.js') -Value @'
 const { writeFileSync } = require('node:fs');
 require('dotenv').config({ path: process.env.SIGNVOICE_ENV_FILE });
-const { NODE_ENV, SESSION_CHAIN_MODE, SESSION_CHAIN_CONTROL_DB, SESSION_CHAIN_CONTROL_COLLECTION } = process.env;
-writeFileSync('observed.json', JSON.stringify({ NODE_ENV, SESSION_CHAIN_MODE, SESSION_CHAIN_CONTROL_DB, SESSION_CHAIN_CONTROL_COLLECTION }));
+const { NODE_ENV, SESSION_CHAIN_MODE, SESSION_CHAIN_CONTROL_DB, SESSION_CHAIN_CONTROL_COLLECTION, NEXT_PROXY_ENABLED, NEXT_PROXY_ORIGIN } = process.env;
+writeFileSync('observed.json', JSON.stringify({ NODE_ENV, SESSION_CHAIN_MODE, SESSION_CHAIN_CONTROL_DB, SESSION_CHAIN_CONTROL_COLLECTION, NEXT_PROXY_ENABLED, NEXT_PROXY_ORIGIN }));
 for (let i = 0; i < 16; i++) console.error('old unneeded ' + i);
 console.error('URI mongodb://user:fixture-uri-value@127.0.0.1:27017/db');
 console.error('JWT_ACCESS_SECRET="fixture spaced secret"');
@@ -54,6 +56,25 @@ process.exitCode = 1;
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
     $listener.Start()
     try { $port = $listener.LocalEndpoint.Port } finally { $listener.Stop() }
+    do {
+        $listener.Start()
+        try { $localWebsitePort = $listener.LocalEndpoint.Port } finally { $listener.Stop() }
+    } while ($localWebsitePort -eq $port)
+    $testNextBuild = Join-Path $root 'apps/website/.next'
+    $cliPath = Join-Path $root 'node_modules/next/dist/bin'
+    $apiClient = Join-Path $root 'packages/api-client/dist'
+    New-Item -ItemType Directory -Path $testNextBuild,$cliPath,$apiClient -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $testNextBuild 'BUILD_ID') 'fixture'
+    Set-Content -LiteralPath (Join-Path $apiClient 'index.js') '// fixture'
+    Set-Content -LiteralPath (Join-Path $cliPath 'next') -Value @'
+const assert = require('node:assert/strict');
+assert.deepEqual(process.argv.slice(2, 6), ['start', '--hostname', '127.0.0.1', '--port']);
+require('node:http').createServer((req, res) => {
+  assert.equal(req.url, '/health');
+  res.setHeader('content-type', 'application/json');
+  res.end('{"status":"ok"}');
+}).listen(Number(process.argv[6]), '127.0.0.1');
+'@
     $local = @('MONGODB_URI=mongodb://127.0.0.1/signvoice',
         'JWT_ACCESS_SECRET=fixture-access-key-for-local-launcher',
         'JWT_REFRESH_SECRET=fixture-refresh-key-for-local-launcher')
@@ -62,7 +83,8 @@ process.exitCode = 1;
     $actual = Get-Content -LiteralPath $observed -Raw | ConvertFrom-Json
     Assert-True ($actual.NODE_ENV -eq 'development' -and $actual.SESSION_CHAIN_MODE -eq 'compat' -and
         $actual.SESSION_CHAIN_CONTROL_DB -eq 'signvoice_local_control' -and
-        $actual.SESSION_CHAIN_CONTROL_COLLECTION -eq 'transitions') 'The loopback backend did not receive the Local defaults.'
+        $actual.SESSION_CHAIN_CONTROL_COLLECTION -eq 'transitions' -and $actual.NEXT_PROXY_ENABLED -eq 'true' -and
+        $actual.NEXT_PROXY_ORIGIN -eq "http://127.0.0.1:$localWebsitePort") 'The loopback backend did not receive the Local defaults and Next proxy settings.'
     Assert-True ($message -match 'Explicit session chain mode required' -and
         $message -notmatch 'old unneeded 0\b|mongodb://|fixture-uri-value|fixture spaced|fixture-bearer-secret') 'Readiness error did not return a limited, redacted error-log tail.'
     Assert-True (-not $env:SESSION_CHAIN_MODE -and -not $env:SESSION_CHAIN_CONTROL_DB -and
@@ -94,9 +116,6 @@ process.exitCode = 1;
 
     $testScript = Join-Path $scripts 'start-test-environment.ps1'
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'start-test-environment.ps1') -Destination $testScript
-    $testNextBuild = Join-Path $root 'apps/website/.next'
-    New-Item -ItemType Directory -Path $testNextBuild -Force | Out-Null
-    Set-Content -LiteralPath (Join-Path $testNextBuild 'BUILD_ID') 'fixture'
     Set-Content -LiteralPath (Join-Path $backend '.env.test') 'MONGODB_URI=mongodb+srv://u:p@cluster-x.example.mongodb.net/signvoice_test'
     $checkMarker = Join-Path $backend 'atlas-checked'
     Set-Content -LiteralPath (Join-Path $backend 'scripts/test-atlas-target.cjs') "require('node:fs').writeFileSync(require('node:path').join(__dirname, '../atlas-checked'), 'ok');"
@@ -110,11 +129,7 @@ process.exitCode = 1;
             Assert-True (-not (Test-Path -LiteralPath $checkMarker)) 'A port was checked after the Atlas preflight.'
             if ($LocalPort -eq $occupiedPort -or ($LocalPort -eq 8002 -and $started.Contains('AI'))) { return $true }
         }
-        function flutter.bat {
-            Assert-True (Test-Path -LiteralPath $checkMarker) 'Flutter built before the Atlas preflight.'
-            $builds.Add('Web')
-            $global:LASTEXITCODE = 0
-        }
+        function flutter.bat { throw 'Test launcher attempted to build Flutter Web.' }
         function npm.cmd {
             Assert-True (Test-Path -LiteralPath $checkMarker) 'An npm build started before the Atlas preflight.'
             $builds.Add($(if ((Get-Location).ProviderPath -eq $root) { 'Next' } else { 'backend' }))
@@ -138,8 +153,7 @@ process.exitCode = 1;
         $testStatePath = Join-Path $root '.runtime/testing/state.json'
         $modes = @(
             @{ args=@{}; port=3004 },
-            @{ args=@{ SkipBuild=$true; WebsitePort=3014 }; port=3014 },
-            @{ args=@{ FlutterWeb=$true }; port=$null }
+            @{ args=@{ SkipBuild=$true; WebsitePort=3014 }; port=3014 }
         )
         foreach ($mode in $modes) {
             if ($websiteFlags.Count) { $started.Add('AI') }
@@ -154,8 +168,8 @@ process.exitCode = 1;
             $started.Clear()
             Remove-Item -LiteralPath $checkMarker
         }
-        Assert-True (($builds -join ',') -eq 'Web,Next,backend,Web,backend') 'Next, Flutter fallback or SkipBuild did not follow the expected builds.'
-        Assert-True (($websiteFlags -join ',') -eq '--website-port=3004,--website-port=3014,--flutter-web') 'The launcher did not pass the selected web mode.'
+        Assert-True (($builds -join ',') -eq 'Next,backend') 'Next, backend or SkipBuild did not follow the expected builds.'
+        Assert-True (($websiteFlags -join ',') -eq '--website-port=3004,--website-port=3014') 'The launcher did not pass the selected Next port.'
         $builds.Clear()
         $occupiedPort = 3004
         $testFailure = ''
@@ -218,11 +232,10 @@ process.exitCode = 1;
             param($FilePath,[switch]$PassThru,$WorkingDirectory,$ArgumentList,$RedirectStandardOutput,$RedirectStandardError,$WindowStyle)
             if ($ArgumentList -eq 'dist/server.js') {
                 $calls.Add('backend')
-                $expectedEnabled = if ($expectedNextPort) { 'true' } else { 'false' }
-                $expectedOrigin = if ($expectedNextPort) { "http://127.0.0.1:$expectedNextPort" } else { '' }
+                $expectedOrigin = "http://127.0.0.1:$expectedNextPort"
                 Assert-True ($env:NODE_ENV -eq 'production' -and $env:TRUST_PROXY -eq 'loopback' -and
-                    $env:PUBLIC_ORIGIN -eq $origin -and $env:SERVE_WEB -eq 'true' -and
-                    $env:NEXT_PROXY_ENABLED -eq $expectedEnabled -and [string]$env:NEXT_PROXY_ORIGIN -eq $expectedOrigin -and
+                    $env:PUBLIC_ORIGIN -eq $origin -and $env:NEXT_PROXY_ENABLED -eq 'true' -and
+                    $env:NEXT_PROXY_ORIGIN -eq $expectedOrigin -and
                     $env:SIGNVOICE_ENV_FILE -eq $productionPath -and $env:MONGODB_URI -eq 'fixture-mongo') 'Public Express received incorrect proxy settings.'
                 return [pscustomobject]@{ Id = $PID; HasExited = $false }
             }
@@ -246,7 +259,7 @@ process.exitCode = 1;
             }
             $global:LASTEXITCODE = 0
         }
-        function flutter { $global:LASTEXITCODE = 0 }
+        function flutter { throw 'Public launcher attempted to build Flutter Web.' }
 
         $cliPath = Join-Path $root 'node_modules/next/dist/bin'
         New-Item -ItemType Directory -Path $cliPath -Force | Out-Null
@@ -289,29 +302,27 @@ require('node:http').createServer((req, res) => {
                 $publicState.publicOrigin -eq $origin) 'Public did not record the Next process and tunnel origin.'
 
             $calls.Clear()
-            $expectedNextPort = $null
+            $previousWebsite = $fixtureWebsite.process
             $publicArgs.SkipBuild = $true
-            & $publicScript @publicArgs -FlutterWeb
+            & $publicScript @publicArgs -WebsitePort $expectedNextPort
             $publicState = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
-            Assert-True (($calls -join ',') -eq 'backend' -and -not $publicState.managedWebsite -and $fixtureWebsite.process.HasExited -and
-                $env:NEXT_PROXY_ORIGIN -eq 'http://127.0.0.1:3199' -and $env:SMTP_PASS -eq 'fixture-smtp') 'Flutter fallback left Next running or leaked environment overrides.'
+            Assert-True (($calls -join ',') -eq 'Next,backend' -and $publicState.managedWebsite.port -eq 3105 -and $previousWebsite.HasExited -and
+                $env:NEXT_PROXY_ORIGIN -eq 'http://127.0.0.1:3199' -and $env:SMTP_PASS -eq 'fixture-smtp') 'Public SkipBuild did not replace Next or leaked environment overrides.'
         } finally {
             if ($fixtureWebsite.process -and -not $fixtureWebsite.process.HasExited) { Stop-Process -InputObject $fixtureWebsite.process }
         }
 
         Set-Content -LiteralPath $publicScript -Value @'
-param([switch]$SkipBuild,[string]$PublicOrigin,[string]$TrustProxy,[switch]$FlutterWeb,[int]$WebsitePort)
-[pscustomobject]@{ FlutterWeb = $FlutterWeb.IsPresent; WebsitePort = $WebsitePort; TrustProxy = $TrustProxy }
+param([switch]$SkipBuild,[string]$PublicOrigin,[string]$TrustProxy,[int]$WebsitePort)
+[pscustomobject]@{ WebsitePort = $WebsitePort; TrustProxy = $TrustProxy }
 '@
         $signvoice = Join-Path $scripts 'start-signvoice.ps1'
         $defaults = & $signvoice Public -TrustProxy loopback
-        Assert-True (-not $defaults.FlutterWeb -and $defaults.TrustProxy -eq 'loopback') 'The Public wrapper did not use the default web mode or preserve trust.'
+        Assert-True ($defaults.WebsitePort -eq 0 -and $defaults.TrustProxy -eq 'loopback') 'The Public wrapper did not leave port selection to the launcher or preserve trust.'
         $explicit = & $signvoice Public -TrustProxy loopback -WebsitePort 3105
         Assert-True ($explicit.WebsitePort -eq 3105) 'The Public wrapper dropped the custom Next port.'
-        $fallback = & $signvoice Public -TrustProxy loopback -FlutterWeb
-        Assert-True ($fallback.FlutterWeb) 'The Public wrapper dropped the Flutter fallback flag.'
     }
-    Write-Host 'PASS: Public Next isolation, loopback proxy and explicit Flutter fallback.'
+    Write-Host 'PASS: Public Next isolation, loopback proxy and SkipBuild.'
 } finally {
     foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key,$saved[$key],'Process') }
     if (Test-Path -LiteralPath $modules) { (Get-Item -LiteralPath $modules).Delete() }

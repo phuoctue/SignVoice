@@ -6,7 +6,7 @@ const { createServer } = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { testWebsitePort, startTestWebsite, checkTestWebsite } = require('./test-website.cjs');
+const { testOrigin, testWebsitePort, startWebsite, checkTestWebsite } = require('./test-website.cjs');
 
 async function serve(t, handler) {
   const server = createServer(handler);
@@ -19,10 +19,10 @@ async function serve(t, handler) {
   return server.address().port;
 }
 
-test('the test website defaults to a separate port and supports explicit Flutter fallback', () => {
+test('the test website requires a separate port', () => {
   assert.equal(testWebsitePort([]), 3004);
   assert.equal(testWebsitePort(['--website-port=3104']), 3104);
-  assert.equal(testWebsitePort(['--flutter-web']), null);
+  assert.throws(() => testWebsitePort(['--flutter-web']), /distinct/);
   for (const port of ['0', '3003', '8002', '65536', '127.0.0.1:3104']) {
     assert.throws(() => testWebsitePort([`--website-port=${port}`]), /distinct/);
   }
@@ -63,23 +63,10 @@ test('the Next check requires direct health and the proxied Next sign-in documen
     res.end(signIn);
   });
   const ingress = `http://127.0.0.1:${ingressPort}`;
-  await checkTestWebsite('', websitePort, ingress);
+  await checkTestWebsite(websitePort, ingress);
   assert.deepEqual(requests, [['next', '/health'], ['ingress', '/dang-nhap']]);
   signIn = '<script src="/main.dart.js"></script>';
-  await assert.rejects(checkTestWebsite('', websitePort, ingress), /not served by Next/);
-});
-
-test('the Flutter fallback checks the actual JavaScript build digest', async t => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'signvoice-test-website-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  const flutter = path.join(root, 'build/web');
-  await mkdir(flutter, { recursive: true });
-  await writeFile(path.join(flutter, 'main.dart.js'), 'flutter fixture');
-  const port = await serve(t, (req, res) => {
-    assert.equal(req.url, '/main.dart.js');
-    res.end('flutter fixture');
-  });
-  await checkTestWebsite(root, null, `http://127.0.0.1:${port}`);
+  await assert.rejects(checkTestWebsite(websitePort, ingress), /not served by Next/);
 });
 
 test('startup rejects an occupied port and gives the Next child only the loopback settings', async t => {
@@ -105,14 +92,15 @@ server.listen(Number(process.argv[6]), '127.0.0.1');
 setTimeout(() => server.close(), 5000).unref();
 `);
   const occupied = await serve(t, (_, res) => res.end('still running'));
-  await assert.rejects(startTestWebsite(root, occupied), /port .* is unavailable/);
+  await assert.rejects(startWebsite(root, occupied, 3003, testOrigin), /port .* is unavailable/);
   assert.equal(await (await fetch(`http://127.0.0.1:${occupied}`)).text(), 'still running');
   const probe = createServer().listen(0, '127.0.0.1');
   await once(probe, 'listening');
   const available = probe.address().port;
   await new Promise(resolve => probe.close(resolve));
   const child = spawn(process.execPath, ['-e', `
-    require(process.argv[1]).startTestWebsite(process.argv[2], Number(process.argv[3]))
+    const { startWebsite, testOrigin } = require(process.argv[1]);
+    startWebsite(process.argv[2], Number(process.argv[3]), 3003, testOrigin)
       .then(() => process.exit(0), () => process.exit(1));
   `, require.resolve('./test-website.cjs'), root, String(available)], {
     env: { ...process.env, MONGODB_URI: 'fixture-uri', JWT_ACCESS_SECRET: 'fixture-key', SIGNVOICE_ENV_FILE: 'fixture-file' },

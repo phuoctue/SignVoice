@@ -22,8 +22,8 @@ async function api(route, {token, body, method} = {}) {
   assert.ok(ready.success && ready.data.database.connected, 'Test database is not connected');
   assert.equal(ready.data.database.name, 'signvoice_test');
   console.log('PASS isolated test database');
-  await checkTestWebsite(root, websitePort);
-  console.log(websitePort === null ? 'PASS current Flutter Web build' : 'PASS Next health and proxied sign-in');
+  await checkTestWebsite(websitePort);
+  console.log('PASS Next health and proxied sign-in');
   const dictionary = await api('/dictionary?limit=1');
   assert.equal(dictionary.status, 200);
   assert.equal((await api('/shared-collections')).status, 200);
