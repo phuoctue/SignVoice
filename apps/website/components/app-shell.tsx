@@ -1,52 +1,29 @@
 "use client";
 
 import { clsx } from "clsx";
+import { BookOpen, Hand, History, House, type LucideIcon, MessageSquare, Moon, Shield, Sun, User } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { cloneElement, createContext, type ComponentPropsWithRef, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
-import { adminCollectionsPath, adminResourcePaths, appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, learningHistoryRoute, learningInsightsRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, signToSpeechPath, speechToSignPath, staffContentPath, staffRoute, staffUsersPath, studyingRoute, topicPath } from "../lib/app-routes";
+import { insightsRead } from "../lib/app-reads";
+import { appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, isCommunicatePath, learningHistoryRoute, learningInsightsRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, staffRoute, studyingRoute, topicPath } from "../lib/app-routes";
 import { readSessionHints, record } from "../lib/auth-session";
 import { syncDisplayPrefsFromStorage } from "../lib/display-prefs";
 import { notify } from "../lib/notify";
 import { onIdle } from "../lib/on-idle";
 import type { AccountMenu, AccountMenuProps } from "./app-account-menu";
 import { AppLink } from "./app-link";
+import { NotificationBell, NotificationContext, useNotifications } from "./app-notifications";
 import { useAppAccount } from "./app-session-guard";
 import { MaterialIcon, type MaterialIconName } from "./ui-app/material-icon";
 
-const SIDEBAR_STORAGE_KEY = "web_sidebar_expanded";
 export const desktopQuery = "(min-width: 900px)";
 const dictionary = "/app/tu-dien";
 const browse = dictionaryBrowseRoute.next;
-const staffIcon = { default: "admin_panel_settings_outlined", selected: "admin_panel_settings_outlined" } as const;
-const NOTIFICATION_INTERVAL = 60_000;
-const NOTIFICATION_VISIBILITY_AGE = 30_000;
-const NOTIFICATION_MAX_BACKOFF = 300_000;
-
-const desktopIcons: Record<string, { default: MaterialIconName; selected: MaterialIconName }> = {
-  dashboard: { default: "dashboard_outlined", selected: "dashboard" },
-  communicate: { default: "forum_outlined", selected: "forum" },
-  dictionary: { default: "menu_book_outlined", selected: "menu_book" },
-  history: { default: "history", selected: "history" },
-  admin: staffIcon,
+const routeIcons: Record<string, LucideIcon> = {
+  dashboard: House, home: House, communicate: MessageSquare, dictionary: BookOpen, history: History, profile: User, admin: Shield,
 };
-
-const mobileIcons: Record<string, { default: MaterialIconName; selected: MaterialIconName }> = {
-  home: { default: "home_outlined", selected: "home" },
-  dictionary: { default: "menu_book_outlined", selected: "menu_book" },
-  history: { default: "history", selected: "history" },
-  profile: { default: "person_outline", selected: "person" },
-  admin: staffIcon,
-};
-
-function readSidebarExpanded() {
-  try {
-    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
 
 export function useDesktopLayout() {
   const [desktop, setDesktop] = useState(() =>
@@ -74,6 +51,40 @@ function showStaffLink() {
   }
 }
 
+function readGoal(insights: unknown) {
+  const data = record(insights);
+  const done = record(data?.today)?.newWords;
+  const target = record(data?.goals)?.newWords;
+  return typeof done === "number" && typeof target === "number" && done >= 0 && target > 0 ? { done, target } : undefined;
+}
+
+// shortcut: changes made inside the dictionary show after leaving it; listen to progress events if that is too late.
+function useDailyGoal(path: string, desktop: boolean) {
+  const { request, isGuest } = useAppAccount();
+  const [goal, setGoal] = useState<ReturnType<typeof readGoal>>();
+  // Only these areas matter, so moving inside one does not read again. Home and the administration area do not need it.
+  const learning = path.startsWith(`${dictionary}/`);
+  const skip = learning || path === "/app" || path.startsWith(staffRoute.next);
+  useEffect(() => {
+    // Home reads the same numbers and shares them.
+    const shared = (event: Event) => { if (event instanceof CustomEvent) setGoal(readGoal(event.detail)); };
+    window.addEventListener("signvoice:learning-insights", shared);
+    return () => window.removeEventListener("signvoice:learning-insights", shared);
+  }, []);
+  useEffect(() => {
+    if (!desktop || isGuest || skip) return;
+    const controller = new AbortController();
+    const cancel = onIdle(() => {
+      request(insightsRead, record, { signal: controller.signal }).then(
+        (data) => { if (!controller.signal.aborted) setGoal(readGoal(data)); },
+        () => { /* The card is optional; the last known goal stays. */ },
+      );
+    });
+    return () => { cancel(); controller.abort(); };
+  }, [request, isGuest, desktop, skip]);
+  return isGuest ? undefined : goal;
+}
+
 const HeaderSlots = createContext<{ title: HTMLElement | null; actions: HTMLElement | null; renderHeading: boolean } | null>(null);
 
 export function AppHeaderContent({ title, actions }: { title?: string; actions?: ReactNode }) {
@@ -82,8 +93,8 @@ export function AppHeaderContent({ title, actions }: { title?: string; actions?:
     <>
       {title && slots?.title && createPortal(
         slots.renderHeading
-          ? <h1 className="truncate text-[18px] font-bold">{title}</h1>
-          : <span className="truncate text-[18px] font-bold">{title}</span>,
+          ? <h1 className="truncate">{title}</h1>
+          : <span className="truncate">{title}</span>,
         slots.title,
       )}
       {slots?.actions && createPortal(actions, slots.actions)}
@@ -91,9 +102,9 @@ export function AppHeaderContent({ title, actions }: { title?: string; actions?:
   );
 }
 
-const iconAction = "app-header-action inline-flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-transparent no-underline hover:bg-foreground/[0.08]";
+const iconAction = "app-header-action app-header-icon no-underline";
 
-function AppThemeToggle() {
+export function AppThemeToggle() {
   const { request } = useAppAccount();
   const [dark, setDark] = useState<boolean>();
   const syncRequest = useRef<AbortController | null>(null);
@@ -119,10 +130,9 @@ function AppThemeToggle() {
     <button
       type="button"
       data-testid="app-theme-toggle"
-      aria-label="Chế độ tối"
-      aria-pressed={dark}
-      title="Chế độ tối"
-      className={iconAction}
+      aria-label={dark ? "Chế độ sáng" : "Chế độ tối"}
+      title={dark ? "Chế độ sáng" : "Chế độ tối"}
+      className={clsx(iconAction, "app-theme-toggle")}
       onClick={() => {
         const root = document.documentElement;
         const next = getComputedStyle(root).colorScheme === "dark" ||
@@ -147,8 +157,8 @@ function AppThemeToggle() {
         });
       }}
     >
-      <span className="app-theme-sun"><MaterialIcon name="light_mode_outlined" className="size-6 shrink-0" /></span>
-      <span className="app-theme-moon"><MaterialIcon name="dark_mode_outlined" className="size-6 shrink-0" /></span>
+      <span className="app-theme-sun"><Sun size={18} aria-hidden="true" /><span className="app-theme-text">Sáng</span></span>
+      <span className="app-theme-moon"><Moon size={18} aria-hidden="true" /><span className="app-theme-text">Tối</span></span>
     </button>
   );
 }
@@ -157,93 +167,6 @@ function HeaderLink({ href, label, icon }: { href: string; label: string; icon: 
   return (
     <AppLink href={href} aria-label={label} title={label} className={iconAction}>
       <MaterialIcon name={icon} className="size-6 shrink-0" />
-    </AppLink>
-  );
-}
-
-function useUnreadNotifications() {
-  const { request, isGuest } = useAppAccount();
-  const [unread, setUnread] = useState(0);
-  useEffect(() => {
-    if (isGuest) return;
-    const controller = new AbortController();
-    let timer: number | undefined;
-    let busy = false;
-    let lastStarted = -Infinity;
-    let nextPoll = 0;
-    let delay = NOTIFICATION_INTERVAL;
-    let reread = false;
-
-    function schedule() {
-      window.clearTimeout(timer);
-      if (controller.signal.aborted || document.hidden || busy) return;
-      timer = window.setTimeout(load, Math.max(0, nextPoll - Date.now()));
-    }
-
-    async function load() {
-      window.clearTimeout(timer);
-      if (busy || document.hidden || controller.signal.aborted) return;
-      busy = true;
-      lastStarted = Date.now();
-      try {
-        const count = await request("/api/v1/users/notifications", (value) => {
-          const unread = record(value)?.unread;
-          if (typeof unread === "number" && Number.isSafeInteger(unread) && unread >= 0) return unread;
-        }, { signal: controller.signal });
-        if (!controller.signal.aborted) setUnread(count);
-        delay = NOTIFICATION_INTERVAL;
-      } catch {
-        // Keep the last known badge when the inbox cannot be refreshed.
-        delay = Math.min(delay * 2, NOTIFICATION_MAX_BACKOFF);
-      } finally {
-        nextPoll = Date.now() + delay;
-        busy = false;
-        if (reread) {
-          reread = false;
-          void load();
-        } else schedule();
-      }
-    }
-
-    function onVisibilityChange() {
-      if (!document.hidden && delay === NOTIFICATION_INTERVAL &&
-          Date.now() - lastStarted > NOTIFICATION_VISIBILITY_AGE) {
-        void load();
-      } else {
-        schedule();
-      }
-    }
-
-    function onRead() {
-      if (busy) reread = true;
-      else void load();
-    }
-
-    void load();
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("signvoice:notifications-read", onRead);
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("signvoice:notifications-read", onRead);
-    };
-  }, [request, isGuest]);
-  return unread;
-}
-
-function NotificationBell({ unread }: { unread: number }) {
-  const label = unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo";
-  return (
-    <AppLink
-      href={notificationsRoute.next}
-      data-testid="app-notifications"
-      aria-label={label}
-      title={label}
-      className={clsx(iconAction, "relative")}
-    >
-      <MaterialIcon name="notifications_none" className="size-6 shrink-0" />
-      {unread > 0 && <span className="app-notification-badge" aria-hidden="true">{unread > 99 ? "99+" : unread}</span>}
     </AppLink>
   );
 }
@@ -293,6 +216,28 @@ function LazyAccountMenu({ trigger, ...props }: Omit<AccountMenuProps, "trigger"
   });
 }
 
+type AccountMenuData = Pick<AccountMenuProps, "avatarInitial" | "displayName" | "email" | "links" | "onLogout">;
+const AccountMenuContext = createContext<AccountMenuData | null>(null);
+
+export function AppAccountMenu() {
+  const menu = useContext(AccountMenuContext);
+  if (!menu) return null;
+  return (
+    <LazyAccountMenu
+      {...menu}
+      full
+      trigger={
+        <button type="button" data-testid="app-account-menu" title="Menu tài khoản" className="app-header-action app-account-trigger">
+          <span aria-hidden="true" className="app-avatar flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold">
+            {menu.avatarInitial}
+          </span>
+          <span className="app-account-label">Cá nhân</span>
+        </button>
+      }
+    />
+  );
+}
+
 export function AppShell({ children, onLogout, banner }: { children: ReactNode; onLogout: () => Promise<void>; banner?: ReactNode }) {
   const path = usePathname();
   const account = useAppAccount();
@@ -310,8 +255,8 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
     return () => window.removeEventListener("signvoice:profile-saved", profileSaved);
   }, []);
   const desktop = useDesktopLayout();
-  const unread = useUnreadNotifications();
-  const [expanded, setExpanded] = useState(readSidebarExpanded);
+  const inbox = useNotifications();
+  const goal = useDailyGoal(path, desktop);
   const [headerTitle, setHeaderTitle] = useState<HTMLElement | null>(null);
   const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null);
   const staff = showStaffLink();
@@ -337,18 +282,6 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
     };
   }, []);
 
-  function toggleSidebar() {
-    setExpanded((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
-      } catch {
-        /* Keep UI state working even if storage is unavailable. */
-      }
-      return next;
-    });
-  }
-
   async function handleLogout() {
     try {
       await onLogout();
@@ -372,18 +305,14 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const topic = path.startsWith(`${topicPath}/`);
   const learningSecondary = path === learningHistoryRoute.next || path === learningInsightsRoute.next;
   const conversationDetail = /^\/app\/hoi-thoai\/[a-f0-9]{24}$/i.test(path);
-  const communicateDetail = path === signToSpeechPath || path === speechToSignPath;
-  const staffList = path === staffContentPath || path === staffUsersPath || adminResourcePaths.includes(path);
-  const staffContentDetail = /^\/app\/quan-tri\/noi-dung\/[a-f0-9]{24}$/i.test(path);
-  const staffUserDetail = /^\/app\/quan-tri\/nguoi-dung\/[a-f0-9]{24}$/i.test(path);
-  const adminCollectionDetail = /^\/app\/quan-tri\/bo-suu-tap\/[a-f0-9]{24}$/i.test(path);
   const detail = collectionDetail || collectionPicker || dictionaryDetail || topic || learningSecondary || accountBack || path === favoritesRoute.next ||
-    path === notificationsRoute.next || review || conversationDetail || communicateDetail || staffList || staffContentDetail || staffUserDetail || adminCollectionDetail;
+    path === notificationsRoute.next || review || conversationDetail;
+  const communicate = isCommunicatePath(path);
   const currentTitle = appTitle(path, desktop);
   const title = (
     <>
       <div ref={setHeaderTitle} className="app-page-title min-w-0" />
-      <span className="app-page-title-fallback truncate text-[18px] font-bold">{currentTitle}</span>
+      <span className="app-page-title-fallback truncate">{currentTitle}</span>
     </>
   );
 
@@ -392,190 +321,97 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
     onLogout: () => { void handleLogout(); },
   };
 
-  const headerMenu = (
-    <LazyAccountMenu
-      {...accountMenu}
-      full
-      trigger={
-        <button
-          type="button"
-          data-testid="app-account-menu"
-          aria-label="Menu tài khoản"
-          title="Menu tài khoản"
-          className={clsx(iconAction, "ml-2")}
-        >
-          <span aria-hidden="true" className="app-avatar flex size-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold">
-            {avatarInitial}
-          </span>
-        </button>
-      }
-    />
-  );
-
   const actions = (
-    <div className="flex shrink-0 items-center">
+    <div className="app-header-actions">
       {hub && <HeaderLink href={browse} label="Khám phá ký hiệu" icon="menu_book_outlined" />}
       <div className="flex items-center" ref={setHeaderActions} />
       {(hub || path === browse) && <HeaderLink href={favoritesRoute.next} label={favoritesRoute.label} icon="favorite_border" />}
+      <NotificationBell />
       {(desktop || !hub) && <AppThemeToggle />}
-      {!isGuest && <NotificationBell unread={unread} />}
-      {headerMenu}
+      <AppAccountMenu />
     </div>
   );
 
-  const ownsMainHeading = path === "/app" || path === "/app/giao-tiep" || path === dictionary || path === studyingRoute.next || path === browse;
+  const ownsMainHeading = path === "/app" || communicate || path === dictionary || path === studyingRoute.next || path === browse;
   const dictionarySubpage = path.startsWith(`${dictionary}/`);
   const collectionSubpage = path.startsWith(`${signCollectionsRoute.next}/`);
   const breadcrumbLink = "app-breadcrumb-home inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm no-underline hover:bg-foreground/[0.08]";
 
   const back = (list || detail || savingEntry) && (!desktop || path !== learningInsightsRoute.next) && (
-    <HeaderLink href={accountBack ?? (adminCollectionDetail ? adminCollectionsPath : staffContentDetail ? staffContentPath : staffUserDetail ? staffUsersPath : staffList ? staffRoute.next : communicateDetail ? "/app/giao-tiep" : conversationDetail ? "/app/hoi-thoai" : path === notificationsRoute.next ? "/app" : collectionPicker ? collectionHref(collectionPicker) :
+    <HeaderLink href={accountBack ?? (conversationDetail ? "/app/hoi-thoai" : path === notificationsRoute.next ? "/app" : collectionPicker ? collectionHref(collectionPicker) :
       savingEntry ? `${dictionary}/${savingEntry}` : collectionDetail ? signCollectionsRoute.next : dictionaryDetail ? browse : learningSecondary ? studyingRoute.next : dictionary)}
       label="Quay lại" icon="chevron_left" />
   );
 
-  const layout = desktop ? (
+  // The administration area draws its own sidebar, header and main element.
+  const layout = path === staffRoute.next || path.startsWith(`${staffRoute.next}/`) ? (
+    <div data-testid="app-shell" className="app-ui-scope min-h-dvh bg-background text-foreground">
+      <button className="skip" type="button" onClick={() => document.getElementById("noi-dung")?.focus()}>
+        Đến nội dung chính
+      </button>
+      {banner}
+      {children}
+    </div>
+  ) : desktop ? (
       <div data-testid="app-shell" className="app-ui-scope flex min-h-dvh bg-background text-foreground">
         <button className="skip" type="button" onClick={() => document.getElementById("noi-dung")?.focus()}>
           Đến nội dung chính
         </button>
 
-        <aside
-          data-expanded={expanded ? "true" : "false"}
-          className={clsx(
-            "sticky top-0 z-20 flex h-dvh shrink-0 flex-col overflow-hidden border-r border-border bg-muted transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-            expanded ? "w-[248px]" : "w-[80px]",
-          )}
-        >
-          <div className="flex h-full w-[248px] flex-col">
-            <a
-              href="/"
-              aria-label="Về trang giới thiệu SignVoice"
-              title={expanded ? undefined : "SignVoice"}
-              className="app-brand flex h-16 shrink-0 items-center no-underline"
-            >
-              <span className="flex w-[80px] shrink-0 items-center justify-center">
-                <MaterialIcon name="sign_language" className="size-7 shrink-0" />
-              </span>
-              <span
-                className={clsx(
-                  "truncate pr-3 text-[22px] leading-[28px] font-bold tracking-tight text-primary",
-                  !expanded && "sr-only",
-                )}
-              >
-                SignVoice
-              </span>
-            </a>
+        <aside className="app-sidebar">
+          <a href="/" title="Về trang giới thiệu" className="app-brand">
+            <span className="app-brand-mark"><Hand size={21} aria-hidden="true" /></span>
+            <span>
+              <strong>SignVoice</strong>
+              <small>Giao tiếp ký hiệu Việt</small>
+            </span>
+          </a>
 
-            <div className="h-px shrink-0 bg-border" />
-
-            <nav aria-label="Điều hướng học tập" data-testid="app-nav" className="flex-1 overflow-y-auto p-3">
-              <ul className="m-0 list-none p-0">
-                {(staff ? [...desktopRoutes, staffRoute] : desktopRoutes).map((route) => {
-                  const href = route.next;
-                  const current = isCurrentRoute(href);
-                  const icon = desktopIcons[route.id] ?? desktopIcons.dashboard;
-                  return (
-                    <li key={route.id} className="mb-2">
-                      <AppLink
-                        href={href}
-                        aria-current={current ? "page" : undefined}
-                        aria-label={route.label}
-                        title={expanded ? undefined : route.label}
-                        className={clsx(
-                          "app-nav-sidebar flex min-h-[52px] items-center rounded-[12px] px-4 py-[14px] text-sm font-normal no-underline transition-[width,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-                          expanded ? "w-[224px]" : "w-[56px]",
-                          current
-                            ? "bg-[var(--ui-primary-container)] text-[var(--ui-on-primary-container)]"
-                            : "bg-transparent text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground",
-                        )}
-                        onClick={(event) => {
-                          if (href === path && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-                            event.preventDefault();
-                          }
-                        }}
-                      >
-                        <MaterialIcon name={icon.default} className="size-6 shrink-0" />
-                        <span className={clsx("ml-3 truncate", !expanded && "sr-only")}>{route.label}</span>
-                      </AppLink>
-                    </li>
-                  );
-                })}
-              </ul>
-            </nav>
-
-            <div className="h-px shrink-0 bg-border" />
-
-            <button
-              type="button"
-              data-testid="app-sidebar-toggle"
-              onClick={toggleSidebar}
-              aria-expanded={expanded}
-              aria-label={expanded ? "Thu gọn thanh điều hướng" : "Mở thanh điều hướng"}
-              title={expanded ? "Thu gọn thanh điều hướng" : "Mở thanh điều hướng"}
-              className={clsx(
-                "flex h-[52px] shrink-0 items-center justify-center gap-2 border-0 bg-transparent text-sm font-semibold text-primary transition-[width,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-foreground/[0.08] motion-reduce:transition-none",
-                expanded ? "w-[248px] px-4" : "w-[80px]",
-              )}
-            >
-              <MaterialIcon name={expanded ? "chevron_left" : "chevron_right"} className="size-6 shrink-0" />
-              {expanded && <span className="truncate">Thu gọn</span>}
-            </button>
-
-            <div
-              className={clsx(
-                "shrink-0 px-2 pb-2 transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-                expanded ? "w-[248px]" : "w-[80px]",
-              )}
-            >
-              <LazyAccountMenu
-                {...accountMenu}
-                full={false}
-                trigger={
-                  <button
-                    type="button"
-                    data-testid="app-sidebar-account-menu"
-                    aria-label="Tài khoản trên thanh điều hướng"
-                    title="Tài khoản trên thanh điều hướng"
-                    className={clsx(
-                      "flex min-h-[52px] w-full items-center rounded-[12px] border-0 bg-transparent p-2 text-left text-sm font-medium text-foreground transition-colors motion-reduce:transition-none hover:bg-foreground/[0.08]",
-                      !expanded && "justify-center",
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="flex size-9 shrink-0 items-center justify-center rounded-full app-avatar text-[13px] font-bold"
+          <nav aria-label="Điều hướng học tập" data-testid="app-nav">
+            <ul>
+              {(staff ? [...desktopRoutes, staffRoute] : desktopRoutes).map((route) => {
+                const href = route.next;
+                const Icon = routeIcons[route.id];
+                return (
+                  <li key={route.id}>
+                    <AppLink
+                      href={href}
+                      aria-current={isCurrentRoute(href) ? "page" : undefined}
+                      className="app-nav-sidebar"
+                      onClick={(event) => {
+                        if (href === path && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                          event.preventDefault();
+                        }
+                      }}
                     >
-                      {avatarInitial}
-                    </span>
-                    {expanded && (
-                      <>
-                        <span className="ml-2.5 flex-1 truncate text-foreground">{displayName}</span>
-                        <MaterialIcon name="expand_more" className="ml-1 size-[18px] shrink-0 text-muted-foreground" />
-                      </>
-                    )}
-                  </button>
-                }
-              />
+                      <Icon size={20} aria-hidden="true" />
+                      <span>{route.label}</span>
+                    </AppLink>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          {goal && (
+            <div className="app-goal" data-testid="app-goal">
+              <strong>Mục tiêu hôm nay</strong>
+              <span>Đã học {goal.done}/{goal.target} ký hiệu mới</span>
+              <div aria-hidden="true"><span style={{ width: `${Math.min(1, goal.done / goal.target) * 100}%` }} /></div>
             </div>
-          </div>
+          )}
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
           {banner}
           <header
             data-testid="app-header"
-            className="sticky top-0 z-10 flex h-[57px] shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4"
+            className="app-header sticky top-0 z-10 h-16 gap-4 px-8"
           >
             <div className="flex min-w-0 items-center">
               {back}
-              <AppLink href="/app" className={breadcrumbLink}>
-                <MaterialIcon name="home_outlined" className="size-[18px] shrink-0" />
-                <span>SignVoice</span>
-              </AppLink>
-              <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
               {dictionarySubpage && <>
-                <AppLink href={dictionary} className={breadcrumbLink}>Thư viện ký hiệu</AppLink>
+                <AppLink href={dictionary} className={breadcrumbLink}>Từ điển</AppLink>
                 <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
               </>}
               {collectionSubpage && <>
@@ -588,14 +424,6 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
               </>}
               {(path === profileEditPath || path === passwordPath || path === privacyPath || profileSubPaths.includes(path)) && <>
                 <AppLink href={profileRoute.next} className={breadcrumbLink}>Hồ sơ</AppLink>
-                <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
-              </>}
-              {(staffList || staffContentDetail || staffUserDetail || adminCollectionDetail) && <>
-                <AppLink href={staffRoute.next} className={breadcrumbLink}>Quản trị</AppLink>
-                <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
-              </>}
-              {(path === speechToSignPath || path === signToSpeechPath) && <>
-                <AppLink href="/app/giao-tiep" className={breadcrumbLink}>Giao tiếp</AppLink>
                 <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
               </>}
               {title}
@@ -617,11 +445,13 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
       {banner}
       <header
         data-testid="app-header"
-        className="sticky top-0 z-10 flex h-[57px] shrink-0 items-center justify-between gap-1 border-b border-border bg-background pl-2 pr-5"
+        className="app-header sticky top-0 z-10 h-[57px] gap-1 px-3"
       >
-        <div className={clsx("flex min-w-0 items-center", back ? "gap-4" : "pl-2")}>
+        <div className={clsx("flex min-w-0 items-center", back ? "gap-2" : "pl-2")}>
           {back}
-          {path === "/app" ? <span className="app-brand truncate text-[18px] font-bold">SignVoice</span> : title}
+          {path === "/app" || communicate
+            ? <span className="app-brand"><span className="app-brand-mark"><Hand size={17} aria-hidden="true" /></span><strong>SignVoice</strong></span>
+            : title}
         </div>
         {actions}
       </header>
@@ -635,37 +465,25 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
         data-testid="app-nav"
         className="app-bottom-nav sticky bottom-0 z-10 shrink-0 bg-card pb-[env(safe-area-inset-bottom)]"
       >
-        <ul className={clsx("m-0 grid h-[72px] list-none p-0", staff ? "grid-cols-5" : "grid-cols-4")}>
+        <ul className={staff ? "grid-cols-5" : "grid-cols-4"}>
           {(staff ? [...mobileRoutes, staffRoute] : mobileRoutes).map((route) => {
             const href = route.next;
-            const current = isCurrentRoute(href);
-            const icon = mobileIcons[route.id] ?? mobileIcons.home;
+            const Icon = routeIcons[route.id];
             return (
-              <li key={route.id} className="flex">
+              <li key={route.id}>
                 <AppLink
                   href={href}
-                  aria-current={current ? "page" : undefined}
-                  className={clsx(
-                    "app-nav-bottom flex flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 no-underline",
-                    current ? "text-foreground" : "text-muted-foreground",
-                  )}
+                  // The communication screen has no tab of its own; it belongs to Home.
+                  aria-current={isCurrentRoute(href) ? "page" : href === "/app" && communicate ? "true" : undefined}
+                  className="app-nav-bottom"
                   onClick={(event) => {
                     if (href === path && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
                       event.preventDefault();
                     }
                   }}
                 >
-                  <span
-                    className={clsx(
-                      "flex h-8 w-16 max-w-full items-center justify-center rounded-[16px] transition-colors motion-reduce:transition-none",
-                      current
-                        ? "bg-[var(--ui-primary-container)] text-[var(--ui-on-primary-container)]"
-                        : "bg-transparent text-muted-foreground",
-                    )}
-                  >
-                    <MaterialIcon name={current ? icon.selected : icon.default} className="size-6 shrink-0" />
-                  </span>
-                  <span className="max-w-full truncate text-[11px] leading-[14px] font-semibold">{route.label}</span>
+                  <Icon size={20} aria-hidden="true" />
+                  <span>{route.label}</span>
                 </AppLink>
               </li>
             );
@@ -675,5 +493,11 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
     </div>
   );
 
-  return <HeaderSlots.Provider value={{ title: headerTitle, actions: headerActions, renderHeading: !ownsMainHeading }}>{layout}</HeaderSlots.Provider>;
+  return (
+    <NotificationContext.Provider value={inbox}>
+      <AccountMenuContext.Provider value={accountMenu}>
+        <HeaderSlots.Provider value={{ title: headerTitle, actions: headerActions, renderHeading: !ownsMainHeading }}>{layout}</HeaderSlots.Provider>
+      </AccountMenuContext.Provider>
+    </NotificationContext.Provider>
+  );
 }

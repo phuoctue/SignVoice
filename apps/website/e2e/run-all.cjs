@@ -113,6 +113,7 @@ function prepare() {
   mirror("apps/website", [".next", "node_modules"]);
   mirror("packages", ["api-client/node_modules"]);
   mirror("backend/src");
+  mirror("android/app/hand-model/assets");
   for (const file of ["package.json", "package-lock.json", "backend/package.json", "backend/tsconfig.json"]) {
     fs.copyFileSync(path.join(root, file), path.join(work, file));
   }

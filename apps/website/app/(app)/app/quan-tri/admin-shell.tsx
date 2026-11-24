@@ -1,0 +1,405 @@
+"use client";
+
+import {
+	ArrowLeft,
+	BookOpen,
+	ChevronRight,
+	FileCheck2,
+	FolderHeart,
+	FolderTree,
+	KeyRound,
+	LayoutDashboard,
+	type LucideIcon,
+	Menu,
+	Shield,
+	ShieldCheck,
+	Users,
+	X,
+} from "lucide-react";
+import { usePathname } from "next/navigation";
+import { type ReactNode, useEffect, useState } from "react";
+import { AppLink } from "../../../../components/app-link";
+import { NotificationBell } from "../../../../components/app-notifications";
+import { useAppAccount } from "../../../../components/app-session-guard";
+import {
+	AppAccountMenu,
+	AppThemeToggle,
+	useDesktopLayout,
+} from "../../../../components/app-shell";
+import { AdminBadge, ModalDialog } from "./admin-ui";
+import {
+	type AdminAuth,
+	type AdminBadgeVariant,
+	type AdminModuleCard,
+	buildAdminModules,
+	decodeAdminAuth,
+} from "./quan-tri-data";
+import "./quan-tri.css";
+
+type NavKey = AdminModuleCard["key"];
+
+const navIcons: Record<NavKey, LucideIcon> = {
+	content: FileCheck2,
+	dictionary: BookOpen,
+	categories: FolderTree,
+	collections: FolderHeart,
+	users: Users,
+	roles: ShieldCheck,
+	sessions: KeyRound,
+};
+
+const navGroups: { title: string; keys: NavKey[] }[] = [
+	{
+		title: "Quản trị nội dung",
+		keys: ["content", "dictionary", "categories", "collections"],
+	},
+	{ title: "Quản trị hệ thống", keys: ["users", "roles", "sessions"] },
+];
+
+function resolveRoleBadge(auth: AdminAuth | null): {
+	label: string;
+	subtitle: string;
+	variant: AdminBadgeVariant;
+} {
+	if (!auth) {
+		return { label: "Quản trị", subtitle: "Đang xác minh quyền", variant: "neutral" };
+	}
+	if (auth.customRoleName) {
+		return {
+			label: auth.customRoleName,
+			subtitle: auth.isAdmin ? "Quản trị hệ thống" : "Quản trị nội dung",
+			variant: auth.isAdmin ? "blue" : "teal",
+		};
+	}
+	if (auth.isAdmin) {
+		return {
+			label: "Quản trị viên (Admin)",
+			subtitle: "Quản trị hệ thống",
+			variant: "blue",
+		};
+	}
+	if (auth.isStaff) {
+		return {
+			label: "Nhân viên",
+			subtitle: "Quản trị nội dung",
+			variant: "teal",
+		};
+	}
+	return {
+		label: "Không có quyền quản trị",
+		subtitle: "Quyền truy cập",
+		variant: "neutral",
+	};
+}
+
+function resolveRouteCrumb(path: string): {
+	sectionLabel?: string;
+	sectionHref?: string;
+	currentLabel: string;
+} {
+	if (path === "/app/quan-tri") {
+		return { currentLabel: "Tổng quan" };
+	}
+	if (path === "/app/quan-tri/noi-dung") {
+		return { currentLabel: "Duyệt nội dung" };
+	}
+	if (path.startsWith("/app/quan-tri/noi-dung/")) {
+		return {
+			sectionLabel: "Duyệt nội dung",
+			sectionHref: "/app/quan-tri/noi-dung",
+			currentLabel: "Chi tiết nội dung",
+		};
+	}
+	if (path === "/app/quan-tri/nguoi-dung") {
+		return { currentLabel: "Người dùng" };
+	}
+	if (path.startsWith("/app/quan-tri/nguoi-dung/")) {
+		return {
+			sectionLabel: "Người dùng",
+			sectionHref: "/app/quan-tri/nguoi-dung",
+			currentLabel: "Chi tiết người dùng",
+		};
+	}
+	if (path === "/app/quan-tri/tu-dien") {
+		return { currentLabel: "Từ điển" };
+	}
+	if (path === "/app/quan-tri/danh-muc") {
+		return { currentLabel: "Danh mục" };
+	}
+	if (path === "/app/quan-tri/bo-suu-tap") {
+		return { currentLabel: "Bộ sưu tập công khai" };
+	}
+	if (path.startsWith("/app/quan-tri/bo-suu-tap/")) {
+		return {
+			sectionLabel: "Bộ sưu tập công khai",
+			sectionHref: "/app/quan-tri/bo-suu-tap",
+			currentLabel: "Kiểm duyệt bộ",
+		};
+	}
+	if (path === "/app/quan-tri/tai-khoan") {
+		return { currentLabel: "Tài khoản" };
+	}
+	if (path === "/app/quan-tri/vai-tro") {
+		return { currentLabel: "Vai trò & Phân quyền" };
+	}
+	if (path === "/app/quan-tri/phien-dang-nhap") {
+		return { currentLabel: "Phiên đăng nhập" };
+	}
+	return { currentLabel: "Quản trị" };
+}
+
+function NavItem({
+	href,
+	label,
+	icon: Icon,
+	testId,
+	current,
+	onNavigate,
+}: {
+	href: string;
+	label: string;
+	icon: LucideIcon;
+	testId: string;
+	current: boolean;
+	onNavigate: () => void;
+}) {
+	return (
+		<li>
+			<AppLink
+				href={href}
+				aria-current={current ? "page" : undefined}
+				data-testid={testId}
+				className="qt-nav-link"
+				onClick={onNavigate}
+			>
+				<Icon size={19} aria-hidden="true" />
+				<span className="truncate">{label}</span>
+			</AppLink>
+		</li>
+	);
+}
+
+/** Draws the administration frame. The pages and the API still check every permission themselves. */
+export function AdminShell({ children }: { children: ReactNode }) {
+	const path = usePathname();
+	const { request } = useAppAccount();
+	const desktop = useDesktopLayout();
+	const [auth, setAuth] = useState<AdminAuth | null>(null);
+	const [menuOpen, setMenuOpen] = useState(false);
+
+	// One read per visit; it only repeats while no read has succeeded, so a failed read recovers.
+	const retryKey = auth ? "" : path;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: The retry key is the reason to read again.
+	useEffect(() => {
+		const controller = new AbortController();
+		request("/api/v1/auth/me", (raw) => decodeAdminAuth(raw), {
+			signal: controller.signal,
+		}).then(
+			(next) => {
+				if (!controller.signal.aborted) setAuth(next);
+			},
+			() => {
+				/* The page shows the error; the menu keeps the last known permissions. */
+			},
+		);
+		return () => controller.abort();
+	}, [request, retryKey]);
+
+	const modules = auth?.isStaff ? buildAdminModules(auth) : [];
+	const role = resolveRoleBadge(auth);
+	const crumb = resolveRouteCrumb(path);
+	const closeMenu = () => setMenuOpen(false);
+
+	const brand = (
+		<div className="qt-sidebar-brand">
+			<span className="qt-sidebar-mark" aria-hidden="true">
+				<Shield size={20} />
+			</span>
+			<span className="min-w-0">
+				<span className="qt-sidebar-title">SignVoice Admin</span>
+				<span className="qt-sidebar-sub">{role.subtitle}</span>
+			</span>
+		</div>
+	);
+
+	const sidebar = (
+		<>
+			<nav
+				aria-label="Điều hướng quản trị"
+				data-testid="admin-nav"
+				className="qt-sidebar-nav"
+			>
+				{auth?.isStaff && (
+					<ul className="qt-nav-list">
+						<NavItem
+							href="/app/quan-tri"
+							label="Tổng quan"
+							icon={LayoutDashboard}
+							testId="admin-nav-overview"
+							current={path === "/app/quan-tri"}
+							onNavigate={closeMenu}
+						/>
+					</ul>
+				)}
+				{navGroups.map(({ title, keys }) => {
+					const items = keys.flatMap((key) =>
+						modules.filter((item) => item.key === key),
+					);
+					return items.length > 0 ? (
+						<div key={title}>
+							<p className="qt-nav-group-label">{title}</p>
+							<ul className="qt-nav-list" aria-label={title}>
+								{items.map((item) => (
+									<NavItem
+										key={item.key}
+										href={item.href}
+										label={item.title}
+										icon={navIcons[item.key]}
+										testId={`admin-nav-${item.key}`}
+										current={
+											path === item.href || path.startsWith(`${item.href}/`)
+										}
+										onNavigate={closeMenu}
+									/>
+								))}
+							</ul>
+						</div>
+					) : null;
+				})}
+			</nav>
+			<div className="qt-sidebar-footer">
+				<AppLink
+					href="/app"
+					data-testid="admin-back-to-app"
+					className="qt-back-app-btn"
+				>
+					<ArrowLeft size={16} aria-hidden="true" />
+					<span>Về ứng dụng</span>
+				</AppLink>
+			</div>
+		</>
+	);
+
+	const badge = (
+		<span data-testid="admin-role-badge" className="qt-role-badge">
+			<AdminBadge variant={role.variant}>
+				{!desktop && auth?.isAdmin && !auth.customRoleName
+					? "Admin"
+					: role.label}
+			</AdminBadge>
+		</span>
+	);
+
+	return (
+		<div data-testid="admin-shell" className="qt-shell">
+			{desktop && (
+				<aside className="qt-sidebar">
+					{brand}
+					{sidebar}
+				</aside>
+			)}
+
+			<div className="qt-shell-body">
+				<header data-testid="admin-header" className="qt-shell-header">
+					<div className="qt-header-left">
+						{desktop ? (
+							<>
+								{badge}
+								<nav aria-label="Đường dẫn" className="qt-header-crumb">
+									{path !== "/app/quan-tri" && (
+										<>
+											<AppLink href="/app/quan-tri" className="qt-crumb-link">
+												Tổng quan
+											</AppLink>
+											<ChevronRight size={14} aria-hidden="true" />
+										</>
+									)}
+									{crumb.sectionHref && (
+										<>
+											<AppLink
+												href={crumb.sectionHref}
+												className="qt-crumb-link"
+											>
+												{crumb.sectionLabel}
+											</AppLink>
+											<ChevronRight size={14} aria-hidden="true" />
+										</>
+									)}
+									<span className="qt-crumb-current" aria-current="page">
+										{crumb.currentLabel}
+									</span>
+								</nav>
+							</>
+						) : (
+							<>
+								<button
+									type="button"
+									className="qt-icon-btn"
+									aria-label="Mở menu quản trị"
+									aria-haspopup="dialog"
+									aria-expanded={menuOpen}
+									data-testid="admin-mobile-menu-trigger"
+									onClick={() => setMenuOpen(true)}
+								>
+									<Menu size={20} aria-hidden="true" />
+								</button>
+								<div className="min-w-0">
+									<p className="qt-mobile-brand">Quản trị</p>
+									{badge}
+								</div>
+							</>
+						)}
+					</div>
+					<div className="app-header-actions">
+						<NotificationBell />
+						<AppThemeToggle />
+						<AppAccountMenu />
+						{!desktop && (
+							<AppLink
+								href="/app"
+								aria-label="Về ứng dụng"
+								title="Về ứng dụng"
+								data-testid="admin-back-to-app-mobile"
+								className="qt-mobile-back-btn"
+							>
+								<ArrowLeft size={18} aria-hidden="true" />
+							</AppLink>
+						)}
+					</div>
+				</header>
+
+				<main
+					id="noi-dung"
+					tabIndex={-1}
+					data-testid="admin-main"
+					className="qt-shell-main"
+				>
+					<div className="qt-shell-container">{children}</div>
+				</main>
+			</div>
+
+			{!desktop && menuOpen && (
+				<ModalDialog
+					open
+					onClose={closeMenu}
+					ariaLabel="Menu quản trị"
+					testId="admin-mobile-drawer"
+					panelClassName="qt-mobile-drawer"
+				>
+					<div className="qt-mobile-drawer-head">
+						{brand}
+						<button
+							type="button"
+							className="qt-icon-btn"
+							aria-label="Đóng menu"
+							onClick={closeMenu}
+						>
+							<X size={19} aria-hidden="true" />
+						</button>
+					</div>
+					{sidebar}
+				</ModalDialog>
+			)}
+		</div>
+	);
+}

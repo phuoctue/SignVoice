@@ -1,17 +1,29 @@
 "use client";
 
-import { Check, ChevronRight, Plus } from "lucide-react";
-import dynamic from "next/dynamic";
+import {
+	ArrowLeft,
+	Check,
+	ChevronLeft,
+	ChevronRight,
+	Edit3,
+	Hand,
+	ImageOff,
+	Plus,
+	RefreshCw,
+	Send,
+	User,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
-import { AppHeaderContent } from "../../../../components/app-shell";
 import { ListSkeleton } from "../../../../components/ui-app/list-skeleton";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import { notify } from "../../../../lib/notify";
 import { AdminResourceEditor } from "./admin-resource-workspace";
+import { AdminAccessDenied, AdminBadge, ModalDialog } from "./admin-ui";
 import {
 	type AdminAuth,
+	adminStatusTone,
 	buildStaffListUrl,
 	canEditStaffContent,
 	contentStatusFilters,
@@ -28,26 +40,29 @@ import {
 } from "./quan-tri-data";
 import "./quan-tri.css";
 
-const ModalDialog = dynamic(() =>
-	import("../tu-dien/library-controls").then((module) => module.ModalDialog),
-);
+function isPlayableVideoUrl(url: string): boolean {
+	const trimmed = url.trim();
+	return (
+		trimmed.startsWith("https://") ||
+		trimmed.startsWith("http://") ||
+		trimmed.startsWith("/")
+	);
+}
 
 export function StaffWorkspace({
 	resource,
 	id,
-	initialFilterPending = false,
+	initialStatus = "",
 }: {
 	resource: StaffResource;
 	id?: string;
-	initialFilterPending?: boolean;
+	initialStatus?: string;
 }) {
 	const { request } = useAppAccount();
 	const [auth, setAuth] = useState<AdminAuth | null>(null);
 	const [input, setInput] = useState("");
 	const [search, setSearch] = useState("");
-	const [statusFilter, setStatusFilter] = useState<string>(
-		resource === "content" && initialFilterPending ? "DRAFT" : "",
-	);
+	const [statusFilter, setStatusFilter] = useState(initialStatus);
 	const [page, setPage] = useState(1);
 	const [listPage, setListPage] = useState<StaffListPage | null>(null);
 	const [contentDetail, setContentDetail] =
@@ -220,16 +235,26 @@ export function StaffWorkspace({
 
 	if (auth && !isAuthorized(auth)) {
 		return (
-			<div className="qt-page" data-testid="staff-workspace-unauthorized">
-				<AppHeaderContent title="Quyền truy cập" />
-				<div className="qt-unauthorized" role="status">
-					Bạn không có quyền truy cập trang này.
-				</div>
-			</div>
+			<AdminAccessDenied
+				testId="staff-workspace-unauthorized"
+				routeLabel={resource === "users" ? "Người dùng" : "Duyệt nội dung"}
+				canBackOverview={auth.isStaff}
+			/>
 		);
 	}
 
-	const title = resource === "users" ? "Người dùng" : "Quản lý nội dung";
+	const title =
+		resource === "users"
+			? id
+				? "Chi tiết người dùng"
+				: "Tra cứu người dùng"
+			: id
+				? "Xem trước & duyệt nội dung"
+				: "Duyệt nội dung từ điển";
+	const subtitle =
+		resource === "users"
+			? "Tra cứu thông tin tài khoản người dùng phục vụ hỗ trợ."
+			: "Kiểm tra các bản nháp mới, xem trước ký hiệu và xuất bản theo quyền được cấp.";
 	const canViewUsers = Boolean(auth?.isAdmin && auth.can("users:read"));
 	const canPublish = Boolean(auth?.can("content:publish"));
 	const canCreateContent = Boolean(auth?.can("dictionary:write"));
@@ -242,8 +267,9 @@ export function StaffWorkspace({
 			statusUpper === "PENDING" ||
 			statusUpper === "PUBLISHED" ||
 			statusUpper === "APPROVED");
-	const showEditAction =
-		Boolean(auth && contentDetail && canEditStaffContent(auth, contentDetail));
+	const showEditAction = Boolean(
+		auth && contentDetail && canEditStaffContent(auth, contentDetail),
+	);
 
 	if (
 		editingContent &&
@@ -277,55 +303,70 @@ export function StaffWorkspace({
 			className="qt-page"
 			data-testid={`staff-workspace-${resource}${id ? "-detail" : "-list"}`}
 		>
-			<AppHeaderContent
-				title={title}
-				actions={
+			<div className="qt-page-header">
+				<div className="qt-page-heading">
+					<h1>{title}</h1>
+					<p>{subtitle}</p>
+				</div>
+				<div className="qt-page-actions">
+					{id && (
+						<AppLink
+							href={
+								resource === "users"
+									? "/app/quan-tri/nguoi-dung"
+									: "/app/quan-tri/noi-dung"
+							}
+							className="qt-btn qt-btn-outline"
+						>
+							<ArrowLeft size={16} aria-hidden="true" />
+							<span>Quay lại danh sách</span>
+						</AppLink>
+					)}
 					<button
 						type="button"
-						className="app-header-action hub-refresh-mobile"
-						title="Làm mới"
-						aria-label="Làm mới"
+						className="qt-btn qt-btn-outline"
 						disabled={busy}
 						onClick={() => void load()}
+						data-testid="staff-workspace-refresh"
 					>
-						<MaterialIcon name="refresh" className="size-6" />
+						<RefreshCw size={16} aria-hidden="true" />
+						<span>Làm mới</span>
 					</button>
-				}
-			/>
-
-			<div className="qt-toolbar">
-				<button
-					type="button"
-					className="qt-refresh-btn"
-					disabled={busy}
-					onClick={() => void load()}
-					data-testid="staff-workspace-refresh"
-				>
-					<MaterialIcon name="refresh" className="size-[18px]" />
-					<span>Làm mới</span>
-				</button>
+					{!id && resource === "content" && canCreateContent && (
+						<AppLink
+							href="/app/quan-tri/tu-dien"
+							className="qt-btn qt-btn-primary"
+							data-testid="staff-add-draft"
+						>
+							<Plus size={18} aria-hidden="true" />
+							<span>Thêm bản nháp</span>
+						</AppLink>
+					)}
+				</div>
 			</div>
 
-			<nav className="qt-switcher" aria-label="Chuyển phân hệ nhân viên">
-				<AppLink
-					href="/app/quan-tri/noi-dung"
-					className="qt-tab-link"
-					aria-current={resource === "content" ? "page" : undefined}
-					data-testid="staff-tab-content"
-				>
-					Nội dung
-				</AppLink>
-				{canViewUsers && (
+			{!id && (
+				<nav className="qt-switcher" aria-label="Chuyển phân hệ nhân viên">
 					<AppLink
-						href="/app/quan-tri/nguoi-dung"
+						href="/app/quan-tri/noi-dung"
 						className="qt-tab-link"
-						aria-current={resource === "users" ? "page" : undefined}
-						data-testid="staff-tab-users"
+						aria-current={resource === "content" ? "page" : undefined}
+						data-testid="staff-tab-content"
 					>
-						Người dùng
+						Nội dung
 					</AppLink>
-				)}
-			</nav>
+					{canViewUsers && (
+						<AppLink
+							href="/app/quan-tri/nguoi-dung"
+							className="qt-tab-link"
+							aria-current={resource === "users" ? "page" : undefined}
+							data-testid="staff-tab-users"
+						>
+							Người dùng
+						</AppLink>
+					)}
+				</nav>
+			)}
 
 			{busy && (
 				<div className="qt-progress-slot">
@@ -346,7 +387,7 @@ export function StaffWorkspace({
 					</div>
 					<button
 						type="button"
-						className="qt-btn qt-btn-text"
+						className="qt-btn qt-btn-outline qt-btn-sm"
 						onClick={() => void load()}
 					>
 						Thử lại
@@ -369,11 +410,19 @@ export function StaffWorkspace({
 								}
 							}}
 						>
+							<MaterialIcon
+								name="search"
+								className="size-5 text-muted-foreground"
+							/>
 							<input
 								type="search"
 								className="qt-search-input"
 								value={input}
-								placeholder="Tìm kiếm"
+								placeholder={
+									resource === "users"
+										? "Tìm theo tên hoặc email"
+										: "Tìm kiếm mục từ"
+								}
 								aria-label="Tìm kiếm"
 								data-testid="staff-workspace-search"
 								onChange={(event) => setInput(event.currentTarget.value)}
@@ -408,21 +457,11 @@ export function StaffWorkspace({
 											setPage(1);
 										}}
 									>
-										{selected && <Check size={16} aria-hidden="true" />}
+										{selected && <Check size={15} aria-hidden="true" />}
 										<span>{filter.label}</span>
 									</button>
 								);
 							})}
-							{canCreateContent && (
-								<AppLink
-									href="/app/quan-tri/tu-dien"
-									className="qt-btn qt-btn-primary"
-									data-testid="staff-add-draft"
-								>
-									<Plus size={18} aria-hidden="true" />
-									<span>Thêm bản nháp</span>
-								</AppLink>
-							)}
 						</fieldset>
 					)}
 
@@ -430,11 +469,15 @@ export function StaffWorkspace({
 
 					{!busy && !error && listPage && listPage.items.length === 0 && (
 						<div
-							className="qt-empty"
+							className="qt-empty-box"
 							role="status"
 							data-testid="staff-workspace-empty"
 						>
-							Chưa có dữ liệu phù hợp.
+							<Hand size={44} className="qt-empty-icon" aria-hidden="true" />
+							<h3>Không có dữ liệu phù hợp</h3>
+							<p>
+								Chưa có mục nào khớp với từ khóa hoặc trạng thái bạn đã chọn.
+							</p>
 						</div>
 					)}
 
@@ -461,17 +504,47 @@ export function StaffWorkspace({
 											className="qt-list-card"
 											data-testid={`staff-item-${item.id}`}
 										>
-											<span>
-												<span className="qt-list-title">{item.title}</span>
-												<span className="qt-list-subtitle">
-													{item.subtitle}
+											<span className="qt-list-left">
+												<span
+													className="qt-resource-leading qt-resource-leading-blue"
+													aria-hidden="true"
+												>
+													{resource === "users" ? (
+														<User size={20} />
+													) : (
+														<Hand size={20} />
+													)}
+												</span>
+												<span className="min-w-0">
+													<span className="qt-resource-title-row">
+														<span className="qt-list-title">{item.title}</span>
+														{item.status && (
+															<AdminBadge
+																variant={adminStatusTone(item.status)}
+															>
+																{resource === "content"
+																	? item.subtitle
+																	: item.status === "ACTIVE"
+																		? "Hoạt động"
+																		: item.status}
+															</AdminBadge>
+														)}
+													</span>
+													{resource === "users" && (
+														<span className="qt-list-subtitle">
+															{item.subtitle}
+														</span>
+													)}
 												</span>
 											</span>
-											<ChevronRight
-												size={20}
-												className="qt-module-chevron"
-												aria-hidden="true"
-											/>
+											<span className="qt-list-cta">
+												<span>
+													{resource === "users"
+														? "Xem chi tiết"
+														: "Xem trước & Duyệt"}
+												</span>
+												<ChevronRight size={16} aria-hidden="true" />
+											</span>
 										</AppLink>
 									);
 								})}
@@ -482,29 +555,33 @@ export function StaffWorkspace({
 								aria-label="Phân trang danh sách"
 								data-testid="staff-workspace-pager"
 							>
-								<button
-									type="button"
-									className="qt-btn qt-btn-outline"
-									disabled={busy || page <= 1}
-									data-testid="staff-page-prev"
-									onClick={() => setPage((p) => Math.max(1, p - 1))}
-								>
-									Trước
-								</button>
 								<span className="qt-pager-info">
-									Trang {page} / {listPage.pages}
+									Trang {page} / {listPage.pages} ({listPage.total} mục)
 								</span>
-								<button
-									type="button"
-									className="qt-btn qt-btn-outline"
-									disabled={busy || page >= listPage.pages}
-									data-testid="staff-page-next"
-									onClick={() =>
-										setPage((p) => Math.min(listPage.pages, p + 1))
-									}
-								>
-									Sau
-								</button>
+								<div className="qt-pager-btns">
+									<button
+										type="button"
+										className="qt-btn qt-btn-outline qt-btn-sm"
+										disabled={busy || page <= 1}
+										data-testid="staff-page-prev"
+										onClick={() => setPage((p) => Math.max(1, p - 1))}
+									>
+										<ChevronLeft size={16} aria-hidden="true" />
+										<span>Trước</span>
+									</button>
+									<button
+										type="button"
+										className="qt-btn qt-btn-outline qt-btn-sm"
+										disabled={busy || page >= listPage.pages}
+										data-testid="staff-page-next"
+										onClick={() =>
+											setPage((p) => Math.min(listPage.pages, p + 1))
+										}
+									>
+										<span>Sau</span>
+										<ChevronRight size={16} aria-hidden="true" />
+									</button>
+								</div>
 							</nav>
 						</>
 					)}
@@ -513,75 +590,105 @@ export function StaffWorkspace({
 
 			{id && resource === "content" && contentDetail && (
 				<section
-					className="qt-detail-list"
+					className="qt-detail-grid"
 					aria-label="Chi tiết nội dung"
 					data-testid="staff-content-detail"
 				>
-					<p className="qt-detail-row">Từ / cụm từ: {contentDetail.word}</p>
-					<p className="qt-detail-row">
-						Định nghĩa: {contentDetail.definition}
-					</p>
-					<p className="qt-detail-row">
-						Trạng thái: {contentDetail.statusLabel}
-					</p>
-					<p className="qt-detail-row">
-						Ví dụ sử dụng: {contentDetail.examples}
-					</p>
-					<p className="qt-detail-row">
-						Hướng dẫn: {contentDetail.instructions}
-					</p>
-					<p className="qt-detail-row">
-						Video ký hiệu: {contentDetail.videoUrl}
-					</p>
+					<div className="qt-detail-media-card">
+						<div className="qt-detail-media-box">
+							{isPlayableVideoUrl(contentDetail.videoUrl) ? (
+								// biome-ignore lint/a11y/useMediaCaption: Sign language reference videos have no spoken audio track.
+								<video src={contentDetail.videoUrl} controls preload="metadata" />
+							) : (
+								<>
+									<ImageOff size={28} aria-hidden="true" />
+									<span className="text-sm font-bold">
+										Chưa có video xem trước
+									</span>
+								</>
+							)}
+						</div>
+						<div className="qt-detail-media-foot">
+							<span>Trạng thái hiện tại</span>
+							<AdminBadge variant={adminStatusTone(contentDetail.status)}>
+								{contentDetail.statusLabel}
+							</AdminBadge>
+						</div>
+					</div>
 
-					<div className="qt-detail-actions">
-						{showEditAction && (
-							<button
-								type="button"
-								className="qt-btn qt-btn-primary"
-								disabled={submitting}
-								data-testid="staff-content-edit"
-								onClick={() => setEditingContent(true)}
-							>
-								Chỉnh sửa
-							</button>
-						)}
-						{showPublishAction && (
-							<button
-								type="button"
-								className="qt-btn qt-btn-primary"
-								disabled={submitting}
-								data-testid="staff-content-approve"
-								onClick={() => setConfirmApprove(true)}
-							>
-								Xuất bản
-							</button>
-						)}
-						{showRejectAction && (
-							<button
-								type="button"
-								className="qt-btn qt-btn-outline"
-								disabled={submitting}
-								data-testid="staff-content-reject"
-								onClick={() => {
-									setRejectError(null);
-									setRejectDialogOpen(true);
-								}}
-							>
-								Từ chối / trả về bản nháp
-							</button>
-						)}
+					<div className="qt-detail-card">
+						<p className="qt-detail-row font-bold text-lg">
+							Từ / cụm từ: {contentDetail.word}
+						</p>
+						<p className="qt-detail-row">
+							Định nghĩa: {contentDetail.definition}
+						</p>
+						<p className="qt-detail-row">
+							Trạng thái: {contentDetail.statusLabel}
+						</p>
+						<div className="qt-detail-example">
+							Ví dụ sử dụng: {contentDetail.examples}
+						</div>
+						<p className="qt-detail-row">
+							Hướng dẫn: {contentDetail.instructions}
+						</p>
+						<p className="qt-detail-row text-sm text-muted-foreground">
+							Video ký hiệu: {contentDetail.videoUrl}
+						</p>
+
+						<div className="qt-detail-actions">
+							{showEditAction && (
+								<button
+									type="button"
+									className="qt-btn qt-btn-outline"
+									disabled={submitting}
+									data-testid="staff-content-edit"
+									onClick={() => setEditingContent(true)}
+								>
+									<Edit3 size={16} aria-hidden="true" />
+									<span>Chỉnh sửa</span>
+								</button>
+							)}
+							{showPublishAction && (
+								<button
+									type="button"
+									className="qt-btn qt-btn-primary"
+									disabled={submitting}
+									data-testid="staff-content-approve"
+									onClick={() => setConfirmApprove(true)}
+								>
+									<Send size={16} aria-hidden="true" />
+									<span>Xuất bản</span>
+								</button>
+							)}
+							{showRejectAction && (
+								<button
+									type="button"
+									className="qt-btn qt-btn-danger-outline"
+									disabled={submitting}
+									data-testid="staff-content-reject"
+									onClick={() => {
+										setRejectError(null);
+										setRejectDialogOpen(true);
+									}}
+								>
+									Từ chối / trả về bản nháp
+								</button>
+							)}
+						</div>
 					</div>
 				</section>
 			)}
 
 			{id && resource === "users" && userDetail && (
 				<section
-					className="qt-detail-list"
+					className="qt-detail-card"
 					aria-label="Chi tiết người dùng"
 					data-testid="staff-user-detail"
 				>
-					<p className="qt-detail-row">Họ và tên: {userDetail.displayName}</p>
+					<p className="qt-detail-row font-bold text-lg">
+						Họ và tên: {userDetail.displayName}
+					</p>
 					<p className="qt-detail-row">Email: {userDetail.email}</p>
 					<p className="qt-detail-row">Vai trò: {userDetail.role}</p>
 					<p className="qt-detail-row">Trạng thái: {userDetail.statusLabel}</p>
@@ -604,7 +711,7 @@ export function StaffWorkspace({
 					<div className="qt-dialog-actions">
 						<button
 							type="button"
-							className="qt-btn qt-btn-text"
+							className="qt-btn qt-btn-outline"
 							disabled={submitting}
 							onClick={() => setConfirmApprove(false)}
 						>
@@ -665,7 +772,7 @@ export function StaffWorkspace({
 					<div className="qt-dialog-actions">
 						<button
 							type="button"
-							className="qt-btn qt-btn-text"
+							className="qt-btn qt-btn-outline"
 							disabled={submitting}
 							onClick={() => setRejectDialogOpen(false)}
 						>

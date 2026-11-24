@@ -13,12 +13,12 @@ import {
 	staffUsersPath,
 } from "../lib/app-routes.ts";
 import {
+	adminStatusTone,
 	buildAdminListUrl,
 	buildAdminModules,
 	buildCollectionModerationUrl,
 	buildDashboardStatCards,
 	buildStaffListUrl,
-	buildStaffQuickActions,
 	canDeleteAdminRecord,
 	canEditStaffContent,
 	canResetAdminUserPassword,
@@ -26,6 +26,8 @@ import {
 	decodeAdminAuth,
 	decodeAdminPageData,
 	decodeAdminStats,
+	decodeDashboardDrafts,
+	decodeDashboardReportedCollections,
 	decodeStaffContentDetail,
 	decodeStaffPage,
 	decodeStaffUserDetail,
@@ -174,19 +176,6 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 			["collections", "/app/quan-tri/bo-suu-tap"],
 			["sessions", "/app/quan-tri/phien-dang-nhap"],
 			["content", "/app/quan-tri/noi-dung"],
-		],
-	);
-
-	assert.deepEqual(
-		buildStaffQuickActions(staffAuth).map((item) => item.href),
-		["/app/quan-tri/noi-dung?filter=pending", "/app/quan-tri/noi-dung"],
-	);
-	assert.deepEqual(
-		buildStaffQuickActions(adminAuth).map((item) => item.href),
-		[
-			"/app/quan-tri/noi-dung?filter=pending",
-			"/app/quan-tri/noi-dung",
-			"/app/quan-tri/nguoi-dung",
 		],
 	);
 });
@@ -568,5 +557,69 @@ test("builds and validates public collection moderation helpers", () => {
 		}),
 		"Xử lý báo cáo: Không ghi nhận vi phạm",
 	);
+});
+
+test("decodes overview drafts, reported collections, clickable KPI links, and badge tones", () => {
+	const adminAuth = decodeAdminAuth({ role: "ADMIN" });
+	const stats = decodeAdminStats({
+		users: { total: 6 },
+		content: { total: 4, published: 1, pending: 2 },
+		sessions: { active: 3 },
+	});
+	assert.deepEqual(
+		buildDashboardStatCards(adminAuth, stats).map((c) => [c.id, c.href]),
+		[
+			["users", "/app/quan-tri/tai-khoan"],
+			["dictionary", "/app/quan-tri/tu-dien"],
+			["published", "/app/quan-tri/noi-dung?filter=published"],
+			["pending", "/app/quan-tri/noi-dung?filter=pending"],
+			["sessions", "/app/quan-tri/phien-dang-nhap"],
+		],
+	);
+
+	const drafts = decodeDashboardDrafts({
+		items: [
+			{
+				_id: "51a110ca1d1c700000000010",
+				word: "Cấp cứu y tế",
+				categoryId: { name: "Khẩn cấp" },
+				createdBy: { displayName: "Trần Quốc Bảo" },
+			},
+		],
+		pagination: { total: 2 },
+	});
+	assert.equal(drafts.total, 2);
+	assert.deepEqual(drafts.items[0], {
+		id: "51a110ca1d1c700000000010",
+		word: "Cấp cứu y tế",
+		category: "Khẩn cấp",
+		author: "Trần Quốc Bảo",
+	});
+
+	const reported = decodeDashboardReportedCollections({
+		items: [
+			{
+				_id: "51a110ca1d1c700000000051",
+				name: "Bộ giao tiếp công cộng",
+				wordCount: 12,
+				openReports: 2,
+			},
+		],
+		pagination: { total: 1 },
+	});
+	assert.equal(reported.total, 1);
+	assert.deepEqual(reported.items[0], {
+		id: "51a110ca1d1c700000000051",
+		name: "Bộ giao tiếp công cộng",
+		subtitle: "12 từ thư viện",
+		openReports: 2,
+	});
+
+	assert.equal(adminStatusTone("ACTIVE"), "green");
+	assert.equal(adminStatusTone("DRAFT"), "amber");
+	assert.equal(adminStatusTone("SUSPENDED"), "red");
+	assert.equal(adminStatusTone("ADMIN"), "blue");
+	assert.equal(adminStatusTone("STAFF"), "teal");
+	assert.equal(adminStatusTone("ARCHIVED"), "neutral");
 });
 

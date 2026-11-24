@@ -42,10 +42,7 @@ test("app-ui.css skips Preflight and leaves globals.css untouched", () => {
   assert.doesNotMatch(globalsCss, /tailwindcss|app-ui\.css/);
 });
 
-test("app-shell uses Flutter Material SVG icons and Flutter settings routes", () => {
-  const appShell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
-  assert.doesNotMatch(appShell, /signvoice-mark\.svg|lucide-react/);
-  assert.match(appShell, /name="sign_language"/);
+test("the account menu keeps its settings routes", () => {
   const accountMenu = readFileSync(new URL("../components/app-account-menu.tsx", import.meta.url), "utf8");
   for (const href of [
     "/app/ho-so/giong-doc",
@@ -94,9 +91,9 @@ test("display-prefs parses allowlisted font sizes and clears user display prefs 
   assert.equal(entries.get("signvoice-theme"), "dark");
 });
 
-test("app-shell theme toggle uses fixed aria-label with aria-pressed and syncs settings", () => {
+test("app-shell theme toggle names the theme it switches to and syncs settings", () => {
   const appShell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
-  assert.match(appShell, /data-testid="app-theme-toggle"[\s\S]*?aria-label="Chế độ tối"[\s\S]*?aria-pressed=\{dark\}/);
+  assert.match(appShell, /data-testid="app-theme-toggle"[\s\S]*?aria-label=\{dark \? "Chế độ sáng" : "Chế độ tối"\}/);
   assert.match(appShell, /\/api\/v1\/users\/settings/);
 });
 

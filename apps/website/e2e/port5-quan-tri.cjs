@@ -335,7 +335,7 @@ async function run() {
 			const page = await context.newPage();
 			page.on("pageerror", (e) => errors.push(String(e)));
 			page.on("console", (msg) => {
-				if (msg.type() === "error") errors.push(msg.text());
+				if (msg.type() === "error") errors.push(`${msg.text()} ${msg.location().url}`);
 			});
 			await loginInPage(page, site, userEmail, password);
 			await page.getByTestId("quan-tri-unauthorized").waitFor();
@@ -379,15 +379,17 @@ async function run() {
 			const page = await context.newPage();
 			page.on("pageerror", (e) => errors.push(String(e)));
 			page.on("console", (msg) => {
-				if (msg.type() === "error") errors.push(msg.text());
+				if (msg.type() === "error") errors.push(`${msg.text()} ${msg.location().url}`);
 			});
+			// The fixture entry names a video that has no file.
+			await page.route("**/sign-media/**", (route) =>
+				route.fulfill({ contentType: "video/mp4", body: "" }),
+			);
 			await loginInPage(page, site, staffEmail, password);
 			await page.getByTestId("quan-tri-stats").waitFor();
-			const navAdmin = page
-				.getByTestId("app-nav")
-				.getByRole("link", { name: "Quản trị" });
-			assert.equal(await navAdmin.getAttribute("href"), "/app/quan-tri");
-			assert.equal(await navAdmin.getAttribute("aria-current"), "page");
+			const navOverview = page.getByTestId("admin-nav-overview");
+			assert.equal(await navOverview.getAttribute("href"), "/app/quan-tri");
+			assert.equal(await navOverview.getAttribute("aria-current"), "page");
 
 			assert.equal(
 				await page.getByTestId("quan-tri-stat-users").count(),
@@ -408,22 +410,13 @@ async function run() {
 				1,
 			);
 			assert.equal(await page.getByTestId("quan-tri-stat-pending").count(), 1);
-			assert.equal(
-				await page.getByTestId("quan-tri-module-users").count(),
-				0,
-			);
-			assert.equal(
-				await page.getByTestId("quan-tri-module-roles").count(),
-				0,
-			);
-			assert.equal(
-				await page.getByTestId("quan-tri-module-dictionary").count(),
-				1,
-			);
-			assert.equal(
-				await page.getByTestId("quan-tri-action-view-users").count(),
-				0,
-			);
+			assert.equal(await page.getByTestId("admin-nav-users").count(), 0);
+			assert.equal(await page.getByTestId("admin-nav-roles").count(), 0);
+			assert.equal(await page.getByTestId("admin-nav-sessions").count(), 0);
+			assert.equal(await page.getByTestId("admin-nav-dictionary").count(), 1);
+			assert.equal(await page.getByTestId("admin-nav-content").count(), 1);
+			assert.equal(await page.getByTestId("quan-tri-drafts-panel").count(), 1);
+			assert.equal(await page.getByTestId("quan-tri-reported-panel").count(), 1);
 
 			await checkContrast(page);
 			await page.screenshot({
@@ -447,8 +440,8 @@ async function run() {
 			// Navigate to /app/quan-tri/noi-dung
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await page.emulateMedia({ colorScheme: "light" });
-			await page.getByTestId("quan-tri-action-manage-content").waitFor();
-			await page.getByTestId("quan-tri-action-manage-content").click();
+			await page.getByTestId("admin-nav-content").waitFor();
+			await page.getByTestId("admin-nav-content").click();
 			await page.waitForURL(`${site}/app/quan-tri/noi-dung`);
 			await page.getByTestId("staff-workspace-items").waitFor();
 			assert.equal(await page.getByTestId("staff-tab-users").count(), 0);
@@ -571,7 +564,7 @@ async function run() {
 			const page = await context.newPage();
 			page.on("pageerror", (e) => errors.push(String(e)));
 			page.on("console", (msg) => {
-				if (msg.type() === "error") errors.push(msg.text());
+				if (msg.type() === "error") errors.push(`${msg.text()} ${msg.location().url}`);
 			});
 			await loginInPage(page, site, adminEmail, password);
 			await page.getByTestId("quan-tri-stats").waitFor();
@@ -589,6 +582,7 @@ async function run() {
 				);
 			}
 			for (const modKey of [
+				"overview",
 				"users",
 				"roles",
 				"dictionary",
@@ -598,11 +592,17 @@ async function run() {
 				"content",
 			]) {
 				assert.equal(
-					await page.getByTestId(`quan-tri-module-${modKey}`).count(),
+					await page.getByTestId(`admin-nav-${modKey}`).count(),
 					1,
-					`ADMIN must see module ${modKey}`,
+					`ADMIN must see sidebar link ${modKey}`,
 				);
 			}
+			assert.equal(await page.getByTestId("quan-tri-drafts-panel").count(), 1);
+			assert.equal(await page.getByTestId("quan-tri-reported-panel").count(), 1);
+			assert.equal(
+				await page.getByTestId("admin-back-to-app").getAttribute("href"),
+				"/app",
+			);
 
 			await checkContrast(page);
 			await page.screenshot({
@@ -626,8 +626,7 @@ async function run() {
 			// Navigate to /app/quan-tri/nguoi-dung
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await page.emulateMedia({ colorScheme: "light" });
-			await page.getByTestId("quan-tri-action-view-users").waitFor();
-			await page.getByTestId("quan-tri-action-view-users").click();
+			await page.goto(`${site}/app/quan-tri/nguoi-dung`);
 			await page.waitForURL(`${site}/app/quan-tri/nguoi-dung`);
 			await page.getByTestId("staff-workspace-items").waitFor();
 			assert.equal(await page.getByTestId("staff-tab-users").count(), 1);
@@ -691,7 +690,7 @@ async function run() {
 
 		assert.deepEqual(errors, []);
 		console.log(
-			"PASS NEXT-PORT-5 E2E (Quản trị & Nhân viên Stage 1: USER/STAFF/ADMIN access control, role-based dashboard stats/modules/quick-actions, staff content & users list/search/filter/detail, approve/reject modal dialogs, WCAG AA contrast, 0 console errors)",
+			"PASS NEXT-PORT-5 E2E (Quản trị & Nhân viên Stage 1: USER/STAFF/ADMIN access control, role-based dashboard stats/sidebar, staff content & users list/search/filter/detail, approve/reject modal dialogs, WCAG AA contrast, 0 console errors)",
 		);
 	} finally {
 		if (browser) await browser.close();

@@ -82,7 +82,10 @@ function records(value: unknown): Record<string, unknown>[] {
 
 function readLearning(request: Request, signal: AbortSignal) {
 	return Promise.all([
-		request(insightsRead, record, { signal }),
+		request(insightsRead, record, { signal }).then((insights) => {
+			window.dispatchEvent(new CustomEvent("signvoice:learning-insights", { detail: insights }));
+			return insights;
+		}),
 		request(progressRead, record, { signal }),
 	]);
 }

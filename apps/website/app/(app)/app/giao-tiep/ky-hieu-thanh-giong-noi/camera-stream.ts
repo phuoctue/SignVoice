@@ -1,10 +1,11 @@
 import { ApiError } from "../../../../../lib/app-session.ts";
 import { sessionExpired } from "../../../../../lib/auth-rules.ts";
 import { record } from "../../../../../lib/auth-session.ts";
+import { fitCapture } from "./hand-landmarks.ts";
 
 export type CameraMode = "words" | "letters" | "digits" | "all";
 export type StreamState = "connecting" | "ready" | "offline" | "busy" | "timeout" | "expired";
-export type CameraResult = { hands: number; label: string | null };
+export type CameraResult = { hands: number; label: string | null; landmarks: unknown; opencv: unknown };
 
 type Socket = Pick<WebSocket, "addEventListener" | "readyState" | "bufferedAmount" | "send" | "close">;
 type StreamOptions = {
@@ -95,6 +96,8 @@ export function openCameraStream({ mode, signal, issueTicket, openSocket, captur
           onResult({
             hands: message.hands,
             label: typeof message.confirmed === "string" ? message.confirmed.trim() || null : null,
+            landmarks: message.landmarks,
+            opencv: message.opencv,
           });
         }
         // The service closes on protocol errors. Wait for the close code instead of exposing its message.
@@ -115,17 +118,13 @@ export function openCameraStream({ mode, signal, issueTicket, openSocket, captur
 
 export function captureCameraFrame(video: HTMLVideoElement, sequence: number, timestamp: number): Promise<Blob | null> {
   if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return Promise.resolve(null);
-  const width = 640;
-  const height = 480;
+  const { width, height, left, top, frameWidth, frameHeight } = fitCapture(video.videoWidth, video.videoHeight);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d", { alpha: false });
   if (!context) return Promise.resolve(null);
-  const scale = Math.min(width / video.videoWidth, height / video.videoHeight);
-  const frameWidth = video.videoWidth * scale;
-  const frameHeight = video.videoHeight * scale;
-  context.drawImage(video, (width - frameWidth) / 2, (height - frameHeight) / 2, frameWidth, frameHeight);
+  context.drawImage(video, left, top, frameWidth, frameHeight);
   return new Promise((resolve) => {
     canvas.toBlob((image) => {
       if (!image) { resolve(null); return; }

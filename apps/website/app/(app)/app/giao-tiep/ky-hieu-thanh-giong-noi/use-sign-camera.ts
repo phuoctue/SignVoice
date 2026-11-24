@@ -3,6 +3,7 @@ import { useAppAccount } from "../../../../../components/app-session-guard";
 import { sessionExpired } from "../../../../../lib/auth-rules";
 import { record } from "../../../../../lib/auth-session";
 import { type CameraMode, captureCameraFrame, openCameraStream, type StreamState } from "./camera-stream";
+import { useHandOverlay } from "./use-hand-overlay";
 
 type CameraTarget = { facing: "user" | "environment"; deviceId?: string };
 type CameraPhase = "permission" | "requesting" | "preview";
@@ -39,7 +40,7 @@ function cameraError(error: unknown) {
   return "Hãy kiểm tra kết nối với camera rồi thử lại.";
 }
 
-export function useSignCamera() {
+export function useSignCamera(showHands: boolean) {
   const { request, isGuest } = useAppAccount();
   const [phase, setPhase] = useState<CameraPhase>("permission");
   const [problem, setProblem] = useState<string | null>(null);
@@ -50,10 +51,12 @@ export function useSignCamera() {
   const [target, setTarget] = useState<CameraTarget>(defaultCamera);
   const [alternate, setAlternate] = useState<CameraTarget | null>(null);
   const [mirrored, setMirrored] = useState(true);
+  const [quality, setQuality] = useState("");
   const camera = useRef<AbortController | null>(null);
   const ai = useRef<AbortController | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
+  const { canvas: overlay, openCvCanvas, preparing: preparingOverlay, drawService } = useHandOverlay(video, showHands && phase === "preview");
 
   const attachVideo = useCallback((element: HTMLVideoElement | null) => {
     video.current = element;
@@ -140,10 +143,12 @@ export function useSignCamera() {
         : Promise.resolve(null),
       onState: (next) => {
         if (next === "expired") stop();
+        drawService();
         setStatus(next);
       },
       onResult: (result) => {
         setHands(result.hands);
+        drawService(result);
         if (result.label) setLabel((current) => current ?? result.label);
       },
     });
@@ -193,7 +198,8 @@ export function useSignCamera() {
       stop();
       setProblem("Camera đã ngắt kết nối. Hãy kết nối lại camera rồi thử lại.");
     }, { signal: controller.signal });
-    const { deviceId, facingMode } = track.getSettings();
+    const { deviceId, facingMode, height, frameRate } = track.getSettings();
+    setQuality(height && frameRate ? `${height >= 720 ? "HD" : `${height}p`} • ${Math.round(frameRate)}fps` : "Camera đang bật");
     setMirrored((facingMode ?? selected.facing) === "user");
     setPhase("preview");
     recognize(mode);
@@ -218,6 +224,6 @@ export function useSignCamera() {
     stop();
   }
 
-  return { phase, problem, status, hands, label, mode, mirrored, canSwitch: alternate !== null,
-    attachVideo, allow, stop, switchCamera, changeMode, retry: () => recognize(mode) };
+  return { phase, problem, status, hands, label, mode, mirrored, quality, canSwitch: alternate !== null,
+    overlay, openCvCanvas, preparingOverlay, attachVideo, allow, stop, switchCamera, changeMode, retry: () => recognize(mode) };
 }

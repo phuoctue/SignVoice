@@ -5,9 +5,9 @@ type AppRoute = {
 };
 
 export const desktopRoutes: readonly AppRoute[] = [
-  { id: "dashboard", label: "Tổng quan", next: "/app" },
+  { id: "dashboard", label: "Trang chủ", next: "/app" },
   { id: "communicate", label: "Giao tiếp", next: "/app/giao-tiep" },
-  { id: "dictionary", label: "Thư viện ký hiệu", next: "/app/tu-dien" },
+  { id: "dictionary", label: "Từ điển", next: "/app/tu-dien" },
   { id: "history", label: "Hội thoại", next: "/app/hoi-thoai" },
 ];
 
@@ -87,6 +87,11 @@ export const topicPath = "/app/tu-dien/chu-de";
 export const signToSpeechPath = "/app/giao-tiep/ky-hieu-thanh-giong-noi";
 export const speechToSignPath = "/app/giao-tiep/giong-noi-thanh-ky-hieu";
 
+/** One screen with two modes. The plain path opens the camera mode. */
+export function isCommunicatePath(path: string) {
+  return path === "/app/giao-tiep" || path === signToSpeechPath || path === speechToSignPath;
+}
+
 export function topicHref(id: string, study = false) {
   return `${topicPath}/${id}${study ? "?study=1" : ""}`;
 }
@@ -117,8 +122,7 @@ export const appRoutes: readonly AppRoute[] = [
 
 export function appTitle(path: string, desktop: boolean) {
   if (path === "/app/tu-dien") return "Khám phá ký hiệu";
-  if (path === signToSpeechPath) return "Ký hiệu thành giọng nói";
-  if (path === speechToSignPath) return "Giọng nói thành ký hiệu";
+  if (isCommunicatePath(path)) return appIntros.communicateTitle;
   if (path === staffContentPath || path.startsWith(`${staffContentPath}/`)) return "Quản lý nội dung";
   if (path === staffUsersPath || path.startsWith(`${staffUsersPath}/`)) return "Người dùng";
   if (path === adminUsersPath) return "Tài khoản";
@@ -155,8 +159,8 @@ export function appTitle(path: string, desktop: boolean) {
 /** Page introductions shared with the session preview. */
 export const appIntros = {
   home: "Hôm nay bạn muốn giao tiếp như thế nào?",
-  communicateTitle: "Bạn muốn giao tiếp theo cách nào?",
-  communicate: "Chọn công cụ phù hợp. Camera và microphone chỉ bật khi bạn cho phép.",
+  communicateTitle: "Giao tiếp hai chiều",
+  communicate: "Chuyển đổi linh hoạt giữa nhận diện ký hiệu qua camera và giọng nói / văn bản.",
   dictionaryTitle: "Học ký hiệu theo chủ đề",
   dictionary: "Chọn một chủ đề gần gũi. Xem ảnh, video và học từng nhóm 10 từ.",
   other: "Nội dung của bạn sẽ hiện ra sau khi xác minh xong. Bước này bảo vệ dữ liệu tài khoản trên thiết bị dùng chung.",

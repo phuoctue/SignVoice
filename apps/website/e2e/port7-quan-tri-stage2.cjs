@@ -950,8 +950,17 @@ async function run() {
 			await page.emulateMedia({ colorScheme: "light" });
 			await page.getByTestId("admin-resource-items").waitFor();
 
-			// Own admin account dropdown has no password reset or delete; guest dropdown has no password reset
-			await page.getByTestId(`admin-actions-${adminId}`).click();
+			// Verify inline status filter dropdown opens right below button (no modal dialog)
+			await page.getByTestId("admin-resource-status-filter").click();
+			await page.getByTestId("admin-resource-status-filter-option-ACTIVE").waitFor();
+			assert.equal(
+				await page.locator('[role="dialog"]').count(),
+				0,
+				"Status filter must open inline popover, not modal dialog",
+			);
+			await page.keyboard.press("Escape");
+
+			// The own admin account has no password reset or delete action; a guest has no password reset
 			await page.getByTestId(`admin-action-edit-${adminId}`).waitFor();
 			assert.equal(
 				await page.getByTestId(`admin-action-password-${adminId}`).count(),
@@ -961,18 +970,14 @@ async function run() {
 				await page.getByTestId(`admin-action-delete-${adminId}`).count(),
 				0,
 			);
-			await page.keyboard.press("Escape");
 
-			await page.getByTestId(`admin-actions-${guestId}`).click();
 			await page.getByTestId(`admin-action-edit-${guestId}`).waitFor();
 			assert.equal(
 				await page.getByTestId(`admin-action-password-${guestId}`).count(),
 				0,
 			);
-			await page.keyboard.press("Escape");
 
 			// Open AdminPasswordDialog for userId
-			await page.getByTestId(`admin-actions-${userId}`).click();
 			await page.getByTestId(`admin-action-password-${userId}`).click();
 			await page.getByTestId("admin-password-dialog").waitFor();
 			await checkContrast(page);
@@ -1038,7 +1043,7 @@ async function run() {
 			await page.getByTestId("admin-editor-back").click();
 			await page.getByTestId("admin-resource-items").waitFor();
 
-			// 3b. Roles (/app/quan-tri/vai-tro) + permission preview dialog + Role Editor
+			// 3b. Roles (/app/quan-tri/vai-tro) + permission detail + Role Editor
 			await page.goto(`${site}/app/quan-tri/vai-tro`);
 			await page.getByTestId("admin-resource-items").waitFor();
 			await checkContrast(page);
@@ -1064,27 +1069,18 @@ async function run() {
 			await page.emulateMedia({ colorScheme: "light" });
 			await page.getByTestId("admin-resource-items").waitFor();
 
-			// System roles have no action menu; custom role has action menu
+			// A role opens beside the list, without a dialog. System roles have no actions.
+			await page.getByTestId(`admin-item-${roleAdminId}`).click();
+			await page.getByTestId("admin-role-detail").waitFor();
+			assert.equal(await page.locator("[role=dialog]").count(), 0);
 			assert.equal(
-				await page.getByTestId(`admin-actions-${roleAdminId}`).count(),
+				await page.getByTestId(`admin-action-edit-${roleAdminId}`).count(),
 				0,
 			);
-			assert.equal(
-				await page.getByTestId(`admin-actions-${roleEditorId}`).count(),
-				1,
-			);
-
-			// Click role card to open permission preview dialog
-			await page.getByTestId(`admin-item-${roleAdminId}`).click();
-			await page.getByTestId("admin-role-preview-dialog").waitFor();
 			await checkContrast(page);
-			await page.keyboard.press("Escape");
-			await page
-				.getByTestId("admin-role-preview-dialog")
-				.waitFor({ state: "detached" });
 
 			// Open Roles Editor (edit custom role)
-			await page.getByTestId(`admin-actions-${roleEditorId}`).click();
+			await page.getByTestId(`admin-item-${roleEditorId}`).click();
 			await page.getByTestId(`admin-action-edit-${roleEditorId}`).click();
 			await page.getByTestId("admin-editor-roles").waitFor();
 			await checkContrast(page);
@@ -1123,7 +1119,6 @@ async function run() {
 			await page.emulateMedia({ colorScheme: "light" });
 			await page.getByTestId("admin-resource-items").waitFor();
 
-			await page.getByTestId(`admin-actions-${dictId1}`).click();
 			await page.getByTestId(`admin-action-edit-${dictId1}`).click();
 			await page.getByTestId("admin-editor-dictionary").waitFor();
 			await checkContrast(page);
@@ -1162,7 +1157,6 @@ async function run() {
 			await page.emulateMedia({ colorScheme: "light" });
 			await page.getByTestId("admin-resource-items").waitFor();
 
-			await page.getByTestId(`admin-actions-${catId1}`).click();
 			await page.getByTestId(`admin-action-edit-${catId1}`).click();
 			await page.getByTestId("admin-editor-categories").waitFor();
 			await checkContrast(page);
@@ -1201,7 +1195,6 @@ async function run() {
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await page.emulateMedia({ colorScheme: "light" });
 			await page.getByTestId("admin-resource-items").waitFor();
-			await page.getByTestId(`admin-actions-${sessionId2}`).click();
 			await page.getByTestId(`admin-action-delete-${sessionId2}`).click();
 			await page.getByTestId("admin-delete-dialog").waitFor();
 			await checkContrast(page);

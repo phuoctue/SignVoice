@@ -657,7 +657,6 @@
   text-decoration: underline;
 }
 
-/* Bounded choice modal (AdminSelectField / _AdminChoiceDialog) */
 .lib-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -706,25 +705,66 @@
   font-weight: 700;
 }
 
-.lib-modal-search {
-  padding: 4px 16px 12px;
+.lib-select-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  z-index: 30;
+  min-width: min(220px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-popover);
+  color: var(--ui-popover-foreground);
+  box-shadow: var(--ui-shadow-popover);
+  scroll-margin: 16px;
 }
 
-.lib-modal-list {
-  flex: 1;
+.lib-select-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.lib-select-search .lib-field-input {
+  min-height: 48px;
+}
+
+.lib-select-search:focus-within {
+  box-shadow: inset 0 -2px 0 var(--ui-ring);
+}
+
+.lib-select-list {
+  max-height: 288px;
+  padding: 6px;
   overflow-y: auto;
-  padding: 0 12px 12px;
+}
+
+.lib-select-none {
+  margin: 0;
+  padding: 12px 20px 18px;
+  color: var(--ui-muted-foreground);
+  font-size: 14px;
+}
+
+.lib-select-error {
+  display: block;
+  margin-top: 6px;
+  color: var(--ui-destructive-text);
+  font-size: 13px;
 }
 
 .lib-choice-row {
   display: flex;
-  min-height: 52px;
+  min-height: var(--touch-min);
   width: 100%;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 4px;
-  padding: 12px 14px;
+  padding: 8px 14px;
   border: 0;
   border-radius: 12px;
   background: transparent;
@@ -736,6 +776,10 @@
 
 .lib-choice-row:hover {
   background: color-mix(in srgb, var(--ui-foreground) 6%, transparent);
+}
+
+.lib-choice-row:focus-visible {
+  outline-offset: -2px;
 }
 
 .lib-choice-row[aria-selected="true"] {

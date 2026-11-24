@@ -17,12 +17,13 @@ const next = new URL(process.env.CAM_WEB_NEXT_ORIGIN || "http://127.0.0.1:3002")
 assert.equal(next.hostname, "127.0.0.1", "Use an isolated loopback Next server");
 const hub = "/app/giao-tiep";
 const camera = hub + "/ky-hieu-thanh-giong-noi";
+const speech = hub + "/giong-noi-thanh-ky-hieu";
 const shotDir = process.env.CAM_WEB_IMAGE_DIR;
 const ticket = "fixture.fake.signature";
 const user = { id: "a".repeat(24), email: "camera@example.invalid", displayName: "Học viên", role: "USER", isGuest: false };
 
 async function setUp(context, { switchSources = false } = {}) {
-  const fixture = { signedIn: true, transport: "ready", result: null, tickets: 0, connected: 0, closed: 0, frames: 0, modes: [] };
+  const fixture = { signedIn: true, transport: "ready", result: null, tickets: 0, connected: 0, closed: 0, frames: 0, modes: [], saved: [] };
   await context.addInitScript(({ id, switchSources }) => {
     if (!sessionStorage.getItem("camera-fixture")) {
       localStorage.setItem("flutter.user_id", JSON.stringify(id));
@@ -33,6 +34,8 @@ async function setUp(context, { switchSources = false } = {}) {
       if (event.persisted) sessionStorage.setItem("camera-persisted", "1");
     });
     const nativeMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    const violations = window.cspViolations = [];
+    document.addEventListener("securitypolicyviolation", ({ violatedDirective, blockedURI }) => violations.push(violatedDirective + " " + blockedURI));
     const checks = window.cameraChecks = { calls: [], tracks: [], stopCount: 0, speech: [] };
     if (switchSources) navigator.mediaDevices.enumerateDevices = async () => [
       { kind: "videoinput", deviceId: "front-fixture" },
@@ -92,6 +95,11 @@ async function setUp(context, { switchSources = false } = {}) {
     if (api.endsWith("/auth/refresh")) return reply({ accessToken: "fixture-access" });
     if (api.endsWith("/auth/me")) return reply(user);
     if (api.endsWith("/guest-trial/ai-ticket")) { fixture.tickets++; return reply({ ticket }); }
+    if (api.endsWith("/conversations") && route.request().method() === "POST") {
+      const body = route.request().postDataJSON();
+      fixture.saved.push(body);
+      return route.fulfill({ status: 201, json: { success: true, data: { _id: "b".repeat(24), favorite: false, createdAt: "2026-11-24T00:00:00.000Z", ...body } } });
+    }
     return reply({ items: [], unread: 0 });
   });
   await context.routeWebSocket("**/sign-ai/v1/stream*", (socket) => {
@@ -137,7 +145,12 @@ async function browserCoverage(browser, origin) {
   assert.equal(head.status(), 200);
   assert.equal(head.headers()["permissions-policy"], "camera=(self), microphone=(self)");
   const page = await context.newPage();
-  await page.goto(origin + hub);
+  const detectorAssets = [];
+  page.on("response", (response) => {
+    if (/\.(?:wasm|task)$|turbopack-worker/.test(new URL(response.url()).pathname)) detectorAssets.push(response);
+  });
+  // The speech mode is another document; its card opens the camera one.
+  await page.goto(origin + speech);
   const cameraLink = page.getByTestId("communicate-card-sign-to-speech");
   await cameraLink.waitFor();
   for (const options of [{ modifiers: ["ControlOrMeta"] }, { button: "middle" }]) {
@@ -145,17 +158,16 @@ async function browserCoverage(browser, origin) {
     await cameraLink.click(options);
     const tab = await opened;
     await tab.waitForURL(origin + camera);
-    assert.equal(page.url(), origin + hub);
+    assert.equal(page.url(), origin + speech);
     await tab.close();
   }
   await documentClick(page, origin + camera, () => cameraLink.press("Enter"));
   await grant(page).waitFor();
-  await page.getByRole("link", { name: "Để sau" }).focus();
-  await page.keyboard.press("Shift+Tab");
-  assert.equal(await grant(page).evaluate((button) => button === document.activeElement), true);
+  assert.equal(await cameraLink.getAttribute("aria-current"), "true");
   assert.deepEqual(await page.evaluate(() => window.cameraChecks.calls), []);
   assert.equal(fixture.tickets, 0);
-  await documentClick(page, origin + hub, () => page.getByRole("link", { name: "Để sau" }).click());
+  const speechLink = page.getByTestId("communicate-card-speech-to-sign");
+  await documentClick(page, origin + speech, () => speechLink.click());
   await page.goBack();
   await grant(page).waitFor();
   assert.deepEqual(await page.evaluate(() => window.cameraChecks.calls), []);
@@ -164,13 +176,26 @@ async function browserCoverage(browser, origin) {
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
   await reload;
   await grant(page).waitFor();
-  const header = page.getByTestId("app-header");
-  await documentClick(page, origin + hub, () => header.getByRole("link", { name: "Giao tiếp", exact: true }).click());
-  await documentClick(page, origin + camera, () => cameraLink.click());
+  // The plain route shows the same screen without camera access; one press there opens the camera document and starts it once.
   await documentClick(page, origin + hub,
     () => page.getByTestId("app-nav").getByRole("link", { name: "Giao tiếp", exact: true }).click());
-  await documentClick(page, origin + camera, () => cameraLink.click());
   await grant(page).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.cameraChecks.calls), []);
+  await page.evaluate(() => sessionStorage.setItem("signvoice-camera-start", String(Date.now() - 60_000)));
+  await documentClick(page, origin + camera, () => speechLink.click().then(() => page.waitForURL(origin + speech)).then(() => cameraLink.click()));
+  await grant(page).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.cameraChecks.calls), [], "An old press never starts the camera");
+  await documentClick(page, origin + hub,
+    () => page.getByTestId("app-nav").getByRole("link", { name: "Giao tiếp", exact: true }).click());
+  assert.equal(detectorAssets.length, 0, "The hand detector loads only after the camera opens");
+  fixture.transport = "pending";
+  await documentClick(page, origin + camera, () => grant(page).click());
+  await page.getByRole("button", { name: "Dừng camera" }).click();
+  assert.equal(await page.evaluate(() => window.cameraChecks.calls.length), 1);
+  fixture.tickets = 0;
+  await page.reload();
+  await grant(page).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.cameraChecks.calls), [], "A reload never starts the camera");
   for (const [error, message] of [
     ["NotAllowedError", /cài đặt trang của trình duyệt/],
     ["NotFoundError", /kết nối camera rồi thử lại/],
@@ -193,12 +218,31 @@ async function browserCoverage(browser, origin) {
   await grant(page).waitFor();
   await page.waitForFunction(() => window.cameraChecks.tracks.at(-1)?.readyState === "ended");
   assert.equal(fixture.tickets, 0);
+  detectorAssets.length = 0;
 
   await page.evaluate(() => { window.cameraChecks.delay = false; });
   fixture.transport = "busy";
   await grant(page).press("Enter");
   await page.getByRole("alert").filter({ hasText: /đang bận/ }).waitFor();
   await page.waitForFunction(() => document.querySelector("video")?.videoWidth > 0);
+  while (!detectorAssets.some((response) => response.url().endsWith(".task"))) await page.waitForEvent("response");
+  for (const response of detectorAssets) {
+    assert.equal(response.status(), 200);
+    assert.equal(new URL(response.url()).origin, origin);
+    assert.match(response.headers()["content-security-policy"], /script-src 'self' 'wasm-unsafe-eval' 'nonce-[^']+';/);
+  }
+  assert.ok(detectorAssets.some((response) => response.url().endsWith(".wasm")));
+  assert.deepEqual(await page.evaluate(() => window.cspViolations), []);
+  const boxes = await page.evaluate(() => ["video", "canvas"].map((name) => {
+    const element = document.querySelector("[data-testid=camera-preview] " + name);
+    return [JSON.stringify(element.getBoundingClientRect()), getComputedStyle(element).transform, getComputedStyle(element).objectFit].join();
+  }));
+  assert.equal(boxes[0], boxes[1], "The overlay follows the mirrored preview");
+  const skeleton = page.getByRole("button", { name: "Hiện khung xương" });
+  assert.equal(await skeleton.getAttribute("aria-pressed"), "true");
+  await skeleton.press("Enter");
+  assert.equal(await skeleton.getAttribute("aria-pressed"), "false");
+  assert.equal(await page.evaluate(() => localStorage.getItem("signvoice-camera-skeleton")), "off");
   fixture.transport = "offline";
   await page.getByRole("button", { name: "Thử lại" }).click();
   await page.getByRole("alert").filter({ hasText: /kiểm tra mạng/ }).waitFor();
@@ -206,7 +250,7 @@ async function browserCoverage(browser, origin) {
   await page.getByRole("button", { name: "Thử lại" }).click();
   await page.getByText("Đưa một hoặc hai tay vào khung hình", { exact: true }).last().waitFor();
   const beforeModeChange = fixture.connected;
-  await page.getByLabel("Chế độ nhận diện").selectOption("digits");
+  await page.getByRole("radio", { name: "Chữ số" }).check();
   await page.getByText("Đưa một hoặc hai tay vào khung hình", { exact: true }).last().waitFor();
   assert.equal(fixture.connected, beforeModeChange + 1);
   assert.equal(fixture.modes.at(-1), "digits");
@@ -215,7 +259,18 @@ async function browserCoverage(browser, origin) {
   await page.getByRole("button", { name: "Đọc tiếng Việt" }).press("Enter");
   assert.deepEqual(await page.evaluate(() => window.cameraChecks.speech), [{ lang: "vi-VN", text: "xin chào" }]);
   await page.getByRole("button", { name: "Thêm vào câu" }).press("Enter");
-  await page.getByRole("heading", { name: "Câu của bạn" }).waitFor();
+  await page.getByRole("button", { name: "Thêm vào câu" }).press("Enter");
+  await page.getByRole("heading", { name: "Câu đang ghép (2 cụm)" }).waitFor();
+  await page.getByRole("button", { name: "Phát giọng nói" }).press("Enter");
+  assert.equal(await page.evaluate(() => window.cameraChecks.speech.at(-1).text), "xin chào xin chào");
+  await page.getByRole("button", { name: /^xin chào ?, xóa khỏi câu$/ }).first().click();
+  await page.getByRole("heading", { name: "Câu đang ghép (1 cụm)" }).waitFor();
+  await page.getByRole("button", { name: "Lưu hội thoại" }).click();
+  await page.getByTestId("communicate-saved-banner").getByRole("link").waitFor();
+  assert.deepEqual(fixture.saved, [{ content: "xin chào", direction: "SIGN_TO_SPEECH" }]);
+  await page.getByRole("button", { name: "Xóa câu" }).click();
+  await page.getByRole("heading", { name: "Câu đang ghép (0 cụm)" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Lưu hội thoại" }).isDisabled(), true);
   const captures = await page.evaluate(() => window.cameraChecks.calls.length);
   await page.getByRole("button", { name: "Đổi camera" }).click();
   await grant(page).waitFor();
@@ -254,15 +309,18 @@ async function browserCoverage(browser, origin) {
   await grant(page).click();
   await page.getByTestId("camera-result").waitFor();
   assert.equal(await page.evaluate(() => window.cameraChecks.calls.at(-1).video.deviceId), undefined);
-  await documentClick(page, origin + hub, () => page.getByRole("link", { name: "Quay lại" }).click());
+  await documentClick(page, origin + speech, () => speechLink.click());
   await page.goBack();
+  await grant(page).click();
+  assert.equal(await skeleton.getAttribute("aria-pressed"), "false", "The choice survives a new document");
+  await page.getByRole("button", { name: "Dừng camera" }).click();
   await grant(page).waitFor();
   assert.ok(Number(await page.evaluate(() => sessionStorage.getItem("camera-stops"))) >= 4);
   assert.ok(fixture.closed >= 4);
 
   await grant(page).click();
   await page.getByTestId("camera-result").waitFor();
-  await page.getByTestId("app-sidebar-account-menu").click();
+  await page.getByTestId("app-account-menu").click();
   await page.getByTestId("app-logout").click();
   await page.waitForURL(origin + "/");
   await page.goBack().catch(() => null);
@@ -295,7 +353,7 @@ async function screenshots(browser, origin) {
       const page = await context.newPage();
       const shot = async (state) => {
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        await page.screenshot({ path: path.join(shotDir, `CAM-WEB-1-camera-next-${size}-${colorScheme}-${state}.png`), fullPage: true });
+        await page.screenshot({ path: path.join(shotDir, `FIG-A-camera-${size}-${colorScheme}-${state}.png`), fullPage: true });
       };
       await page.goto(origin + camera);
       await grant(page).waitFor();

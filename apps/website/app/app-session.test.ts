@@ -53,7 +53,7 @@ test("navigates only to Next screens", () => {
 });
 
 test("uses available route labels in the app header", () => {
-  assert.equal(appTitle("/app/giao-tiep", true), "Giao tiếp");
+  assert.equal(appTitle("/app/giao-tiep", true), "Giao tiếp hai chiều");
   assert.equal(appTitle("/app/hoi-thoai", true), "Hội thoại");
   assert.equal(appTitle("/app/hoi-thoai", false), "Lịch sử");
   assert.equal(appTitle("/app/ho-so", false), "Cá nhân");

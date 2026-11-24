@@ -194,15 +194,15 @@ async function speechFlow(browser) {
   assert.equal(await page.getByText("Sẽ có trên web").count(), 0);
   await shot(page, "speech-idle-light");
   await page.getByTestId("speech-mic-toggle").click();
-  await page.getByRole("heading", { name: "Đang lắng nghe…" }).waitFor();
+  await page.getByRole("heading", { name: "Đang nghe giọng nói…" }).waitFor();
   assert.equal(await page.evaluate(() => window.__sr.lang), "vi-VN");
-  assert.equal(await page.getByRole("button", { name: "Dừng ghi nhận" }).count(), 1);
+  assert.equal(await page.getByRole("button", { name: "Dừng", exact: true }).count(), 1);
   assert.equal(await textarea(page).getAttribute("readonly"), "");
   await page.evaluate(() => window.__sr.current.onresult({ results: [[{ transcript: "xin" }], [{ transcript: " chào bạn" }]] }));
   assert.equal(await textarea(page).inputValue(), "xin chào bạn");
   await shot(page, "speech-listening-light");
-  await page.getByRole("button", { name: "Dừng ghi nhận" }).click();
-  await page.getByRole("button", { name: "Cho phép microphone" }).waitFor();
+  await page.getByRole("button", { name: "Dừng", exact: true }).click();
+  await page.getByRole("button", { name: "Nói lại" }).waitFor();
   assert.equal(await page.evaluate(() => window.__sr.stopped), 1);
   assert.equal(await textarea(page).inputValue(), "xin chào bạn");
   assert.equal(await textarea(page).getAttribute("readonly"), null);
@@ -215,7 +215,7 @@ async function speechFlow(browser) {
   assert.equal(await page.getByTestId("speech-mic-error").count(), 0);
 
   // Leaving the page while listening stops recording.
-  await page.getByRole("link", { name: "Để sau" }).click();
+  await page.getByTestId("app-nav").getByRole("link", { name: "Giao tiếp" }).click();
   await page.waitForURL("**/app/giao-tiep");
   await page.waitForFunction(() => sessionStorage.getItem("sr-aborted") === "1", null, { timeout: 5000 });
   await context.close();
@@ -230,7 +230,7 @@ async function speechFlow(browser) {
   await shot(page, "speech-denied-light");
   await page.evaluate(() => { window.__sr.failStart = null; });
   await page.getByRole("button", { name: "Thử lại" }).click();
-  await page.getByRole("heading", { name: "Đang lắng nghe…" }).waitFor();
+  await page.getByRole("heading", { name: "Đang nghe giọng nói…" }).waitFor();
   assert.equal(await page.getByTestId("speech-mic-error").count(), 0, "error clears on retry");
   await context.close();
 

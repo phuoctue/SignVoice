@@ -181,10 +181,10 @@ test("decodes sign-sequence segments, filters managed media, and flattens finger
 	assert.equal(playback[1].videoPath, `/sign-media/${sha}-1.mp4`);
 });
 
-test("maps communication hub and sub-routes to exact titles", () => {
+test("maps the communication screen and its modes to one title", () => {
 	assert.equal(signToSpeechPath, "/app/giao-tiep/ky-hieu-thanh-giong-noi");
 	assert.equal(speechToSignPath, "/app/giao-tiep/giong-noi-thanh-ky-hieu");
-	assert.equal(appTitle("/app/giao-tiep", true), "Giao tiếp");
-	assert.equal(appTitle(signToSpeechPath, true), "Ký hiệu thành giọng nói");
-	assert.equal(appTitle(speechToSignPath, false), "Giọng nói thành ký hiệu");
+	assert.equal(appTitle("/app/giao-tiep", true), "Giao tiếp hai chiều");
+	assert.equal(appTitle(signToSpeechPath, true), "Giao tiếp hai chiều");
+	assert.equal(appTitle(speechToSignPath, false), "Giao tiếp hai chiều");
 });

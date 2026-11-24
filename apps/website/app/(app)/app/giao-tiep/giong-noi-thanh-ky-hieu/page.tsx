@@ -1,31 +1,32 @@
 "use client";
 
 import {
+	BookmarkCheck,
 	Copy,
+	Hand,
 	ListVideo,
 	Maximize2,
+	Mic,
 	Minus,
+	Play,
 	Plus,
 	RotateCcw,
-	Save,
+	Send,
 	Shield,
 	Square,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
-import { AppHeaderContent } from "../../../../../components/app-shell";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
-import { guestConvertPath } from "../../../../../lib/app-routes";
 import {
 	readCommunicateDraft,
 	writeCommunicateDraft,
 } from "../../../../../lib/communicate-draft";
 import { notify } from "../../../../../lib/notify";
 import { speechFailureMessages } from "../../../../../lib/speech-input";
-import { decodeConversation } from "../../hoi-thoai/conversation-data";
+import { CommunicateHeader } from "../communicate-header";
 import {
 	buildPlaybackItems,
 	decodeSignSequence,
@@ -38,7 +39,7 @@ import {
 	validateSignSequenceInput,
 	visibleSignSegments,
 } from "../sign-sequence-data";
-import "../giao-tiep.css";
+import { useSaveConversation } from "../use-save-conversation";
 import { useSpeechRecognition } from "./use-speech-recognition";
 
 const ModalDialog = dynamic(() =>
@@ -77,9 +78,7 @@ function ReferenceImages({ urls, word }: { urls: string[]; word: string }) {
 					>
 						<MaterialIcon name="chevron_left" className="size-5" />
 					</button>
-					<span>
-						Ảnh {safeIndex + 1}/{urls.length} · Xem thứ tự động tác
-					</span>
+					<span>Ảnh {safeIndex + 1}/{urls.length}</span>
 					<button
 						type="button"
 						className="comm-icon-btn"
@@ -96,18 +95,17 @@ function ReferenceImages({ urls, word }: { urls: string[]; word: string }) {
 }
 
 export default function SpeechToSignPage() {
-	const { id, isGuest, request } = useAppAccount();
-	const router = useRouter();
+	const { id, request } = useAppAccount();
+	const conversation = useSaveConversation("TEXT");
 	const [text, setText] = useState(() => readCommunicateDraft(id));
-	const [fontSize, setFontSize] = useState(24);
+	const [typed, setTyped] = useState("");
+	const [heardSpeech, setHeardSpeech] = useState(false);
+	const [fontSize, setFontSize] = useState(16);
 	const [fieldError, setFieldError] = useState<string | undefined>();
 	const [segments, setSegments] = useState<SignSegmentItem[] | null>(null);
+	const [lookedUp, setLookedUp] = useState("");
 	const [loadingSequence, setLoadingSequence] = useState(false);
 	const [sequenceError, setSequenceError] = useState<string | undefined>();
-	const [savingHistory, setSavingHistory] = useState(false);
-	const [savedConversationId, setSavedConversationId] = useState<
-		string | undefined
-	>();
 	const [fullscreen, setFullscreen] = useState(false);
 	const [dialogState, setDialogState] = useState<{
 		open: boolean;
@@ -116,11 +114,16 @@ export default function SpeechToSignPage() {
 		playSequence: boolean;
 	}>({ open: false, items: [], initialIndex: 0, playSequence: false });
 
-	const speech = useSpeechRecognition((heard) => {
-		setText(heard);
-		writeCommunicateDraft(id, heard);
+	function changeText(next: string) {
+		setText(next);
+		writeCommunicateDraft(id, next);
 		setFieldError(undefined);
-		setSavedConversationId(undefined);
+		conversation.forget();
+	}
+
+	const speech = useSpeechRecognition((heard) => {
+		setHeardSpeech(true);
+		changeText(heard);
 	});
 	const micFailure = !speech.listening && speech.failure
 		? speechFailureMessages[speech.failure]
@@ -128,11 +131,13 @@ export default function SpeechToSignPage() {
 			? "Trình duyệt này chưa hỗ trợ nhận dạng giọng nói. Hãy dùng Chrome hoặc Edge, hoặc nhập văn bản ở khung bên dưới để xem ký hiệu."
 			: undefined;
 	const retrying = speech.failure !== undefined && !speech.listening;
-	const micTitle = speech.listening ? "Đang lắng nghe…" : retrying ? "Chưa ghi nhận được" : "Cho phép sử dụng microphone";
-	const micDescription = speech.listening
-		? "Hãy nói rõ ràng bằng tiếng Việt. Văn bản sẽ hiện ở khung bên dưới."
-		: "Bật microphone để nhận lời nói và xem ký hiệu tương ứng.";
-	const micButton = speech.listening ? "Dừng ghi nhận" : retrying ? "Thử lại" : "Cho phép microphone";
+	const transcribed = heardSpeech && !speech.listening && Boolean(text);
+	const micTitle = speech.listening ? "Đang nghe giọng nói…" : retrying ? "Chưa ghi nhận được"
+		: transcribed ? "Đã nhận bản chép lời" : "Micro chưa bật";
+	const micDescription = speech.listening ? "Hãy nói rõ ràng bằng tiếng Việt"
+		: transcribed && !retrying ? "Bạn có thể chỉnh sửa trực tiếp bên dưới"
+			: "Bật micro để nói và xem ký hiệu tương ứng";
+	const micButton = speech.listening ? "Dừng" : retrying ? "Thử lại" : transcribed ? "Nói lại" : "Bật micro";
 
 	function toggleListening() {
 		if (speech.listening) speech.stop();
@@ -151,11 +156,23 @@ export default function SpeechToSignPage() {
 	}, []);
 
 	function changeFontSize(delta: number) {
-		setFontSize((prev) => Math.max(18, Math.min(48, prev + delta)));
+		setFontSize((prev) => Math.max(16, Math.min(48, prev + delta)));
 	}
 
-	async function handleLookupSequence() {
-		const check = validateSignSequenceInput(text);
+	function translate(event: FormEvent) {
+		event.preventDefault();
+		const next = typed.trim();
+		if (!next) {
+			void handleLookupSequence(text);
+			return;
+		}
+		changeText(next);
+		setTyped("");
+		void handleLookupSequence(next);
+	}
+
+	async function handleLookupSequence(source: string) {
+		const check = validateSignSequenceInput(source);
 		if (check.error || !check.text) {
 			setFieldError(check.error);
 			textareaRef.current?.focus();
@@ -181,6 +198,7 @@ export default function SpeechToSignPage() {
 			if (controller.signal.aborted || version !== requestVersion.current)
 				return;
 			setSegments(data.segments);
+			setLookedUp(source);
 		} catch {
 			if (controller.signal.aborted || version !== requestVersion.current)
 				return;
@@ -209,35 +227,14 @@ export default function SpeechToSignPage() {
 		}
 	}
 
-	async function handleSaveHistory() {
-		if (isGuest) {
-			router.push(guestConvertPath);
-			return;
-		}
+	function handleSaveHistory() {
 		const check = validateSignSequenceInput(text);
 		if (check.error) {
 			setFieldError(check.error);
 			textareaRef.current?.focus();
 			return;
 		}
-		if (savingHistory) return;
-		setSavingHistory(true);
-		try {
-			const saved = await request(
-				"/api/v1/conversations",
-				(raw) => decodeConversation(raw),
-				{
-					method: "POST",
-					body: { content: text.trim(), direction: "TEXT" },
-				},
-			);
-			setSavedConversationId(saved.id);
-			notify.success("Đã lưu vào lịch sử hội thoại.");
-		} catch {
-			notify.error("Không lưu được hội thoại.");
-		} finally {
-			setSavingHistory(false);
-		}
+		void conversation.save(text.trim());
 	}
 
 	const items = segments ? visibleSignSegments(segments) : null;
@@ -245,221 +242,177 @@ export default function SpeechToSignPage() {
 
 	return (
 		<div className="comm-page" data-testid="speech-to-sign-page">
-			<AppHeaderContent title="Giọng nói thành ký hiệu" />
-
-			<section className="comm-mic-banner" data-testid="speech-mic-panel" aria-label="Điều khiển microphone">
-				<div className="comm-mic-banner-main">
-					<div className="comm-orb comm-orb-teal comm-orb-compact" aria-hidden="true">
-						<span className={`comm-orb-ring comm-orb-ring-outer${speech.listening ? " comm-orb-live" : ""}`} />
-						<span className="comm-orb-core">
-							<MaterialIcon name="mic_none" className="size-6" />
+			<CommunicateHeader mode="micro" />
+			<div className="comm-grid comm-grid-micro">
+				<section
+					className="comm-card"
+					aria-label="Giọng nói và văn bản"
+					data-testid="communicate-text-workspace"
+				>
+					<div className="comm-mic" data-testid="speech-mic-panel">
+						<span className="comm-mic-icon" data-live={speech.listening}>
+							<Mic size={22} aria-hidden="true" />
 						</span>
-					</div>
-					<div className="comm-mic-copy">
-						<h2 className="comm-mic-title">{micTitle}</h2>
-						<p className="comm-mic-desc" role="status">{micDescription}</p>
-						<p className="comm-mic-note">
-							<Shield size={15} className="shrink-0" aria-hidden="true" />
-							<span>
-								Âm thanh không được lưu hay gửi lên máy chủ SignVoice; bạn có thể đổi quyền bất cứ lúc nào.
-							</span>
-						</p>
-					</div>
-				</div>
-
-				<div className="comm-mic-actions">
-					{speech.supported && (
-						<button
-							type="button"
-							className={`comm-btn ${speech.listening ? "comm-btn-stop" : "comm-btn-teal"}`}
-							data-testid="speech-mic-toggle"
-							onClick={toggleListening}
-						>
-							{speech.listening ? <Square size={18} aria-hidden="true" /> : <MaterialIcon name="mic_none" className="size-5" />}
-							<span>{micButton}</span>
-						</button>
-					)}
-					<div className="comm-mic-secondary">
-						<button
-							type="button"
-							className="comm-perm-type-btn"
-							onClick={() => textareaRef.current?.focus()}
-						>
-							<MaterialIcon name="keyboard" className="size-5 shrink-0" />
-							<span>Nhập văn bản để xem ký hiệu</span>
-						</button>
-						<AppLink href="/app/giao-tiep" className="comm-perm-later">
-							Để sau
-						</AppLink>
-					</div>
-				</div>
-
-				{micFailure && (
-					<div
-						className="comm-perm-notice comm-perm-notice-red comm-mic-error"
-						role="alert"
-						data-testid="speech-mic-error"
-					>
-						<MaterialIcon name="info_outline" className="size-5 shrink-0" />
-						<span>{micFailure}</span>
-					</div>
-				)}
-			</section>
-
-			<section
-				className="comm-workspace"
-				aria-labelledby="comm-text-heading"
-				data-testid="communicate-text-workspace"
-			>
-				<div className="comm-workspace-top">
-					<span className="comm-badge">
-						<MaterialIcon name="check_circle" className="size-4" />
-						<span id="comm-text-heading">Văn bản ghi nhận</span>
-					</span>
-					<div className="comm-font-tools">
-						<button
-							type="button"
-							className="comm-icon-btn"
-							aria-label="Giảm cỡ chữ"
-							title="Giảm cỡ chữ"
-							onClick={() => changeFontSize(-4)}
-						>
-							<Minus size={18} aria-hidden="true" />
-						</button>
-						<button
-							type="button"
-							className="comm-icon-btn"
-							aria-label="Tăng cỡ chữ"
-							title="Tăng cỡ chữ"
-							onClick={() => changeFontSize(4)}
-						>
-							<Plus size={18} aria-hidden="true" />
-						</button>
-					</div>
-				</div>
-
-				<div className="comm-editor-wrap">
-					<label htmlFor="comm-text-input" className="comm-editor-label">
-						Văn bản &amp; ký hiệu
-					</label>
-					<textarea
-						id="comm-text-input"
-						ref={textareaRef}
-						className="comm-textarea"
-						style={{ fontSize: `${fontSize}px` }}
-						value={text}
-						readOnly={speech.listening}
-						placeholder="Nhập văn bản tiếng Việt để xem chuỗi ký hiệu..."
-						aria-invalid={fieldError ? "true" : undefined}
-						aria-describedby={
-							fieldError ? "comm-text-error comm-text-count" : "comm-text-count"
-						}
-						data-testid="communicate-textarea"
-						onChange={(event) => {
-							const next = event.currentTarget.value;
-							setText(next);
-							writeCommunicateDraft(id, next);
-							if (fieldError) setFieldError(undefined);
-							setSavedConversationId(undefined);
-						}}
-					/>
-					<div className="comm-editor-meta">
-						{fieldError && (
-							<p
-								id="comm-text-error"
-								className="comm-field-error"
-								role="alert"
-								data-testid="communicate-field-error"
+						<div className="comm-mic-copy">
+							<h2>{micTitle}</h2>
+							<p role="status">{micDescription}</p>
+						</div>
+						{speech.supported && (
+							<button
+								type="button"
+								className={`comm-btn ${speech.listening ? "comm-btn-stop" : "comm-btn-teal"}`}
+								data-testid="speech-mic-toggle"
+								onClick={toggleListening}
 							>
-								{fieldError}
-							</p>
+								{speech.listening ? <Square size={14} fill="currentColor" aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
+								{micButton}
+							</button>
 						)}
-						<span id="comm-text-count" className="comm-char-count">
-							{text.length}/{maxSignSequenceTextLength} ký tự
-						</span>
 					</div>
-				</div>
+					{micFailure && (
+						<p className="comm-alert" role="alert" data-testid="speech-mic-error">
+							{micFailure}
+						</p>
+					)}
+					<p className="comm-note">
+						<Shield size={16} aria-hidden="true" />
+						<span>Âm thanh không được lưu hay gửi lên máy chủ SignVoice; bạn có thể đổi quyền bất cứ lúc nào.</span>
+					</p>
 
-				<div className="comm-actions-primary">
+					<form className="comm-translate" onSubmit={translate}>
+						<label htmlFor="comm-translate-input">Hoặc nhập văn bản để dịch sang ký hiệu</label>
+						<div>
+							<input
+								id="comm-translate-input"
+								type="text"
+								value={typed}
+								autoComplete="off"
+								placeholder="Ví dụ: Xin chào, tôi cần giúp đỡ..."
+								data-testid="communicate-input"
+								onChange={(event) => setTyped(event.currentTarget.value)}
+							/>
+							<button type="submit" className="comm-btn comm-btn-teal" disabled={loadingSequence || speech.listening} data-testid="communicate-submit">
+								<Send size={16} aria-hidden="true" />
+								{loadingSequence ? "Đang dịch…" : "Dịch"}
+							</button>
+						</div>
+					</form>
+
+					<div className="comm-transcript">
+						<div className="comm-transcript-head">
+							<label htmlFor="comm-text-input">Bản chép lời (có thể chỉnh sửa)</label>
+							<div className="comm-tools">
+								<button type="button" className="comm-icon-btn" aria-label="Giảm cỡ chữ" title="Giảm cỡ chữ" onClick={() => changeFontSize(-4)}>
+									<Minus size={18} aria-hidden="true" />
+								</button>
+								<button type="button" className="comm-icon-btn" aria-label="Tăng cỡ chữ" title="Tăng cỡ chữ" onClick={() => changeFontSize(4)}>
+									<Plus size={18} aria-hidden="true" />
+								</button>
+								<button type="button" className="comm-icon-btn" aria-label="Sao chép" title="Sao chép" disabled={!text.trim()} onClick={() => void handleCopyText()}>
+									<Copy size={18} aria-hidden="true" />
+								</button>
+								<button
+									ref={fullscreenButtonRef}
+									type="button"
+									className="comm-icon-btn"
+									aria-label="Toàn màn hình"
+									title="Toàn màn hình"
+									disabled={!text.trim()}
+									onClick={() => setFullscreen(true)}
+								>
+									<Maximize2 size={18} aria-hidden="true" />
+								</button>
+								<button
+									type="button"
+									className="comm-icon-btn"
+									aria-label="Nhập lại"
+									title="Nhập lại"
+									disabled={speech.listening || (!text && !segments && !fieldError && !sequenceError)}
+									onClick={() => {
+										abortRef.current?.abort();
+										requestVersion.current++;
+										changeText("");
+										setHeardSpeech(false);
+										setSegments(null);
+										setSequenceError(undefined);
+										setLoadingSequence(false);
+										textareaRef.current?.focus();
+									}}
+								>
+									<RotateCcw size={18} aria-hidden="true" />
+								</button>
+							</div>
+						</div>
+						<textarea
+							id="comm-text-input"
+							ref={textareaRef}
+							rows={3}
+							className="comm-textarea"
+							style={{ fontSize: `${fontSize}px` }}
+							value={text}
+							readOnly={speech.listening}
+							placeholder="Lời nói hoặc văn bản của bạn hiện ở đây."
+							aria-invalid={fieldError ? "true" : undefined}
+							aria-describedby={
+								fieldError ? "comm-text-error comm-text-count" : "comm-text-count"
+							}
+							data-testid="communicate-textarea"
+							onChange={(event) => changeText(event.currentTarget.value)}
+						/>
+						<div className="comm-editor-meta">
+							{fieldError ? (
+								<p
+									id="comm-text-error"
+									className="comm-field-error"
+									role="alert"
+									data-testid="communicate-field-error"
+								>
+									{fieldError}
+								</p>
+							) : text.trim() && text !== lookedUp && !speech.listening && !loadingSequence ? (
+								<p>Nhấn “Dịch” để xem ký hiệu của bản chép lời.</p>
+							) : null}
+							<span id="comm-text-count" className="comm-char-count">
+								{text.length}/{maxSignSequenceTextLength} ký tự
+							</span>
+						</div>
+					</div>
+
 					<button
 						type="button"
-						className="comm-btn comm-btn-primary"
-						disabled={loadingSequence}
-						data-testid="communicate-submit"
-						onClick={() => void handleLookupSequence()}
-					>
-						<MaterialIcon name="sign_language_outlined" className="size-5" />
-						<span>
-							{loadingSequence ? "Đang tìm ký hiệu…" : "Xem ký hiệu"}
-						</span>
-					</button>
-					<button
-						type="button"
-						className="comm-btn comm-btn-outline"
-						onClick={() => void handleCopyText()}
-					>
-						<Copy size={18} aria-hidden="true" />
-						<span>Sao chép</span>
-					</button>
-					<button
-						type="button"
-						className="comm-btn comm-btn-secondary"
-						disabled={savingHistory}
+						className="comm-btn comm-btn-outline comm-btn-full"
+						disabled={conversation.saving}
 						data-testid="communicate-save-history"
-						onClick={() => void handleSaveHistory()}
+						onClick={handleSaveHistory}
 					>
-						<Save size={18} aria-hidden="true" />
-						<span>{savingHistory ? "Đang lưu…" : "Lưu lịch sử"}</span>
+						<BookmarkCheck size={17} aria-hidden="true" />
+						{conversation.saving ? "Đang lưu…" : "Lưu hội thoại này"}
 					</button>
-				</div>
+					{conversation.savedId && (
+						<div
+							className="comm-saved-banner"
+							role="status"
+							data-testid="communicate-saved-banner"
+						>
+							<span>Đã lưu văn bản vào lịch sử hội thoại.</span>
+							<AppLink href={`/app/hoi-thoai/${conversation.savedId}`}>
+								Xem chi tiết hội thoại →
+							</AppLink>
+						</div>
+					)}
+				</section>
 
-				<div className="comm-actions-secondary">
-					<button
-						ref={fullscreenButtonRef}
-						type="button"
-						className="comm-btn comm-btn-outline"
-						disabled={!text.trim()}
-						onClick={() => setFullscreen(true)}
-					>
-						<Maximize2 size={18} aria-hidden="true" />
-						<span>Toàn màn hình</span>
-					</button>
-					<button
-						type="button"
-						className="comm-btn comm-btn-outline"
-						disabled={!text && !segments && !fieldError && !sequenceError}
-						onClick={() => {
-							abortRef.current?.abort();
-							requestVersion.current++;
-							setText("");
-							writeCommunicateDraft(id, "");
-							setSegments(null);
-							setFieldError(undefined);
-							setSequenceError(undefined);
-							setLoadingSequence(false);
-							setSavedConversationId(undefined);
-							textareaRef.current?.focus();
-						}}
-					>
-						<RotateCcw size={18} aria-hidden="true" />
-						<span>Nhập lại</span>
-					</button>
-				</div>
-
-				{savedConversationId && (
-					<div
-						className="comm-saved-banner"
-						role="status"
-						data-testid="communicate-saved-banner"
-					>
-						<span>Đã lưu văn bản vào lịch sử hội thoại.</span>
-						<AppLink href={`/app/hoi-thoai/${savedConversationId}`}>
-							Xem chi tiết hội thoại →
-						</AppLink>
+				<section className="comm-card" aria-labelledby="comm-result-heading">
+					<div className="comm-card-head">
+						<div>
+							<h2 id="comm-result-heading">Kết quả ký hiệu minh họa</h2>
+							<p>Hiển thị video và hình ảnh ký hiệu tương ứng với nội dung vừa nói/nhập.</p>
+						</div>
+						{items && items.length > 0 && (
+							<span className="comm-badge" data-mode="micro">{items.length} ký hiệu</span>
+						)}
 					</div>
-				)}
 
-				<div className="comm-sequence-section">
 					{loadingSequence && (
 						<div
 							className="lib-progress"
@@ -470,60 +423,40 @@ export default function SpeechToSignPage() {
 					)}
 
 					{sequenceError && (
-						<div className="lib-notice" data-testid="communicate-sequence-error">
-							<div className="lib-notice-msg" role="alert">
-								<MaterialIcon name="info_outline" className="size-5" />
-								<span>{sequenceError}</span>
-							</div>
-							<button
-								type="button"
-								className="conv-refresh-btn"
-								onClick={() => void handleLookupSequence()}
-							>
+						<div className="comm-alert" data-testid="communicate-sequence-error">
+							<p role="alert">{sequenceError}</p>
+							<button type="button" className="comm-btn comm-btn-outline" onClick={() => void handleLookupSequence(text)}>
 								Thử lại
 							</button>
 						</div>
 					)}
 
+					{items === null && !loadingSequence && !sequenceError && (
+						<div className="comm-empty">
+							<span><Hand size={24} aria-hidden="true" /></span>
+							<p>Nói hoặc nhập văn bản rồi nhấn “Dịch” để xem ký hiệu.</p>
+						</div>
+					)}
+
 					{items !== null && (
-						<div data-testid="communicate-sequence-results">
-							<p className="comm-sequence-note">
-								Ký hiệu theo từ/cụm từ trong văn bản. Chưa phải bản dịch ngữ
-								pháp ngôn ngữ ký hiệu.
-							</p>
+						<div className="comm-results" data-testid="communicate-sequence-results">
 							{items.length === 0 ? (
 								<p role="status">Không có từ để tra ký hiệu.</p>
 							) : (
 								<>
-									<button
-										type="button"
-										className="comm-btn comm-btn-outline comm-btn-full"
-										data-testid="communicate-play-all"
-										onClick={() =>
-											setDialogState({
-												open: true,
-												items: allPlaybackItems,
-												initialIndex: 0,
-												playSequence: true,
-											})
-										}
-									>
-										<ListVideo size={18} aria-hidden="true" />
-										<span>Xem lần lượt</span>
-									</button>
-
 									<div className="comm-segment-list">
 										{items.map((item, idx) => {
 											const spelling = item.type === "fingerspelling";
 											const found = item.type === "sign" || spelling;
-											const pictures = segmentPictures(item);
+											const pictures = found ? segmentPictures(item) : [];
 											const attribution = segmentAttribution(item);
 											const hasVideo =
-												Boolean(item.videoPath) ||
-												(spelling &&
-													item.letters.some((letter) =>
-														Boolean(letter.videoPath),
-													));
+												found &&
+												(Boolean(item.videoPath) ||
+													(spelling &&
+														item.letters.some((letter) =>
+															Boolean(letter.videoPath),
+														)));
 
 											return (
 												<article
@@ -531,43 +464,8 @@ export default function SpeechToSignPage() {
 													className="comm-segment-card"
 													data-testid="communicate-segment-card"
 												>
-													<h3>
-														{idx + 1}. {item.text}
-													</h3>
-
-													{!found && (
-														<p className="comm-segment-msg">
-															{segmentStatusMessage(item.type)}
-														</p>
-													)}
-
-													{spelling && (
-														<div className="comm-spelling-box">
-															<p className="comm-spelling-title">
-																Đánh vần thay thế
-															</p>
-															<div className="comm-letter-chips">
-																{item.letters.map((letter) => (
-																	<span
-																		key={letter.id}
-																		className="comm-letter-chip"
-																	>
-																		{letter.text} (chữ{" "}
-																		{letter.word.toUpperCase()})
-																	</span>
-																))}
-															</div>
-															{item.hasTone && (
-																<p className="comm-segment-msg">
-																	Ảnh thể hiện chữ cái cơ bản; dấu thanh được
-																	giữ trong văn bản.
-																</p>
-															)}
-														</div>
-													)}
-
-													{found && pictures.length > 0 && (
-														<>
+													<div className="comm-segment-media">
+														{pictures.length > 0 ? (
 															<ReferenceImages
 																urls={pictures}
 																word={
@@ -576,19 +474,13 @@ export default function SpeechToSignPage() {
 																		: (item.word ?? item.text)
 																}
 															/>
-															{!spelling && item.imagePaths.length === 0 && (
-																<p className="comm-segment-msg">
-																	Ảnh xem trước; xem video để theo dõi động tác.
-																</p>
-															)}
-														</>
-													)}
-
-													{found && hasVideo && (
-														<div className="comm-segment-actions">
+														) : (
+															<span className="comm-segment-hand"><Hand size={24} aria-hidden="true" /></span>
+														)}
+														{hasVideo && (
 															<button
 																type="button"
-																className="comm-btn comm-btn-secondary"
+																className="comm-segment-play"
 																onClick={() => {
 																	if (spelling) {
 																		setDialogState({
@@ -610,33 +502,90 @@ export default function SpeechToSignPage() {
 																	}
 																}}
 															>
-																<MaterialIcon
-																	name="play_circle_outline"
-																	className="size-5"
-																/>
-																<span>
-																	{spelling ? "Xem đánh vần" : "Xem động tác"}
-																</span>
+																<Play size={12} fill="currentColor" aria-hidden="true" />
+																{spelling ? "Xem đánh vần" : "Video"}
+																<span className="sr-only"> {item.text}</span>
 															</button>
+														)}
+													</div>
+													<div className="comm-segment-body">
+														<div className="comm-segment-title">
+															<h3>{item.text}</h3>
+															{item.entryId && (
+																<AppLink href={`/app/tu-dien/${item.entryId}`} className="comm-btn comm-btn-outline comm-btn-small">
+																	Chi tiết<span className="sr-only"> {item.text}</span>
+																</AppLink>
+															)}
 														</div>
-													)}
-
-													{found && attribution && (
-														<details className="comm-source-details">
-															<summary>Nguồn và giấy phép</summary>
-															<p>{attribution}</p>
-														</details>
-													)}
+														{!found && (
+															<p className="comm-segment-msg">
+																{segmentStatusMessage(item.type)}
+															</p>
+														)}
+														{spelling && (
+															<>
+																<p className="comm-segment-msg">Đánh vần thay thế</p>
+																<div className="comm-letter-chips">
+																	{item.letters.map((letter) => (
+																		<span
+																			key={letter.id}
+																			className="comm-letter-chip"
+																		>
+																			{letter.text} (chữ{" "}
+																			{letter.word.toUpperCase()})
+																		</span>
+																	))}
+																</div>
+																{item.hasTone && (
+																	<p className="comm-segment-msg">
+																		Ảnh thể hiện chữ cái cơ bản; dấu thanh được
+																		giữ trong văn bản.
+																	</p>
+																)}
+															</>
+														)}
+														{found && !spelling && pictures.length > 0 && item.imagePaths.length === 0 && (
+															<p className="comm-segment-msg">
+																Ảnh xem trước; xem video để theo dõi động tác.
+															</p>
+														)}
+														{found && attribution && (
+															<details className="comm-details">
+																<summary>Nguồn và giấy phép</summary>
+																<p>{attribution}</p>
+															</details>
+														)}
+													</div>
 												</article>
 											);
 										})}
 									</div>
+									<button
+										type="button"
+										className="comm-btn comm-btn-outline comm-btn-full"
+										data-testid="communicate-play-all"
+										onClick={() =>
+											setDialogState({
+												open: true,
+												items: allPlaybackItems,
+												initialIndex: 0,
+												playSequence: true,
+											})
+										}
+									>
+										<ListVideo size={18} aria-hidden="true" />
+										Xem lần lượt
+									</button>
+									<p className="comm-segment-msg">
+										Ký hiệu theo từ/cụm từ trong văn bản. Chưa phải bản dịch ngữ
+										pháp ngôn ngữ ký hiệu.
+									</p>
 								</>
 							)}
 						</div>
 					)}
-				</div>
-			</section>
+				</section>
+			</div>
 
 			{fullscreen && (
 				<ModalDialog

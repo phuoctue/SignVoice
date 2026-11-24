@@ -12,7 +12,7 @@ const notificationsPath = "/api/v1/users/notifications";
 async function expectBadge(page) {
   const badge = page.getByTestId("app-notifications").locator(".app-notification-badge");
   await badge.waitFor();
-  assert.equal(await badge.textContent(), "23");
+  assert.equal(await page.getByTestId("app-notifications").getAttribute("aria-label"), "Thông báo, 23 chưa đọc");
 }
 
 async function checkNotificationPolling(context, site) {
@@ -193,15 +193,14 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     await enrolled.locator("img").waitFor();
     await page.waitForFunction(() => document.querySelector(".hub-photo img")?.naturalWidth > 0);
     await expectBadge(page);
-    assert.equal(await page.getByTestId("app-notifications").getAttribute("href"), "/app/thong-bao");
     assert.equal(await page.getByRole("link", { name: "Ký hiệu yêu thích" }).getAttribute("href"), "/app/tu-dien/yeu-thich");
 
     const contrast = [".app-learning-hub h1", ".hub-intro", ".hub-tabs a", ".hub-tabs a:nth-child(2)", ".hub-search input",
-      ".hub-card h2", ".hub-card strong", ".hub-learners", ".hub-card .lib-badge", ".hub-card small", ".app-notification-badge"];
+      ".hub-card h2", ".hub-card strong", ".hub-learners", ".hub-card .lib-badge", ".hub-card small"];
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
       await page.getByText("Đã nhớ 1/13 từ").waitFor();
-      await page.getByRole("link", { name: "Thông báo, 23 chưa đọc" }).waitFor();
+      await page.getByRole("button", { name: "Thông báo, 23 chưa đọc" }).waitFor();
       for (const colorScheme of ["light", "dark"]) {
         await page.emulateMedia({ colorScheme });
         await checkContrast(page, contrast);

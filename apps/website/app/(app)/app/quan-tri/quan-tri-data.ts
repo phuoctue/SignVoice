@@ -118,6 +118,8 @@ export function decodeAdminStats(value: unknown): AdminStats {
 export type DashboardStatCard = {
 	id: "users" | "dictionary" | "published" | "pending" | "sessions";
 	label: string;
+	hint: string;
+	href: `/app/quan-tri${string}`;
 	value: number;
 };
 
@@ -127,23 +129,163 @@ export function buildDashboardStatCards(
 ): DashboardStatCard[] {
 	const cards: DashboardStatCard[] = [];
 	if (auth.isAdmin && auth.can("users:read")) {
-		cards.push({ id: "users", label: "Tài khoản", value: stats.usersTotal });
+		cards.push({
+			id: "users",
+			label: "Số tài khoản",
+			hint: "Xem danh sách tài khoản",
+			href: "/app/quan-tri/tai-khoan",
+			value: stats.usersTotal,
+		});
 	}
 	if (auth.can("dictionary:read")) {
 		cards.push(
-			{ id: "dictionary", label: "Mục từ điển", value: stats.contentTotal },
-			{ id: "published", label: "Đã xuất bản", value: stats.contentPublished },
-			{ id: "pending", label: "Bản nháp", value: stats.contentPending },
+			{
+				id: "dictionary",
+				label: "Tổng mục từ điển",
+				hint: "Quản lý mục từ & media",
+				href: "/app/quan-tri/tu-dien",
+				value: stats.contentTotal,
+			},
+			{
+				id: "published",
+				label: "Số mục đã xuất bản",
+				hint: "Xem nội dung đã xuất bản",
+				href: "/app/quan-tri/noi-dung?filter=published",
+				value: stats.contentPublished,
+			},
+			{
+				id: "pending",
+				label: "Bản nháp",
+				hint: "Duyệt bản nháp chờ xuất bản",
+				href: "/app/quan-tri/noi-dung?filter=pending",
+				value: stats.contentPending,
+			},
 		);
 	}
 	if (auth.isAdmin && auth.can("sessions:read")) {
 		cards.push({
 			id: "sessions",
-			label: "Phiên hoạt động",
+			label: "Phiên đăng nhập hoạt động",
+			hint: "Kiểm tra & thu hồi phiên",
+			href: "/app/quan-tri/phien-dang-nhap",
 			value: stats.sessionsActive,
 		});
 	}
 	return cards;
+}
+
+export type DashboardDraftItem = {
+	id: string;
+	word: string;
+	category: string;
+	author: string;
+};
+
+export function decodeDashboardDrafts(value: unknown): {
+	items: DashboardDraftItem[];
+	total: number;
+} {
+	const root = record(value) ?? {};
+	const rawItems = Array.isArray(root.items) ? root.items : [];
+	const items: DashboardDraftItem[] = [];
+	for (const entry of rawItems) {
+		const row = record(entry);
+		if (!row) continue;
+		const id = recordId(row._id) || recordId(row.id);
+		if (!id) continue;
+		const word =
+			typeof row.word === "string" && row.word.trim()
+				? row.word.trim()
+				: "Bản nháp chưa đặt tên";
+		const cat = record(row.categoryId);
+		const category =
+			cat && typeof cat.name === "string" && cat.name.trim()
+				? cat.name.trim()
+				: "Từ điển";
+		const creator = record(row.createdBy);
+		const author =
+			creator && typeof creator.displayName === "string" && creator.displayName.trim()
+				? creator.displayName.trim()
+				: creator && typeof creator.email === "string" && creator.email.trim()
+					? creator.email.trim()
+					: "";
+		items.push({ id, word, category, author });
+	}
+	const pagination = record(root.pagination);
+	const total = safeCount(pagination?.total ?? root.total ?? items.length);
+	return { items, total };
+}
+
+export type DashboardReportedCollection = {
+	id: string;
+	name: string;
+	subtitle: string;
+	openReports: number;
+};
+
+export function decodeDashboardReportedCollections(value: unknown): {
+	items: DashboardReportedCollection[];
+	total: number;
+} {
+	const root = record(value) ?? {};
+	const rawItems = Array.isArray(root.items) ? root.items : [];
+	const items: DashboardReportedCollection[] = [];
+	for (const entry of rawItems) {
+		const row = record(entry);
+		if (!row) continue;
+		const id = recordId(row._id) || recordId(row.id);
+		if (!id) continue;
+		const name =
+			typeof row.name === "string" && row.name.trim()
+				? row.name.trim()
+				: "Bộ sưu tập công khai";
+		items.push({
+			id,
+			name,
+			subtitle: `${safeCount(row.wordCount)} từ thư viện`,
+			openReports: safeCount(row.openReports),
+		});
+	}
+	const pagination = record(root.pagination);
+	const total = safeCount(pagination?.total ?? root.total ?? items.length);
+	return { items, total };
+}
+
+export type AdminBadgeVariant =
+	| "blue"
+	| "teal"
+	| "green"
+	| "amber"
+	| "red"
+	| "neutral";
+
+export function adminStatusTone(status: unknown): AdminBadgeVariant {
+	const upper = typeof status === "string" ? status.trim().toUpperCase() : "";
+	switch (upper) {
+		case "ACTIVE":
+		case "PUBLISHED":
+		case "APPROVED":
+		case "CLEAR":
+		case "RESOLVED":
+			return "green";
+		case "DRAFT":
+		case "PENDING":
+		case "HIDDEN":
+		case "OPEN":
+			return "amber";
+		case "SUSPENDED":
+		case "LOCKED":
+		case "BLOCKED":
+		case "REJECTED":
+		case "DELETED":
+			return "red";
+		case "ADMIN":
+			return "blue";
+		case "STAFF":
+			return "teal";
+		default:
+			return "neutral";
+	}
 }
 
 export const adminStatusLabels: Record<string, string> = {
@@ -263,9 +405,7 @@ export type AdminModuleCard = {
 		| "sessions"
 		| "content";
 	title: string;
-	subtitle: string;
 	href: string;
-	migrated: boolean;
 };
 
 export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
@@ -274,102 +414,52 @@ export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
 		modules.push({
 			key: "users",
 			title: "Tài khoản",
-			subtitle: "Tạo tài khoản, gán vai trò và khóa tài khoản",
 			href: "/app/quan-tri/tai-khoan",
-			migrated: true,
 		});
 	}
 	if (auth.isAdmin && auth.can("roles:read")) {
 		modules.push({
 			key: "roles",
-			title: "Vai trò & phân quyền",
-			subtitle: "Tạo vai trò tùy chỉnh và chọn bộ quyền",
+			title: "Vai trò & Phân quyền",
 			href: "/app/quan-tri/vai-tro",
-			migrated: true,
 		});
 	}
 	if (auth.can("dictionary:read")) {
 		modules.push({
 			key: "dictionary",
 			title: "Từ điển",
-			subtitle: "Thêm, sửa, xóa và xuất bản mục từ",
 			href: "/app/quan-tri/tu-dien",
-			migrated: true,
 		});
 	}
 	if (auth.can("categories:read")) {
 		modules.push({
 			key: "categories",
 			title: "Danh mục",
-			subtitle: "Sắp xếp và quản lý chủ đề từ điển",
 			href: "/app/quan-tri/danh-muc",
-			migrated: true,
 		});
 	}
 	if (auth.can("collections:read")) {
 		modules.push({
 			key: "collections",
 			title: "Bộ sưu tập công khai",
-			subtitle: "Xem nội dung, xử lý báo cáo và kiểm duyệt chia sẻ",
 			href: "/app/quan-tri/bo-suu-tap",
-			migrated: true,
 		});
 	}
 	if (auth.isAdmin && auth.can("sessions:read")) {
 		modules.push({
 			key: "sessions",
 			title: "Phiên đăng nhập",
-			subtitle: "Xem thiết bị và thu hồi phiên",
 			href: "/app/quan-tri/phien-dang-nhap",
-			migrated: true,
 		});
 	}
 	if (auth.can("dictionary:read")) {
 		modules.push({
 			key: "content",
 			title: "Duyệt nội dung",
-			subtitle: "Kiểm tra và xuất bản bản nháp",
 			href: "/app/quan-tri/noi-dung",
-			migrated: true,
 		});
 	}
 	return modules;
-}
-
-export type StaffQuickAction = {
-	key: "review-pending" | "manage-content" | "view-users";
-	title: string;
-	subtitle: string;
-	href: string;
-};
-
-export function buildStaffQuickActions(auth: AdminAuth): StaffQuickAction[] {
-	const actions: StaffQuickAction[] = [];
-	if (auth.can("dictionary:read")) {
-		actions.push(
-			{
-				key: "review-pending",
-				title: "Xét duyệt nội dung",
-				subtitle: "Xem danh sách chờ duyệt",
-				href: "/app/quan-tri/noi-dung?filter=pending",
-			},
-			{
-				key: "manage-content",
-				title: "Quản lý nội dung",
-				subtitle: "Xem, tạo và cập nhật mục từ điển",
-				href: "/app/quan-tri/noi-dung",
-			},
-		);
-	}
-	if (auth.isAdmin && auth.can("users:read")) {
-		actions.push({
-			key: "view-users",
-			title: "Xem người dùng",
-			subtitle: "Tra cứu danh sách người dùng",
-			href: "/app/quan-tri/nguoi-dung",
-		});
-	}
-	return actions;
 }
 
 export type StaffResource = "content" | "users";

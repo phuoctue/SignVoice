@@ -440,8 +440,8 @@ async function run() {
     await page.getByTestId("app-nav").getByRole("link", { name: "Giao tiếp" }).click();
     await page.waitForURL(`${site}/app/giao-tiep`);
     await page.getByTestId("communicate-page").waitFor();
-    await page.getByRole("heading", { name: "Bạn muốn giao tiếp theo cách nào?" }).waitFor();
-    await page.getByText("Chọn công cụ phù hợp. Camera và microphone chỉ bật khi bạn cho phép.").waitFor();
+    await page.getByRole("heading", { name: "Giao tiếp hai chiều" }).waitFor();
+    await page.getByText("Chuyển đổi linh hoạt giữa nhận diện ký hiệu qua camera và giọng nói / văn bản.").waitFor();
     const cardSign = page.getByTestId("communicate-card-sign-to-speech");
     const cardSpeech = page.getByTestId("communicate-card-speech-to-sign");
     await cardSign.waitFor();
@@ -467,12 +467,10 @@ async function run() {
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // 4. Sub-route Ký hiệu thành giọng nói (/app/giao-tiep/ky-hieu-thanh-giong-noi)
-    const cameraDocument = page.waitForRequest((req) => req.isNavigationRequest() && req.url().endsWith("/app/giao-tiep/ky-hieu-thanh-giong-noi"));
-    await cardSign.click();
-    await cameraDocument;
-    await page.waitForURL(`${site}/app/giao-tiep/ky-hieu-thanh-giong-noi`);
+    assert.equal(await cardSign.getAttribute("aria-current"), "true");
+    await page.goto(`${site}/app/giao-tiep/ky-hieu-thanh-giong-noi`);
     await page.getByTestId("sign-to-speech-page").waitFor();
-    await page.getByRole("heading", { name: "Cho phép sử dụng camera" }).waitFor();
+    await page.getByText("Cho phép sử dụng camera", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Cho phép camera", exact: true }).waitFor();
     await page.getByText(/dịch vụ AI của SignVoice/).waitFor();
     assert.equal(await page.evaluate(() => window.__mediaPermissionCalls), 0);
@@ -485,7 +483,7 @@ async function run() {
     await page.emulateMedia({ colorScheme: "light" });
 
     await page.setViewportSize({ width: 390, height: 844 });
-    assert.equal(await page.getByTestId("app-nav").count(), 0);
+    assert.equal(await page.getByTestId("app-nav").count(), 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     await checkContrast(page);
     await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-camera-next-mobile-light.png") });
@@ -495,16 +493,11 @@ async function run() {
     await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    const hubDocument = page.waitForRequest((req) => req.isNavigationRequest() && req.url() === `${site}/app/giao-tiep`);
-    await page.getByRole("link", { name: "Để sau" }).click();
-    await hubDocument;
-    await page.waitForURL(`${site}/app/giao-tiep`);
-
     // 5. Sub-route Giọng nói thành ký hiệu (/app/giao-tiep/giong-noi-thanh-ky-hieu)
     await page.getByTestId("communicate-card-speech-to-sign").click();
     await page.waitForURL(`${site}/app/giao-tiep/giong-noi-thanh-ky-hieu`);
     await page.getByTestId("speech-to-sign-page").waitFor();
-    await page.getByRole("heading", { name: "Cho phép sử dụng microphone" }).waitFor();
+    await page.getByRole("heading", { name: "Micro chưa bật" }).waitFor();
     // NEXT-PORT-8 replaced the "coming soon" block with the live microphone button; nothing asks for permission on load.
     await page.getByTestId("speech-mic-panel").waitFor();
     assert.equal(await page.evaluate(() => window.__mediaPermissionCalls), 0);
@@ -517,7 +510,7 @@ async function run() {
     await page.emulateMedia({ colorScheme: "light" });
 
     await page.setViewportSize({ width: 390, height: 844 });
-    assert.equal(await page.getByTestId("app-nav").count(), 0);
+    assert.equal(await page.getByTestId("app-nav").count(), 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     await checkContrast(page);
     await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-speech-permission-next-mobile-light.png") });
@@ -527,10 +520,7 @@ async function run() {
     await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // Click "Nhập văn bản để xem ký hiệu" to focus textarea
-    await page.getByRole("button", { name: "Nhập văn bản để xem ký hiệu" }).click();
     const textarea = page.getByTestId("communicate-textarea");
-    assert.equal(await textarea.evaluate((el) => el === document.activeElement), true);
     await textarea.fill("   ");
     await page.getByTestId("communicate-submit").click();
     await page.getByTestId("communicate-field-error").waitFor();
@@ -540,8 +530,8 @@ async function run() {
     await page.getByTestId("communicate-submit").click();
     assert.match(await page.getByTestId("communicate-field-error").textContent(), /1 đến 2\.000 ký tự/);
 
-    // Submit valid text -> sign sequence lookup + fingerspelling
-    await textarea.fill("Xin chào cảm ơn Nam");
+    // Submit valid text -> sign sequence lookup + fingerspelling. The input replaces the transcript.
+    await page.getByTestId("communicate-input").fill("Xin chào cảm ơn Nam");
     const [seqRes] = await Promise.all([
       page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/sign-sequence" && r.request().method() === "POST"),
       page.getByTestId("communicate-submit").click(),
@@ -549,9 +539,10 @@ async function run() {
     assert.equal(seqRes.status(), 200);
     await page.getByTestId("communicate-sequence-results").waitFor();
     assert.equal(await page.getByTestId("communicate-segment-card").count(), 3);
-    await page.getByText("1. Xin chào").waitFor();
-    await page.getByText("2. cảm ơn").waitFor();
-    await page.getByText("3. Nam").waitFor();
+    assert.equal(await textarea.inputValue(), "Xin chào cảm ơn Nam");
+    assert.equal(await page.getByTestId("communicate-input").inputValue(), "");
+    assert.deepEqual(await page.getByTestId("communicate-segment-card").getByRole("heading").allTextContents(), ["Xin chào", "cảm ơn", "Nam"]);
+    await page.getByText("3 ký hiệu", { exact: true }).waitFor();
     await page.getByText("Đánh vần thay thế").waitFor();
 
     await checkContrast(page);

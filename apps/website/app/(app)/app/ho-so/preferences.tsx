@@ -51,7 +51,7 @@ export function usePreferences() {
 }
 
 export function PreferencesFrame({ state, children }: { state: ReturnType<typeof usePreferences>; children: ReactNode }) {
-  return <div className="account-page account-narrow account-card account-prefs">
+  return <div className="account-prefs">
     {(state.busy || state.saving) && <AccountLoading />}
     {state.failed && <LearningError message="Chưa tải được cài đặt. Hãy thử lại." retry={state.reload} />}
     {state.guest && <p className="account-notice">Bạn đang dùng thử. Các lựa chọn này được lưu cùng dữ liệu khách và giữ lại khi bạn đăng ký tài khoản mới.</p>}

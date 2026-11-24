@@ -31,13 +31,13 @@
   --hover-border: light-dark(#9fb5df, rgba(58, 110, 242, .50));
 
   /* Semantic brand & status colors (WCAG AA >= 4.5:1 verified) */
-  --brand-primary: light-dark(#2958d8, #93b4ff);
+  --brand-primary: light-dark(#2563eb, #93b4ff);
   --brand-primary-fg: light-dark(#ffffff, #0b1228);
   --brand-primary-text: light-dark(#1d4ed8, #93b4ff);
-  --brand-primary-soft: light-dark(#e5edff, #1d2b57);
+  --brand-primary-soft: light-dark(#eff6ff, #1d2b57);
   --brand-primary-soft-fg: light-dark(#1e3a8a, #dce6ff);
 
-  --teal: light-dark(#0d7c72, #5eead4);
+  --teal: light-dark(#0f766e, #5eead4);
   --teal-fg: light-dark(#ffffff, #042f2c);
   --teal-text: light-dark(#0f665a, #5eead4);
   --teal-soft: light-dark(#e6f6f3, #0e2c33);
@@ -154,12 +154,12 @@
     --control-border: #94a3b8;
     --border-strong: #94a3b8;
     --hover-border: #9fb5df;
-    --brand-primary: #2958d8;
+    --brand-primary: #2563eb;
     --brand-primary-fg: #ffffff;
     --brand-primary-text: #1d4ed8;
-    --brand-primary-soft: #e5edff;
+    --brand-primary-soft: #eff6ff;
     --brand-primary-soft-fg: #1e3a8a;
-    --teal: #0d7c72;
+    --teal: #0f766e;
     --teal-fg: #ffffff;
     --teal-text: #0f665a;
     --teal-soft: #e6f6f3;

@@ -9,23 +9,10 @@ import { Button } from "../../../../components/ui-app/button";
 import { ListSkeleton } from "../../../../components/ui-app/list-skeleton";
 import { studyingRoute } from "../../../../lib/app-routes";
 import { record } from "../../../../lib/auth-session";
+import { decodeInbox, type Notice } from "../../../../lib/notifications";
 import { AccountLoading, decodeAccountSettings } from "../ho-so/account-ui";
 import { LearningError, LearningRefresh } from "../tu-dien/learn-controls";
-import { isObjectId } from "../tu-dien/library";
 import { useLearningPage } from "../tu-dien/use-learning-page";
-
-function decodeInbox(value: unknown) {
-  const rows = record(value)?.items;
-  if (!Array.isArray(rows)) return;
-  return rows.flatMap((raw: unknown) => {
-    const row = record(raw);
-    if (!isObjectId(row?._id) || row._id.length !== 24 || typeof row.title !== "string" || typeof row.body !== "string") return [];
-    return [{ id: row._id, title: row.title, body: row.body, read: row.read === true,
-      review: row.kind === "REVIEW", learning: row.route === "/learn" || row.route === "/learn?tab=1" }];
-  });
-}
-
-type Notice = NonNullable<ReturnType<typeof decodeInbox>>[number];
 
 export default function NotificationsPage() {
   const router = useRouter();

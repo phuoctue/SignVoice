@@ -307,28 +307,33 @@ async function run() {
     assert.equal(homeReads.length, 4, `Each first read is sent once: ${homeReads}`);
     await checkHome(page);
 
-    step = "desktop sidebar collapse/expand persistence, brand logo, icons, and padding";
+    step = "desktop sidebar brand, labels, daily goal and padding";
     const sidebar = page.locator('[data-testid="app-shell"] aside');
-    assert.equal(Math.round((await sidebar.boundingBox()).width), 80);
-    assert.equal(await sidebar.locator('.app-brand svg[data-icon="sign_language"]').count(), 1);
-    assert.equal(await sidebar.locator(".app-brand img").count(), 0);
-    assert.equal(await sidebar.locator('.app-brand svg[data-icon="sign_language"]').evaluate((el) => getComputedStyle(el.parentElement).backgroundColor), "rgba(0, 0, 0, 0)");
-    assert.deepEqual(
-      await page.locator('[data-testid="app-nav"] a svg').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-icon"))),
-      ["dashboard_outlined", "forum_outlined", "menu_book_outlined", "history"],
-    );
-    assert.equal(await page.evaluate(() => localStorage.getItem("web_sidebar_expanded")), null);
+    assert.equal(Math.round((await sidebar.boundingBox()).width), 256);
+    assert.equal(await sidebar.locator(".app-brand svg.lucide-hand").count(), 1);
+    assert.equal(await sidebar.locator(".app-brand").getAttribute("href"), "/");
+    assert.deepEqual(await page.getByTestId("app-nav").getByRole("link").allTextContents(), ["Trang chủ", "Giao tiếp", "Từ điển", "Hội thoại"]);
+    // Home shares its own read, so the card costs no extra request there.
+    await page.getByTestId("app-goal").getByText(/^Đã học \d+\/\d+ ký hiệu mới$/).waitFor();
     assert.equal(await page.getByTestId("app-main").evaluate((el) => getComputedStyle(el).paddingLeft), "32px");
-    await page.getByTestId("app-sidebar-toggle").click();
-    await page.waitForFunction(() => Math.round(document.querySelector('[data-testid="app-shell"] aside').getBoundingClientRect().width) === 248);
-    assert.equal(await page.evaluate(() => localStorage.getItem("web_sidebar_expanded")), "true");
-    await page.reload();
-    await page.getByTestId("app-display-name").waitFor();
-    assert.equal(Math.round((await sidebar.boundingBox()).width), 248);
-    await page.getByTestId("app-sidebar-toggle").click();
-    await page.waitForFunction(() => Math.round(document.querySelector('[data-testid="app-shell"] aside').getBoundingClientRect().width) === 80);
-    assert.equal(await page.evaluate(() => localStorage.getItem("web_sidebar_expanded")), "false");
-    await page.evaluate(() => localStorage.removeItem("web_sidebar_expanded"));
+
+    step = "notifications open below the bell without leaving the page";
+    const bell = page.getByTestId("app-notifications");
+    await bell.press("Enter");
+    const inbox = page.getByRole("dialog", { name: "Thông báo" });
+    await inbox.getByRole("link", { name: "Xem tất cả" }).waitFor();
+    assert.equal(page.url(), app);
+    assert.equal(await bell.getAttribute("aria-expanded"), "true");
+    assert.ok((await inbox.boundingBox()).y >= (await bell.boundingBox()).y + (await bell.boundingBox()).height);
+    await page.keyboard.press("Escape");
+    await inbox.waitFor({ state: "detached" });
+    assert.equal(await bell.evaluate((button) => button === document.activeElement), true);
+    await bell.click();
+    await inbox.getByRole("button", { name: "Đóng" }).click();
+    await inbox.waitFor({ state: "detached" });
+    await bell.click();
+    await page.getByTestId("app-main").click({ position: { x: 5, y: 5 } });
+    await inbox.waitFor({ state: "detached" });
 
     step = "account dropdown items, keyboard navigation, focus return, and sonner notify";
     const accountTrigger = page.getByTestId("app-account-menu");
@@ -416,12 +421,12 @@ async function run() {
     await page.getByTestId("app-account-menu").click();
     await page.getByRole("menu").getByText(email, { exact: true }).waitFor();
     await page.keyboard.press("Escape");
-    assert.equal(await page.locator('[data-testid="app-header"] .app-brand img, [data-testid="app-header"] .app-brand svg').count(), 0);
     assert.equal((await page.locator('[data-testid="app-header"] .app-brand').textContent()).trim(), "SignVoice");
-    assert.deepEqual(
-      await page.locator('[data-testid="app-nav"] a svg').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-icon"))),
-      ["home", "menu_book_outlined", "history", "person_outline"],
-    );
+    assert.deepEqual(await page.getByTestId("app-nav").getByRole("link").allTextContents(), ["Trang chủ", "Từ điển", "Lịch sử", "Cá nhân"]);
+    await bell.click();
+    const inboxBox = await inbox.boundingBox();
+    assert.ok(inboxBox.x >= 0 && inboxBox.x + inboxBox.width <= 390, `The popover stays on screen: ${JSON.stringify(inboxBox)}`);
+    await page.keyboard.press("Escape");
     const mobileLinks = await page.getByTestId("app-nav").getByRole("link").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
     assert.deepEqual(mobileLinks, ["/app", "/app/tu-dien", "/app/hoi-thoai", "/app/ho-so"]);
     const mobileMetrics = await page.evaluate(() => {

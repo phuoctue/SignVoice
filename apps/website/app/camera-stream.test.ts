@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
 import { openCameraStream } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera-stream.ts";
+import { drawHands, readOpenCv, readServiceHands } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/hand-landmarks.ts";
 import { ApiError } from "../lib/app-session.ts";
 
 class FakeSocket extends EventTarget {
@@ -94,7 +97,7 @@ test("only a matching ACK unlocks a fresh frame and queued bytes block capture",
   socket.message({ type: "frame_received", sequence: 99 });
   await tick();
   assert.equal(socket.sent.length, 2);
-  assert.deepEqual(state.results, [{ hands: 1, label: "a" }]);
+  assert.deepEqual(state.results, [{ hands: 1, label: "a", landmarks: [[1, 2]], opencv: undefined }]);
   socket.message({ type: "frame_received", sequence: 0 });
   await tick();
   assert.equal(socket.sent.length, 3);
@@ -102,4 +105,48 @@ test("only a matching ACK unlocks a fresh frame and queued bytes block capture",
   await tick();
   assert.equal(socket.sent.length, 3);
   assert.equal(socket.readyState, 3);
+});
+
+test("service points lose the JPEG letterbox and malformed hands are skipped", () => {
+  const hand = (point: unknown) => Array.from({ length: 21 }, () => point);
+  assert.deepEqual(readServiceHands([hand([.25, .75])], 640, 480)[0], { side: null, points: hand([.25, .75]) });
+  // A portrait frame fills the middle 360 of 640 pixels, so .21875 and .78125 are its edges.
+  const portrait = readServiceHands([hand([.21875, 0]), hand([.78125, 1])], 480, 640);
+  assert.deepEqual(portrait.map(({ points }) => points[0]), [[0, 0], [1, 1]]);
+  assert.deepEqual(readServiceHands(undefined, 640, 480), []);
+  assert.deepEqual(readServiceHands([hand([Number.NaN, 1]), hand(null), [[1, 2]], hand([0, 0])], 640, 480), []);
+});
+
+test("OpenCV boxes and flow use the same mapping and drop malformed values", () => {
+  assert.deepEqual(readOpenCv({
+    regions: [{ box: [.25, .25, .5, .5], hull: [[.25, .25], [.75, .25], [.5, .75]] }, { box: ["x"], hull: [[0, 0]] }, null],
+    flow_vectors: [[[0, 0], [.5, .5]], [[0, 0]], "x"],
+  }, 640, 480), {
+    shapes: [[[.25, .25], [.75, .25], [.75, .75], [.25, .75]], [[.25, .25], [.75, .25], [.5, .75]]],
+    arrows: [[[0, 0], [.5, .5]]],
+  });
+  assert.deepEqual(readOpenCv(undefined, 640, 480), { shapes: [], arrows: [] });
+});
+
+test("drawing uses video pixels, one color per side and clears old hands", (t) => {
+  const calls: unknown[] = [];
+  class FakePath { moveTo() {} arc() {} lineTo(x: number, y: number) { calls.push([x, y]); } }
+  t.after(() => Reflect.deleteProperty(globalThis, "Path2D"));
+  Object.assign(globalThis, { Path2D: FakePath });
+  const context = { strokeStyle: "", clearRect: (...area: number[]) => calls.push(area), stroke() { calls.push(context.strokeStyle); }, fill() {} };
+  const canvas = { width: 0, height: 0, getContext: () => context } as unknown as HTMLCanvasElement;
+  const points = Array.from({ length: 21 }, () => [.5, .25] as const);
+  drawHands(canvas, [{ side: "Left", points }, { side: "Right", points }], 1280, 720);
+  assert.deepEqual([canvas.width, canvas.height, calls[0]], [1280, 720, [0, 0, 1280, 720]]);
+  assert.deepEqual(calls.filter((call) => typeof call === "string" && call.startsWith("#")), ["#22d3ee", "#22d3ee", "#fb923c", "#fb923c"]);
+  // 21 bones a hand.
+  assert.equal(calls.filter((call) => Array.isArray(call) && call.length === 2 && call[0] === 640 && call[1] === 180).length, 42);
+  calls.length = 0;
+  drawHands(canvas, [], 1280, 720);
+  assert.deepEqual(calls, [[0, 0, 1280, 720]]);
+});
+
+test("the overlay bundles the pinned hand model", () => {
+  const model = readFileSync(new URL("../../../android/app/hand-model/assets/hand_landmarker.task", import.meta.url));
+  assert.equal(createHash("sha256").update(model).digest("hex"), "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1");
 });

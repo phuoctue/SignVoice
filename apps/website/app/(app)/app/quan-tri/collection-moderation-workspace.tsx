@@ -1,6 +1,7 @@
 "use client";
 
 import {
+	ArrowLeft,
 	ArrowRight,
 	Ban,
 	Check,
@@ -11,20 +12,27 @@ import {
 	ChevronUp,
 	ClipboardCheck,
 	EyeOff,
+	RefreshCw,
 	RotateCcw,
 	ShieldAlert,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
-import { AppHeaderContent } from "../../../../components/app-shell";
+import { ListSkeleton } from "../../../../components/ui-app/list-skeleton";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import { ApiError } from "../../../../lib/app-session";
 import { notify } from "../../../../lib/notify";
-import { AdminSelectField, ModalDialog } from "./admin-ui";
+import {
+	AdminAccessDenied,
+	AdminBadge,
+	AdminSelectField,
+	ModalDialog,
+} from "./admin-ui";
 import {
 	type AdminAuth,
 	type AdminRecord,
+	adminStatusTone,
 	buildCollectionModerationUrl,
 	decodeAdminAuth,
 	formatModerationDate,
@@ -181,7 +189,10 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 						? (resData.pagination as Record<string, unknown>)
 						: {};
 				setPages(
-					Math.max(1, typeof pag.pages === "number" ? Math.trunc(pag.pages) : 1),
+					Math.max(
+						1,
+						typeof pag.pages === "number" ? Math.trunc(pag.pages) : 1,
+					),
 				);
 				setTotal(
 					typeof pag.total === "number" && pag.total >= 0
@@ -321,16 +332,14 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 
 	if (auth && !isAuthorized(auth)) {
 		return (
-			<div className="qt-page" data-testid="collection-moderation-unauthorized">
-				<AppHeaderContent title="Quyền truy cập" />
-				<div className="qt-unauthorized" role="status">
-					Bạn không có quyền truy cập trang này.
-				</div>
-			</div>
+			<AdminAccessDenied
+				testId="collection-moderation-unauthorized"
+				routeLabel="Bộ sưu tập công khai"
+				canBackOverview={auth.isStaff}
+			/>
 		);
 	}
 
-	const pageTitle = detail ? "Kiểm duyệt bộ" : "Bộ sưu tập công khai";
 	const canModerate = Boolean(auth?.can("collections:moderate"));
 	const modState = String(collection?.moderationState ?? "CLEAR");
 
@@ -341,48 +350,43 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 				detail ? "collection-moderation-detail" : "collection-moderation-list"
 			}
 		>
-			<AppHeaderContent
-				title={pageTitle}
-				actions={
+			<div className="qt-page-header">
+				<div className="qt-page-heading">
+					<h1>
+						{detail ? "Kiểm duyệt bộ sưu tập" : "Bộ sưu tập công khai"}
+					</h1>
+					<p>
+						{detail
+							? "Xem nội dung đã chia sẻ, xử lý báo cáo cộng đồng và theo dõi lịch sử kiểm duyệt."
+							: "Kiểm tra nội dung đã được chia sẻ công khai hoặc được báo cáo. Không truy cập từ riêng, ghi chú hay tiến độ cá nhân."}
+					</p>
+				</div>
+				<div className="qt-page-actions">
+					{detail && (
+						<AppLink
+							href="/app/quan-tri/bo-suu-tap"
+							className="qt-btn qt-btn-outline"
+						>
+							<ArrowLeft size={16} aria-hidden="true" />
+							<span>Quay lại danh sách</span>
+						</AppLink>
+					)}
 					<button
 						type="button"
-						className="app-header-action hub-refresh-mobile"
-						title="Làm mới kiểm duyệt"
-						aria-label="Làm mới kiểm duyệt"
+						className="qt-btn qt-btn-outline"
 						disabled={loading || acting}
-						onClick={() =>
-							void load(page, query, status, panel, reportStatus)
-						}
+						onClick={() => void load(page, query, status, panel, reportStatus)}
+						data-testid="collection-moderation-refresh"
 					>
-						<MaterialIcon name="refresh" className="size-6" />
+						<RefreshCw size={16} aria-hidden="true" />
+						<span>Làm mới kiểm duyệt</span>
 					</button>
-				}
-			/>
-
-			<div className="qt-toolbar">
-				<button
-					type="button"
-					className="qt-refresh-btn"
-					disabled={loading || acting}
-					onClick={() => void load(page, query, status, panel, reportStatus)}
-					data-testid="collection-moderation-refresh"
-				>
-					<MaterialIcon name="refresh" className="size-[18px]" />
-					<span>Làm mới kiểm duyệt</span>
-				</button>
+				</div>
 			</div>
 
 			{!detail && (
-				<>
-					<div className="qt-heading">
-						<h2>Bộ sưu tập công khai</h2>
-						<p>
-							Kiểm tra nội dung đã được chia sẻ công khai hoặc được báo cáo.
-							Không truy cập từ riêng, ghi chú hay tiến độ cá nhân.
-						</p>
-					</div>
-
-					<search>
+				<div className="qt-controls-bar">
+					<search className="qt-controls-search">
 						<form
 							className="qt-search-form"
 							onSubmit={(event) => {
@@ -406,7 +410,7 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 								className="qt-search-input"
 								maxLength={80}
 								value={input}
-								placeholder="Tìm theo tên bộ"
+								placeholder="Tìm theo tên bộ sưu tập"
 								aria-label="Tìm theo tên bộ"
 								data-testid="collection-moderation-search"
 								onChange={(event) => setInput(event.currentTarget.value)}
@@ -424,26 +428,28 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 						</form>
 					</search>
 
-					<AdminSelectField
-						label="Trạng thái kiểm duyệt"
-						value={status}
-						disabled={acting}
-						testId="collection-moderation-status-filter"
-						options={[
-							{ value: "ALL", label: "Tất cả" },
-							...Object.entries(moderationLabels).map(([val, label]) => ({
-								value: val,
-								label,
-							})),
-							{ value: "REPORTED", label: "Có báo cáo chưa xử lý" },
-							{ value: "REVIEW_REQUESTED", label: "Chờ kiểm tra lại" },
-						]}
-						onChange={(val) => {
-							setStatus(val);
-							setPage(1);
-						}}
-					/>
-				</>
+					<div className="qt-controls-filter">
+						<AdminSelectField
+							label="Trạng thái kiểm duyệt"
+							value={status}
+							disabled={acting}
+							testId="collection-moderation-status-filter"
+							options={[
+								{ value: "ALL", label: "Tất cả" },
+								...Object.entries(moderationLabels).map(([val, label]) => ({
+									value: val,
+									label,
+								})),
+								{ value: "REPORTED", label: "Có báo cáo chưa xử lý" },
+								{ value: "REVIEW_REQUESTED", label: "Chờ kiểm tra lại" },
+							]}
+							onChange={(val) => {
+								setStatus(val);
+								setPage(1);
+							}}
+						/>
+					</div>
+				</div>
 			)}
 
 			{detail && collection && (
@@ -469,24 +475,29 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 						</div>
 
 						<div className="qt-mod-info">
+							<div className="qt-resource-title-row">
+								<AdminBadge
+									variant={adminStatusTone(modState)}
+									className="mt-0.5"
+								>
+									<span data-testid="collection-moderation-state">
+										{moderationLabels[modState] ?? moderationLabels.CLEAR}
+									</span>
+								</AdminBadge>
+								{Number(collection.openReports ?? 0) > 0 && (
+									<AdminBadge variant="red">
+										{Number(collection.openReports)} báo cáo chưa xử lý
+									</AdminBadge>
+								)}
+							</div>
 							<h2>{String(collection.name ?? "")}</h2>
-							<span
-								className={
-									modState === "BLOCKED"
-										? "qt-mod-state qt-mod-state-blocked"
-										: "qt-mod-state"
-								}
-								data-testid="collection-moderation-state"
-							>
-								{moderationLabels[modState] ?? moderationLabels.CLEAR}
-							</span>
 							{typeof collection.description === "string" &&
 								collection.description.trim().length > 0 && (
 									<p className="m-0 text-sm text-muted-foreground">
 										{collection.description}
 									</p>
 								)}
-							<p className="m-0 text-sm">
+							<p className="m-0 text-sm text-muted-foreground">
 								Bản công khai · {formatModerationDate(collection.capturedAt)}
 							</p>
 							<p className="m-0 text-sm">
@@ -528,7 +539,7 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 										data-testid="collection-action-hide"
 										onClick={() => handleOpenChangeState("HIDDEN")}
 									>
-										<EyeOff size={18} aria-hidden="true" />
+										<EyeOff size={17} aria-hidden="true" />
 										<span>Ẩn khỏi khám phá</span>
 									</button>
 								)}
@@ -540,19 +551,19 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 										data-testid="collection-action-block"
 										onClick={() => handleOpenChangeState("BLOCKED")}
 									>
-										<Ban size={18} aria-hidden="true" />
+										<Ban size={17} aria-hidden="true" />
 										<span>Chặn chia sẻ</span>
 									</button>
 								)}
 								{modState !== "CLEAR" && (
 									<button
 										type="button"
-										className="qt-btn qt-btn-outline qt-mod-action-btn"
+										className="qt-btn qt-btn-teal qt-mod-action-btn"
 										disabled={acting || loading}
 										data-testid="collection-action-restore"
 										onClick={() => handleOpenChangeState("CLEAR")}
 									>
-										<RotateCcw size={18} aria-hidden="true" />
+										<RotateCcw size={17} aria-hidden="true" />
 										<span>Khôi phục quyền chia sẻ</span>
 									</button>
 								)}
@@ -560,54 +571,53 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 						)}
 					</div>
 
-					<div
+					<fieldset
 						className="qt-filters-row"
-						role="tablist"
 						aria-label="Chuyển mục kiểm duyệt"
 					>
-						{(["Nội dung", "Báo cáo", "Lịch sử"] as const).map(
-							(label, idx) => {
-								const selected = panel === idx;
-								return (
-									<button
-										key={label}
-										type="button"
-										className="qt-chip"
-										aria-pressed={selected}
-										disabled={acting}
-										data-testid={`collection-panel-${idx}`}
-										onClick={() => {
-											if (acting || panel === idx) return;
-											setPanel(idx as 0 | 1 | 2);
-											setPage(1);
-										}}
-									>
-										{selected && <Check size={16} aria-hidden="true" />}
-										<span>{label}</span>
-									</button>
-								);
-							},
-						)}
-					</div>
+						{(["Nội dung", "Báo cáo", "Lịch sử"] as const).map((label, idx) => {
+							const selected = panel === idx;
+							return (
+								<button
+									key={label}
+									type="button"
+									className="qt-chip"
+									aria-pressed={selected}
+									disabled={acting}
+									data-testid={`collection-panel-${idx}`}
+									onClick={() => {
+										if (acting || panel === idx) return;
+										setPanel(idx as 0 | 1 | 2);
+										setPage(1);
+									}}
+								>
+									{selected && <Check size={15} aria-hidden="true" />}
+									<span>{label}</span>
+								</button>
+							);
+						})}
+					</fieldset>
 
 					{panel === 1 && (
-						<AdminSelectField
-							label="Trạng thái báo cáo"
-							value={reportStatus}
-							disabled={acting}
-							testId="collection-report-status-filter"
-							options={[
-								{ value: "ALL", label: "Tất cả" },
-								...Object.entries(reportStatusLabels).map(([val, label]) => ({
-									value: val,
-									label,
-								})),
-							]}
-							onChange={(val) => {
-								setReportStatus(val);
-								setPage(1);
-							}}
-						/>
+						<div className="max-w-[280px]">
+							<AdminSelectField
+								label="Trạng thái báo cáo"
+								value={reportStatus}
+								disabled={acting}
+								testId="collection-report-status-filter"
+								options={[
+									{ value: "ALL", label: "Tất cả" },
+									...Object.entries(reportStatusLabels).map(([val, label]) => ({
+										value: val,
+										label,
+									})),
+								]}
+								onChange={(val) => {
+									setReportStatus(val);
+									setPage(1);
+								}}
+							/>
+						</div>
 					)}
 				</>
 			)}
@@ -623,6 +633,10 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 				</div>
 			)}
 
+			{loading && items.length === 0 && !detail && (
+				<ListSkeleton variant="rows" count={4} />
+			)}
+
 			{error && (
 				<div
 					className="qt-error-card"
@@ -634,7 +648,7 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 					</div>
 					<button
 						type="button"
-						className="qt-btn qt-btn-text"
+						className="qt-btn qt-btn-outline qt-btn-sm"
 						disabled={acting}
 						onClick={() => void load(page, query, status, panel, reportStatus)}
 					>
@@ -650,7 +664,7 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 					data-testid="collection-moderation-empty"
 				>
 					<ClipboardCheck
-						size={52}
+						size={48}
 						className="qt-empty-icon"
 						aria-hidden="true"
 					/>
@@ -682,6 +696,7 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 					{items.map((row) => {
 						const rowId = recordId(row._id);
 						const rowState = String(row.moderationState ?? "CLEAR");
+						const openReports = Number(row.openReports ?? 0);
 						return (
 							<AppLink
 								key={rowId}
@@ -705,25 +720,26 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 											/>
 										)}
 									</div>
-									<div className="flex flex-col gap-1">
-										<span className="text-lg font-bold">
-											{String(row.name ?? "")}
-										</span>
-										<span
-											className={
-												rowState === "BLOCKED"
-													? "qt-mod-state qt-mod-state-blocked"
-													: "qt-mod-state"
-											}
-										>
-											{moderationLabels[rowState] ?? moderationLabels.CLEAR}
-										</span>
-										<span className="text-sm text-muted-foreground">
-											{Number(row.wordCount ?? 0)} từ thư viện ·{" "}
-											{Number(row.openReports ?? 0)} báo cáo mở
+									<div className="qt-resource-body">
+										<div className="qt-resource-title-row">
+											<span className="qt-resource-title">
+												{String(row.name ?? "")}
+											</span>
+											<AdminBadge variant={adminStatusTone(rowState)}>
+												{moderationLabels[rowState] ?? moderationLabels.CLEAR}
+											</AdminBadge>
+											{openReports > 0 && (
+												<AdminBadge variant="red">
+													{openReports} báo cáo
+												</AdminBadge>
+											)}
+										</div>
+										<span className="qt-resource-meta">
+											{Number(row.wordCount ?? 0)} từ thư viện · {openReports}{" "}
+											báo cáo mở
 										</span>
 										{row.reviewRequestedAt != null && (
-											<span className="text-sm font-medium text-foreground">
+											<span className="text-xs font-semibold text-foreground">
 												Có yêu cầu kiểm tra lại
 											</span>
 										)}
@@ -731,7 +747,7 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 								</div>
 								<ChevronRight
 									size={20}
-									className="qt-module-chevron mt-2"
+									className="qt-module-chevron"
 									aria-hidden="true"
 								/>
 							</AppLink>
@@ -818,13 +834,15 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 								className="qt-section-card"
 								data-testid={`collection-report-${repId}`}
 							>
-								<h3 className="m-0 text-lg font-bold">
-									{reportCategoryLabels[catKey] ?? "Báo cáo nội dung"}
-								</h3>
-								<p className="m-0 text-sm font-medium">
-									{reportStatusLabels[repStatus] ?? repStatus}
-								</p>
-								<p className="m-0 text-sm text-muted-foreground">
+								<div className="qt-resource-title-row">
+									<h3 className="m-0 text-base font-bold">
+										{reportCategoryLabels[catKey] ?? "Báo cáo nội dung"}
+									</h3>
+									<AdminBadge variant={adminStatusTone(repStatus)}>
+										{reportStatusLabels[repStatus] ?? repStatus}
+									</AdminBadge>
+								</div>
+								<p className="m-0 text-xs text-muted-foreground">
 									{formatModerationDate(row.createdAt)}
 								</p>
 								{typeof row.details === "string" &&
@@ -841,22 +859,22 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 									<div className="qt-report-actions">
 										<button
 											type="button"
-											className="qt-btn qt-btn-outline qt-mod-action-btn"
+											className="qt-btn qt-btn-primary qt-btn-sm"
 											disabled={acting || loading}
 											data-testid={`report-resolve-${repId}`}
 											onClick={() => handleOpenResolveReport(row, "RESOLVED")}
 										>
-											<CheckCircle2 size={18} aria-hidden="true" />
+											<CheckCircle2 size={16} aria-hidden="true" />
 											<span>Đánh dấu đã xử lý</span>
 										</button>
 										<button
 											type="button"
-											className="qt-btn qt-btn-outline qt-mod-action-btn"
+											className="qt-btn qt-btn-outline qt-btn-sm"
 											disabled={acting || loading}
 											data-testid={`report-dismiss-${repId}`}
 											onClick={() => handleOpenResolveReport(row, "DISMISSED")}
 										>
-											<ShieldAlert size={18} aria-hidden="true" />
+											<ShieldAlert size={16} aria-hidden="true" />
 											<span>Không ghi nhận vi phạm</span>
 										</button>
 									</div>
@@ -884,11 +902,9 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 								<h3 className="m-0 text-base font-bold">
 									{formatModerationHistoryTitle(row)}
 								</h3>
-								<p className="m-0 text-sm">
-									{String(row.actorName ?? "")} · {String(row.actorRole ?? "")}
-								</p>
-								<p className="m-0 text-sm text-muted-foreground">
-									{formatModerationDate(row.createdAt)}
+								<p className="m-0 text-xs text-muted-foreground">
+									{String(row.actorName ?? "")} · {String(row.actorRole ?? "")}{" "}
+									· {formatModerationDate(row.createdAt)}
 								</p>
 								{typeof row.reason === "string" &&
 									row.reason.trim().length > 0 && (
@@ -906,33 +922,35 @@ export function CollectionModerationWorkspace({ id }: { id?: string }) {
 					aria-label="Phân trang kiểm duyệt"
 					data-testid="collection-moderation-pager"
 				>
-					<button
-						type="button"
-						className="qt-icon-btn"
-						aria-label="Trang trước"
-						title="Trang trước"
-						disabled={page <= 1 || loading || acting}
-						onClick={() => setPage((p) => Math.max(1, p - 1))}
-					>
-						<ChevronLeft size={20} aria-hidden="true" />
-					</button>
 					<span className="qt-pager-info">
-						Trang {page} / {pages}
+						Trang {page} / {pages} ({total} mục)
 					</span>
-					<button
-						type="button"
-						className="qt-icon-btn"
-						aria-label="Trang sau"
-						title="Trang sau"
-						disabled={page >= pages || loading || acting}
-						onClick={() => setPage((p) => Math.min(pages, p + 1))}
-					>
-						<ChevronRight size={20} aria-hidden="true" />
-					</button>
+					<div className="qt-pager-btns">
+						<button
+							type="button"
+							className="qt-btn qt-btn-outline qt-btn-sm"
+							aria-label="Trang trước"
+							disabled={page <= 1 || loading || acting}
+							onClick={() => setPage((p) => Math.max(1, p - 1))}
+						>
+							<ChevronLeft size={16} aria-hidden="true" />
+							<span>Trước</span>
+						</button>
+						<button
+							type="button"
+							className="qt-btn qt-btn-outline qt-btn-sm"
+							aria-label="Trang sau"
+							disabled={page >= pages || loading || acting}
+							onClick={() => setPage((p) => Math.min(pages, p + 1))}
+						>
+							<span>Sau</span>
+							<ChevronRight size={16} aria-hidden="true" />
+						</button>
+					</div>
 				</nav>
 			)}
 
-			{!loading && total > 0 && (
+			{!loading && total > 0 && pages <= 1 && (
 				<p
 					className="m-0 text-center text-sm text-muted-foreground"
 					data-testid="collection-moderation-footer"
@@ -1071,7 +1089,7 @@ function ModerationReasonDialog({
 				<div className="qt-dialog-actions">
 					<button
 						type="button"
-						className="qt-btn qt-btn-text"
+						className="qt-btn qt-btn-outline"
 						disabled={busy}
 						data-testid="moderation-reason-cancel"
 						onClick={onClose}

@@ -5,37 +5,40 @@ import {
 	ArrowDownWideNarrow,
 	ArrowRight,
 	BookOpen,
+	ChevronDown,
 	ChevronLeft,
 	ChevronRight,
+	Edit3,
 	Eye,
 	EyeOff,
 	FilterX,
 	Folder,
+	FolderTree,
 	Image,
+	KeyRound,
+	Laptop,
 	Lock,
+	LogOut,
 	MonitorSmartphone,
-	MoreVertical,
 	Plus,
+	RefreshCw,
 	Save,
 	Shapes,
 	ShieldCheck,
+	Trash2,
 	User,
 	UserCog,
 	Users,
 } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useAppAccount } from "../../../../components/app-session-guard";
-import { AppHeaderContent } from "../../../../components/app-shell";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuTrigger,
-} from "../../../../components/ui-app/dropdown-menu";
+import { useDesktopLayout } from "../../../../components/app-shell";
 import { ListSkeleton } from "../../../../components/ui-app/list-skeleton";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import { notify } from "../../../../lib/notify";
 import {
+	AdminAccessDenied,
+	AdminBadge,
 	AdminPasswordDialog,
 	AdminPermissionPicker,
 	AdminSection,
@@ -51,6 +54,7 @@ import {
 	adminResourceMeta,
 	type AdminResourceType,
 	adminStatusLabels,
+	adminStatusTone,
 	buildAdminListUrl,
 	canDeleteAdminRecord,
 	canResetAdminUserPassword,
@@ -58,10 +62,10 @@ import {
 	decodeAdminAuth,
 	decodeAdminPageData,
 	decodeAdminRecordList,
-	formatAdminRecordSubtitle,
 	formatAdminRecordTitle,
 	mapAdminApiError,
 	recordId,
+	resolveAdminUserRoleLabel,
 	validateAdminEditorForm,
 } from "./quan-tri-data";
 import "./quan-tri.css";
@@ -73,25 +77,44 @@ function isValidHex24(value: string): boolean {
 function renderEmptyIcon(resource: AdminResourceType) {
 	switch (resource) {
 		case "users":
-			return <Users size={52} className="qt-empty-icon" aria-hidden="true" />;
+			return <Users size={48} className="qt-empty-icon" aria-hidden="true" />;
 		case "roles":
 			return (
-				<ShieldCheck size={52} className="qt-empty-icon" aria-hidden="true" />
+				<ShieldCheck size={48} className="qt-empty-icon" aria-hidden="true" />
 			);
 		case "dictionary":
 			return (
-				<BookOpen size={52} className="qt-empty-icon" aria-hidden="true" />
+				<BookOpen size={48} className="qt-empty-icon" aria-hidden="true" />
 			);
 		case "categories":
-			return <Shapes size={52} className="qt-empty-icon" aria-hidden="true" />;
+			return <Shapes size={48} className="qt-empty-icon" aria-hidden="true" />;
 		case "sessions":
 			return (
 				<MonitorSmartphone
-					size={52}
+					size={48}
 					className="qt-empty-icon"
 					aria-hidden="true"
 				/>
 			);
+	}
+}
+
+function getResourceHeading(
+	resource: AdminResourceType,
+	review: boolean,
+): { title: string; addLabel: string } {
+	if (review) return { title: "Duyệt nội dung", addLabel: "Thêm mới" };
+	switch (resource) {
+		case "users":
+			return { title: "Quản lý tài khoản", addLabel: "Tạo tài khoản" };
+		case "roles":
+			return { title: "Vai trò & Phân quyền", addLabel: "Tạo vai trò" };
+		case "dictionary":
+			return { title: "Quản lý từ điển", addLabel: "Thêm mục từ" };
+		case "categories":
+			return { title: "Quản lý danh mục", addLabel: "Thêm danh mục" };
+		case "sessions":
+			return { title: "Phiên đăng nhập", addLabel: "" };
 	}
 }
 
@@ -103,6 +126,7 @@ export function AdminResourceWorkspace({
 	review?: boolean;
 }) {
 	const { request } = useAppAccount();
+	const desktop = useDesktopLayout();
 	const [auth, setAuth] = useState<AdminAuth | null>(null);
 	const [data, setData] = useState<AdminPageData | null>(null);
 	const [roles, setRoles] = useState<AdminRecord[]>([]);
@@ -117,8 +141,7 @@ export function AdminResourceWorkspace({
 	const [editingRecord, setEditingRecord] = useState<
 		AdminRecord | null | undefined
 	>(undefined);
-	const [rolePreviewRecord, setRolePreviewRecord] =
-		useState<AdminRecord | null>(null);
+	const [openRoleId, setOpenRoleId] = useState<string>();
 	const [passwordTarget, setPasswordTarget] = useState<AdminRecord | null>(
 		null,
 	);
@@ -127,6 +150,7 @@ export function AdminResourceWorkspace({
 	const abortRef = useRef<AbortController | null>(null);
 	const versionRef = useRef(0);
 	const meta = adminResourceMeta[resource];
+	const heading = getResourceHeading(resource, review);
 
 	const isAuthorized = useCallback(
 		(currentAuth: AdminAuth) => {
@@ -265,12 +289,11 @@ export function AdminResourceWorkspace({
 
 	if (auth && !isAuthorized(auth)) {
 		return (
-			<div className="qt-page" data-testid="admin-resource-unauthorized">
-				<AppHeaderContent title="Quyền truy cập" />
-				<div className="qt-unauthorized" role="status">
-					Bạn không có quyền truy cập trang này.
-				</div>
-			</div>
+			<AdminAccessDenied
+				testId="admin-resource-unauthorized"
+				routeLabel={heading.title}
+				canBackOverview={auth.isStaff}
+			/>
 		);
 	}
 
@@ -297,134 +320,565 @@ export function AdminResourceWorkspace({
 			: resource === "users"
 				? ["ACTIVE", "SUSPENDED", "DELETED"]
 				: [];
-	const pageTitle = review ? "Duyệt nội dung" : meta.title;
+	const hasSearch = resource === "users" || resource === "dictionary";
 	const hasActiveFilters = Boolean(status || search.trim());
+	const unitLabel = resource === "sessions" ? "phiên" : "mục";
 
-	return (
-		<div className="qt-page qt-page-wide" data-testid={`admin-resource-${resource}`}>
-			<AppHeaderContent
-				title={pageTitle}
-				actions={
+	function renderRowActions(record: AdminRecord, id: string, title: string) {
+		if (!auth || !canShowAdminRowActions(resource, record, auth)) return null;
+		const showResetPwd =
+			resource === "users" && canResetAdminUserPassword(record, auth);
+		const showEdit = resource !== "sessions";
+		const showDelete = canDeleteAdminRecord(resource, record, auth);
+
+		return (
+			<div className="qt-row-actions" data-testid={`admin-actions-${id}`}>
+				{showEdit && (
 					<button
 						type="button"
-						className="app-header-action hub-refresh-mobile"
-						title="Làm mới"
-						aria-label="Làm mới"
-						disabled={loading || mutating}
-						onClick={() => void load(page, search, status)}
-					>
-						<MaterialIcon name="refresh" className="size-6" />
-					</button>
-				}
-			/>
-
-			<div className="qt-toolbar">
-				<button
-					type="button"
-					className="qt-refresh-btn"
-					disabled={loading || mutating}
-					onClick={() => void load(page, search, status)}
-					data-testid="admin-resource-refresh"
-				>
-					<MaterialIcon name="refresh" className="size-[18px]" />
-					<span>Làm mới</span>
-				</button>
-			</div>
-
-			<div className="qt-heading">
-				<p>{meta.description}</p>
-			</div>
-
-			<div className="qt-resource-header">
-				<p className="qt-count" data-testid="admin-resource-count">
-					{data === null && loading
-						? "Đang tải…"
-						: `${data?.total ?? 0} ${resource === "sessions" ? "phiên" : "mục"}`}
-				</p>
-				{canWrite && resource !== "sessions" && (
-					<button
-						type="button"
-						className="qt-btn qt-btn-primary qt-btn-add"
+						className="qt-btn qt-btn-outline qt-btn-sm"
 						disabled={mutating}
-						data-testid="admin-resource-add"
-						onClick={() => setEditingRecord(null)}
+						aria-label={`Sửa ${title}`}
+						data-testid={`admin-action-edit-${id}`}
+						onClick={() => setEditingRecord(record)}
 					>
-						<Plus size={18} aria-hidden="true" />
-						<span>Thêm mới</span>
+						<Edit3 size={14} aria-hidden="true" />
+						<span>Sửa</span>
+					</button>
+				)}
+				{showResetPwd && (
+					<button
+						type="button"
+						className="qt-btn qt-btn-soft qt-btn-sm"
+						disabled={mutating}
+						aria-label={`Đặt lại mật khẩu ${title}`}
+						data-testid={`admin-action-password-${id}`}
+						onClick={() => setPasswordTarget(record)}
+					>
+						<KeyRound size={14} aria-hidden="true" />
+						<span>Đặt lại mật khẩu</span>
+					</button>
+				)}
+				{showDelete && (
+					<button
+						type="button"
+						className="qt-btn qt-btn-danger-soft qt-btn-sm"
+						disabled={mutating}
+						aria-label={`${resource === "sessions" ? "Thu hồi phiên" : "Xóa"} ${title}`}
+						data-testid={`admin-action-delete-${id}`}
+						onClick={() => setDeleteTarget(record)}
+					>
+						{resource === "sessions" ? (
+							<LogOut size={14} aria-hidden="true" />
+						) : (
+							<Trash2 size={14} aria-hidden="true" />
+						)}
+						<span>{resource === "sessions" ? "Thu hồi phiên" : "Xóa"}</span>
 					</button>
 				)}
 			</div>
+		);
+	}
 
-			{(resource === "users" || resource === "dictionary") && (
-				<search>
-					<form
-						className="qt-search-form"
-						onSubmit={(event) => {
-							event.preventDefault();
-							if (mutating) return;
-							const trimmed = input.trim();
-							if (trimmed === search && page === 1) {
-								void load(1, trimmed, status);
-							} else {
-								setSearch(trimmed);
-								setPage(1);
-							}
-						}}
-					>
-						<MaterialIcon
-							name="search"
-							className="size-5 text-muted-foreground"
-						/>
-						<input
-							type="search"
-							className="qt-search-input"
-							maxLength={100}
-							value={input}
-							placeholder={
-								resource === "users"
-									? "Tìm tên hoặc email"
-									: "Tìm trong từ điển"
-							}
-							aria-label={
-								resource === "users"
-									? "Tìm tên hoặc email"
-									: "Tìm trong từ điển"
-							}
-							data-testid="admin-resource-search"
-							onChange={(event) => setInput(event.currentTarget.value)}
-						/>
-						<button
-							type="submit"
-							className="qt-search-btn"
-							disabled={mutating}
-							aria-label="Tìm kiếm"
-							title="Tìm kiếm"
-							data-testid="admin-resource-search-submit"
-						>
-							<ArrowRight size={18} aria-hidden="true" />
-						</button>
-					</form>
-				</search>
-			)}
-
-			{filters.length > 0 && (
-				<AdminSelectField
-					label="Trạng thái"
-					value={status}
-					disabled={mutating}
-					testId="admin-resource-status-filter"
-					options={[
-						{ value: "", label: "Tất cả" },
-						...filters.map((val) => ({
-							value: val,
-							label: adminStatusLabels[val] ?? val,
-						})),
-					]}
-					onChange={(val) => {
-						setStatus(val);
-						setPage(1);
-					}}
+	function renderRoleDetail(role: AdminRecord) {
+		const id = recordId(role._id);
+		const title = formatAdminRecordTitle("roles", role);
+		return (
+			<section
+				id="qt-role-detail"
+				className="qt-section-card"
+				aria-label={title}
+				data-testid="admin-role-detail"
+			>
+				<div className="qt-panel-head">
+					<h2>{title}</h2>
+					{renderRowActions(role, id, title)}
+				</div>
+				<AdminPermissionPicker
+					selected={
+						new Set(
+							Array.isArray(role.permissions)
+								? (role.permissions as string[])
+								: [],
+						)
+					}
+					allowed={new Set()}
+					onChange={null}
 				/>
+			</section>
+		);
+	}
+
+	function renderItems() {
+		if (!data || data.items.length === 0) return null;
+
+		if (resource === "users") {
+			if (desktop) {
+				return (
+					<div className="qt-table-card" data-testid="admin-resource-items">
+						<div className="qt-table-scroll">
+							<table className="qt-table" aria-label="Danh sách tài khoản">
+								<thead>
+									<tr>
+										<th>Tên</th>
+										<th>Email</th>
+										<th>Vai trò</th>
+										<th>Trạng thái</th>
+										<th className="qt-col-right">Thao tác</th>
+									</tr>
+								</thead>
+								<tbody>
+									{data.items.map((row) => {
+										const id = recordId(row._id);
+										const title = formatAdminRecordTitle("users", row);
+										const emailText =
+											typeof row.email === "string" && row.email.trim()
+												? row.email.trim()
+												: "Tài khoản dùng thử";
+										const roleLabel = resolveAdminUserRoleLabel(row, roles);
+										const statusRaw =
+											typeof row.status === "string" ? row.status : "";
+										const statusText =
+											adminStatusLabels[statusRaw] ?? statusRaw;
+										const roleRaw =
+											typeof row.role === "string" ? row.role : "USER";
+										return (
+											<tr key={id || title} data-testid={`admin-item-${id}`}>
+												<td>
+													<div className="qt-cell-name">{title}</div>
+												</td>
+												<td>
+													<span className="qt-cell-muted">{emailText}</span>
+												</td>
+												<td>
+													<AdminBadge
+														variant={
+															roleRaw === "ADMIN"
+																? "blue"
+																: roleRaw === "STAFF"
+																	? "teal"
+																	: "neutral"
+														}
+													>
+														{roleLabel}
+													</AdminBadge>
+												</td>
+												<td>
+													<AdminBadge variant={adminStatusTone(statusRaw)}>
+														{statusText}
+													</AdminBadge>
+												</td>
+												<td className="qt-col-right">
+													{renderRowActions(row, id, title)}
+												</td>
+											</tr>
+										);
+									})}
+								</tbody>
+							</table>
+						</div>
+					</div>
+				);
+			}
+
+			return (
+				<section
+					className="qt-resource-list"
+					aria-label="Danh sách tài khoản"
+					data-testid="admin-resource-items"
+				>
+					{data.items.map((row) => {
+						const id = recordId(row._id);
+						const title = formatAdminRecordTitle("users", row);
+						const emailText =
+							typeof row.email === "string" && row.email.trim()
+								? row.email.trim()
+								: "Tài khoản dùng thử";
+						const roleLabel = resolveAdminUserRoleLabel(row, roles);
+						const statusRaw = typeof row.status === "string" ? row.status : "";
+						const statusText = adminStatusLabels[statusRaw] ?? statusRaw;
+						const roleRaw = typeof row.role === "string" ? row.role : "USER";
+						return (
+							<article
+								key={id || title}
+								className="qt-resource-card"
+								data-testid={`admin-item-${id}`}
+							>
+								<div className="qt-resource-body">
+									<div className="qt-resource-title-row">
+										<p className="qt-resource-title">{title}</p>
+										<AdminBadge variant={adminStatusTone(statusRaw)}>
+											{statusText}
+										</AdminBadge>
+									</div>
+									<p className="qt-resource-meta">{emailText}</p>
+									<div>
+										<AdminBadge
+											variant={
+												roleRaw === "ADMIN"
+													? "blue"
+													: roleRaw === "STAFF"
+														? "teal"
+														: "neutral"
+											}
+										>
+											{roleLabel}
+										</AdminBadge>
+									</div>
+								</div>
+								{renderRowActions(row, id, title)}
+							</article>
+						);
+					})}
+				</section>
+			);
+		}
+
+		if (resource === "dictionary") {
+			return (
+				<section
+					className="qt-card-grid-2"
+					aria-label="Danh sách mục từ điển"
+					data-testid="admin-resource-items"
+				>
+					{data.items.map((row) => {
+						const id = recordId(row._id);
+						const title = formatAdminRecordTitle("dictionary", row);
+						const statusRaw = typeof row.status === "string" ? row.status : "";
+						const statusText = adminStatusLabels[statusRaw] ?? statusRaw;
+						const cat =
+							row.categoryId &&
+							typeof row.categoryId === "object" &&
+							!Array.isArray(row.categoryId)
+								? (row.categoryId as Record<string, unknown>)
+								: null;
+						const catName =
+							typeof cat?.name === "string" && cat.name.trim()
+								? cat.name.trim()
+								: "Từ điển";
+						const def =
+							typeof row.definition === "string" ? row.definition.trim() : "";
+						const hasVideo =
+							typeof row.videoUrl === "string" &&
+							row.videoUrl.trim().length > 0;
+						return (
+							<article
+								key={id || title}
+								className="qt-resource-card"
+								data-testid={`admin-item-${id}`}
+							>
+								<div className="qt-resource-body">
+									<div className="qt-resource-title-row">
+										<p className="qt-resource-title">{title}</p>
+										<AdminBadge variant={adminStatusTone(statusRaw)}>
+											{statusText}
+										</AdminBadge>
+									</div>
+									<p className="qt-resource-meta">
+										{catName} • {hasVideo ? "Có video" : "Chưa có video"}
+									</p>
+									{def && <p className="qt-resource-desc">{def}</p>}
+								</div>
+								{renderRowActions(row, id, title)}
+							</article>
+						);
+					})}
+				</section>
+			);
+		}
+
+		if (resource === "categories") {
+			return (
+				<section
+					className="qt-divided-card"
+					aria-label="Danh sách danh mục"
+					data-testid="admin-resource-items"
+				>
+					{data.items.map((row) => {
+						const id = recordId(row._id);
+						const title = formatAdminRecordTitle("categories", row);
+						const slug = typeof row.slug === "string" ? row.slug : "";
+						const wordCount =
+							typeof row.wordCount === "number" && Number.isFinite(row.wordCount)
+								? Math.trunc(row.wordCount)
+								: 0;
+						const statusRaw = typeof row.status === "string" ? row.status : "";
+						const statusText = adminStatusLabels[statusRaw] ?? statusRaw;
+						return (
+							<article
+								key={id || title}
+								className="qt-divided-row"
+								data-testid={`admin-item-${id}`}
+							>
+								<div className="flex min-w-0 flex-1 items-center gap-3.5">
+									<span
+										className="qt-resource-leading qt-resource-leading-teal"
+										aria-hidden="true"
+									>
+										<FolderTree size={19} />
+									</span>
+									<div className="qt-resource-body">
+										<div className="qt-resource-title-row">
+											<p className="qt-resource-title">{title}</p>
+											<AdminBadge variant={adminStatusTone(statusRaw)}>
+												{statusText}
+											</AdminBadge>
+										</div>
+										<p className="qt-resource-meta">
+											/{slug} • {wordCount} ký hiệu đã xuất bản
+										</p>
+									</div>
+								</div>
+								{renderRowActions(row, id, title)}
+							</article>
+						);
+					})}
+				</section>
+			);
+		}
+
+		if (resource === "roles") {
+			const open =
+				data.items.find((row) => recordId(row._id) === openRoleId) ??
+				(desktop && openRoleId === undefined ? data.items[0] : undefined);
+			return (
+				<div className="qt-roles">
+					<section
+						className="qt-resource-list"
+						aria-label="Danh sách vai trò"
+						data-testid="admin-resource-items"
+					>
+						{data.items.map((row) => {
+							const id = recordId(row._id);
+							const isOpen = row === open;
+							const desc =
+								typeof row.description === "string"
+									? row.description.trim()
+									: "";
+							const count = Array.isArray(row.permissions)
+								? row.permissions.length
+								: 0;
+							return (
+								<div key={id} className="qt-resource-list">
+									<button
+										type="button"
+										className="qt-role-card"
+										aria-expanded={isOpen}
+										aria-controls={isOpen ? "qt-role-detail" : undefined}
+										data-testid={`admin-item-${id}`}
+										onClick={() =>
+											setOpenRoleId(isOpen && !desktop ? "" : id)
+										}
+									>
+										<span className="qt-resource-body">
+											<span className="qt-resource-title-row">
+												<span className="qt-resource-title">
+													{formatAdminRecordTitle("roles", row)}
+												</span>
+												<AdminBadge
+													variant={row.system === true ? "blue" : "amber"}
+												>
+													{row.system === true ? "Mặc định" : "Tùy chỉnh"}
+												</AdminBadge>
+											</span>
+											{desc && <span className="qt-resource-meta">{desc}</span>}
+											<span className="qt-resource-meta">
+												{typeof row.key === "string" ? row.key : ""} • {count}{" "}
+												quyền
+											</span>
+										</span>
+										{desktop ? (
+											<ChevronRight size={18} aria-hidden="true" />
+										) : (
+											<ChevronDown size={18} aria-hidden="true" />
+										)}
+									</button>
+									{!desktop && isOpen && renderRoleDetail(row)}
+								</div>
+							);
+						})}
+					</section>
+					{desktop && open && renderRoleDetail(open)}
+				</div>
+			);
+		}
+
+		// Sessions
+		return (
+			<section
+				className="qt-card-grid-2"
+				aria-label="Danh sách phiên đăng nhập"
+				data-testid="admin-resource-items"
+			>
+				{data.items.map((row) => {
+					const id = recordId(row._id);
+					const title = formatAdminRecordTitle("sessions", row);
+					const user =
+						row.userId &&
+						typeof row.userId === "object" &&
+						!Array.isArray(row.userId)
+							? (row.userId as Record<string, unknown>)
+							: null;
+					const email =
+						typeof user?.email === "string" ? user.email.trim() : "";
+					const sessionType =
+						typeof row.sessionType === "string" ? row.sessionType : "";
+					const device =
+						typeof row.deviceInfo === "string" && row.deviceInfo.trim()
+							? row.deviceInfo.trim()
+							: "Thiết bị";
+					return (
+						<article
+							key={id || title}
+							className="qt-resource-card"
+							data-testid={`admin-item-${id}`}
+						>
+							<div className="flex min-w-0 flex-1 items-start gap-3.5">
+								<span
+									className="qt-resource-leading qt-resource-leading-blue"
+									aria-hidden="true"
+								>
+									<Laptop size={20} />
+								</span>
+								<div className="qt-resource-body">
+									<div className="qt-resource-title-row">
+										<p className="qt-resource-title">{title}</p>
+										<AdminBadge variant="green">Đang hoạt động</AdminBadge>
+									</div>
+									{email && <p className="qt-resource-meta">{email}</p>}
+									<p className="qt-resource-meta">
+										{device}
+										{sessionType ? ` • ${sessionType}` : ""}
+									</p>
+								</div>
+							</div>
+							{renderRowActions(row, id, title)}
+						</article>
+					);
+				})}
+			</section>
+		);
+	}
+
+	return (
+		<div
+			className="qt-page qt-page-wide"
+			data-testid={`admin-resource-${resource}`}
+		>
+			<div className="qt-page-header">
+				<div className="qt-page-heading">
+					<h1>{heading.title}</h1>
+					<p>{meta.description}</p>
+					<div className="qt-count-row">
+						<p className="qt-count" data-testid="admin-resource-count">
+							{data === null && loading
+								? "Đang tải…"
+								: `${data?.total ?? 0} ${unitLabel}`}
+						</p>
+					</div>
+				</div>
+				<div className="qt-page-actions">
+					<button
+						type="button"
+						className="qt-btn qt-btn-outline"
+						disabled={loading || mutating}
+						onClick={() => void load(page, search, status)}
+						data-testid="admin-resource-refresh"
+					>
+						<RefreshCw size={16} aria-hidden="true" />
+						<span>Làm mới</span>
+					</button>
+					{canWrite && resource !== "sessions" && (
+						<button
+							type="button"
+							className="qt-btn qt-btn-primary qt-btn-add"
+							disabled={mutating}
+							data-testid="admin-resource-add"
+							onClick={() => setEditingRecord(null)}
+						>
+							<Plus size={18} aria-hidden="true" />
+							<span>{heading.addLabel}</span>
+						</button>
+					)}
+				</div>
+			</div>
+
+			{(hasSearch || filters.length > 0) && (
+				<div className="qt-controls-bar">
+					{hasSearch && (
+						<search className="qt-controls-search">
+							<form
+								className="qt-search-form"
+								onSubmit={(event) => {
+									event.preventDefault();
+									if (mutating) return;
+									const trimmed = input.trim();
+									if (trimmed === search && page === 1) {
+										void load(1, trimmed, status);
+									} else {
+										setSearch(trimmed);
+										setPage(1);
+									}
+								}}
+							>
+								<MaterialIcon
+									name="search"
+									className="size-5 text-muted-foreground"
+								/>
+								<input
+									type="search"
+									className="qt-search-input"
+									maxLength={100}
+									value={input}
+									placeholder={
+										resource === "users"
+											? "Tìm theo tên hoặc email"
+											: "Tìm mục từ trong quản trị"
+									}
+									aria-label={
+										resource === "users"
+											? "Tìm theo tên hoặc email"
+											: "Tìm mục từ trong quản trị"
+									}
+									data-testid="admin-resource-search"
+									onChange={(event) => setInput(event.currentTarget.value)}
+								/>
+								<button
+									type="submit"
+									className="qt-search-btn"
+									disabled={mutating}
+									aria-label="Tìm kiếm"
+									title="Tìm kiếm"
+									data-testid="admin-resource-search-submit"
+								>
+									<ArrowRight size={18} aria-hidden="true" />
+								</button>
+							</form>
+						</search>
+					)}
+
+					{filters.length > 0 && (
+						<div className="qt-controls-filter">
+							<AdminSelectField
+								label="Trạng thái"
+								value={status}
+								disabled={mutating}
+								testId="admin-resource-status-filter"
+								options={[
+									{ value: "", label: "Tất cả" },
+									...filters.map((val) => ({
+										value: val,
+										label: adminStatusLabels[val] ?? val,
+									})),
+								]}
+								onChange={(val) => {
+									setStatus(val);
+									setPage(1);
+								}}
+							/>
+						</div>
+					)}
+				</div>
 			)}
 
 			{(loading || mutating) && (
@@ -448,7 +902,7 @@ export function AdminResourceWorkspace({
 					</div>
 					<button
 						type="button"
-						className="qt-btn qt-btn-text"
+						className="qt-btn qt-btn-outline qt-btn-sm"
 						onClick={() => void load(page, search, status)}
 					>
 						Thử lại
@@ -464,13 +918,11 @@ export function AdminResourceWorkspace({
 				>
 					{renderEmptyIcon(resource)}
 					<h3>
-						{hasActiveFilters
-							? "Không tìm thấy kết quả"
-							: "Chưa có dữ liệu."}
+						{hasActiveFilters ? "Không tìm thấy kết quả" : "Chưa có dữ liệu."}
 					</h3>
 					<p>
 						{hasActiveFilters
-							? "Thử đổi từ khóa hoặc trạng thái đã chọn."
+							? "Thử đổi từ khóa hoặc đặt lại bộ lọc trạng thái."
 							: "Các mục sẽ xuất hiện ở đây khi được tạo."}
 					</p>
 					{hasActiveFilters && (
@@ -486,198 +938,48 @@ export function AdminResourceWorkspace({
 							}}
 						>
 							<FilterX size={16} aria-hidden="true" />
-							<span>Xóa bộ lọc</span>
+							<span>Đặt lại bộ lọc</span>
 						</button>
 					)}
 				</div>
 			)}
 
-			{data && data.items.length > 0 && (
-				<>
-					<div className="qt-table-head" aria-hidden="true">
-						<span>Tên / nội dung</span>
-						<span>Thông tin &amp; trạng thái</span>
-					</div>
+			{renderItems()}
 
-					<section
-						className="qt-resource-list"
-						aria-label={`Danh sách ${pageTitle}`}
-						data-testid="admin-resource-items"
-					>
-						{data.items.map((record) => {
-							const id = recordId(record._id);
-							const title = formatAdminRecordTitle(resource, record);
-							const subtitle = formatAdminRecordSubtitle(
-								resource,
-								record,
-								roles,
-							);
-							const showActions =
-								auth && canShowAdminRowActions(resource, record, auth);
-							const showResetPwd =
-								resource === "users" &&
-								auth &&
-								canResetAdminUserPassword(record, auth);
-							const showEdit = resource !== "sessions";
-							const showDelete =
-								auth && canDeleteAdminRecord(resource, record, auth);
-
-							return (
-								<article
-									key={id || title}
-									className={
-										resource === "roles"
-											? "qt-resource-card qt-resource-card-clickable"
-											: "qt-resource-card"
-									}
-									data-testid={`admin-item-${id}`}
-									onClick={
-										resource === "roles"
-											? () => setRolePreviewRecord(record)
-											: undefined
-									}
-									onKeyDown={
-										resource === "roles"
-											? (event) => {
-													if (event.key === "Enter" || event.key === " ") {
-														event.preventDefault();
-														setRolePreviewRecord(record);
-													}
-												}
-											: undefined
-									}
-									tabIndex={resource === "roles" ? 0 : undefined}
-								>
-									<div className="qt-resource-main">
-										<p className="qt-resource-title">{title}</p>
-										<p className="qt-resource-subtitle">{subtitle}</p>
-									</div>
-
-									{showActions && (
-										// biome-ignore lint/a11y/useKeyWithClickEvents: Menu trigger handles keyboard events directly; stopPropagation prevents parent role card click.
-										// biome-ignore lint/a11y/noStaticElementInteractions: Wrapper isolates click propagation from role card.
-										<div onClick={(e) => e.stopPropagation()}>
-											<DropdownMenu>
-												<DropdownMenuTrigger asChild>
-													<button
-														type="button"
-														className="qt-icon-btn"
-														disabled={mutating}
-														aria-label={`Thao tác ${title}`}
-														title="Thao tác"
-														data-testid={`admin-actions-${id}`}
-													>
-														<MoreVertical size={20} aria-hidden="true" />
-													</button>
-												</DropdownMenuTrigger>
-												<DropdownMenuContent
-													align="end"
-													className="min-w-[180px]"
-												>
-													{showResetPwd && (
-														<DropdownMenuItem
-															data-testid={`admin-action-password-${id}`}
-															onSelect={() => setPasswordTarget(record)}
-														>
-															Đặt lại mật khẩu
-														</DropdownMenuItem>
-													)}
-													{showEdit && (
-														<DropdownMenuItem
-															data-testid={`admin-action-edit-${id}`}
-															onSelect={() => setEditingRecord(record)}
-														>
-															Chỉnh sửa
-														</DropdownMenuItem>
-													)}
-													{showDelete && (
-														<DropdownMenuItem
-															data-testid={`admin-action-delete-${id}`}
-															className="text-[var(--ui-destructive-text)] focus:text-[var(--ui-destructive-text)]"
-															onSelect={() => setDeleteTarget(record)}
-														>
-															{resource === "sessions"
-																? "Thu hồi phiên"
-																: "Xóa"}
-														</DropdownMenuItem>
-													)}
-												</DropdownMenuContent>
-											</DropdownMenu>
-										</div>
-									)}
-								</article>
-							);
-						})}
-					</section>
-
-					{data.pages > 1 && (
-						<nav
-							className="qt-pager"
-							aria-label="Phân trang danh sách"
-							data-testid="admin-resource-pager"
-						>
-							<button
-								type="button"
-								className="qt-icon-btn"
-								aria-label="Trang trước"
-								title="Trang trước"
-								disabled={page <= 1 || loading || mutating}
-								data-testid="admin-page-prev"
-								onClick={() => setPage((p) => Math.max(1, p - 1))}
-							>
-								<ChevronLeft size={20} aria-hidden="true" />
-							</button>
-							<span className="qt-pager-info">
-								{page} / {data.pages}
-							</span>
-							<button
-								type="button"
-								className="qt-icon-btn"
-								aria-label="Trang sau"
-								title="Trang sau"
-								disabled={page >= data.pages || loading || mutating}
-								data-testid="admin-page-next"
-								onClick={() => setPage((p) => Math.min(data.pages, p + 1))}
-							>
-								<ChevronRight size={20} aria-hidden="true" />
-							</button>
-						</nav>
-					)}
-				</>
-			)}
-
-			{rolePreviewRecord && (
-				<ModalDialog
-					open
-					onClose={() => setRolePreviewRecord(null)}
-					ariaLabel={formatAdminRecordTitle("roles", rolePreviewRecord)}
-					testId="admin-role-preview-dialog"
-					panelClassName="qt-dialog"
+			{data && data.pages > 1 && (
+				<nav
+					className="qt-pager"
+					aria-label="Phân trang danh sách"
+					data-testid="admin-resource-pager"
 				>
-					<h2>{formatAdminRecordTitle("roles", rolePreviewRecord)}</h2>
-					<div className="mt-4 max-h-[60dvh] overflow-y-auto pr-1">
-						<AdminPermissionPicker
-							selected={
-								new Set(
-									Array.isArray(rolePreviewRecord.permissions)
-										? (rolePreviewRecord.permissions as string[])
-										: [],
-								)
-							}
-							allowed={new Set()}
-							onChange={null}
-						/>
-					</div>
-					<div className="qt-dialog-actions">
+					<span className="qt-pager-info">
+						Trang {page} / {data.pages} ({data.total} {unitLabel})
+					</span>
+					<div className="qt-pager-btns">
 						<button
 							type="button"
-							className="qt-btn qt-btn-text"
-							onClick={() => setRolePreviewRecord(null)}
+							className="qt-btn qt-btn-outline qt-btn-sm"
+							aria-label="Trang trước"
+							disabled={page <= 1 || loading || mutating}
+							data-testid="admin-page-prev"
+							onClick={() => setPage((p) => Math.max(1, p - 1))}
 						>
-							Đóng
+							<ChevronLeft size={16} aria-hidden="true" />
+							<span>Trước</span>
+						</button>
+						<button
+							type="button"
+							className="qt-btn qt-btn-outline qt-btn-sm"
+							aria-label="Trang sau"
+							disabled={page >= data.pages || loading || mutating}
+							data-testid="admin-page-next"
+							onClick={() => setPage((p) => Math.min(data.pages, p + 1))}
+						>
+							<span>Sau</span>
+							<ChevronRight size={16} aria-hidden="true" />
 						</button>
 					</div>
-				</ModalDialog>
+				</nav>
 			)}
 
 			<AdminPasswordDialog
@@ -713,20 +1015,28 @@ export function AdminResourceWorkspace({
 				>
 					<h2>
 						{resource === "sessions"
-							? "Thu hồi phiên?"
+							? "Xác nhận thu hồi phiên?"
 							: `Xóa ${formatAdminRecordTitle(resource, deleteTarget)}?`}
 					</h2>
 					<p>
 						{resource === "users"
-							? "Tài khoản sẽ bị vô hiệu hóa và các phiên đăng nhập bị thu hồi."
+							? "Bạn có chắc muốn vô hiệu hóa tài khoản này?"
 							: resource === "sessions"
-								? "Thiết bị sẽ phải đăng nhập lại."
-								: "Thao tác này sẽ xóa dữ liệu đã chọn."}
+								? "Bạn có chắc muốn thu hồi phiên đăng nhập của thiết bị này?"
+								: "Thao tác này sẽ xóa dữ liệu đã chọn khỏi hệ thống."}
 					</p>
+					<div className="qt-dialog-warning">
+						<strong>Hệ quả:</strong>{" "}
+						{resource === "users"
+							? "Tài khoản sẽ bị vô hiệu hóa và toàn bộ phiên đăng nhập sẽ bị thu hồi ngay lập tức."
+							: resource === "sessions"
+								? "Thiết bị sẽ bị đăng xuất ngay lập tức và phải đăng nhập lại."
+								: "Dữ liệu đã xóa không thể tự khôi phục từ giao diện."}
+					</div>
 					<div className="qt-dialog-actions">
 						<button
 							type="button"
-							className="qt-btn qt-btn-text"
+							className="qt-btn qt-btn-outline"
 							disabled={mutating}
 							onClick={() => setDeleteTarget(null)}
 						>
@@ -734,12 +1044,12 @@ export function AdminResourceWorkspace({
 						</button>
 						<button
 							type="button"
-							className="qt-btn qt-btn-primary"
+							className="qt-btn qt-btn-danger"
 							disabled={mutating}
 							data-testid="admin-delete-confirm"
 							onClick={() => void handleDeleteConfirm()}
 						>
-							{resource === "sessions" ? "Thu hồi" : "Xóa"}
+							{resource === "sessions" ? "Thu hồi phiên" : "Xóa"}
 						</button>
 					</div>
 				</ModalDialog>
@@ -851,7 +1161,7 @@ export function AdminResourceEditor({
 					_id: currentId,
 					name:
 						resource === "users"
-							? "Role hiện tại"
+							? "Vai trò hiện tại"
 							: typeof catObj?.name === "string"
 								? catObj.name
 								: "Danh mục hiện tại",
@@ -880,7 +1190,13 @@ export function AdminResourceEditor({
 		} finally {
 			setLoadingOptions(false);
 		}
-	}, [request, resource, existing.customRoleId, existing.role, existing.categoryId]);
+	}, [
+		request,
+		resource,
+		existing.customRoleId,
+		existing.role,
+		existing.categoryId,
+	]);
 
 	useEffect(() => {
 		if (resource === "users" || resource === "dictionary") {
@@ -1067,20 +1383,27 @@ export function AdminResourceEditor({
 	const splitLayout = resource === "users" || resource === "categories";
 
 	return (
-		<div className="qt-page qt-editor-page" data-testid={`admin-editor-${resource}`}>
-			<AppHeaderContent title={title} />
-
-			<div className="qt-toolbar">
-				<button
-					type="button"
-					className="qt-btn qt-btn-outline"
-					disabled={saving}
-					data-testid="admin-editor-back"
-					onClick={onCancel}
-				>
-					<ChevronLeft size={18} aria-hidden="true" />
-					<span>{backLabel}</span>
-				</button>
+		<div
+			className="qt-page qt-editor-page"
+			data-testid={`admin-editor-${resource}`}
+		>
+			<div className="qt-page-header">
+				<div className="qt-page-heading">
+					<h1>{title}</h1>
+					<p>{adminResourceMeta[resource].description}</p>
+				</div>
+				<div className="qt-page-actions">
+					<button
+						type="button"
+						className="qt-btn qt-btn-outline"
+						disabled={saving}
+						data-testid="admin-editor-back"
+						onClick={onCancel}
+					>
+						<ChevronLeft size={18} aria-hidden="true" />
+						<span>{backLabel}</span>
+					</button>
+				</div>
 			</div>
 
 			{loadingOptions && (
@@ -1102,7 +1425,7 @@ export function AdminResourceEditor({
 					{!optionsReady && (
 						<button
 							type="button"
-							className="qt-btn qt-btn-outline"
+							className="qt-btn qt-btn-outline qt-btn-sm"
 							disabled={loadingOptions}
 							onClick={() => void loadOptions()}
 						>
@@ -1119,8 +1442,8 @@ export function AdminResourceEditor({
 							title="Thông tin vai trò"
 							icon={<ShieldCheck size={20} aria-hidden="true" />}
 						>
-							{renderField("name", "Tên role", { max: 50 })}
-							{renderField("key", "Mã role", {
+							{renderField("name", "Tên vai trò", { max: 50 })}
+							{renderField("key", "Mã vai trò", {
 								max: 40,
 								hint: "VD: CONTENT_EDITOR",
 							})}
@@ -1183,7 +1506,7 @@ export function AdminResourceEditor({
 								icon={<UserCog size={20} aria-hidden="true" />}
 							>
 								<AdminSelectField
-									label="Role"
+									label="Vai trò"
 									value={fields.role}
 									disabled={saving || !optionsReady || ownAccount || isGuest}
 									error={fieldErrors.role}
@@ -1211,7 +1534,7 @@ export function AdminResourceEditor({
 
 								{ownAccount && (
 									<p className="m-0 text-sm text-muted-foreground">
-										Tài khoản đang dùng giữ nguyên role và trạng thái.
+										Tài khoản đang dùng giữ nguyên vai trò và trạng thái.
 									</p>
 								)}
 							</AdminSection>
@@ -1366,7 +1689,7 @@ export function AdminResourceEditor({
 				<div className="qt-editor-actions">
 					<button
 						type="button"
-						className="qt-btn qt-btn-text"
+						className="qt-btn qt-btn-outline"
 						disabled={saving}
 						onClick={onCancel}
 					>
@@ -1402,11 +1725,15 @@ export function AdminResourceEditor({
 					panelClassName="qt-dialog"
 				>
 					<h2>Xác nhận lưu thay đổi?</h2>
-					<p>{resource === "users" ? "Thay đổi vai trò hoặc trạng thái tài khoản có hiệu lực ngay và có thể ảnh hưởng quyền truy cập của người dùng." : "Các chỉnh sửa sẽ được cập nhật vào mục từ điển."}</p>
+					<p>
+						{resource === "users"
+							? "Thay đổi vai trò hoặc trạng thái tài khoản có hiệu lực ngay và có thể ảnh hưởng quyền truy cập của người dùng."
+							: "Các chỉnh sửa sẽ được cập nhật vào mục từ điển."}
+					</p>
 					<div className="qt-dialog-actions">
 						<button
 							type="button"
-							className="qt-btn qt-btn-text"
+							className="qt-btn qt-btn-outline"
 							disabled={saving}
 							onClick={() => setPendingConfirm(null)}
 						>

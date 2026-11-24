@@ -4,13 +4,18 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { StaffWorkspace } from "../staff-workspace";
 
+const filters: Record<string, string> = {
+	pending: "DRAFT",
+	published: "PUBLISHED",
+};
+
 function StaffContentListContent() {
-	const searchParams = useSearchParams();
-	const filter = searchParams.get("filter");
+	const filter = useSearchParams().get("filter") ?? "";
 	return (
 		<StaffWorkspace
+			key={filter}
 			resource="content"
-			initialFilterPending={filter === "pending"}
+			initialStatus={filters[filter]}
 		/>
 	);
 }

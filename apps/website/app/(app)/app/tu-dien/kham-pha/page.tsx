@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { SampleMediaCredit } from "../../../../../components/ui/media-credit";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
+import { SelectField } from "../../../../../components/ui-app/select-field";
 import { notify } from "../../../../../lib/notify";
 import {
 	buildDictionaryApiUrl,
@@ -20,7 +21,7 @@ import {
 	paginationNumbers,
 	prioritizeTopicChips,
 } from "../library";
-import { SelectField, SignPreview } from "../library-controls";
+import { SignPreview } from "../library-controls";
 import { ListSkeleton } from "../list-skeleton";
 
 export default function AppDictionaryPage() {

@@ -277,7 +277,7 @@ async function checkAppNavigation(page, site, seed) {
     const detailPath = `/app/tu-dien/${seed.greetingId}`;
     await page.getByTestId("library-grid").locator(`a[href="${detailPath}"]`).click();
     await check(detailPath);
-    await header.locator('a[href="/app"]').click();
+    await nav.locator('a[href="/app"]').click();
     await check("/app");
     await page.goBack();
     await check(detailPath);
@@ -289,7 +289,7 @@ async function checkAppNavigation(page, site, seed) {
     await nav.getByRole("link", { name: "Trang chủ", exact: true }).click();
     await check("/app");
     await page.setViewportSize({ width: 1440, height: 960 });
-    await nav.getByRole("link", { name: "Thư viện ký hiệu", exact: true }).click();
+    await nav.getByRole("link", { name: "Từ điển", exact: true }).click();
     await header.getByRole("link", { name: "Khám phá ký hiệu" }).click();
     await check("/app/tu-dien/kham-pha");
     console.log("PASS app navigation, Back/Forward and mobile tabs share one refresh and /me check");
@@ -363,7 +363,7 @@ async function runLibraryChecks(browser, site, seed) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1440);
     const listSelectors = [
       ".app-brand", ".app-nav-sidebar[aria-current=page]", ".app-nav-sidebar:not([aria-current])",
-      ".app-breadcrumb-home", ".app-page-title-fallback",
+      ".app-page-title-fallback",
       ".lib-header h1", ".lib-subtitle", ".lib-chip", ".lib-card-word", ".lib-card-topic", ".lib-preview-btn", ".lib-count",
     ];
     await checkContrast(page, listSelectors);
@@ -398,7 +398,7 @@ async function runLibraryChecks(browser, site, seed) {
     await page.getByTestId("library-page-input").press("Enter");
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="library-grid"] article').length === 20);
 
-    // 5. Search + "/" keyboard shortcut + sort + category dialog
+    // 5. Search + "/" keyboard shortcut + sort + category listbox
     await page.locator("h1").click();
     await page.keyboard.press("/");
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-testid")), "library-search");
@@ -408,16 +408,29 @@ async function runLibraryChecks(browser, site, seed) {
     await page.getByRole("button", { name: "Xóa tìm kiếm" }).click();
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="library-grid"] article').length === 20);
 
-    // Sort dialog a11y: inert background, focus trap, "/" does NOT focus search while dialog is open, Esc returns focus
-    await page.getByTestId("library-sort-select").click();
-    await page.getByRole("dialog", { name: "Chọn sắp xếp" }).waitFor();
-    assert.equal(await page.evaluate(() => Boolean(document.querySelector('[data-testid="app-shell"]')?.inert)), true);
-    await page.keyboard.press("/");
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-testid")), null);
-    await page.keyboard.press("Tab");
-    assert.equal(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))), true);
+    // The sort list opens right below its button: arrow keys move, Esc returns focus, an outside press closes it
+    const sort = page.getByTestId("library-sort-select");
+    const sortList = page.getByRole("listbox", { name: "Sắp xếp" });
+    await sort.press("ArrowDown");
+    await sortList.waitFor();
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    const sortBox = await sort.boundingBox();
+    const listBox = await page.locator(".lib-select-panel").boundingBox();
+    assert.ok(listBox.y >= sortBox.y + sortBox.height && listBox.y < sortBox.y + sortBox.height + 12, "The list opens right below its button");
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-selected")), "true");
+    await page.keyboard.press("End");
+    assert.equal(await sortList.getByRole("option").last().evaluate((option) => option === document.activeElement), true);
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await sortList.getByRole("option").nth(1).evaluate((option) => option === document.activeElement), true);
+    await sort.click();
+    await sortList.waitFor({ state: "detached" });
+    await sort.click();
+    await page.locator("h1").click();
+    await sortList.waitFor({ state: "detached" });
+    await sort.press("Enter");
     await page.keyboard.press("Escape");
-    await page.getByRole("dialog", { name: "Chọn sắp xếp" }).waitFor({ state: "hidden" });
+    await sortList.waitFor({ state: "detached" });
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-testid")), "library-sort-select");
 
     await page.getByTestId("library-category-select").click();
@@ -504,7 +517,7 @@ async function runLibraryChecks(browser, site, seed) {
     await page.waitForURL(`${site}/app/tu-dien/${seed.greetingId}`);
     const detailHeading = page.getByTestId("app-header").getByRole("heading", { name: "Xin chào" });
     await detailHeading.waitFor();
-    assert.equal(await detailHeading.evaluate((heading) => getComputedStyle(heading).fontSize), "18px");
+    assert.equal(await detailHeading.evaluate((heading) => getComputedStyle(heading).fontSize), "20px");
     await page.getByTestId("library-detail").waitFor();
     assert.ok(detailAuthHeaders.length >= 1 && detailAuthHeaders.every((h) => h === null), `Expected no Authorization header on public detail fetch, got: ${JSON.stringify(detailAuthHeaders)}`);
     assert.equal(await page.getByTestId("app-nav").locator('a[href="/app/tu-dien"]').getAttribute("aria-current"), "page");

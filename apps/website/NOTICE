@@ -7,6 +7,10 @@ glyph outlines in Flutter's MaterialIcons-Regular.otf, which the Flutter SDK
 distributes with a Creative Commons Attribution 4.0 International notice.
 https://creativecommons.org/licenses/by/4.0/
 
+MediaPipe Tasks Vision 0.10.32 and the Hand Landmarker model by Google
+https://github.com/google-ai-edge/mediapipe
+The camera page runs both in the browser, under Apache License 2.0.
+
 Roboto by Google
 https://github.com/googlefonts/roboto
 The learning app uses Latin and Vietnamese subsets of Roboto from Flutter.

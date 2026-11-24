@@ -70,7 +70,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
   const protect = helmet({
     contentSecurityPolicy: { directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", (_req, res) => `'nonce-${(res as Response).locals.nextNonce}'`],
+      scriptSrc: ["'self'", (_req, res) => (res as Response).locals.nextScriptSource],
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'"],
       connectSrc: ["'self'"],
@@ -217,7 +217,8 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       })));
     });
     const nonce = randomBytes(16).toString('base64');
-    res.locals.nextNonce = nonce;
+    // A dedicated worker uses the policy of its own script, so documents never get WebAssembly compilation.
+    res.locals.nextScriptSource = path.startsWith('/_next/static/') ? `'wasm-unsafe-eval' 'nonce-${nonce}'` : `'nonce-${nonce}'`;
     protect(req, res, () => {
       res.set({
         'Cache-Control': 'no-store',

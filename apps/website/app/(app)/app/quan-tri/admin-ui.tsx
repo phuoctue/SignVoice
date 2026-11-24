@@ -1,183 +1,80 @@
 "use client";
 
-import { ChevronDown, ChevronUp, Eye, EyeOff, Lock } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, EyeOff, Lock, ShieldX } from "lucide-react";
 import dynamic from "next/dynamic";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { MaterialIcon } from "../../../../components/ui-app/material-icon";
+import { type ReactNode, useEffect, useId, useState } from "react";
+import { AppLink } from "../../../../components/app-link";
 import {
+	type AdminBadgeVariant,
 	adminPermissionGroups,
 	adminPermissionLabels,
 	mapAdminApiError,
 	validateAdminNewPassword,
 } from "./quan-tri-data";
 
+export { SelectField as AdminSelectField } from "../../../../components/ui-app/select-field";
+
 export const ModalDialog = dynamic(() =>
 	import("../tu-dien/library-controls").then((module) => module.ModalDialog),
 );
 
-export function AdminSelectField({
-	label,
-	value,
-	options,
-	disabled = false,
-	searchable = false,
-	error,
-	testId,
-	onChange,
+export function AdminBadge({
+	variant = "neutral",
+	className = "",
+	children,
 }: {
-	label: string;
-	value: string;
-	options: ReadonlyArray<{ value: string; label: string }>;
-	disabled?: boolean;
-	searchable?: boolean;
-	error?: string;
-	testId?: string;
-	onChange: (value: string) => void;
+	variant?: AdminBadgeVariant;
+	className?: string;
+	children: ReactNode;
 }) {
-	const [open, setOpen] = useState(false);
-	const [query, setQuery] = useState("");
-	const triggerRef = useRef<HTMLButtonElement>(null);
-	const searchInputRef = useRef<HTMLInputElement>(null);
-	const labelId = useId();
-	const currentLabel =
-		options.find((opt) => opt.value === value)?.label ??
-		`Chọn ${label.toLowerCase()}`;
-	const showSearch = searchable || options.length > 8;
-	const filtered = options.filter((opt) =>
-		opt.label.toLowerCase().includes(query.trim().toLowerCase()),
-	);
-
-	function close() {
-		setOpen(false);
-		setQuery("");
-	}
-
 	return (
-		<div className="qt-field">
-			<div className="qt-select-wrap">
-				<span id={labelId} className="qt-select-label">
-					{label}
-				</span>
-				<button
-					ref={triggerRef}
-					type="button"
-					className="qt-select-trigger"
-					aria-labelledby={labelId}
-					aria-haspopup="listbox"
-					aria-expanded={open}
-					disabled={disabled || options.length === 0}
-					data-testid={testId}
-					onClick={() => {
-						if (!disabled && options.length > 0) setOpen(true);
-					}}
-				>
-					<span className="truncate">{currentLabel}</span>
-					{open ? (
-						<ChevronUp size={20} aria-hidden="true" />
-					) : (
-						<ChevronDown size={20} aria-hidden="true" />
-					)}
-				</button>
-			</div>
-			{error && (
-				<span className="qt-field-error" role="alert">
-					{error}
-				</span>
-			)}
+		<span className={`qt-badge qt-badge-${variant}${className ? ` ${className}` : ""}`}>
+			{children}
+		</span>
+	);
+}
 
-			{open && (
-				<ModalDialog
-					open={open}
-					onClose={close}
-					backdropLabel="Đóng lựa chọn"
-					ariaLabel={`Chọn ${label.toLowerCase()}`}
-					initialFocusRef={showSearch ? searchInputRef : undefined}
-					returnFocusRef={triggerRef}
-					panelClassName="qt-choice-dialog"
-					testId={testId ? `${testId}-dialog` : "admin-choice-dialog"}
-				>
-					<div className="qt-choice-head">
-						<h2>Chọn {label.toLowerCase()}</h2>
-						<button
-							type="button"
-							className="qt-icon-btn"
-							aria-label="Đóng lựa chọn"
-							onClick={close}
-						>
-							<MaterialIcon name="close" className="size-5" />
-						</button>
-					</div>
-					{showSearch && (
-						<div className="qt-choice-search">
-							<div className="qt-search-form">
-								<MaterialIcon
-									name="search"
-									className="size-5 text-muted-foreground"
-								/>
-								<input
-									ref={searchInputRef}
-									type="search"
-									className="qt-search-input"
-									placeholder="Tìm trong danh sách"
-									aria-label="Tìm trong danh sách"
-									value={query}
-									onChange={(event) => setQuery(event.currentTarget.value)}
-								/>
-								{query && (
-									<button
-										type="button"
-										className="qt-search-btn"
-										aria-label="Xóa từ khóa"
-										onClick={() => {
-											setQuery("");
-											searchInputRef.current?.focus();
-										}}
-									>
-										<MaterialIcon name="close" className="size-5" />
-									</button>
-								)}
-							</div>
-						</div>
-					)}
-					<div className="qt-choice-list" role="listbox" aria-label={label}>
-						{filtered.length === 0 ? (
-							<p className="p-6 text-sm text-muted-foreground">
-								Không tìm thấy lựa chọn phù hợp.
-							</p>
+export function AdminAccessDenied({
+	testId,
+	routeLabel,
+	canBackOverview = false,
+}: {
+	testId: string;
+	routeLabel?: string;
+	canBackOverview?: boolean;
+}) {
+	return (
+		<div className="qt-page" data-testid={testId}>
+			<div className="qt-denied-card" role="status">
+				<div className="qt-denied-icon" aria-hidden="true">
+					<ShieldX size={32} />
+				</div>
+				<div className="qt-denied-copy">
+					<h1>Bạn không có quyền truy cập</h1>
+					<p>
+						Bạn không có quyền truy cập trang này.
+						{routeLabel ? (
+							<>
+								{" "}
+								Vai trò hiện tại không được cấp quyền xem mục{" "}
+								<strong>{routeLabel}</strong>.
+							</>
 						) : (
-							filtered.map((opt) => {
-								const selected = opt.value === value;
-								return (
-									<button
-										key={opt.value || "__empty__"}
-										type="button"
-										role="option"
-										aria-selected={selected}
-										className="qt-choice-row"
-										data-testid={
-											testId
-												? `${testId}-option-${opt.value || "ALL"}`
-												: undefined
-										}
-										onClick={() => {
-											onChange(opt.value);
-											close();
-										}}
-									>
-										<span>{opt.label}</span>
-										<MaterialIcon
-											name={
-												selected ? "check_circle" : "radio_button_unchecked"
-											}
-											className="size-[22px] shrink-0"
-										/>
-									</button>
-								);
-							})
+							" Vui lòng liên hệ quản trị viên nếu bạn cần bổ sung quyền."
 						)}
-					</div>
-				</ModalDialog>
-			)}
+					</p>
+				</div>
+				<div className="qt-denied-actions">
+					{canBackOverview && (
+						<AppLink href="/app/quan-tri" className="qt-btn qt-btn-primary">
+							Quay lại Tổng quan
+						</AppLink>
+					)}
+					<AppLink href="/app" className="qt-btn qt-btn-outline">
+						Về ứng dụng
+					</AppLink>
+				</div>
+			</div>
 		</div>
 	);
 }
@@ -197,7 +94,7 @@ export function AdminSection({
 		<section className="qt-section-card">
 			<div className="qt-section-head">
 				{icon && <span className="text-primary">{icon}</span>}
-				<h3>{title}</h3>
+				<h2>{title}</h2>
 			</div>
 			{description && <p className="qt-section-desc">{description}</p>}
 			{children}
@@ -230,7 +127,7 @@ export function AdminPermissionPicker({
 	return (
 		<div className="qt-perm-picker" data-testid="admin-permission-picker">
 			<div>
-				<h3 className="m-0 text-base font-medium">
+				<h3>
 					Bộ quyền · {selected.size} đã chọn
 				</h3>
 				<p className="mt-1 mb-0 text-sm text-muted-foreground">

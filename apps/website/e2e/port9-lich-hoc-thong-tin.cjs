@@ -207,6 +207,7 @@ async function run() {
 				const { context, page, patches } = await newPage(browser, site, settings, { viewport, colorScheme });
 				await page.goto(`${site}/app/ho-so/lich-hoc`);
 				await page.getByRole("switch", { name: /Nhắc học theo lịch/ }).waitFor();
+				// Full-page captures resize the viewport, which swaps the shell layout and remounts the form: take them only before editing.
 				assert.equal(await page.locator("#reminder-time").isDisabled(), true);
 				await checkContrast(page);
 				await page.screenshot({ path: path.join(imageDir, `NEXT-PORT-9B-lich-hoc-${name}-${colorScheme}-off.png`), fullPage: true });
@@ -216,7 +217,7 @@ async function run() {
 				await page.getByRole("button", { name: /Lưu cài đặt/ }).click();
 				await page.getByRole("alert").filter({ hasText: "Chọn ít nhất một ngày học." }).waitFor();
 				assert.equal(patches.length, 0);
-				await page.screenshot({ path: path.join(imageDir, `NEXT-PORT-9B-lich-hoc-${name}-${colorScheme}-error.png`), fullPage: true });
+				await page.screenshot({ path: path.join(imageDir, `NEXT-PORT-9B-lich-hoc-${name}-${colorScheme}-error.png`), fullPage: false });
 				for (const day of ["T2", "T4", "CN"]) await page.getByRole("button", { name: new RegExp(`${day}$`) }).click();
 				await page.getByText("Bạn có thay đổi chưa lưu").waitFor();
 				await page.getByRole("button", { name: /Lưu cài đặt/ }).click();
@@ -224,7 +225,7 @@ async function run() {
 				assert.equal(patches.length, 1);
 				const sent = patches[0].studyReminder;
 				assert.deepEqual([sent.enabled, sent.hour, sent.minute, sent.weekdays], [true, 7, 30, [1, 3, 7]]);
-				await page.screenshot({ path: path.join(imageDir, `NEXT-PORT-9B-lich-hoc-${name}-${colorScheme}-saved.png`), fullPage: true });
+				await page.screenshot({ path: path.join(imageDir, `NEXT-PORT-9B-lich-hoc-${name}-${colorScheme}-saved.png`), fullPage: false });
 				await context.close();
 
 				const about = await newPage(browser, site, { state: {} }, { viewport, colorScheme });

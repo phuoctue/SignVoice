@@ -150,6 +150,18 @@ describe('opt-in Next public routing', () => {
     expect(hits).toHaveLength(count);
   });
 
+  it('allows WebAssembly only for worker scripts, never for documents', async () => {
+    // Its own app keeps these documents out of the shared rate limit.
+    const app = await createApp();
+    const asset = await request(app).get('/_next/static/chunks/worker.js').expect(200);
+    expect(asset.headers['content-security-policy']).toMatch(/script-src 'self' 'wasm-unsafe-eval' 'nonce-[^']+';/);
+    for (const path of ['/', '/tu-dien', '/app', '/app/giao-tiep/ky-hieu-thanh-giong-noi', '/_next/data/page.json']) {
+      const page = await request(app).get(path).expect(200);
+      expect(page.headers['content-security-policy']).toMatch(/script-src 'self' 'nonce-[^']+';/);
+      expect(page.headers['content-security-policy']).not.toContain('wasm-unsafe-eval');
+    }
+  });
+
   it('forwards the exact auth documents and keeps them uncached', async () => {
     for (const path of authPaths) {
       await request(enabled).get(path).expect(200, /Next shell/).expect('Cache-Control', 'no-store').expect('Referrer-Policy', 'no-referrer');
