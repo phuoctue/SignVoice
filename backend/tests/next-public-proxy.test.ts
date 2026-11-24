@@ -139,9 +139,9 @@ afterAll(async () => {
 });
 
 describe('opt-in Next public routing', () => {
-  it('keeps default Flutter and Express behavior with the proxy disabled', async () => {
-    await request(disabled).get('/').expect(200, /Flutter shell/);
-    await request(disabled).get('/tu-dien').expect(200, /Flutter shell/);
+  it('keeps Express routes and returns 404 for website paths with the proxy disabled', async () => {
+    await request(disabled).get('/').expect(404);
+    await request(disabled).get('/tu-dien').expect(404);
     await request(disabled).get('/_next/static/test.js').expect(404);
     await request(disabled).get('/health/live').expect(200);
     expect(hits).toHaveLength(0);
@@ -207,11 +207,11 @@ describe('opt-in Next public routing', () => {
     expect(hits).toHaveLength(count);
   });
 
-  it('leaves the camera policy of Flutter documents alone', async () => {
+  it('returns 404 for removed Flutter routes', async () => {
     const count = hits.length;
     for (const path of ['/legacy-web', '/legacy-web/', '/fallback-flutter-route']) {
-      const html = await request(enabled).get(path).expect(200, /Flutter shell/);
-      const head = await request(enabled).head(path).expect(200);
+      const html = await request(enabled).get(path).expect(404);
+      const head = await request(enabled).head(path).expect(404);
       expect(html.headers['permissions-policy']).toBeUndefined();
       expect(head.headers['permissions-policy']).toBeUndefined();
     }
@@ -221,7 +221,7 @@ describe('opt-in Next public routing', () => {
   it('keeps neighboring paths and auth document POSTs away from Next', async () => {
     const count = hits.length;
     for (const path of ['/dang-nhap/x', '/dang-ky-extra', '/QUEN-MAT-KHAU', '/dat-lai-mat-khau/x', '/dat-lai-mat-khau%2f', '/DAT-LAI-MAT-KHAU']) {
-      await request(enabled).get(path).expect(200, /Flutter shell/);
+      await request(enabled).get(path).expect(404);
     }
     for (const path of authPaths) {
       await request(enabled).post(path).send({ test: true }).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
@@ -244,7 +244,7 @@ describe('opt-in Next public routing', () => {
       '/app/tu-dien/unknown', '/app/tu-dien/0123456789abcdef01234567/extra', '/app/tu-dien-extra', '/app/tu-dien/%2e%2e',
       '/app/tu-dien/kham-pha/', '/app/tu-dien/kham-pha/extra', '/app/tu-dien/kham-pha-other', '/app/tu-dien/%6bham-pha',
     ]) {
-      await request(enabled).get(path).expect(200, /Flutter shell/);
+      await request(enabled).get(path).expect(404);
     }
     for (const path of ['/app', '/app/tu-dien', '/app/tu-dien/kham-pha', '/app/tu-dien/0123456789abcdef01234567']) {
       await request(enabled).post(path).send({ test: true }).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
@@ -276,7 +276,7 @@ describe('opt-in Next public routing', () => {
         `${save}/`, `${save}/extra`, `${save}0`, `${save.slice(0, -1)}g`,
         `${save.replace('/them/', '/them%2f')}`, `${save.slice(0, -1)}%37`,
     ]) {
-      await request(enabled).get(path).expect(200, /Flutter shell/);
+      await request(enabled).get(path).expect(404);
     }
     expect(hits).toHaveLength(count);
   });
@@ -319,7 +319,7 @@ describe('opt-in Next public routing', () => {
       '/app/quan-tri/phien-dang-nhap/', '/app/quan-tri/bo-suu-tap/', '/app/quan-tri/bo-suu-tap/unknown', `/app/quan-tri/bo-suu-tap/${id}/extra`, `/app/quan-tri/bo-suu-tap/${id}0`,
       '/app/ho-so/giao-dien/extra', '/app/ho-so/giao-dien/', `/app/hoi-thoai/${id.slice(1)}`, `/app/hoi-thoai/${id}0`,
       `/app/quan-tri/noi-dung/${id.slice(1)}`, `/app/quan-tri/nguoi-dung/${id}0`, `/app/hoi-thoai/${id.slice(0, -2)}%2f1`, '/app/quan-tri%2fnoi-dung']) {
-      await request(app).get(path).expect(200, /Flutter shell/);
+      await request(app).get(path).expect(404);
     }
     expect(hits).toHaveLength(count);
   });
@@ -349,7 +349,7 @@ describe('opt-in Next public routing', () => {
       `/BO-SUU-TAP/chia-se/${code}`, `/bo-suu-tap%2fchia-se/${code}`, `/x/bo-suu-tap/chia-se/${code}`, `${shared}%0a`, `/chia-se/${code}`,
       `/bo-suu-tap/chia-se/${code.slice(0, 24)}`,
     ]) {
-      const response = await request(app).get(path).expect(200, /Flutter shell/);
+      const response = await request(app).get(path).expect(404);
       expect(response.headers['x-robots-tag'], path).toBeUndefined();
     }
     expect(hits).toHaveLength(count);
@@ -400,7 +400,8 @@ describe('opt-in Next public routing', () => {
       }
       for (const url of ['//tu-dien', '/TU-DIEN']) {
         const res = await rawRequest(origin, url);
-        expect(await readBody(res), url).toContain('Flutter shell');
+        await readBody(res);
+        expect(res.statusCode, url).toBe(404);
       }
     } finally {
       await close(server);
@@ -425,7 +426,8 @@ describe('opt-in Next public routing', () => {
       for (const [target, status] of [
         [`${origin}/tu-dien/%2e%2e/tu-dien`, 400],
         ['http://x/api/v1/not-a-next-page', 404],
-        ['http://x//', 200],
+        ['http://x//', 404],
+        ['http://x/app/unknown', 404],
       ] as const) {
         const rejected = await rawRequest(origin, target);
         const body = await readBody(rejected);
@@ -555,24 +557,37 @@ describe('opt-in Next public routing', () => {
       .expect(308).expect('Location', '/tu-dien?search=xin+chao');
     await request(enabled).get('/dictionary/0123456789ABCDEF01234567')
       .expect(308).expect('Location', '/tu-dien/0123456789abcdef01234567');
-    await request(enabled).get('/dictionary/elsewhere').expect(200, /Flutter shell/);
-    await request(disabled).get('/dictionary/browse').expect(200, /Flutter shell/);
+    await request(enabled).get('/dictionary/elsewhere').expect(404);
+    await request(disabled).get('/dictionary/browse').expect(404);
   });
 
-  it('refuses to enable the proxy without the Flutter bridge', async () => {
+  it('enables the proxy without a Flutter build or hosting flag', async () => {
     try {
       env.SERVE_WEB = false;
-      await expect(createApp()).rejects.toThrow(/NEXT_PROXY_ENABLED.*SERVE_WEB=true/);
-      env.SERVE_WEB = true;
       env.WEB_BUILD_DIR = path.join(webRoot, 'missing');
-      await expect(createApp()).rejects.toThrow(/NEXT_PROXY_ENABLED.*\/legacy-web/);
+      const app = await createApp();
+      await request(app).get('/').expect(200, /Next shell/);
+      await request(app).get('/legacy-web').expect(404);
     } finally {
       env.SERVE_WEB = true;
       env.WEB_BUILD_DIR = webRoot;
     }
   });
 
-  it('keeps API, AI, media, health, docs, chooser, policies, and the Flutter bridge with Express', async () => {
+  it.each(['development', 'test', 'production'])('rejects unknown app paths in %s', async mode => {
+    const previous = { isDevelopment: env.isDevelopment, isProduction: env.isProduction, isTest: env.isTest };
+    try {
+      Object.assign(env, { isDevelopment: mode === 'development', isProduction: mode === 'production', isTest: mode === 'test' });
+      const app = await createApp();
+      for (const url of ['/app/unknown', '/app/tu-dien/unknown', '/app/giao-tiep/ky-hieu-thanh-giong-noi/extra']) {
+        await request(app).get(url).expect(404);
+        await request(app).head(url).expect(404);
+      }
+      await request(app).options('/app/unknown').set('Origin', previewOrigin).expect(404);
+    } finally { Object.assign(env, previous); }
+  });
+
+  it('keeps API, AI, media, health, docs, chooser, and policies with Express', async () => {
     const count = hits.length;
     for (const url of [
       '/api/v1', '/api/v1/auth/me', '/sign-ai/health', '/sign-ai/v1/stream',
@@ -591,7 +606,7 @@ describe('opt-in Next public routing', () => {
     }
     await request(enabled).get('/data-deletion').expect(200, /href="\/#S05"/);
     await request(enabled).get('/api-docs/').expect(200, /SignVoice API Documentation/);
-    await request(enabled).get('/legacy-web').expect(200, /Flutter shell/);
+    await request(enabled).get('/legacy-web').expect(404);
 
     const server = createServer(enabled);
     enabled.locals.attachAiUpgrade(server);
@@ -665,7 +680,7 @@ describe('opt-in Next public routing', () => {
     await Promise.all([outage, request(app).get('/health/live').expect(200)]);
     await close(stalled);
     await request(app).get('/').timeout({ deadline: 3500 }).expect(503);
-    await request(app).get('/legacy-web').expect(200, /Flutter shell/);
+    await request(app).get('/legacy-web').expect(404);
   });
 
   it('bounds stalled public catalog documents and client transitions to the regular header deadline', async () => {

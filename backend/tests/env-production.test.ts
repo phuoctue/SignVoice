@@ -50,9 +50,9 @@ describe('production environment validation (fail closed)', () => {
     expect(disabled.env.NEXT_PROXY_ENABLED).toBe(false);
     expect(() => disabled.validateEnv()).not.toThrow();
 
-    const enabled = await loadEnv({ NEXT_PROXY_ENABLED: 'true', SERVE_WEB: 'false' });
+    const enabled = await loadEnv({ NEXT_PROXY_ENABLED: 'true', SERVE_WEB: 'false', WEB_BUILD_DIR: path.join(scratch, 'missing'), NEXT_PROXY_ORIGIN: 'http://127.0.0.1:3104' });
     expect(enabled.env.NEXT_PROXY_ENABLED).toBe(true);
-    expect(() => enabled.validateEnv()).toThrow(/NEXT_PROXY_ENABLED.*SERVE_WEB=true/);
+    expect(() => enabled.validateEnv()).not.toThrow();
   });
 
   it.each(['development', 'test'])('keeps %s reachable by local mobile clients', async nodeEnv => {

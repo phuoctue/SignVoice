@@ -2,8 +2,6 @@ import express, { Application } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import path from 'path';
-import { existsSync } from 'fs';
 import { env, flutterWebRoot, validateNextProxyConfig } from './config/env';
 import { errorHandler, notFoundHandler } from './common/middlewares/errorHandler';
 import { requestLogger, addRequestId } from './common/middlewares/requestLogger';
@@ -51,6 +49,9 @@ export async function createApp(): Promise<Application> {
     },
     crossOriginResourcePolicy: { policy: "cross-origin" },
   }));
+
+  // The proxy above handles allowlisted app pages before Express rejects the rest.
+  app.all(/^\/app(?:\/|$)/i, addRequestId, requestLogger, notFoundHandler);
 
   // CORS configuration
   app.use(cors({
@@ -158,25 +159,17 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/admin/collections', (await import('./routes/collection-moderation.routes')).default);
   app.use('/api/v1/admin', (await import('./routes/admin.routes')).default);
 
-  // Share one origin for Flutter and API so JWT cookies also work over a tunnel.
   if (env.SERVE_WEB) {
-    if (nextTarget && env.isDevelopment) app.use('/app', notFoundHandler);
     const webRoot = flutterWebRoot();
-    if (!existsSync(path.join(webRoot, 'index.html'))) {
-      throw new Error('Flutter web build is missing. Run flutter build web first.');
-    }
     serveDetectorAssets(app, webRoot);
     serveWebStartupAssets(app, webRoot);
     app.use(express.static(webRoot, {
+      index: false,
       setHeaders: (res, filePath) => {
         if (/\.html$/.test(filePath)) res.setHeader('Cache-Control', 'no-store');
         else if (/\.(js|json)$/.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
       },
     }));
-    app.get(/^\/(?!api(?:\/|$)|health(?:\/|$)|api-docs(?:\/|$))[^.]*$/, (_req, res) => {
-      res.setHeader('Cache-Control', 'no-store');
-      res.sendFile(path.join(webRoot, 'index.html'));
-    });
   }
 
   // 404 handler

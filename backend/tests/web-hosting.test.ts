@@ -51,15 +51,14 @@ describe('Same-origin Flutter web hosting', () => {
     expect(plain.body).toEqual(Buffer.alloc(8192, 7));
     await request(app).get('/mediapipe/secret.txt').expect(404);
   });
-  it('serves Flutter HTML and routes without letting a browser store them', async () => {
-    const response = await request(app).get('/').expect(200);
+  it('serves only explicit assets without an SPA fallback', async () => {
+    const response = await request(app).get('/index.html').expect(200);
     expect(response.text).toContain('SignVoice web');
     // no-store keeps Back from restoring a signed-in page after logout.
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.headers['content-security-policy']).toContain("'wasm-unsafe-eval'");
-    for (const path of ['/index.html', '/staff']) {
-      await request(app).get(path).expect(200, /SignVoice web/).expect('Cache-Control', 'no-store');
-    }
+    await request(app).get('/').expect(404);
+    await request(app).get('/staff').expect(404);
     await request(app).get('/manifest.json').expect(200).expect('Cache-Control', 'no-cache');
   });
 
@@ -75,10 +74,10 @@ describe('Same-origin Flutter web hosting', () => {
     await request(app).get('/missing.js').expect(404);
   });
 
-  it('rejects unavailable web builds at startup', async () => {
+  it('starts without an optional web build', async () => {
     env.WEB_BUILD_DIR = path.join(webRoot, 'missing-build');
     try {
-      await expect(createApp()).rejects.toThrow('Flutter web build is missing');
+      await request(await createApp()).get('/').expect(404);
     } finally {
       env.WEB_BUILD_DIR = webRoot;
     }

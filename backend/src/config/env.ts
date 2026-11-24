@@ -1,5 +1,4 @@
 import dotenv from 'dotenv';
-import { statSync } from 'node:fs';
 import { isIP } from 'node:net';
 import path from 'node:path';
 import { isAtlasMongoUri, isTestAtlasDatabase, localMongoClient } from './local-mongo';
@@ -134,10 +133,6 @@ export function flutterWebRoot(): string {
 
 export function validateNextProxyConfig(): URL | undefined {
   if (!env.NEXT_PROXY_ENABLED) return;
-  if (!env.SERVE_WEB) throw new Error('NEXT_PROXY_ENABLED requires SERVE_WEB=true for the /legacy-web bridge');
-  if (!statSync(path.join(flutterWebRoot(), 'index.html'), { throwIfNoEntry: false })?.isFile()) {
-    throw new Error('NEXT_PROXY_ENABLED requires a Flutter web build for the /legacy-web bridge');
-  }
   const origin = env.NEXT_PROXY_ORIGIN;
   if (!origin || origin !== origin.trim() ||
       !/^http:\/\/(?:127\.0\.0\.1|\[::1\]):\d+\/?$/.test(origin) || !URL.canParse(origin)) {

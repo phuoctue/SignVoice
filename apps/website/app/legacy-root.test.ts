@@ -129,8 +129,6 @@ test("every mapped Flutter route lands on an allowlisted Next path and look-alik
 
 test("no product source or launcher links to the Flutter web bridge", () => {
   const root = join(import.meta.dirname, "../../..");
-  // The bridge itself stays until Flutter web is removed; nothing else may point at it.
-  const allowed = new Set(["backend/src/config/env.ts"]);
   const found: string[] = [];
   const visit = (directory: string) => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -143,5 +141,5 @@ test("no product source or launcher links to the Flutter web bridge", () => {
   for (const directory of ["apps/website/app", "apps/website/components", "apps/website/lib", "apps/website/scripts", "apps/website/e2e", "backend/src", "scripts"]) {
     visit(join(root, directory));
   }
-  assert.deepEqual(found.filter((file) => !allowed.has(file)), []);
+  assert.deepEqual(found, []);
 });
