@@ -11,6 +11,7 @@ import 'admin_dashboard_screen.dart';
 import 'admin_media_preview.dart';
 import 'admin_password_dialog.dart';
 import 'admin_ui.dart';
+import 'dictionary_import_screen.dart';
 
 String adminError(Object error) => error is ApiException
     ? error.message
@@ -114,13 +115,14 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
     }
   }
 
-  Future<void> _edit([AdminRecord? record]) async {
+  Future<void> _edit([AdminRecord? record]) =>
+      _open(AdminEditorScreen(resource: resource, record: record));
+
+  Future<void> _open(Widget screen) async {
     final account = context.read<AuthProvider>().accountEpoch;
     final changed = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => AdminEditorScreen(resource: resource, record: record),
-      ),
+      MaterialPageRoute(builder: (_) => screen),
     );
     if (changed == true &&
         mounted &&
@@ -306,6 +308,22 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
                 ],
               ],
             ),
+            if (canWrite && resource == 'dictionary' && !widget.review) ...[
+              const SizedBox(height: 8),
+              AppButton(
+                'Nhập từ file',
+                compact: true,
+                outlined: true,
+                icon: Icons.upload_file_outlined,
+                onPressed: _loading || _mutating
+                    ? null
+                    : () => _open(
+                        DictionaryImportScreen(
+                          loadedItems: _data?.items ?? const [],
+                        ),
+                      ),
+              ),
+            ],
             const SizedBox(height: 12),
             if (resource == 'users' || resource == 'dictionary')
               LayoutBuilder(
