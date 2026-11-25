@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleHelp, History, Info, Laptop, Shield, UserMinus } from "lucide-react";
+import { CircleHelp, History, Laptop, Shield, UserMinus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
@@ -11,7 +11,6 @@ import { ModalDialog } from "../../tu-dien/library-controls";
 import { isObjectId } from "../../tu-dien/library";
 import { useLearningPage } from "../../tu-dien/use-learning-page";
 import { AccountLoading, AccountTile, decodeProfile } from "../account-ui";
-import { DevicePermissions } from "./device-permissions";
 
 function decodeSessions(value: unknown) {
   if (!Array.isArray(value)) return;
@@ -29,6 +28,7 @@ const confirmations = {
   session: { title: "Thu hồi phiên?", message: "Thiết bị này sẽ phải đăng nhập lại.", label: "Thu hồi" },
 } as const;
 type Intent = keyof typeof confirmations;
+const from = encodeURIComponent("/app/ho-so?muc=quyen-rieng-tu");
 
 export function PrivacyPanel() {
   const { request, logout } = useAppAccount();
@@ -100,14 +100,8 @@ export function PrivacyPanel() {
 
   return <div className="account-privacy">
     <div className="account-tile-stack">
-      <AccountTile icon={Shield} label="Chính sách quyền riêng tư" href="/privacy" />
-      <AccountTile icon={CircleHelp} label="Hướng dẫn xóa dữ liệu" href="/data-deletion" />
-    </div>
-    <div>
-      <p className="account-notice"><Info size={20} strokeWidth={1.85} aria-hidden="true" />
-        <span>Camera và microphone chỉ được yêu cầu khi bạn dùng chức năng tương ứng. Camera được xử lý bởi dịch vụ AI; nhận dạng giọng nói có thể dùng dịch vụ của trình duyệt.</span>
-      </p>
-      <DevicePermissions />
+      <AccountTile icon={Shield} label="Chính sách quyền riêng tư" href={`/privacy?from=${from}`} />
+      <AccountTile icon={CircleHelp} label="Hướng dẫn xóa dữ liệu" href={`/data-deletion?from=${from}`} />
     </div>
     <div className="account-tile-stack">
       <AccountTile icon={Laptop} label="Phiên đăng nhập" onClick={() => void run(loadSessions, "Chưa tải được phiên đăng nhập. Hãy thử lại.")} disabled={pending} />

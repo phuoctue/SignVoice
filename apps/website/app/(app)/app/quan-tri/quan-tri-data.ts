@@ -972,12 +972,14 @@ export function validateAdminField(
 		max = 500,
 		email = false,
 		url = false,
+		allowSignMedia = false,
 		password = false,
 	}: {
 		min?: number;
 		max?: number;
 		email?: boolean;
 		url?: boolean;
+		allowSignMedia?: boolean;
 		password?: boolean;
 	} = {},
 ): string | null {
@@ -988,16 +990,25 @@ export function validateAdminField(
 		return "Email không hợp lệ.";
 	}
 	if (url && input.length > 0) {
-		try {
-			const parsed = new URL(input);
-			if (
-				(parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
-				!parsed.hostname
-			) {
-				return "Nhập URL http hoặc https hợp lệ.";
+		const isSignMedia =
+			allowSignMedia &&
+			/^\/sign-media\/(?!.*(?:\.\.|%2e|%2f|%5c))[^\s"'<>\\]+$/i.test(input);
+		if (!isSignMedia) {
+			try {
+				const parsed = new URL(input);
+				if (
+					(parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+					!parsed.hostname
+				) {
+					return allowSignMedia
+						? "Nhập /sign-media/... hoặc URL https hợp lệ."
+						: "Nhập URL http hoặc https hợp lệ.";
+				}
+			} catch {
+				return allowSignMedia
+					? "Nhập /sign-media/... hoặc URL https hợp lệ."
+					: "Nhập URL http hoặc https hợp lệ.";
 			}
-		} catch {
-			return "Nhập URL http hoặc https hợp lệ.";
 		}
 	}
 	if (password && (!/[a-zA-Z]/.test(input) || !/[0-9]/.test(input))) {
@@ -1045,6 +1056,7 @@ export function validateAdminEditorForm(
 			max?: number;
 			email?: boolean;
 			url?: boolean;
+			allowSignMedia?: boolean;
 			password?: boolean;
 		},
 	) {
@@ -1092,10 +1104,27 @@ export function validateAdminEditorForm(
 		case "dictionary": {
 			check("word", { min: 1, max: 200 });
 			check("definition", { min: 5, max: 2000 });
-			check("videoUrl", { min: 1, max: 2000, url: true });
-			check("thumbnailUrl", { min: 0, max: 2000, url: true });
+			check("videoUrl", { min: 1, max: 2000, url: true, allowSignMedia: true });
+			check("thumbnailUrl", {
+				min: 0,
+				max: 2000,
+				url: true,
+				allowSignMedia: true,
+			});
 			check("tags", { min: 0, max: 1000 });
 			check("usageExample", { min: 0, max: 1000 });
+			const parsedTags = fields.tags
+				.trim()
+				.split(",")
+				.map((tag) => tag.trim())
+				.filter((tag) => tag.length > 0);
+			if (!errors.tags) {
+				if (parsedTags.length > 20) {
+					errors.tags = "Tối đa 20 từ khóa.";
+				} else if (parsedTags.some((tag) => tag.length > 50)) {
+					errors.tags = "Mỗi từ khóa tối đa 50 ký tự.";
+				}
+			}
 			if (!fields.category.trim()) {
 				errors.category = "Vui lòng chọn Danh mục.";
 			}
@@ -1110,11 +1139,7 @@ export function validateAdminEditorForm(
 					categoryId: fields.category.trim(),
 					difficulty: fields.difficulty,
 					status: fields.status,
-					tags: fields.tags
-						.trim()
-						.split(",")
-						.map((tag) => tag.trim())
-						.filter((tag) => tag.length > 0),
+					tags: parsedTags,
 					usageExample: fields.usageExample.trim(),
 				},
 			};

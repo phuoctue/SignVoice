@@ -59,11 +59,10 @@ export function ReminderPanel() {
   }
 
   const toggle = (day: number) => setDraft((current) => current && { ...current, days: current.days.includes(day) ? current.days.filter((item) => item !== day) : [...current.days, day].sort() });
-  return <section className="account-reminder" aria-labelledby="reminder-title">
+  return <div className="account-reminder">
     {page.busy && <AccountLoading />}
     {page.failed && <LearningError message="Chưa tải được lịch học. Hãy thử lại." retry={page.reload} />}
     {draft && <div className="account-prefs">
-      <h3 id="reminder-title">Lịch nhắc học</h3>
       <p className="account-muted">Chọn giờ và ngày bạn muốn được nhắc.</p>
       <Switch id="reminder-enabled" label="Nhắc học theo lịch" hint="Lặp lại vào những ngày được chọn bên dưới." checked={draft.enabled} disabled={saving}
         change={(enabled) => setDraft({ ...draft, enabled })} />
@@ -77,8 +76,7 @@ export function ReminderPanel() {
       </fieldset>
       {error && <p className="hub-error" role="alert">{error}</p>}
       {changed && <p className="account-notice" role="status">Bạn có thay đổi chưa lưu. Bấm “Lưu cài đặt” để áp dụng lịch mới.</p>}
-      <p className="account-muted">Lịch được đồng bộ theo tài khoản. Khi đến giờ, chuông trên Web sẽ có lời nhắc trong khoảng 30 giây khi trang đang mở. Android có thể nhắc cả khi ứng dụng đóng.</p>
       <Button type="button" onClick={() => void save()} disabled={saving}><Check aria-hidden="true" />{saving ? "Đang lưu…" : "Lưu cài đặt"}</Button>
     </div>}
-  </section>;
+  </div>;
 }

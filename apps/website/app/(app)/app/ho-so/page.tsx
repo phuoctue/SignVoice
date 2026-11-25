@@ -2,6 +2,7 @@
 
 import { BellRing, ChevronRight, Info, type LucideIcon, LogOut, Palette, RefreshCw, Shield, User, Volume2 } from "lucide-react";
 import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { AppHeaderContent, useDesktopLayout } from "../../../../components/app-shell";
@@ -27,14 +28,13 @@ const sections: readonly { id: Section; title: string; hint: string; icon: Lucid
   { id: "giao-dien", title: "Giao diện & Trợ năng", hint: "Chế độ tối, cỡ chữ và độ tương phản cao", icon: Palette, guest: true },
   { id: "lich-hoc", title: "Lịch nhắc học", hint: "Giờ và ngày nhắc học", icon: BellRing },
   { id: "dong-bo", title: "Đồng bộ", hint: "Trạng thái sao lưu từ điển & hội thoại", icon: RefreshCw },
-  { id: "quyen-rieng-tu", title: "Quyền riêng tư", hint: "Quyền Camera, Micro và dữ liệu cá nhân", icon: Shield },
+  { id: "quyen-rieng-tu", title: "Quyền riêng tư", hint: "Chính sách, phiên đăng nhập và dữ liệu cá nhân", icon: Shield },
   { id: "thong-tin", title: "Thông tin ứng dụng", hint: "Phiên bản SignVoice Web & hỗ trợ", icon: Info },
 ];
 // Old routes redirect here with ?muc=<old section>; the password form used to be a separate screen inside the profile section.
 const legacy: Record<string, { section: Section; password?: true }> = { "mat-khau": { section: "ho-so", password: true } };
 
-function readQuery(guest: boolean) {
-  const value = new URLSearchParams(window.location.search).get("muc") ?? "";
+function readSection(value: string, guest: boolean) {
   const target = legacy[value] ?? { section: value as Section };
   const found = sections.find((item) => item.id === target.section && (!guest || item.guest));
   return found ? { section: found.id, password: target.password === true } : undefined;
@@ -45,16 +45,19 @@ type View = { guest: boolean; name: string; color: number; image?: string; line:
 function HubView({ guest, name, color, image, line, synced, top, renderProfile }: View) {
   const { logout } = useAppAccount();
   const desktop = useDesktopLayout();
-  const [open, setOpen] = useState<Section>();
-  const [password, setPassword] = useState(false);
+  const muc = useSearchParams().get("muc") ?? "";
+  const initial = readSection(muc, guest);
+  const [open, setOpen] = useState<Section | undefined>(initial?.section);
+  const [password, setPassword] = useState(initial?.password ?? false);
   const items = sections.filter((item) => !guest || item.guest);
   // A trial guest reads nothing until a section is opened.
   const active = open ?? (desktop && !guest ? items[0].id : undefined);
 
   useEffect(() => {
-    const target = readQuery(guest);
-    if (target) { setOpen(target.section); setPassword(target.password); }
-  }, [guest]);
+    const target = readSection(muc, guest);
+    setOpen(target?.section);
+    setPassword(target?.password ?? false);
+  }, [guest, muc]);
 
   function choose(id: Section) {
     const next = !desktop && active === id ? undefined : id;
@@ -81,7 +84,7 @@ function HubView({ guest, name, color, image, line, synced, top, renderProfile }
     {top}
     <header className="account-hub-head">
       <h2>Cá nhân &amp; Cài đặt</h2>
-      <p>Quản lý tài khoản, giọng đọc tiếng Việt, giao diện trợ năng và quyền thiết bị.</p>
+      <p>Quản lý tài khoản, giọng đọc tiếng Việt, giao diện trợ năng và quyền riêng tư.</p>
     </header>
     <section className="account-hub-identity" aria-label="Tài khoản">
       <ProfileAvatar name={name} color={color} image={image} />

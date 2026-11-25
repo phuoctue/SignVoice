@@ -688,10 +688,6 @@
 	white-space: nowrap;
 }
 
-.comm-segment-actions a + .comm-segment-toggle {
-	flex: none;
-}
-
 @container (max-width: 340px) {
 	.comm-segment-actions {
 		gap: 4px;
@@ -746,6 +742,22 @@
 	gap: 8px;
 }
 
+.comm-figure-btn {
+	display: block;
+	width: 100%;
+	min-height: 44px;
+	padding: 0;
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
+	overflow: hidden;
+	background: var(--ui-media-surface);
+	cursor: zoom-in;
+}
+
+.comm-figure-btn:hover {
+	border-color: var(--ui-teal-text);
+}
+
 .comm-figures img {
 	display: block;
 	width: 100%;
@@ -753,6 +765,10 @@
 	aspect-ratio: 16 / 9;
 	border-radius: 8px;
 	object-fit: contain;
+}
+
+.comm-figure-btn img {
+	border-radius: 0;
 }
 
 .comm-figures figcaption {

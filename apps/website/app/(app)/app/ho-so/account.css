@@ -105,7 +105,7 @@
   color: var(--ui-foreground);
 }
 .account-notice svg { flex: none; color: var(--ui-primary-text); }
-.account-inbox, .account-privacy, .account-password { max-width: 820px; margin-inline: auto; display: grid; gap: 16px; }
+.account-inbox, .account-privacy, .account-password { width: 100%; max-width: 820px; margin-inline: auto; display: grid; gap: 16px; }
 .account-inbox .account-card > :where(p) { margin-block: 8px 0; }
 .account-inbox .account-card > a { min-height: var(--touch-min); margin-top: 4px; }
 .account-note-inline {
@@ -221,7 +221,7 @@ button.account-notification { cursor: pointer; }
 .account-form .account-password-field input:not([type="file"]) { padding-inline-start: 46px; }
 .account-form button[type="submit"], .account-prefs > button { width: 100%; max-width: 420px; justify-self: start; }
 
-.account-reminder { display: grid; gap: 12px; margin-top: 8px; padding-top: 20px; border-top: 1px solid var(--ui-border); }
+.account-reminder { display: grid; gap: 12px; }
 .account-reminder #reminder-time { min-height: 52px; padding-inline: 12px; font-size: 25px; font-weight: 700; }
 .account-muted { color: var(--ui-muted-foreground); }
 .account-about-head { display: grid; justify-items: center; gap: 6px; text-align: center; margin-block: 8px; }
@@ -286,12 +286,3 @@ button.account-notification { cursor: pointer; }
   .account-avatar-tools .account-avatar, .account-avatar-pick { grid-row: auto; }
   .account-menu-item[data-selected="true"] .account-menu-chevron { transform: rotate(90deg); }
 }
-
-.account-perm { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-card); background: var(--ui-card); }
-.account-perm-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
-.account-perm-head strong { display: inline-flex; gap: 8px; align-items: center; }
-.account-perm-state { padding: 2px 10px; border-radius: 999px; font-size: .85em; font-weight: 600; background: var(--ui-accent); color: var(--ui-foreground); }
-.account-perm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.account-perm small, .account-perm li { color: var(--ui-muted-foreground); }
-.account-perm ul { margin: 0; padding-inline-start: 20px; }
-.account-perm video { width: 100%; max-width: 320px; border-radius: 12px; background: #000; }

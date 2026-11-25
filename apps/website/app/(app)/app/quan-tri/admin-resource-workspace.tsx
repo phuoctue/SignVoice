@@ -11,6 +11,7 @@ import {
 	Edit3,
 	Eye,
 	EyeOff,
+	FileSpreadsheet,
 	FilterX,
 	Folder,
 	FolderTree,
@@ -21,6 +22,7 @@ import {
 	LogOut,
 	MonitorSmartphone,
 	Plus,
+	PlusCircle,
 	RefreshCw,
 	Save,
 	Shapes,
@@ -29,7 +31,9 @@ import {
 	User,
 	UserCog,
 	Users,
+	Video,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { useDesktopLayout } from "../../../../components/app-shell";
@@ -45,6 +49,7 @@ import {
 	AdminSelectField,
 	ModalDialog,
 } from "./admin-ui";
+import { resolveMediaUrlForApi } from "./dictionary-import-data";
 import {
 	type AdminAuth,
 	type AdminEditorFields,
@@ -67,8 +72,38 @@ import {
 	recordId,
 	resolveAdminUserRoleLabel,
 	validateAdminEditorForm,
+	validateAdminField,
 } from "./quan-tri-data";
 import "./quan-tri.css";
+
+const DictionaryImportModal = dynamic(
+	() =>
+		import("./dictionary-import-modal").then(
+			(mod) => mod.DictionaryImportModal,
+		),
+	{ ssr: false },
+);
+
+function getSafePreviewMediaUrl(raw: string): string | null {
+	const trimmed = raw.trim();
+	if (!trimmed) return null;
+	if (/^\/sign-media\/(?!.*(?:\.\.|%2e|%2f|%5c))[^\s"'<>\\]+$/i.test(trimmed)) {
+		return trimmed;
+	}
+	try {
+		const parsed = new URL(trimmed);
+		if (
+			(parsed.protocol === "https:" || parsed.protocol === "http:") &&
+			parsed.hostname.length > 0 &&
+			!/[\s"'<>\\]/.test(trimmed)
+		) {
+			return trimmed;
+		}
+	} catch {
+		return null;
+	}
+	return null;
+}
 
 function isValidHex24(value: string): boolean {
 	return /^[a-fA-F0-9]{24}$/.test(value);
@@ -149,9 +184,11 @@ export function AdminResourceWorkspace({
 		null,
 	);
 	const [deleteTarget, setDeleteTarget] = useState<AdminRecord | null>(null);
+	const [importModalOpen, setImportModalOpen] = useState(false);
 
 	const abortRef = useRef<AbortController | null>(null);
 	const versionRef = useRef(0);
+	const editorSavedAnyRef = useRef(false);
 	const meta = adminResourceMeta[resource];
 	const heading = getResourceHeading(resource, review);
 
@@ -306,8 +343,20 @@ export function AdminResourceWorkspace({
 				resource={resource}
 				record={editingRecord}
 				auth={auth}
-				onCancel={() => setEditingRecord(undefined)}
+				onCancel={() => {
+					const shouldReload = editorSavedAnyRef.current;
+					editorSavedAnyRef.current = false;
+					setEditingRecord(undefined);
+					if (shouldReload) {
+						setPage(1);
+						void load(1, search, status);
+					}
+				}}
+				onSavedAndContinue={() => {
+					editorSavedAnyRef.current = true;
+				}}
 				onSaved={async () => {
+					editorSavedAnyRef.current = false;
 					setEditingRecord(undefined);
 					setPage(1);
 					await load(1, search, status);
@@ -791,6 +840,18 @@ export function AdminResourceWorkspace({
 						<RefreshCw size={16} aria-hidden="true" />
 						<span>Làm mới</span>
 					</button>
+					{canWrite && resource === "dictionary" && (
+						<button
+							type="button"
+							className="qt-btn qt-btn-outline"
+							disabled={mutating}
+							data-testid="admin-dictionary-import"
+							onClick={() => setImportModalOpen(true)}
+						>
+							<FileSpreadsheet size={17} aria-hidden="true" />
+							<span>Nhập từ file</span>
+						</button>
+					)}
 					{canWrite && resource !== "sessions" && (
 						<button
 							type="button"
@@ -1057,6 +1118,19 @@ export function AdminResourceWorkspace({
 					</div>
 				</ModalDialog>
 			)}
+
+			{resource === "dictionary" && canWrite && auth && importModalOpen && (
+				<DictionaryImportModal
+					open={importModalOpen}
+					auth={auth}
+					loadedItems={data?.items ?? []}
+					onClose={() => setImportModalOpen(false)}
+					onImported={async () => {
+						setPage(1);
+						await load(1, search, status);
+					}}
+				/>
+			)}
 		</div>
 	);
 }
@@ -1070,6 +1144,7 @@ export function AdminResourceEditor({
 	confirmOnSave = false,
 	onCancel,
 	onSaved,
+	onSavedAndContinue,
 }: {
 	resource: Exclude<AdminResourceType, "sessions">;
 	record: AdminRecord | null;
@@ -1079,6 +1154,7 @@ export function AdminResourceEditor({
 	confirmOnSave?: boolean;
 	onCancel: () => void;
 	onSaved: () => Promise<void>;
+	onSavedAndContinue?: () => void;
 }) {
 	const { request } = useAppAccount();
 	const editing = record !== null;
@@ -1086,6 +1162,12 @@ export function AdminResourceEditor({
 	const ownAccount =
 		resource === "users" && editing && recordId(existing._id) === auth.id;
 	const isGuest = existing.isGuest === true;
+	const wordInputRef = useRef<HTMLInputElement>(null);
+	const [videoPreviewFailed, setVideoPreviewFailed] = useState(false);
+	const [thumbPreviewFailed, setThumbPreviewFailed] = useState(false);
+	const [savingMode, setSavingMode] = useState<"default" | "continue">(
+		"default",
+	);
 
 	const [fields, setFields] = useState<AdminEditorFields>(() => ({
 		name: String(existing.name ?? ""),
@@ -1217,6 +1299,8 @@ export function AdminResourceEditor({
 		value: AdminEditorFields[K],
 	) {
 		setFields((prev) => ({ ...prev, [key]: value }));
+		if (key === "videoUrl") setVideoPreviewFailed(false);
+		if (key === "thumbnailUrl") setThumbPreviewFailed(false);
 		if (fieldErrors[key]) {
 			setFieldErrors((prev) => {
 				const next = { ...prev };
@@ -1226,10 +1310,84 @@ export function AdminResourceEditor({
 		}
 	}
 
-	async function submitPayload(targetId: string | null, body: AdminRecord) {
+	function validateDictionaryFieldInline(
+		key: keyof AdminEditorFields,
+		rawValue: string,
+	) {
+		if (resource !== "dictionary") return;
+		let err: string | null = null;
+		if (key === "word") {
+			err = validateAdminField("word", rawValue, { min: 1, max: 200 });
+		} else if (key === "definition") {
+			err = validateAdminField("definition", rawValue, { min: 5, max: 2000 });
+		} else if (key === "videoUrl") {
+			err = validateAdminField("videoUrl", rawValue, {
+				min: 1,
+				max: 2000,
+				url: true,
+				allowSignMedia: true,
+			});
+		} else if (key === "thumbnailUrl") {
+			err = validateAdminField("thumbnailUrl", rawValue, {
+				min: 0,
+				max: 2000,
+				url: true,
+				allowSignMedia: true,
+			});
+		} else if (key === "usageExample") {
+			err = validateAdminField("usageExample", rawValue, { min: 0, max: 1000 });
+		} else if (key === "tags") {
+			err = validateAdminField("tags", rawValue, { min: 0, max: 1000 });
+			if (!err) {
+				const parsed = rawValue
+					.trim()
+					.split(",")
+					.map((t) => t.trim())
+					.filter((t) => t.length > 0);
+				if (parsed.length > 20) err = "Tối đa 20 từ khóa.";
+				else if (parsed.some((t) => t.length > 50))
+					err = "Mỗi từ khóa tối đa 50 ký tự.";
+			}
+		}
+		setFieldErrors((prev) => {
+			if (!err) {
+				if (!prev[key]) return prev;
+				const next = { ...prev };
+				delete next[key];
+				return next;
+			}
+			return { ...prev, [key]: err };
+		});
+	}
+
+	async function submitPayload(
+		targetId: string | null,
+		body: AdminRecord,
+		saveAndAddMore = false,
+	) {
 		setSaving(true);
+		setSavingMode(saveAndAddMore ? "continue" : "default");
 		setError(null);
 		try {
+			const finalBody: AdminRecord = { ...body };
+			if (resource === "dictionary") {
+				const origin =
+					typeof window !== "undefined"
+						? window.location.origin
+						: "https://signvoice.local";
+				if (typeof finalBody.videoUrl === "string") {
+					finalBody.videoUrl = resolveMediaUrlForApi(
+						finalBody.videoUrl,
+						origin,
+					);
+				}
+				if (typeof finalBody.thumbnailUrl === "string") {
+					finalBody.thumbnailUrl = resolveMediaUrlForApi(
+						finalBody.thumbnailUrl,
+						origin,
+					);
+				}
+			}
 			const url: `/api/v1/${string}` =
 				saveEndpoint ??
 				(targetId
@@ -1240,12 +1398,32 @@ export function AdminResourceEditor({
 				(raw) => (raw && typeof raw === "object" ? raw : {}),
 				{
 					method: targetId ? "PATCH" : "POST",
-					body,
+					body: finalBody,
 				},
 			);
 			setPendingConfirm(null);
-			updateField("password", "");
-			await onSaved();
+			if (saveAndAddMore && resource === "dictionary" && !editing) {
+				setFields((prev) => ({
+					...prev,
+					word: "",
+					definition: "",
+					videoUrl: "",
+					thumbnailUrl: "",
+					usageExample: "",
+					tags: "",
+				}));
+				setFieldErrors({});
+				setVideoPreviewFailed(false);
+				setThumbPreviewFailed(false);
+				notify.success("Đã lưu mục từ mới. Tiếp tục nhập từ tiếp theo.");
+				onSavedAndContinue?.();
+				requestAnimationFrame(() => {
+					wordInputRef.current?.focus();
+				});
+			} else {
+				updateField("password", "");
+				await onSaved();
+			}
 		} catch (err) {
 			setPendingConfirm(null);
 			setError(
@@ -1257,11 +1435,11 @@ export function AdminResourceEditor({
 			);
 		} finally {
 			setSaving(false);
+			setSavingMode("default");
 		}
 	}
 
-	async function handleSave(event: React.FormEvent) {
-		event.preventDefault();
+	async function runSave(saveAndAddMore = false) {
 		if (saving || !optionsReady || !auth.can(`${resource}:write`)) return;
 		const validated = validateAdminEditorForm(resource, fields, {
 			editing,
@@ -1301,7 +1479,12 @@ export function AdminResourceEditor({
 			setPendingConfirm({ targetId, body });
 			return;
 		}
-		await submitPayload(targetId, body);
+		await submitPayload(targetId, body, saveAndAddMore);
+	}
+
+	async function handleSave(event: React.FormEvent) {
+		event.preventDefault();
+		await runSave(false);
 	}
 
 	function renderField(
@@ -1313,15 +1496,20 @@ export function AdminResourceEditor({
 			type = "text",
 			password = false,
 			hint,
+			required = false,
+			inputRef,
 		}: {
 			max?: number;
 			lines?: number;
 			type?: "text" | "email" | "url" | "number";
 			password?: boolean;
 			hint?: string;
+			required?: boolean;
+			inputRef?: React.RefObject<HTMLInputElement | null>;
 		} = {},
 	) {
 		const id = `${formIdPrefix}-${key}`;
+		const errId = `${id}-err`;
 		const val = String(fields[key] ?? "");
 		const err = fieldErrors[key];
 
@@ -1329,22 +1517,34 @@ export function AdminResourceEditor({
 			<div className="qt-field">
 				<label htmlFor={id} className="qt-field-label">
 					{label}
+					{required && (
+						<span className="qt-field-req" aria-hidden="true">
+							{" "}
+							*
+						</span>
+					)}
 				</label>
 				{lines > 1 ? (
 					<textarea
 						id={id}
-						className="qt-field-textarea"
+						className={`qt-field-textarea${err ? " qt-field-invalid" : ""}`}
 						rows={lines}
 						maxLength={max}
 						placeholder={hint}
 						disabled={saving}
 						value={val}
+						aria-invalid={err ? true : undefined}
+						aria-describedby={err ? errId : undefined}
 						data-testid={`admin-field-${key}`}
 						onChange={(e) => updateField(key, e.currentTarget.value)}
+						onBlur={(e) =>
+							validateDictionaryFieldInline(key, e.currentTarget.value)
+						}
 					/>
 				) : (
-					<div className="qt-field-box">
+					<div className={`qt-field-box${err ? " qt-field-invalid" : ""}`}>
 						<input
+							ref={inputRef}
 							id={id}
 							type={password ? (showPassword ? "text" : "password") : type}
 							className="qt-field-input"
@@ -1352,8 +1552,13 @@ export function AdminResourceEditor({
 							placeholder={hint}
 							disabled={saving}
 							value={val}
+							aria-invalid={err ? true : undefined}
+							aria-describedby={err ? errId : undefined}
 							data-testid={`admin-field-${key}`}
 							onChange={(e) => updateField(key, e.currentTarget.value)}
+							onBlur={(e) =>
+								validateDictionaryFieldInline(key, e.currentTarget.value)
+							}
 						/>
 						{password && (
 							<button
@@ -1375,6 +1580,7 @@ export function AdminResourceEditor({
 				)}
 				{err && (
 					<span
+						id={errId}
 						className="qt-field-error"
 						role="alert"
 						data-testid={`admin-error-${key}`}
@@ -1389,10 +1595,21 @@ export function AdminResourceEditor({
 	const title = `${editing ? "Chỉnh sửa" : "Thêm"} ${adminResourceMeta[resource].title.toLowerCase()}`;
 	const canSave = !saving && optionsReady && auth.can(`${resource}:write`);
 	const splitLayout = resource === "users" || resource === "categories";
+	const isDictEditor = resource === "dictionary";
+	const previewVideoUrl = isDictEditor
+		? getSafePreviewMediaUrl(fields.videoUrl)
+		: null;
+	const previewThumbUrl = isDictEditor
+		? getSafePreviewMediaUrl(fields.thumbnailUrl)
+		: null;
 
 	return (
 		<div
-			className="qt-page qt-editor-page"
+			className={
+				isDictEditor
+					? "qt-page qt-editor-page qt-editor-page-dict"
+					: "qt-page qt-editor-page"
+			}
 			data-testid={`admin-editor-${resource}`}
 		>
 			<div className="qt-page-header">
@@ -1443,7 +1660,16 @@ export function AdminResourceEditor({
 				</div>
 			)}
 
-			<form onSubmit={(e) => void handleSave(e)} noValidate>
+			<form
+				onSubmit={(e) => void handleSave(e)}
+				onKeyDown={(e) => {
+					if (isDictEditor && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
+						e.preventDefault();
+						void runSave(false);
+					}
+				}}
+				noValidate
+			>
 				{resource === "roles" && (
 					<div className="qt-editor-grid">
 						<AdminSection
@@ -1551,107 +1777,168 @@ export function AdminResourceEditor({
 				)}
 
 				{resource === "dictionary" && (
-					<div className="qt-editor-grid">
-						<AdminSection
-							title="Nội dung ký hiệu"
-							icon={<BookOpen size={20} aria-hidden="true" />}
-						>
-							{renderField("word", "Từ / cụm từ", { max: 200 })}
-							{renderField("definition", "Định nghĩa", {
-								lines: 4,
-								max: 2000,
-							})}
-						</AdminSection>
+					<div
+						className="qt-dict-editor-grid"
+						data-testid="admin-dict-editor-grid"
+					>
+						<div className="qt-editor-col">
+							<AdminSection
+								title="Nội dung ký hiệu"
+								icon={<BookOpen size={19} aria-hidden="true" />}
+							>
+								{renderField("word", "Từ / cụm từ", {
+									max: 200,
+									required: true,
+									hint: "VD: xin chào",
+									inputRef: wordInputRef,
+								})}
+								{renderField("definition", "Định nghĩa", {
+									lines: 4,
+									max: 2000,
+									required: true,
+									hint: "Giải thích rõ nghĩa của ký hiệu (tối thiểu 5 ký tự)",
+								})}
+							</AdminSection>
 
-						<AdminSection
-							title="Ảnh và video"
-							icon={<Image size={20} aria-hidden="true" />}
-						>
-							{renderField("videoUrl", "URL video ký hiệu", {
-								max: 2000,
-								type: "url",
-							})}
-							{renderField("thumbnailUrl", "URL ảnh minh họa", {
-								max: 2000,
-								type: "url",
-								hint: "Không bắt buộc",
-							})}
-						</AdminSection>
+							<AdminSection
+								title="Ví dụ & Từ khóa"
+								icon={<AlignLeft size={19} aria-hidden="true" />}
+							>
+								{renderField("usageExample", "Ví dụ", {
+									lines: 3,
+									max: 1000,
+									hint: "VD: Xin chào, rất vui được gặp bạn.",
+								})}
+								{renderField("tags", "Từ khóa", {
+									max: 1000,
+									hint: "Cách nhau bằng dấu phẩy (VD: chào hỏi, giao tiếp)",
+								})}
+							</AdminSection>
+						</div>
 
-						<AdminSection
-							title="Phân loại và hiển thị"
-							icon={<Shapes size={20} aria-hidden="true" />}
-						>
-							{optionsReady && options.length === 0 && (
-								<p className="m-0 text-sm text-muted-foreground">
-									Hãy tạo danh mục đang hoạt động trước khi thêm mục từ.
+						<div className="qt-editor-col">
+							<AdminSection
+								title="Video & Ảnh minh họa"
+								icon={<Image size={19} aria-hidden="true" />}
+							>
+								<div
+									className="qt-dict-preview-box"
+									data-testid="admin-dict-media-preview"
+								>
+									{previewVideoUrl ? (
+										// biome-ignore lint/a11y/useMediaCaption: Sign language reference videos have no spoken audio track.
+										<video
+											key={previewVideoUrl}
+											src={previewVideoUrl}
+											poster={
+												previewThumbUrl && !thumbPreviewFailed
+													? previewThumbUrl
+													: undefined
+											}
+											controls
+											playsInline
+											preload="metadata"
+											onLoadedMetadata={() => setVideoPreviewFailed(false)}
+											onError={() => setVideoPreviewFailed(true)}
+										/>
+									) : previewThumbUrl && !thumbPreviewFailed ? (
+										// biome-ignore lint/performance/noImgElement: Admin preview renders validated external/same-origin URLs dynamically.
+										<img
+											src={previewThumbUrl}
+											alt="Xem trước ảnh minh họa"
+											onError={() => setThumbPreviewFailed(true)}
+										/>
+									) : (
+										<div className="qt-dict-preview-empty">
+											<Video size={26} aria-hidden="true" />
+											<span>Nhập URL video hợp lệ để xem trước</span>
+										</div>
+									)}
+								</div>
+								{previewVideoUrl && videoPreviewFailed && (
+									<p className="qt-field-hint m-0" role="status">
+										Không tải được xem trước video từ URL này. Kiểm tra lại
+										đường dẫn trước khi lưu.
+									</p>
+								)}
+								{renderField("videoUrl", "URL video", {
+									max: 2000,
+									type: "url",
+									required: true,
+									hint: "/sign-media/ten-tu.mp4 hoặc https://...",
+								})}
+								{renderField("thumbnailUrl", "URL ảnh", {
+									max: 2000,
+									type: "url",
+									hint: "Không bắt buộc",
+								})}
+							</AdminSection>
+
+							<AdminSection
+								title="Phân loại & Trạng thái"
+								icon={<Shapes size={19} aria-hidden="true" />}
+							>
+								{optionsReady && options.length === 0 && (
+									<p className="m-0 text-sm text-muted-foreground">
+										Hãy tạo danh mục đang hoạt động trước khi thêm mục từ.
+									</p>
+								)}
+								<AdminSelectField
+									label="Danh mục"
+									value={fields.category}
+									searchable
+									disabled={saving || !optionsReady}
+									error={fieldErrors.category}
+									testId="admin-field-category"
+									options={options.map((opt) => ({
+										value: recordId(opt._id),
+										label: String(opt.name ?? recordId(opt._id)),
+									}))}
+									onChange={(val) => updateField("category", val)}
+								/>
+								<div className="qt-dict-meta-row">
+									<AdminSelectField
+										label="Độ khó"
+										value={fields.difficulty}
+										disabled={saving}
+										testId="admin-field-difficulty"
+										options={["BEGINNER", "INTERMEDIATE", "ADVANCED"].map(
+											(d) => ({
+												value: d,
+												label: adminStatusLabels[d] ?? d,
+											}),
+										)}
+										onChange={(val) => updateField("difficulty", val)}
+									/>
+									<AdminSelectField
+										label="Trạng thái"
+										value={fields.status}
+										disabled={saving}
+										testId="admin-field-status"
+										options={[
+											...(auth.can("content:publish")
+												? [
+														...(editing && existing.status === "DRAFT"
+															? ["DRAFT"]
+															: []),
+														"PUBLISHED",
+													]
+												: ["DRAFT"]),
+											"ARCHIVED",
+										].map((st) => ({
+											value: st,
+											label: adminStatusLabels[st] ?? st,
+										}))}
+										onChange={(val) => updateField("status", val)}
+									/>
+								</div>
+								<p className="m-0 text-xs text-muted-foreground">
+									{auth.can("content:publish")
+										? "Mục Đã xuất bản sẽ hiển thị ngay trong từ điển công khai."
+										: "Vai trò hiện tại lưu mục mới ở trạng thái chưa xuất bản."}
 								</p>
-							)}
-							<AdminSelectField
-								label="Danh mục"
-								value={fields.category}
-								searchable
-								disabled={saving || !optionsReady}
-								error={fieldErrors.category}
-								testId="admin-field-category"
-								options={options.map((opt) => ({
-									value: recordId(opt._id),
-									label: String(opt.name ?? recordId(opt._id)),
-								}))}
-								onChange={(val) => updateField("category", val)}
-							/>
-							<AdminSelectField
-								label="Độ khó"
-								value={fields.difficulty}
-								disabled={saving}
-								testId="admin-field-difficulty"
-								options={["BEGINNER", "INTERMEDIATE", "ADVANCED"].map((d) => ({
-									value: d,
-									label: adminStatusLabels[d] ?? d,
-								}))}
-								onChange={(val) => updateField("difficulty", val)}
-							/>
-							<AdminSelectField
-								label="Trạng thái"
-								value={fields.status}
-								disabled={saving}
-								testId="admin-field-status"
-								options={[
-									...(auth.can("content:publish")
-										? [
-												...(editing && existing.status === "DRAFT"
-													? ["DRAFT"]
-													: []),
-												"PUBLISHED",
-											]
-										: ["DRAFT"]),
-									"ARCHIVED",
-								].map((st) => ({
-									value: st,
-									label: adminStatusLabels[st] ?? st,
-								}))}
-								onChange={(val) => updateField("status", val)}
-							/>
-							<p className="m-0 text-sm text-muted-foreground">
-								{auth.can("content:publish")
-									? "Mục ở trạng thái Đã xuất bản sẽ hiển thị trong từ điển công khai."
-									: "Vai trò hiện tại lưu mục mới ở trạng thái chưa xuất bản cho tới khi được xuất bản."}
-							</p>
-						</AdminSection>
-
-						<AdminSection
-							title="Thông tin bổ sung"
-							icon={<AlignLeft size={20} aria-hidden="true" />}
-						>
-							{renderField("tags", "Từ khóa", {
-								max: 1000,
-								hint: "Cách nhau bằng dấu phẩy",
-							})}
-							{renderField("usageExample", "Ví dụ sử dụng", {
-								lines: 3,
-								max: 1000,
-							})}
-						</AdminSection>
+							</AdminSection>
+						</div>
 					</div>
 				)}
 
@@ -1702,30 +1989,60 @@ export function AdminResourceEditor({
 					</div>
 				)}
 
-				<div className="qt-editor-actions">
-					<button
-						type="button"
-						className="qt-btn qt-btn-outline"
-						disabled={saving}
-						onClick={onCancel}
-					>
-						Hủy
-					</button>
-					<button
-						type="submit"
-						className="qt-btn qt-btn-primary qt-btn-add"
-						disabled={!canSave}
-						data-testid="admin-editor-submit"
-					>
-						<Save size={18} aria-hidden="true" />
-						<span>
-							{saving
-								? "Đang lưu..."
-								: editing
-									? "Lưu thay đổi"
-									: "Tạo mới"}
+				<div
+					className={
+						isDictEditor
+							? "qt-editor-actions qt-editor-sticky-bar"
+							: "qt-editor-actions"
+					}
+					data-testid={isDictEditor ? "admin-editor-sticky-bar" : undefined}
+				>
+					{isDictEditor && (
+						<span className="qt-kbd-hint">
+							Phím tắt: <kbd>Ctrl</kbd> + <kbd>Enter</kbd> để lưu
 						</span>
-					</button>
+					)}
+					<div className="qt-editor-action-btns">
+						<button
+							type="button"
+							className="qt-btn qt-btn-outline"
+							disabled={saving}
+							onClick={onCancel}
+						>
+							Hủy
+						</button>
+						{isDictEditor && !editing && (
+							<button
+								type="button"
+								className="qt-btn qt-btn-soft"
+								disabled={!canSave}
+								data-testid="admin-editor-save-and-new"
+								onClick={() => void runSave(true)}
+							>
+								<PlusCircle size={17} aria-hidden="true" />
+								<span>
+									{saving && savingMode === "continue"
+										? "Đang lưu..."
+										: "Lưu và thêm từ khác"}
+								</span>
+							</button>
+						)}
+						<button
+							type="submit"
+							className="qt-btn qt-btn-primary qt-btn-add"
+							disabled={!canSave}
+							data-testid="admin-editor-submit"
+						>
+							<Save size={18} aria-hidden="true" />
+							<span>
+								{saving && savingMode === "default"
+									? "Đang lưu..."
+									: editing
+										? "Lưu thay đổi"
+										: "Tạo mới"}
+							</span>
+						</button>
+					</div>
 				</div>
 			</form>
 

@@ -17,9 +17,15 @@ import {
 	Square,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { Fragment, type FormEvent, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { Fragment, type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
+import {
+	ImageLightbox,
+	type LightboxImage,
+	safeLightboxImageSrc,
+} from "../../../../../components/ui-app/image-lightbox";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { speechToSignPath } from "../../../../../lib/app-routes";
 import {
@@ -43,6 +49,12 @@ import {
 	visibleSignSegments,
 } from "../sign-sequence-data";
 import { useSaveConversation } from "../use-save-conversation";
+import {
+	clearSpeechToSignState,
+	readSpeechToSignState,
+	type SpeechToSignSnapshot,
+	writeSpeechToSignState,
+} from "./speech-to-sign-state";
 import { useSpeechRecognition } from "./use-speech-recognition";
 
 const ModalDialog = dynamic(() =>
@@ -54,8 +66,18 @@ const SequenceVideoDialog = dynamic(() =>
 	),
 );
 
+function restoreScrollPosition(targetY: number) {
+	if (targetY <= 0 || typeof window === "undefined") return;
+	window.requestAnimationFrame(() => {
+		window.requestAnimationFrame(() => {
+			window.scrollTo({ top: targetY, behavior: "auto" });
+		});
+	});
+}
+
 /** Letters or extra pictures, then notes and credits. It opens as a full row below the cards, which keep their size. */
 function SegmentMore({ id, item }: { id: string; item: SignSegmentItem }) {
+	const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 	const spelling = item.type === "fingerspelling";
 	const found = item.type === "sign" || spelling;
 	const attribution = found ? segmentAttribution(item) : undefined;
@@ -74,19 +96,48 @@ function SegmentMore({ id, item }: { id: string; item: SignSegmentItem }) {
 					caption: `Ảnh ${index + 1}`,
 				}))
 			: [];
+	const lightboxImages: LightboxImage[] = [];
+	const figureLightboxIndex = new Map<string, number>();
+	for (const figure of figures) {
+		const safeSrc = safeLightboxImageSrc(figure.src);
+		if (!safeSrc) continue;
+		figureLightboxIndex.set(figure.id, lightboxImages.length);
+		lightboxImages.push({
+			src: safeSrc,
+			alt: figure.alt,
+			caption: figure.caption,
+		});
+	}
+
 	return (
 		<section id={id} className="comm-segment-more" aria-label={`Thông tin về ${item.text}`}>
 			<h4>{item.text}{spelling && <span> · Đánh vần thay thế</span>}</h4>
 			{!found && <p>{segmentStatusMessage(item.type)}</p>}
 			{figures.length > 0 && (
 				<div className="comm-figures">
-					{figures.map(({ id: key, src, alt, caption }) => (
-						<figure key={key}>
-							{/* biome-ignore lint/performance/noImgElement: Managed /sign-media reference frames are served directly by Express. */}
-							{src && <img src={src} alt={alt} width={160} height={90} loading="lazy" decoding="async" />}
-							<figcaption>{caption}</figcaption>
-						</figure>
-					))}
+					{figures.map(({ id: key, src, alt, caption }) => {
+						const zoomIdx = figureLightboxIndex.get(key);
+						return (
+							<figure key={key}>
+								{src && zoomIdx !== undefined ? (
+									<button
+										type="button"
+										className="comm-figure-btn"
+										aria-label={`Phóng to ${alt}`}
+										data-testid="segment-figure-zoom"
+										onClick={() => setLightboxIndex(zoomIdx)}
+									>
+										{/* biome-ignore lint/performance/noImgElement: Managed /sign-media reference frames are served directly by Express. */}
+										<img src={src} alt={alt} width={160} height={90} loading="lazy" decoding="async" />
+									</button>
+								) : src ? (
+									// biome-ignore lint/performance/noImgElement: Managed /sign-media reference frames are served directly by Express.
+									<img src={src} alt={alt} width={160} height={90} loading="lazy" decoding="async" />
+								) : null}
+								<figcaption>{caption}</figcaption>
+							</figure>
+						);
+					})}
 				</div>
 			)}
 			{spelling && item.hasTone && (
@@ -96,26 +147,46 @@ function SegmentMore({ id, item }: { id: string; item: SignSegmentItem }) {
 				<p>Ảnh xem trước; xem video để theo dõi động tác.</p>
 			)}
 			{attribution && (
-				<>
-					<h5>Nguồn và giấy phép</h5>
-					<p className="comm-credit">{attribution}</p>
-				</>
+				<p className="comm-credit" data-testid="segment-source">
+					{attribution}
+				</p>
 			)}
+			<ImageLightbox
+				open={lightboxIndex !== null}
+				images={lightboxImages}
+				initialIndex={lightboxIndex ?? 0}
+				title={item.text}
+				onClose={() => setLightboxIndex(null)}
+			/>
 		</section>
 	);
 }
 
 export default function SpeechToSignPage() {
 	const { id, request } = useAppAccount();
+	const pathname = usePathname() || speechToSignPath;
 	const conversation = useSaveConversation("TEXT");
-	const [text, setText] = useState(() => readCommunicateDraft(id));
-	const [typed, setTyped] = useState("");
-	const [heardSpeech, setHeardSpeech] = useState(false);
+	const [initialSnapshot] = useState<SpeechToSignSnapshot | null>(() =>
+		readSpeechToSignState(pathname, id),
+	);
+	const [text, setText] = useState(
+		() => initialSnapshot?.text ?? readCommunicateDraft(id),
+	);
+	const [typed, setTyped] = useState(() => initialSnapshot?.typed ?? "");
+	const [heardSpeech, setHeardSpeech] = useState(
+		() => initialSnapshot?.heardSpeech ?? false,
+	);
 	const [fontSize, setFontSize] = useState(16);
 	const [fieldError, setFieldError] = useState<string | undefined>();
-	const [segments, setSegments] = useState<SignSegmentItem[] | null>(null);
-	const [openMore, setOpenMore] = useState<string | null>(null);
-	const [lookedUp, setLookedUp] = useState("");
+	const [segments, setSegments] = useState<SignSegmentItem[] | null>(
+		() => initialSnapshot?.segments ?? null,
+	);
+	const [openMore, setOpenMore] = useState<string | null>(
+		() => initialSnapshot?.openMore ?? null,
+	);
+	const [lookedUp, setLookedUp] = useState(
+		() => initialSnapshot?.lookedUp ?? "",
+	);
 	const [loadingSequence, setLoadingSequence] = useState(false);
 	const [sequenceError, setSequenceError] = useState<string | undefined>();
 	const [fullscreen, setFullscreen] = useState(false);
@@ -126,7 +197,31 @@ export default function SpeechToSignPage() {
 		playSequence: boolean;
 	}>({ open: false, items: [], initialIndex: 0, playSequence: false });
 
+	const skipPersistRef = useRef(false);
+	const scrollYRef = useRef(initialSnapshot?.scrollY ?? 0);
+	const latestRef = useRef({
+		pathname,
+		accountId: id,
+		typed,
+		text,
+		lookedUp,
+		segments,
+		openMore,
+		heardSpeech,
+	});
+	latestRef.current = {
+		pathname,
+		accountId: id,
+		typed,
+		text,
+		lookedUp,
+		segments,
+		openMore,
+		heardSpeech,
+	};
+
 	function changeText(next: string) {
+		skipPersistRef.current = false;
 		setText(next);
 		writeCommunicateDraft(id, next);
 		setFieldError(undefined);
@@ -134,6 +229,7 @@ export default function SpeechToSignPage() {
 	}
 
 	const speech = useSpeechRecognition((heard) => {
+		skipPersistRef.current = false;
 		setHeardSpeech(true);
 		changeText(heard);
 	});
@@ -171,6 +267,162 @@ export default function SpeechToSignPage() {
 		setFontSize((prev) => Math.max(16, Math.min(48, prev + delta)));
 	}
 
+	const handleLookupSequence = useCallback(
+		async (
+			source: string,
+			restore?: { preserveOpenMore?: string | null; restoreScrollY?: number },
+		) => {
+			const check = validateSignSequenceInput(source);
+			if (check.error || !check.text) {
+				setFieldError(check.error);
+				textareaRef.current?.focus();
+				return;
+			}
+			skipPersistRef.current = false;
+			setFieldError(undefined);
+			abortRef.current?.abort();
+			const controller = new AbortController();
+			abortRef.current = controller;
+			const version = ++requestVersion.current;
+			setLoadingSequence(true);
+			setSequenceError(undefined);
+			try {
+				const data = await request(
+					"/api/v1/sign-sequence",
+					(raw) => decodeSignSequence(raw),
+					{
+						method: "POST",
+						body: { text: check.text },
+						signal: controller.signal,
+					},
+				);
+				if (controller.signal.aborted || version !== requestVersion.current)
+					return;
+				setSegments(data.segments);
+				const preserved =
+					restore?.preserveOpenMore &&
+					data.segments.some((seg) => seg.id === restore.preserveOpenMore)
+						? restore.preserveOpenMore
+						: null;
+				setOpenMore(preserved);
+				setLookedUp(source);
+				if (restore?.restoreScrollY) {
+					restoreScrollPosition(restore.restoreScrollY);
+				}
+			} catch {
+				if (controller.signal.aborted || version !== requestVersion.current)
+					return;
+				setSequenceError(
+					"Không tải được ký hiệu. Văn bản của bạn vẫn được giữ nguyên.",
+				);
+			} finally {
+				if (!controller.signal.aborted && version === requestVersion.current) {
+					setLoadingSequence(false);
+				}
+			}
+		},
+		[request],
+	);
+
+	// Persist current form + translation snapshot whenever relevant state updates.
+	useEffect(() => {
+		if (skipPersistRef.current) return;
+		writeSpeechToSignState(pathname, id, {
+			typed,
+			text,
+			lookedUp,
+			segments,
+			openMore,
+			scrollY: scrollYRef.current,
+			heardSpeech,
+		});
+	}, [pathname, id, typed, text, lookedUp, segments, openMore, heardSpeech]);
+
+	// Restore cached scroll position or re-fetch translation if segments were omitted on save.
+	useEffect(() => {
+		if (!initialSnapshot) return;
+		if (initialSnapshot.text) {
+			writeCommunicateDraft(id, initialSnapshot.text);
+		}
+		if (!initialSnapshot.segments && initialSnapshot.lookedUp.trim()) {
+			void handleLookupSequence(initialSnapshot.lookedUp, {
+				preserveOpenMore: initialSnapshot.openMore,
+				restoreScrollY: initialSnapshot.scrollY,
+			});
+			return;
+		}
+		if (initialSnapshot.scrollY > 0) {
+			restoreScrollPosition(initialSnapshot.scrollY);
+		}
+	}, [handleLookupSequence, id, initialSnapshot]);
+
+	// Keep scroll position synced and handle bfcache/popstate restores.
+	useEffect(() => {
+		let scrollTimer: number | null = null;
+		const persistNow = () => {
+			if (skipPersistRef.current) return;
+			const cur = latestRef.current;
+			writeSpeechToSignState(cur.pathname, cur.accountId, {
+				typed: cur.typed,
+				text: cur.text,
+				lookedUp: cur.lookedUp,
+				segments: cur.segments,
+				openMore: cur.openMore,
+				scrollY: scrollYRef.current,
+				heardSpeech: cur.heardSpeech,
+			});
+		};
+
+		const onScroll = () => {
+			if (window.location.pathname !== latestRef.current.pathname) return;
+			scrollYRef.current = window.scrollY;
+			if (skipPersistRef.current) return;
+			if (scrollTimer !== null) window.clearTimeout(scrollTimer);
+			scrollTimer = window.setTimeout(persistNow, 120);
+		};
+
+		const onRestore = () => {
+			const cur = latestRef.current;
+			if (window.location.pathname !== cur.pathname) return;
+			const saved = readSpeechToSignState(cur.pathname, cur.accountId);
+			if (!saved) return;
+			const isEmpty = !cur.text && !cur.typed && !cur.segments;
+			if (isEmpty) {
+				skipPersistRef.current = false;
+				setTyped(saved.typed);
+				setText(saved.text);
+				setHeardSpeech(saved.heardSpeech);
+				setLookedUp(saved.lookedUp);
+				setOpenMore(saved.openMore);
+				scrollYRef.current = saved.scrollY;
+				if (saved.segments) {
+					setSegments(saved.segments);
+					if (saved.scrollY > 0) restoreScrollPosition(saved.scrollY);
+				} else if (saved.lookedUp.trim()) {
+					void handleLookupSequence(saved.lookedUp, {
+						preserveOpenMore: saved.openMore,
+						restoreScrollY: saved.scrollY,
+					});
+				}
+			} else if (saved.scrollY > 0 && window.scrollY === 0) {
+				restoreScrollPosition(saved.scrollY);
+			}
+		};
+
+		window.addEventListener("scroll", onScroll, { passive: true });
+		window.addEventListener("pagehide", persistNow);
+		window.addEventListener("pageshow", onRestore);
+		window.addEventListener("popstate", onRestore);
+		return () => {
+			if (scrollTimer !== null) window.clearTimeout(scrollTimer);
+			window.removeEventListener("scroll", onScroll);
+			window.removeEventListener("pagehide", persistNow);
+			window.removeEventListener("pageshow", onRestore);
+			window.removeEventListener("popstate", onRestore);
+			persistNow();
+		};
+	}, [handleLookupSequence]);
+
 	function translate(event: FormEvent) {
 		event.preventDefault();
 		const next = typed.trim();
@@ -181,48 +433,6 @@ export default function SpeechToSignPage() {
 		changeText(next);
 		setTyped("");
 		void handleLookupSequence(next);
-	}
-
-	async function handleLookupSequence(source: string) {
-		const check = validateSignSequenceInput(source);
-		if (check.error || !check.text) {
-			setFieldError(check.error);
-			textareaRef.current?.focus();
-			return;
-		}
-		setFieldError(undefined);
-		abortRef.current?.abort();
-		const controller = new AbortController();
-		abortRef.current = controller;
-		const version = ++requestVersion.current;
-		setLoadingSequence(true);
-		setSequenceError(undefined);
-		try {
-			const data = await request(
-				"/api/v1/sign-sequence",
-				(raw) => decodeSignSequence(raw),
-				{
-					method: "POST",
-					body: { text: check.text },
-					signal: controller.signal,
-				},
-			);
-			if (controller.signal.aborted || version !== requestVersion.current)
-				return;
-			setSegments(data.segments);
-			setOpenMore(null);
-			setLookedUp(source);
-		} catch {
-			if (controller.signal.aborted || version !== requestVersion.current)
-				return;
-			setSequenceError(
-				"Không tải được ký hiệu. Văn bản của bạn vẫn được giữ nguyên.",
-			);
-		} finally {
-			if (!controller.signal.aborted && version === requestVersion.current) {
-				setLoadingSequence(false);
-			}
-		}
 	}
 
 	async function handleCopyText() {
@@ -240,14 +450,19 @@ export default function SpeechToSignPage() {
 		}
 	}
 
-	function handleSaveHistory() {
+	async function handleSaveHistory() {
 		const check = validateSignSequenceInput(text);
 		if (check.error) {
 			setFieldError(check.error);
 			textareaRef.current?.focus();
 			return;
 		}
-		void conversation.save(text.trim());
+		const saved = await conversation.save(text.trim());
+		if (saved) {
+			skipPersistRef.current = true;
+			clearSpeechToSignState(pathname);
+			writeCommunicateDraft(id, "");
+		}
 	}
 
 	const items = segments ? visibleSignSegments(segments) : null;
@@ -302,7 +517,10 @@ export default function SpeechToSignPage() {
 								autoComplete="off"
 								placeholder="Ví dụ: Xin chào, tôi cần giúp đỡ..."
 								data-testid="communicate-input"
-								onChange={(event) => setTyped(event.currentTarget.value)}
+								onChange={(event) => {
+									skipPersistRef.current = false;
+									setTyped(event.currentTarget.value);
+								}}
 							/>
 							<button type="submit" className="comm-btn comm-btn-teal" disabled={loadingSequence || speech.listening} data-testid="communicate-submit">
 								<Send size={16} aria-hidden="true" />
@@ -340,15 +558,24 @@ export default function SpeechToSignPage() {
 									className="comm-icon-btn"
 									aria-label="Nhập lại"
 									title="Nhập lại"
-									disabled={speech.listening || (!text && !segments && !fieldError && !sequenceError)}
+									disabled={speech.listening || (!text && !typed && !segments && !fieldError && !sequenceError)}
 									onClick={() => {
 										abortRef.current?.abort();
 										requestVersion.current++;
-										changeText("");
+										skipPersistRef.current = true;
+										scrollYRef.current = 0;
+										setText("");
+										setTyped("");
 										setHeardSpeech(false);
 										setSegments(null);
+										setOpenMore(null);
+										setLookedUp("");
+										setFieldError(undefined);
 										setSequenceError(undefined);
 										setLoadingSequence(false);
+										conversation.forget();
+										clearSpeechToSignState(pathname);
+										writeCommunicateDraft(id, "");
 										textareaRef.current?.focus();
 									}}
 								>
@@ -396,7 +623,7 @@ export default function SpeechToSignPage() {
 						className="comm-btn comm-btn-outline comm-btn-full"
 						disabled={conversation.saving}
 						data-testid="communicate-save-history"
-						onClick={handleSaveHistory}
+						onClick={() => void handleSaveHistory()}
 					>
 						<BookmarkCheck size={17} aria-hidden="true" />
 						{conversation.saving ? "Đang lưu…" : "Lưu hội thoại này"}
@@ -550,25 +777,19 @@ export default function SpeechToSignPage() {
 														</div>
 														<h3>{item.text}</h3>
 														<div className="comm-segment-actions">
-															{item.entryId && (
-																<AppLink
-																	href={`/app/tu-dien/${item.entryId}?from=${encodeURIComponent(speechToSignPath)}`}
-																	className="comm-btn comm-btn-outline comm-btn-small"
-																>
-																	Chi tiết<span className="sr-only"> {item.text}</span>
-																</AppLink>
-															)}
 															{hasMore && (
 																<button
 																	type="button"
 																	className="comm-btn comm-btn-outline comm-btn-small comm-segment-toggle"
 																	aria-expanded={open}
 																	aria-controls={open ? moreId : undefined}
-																	title="Thông tin thêm"
-																	onClick={() => setOpenMore(open ? null : item.id)}
+																	onClick={() => {
+																		skipPersistRef.current = false;
+																		setOpenMore(open ? null : item.id);
+																	}}
 																>
-																	<span className={item.entryId ? "sr-only" : undefined}>Chi tiết</span>
-																	<span className="sr-only"> phụ của {item.text}</span>
+																	<span>Chi tiết</span>
+																	<span className="sr-only"> {item.text}</span>
 																	<ChevronDown size={18} aria-hidden="true" />
 																</button>
 															)}

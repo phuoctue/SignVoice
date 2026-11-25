@@ -548,14 +548,44 @@ async function run() {
     assert.equal(await results.locator("button, a").first().getAttribute("data-testid"), "communicate-play-all");
     const heights = () => cards.evaluateAll((all) => [...new Set(all.map((card) => Math.round(card.getBoundingClientRect().height)))]);
     assert.equal((await heights()).length, 1, "Cards share one height");
-    const toggle = cards.filter({ hasText: "Nam" }).getByRole("button", { name: "Chi tiết phụ của Nam" });
+    const toggle = cards.filter({ hasText: "Nam" }).getByRole("button", { name: "Chi tiết Nam" });
     const closed = await heights();
     await toggle.press("Enter");
     await page.getByText("Đánh vần thay thế").waitFor();
     assert.equal(await toggle.getAttribute("aria-expanded"), "true");
     assert.deepEqual(await heights(), closed, "Opening the details does not resize cards");
-    const detail = cards.first().getByRole("link", { name: "Chi tiết Xin chào" });
-    assert.match(await detail.getAttribute("href"), /^\/app\/tu-dien\/[a-f\d]{24}\?from=%2Fapp%2Fgiao-tiep%2Fgiong-noi-thanh-ky-hieu$/);
+    assert.equal(await results.locator('a[href^="/app/tu-dien/"]').count(), 0, "Giao tiếp must not link out to /app/tu-dien/[id]");
+
+    // Inline details for Xin chào: short source label + image lightbox
+    const greetToggle = cards.first().getByRole("button", { name: "Chi tiết Xin chào" });
+    await greetToggle.click();
+    assert.equal(await greetToggle.getAttribute("aria-expanded"), "true");
+    const segSource = (await results.getByTestId("segment-source").textContent()).trim();
+    assert.equal(segSource, "Nguồn: KhangCN/Video_VSL");
+    assert.doesNotMatch(segSource, /giấy phép|https?:\/\/|SHA256|H\.264|Nhãn theo nguồn/i);
+    await results.getByTestId("segment-figure-zoom").first().click();
+    const lightbox = page.getByTestId("image-lightbox");
+    await lightbox.waitFor();
+    assert.equal(await lightbox.getByTestId("lightbox-counter").textContent(), "1/2");
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await lightbox.getByTestId("lightbox-counter").textContent(), "2/2");
+    await page.keyboard.press("ArrowLeft");
+    assert.equal(await lightbox.getByTestId("lightbox-counter").textContent(), "1/2");
+    await page.keyboard.press("Escape");
+    await lightbox.waitFor({ state: "hidden" });
+
+    // Preserve text, transcript, results, open card and scroll across route navigation & Back
+    await page.getByTestId("communicate-input").fill("Bản nháp giữ nguyên");
+    await page.getByTestId("app-nav").getByRole("link", { name: "Hội thoại" }).click();
+    await page.waitForURL(`${site}/app/hoi-thoai`);
+    await page.goBack();
+    await page.waitForURL(`${site}/app/giao-tiep/giong-noi-thanh-ky-hieu`);
+    await page.getByTestId("communicate-sequence-results").waitFor();
+    assert.equal(await page.getByTestId("communicate-textarea").inputValue(), "Xin chào cảm ơn Nam");
+    assert.equal(await page.getByTestId("communicate-input").inputValue(), "Bản nháp giữ nguyên");
+    assert.equal(await page.getByTestId("communicate-segment-card").count(), 3);
+    assert.equal(await page.getByTestId("communicate-segment-card").first().getByRole("button", { name: "Chi tiết Xin chào" }).getAttribute("aria-expanded"), "true");
+    await page.getByTestId("communicate-input").fill("");
 
     await checkContrast(page);
     await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-speech-transcript-next-desktop-light.png") });

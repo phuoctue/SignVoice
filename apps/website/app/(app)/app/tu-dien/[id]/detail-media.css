@@ -1,0 +1,80 @@
+.lib-gallery-zoom-btn {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: zoom-in;
+}
+
+.lib-gallery-zoom-btn img {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
+
+.lib-gallery-zoom-hint {
+	position: absolute;
+	right: 10px;
+	bottom: 10px;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 5px 10px;
+	border-radius: 999px;
+	background: rgba(15, 23, 42, 0.84);
+	color: #ffffff;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.25;
+	pointer-events: none;
+}
+
+.lib-step-thumbs {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+	gap: 8px;
+}
+
+.lib-step-thumb-btn {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	min-height: 44px;
+	padding: 4px;
+	border: 1px solid var(--ui-border);
+	border-radius: 10px;
+	background: var(--ui-media-surface);
+	color: var(--ui-foreground);
+	font: inherit;
+	font-size: 12px;
+	font-weight: 500;
+	cursor: zoom-in;
+}
+
+.lib-step-thumb-btn[aria-current="true"] {
+	border-color: var(--ui-primary);
+	box-shadow: inset 0 0 0 1px var(--ui-primary);
+}
+
+.lib-step-thumb-btn img {
+	display: block;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	border-radius: 6px;
+	object-fit: contain;
+	background: var(--ui-card);
+}
+
+.lib-source-line {
+	margin: 0;
+	padding: 2px 4px;
+	color: var(--ui-muted-foreground);
+	font-size: 13px;
+	line-height: 1.5;
+	white-space: pre-line;
+}

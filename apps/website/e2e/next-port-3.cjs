@@ -365,6 +365,12 @@ async function exercise(browser) {
     assert.equal(state.user.displayName, "Minh Anh Mới");
     assert.equal(state.settings.avatarColor, 1);
     await go(profilePath + "/quyen-rieng-tu");
+    await page.getByRole("link", { name: "Chính sách quyền riêng tư" }).waitFor();
+    const expectedFrom = encodeURIComponent("/app/ho-so?muc=quyen-rieng-tu");
+    assert.equal(await page.getByRole("link", { name: "Chính sách quyền riêng tư" }).getAttribute("href"), `/privacy?from=${expectedFrom}`);
+    assert.equal(await page.getByRole("link", { name: "Hướng dẫn xóa dữ liệu" }).getAttribute("href"), `/data-deletion?from=${expectedFrom}`);
+    assert.equal(await page.getByRole("button", { name: "Thử thiết bị" }).count(), 0);
+    assert.equal(await page.getByText("Camera và microphone chỉ được yêu cầu").count(), 0);
     await click(page, "Xóa lịch sử hội thoại"); await click(page, "Hủy");
     assert.notEqual(state.historyDeleted, true);
     await click(page, "Xóa lịch sử hội thoại"); await click(page, "Xóa lịch sử");

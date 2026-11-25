@@ -3,11 +3,11 @@
 import {
 	ArrowLeft,
 	BookmarkPlus,
-	ChevronDown,
 	Heart,
 	NotebookPen,
 	Play,
 	X,
+	ZoomIn,
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -15,10 +15,10 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../../components/app-shell";
 import {
-	MediaCredit,
-	mediaSources,
-	SampleMediaCredit,
-} from "../../../../../components/ui/media-credit";
+	ImageLightbox,
+	type LightboxImage,
+	safeLightboxImageSrc,
+} from "../../../../../components/ui-app/image-lightbox";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { guestConvertPath, saveToCollectionHref } from "../../../../../lib/app-routes";
 import {
@@ -29,6 +29,7 @@ import {
 } from "../../../../../lib/back-target";
 import { dictionaryId, splitEntryNotes } from "../../../../../lib/dictionary-query";
 import { notify } from "../../../../../lib/notify";
+import { shortSourceLabel } from "../../../../../lib/sign-source";
 import { rememberCollectionOrigin } from "../bo-suu-tap/collection-return";
 import {
 	decodeFavoriteBatch,
@@ -39,6 +40,7 @@ import {
 	maxFavoritesPages,
 } from "../library";
 import { ModalDialog } from "../library-controls";
+import "./detail-media.css";
 
 function DictionaryDetailContent() {
 	const params = useParams<{ id?: string }>();
@@ -58,7 +60,9 @@ function DictionaryDetailContent() {
 	const [favorite, setFavorite] = useState(false);
 	const [savingFavorite, setSavingFavorite] = useState(false);
 	const [imageIndex, setImageIndex] = useState(0);
+	const [lightboxOpen, setLightboxOpen] = useState(false);
 	const swipeStart = useRef<number | null>(null);
+	const galleryZoomRef = useRef<HTMLButtonElement>(null);
 
 	const [videoOpen, setVideoOpen] = useState(false);
 	const [videoError, setVideoError] = useState(false);
@@ -163,6 +167,7 @@ function DictionaryDetailContent() {
 		noteAbortRef.current?.abort();
 		noteAbortRef.current = null;
 		restoreVideoFocusRef.current = false;
+		setLightboxOpen(false);
 		setVideoOpen(false);
 		setVideoError(false);
 		setNoteOpen(false);
@@ -375,18 +380,23 @@ function DictionaryDetailContent() {
 			? [entry.posterPath]
 			: [];
 	const currentPicture = pictures[imageIndex];
-	const { guidance, technical, licensePaths } = splitEntryNotes(entry.notes);
-	const source = technical?.match(
-		/\bNguồn:.*?(?= (?:Archive không kèm|Video bỏ âm thanh|Nhãn theo nguồn|SHA256 gốc:|Giấy phép:)|$)/iu,
-	)?.[0];
-	const otherTechnical = source ? technical?.replace(source, "").trim() : technical;
-	const creditNotes = source ?? entry.notes;
-	const matchedKnownSource = mediaSources.some(({ prefix }) =>
-		creditNotes?.startsWith(prefix),
+	const lightboxImages: LightboxImage[] = pictures.flatMap((src, idx) => {
+		const safeSrc = safeLightboxImageSrc(src);
+		return safeSrc
+			? [
+					{
+						src: safeSrc,
+						alt: `Ảnh ký hiệu ${entry.word}, ảnh ${idx + 1}`,
+						caption: `Ảnh ${idx + 1}`,
+					},
+				]
+			: [];
+	});
+	const canZoomCurrent = Boolean(
+		currentPicture && safeLightboxImageSrc(currentPicture),
 	);
-	const hasSourceInfo = Boolean(
-		source || otherTechnical || licensePaths.length || matchedKnownSource || entry.videoPath,
-	);
+	const { guidance } = splitEntryNotes(entry.notes);
+	const sourceLabel = shortSourceLabel(entry.notes);
 	const showingVideo = Boolean(videoOpen && entry.videoPath);
 
 	return (
@@ -485,7 +495,26 @@ function DictionaryDetailContent() {
 								);
 							}}
 						>
-							{currentPicture ? (
+							{currentPicture && canZoomCurrent ? (
+								<button
+									ref={galleryZoomRef}
+									type="button"
+									className="lib-gallery-zoom-btn"
+									data-testid="detail-gallery-zoom"
+									aria-label={`Phóng to ảnh ký hiệu ${entry.word}, ảnh ${imageIndex + 1}/${pictures.length}`}
+									onClick={() => setLightboxOpen(true)}
+								>
+									{/* biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express. */}
+									<img
+										src={currentPicture}
+										alt={`Ảnh ký hiệu ${entry.word}, ảnh ${imageIndex + 1}`}
+									/>
+									<span className="lib-gallery-zoom-hint" aria-hidden="true">
+										<ZoomIn size={14} />
+										<span>Phóng to</span>
+									</span>
+								</button>
+							) : currentPicture ? (
 								// biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
 								<img
 									src={currentPicture}
@@ -504,31 +533,58 @@ function DictionaryDetailContent() {
 					)}
 
 					{!showingVideo && pictures.length > 1 && (
-						<div className="lib-gallery-nav">
-							<button
-								type="button"
-								className="lib-icon-action"
-								aria-label="Ảnh trước"
-								disabled={imageIndex === 0}
-								onClick={() => setImageIndex((prev) => Math.max(0, prev - 1))}
-							>
-								<MaterialIcon name="chevron_left" className="size-5" />
-							</button>
-							<span>
-								Ảnh {imageIndex + 1}/{pictures.length}
-							</span>
-							<button
-								type="button"
-								className="lib-icon-action"
-								aria-label="Ảnh tiếp"
-								disabled={imageIndex === pictures.length - 1}
-								onClick={() =>
-									setImageIndex((prev) => Math.min(pictures.length - 1, prev + 1))
-								}
-							>
-								<MaterialIcon name="chevron_right" className="size-5" />
-							</button>
-						</div>
+						<>
+							<div className="lib-gallery-nav">
+								<button
+									type="button"
+									className="lib-icon-action"
+									aria-label="Ảnh trước"
+									disabled={imageIndex === 0}
+									onClick={() => setImageIndex((prev) => Math.max(0, prev - 1))}
+								>
+									<MaterialIcon name="chevron_left" className="size-5" />
+								</button>
+								<span>
+									Ảnh {imageIndex + 1}/{pictures.length}
+								</span>
+								<button
+									type="button"
+									className="lib-icon-action"
+									aria-label="Ảnh tiếp"
+									disabled={imageIndex === pictures.length - 1}
+									onClick={() =>
+										setImageIndex((prev) => Math.min(pictures.length - 1, prev + 1))
+									}
+								>
+									<MaterialIcon name="chevron_right" className="size-5" />
+								</button>
+							</div>
+							<div className="lib-step-thumbs" data-testid="detail-step-thumbs">
+								{pictures.map((src, idx) => (
+									<button
+										key={src}
+										type="button"
+										className="lib-step-thumb-btn"
+										aria-current={idx === imageIndex ? "true" : undefined}
+										aria-label={`Phóng to ảnh ${idx + 1} của ${entry.word}`}
+										data-testid="detail-step-thumb"
+										onClick={() => {
+											setImageIndex(idx);
+											if (safeLightboxImageSrc(src)) setLightboxOpen(true);
+										}}
+									>
+										{/* biome-ignore lint/performance/noImgElement: Managed /sign-media reference frames are served directly by Express. */}
+										<img
+											src={src}
+											alt={`Ảnh ký hiệu ${entry.word}, ảnh ${idx + 1}`}
+											loading="lazy"
+											decoding="async"
+										/>
+										<span>Ảnh {idx + 1}</span>
+									</button>
+								))}
+							</div>
+						</>
 					)}
 
 					<div className="lib-media-actions">
@@ -584,34 +640,23 @@ function DictionaryDetailContent() {
 						)}
 					</div>
 
-					{hasSourceInfo && (
-						<details className="lib-source-details">
-							<summary>
-								<span>Thông tin nguồn &amp; giấy phép</span>
-								<ChevronDown
-									size={18}
-									aria-hidden="true"
-									className="lib-source-chevron"
-								/>
-							</summary>
-							<div className="lib-source-body">
-								<MediaCredit notes={creditNotes} licensePaths={licensePaths} />
-								{!matchedKnownSource && source && (
-									<p className="lib-source-meta">{source}</p>
-								)}
-								{otherTechnical && (
-									<p className="lib-source-meta">{otherTechnical}</p>
-								)}
-								{entry.videoPath && (
-									<div className="lib-source-sample" data-testid="detail-attribution">
-										<SampleMediaCredit />
-									</div>
-								)}
-							</div>
-						</details>
+					{sourceLabel && (
+						<p className="lib-source-line" data-testid="detail-attribution">
+							{sourceLabel}
+						</p>
 					)}
 				</div>
 			</div>
+
+			<ImageLightbox
+				open={lightboxOpen && !showingVideo}
+				images={lightboxImages}
+				initialIndex={imageIndex}
+				title={entry.word}
+				onClose={() => setLightboxOpen(false)}
+				onIndexChange={setImageIndex}
+				returnFocusRef={galleryZoomRef}
+			/>
 
 			<ModalDialog
 				open={noteOpen}

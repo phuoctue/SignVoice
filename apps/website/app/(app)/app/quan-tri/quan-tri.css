@@ -2090,3 +2090,412 @@
 	color: var(--ui-muted-foreground);
 	flex-shrink: 0;
 }
+
+/* ==================== UI3-C Dictionary Editor (2-column + Preview + Sticky Bar) ==================== */
+.qt-editor-page-dict {
+	max-width: 1180px;
+}
+
+.qt-dict-editor-grid {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 20px;
+	align-items: start;
+}
+
+@media (min-width: 900px) {
+	.qt-dict-editor-grid {
+		grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+	}
+}
+
+.qt-dict-meta-row {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 12px;
+}
+
+@media (min-width: 520px) {
+	.qt-dict-meta-row {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+.qt-dict-preview-box {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	aspect-ratio: 16 / 9;
+	max-height: 180px;
+	width: 100%;
+	border-radius: 14px;
+	border: 1px solid var(--ui-border);
+	background: var(--qt-surface-muted);
+	overflow: hidden;
+}
+
+.qt-dict-preview-box video,
+.qt-dict-preview-box img {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	background: #0f172a;
+}
+
+.qt-dict-preview-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 16px;
+	text-align: center;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--ui-muted-foreground);
+}
+
+.qt-field-req {
+	color: var(--qt-accent-red-fg);
+}
+
+.qt-field-invalid {
+	border-color: var(--qt-accent-red-fg);
+}
+
+.qt-editor-action-btns {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 10px;
+}
+
+.qt-editor-sticky-bar {
+	position: sticky;
+	bottom: 0;
+	z-index: 12;
+	justify-content: space-between;
+	margin-top: 16px;
+	padding: 10px 12px;
+	border-radius: 16px;
+	border: 1px solid var(--ui-border);
+	background: var(--ui-card);
+	box-shadow: var(--ui-shadow-card);
+}
+
+@media (min-width: 720px) {
+	.qt-editor-sticky-bar {
+		padding: 12px 18px;
+	}
+}
+
+.qt-kbd-hint {
+	display: none;
+	align-items: center;
+	gap: 5px;
+	font-size: 0.8125rem;
+	color: var(--ui-muted-foreground);
+}
+
+.qt-kbd-hint kbd {
+	padding: 2px 6px;
+	border-radius: 6px;
+	border: 1px solid var(--ui-border);
+	background: var(--qt-surface-muted);
+	color: var(--ui-foreground);
+	font-family: inherit;
+	font-size: 0.75rem;
+	font-weight: 700;
+}
+
+@media (min-width: 720px) {
+	.qt-kbd-hint {
+		display: inline-flex;
+	}
+}
+
+/* ==================== UI3-C Dictionary Bulk Import Dialog ==================== */
+.lib-modal-panel.qt-dialog.qt-import-dialog {
+	width: min(1140px, calc(100vw - 24px));
+	max-width: none;
+	padding: 20px;
+}
+
+@media (min-width: 720px) {
+	.lib-modal-panel.qt-dialog.qt-import-dialog {
+		padding: 24px;
+	}
+}
+
+.qt-import-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.qt-import-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 14px;
+	margin-top: 14px;
+}
+
+.qt-import-templates {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.qt-import-label {
+	font-size: 0.8125rem;
+	font-weight: 700;
+	color: var(--ui-foreground);
+}
+
+.qt-import-dropzone {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px 16px;
+	margin-top: 12px;
+	padding: 16px 18px;
+	border-radius: 16px;
+	border: 1.5px dashed var(--ui-border);
+	background: var(--qt-surface-muted);
+	transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.qt-import-dropzone.is-dragover {
+	border-color: var(--qt-brand-solid);
+	background: var(--qt-accent-blue-bg);
+}
+
+.qt-import-drop-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	flex: 1;
+	min-width: 180px;
+}
+
+.qt-import-drop-copy strong {
+	font-size: 0.875rem;
+	font-weight: 700;
+	color: var(--ui-foreground);
+	word-break: break-word;
+}
+
+.qt-import-drop-copy span {
+	font-size: 0.75rem;
+	line-height: 1.4;
+	color: var(--ui-muted-foreground);
+}
+
+.qt-import-progress-box {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-top: 14px;
+	padding: 12px 14px;
+	border-radius: 14px;
+	border: 1px solid var(--ui-border);
+	background: var(--qt-surface-muted);
+}
+
+.qt-import-progress-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 0.8125rem;
+	font-weight: 700;
+	color: var(--ui-foreground);
+}
+
+.qt-import-bar-track {
+	height: 8px;
+	width: 100%;
+	border-radius: 999px;
+	background: var(--ui-border);
+	overflow: hidden;
+}
+
+.qt-import-bar-fill {
+	height: 100%;
+	border-radius: 999px;
+	background: var(--qt-brand-solid);
+	transition: width 150ms ease;
+}
+
+.qt-import-run-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.qt-import-summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 14px;
+	margin-top: 14px;
+	padding: 12px 14px;
+	border-radius: 14px;
+	border: 1px solid var(--qt-accent-green-bd);
+	background: var(--qt-accent-green-bg);
+	color: var(--qt-accent-green-fg);
+	font-size: 0.875rem;
+}
+
+.qt-import-summary-text {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.qt-import-summary-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.qt-import-preview {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin-top: 16px;
+}
+
+.qt-import-preview-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+}
+
+.qt-import-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.qt-import-tab {
+	min-height: 36px;
+	padding: 0 12px;
+	border-radius: 10px;
+	border: 1px solid var(--ui-border);
+	background: var(--ui-card);
+	color: var(--ui-muted-foreground);
+	font-size: 0.8125rem;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.qt-import-tab.is-active {
+	border-color: var(--qt-accent-blue-bd);
+	background: var(--qt-accent-blue-bg);
+	color: var(--qt-accent-blue-fg);
+}
+
+.qt-import-inline-editor {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 14px;
+	border-radius: 14px;
+	border: 1px solid var(--qt-accent-blue-bd);
+	background: var(--qt-surface-muted);
+}
+
+.qt-import-inline-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 0.875rem;
+	color: var(--ui-foreground);
+}
+
+.qt-import-inline-grid {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 10px;
+}
+
+@media (min-width: 680px) {
+	.qt-import-inline-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+.qt-import-mini-input {
+	width: 100%;
+	min-height: 40px;
+	padding: 0 10px;
+	border-radius: 10px;
+	border: 1px solid var(--ui-border);
+	background: var(--ui-card);
+	color: var(--ui-foreground);
+	font-family: inherit;
+	font-size: 0.875rem;
+}
+
+.qt-import-table-wrap {
+	max-height: 340px;
+	overflow: auto;
+	border-radius: 14px;
+	border: 1px solid var(--ui-border);
+	background: var(--ui-card);
+}
+
+.qt-import-table th,
+.qt-import-table td {
+	vertical-align: top;
+	padding: 10px 10px;
+	font-size: 0.8125rem;
+}
+
+.qt-import-cell-strong {
+	font-weight: 700;
+	color: var(--ui-foreground);
+	max-width: 155px;
+	word-break: break-word;
+}
+
+.qt-import-cell-sub {
+	margin-top: 2px;
+	font-size: 0.75rem;
+	color: var(--ui-muted-foreground);
+	max-width: 180px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.qt-import-cell-url {
+	display: inline-block;
+	max-width: 140px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--ui-muted-foreground);
+}
+
+.qt-import-row-error {
+	background: color-mix(in srgb, var(--qt-accent-red-bg) 55%, var(--ui-card));
+}
+
+.qt-import-row-skipped {
+	opacity: 0.68;
+}

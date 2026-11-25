@@ -207,6 +207,10 @@ async function run() {
 				const { context, page, patches } = await newPage(browser, site, settings, { viewport, colorScheme });
 				await page.goto(`${site}/app/ho-so/lich-hoc`);
 				await page.getByRole("switch", { name: /Nhắc học theo lịch/ }).waitFor();
+				if (name === "desktop") {
+					assert.equal(await page.getByRole("heading", { name: "Lịch nhắc học", exact: true }).count(), 1);
+				}
+				assert.equal(await page.getByText("Lịch được đồng bộ theo tài khoản").count(), 0);
 				// Full-page captures resize the viewport, which swaps the shell layout and remounts the form: take them only before editing.
 				assert.equal(await page.locator("#reminder-time").isDisabled(), true);
 				await checkContrast(page);

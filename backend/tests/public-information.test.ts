@@ -1,7 +1,8 @@
+import cookieParser from 'cookie-parser';
 import express from 'express';
 import request from 'supertest';
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { servePublicInformation } from '../src/public-information';
+import { safePublicReturn, servePublicInformation } from '../src/public-information';
 
 afterEach(() => vi.unstubAllEnvs());
 describe('Public privacy information', () => {
@@ -21,6 +22,55 @@ describe('Public privacy information', () => {
       expect(response.text).not.toContain('<script>');
       expect(response.text).toContain('&lt;script&gt;');
       expect(response.text).toContain('support@example.com');
+      expect(response.text).not.toContain('Quay lại Cài đặt');
     }
+  });
+  it('renders and propagates safe /app/ho-so return links and shows back link for signed-in visitors', async () => {
+    vi.stubEnv('PRIVACY_OPERATOR_NAME', 'SignVoice');
+    vi.stubEnv('SUPPORT_EMAIL', 'support@example.com');
+    const app = express();
+    app.use(cookieParser());
+    servePublicInformation(app);
+
+    const from = '/app/ho-so?muc=quyen-rieng-tu';
+    const encoded = encodeURIComponent(from);
+    const privacy = await request(app).get(`/privacy?from=${encoded}`).expect(200);
+    expect(privacy.text).toContain(`href="${from}"`);
+    expect(privacy.text).toContain('Quay lại Cài đặt');
+    expect(privacy.text).toContain(`href="/data-deletion?from=${encoded}"`);
+
+    const deletion = await request(app).get(`/data-deletion?from=${encoded}`).expect(200);
+    expect(deletion.text).toContain(`href="${from}"`);
+    expect(deletion.text).toContain(`href="/privacy?from=${encoded}"`);
+
+  });
+  it('rejects open redirects, traversal, schemes, non-settings paths, and XSS in ?from=', async () => {
+    vi.stubEnv('PRIVACY_OPERATOR_NAME', 'SignVoice');
+    vi.stubEnv('SUPPORT_EMAIL', 'support@example.com');
+    const app = express(); servePublicInformation(app);
+
+    const invalid = [
+      'https://evil.example/app/ho-so',
+      '//evil.example/app/ho-so',
+      'javascript:alert(1)',
+      '/app/ho-so/../tu-dien',
+      '/app/ho-so/..',
+      '/app/ho-so//evil',
+      '/app/ho-so\\evil',
+      '/app/tu-dien',
+      '/app/ho-so?next=https://evil.example',
+      '/app/ho-so?muc=quyen-rieng-tu&evil=1',
+      '/app/ho-so"><script>alert(1)</script>',
+      '/app/ho-so%2f..%2f',
+      `/app/ho-so?muc=${'a'.repeat(130)}`,
+    ];
+    for (const bad of invalid) {
+      expect(safePublicReturn(bad), bad).toBe('');
+      const res = await request(app).get(`/privacy?from=${encodeURIComponent(bad)}`).expect(200);
+      expect(res.text).not.toContain('Quay lại Cài đặt');
+      expect(res.text).not.toContain('<script>');
+    }
+    const multi = await request(app).get('/privacy?from=/app/ho-so&from=/app/ho-so').expect(200);
+    expect(multi.text).not.toContain('Quay lại Cài đặt');
   });
 });

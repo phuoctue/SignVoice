@@ -20,6 +20,52 @@ const chrome =
 	(fs.existsSync(defaultChrome) ? defaultChrome : undefined);
 const imageDir =
 	process.env.PORT7_IMAGE_DIR || "E:/WorkSpace/SignVoice/Image";
+const axeSourcePath = (() => {
+	const direct =
+		process.env.W3_AXE ||
+		"C:/Users/Phuoc Tue/AppData/Local/npm-cache/_npx/0f94ee7615faf582/node_modules/axe-core/axe.min.js";
+	if (fs.existsSync(direct)) return direct;
+	const npxDir = path.join(
+		process.env.LOCALAPPDATA || "",
+		"npm-cache/_npx",
+	);
+	if (fs.existsSync(npxDir)) {
+		for (const entry of fs.readdirSync(npxDir)) {
+			const candidate = path.join(
+				npxDir,
+				entry,
+				"node_modules/axe-core/axe.min.js",
+			);
+			if (fs.existsSync(candidate)) return candidate;
+		}
+	}
+	return null;
+})();
+const axeSource = axeSourcePath ? fs.readFileSync(axeSourcePath, "utf8") : null;
+
+async function runAxe(page, label) {
+	if (!axeSource) return;
+	const hasAxe = await page.evaluate(() => Boolean(window.axe));
+	if (!hasAxe) {
+		await page.addScriptTag({ content: axeSource });
+	}
+	const result = await page.evaluate(async () => {
+		const res = await window.axe.run(document, {
+			runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] },
+		});
+		return res.violations.map((v) => ({
+			id: v.id,
+			impact: v.impact,
+			help: v.help,
+			nodes: v.nodes.slice(0, 3).map((n) => n.target.join(" ")),
+		}));
+	});
+	assert.deepEqual(
+		result,
+		[],
+		`Axe WCAG AA violations (${label}): ${JSON.stringify(result)}`,
+	);
+}
 
 const adminId = "51a110ca1d1c700000000001";
 const staffId = "51a110ca1d1c700000000002";
@@ -416,6 +462,23 @@ async function createAuthedContext(
 
 	const requests = [];
 	const errors = [];
+	let createdDictSeq = 0;
+
+	await context.route("**/sign-media/**", async (route) => {
+		const reqUrl = route.request().url();
+		if (/\.(jpg|jpeg|png|webp)(\?|$)/i.test(reqUrl)) {
+			return route.fulfill({
+				status: 200,
+				contentType: "image/jpeg",
+				body: fs.readFileSync(path.join(__dirname, "fixtures/sign.jpg")),
+			});
+		}
+		return route.fulfill({
+			status: 200,
+			contentType: "video/mp4",
+			body: Buffer.alloc(0),
+		});
+	});
 
 	await context.route("**/api/v1/**", async (route) => {
 		const req = route.request();
@@ -629,8 +692,9 @@ async function createAuthedContext(
 				_id: postBody.categoryId,
 				name: "Từ điển ký hiệu",
 			};
+			createdDictSeq += 1;
 			const created = {
-				_id: "51a110ca1d1c700000000039",
+				_id: `51a110ca1d1c700000000${String(38 + createdDictSeq).padStart(3, "0")}`,
 				word: postBody.word,
 				definition: postBody.definition,
 				categoryId: { _id: catObj._id, name: catObj.name },
@@ -1095,10 +1159,11 @@ async function run() {
 			await page.getByTestId("admin-editor-submit").click();
 			await page.getByTestId("admin-resource-items").waitFor();
 
-			// 3c. Dictionary (/app/quan-tri/tu-dien) + status filter + editor
+			// 3c. Dictionary (/app/quan-tri/tu-dien) + status filter + redesigned 2-col editor + bulk CSV import (UI3-C)
 			await page.goto(`${site}/app/quan-tri/tu-dien`);
 			await page.getByTestId("admin-resource-items").waitFor();
 			await checkContrast(page);
+			await runAxe(page, "dict-list-desktop-light");
 			await page.screenshot({
 				path: path.join(
 					imageDir,
@@ -1110,6 +1175,7 @@ async function run() {
 			await page.emulateMedia({ colorScheme: "dark" });
 			await page.getByTestId("admin-resource-items").waitFor();
 			await checkContrast(page);
+			await runAxe(page, "dict-list-mobile-dark");
 			await page.screenshot({
 				path: path.join(
 					imageDir,
@@ -1121,9 +1187,14 @@ async function run() {
 			await page.emulateMedia({ colorScheme: "light" });
 			await page.getByTestId("admin-resource-items").waitFor();
 
+			// Edit existing word: verify 2-column layout, media preview, sticky footer
 			await page.getByTestId(`admin-action-edit-${dictId1}`).click();
 			await page.getByTestId("admin-editor-dictionary").waitFor();
+			await page.getByTestId("admin-dict-editor-grid").waitFor();
+			await page.getByTestId("admin-dict-media-preview").waitFor();
+			await page.getByTestId("admin-editor-sticky-bar").waitFor();
 			await checkContrast(page);
+			await runAxe(page, "dict-edit-desktop-light");
 			await page.screenshot({
 				path: path.join(
 					imageDir,
@@ -1131,6 +1202,210 @@ async function run() {
 				),
 			});
 			await page.getByTestId("admin-editor-back").click();
+			await page.getByTestId("admin-resource-items").waitFor();
+
+			// Add new word: test inline blur validation, video preview, "Lưu và thêm từ khác", Ctrl+Enter shortcut
+			await page.getByTestId("admin-resource-add").click();
+			await page.getByTestId("admin-editor-dictionary").waitFor();
+			await page.getByTestId("admin-editor-save-and-new").waitFor();
+
+			// Verify 2-column desktop layout & capture UI3-C editor screenshots (dark/light, 1440/390)
+			const gridCols = await page
+				.getByTestId("admin-dict-editor-grid")
+				.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+			assert.equal(gridCols, 2, "Dictionary editor must use 2 columns on desktop");
+
+			await page.emulateMedia({ colorScheme: "dark" });
+			await checkContrast(page);
+			await runAxe(page, "dict-add-desktop-dark");
+			await page.screenshot({
+				path: path.join(imageDir, "UI3-C-dict-editor-desktop-dark.png"),
+			});
+
+			await page.emulateMedia({ colorScheme: "light" });
+			await checkContrast(page);
+			await runAxe(page, "dict-add-desktop-light");
+			await page.screenshot({
+				path: path.join(imageDir, "UI3-C-dict-editor-desktop-light.png"),
+			});
+
+			await page.setViewportSize({ width: 390, height: 844 });
+			await page.emulateMedia({ colorScheme: "dark" });
+			await checkContrast(page);
+			await runAxe(page, "dict-add-mobile-dark");
+			await page.screenshot({
+				path: path.join(imageDir, "UI3-C-dict-editor-mobile-dark.png"),
+			});
+
+			await page.emulateMedia({ colorScheme: "light" });
+			await checkContrast(page);
+			await page.screenshot({
+				path: path.join(imageDir, "UI3-C-dict-editor-mobile-light.png"),
+			});
+
+			await page.setViewportSize({ width: 1440, height: 900 });
+
+			// Inline validation on blur
+			await page.getByTestId("admin-field-definition").fill("abc");
+			await page.getByTestId("admin-field-definition").blur();
+			await page.getByTestId("admin-error-definition").waitFor();
+
+			// Fill valid form, pick INTERMEDIATE difficulty, click "Lưu và thêm từ khác"
+			await page.getByTestId("admin-field-word").fill("chào buổi tối");
+			await page
+				.getByTestId("admin-field-definition")
+				.fill("Lời chào lịch sự vào buổi tối.");
+			await page
+				.getByTestId("admin-field-videoUrl")
+				.fill("/sign-media/chao-buoi-toi.mp4");
+			await page.getByTestId("admin-field-difficulty").click();
+			await page
+				.getByTestId("admin-field-difficulty-option-INTERMEDIATE")
+				.click();
+			// Video preview appears for valid /sign-media/ URL
+			await page
+				.getByTestId("admin-dict-media-preview")
+				.locator("video")
+				.waitFor();
+
+			const postsBeforeSaveAndNew = requests.filter(
+				(r) => r.path === "/admin/dictionary" && r.method === "POST",
+			).length;
+			await page.getByTestId("admin-editor-save-and-new").click();
+			await page.waitForFunction(
+				() =>
+					document.querySelector('[data-testid="admin-field-word"]')?.value ===
+					"",
+			);
+			const postsAfterSaveAndNew = requests.filter(
+				(r) => r.path === "/admin/dictionary" && r.method === "POST",
+			).length;
+			assert.equal(postsAfterSaveAndNew, postsBeforeSaveAndNew + 1);
+			// Difficulty kept as Trung bình & focus returned to word field
+			assert.match(
+				await page.getByTestId("admin-field-difficulty").textContent(),
+				/Trung bình/,
+			);
+			const activeTestId = await page.evaluate(() =>
+				document.activeElement?.getAttribute("data-testid"),
+			);
+			assert.equal(activeTestId, "admin-field-word");
+
+			// Fill second word and save with Ctrl+Enter
+			await page.getByTestId("admin-field-word").fill("ngủ ngon");
+			await page
+				.getByTestId("admin-field-definition")
+				.fill("Lời chúc ngủ ngon vào cuối ngày.");
+			await page
+				.getByTestId("admin-field-videoUrl")
+				.fill("/sign-media/ngu-ngon.mp4");
+			await page.getByTestId("admin-field-word").press("Control+Enter");
+			await page.getByTestId("admin-resource-items").waitFor();
+			assert.equal(
+				requests.filter(
+					(r) => r.path === "/admin/dictionary" && r.method === "POST",
+				).length,
+				postsAfterSaveAndNew + 1,
+			);
+
+			// Bulk CSV Import E2E: half valid, half invalid (missing category + duplicate + formula)
+			await page.getByTestId("admin-dictionary-import").click();
+			await page.getByTestId("dict-import-dialog").waitFor();
+
+			const sampleCsv =
+				"\uFEFFTừ/cụm từ,Định nghĩa,Danh mục,Độ khó,URL video,URL ảnh,Từ khóa,Ví dụ,Trạng thái\r\n" +
+				'"xin lỗi, bạn","Lời xin lỗi lịch sự, dùng khi mắc lỗi.",Từ điển ký hiệu,Cơ bản,/sign-media/xin-loi.mp4,,lịch sự,"Xin lỗi, tôi đến muộn.",Đã xuất bản\r\n' +
+				"cảm ơn bạn,Biểu thị lòng biết ơn chân thành.,Từ điển ký hiệu,Trung bình,https://signvoice.test/sign-media/cam-on.mp4,,,Cảm ơn bạn nhiều.,Chưa xuất bản\r\n" +
+				"từ lỗi danh mục,Định nghĩa đủ dài nhưng sai danh mục.,Danh mục không tồn tại,Cơ bản,/sign-media/loi.mp4,,,,\r\n" +
+				"=SUM(1;2),Ô công thức phải bị chặn.,Từ điển ký hiệu,Cơ bản,http://insecure.invalid/bad.mp4,,,,\r\n";
+
+			await page.getByTestId("dict-import-file-input").setInputFiles({
+				name: "mau-kiem-thu.csv",
+				mimeType: "text/csv",
+				buffer: Buffer.from(sampleCsv, "utf8"),
+			});
+
+			await page.getByTestId("dict-import-preview").waitFor();
+			assert.match(
+				await page.getByTestId("dict-import-tab-all").textContent(),
+				/Tất cả \(4\)/,
+			);
+			assert.match(
+				await page.getByTestId("dict-import-tab-valid").textContent(),
+				/Hợp lệ \(2\)/,
+			);
+			assert.match(
+				await page.getByTestId("dict-import-tab-error").textContent(),
+				/Lỗi \(2\)/,
+			);
+
+			await checkContrast(page);
+			await runAxe(page, "dict-import-preview-desktop-light");
+			await page.screenshot({
+				path: path.join(imageDir, "UI3-C-dict-import-preview-desktop-light.png"),
+			});
+
+			await page.emulateMedia({ colorScheme: "dark" });
+			await checkContrast(page);
+			await runAxe(page, "dict-import-preview-desktop-dark");
+			await page.screenshot({
+				path: path.join(imageDir, "UI3-C-dict-import-preview-desktop-dark.png"),
+			});
+
+			await page.setViewportSize({ width: 390, height: 844 });
+			await checkContrast(page);
+			await page.screenshot({
+				path: path.join(imageDir, "UI3-C-dict-import-preview-mobile-dark.png"),
+			});
+
+			await page.setViewportSize({ width: 1440, height: 900 });
+			await page.emulateMedia({ colorScheme: "light" });
+
+			// Quick inline fix on row 4 (the missing-category row: header=1, valid=2,3, error=4,5)
+			await page.getByTestId("dict-import-edit-btn-4").click();
+			await page.getByTestId("dict-import-inline-editor").waitFor();
+			await page.getByTestId("dict-import-edit-category").click();
+			await page
+				.getByTestId("dict-import-edit-category-option-Từ điển ký hiệu")
+				.click();
+			await page.getByTestId("dict-import-inline-save").click();
+			assert.match(
+				await page.getByTestId("dict-import-tab-valid").textContent(),
+				/Hợp lệ \(3\)/,
+			);
+			assert.match(
+				await page.getByTestId("dict-import-tab-error").textContent(),
+				/Lỗi \(1\)/,
+			);
+
+			// Submit the 3 valid rows while 1 invalid row remains
+			const postsBeforeBulk = requests.filter(
+				(r) => r.path === "/admin/dictionary" && r.method === "POST",
+			).length;
+			await page.getByTestId("dict-import-submit").click();
+			await page.getByTestId("dict-import-summary").waitFor();
+			const summaryText = await page
+				.getByTestId("dict-import-summary")
+				.textContent();
+			assert.match(summaryText, /Đã thêm 3/);
+			assert.match(summaryText, /Lỗi 1/);
+			await page.getByTestId("dict-import-download-errors").waitFor();
+			assert.equal(
+				requests.filter(
+					(r) => r.path === "/admin/dictionary" && r.method === "POST",
+				).length,
+				postsBeforeBulk + 3,
+			);
+
+			await checkContrast(page);
+			await page.screenshot({
+				path: path.join(imageDir, "UI3-C-dict-import-result-desktop-light.png"),
+			});
+
+			await page.getByTestId("dict-import-close-footer").click();
+			await page
+				.getByTestId("dict-import-dialog")
+				.waitFor({ state: "detached" });
 			await page.getByTestId("admin-resource-items").waitFor();
 
 			// 3d. Categories (/app/quan-tri/danh-muc) + editor

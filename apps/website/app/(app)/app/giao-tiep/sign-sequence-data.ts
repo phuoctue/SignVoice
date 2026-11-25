@@ -1,11 +1,20 @@
 import { managedMedia } from "@signvoice/api-client/featured";
 import { record } from "../../../../lib/auth-session.ts";
+import { shortSourceLabel } from "../../../../lib/sign-source.ts";
 
 export const maxSignSequenceTextLength = 2000;
 const imageMediaPattern =
 	/^\/sign-media\/[a-f\d]{64}(?:-[1-5])?\.(?:jpg|jpeg|png|webp)$/i;
 const videoMediaPattern = /^\/sign-media\/[a-f\d]{64}(?:-[1-5])?\.mp4$/i;
 const objectIdPattern = /^[a-f\d]{24}$/i;
+
+export function isManagedImagePath(value: unknown): value is string {
+	return typeof value === "string" && imageMediaPattern.test(value);
+}
+
+export function isManagedVideoPath(value: unknown): value is string {
+	return typeof value === "string" && videoMediaPattern.test(value);
+}
 
 export type SignLetterItem = {
 	id: string;
@@ -188,16 +197,15 @@ export function segmentPictures(item: SignSegmentItem): string[] {
 
 export function segmentAttribution(item: SignSegmentItem): string | undefined {
 	if (item.type === "fingerspelling") {
-		const unique = [
-			...new Set(
-				item.letters
-					.map((letter) => letter.attribution)
-					.filter((v): v is string => Boolean(v)),
-			),
-		];
-		return unique.length > 0 ? unique.join("\n\n") : undefined;
+		const raw = item.letters
+			.map((letter) => letter.attribution)
+			.filter((v): v is string => Boolean(v))
+			.join("\n");
+		const short = shortSourceLabel(raw);
+		return short || undefined;
 	}
-	return item.attribution;
+	const short = shortSourceLabel(item.attribution);
+	return short || undefined;
 }
 
 /** Short state on the card; the full message is in its details. */

@@ -15,4 +15,9 @@ Roboto by Google
 https://github.com/googlefonts/roboto
 The learning app uses Latin and Vietnamese subsets of Roboto from Flutter.
 
+read-excel-file 9.3.20 by Nikolay Kuchumov (catamphetamine)
+Copyright (c) 2018 gitlab.com/catamphetamine
+https://gitlab.com/catamphetamine/read-excel-file
+Used lazily in the browser on the admin dictionary import dialog under the MIT License.
+
 See LICENSE-Apache-2.0.txt for the Apache License, Version 2.0.
