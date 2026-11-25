@@ -16,6 +16,25 @@ const NOTIFICATION_VISIBILITY_AGE = 30_000;
 const NOTIFICATION_MAX_BACKOFF = 300_000;
 const NOTIFICATION_PREVIEW = 5;
 
+type Group = Notice & { ids: string[]; count: number };
+
+/** Same title and body means the same message again (for example one study reminder per day): show it once with a count. */
+function groupNotices(items: Notice[]): Group[] {
+  const groups = new Map<string, Group>();
+  for (const item of items) {
+    const key = `${item.title}
+${item.body}`;
+    const group = groups.get(key);
+    if (!group) groups.set(key, { ...item, ids: item.read ? [] : [item.id], count: 1 });
+    else {
+      group.count += 1;
+      group.read &&= item.read;
+      if (!item.read) group.ids.push(item.id);
+    }
+  }
+  return [...groups.values()];
+}
+
 type Inbox = { unread: number; items?: Notice[]; failed?: boolean };
 
 /** Null for guests, who have no inbox. */
@@ -114,11 +133,11 @@ export function NotificationBell() {
   const { unread, items, failed } = inbox;
   const label = unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo";
 
-  function markRead({ id, read }: Notice) {
+  function markRead({ ids, read }: Group) {
     if (read) return;
     // A read notice is no longer a button, so focus stays in the popover.
     panel.current?.focus();
-    request(`/api/v1/users/notifications/${id}`, record, { method: "PATCH", body: { read: true } })
+    Promise.all(ids.map((id) => request(`/api/v1/users/notifications/${id}`, record, { method: "PATCH", body: { read: true } })))
       .then(() => window.dispatchEvent(new Event("signvoice:notifications-read")))
       .catch(() => notify.error("Chưa đánh dấu được thông báo. Hãy thử lại."));
   }
@@ -154,10 +173,10 @@ export function NotificationBell() {
           </div>
           {items?.length ? (
             <ul>
-              {items.slice(0, NOTIFICATION_PREVIEW).map((item) => {
+              {groupNotices(items).slice(0, NOTIFICATION_PREVIEW).map((item) => {
                 const content = <>
                   <span className={clsx("app-notice-dot", item.read && "invisible")} aria-hidden="true" />
-                  <span><strong>{item.title}</strong><span>{item.body}</span>{!item.read && <span className="sr-only">Chưa đọc</span>}</span>
+                  <span><strong>{item.title}{item.count > 1 && <span className="app-notice-count"> ×{item.count}</span>}</strong><span className="app-notice-body">{item.body}</span>{!item.read && <span className="sr-only">Chưa đọc</span>}</span>
                 </>;
                 return (
                   <li key={item.id}>

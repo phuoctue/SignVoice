@@ -354,17 +354,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
 						<AppDictionaryLink />
 						<NotificationBell />
 						<AppAccountMenu />
-						{!desktop && (
-							<AppLink
-								href="/app"
-								aria-label="Về ứng dụng"
-								title="Về ứng dụng"
-								data-testid="admin-back-to-app-mobile"
-								className="qt-mobile-back-btn"
-							>
-								<ArrowLeft size={18} aria-hidden="true" />
-							</AppLink>
-						)}
 					</div>
 				</header>
 

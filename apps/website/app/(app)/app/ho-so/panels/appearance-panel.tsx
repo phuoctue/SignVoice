@@ -5,7 +5,7 @@ import { applyDisplayPrefs } from "../../../../../lib/display-prefs";
 import { PreferencesFrame, Switch, usePreferences } from "../preferences";
 
 const modes = [["SYSTEM", "Hệ thống"], ["LIGHT", "Sáng"], ["DARK", "Tối"]] as const;
-const sizes = [14, 16, 18, 20, 22, 24];
+const sizes = [14, 16, 18, 20, 24] as const;
 
 // Same storage as ThemeToggle; SYSTEM clears the override so prefers-color-scheme applies.
 function applyTheme(mode: string) {
@@ -27,19 +27,28 @@ export function AppearancePanel() {
 
   return <PreferencesFrame state={state}>
     {data && <>
-      <h3>Cá nhân hóa giao diện</h3>
-      <fieldset className="account-chips" aria-label="Chủ đề">
-        {modes.map(([mode, label]) => <button key={mode} type="button" className="account-chip" aria-pressed={data.theme === mode} disabled={saving}
-          onClick={() => void save({ theme: mode }).then((ok) => ok && applyTheme(mode))}>{label}</button>)}
-      </fieldset>
-      <p>Cỡ chữ: <strong>{Math.round(data.fontSize)}px</strong> ({Math.round(data.fontSize / 16 * 100)}%)</p>
-      <fieldset className="account-chips" aria-label="Cỡ chữ">
-        {sizes.map((size) => <button key={size} type="button" className="account-chip" title={`${size}px`} aria-pressed={Math.round(data.fontSize) === size} disabled={saving}
-          onClick={() => void save({ fontSize: size }).then((ok) => ok && applyDisplayPrefs(size, data.highContrast))}>{size}</button>)}
-      </fieldset>
-      <Switch id="high-contrast" label="Tương phản cao" checked={data.highContrast} disabled={saving}
-        change={(highContrast) => void save({ highContrast }).then((ok) => ok && applyDisplayPrefs(data.fontSize, highContrast))} />
-      <p className="account-notice">Chủ đề được áp dụng toàn web; cỡ chữ (áp dụng cho nội dung chính trong ứng dụng) và tương phản cao được áp dụng ngay và đồng bộ với tài khoản SignVoice của bạn.</p>
+      <div className="account-field-group">
+        <span className="account-field-label">Chủ đề</span>
+        <fieldset className="account-segmented" aria-label="Chủ đề">
+          {modes.map(([mode, label]) => <button key={mode} type="button" className="account-segment" aria-pressed={data.theme === mode} disabled={saving}
+            onClick={() => void save({ theme: mode }).then((ok) => ok && applyTheme(mode))}>{label}</button>)}
+        </fieldset>
+      </div>
+      <div className="account-field-group">
+        <div className="account-slider-head">
+          <span className="account-field-label">Cỡ chữ</span>
+          <span className="account-slider-value">{Math.round(data.fontSize)}px ({Math.round(data.fontSize / 16 * 100)}%)</span>
+        </div>
+        <fieldset className="account-size-grid" aria-label="Cỡ chữ">
+          {sizes.map((size) => <button key={size} type="button" className="account-size-btn" title={`${size}px`} aria-pressed={Math.round(data.fontSize) === size} disabled={saving}
+            onClick={() => void save({ fontSize: size }).then((ok) => ok && applyDisplayPrefs(size, data.highContrast))}>{size}</button>)}
+        </fieldset>
+      </div>
+      <div className="account-row-divider">
+        <Switch id="high-contrast" label="Tương phản cao" checked={data.highContrast} disabled={saving}
+          change={(highContrast) => void save({ highContrast }).then((ok) => ok && applyDisplayPrefs(data.fontSize, highContrast))} />
+      </div>
+      <p className="account-hint-note">Áp dụng ngay và đồng bộ theo tài khoản.</p>
     </>}
   </PreferencesFrame>;
 }

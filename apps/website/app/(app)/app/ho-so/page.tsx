@@ -8,7 +8,7 @@ import { useAppAccount } from "../../../../components/app-session-guard";
 import { AppHeaderContent, useDesktopLayout } from "../../../../components/app-shell";
 import { Button } from "../../../../components/ui-app/button";
 import { profileRead, settingsRead } from "../../../../lib/app-reads";
-import { LearningError, LearningRefresh } from "../tu-dien/learn-controls";
+import { LearningError } from "../tu-dien/learn-controls";
 import { useLearningPage } from "../tu-dien/use-learning-page";
 import { AccountLoading, decodeAccountSettings, decodeProfile, ProfileAvatar } from "./account-ui";
 import { AboutPanel } from "./panels/about-panel";
@@ -63,7 +63,10 @@ function HubView({ guest, name, color, image, line, synced, top, renderProfile }
     const next = !desktop && active === id ? undefined : id;
     setOpen(next);
     setPassword(false);
-    window.history.replaceState(window.history.state, "", next ? `?muc=${next}` : window.location.pathname);
+    const url = new URL(window.location.href);
+    if (next) url.searchParams.set("muc", next);
+    else url.searchParams.delete("muc");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }
 
   function panel(id: Section): ReactNode {
@@ -100,7 +103,7 @@ function HubView({ guest, name, color, image, line, synced, top, renderProfile }
           const Icon = item.icon;
           const selected = active === item.id;
           return <div key={item.id} className="account-menu-item" data-selected={selected} style={{ order: index * 2 }}>
-            <button type="button" id={`muc-${item.id}`} aria-expanded={selected} aria-controls={`panel-${item.id}`} onClick={() => choose(item.id)}>
+            <button type="button" id={`muc-${item.id}`} aria-expanded={selected} aria-controls={selected ? `panel-${item.id}` : undefined} onClick={() => choose(item.id)}>
               <span className="account-menu-icon"><Icon size={20} strokeWidth={1.85} aria-hidden="true" /></span>
               <span className="account-menu-text"><strong>{item.title}</strong><small>{item.hint}</small></span>
               <ChevronRight className="account-menu-chevron" size={18} aria-hidden="true" />
@@ -112,7 +115,7 @@ function HubView({ guest, name, color, image, line, synced, top, renderProfile }
         </Button>
       </nav>
       {/* One panel in one place: CSS puts it beside the list (desktop) or right under its item (mobile accordion), so a layout flip never remounts it. */}
-      {activeItem && <section id={`panel-${activeItem.id}`} className="account-detail" style={{ order: items.indexOf(activeItem) * 2 + 1 }} aria-labelledby="account-detail-title">
+      {activeItem && <section id={`panel-${activeItem.id}`} className="account-detail" style={{ order: items.indexOf(activeItem) * 2 + 1 }} aria-labelledby={desktop ? "account-detail-title" : `muc-${activeItem.id}`}>
         <h3 id="account-detail-title">{activeItem.title}</h3>
         {panel(activeItem.id)}
       </section>}
@@ -141,10 +144,7 @@ function AccountHub() {
   return <HubView guest={false} name={profile.data?.name ?? displayName} color={settings.data?.color ?? 0} image={profile.data?.avatar}
     synced={Boolean(profile.data) && !profile.failed}
     line={`${profile.data?.email ?? email}${profile.data ? ` • ${profile.data.roleLabel}` : ""}`}
-    top={<>
-      <LearningRefresh refresh={reload} busy={profile.busy || settings.busy} toolbar={false} />
-      {failed && <LearningError message="Chưa tải được hồ sơ. Hãy thử lại." retry={reload} />}
-    </>}
+    top={failed ? <LearningError message="Chưa tải được hồ sơ. Hãy thử lại." retry={reload} /> : undefined}
     renderProfile={(passwordStart) => profile.data && settings.data
       ? <ProfilePanel profile={profile.data} color={settings.data.color} passwordStart={passwordStart} />
       : failed ? null : <AccountLoading />} />;

@@ -1,17 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Volume2 } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "../../../../../components/ui-app/button";
 import { PreferencesFrame, Switch, usePreferences } from "../preferences";
 
-function Slider({ label, value, disabled, save }: { label: string; value: number; disabled: boolean; save: (value: number) => void }) {
+function Slider({ label, suffix = "", value, disabled, save }: {
+  label: string; suffix?: string; value: number; disabled: boolean; save: (value: number) => void;
+}) {
+  const id = useId();
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
-  return <label className="account-slider">{label}: {draft.toFixed(1)}
-    <input type="range" min={0.5} max={2} step={0.1} value={draft} disabled={disabled}
+  return <div className="account-slider">
+    <div className="account-slider-head">
+      <label htmlFor={id}>{label}</label>
+      <output htmlFor={id} className="account-slider-value">{draft.toFixed(1)}{suffix}</output>
+    </div>
+    <input id={id} type="range" min={0.5} max={2} step={0.1} value={draft} disabled={disabled}
       onChange={(event) => setDraft(Number(event.currentTarget.value))}
       onPointerUp={() => draft !== value && save(draft)} onKeyUp={() => draft !== value && save(draft)} />
-  </label>;
+  </div>;
 }
 
 export function VoicePanel() {
@@ -27,12 +35,16 @@ export function VoicePanel() {
   }
   return <PreferencesFrame state={state}>
     {data && <>
-      <Slider label="Tốc độ đọc" value={data.speed} disabled={saving} save={(speechSpeed) => void save({ speechSpeed })} />
+      <Slider label="Tốc độ đọc" suffix="×" value={data.speed} disabled={saving} save={(speechSpeed) => void save({ speechSpeed })} />
       <Slider label="Cao độ" value={data.pitch} disabled={saving} save={(speechPitch) => void save({ speechPitch })} />
-      <Switch id="auto-speak" label="Tự động phát" hint="Mở trình phát khi xác nhận câu" checked={data.autoSpeak} disabled={saving}
-        change={(autoSpeak) => void save({ autoSpeak })} />
-      <Button type="button" onClick={preview} disabled={!speech}>Nghe thử giọng đọc</Button>
-      <p className="account-notice">Giọng tiếng Việt phụ thuộc trình duyệt hoặc thiết bị.</p>
+      <div className="account-row-divider">
+        <Switch id="auto-speak" label="Tự động phát" hint="Tự đọc khi xác nhận câu" checked={data.autoSpeak} disabled={saving}
+          change={(autoSpeak) => void save({ autoSpeak })} />
+      </div>
+      <Button type="button" className="account-full-btn" onClick={preview} disabled={!speech}>
+        <Volume2 size={18} aria-hidden="true" />Nghe thử giọng đọc
+      </Button>
+      <p className="account-hint-note">Giọng tiếng Việt phụ thuộc trình duyệt hoặc thiết bị.</p>
     </>}
   </PreferencesFrame>;
 }

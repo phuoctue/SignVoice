@@ -63,20 +63,23 @@ export function ReminderPanel() {
     {page.busy && <AccountLoading />}
     {page.failed && <LearningError message="Chưa tải được lịch học. Hãy thử lại." retry={page.reload} />}
     {draft && <div className="account-prefs">
-      <p className="account-muted">Chọn giờ và ngày bạn muốn được nhắc.</p>
-      <Switch id="reminder-enabled" label="Nhắc học theo lịch" hint="Lặp lại vào những ngày được chọn bên dưới." checked={draft.enabled} disabled={saving}
+      <Switch id="reminder-enabled" label="Nhắc học theo lịch" hint="Lặp lại vào các ngày đã chọn." checked={draft.enabled} disabled={saving}
         change={(enabled) => setDraft({ ...draft, enabled })} />
-      <label className="account-slider" htmlFor="reminder-time">Giờ học
+      <label className="account-time-field" htmlFor="reminder-time">
+        <span className="account-field-label">Giờ học</span>
         <input id="reminder-time" type="time" value={draft.time} disabled={saving || !draft.enabled} required
           onChange={(event) => setDraft({ ...draft, time: event.currentTarget.value })} />
       </label>
-      <fieldset className="account-chips" aria-label="Lặp lại vào">
-        {allDays.map((day) => <button key={day} type="button" className="account-chip" aria-pressed={draft.days.includes(day)} disabled={saving || !draft.enabled}
-          onClick={() => toggle(day)}>{day === 7 ? "CN" : `T${day + 1}`}</button>)}
-      </fieldset>
+      <div className="account-field-group">
+        <span className="account-field-label">Lặp lại vào</span>
+        <fieldset className="account-day-grid" aria-label="Lặp lại vào">
+          {allDays.map((day) => <button key={day} type="button" className="account-day-btn" aria-pressed={draft.days.includes(day)} disabled={saving || !draft.enabled}
+            onClick={() => toggle(day)}>{day === 7 ? "CN" : `T${day + 1}`}</button>)}
+        </fieldset>
+      </div>
       {error && <p className="hub-error" role="alert">{error}</p>}
       {changed && <p className="account-notice" role="status">Bạn có thay đổi chưa lưu. Bấm “Lưu cài đặt” để áp dụng lịch mới.</p>}
-      <Button type="button" onClick={() => void save()} disabled={saving}><Check aria-hidden="true" />{saving ? "Đang lưu…" : "Lưu cài đặt"}</Button>
+      <Button type="button" className="account-full-btn" onClick={() => void save()} disabled={saving}><Check aria-hidden="true" />{saving ? "Đang lưu…" : "Lưu cài đặt"}</Button>
     </div>}
   </div>;
 }

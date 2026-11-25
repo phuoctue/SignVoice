@@ -338,17 +338,6 @@
 	color: var(--ui-foreground);
 }
 
-.qt-mobile-back-btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	min-width: var(--touch-min);
-	min-height: var(--touch-min);
-	border-radius: 12px;
-	background: var(--qt-accent-blue-bg);
-	color: var(--qt-accent-blue-fg);
-}
-
 .qt-shell-main {
 	flex: 1;
 	padding: 20px 16px 32px;
@@ -2498,4 +2487,41 @@
 
 .qt-import-row-skipped {
 	opacity: 0.68;
+}
+
+/* ==================== UI4-C Mobile admin density ==================== */
+@media (max-width: 599px) {
+	.qt-page { gap: 14px; }
+	.qt-page-heading h1 { font-size: 1.375rem; line-height: 1.75rem; }
+	.qt-page-heading p:not(.qt-count) { font-size: 0.875rem; }
+	.qt-page-header { width: 100%; }
+	.qt-page-actions { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+	.qt-page-actions > .qt-btn { padding-inline: 10px; }
+	.qt-page-actions > :only-child, .qt-page-actions > .qt-btn-add { grid-column: 1 / -1; }
+
+	/* Two KPI cards per row; the hint repeats the label, so it waits for wider screens. */
+	.qt-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+	.qt-kpi-card { gap: 8px; padding: 12px; border-radius: 16px; }
+	.qt-kpi-icon { width: 36px; height: 36px; border-radius: 10px; }
+	.qt-kpi-value { font-size: 1.5rem; line-height: 1.75rem; }
+	.qt-kpi-hint { display: none; }
+
+	/* Search and status filter share a row. */
+	.qt-controls-bar { flex-direction: row; align-items: flex-end; gap: 8px; }
+	.qt-controls-search { flex: 1; min-width: 0; }
+	.qt-controls-filter { width: 124px; flex-shrink: 0; }
+	.qt-search-form { gap: 4px; padding: 0 4px 0 12px; }
+	.qt-search-form > :first-child { display: none; }
+
+	.qt-resource-card { gap: 8px; padding: 14px; border-radius: 16px; }
+	:is(.qt-resource-card, .qt-divided-row) > .qt-row-actions { padding-top: 8px; justify-content: flex-end; gap: 6px; }
+	:is(.qt-resource-card, .qt-divided-row) .qt-row-actions .qt-btn { flex: 0 1 auto; padding-inline: 14px; font-size: 0.8125rem; }
+
+	/* Editor: the save button leads and spans the row; the two secondary actions share the row under it. */
+	.qt-dict-preview-box { max-height: 150px; }
+	.qt-editor-sticky-bar { margin-inline: -4px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
+	.qt-editor-sticky-bar .qt-editor-action-btns, .qt-editor-actions .qt-editor-action-btns { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+	.qt-editor-action-btns > .qt-btn { white-space: normal; padding-inline: 8px; line-height: 1.2; text-align: center; }
+	.qt-editor-action-btns > .qt-btn-add { grid-column: 1 / -1; order: -1; font-size: 0.9375rem; }
+	.qt-editor-action-btns > :nth-last-child(2):first-child { grid-column: 1 / -1; }
 }

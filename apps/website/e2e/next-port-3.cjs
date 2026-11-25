@@ -88,6 +88,12 @@ async function fixturesFor(context) {
       state.dataDeleted = true;
       return reply({ deleted: {} });
     }
+    if (api === "/users/sessions") {
+      return reply([
+        { _id: "100000000000000000000011", current: true, deviceInfo: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1", lastUsedAt: "2026-11-25T04:30:00.000Z" },
+        { _id: "100000000000000000000012", current: false, deviceInfo: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36", lastUsedAt: "2026-11-24T10:15:00.000Z" },
+      ]);
+    }
     if (api === "/conversations" && method === "DELETE") { state.historyDeleted = true; return reply({ deletedCount: 1 }); }
     if (api === "/auth/change-password" || api === "/auth/set-password") {
       assert.equal(method, "POST");
@@ -369,8 +375,17 @@ async function exercise(browser) {
     const expectedFrom = encodeURIComponent("/app/ho-so?muc=quyen-rieng-tu");
     assert.equal(await page.getByRole("link", { name: "Chính sách quyền riêng tư" }).getAttribute("href"), `/privacy?from=${expectedFrom}`);
     assert.equal(await page.getByRole("link", { name: "Hướng dẫn xóa dữ liệu" }).getAttribute("href"), `/data-deletion?from=${expectedFrom}`);
+    assert.equal(await page.getByRole("button", { name: "Làm mới" }).count(), 0);
     assert.equal(await page.getByRole("button", { name: "Thử thiết bị" }).count(), 0);
     assert.equal(await page.getByText("Camera và microphone chỉ được yêu cầu").count(), 0);
+    const sessionsToggle = page.getByRole("button", { name: "Phiên đăng nhập", exact: true });
+    assert.equal(await sessionsToggle.getAttribute("aria-expanded"), "false");
+    await sessionsToggle.click();
+    await page.getByText("iPhone · Safari", { exact: true }).waitFor();
+    assert.equal(await sessionsToggle.getAttribute("aria-expanded"), "true");
+    await sessionsToggle.click();
+    await page.locator("#account-sessions-list").waitFor({ state: "detached" });
+    assert.equal(await sessionsToggle.getAttribute("aria-expanded"), "false");
     await click(page, "Xóa lịch sử hội thoại"); await click(page, "Hủy");
     assert.notEqual(state.historyDeleted, true);
     await click(page, "Xóa lịch sử hội thoại"); await click(page, "Xóa lịch sử");

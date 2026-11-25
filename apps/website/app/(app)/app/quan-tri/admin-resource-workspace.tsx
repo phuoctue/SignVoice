@@ -897,12 +897,12 @@ export function AdminResourceWorkspace({
 									placeholder={
 										resource === "users"
 											? "Tìm theo tên hoặc email"
-											: "Tìm mục từ trong quản trị"
+											: "Tìm mục từ"
 									}
 									aria-label={
 										resource === "users"
 											? "Tìm theo tên hoặc email"
-											: "Tìm mục từ trong quản trị"
+											: "Tìm mục từ"
 									}
 									data-testid="admin-resource-search"
 									onChange={(event) => setInput(event.currentTarget.value)}

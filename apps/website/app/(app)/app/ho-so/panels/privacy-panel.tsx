@@ -5,12 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
 import { record } from "../../../../../lib/auth-session";
-import { text } from "../../tu-dien/learn-data";
 import { LearningError } from "../../tu-dien/learn-controls";
-import { ModalDialog } from "../../tu-dien/library-controls";
+import { text } from "../../tu-dien/learn-data";
 import { isObjectId } from "../../tu-dien/library";
+import { ModalDialog } from "../../tu-dien/library-controls";
 import { useLearningPage } from "../../tu-dien/use-learning-page";
 import { AccountLoading, AccountTile, decodeProfile } from "../account-ui";
+import { formatDeviceLabel, formatSessionTime } from "../session-format";
 
 function decodeSessions(value: unknown) {
   if (!Array.isArray(value)) return;
@@ -34,6 +35,7 @@ export function PrivacyPanel() {
   const { request, logout } = useAppAccount();
   const profile = useLearningPage("/api/v1/users/profile", decodeProfile);
   const [sessions, setSessions] = useState<Session[]>();
+  const [sessionsOpen, setSessionsOpen] = useState(false);
   const [panel, setPanel] = useState<{ intent: Intent; id?: string }>();
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -75,7 +77,18 @@ export function PrivacyPanel() {
 
   async function loadSessions(signal: AbortSignal) {
     const updated = await request("/api/v1/users/sessions", decodeSessions, { signal });
-    if (!signal.aborted) setSessions(updated);
+    if (!signal.aborted) {
+      setSessions(updated);
+      setSessionsOpen(true);
+    }
+  }
+
+  function toggleSessions() {
+    if (sessionsOpen) {
+      setSessionsOpen(false);
+      return;
+    }
+    void run(loadSessions, "Chưa tải được phiên đăng nhập. Hãy thử lại.");
   }
 
   async function perform(signal: AbortSignal) {
@@ -104,23 +117,33 @@ export function PrivacyPanel() {
       <AccountTile icon={CircleHelp} label="Hướng dẫn xóa dữ liệu" href={`/data-deletion?from=${from}`} />
     </div>
     <div className="account-tile-stack">
-      <AccountTile icon={Laptop} label="Phiên đăng nhập" onClick={() => void run(loadSessions, "Chưa tải được phiên đăng nhập. Hãy thử lại.")} disabled={pending} />
-      {sessions?.length === 0 && <p>Không có phiên hoạt động.</p>}
-      {sessions?.map((session) => <div className="account-card account-session" key={session.id}>
-        <div>
-          <strong>{session.current ? "Thiết bị hiện tại" : "Thiết bị khác"}</strong>
-          <p>{session.device || "Không rõ trình duyệt"}</p>
-          {session.date && <small>{session.date}</small>}
-        </div>
-        <Button variant="outline" type="button" disabled={pending} onClick={() => open("session", session.id)}>Thu hồi</Button>
-      </div>)}
+      <AccountTile icon={Laptop} label="Phiên đăng nhập" expanded={sessionsOpen} controls="account-sessions-list"
+        onClick={toggleSessions} disabled={pending} />
+      {sessionsOpen && <div id="account-sessions-list" className="account-sessions-list">
+        {sessions?.length === 0 && <p className="account-hint-note">Không có phiên hoạt động.</p>}
+        {sessions?.map((session) => {
+          const deviceLabel = formatDeviceLabel(session.device);
+          const timeLabel = formatSessionTime(session.date);
+          return <div className="account-card account-session" key={session.id}>
+            <div className="account-session-info">
+              <div className="account-session-title">
+                <strong title={session.device || undefined}>{deviceLabel}</strong>
+                {session.current && <span className="account-badge">Hiện tại</span>}
+              </div>
+              <small>{timeLabel || (session.current ? "Thiết bị hiện tại" : "Thiết bị khác")}</small>
+            </div>
+            <Button variant="outline" size="sm" className="account-revoke-btn" type="button" disabled={pending}
+              onClick={() => open("session", session.id)}>Thu hồi</Button>
+          </div>;
+        })}
+      </div>}
       <AccountTile icon={History} label="Xóa lịch sử hội thoại" onClick={() => open("history")} disabled={pending} />
-      <AccountTile icon={UserMinus} label="Xóa tài khoản" onClick={() => open("account")} disabled={pending || !profile.data || profile.busy} />
+      <AccountTile icon={UserMinus} label="Xóa tài khoản" tone="danger" onClick={() => open("account")} disabled={pending || !profile.data || profile.busy} />
     </div>
     {(profile.busy || pending) && <AccountLoading />}
     {profile.failed && <LearningError message="Chưa tải được thông tin tài khoản. Hãy thử lại." retry={profile.reload} />}
     {!panel && error && <p role="alert" className="hub-error">{error}</p>}
-    {message && <p role="status">{message}</p>}
+    {message && <p role="status" className="account-status">{message}</p>}
     {active && <ModalDialog open ariaLabel={active.title} onClose={close} canClose={!pending} dismissOnBackdrop={false}
       panelClassName="learn-goal-form account-confirm">
       <h2>{active.title}</h2>

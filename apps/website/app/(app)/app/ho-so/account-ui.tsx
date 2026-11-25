@@ -51,17 +51,22 @@ export function ProfileAvatar({ name, color, image, preview }: { name: string; c
   </span>;
 }
 
-type TileProps = { label: string; icon: ComponentProps<typeof MaterialIcon>["name"] | LucideIcon } &
-  ({ href: string; onClick?: never; disabled?: never } | { href?: never; onClick: () => void; disabled?: boolean });
+type TileProps = { label: string; icon: ComponentProps<typeof MaterialIcon>["name"] | LucideIcon; tone?: "danger" } &
+  (
+    | { href: string; onClick?: never; disabled?: never; expanded?: never; controls?: never }
+    | { href?: never; onClick: () => void; disabled?: boolean; expanded?: boolean; controls?: string }
+  );
 
-export function AccountTile({ label, icon, href, onClick, disabled }: TileProps) {
+export function AccountTile({ label, icon, tone, href, onClick, disabled, expanded, controls }: TileProps) {
   const Icon = typeof icon === "string" ? undefined : icon;
+  const className = tone === "danger" ? "account-tile account-tile-danger" : "account-tile";
   const content = <>
     <span className="account-tile-icon">{typeof icon === "string" ? <MaterialIcon name={icon} className="size-6" /> : Icon && <Icon size={20} strokeWidth={1.85} aria-hidden="true" />}</span>
-    <span>{label}</span><ChevronRight size={18} aria-hidden="true" />
+    <span>{label}</span><ChevronRight className="account-tile-chevron" size={18} aria-hidden="true" />
   </>;
-  return href ? <AppLink className="account-tile" href={href}>{content}</AppLink>
-    : <button className="account-tile" type="button" onClick={onClick} disabled={disabled}>{content}</button>;
+  return href ? <AppLink className={className} href={href}>{content}</AppLink>
+    : <button className={className} type="button" onClick={onClick} disabled={disabled}
+      aria-expanded={expanded} aria-controls={expanded ? controls : undefined}>{content}</button>;
 }
 
 export function AccountLoading() {

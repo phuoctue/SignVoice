@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  BookmarkCheck, LoaderCircle, Plus, RefreshCw, Shield, SwitchCamera, Trash2, Video, VideoOff, Volume2, Waypoints, X,
+  BookmarkCheck, ChevronDown, LoaderCircle, Plus, RefreshCw, Shield, SlidersHorizontal, SwitchCamera, Trash2, Video, VideoOff, Volume2, Waypoints, X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
@@ -18,7 +18,7 @@ const connectionErrors = {
   timeout: "Dịch vụ AI phản hồi quá lâu. Hãy thử kết nối lại.",
 } as const;
 const modes = Object.entries({
-  words: "Từ / cụm từ", letters: "Chữ cái", digits: "Chữ số", all: "Tất cả",
+  words: "Từ/cụm từ", letters: "Chữ cái", digits: "Chữ số", all: "Tất cả",
 } satisfies Record<CameraMode, string>) as [CameraMode, string][];
 
 const addedHint = "Đã thêm. Hạ tay hoặc đổi sang ký hiệu kế tiếp.";
@@ -51,6 +51,7 @@ export default function SignToSpeechPage() {
   const [skeleton, setSkeleton] = useState(() => typeof window === "undefined" || readSkeleton());
   const [openCv, setOpenCv] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
   const camera = useSignCamera(skeleton);
   const [words, setWords] = useState<string[]>([]);
   const sentence = camera.status === "expired" ? [] : words;
@@ -207,34 +208,62 @@ export default function SignToSpeechPage() {
             </div>
             <fieldset className="camera-modes">
               <legend>Chế độ nhận diện</legend>
-              {modes.map(([value, name]) => <label key={value}>
-                <input type="radio" name="camera-mode" value={value} checked={camera.mode === value} onChange={() => camera.changeMode(value)} />
-                <span>{name}</span>
-              </label>)}
+              <div className="camera-modes-track">
+                {modes.map(([value, name]) => <label key={value}>
+                  <input type="radio" name="camera-mode" value={value} checked={camera.mode === value} onChange={() => camera.changeMode(value)} />
+                  <span>{name}</span>
+                </label>)}
+              </div>
             </fieldset>
-            <p className="comm-note">
-              <Shield size={16} aria-hidden="true" />
-              <span>Khi bạn bật camera, toàn bộ khung hình được gửi tới dịch vụ AI của SignVoice để nhận diện ký hiệu.
-                Theo cấu hình mặc định, SignVoice không lưu khung hình và không gửi chúng tới dịch vụ bên ngoài.</span>
-            </p>
+            <div className="comm-privacy">
+              <p className="comm-note">
+                <Shield size={15} aria-hidden="true" />
+                <span>
+                  Gửi tới dịch vụ AI của SignVoice, không lưu.{" "}
+                  <button
+                    type="button"
+                    className="comm-note-more"
+                    aria-expanded={showPrivacy}
+                    aria-controls="camera-privacy-detail"
+                    onClick={() => setShowPrivacy((open) => !open)}
+                  >
+                    {showPrivacy ? "Thu gọn" : "Tìm hiểu thêm"}
+                  </button>
+                </span>
+              </p>
+              {showPrivacy && (
+                <p id="camera-privacy-detail" className="comm-note-detail">
+                  Khi bạn bật camera, toàn bộ khung hình được gửi tới dịch vụ AI của SignVoice để nhận diện ký hiệu.
+                  Theo cấu hình mặc định, SignVoice không lưu khung hình và không gửi chúng tới dịch vụ bên ngoài.
+                </p>
+              )}
+            </div>
             <details className="comm-details" open={Boolean(camera.problem) || undefined}>
-              <summary>Hướng dẫn và cài đặt nhận diện</summary>
-              <label className="camera-switch"><span>Tự đọc kết quả</span>
-                <input type="checkbox" checked={autoSpeak} onChange={(event) => setAutoSpeak(event.currentTarget.checked)} /></label>
-              <label className="camera-switch">
-                <span>Hiện phân tích OpenCV<small>OpenCV vẫn xử lý chuyển động khi ẩn lớp vẽ.</small></span>
-                <input type="checkbox" checked={openCv} onChange={(event) => setOpenCv(event.currentTarget.checked)} />
-              </label>
-              <p>Giữ mặt và cả hai tay trong khung hình, đủ sáng. Thực hiện trọn ký hiệu rồi nghỉ nhẹ.
-                Kết quả chỉ xuất hiện khi vượt qua các bước kiểm tra; điểm model không phải độ chính xác đã kiểm định.</p>
-              <p className="camera-legend">Khung xương: <span data-side="left">tay trái</span><span data-side="right">tay phải</span></p>
-              <strong>Nếu camera bị chặn</strong>
-              <ol>
-                <li>Mở SignVoice bằng HTTPS.</li>
-                <li>Bấm Cho phép camera, rồi chọn Cho phép trong thông báo của trình duyệt.</li>
-                <li>Nếu từng chọn Chặn: mở biểu tượng bên trái thanh địa chỉ → Cài đặt trang web → Camera → Cho phép, rồi tải lại trang.</li>
-                <li>Kiểm tra quyền camera trong cài đặt của hệ điều hành nếu thiết bị vẫn bị chặn.</li>
-              </ol>
+              <summary>
+                <span className="comm-details-label">
+                  <SlidersHorizontal size={16} aria-hidden="true" />
+                  <span>Hướng dẫn và cài đặt nhận diện</span>
+                </span>
+                <ChevronDown size={18} className="comm-details-chevron" aria-hidden="true" />
+              </summary>
+              <div className="comm-details-body">
+                <label className="camera-switch"><span>Tự đọc kết quả</span>
+                  <input type="checkbox" checked={autoSpeak} onChange={(event) => setAutoSpeak(event.currentTarget.checked)} /></label>
+                <label className="camera-switch">
+                  <span>Hiện phân tích OpenCV<small>OpenCV vẫn xử lý chuyển động khi ẩn lớp vẽ.</small></span>
+                  <input type="checkbox" checked={openCv} onChange={(event) => setOpenCv(event.currentTarget.checked)} />
+                </label>
+                <p>Giữ mặt và cả hai tay trong khung hình, đủ sáng. Thực hiện trọn ký hiệu rồi nghỉ nhẹ.
+                  Kết quả chỉ xuất hiện khi vượt qua các bước kiểm tra; điểm model không phải độ chính xác đã kiểm định.</p>
+                <p className="camera-legend">Khung xương: <span data-side="left">tay trái</span><span data-side="right">tay phải</span></p>
+                <strong>Nếu camera bị chặn</strong>
+                <ol>
+                  <li>Mở SignVoice bằng HTTPS.</li>
+                  <li>Bấm Cho phép camera, rồi chọn Cho phép trong thông báo của trình duyệt.</li>
+                  <li>Nếu từng chọn Chặn: mở biểu tượng bên trái thanh địa chỉ → Cài đặt trang web → Camera → Cho phép, rồi tải lại trang.</li>
+                  <li>Kiểm tra quyền camera trong cài đặt của hệ điều hành nếu thiết bị vẫn bị chặn.</li>
+                </ol>
+              </div>
             </details>
           </div>
         </section>
@@ -242,29 +271,32 @@ export default function SignToSpeechPage() {
         <section className="comm-card camera-result-card" aria-labelledby="camera-result-heading">
           <div className="comm-card-head">
             <h2 id="camera-result-heading">Kết quả &amp; Tạo câu</h2>
-            <span className="comm-badge" data-mode="camera">Ký hiệu → Giọng nói</span>
+            <span className="comm-badge comm-desktop-only" data-mode="camera">Ký hiệu → Giọng nói</span>
           </div>
 
           <div className="camera-result" data-tone={tone}>
-            <div className="camera-result-head">
-              <span>Ký hiệu vừa nhận diện</span>
-              <span>{label ? "Đã nhận diện" : error ? "Chưa kết nối AI" : lost ? "Chưa nhận diện rõ" : "Chờ kết quả"}</span>
+            <div className="camera-result-main">
+              <div className="camera-result-head">
+                <span>Ký hiệu vừa nhận diện</span>
+                <span aria-hidden="true">·</span>
+                <span>{label ? "Đã nhận diện" : error ? "Chưa kết nối AI" : lost ? "Chưa nhận diện rõ" : "Chờ kết quả"}</span>
+              </div>
+              <p className="camera-word" data-testid={label ? "camera-result" : undefined}>{label ?? "—"}</p>
+              {error ? <p className="camera-result-hint" role="alert">{error}</p> : !label && live && <p className="camera-result-hint">{lost ? noHands : waiting}</p>}
+              {error && <AppLink href="/app/tu-dien">Mở từ điển</AppLink>}
             </div>
-            <p className="camera-word" data-testid={label ? "camera-result" : undefined}>{label ?? "—"}</p>
-            {error ? <p role="alert">{error}</p> : !label && live && <p>{lost ? noHands : waiting}</p>}
             <div className="camera-result-actions">
               <button type="button" className="comm-btn comm-btn-primary" aria-disabled={!label} onClick={() => {
                 if (!label) return;
                 changeSentence([...sentence, label]);
                 camera.next();
               }}>
-                <Plus size={17} aria-hidden="true" />Thêm vào câu
+                <Plus size={16} aria-hidden="true" />Thêm vào câu
               </button>
               {label && <button type="button" className="comm-icon-btn" aria-label="Đọc tiếng Việt" title="Đọc tiếng Việt" onClick={() => speak(label)}>
                 <Volume2 size={18} aria-hidden="true" />
               </button>}
             </div>
-            {error && <AppLink href="/app/tu-dien">Mở từ điển</AppLink>}
           </div>
 
           <div className="camera-sentence">

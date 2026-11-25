@@ -27,6 +27,7 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState("");
   const [passwordOpen, setPasswordOpen] = useState(passwordStart);
+  useEffect(() => { if (passwordStart) setPasswordOpen(true); }, [passwordStart]);
   const fileInput = useRef<HTMLInputElement>(null);
   const controller = useRef<AbortController | null>(null);
   const mounted = useRef(false);
@@ -129,7 +130,7 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
     </form>
     {(local || saved.accountType === "GOOGLE") && <div className="account-security">
       <h3>Đăng nhập &amp; bảo mật</h3>
-      <Button type="button" variant="outline" aria-expanded={passwordOpen} aria-controls="account-password-form"
+      <Button type="button" variant="outline" className="account-security-toggle" aria-expanded={passwordOpen} aria-controls={passwordOpen ? "account-password-form" : undefined}
         onClick={() => setPasswordOpen((open) => !open)}>
         <LockKeyhole aria-hidden="true" />{local ? "Đổi mật khẩu" : "Thiết lập mật khẩu"}<ChevronDown className="account-chevron" aria-hidden="true" />
       </Button>

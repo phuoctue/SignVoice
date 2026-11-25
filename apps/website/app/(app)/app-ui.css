@@ -532,6 +532,22 @@
 .app-ui-scope :is(a, button).app-notice:hover { background: var(--ui-primary-container); color: var(--ui-on-primary-container); }
 .app-notice strong { display: block; margin-bottom: 2px; color: var(--ui-foreground); font-size: 15px; font-weight: 600; }
 
+.app-notice-count { color: var(--ui-muted-foreground); font-weight: 500; }
+
+/* Phone: a compact popover under the header; the list scrolls inside, the title and "Xem tất cả" stay in view. */
+@media (max-width: 639px) {
+  .app-notifications-panel { width: calc(100vw - 24px); max-height: min(60dvh, 420px); padding: 0 12px; border-radius: 16px; }
+  .app-notifications-head { padding-block: 8px 4px; }
+  .app-notifications-head h2 { font-size: 16px; }
+  .app-notifications-panel ul { gap: 6px; }
+  .app-ui-scope .app-notice { gap: 8px; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4; }
+  .app-notice strong { overflow: hidden; margin-bottom: 0; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+  .app-notice-body { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .app-notice > span:last-child { min-width: 0; }
+  .app-notice-dot { margin-top: 5px; }
+  .app-ui-scope .app-notifications-panel .app-notifications-all { min-height: 48px; }
+}
+
 .app-notice-dot {
   width: 8px;
   height: 8px;

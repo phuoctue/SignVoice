@@ -2,10 +2,10 @@
 
 import { RefreshCw } from "lucide-react";
 import { Button } from "../../../../../components/ui-app/button";
+import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
+import { record } from "../../../../../lib/auth-session";
 import { LearningError } from "../../tu-dien/learn-controls";
 import { useLearningPage } from "../../tu-dien/use-learning-page";
-import { record } from "../../../../../lib/auth-session";
-import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { AccountLoading, decodeAccountSettings, decodeProfile } from "../account-ui";
 
 const format = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -22,19 +22,25 @@ export function SyncPanel() {
   const loadedAt = profile.data && settings.data ? profile.loadedAt : undefined;
   return <div className="account-prefs">
     <div className="account-sync-head">
-      <span className="account-tile-icon"><MaterialIcon name="sync_rounded" className="size-6" /></span>
-      <div>
-        <h2>{busy ? "Đang tải dữ liệu từ máy chủ..." : "Dữ liệu tài khoản"}</h2>
+      <span className="account-tile-icon"><MaterialIcon name="sync_rounded" className="size-5" /></span>
+      <div className="account-sync-meta">
+        <strong>{busy ? "Đang đồng bộ…" : "Dữ liệu tài khoản"}</strong>
         <p>{loadedAt ? `Tải gần nhất: ${format.format(loadedAt).replace(", ", " · ")}` : "Chưa tải dữ liệu thành công."}</p>
       </div>
     </div>
-    <div>
-      <p>Hội thoại: {conversations.data ?? 0}</p>
-      <p>Ký hiệu yêu thích: {favorites.data ?? 0}</p>
+    <div className="account-sync-stats">
+      <div className="account-sync-stat">
+        <span>Hội thoại</span>
+        <strong>{conversations.data ?? 0}</strong>
+      </div>
+      <div className="account-sync-stat">
+        <span>Ký hiệu yêu thích</span>
+        <strong>{favorites.data ?? 0}</strong>
+      </div>
     </div>
     {busy && <AccountLoading />}
     {(profile.failed || settings.failed || conversations.failed || favorites.failed) && <LearningError message="Không đồng bộ được." retry={reload} />}
-    <Button type="button" disabled={busy} onClick={reload}><RefreshCw aria-hidden="true" />Đồng bộ ngay</Button>
-    <p className="account-notice">Hồ sơ, cài đặt, yêu thích và lịch sử hội thoại được tải lại từ tài khoản hiện tại. Hội thoại được phân trang.</p>
+    <Button type="button" className="account-full-btn" disabled={busy} onClick={reload}><RefreshCw aria-hidden="true" />Đồng bộ ngay</Button>
+    <p className="account-hint-note">Đồng bộ hồ sơ, cài đặt, yêu thích và hội thoại từ máy chủ.</p>
   </div>;
 }

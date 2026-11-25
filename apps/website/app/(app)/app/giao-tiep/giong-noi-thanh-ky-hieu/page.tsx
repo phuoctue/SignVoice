@@ -503,8 +503,8 @@ export default function SpeechToSignPage() {
 						</p>
 					)}
 					<p className="comm-note">
-						<Shield size={16} aria-hidden="true" />
-						<span>Âm thanh không được lưu hay gửi lên máy chủ SignVoice; bạn có thể đổi quyền bất cứ lúc nào.</span>
+						<Shield size={15} aria-hidden="true" />
+						<span>Âm thanh không lưu hay gửi lên máy chủ.</span>
 					</p>
 
 					<form className="comm-translate" onSubmit={translate}>
@@ -515,7 +515,7 @@ export default function SpeechToSignPage() {
 								type="text"
 								value={typed}
 								autoComplete="off"
-								placeholder="Ví dụ: Xin chào, tôi cần giúp đỡ..."
+								placeholder="Ví dụ: Xin chào, cảm ơn"
 								data-testid="communicate-input"
 								onChange={(event) => {
 									skipPersistRef.current = false;
@@ -531,7 +531,7 @@ export default function SpeechToSignPage() {
 
 					<div className="comm-transcript">
 						<div className="comm-transcript-head">
-							<label htmlFor="comm-text-input">Bản chép lời (có thể chỉnh sửa)</label>
+							<label htmlFor="comm-text-input">Bản chép lời<span className="comm-desktop-only"> (có thể chỉnh sửa)</span></label>
 							<div className="comm-tools">
 								<button type="button" className="comm-icon-btn" aria-label="Giảm cỡ chữ" title="Giảm cỡ chữ" onClick={() => changeFontSize(-4)}>
 									<Minus size={18} aria-hidden="true" />
@@ -646,7 +646,7 @@ export default function SpeechToSignPage() {
 					<div className="comm-card-head">
 						<div>
 							<h2 id="comm-result-heading">Kết quả ký hiệu minh họa</h2>
-							<p>Hiển thị video và hình ảnh ký hiệu tương ứng với nội dung vừa nói/nhập.</p>
+							<p className="comm-desktop-only">Hiển thị video và hình ảnh ký hiệu tương ứng với nội dung vừa nói/nhập.</p>
 						</div>
 						{items && items.length > 0 && (
 							<span className="comm-badge" data-mode="micro">{items.length} ký hiệu</span>
