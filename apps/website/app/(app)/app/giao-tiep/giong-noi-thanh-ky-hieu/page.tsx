@@ -13,7 +13,6 @@ import {
 	Plus,
 	RotateCcw,
 	Send,
-	Shield,
 	Square,
 } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -243,7 +242,7 @@ export default function SpeechToSignPage() {
 	const micTitle = speech.listening ? "Đang nghe giọng nói…" : retrying ? "Chưa ghi nhận được"
 		: transcribed ? "Đã nhận bản chép lời" : "Micro chưa bật";
 	const micDescription = speech.listening ? "Hãy nói rõ ràng bằng tiếng Việt"
-		: transcribed && !retrying ? "Bạn có thể chỉnh sửa trực tiếp bên dưới"
+		: transcribed || retrying ? undefined
 			: "Bật micro để nói và xem ký hiệu tương ứng";
 	const micButton = speech.listening ? "Dừng" : retrying ? "Thử lại" : transcribed ? "Nói lại" : "Bật micro";
 
@@ -474,41 +473,11 @@ export default function SpeechToSignPage() {
 			<div className="comm-grid comm-grid-micro">
 				<section
 					className="comm-card"
-					aria-label="Giọng nói và văn bản"
+					aria-label="Giọng nói → Ký hiệu"
 					data-testid="communicate-text-workspace"
 				>
-					<div className="comm-mic" data-testid="speech-mic-panel">
-						<span className="comm-mic-icon" data-live={speech.listening}>
-							<Mic size={22} aria-hidden="true" />
-						</span>
-						<div className="comm-mic-copy">
-							<h2>{micTitle}</h2>
-							<p role="status">{micDescription}</p>
-						</div>
-						{speech.supported && (
-							<button
-								type="button"
-								className={`comm-btn ${speech.listening ? "comm-btn-stop" : "comm-btn-teal"}`}
-								data-testid="speech-mic-toggle"
-								onClick={toggleListening}
-							>
-								{speech.listening ? <Square size={14} fill="currentColor" aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
-								{micButton}
-							</button>
-						)}
-					</div>
-					{micFailure && (
-						<p className="comm-alert" role="alert" data-testid="speech-mic-error">
-							{micFailure}
-						</p>
-					)}
-					<p className="comm-note">
-						<Shield size={15} aria-hidden="true" />
-						<span>Âm thanh không lưu hay gửi lên máy chủ.</span>
-					</p>
-
 					<form className="comm-translate" onSubmit={translate}>
-						<label htmlFor="comm-translate-input">Hoặc nhập văn bản để dịch sang ký hiệu</label>
+						<label htmlFor="comm-translate-input">Nhập văn bản để dịch sang ký hiệu</label>
 						<div>
 							<input
 								id="comm-translate-input"
@@ -810,6 +779,38 @@ export default function SpeechToSignPage() {
 					)}
 				</section>
 			</div>
+
+			{(speech.supported !== false || micFailure) && (
+				<section className="comm-mic-dock" aria-label="Nhận dạng giọng nói">
+					{speech.supported !== false && (
+						<div className="comm-mic" data-testid="speech-mic-panel">
+							<span className="comm-mic-icon" data-live={speech.listening}>
+								<Mic size={22} aria-hidden="true" />
+							</span>
+							<div className="comm-mic-copy">
+								<h2>{micTitle}</h2>
+								{micDescription && <p role="status">{micDescription}</p>}
+							</div>
+							{speech.supported && (
+								<button
+									type="button"
+									className={`comm-btn ${speech.listening ? "comm-btn-stop" : "comm-btn-teal"}`}
+									data-testid="speech-mic-toggle"
+									onClick={toggleListening}
+								>
+									{speech.listening ? <Square size={14} fill="currentColor" aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
+									{micButton}
+								</button>
+							)}
+						</div>
+					)}
+					{micFailure && (
+						<p className="comm-alert" role="alert" data-testid="speech-mic-error">
+							{micFailure}
+						</p>
+					)}
+				</section>
+			)}
 
 			{fullscreen && (
 				<ModalDialog

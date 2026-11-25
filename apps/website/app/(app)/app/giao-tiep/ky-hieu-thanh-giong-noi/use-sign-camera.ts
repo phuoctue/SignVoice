@@ -44,6 +44,7 @@ export function useSignCamera(showHands: boolean) {
   const { request, isGuest } = useAppAccount();
   const [phase, setPhase] = useState<CameraPhase>("permission");
   const [problem, setProblem] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
   const [status, setStatus] = useState<StreamState>();
   const [hands, setHands] = useState<number | null>(null);
   const [label, setLabel] = useState<string | null>(null);
@@ -86,6 +87,7 @@ export function useSignCamera(showHands: boolean) {
     setPhase("permission");
     setStatus(undefined);
     setProblem(null);
+    setBlocked(false);
     setLabel(null);
     setHands(null);
     setAlternate(null);
@@ -170,12 +172,14 @@ export function useSignCamera(showHands: boolean) {
   async function allow() {
     if (camera.current || document.hidden || status === "expired") return;
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setBlocked(true);
       setProblem("Hãy mở SignVoice bằng HTTPS trên trình duyệt có hỗ trợ camera.");
       return;
     }
     const controller = new AbortController();
     camera.current = controller;
     setProblem(null);
+    setBlocked(false);
     setPhase("requesting");
     let selected = target;
     let source: MediaStream;
@@ -190,6 +194,7 @@ export function useSignCamera(showHands: boolean) {
     } catch (error) {
       if (!controller.signal.aborted) {
         stop();
+        setBlocked(error instanceof Error && error.name === "NotAllowedError");
         setProblem(cameraError(error));
       }
       return;
@@ -246,6 +251,6 @@ export function useSignCamera(showHands: boolean) {
     stop();
   }
 
-  return { phase, problem, status, hands, label, resting, mode, mirrored, quality, canSwitch: alternate !== null,
+  return { phase, problem, blocked, status, hands, label, resting, mode, mirrored, quality, canSwitch: alternate !== null,
     overlay, openCvCanvas, preparingOverlay, attachVideo, allow, stop, switchCamera, changeMode, next, retry: () => recognize(mode) };
 }

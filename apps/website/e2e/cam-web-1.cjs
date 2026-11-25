@@ -250,7 +250,9 @@ async function browserCoverage(browser, origin) {
   await page.getByRole("button", { name: "Thử lại" }).click();
   await page.getByText("Đưa một hoặc hai tay vào khung hình", { exact: true }).last().waitFor();
   const beforeModeChange = fixture.connected;
-  await page.getByRole("radio", { name: "Chữ số" }).check();
+  await page.getByTestId("camera-mode-trigger").click();
+  await page.getByRole("option", { name: "Chữ số" }).click();
+  assert.equal(await page.getByTestId("camera-mode-panel").count(), 0, "Selecting a mode closes the popover");
   await page.getByText("Đưa một hoặc hai tay vào khung hình", { exact: true }).last().waitFor();
   assert.equal(fixture.connected, beforeModeChange + 1);
   assert.equal(fixture.modes.at(-1), "digits");

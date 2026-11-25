@@ -1,10 +1,12 @@
 "use client";
 
 import {
-  BookmarkCheck, ChevronDown, LoaderCircle, Plus, RefreshCw, Shield, SlidersHorizontal, SwitchCamera, Trash2, Video, VideoOff, Volume2, Waypoints, X,
+  BookmarkCheck, Check, ChevronDown, LoaderCircle, Plus, RefreshCw, Shield, SlidersHorizontal, SwitchCamera, Trash2, Video, VideoOff, Volume2, Waypoints, X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
+import { useAppAccount } from "../../../../../components/app-session-guard";
+import { useDismiss } from "../../../../../components/ui-app/use-dismiss";
 import { signToSpeechPath } from "../../../../../lib/app-routes";
 import { CommunicateHeader } from "../communicate-header";
 import { useSaveConversation } from "../use-save-conversation";
@@ -17,15 +19,33 @@ const connectionErrors = {
   busy: "Dịch vụ AI đang bận. Hãy đợi một lát rồi thử lại.",
   timeout: "Dịch vụ AI phản hồi quá lâu. Hãy thử kết nối lại.",
 } as const;
-const modes = Object.entries({
-  words: "Từ/cụm từ", letters: "Chữ cái", digits: "Chữ số", all: "Tất cả",
-} satisfies Record<CameraMode, string>) as [CameraMode, string][];
+const modeLabels: Record<CameraMode, string> = {
+  words: "Từ/cụm từ",
+  letters: "Chữ cái",
+  digits: "Chữ số",
+  all: "Tất cả",
+};
+const modes = Object.entries(modeLabels) as [CameraMode, string][];
 
 const addedHint = "Đã thêm. Hạ tay hoặc đổi sang ký hiệu kế tiếp.";
 const noHands = "Đưa một hoặc hai tay vào khung hình";
 const skeletonKey = "signvoice-camera-skeleton";
+const guideSeenBaseKey = "signvoice.camera-guide-seen";
 const startKey = "signvoice-camera-start";
 const startAge = 15_000;
+
+function guideSeenStorageKey(accountId?: string | null) {
+  return accountId ? `${guideSeenBaseKey}:${accountId}` : guideSeenBaseKey;
+}
+
+function readGuideSeen(accountId?: string | null) {
+  try {
+    return window.localStorage.getItem(guideSeenStorageKey(accountId)) === "1"
+      || window.localStorage.getItem(guideSeenBaseKey) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function readSkeleton() {
   try {
@@ -47,11 +67,13 @@ function takeStartPress() {
 }
 
 export default function SignToSpeechPage() {
+  const { id: accountId } = useAppAccount();
   // Only drawn after a click, so the server value cannot cause a hydration mismatch.
   const [skeleton, setSkeleton] = useState(() => typeof window === "undefined" || readSkeleton());
   const [openCv, setOpenCv] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(false);
-  const [showPrivacy, setShowPrivacy] = useState(false);
+  const [guideSeen, setGuideSeen] = useState(true);
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const camera = useSignCamera(skeleton);
   const [words, setWords] = useState<string[]>([]);
   const sentence = camera.status === "expired" ? [] : words;
@@ -60,7 +82,12 @@ export default function SignToSpeechPage() {
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
   const grant = useRef<HTMLButtonElement>(null);
   const workspaceHeading = useRef<HTMLHeadingElement>(null);
+  const modeMenuRoot = useRef<HTMLDivElement>(null);
+  const modeMenuTrigger = useRef<HTMLButtonElement>(null);
+  const modeMenuPanel = useRef<HTMLDivElement>(null);
   const moveFocus = useRef(false);
+  const modeMenuId = useId();
+  const modeGroupId = useId();
   const intro = camera.phase === "permission";
   const requesting = camera.phase === "requesting";
   const live = camera.phase === "preview";
@@ -73,6 +100,50 @@ export default function SignToSpeechPage() {
     : status === "connecting" ? "Đang kết nối AI" : camera.quality;
   const tone = label ? "success" : error ? "error" : lost ? "unclear" : undefined;
   const phrase = sentence.join(" ");
+  const activeModeLabel = modeLabels[camera.mode];
+
+  useEffect(() => {
+    setGuideSeen(readGuideSeen(accountId));
+  }, [accountId]);
+
+  const closeModeMenu = useCallback((returnFocus: boolean) => {
+    setModeMenuOpen(false);
+    if (returnFocus) modeMenuTrigger.current?.focus();
+  }, []);
+
+  useDismiss(modeMenuRoot, modeMenuOpen, (by) => closeModeMenu(by === "escape"));
+
+  useEffect(() => {
+    if (!modeMenuOpen) return;
+    const selected = modeMenuPanel.current?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]');
+    selected?.focus({ preventScroll: true });
+  }, [modeMenuOpen]);
+
+  function dismissGuide() {
+    setGuideSeen(true);
+    try {
+      window.localStorage.setItem(guideSeenStorageKey(accountId), "1");
+    } catch { /* Dismissed for this visit. */ }
+  }
+
+  function selectMode(next: CameraMode) {
+    camera.changeMode(next);
+    closeModeMenu(true);
+  }
+
+  function onModeKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]'));
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    if (at < 0 || items.length === 0) return;
+    let next: number | undefined;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") next = (at + 1) % items.length;
+    else if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = (at - 1 + items.length) % items.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = items.length - 1;
+    if (next === undefined) return;
+    event.preventDefault();
+    items[next]?.focus();
+  }
 
   const stopReading = useCallback(() => {
     if (!utterance.current) return;
@@ -159,9 +230,33 @@ export default function SignToSpeechPage() {
       <p className="sr-only" role="status" aria-atomic="true">
         {requesting ? waiting : label ? `Nhận diện thành công. ${label}` : live && !error ? (lost ? noHands : waiting) : ""}
       </p>
+      {!guideSeen && (
+        <aside className="camera-first-guide" aria-labelledby="camera-guide-heading" data-testid="camera-first-guide">
+          <div className="camera-first-guide-head">
+            <span className="camera-first-guide-title">
+              <Shield size={16} aria-hidden="true" />
+              <h2 id="camera-guide-heading">Hướng dẫn nhanh lần đầu</h2>
+            </span>
+            <button
+              type="button"
+              className="comm-btn comm-btn-primary comm-btn-small"
+              data-testid="camera-guide-dismiss"
+              onClick={dismissGuide}
+            >
+              Đã hiểu
+            </button>
+          </div>
+          <ul className="camera-first-guide-list">
+            <li>Giữ mặt và cả hai tay trong khung hình, đủ sáng; thực hiện trọn ký hiệu rồi nghỉ nhẹ. Điểm model không phải độ chính xác đã kiểm định.</li>
+            <li><span className="camera-legend">Khung xương: <span data-side="left">tay trái</span><span data-side="right">tay phải</span> (bật/tắt ở góc trên khung camera).</span></li>
+            <li>Quyền riêng tư: khung hình được gửi tới dịch vụ AI của SignVoice để nhận diện, không lưu lại và không gửi ra bên ngoài.</li>
+            <li>Nếu camera bị chặn: mở bằng HTTPS, chọn Cho phép; nếu đã chặn, mở biểu tượng bên trái thanh địa chỉ → Cài đặt trang web → Camera → Cho phép rồi tải lại trang.</li>
+          </ul>
+        </aside>
+      )}
       <div className="comm-grid comm-grid-camera">
         <section className="comm-card camera-card" aria-labelledby="camera-heading">
-          <h2 id="camera-heading" className="sr-only" ref={workspaceHeading} tabIndex={-1}>Nhận diện ký hiệu</h2>
+          <h2 id="camera-heading" className="sr-only" ref={workspaceHeading} tabIndex={-1}>Ký hiệu → Giọng nói</h2>
           <div className="camera-preview" data-testid="camera-preview">
             {live ? <>
               <video ref={camera.attachVideo} autoPlay muted playsInline disablePictureInPicture disableRemotePlayback aria-label="Xem trước camera"
@@ -170,7 +265,7 @@ export default function SignToSpeechPage() {
               <canvas ref={camera.overlay} data-testid="camera-overlay" className={camera.mirrored ? "camera-mirrored" : undefined} />
             </> : <div className="camera-guide">
               <span className="camera-guide-icon">
-                {requesting ? <LoaderCircle size={30} aria-hidden="true" /> : <Video size={30} aria-hidden="true" />}
+                {requesting ? <LoaderCircle size={26} aria-hidden="true" /> : <Video size={26} aria-hidden="true" />}
               </span>
               <strong>{requesting ? waiting : "Cho phép sử dụng camera"}</strong>
               <p>Đặt bàn tay và phần thân trên vào giữa khung hình để bắt đầu nhận diện.</p>
@@ -192,79 +287,86 @@ export default function SignToSpeechPage() {
               <strong>Phiên đã hết hạn</strong><p>Hãy đăng nhập lại để dùng camera.</p>
             </div>}
             {camera.problem && <div className="comm-alert" role="alert">
-              <strong>Chưa mở được camera</strong><p>{camera.problem}</p>
-            </div>}
-            <div className="camera-actions">
-              {live ? <>
-                <button type="button" className="comm-btn comm-btn-primary" disabled={status === "connecting"} onClick={camera.retry}>
-                  <RefreshCw size={16} aria-hidden="true" />Thử lại
-                </button>
-                <button type="button" className="comm-btn comm-btn-outline" onClick={() => {
-                  moveFocus.current = true; stopReading(); camera.stop();
-                }}><VideoOff size={16} aria-hidden="true" />Dừng camera</button>
-              </> : <button ref={grant} type="button" className="comm-btn comm-btn-primary" disabled={requesting || status === "expired"} onClick={start}>
-                <Video size={16} aria-hidden="true" />Cho phép camera
-              </button>}
-            </div>
-            <fieldset className="camera-modes">
-              <legend>Chế độ nhận diện</legend>
-              <div className="camera-modes-track">
-                {modes.map(([value, name]) => <label key={value}>
-                  <input type="radio" name="camera-mode" value={value} checked={camera.mode === value} onChange={() => camera.changeMode(value)} />
-                  <span>{name}</span>
-                </label>)}
-              </div>
-            </fieldset>
-            <div className="comm-privacy">
-              <p className="comm-note">
-                <Shield size={15} aria-hidden="true" />
-                <span>
-                  Gửi tới dịch vụ AI của SignVoice, không lưu.{" "}
-                  <button
-                    type="button"
-                    className="comm-note-more"
-                    aria-expanded={showPrivacy}
-                    aria-controls="camera-privacy-detail"
-                    onClick={() => setShowPrivacy((open) => !open)}
-                  >
-                    {showPrivacy ? "Thu gọn" : "Tìm hiểu thêm"}
-                  </button>
-                </span>
-              </p>
-              {showPrivacy && (
-                <p id="camera-privacy-detail" className="comm-note-detail">
-                  Khi bạn bật camera, toàn bộ khung hình được gửi tới dịch vụ AI của SignVoice để nhận diện ký hiệu.
-                  Theo cấu hình mặc định, SignVoice không lưu khung hình và không gửi chúng tới dịch vụ bên ngoài.
-                </p>
-              )}
-            </div>
-            <details className="comm-details" open={Boolean(camera.problem) || undefined}>
-              <summary>
-                <span className="comm-details-label">
-                  <SlidersHorizontal size={16} aria-hidden="true" />
-                  <span>Hướng dẫn và cài đặt nhận diện</span>
-                </span>
-                <ChevronDown size={18} className="comm-details-chevron" aria-hidden="true" />
-              </summary>
-              <div className="comm-details-body">
-                <label className="camera-switch"><span>Tự đọc kết quả</span>
-                  <input type="checkbox" checked={autoSpeak} onChange={(event) => setAutoSpeak(event.currentTarget.checked)} /></label>
-                <label className="camera-switch">
-                  <span>Hiện phân tích OpenCV<small>OpenCV vẫn xử lý chuyển động khi ẩn lớp vẽ.</small></span>
-                  <input type="checkbox" checked={openCv} onChange={(event) => setOpenCv(event.currentTarget.checked)} />
-                </label>
-                <p>Giữ mặt và cả hai tay trong khung hình, đủ sáng. Thực hiện trọn ký hiệu rồi nghỉ nhẹ.
-                  Kết quả chỉ xuất hiện khi vượt qua các bước kiểm tra; điểm model không phải độ chính xác đã kiểm định.</p>
-                <p className="camera-legend">Khung xương: <span data-side="left">tay trái</span><span data-side="right">tay phải</span></p>
-                <strong>Nếu camera bị chặn</strong>
-                <ol>
+              <strong>Chưa mở được camera</strong>
+              <p>{camera.problem}</p>
+              {camera.blocked && (
+                <ol className="camera-alert-steps">
                   <li>Mở SignVoice bằng HTTPS.</li>
                   <li>Bấm Cho phép camera, rồi chọn Cho phép trong thông báo của trình duyệt.</li>
                   <li>Nếu từng chọn Chặn: mở biểu tượng bên trái thanh địa chỉ → Cài đặt trang web → Camera → Cho phép, rồi tải lại trang.</li>
-                  <li>Kiểm tra quyền camera trong cài đặt của hệ điều hành nếu thiết bị vẫn bị chặn.</li>
+                  <li>Kiểm tra quyền camera trong cài đặt hệ điều hành nếu thiết bị vẫn bị chặn.</li>
                 </ol>
+              )}
+            </div>}
+            <div className="camera-controls-bar">
+              <div className="camera-actions">
+                {live ? <>
+                  <button type="button" className="comm-btn comm-btn-primary" disabled={status === "connecting"} onClick={camera.retry}>
+                    <RefreshCw size={16} aria-hidden="true" />Thử lại
+                  </button>
+                  <button type="button" className="comm-btn comm-btn-outline" onClick={() => {
+                    moveFocus.current = true; stopReading(); camera.stop();
+                  }}><VideoOff size={16} aria-hidden="true" />Dừng camera</button>
+                </> : <button ref={grant} type="button" className="comm-btn comm-btn-primary" disabled={requesting || status === "expired"} onClick={start}>
+                  <Video size={16} aria-hidden="true" />Cho phép camera
+                </button>}
               </div>
-            </details>
+              <div ref={modeMenuRoot} className="camera-mode-popover">
+                <button
+                  ref={modeMenuTrigger}
+                  type="button"
+                  className="camera-mode-trigger"
+                  data-testid="camera-mode-trigger"
+                  data-open={modeMenuOpen}
+                  aria-expanded={modeMenuOpen}
+                  aria-controls={modeMenuOpen ? modeMenuId : undefined}
+                  onClick={() => {
+                    if (modeMenuOpen) closeModeMenu(true);
+                    else setModeMenuOpen(true);
+                  }}
+                >
+                  <span className="camera-mode-trigger-label">
+                    <SlidersHorizontal size={16} aria-hidden="true" />
+                    <span>Chế độ: <strong>{activeModeLabel}</strong></span>
+                  </span>
+                  <ChevronDown size={18} className="camera-mode-chevron" aria-hidden="true" />
+                </button>
+                {modeMenuOpen && (
+                  <div ref={modeMenuPanel} id={modeMenuId} className="camera-mode-panel" data-testid="camera-mode-panel">
+                    <span id={modeGroupId} className="camera-mode-section-label">Chế độ nhận diện</span>
+                    <div className="camera-mode-group" role="listbox" aria-labelledby={modeGroupId} onKeyDown={onModeKeyDown}>
+                      {modes.map(([value, name]) => {
+                        const selected = camera.mode === value;
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            className="camera-mode-option"
+                            data-testid={`camera-mode-option-${value}`}
+                            onClick={() => selectMode(value)}
+                          >
+                            <span>{name}</span>
+                            {selected && <Check size={16} aria-hidden="true" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="camera-mode-switches">
+                      <label className="camera-switch">
+                        <span>Tự đọc kết quả</span>
+                        <input type="checkbox" checked={autoSpeak} onChange={(event) => setAutoSpeak(event.currentTarget.checked)} />
+                      </label>
+                      <label className="camera-switch">
+                        <span>Hiện phân tích OpenCV<small>OpenCV vẫn xử lý chuyển động khi ẩn lớp vẽ.</small></span>
+                        <input type="checkbox" checked={openCv} onChange={(event) => setOpenCv(event.currentTarget.checked)} />
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </section>
 

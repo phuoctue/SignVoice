@@ -440,6 +440,12 @@
 }
 
 /* Speech to sign */
+.comm-mic-dock {
+	display: grid;
+	gap: 10px;
+	margin-top: 20px;
+}
+
 .comm-mic {
 	display: flex;
 	align-items: center;
@@ -1012,17 +1018,18 @@
 		flex: 0 1 auto;
 	}
 	.comm-mode strong {
-		font-size: 12.5px;
+		font-size: 12px;
 		font-weight: 600;
 		line-height: 1.25;
+		white-space: nowrap;
 	}
 	.comm-mode small,
 	.comm-mode-selected {
 		display: none;
 	}
 	.comm-grid {
-		gap: 12px;
-		margin-top: 12px;
+		gap: 10px;
+		margin-top: 10px;
 	}
 	.comm-card {
 		gap: 10px;
@@ -1036,7 +1043,11 @@
 		flex-wrap: nowrap;
 	}
 	.comm-card-head h2 {
-		font-size: 17px;
+		font-size: 16.5px;
+	}
+	.comm-mic-dock {
+		gap: 8px;
+		margin-top: 10px;
 	}
 	.comm-mic {
 		gap: 10px;
