@@ -5,14 +5,98 @@ import 'package:video_player/video_player.dart';
 
 import '../../services/api/api_client.dart';
 import '../../services/api/api_config.dart';
+import '../../services/media/sign_video_prefetch.dart';
 import '../../services/media/sign_video_source.dart';
 import '../../services/media/video_source.dart';
-import '../../services/media/sign_video_prefetch.dart';
-import '../learning/learning_widgets.dart' show SignPhoto;
 import '../../widgets/sign_video_surface.dart';
 import '../../widgets/ui.dart' show AppButton;
+import '../learning/learning_widgets.dart' show SignPhoto;
 
 typedef SequenceLoader = Future<Map<String, dynamic>> Function(String text);
+
+final _knownSources = <(RegExp, String)>[
+  (
+    RegExp(
+      r'\bQIPEDC\b|Từ điển trong dataset do người vận hành cung cấp',
+      caseSensitive: false,
+      unicode: true,
+    ),
+    'Nguồn: QIPEDC',
+  ),
+  (
+    RegExp(r'namwu/ViSignLanguage(?:-[a-z0-9_-]+)?', caseSensitive: false),
+    'Nguồn: namwu/ViSignLanguage',
+  ),
+  (
+    RegExp(r'KhangCN/Video_VSL', caseSensitive: false),
+    'Nguồn: KhangCN/Video_VSL',
+  ),
+];
+
+final _metadataBoundary = RegExp(
+  r'(?:;|\bgiấy phép\b|\bvăn bản giấy phép\b|\barchive không kèm\b|\bvideo bỏ âm thanh\b|\bchuyển\s+h\.?264\b|\bh\.?264\b|\bnhãn theo nguồn\b|\bsha256\b|\b5 ảnh theo thứ tự\b)',
+  caseSensitive: false,
+  unicode: true,
+);
+
+final _forbiddenSourceOutput = RegExp(
+  r'sha256|https?://|/sign-media/|giấy phép|h\.?264|nhãn theo nguồn|[a-f\d]{32,}',
+  caseSensitive: false,
+  unicode: true,
+);
+
+String? _cleanFallbackSource(String raw) {
+  final match = RegExp(
+    r'\bNguồn:\s*(.+)',
+    caseSensitive: false,
+    unicode: true,
+  ).firstMatch(raw);
+  final captured = match?.group(1);
+  if (captured == null || captured.isEmpty) return null;
+  var value = captured
+      .replaceAll(
+        RegExp(r'\(\s*(?:https?://|/sign-media/)[^)]*\)', caseSensitive: false),
+        '',
+      )
+      .replaceAll(
+        RegExp(r'(?:https?://|/sign-media/)\S+', caseSensitive: false),
+        '',
+      );
+  final cut = _metadataBoundary.firstMatch(value);
+  if (cut != null) value = value.substring(0, cut.start);
+  value = value
+      .replaceAll(RegExp(r'\(\s*\)'), '')
+      .replaceAll(RegExp(r'^[\s.,;:\-–—]+|[\s.,;:\-–—]+$'), '')
+      .replaceAll(RegExp(r'\s+'), ' ');
+  if (value.isEmpty || _forbiddenSourceOutput.hasMatch(value)) return null;
+  return 'Nguồn: $value';
+}
+
+/// Collapses verbose dataset/license/SHA256 attribution strings into short,
+/// deduplicated "Nguồn: ..." lines safe for learner-facing display.
+String shortSourceLabel(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return '';
+  final labels = <String>{};
+  for (final line in raw.split(RegExp(r'\r?\n+'))) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty) continue;
+    final hits = <(int, String)>[];
+    for (final (pattern, label) in _knownSources) {
+      final match = pattern.firstMatch(trimmed);
+      if (match != null) hits.add((match.start, label));
+    }
+    if (hits.isNotEmpty) {
+      hits.sort((a, b) => a.$1.compareTo(b.$1));
+      for (final (_, label) in hits) {
+        labels.add(label);
+      }
+      continue;
+    }
+    final fallback = _cleanFallbackSource(trimmed);
+    if (fallback != null) labels.add(fallback);
+  }
+  return labels.join('\n');
+}
 
 Future<Map<String, dynamic>> loadSignSequence(String text) async {
   final response = await ApiClient.instance.post(
@@ -44,14 +128,32 @@ Future<Map<String, dynamic>> loadSignSequence(String text) async {
   return data;
 }
 
+class SignSequenceController {
+  Future<void> Function(String text)? _load;
+  VoidCallback? _clear;
+
+  Future<void> load(String text) => _load?.call(text) ?? Future<void>.value();
+  void clear() => _clear?.call();
+}
+
 class SignSequencePanel extends StatefulWidget {
   const SignSequencePanel({
     super.key,
     required this.text,
     this.loader = loadSignSequence,
+    this.controller,
+    this.showTriggerButton = true,
+    this.initialSegments,
+    this.onSegmentsChanged,
+    this.onLoadingChanged,
   });
   final String text;
   final SequenceLoader loader;
+  final SignSequenceController? controller;
+  final bool showTriggerButton;
+  final List<Map<String, dynamic>>? initialSegments;
+  final ValueChanged<List<Map<String, dynamic>>?>? onSegmentsChanged;
+  final ValueChanged<bool>? onLoadingChanged;
   @override
   State<SignSequencePanel> createState() => _SignSequencePanelState();
 }
@@ -61,12 +163,47 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
   bool loading = false;
   String? error;
   int request = 0;
+  String _loadedText = '';
   SignVideoPrefetch _prefetch = SignVideoPrefetch();
 
   @override
   void initState() {
     super.initState();
+    if (widget.initialSegments != null) {
+      segments = widget.initialSegments!
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+      _loadedText = widget.text;
+    }
+    _attachController(widget.controller);
     ApiClient.instance.libraryChanged.addListener(libraryUpdated);
+  }
+
+  void _attachController(SignSequenceController? controller) {
+    if (controller == null) return;
+    controller._load = (text) => load(overrideText: text);
+    controller._clear = _clearResults;
+  }
+
+  void _detachController(SignSequenceController? controller) {
+    if (controller == null) return;
+    controller._load = null;
+    controller._clear = null;
+  }
+
+  void _clearResults() {
+    _prefetch.dispose();
+    _prefetch = SignVideoPrefetch();
+    request++;
+    if (!mounted) return;
+    setState(() {
+      segments = null;
+      error = null;
+      loading = false;
+      _loadedText = '';
+    });
+    widget.onLoadingChanged?.call(false);
+    widget.onSegmentsChanged?.call(null);
   }
 
   void libraryUpdated() {
@@ -74,11 +211,12 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
     _prefetch.dispose();
     _prefetch = SignVideoPrefetch();
     setState(() => segments = null);
-    unawaited(load());
+    unawaited(load(overrideText: _loadedText.isNotEmpty ? _loadedText : null));
   }
 
   @override
   void dispose() {
+    _detachController(widget.controller);
     ApiClient.instance.libraryChanged.removeListener(libraryUpdated);
     request++;
     _prefetch.dispose();
@@ -101,32 +239,43 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
   @override
   void didUpdateWidget(covariant SignSequencePanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.text != widget.text) {
+    if (oldWidget.controller != widget.controller) {
+      _detachController(oldWidget.controller);
+      _attachController(widget.controller);
+    }
+    if (widget.showTriggerButton && oldWidget.text != widget.text) {
       _prefetch.dispose();
       _prefetch = SignVideoPrefetch();
       request++;
       segments = null;
       error = null;
       loading = false;
+      _loadedText = '';
     }
   }
 
-  Future<void> load() async {
+  Future<void> load({String? overrideText}) async {
+    final target = (overrideText ?? widget.text).trim();
+    if (target.isEmpty) return;
     final version = ++request;
     setState(() {
       loading = true;
       error = null;
     });
+    widget.onLoadingChanged?.call(true);
     try {
-      final data = await widget.loader(widget.text);
+      final data = await widget.loader(target);
       if (!mounted || version != request) return;
-      setState(
-        () => segments = (data['segments'] as List)
-            .map((value) => Map<String, dynamic>.from(value as Map))
-            .toList(),
-      );
+      final loaded = (data['segments'] as List)
+          .map((value) => Map<String, dynamic>.from(value as Map))
+          .toList();
+      setState(() {
+        segments = loaded;
+        _loadedText = target;
+      });
+      widget.onSegmentsChanged?.call(loaded);
       _prefetch.warm(
-        playbackItems(segments!)
+        playbackItems(loaded)
             .where((item) => item['type'] == 'sign')
             .take(2)
             .map((item) => '${item['videoUrl'] ?? ''}'),
@@ -139,33 +288,79 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
         );
       }
     } finally {
-      if (mounted && version == request) setState(() => loading = false);
+      if (mounted && version == request) {
+        setState(() => loading = false);
+        widget.onLoadingChanged?.call(false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final items = segments?.where((s) => s['type'] != 'punctuation').toList();
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppButton(
-          loading ? 'Đang tìm ký hiệu…' : 'Xem ký hiệu',
-          icon: Icons.sign_language_outlined,
-          onPressed: loading || widget.text.trim().isEmpty ? null : load,
-        ),
-        if (loading) const LinearProgressIndicator(),
+        if (widget.showTriggerButton)
+          AppButton(
+            loading ? 'Đang tìm ký hiệu…' : 'Xem ký hiệu',
+            icon: Icons.sign_language_outlined,
+            onPressed: loading || widget.text.trim().isEmpty ? null : load,
+          ),
+        if (loading) ...[
+          if (widget.showTriggerButton) const SizedBox(height: 8),
+          const LinearProgressIndicator(),
+        ],
         if (error != null)
-          Padding(padding: const EdgeInsets.all(8), child: Text(error!)),
-        if (items != null) ...[
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
-            child: Text(
-              'Ký hiệu theo từ/cụm từ trong văn bản. Chưa phải bản dịch ngữ pháp ngôn ngữ ký hiệu.',
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(error!, style: TextStyle(color: scheme.error)),
+                if (!widget.showTriggerButton) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: loading || widget.text.trim().isEmpty
+                        ? null
+                        : () => load(overrideText: widget.text),
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text('Thử lại'),
+                  ),
+                ],
+              ],
             ),
           ),
-          if (items.isEmpty) const Text('Không có từ để tra ký hiệu.'),
-          if (items.isNotEmpty)
+        if (items == null && !loading && error == null && !widget.showTriggerButton)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.back_hand_outlined,
+                  size: 32,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Nói hoặc nhập văn bản rồi nhấn “Dịch” để xem ký hiệu.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (items != null) ...[
+          if (items.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text('Không có từ để tra ký hiệu.'),
+            ),
+          if (items.isNotEmpty) ...[
             OutlinedButton.icon(
               onPressed: () => showDialog<void>(
                 context: context,
@@ -178,7 +373,18 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
               icon: const Icon(Icons.playlist_play),
               label: const Text('Xem lần lượt'),
             ),
-          for (var i = 0; i < items.length; i++) _card(items[i], i, items),
+            const SizedBox(height: 4),
+            for (var i = 0; i < items.length; i++) _card(items[i], i, items),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Ký hiệu theo từ/cụm từ trong văn bản. Chưa phải bản dịch ngữ pháp ngôn ngữ ký hiệu.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
         ],
       ],
     );
@@ -210,19 +416,21 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
     final thumbnail = item['thumbnailUrl'] as String?;
     final video = item['videoUrl'] as String?;
     final pictures = images.isNotEmpty ? images : [?thumbnail];
-    final attribution = spelling
+    final rawAttribution = spelling
         ? letters
               .map((letter) => letter['attribution'])
               .whereType<String>()
               .toSet()
-              .join('\n\n')
+              .join('\n')
         : item['attribution'] as String?;
+    final shortSource = shortSourceLabel(rawAttribution);
     final message = switch (item['type']) {
       'ambiguous' =>
         'Có nhiều mẫu cùng tên; cần duyệt biến thể trước khi hiển thị.',
       'missing_media' => 'Mục từ chưa có ảnh/video dùng được.',
       _ => 'Chưa có ký hiệu đã xuất bản cho đoạn này.',
     };
+    final scheme = Theme.of(context).colorScheme;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
       child: Padding(
@@ -232,7 +440,7 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
           children: [
             Text(
               '${index + 1}. ${item['text']}',
-              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
             ),
             if (!found)
               Padding(
@@ -240,12 +448,15 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
                 child: Text(message),
               ),
             if (spelling) ...[
+              const SizedBox(height: 6),
               const Text(
                 'Đánh vần thay thế',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
+              const SizedBox(height: 4),
               Wrap(
                 spacing: 6,
+                runSpacing: 4,
                 children: [
                   for (final letter in letters)
                     Chip(
@@ -256,54 +467,69 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
                 ],
               ),
               if (item['hasTone'] == true)
-                const Text(
-                  'Ảnh thể hiện chữ cái cơ bản; dấu thanh được giữ trong văn bản.',
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Ảnh thể hiện chữ cái cơ bản; dấu thanh được giữ trong văn bản.',
+                  ),
                 ),
             ],
             if (found && pictures.isNotEmpty) ...[
+              const SizedBox(height: 8),
               SignReferenceImages(
                 key: ValueKey(pictures.join('|')),
                 urls: pictures,
-                word: spelling ? 'Đánh vần ${item['text']}' : '${item['word']}',
+                word: spelling
+                    ? 'Đánh vần ${item['text']}'
+                    : '${item['word'] ?? item['text']}',
                 initialIndex: thumbnail != null && pictures.contains(thumbnail)
                     ? pictures.indexOf(thumbnail)
                     : 0,
+                enableZoom: true,
               ),
               if (images.isEmpty)
-                const Text('Ảnh xem trước; xem video để theo dõi động tác.'),
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Ảnh xem trước; xem video để theo dõi động tác.',
+                  ),
+                ),
             ],
             if (found &&
                 (video != null ||
                     spelling &&
                         letters.any((letter) => letter['videoUrl'] != null)))
-              TextButton.icon(
-                icon: const Icon(Icons.play_circle_outline),
-                label: Text(spelling ? 'Xem đánh vần' : 'Xem động tác'),
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (_) => SignVideoDialog(
-                    items: spelling
-                        ? playbackItems([item])
-                        : playbackItems(items),
-                    initialIndex: spelling
-                        ? 0
-                        : playbackItems(items).indexOf(item),
-                    playSequence: spelling,
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.play_circle_outline),
+                  label: Text(spelling ? 'Xem đánh vần' : 'Xem động tác'),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => SignVideoDialog(
+                      items: spelling
+                          ? playbackItems([item])
+                          : playbackItems(items),
+                      initialIndex: spelling
+                          ? 0
+                          : playbackItems(items).indexOf(item),
+                      playSequence: spelling,
+                    ),
                   ),
                 ),
               ),
-            if (found && attribution != null && attribution.isNotEmpty)
-              ExpansionTile(
-                title: const Text('Nguồn và giấy phép'),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: SelectableText(
-                      attribution,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+            if (found && shortSource.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  shortSource,
+                  key: ValueKey('segment-source-$index'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
-                ],
+                ),
               ),
           ],
         ),
@@ -318,10 +544,16 @@ class SignReferenceImages extends StatefulWidget {
     required this.urls,
     required this.word,
     this.initialIndex = 0,
+    this.enableZoom = false,
   });
   final List<String> urls;
   final String word;
   final int initialIndex;
+
+  /// Only Speech→Sign results enable tap-to-zoom fullscreen lightbox;
+  /// dictionary views render step images directly without opening another view.
+  final bool enableZoom;
+
   @override
   State<SignReferenceImages> createState() => _SignReferenceImagesState();
 }
@@ -332,7 +564,7 @@ class _SignReferenceImagesState extends State<SignReferenceImages> {
   @override
   void initState() {
     super.initState();
-    index = widget.initialIndex;
+    index = widget.initialIndex.clamp(0, widget.urls.length - 1);
     pages = PageController(initialPage: index, keepPage: false);
   }
 
@@ -342,52 +574,342 @@ class _SignReferenceImagesState extends State<SignReferenceImages> {
     super.dispose();
   }
 
+  Future<void> _openLightbox(int startIndex) async {
+    if (!widget.enableZoom || widget.urls.isEmpty) return;
+    final lastIndex = await showDialog<int>(
+      context: context,
+      barrierColor: Colors.black87,
+      useSafeArea: false,
+      builder: (_) => SignImageLightbox(
+        urls: widget.urls,
+        word: widget.word,
+        initialIndex: startIndex,
+      ),
+    );
+    if (!mounted || lastIndex == null || lastIndex == index) return;
+    setState(() => index = lastIndex.clamp(0, widget.urls.length - 1));
+    if (pages.hasClients) pages.jumpToPage(index);
+  }
+
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: SizedBox(
-          height: 280,
-          child: PageView.builder(
-            controller: pages,
-            itemCount: widget.urls.length,
-            onPageChanged: (value) => setState(() => index = value),
-            itemBuilder: (_, i) => SignPhoto(
-              widget.urls[i],
-              key: ValueKey(widget.urls[i]),
-              word: '${widget.word}, ảnh ${i + 1}',
-              height: 280,
-              fit: BoxFit.contain,
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: SizedBox(
+            height: 240,
+            child: PageView.builder(
+              controller: pages,
+              itemCount: widget.urls.length,
+              onPageChanged: (value) => setState(() => index = value),
+              itemBuilder: (_, i) {
+                final photo = SignPhoto(
+                  widget.urls[i],
+                  key: ValueKey(widget.urls[i]),
+                  word: '${widget.word}, ảnh ${i + 1}',
+                  height: 240,
+                  fit: BoxFit.contain,
+                );
+                if (!widget.enableZoom) return photo;
+                return Semantics(
+                  button: true,
+                  label: 'Phóng to ${widget.word}, ảnh ${i + 1}',
+                  child: InkWell(
+                    key: ValueKey('sign-image-zoom-$i'),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _openLightbox(i),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        photo,
+                        Positioned(
+                          right: 8,
+                          bottom: 8,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Icon(
+                              Icons.zoom_in,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ),
-      ),
-      if (widget.urls.length > 1)
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              tooltip: 'Ảnh trước',
-              onPressed: index == 0 ? null : () => pages.jumpToPage(index - 1),
-              icon: const Icon(Icons.chevron_left),
-            ),
-            Flexible(
-              child: Text(
-                'Ảnh ${index + 1}/${widget.urls.length} · Vuốt để xem thứ tự động tác',
+        if (widget.urls.length > 1) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                tooltip: 'Ảnh trước',
+                onPressed: index == 0
+                    ? null
+                    : () => pages.jumpToPage(index - 1),
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Flexible(
+                child: Text(
+                  'Ảnh ${index + 1}/${widget.urls.length} · Vuốt để xem thứ tự động tác',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Ảnh tiếp',
+                onPressed: index == widget.urls.length - 1
+                    ? null
+                    : () => pages.jumpToPage(index + 1),
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+          if (widget.enableZoom) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 68,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: widget.urls.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, i) {
+                  final active = i == index;
+                  return InkWell(
+                    key: ValueKey('sign-step-thumb-$i'),
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () {
+                      setState(() => index = i);
+                      if (pages.hasClients) pages.jumpToPage(i);
+                      unawaited(_openLightbox(i));
+                    },
+                    child: Container(
+                      width: 86,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: active
+                              ? scheme.primary
+                              : scheme.outlineVariant,
+                          width: active ? 2 : 1,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          SignPhoto(
+                            widget.urls[i],
+                            word: '${widget.word}, ảnh ${i + 1}',
+                            height: 68,
+                            width: 86,
+                            fit: BoxFit.cover,
+                          ),
+                          Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Container(
+                              width: double.infinity,
+                              color: Colors.black.withValues(alpha: 0.62),
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Text(
+                                'Ảnh ${i + 1}',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
-            IconButton(
-              tooltip: 'Ảnh tiếp',
-              onPressed: index == widget.urls.length - 1
-                  ? null
-                  : () => pages.jumpToPage(index + 1),
-              icon: const Icon(Icons.chevron_right),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+class SignImageLightbox extends StatefulWidget {
+  const SignImageLightbox({
+    super.key,
+    required this.urls,
+    required this.word,
+    this.initialIndex = 0,
+  });
+
+  final List<String> urls;
+  final String word;
+  final int initialIndex;
+
+  @override
+  State<SignImageLightbox> createState() => _SignImageLightboxState();
+}
+
+class _SignImageLightboxState extends State<SignImageLightbox> {
+  late int _index;
+  late final PageController _pages;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.initialIndex.clamp(0, widget.urls.length - 1);
+    _pages = PageController(initialPage: _index);
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _move(int delta) {
+    final next = (_index + delta).clamp(0, widget.urls.length - 1);
+    if (next == _index) return;
+    setState(() => _index = next);
+    _pages.jumpToPage(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = widget.urls.length;
+    return Dialog.fullscreen(
+      backgroundColor: const Color(0xFF0B1220),
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          widget.word,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          'Ảnh ${_index + 1}',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('lightbox-close'),
+                    tooltip: 'Đóng',
+                    onPressed: () => Navigator.of(context).pop(_index),
+                    icon: const Icon(Icons.close, color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: PageView.builder(
+                key: const ValueKey('lightbox-pager'),
+                controller: _pages,
+                itemCount: total,
+                onPageChanged: (value) => setState(() => _index = value),
+                itemBuilder: (_, i) => InteractiveViewer(
+                  minScale: 1,
+                  maxScale: 4,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: SignPhoto(
+                        widget.urls[i],
+                        key: ValueKey('lightbox-photo-$i'),
+                        word: '${widget.word}, ảnh ${i + 1}',
+                        height: MediaQuery.sizeOf(context).height * 0.65,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: Row(
+                children: [
+                  if (total > 1)
+                    OutlinedButton.icon(
+                      key: const ValueKey('lightbox-prev'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: _index > 0
+                              ? Colors.white54
+                              : Colors.white.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      onPressed: _index > 0 ? () => _move(-1) : null,
+                      icon: const Icon(Icons.chevron_left, size: 18),
+                      label: const Text('Trước'),
+                    ),
+                  Expanded(
+                    child: Text(
+                      '${_index + 1}/$total',
+                      key: const ValueKey('lightbox-counter'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (total > 1)
+                    OutlinedButton.icon(
+                      key: const ValueKey('lightbox-next'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: _index < total - 1
+                              ? Colors.white54
+                              : Colors.white.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      onPressed: _index < total - 1 ? () => _move(1) : null,
+                      icon: const Icon(Icons.chevron_right, size: 18),
+                      iconAlignment: IconAlignment.end,
+                      label: const Text('Sau'),
+                    ),
+                ],
+              ),
             ),
           ],
         ),
-    ],
-  );
+      ),
+    );
+  }
 }
 
 class SignVideoDialog extends StatefulWidget {

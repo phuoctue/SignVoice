@@ -335,127 +335,228 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
   Widget build(BuildContext context) {
     final device = context.watch<NotificationService>();
     final desktop = isDesktopLayout(context);
+    final scheme = Theme.of(context).colorScheme;
     final saveAction = AppButton(
       'Lưu cài đặt',
       icon: Icons.check,
+      fill: true,
       busy: saving,
       onPressed: saving ? null : save,
     );
+    final formattedTime =
+        '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
     return PopScope(
       canPop: !saving,
       child: AppPage(
-        title: 'Lịch học',
-        contentMaxWidth: 880,
+        title: 'Lịch nhắc học',
+        contentMaxWidth: 780,
+        padding: const EdgeInsets.all(16),
         footer: desktop ? null : saveAction,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppCard(
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Heading('Lịch nhắc học', size: 22),
-                  const SizedBox(height: 6),
-                  const BodyText('Chọn giờ và ngày bạn muốn được nhắc.'),
-                  const SizedBox(height: 14),
-
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Nhắc học theo lịch'),
-                    subtitle: const Text(
-                      'Lặp lại vào những ngày được chọn bên dưới.',
+                    title: const Text(
+                      'Nhắc học theo lịch',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
+                    subtitle: const Text('Lặp lại vào các ngày đã chọn.'),
                     value: enabled,
                     onChanged: saving
                         ? null
                         : (value) => setState(() => enabled = value),
                   ),
-                  const SizedBox(height: 16),
-                  AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.access_time),
-                          title: const Text('Giờ học'),
-                          trailing: const Icon(Icons.edit_outlined, size: 20),
-                          subtitle: Text(
-                            '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
-                            style: const TextStyle(
-                              fontSize: 25,
-                              fontWeight: FontWeight.w700,
-                            ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Giờ học',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Opacity(
+                    opacity: !saving && enabled ? 1 : 0.55,
+                    child: Material(
+                      color: scheme.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(color: scheme.outlineVariant),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: !saving && enabled
+                            ? () async {
+                                final result = await showTimePicker(
+                                  context: context,
+                                  initialTime: time,
+                                );
+                                if (mounted && result != null) {
+                                  setState(() => time = result);
+                                }
+                              }
+                            : null,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
                           ),
-                          enabled: !saving && enabled,
-                          onTap: () async {
-                            final result = await showTimePicker(
-                              context: context,
-                              initialTime: time,
-                            );
-                            if (mounted && result != null) {
-                              setState(() => time = result);
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'Lặp lại vào',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: [
-                            for (var day = 1; day <= 7; day++)
-                              FilterChip(
-                                label: Text(day == 7 ? 'CN' : 'T${day + 1}'),
-                                selected: days.contains(day),
-                                onSelected: saving || !enabled
-                                    ? null
-                                    : (value) => setState(() {
-                                        value
-                                            ? days.add(day)
-                                            : days.remove(day);
-                                      }),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  formattedTime,
+                                  style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.onSurface,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
                               ),
-                          ],
+                              Icon(
+                                Icons.access_time,
+                                size: 20,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (error != null) Notice(error!),
-                  if (hasChanges)
+                  Text(
+                    'Lặp lại vào',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    key: const ValueKey('reminder-days-row'),
+                    children: [
+                      for (var day = 1; day <= 7; day++) ...[
+                        if (day > 1) const SizedBox(width: 4),
+                        Expanded(
+                          child: _WeekdayButton(
+                            label: day == 7 ? 'CN' : 'T${day + 1}',
+                            selected: days.contains(day),
+                            enabled: !saving && enabled,
+                            onTap: () => setState(() {
+                              days.contains(day)
+                                  ? days.remove(day)
+                                  : days.add(day);
+                            }),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: 12),
+                    Notice(error!),
+                  ],
+                  if (hasChanges) ...[
+                    const SizedBox(height: 12),
                     const Notice(
                       'Bạn có thay đổi chưa lưu. Bấm “Lưu cài đặt” để áp dụng lịch mới.',
                     ),
+                  ],
                   if (device.supported &&
                       enabled &&
-                      AppScope.of(context).notificationsEnabled)
+                      AppScope.of(context).notificationsEnabled) ...[
+                    const SizedBox(height: 8),
                     ReminderDeviceStatus(
                       device: device,
                       controls: true,
                       showSchedule: !hasChanges,
                       enabled: !saving,
                     ),
-                  if (!device.supported)
-                    const BodyText(
-                      'Lịch được đồng bộ theo tài khoản. Khi đến giờ, chuông trên Web sẽ có lời nhắc trong khoảng 30 giây khi trang đang mở. Android có thể nhắc cả khi ứng dụng đóng.',
-                    ),
+                  ],
                 ],
               ),
             ),
             if (desktop)
               Padding(
-                padding: const EdgeInsets.only(top: 20),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: SizedBox(width: 280, child: saveAction),
-                ),
+                padding: const EdgeInsets.only(top: 16),
+                child: saveAction,
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WeekdayButton extends StatelessWidget {
+  const _WeekdayButton({
+    required this.label,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: Material(
+          color: selected ? scheme.primary : scheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: selected ? scheme.primary : scheme.outlineVariant,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: selected ? scheme.onPrimary : scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

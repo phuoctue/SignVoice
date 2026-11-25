@@ -52,8 +52,9 @@ void main() {
   );
 
   testWidgets(
-    'transcript edits in the existing card, cancels, validates and commits',
+    'transcript edits directly in the card, validates empty text and commits',
     (tester) async {
+      clearSpeechToSignSessionCache();
       final state = AppState()..transcript = 'xin chào';
       addTearDown(state.dispose);
       tester.view.physicalSize = const Size(375, 812);
@@ -67,35 +68,21 @@ void main() {
           child: const MaterialApp(home: TranscriptScreen()),
         ),
       );
-      final edit = find.text('Chỉnh sửa văn bản');
-      await tester.ensureVisible(edit);
-      await tester.tap(edit);
-      await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       final field = find.byKey(const ValueKey('transcript-editor'));
       expect(field, findsOneWidget);
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-      await tester.enterText(field, 'bản nháp');
-      await tester.ensureVisible(find.text('Hủy'));
-      await tester.tap(find.text('Hủy'));
-      await tester.pumpAndSettle();
-      expect(state.transcript, 'xin chào');
-      tester.view.resetViewInsets();
-      await tester.ensureVisible(edit);
-      await tester.tap(edit);
-      await tester.pumpAndSettle();
       await tester.enterText(field, '  ');
-      await tester.ensureVisible(find.text('Lưu văn bản'));
-      await tester.tap(find.text('Lưu văn bản'));
+      await tester.tap(find.byKey(const ValueKey('communicate-submit')));
       await tester.pumpAndSettle();
-      expect(state.transcript, 'xin chào');
-      expect(find.text('Vui lòng nhập văn bản.'), findsOneWidget);
-      await tester.enterText(field, '  chúc bạn một ngày tốt lành  ');
-      await tester.ensureVisible(find.text('Lưu văn bản'));
-      await tester.tap(find.text('Lưu văn bản'));
+      expect(
+        find.text('Vui lòng nhập văn bản tiếng Việt (không để trống).'),
+        findsOneWidget,
+      );
+      tester.view.resetViewInsets();
+      await tester.enterText(field, 'chúc bạn một ngày tốt lành');
       await tester.pumpAndSettle();
       expect(state.transcript, 'chúc bạn một ngày tốt lành');
-      expect(find.byKey(const ValueKey('transcript-editor')), findsNothing);
       expect(find.text('chúc bạn một ngày tốt lành'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

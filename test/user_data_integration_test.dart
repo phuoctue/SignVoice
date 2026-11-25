@@ -382,9 +382,7 @@ void main() {
       await tester.tap(find.widgetWithText(ListTile, 'Từ điển'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Owned word'));
-      await tester.tap(find.byTooltip('Thao tác'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Chỉnh sửa'));
+      await tester.tap(find.byTooltip('Sửa'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Từ / cụm từ'),

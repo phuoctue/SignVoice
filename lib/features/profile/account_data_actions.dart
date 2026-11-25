@@ -1,13 +1,12 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
 import '../../core/navigation.dart';
+import '../../core/theme.dart';
 import '../../providers/auth_provider.dart';
-import '../../services/user/data_export.dart';
 import '../../widgets/ui.dart';
+import 'session_format.dart';
 
 class AccountDataActions extends StatefulWidget {
   const AccountDataActions({super.key});
@@ -17,8 +16,10 @@ class AccountDataActions extends StatefulWidget {
 
 class _AccountDataActionsState extends State<AccountDataActions> {
   bool busy = false;
+  bool sessionsOpen = false;
   String? error, message;
   List<Map<String, dynamic>>? sessions;
+
   Future<void> _run(
     Future<void> Function(AppState state, int epoch) task,
   ) async {
@@ -50,90 +51,97 @@ class _AccountDataActionsState extends State<AccountDataActions> {
     return result && mounted && state.isCurrent(epoch);
   }
 
+  void _toggleSessions() {
+    if (sessionsOpen) {
+      setState(() => sessionsOpen = false);
+      return;
+    }
+    _run((state, epoch) async {
+      final result = await state.service!.sessions();
+      if (mounted && state.isCurrent(epoch)) {
+        setState(() {
+          sessions = result;
+          sessionsOpen = true;
+        });
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    final scheme = Theme.of(context).colorScheme;
     if (state.service == null) {
       return const Notice('Các thao tác dữ liệu cần kết nối backend.');
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (busy) const LinearProgressIndicator(),
-        if (error != null) Notice(error!),
-        if (message != null) SelectableText(message!),
-        IconTile(
-          icon: Icons.download_outlined,
-          title: 'Xuất dữ liệu cá nhân (JSON)',
-          onTap: busy
-              ? null
-              : () => _run((state, epoch) async {
-                  final data = await state.service!.exportData();
-                  if (!state.isCurrent(epoch)) return;
-                  final result = await exportUserData(
-                    const JsonEncoder.withIndent('  ').convert(data),
-                  );
-                  if (context.mounted && state.isCurrent(epoch)) {
-                    setState(() => message = result);
-                  }
-                }),
-        ),
-        IconTile(
-          icon: Icons.devices_outlined,
-          title: 'Phiên đăng nhập',
-          onTap: busy
-              ? null
-              : () => _run((state, epoch) async {
-                  final result = await state.service!.sessions();
-                  if (context.mounted && state.isCurrent(epoch)) {
-                    setState(() => sessions = result);
-                  }
-                }),
-        ),
-        if (sessions != null) ...[
-          if (sessions!.isEmpty) const Text('Không có phiên hoạt động.'),
-          for (final session in sessions!)
-            ListTile(
-              title: Text(
-                session['current'] == true
-                    ? 'Thiết bị hiện tại'
-                    : 'Thiết bị khác',
-              ),
-              subtitle: Text(
-                '${session['deviceInfo'] ?? 'Không rõ trình duyệt'}\n${session['lastUsedAt']}',
-              ),
-              trailing: TextButton(
-                onPressed: busy
-                    ? null
-                    : () => _run((state, epoch) async {
-                        if (!await _confirm(
-                          state,
-                          epoch,
-                          'Thu hồi phiên?',
-                          'Thiết bị này sẽ phải đăng nhập lại.',
-                        )) {
-                          return;
-                        }
-                        final current = await state.service!.revokeSession(
-                          '${session['_id']}',
-                        );
-                        if (!context.mounted || !state.isCurrent(epoch)) return;
-                        if (current) {
-                          await context.read<AuthProvider>().logout();
-                          if (context.mounted) {
-                            openRoot(context, 'S05');
-                          }
-                        } else {
-                          final result = await state.service!.sessions();
-                          if (context.mounted && state.isCurrent(epoch)) {
-                            setState(() => sessions = result);
-                          }
-                        }
-                      }),
-                child: const Text('Thu hồi'),
-              ),
-            ),
+        if (busy) ...[
+          const LinearProgressIndicator(),
+          const SizedBox(height: 12),
         ],
+        if (error != null) ...[Notice(error!), const SizedBox(height: 12)],
+        if (message != null) ...[
+          Notice(
+            message!,
+            color: AppColors.green,
+            icon: Icons.check_circle_outline,
+          ),
+          const SizedBox(height: 12),
+        ],
+        _SessionsToggleTile(
+          expanded: sessionsOpen,
+          enabled: !busy,
+          onTap: _toggleSessions,
+        ),
+        if (sessionsOpen) ...[
+          const SizedBox(height: 8),
+          if (sessions == null || sessions!.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: BodyText('Không có phiên hoạt động.'),
+            )
+          else
+            for (var i = 0; i < sessions!.length; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
+              _SessionCard(
+                session: sessions![i],
+                busy: busy,
+                surfaceTint: scheme.surfaceContainerHighest.withAlpha(80),
+                onRevoke: () => _run((state, epoch) async {
+                  final session = sessions![i];
+                  if (!await _confirm(
+                    state,
+                    epoch,
+                    'Thu hồi phiên?',
+                    'Thiết bị này sẽ phải đăng nhập lại.',
+                  )) {
+                    return;
+                  }
+                  final current = await state.service!.revokeSession(
+                    '${session['_id']}',
+                  );
+                  if (!context.mounted || !state.isCurrent(epoch)) return;
+                  if (current) {
+                    await context.read<AuthProvider>().logout();
+                    if (context.mounted) {
+                      openRoot(context, 'S05');
+                    }
+                  } else {
+                    final result = await state.service!.sessions();
+                    if (context.mounted && state.isCurrent(epoch)) {
+                      setState(() {
+                        sessions = result;
+                        message = 'Đã thu hồi phiên đăng nhập.';
+                      });
+                    }
+                  }
+                }),
+              ),
+            ],
+        ],
+        const SizedBox(height: 8),
         IconTile(
           icon: Icons.history,
           title: 'Xóa lịch sử hội thoại',
@@ -144,7 +152,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
                     state,
                     epoch,
                     'Xóa lịch sử?',
-                    'Toàn bộ hội thoại của tài khoản này sẽ bị xóa trên máy chủ.',
+                    'Chỉ toàn bộ hội thoại của tài khoản này bị xóa trên máy chủ; các dữ liệu khác được giữ nguyên.',
                   )) {
                     return;
                   }
@@ -156,31 +164,11 @@ class _AccountDataActionsState extends State<AccountDataActions> {
                   }
                 }),
         ),
-        IconTile(
-          icon: Icons.delete_sweep_outlined,
-          title: 'Xóa dữ liệu cá nhân',
-          onTap: busy
-              ? null
-              : () => _run((state, epoch) async {
-                  if (!await _confirm(
-                    state,
-                    epoch,
-                    'Xóa dữ liệu?',
-                    'Xóa hội thoại, yêu thích, lịch sử tra cứu và đặt lại cài đặt. Tài khoản được giữ lại.',
-                  )) {
-                    return;
-                  }
-                  if (!await state.clearPersistedData()) {
-                    throw StateError(state.error ?? 'Không xóa được dữ liệu.');
-                  }
-                  if (context.mounted && state.isCurrent(epoch)) {
-                    setState(() => message = 'Đã xóa dữ liệu trên máy chủ.');
-                  }
-                }),
-        ),
+        const SizedBox(height: 8),
         IconTile(
           icon: Icons.person_remove_outlined,
           title: 'Xóa tài khoản',
+          color: AppColors.red,
           onTap: busy
               ? null
               : () async {
@@ -203,6 +191,136 @@ class _AccountDataActionsState extends State<AccountDataActions> {
                 },
         ),
       ],
+    );
+  }
+}
+
+class _SessionsToggleTile extends StatelessWidget {
+  const _SessionsToggleTile({
+    required this.expanded,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final bool expanded;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AppCard(
+      padding: EdgeInsets.zero,
+      color: expanded ? scheme.primary.withAlpha(15) : null,
+      borderColor: expanded ? scheme.primary.withAlpha(90) : null,
+      onTap: enabled ? onTap : null,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: AppColors.blue.withAlpha(20),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Icon(Icons.devices_outlined, color: AppColors.blue),
+        ),
+        title: const Text(
+          'Phiên đăng nhập',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+        trailing: Icon(
+          expanded ? Icons.keyboard_arrow_down : Icons.chevron_right,
+          size: 20,
+        ),
+      ),
+    );
+  }
+}
+
+class _SessionCard extends StatelessWidget {
+  const _SessionCard({
+    required this.session,
+    required this.busy,
+    required this.surfaceTint,
+    required this.onRevoke,
+  });
+
+  final Map<String, dynamic> session;
+  final bool busy;
+  final Color surfaceTint;
+  final VoidCallback onRevoke;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isCurrent = session['current'] == true;
+    final deviceLabel = formatDeviceLabel(session['deviceInfo']?.toString());
+    final timeLabel = formatSessionTime(session['lastUsedAt']?.toString());
+    final subtitleText = timeLabel.isNotEmpty
+        ? timeLabel
+        : (isCurrent ? 'Thiết bị hiện tại' : 'Thiết bị khác');
+
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      color: surfaceTint,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      deviceLabel,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    if (isCurrent)
+                      const SignVoiceBadge('Hiện tại', color: AppColors.green),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitleText,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          OutlinedButton(
+            onPressed: busy ? null : onRevoke,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              side: BorderSide(color: scheme.outlineVariant),
+              textStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            child: const Text('Thu hồi'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -237,7 +355,8 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             const Text(
               'Tài khoản và dữ liệu cá nhân trên máy chủ sẽ bị xóa. Bạn không thể hoàn tác.',
             ),
-            if (widget.local)
+            if (widget.local) ...[
+              const SizedBox(height: 12),
               TextField(
                 controller: password,
                 obscureText: true,
@@ -246,7 +365,14 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                   labelText: 'Mật khẩu hiện tại',
                 ),
               ),
-            if (error != null) Text(error!),
+            ],
+            if (error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
           ],
         ),
       ),

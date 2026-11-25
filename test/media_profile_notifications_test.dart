@@ -160,7 +160,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('URL ảnh đại diện (tùy chọn)'), findsNothing);
-      await tester.tap(find.text('Chọn ảnh đại diện'));
+      expect(find.text('Chọn ảnh đại diện'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('profile-avatar-pick')));
       await tester.pumpAndSettle();
       final save = find.text('Lưu thay đổi');
       await tester.ensureVisible(save);
@@ -223,7 +224,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Nhắc học theo lịch'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilterChip, 'T2'));
+      await tester.tap(find.text('T2'));
       await tester.ensureVisible(find.text('Lưu cài đặt'));
       await tester.tap(find.text('Lưu cài đặt'));
       await tester.pumpAndSettle();

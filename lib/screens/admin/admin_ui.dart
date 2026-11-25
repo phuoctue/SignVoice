@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../widgets/ui.dart';
+import '../../features/learning/learning_widgets.dart';
 import '../../services/admin/admin_workspace_service.dart';
+import '../../services/api/api_config.dart';
+import '../../widgets/ui.dart';
 
 class AdminEditorLayout extends StatelessWidget {
   const AdminEditorLayout({
@@ -418,16 +420,18 @@ class AdminSection extends StatelessWidget {
     required this.children,
     this.description,
     this.icon,
+    this.compact = false,
   });
   final String title;
   final String? description;
   final IconData? icon;
+  final bool compact;
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 20),
+    padding: EdgeInsets.only(bottom: compact ? 12 : 20),
     child: AppCard(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(compact ? 14 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -457,12 +461,45 @@ class AdminSection extends StatelessWidget {
             const SizedBox(height: 8),
             Text(description!, style: Theme.of(context).textTheme.bodyMedium),
           ],
-          const SizedBox(height: 20),
+          SizedBox(height: compact ? 12 : 20),
           ...children,
         ],
       ),
     ),
   );
+}
+
+/// Image that never throws: a missing, malformed or broken URL shows the
+/// shared "no image" placeholder instead of an error.
+class AdminPhoto extends StatelessWidget {
+  const AdminPhoto(
+    this.source, {
+    super.key,
+    this.word = '',
+    this.width,
+    this.height = 140,
+  });
+  final dynamic source;
+  final String word;
+  final double? width;
+  final double height;
+  @override
+  Widget build(BuildContext context) {
+    var url = source is String ? (source as String).trim() : '';
+    if (url.isNotEmpty && !url.startsWith('data:image/')) {
+      try {
+        Uri.parse(ApiConfig.mediaUrl(url));
+      } catch (_) {
+        url = '';
+      }
+    }
+    return SignPhoto(
+      url.isEmpty ? null : url,
+      word: word,
+      width: width,
+      height: height,
+    );
+  }
 }
 
 const adminPermissionGroups = {

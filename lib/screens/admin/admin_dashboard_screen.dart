@@ -70,14 +70,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            Text('Tổng quan', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 6),
             Text(
               auth.isAdmin
                   ? 'Quản lý hệ thống và nội dung'
                   : 'Quản lý từ điển, danh mục và duyệt nội dung',
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             if (_loading) const LinearProgressIndicator(),
             if (_error != null)
               Text(
@@ -89,8 +87,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;
                   final columns =
-                      MediaQuery.textScalerOf(context).scale(1) > 1.4 ||
-                          width < 320
+                      MediaQuery.textScalerOf(context).scale(1) > 1.8 ||
+                          width < 240
                       ? 1
                       : width >= 700
                       ? 3
@@ -120,12 +118,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           Icons.check_circle_outline,
                           statWidth,
                         ),
-                        _stat(
-                          'Bản nháp',
-                          _stats!['content']['pending'],
-                          Icons.edit_note,
-                          statWidth,
-                        ),
+                        if ((_stats!['content']['pending'] ?? 0) != 0)
+                          _stat(
+                            'Bản nháp',
+                            _stats!['content']['pending'],
+                            Icons.edit_note,
+                            statWidth,
+                          ),
                       ],
                       if (auth.isAdmin && auth.can('sessions:read'))
                         _stat(
@@ -138,9 +137,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   );
                 },
               ),
-            const SizedBox(height: 24),
-            Text('Quản lý', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 10),
+            const SizedBox(height: 18),
+            Text('Quản lý', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
             for (final module in adminModules.entries)
               if (auth.can('${module.key}:read') &&
                   (auth.isAdmin ||
@@ -150,7 +149,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         'sessions',
                       ].contains(module.key)))
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.only(bottom: 10),
                   child: AppCard(
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -187,14 +186,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       SizedBox(
         width: width,
         child: AppCard(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.all(12),
+          child: Row(
             children: [
               Icon(icon, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(height: 8),
-              Text('$value', style: Theme.of(context).textTheme.headlineSmall),
-              Text(label),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$value',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

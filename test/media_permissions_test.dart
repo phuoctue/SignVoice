@@ -9,6 +9,8 @@ import 'package:sign_voice/services/sign_ai/camera_types.dart';
 import 'package:sign_voice/services/sign_ai/media_access_error.dart';
 import 'package:sign_voice/services/sign_ai/speech_input.dart';
 
+import 'toast_fixtures.dart';
+
 class FakeCamera implements SignCamera {
   FakeCamera(this.initializeAction);
   final Future<void> Function() initializeAction;
@@ -70,7 +72,10 @@ class FakeSpeech extends SpeechInput {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    clearSpeechToSignSessionCache();
+  });
   testWidgets('manual text can reach signs without requesting microphone', (
     tester,
   ) async {
@@ -83,20 +88,16 @@ void main() {
         state: state,
         child: MaterialApp(
           home: PermissionScreen(camera: false, input: input),
-          routes: {
-            'S18': (_) => const TranscriptScreen(),
-            'SS03': (_) => const Text('History saved'),
-          },
         ),
       ),
     );
-    await tester.tap(find.text('Nhập văn bản để xem ký hiệu'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Xin chào, tôi là An');
-    await tester.tap(find.widgetWithText(FilledButton, 'Lưu'));
+    await tester.enterText(
+      find.byKey(const ValueKey('transcript-editor')),
+      'Xin chào, tôi là An',
+    );
     await tester.pumpAndSettle();
     expect(state.transcript, 'Xin chào, tôi là An');
-    final save = find.text('Lưu lịch sử');
+    final save = find.byKey(const ValueKey('speech-save-history'));
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
@@ -104,6 +105,7 @@ void main() {
     expect(state.history.single.label, 'Văn bản');
     expect(input.requests, 0);
     expect(state.microphoneAllowed, isFalse);
+    await dismissTestToasts(tester);
   });
   testWidgets('denied Android microphone points to app settings', (
     tester,
@@ -119,7 +121,7 @@ void main() {
         child: MaterialApp(home: PermissionScreen(camera: false, input: input)),
       ),
     );
-    await tester.tap(find.text('Cho phép microphone'));
+    await tester.tap(find.byKey(const ValueKey('speech-mic-toggle')));
     await tester.pumpAndSettle();
     expect(
       find.textContaining('Thông tin ứng dụng → Quyền → Microphone'),
@@ -128,7 +130,7 @@ void main() {
     expect(find.textContaining('Chrome'), findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
   testWidgets(
-    'cached grants do not bypass the consent page; defer opens no device',
+    'cached grants do not bypass the consent page; leaving opens no device',
     (tester) async {
       final state = AppState()..cameraAllowed = true;
       var requests = 0;
@@ -150,7 +152,7 @@ void main() {
       await tester.pump();
       expect(find.text('Cho phép sử dụng camera'), findsOneWidget);
       expect(requests, 0);
-      await tester.tap(find.text('Để sau'));
+      await tester.tap(find.byTooltip('Quay lại'));
       await tester.pumpAndSettle();
       expect(find.text('Home after defer'), findsOneWidget);
       expect(requests, 0);
@@ -167,12 +169,12 @@ void main() {
         child: MaterialApp(home: SpeechCaptureScreen(input: input)),
       ),
     );
-    expect(find.text('Cho phép sử dụng microphone'), findsOneWidget);
+    expect(find.text('Micro chưa bật'), findsOneWidget);
     expect(input.requests, 0);
-    await tester.tap(find.text('Cho phép microphone'));
+    await tester.tap(find.byKey(const ValueKey('speech-mic-toggle')));
     await tester.pump();
     expect(input.requests, 1);
-    expect(find.text('Đang lắng nghe…'), findsOneWidget);
+    expect(find.text('Đang nghe giọng nói…'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
@@ -207,7 +209,7 @@ void main() {
       expect(state.cameraAllowed, isTrue);
       expect(camera.closed, isFalse);
       expect(find.text('Live camera preview'), findsOneWidget);
-      expect(find.text('Chưa kết nối AI'), findsNWidgets(2));
+      expect(find.textContaining('Chưa kết nối AI'), findsAtLeastNWidgets(2));
       expect(find.text('Không thấy tay'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
@@ -261,7 +263,7 @@ void main() {
       );
       expect(input.requests, 0);
       expect(state.microphoneAllowed, isFalse);
-      await tester.tap(find.text('Cho phép microphone'));
+      await tester.tap(find.byKey(const ValueKey('speech-mic-toggle')));
       await tester.pumpAndSettle();
       expect(input.requests, 1);
       expect(state.microphoneAllowed, isFalse);
@@ -277,37 +279,29 @@ void main() {
       await tester.pumpWidget(
         AppScope(
           state: state,
-          child: MaterialApp(
-            home: SpeechCaptureScreen(input: input),
-            routes: {
-              'S18': (_) => const TranscriptScreen(),
-              'SS03': (_) => const Text('History saved'),
-            },
-          ),
+          child: MaterialApp(home: SpeechCaptureScreen(input: input)),
         ),
       );
       expect(input.requests, 0);
       expect(state.transcript, isEmpty);
-      await tester.tap(
-        find.widgetWithText(FilledButton, 'Cho phép microphone'),
-      );
+      await tester.tap(find.byKey(const ValueKey('speech-mic-toggle')));
       await tester.pump(const Duration(milliseconds: 200));
       expect(input.requests, 1);
       expect(state.microphoneAllowed, isTrue);
       input.text = 'Tôi muốn uống nước';
       await input.stop();
       await tester.pumpAndSettle();
+      expect(find.text('Đã nhận bản chép lời'), findsOneWidget);
+      expect(find.text('Nói lại'), findsOneWidget);
       expect(find.text(input.text), findsOneWidget);
       expect(find.textContaining('Xin chào, tôi có thể giúp gì'), findsNothing);
-      await tester.ensureVisible(find.text('Xem hình ảnh'));
-      await tester.tap(find.text('Xem hình ảnh'));
-      await tester.pumpAndSettle();
       expect(state.transcript, 'Tôi muốn uống nước');
-      final save = find.text('Lưu lịch sử');
+      final save = find.byKey(const ValueKey('speech-save-history'));
       await tester.ensureVisible(save);
       await tester.tap(save);
       await tester.pumpAndSettle();
       expect(state.history.single.label, 'Giọng nói → Ký hiệu');
+      await dismissTestToasts(tester);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     },

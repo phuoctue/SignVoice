@@ -8,6 +8,7 @@ import '../../services/admin/admin_workspace_service.dart';
 import '../../services/api/api_exception.dart';
 import '../../widgets/ui.dart';
 import 'admin_dashboard_screen.dart';
+import 'admin_media_preview.dart';
 import 'admin_password_dialog.dart';
 import 'admin_ui.dart';
 
@@ -219,13 +220,19 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
     'roles' =>
       '${record['key']} · ${(record['permissions'] as List? ?? []).length} quyền${record['system'] == true ? ' · Hệ thống' : ''}\n${record['description'] ?? ''}',
     'dictionary' =>
-      '${record['categoryId'] is Map ? record['categoryId']['name'] : 'Danh mục'} · ${statusLabels[record['status']] ?? record['status']}\n${record['definition']}',
+      '${record['categoryId'] is Map ? record['categoryId']['name'] : 'Danh mục'}${record['status'] == 'PUBLISHED' ? '' : ' · ${statusLabels[record['status']] ?? record['status']}'}\n${record['definition']}',
     'categories' =>
       '${record['slug']} · ${statusLabels[record['status']] ?? record['status']}\n${record['wordCount'] ?? 0} mục đã xuất bản',
     'sessions' =>
       '${record['userId'] is Map ? record['userId']['email'] ?? '' : ''}\n${record['sessionType']} · ${record['deviceInfo'] ?? 'Thiết bị'}',
     _ => '',
   };
+  bool _canAct(AdminRecord record, AuthProvider auth) =>
+      auth.can('$resource:write') &&
+      record['system'] != true &&
+      !(resource == 'dictionary' &&
+          record['status'] == 'PUBLISHED' &&
+          !auth.can('content:publish'));
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>(),
@@ -241,102 +248,146 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
       tabIndex: 4,
       scroll: false,
       padding: EdgeInsets.zero,
-      actions: [
-        IconButton(
-          tooltip: 'Làm mới',
-          onPressed: _loading || _mutating ? null : _load,
-          icon: const Icon(Icons.refresh),
-        ),
-      ],
       child: RefreshIndicator(
         onRefresh: () async {
           if (!_mutating) await _load();
         },
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             Text(
               module.description,
-              style: Theme.of(context).textTheme.bodyMedium,
+              style: Theme.of(context).textTheme.bodySmall,
             ),
-            const SizedBox(height: 16),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 16,
-              runSpacing: 12,
+            const SizedBox(height: 10),
+            Text(
+              _data == null && _loading
+                  ? 'Đang tải…'
+                  : '${_data?.total ?? 0} ${resource == 'sessions' ? 'phiên' : 'mục'}',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            Row(
               children: [
-                Text(
-                  _data == null && _loading
-                      ? 'Đang tải…'
-                      : '${_data?.total ?? 0} ${resource == 'sessions' ? 'phiên' : 'mục'}',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                if (canWrite && resource != 'sessions')
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 48),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('admin-refresh'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: _mutating ? null : () => _edit(),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Thêm mới'),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            if (resource == 'users' || resource == 'dictionary') ...[
-              TextField(
-                controller: _search,
-                maxLength: 100,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  labelText: resource == 'users'
-                      ? 'Tìm tên hoặc email'
-                      : 'Tìm trong từ điển',
-                  counterText: '',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: IconButton(
-                    tooltip: 'Tìm kiếm',
-                    onPressed: _mutating
-                        ? null
-                        : () {
-                            _page = 1;
-                            _load();
-                          },
-                    icon: const Icon(Icons.arrow_forward),
+                    onPressed: _loading || _mutating ? null : _load,
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text('Làm mới'),
                   ),
                 ),
-                onSubmitted: (_) {
-                  if (!_mutating) {
-                    _page = 1;
-                    _load();
-                  }
-                },
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (filters.isNotEmpty) ...[
-              AdminSelectField(
-                label: 'Trạng thái',
-                value: _status ?? '',
-                options: {
-                  '': 'Tất cả',
-                  for (final value in filters) value: statusLabels[value]!,
-                },
-                onChanged: _mutating
-                    ? null
-                    : (value) {
-                        setState(() => _status = value.isEmpty ? null : value);
+                if (canWrite && resource != 'sessions') ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _mutating ? null : () => _edit(),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: Text(
+                        resource == 'dictionary' ? 'Thêm mục từ' : 'Thêm mới',
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (resource == 'users' || resource == 'dictionary')
+              LayoutBuilder(
+                builder: (context, box) {
+                  final search = TextField(
+                    controller: _search,
+                    maxLength: 100,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      labelText: resource == 'users'
+                          ? 'Tìm tên hoặc email'
+                          : 'Tìm mục từ',
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                      counterText: '',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: IconButton(
+                        tooltip: 'Tìm kiếm',
+                        onPressed: _mutating
+                            ? null
+                            : () {
+                                _page = 1;
+                                _load();
+                              },
+                        icon: const Icon(Icons.arrow_forward),
+                      ),
+                    ),
+                    onSubmitted: (_) {
+                      if (!_mutating) {
                         _page = 1;
                         _load();
-                      },
+                      }
+                    },
+                  );
+                  final filter = filters.isEmpty
+                      ? null
+                      : AdminSelectField(
+                          label: 'Trạng thái',
+                          value: _status ?? '',
+                          options: {
+                            '': 'Tất cả',
+                            for (final value in filters)
+                              value: statusLabels[value]!,
+                          },
+                          onChanged: _mutating
+                              ? null
+                              : (value) {
+                                  setState(
+                                    () =>
+                                        _status = value.isEmpty ? null : value,
+                                  );
+                                  _page = 1;
+                                  _load();
+                                },
+                        );
+                  final sideBySide =
+                      filter != null &&
+                      box.maxWidth >= 320 &&
+                      MediaQuery.textScalerOf(context).scale(1) <= 1.3;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: sideBySide
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 5, child: search),
+                              const SizedBox(width: 10),
+                              Expanded(flex: 4, child: filter),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              search,
+                              if (filter != null) ...[
+                                const SizedBox(height: 10),
+                                filter,
+                              ],
+                            ],
+                          ),
+                  );
+                },
               ),
-              const SizedBox(height: 20),
-            ],
             if (_loading || _mutating)
               const Padding(
                 padding: EdgeInsets.only(bottom: 16),
@@ -373,14 +424,21 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
             ],
             for (final record in _data?.items ?? <AdminRecord>[])
               Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(bottom: 10),
                 child: AppCard(
+                  padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
                   child: ListTile(
+                    dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(_title(record)),
+                    title: Text(
+                      _title(record),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     subtitle: Text(
                       _subtitle(record),
-                      maxLines: 4,
+                      maxLines: resource == 'dictionary' ? 3 : 4,
                       overflow: TextOverflow.ellipsis,
                     ),
                     onTap: resource == 'roles'
@@ -410,13 +468,34 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
                             ),
                           )
                         : null,
-                    trailing:
-                        canWrite &&
-                            record['system'] != true &&
-                            !(resource == 'dictionary' &&
-                                record['status'] == 'PUBLISHED' &&
-                                !auth.can('content:publish'))
-                        ? PopupMenuButton<String>(
+                    trailing: !_canAct(record, auth)
+                        ? null
+                        : resource == 'dictionary' || resource == 'categories'
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Sửa',
+                                iconSize: 20,
+                                visualDensity: VisualDensity.compact,
+                                onPressed: _mutating
+                                    ? null
+                                    : () => _edit(record),
+                                icon: const Icon(Icons.edit_outlined),
+                              ),
+                              IconButton(
+                                tooltip: 'Xóa',
+                                iconSize: 20,
+                                visualDensity: VisualDensity.compact,
+                                color: Theme.of(context).colorScheme.error,
+                                onPressed: _mutating
+                                    ? null
+                                    : () => _delete(record),
+                                icon: const Icon(Icons.delete_outline),
+                              ),
+                            ],
+                          )
+                        : PopupMenuButton<String>(
                             enabled: !_mutating,
                             tooltip: 'Thao tác',
                             onSelected: (value) {
@@ -454,8 +533,7 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
                                   ),
                                 ),
                             ],
-                          )
-                        : null,
+                          ),
                   ),
                 ),
               ),
@@ -510,12 +588,14 @@ class AdminEditorScreen extends StatefulWidget {
 }
 
 class _AdminEditorScreenState extends State<AdminEditorScreen> {
-  final _form = GlobalKey<FormState>();
+  var _form = GlobalKey<FormState>();
+  final _wordFocus = FocusNode();
   final Map<String, TextEditingController> _fields = {};
   List<AdminRecord> _options = [];
   late Set<String> _permissions;
   late String _status, _difficulty, _role, _category;
   bool _loading = false, _saving = false, _optionsReady = false;
+  bool _continuing = false, _savedAny = false;
   bool _showPassword = false;
   late int _accountEpoch;
   late String? _accountId;
@@ -560,7 +640,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     );
     _permissions = Set<String>.from(record['permissions'] as List? ?? []);
     _status =
-        '${record['status'] ?? (resource == 'dictionary' ? 'DRAFT' : 'ACTIVE')}';
+        '${record['status'] ?? (resource == 'dictionary' ? (context.read<AuthProvider>().can('content:publish') ? 'PUBLISHED' : 'DRAFT') : 'ACTIVE')}';
     _difficulty = '${record['difficulty'] ?? 'BEGINNER'}';
     _role = recordId(record['customRoleId']).isNotEmpty
         ? recordId(record['customRoleId'])
@@ -576,6 +656,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
 
   @override
   void dispose() {
+    _wordFocus.dispose();
     for (final controller in _fields.values) {
       controller.dispose();
     }
@@ -634,11 +715,14 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     bool url = false,
     bool password = false,
     String? hint,
+    FocusNode? focus,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
+    padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
       key: ValueKey('admin-field-$key'),
       controller: _fields[key],
+      focusNode: focus,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       enabled: !_saving,
       obscureText: password && !_showPassword,
       minLines: lines > 1 ? 2 : 1,
@@ -717,8 +801,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     List<String> options,
     ValueChanged<String> change, {
     bool enabled = true,
+    bool spaced = true,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
+    padding: EdgeInsets.only(bottom: spaced ? 12 : 0),
     child: AdminSelectField(
       value: value,
       label: label,
@@ -736,7 +821,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     ValueChanged<String> change, {
     bool enabled = true,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
+    padding: const EdgeInsets.only(bottom: 12),
     child: AdminSelectField(
       value: _options.any((item) => recordId(item['_id']) == value)
           ? value
@@ -754,7 +839,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
           value == null || value.isEmpty ? 'Vui lòng chọn $label.' : null,
     ),
   );
-  Future<void> _save() async {
+  Future<void> _save({bool addMore = false}) async {
     if (_saving || !_sameAccount || !_optionsReady) {
       return;
     }
@@ -827,6 +912,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     }
     setState(() {
       _saving = true;
+      _continuing = addMore;
       _error = null;
     });
     try {
@@ -842,12 +928,91 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
               recordId(record['_id'])) {
         await context.read<AuthProvider>().refreshUser();
       }
-      if (mounted) Navigator.pop(context, true);
+      if (!mounted) return;
+      if (addMore && resource == 'dictionary' && !editing) {
+        // Keep category, difficulty and status; clear the rest for the next word.
+        for (final key in const [
+          'word',
+          'definition',
+          'videoUrl',
+          'thumbnailUrl',
+          'usageExample',
+          'tags',
+        ]) {
+          _fields[key]!.clear();
+        }
+        setState(() {
+          _savedAny = true;
+          _form = GlobalKey<FormState>();
+        });
+        toast(context, 'Đã lưu mục từ mới. Tiếp tục nhập từ tiếp theo.');
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _wordFocus.requestFocus();
+        });
+      } else {
+        Navigator.pop(context, true);
+      }
     } catch (error) {
       if (mounted) setState(() => _error = adminError(error));
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _continuing = false;
+        });
+      }
     }
+  }
+
+  /// Sticky bottom bar of the dictionary editor: one wide primary action and
+  /// two quieter ones. The quiet row hides while the keyboard is open.
+  Widget _dictionaryFooter(bool canSave) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final narrow = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final cancel = AppButton(
+      'Hủy',
+      compact: true,
+      outlined: true,
+      onPressed: _saving ? null : () => Navigator.pop(context, _savedAny),
+    );
+    final more = editing
+        ? null
+        : AppButton(
+            'Lưu và thêm từ khác',
+            compact: true,
+            secondary: true,
+            busy: _continuing,
+            onPressed: canSave ? () => _save(addMore: true) : null,
+          );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppButton(
+          editing ? 'Lưu thay đổi' : 'Tạo mới',
+          icon: Icons.save_outlined,
+          busy: _saving && !_continuing,
+          onPressed: canSave ? _save : null,
+        ),
+        if (!keyboard) ...[
+          const SizedBox(height: 8),
+          if (narrow) ...[
+            ?more,
+            if (more != null) const SizedBox(height: 8),
+            cancel,
+          ] else
+            Row(
+              children: [
+                Expanded(child: cancel),
+                if (more != null) ...[
+                  const SizedBox(width: 8),
+                  Expanded(flex: 2, child: more),
+                ],
+              ],
+            ),
+        ],
+      ],
+    );
   }
 
   @override
@@ -868,7 +1033,11 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
       onPressed: canSave ? _save : null,
     );
     return PopScope(
-      canPop: !_saving,
+      canPop: !_saving && !_savedAny,
+      onPopInvokedWithResult: (didPop, _) {
+        // After "save and add another" the list still needs a reload.
+        if (!didPop && !_saving && _savedAny) Navigator.pop(context, true);
+      },
       child: AppPage(
         title:
             '${editing ? 'Chỉnh sửa' : 'Thêm'} ${adminModules[resource]!.title.toLowerCase()}',
@@ -877,6 +1046,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         footerInBody: true,
         footer: inlineAction
             ? null
+            : resource == 'dictionary'
+            ? _dictionaryFooter(canSave)
             : AppButton(
                 'Lưu thay đổi',
                 icon: Icons.save_outlined,
@@ -1000,29 +1171,44 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
               ],
               if (resource == 'dictionary') ...[
                 AdminSection(
+                  compact: true,
                   title: 'Nội dung ký hiệu',
                   icon: Icons.menu_book_outlined,
                   children: [
-                    field('word', 'Từ / cụm từ', min: 1, max: 200),
+                    field(
+                      'word',
+                      'Từ / cụm từ',
+                      min: 1,
+                      max: 200,
+                      hint: 'VD: xin chào',
+                      focus: _wordFocus,
+                    ),
                     field(
                       'definition',
                       'Định nghĩa',
                       min: 5,
                       max: 2000,
-                      lines: 4,
+                      lines: 3,
+                      hint: 'Tối thiểu 5 ký tự',
                     ),
                   ],
                 ),
                 AdminSection(
-                  title: 'Ảnh và video',
+                  compact: true,
+                  title: 'Video & ảnh minh họa',
                   icon: Icons.perm_media_outlined,
                   children: [
+                    AdminMediaPreview(
+                      video: _fields['videoUrl']!,
+                      thumbnail: _fields['thumbnailUrl']!,
+                    ),
                     field(
                       'videoUrl',
                       'URL video ký hiệu',
                       min: 1,
                       max: 2000,
                       url: true,
+                      hint: 'https://...',
                     ),
                     field(
                       'thumbnailUrl',
@@ -1034,12 +1220,13 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                   ],
                 ),
                 AdminSection(
-                  title: 'Phân loại và hiển thị',
+                  compact: true,
+                  title: 'Phân loại & trạng thái',
                   icon: Icons.category_outlined,
                   children: [
                     if (_optionsReady && _options.isEmpty)
                       const Padding(
-                        padding: EdgeInsets.only(bottom: 16),
+                        padding: EdgeInsets.only(bottom: 12),
                         child: Text(
                           'Hãy tạo danh mục đang hoạt động trước khi thêm mục từ.',
                         ),
@@ -1050,32 +1237,68 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                       (value) => _category = value,
                       enabled: _optionsReady,
                     ),
-                    dropdown('Độ khó', _difficulty, [
-                      'BEGINNER',
-                      'INTERMEDIATE',
-                      'ADVANCED',
-                    ], (value) => _difficulty = value),
-                    dropdown('Trạng thái', _status, [
-                      'DRAFT',
-                      if (auth.can('content:publish')) 'PUBLISHED',
-                      'ARCHIVED',
-                    ], (value) => _status = value),
-                    const Text(
-                      'Bản nháp chưa xuất hiện trong từ điển công khai.',
+                    LayoutBuilder(
+                      builder: (context, box) {
+                        final difficulty = dropdown(
+                          'Độ khó',
+                          _difficulty,
+                          ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'],
+                          (value) => _difficulty = value,
+                          spaced: false,
+                        );
+                        final status = dropdown(
+                          'Trạng thái',
+                          _status,
+                          [
+                            if (!auth.can('content:publish') ||
+                                (editing && record['status'] == 'DRAFT'))
+                              'DRAFT',
+                            if (auth.can('content:publish')) 'PUBLISHED',
+                            'ARCHIVED',
+                          ],
+                          (value) => _status = value,
+                          spaced: false,
+                        );
+                        return box.maxWidth >= 340 &&
+                                MediaQuery.textScalerOf(context).scale(1) <= 1.3
+                            ? Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: difficulty),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: status),
+                                ],
+                              )
+                            : Column(
+                                children: [
+                                  difficulty,
+                                  const SizedBox(height: 12),
+                                  status,
+                                ],
+                              );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      auth.can('content:publish')
+                          ? 'Mục Đã xuất bản hiển thị ngay trong từ điển công khai.'
+                          : 'Vai trò hiện tại lưu mục mới ở trạng thái chưa xuất bản.',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
                 ),
                 AdminSection(
-                  title: 'Thông tin bổ sung',
+                  compact: true,
+                  title: 'Ví dụ & từ khóa',
                   icon: Icons.notes_outlined,
                   children: [
+                    field('usageExample', 'Ví dụ sử dụng', max: 1000, lines: 2),
                     field(
                       'tags',
                       'Từ khóa',
                       max: 1000,
                       hint: 'Cách nhau bằng dấu phẩy',
                     ),
-                    field('usageExample', 'Ví dụ sử dụng', max: 1000, lines: 3),
                   ],
                 ),
               ],

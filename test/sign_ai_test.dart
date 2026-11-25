@@ -110,9 +110,8 @@ void main() {
       await tester.pump();
       expect(find.text('Cho phép camera'), findsOneWidget);
       expect(find.text('Cho phép sử dụng camera'), findsOneWidget);
-      expect(find.text('Để sau'), findsOneWidget);
       expect(find.byTooltip('Đổi camera'), findsNothing);
-      expect(find.text('Ký hiệu thành giọng nói'), findsOneWidget);
+      expect(find.text('Ký hiệu → Giọng nói'), findsOneWidget);
       expect(find.textContaining('Đang xét:'), findsNothing);
       await tester.tap(find.byTooltip('Cài đặt nhận diện'));
       await tester.pumpAndSettle();

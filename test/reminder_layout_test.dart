@@ -84,7 +84,7 @@ void main() {
       await tester.ensureVisible(find.text('Lặp lại vào'));
       await tester.pumpAndSettle();
       final day = DateTime.now().weekday == 1 ? 'T3' : 'T2';
-      await tester.tap(find.widgetWithText(FilterChip, day));
+      await tester.tap(find.text(day));
       await tester.pumpAndSettle();
       expect(find.textContaining('Bạn có thay đổi chưa lưu'), findsOneWidget);
       expect(find.text('Lần nhắc tiếp theo'), findsNothing);

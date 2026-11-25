@@ -193,7 +193,8 @@ void main() {
       await tester.tap(find.text('Quản trị'));
       await tester.pumpAndSettle();
       expect(find.byType(AdminDashboardScreen), findsOneWidget);
-      expect(find.text('Tổng quan'), findsOneWidget);
+      expect(find.text('Tổng quan'), findsNothing);
+      expect(find.text('Quản lý hệ thống và nội dung'), findsOneWidget);
       final nav = tester.widget<NavigationBar>(find.byType(NavigationBar));
       expect(nav.selectedIndex, 4);
     },
@@ -444,7 +445,9 @@ void main() {
       expect(find.byType(AdminResourceScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
       if (resource != 'sessions') {
-        await tester.tap(find.text('Thêm mới'));
+        await tester.tap(
+          find.text(resource == 'dictionary' ? 'Thêm mục từ' : 'Thêm mới'),
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
@@ -502,7 +505,7 @@ void main() {
         return basicHandler(request);
       });
       await pumpApp(tester, screen: '/admin/dictionary', service: service);
-      await tester.tap(find.text('Thêm mới'));
+      await tester.tap(find.text('Thêm mục từ'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Từ / cụm từ'),
@@ -523,8 +526,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Đã xuất bản').last);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Lưu thay đổi'));
-      await tester.tap(find.text('Lưu thay đổi'));
+      await tester.tap(find.text('Tạo mới'));
       await tester.pumpAndSettle();
       expect(saved!['status'], 'PUBLISHED');
       expect(saved!['categoryId'], '123123123123123123123123');

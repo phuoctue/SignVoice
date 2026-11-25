@@ -14,7 +14,9 @@ void main() {
           '$resource editor fits $size with keyboard and 2x text dark=$dark',
           (tester) async {
             await pumpApp(tester, screen: '/admin/$resource');
-            await tester.tap(find.text('Thêm mới'));
+            await tester.tap(
+              find.text(resource == 'dictionary' ? 'Thêm mục từ' : 'Thêm mới'),
+            );
             await tester.pumpAndSettle();
             final state = AppScope.of(
               tester.element(find.byType(AdminEditorScreen)),
@@ -32,7 +34,10 @@ void main() {
               tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
             );
             await tester.pumpAndSettle();
-            final save = find.widgetWithText(FilledButton, 'Lưu thay đổi');
+            final save = find.widgetWithText(
+              FilledButton,
+              resource == 'dictionary' ? 'Tạo mới' : 'Lưu thay đổi',
+            );
             final rect = tester.getRect(save);
             expect(rect.height, greaterThanOrEqualTo(48));
             expect(rect.bottom, lessThanOrEqualTo(size.height - 180));

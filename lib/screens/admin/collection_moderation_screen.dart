@@ -324,8 +324,8 @@ class _CollectionModerationScreenState
         ],
       ],
     );
-    final avatar = SignPhoto(
-      row['avatarImage'] as String?,
+    final avatar = AdminPhoto(
+      row['avatarImage'],
       word: 'Ảnh đại diện bộ ${row['name']}',
       width: 88,
       height: 88,
@@ -409,11 +409,7 @@ class _CollectionModerationScreenState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ExcludeSemantics(
-              child: SignPhoto(
-                row['avatarImage'] as String?,
-                width: 56,
-                height: 64,
-              ),
+              child: AdminPhoto(row['avatarImage'], width: 56, height: 64),
             ),
             const SizedBox(width: 12),
             Expanded(

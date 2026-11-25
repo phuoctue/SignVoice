@@ -209,9 +209,7 @@ void main() {
       expect(service.grantCalls, 0);
       expect(input.requests, 0);
       expect(find.text('Dùng thử · còn 10:00'), findsOneWidget);
-      await tester.tap(
-        find.widgetWithText(FilledButton, 'Cho phép microphone'),
-      );
+      await tester.tap(find.byKey(const ValueKey('speech-mic-toggle')));
       await tester.pump(const Duration(milliseconds: 200));
       expect(input.listening, isTrue);
       input.text = 'Bản nháp còn nguyên';

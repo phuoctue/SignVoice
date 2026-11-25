@@ -6,90 +6,20 @@ import '../../core/app_state.dart';
 import '../../core/navigation.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
-import '../../widgets/device_permission_page.dart';
 import '../../services/sign_ai/speech_output.dart';
 import '../../services/sign_ai/speech_input.dart';
 import '../speech/speech_screens.dart';
 import 'live_camera_screen.dart';
 
-class PermissionScreen extends StatefulWidget {
+class PermissionScreen extends StatelessWidget {
   const PermissionScreen({super.key, required this.camera, this.input});
   final bool camera;
   final SpeechInput? input;
-  @override
-  State<PermissionScreen> createState() => _PermissionScreenState();
-}
-
-class _PermissionScreenState extends State<PermissionScreen> {
-  bool _busy = false;
-  String? _error;
-  SpeechInput get _input => widget.input ?? DeviceSpeechInput.instance;
-  Future<void> _request() async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await _input.start();
-      if (!mounted) {
-        await _input.cancel();
-        return;
-      }
-      final state = AppScope.of(context);
-      state.update(() => state.microphoneAllowed = _input.permissionGranted);
-      if (_input.permissionGranted) {
-        _busy = false;
-        openScreen(context, 'S16', replace: true);
-      } else {
-        setState(
-          () => _error = microphoneRecoveryMessage(
-            _input.error ?? 'Chưa được cấp quyền microphone.',
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  void dispose() {
-    if (_busy) unawaited(_input.cancel());
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.camera) return const LiveCameraScreen();
-    return DevicePermissionPage(
-      camera: false,
-      onAllow: _request,
-      busy: _busy,
-      error: _error,
-      alternativeAction: TextButton.icon(
-        icon: const Icon(Icons.keyboard_outlined),
-        label: const Text('Nhập văn bản để xem ký hiệu'),
-        onPressed: _busy
-            ? null
-            : () async {
-                final state = AppScope.of(context);
-                final text = await editText(
-                  context,
-                  title: 'Nhập văn bản để xem ký hiệu',
-                  initial: state.transcript,
-                );
-                if (!context.mounted || text == null || text.trim().isEmpty) {
-                  return;
-                }
-                state.update(() {
-                  state.transcript = text.trim();
-                  state.transcriptDirection = ConversationDirection.text;
-                });
-                openScreen(context, 'S18', replace: true);
-              },
-      ),
-    );
+    if (camera) return const LiveCameraScreen();
+    return SpeechCaptureScreen(input: input);
   }
 }
 
@@ -352,10 +282,6 @@ class _CameraScreenState extends State<CameraScreen> {
                           icon: Icons.refresh,
                           onPressed: () =>
                               openScreen(context, 'S10', replace: true),
-                        ),
-                        TextButton(
-                          onPressed: () => openRoot(context, 'S22'),
-                          child: const Text('Xem từ điển'),
                         ),
                       ],
                     ],

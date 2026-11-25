@@ -7,18 +7,19 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../core/app_state.dart';
 import '../../core/navigation.dart';
+import '../../core/theme.dart';
 import '../../services/api/sign_stream_connection.dart';
 import '../../services/sign_ai/camera_capture.dart';
 import '../../services/sign_ai/camera_diagnostic.dart';
 import '../../services/sign_ai/diagnostic_export.dart';
 import '../../services/sign_ai/media_access_error.dart';
 import '../../services/sign_ai/observation_pacer.dart';
-import '../../services/sign_ai/sign_ai_config.dart';
 import '../../services/sign_ai/sign_ai_access.dart';
+import '../../services/sign_ai/sign_ai_config.dart';
 import '../../services/sign_ai/speech_output.dart';
 import '../../services/sign_ai/stream_timing.dart';
-import '../../widgets/device_permission_page.dart';
-import '../../widgets/ui.dart' show showAdaptivePanel, toast;
+import '../../widgets/ui.dart' show AppCard, showAdaptivePanel, toast;
+import '../home/communication_hub.dart';
 
 const _ink = Color(0xFF111827);
 const _card = Color(0xFF202938);
@@ -26,6 +27,26 @@ const _blue = Color(0xFF4560F0);
 const _green = Color(0xFF43A047);
 const _red = Color(0xFFE34B43);
 const _muted = Color(0xFFAAB7CA);
+const _leftHandColor = Color(0xFF22D3EE);
+const _rightHandColor = Color(0xFFFB923C);
+
+const _guideSeenPrefKey = 'sign_camera_guide_seen';
+const _skeletonPrefKey = 'sign_camera_skeleton';
+const _restMs = 800;
+
+const _cameraModeOptions = <(String, String)>[
+  ('words', 'Từ/cụm từ'),
+  ('letters', 'Chữ cái'),
+  ('digits', 'Chữ số'),
+  ('all', 'Tất cả'),
+];
+
+String _cameraModeLabel(String mode) {
+  for (final (value, label) in _cameraModeOptions) {
+    if (value == mode) return label;
+  }
+  return 'Từ/cụm từ';
+}
 
 class LiveCameraScreen extends StatefulWidget {
   const LiveCameraScreen({
@@ -60,7 +81,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   bool _diagnosticBusy = false;
   final _speech = SpeechOutput();
   String _url = SignAiConfig.defaultUrl, _mode = 'words', _status = 'idle';
-  String? _error, _confirmed;
+  String? _error, _confirmed, _speechError;
   String _landmarkSource = 'cpu';
   bool _localTrackingActive = false;
   int _lastUiUpdate = -1000;
@@ -68,7 +89,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   double _embeddingWeight = 0;
   bool _front = true, _opening = false, _ready = false, _pending = false;
   bool _cameraReady = false, _cameraError = false, _starting = false;
-  bool _consent = false;
   bool _liveObservations = false;
   bool _liveWordObservations = false;
   int _lastObservationSend = -1000;
@@ -80,6 +100,11 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   num? _pendingObservation;
   LocalHandObservation? _waitingObservation;
   bool _autoSpeak = false, _showOpenCv = false, _resume = false;
+  bool _guideSeen = true, _showSkeleton = true;
+  bool _savingConversation = false, _savedConversation = false;
+  String? _restingLabel;
+  int _restStartMs = 0, _restSeenMs = 0;
+  final List<String> _fallbackSentence = [];
   int _generation = 0, _sequence = 0, _lastSend = -100, _lastResult = 0;
   int _protocol = 1, _hands = 0, _classes = 0, _dropped = 0, _lastEvent = 0;
   double _processingMs = 0, _fps = 0;
@@ -93,21 +118,41 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_loadUrl());
+    unawaited(_loadPreferences());
   }
 
-  Future<void> _loadUrl() async {
+  Future<void> _loadPreferences() async {
     // Explicit launch configuration must take priority over old saved URLs.
     final prefs = await SharedPreferences.getInstance();
-    if (mounted && !_opening && _camera == null) {
-      setState(() {
+    if (!mounted) return;
+    final seen = prefs.getBool(_guideSeenPrefKey) ?? false;
+    final skeleton = prefs.getBool(_skeletonPrefKey) ?? true;
+    setState(() {
+      _guideSeen = seen;
+      _showSkeleton = skeleton;
+      if (!_opening && _camera == null) {
         if (SignAiConfig.configuredUrl.isEmpty) {
           _url = prefs.getString('sign_ai_service_url') ?? _url;
         }
         final mode = prefs.getString('sign_ai_mode');
-        if (['words', 'letters', 'digits', 'all'].contains(mode)) _mode = mode!;
-      });
-    }
+        if (['words', 'letters', 'digits', 'all'].contains(mode)) {
+          _mode = mode!;
+        }
+      }
+    });
+  }
+
+  Future<void> _dismissGuide() async {
+    setState(() => _guideSeen = true);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_guideSeenPrefKey, true);
+  }
+
+  Future<void> _toggleSkeleton() async {
+    final next = !_showSkeleton;
+    setState(() => _showSkeleton = next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_skeletonPrefKey, next);
   }
 
   @override
@@ -121,7 +166,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       unawaited(_speech.stop());
     } else if (state == AppLifecycleState.resumed && _resume) {
       _resume = false;
-      if (mounted) setState(() => _consent = false);
     }
   }
 
@@ -129,6 +173,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     _generation++;
     _ready = false;
     _pending = false;
+    _restingLabel = null;
     _watchdog?.cancel();
     _localStale?.cancel();
     final localSubscription = _localSubscription;
@@ -183,6 +228,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         _opening = true;
         _error = null;
         _cameraError = false;
+        _restingLabel = null;
         _status = 'requesting_camera';
       });
       // Request actual device permission before depending on the AI server.
@@ -454,11 +500,23 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       _opening = false;
       _status = 'error';
       _confirmed = null;
+      _restingLabel = null;
       _landmarks = [];
       _opencv = {};
       _inference = {};
       _hands = 0;
     });
+  }
+
+  bool _checkRest(String? label, int now) {
+    final resting = _restingLabel;
+    if (resting == null) return false;
+    if (label == resting) _restSeenMs = now;
+    if (now - _restStartMs < _restMs) return true;
+    final holding =
+        (label == null || label == resting) && now - _restSeenMs < _restMs;
+    if (!holding) _restingLabel = null;
+    return holding;
   }
 
   void _message(Map<String, dynamic> message) {
@@ -527,11 +585,19 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         spoken = event['label']?.toString();
       }
     }
+    final rawConfirmed = message['confirmed'] as String?;
+    final incomingConfirmed =
+        rawConfirmed != null && rawConfirmed.trim().isNotEmpty
+        ? rawConfirmed.trim()
+        : null;
+    final stillResting = _checkRest(incomingConfirmed, _lastResult);
+    final nextConfirmed = stillResting ? null : (incomingConfirmed ?? _confirmed);
+
     void updateUi() {
       _landmarks = message['landmarks'] as List? ?? [];
       _opencv = message['opencv'] as Map<String, dynamic>? ?? {};
       _inference = message['inference'] as Map<String, dynamic>? ?? {};
-      _confirmed = message['confirmed'] as String?;
+      _confirmed = nextConfirmed;
       _hands = (message['hands'] as num?)?.toInt() ?? 0;
       _processingMs = (message['processing_ms'] as num?)?.toDouble() ?? 0;
       _fps = (message['detection_fps'] as num?)?.toDouble() ?? 0;
@@ -543,7 +609,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     // Joints use their own notifier. Do not rebuild the whole screen for every
     // service frame; status/confirmed-word transitions still appear immediately.
     final changed =
-        message['confirmed'] != _confirmed ||
+        nextConfirmed != _confirmed ||
         (message['status']?.toString() ?? 'tracking') != _status ||
         ((message['hands'] as num?)?.toInt() ?? 0) != _hands;
     if (!_localTrackingActive ||
@@ -555,7 +621,91 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     } else {
       updateUi();
     }
-    if (_autoSpeak && spoken != null) unawaited(_speak(spoken));
+    if (_autoSpeak && !stillResting && spoken != null) {
+      unawaited(_speak(spoken));
+    }
+  }
+
+  List<String> _currentSentence(AppState? state) =>
+      state?.sentence ?? _fallbackSentence;
+
+  String _currentSentenceText(AppState? state) {
+    if (state != null) return state.sentenceText;
+    final text = _fallbackSentence.join(' ').trim();
+    if (text.isEmpty) return '';
+    return RegExp(r'[.!?…]$').hasMatch(text) ? text : '$text.';
+  }
+
+  void _addToSentence() {
+    final label = _confirmed;
+    if (label == null || label.isEmpty) return;
+    final state = context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
+    if (state != null) {
+      state.addWord(label);
+    } else {
+      _fallbackSentence.add(label);
+    }
+    final now = _clock.elapsedMilliseconds;
+    setState(() {
+      _restingLabel = label;
+      _restStartMs = now;
+      _restSeenMs = now;
+      _confirmed = null;
+      _savedConversation = false;
+      _speechError = null;
+    });
+  }
+
+  void _removeWordAt(int index) {
+    final state = context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
+    if (state != null) {
+      state.update(() => state.sentence.removeAt(index));
+    } else {
+      _fallbackSentence.removeAt(index);
+    }
+    setState(() {
+      _savedConversation = false;
+      _speechError = null;
+    });
+  }
+
+  void _clearSentence() {
+    final state = context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
+    if (state != null) {
+      state.update(() => state.sentence.clear());
+    } else {
+      _fallbackSentence.clear();
+    }
+    setState(() {
+      _savedConversation = false;
+      _speechError = null;
+    });
+  }
+
+  Future<void> _saveSentence() async {
+    final state = context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
+    final text = _currentSentenceText(state);
+    if (text.isEmpty || state == null) return;
+    if (state.guest) {
+      openScreen(context, 'S06');
+      return;
+    }
+    setState(() => _savingConversation = true);
+    try {
+      final ok = await state.saveConversation(
+        text,
+        ConversationDirection.signToSpeech,
+      );
+      if (!mounted) return;
+      if (ok) {
+        setState(() => _savedConversation = true);
+        toast(context, 'Đã lưu câu vào lịch sử hội thoại.');
+      } else {
+        toast(context, state.error ?? 'Không lưu được hội thoại.');
+      }
+    } finally {
+      if (mounted) setState(() => _savingConversation = false);
+    }
   }
 
   Future<void> _toggleDiagnostic() async {
@@ -631,21 +781,123 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   }
 
   Future<void> _speak(String text) async {
+    if (text.trim().isEmpty) return;
+    setState(() => _speechError = null);
     try {
-      final state = AppScope.of(context);
+      final state = context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
       await _speech.speak(
         text,
-        speed: state.speechSpeed,
-        pitch: state.speechPitch,
+        speed: state?.speechSpeed ?? 1,
+        pitch: state?.speechPitch ?? 1,
       );
     } catch (_) {
       if (mounted) {
-        toast(
-          context,
-          'Chưa phát được giọng nói tiếng Việt trên thiết bị này.',
+        setState(
+          () => _speechError =
+              'Chưa phát được giọng nói tiếng Việt trên thiết bị này.',
         );
       }
     }
+  }
+
+  Future<void> _selectMode(String nextMode) async {
+    final changed = nextMode != _mode;
+    final reconnect = _camera != null && changed;
+    setState(() => _mode = nextMode);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('sign_ai_mode', nextMode);
+    if (reconnect && mounted) await _start();
+  }
+
+  Future<void> _openModeSheet() async {
+    final scheme = Theme.of(context).colorScheme;
+    await showAdaptivePanel<void>(
+      context: context,
+      backgroundColor: scheme.surface,
+      maxWidth: 480,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, updateSheet) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Chế độ nhận diện',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Đóng',
+                      onPressed: () => Navigator.pop(sheetContext),
+                      icon: const Icon(Icons.close, size: 20),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                for (final (value, label) in _cameraModeOptions)
+                  ListTile(
+                    key: ValueKey('camera-mode-option-$value'),
+                    dense: true,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    selected: _mode == value,
+                    selectedTileColor: scheme.primary.withValues(alpha: 0.12),
+                    title: Text(
+                      label,
+                      style: TextStyle(
+                        fontWeight: _mode == value
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                    trailing: _mode == value
+                        ? Icon(Icons.check, color: scheme.primary, size: 20)
+                        : null,
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      unawaited(_selectMode(value));
+                    },
+                  ),
+                const Divider(height: 20),
+                SwitchListTile(
+                  key: const ValueKey('camera-switch-auto-speak'),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  title: const Text('Tự đọc kết quả'),
+                  value: _autoSpeak,
+                  onChanged: (value) {
+                    setState(() => _autoSpeak = value);
+                    updateSheet(() {});
+                  },
+                ),
+                SwitchListTile(
+                  key: const ValueKey('camera-switch-opencv'),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  title: const Text('Hiện phân tích OpenCV'),
+                  subtitle: const Text(
+                    'OpenCV vẫn xử lý chuyển động khi ẩn lớp vẽ.',
+                  ),
+                  value: _showOpenCv,
+                  onChanged: (value) {
+                    setState(() => _showOpenCv = value);
+                    updateSheet(() {});
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _settings() async {
@@ -696,14 +948,9 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                     labelStyle: TextStyle(color: _muted),
                     fillColor: _ink,
                   ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'words',
-                      child: Text('Từ / cụm từ'),
-                    ),
-                    DropdownMenuItem(value: 'letters', child: Text('Chữ cái')),
-                    DropdownMenuItem(value: 'digits', child: Text('Chữ số')),
-                    DropdownMenuItem(value: 'all', child: Text('Tất cả')),
+                  items: [
+                    for (final (value, label) in _cameraModeOptions)
+                      DropdownMenuItem(value: value, child: Text(label)),
                   ],
                   onChanged: (value) => update(() => mode = value ?? mode),
                 ),
@@ -780,7 +1027,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                       valueListenable: _localHands,
                       builder: (_, observation, _) => Text(
                         observation?.captureSource == 'initializing'
-                            ? 'Đang khởi tạo bộ dò tay tại thiết bị…'
+                            ? 'Đang khởi tạo bộ dò tay…'
                             : observation == null
                             ? 'Landmark từ service AI.'
                             : '${observation.fps.toStringAsFixed(1)} FPS landmark tại thiết bị · ${observation.processingMs.round()} ms. '
@@ -831,38 +1078,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     if (reconnect && mounted) await _start();
   }
 
-  void _help() => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Nhận diện ký hiệu'),
-      content: const Text(
-        'Giữ mặt và cả hai tay trong khung hình, đủ sáng. Thực hiện trọn ký hiệu rồi nghỉ nhẹ. Kết quả chỉ xuất hiện khi vượt qua các bước kiểm tra; điểm model không phải độ chính xác đã kiểm định. Model Colab nhận diện trực tiếp; LM Studio không tham gia nhận diện camera.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Đã hiểu'),
-        ),
-      ],
-    ),
-  );
-
-  void _permissionHelp() => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Cấp quyền camera'),
-      content: const Text(
-        '1. Mở app bằng http://localhost:8080 hoặc HTTPS.\n2. Bấm Cho phép camera, rồi chọn Cho phép trong thông báo của trình duyệt.\n3. Nếu từng chọn Chặn: mở biểu tượng bên trái thanh địa chỉ → Cài đặt trang web → Camera → Cho phép, tải lại trang.\n4. Kiểm tra Cài đặt Windows → Quyền riêng tư và bảo mật → Camera nếu thiết bị vẫn bị chặn.\n\nĐọc kết quả thành tiếng không cần quyền microphone. Microphone chỉ được xin khi bạn chọn Giọng nói → Văn bản.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Đã hiểu'),
-        ),
-      ],
-    ),
-  );
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -871,6 +1086,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     _localStale?.cancel();
     unawaited(_subscription?.cancel());
     unawaited(_localSubscription?.cancel());
+    unawaited(_pixelSubscription?.cancel());
     _localHands.dispose();
     unawaited(_channel?.sink.close());
     unawaited(_camera?.close());
@@ -880,21 +1096,21 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (!_consent) {
-      return DevicePermissionPage(
-        camera: true,
-        onSettings: _settings,
-        onAllow: () {
-          setState(() => _consent = true);
-          unawaited(_start());
-        },
-      );
-    }
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final state = context
+        .dependOnInheritedWidgetOfExactType<AppScope>()
+        ?.notifier;
+    final sentence = _currentSentence(state);
+    final phrase = _currentSentenceText(state);
+    final live = _camera != null && _cameraReady;
     final success = _confirmed != null;
+    final resting = _restingLabel != null && !success;
     final lost =
         _ready &&
         _camera != null &&
         !_opening &&
+        !resting &&
         _status != 'connecting' &&
         _hands == 0 &&
         (_localHands.value?.landmarks.isEmpty ?? true);
@@ -903,51 +1119,47 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         lost ||
         _status == 'uncertain' ||
         _status == 'vision_unavailable';
-    final color = success
+    final frameBorderColor = success
         ? _green
         : unclear
         ? _red
-        : Colors.transparent;
-    final waiting = _status == 'connecting'
+        : scheme.outlineVariant;
+    final waiting = _opening
+        ? 'Đang chờ quyền camera…'
+        : _status == 'connecting'
         ? 'Camera đã mở. Đang kết nối AI…'
+        : resting
+        ? 'Đã thêm. Hạ tay hoặc đổi sang ký hiệu kế tiếp.'
         : _status == 'idle'
         ? 'Cho phép camera để bắt đầu'
         : _status == 'verifying'
         ? 'Đang đối chiếu ký hiệu…'
-        : 'Kết quả sẽ hiển thị ở đây…';
+        : 'Đang nhận diện ký hiệu…';
+    final statusBadge = success
+        ? 'Đã nhận diện'
+        : _error != null
+        ? (_cameraError ? 'Chưa mở được camera' : 'Chưa kết nối AI')
+        : lost
+        ? 'Chưa nhận diện rõ'
+        : 'Chờ kết quả';
     final detail =
         _error ??
         (_status == 'vision_unavailable'
-            ? 'Chưa đối chiếu được ảnh. Kiểm tra LM Studio hoặc mẫu ký hiệu.'
+            ? 'Chưa đối chiếu được ảnh.'
             : lost
             ? 'Đưa một hoặc hai tay vào khung hình'
-            : _mode == 'digits'
-            ? 'Chế độ chữ số · model trực tiếp. Đưa tay rõ trong khung hình.'
-            : _mode == 'letters'
-            ? 'Chế độ chữ cái · model trực tiếp. Đưa tay rõ trong khung hình.'
-            : _status == 'verifying'
-            ? 'Model đã có ứng viên. Đang chờ LM Studio đối chiếu ảnh.'
-            : _status == 'uncertain'
-            ? 'Model và LM Studio chưa thống nhất ký hiệu. Hãy thử lại.'
-            : 'Model Colab trực tiếp · Giữ mặt và cả hai tay trong khung hình');
+            : waiting);
+    final viewportHeight = MediaQuery.sizeOf(context).height;
+    final cameraHeight = (viewportHeight * 0.24).clamp(156.0, 224.0);
+
     return Scaffold(
-      backgroundColor: _ink,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
         leading: IconButton(
           onPressed: () => backOrHome(context),
           tooltip: 'Quay lại',
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+          icon: const Icon(Icons.chevron_left),
         ),
-        title: const Text(
-          'Nhận diện ký hiệu',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
-          ),
-        ),
+        title: const Text('Giao tiếp'),
         actions: [
           if (widget.diagnosticsEnabled)
             IconButton(
@@ -963,331 +1175,911 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
               ),
             ),
           IconButton(
-            onPressed: _help,
-            tooltip: 'Hướng dẫn',
-            icon: const Icon(Icons.help_outline),
-          ),
-          IconButton(
             onPressed: _opening ? null : _settings,
             tooltip: 'Cài đặt nhận diện',
             icon: const Icon(Icons.tune),
           ),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: scheme.outlineVariant),
+        ),
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            if (_diagnostic.recording && _diagnostic.includePixels)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'Chẩn đoán: ${_diagnostic.pixels.length} ảnh PNG',
-                  style: const TextStyle(color: Colors.white),
-                ),
-              ),
-            Expanded(
-              child: Container(
-                margin: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-                decoration: BoxDecoration(
-                  color: _card,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: color, width: 3),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (_camera != null && _cameraReady)
-                      Center(
-                        child: AspectRatio(
-                          aspectRatio: _camera!.aspectRatio,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              _camera!.preview(),
-                              if (_showOpenCv)
-                                IgnorePointer(
-                                  child: CustomPaint(
-                                    painter: OpenCvOverlayPainter(
-                                      _opencv,
-                                      mirror: _front,
-                                    ),
-                                  ),
-                                ),
-                              IgnorePointer(
-                                child:
-                                    ValueListenableBuilder<
-                                      LocalHandObservation?
-                                    >(
-                                      valueListenable: _localHands,
-                                      builder: (_, observation, _) =>
-                                          CustomPaint(
-                                            key: const ValueKey(
-                                              'sign-hand-landmarks',
-                                            ),
-                                            painter: _HandPainter(
-                                              observation?.captureSource ==
-                                                      'initializing'
-                                                  ? _landmarks
-                                                  : observation?.landmarks ??
-                                                        (_localTrackingActive
-                                                            ? const []
-                                                            : _landmarks),
-                                              mirror: _front,
-                                            ),
-                                          ),
-                                    ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: CustomPaint(
-                          painter: _GuidePainter(),
-                          child: Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (_opening)
-                                  const CircularProgressIndicator(color: _blue)
-                                else
-                                  const Icon(
-                                    Icons.pan_tool_outlined,
-                                    size: 58,
-                                    color: _muted,
-                                  ),
-                                const SizedBox(height: 22),
-                                Text(
-                                  _opening
-                                      ? 'Đang chờ quyền camera…'
-                                      : 'Cho phép camera để bắt đầu',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: _muted,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CommunicationModeSwitch(
+                    active: CommunicationMode.signToSpeech,
+                    onChanged: (mode) {
+                      if (mode == CommunicationMode.speechToSign) {
+                        unawaited(_stop());
+                        openScreen(context, 'S15', replace: true);
+                      }
+                    },
+                  ),
+                  if (!_guideSeen) ...[
+                    const SizedBox(height: 10),
+                    _FirstTimeCameraGuide(onDismiss: _dismissGuide),
+                  ],
+                  if (_diagnostic.recording && _diagnostic.includePixels)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Chẩn đoán: ${_diagnostic.pixels.length} ảnh PNG',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurface,
                         ),
                       ),
-                    if (success || unclear || _status == 'verifying')
-                      Positioned(
-                        top: 12,
-                        left: 12,
-                        right: 64,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: success
-                                  ? _green
-                                  : unclear
-                                  ? _red
-                                  : _card,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              success
-                                  ? '●  Nhận diện thành công'
-                                  : _error != null
-                                  ? (_cameraError
-                                        ? 'Chưa mở được camera'
-                                        : 'Chưa kết nối AI')
-                                  : lost
-                                  ? 'Không thấy tay'
-                                  : unclear
-                                  ? 'Chưa nhận diện rõ'
-                                  : 'Đang đối chiếu ảnh',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
+                    ),
+                  const SizedBox(height: 10),
+                  // Compact camera preview so "Kết quả & Tạo câu" is immediately visible.
+                  Container(
+                    key: const ValueKey('camera-preview-box'),
+                    height: cameraHeight,
+                    decoration: BoxDecoration(
+                      color: _ink,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: frameBorderColor,
+                        width: success || unclear ? 2.5 : 1,
                       ),
-                    Positioned(
-                      bottom: 12,
-                      left: 12,
-                      right: 12,
-                      child: ValueListenableBuilder<LocalHandObservation?>(
-                        valueListenable: _localHands,
-                        builder: (_, observation, _) =>
-                            observation?.captureSource == 'initializing'
-                            ? const Card(
-                                color: Color(0xDD202938),
-                                child: Padding(
-                                  padding: EdgeInsets.all(12),
-                                  child: Row(
-                                    children: [
-                                      SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (live)
+                          Center(
+                            child: AspectRatio(
+                              aspectRatio: _camera!.aspectRatio,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  _camera!.preview(),
+                                  if (_showOpenCv)
+                                    IgnorePointer(
+                                      child: CustomPaint(
+                                        painter: OpenCvOverlayPainter(
+                                          _opencv,
+                                          mirror: _front,
                                         ),
                                       ),
-                                      SizedBox(width: 10),
-                                      Expanded(
+                                    ),
+                                  if (_showSkeleton)
+                                    IgnorePointer(
+                                      child:
+                                          ValueListenableBuilder<
+                                            LocalHandObservation?
+                                          >(
+                                            valueListenable: _localHands,
+                                            builder: (_, observation, _) =>
+                                                CustomPaint(
+                                                  key: const ValueKey(
+                                                    'sign-hand-landmarks',
+                                                  ),
+                                                  painter: _HandPainter(
+                                                    observation?.captureSource ==
+                                                            'initializing'
+                                                        ? _landmarks
+                                                        : observation
+                                                                  ?.landmarks ??
+                                                              (_localTrackingActive
+                                                                  ? const []
+                                                                  : _landmarks),
+                                                    mirror: _front,
+                                                  ),
+                                                ),
+                                          ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: CustomPaint(
+                              painter: _GuidePainter(),
+                              child: Center(
+                                child: SingleChildScrollView(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (_opening)
+                                        const SizedBox(
+                                          width: 28,
+                                          height: 28,
+                                          child: CircularProgressIndicator(
+                                            color: _blue,
+                                            strokeWidth: 2.5,
+                                          ),
+                                        )
+                                      else
+                                        Container(
+                                          padding: const EdgeInsets.all(10),
+                                          decoration: BoxDecoration(
+                                            color: _card,
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.videocam_outlined,
+                                            size: 26,
+                                            color: _muted,
+                                          ),
+                                        ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        _opening
+                                            ? 'Đang chờ quyền camera…'
+                                            : 'Cho phép sử dụng camera',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
                                         child: Text(
-                                          'Đang khởi tạo bộ dò tay…',
-                                          style: TextStyle(color: Colors.white),
+                                          'Đặt bàn tay và phần thân trên vào giữa khung hình để bắt đầu nhận diện.',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            color: _muted,
+                                            fontSize: 12,
+                                            height: 1.35,
+                                          ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ),
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: IconButton(
-                        onPressed: _opening
-                            ? null
-                            : () {
-                                setState(() => _front = !_front);
-                                if (_camera != null) unawaited(_start());
-                              },
-                        tooltip: 'Đổi camera',
-                        icon: const Icon(
-                          Icons.flip_camera_ios_outlined,
-                          color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        if (success || unclear || _status == 'verifying')
+                          Positioned(
+                            top: 8,
+                            left: 8,
+                            right: 88,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: success
+                                      ? _green
+                                      : unclear
+                                      ? _red
+                                      : _card,
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                child: Text(
+                                  success
+                                      ? '● Nhận diện thành công'
+                                      : _error != null
+                                      ? (_cameraError
+                                            ? 'Chưa mở được camera'
+                                            : 'Chưa kết nối AI')
+                                      : lost
+                                      ? 'Không thấy tay'
+                                      : unclear
+                                      ? 'Chưa nhận diện rõ'
+                                      : 'Đang đối chiếu ảnh',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (live)
+                          Positioned(
+                            top: 6,
+                            right: 6,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _CameraOverlayIconButton(
+                                  tooltip: _showSkeleton
+                                      ? 'Ẩn khung xương'
+                                      : 'Hiện khung xương',
+                                  icon: Icons.hub_outlined,
+                                  active: _showSkeleton,
+                                  onPressed: _toggleSkeleton,
+                                ),
+                                const SizedBox(width: 4),
+                                _CameraOverlayIconButton(
+                                  tooltip: 'Đổi camera',
+                                  icon: Icons.flip_camera_ios_outlined,
+                                  onPressed: _opening
+                                      ? null
+                                      : () {
+                                          setState(() => _front = !_front);
+                                          if (_camera != null) {
+                                            unawaited(_start());
+                                          }
+                                        },
+                                ),
+                              ],
+                            ),
+                          ),
+                        Positioned(
+                          bottom: 8,
+                          left: 8,
+                          right: 8,
+                          child: ValueListenableBuilder<LocalHandObservation?>(
+                            valueListenable: _localHands,
+                            builder: (_, observation, _) =>
+                                observation?.captureSource == 'initializing'
+                                ? Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xDD202938),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Row(
+                                      children: [
+                                        SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Đang khởi tạo bộ dò tay…',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
                         ),
+                      ],
+                    ),
+                  ),
+                  if (_cameraError && _error != null) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      key: const ValueKey('camera-blocked-alert'),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.red.withValues(
+                          alpha: dark ? 0.16 : 0.08,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.red.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Chưa mở được camera',
+                            style: TextStyle(
+                              color: AppColors.red,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _error!,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: scheme.onSurface,
+                              height: 1.35,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Hướng dẫn cấp quyền',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '1. Bấm Cho phép camera rồi chọn Cho phép khi thiết bị hỏi.\n'
+                            '2. Nếu đã chặn: mở Cài đặt thiết bị / Cài đặt trang web → Camera → Cho phép rồi thử lại.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                ),
-              ),
-            ),
-            Container(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * .42,
-              ),
-              decoration: const BoxDecoration(
-                color: Color(0xFF101010),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    RecognitionResultCard(
-                      label: _confirmed,
-                      waiting: waiting,
-                      detail: detail,
-                      unclear: unclear,
-                      vision: false,
-                      errorTitle: _error == null
-                          ? null
-                          : (_cameraError
-                                ? 'Chưa mở được camera'
-                                : 'Chưa kết nối AI'),
-                    ),
-                    if (_cameraError)
-                      TextButton.icon(
-                        onPressed: _permissionHelp,
-                        icon: const Icon(Icons.lock_open, color: _muted),
-                        label: const Text(
-                          'Hướng dẫn cấp quyền',
-                          style: TextStyle(color: _muted),
+                  const SizedBox(height: 8),
+                  // Action buttons: Retry + Stop in ONE row when live; Allow Camera when idle.
+                  if (live)
+                    Row(
+                      key: const ValueKey('camera-live-actions'),
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.blue,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 44),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 10,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: _opening ? null : _start,
+                            icon: const Icon(Icons.refresh, size: 18),
+                            label: const Text(
+                              'Thử lại',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 44),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 10,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: _opening ? null : _stop,
+                            icon: const Icon(
+                              Icons.videocam_off_outlined,
+                              size: 18,
+                            ),
+                            label: const Text(
+                              'Dừng camera',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    FilledButton.icon(
+                      key: const ValueKey('camera-allow-button'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.blue,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(double.infinity, 44),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                    const SizedBox(height: 18),
-                    if (success)
-                      Row(
-                        children: [
-                          Expanded(
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: _blue,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 17,
-                                ),
-                              ),
-                              onPressed: () {
-                                AppScope.of(context).addWord(_confirmed!);
-                                openRoot(context, 'S13');
-                              },
-                              icon: const Icon(Icons.add),
-                              label: const Text('Thêm vào câu'),
+                      onPressed: _opening ? null : _start,
+                      icon: const Icon(Icons.videocam_outlined, size: 18),
+                      label: const Text('Cho phép camera'),
+                    ),
+                  const SizedBox(height: 8),
+                  // Compact single trigger for Mode + Auto-speak + OpenCV.
+                  Material(
+                    key: const ValueKey('camera-mode-trigger'),
+                    color: scheme.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: scheme.outlineVariant),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: _opening ? null : _openModeSheet,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.tune,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton(
-                            onPressed: () => _speak(_confirmed!),
-                            tooltip: 'Đọc tiếng Việt',
-                            color: Colors.white,
-                            icon: const Icon(Icons.volume_up_outlined),
-                          ),
-                          IconButton(
-                            onPressed: _start,
-                            tooltip: 'Thử lại',
-                            color: const Color(0xFF889AFF),
-                            icon: const Icon(Icons.refresh),
-                          ),
-                        ],
-                      )
-                    else
-                      Row(
-                        children: [
-                          Expanded(
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: _blue,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 16,
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text.rich(
+                                TextSpan(
+                                  text: 'Chế độ: ',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                  children: [
+                                    TextSpan(
+                                      text: _cameraModeLabel(_mode),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: scheme.onSurface,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                              onPressed: _opening ? null : _start,
-                              icon: Icon(
-                                _camera == null
-                                    ? Icons.videocam_outlined
-                                    : Icons.refresh,
-                              ),
-                              label: Text(
-                                _camera == null && _error == null
-                                    ? 'Cho phép camera'
-                                    : 'Thử lại',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                          ),
-                          if (unclear) ...[
-                            const SizedBox(width: 12),
-                            OutlinedButton(
-                              onPressed: () => openRoot(context, 'S22'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF889AFF),
-                              ),
-                              child: const Text('Từ điển'),
+                            Icon(
+                              Icons.keyboard_arrow_down,
+                              size: 20,
+                              color: scheme.onSurfaceVariant,
                             ),
                           ],
-                        ],
+                        ),
                       ),
-                  ],
-                ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  // Result & Sentence Builder immediately visible without scrolling.
+                  AppCard(
+                    key: const ValueKey('camera-result-section'),
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'Kết quả & Tạo câu',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: success
+                                ? AppColors.green.withValues(
+                                    alpha: dark ? 0.16 : 0.08,
+                                  )
+                                : unclear
+                                ? AppColors.red.withValues(
+                                    alpha: dark ? 0.16 : 0.08,
+                                  )
+                                : scheme.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: success
+                                  ? AppColors.green.withValues(alpha: 0.45)
+                                  : unclear
+                                  ? AppColors.red.withValues(alpha: 0.45)
+                                  : scheme.outlineVariant,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Ký hiệu vừa nhận diện · $statusBadge',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: success
+                                      ? AppColors.green
+                                      : unclear
+                                      ? AppColors.red
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _confirmed ?? '—',
+                                key: const ValueKey('camera-recognized-label'),
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  color: scheme.onSurface,
+                                ),
+                              ),
+                              if (!success &&
+                                  (live || _error != null || resting)) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  detail,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: scheme.onSurfaceVariant,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: FilledButton.icon(
+                                      key: const ValueKey(
+                                        'camera-add-to-sentence',
+                                      ),
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: AppColors.blue,
+                                        foregroundColor: Colors.white,
+                                        minimumSize: const Size(0, 40),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 8,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                      ),
+                                      onPressed: success
+                                          ? _addToSentence
+                                          : null,
+                                      icon: const Icon(Icons.add, size: 18),
+                                      label: const Text(
+                                        'Thêm vào câu',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                  if (success) ...[
+                                    const SizedBox(width: 8),
+                                    IconButton.outlined(
+                                      onPressed: () => _speak(_confirmed!),
+                                      tooltip: 'Đọc tiếng Việt',
+                                      icon: const Icon(
+                                        Icons.volume_up_outlined,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Câu đang ghép (${sentence.length} cụm)',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            if (sentence.isNotEmpty)
+                              TextButton.icon(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.red,
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                onPressed: _clearSentence,
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 16,
+                                ),
+                                label: const Text('Xóa câu'),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        if (sentence.isEmpty)
+                          Text(
+                            'Chưa có từ nào. Nhấn “Thêm vào câu” để ghép câu hoàn chỉnh.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          )
+                        else
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (var i = 0; i < sentence.length; i++)
+                                InputChip(
+                                  label: Text(sentence[i]),
+                                  onDeleted: () => _removeWordAt(i),
+                                ),
+                            ],
+                          ),
+                        if (_savedConversation) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'Đã lưu câu vào lịch sử hội thoại.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.green,
+                            ),
+                          ),
+                        ],
+                        if (_speechError != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            _speechError!,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.red,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.blue,
+                                  foregroundColor: Colors.white,
+                                  minimumSize: const Size(0, 42),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 9,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: phrase.isEmpty
+                                    ? null
+                                    : () => _speak(phrase),
+                                icon: const Icon(
+                                  Icons.volume_up_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text(
+                                  'Phát giọng nói',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 42),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 9,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed:
+                                    phrase.isEmpty ||
+                                        _savingConversation ||
+                                        state == null
+                                    ? null
+                                    : _saveSentence,
+                                icon: const Icon(
+                                  Icons.bookmark_added_outlined,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  _savingConversation
+                                      ? 'Đang lưu…'
+                                      : 'Lưu hội thoại',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _FirstTimeCameraGuide extends StatelessWidget {
+  const _FirstTimeCameraGuide({required this.onDismiss});
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      key: const ValueKey('camera-first-guide'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF17203A) : const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppColors.blue.withValues(alpha: dark ? 0.45 : 0.28),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.shield_outlined, size: 18, color: scheme.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Hướng dẫn nhanh lần đầu',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                key: const ValueKey('camera-guide-dismiss'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.blue,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                onPressed: onDismiss,
+                child: const Text(
+                  'Đã hiểu',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '• Giữ mặt và cả hai tay trong khung hình, đủ sáng; thực hiện trọn ký hiệu rồi nghỉ nhẹ.',
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.35,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 2,
+            children: [
+              Text(
+                '• Khung xương:',
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+              const _LegendDot(color: _leftHandColor, label: 'tay trái'),
+              const _LegendDot(color: _rightHandColor, label: 'tay phải'),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '• Quyền riêng tư: khung hình được gửi tới dịch vụ AI, không lưu lại.',
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.35,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({required this.color, required this.label});
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 4),
+      Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+    ],
+  );
+}
+
+class _CameraOverlayIconButton extends StatelessWidget {
+  const _CameraOverlayIconButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    this.active = false,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.black.withValues(alpha: 0.52),
+    shape: const CircleBorder(),
+    clipBehavior: Clip.antiAlias,
+    child: IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+      iconSize: 19,
+      icon: Icon(icon, color: active ? _leftHandColor : Colors.white),
+    ),
+  );
 }
 
 class RecognitionResultCard extends StatelessWidget {
@@ -1366,7 +2158,7 @@ class _GuidePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final path = Path()
       ..addRRect(
-        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(20)),
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(14)),
       );
     final paint = Paint()
       ..color = const Color(0xFF475364)
@@ -1483,10 +2275,11 @@ class _HandPainter extends CustomPainter {
   ];
   @override
   void paint(Canvas canvas, Size size) {
-    final line = Paint()
-      ..color = Colors.lightGreenAccent
-      ..strokeWidth = 2;
-    for (final hand in hands) {
+    for (var idx = 0; idx < hands.length; idx++) {
+      final hand = hands[idx];
+      final line = Paint()
+        ..color = idx == 0 ? _leftHandColor : _rightHandColor
+        ..strokeWidth = 2;
       final points = (hand as List).map((p) {
         final xy = p as List;
         final x = (xy[0] as num).toDouble();

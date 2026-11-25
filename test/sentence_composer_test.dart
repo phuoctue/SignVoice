@@ -107,7 +107,7 @@ void main() {
       expect(find.byType(LiveCameraScreen), findsOneWidget);
       expect(find.text('Cho phép camera'), findsOneWidget);
       expect(state.sentence, ['nghe']);
-      await tester.tap(find.text('Để sau'));
+      await tester.tap(find.byTooltip('Quay lại'));
       await tester.pumpAndSettle();
       expect(find.byType(SentenceScreen), findsOneWidget);
       expect(state.sentence, ['nghe']);
