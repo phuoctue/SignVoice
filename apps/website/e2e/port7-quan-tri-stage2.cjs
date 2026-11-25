@@ -1312,6 +1312,56 @@ async function run() {
 			await page.getByTestId("admin-dictionary-import").click();
 			await page.getByTestId("dict-import-dialog").waitFor();
 
+			// Template: a category created after the dialog opened is already in the downloaded dropdown list
+			store.categories.push({
+				_id: "51a110ca1d1c7000000000f1",
+				name: "Gia đình & bạn bè",
+				slug: "gia-dinh-ban-be",
+				status: "ACTIVE",
+			});
+			const templateButton = page.getByTestId("dict-import-template-xlsx");
+			await runAxe(page, "dict-import-template-desktop-light");
+			await page.screenshot({
+				path: path.join(imageDir, "UI6-B-dict-import-desktop-light.png"),
+			});
+			await page.emulateMedia({ colorScheme: "dark" });
+			await page.setViewportSize({ width: 393, height: 852 });
+			await checkContrast(page);
+			const templateBox = await templateButton.boundingBox();
+			assert.ok(templateBox.height >= 44, `template button ${templateBox.height}px`);
+			await page.screenshot({
+				path: path.join(imageDir, "UI6-B-dict-import-mobile-dark.png"),
+			});
+			await page.setViewportSize({ width: 1440, height: 900 });
+			await page.emulateMedia({ colorScheme: "light" });
+			const [templateDownload] = await Promise.all([
+				page.waitForEvent("download"),
+				templateButton.click(),
+			]);
+			assert.equal(
+				templateDownload.suggestedFilename(),
+				"mau-nhap-tu-dien-signvoice.xlsx",
+			);
+			const templateBytes = fs.readFileSync(await templateDownload.path());
+			const templateXml = templateBytes.toString("utf8"); // stored ZIP, so the XML is readable
+			assert.ok(templateXml.includes("Gia đình &amp; bạn bè"));
+			assert.ok(!templateXml.includes("Giao tiếp hằng ngày")); // archived category
+			assert.ok(templateXml.includes("'Danh sách'!$A$3:$A$4"));
+			await page.getByTestId("dict-import-file-input").setInputFiles({
+				name: "mau-nhap-tu-dien-signvoice.xlsx",
+				mimeType:
+					"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+				buffer: templateBytes,
+			});
+			await page.getByTestId("dict-import-preview").waitFor();
+			assert.match(
+				await page.getByTestId("dict-import-tab-valid").textContent(),
+				/Hợp lệ \(2\)/,
+			);
+			await page.screenshot({
+				path: path.join(imageDir, "UI6-B-dict-import-template-roundtrip.png"),
+			});
+
 			const sampleCsv =
 				"\uFEFFTừ/cụm từ,Định nghĩa,Danh mục,Độ khó,URL video,URL ảnh,Từ khóa,Ví dụ,Trạng thái\r\n" +
 				'"xin lỗi, bạn","Lời xin lỗi lịch sự, dùng khi mắc lỗi.",Từ điển ký hiệu,Cơ bản,/sign-media/xin-loi.mp4,,lịch sự,"Xin lỗi, tôi đến muộn.",Đã xuất bản\r\n' +
@@ -1325,11 +1375,10 @@ async function run() {
 				buffer: Buffer.from(sampleCsv, "utf8"),
 			});
 
-			await page.getByTestId("dict-import-preview").waitFor();
-			assert.match(
-				await page.getByTestId("dict-import-tab-all").textContent(),
-				/Tất cả \(4\)/,
-			);
+			await page
+				.getByTestId("dict-import-tab-all")
+				.filter({ hasText: "Tất cả (4)" })
+				.waitFor();
 			assert.match(
 				await page.getByTestId("dict-import-tab-valid").textContent(),
 				/Hợp lệ \(2\)/,

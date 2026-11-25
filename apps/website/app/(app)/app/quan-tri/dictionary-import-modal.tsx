@@ -21,9 +21,10 @@ import { notify } from "../../../../lib/notify";
 import { AdminBadge, AdminSelectField, ModalDialog } from "./admin-ui";
 import {
 	buildErrorReportCsv,
-	buildImportTemplateCsv,
 	cellToPlainString,
+	DICTIONARY_DIFFICULTIES,
 	detectImportFileKind,
+	dictionaryStatusesFor,
 	type ImportCategoryOption,
 	type ImportRowFields,
 	MAX_IMPORT_CONCURRENCY,
@@ -69,6 +70,15 @@ function triggerBlobDownload(blob: Blob, filename: string) {
 	setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function decodeImportCategories(raw: unknown): ImportCategoryOption[] {
+	return decodeAdminRecordList(raw)
+		.map((c) => ({
+			id: recordId(c._id),
+			name: typeof c.name === "string" ? c.name.trim() : "",
+		}))
+		.filter((c) => c.id.length > 0 && c.name.length > 0);
+}
+
 function getRowErrorSummary(row: ValidatedImportRow): string {
 	const messages: string[] = [];
 	if (row.serverError) messages.push(row.serverError);
@@ -101,6 +111,7 @@ export function DictionaryImportModal({
 	);
 	const [loadingMeta, setLoadingMeta] = useState(false);
 	const [metaError, setMetaError] = useState<string | null>(null);
+	const [buildingTemplate, setBuildingTemplate] = useState(false);
 
 	const [fileName, setFileName] = useState<string>("");
 	const [parsing, setParsing] = useState(false);
@@ -156,19 +167,13 @@ export function DictionaryImportModal({
 		setExistingWords(initialWords);
 
 		Promise.all([
-			request("/api/v1/categories", (raw) => decodeAdminRecordList(raw)),
+			request("/api/v1/categories", decodeImportCategories),
 			request("/api/v1/admin/dictionary?page=1&limit=100", (raw) =>
 				decodeAdminPageData(raw, "dictionary"),
 			).catch(() => null),
 		])
-			.then(([catList, dictPage]) => {
+			.then(([nextCats, dictPage]) => {
 				if (!active) return;
-				const nextCats: ImportCategoryOption[] = catList
-					.map((c) => ({
-						id: recordId(c._id),
-						name: typeof c.name === "string" ? c.name.trim() : "",
-					}))
-					.filter((c) => c.id.length > 0 && c.name.length > 0);
 				setCategories(nextCats);
 
 				if (dictPage) {
@@ -239,12 +244,41 @@ export function DictionaryImportModal({
 		}
 	}
 
-	function handleDownloadTemplateCsv() {
-		const csv = buildImportTemplateCsv(categories[0]?.name);
-		triggerBlobDownload(
-			new Blob([csv], { type: "text/csv;charset=utf-8" }),
-			"mau-nhap-tu-dien-signvoice.csv",
-		);
+	async function handleDownloadTemplate() {
+		if (buildingTemplate) return;
+		setBuildingTemplate(true);
+		setMetaError(null);
+		try {
+			// Re-read categories so the dropdowns match the web at this moment.
+			const [latest, { buildImportTemplateXlsx, XLSX_MIME_TYPE }] =
+				await Promise.all([
+					request("/api/v1/categories", decodeImportCategories),
+					import("./dictionary-import-xlsx"),
+				]);
+			setCategories(latest);
+			if (latest.length === 0) {
+				setMetaError("Hãy tạo danh mục đang hoạt động trước khi tải file mẫu.");
+				return;
+			}
+			triggerBlobDownload(
+				new Blob(
+					[
+						buildImportTemplateXlsx({
+							categoryNames: latest.map((c) => c.name),
+							canPublish,
+						}),
+					],
+					{ type: XLSX_MIME_TYPE },
+				),
+				"mau-nhap-tu-dien-signvoice.xlsx",
+			);
+		} catch (err) {
+			setMetaError(
+				mapAdminApiError(err, "Không thể tạo file mẫu. Hãy thử lại.", "load"),
+			);
+		} finally {
+			setBuildingTemplate(false);
+		}
 	}
 
 	async function handleSelectedFile(file: File | null | undefined) {
@@ -623,8 +657,8 @@ export function DictionaryImportModal({
 				<div>
 					<h2>Nhập từ điển từ Excel / CSV</h2>
 					<p>
-						Tải file mẫu, chọn tệp .xlsx hoặc .csv (UTF-8), kiểm tra trước rồi
-						nhập vào hệ thống.
+						Tải file mẫu có sẵn ô chọn theo danh mục hiện tại, điền từ, rồi chọn
+						tệp .xlsx hoặc .csv (UTF-8) để kiểm tra và nhập.
 					</p>
 				</div>
 				<button
@@ -655,12 +689,14 @@ export function DictionaryImportModal({
 					<button
 						type="button"
 						className="qt-btn qt-btn-outline qt-btn-sm"
-						disabled={running || loadingMeta}
-						data-testid="dict-import-template-csv"
-						onClick={handleDownloadTemplateCsv}
+						disabled={running || loadingMeta || buildingTemplate}
+						data-testid="dict-import-template-xlsx"
+						onClick={() => void handleDownloadTemplate()}
 					>
 						<Download size={15} aria-hidden="true" />
-						<span>Tải file mẫu (.csv, mở được bằng Excel)</span>
+						<span>
+							{buildingTemplate ? "Đang tạo..." : "Tải file mẫu (.xlsx)"}
+						</span>
 					</button>
 				</div>
 				<span className="qt-field-hint">
@@ -988,12 +1024,10 @@ export function DictionaryImportModal({
 										label="Độ khó"
 										value={draftFields.difficulty || "Cơ bản"}
 										testId="dict-import-edit-difficulty"
-										options={["BEGINNER", "INTERMEDIATE", "ADVANCED"].map(
-											(d) => ({
-												value: adminStatusLabels[d] ?? d,
-												label: adminStatusLabels[d] ?? d,
-											}),
-										)}
+										options={DICTIONARY_DIFFICULTIES.map((d) => ({
+											value: adminStatusLabels[d] ?? d,
+											label: adminStatusLabels[d] ?? d,
+										}))}
 										onChange={(val) =>
 											setDraftFields((prev) =>
 												prev ? { ...prev, difficulty: val } : prev,
@@ -1069,11 +1103,10 @@ export function DictionaryImportModal({
 											(canPublish ? "Đã xuất bản" : "Chưa xuất bản")
 										}
 										testId="dict-import-edit-status"
-										options={[
-											...(canPublish ? ["Đã xuất bản"] : []),
-											"Chưa xuất bản",
-											"Lưu trữ",
-										].map((st) => ({ value: st, label: st }))}
+										options={dictionaryStatusesFor(canPublish).map((st) => ({
+											value: adminStatusLabels[st] ?? st,
+											label: adminStatusLabels[st] ?? st,
+										}))}
 										onChange={(val) =>
 											setDraftFields((prev) =>
 												prev ? { ...prev, status: val } : prev,

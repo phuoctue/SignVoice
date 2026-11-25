@@ -1,13 +1,12 @@
-import { buildImportTemplateXlsx } from "./xlsx-fixture.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { crc32 } from "node:zlib";
 import { readSheet } from "read-excel-file/node";
 import {
 	buildErrorReportCsv,
-	buildImportTemplateCsv,
-	getTemplateSampleRows,
 	cellToPlainString,
 	detectImportFileKind,
+	dictionaryStatusesFor,
 	escapeCsvCellSafe,
 	inspectXlsxZipSafety,
 	isAllowedImportMediaUrl,
@@ -19,6 +18,7 @@ import {
 	resolveMediaUrlForApi,
 	type ValidationContext,
 } from "./(app)/app/quan-tri/dictionary-import-data.ts";
+import { buildImportTemplateXlsx } from "./(app)/app/quan-tri/dictionary-import-xlsx.ts";
 
 const sampleContext: ValidationContext = {
 	categories: [
@@ -29,6 +29,30 @@ const sampleContext: ValidationContext = {
 	canPublish: true,
 	origin: "https://signvoice.example",
 };
+
+async function readTemplate(bytes: Uint8Array, sheet = 1) {
+	const rows = await readSheet(Buffer.from(bytes), sheet, { trim: true });
+	return rows.map((row) => row.map((c) => cellToPlainString(c)));
+}
+
+/** Entries of an uncompressed ZIP, checking each CRC against the zlib one. */
+function readStoredEntries(bytes: Uint8Array): Map<string, string> {
+	const buffer = Buffer.from(bytes);
+	const entries = new Map<string, string>();
+	let offset = 0;
+	while (buffer.readUInt32LE(offset) === 0x04034b50) {
+		const size = buffer.readUInt32LE(offset + 22);
+		const nameEnd = offset + 30 + buffer.readUInt16LE(offset + 26);
+		const data = buffer.subarray(nameEnd, nameEnd + size);
+		assert.equal(buffer.readUInt32LE(offset + 14), crc32(data));
+		entries.set(
+			buffer.toString("utf8", offset + 30, nameEnd),
+			data.toString("utf8"),
+		);
+		offset = nameEnd + size;
+	}
+	return entries;
+}
 
 test("parses CSV with UTF-8 BOM, CRLF, quoted commas, escaped quotes, and empty rows", () => {
 	const csv =
@@ -217,28 +241,31 @@ test("checks byte signatures, blocks binary/macro/zip-bomb files, and round-trip
 	);
 
 	// Valid CSV with UTF-8 BOM detected
-	const csvBytes = new TextEncoder().encode(
-		buildImportTemplateCsv("Từ điển ký hiệu"),
-	);
+	const csvBytes = new TextEncoder().encode("\uFEFFTừ/cụm từ,Định nghĩa\r\n");
 	const detectedCsv = detectImportFileKind(csvBytes);
 	assert.equal(detectedCsv.kind, "csv");
 
 	// Generated .xlsx template passes byte signature + ZIP safety AND parses cleanly via read-excel-file
-	const xlsxBytes = buildImportTemplateXlsx(getTemplateSampleRows("Từ điển ký hiệu"));
+	const xlsxBytes = buildImportTemplateXlsx({
+		categoryNames: sampleContext.categories.map((c) => c.name),
+		canPublish: true,
+	});
 	const zipSafety = inspectXlsxZipSafety(xlsxBytes);
 	assert.equal(zipSafety.ok, true);
 	assert.equal(detectImportFileKind(xlsxBytes).kind, "xlsx");
 
-	const sheetRows = await readSheet(Buffer.from(xlsxBytes), 1, { trim: true });
-	const matrix = sheetRows.map((row) => row.map((c) => cellToPlainString(c)));
+	const matrix = await readTemplate(xlsxBytes);
 	const validated = parseAndValidateMatrix(matrix, sampleContext);
 	assert.equal(validated.ok, true);
 	if (validated.ok) {
 		assert.equal(validated.rows.length, 2);
-		assert.equal(validated.rows[0].status, "valid");
-		assert.equal(validated.rows[0].fields.word, "xin chào");
-		assert.equal(validated.rows[1].status, "valid");
-		assert.equal(validated.rows[1].fields.word, "cảm ơn");
+		assert.deepEqual(
+			validated.rows.map((r) => [r.status, r.payload?.categoryId, r.payload?.status]),
+			[
+				["valid", "51a110ca1d1c700000000021", "DRAFT"],
+				["valid", "51a110ca1d1c700000000022", "DRAFT"],
+			],
+		);
 	}
 
 	// Simulated zip bomb: patch uncompressed size in Central Directory to 25 MB (> 20 MB limit)
@@ -282,6 +309,117 @@ test("checks byte signatures, blocks binary/macro/zip-bomb files, and round-trip
 	const macroCheck = inspectXlsxZipSafety(macroBytes);
 	assert.equal(macroCheck.ok, false);
 	assert.equal(vbaAscii.length, workbookAscii.length);
+});
+
+test("template dropdowns list exactly the current categories, difficulties and statuses", async () => {
+	const categoryNames = [
+		`Nhà & <Cửa> "đẹp" 'mới'`,
+		"=HYPERLINK(1)",
+		"+84",
+		"-5",
+		"@nhóm",
+		"Ký tự\u0000\u0008\uFFFE lạ",
+		"Nhà & <Cửa> \"đẹp\" 'mới'", // same name twice: one dropdown entry
+	];
+	for (const canPublish of [true, false]) {
+		const bytes = buildImportTemplateXlsx({ categoryNames, canPublish });
+		const entries = readStoredEntries(bytes);
+		assert.deepEqual([...entries.keys()].sort(), [
+			"[Content_Types].xml",
+			"_rels/.rels",
+			"xl/_rels/workbook.xml.rels",
+			"xl/styles.xml",
+			"xl/workbook.xml",
+			"xl/worksheets/sheet1.xml",
+			"xl/worksheets/sheet2.xml",
+		]);
+		assert.match(
+			entries.get("xl/workbook.xml") ?? "",
+			/<sheet name="Nhập từ điển" [^>]*\/><sheet name="Danh sách" [^>]*state="hidden"/,
+		);
+
+		const statuses = dictionaryStatusesFor(canPublish);
+		const statusEnd = 2 + statuses.length;
+		const inputXml = entries.get("xl/worksheets/sheet1.xml") ?? "";
+		assert.deepEqual(
+			[
+				...inputXml.matchAll(
+					/<dataValidation type="list"[^>]*showErrorMessage="1"[^>]*sqref="([^"]+)"><formula1>([^<]+)<\/formula1>/g,
+				),
+			].map((match) => [match[1], match[2]]),
+			[
+				["C2:C2001", "'Danh sách'!$A$3:$A$8"],
+				["D2:D2001", "'Danh sách'!$B$3:$B$5"],
+				["I2:I2001", `'Danh sách'!$C$3:$C$${statusEnd}`],
+			],
+		);
+
+		const listXml = entries.get("xl/worksheets/sheet2.xml") ?? "";
+		assert.ok(
+			listXml.includes(
+				"<t>Nhà &amp; &lt;Cửa&gt; &quot;đẹp&quot; &apos;mới&apos;</t>",
+			),
+		);
+		for (const xml of entries.values()) {
+			assert.doesNotMatch(xml, /<f[ >]/);
+		}
+
+		const lists = await readTemplate(bytes, 2);
+		assert.match(lists[0][0], /Không sửa sheet này/);
+		assert.deepEqual(
+			lists.slice(2).map((row) => row[0]),
+			[
+				categoryNames[0],
+				"=HYPERLINK(1)",
+				"+84",
+				"-5",
+				"@nhóm",
+				"Ký tự lạ",
+			],
+		);
+		assert.deepEqual(
+			lists.slice(2, 5).map((row) => row[1]),
+			["Cơ bản", "Trung bình", "Nâng cao"],
+		);
+		assert.deepEqual(
+			lists
+				.slice(2)
+				.map((row) => row[2])
+				.filter(Boolean),
+			canPublish
+				? ["Chưa xuất bản", "Đã xuất bản", "Lưu trữ"]
+				: ["Chưa xuất bản", "Lưu trữ"],
+		);
+
+		const parsed = parseAndValidateMatrix(await readTemplate(bytes), {
+			...sampleContext,
+			canPublish,
+			categories: categoryNames
+				.slice(0, 1)
+				.map((name, i) => ({ id: `cat-${i}`, name })),
+		});
+		assert.equal(parsed.ok, true);
+		if (!parsed.ok) return;
+		assert.equal(parsed.rows[0].status, "valid");
+		assert.equal(parsed.rows[0].payload?.categoryId, "cat-0");
+	}
+});
+
+test("reports a template row whose category was renamed on the web", async () => {
+	const bytes = buildImportTemplateXlsx({
+		categoryNames: ["Tên cũ"],
+		canPublish: true,
+	});
+	const parsed = parseAndValidateMatrix(await readTemplate(bytes), sampleContext);
+	assert.equal(parsed.ok, true);
+	if (!parsed.ok) return;
+	assert.deepEqual(
+		parsed.rows.map((r) => r.errors.category),
+		[
+			"Danh mục không tồn tại trong hệ thống.",
+			"Danh mục không tồn tại trong hệ thống.",
+		],
+	);
 });
 
 test("enforces max 2000 data rows limit", () => {

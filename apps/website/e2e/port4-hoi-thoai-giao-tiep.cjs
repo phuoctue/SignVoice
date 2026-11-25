@@ -501,6 +501,9 @@ async function run() {
     // NEXT-PORT-8 replaced the "coming soon" block with the live microphone button; nothing asks for permission on load.
     await page.getByTestId("speech-mic-panel").waitFor();
     assert.equal(await page.evaluate(() => window.__mediaPermissionCalls), 0);
+    const micPanelBox = await page.getByTestId("speech-mic-panel").boundingBox();
+    const translateInputBox = await page.getByTestId("communicate-input").boundingBox();
+    assert.ok(micPanelBox && translateInputBox && micPanelBox.y < translateInputBox.y, "Mic bar must sit above the text input");
 
     await checkContrast(page);
     await page.screenshot({ path: path.join(imageDir, "NEXT-PORT-4B-speech-permission-next-desktop-light.png") });

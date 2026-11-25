@@ -443,14 +443,18 @@
 .comm-mic-dock {
 	display: grid;
 	gap: 10px;
-	margin-top: 20px;
+	margin-top: 16px;
+}
+
+.comm-mic-dock + .comm-grid {
+	margin-top: 16px;
 }
 
 .comm-mic {
 	display: flex;
 	align-items: center;
 	gap: 12px;
-	padding: 16px;
+	padding: 12px 16px;
 	border: 1px solid color-mix(in srgb, var(--ui-teal) 35%, transparent);
 	border-radius: 16px;
 	background: light-dark(#f0fdfa, #0e2c33);
@@ -1049,9 +1053,12 @@
 		gap: 8px;
 		margin-top: 10px;
 	}
+	.comm-mic-dock + .comm-grid {
+		margin-top: 10px;
+	}
 	.comm-mic {
 		gap: 10px;
-		padding: 10px 12px;
+		padding: 8px 12px;
 		border-radius: 12px;
 	}
 	.comm-mic-icon {

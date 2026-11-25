@@ -1,5 +1,5 @@
 /**
- * Pure client-side parser, validator, safety checker, template generator,
+ * Pure client-side parser, validator, safety checker,
  * and CSV-injection-safe error exporter for bulk dictionary import (.xlsx / .csv).
  * Zero React/DOM dependencies so it can be unit-tested directly in Node.
  */
@@ -21,6 +21,18 @@ export const IMPORT_TEMPLATE_HEADERS = [
 	"Ví dụ",
 	"Trạng thái",
 ] as const;
+
+/** Shared by the add-word form, the import editor and the .xlsx template. */
+export const DICTIONARY_DIFFICULTIES = [
+	"BEGINNER",
+	"INTERMEDIATE",
+	"ADVANCED",
+] as const;
+export const DICTIONARY_STATUSES = ["DRAFT", "PUBLISHED", "ARCHIVED"] as const;
+
+export function dictionaryStatusesFor(canPublish: boolean) {
+	return DICTIONARY_STATUSES.filter((st) => canPublish || st !== "PUBLISHED");
+}
 
 export type ImportFieldKey =
 	| "word"
@@ -54,12 +66,12 @@ export type ImportRowPayload = {
 	word: string;
 	definition: string;
 	categoryId: string;
-	difficulty: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+	difficulty: (typeof DICTIONARY_DIFFICULTIES)[number];
 	videoUrl: string;
 	thumbnailUrl: string;
 	tags: string[];
 	usageExample: string;
-	status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+	status: (typeof DICTIONARY_STATUSES)[number];
 };
 
 export type ImportRowStatus =
@@ -958,42 +970,5 @@ export function buildErrorReportCsv(rows: readonly ValidatedImportRow[]): string
 		];
 		lines.push(values.map((v) => escapeCsvCellSafe(v)).join(","));
 	}
-	return `\uFEFF${lines.join("\r\n")}\r\n`;
-}
-
-export function getTemplateSampleRows(categoryName?: string): string[][] {
-	const cat = categoryName?.trim() || "Từ điển ký hiệu";
-	return [
-		[...IMPORT_TEMPLATE_HEADERS],
-		[
-			"xin chào",
-			"Lời chào lịch sự khi gặp mặt người khác.",
-			cat,
-			"Cơ bản",
-			"/sign-media/xin-chao.mp4",
-			"/sign-media/xin-chao.jpg",
-			"chào hỏi, giao tiếp",
-			"Xin chào, rất vui được gặp bạn.",
-			"Đã xuất bản",
-		],
-		[
-			"cảm ơn",
-			"Biểu thị lòng biết ơn sau khi nhận được sự giúp đỡ.",
-			cat,
-			"Cơ bản",
-			"https://example.com/sign-media/cam-on.mp4",
-			"",
-			"lịch sự, giao tiếp",
-			"Cảm ơn bạn rất nhiều.",
-			"Chưa xuất bản",
-		],
-	];
-}
-
-export function buildImportTemplateCsv(categoryName?: string): string {
-	const rows = getTemplateSampleRows(categoryName);
-	const lines = rows.map((row) =>
-		row.map((cell) => escapeCsvCellSafe(cell)).join(","),
-	);
 	return `\uFEFF${lines.join("\r\n")}\r\n`;
 }

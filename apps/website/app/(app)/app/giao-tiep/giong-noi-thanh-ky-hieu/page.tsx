@@ -470,6 +470,44 @@ export default function SpeechToSignPage() {
 	return (
 		<div className="comm-page" data-testid="speech-to-sign-page">
 			<CommunicateHeader mode="micro" />
+			{(speech.supported !== false || micFailure) && (
+				<section className="comm-mic-dock" aria-label="Nhận dạng giọng nói">
+					{speech.supported !== false && (
+						<div className="comm-mic" data-testid="speech-mic-panel">
+							<span className="comm-mic-icon" data-live={speech.listening}>
+								<Mic size={22} aria-hidden="true" />
+							</span>
+							<div className="comm-mic-copy">
+								<h2>{micTitle}</h2>
+								{micDescription && (
+									<p
+										className={speech.listening ? undefined : "comm-desktop-only"}
+										role="status"
+									>
+										{micDescription}
+									</p>
+								)}
+							</div>
+							{speech.supported && (
+								<button
+									type="button"
+									className={`comm-btn ${speech.listening ? "comm-btn-stop" : "comm-btn-teal"}`}
+									data-testid="speech-mic-toggle"
+									onClick={toggleListening}
+								>
+									{speech.listening ? <Square size={14} fill="currentColor" aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
+									{micButton}
+								</button>
+							)}
+						</div>
+					)}
+					{micFailure && (
+						<p className="comm-alert" role="alert" data-testid="speech-mic-error">
+							{micFailure}
+						</p>
+					)}
+				</section>
+			)}
 			<div className="comm-grid comm-grid-micro">
 				<section
 					className="comm-card"
@@ -779,38 +817,6 @@ export default function SpeechToSignPage() {
 					)}
 				</section>
 			</div>
-
-			{(speech.supported !== false || micFailure) && (
-				<section className="comm-mic-dock" aria-label="Nhận dạng giọng nói">
-					{speech.supported !== false && (
-						<div className="comm-mic" data-testid="speech-mic-panel">
-							<span className="comm-mic-icon" data-live={speech.listening}>
-								<Mic size={22} aria-hidden="true" />
-							</span>
-							<div className="comm-mic-copy">
-								<h2>{micTitle}</h2>
-								{micDescription && <p role="status">{micDescription}</p>}
-							</div>
-							{speech.supported && (
-								<button
-									type="button"
-									className={`comm-btn ${speech.listening ? "comm-btn-stop" : "comm-btn-teal"}`}
-									data-testid="speech-mic-toggle"
-									onClick={toggleListening}
-								>
-									{speech.listening ? <Square size={14} fill="currentColor" aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
-									{micButton}
-								</button>
-							)}
-						</div>
-					)}
-					{micFailure && (
-						<p className="comm-alert" role="alert" data-testid="speech-mic-error">
-							{micFailure}
-						</p>
-					)}
-				</section>
-			)}
 
 			{fullscreen && (
 				<ModalDialog

@@ -7,18 +7,12 @@ import {
 	NotebookPen,
 	Play,
 	X,
-	ZoomIn,
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../../components/app-shell";
-import {
-	ImageLightbox,
-	type LightboxImage,
-	safeLightboxImageSrc,
-} from "../../../../../components/ui-app/image-lightbox";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { guestConvertPath, saveToCollectionHref } from "../../../../../lib/app-routes";
 import {
@@ -60,9 +54,7 @@ function DictionaryDetailContent() {
 	const [favorite, setFavorite] = useState(false);
 	const [savingFavorite, setSavingFavorite] = useState(false);
 	const [imageIndex, setImageIndex] = useState(0);
-	const [lightboxOpen, setLightboxOpen] = useState(false);
 	const swipeStart = useRef<number | null>(null);
-	const galleryZoomRef = useRef<HTMLButtonElement>(null);
 
 	const [videoOpen, setVideoOpen] = useState(false);
 	const [videoError, setVideoError] = useState(false);
@@ -167,7 +159,6 @@ function DictionaryDetailContent() {
 		noteAbortRef.current?.abort();
 		noteAbortRef.current = null;
 		restoreVideoFocusRef.current = false;
-		setLightboxOpen(false);
 		setVideoOpen(false);
 		setVideoError(false);
 		setNoteOpen(false);
@@ -208,6 +199,39 @@ function DictionaryDetailContent() {
 			noteTextareaRef.current?.focus();
 		}
 	}, [noteOpen, noteReady]);
+
+	const pictures = entry
+		? entry.imagePaths.length
+			? entry.imagePaths
+			: entry.posterPath
+				? [entry.posterPath]
+				: []
+		: [];
+	const showingVideo = Boolean(videoOpen && entry?.videoPath);
+
+	useEffect(() => {
+		if (showingVideo || noteOpen || pictures.length <= 1) return;
+		function onKeyDown(event: KeyboardEvent) {
+			if (event.altKey || event.ctrlKey || event.metaKey) return;
+			const target = event.target as HTMLElement | null;
+			if (
+				target &&
+				(target.isContentEditable ||
+					target.closest("input, textarea, select, [role='dialog']"))
+			) {
+				return;
+			}
+			if (event.key === "ArrowLeft") {
+				event.preventDefault();
+				setImageIndex((prev) => Math.max(0, prev - 1));
+			} else if (event.key === "ArrowRight") {
+				event.preventDefault();
+				setImageIndex((prev) => Math.min(pictures.length - 1, prev + 1));
+			}
+		}
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [noteOpen, pictures.length, showingVideo]);
 
 	function handleBack() {
 		if (fromTarget) {
@@ -374,30 +398,9 @@ function DictionaryDetailContent() {
 		);
 	}
 
-	const pictures = entry.imagePaths.length
-		? entry.imagePaths
-		: entry.posterPath
-			? [entry.posterPath]
-			: [];
 	const currentPicture = pictures[imageIndex];
-	const lightboxImages: LightboxImage[] = pictures.flatMap((src, idx) => {
-		const safeSrc = safeLightboxImageSrc(src);
-		return safeSrc
-			? [
-					{
-						src: safeSrc,
-						alt: `Ảnh ký hiệu ${entry.word}, ảnh ${idx + 1}`,
-						caption: `Ảnh ${idx + 1}`,
-					},
-				]
-			: [];
-	});
-	const canZoomCurrent = Boolean(
-		currentPicture && safeLightboxImageSrc(currentPicture),
-	);
 	const { guidance } = splitEntryNotes(entry.notes);
 	const sourceLabel = shortSourceLabel(entry.notes);
-	const showingVideo = Boolean(videoOpen && entry.videoPath);
 
 	return (
 		<div className="app-library lib-detail" data-testid="library-detail">
@@ -495,30 +498,12 @@ function DictionaryDetailContent() {
 								);
 							}}
 						>
-							{currentPicture && canZoomCurrent ? (
-								<button
-									ref={galleryZoomRef}
-									type="button"
-									className="lib-gallery-zoom-btn"
-									data-testid="detail-gallery-zoom"
-									aria-label={`Phóng to ảnh ký hiệu ${entry.word}, ảnh ${imageIndex + 1}/${pictures.length}`}
-									onClick={() => setLightboxOpen(true)}
-								>
-									{/* biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express. */}
-									<img
-										src={currentPicture}
-										alt={`Ảnh ký hiệu ${entry.word}, ảnh ${imageIndex + 1}`}
-									/>
-									<span className="lib-gallery-zoom-hint" aria-hidden="true">
-										<ZoomIn size={14} />
-										<span>Phóng to</span>
-									</span>
-								</button>
-							) : currentPicture ? (
+							{currentPicture ? (
 								// biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
 								<img
 									src={currentPicture}
 									alt={`Ảnh ký hiệu ${entry.word}, ảnh ${imageIndex + 1}`}
+									data-testid="detail-gallery-image"
 								/>
 							) : (
 								<MaterialIcon name="sign_language" className="size-[72px]" />
@@ -566,17 +551,15 @@ function DictionaryDetailContent() {
 										type="button"
 										className="lib-step-thumb-btn"
 										aria-current={idx === imageIndex ? "true" : undefined}
-										aria-label={`Phóng to ảnh ${idx + 1} của ${entry.word}`}
+										aria-label={`Xem ảnh ${idx + 1} của ${entry.word}`}
 										data-testid="detail-step-thumb"
-										onClick={() => {
-											setImageIndex(idx);
-											if (safeLightboxImageSrc(src)) setLightboxOpen(true);
-										}}
+										onClick={() => setImageIndex(idx)}
 									>
 										{/* biome-ignore lint/performance/noImgElement: Managed /sign-media reference frames are served directly by Express. */}
 										<img
 											src={src}
-											alt={`Ảnh ký hiệu ${entry.word}, ảnh ${idx + 1}`}
+											alt=""
+											aria-hidden="true"
 											loading="lazy"
 											decoding="async"
 										/>
@@ -647,16 +630,6 @@ function DictionaryDetailContent() {
 					)}
 				</div>
 			</div>
-
-			<ImageLightbox
-				open={lightboxOpen && !showingVideo}
-				images={lightboxImages}
-				initialIndex={imageIndex}
-				title={entry.word}
-				onClose={() => setLightboxOpen(false)}
-				onIndexChange={setImageIndex}
-				returnFocusRef={galleryZoomRef}
-			/>
 
 			<ModalDialog
 				open={noteOpen}

@@ -49,7 +49,11 @@ import {
 	AdminSelectField,
 	ModalDialog,
 } from "./admin-ui";
-import { resolveMediaUrlForApi } from "./dictionary-import-data";
+import {
+	DICTIONARY_DIFFICULTIES,
+	dictionaryStatusesFor,
+	resolveMediaUrlForApi,
+} from "./dictionary-import-data";
 import {
 	type AdminAuth,
 	type AdminEditorFields,
@@ -1902,12 +1906,10 @@ export function AdminResourceEditor({
 										value={fields.difficulty}
 										disabled={saving}
 										testId="admin-field-difficulty"
-										options={["BEGINNER", "INTERMEDIATE", "ADVANCED"].map(
-											(d) => ({
-												value: d,
-												label: adminStatusLabels[d] ?? d,
-											}),
-										)}
+										options={DICTIONARY_DIFFICULTIES.map((d) => ({
+											value: d,
+											label: adminStatusLabels[d] ?? d,
+										}))}
 										onChange={(val) => updateField("difficulty", val)}
 									/>
 									<AdminSelectField
@@ -1915,20 +1917,17 @@ export function AdminResourceEditor({
 										value={fields.status}
 										disabled={saving}
 										testId="admin-field-status"
-										options={[
-											...(auth.can("content:publish")
-												? [
-														...(editing && existing.status === "DRAFT"
-															? ["DRAFT"]
-															: []),
-														"PUBLISHED",
-													]
-												: ["DRAFT"]),
-											"ARCHIVED",
-										].map((st) => ({
-											value: st,
-											label: adminStatusLabels[st] ?? st,
-										}))}
+										options={dictionaryStatusesFor(auth.can("content:publish"))
+											.filter(
+												(st) =>
+													st !== "DRAFT" ||
+													!auth.can("content:publish") ||
+													(editing && existing.status === "DRAFT"),
+											)
+											.map((st) => ({
+												value: st,
+												label: adminStatusLabels[st] ?? st,
+											}))}
 										onChange={(val) => updateField("status", val)}
 									/>
 								</div>
