@@ -2,16 +2,19 @@
 
 import { ChartNoAxesCombined, ChartNoAxesColumn, History, Play, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
-import { learningHistoryRoute, learningInsightsRoute, topicHref } from "../../../../../lib/app-routes";
+import { learningHistoryRoute, learningInsightsRoute } from "../../../../../lib/app-routes";
 import { record } from "../../../../../lib/auth-session";
 import { LearningError, LearningPager, LearningRefresh, LearningTabs, ProgressSummary } from "../learn-controls";
 import { count, decodeStudying, text } from "../learn-data";
 import { topicColumns } from "../learning-hub";
 import { useLearningPage } from "../use-learning-page";
+import { isObjectId } from "../library";
+import TopicStudy from "../topic-study";
 
 const jobId = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 type Feature = "analysis" | "coach";
@@ -40,6 +43,13 @@ function AnalysisResult({ result }: { result: Record<string, unknown> }) {
 }
 
 export default function Studying() {
+  const id = useSearchParams().get("topic");
+  if (id !== null) return isObjectId(id) ? <TopicStudy key={id} id={id.toLowerCase()} />
+    : <div role="alert"><h1>Không tìm thấy chủ đề</h1><AppLink href="/app/tu-dien">Về Khám phá</AppLink></div>;
+  return <StudyingTopics />;
+}
+
+function StudyingTopics() {
   const { request } = useAppAccount();
   const [page, setPage] = useState(1);
   const { data, failed, busy, reload } = useLearningPage(`/api/v1/learning/progress?page=${page}&stage=ALL`, decodeStudying);
@@ -118,7 +128,7 @@ export default function Studying() {
         <AppLink href="/app/tu-dien" className="hub-text-button">Khám phá chủ đề</AppLink>
       </div>}
       {!!data?.items.length && <div className="hub-grid" data-testid="learn-studying-topics" data-columns={topicColumns(data.items.length)}>
-        {data.items.map(({ id, name, summary }) => <AppLink key={id} href={topicHref(id, true)} className="hub-card learn-progress-card">
+        {data.items.map(({ id, name, summary }) => <AppLink key={id} href={`/app/tu-dien/dang-hoc?topic=${id}`} className="hub-card learn-progress-card">
           <div className="learn-card-heading">
             <MaterialIcon name="menu_book_outlined" className="size-6" />
             <h2>{name}</h2>

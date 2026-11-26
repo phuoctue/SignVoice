@@ -1,5 +1,5 @@
-import LearningRedesign from "../learning-redesign";
+import type { ReactNode } from "react";
 
-export default function LearningRedesignLayout() {
-  return <LearningRedesign />;
+export default function StudyingLayout({ children }: { children: ReactNode }) {
+  return children;
 }

@@ -59,15 +59,15 @@ export function ProgressSummary({ summary }: { summary?: Summary }) {
   </dl>;
 }
 
-export function LearningPager({ page, pages, busy, change, children }: {
-  page: number; pages: number; busy?: boolean; change: (page: number) => void; children?: ReactNode;
+export function LearningPager({ page, pages, busy, nextDisabled = false, change, children }: {
+  page: number; pages: number; busy?: boolean; nextDisabled?: boolean; change: (page: number) => void; children?: ReactNode;
 }) {
   if (pages <= 1) return null;
   return <>
     <nav className="hub-pagination" aria-label="Phân trang học tập">
       <Button variant="ghost" className="hub-text-button" disabled={busy || page <= 1} onClick={() => change(page - 1)}>Trang trước</Button>
       <span>Trang {page}/{pages}</span>
-      <Button variant="ghost" className="hub-text-button" disabled={busy || page >= pages} onClick={() => change(page + 1)}>Trang sau</Button>
+      <Button variant="ghost" className="hub-text-button" disabled={busy || nextDisabled || page >= pages} onClick={() => change(page + 1)}>Trang sau</Button>
     </nav>
     {children}
   </>;

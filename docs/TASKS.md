@@ -1,5 +1,21 @@
 # SignVoice — Task board
 
+## WEB-TOPIC-STUDY-20261126 — Học ký hiệu theo chủ đề
+
+Answer-video follow-up: owner requested sidebar label “Luyện tập” and selected/dropped video displayed inside the answer area. Scope: topic-study.tsx/CSS and existing browser checks. Answer region is a labeled section with independent SignVideo controls; changing selection remounts the correct source, and checked answers remain playable. No API/backend change. Scoped lint, build/typecheck, diff check, fresh read-only review and browser selection A→B/native drop C source checks PASS; existing topic/mobile/dark flows PASS. Local updated, AI disabled; token telemetry unavailable.
+
+Copy/layout follow-up: owner requested “Ứng dụng trong xã hội” instead of “Nội dung”, and lesson number/name inside the objective card at the top. Scope: topic-study.tsx, study-model.ts and existing copy assertions; no API/backend change. Social-use copy uses category/usageExample from API. Validation: scoped lint, focused tests 5/5, production build/typecheck, existing browser flows, diff check and fresh read-only review PASS. Local updated, AI disabled. No token telemetry available.
+
+Sidebar follow-up: owner requested an independent right-nav scrollbar. Scope: topic-study.css only; bounded vertical lesson list with visible scrollbar, retained header/progress/pager, mobile horizontal behavior preserved. Checks: CSS lint, production build, diff check and read-only review PASS; browser verified scrollHeight 560 > clientHeight 439, scrollTop changes without page scrolling; existing topic-study browser flows PASS. Local restarted, AI disabled. No token telemetry available.
+
+Owner follow-up: lesson number/name first; contextual goals/content; below video show numbered imitation steps instead of meaning/notes headings; unlock lessons sequentially and preserve replays. Scope also includes optional nextDisabled on LearningPager and focused lock/content/browser tests. Existing API has no verified per-video movement steps: instructions guide observing and imitating the actual sample without inventing hand positions. Due REVIEW words remain previously learned for unlocking. No backend contract/schema change. Follow-up validation: production build/typecheck PASS, 143/143 website unit tests PASS, changed-file lint/diff check PASS, browser fixtures PASS (locked sidebar, blocked pager/practice, next save/retry/unlock, replay, title-first, four steps, cross-page Previous, matching, mobile/dark). Fresh review edge case (Previous targeting a locked lesson) fixed; final review no blockers. Local restarted with AI disabled. Token telemetry unavailable.
+
+Owner requested: Khám phá → chủ đề → Tiếp tục học → Đang học, theo hai ảnh mẫu bài video và ghép video. Ponytail unavailable; owner waived it for this task.
+Scope: Next.js topic entry, studying layout/page, topic-study component/styles/model and focused tests. Inputs: existing learning API, library media DTO and session guard.
+Acceptance: correct topic/video from API; pagination and saved progress/history on Next; replay old lessons; matching via drag/drop or accessible selection; loading/empty/error/mobile states. No camera or AI.
+Checks: website typecheck, lint, focused unit/browser checks, production build and diff review. Backend/API/schema/auth/dependencies and env are outside scope. Matching is a self-check using API videos; no quiz score is persisted by the existing API.
+Validation: production build/typecheck PASS; website unit tests 141/141 PASS; changed-file lint and diff check PASS. Browser API fixtures cover enrollment, save failure/retry/resume, replay without writes, native pointer and event drag/drop, first-attempt score, cross-page Previous, mobile/dark and zero page errors. Live local health/readiness 200. Fresh read-only review: two findings fixed, final pass no blocking findings. Full website lint exits 0 with existing CSS warnings outside this task. Token telemetry unavailable. No commit/push requested.
+
 ## W4–W10 — Next.js learning app
 
 Kế hoạch chuyển từng màn hình sang `apps/website` thay thế phương án SPA React + Vite riêng tại `/app`. Các mốc thực hiện theo thứ tự dưới đây. Xem [ADR về web học tập](decisions/ADR-next-learning-app.md).

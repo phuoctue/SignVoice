@@ -13,7 +13,7 @@ import { notify } from "../../../../../../lib/notify";
 import { LearningError, LearningPager, LearningRefresh, ProgressSummary } from "../../learn-controls";
 import { decodeTopic, type Stage, stageLabels } from "../../learn-data";
 import { LearningPhoto, WordPreview } from "../../learn-preview";
-import LearningRedesign from "../../learning-redesign";
+import TopicStudy from "../../topic-study";
 import { type LibraryEntry, isObjectId } from "../../library";
 import { useLearningPage } from "../../use-learning-page";
 
@@ -57,7 +57,10 @@ function Topic({ id, study }: { id: string; study: boolean }) {
   }
 
   function start() {
-    router.push(topicHref(id, true));
+    void write("start", "Chưa mở được bài học. Hãy thử lại.", async (signal) => {
+      if (!data?.enrolled) await request(`/api/v1/learning/topics/${id}/start`, record, { method: "POST", signal });
+      if (!signal.aborted) router.push(`/app/tu-dien/dang-hoc?topic=${id}`);
+    });
   }
 
   function rate(wordId: string, next: "REMEMBERED" | "REVIEW") {
@@ -152,6 +155,6 @@ export default function TopicPage() {
     return <div className="lib-empty" role="alert"><h1>Không tìm thấy chủ đề</h1></div>;
   }
   const id = params.id.toLowerCase();
-  if (study) return <LearningRedesign />;
+  if (study) return <TopicStudy key={id} id={id} />;
   return <Topic key={id} id={id} study={false} />;
 }
