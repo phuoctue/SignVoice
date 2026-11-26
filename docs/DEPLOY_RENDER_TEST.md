@@ -15,7 +15,7 @@ Chỉ dành cho môi trường test (Atlas `signvoice_test`, tên miền `test.s
 | Hạng mục | Trạng thái |
 |---|---|
 | Nhận diện ký hiệu qua camera (AI Python) | **Tắt**. Dịch vụ `ai_service` (~1,4 GB, 480–670 MB RAM) không chạy được trên 512 MB. `/sign-ai/*` trả `503 AI_UNAVAILABLE` kèm thông báo tiếng Việt. Trang camera vẫn mở được, nhưng không nhận diện được. |
-| Video/ảnh từ điển (`.runtime/sign-library-media`, ~630 MB, ngoài git) | **Không có trong image**. Từ điển vẫn hiển thị chữ, chủ đề và tìm kiếm từ DB test. `/sign-media/*` trả 404, nên video không phát. |
+| Video/ảnh từ điển | **Có trong image** (nhánh `deploy/render-test`): 20.543 file, ~507 MB trong `deploy/sign-library-media/`, chép vào `/app/.runtime/sign-library-media` (root, chỉ đọc). Chỉ gồm file mà DB test tham chiếu. Backend vẫn chỉ phục vụ file thuộc mục PUBLISHED. |
 | Ảnh đại diện tải lên | Lưu trên đĩa tạm của container và mất khi container khởi động lại hoặc deploy lại. |
 | Email (quên mật khẩu) | Chưa cấu hình SMTP nên không gửi được mail. |
 | Gói Free | Service ngủ sau 15 phút không có truy cập. Request đầu tiên sau đó đánh thức service, mất khoảng 1–2 phút (khởi động ~45–80 giây, cộng vài giây render trang đầu). |
@@ -23,16 +23,17 @@ Chỉ dành cho môi trường test (Atlas `signvoice_test`, tên miền `test.s
 
 Đo trên máy (container giới hạn `--memory=512m --cpus=0.1`, gần với gói Free):
 
-- Image ~325 MB khi giải nén (Docker Desktop báo 449 MB, gồm cả lớp nén).
-- RAM khi chạy 105–120 MiB, sau khi đăng nhập và tải trang song song.
+- Image ~1,37 GB khi giải nén (~0,5 GB là media; bản không media ~325 MB). Build cục bộ khi cache lạnh ~100 giây. Đã kiểm `/sign-media/*` (jpg 200, mp4 200 và 206 với Range, tên lạ 404).
+- RAM khi chạy 105–165 MiB (162 MiB sau khi phục vụ media), sau khi đăng nhập và tải trang song song.
 - `/health/live` sẵn sàng sau 46–80 giây.
 - Trang `/`, `/tu-dien`, `/dang-nhap` mất 1–7 giây sau bước làm nóng.
 
-### Phương án cho media (cần chủ dự án quyết định nếu muốn có video)
+### Media trong image
 
-1. **Hiện tại:** không đưa media vào image. Image nhỏ, không phình repo.
-2. Commit một bộ nhỏ (~20 từ, vài MB) vào repo rồi copy vào `/app/.runtime/sign-library-media`. Cách này đưa file nhị phân vào git, và DB test phải có đúng các mục PUBLISHED trỏ tới các file đó.
-3. Đưa media lên object storage (R2/S3) và đổi URL trong DB test. Đây là task riêng.
+- Thư mục `deploy/sign-library-media/` chỉ tồn tại trên nhánh `deploy/render-test`; `.gitignore` mở riêng `*.mp4` cho thư mục này. Không merge vào `dev`.
+- Repo phình ~0,5 GB (nhiều commit nhỏ để push HTTPS không timeout); clone và build image chậm hơn, image lớn hơn ~0,5 GB.
+- Cập nhật: lấy danh sách file từ `/api/v1/dictionary` của DB test (mọi `videoUrl`/`thumbnailUrl`/`imageUrls` dạng `/sign-media/<file>`), chép đúng các file đó từ `.runtime/sign-library-media` vào `deploy/sign-library-media/`, commit thành nhiều phần nhỏ.
+- Hướng khác nếu repo quá nặng: object storage (R2/S3) và đổi URL trong DB test (task riêng).
 
 ## Thay đổi guard (giữ nguyên guard production)
 

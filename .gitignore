@@ -106,3 +106,6 @@ ai_service/runtime_provenance.json
 *.pem
 *.key
 **/*firebase-adminsdk*.json
+
+# Dictionary media shipped only on the Render test branch (see docs/DEPLOY_RENDER_TEST.md)
+!deploy/sign-library-media/*.mp4

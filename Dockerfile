@@ -33,9 +33,12 @@ COPY --from=web /src/apps/website/public apps/website/public
 COPY --from=api /src/backend/node_modules backend/node_modules
 COPY --from=api /src/backend/dist backend/dist
 COPY backend/package.json backend/
+# Dictionary media (only files the test DB references), root-owned and read-only for user node.
+COPY deploy/sign-library-media .runtime/sign-library-media
 COPY backend/scripts/start-render-test.cjs backend/scripts/test-atlas-target.cjs \
      backend/scripts/test-dns-fallback.cjs backend/scripts/test-website.cjs backend/scripts/
 # Code stays root-owned (read-only for the app); only caches/uploads are writable and are lost on restart.
+# chown is not recursive: .runtime/sign-library-media stays root-owned.
 RUN mkdir -p apps/website/.next/cache .runtime && chown node:node apps/website/.next/cache .runtime
 USER node
 EXPOSE 10000
