@@ -209,7 +209,15 @@ async function checkSite(browser) {
   const page = await context.newPage();
   assert.equal((await visit(page, "/")).headers()["permissions-policy"], "camera=(), microphone=()");
   assert.match(await page.locator("h1").innerText(), /Hiểu nhau hơn/);
-  assert.equal(await page.locator("main .actions").getByRole("link", { name: "Dùng thử tài khoản khách" }).count(), 2);
+  const heroActions = page.locator(".hero .actions");
+  assert.equal(await heroActions.getByRole("link", { name: "Dùng thử tài khoản khách" }).count(), 0);
+  assert.equal(await heroActions.getByRole("link", { name: "Tra từ điển", exact: true }).count(), 1);
+  const apk = heroActions.getByRole("link", { name: "Tải ứng dụng Android (tệp APK)" });
+  assert.equal(await apk.count(), 1);
+  assert.equal(await apk.getAttribute("href"), "https://github.com/phuoctue/SignVoice/releases/download/android-test/signvoice-test.apk");
+  assert.equal(await apk.getAttribute("rel"), "noopener noreferrer");
+  assert.equal(await page.locator(".last-cta .actions").getByRole("link", { name: "Dùng thử tài khoản khách" }).count(), 1);
+  assert.equal(await page.locator("main .actions").getByRole("link", { name: "Dùng thử tài khoản khách" }).count(), 1);
   for (const link of await page.getByRole("link", { name: "Dùng thử tài khoản khách" }).all()) {
     assert.equal(await link.getAttribute("href"), "/dang-nhap");
   }

@@ -1,6 +1,6 @@
 import type { PublicDictionaryEntry } from "@signvoice/api-client";
 import type { ReactNode } from "react";
-import { ActionLink, guestEntry, guestLabel } from "../components/ui/action-link";
+import { ActionLink, androidApkLabel, androidApkUrl, guestEntry, guestLabel } from "../components/ui/action-link";
 import { EntryArtwork, EntryCards } from "../components/ui/entry-cards";
 import { Arrow, Icon } from "../components/ui/icon";
 import { entryDescription } from "../lib/dictionary-query";
@@ -103,9 +103,11 @@ function QuizMockup() {
   </div>;
 }
 
-function LandingActions() {
+function LandingActions({ hero = false }: { hero?: boolean }) {
   return <div className="actions">
-    <ActionLink href={guestEntry} primary arrow="out">{guestLabel}</ActionLink>
+    {hero
+      ? <ActionLink href={androidApkUrl} primary arrow="down" external label={`${androidApkLabel} (tệp APK)`}>{androidApkLabel}</ActionLink>
+      : <ActionLink href={guestEntry} primary arrow="out">{guestLabel}</ActionLink>}
     <ActionLink href="/tu-dien">Tra từ điển</ActionLink>
   </div>;
 }
@@ -133,7 +135,7 @@ export function Landing({ samples, total, topics, greeting, observe }: {
           <h1 id="hero-title"><span className="hero-line"><span>Hiểu nhau hơn</span></span>{" "}
             <span className="hero-line hero-accent"><span>từ một ký hiệu.</span></span></h1>
           <p className="intro">Tra từ, xem video mẫu và luyện giao tiếp ngôn ngữ ký hiệu Việt Nam cho người mới học, người thân và giáo viên.</p>
-          <LandingActions />
+          <LandingActions hero />
         </div>
 
         <div className="hero-stage">
