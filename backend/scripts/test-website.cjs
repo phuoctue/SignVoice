@@ -41,16 +41,19 @@ async function startWebsite(root, port, apiPort, canonicalOrigin) {
   if (!fs.existsSync(path.join(website, '.next/BUILD_ID'))) {
     throw new Error('Next production build is missing. Run npm run build from the workspace root.');
   }
-  const cli = require.resolve('next/dist/bin/next', { paths: [website] });
+  // The cloud image ships only Next's standalone server (no next CLI or full node_modules).
+  const standalone = path.join(website, 'server.js');
+  const args = fs.existsSync(standalone) ? [standalone]
+    : [require.resolve('next/dist/bin/next', { paths: [website] }), 'start', '--hostname', '127.0.0.1', '--port', String(port)];
   // Check again after the build and also protect direct invocations of the launcher.
   await new Promise((resolve, reject) => {
     const probe = createServer();
     probe.once('error', () => reject(new Error(`Next port ${port} is unavailable; existing processes were left running.`)));
     probe.listen(port, '127.0.0.1', () => probe.close(resolve));
   });
-  const next = spawn(process.execPath, [cli, 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
+  const next = spawn(process.execPath, args, {
     cwd: website, windowsHide: true, stdio: 'inherit',
-    env: websiteEnvironment(apiPort, canonicalOrigin),
+    env: { ...websiteEnvironment(apiPort, canonicalOrigin), HOSTNAME: '127.0.0.1', PORT: String(port) },
   });
   let spawnFailed = false;
   next.once('error', () => { spawnFailed = true; });

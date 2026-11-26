@@ -28,6 +28,16 @@ export function isAtlasMongoUri(uri: string): boolean {
   }
 }
 
+export function isAllowedAtlasHost(uri: string, allowed: string | undefined): boolean {
+  const normalize = (host: string) => host.trim().toLowerCase().replace(/\.$/, '');
+  try {
+    const { srvHost } = new mongo.MongoClient(uri).options;
+    return !!allowed?.trim() && !!srvHost && normalize(srvHost) === normalize(allowed);
+  } catch {
+    return false;
+  }
+}
+
 export function isTestMongoDatabase(name: string): boolean {
   return /^signvoice_test(?:_[a-z0-9_]+)?$/i.test(name);
 }

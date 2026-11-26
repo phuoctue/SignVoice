@@ -1,0 +1,28 @@
+# Allowlist: the build context holds only what the Dockerfile copies.
+*
+!package.json
+!package-lock.json
+!packages/api-client
+!apps/website
+# Browser hand model imported by the camera page (tracked in git).
+!android/app/hand-model/assets/hand_landmarker.task
+!backend/package.json
+!backend/package-lock.json
+!backend/tsconfig.json
+!backend/src
+!backend/scripts/start-render-test.cjs
+!backend/scripts/test-atlas-target.cjs
+!backend/scripts/test-dns-fallback.cjs
+!backend/scripts/test-website.cjs
+
+# Never inside included folders: secrets, builds, dependencies, runtime data, binaries.
+**/.env*
+**/.runtime
+**/node_modules
+**/.next
+**/dist
+**/e2e
+**/*.apk
+**/*.zip
+**/*.exe
+**/*.test.*

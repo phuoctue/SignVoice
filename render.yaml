@@ -1,0 +1,40 @@
+# Render Blueprint — SignVoice TEST environment only (Atlas signvoice_test). Never point it at production data.
+# Steps and limits: docs/DEPLOY_RENDER_TEST.md. Secrets are entered in the Render dashboard (sync: false).
+services:
+  - type: web
+    name: signvoice-test
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # /health/ready needs the database; a DB blip must not make Render restart the container.
+    healthCheckPath: /health/live
+    autoDeploy: false
+    # Subdomain only: the apex signvoice.id.vn was production. DNS: CNAME test -> <service>.onrender.com (VinaHost).
+    domains:
+      - test.signvoice.id.vn
+    envVars:
+      # Fixed by the Dockerfile: NODE_ENV=test, DEPLOY_TARGET=render-test, PORT=10000.
+      - key: MONGODB_URI
+        sync: false # mongodb+srv://<test user>@<test cluster>/signvoice_test
+      - key: TEST_ATLAS_CLUSTER_HOST
+        sync: false # host of the TEST cluster only; the launcher refuses any other cluster
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      # Canonical origin for cookies, OAuth, CORS, password-reset links and Next metadata.
+      # The launcher also admits RENDER_EXTERNAL_URL (onrender.com) for CORS until the domain is live.
+      - key: PUBLIC_ORIGIN
+        value: https://test.signvoice.id.vn
+      # Render forwards through its proxy and appends to X-Forwarded-For; verify per docs before relying on it.
+      - key: TRUST_PROXY
+        value: "1"
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=192
+      # Optional Google sign-in for the demo; leave empty to disable OAuth.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

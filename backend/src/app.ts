@@ -23,7 +23,7 @@ export async function createApp(): Promise<Application> {
   app.set('trust proxy', env.TRUST_PROXY);
   const nextTarget = validateNextProxyConfig();
   if (nextTarget) {
-    app.use(createNextPublicProxy(nextTarget, env.CORS_ALLOWED_ORIGINS, env.isDevelopment));
+    app.use(createNextPublicProxy(nextTarget, env.CORS_ALLOWED_ORIGINS, env.isDevelopment, env.isRenderTest));
   }
   // Inference runs in its own process. This only permits the browser connection.
   const aiOrigin = new URL(process.env.AI_SERVICE_URL || 'http://localhost:8001').origin;
@@ -75,6 +75,14 @@ export async function createApp(): Promise<Application> {
       port: env.PORT,
     });
     app.locals.attachAiUpgrade = proxy.attach;
+  } else {
+    // Deployments without the AI service (cloud test) answer clearly instead of a generic 404.
+    app.use('/sign-ai', (_req, res) => {
+      res.status(503).set('Retry-After', '3600').json({
+        success: false,
+        error: { code: 'AI_UNAVAILABLE', message: 'Nhận diện ký hiệu qua camera chưa bật trên bản thử nghiệm này.' },
+      });
+    });
   }
 
   // Body parsing middleware (allow up to 50mb for high-res camera pictures)

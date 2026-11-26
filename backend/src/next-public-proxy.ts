@@ -66,7 +66,7 @@ function dictionaryError(res: Response, status: 404 | 503, detail: boolean): voi
     <body><main><h1>${title}</h1>${message ? `<p>${message}</p>` : ''}<p>${action}</p></main></body></html>`);
 }
 
-export function createNextPublicProxy(target: URL, origins: string[], development = false): RequestHandler {
+export function createNextPublicProxy(target: URL, origins: string[], development = false, slowHost = false): RequestHandler {
   const protect = helmet({
     contentSecurityPolicy: { directives: {
       defaultSrc: ["'self'"],
@@ -130,11 +130,12 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       else if (isDictionaryDocument) dictionaryError(res, 503, isDetail);
       else res.status(503).type('text').send('Public website temporarily unavailable');
     };
-    // A cold Next dev route compiles before sending its first response headers.
+    // A cold Next dev route compiles before sending its first response headers;
+    // on Render Free (0.1 CPU) a production SSR document alone takes several seconds.
     const headerDeadline = setTimeout(() => {
       upstream.destroy();
       unavailable();
-    }, development ? 60_000 : isSitemap ? 6000 : 2000);
+    }, development ? 60_000 : slowHost ? 30_000 : isSitemap ? 6000 : 2000);
     res.once('close', () => {
       if (isStatic) activeStatic--;
       else if (isSitemap) activeSitemap--;

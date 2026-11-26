@@ -690,3 +690,23 @@ describe('opt-in Next public routing', () => {
     }
   });
 });
+
+describe('Next header deadline on a slow host', () => {
+  it('waits past the 2 s production deadline only when the host is marked slow (Render Free)', async () => {
+    const { default: express } = await import('express');
+    const { createNextPublicProxy } = await import('../src/next-public-proxy');
+    const late = createServer((_req, res) => {
+      setTimeout(() => res.writeHead(200, { 'content-type': 'text/html' }).end('<html>late</html>'), 2500);
+    });
+    const target = new URL(await listen(late));
+    try {
+      for (const [slowHost, status] of [[false, 503], [true, 200]] as const) {
+        const app = express();
+        app.use(createNextPublicProxy(target, [], false, slowHost));
+        await request(app).get('/dang-nhap').expect(status);
+      }
+    } finally {
+      await close(late);
+    }
+  }, 15_000);
+});

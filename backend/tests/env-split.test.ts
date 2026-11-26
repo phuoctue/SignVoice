@@ -134,6 +134,55 @@ describe('nonproduction MongoDB boundary (configuration only)', () => {
   });
 });
 
+describe('Render cloud test target', () => {
+  const render = { DEPLOY_TARGET: 'render-test', SIGNVOICE_LOCAL_ATLAS: 'true', MONGODB_URI: testAtlasUri,
+    TEST_ATLAS_CLUSTER_HOST: 'Cluster-X.example.mongodb.net.' };
+
+  it('listens publicly only with the launcher flag, the pinned test cluster and signvoice_test', async () => {
+    const { env, validateEnv } = await load(render);
+    expect(env.isRenderTest).toBe(true);
+    expect(env.LISTEN_HOST).toBe('0.0.0.0');
+    expect(() => validateEnv()).not.toThrow();
+  });
+
+  it.each([
+    ['a missing cluster pin', { TEST_ATLAS_CLUSTER_HOST: undefined }],
+    ['a blank cluster pin', { TEST_ATLAS_CLUSTER_HOST: ' ' }],
+    ['another cluster', { MONGODB_URI: 'mongodb+srv://u:p@cluster-main.example.mongodb.net/signvoice_test' }],
+    ['a pin that is only a suffix', { TEST_ATLAS_CLUSTER_HOST: 'example.mongodb.net' }],
+  ])('fails closed with %s', async (_name, overrides) => {
+    await expect(load({ ...render, ...overrides })).rejects.toThrow(/TEST_ATLAS_CLUSTER_HOST/);
+  });
+
+  it('still requires the signvoice_test database', async () => {
+    await expect(load({ ...render, MONGODB_URI: new URL('/signvoice', testAtlasUri).href }))
+      .rejects.toThrow(/signvoice_test/);
+  });
+
+  it.each([
+    ['production', { NODE_ENV: 'production', SIGNVOICE_LOCAL_ATLAS: undefined }],
+    ['development', { NODE_ENV: 'development' }],
+    ['test without the launcher flag', { SIGNVOICE_LOCAL_ATLAS: undefined }],
+    ['an unknown target', { DEPLOY_TARGET: 'render-prod' }],
+    ['a blank target', { DEPLOY_TARGET: '' }],
+  ])('rejects DEPLOY_TARGET in %s', async (_name, overrides) => {
+    await expect(load({ ...render, ...overrides })).rejects.toThrow(/DEPLOY_TARGET/);
+  });
+
+  it('ignores DEPLOY_TARGET from an env file (stays on loopback)', async () => {
+    const file = path.join(scratch, 'deploy-target-config');
+    writeFileSync(file, 'DEPLOY_TARGET=render-test\n');
+    const { env } = await load({ ...render, DEPLOY_TARGET: undefined, SIGNVOICE_ENV_FILE: file });
+    expect(env.isRenderTest).toBe(false);
+    expect(env.LISTEN_HOST).toBe('127.0.0.1');
+  });
+
+  it('enforces production-strength JWT secrets although NODE_ENV=test', async () => {
+    const { validateEnv } = await load({ ...render, JWT_ACCESS_SECRET: 'short', JWT_REFRESH_SECRET: 'short-too' });
+    expect(() => validateEnv()).toThrow(/at least 32/);
+  });
+});
+
 describe('environment file resolution and precedence', () => {
   it('loads an absolute file from an unrelated cwd; process variables win', async () => {
     vi.spyOn(process, 'cwd').mockReturnValue(scratch);

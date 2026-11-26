@@ -1,6 +1,7 @@
 const { readFileSync } = require('node:fs');
 const { isIPv4 } = require('node:net');
 const path = require('node:path');
+const util = require('node:util');
 const { parse } = require('dotenv');
 const { mongo } = require('mongoose');
 const { ensureSrvResolvable, SrvResolutionError } = require('./test-dns-fallback.cjs');
@@ -36,7 +37,12 @@ function readConfig(root, file, optional = false) {
 
 function readTestAtlasConfig(root = path.resolve(__dirname, '..')) {
   const config = readConfig(root, '.env.test');
-  const uri = config.MONGODB_URI ?? '';
+  assertTestAtlasUri(config.MONGODB_URI ?? '', root);
+  return config;
+}
+
+// Shared by the local launcher (.env.test) and the cloud launcher (process env, no env files in the image).
+function assertTestAtlasUri(uri, root = path.resolve(__dirname, '..')) {
   const authority = uri.match(/^mongodb(?:\+srv)?:\/\/([^/?#]+)/i)?.[1] ?? '';
   const hosts = authority.split('@').at(-1).split(',');
   if (hosts.some(isLoopback)) {
@@ -88,7 +94,20 @@ function readTestAtlasConfig(root = path.resolve(__dirname, '..')) {
       throw new Error(`Cluster Atlas của test trùng với backend/${file}. Hãy dùng cluster SignVoice_Testing riêng.`);
     }
   }
-  return config;
+  return host;
+}
+
+function redactConsole(uri) {
+  const { password } = new URL(uri);
+  const secrets = new Set([password, decodeURIComponent(password)].filter(Boolean));
+  for (const method of ['log', 'info', 'warn', 'error', 'debug']) {
+    const original = console[method].bind(console);
+    console[method] = (...args) => {
+      let message = util.format(...args).replace(/mongodb(?:\+srv)?:\/\/[^\s'"<>]+/gi, '[REDACTED_MONGODB_URI]');
+      for (const secret of secrets) message = message.replaceAll(secret, '[REDACTED_PASSWORD]');
+      original(message);
+    };
+  }
 }
 
 function atlasConnectionError(error) {
@@ -147,4 +166,4 @@ if (require.main === module) {
   }).finally(() => clearTimeout(deadline));
 }
 
-module.exports = { readTestAtlasConfig, atlasConnectionError, connectionOptions, formatTestAtlasError };
+module.exports = { readTestAtlasConfig, assertTestAtlasUri, redactConsole, atlasConnectionError, connectionOptions, formatTestAtlasError };

@@ -1,8 +1,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
-const util = require('node:util');
-const { readTestAtlasConfig, formatTestAtlasError } = require('./test-atlas-target.cjs');
+const { readTestAtlasConfig, redactConsole, formatTestAtlasError } = require('./test-atlas-target.cjs');
 const { ensureSrvResolvable } = require('./test-dns-fallback.cjs');
 const { testOrigin, testWebsitePort, nextOrigin, startWebsite } = require('./test-website.cjs');
 const root = path.resolve(__dirname, '../..');
@@ -16,8 +15,6 @@ try {
 catch (error) { console.error(error.message); process.exit(1); }
 const signingPath = path.resolve(__dirname, '../../.runtime/testing/android-app-links.json');
 const signing = fs.existsSync(signingPath) ? JSON.parse(fs.readFileSync(signingPath, 'utf8').replace(/^\uFEFF/, '')) : null;
-const { password } = new URL(config.MONGODB_URI);
-const secrets = new Set([password, decodeURIComponent(password)].filter(Boolean));
 for (const key of Object.keys(process.env)) {
   if (/^(SMTP_|GOOGLE_|FACEBOOK_|FIREBASE_|JWT_|MONGODB_|TEST_MONGODB_|ADMIN_|SESSION_CHAIN_|SIGNVOICE_ENV_FILE)/.test(key)) delete process.env[key];
 }
@@ -32,14 +29,7 @@ Object.assign(process.env, config, {
   SESSION_CHAIN_CONTROL_DB: config.SESSION_CHAIN_CONTROL_DB || 'signvoice_test_control',
   SESSION_CHAIN_CONTROL_COLLECTION: config.SESSION_CHAIN_CONTROL_COLLECTION || 'transitions',
 });
-for (const method of ['log', 'info', 'warn', 'error', 'debug']) {
-  const original = console[method].bind(console);
-  console[method] = (...args) => {
-    let message = util.format(...args).replace(/mongodb(?:\+srv)?:\/\/[^\s'"<>]+/gi, '[REDACTED_MONGODB_URI]');
-    for (const secret of secrets) message = message.replaceAll(secret, '[REDACTED_PASSWORD]');
-    original(message);
-  };
-}
+redactConsole(config.MONGODB_URI);
 let stopWebsite;
 ensureSrvResolvable(new URL(config.MONGODB_URI).hostname)
   .then(async () => {

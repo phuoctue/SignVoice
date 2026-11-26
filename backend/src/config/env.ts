@@ -1,7 +1,7 @@
 import dotenv from 'dotenv';
 import { isIP } from 'node:net';
 import path from 'node:path';
-import { isAtlasMongoUri, isTestAtlasDatabase, localMongoClient } from './local-mongo';
+import { isAllowedAtlasHost, isAtlasMongoUri, isTestAtlasDatabase, localMongoClient } from './local-mongo';
 
 // Resolve source and compiled config paths from the backend root, never cwd.
 const backendRoot = path.resolve(__dirname, '../..');
@@ -11,6 +11,8 @@ if (explicitEnvFile !== undefined && !explicitEnvFile.trim()) {
 }
 // The test Atlas opt-in must come from the launcher's process environment, never from an env file.
 const localAtlasFromProcess = process.env.SIGNVOICE_LOCAL_ATLAS === 'true';
+// Likewise the cloud target: an env file must never widen the listen address.
+const deployTarget = process.env.DEPLOY_TARGET;
 // Process environment wins; dotenv fills missing variables without overriding them.
 const loaded = dotenv.config({ path: path.resolve(backendRoot, explicitEnvFile || '.env') });
 if (explicitEnvFile && loaded.error) {
@@ -22,6 +24,8 @@ const localAtlasRequested = process.env.SIGNVOICE_LOCAL_ATLAS === 'true';
 const webOrigin = process.env.WEB_ORIGIN || 'http://localhost:3002';
 const isLocalAtlas = process.env.NODE_ENV === 'development' ? localAtlasRequested
   : process.env.NODE_ENV === 'test' ? localAtlasFromProcess : false;
+// Cloud test (Render) has no env files; its launcher sets the Atlas flag only after the URI guard.
+const isRenderTest = deployTarget === 'render-test' && process.env.NODE_ENV === 'test' && isLocalAtlas;
 const WEAK_ADMIN_PASSWORDS = new Set(['admin123456', 'admin', 'password', 'changeme']);
 
 export function parseTrustProxy(raw: string | undefined): false | number | string {
@@ -50,10 +54,12 @@ export const env = {
   isProduction: process.env.NODE_ENV === 'production',
   isTest: process.env.NODE_ENV === 'test',
   isLocalAtlas,
+  isRenderTest,
 
   // Server
   PORT: parseInt(process.env.PORT || '3000', 10),
-  LISTEN_HOST: process.env.NODE_ENV === 'production' || isLocalAtlas ? '127.0.0.1' : '0.0.0.0',
+  // Render routes public traffic to the container interface; every other Atlas mode stays on loopback.
+  LISTEN_HOST: process.env.NODE_ENV === 'production' || (isLocalAtlas && !isRenderTest) ? '127.0.0.1' : '0.0.0.0',
   NEXT_PROXY_ENABLED: process.env.NEXT_PROXY_ENABLED === 'true',
   NEXT_PROXY_ORIGIN: process.env.NEXT_PROXY_ORIGIN,
   PUBLIC_ORIGIN: process.env.PUBLIC_ORIGIN || '',
@@ -113,10 +119,16 @@ export const env = {
 
 if (env.isProduction && localAtlasRequested) {
   throw new Error('SIGNVOICE_LOCAL_ATLAS=true is not allowed in production.');
+} else if (deployTarget !== undefined && !isRenderTest) {
+  throw new Error('DEPLOY_TARGET only accepts render-test with NODE_ENV=test from the test Atlas launcher.');
 } else if (env.isLocalAtlas) {
   if (!isAtlasMongoUri(env.MONGODB_URI)) throw new Error('Local Atlas requires a valid Atlas SRV URI with TLS and no SOCKS proxy.');
   if (env.isTest && !isTestAtlasDatabase(new URL(env.MONGODB_URI).pathname.slice(1))) {
     throw new Error('Test Atlas requires the database signvoice_test in MONGODB_URI.');
+  }
+  // No protected env files exist in the image: pin the one allowed test cluster instead (fail closed).
+  if (isRenderTest && !isAllowedAtlasHost(env.MONGODB_URI, process.env.TEST_ATLAS_CLUSTER_HOST)) {
+    throw new Error('Render test requires MONGODB_URI on the cluster named by TEST_ATLAS_CLUSTER_HOST.');
   }
 } else if (!env.isProduction) {
   localMongoClient(env.MONGODB_URI);
@@ -202,7 +214,7 @@ export function validateEnv(): void {
   }
 
   // Validate JWT secrets are strong enough
-  if (!env.isTest) {
+  if (!env.isTest || env.isRenderTest) {
     if (env.JWT_ACCESS_SECRET.length < 32) {
       throw new Error('JWT_ACCESS_SECRET must be at least 32 characters long');
     }
