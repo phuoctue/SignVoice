@@ -1,0 +1,492 @@
+import { managedMedia, picture } from "@signvoice/api-client/featured";
+import { ApiError } from "../../../../../lib/app-session.ts";
+import { sessionExpired } from "../../../../../lib/auth-rules.ts";
+import { record } from "../../../../../lib/auth-session.ts";
+import { type AnswerMask, type AnswerMaskKind, usableDefinition } from "../../../../../lib/learning-text.ts";
+import { isObjectId, videoMediaPattern } from "../library.ts";
+
+export type QuizFormat = "VIDEO_CHOICE" | "VIDEO_RECALL";
+export type QuizKind = QuizFormat | "CAMERA";
+export type QuizStatus = "DRAFT" | "COMPLETED" | "ABANDONED";
+export type RecallMatch = "EXACT" | "CLOSE" | "DIFFERENT" | "SKIPPED";
+export type RecallAssessment = "SAME_MEANING" | "REVIEW";
+
+export const REVIEW_LADDER_DAYS = [1, 3, 7, 14, 30] as const;
+export const MAX_QUIZ_QUESTIONS = 10;
+
+export type QuizOption = {
+	value: string;
+	label: string;
+	answerMasked: boolean;
+	answerMaskKind: AnswerMaskKind | null;
+	videoPath?: string;
+	posterPath?: string;
+};
+
+export type QuizRecallResponse = {
+	entryId: string;
+	answer: string;
+	usedHint: boolean;
+	match: RecallMatch;
+	assessment: RecallAssessment | null;
+	correctAnswer: string;
+	definition: string;
+	usageExample: string;
+};
+
+export type QuizQuestion = {
+	entryId: string;
+	prompt: string;
+	videoPath?: string;
+	posterPath?: string;
+	imagePaths: string[];
+	answerMasked: boolean;
+	answerMaskKind: AnswerMaskKind | null;
+	options?: QuizOption[];
+	hint: string | null;
+	response: QuizRecallResponse | null;
+	mediaUnavailable?: boolean;
+};
+
+export type QuizResultItem = {
+	entryId: string;
+	word: string;
+	selectedAnswer: string;
+	correctAnswer: string;
+	matchStatus?: RecallMatch;
+	usedHint?: boolean;
+	selfAssessment?: RecallAssessment | null;
+	definition: string;
+	usageExample: string;
+	score: number;
+	feedback: string;
+	stage: "REMEMBERED" | "REVIEW";
+	applied: boolean;
+	reviewStep?: number;
+	nextReviewAt?: string | null;
+};
+
+export type QuizResultSummary = {
+	independent: number;
+	assisted: number;
+	review: number;
+};
+
+export type QuizResult = {
+	source: string;
+	score: number;
+	total: number;
+	feedback: string;
+	summary?: QuizResultSummary;
+	items: QuizResultItem[];
+};
+
+export type ReviewQuizData = {
+	id: string;
+	topicId?: string;
+	collectionId?: string;
+	collectionName?: string;
+	status: QuizStatus;
+	kind: QuizKind;
+	answers: string[];
+	questions: QuizQuestion[];
+	result: QuizResult | null;
+	libraryChanged: boolean;
+	grading: boolean;
+	createdAt: string;
+};
+
+export type DueTopicSummary = {
+	id: string;
+	name: string;
+	total: number;
+	learning: number;
+	remembered: number;
+	review: number;
+};
+
+export type DueOverview = {
+	items: DueTopicSummary[];
+	summary: {
+		total: number;
+		learning: number;
+		remembered: number;
+		review: number;
+	};
+	page: number;
+	pages: number;
+	total: number;
+};
+
+function safeCount(value: unknown): number {
+	return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : 0;
+}
+
+function safeNumber(value: unknown): number {
+	return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function safeText(value: unknown): string {
+	return typeof value === "string" ? value : "";
+}
+
+function decodeRecallMatch(value: unknown): RecallMatch | undefined {
+	if (value === "EXACT" || value === "CLOSE" || value === "DIFFERENT" || value === "SKIPPED") {
+		return value;
+	}
+	return undefined;
+}
+
+function decodeRecallAssessment(value: unknown): RecallAssessment | null {
+	if (value === "SAME_MEANING" || value === "REVIEW") return value;
+	return null;
+}
+
+function decodeOption(value: unknown): QuizOption | undefined {
+	const item = record(value);
+	if (!item || typeof item.value !== "string" || !item.value || typeof item.label !== "string" || !item.label) {
+		return undefined;
+	}
+	const videoPath = managedMedia(item.videoUrl, videoMediaPattern);
+	const posterPath = managedMedia(item.thumbnailUrl, picture);
+	return {
+		value: item.value,
+		label: item.label,
+		...decodeMask(item),
+		...(videoPath ? { videoPath } : {}),
+		...(posterPath ? { posterPath } : {}),
+	};
+}
+
+function decodeRecallResponse(value: unknown): QuizRecallResponse | null {
+	const item = record(value);
+	if (!item) return null;
+	const match = decodeRecallMatch(item.match);
+	if (!match || typeof item.entryId !== "string" || !item.entryId) return null;
+	return {
+		entryId: item.entryId.toLowerCase(),
+		answer: safeText(item.answer),
+		usedHint: item.usedHint === true,
+		match,
+		assessment: decodeRecallAssessment(item.assessment),
+		correctAnswer: safeText(item.correctAnswer),
+		definition: safeText(item.definition),
+		usageExample: safeText(item.usageExample),
+	};
+}
+
+function decodeQuestion(value: unknown): QuizQuestion | undefined {
+	const item = record(value);
+	if (!item || !isObjectId(item.entryId)) return undefined;
+	const videoPath = managedMedia(item.videoUrl, videoMediaPattern);
+	const posterPath = managedMedia(item.thumbnailUrl, picture);
+	const imagePaths = Array.isArray(item.imageUrls)
+		? item.imageUrls.flatMap((img: unknown) => managedMedia(img, picture) ?? [])
+		: [];
+	let options: QuizOption[] | undefined;
+	if (Array.isArray(item.options)) {
+		options = [];
+		for (const rawOption of item.options) {
+			const decoded = decodeOption(rawOption);
+			if (!decoded) return undefined;
+			options.push(decoded);
+		}
+	}
+	return {
+		entryId: item.entryId.toLowerCase(),
+		prompt: safeText(item.prompt) || "Ký hiệu này có nghĩa là gì?",
+		...(videoPath ? { videoPath } : {}),
+		...(posterPath ? { posterPath } : {}),
+		imagePaths,
+		...decodeMask(item),
+		...(options ? { options } : {}),
+		hint: typeof item.hint === "string" && item.hint.trim() ? item.hint.trim() : null,
+		response: decodeRecallResponse(item.response),
+		...(item.mediaUnavailable === true ? { mediaUnavailable: true } : {}),
+	};
+}
+
+function decodeResultItem(value: unknown): QuizResultItem | undefined {
+	const item = record(value);
+	if (!item || !isObjectId(item.entryId) || typeof item.word !== "string") return undefined;
+	const matchStatus = decodeRecallMatch(item.matchStatus);
+	return {
+		entryId: item.entryId.toLowerCase(),
+		word: item.word,
+		selectedAnswer: safeText(item.selectedAnswer || item.recognizedLabel),
+		correctAnswer: safeText(item.correctAnswer) || item.word,
+		...(matchStatus ? { matchStatus } : {}),
+		...(typeof item.usedHint === "boolean" ? { usedHint: item.usedHint } : {}),
+		...(item.selfAssessment !== undefined ? { selfAssessment: decodeRecallAssessment(item.selfAssessment) } : {}),
+		definition: safeText(item.definition),
+		usageExample: safeText(item.usageExample),
+		score: safeNumber(item.score),
+		feedback: safeText(item.feedback),
+		stage: item.stage === "REMEMBERED" ? "REMEMBERED" : "REVIEW",
+		applied: item.applied !== false,
+		...(typeof item.reviewStep === "number" && Number.isFinite(item.reviewStep) ? { reviewStep: item.reviewStep } : {}),
+		...(item.nextReviewAt !== undefined
+			? { nextReviewAt: typeof item.nextReviewAt === "string" ? item.nextReviewAt : null }
+			: {}),
+	};
+}
+
+function decodeResult(value: unknown): QuizResult | null {
+	const item = record(value);
+	if (!item || !Array.isArray(item.items)) return null;
+	const items: QuizResultItem[] = [];
+	for (const raw of item.items) {
+		const decoded = decodeResultItem(raw);
+		if (!decoded) return null;
+		items.push(decoded);
+	}
+	const rawSummary = record(item.summary);
+	const summary = rawSummary
+		? {
+				independent: safeCount(rawSummary.independent),
+				assisted: safeCount(rawSummary.assisted),
+				review: safeCount(rawSummary.review),
+			}
+		: undefined;
+	return {
+		source: safeText(item.source),
+		score: safeNumber(item.score),
+		total: safeCount(item.total) || items.length,
+		feedback: safeText(item.feedback),
+		...(summary ? { summary } : {}),
+		items,
+	};
+}
+
+export function decodeReviewQuiz(value: unknown): ReviewQuizData | undefined {
+	const data = record(value);
+	if (!data || !isObjectId(data._id) || !Array.isArray(data.questions)) return undefined;
+	const status =
+		data.status === "DRAFT" || data.status === "COMPLETED" || data.status === "ABANDONED" ? data.status : undefined;
+	const kind =
+		data.kind === "VIDEO_CHOICE" || data.kind === "VIDEO_RECALL" || data.kind === "CAMERA" ? data.kind : undefined;
+	if (!status || !kind) return undefined;
+	const questions: QuizQuestion[] = [];
+	for (const raw of data.questions) {
+		const decoded = decodeQuestion(raw);
+		if (!decoded) return undefined;
+		questions.push(decoded);
+	}
+	const rawAnswers = Array.isArray(data.answers) ? data.answers : [];
+	const answers = questions.map((_, index) => safeText(rawAnswers[index]));
+	const result = data.result ? decodeResult(data.result) : null;
+	if (status === "COMPLETED" && !result) return undefined;
+	return {
+		id: data._id.toLowerCase(),
+		...(isObjectId(data.topicId) ? { topicId: data.topicId.toLowerCase() } : {}),
+		...(isObjectId(data.collectionId) ? { collectionId: data.collectionId.toLowerCase() } : {}),
+		...(typeof data.collectionName === "string" ? { collectionName: data.collectionName } : {}),
+		status,
+		kind,
+		answers,
+		questions,
+		result,
+		libraryChanged: data.libraryChanged === true,
+		grading: data.grading === true,
+		createdAt: safeText(data.createdAt),
+	};
+}
+
+export function decodeDueOverview(value: unknown): DueOverview | undefined {
+	const data = record(value);
+	if (!data || !Array.isArray(data.items)) return undefined;
+	const items: DueTopicSummary[] = [];
+	for (const raw of data.items) {
+		const row = record(raw);
+		const topic = record(row?.topic);
+		const summary = record(row?.summary);
+		if (!topic || !isObjectId(topic._id) || typeof topic.name !== "string") continue;
+		items.push({
+			id: topic._id.toLowerCase(),
+			name: topic.name,
+			total: safeCount(summary?.total),
+			learning: safeCount(summary?.learning),
+			remembered: safeCount(summary?.remembered),
+			review: safeCount(summary?.review),
+		});
+	}
+	if (data.items.length > 0 && items.length === 0) return undefined;
+	const rootSummary = record(data.summary);
+	const page = record(data.pagination);
+	return {
+		items,
+		summary: {
+			total: safeCount(rootSummary?.total),
+			learning: safeCount(rootSummary?.learning),
+			remembered: safeCount(rootSummary?.remembered),
+			review: safeCount(rootSummary?.review),
+		},
+		page: safeCount(page?.page) || 1,
+		pages: safeCount(page?.pages) || 1,
+		total: safeCount(page?.total),
+	};
+}
+
+export function decodeTopicReviewSummary(value: unknown): {
+	reviewCount: number;
+	topicName: string;
+} | undefined {
+	const data = record(value);
+	const topic = record(data?.topic);
+	const summary = record(data?.summary);
+	if (!data || !summary) return undefined;
+	return {
+		reviewCount: safeCount(summary.review),
+		topicName: safeText(topic?.name),
+	};
+}
+
+function decodeMask(item: Record<string, unknown>): Pick<QuizQuestion, "answerMaskKind" | "answerMasked"> {
+	const kind = item.answerMaskKind;
+	if (kind === "QIPEDC_TOP_RIGHT" || kind === "VIESIGN_BOTTOM_RIGHT") {
+		return { answerMaskKind: kind, answerMasked: true };
+	}
+	// Older boolean-only payloads did not recognize VieSign. Without a kind, cover both locations.
+	return { answerMaskKind: null, answerMasked: kind !== null || item.answerMasked !== false };
+}
+
+export function quizAnswerMask(media: Pick<QuizQuestion, "answerMaskKind" | "answerMasked">): AnswerMask {
+	return media.answerMaskKind ?? media.answerMasked;
+}
+
+export function isQuestionDone(quiz: ReviewQuizData, index: number): boolean {
+	const question = quiz.questions[index];
+	if (!question) return false;
+	if (quiz.kind === "VIDEO_CHOICE") {
+		const answer = quiz.answers[index] ?? "";
+		return Boolean(answer && question.options?.some((option) => option.value === answer));
+	}
+	if (quiz.kind === "VIDEO_RECALL") {
+		const response = question.response;
+		return Boolean(
+			response && (response.match === "EXACT" || response.match === "SKIPPED" || response.assessment !== null),
+		);
+	}
+	return false;
+}
+
+export function countAnsweredQuestions(quiz: ReviewQuizData): number {
+	let done = 0;
+	for (let index = 0; index < quiz.questions.length; index += 1) {
+		if (isQuestionDone(quiz, index)) done += 1;
+	}
+	return done;
+}
+
+export function firstUnansweredIndex(quiz: ReviewQuizData): number {
+	for (let index = 0; index < quiz.questions.length; index += 1) {
+		if (!isQuestionDone(quiz, index)) return index;
+	}
+	return 0;
+}
+
+export function isQuizComplete(quiz: ReviewQuizData): boolean {
+	return quiz.questions.length > 0 && countAnsweredQuestions(quiz) === quiz.questions.length;
+}
+
+export type ResultOutcome = "solid" | "assisted" | "review";
+
+export function classifyResultItem(item: QuizResultItem): ResultOutcome {
+	if (item.score >= 10 && item.stage === "REMEMBERED") return "solid";
+	if (item.matchStatus === "EXACT" || item.selfAssessment === "SAME_MEANING") return "assisted";
+	return "review";
+}
+
+export function summarizeResultBuckets(result: QuizResult): {
+	solid: number;
+	assisted: number;
+	review: number;
+} {
+	if (result.summary) {
+		return {
+			solid: result.summary.independent,
+			assisted: result.summary.assisted,
+			review: result.summary.review,
+		};
+	}
+	let solid = 0;
+	let assisted = 0;
+	let review = 0;
+	for (const item of result.items) {
+		const outcome = classifyResultItem(item);
+		if (outcome === "solid") solid += 1;
+		else if (outcome === "assisted") assisted += 1;
+		else review += 1;
+	}
+	return { solid, assisted, review };
+}
+
+export function ladderStatusLabel(item: QuizResultItem, nowMs = Date.now()): string {
+	const outcome = classifyResultItem(item);
+	if (outcome === "solid") {
+		if (item.nextReviewAt) {
+			const targetMs = Date.parse(item.nextReviewAt);
+			if (Number.isFinite(targetMs)) {
+				const days = Math.max(1, Math.round((targetMs - nowMs) / 86_400_000));
+				return `Vững · Ôn lại sau ${days} ngày`;
+			}
+		}
+		if (item.reviewStep !== undefined) {
+			const clamped = Math.min(REVIEW_LADDER_DAYS.length - 1, Math.max(0, Math.trunc(item.reviewStep)));
+			return `Vững · Ôn lại sau ${REVIEW_LADDER_DAYS[clamped]} ngày`;
+		}
+		return "Vững · Tăng bậc lịch ôn (1/3/7/14/30 ngày)";
+	}
+	if (outcome === "assisted") {
+		return "Có hỗ trợ · Giữ ở Cần ôn để củng cố";
+	}
+	return "Lùi bậc ôn · Giữ ở Cần ôn";
+}
+
+export function cleanQuizDefinition(definition: string): string {
+	return usableDefinition(definition);
+}
+
+export function isSessionExpiredError(error: unknown): boolean {
+	if (error instanceof ApiError) return error.status === 401;
+	return error instanceof Error && error.message === sessionExpired;
+}
+
+export function quizErrorMessage(error: unknown, fallback: string): string {
+	if (isSessionExpiredError(error)) return sessionExpired;
+	if (error instanceof ApiError) {
+		if (error.status === 429) return "Bạn thao tác hơi nhanh. Vui lòng đợi vài giây rồi thử lại.";
+		switch (error.code) {
+			case "EMPTY_REVIEW":
+				return "Chủ đề này hiện không còn từ nào đến hạn ôn tập.";
+			case "NOT_ENROLLED":
+				return "Bạn cần bắt đầu học chủ đề này trước khi làm bài ôn tập.";
+			case "QUIZ_MEDIA_UNAVAILABLE":
+				return "Chưa đủ mẫu ký hiệu cho chế độ này. Bạn có thể chuyển sang chế độ Gõ lại nghĩa hoặc học thêm từ khác.";
+			case "QUIZ_UPDATED":
+				return "Chủ đề đang có lượt ôn tự nhớ nghĩa chưa hoàn tất. Hãy tiếp tục lượt đó trước khi đổi chế độ.";
+			case "QUIZ_NOT_FOUND":
+				return "Không tìm thấy bài ôn tập này hoặc bài đã hết hiệu lực.";
+			case "QUIZ_COMPLETED":
+				return "Lượt ôn này đã hoàn tất và đã lưu kết quả.";
+			case "QUIZ_GRADING":
+				return "Hệ thống đang chấm và lưu kết quả. Hãy đợi vài giây rồi thử lại.";
+			case "QUIZ_INCOMPLETE":
+				return "Hãy hoàn thành tất cả các câu trước khi nộp bài.";
+			case "QUIZ_ANSWER_CHECKED":
+				return "Câu này đã được đối chiếu và giữ nguyên kết quả lần đầu.";
+			case "QUIZ_EMPTY_ANSWER":
+				return "Hãy nhập nghĩa bạn nhớ hoặc chọn “Chưa nhớ”.";
+			case "QUIZ_NOT_CHECKED":
+				return "Hãy kiểm tra câu trả lời trước khi tự đối chiếu.";
+			case "QUIZ_UNAVAILABLE":
+				return "Lượt ôn này không còn khả dụng. Hãy mở lượt ôn mới.";
+			case "GUEST_TRIAL_EXPIRED":
+			case "GUEST_DATA_EXPIRED":
+				return "Phiên dùng thử đã hết hạn. Hãy đăng ký hoặc đăng nhập để tiếp tục ôn tập.";
+			default:
+				if (error.status >= 500) return "Máy chủ đang bận hoặc mất kết nối. Hãy thử lại.";
+		}
+	}
+	return fallback;
+}

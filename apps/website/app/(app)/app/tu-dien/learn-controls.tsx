@@ -50,7 +50,7 @@ export type Summary = { learning: number; remembered: number; review: number; to
 
 export function ProgressSummary({ summary }: { summary?: Summary }) {
   return <dl className="learn-summary" aria-label="Tổng hợp tiến độ">
-    {([["learning", "Đang học"], ["remembered", "Đã nhớ"], ["review", "Ôn tập"]] as const).map(([key, label]) =>
+    {([["learning", "Đang học"], ["remembered", "Đã nhớ"], ["review", "Cần ôn"]] as const).map(([key, label]) =>
       <div key={key}>
         <dt>{label}</dt>
         <dd><strong>{summary?.[key] ?? 0}</strong><span>từ</span></dd>

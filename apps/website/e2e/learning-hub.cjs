@@ -167,7 +167,9 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
     await page.getByTestId("auth-submit").click();
     await page.waitForURL(site + studyPath);
-    await page.getByRole("heading", { name: "Đang thiết kế lại" }).waitFor();
+    await page.getByTestId("topic-study").waitFor();
+    await page.getByRole("heading", { level: 1, name: /^Bài \d+ –/ }).waitFor();
+    assert.equal(await page.getByRole("heading", { name: "Đang thiết kế lại" }).count(), 0);
     await measure("topic-study");
     await page.getByRole("link", { name: "Quay lại", exact: true }).click();
     await page.waitForURL(site + hubPath);
@@ -280,10 +282,16 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     await page.getByText("25 chủ đề · 10 chủ đề/trang", { exact: true }).waitFor();
     await tabs.getByRole("link", { name: "Đang học", exact: true }).click();
     await page.waitForURL(site + studyingPath);
-    await page.getByRole("heading", { name: "Đang thiết kế lại" }).waitFor();
-    await measure("studying-placeholder");
+    await page.getByTestId("learn-studying").waitFor();
+    await page.getByRole("heading", { level: 1, name: "Chủ đề đang học", exact: true }).waitFor();
+    assert.equal(await page.getByRole("heading", { name: "Đang thiết kế lại" }).count(), 0);
+    await measure("studying");
     await page.goto(site + hubPath + "/on-tap");
-    await page.getByRole("heading", { name: "Đang thiết kế lại" }).waitFor();
+    await page.getByTestId("review-hub").waitFor();
+    await page.getByRole("heading", { level: 1, name: "Ôn tập ký hiệu", exact: true }).waitFor();
+    await page.getByTestId("review-hub-empty").filter({ hasText: "Hôm nay không có từ cần ôn" }).waitFor();
+    assert.equal(await page.getByRole("heading", { name: "Đang thiết kế lại" }).count(), 0);
+    await measure("review-hub");
     for (const [path, heading] of [[insightsPath, "Thống kê & mục tiêu"], [historyPath, "Lịch sử học tập"]]) {
       await page.goto(site + path);
       await page.getByRole("heading", { level: 1, name: heading, exact: true }).waitFor();
@@ -444,7 +452,7 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     await checkNotificationPolling(context, site);
     // Last, so one contrast defect cannot hide the functional checks above.
     assert.deepEqual(failures, [], `AA contrast failed: ${JSON.stringify(failures)}`);
-    console.log("PASS learning hub E2E (navigation, learning placeholders, collections, create/save retry, avatar, focus, AA and escaped text)");
+    console.log("PASS learning hub E2E (navigation, topic study, studying & review quiz hub, collections, create/save retry, avatar, focus, AA and escaped text)");
   } finally {
     await context.close();
   }

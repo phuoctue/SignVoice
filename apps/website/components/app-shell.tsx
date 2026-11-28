@@ -307,12 +307,13 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
       {banner}
       {children}
     </div>
-  ) : desktop ? (
-      <div data-testid="app-shell" className="app-ui-scope flex min-h-dvh bg-background text-foreground">
-        <button className="skip" type="button" onClick={() => document.getElementById("noi-dung")?.focus()}>
-          Đến nội dung chính
-        </button>
+  ) : (
+    <div data-testid="app-shell" className={clsx("app-ui-scope flex min-h-dvh bg-background text-foreground", !desktop && "flex-col")}>
+      <button className="skip" type="button" onClick={() => document.getElementById("noi-dung")?.focus()}>
+        Đến nội dung chính
+      </button>
 
+      {desktop && (
         <aside className="app-sidebar">
           <a href="/" title="Về trang giới thiệu" className="app-brand">
             <span className="app-brand-mark"><Hand size={21} aria-hidden="true" /></span>
@@ -356,13 +357,15 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
             </div>
           )}
         </aside>
+      )}
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          {banner}
-          <header
-            data-testid="app-header"
-            className="app-header sticky top-0 z-10 h-16 gap-4 px-8"
-          >
+      <div className="flex min-w-0 flex-1 flex-col">
+        {banner}
+        <header
+          data-testid="app-header"
+          className={desktop ? "app-header sticky top-0 z-10 h-16 gap-4 px-8" : "app-header sticky top-0 z-10 h-[57px] gap-1 px-3"}
+        >
+          {desktop ? (
             <div className="flex min-w-0 items-center">
               {back}
               {dictionarySubpage && <>
@@ -385,68 +388,57 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
               </>}
               {title}
             </div>
-            {actions}
-          </header>
+          ) : (
+            <div className={clsx("flex min-w-0 items-center", back ? "gap-2" : "pl-2")}>
+              {back}
+              {path === "/app" || communicate
+                ? <span className="app-brand"><span className="app-brand-mark"><Hand size={17} aria-hidden="true" /></span><strong>SignVoice</strong></span>
+                : title}
+            </div>
+          )}
+          {actions}
+        </header>
 
-          <main id="noi-dung" tabIndex={-1} data-testid="app-main" className="mx-auto w-full max-w-[1440px] flex-1 p-8">
-            {children}
-          </main>
-        </div>
+        <main
+          id="noi-dung"
+          tabIndex={-1}
+          data-testid="app-main"
+          className={desktop ? "mx-auto w-full max-w-[1440px] flex-1 p-8" : "w-full flex-1 p-5"}
+        >
+          {children}
+        </main>
+
+        {!desktop && !detail && <nav
+          aria-label="Điều hướng học tập"
+          data-testid="app-nav"
+          className="app-bottom-nav sticky bottom-0 z-10 shrink-0 bg-card pb-[env(safe-area-inset-bottom)]"
+        >
+          <ul className={staff ? "grid-cols-5" : "grid-cols-4"}>
+            {(staff ? [...mobileRoutes, staffRoute] : mobileRoutes).map((route) => {
+              const href = route.next;
+              const Icon = routeIcons[route.id];
+              return (
+                <li key={route.id}>
+                  <AppLink
+                    href={href}
+                    // The communication screen has no tab of its own; it belongs to Home.
+                    aria-current={isCurrentRoute(href) ? "page" : href === "/app" && communicate ? "true" : undefined}
+                    className="app-nav-bottom"
+                    onClick={(event) => {
+                      if (href === path && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                        event.preventDefault();
+                      }
+                    }}
+                  >
+                    <Icon size={20} aria-hidden="true" />
+                    <span>{route.label}</span>
+                  </AppLink>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>}
       </div>
-  ) : (
-    <div data-testid="app-shell" className="app-ui-scope flex min-h-dvh flex-col bg-background text-foreground">
-      <button className="skip" type="button" onClick={() => document.getElementById("noi-dung")?.focus()}>
-        Đến nội dung chính
-      </button>
-
-      {banner}
-      <header
-        data-testid="app-header"
-        className="app-header sticky top-0 z-10 h-[57px] gap-1 px-3"
-      >
-        <div className={clsx("flex min-w-0 items-center", back ? "gap-2" : "pl-2")}>
-          {back}
-          {path === "/app" || communicate
-            ? <span className="app-brand"><span className="app-brand-mark"><Hand size={17} aria-hidden="true" /></span><strong>SignVoice</strong></span>
-            : title}
-        </div>
-        {actions}
-      </header>
-
-      <main id="noi-dung" tabIndex={-1} data-testid="app-main" className="w-full flex-1 p-5">
-        {children}
-      </main>
-
-      {!detail && <nav
-        aria-label="Điều hướng học tập"
-        data-testid="app-nav"
-        className="app-bottom-nav sticky bottom-0 z-10 shrink-0 bg-card pb-[env(safe-area-inset-bottom)]"
-      >
-        <ul className={staff ? "grid-cols-5" : "grid-cols-4"}>
-          {(staff ? [...mobileRoutes, staffRoute] : mobileRoutes).map((route) => {
-            const href = route.next;
-            const Icon = routeIcons[route.id];
-            return (
-              <li key={route.id}>
-                <AppLink
-                  href={href}
-                  // The communication screen has no tab of its own; it belongs to Home.
-                  aria-current={isCurrentRoute(href) ? "page" : href === "/app" && communicate ? "true" : undefined}
-                  className="app-nav-bottom"
-                  onClick={(event) => {
-                    if (href === path && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-                      event.preventDefault();
-                    }
-                  }}
-                >
-                  <Icon size={20} aria-hidden="true" />
-                  <span>{route.label}</span>
-                </AppLink>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>}
     </div>
   );
 
