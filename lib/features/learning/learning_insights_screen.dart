@@ -243,7 +243,7 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
               title: Text('Mục củng cố hoạt động thế nào?'),
               children: [
                 BodyText(
-                  '1. Vào chủ đề đã học, chọn bộ lọc Ôn tập → Bắt đầu quiz ôn tập. Nếu chưa có từ ôn, chọn Ôn tập ở từ đang học cần luyện.\n2. Làm ký hiệu bằng camera, ghi nhận kết quả từng từ rồi nộp quiz.\n3. Các từ chưa khớp được xếp theo số lượt cần luyện trong 30 ngày.\nNếu lần gần nhất đã khớp, từ vẫn có thể còn trong danh sách do các lượt chưa khớp trước đó. Xem lại mẫu hoặc mở chủ đề để luyện tiếp.',
+                  '1. Vào chủ đề đã học, chọn bộ lọc Cần ôn → Bắt đầu quiz ôn tập. Nếu chưa có từ ôn, chọn Cần ôn ở từ đang học cần luyện.\n2. Làm ký hiệu bằng camera, ghi nhận kết quả từng từ rồi nộp quiz.\n3. Các từ chưa khớp được xếp theo số lượt cần luyện trong 30 ngày.\nNếu lần gần nhất đã khớp, từ vẫn có thể còn trong danh sách do các lượt chưa khớp trước đó. Xem lại mẫu hoặc mở chủ đề để luyện tiếp.',
                 ),
               ],
             ),
@@ -251,7 +251,7 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
             if (weak.items.isEmpty)
               const EmptyView(
                 title: 'Chưa có từ cần củng cố',
-                description: 'Chưa có quiz camera đã nộp hoặc chưa có từ nhận diện chưa khớp trong 30 ngày. Hãy vào Đang học → chủ đề → Ôn tập để bắt đầu.',
+                description: 'Chưa có quiz camera đã nộp hoặc chưa có từ nhận diện chưa khớp trong 30 ngày. Hãy vào Đang học → chủ đề → Cần ôn để bắt đầu.',
                 icon: Icons.task_alt,
               ),
             for (final word in weak.items)

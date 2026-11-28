@@ -7,6 +7,7 @@ import '../../services/learning/learning_service.dart';
 import '../../services/media/sign_video_prefetch.dart';
 import '../../widgets/ui.dart';
 import 'learning_widgets.dart';
+import 'learning_copy.dart';
 
 /// Video comprehension quiz. Camera recognition remains a separate feature.
 class ReviewQuizScreen extends StatefulWidget {
@@ -382,7 +383,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                     'Đáp án: ${item['correctAnswer'] ?? item['word']}',
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  if ('${item['definition'] ?? ''}'.isNotEmpty) ...[
+                  if (hasLearningDefinition('${item['definition'] ?? ''}')) ...[
                     const SizedBox(height: 8),
                     BodyText('${item['definition']}'),
                   ],
@@ -397,10 +398,11 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                       tilePadding: EdgeInsets.zero,
                       title: const Text('Xem lại ký hiệu'),
                       children: [
-                        LearningWordContent({
-                          ...questions[i],
-                          'word': item['word'],
-                        }, showMeaning: false),
+                        LearningWordContent(
+                          {...questions[i], 'word': item['word']},
+                          showMeaning: false,
+                          hideQuizLabels: true,
+                        ),
                       ],
                     ),
                 ],

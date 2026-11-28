@@ -193,7 +193,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(camera.closed, isTrue);
         final action = find.text(
-          skip ? 'Bỏ qua — giữ từ này ở Ôn tập' : 'Lưu & hoàn tất',
+          skip ? 'Bỏ qua — giữ từ này ở Cần ôn' : 'Lưu & hoàn tất',
         );
         await tester.ensureVisible(action);
         await tester.tap(action);

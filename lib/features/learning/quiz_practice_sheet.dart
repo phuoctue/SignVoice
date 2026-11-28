@@ -180,6 +180,7 @@ class _QuizPracticeSheetState extends State<QuizPracticeSheet>
                 LearningWordContent(
                   widget.word,
                   showMeaning: false,
+                  hideQuizLabels: true,
                   quizControls: true,
                   previewHeight: 160,
                   showFrames: false,

@@ -203,6 +203,59 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('remembered rating can be undone from the snackbar', (
+    tester,
+  ) async {
+    final service = DemoLearningService()..enrolled = true;
+    final word = service.words.first;
+    await mount(
+      tester,
+      service,
+      screen: '/learn/topic/${DemoLearningService.topicId}?study=1',
+    );
+    final rating = find.byKey(ValueKey("learn-rate-${word['_id']}-REMEMBERED"));
+    await tester.ensureVisible(rating);
+    await tester.tap(rating);
+    await tester.pumpAndSettle();
+    expect(find.text('Hoàn tác'), findsOneWidget);
+    await tester.tap(find.text('Hoàn tác'));
+    await tester.pumpAndSettle();
+    expect(service.ratings['${word['_id']}'], 'LEARNING');
+    expect(find.text('${word['word']}'), findsOneWidget);
+    toastification.dismissAll(delayForAnimation: false);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('undo closes after four seconds and leaves the saved rating', (
+    tester,
+  ) async {
+    final service = DemoLearningService()..enrolled = true;
+    final word = service.words.first;
+    await mount(
+      tester,
+      service,
+      screen: '/learn/topic/${DemoLearningService.topicId}?study=1',
+    );
+    final rating = find.byKey(ValueKey("learn-rate-${word['_id']}-REMEMBERED"));
+    await tester.ensureVisible(rating);
+    await tester.tap(rating);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SnackBar>(find.byType(SnackBar)).duration,
+      const Duration(seconds: 4),
+    );
+    final undo = find.text('Hoàn tác');
+    expect(undo, findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(undo, findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(undo, findsNothing);
+    expect(service.ratings['${word['_id']}'], 'REMEMBERED');
+    toastification.dismissAll(delayForAnimation: false);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('remembered list is read only and review opens a quiz', (
     tester,
   ) async {
@@ -223,8 +276,8 @@ void main() {
     expect(find.text('${remembered['word']}'), findsOneWidget);
     expect(find.text('${review['word']}'), findsNothing);
     expect(find.widgetWithText(AppButton, 'Đã nhớ'), findsNothing);
-    expect(find.widgetWithText(AppButton, 'Ôn tập'), findsNothing);
-    final reviewFilter = find.widgetWithText(ChoiceChip, 'Ôn tập');
+    expect(find.widgetWithText(AppButton, 'Cần ôn lại'), findsNothing);
+    final reviewFilter = find.widgetWithText(ChoiceChip, 'Cần ôn');
     await tester.ensureVisible(reviewFilter);
     await tester.tap(reviewFilter);
     await tester.pumpAndSettle();

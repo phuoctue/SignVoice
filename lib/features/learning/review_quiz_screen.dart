@@ -504,7 +504,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       BodyText('${result['feedback']}'),
       const SizedBox(height: 12),
       const Notice(
-        'Từng ký hiệu camera nhận diện đúng được tính 10 điểm và chuyển sang Đã nhớ. Các từ chưa khớp vẫn ở mục Ôn tập.',
+        'Từng ký hiệu camera nhận diện đúng được tính 10 điểm và chuyển sang Đã nhớ. Các từ chưa khớp vẫn ở mục Cần ôn.',
       ),
       const SizedBox(height: 16),
       for (final item in (result['items'] as List? ?? []))
@@ -591,7 +591,13 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
               title: const Text('Xem video hoặc ảnh mẫu'),
-              children: [LearningWordContent(question, showMeaning: false)],
+              children: [
+                LearningWordContent(
+                  question,
+                  showMeaning: false,
+                  hideQuizLabels: true,
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             _cameraPanel(question),
@@ -631,7 +637,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                 onPressed: busy || stoppingCamera
                     ? null
                     : () => _recordAndAdvance(skip: true),
-                child: const Text('Bỏ qua — giữ từ này ở Ôn tập'),
+                child: const Text('Bỏ qua — giữ từ này ở Cần ôn'),
               ),
             if (index > 0)
               TextButton.icon(

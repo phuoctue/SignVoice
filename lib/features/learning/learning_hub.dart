@@ -438,7 +438,7 @@ class _LearningHubState extends State<LearningHub> {
         BodyText(
           [
             'Chọn một chủ đề gần gũi. Xem ảnh, video và học từng nhóm 10 từ.',
-            'Tự đánh giá sau mỗi từ. Những từ đã nhớ sẽ được nhắc ôn lại sau 3 ngày.',
+            'Xem mẫu ký hiệu để luyện tập, rồi làm bài ôn theo lịch giãn cách 1–30 ngày.',
             'Tự tạo từ, thêm ảnh ký hiệu và câu ví dụ. Danh sách được lưu riêng theo tài khoản.',
           ][tab],
         ),

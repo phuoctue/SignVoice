@@ -24,7 +24,13 @@ class HistoryService extends DemoLearningService {
                 'entryId': '${i + 10}'.padLeft(24, '0'),
                 'word': 'History word $i',
                 'topicName': 'Chào hỏi',
-                'kind': i == 0 ? 'RECORDED_PROGRESS' : 'SELF_RATED',
+                'kind': i == 0
+                    ? 'RECORDED_PROGRESS'
+                    : i == 1
+                    ? 'PRACTICE'
+                    : 'SELF_RATED',
+                if (i == 1) 'score': 0,
+                if (i == 1) 'applied': false,
                 'stage': 'REMEMBERED',
                 'createdAt': '2026-10-25T08:00:00.000Z',
               },
@@ -71,9 +77,11 @@ void main() {
       service,
       '/learn/topic/${DemoLearningService.topicId}?study=1',
     );
-    final link = find.text('Lịch sử từ này').first;
-    await tester.ensureVisible(link);
-    await tester.tap(link);
+    final menu = find.byTooltip('Tùy chọn').first;
+    await tester.ensureVisible(menu);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lịch sử từ này'));
     await tester.pumpAndSettle();
     expect(service.calls.last['entryId'], '000000000000000000000010');
     expect(find.text('History word 0'), findsOneWidget);
@@ -100,6 +108,19 @@ void main() {
       'search': 'word 10',
       'entryId': null,
     });
+  });
+
+  testWidgets('practice history shows its label, score, and applied result', (
+    tester,
+  ) async {
+    final service = HistoryService();
+    await mountHistory(tester, service, '/learn/history');
+    await tester.ensureVisible(find.text('History word 1'));
+    expect(find.text('Luyện tập'), findsOneWidget);
+    expect(
+      find.text('Luyện tập chưa đạt · Chưa cập nhật tiến độ'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('word history route passes the selected entry filter', (

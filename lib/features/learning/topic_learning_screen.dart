@@ -11,6 +11,7 @@ import '../../services/media/sign_video_source.dart';
 import '../../widgets/ui.dart';
 import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
+import 'learning_copy.dart';
 
 class TopicLearningScreen extends StatefulWidget {
   const TopicLearningScreen({
@@ -31,6 +32,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   bool get loading => controller.loading;
   String? get error => controller.error;
   bool saving = false;
+  bool _ratingLocked = false;
+  final _snackBars = GlobalKey<ScaffoldMessengerState>();
+  Timer? _ratingUnlock;
   String? ratingId, ratingStage;
   Timer? _warmup;
   String? _prefetched;
@@ -58,6 +62,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   void dispose() {
     _warmup?.cancel();
     controller.dispose();
+    _ratingUnlock?.cancel();
     super.dispose();
   }
 
@@ -133,7 +138,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   }
 
   Future<void> rate(LearningRecord word, String selectedStage) async {
-    if (saving || word['stage'] != 'LEARNING') return;
+    if (saving || _ratingLocked || word['stage'] != 'LEARNING') return;
     setState(() {
       saving = true;
       ratingId = '${word['_id']}';
@@ -142,8 +147,41 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     try {
       await service.rate('${word['_id']}', selectedStage);
       if (!mounted) return;
+      if (selectedStage == 'REMEMBERED') {
+        _ratingLocked = true;
+        _ratingUnlock?.cancel();
+        _ratingUnlock = Timer(const Duration(milliseconds: 400), () {
+          if (mounted) setState(() => _ratingLocked = false);
+        });
+      }
       controller.applyStage('${word['_id']}', selectedStage, filter: stage);
       toast(context, 'Đã lưu: ${learningLabels[selectedStage]}');
+      if (selectedStage == 'REMEMBERED' &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        _snackBars.currentState?.showSnackBar(
+          SnackBar(
+            content: const Text('Đã nhớ từ này'),
+            duration: const Duration(seconds: 4),
+            persist: false,
+            action: SnackBarAction(
+              label: 'Hoàn tác',
+              onPressed: () async {
+                if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
+                  return;
+                }
+                try {
+                  await service.rate('${word['_id']}', 'LEARNING');
+                  if (mounted) await load(force: true);
+                } catch (_) {
+                  if (mounted) {
+                    toast(context, 'Chưa hoàn tác được. Hãy thử lại.');
+                  }
+                }
+              },
+            ),
+          ),
+        );
+      }
       unawaited(controller.load(background: true));
     } catch (_) {
       if (mounted) {
@@ -176,11 +214,16 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SignPhoto(
-                  word['thumbnailUrl'] as String?,
-                  word: '${word['word']}',
-                  width: 90,
-                  height: 104,
+                SizedBox(
+                  width: 160,
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: SignPhoto(
+                      word['thumbnailUrl'] as String?,
+                      word: '${word['word']}',
+                      height: 90,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -195,11 +238,14 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Text(
-                        '${word['definition']}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      if (hasLearningDefinition('${word['definition'] ?? ''}'))
+                        Text(
+                          '${word['definition']}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        )
+                      else
+                        const Text('Chưa có định nghĩa'),
                       const SizedBox(height: 8),
                       Text(
                         enrolled
@@ -214,26 +260,32 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              TextButton.icon(
-                key: ValueKey('learn-preview-${word['_id']}'),
-                onPressed: () => showLearningWord(context, word),
-                icon: const Icon(Icons.visibility_outlined),
-                label: const Text('Xem ký hiệu & ví dụ'),
-              ),
-              if (enrolled)
-                TextButton.icon(
-                  onPressed: () => pushAppRoute(
+          Align(
+            alignment: Alignment.centerRight,
+            child: PopupMenuButton<String>(
+              tooltip: 'Tùy chọn',
+              icon: const Icon(Icons.more_horiz),
+              onSelected: (value) {
+                if (value == 'preview') showLearningWord(context, word);
+                if (value == 'history') {
+                  pushAppRoute(
                     context,
                     '/learn/history?entryId=${word['_id']}',
-                  ),
-                  icon: const Icon(Icons.history),
-                  label: const Text('Lịch sử từ này'),
+                  );
+                }
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'preview',
+                  child: Text('Xem ký hiệu & ví dụ'),
                 ),
-            ],
+                if (enrolled)
+                  const PopupMenuItem(
+                    value: 'history',
+                    child: Text('Lịch sử từ này'),
+                  ),
+              ],
+            ),
           ),
           if (enrolled && word['stage'] == 'LEARNING') ...[
             const SizedBox(height: 8),
@@ -245,7 +297,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: AppButton(
-                      learningLabels[value]!,
+                      value == 'REMEMBERED' ? 'Đã nhớ' : 'Cần ôn lại',
                       key: ValueKey('learn-rate-${word['_id']}-$value'),
                       secondary: true,
                       busy:
@@ -254,7 +306,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                       icon: value == 'REMEMBERED'
                           ? Icons.check_circle_outline
                           : Icons.refresh,
-                      onPressed: saving ? null : () => rate(word, value),
+                      onPressed: saving || _ratingLocked
+                          ? null
+                          : () => rate(word, value),
                     ),
                   ),
               ],
@@ -271,7 +325,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     final words = result?.items ?? <LearningRecord>[];
     final enrolled = result?.enrolled == true;
     final isStudy = widget.study && enrolled;
-    return AppPage(
+    final pageContent = AppPage(
       title: result?.topic['name'] as String? ?? 'Chủ đề ký hiệu',
       contentMaxWidth: 1120,
       actions: [
@@ -404,9 +458,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
               ),
             const SizedBox(height: 12),
             if (words.isNotEmpty)
-              const Notice(
-                'Học theo mẫu, tự nhớ nghĩa qua bài ôn tập và nhận gợi ý ôn từ AI sau khi hoàn tất.',
-              ),
+              const Notice('Học theo mẫu, tự nhớ nghĩa qua bài ôn tập.'),
             if (isStudy)
               TextButton(
                 onPressed: saving
@@ -421,5 +473,6 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         ],
       ),
     );
+    return ScaffoldMessenger(key: _snackBars, child: pageContent);
   }
 }

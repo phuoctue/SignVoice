@@ -20,7 +20,7 @@ class VideoQuizService extends LearningService {
     'Xin chào',
     'Bàn bạc',
     'Gia đình và những người thân trong cuộc sống',
-    'Ôn tập',
+    'Cần ôn',
   ];
 
   LearningRecord snapshot(String id) => {
@@ -145,7 +145,7 @@ void main() {
   Future<void> finish(WidgetTester tester) async {
     await choose(tester, 'Xin chào');
     await next(tester);
-    await choose(tester, 'Ôn tập');
+    await choose(tester, 'Cần ôn');
     await confirmSubmit(tester);
   }
 
