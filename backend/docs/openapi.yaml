@@ -3118,8 +3118,9 @@ paths:
         - { in: path, name: id, required: true, schema: { type: string } }
         - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
         - { in: query, name: stage, schema: { type: string, enum: [ALL, LEARNING, REMEMBERED, REVIEW] } }
+        - { in: query, name: inlineThumbs, description: 'Default 1 keeps inline base64 thumbnails (thumbnailDataUrl) on the first 20 items; 0 omits them to shrink the payload.', schema: { type: string, enum: ['0', '1'], default: '1' } }
       responses:
-        '200': { description: Topic, enrolled flag, summary, items and pagination }
+        '200': { description: 'Topic, enrolled flag, summary, items and pagination. Each item includes studyPage in the unfiltered topic order. resumePage is the first 1-based page (ten per page) that still holds a LEARNING word, or null when none is left; it ignores page and stage.' }
         '404': { description: Topic unavailable }
   /api/v1/learning/topics/{id}/start:
     post:
@@ -3132,6 +3133,68 @@ paths:
       responses:
         '200': { description: Enrolled, including an already enrolled account }
         '409': { description: Topic contains no published words }
+  /api/v1/learning/topics/{id}/practice-results:
+    post:
+      tags: [Dictionary]
+      summary: Record practice results for words of an enrolled topic
+      description: >
+        Writes one PRACTICE learning event per distinct word. A word still LEARNING (or untouched) becomes REMEMBERED
+        only when every submitted row for it is correct on the first attempt; its first review is scheduled in 3 days
+        (reviewStep 1). Words in REVIEW or already remembered are never changed. Repeating a practiceId changes nothing
+        and returns replayed true. Limited to 30 requests per minute per account.
+      operationId: recordLearningPracticeResults
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [results]
+              properties:
+                practiceId: { type: string, pattern: '^[A-Za-z0-9_-]{8,64}$', description: Client-generated idempotency key for one practice run }
+                results:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [entryId, direction, correct, attempts]
+                    properties:
+                      entryId: { type: string, pattern: '^[a-f0-9]{24}$' }
+                      direction: { type: string, enum: [WORD_TO_VIDEO, VIDEO_TO_MEANING] }
+                      correct: { type: boolean }
+                      attempts: { type: integer, minimum: 1, maximum: 5 }
+      responses:
+        '200':
+          description: Resulting stage per distinct word
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      replayed: { type: boolean }
+                      updated:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            entryId: { type: string }
+                            stage: { type: string, enum: [LEARNING, REMEMBERED, REVIEW] }
+                            nextReviewAt: { type: string, format: date-time, nullable: true }
+                            promoted: { type: boolean, description: True when this call moved the word to REMEMBERED }
+        '400': { description: 'Invalid body, or a word outside the topic / not published' }
+        '401': { description: Authentication required }
+        '409': { description: Topic must be started first }
+        '429': { description: Too many requests }
   /api/v1/learning/progress:
     get:
       tags: [Dictionary]
@@ -3162,8 +3225,9 @@ paths:
               properties:
                 stage: { type: string, enum: [LEARNING, REMEMBERED, REVIEW] }
       responses:
-        '200': { description: Saved personal rating and next review time }
-        '409': { description: Topic must be started first }
+        '200': { description: 'Saved personal rating and next review time. Idempotent: repeating REMEMBERED on a remembered word that is not yet due returns it unchanged (no new review date, no history). Limited to 120 requests per minute per account.' }
+        '409': { description: 'Topic must be started first, or the word is due for review and needs a quiz (QUIZ_REQUIRED)' }
+        '429': { description: Too many requests }
   /api/v1/learning/today:
     get:
       tags: [Dictionary]
@@ -3421,7 +3485,7 @@ paths:
               properties:
                 format: { type: string, enum: [CAMERA, VIDEO_CHOICE, VIDEO_RECALL], default: CAMERA }
       responses:
-        '200': { description: 'VIDEO_RECALL returns up to ten media questions and text drafts; no options or answer labels before each check. Hints and checked responses survive resuming. VIDEO_CHOICE retains opaque option values; empty legacy bodies retain camera behavior.' }
+        '200': { description: 'VIDEO_RECALL returns up to ten media questions and text drafts; no options or answer labels before each check. Questions and VIDEO_CHOICE options include answerMaskKind (QIPEDC_TOP_RIGHT, VIESIGN_BOTTOM_RIGHT, or null) and the legacy answerMasked boolean. A null kind with answerMasked true requests both masks for an unknown source. A null kind with answerMasked false requires no mask. Raw notes/source are omitted. Hints and checked responses survive resuming. VIDEO_CHOICE retains opaque option values; empty legacy bodies retain camera behavior.' }
         '409': { description: Not enrolled, no due words, or insufficient available media and distinct distractors }
         '429': { description: Quiz request rate exceeded }
   /api/v1/learning/quizzes/{id}:
@@ -3433,7 +3497,7 @@ paths:
       parameters:
         - { in: path, name: id, required: true, schema: { type: string } }
       responses:
-        '200': { description: Quiz kind, questions, media, saved selections and persisted result without draft answer keys }
+        '200': { description: Quiz kind, questions, media, saved selections and persisted result without draft answer keys. Questions and VIDEO_CHOICE options include answerMaskKind (QIPEDC_TOP_RIGHT, VIESIGN_BOTTOM_RIGHT, or null) and the legacy answerMasked boolean. A null kind with answerMasked true requests both masks for an unknown source. A null kind with answerMasked false requires no mask. Raw notes/source are omitted. }
         '404': { description: Quiz not found or owned by another account }
   /api/v1/learning/quizzes/{id}/answers:
     patch:

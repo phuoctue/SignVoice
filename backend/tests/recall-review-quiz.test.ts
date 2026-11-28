@@ -35,7 +35,7 @@ beforeAll(async()=>{
   const topic=await Category.create({name:'Recall '+Date.now(),slug:'recall-'+Date.now(),status:'ACTIVE'});topics.push(topic._id);
   await TopicEnrollment.create({userId:owner,topicId:topic._id});
   for(let i=0;i<words.length;i++) {
-    const entry=await DictionaryEntry.create({word:words[i],aliases:i===0?['thảo luận']:i===1?['cám ơn']:[],
+    const entry=await DictionaryEntry.create({word:words[i],notes:i===0?'QIPEDC':i===1?'Nguồn: namwu/ViSignLanguage':i===2?'Nguồn VieSign-10K':'',aliases:i===0?['thảo luận']:i===1?['cám ơn']:[],
       ...(i===0?{thumbnailUrl:`/sign-media/${previewName}`} : {}),
       definition:`Mô tả đã duyệt cho ${words[i]}.`,usageExample:`Ví dụ đã duyệt ${words[i]}.`,
       videoUrl:i===8?`http://localhost/sign-media/${'f'.repeat(64)}.mp4`:`https://example.com/recall-${i}.mp4`,
@@ -64,6 +64,11 @@ describe('Recall quiz: first recall, hints and self-assessment',()=>{
     const response=await request(app).post(`/api/v1/learning/topics/${topics[0]}/quiz`).set('Authorization',auth).send({format:'VIDEO_RECALL'}).expect(200);
     const quiz=response.body.data;id=quiz._id;
     expect(quiz.kind).toBe('VIDEO_RECALL');expect(quiz.questions).toHaveLength(8);
+    expect(question(quiz,0).answerMasked).toBe(true);
+    expect(question(quiz,0).answerMaskKind).toBe('QIPEDC_TOP_RIGHT');
+    expect(question(quiz,1)).toMatchObject({answerMasked:false,answerMaskKind:null});
+    expect(question(quiz,2)).toMatchObject({answerMasked:true,answerMaskKind:'VIESIGN_BOTTOM_RIGHT'});
+    expect(question(quiz,3)).toMatchObject({answerMasked:true,answerMaskKind:null});
     expect(question(quiz,0).thumbnailDataUrl).toBe(`data:image/jpeg;base64,${previewBytes.toString('base64')}`);
     for(const q of quiz.questions) {
       expect(q.response).toBeNull();expect(q.hint).toBeNull();

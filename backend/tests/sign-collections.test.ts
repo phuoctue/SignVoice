@@ -28,7 +28,7 @@ beforeAll(async()=>{
   owner=new Types.ObjectId(a.body.data.user.id);other=new Types.ObjectId(b.body.data.user.id);
   auth=`Bearer ${a.body.data.tokens.accessToken}`;otherAuth=`Bearer ${b.body.data.tokens.accessToken}`;
   for(let i=0;i<3;i++)topics.push((await Category.create({name:'Collection QA '+i,slug:'collection-qa-'+Date.now()+'-'+i,status:i===2?'ARCHIVED':'ACTIVE'}))._id);
-  for(let i=0;i<14;i++)entries.push((await DictionaryEntry.create({word:'Ký hiệu '+String(i).padStart(2,'0'),definition:'Nghĩa đã duyệt '+i,
+  for(let i=0;i<14;i++)entries.push((await DictionaryEntry.create({word:'Ký hiệu '+String(i).padStart(2,'0'),notes:i===0?'QIPEDC':i===1?'Từ điển trong dataset do người vận hành cung cấp':'',definition:'Nghĩa đã duyệt '+i,
     categoryId:topics[i===13?2:i%2],createdBy:owner,status:i===12?'DRAFT':'PUBLISHED',videoUrl:'https://example.com/'+i+'.mp4'}))._id);
 });
 beforeEach(async()=>{
@@ -134,6 +134,9 @@ describe('Sign collections',()=>{
     await WordProgress.create({userId:owner,entryId:entries[0],topicId:topics[0],stage:'REVIEW'});
     const started=await request(app).post(base+'/'+id+'/quiz').set('Authorization',auth).send({}).expect(200),quiz=started.body.data;
     expect(quiz.collectionId).toBe(id);expect(quiz).not.toHaveProperty('topicId');expect(quiz.questions).toHaveLength(10);
+    expect(quiz.questions.find((q:any)=>q.entryId===String(entries[0])).answerMasked).toBe(true);
+    expect(quiz.questions.find((q:any)=>q.entryId===String(entries[1])).answerMasked).toBe(true);
+    expect(JSON.stringify(quiz)).not.toMatch(/"notes"|"source"|người vận hành/);
     expect(JSON.stringify(quiz)).not.toContain('Nghĩa đã duyệt');
     const resumed=await request(app).post(base+'/'+id+'/quiz').set('Authorization',auth).send({}).expect(200);expect(resumed.body.data._id).toBe(quiz._id);
     const second=await request(app).post(base).set('Authorization',auth).send({name:'Bộ thứ hai'}).expect(201);

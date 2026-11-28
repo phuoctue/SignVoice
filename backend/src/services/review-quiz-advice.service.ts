@@ -23,7 +23,7 @@ export async function reviewQuizAdvice(owner: Types.ObjectId, id: Types.ObjectId
     ? `${recap} ${missed.length?`Dành 5 phút xem lại mẫu của: ${missed.join(', ')}. `:''}Che đáp án, thử tự nhớ nghĩa rồi kiểm tra lại. Tự xác nhận cùng nghĩa chưa phải kết quả đối chiếu tự động; bài này không chấm động tác thực hành.`
     : missed.length
     ? `Bạn trả lời đúng ${items.length - missed.length}/${items.length} câu. Hãy xem lại video và chuỗi ảnh của: ${missed.join(', ')}. Ôn từng từ, che đáp án rồi tự nhớ nghĩa; sau đó làm lại quiz. Bài này đánh giá ghi nhớ nghĩa ký hiệu, chưa đánh giá động tác của bạn.`
-    : `Bạn trả lời đúng ${items.length}/${items.length} câu. Hãy ôn lại các từ sau 3 ngày và thử nhớ nghĩa trước khi xem đáp án. Bài này đánh giá ghi nhớ nghĩa ký hiệu, chưa đánh giá động tác của bạn.`};
+    : `Bạn trả lời đúng ${items.length}/${items.length} câu. Hãy ôn lại các từ theo lịch ôn giãn cách 1–30 ngày và thử nhớ nghĩa trước khi xem đáp án. Bài này đánh giá ghi nhớ nghĩa ký hiệu, chưa đánh giá động tác của bạn.`};
   try {
     const base = (process.env.SIGNVOICE_LM_STUDIO_URL || 'http://127.0.0.1:1235/v1').replace(/\/$/, '');
     const headers: Record<string,string> = {'Content-Type':'application/json'};
