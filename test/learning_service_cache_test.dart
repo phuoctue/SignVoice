@@ -26,6 +26,28 @@ http.Response pageResponse(String word) => http.Response.bytes(
 );
 
 void main() {
+  test('topic reads resumePage with lightweight thumbnails and matches its cache key', () async {
+    final client = ApiClient(
+      tokenStorage: MemoryTokenStore(),
+      client: MockClient((request) async {
+        expect(request.url.queryParameters, {
+          'page': '2',
+          'stage': 'ALL',
+          'inlineThumbs': '0',
+        });
+        return http.Response(
+          '{"data":{"resumePage":3,"pagination":{"page":2,"pages":4}}}',
+          200,
+        );
+      }),
+    );
+    addTearDown(client.dispose);
+    final service = LearningService(client: client);
+    final page = await service.topic('topic', page: 2);
+    expect(page.resumePage, 3);
+    expect(service.cachedTopic('topic', page: 2, stage: 'ALL'), same(page));
+  });
+
   testWidgets(
     'AI recovers lost start and poll responses without rerunning the job',
     (tester) async {
@@ -236,10 +258,7 @@ void main() {
       expect(service.cachedPage('topics', {'page': '1', 'search': ''}), isNull);
       late.complete(pageResponse('không được hiện'));
       await rejected;
-      expect(
-        service.cachedPage('topics/one', {'page': '1', 'stage': 'ALL'}),
-        isNull,
-      );
+      expect(service.cachedTopic('one', page: 1, stage: 'ALL'), isNull);
     },
   );
 
@@ -248,28 +267,50 @@ void main() {
     () async {
       var failWrite = true;
       var reads = 0;
+      final bodies = <Object?>[];
       final client = ApiClient(
         client: MockClient((request) async {
           if (request.method == 'GET') {
             reads++;
             return pageResponse('xin chào');
           }
-          return http.Response('{}', failWrite ? 503 : 200);
+          expect(request.method, 'POST');
+          expect(
+            request.url.path,
+            endsWith('/learning/topics/topic/practice-results'),
+          );
+          bodies.add(jsonDecode(request.body));
+          return http.Response(
+            '{"data":{"updated":[]}}',
+            failWrite ? 503 : 200,
+          );
         }),
         tokenStorage: MemoryTokenStore(),
       );
       final service = LearningService(client: client);
+      final results = <LearningRecord>[
+        {
+          'entryId': '000000000000000000000001',
+          'direction': 'WORD_TO_VIDEO',
+          'correct': true,
+          'attempts': 1,
+        },
+      ];
       await service.topics();
       await expectLater(
-        service.rate('one', 'REMEMBERED'),
+        service.savePractice('topic', 'prac_test_result', results),
         throwsA(isA<ApiException>()),
       );
       await service.topics();
       expect(reads, 1);
       failWrite = false;
-      await service.rate('one', 'REMEMBERED');
+      await service.savePractice('topic', 'prac_test_result', results);
       await service.topics();
       expect(reads, 2);
+      expect(
+        bodies,
+        List.filled(2, {'practiceId': 'prac_test_result', 'results': results}),
+      );
     },
   );
 
@@ -280,7 +321,9 @@ void main() {
       var reads = 0;
       final client = ApiClient(
         client: MockClient((request) async {
-          if (request.method != 'GET') return http.Response('{}', 200);
+          if (request.method != 'GET') {
+            return http.Response('{"data":{"updated":[]}}', 200);
+          }
           return ++reads == 1 ? stale.future : pageResponse('mới');
         }),
         tokenStorage: MemoryTokenStore(),
@@ -288,7 +331,7 @@ void main() {
       final service = LearningService(client: client);
       final pending = service.topics();
       await Future<void>.delayed(Duration.zero);
-      await service.rate('one', 'REVIEW');
+      await service.savePractice('topic', 'prac_test_result', []);
       stale.complete(pageResponse('cũ'));
       expect((await pending).items.single['word'], 'mới');
       expect((await service.topics()).items.single['word'], 'mới');

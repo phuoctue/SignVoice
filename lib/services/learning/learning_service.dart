@@ -17,6 +17,7 @@ class LearningPage {
     this.summary = const {},
     this.topic = const {},
     this.enrolled = false,
+    this.resumePage,
   });
   factory LearningPage.fromJson(LearningRecord data) {
     final pagination = data['pagination'] as Map? ?? {};
@@ -33,12 +34,14 @@ class LearningPage {
       summary: LearningRecord.from(data['summary'] as Map? ?? {}),
       topic: LearningRecord.from(data['topic'] as Map? ?? {}),
       enrolled: data['enrolled'] == true,
+      resumePage: (data['resumePage'] as num?)?.toInt(),
     );
   }
   final List<LearningRecord> items;
   final int page, pages, total, pageSize;
   final LearningRecord summary, topic;
   final bool enrolled;
+  final int? resumePage;
 }
 
 class LearningService {
@@ -145,8 +148,20 @@ class LearningService {
       _page('topics', {'page': '$page', 'search': search});
   Future<LearningPage> progress({int page = 1, String stage = 'ALL'}) =>
       _page('progress', {'page': '$page', 'stage': stage});
+  Map<String, String> _topicQuery(int page, String stage) => {
+    'page': '$page',
+    'stage': stage,
+    'inlineThumbs': '0',
+  };
+
   Future<LearningPage> topic(String id, {int page = 1, String stage = 'ALL'}) =>
-      _page('topics/$id', {'page': '$page', 'stage': stage});
+      _page('topics/$id', _topicQuery(page, stage));
+
+  LearningPage? cachedTopic(
+    String id, {
+    required int page,
+    required String stage,
+  }) => cachedPage('topics/$id', _topicQuery(page, stage));
   Future<LearningPage> myWords({int page = 1, String search = ''}) =>
       _page('my-words', {'page': '$page', 'search': search});
   Future<LearningRecord> insights({int days = 7, int page = 1}) async {
@@ -194,17 +209,30 @@ class LearningService {
     invalidatePages();
   }
 
-  Future<void> rate(String id, String stage) async {
-    await _client.patch('/learning/words/$id/progress', body: {'stage': stage});
+  Future<LearningRecord> savePractice(
+    String topicId,
+    String practiceId,
+    List<LearningRecord> results,
+  ) async {
+    final epoch = _client.sessionEpoch;
+    final response = await _client.post(
+      '/learning/topics/$topicId/practice-results',
+      body: {'practiceId': practiceId, 'results': results},
+    );
+    _client.checkSession(epoch);
     invalidatePages();
+    return LearningRecord.from(response['data'] as Map);
   }
 
-  Future<LearningRecord> startQuiz(String topicId) async {
+  Future<LearningRecord> startQuiz(
+    String topicId, {
+    bool choice = false,
+  }) async {
     _checkCacheOwner();
     final epoch = _client.sessionEpoch;
     final response = await _client.post(
       '/learning/topics/$topicId/quiz',
-      body: {'format': 'VIDEO_RECALL'},
+      body: {'format': choice ? 'VIDEO_CHOICE' : 'VIDEO_RECALL'},
     );
     _client.checkSession(epoch);
     final quiz = LearningRecord.from(response['data'] as Map);

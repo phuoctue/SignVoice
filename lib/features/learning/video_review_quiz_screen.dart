@@ -489,10 +489,16 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                   ? AppButton(
                       'Về chủ đề',
                       icon: Icons.arrow_back,
-                      onPressed: () => replaceAppRoute(
-                        context,
-                        '/learn/topic/${quiz!['topicId']}?study=1',
-                      ),
+                      onPressed: () {
+                        if (Navigator.of(context).canPop()) {
+                          Navigator.pop(context);
+                        } else {
+                          replaceAppRoute(
+                            context,
+                            '/learn/topic/${quiz!['topicId']}?stage=REVIEW',
+                          );
+                        }
+                      },
                     )
                   : Row(
                       children: [

@@ -70,11 +70,6 @@ class DemoLearningService extends LearningService {
   }
 
   @override
-  Future<void> rate(String id, String stage) async {
-    ratings[id] = stage;
-  }
-
-  @override
   Future<LearningPage> progress({int page = 1, String stage = 'ALL'}) async =>
       LearningPage(
         items: enrolled

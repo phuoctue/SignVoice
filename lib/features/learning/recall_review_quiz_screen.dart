@@ -939,7 +939,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         quiz?['collectionId'] != null ? 'Về bộ sưu tập' : 'Về chủ đề',
         icon: Icons.arrow_back,
         onPressed: () {
-          if (quiz?['collectionId'] != null && Navigator.of(context).canPop()) {
+          if (Navigator.of(context).canPop()) {
             Navigator.pop(context);
             return;
           }
@@ -947,7 +947,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
             context,
             quiz?['collectionId'] != null
                 ? '/collections/${quiz!['collectionId']}'
-                : '/learn/topic/${quiz!['topicId']}?study=1',
+                : '/learn/topic/${quiz!['topicId']}?stage=REVIEW',
           );
         },
       );

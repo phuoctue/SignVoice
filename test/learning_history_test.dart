@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
@@ -70,6 +71,7 @@ Future<void> mountHistory(
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets('an enrolled word opens its own timeline', (tester) async {
     final service = HistoryService()..enrolled = true;
     await mountHistory(
@@ -77,11 +79,13 @@ void main() {
       service,
       '/learn/topic/${DemoLearningService.topicId}?study=1',
     );
-    final menu = find.byTooltip('Tùy chọn').first;
-    await tester.ensureVisible(menu);
-    await tester.tap(menu);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Lịch sử từ này'));
+    final history = find.text('Lịch sử từ này');
+    await tester.scrollUntilVisible(
+      history,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(history);
     await tester.pumpAndSettle();
     expect(service.calls.last['entryId'], '000000000000000000000010');
     expect(find.text('History word 0'), findsOneWidget);

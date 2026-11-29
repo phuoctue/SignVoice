@@ -19,11 +19,14 @@ void main() {
         tokenStorage: MemoryTokenStore(),
         client: MockClient((request) async {
           if (request.method == 'GET') gets++;
+          if (request.method == 'POST') {
+            expect(jsonDecode(request.body), {'format': 'VIDEO_CHOICE'});
+          }
           return http.Response(
             jsonEncode({
               'data': {
                 '_id': 'one',
-                'kind': 'VIDEO_RECALL',
+                'kind': 'VIDEO_CHOICE',
                 'status': 'DRAFT',
                 'answers': [''],
                 'questions': [],
@@ -35,7 +38,7 @@ void main() {
       );
       addTearDown(api.dispose);
       final service = LearningService(client: api);
-      final started = await service.startQuiz('topic');
+      final started = await service.startQuiz('topic', choice: true);
       expect(await service.quiz('one'), equals(started));
       expect(gets, 0);
       await service.quiz('one');
