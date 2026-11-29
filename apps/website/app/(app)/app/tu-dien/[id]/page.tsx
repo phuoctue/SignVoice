@@ -4,6 +4,7 @@ import {
 	ArrowLeft,
 	BookmarkPlus,
 	Heart,
+	Info,
 	NotebookPen,
 	Play,
 	X,
@@ -21,6 +22,10 @@ import {
 	hasSameOriginHistory,
 	safeFromPath,
 } from "../../../../../lib/back-target";
+import {
+	AI_DRAFT_TRANSPARENCY_LABEL,
+	isAiDraftContent,
+} from "../../../../../lib/content-review-api";
 import { dictionaryId, splitEntryNotes } from "../../../../../lib/dictionary-query";
 import { notify } from "../../../../../lib/notify";
 import { shortSourceLabel } from "../../../../../lib/sign-source";
@@ -620,6 +625,17 @@ function DictionaryDetailContent() {
 									{entry.usageExample}
 								</blockquote>
 							</section>
+						)}
+
+						{isAiDraftContent(entry.contentSource) && (
+							<p
+								className="lib-source-line flex items-center gap-1.5"
+								role="note"
+								data-testid="detail-ai-draft-notice"
+							>
+								<Info size={14} className="shrink-0" aria-hidden="true" />
+								<span>{AI_DRAFT_TRANSPARENCY_LABEL}</span>
+							</p>
 						)}
 					</div>
 

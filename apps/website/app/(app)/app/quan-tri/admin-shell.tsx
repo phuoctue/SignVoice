@@ -40,6 +40,7 @@ type NavKey = AdminModuleCard["key"];
 
 const navIcons: Record<NavKey, LucideIcon> = {
 	content: FileCheck2,
+	contentReview: FileCheck2,
 	dictionary: BookOpen,
 	categories: FolderTree,
 	collections: FolderHeart,
@@ -51,7 +52,7 @@ const navIcons: Record<NavKey, LucideIcon> = {
 const navGroups: { title: string; keys: NavKey[] }[] = [
 	{
 		title: "Quản trị nội dung",
-		keys: ["content", "dictionary", "categories", "collections"],
+		keys: ["contentReview", "content", "dictionary", "categories", "collections"],
 	},
 	{ title: "Quản trị hệ thống", keys: ["users", "roles", "sessions"] },
 ];
@@ -99,6 +100,9 @@ function resolveRouteCrumb(path: string): {
 } {
 	if (path === "/app/quan-tri") {
 		return { currentLabel: "Tổng quan" };
+	}
+	if (path === "/app/quan-tri/duyet-noi-dung") {
+		return { currentLabel: "Duyệt nội dung" };
 	}
 	if (path === "/app/quan-tri/noi-dung") {
 		return { currentLabel: "Duyệt nội dung" };

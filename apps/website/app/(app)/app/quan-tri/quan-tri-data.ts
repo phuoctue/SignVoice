@@ -393,6 +393,7 @@ export type AdminModuleCard = {
 		| "users"
 		| "roles"
 		| "dictionary"
+		| "contentReview"
 		| "categories"
 		| "collections"
 		| "sessions"
@@ -418,11 +419,18 @@ export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
 		});
 	}
 	if (auth.can("dictionary:read")) {
-		modules.push({
-			key: "dictionary",
-			title: "Từ điển",
-			href: "/app/quan-tri/tu-dien",
-		});
+		modules.push(
+			{
+				key: "dictionary",
+				title: "Từ điển",
+				href: "/app/quan-tri/tu-dien",
+			},
+			{
+				key: "contentReview",
+				title: "Duyệt nội dung",
+				href: "/app/quan-tri/duyet-noi-dung",
+			},
+		);
 	}
 	if (auth.can("categories:read")) {
 		modules.push({
