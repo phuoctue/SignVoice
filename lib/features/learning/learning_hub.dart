@@ -376,6 +376,7 @@ class _LearningHubState extends State<LearningHub> {
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),
+                AiDraftBadge(word['contentSource'] as String?),
               ],
             ),
           ),

@@ -66,6 +66,7 @@ class DictionaryEntryModel {
   final DifficultyLevel? difficulty;
 
   final String? usageExample;
+  final String? contentSource;
   final String? notes;
   final List<RelatedWord>? relatedWords;
 
@@ -93,6 +94,7 @@ class DictionaryEntryModel {
     this.tags,
     this.difficulty,
     this.usageExample,
+    this.contentSource,
     this.notes,
     this.relatedWords,
     required this.status,
@@ -144,6 +146,7 @@ class DictionaryEntryModel {
     List<String>? tags,
     DifficultyLevel? difficulty,
     String? usageExample,
+    String? contentSource,
     String? notes,
     List<RelatedWord>? relatedWords,
     EntryStatus? status,
@@ -167,6 +170,7 @@ class DictionaryEntryModel {
       tags: tags ?? this.tags,
       difficulty: difficulty ?? this.difficulty,
       usageExample: usageExample ?? this.usageExample,
+      contentSource: contentSource ?? this.contentSource,
       notes: notes ?? this.notes,
       relatedWords: relatedWords ?? this.relatedWords,
       status: status ?? this.status,

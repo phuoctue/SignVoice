@@ -386,6 +386,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                   if (hasLearningDefinition('${item['definition'] ?? ''}')) ...[
                     const SizedBox(height: 8),
                     BodyText('${item['definition']}'),
+                    AiDraftBadge(item['contentSource'] as String?),
                   ],
                   if (item['applied'] == false) ...[
                     const SizedBox(height: 8),

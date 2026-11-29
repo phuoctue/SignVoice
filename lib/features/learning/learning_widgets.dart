@@ -25,6 +25,23 @@ const learningColors = {
   'REVIEW': Color(0xFFB86E00),
 };
 
+class AiDraftBadge extends StatelessWidget {
+  const AiDraftBadge(this.contentSource, {super.key});
+  final String? contentSource;
+
+  @override
+  Widget build(BuildContext context) {
+    if (contentSource != 'AI_DRAFT') return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        'Nghĩa tham khảo (soạn bằng AI, đang chờ biên tập)',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    );
+  }
+}
+
 class SignPhoto extends StatefulWidget {
   const SignPhoto(
     this.source, {
@@ -675,6 +692,9 @@ class _LearningWordContentState extends State<LearningWordContent>
             const SizedBox(height: 6),
             BodyText('“${word['usageExample']}”'),
           ],
+          if (hasLearningDefinition('${word['definition'] ?? ''}') ||
+              '${word['usageExample'] ?? ''}'.trim().isNotEmpty)
+            AiDraftBadge(word['contentSource'] as String?),
           if ('${word['notes'] ?? ''}'.isNotEmpty)
             ExpansionTile(
               tilePadding: EdgeInsets.zero,

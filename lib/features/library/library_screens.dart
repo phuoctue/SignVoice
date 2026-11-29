@@ -20,6 +20,7 @@ import '../../services/api/api_exception.dart';
 import '../../services/api/api_config.dart';
 import '../speech/sign_sequence_panel.dart';
 import '../learning/collection_widgets.dart';
+import '../learning/learning_widgets.dart' show AiDraftBadge;
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -1125,6 +1126,7 @@ class SignDetailScreen extends StatefulWidget {
 
 class _SignDetailScreenState extends State<SignDetailScreen> {
   SignEntry? sign;
+  String? contentSource;
   String? error;
   bool loading = true, saving = false;
   @override
@@ -1151,6 +1153,7 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
       loading = true;
       error = null;
       sign = null;
+      contentSource = null;
     });
     try {
       final record = state.service != null
@@ -1171,7 +1174,10 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
         instructions: record['notes'] as String?,
       );
       state.selectSign(item);
-      setState(() => sign = item);
+      setState(() {
+        sign = item;
+        contentSource = record['contentSource'] as String?;
+      });
     } catch (failure) {
       if (current()) {
         setState(
@@ -1314,6 +1320,7 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
           const SizedBox(height: 20),
           const Heading('Ý nghĩa', size: 17),
           BodyText(item.meaning),
+          AiDraftBadge(contentSource),
           const SizedBox(height: 20),
           const Heading('Hướng dẫn thực hiện', size: 17),
           BodyText(
@@ -1325,6 +1332,7 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
             const SizedBox(height: 20),
             const Heading('Ví dụ', size: 17),
             BodyText(item.example),
+            AiDraftBadge(contentSource),
           ],
         ],
       ),
