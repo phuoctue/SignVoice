@@ -14,6 +14,9 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var hands: NativeHandTracker? = null
+    private var practiceLandmarks: NativePracticeLandmarks? = null
+    private var practiceMethods: MethodChannel? = null
+    private var practiceEvents: EventChannel? = null
     private var google: NativeGoogleSignIn? = null
     private var authLinks: MethodChannel? = null
     private var pendingResetRoute: String? = null
@@ -98,6 +101,23 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        val practice = NativePracticeLandmarks(this)
+        practiceLandmarks = practice
+        practiceEvents = EventChannel(flutterEngine.dartExecutor.binaryMessenger, "signvoice/practice-landmarks/events")
+            .also { it.setStreamHandler(practice) }
+        practiceMethods = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "signvoice/practice-landmarks")
+            .also { channel -> channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "start" -> practice.start(call.argument<Boolean>("front") != false, result)
+                    "stop" -> practice.stop(result)
+                    else -> result.notImplemented()
+                }
+            } }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (practiceLandmarks?.permissionResult(requestCode, grantResults) == true) return
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
     private fun openVoiceSettings(): Boolean {
@@ -120,6 +140,9 @@ class MainActivity : FlutterActivity() {
         authLinks?.setMethodCallHandler(null); authLinks = null
         google?.close(); google = null
         hands?.close(); hands = null
+        practiceMethods?.setMethodCallHandler(null); practiceMethods = null
+        practiceEvents?.setStreamHandler(null); practiceEvents = null
+        practiceLandmarks?.close(); practiceLandmarks = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

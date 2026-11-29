@@ -19,6 +19,9 @@ val handModelAssets = file("hand-model/assets")
 check(handModelAssets.resolve("hand_landmarker.task").isFile) {
     "Missing Android hand model: android/app/hand-model/assets/hand_landmarker.task"
 }
+check(handModelAssets.resolve("pose_landmarker_lite.task").isFile) {
+    "Missing Android pose model: android/app/hand-model/assets/pose_landmarker_lite.task"
+}
 
 android {
     buildFeatures { resValues = true }
@@ -85,5 +88,7 @@ dependencies {
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("com.google.mediapipe:tasks-vision:0.10.32")
+    implementation("androidx.camera:camera-camera2:1.6.2")
+    implementation("androidx.camera:camera-lifecycle:1.6.2")
     testImplementation("junit:junit:4.13.2")
 }
