@@ -1,9 +1,10 @@
-import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { Application } from 'express';
 import { randomUUID } from 'crypto';
 import jwt from 'jsonwebtoken';
 import { createApp } from '../src/app';
+import { authClock } from '../src/services/auth-clock';
 import { connectDatabase, disconnectDatabase } from '../src/config/database';
 import { env } from '../src/config/env';
 import { User, UserRole, AccountStatus } from '../src/models/User.model';
@@ -131,14 +132,18 @@ describe('JWT sessions and RBAC', () => {
     await User.findByIdAndUpdate(accounts.USER.id, { status: AccountStatus.ACTIVE });
   });
 
-  it('rotates once under concurrent refresh and rejects reuse', async () => {
+  it('rotates once under concurrent refresh, replays it only inside the grace window, then rejects reuse', async () => {
     const tokens = await login();
     const responses = await Promise.all([1, 2].map(() => request(app)
       .post('/api/v1/auth/refresh').send({ refreshToken: tokens.refreshToken })));
-    expect(responses.map(res => res.status).sort()).toEqual([200, 401]);
-    const rotated = responses.find(res => res.status === 200)!.body.data;
+    expect(responses.map(res => res.status)).toEqual([200, 200]);
+    const [rotated, same] = responses.map(res => res.body.data);
     expect(rotated.refreshToken).not.toBe(tokens.refreshToken);
+    expect(same.refreshToken).toBe(rotated.refreshToken);
+    const base = Date.now();
+    const clock = vi.spyOn(authClock, 'now').mockImplementation(() => new Date(base + 60_000));
     await request(app).post('/api/v1/auth/refresh').send({ refreshToken: tokens.refreshToken }).expect(401);
+    clock.mockRestore();
     await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${tokens.accessToken}`).expect(401);
     await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${rotated.accessToken}`).expect(200);
   });

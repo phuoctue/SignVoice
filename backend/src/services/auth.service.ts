@@ -1,10 +1,10 @@
-import mongoose, { Types, ClientSession } from 'mongoose';
+import mongoose, { Types, ClientSession, FilterQuery } from 'mongoose';
 import { User, IUser, AccountType, AccountStatus, UserRole } from '../models/User.model';
-import { AuthSession, SessionType, SessionStatus } from '../models/AuthSession.model';
+import { AuthSession, IAuthSession, SessionType, SessionStatus } from '../models/AuthSession.model';
 import { UserSettings } from '../models/UserSettings.model';
 import { AuditLog, AuditAction, AuditSeverity } from '../models/AuditLog.model';
 import { hashPassword, verifyPassword } from '../utils/password.util';
-import { generateTokenPair, hashToken, verifyAccessToken, verifyRefreshToken, ITokenPair } from '../utils/jwt.util';
+import { generateTokenPair, getTokenExpiration, hashToken, verifyAccessToken, verifyRefreshToken, ITokenPair } from '../utils/jwt.util';
 import {NotificationDevice} from '../models/Notification.model';
 import { AppError } from '../common/errors/AppError';
 import { ErrorCodes } from '../common/errors/errorCodes';
@@ -18,6 +18,7 @@ import {assertGuestDataRetained, concurrentGrantConflict, grantTrial, GuestGrant
 import {appendGuestEvent, ensureGuestOutbox} from './guest-lifecycle-outbox.service';
 import {discardGuestInTransaction, guestDataVersionFilter, GuestAuthority} from './guest-data.service';
 import {retryGuestMediaCleanup} from './guest-media-cleanup.service';
+import {graceContext, openPair, REFRESH_GRACE_MAX_REPLAYS, REFRESH_GRACE_MS, REFRESH_GRACE_SWEEP_MS, sealPair} from './auth-refresh-grace';
 
 /**
  * Registration data
@@ -63,6 +64,10 @@ export interface IAuthResponse {
  */
 interface IRequestMeta {
   ipAddress?: string;
+  /** Trusted client address (`req.ip`); used only to recognise the same browser during the refresh grace window. */
+  clientIp?: string;
+  /** Only the browser refresh endpoint opts in; one-time handoffs (OAuth completion) must stay single-use. */
+  graceReplay?: boolean;
   userAgent?: string;
 }
 
@@ -417,6 +422,7 @@ export async function convertGuestToPermanent(
     await AuthSession.updateMany({userId, status: SessionStatus.ACTIVE,
       $or: [{userEpoch: {$exists: false}}, {userEpoch: {$lt: epoch + 1}}]},
     {$set: {status: SessionStatus.REVOKED, revokedAt: authClock.now()}}, {session: transaction});
+    await AuthSession.updateMany({userId, graceReplay: {$exists: true}}, {$unset: {graceReplay: 1}}, {session: transaction});
     user.sessionRevocationEpoch = epoch + 1;
     if (issueSession) {
       tokens = generateTokenPair(user._id, user.role);
@@ -488,6 +494,8 @@ export async function refreshTokens(
     );
   }
 
+  sweepExpiredGrace();
+
   // Check if session exists
   const tokenHash = hashToken(refreshToken);
   const session = await AuthSession.findOne({
@@ -496,6 +504,8 @@ export async function refreshTokens(
   });
 
   if (!session || !session.isValid()) {
+    const replayed = session && await replayRotatedRefresh(session._id, refreshToken, payload.userId, meta);
+    if (replayed) return replayed;
     throw new AppError(
       'Refresh session not found or expired',
       401,
@@ -522,7 +532,8 @@ export async function refreshTokens(
   const tokens = generateTokenPair(user._id, user.role);
   const authenticatedAt = session.authenticatedAt || new Date(0);
   const userEpoch = sessionEpoch(session.userEpoch);
-  await mongoose.connection.transaction(async transaction => {
+  const successorSid = verifyAccessToken(tokens.accessToken).sid;
+  try { await mongoose.connection.transaction(async transaction => {
     // Stage both inserts before locking the old rows, so explicit revocation can still win.
     await createAuthSession(user._id, tokens.accessToken, tokens.accessTokenExpiresAt, meta, session.passwordVersion, authenticatedAt, userEpoch, session.chainId, transaction);
     await createAuthSession(user._id, tokens.refreshToken, tokens.refreshTokenExpiresAt, meta, session.passwordVersion, authenticatedAt, userEpoch, session.chainId, transaction);
@@ -537,13 +548,23 @@ export async function refreshTokens(
       _id: session._id, status: SessionStatus.ACTIVE, expiresAt: { $gt: revoked.revokedAt },
       userEpoch: session.userEpoch === undefined ? { $exists: false } : session.userEpoch,
       chainId: session.chainId === undefined ? { $exists: false } : session.chainId,
-    }, { $set: revoked }, { session: transaction });
-    if (!claimed) {
-      throw new AppError('Refresh token already used', 401, ErrorCodes.AUTH_SESSION_INVALID);
-    }
+    }, { $set: meta.graceReplay ? {...revoked, graceReplay: {
+      sealed: sealPair(tokens, refreshToken), ctx: graceContext(meta),
+      until: new Date(+revoked.revokedAt + REFRESH_GRACE_MS), replays: 0, successorSid,
+    }} : revoked }, { session: transaction });
+    if (!claimed) throw new AppError(refreshAlreadyUsed, 401, ErrorCodes.AUTH_SESSION_INVALID);
     await AuthSession.updateMany({ userId: user._id, sessionFamily: payload.sid }, { $set: revoked }, { session: transaction });
+    // The pair this token came from can no longer be replayed once its own successor has rotated.
+    await AuthSession.updateMany({ userId: user._id, 'graceReplay.successorSid': payload.sid }, { $unset: { graceReplay: 1 } }, { session: transaction });
     await assertSessionChain(session, transaction);
-  }, { writeConcern: chainWriteConcern });
+  }, { writeConcern: chainWriteConcern }); } catch (error) {
+    // A concurrent request with the same token won the claim; its pair may be replayable here.
+    if (error instanceof AppError && error.message === refreshAlreadyUsed) {
+      const replayed = await replayRotatedRefresh(session._id, refreshToken, payload.userId, meta);
+      if (replayed) return replayed;
+    }
+    throw error;
+  }
 
   // Audit log
   await AuditLog.log({
@@ -555,9 +576,86 @@ export async function refreshTokens(
     userAgent: meta.userAgent,
   });
 
-  await NotificationDevice.updateMany({userId: user._id, sessionFamily: payload.sid}, {$set: {sessionFamily: verifyAccessToken(tokens.accessToken).sid}});
+  await NotificationDevice.updateMany({userId: user._id, sessionFamily: payload.sid}, {$set: {sessionFamily: successorSid}});
 
   return tokens;
+}
+
+const refreshAlreadyUsed = 'Refresh token already used';
+
+/** Removes the sealed pair of one rotated row (last use, window over, or the replay turned out invalid). */
+async function dropGrace(filter: FilterQuery<IAuthSession>): Promise<void> {
+  await AuthSession.updateMany({ ...filter, graceReplay: { $exists: true } }, { $unset: { graceReplay: 1 } });
+}
+
+/** Deletes every sealed pair whose window is over. Safe to run any time; also used by `sweepExpiredGrace`. */
+export async function purgeExpiredGrace(): Promise<number> {
+  const result = await AuthSession.updateMany({ 'graceReplay.until': { $lte: authClock.now() } }, { $unset: { graceReplay: 1 } });
+  return result.modifiedCount;
+}
+
+let lastGraceSweep: number | undefined;
+/** There is no TTL that unsets a single field, so refresh traffic cleans up: at most one background sweep per interval. */
+function sweepExpiredGrace(): void {
+  const now = +authClock.now();
+  // `now < last` covers a clock that moved backwards (tests, host adjustment).
+  if (lastGraceSweep !== undefined && now >= lastGraceSweep && now - lastGraceSweep < REFRESH_GRACE_SWEEP_MS) return;
+  lastGraceSweep = now;
+  void purgeExpiredGrace().catch(() => undefined);
+}
+
+/**
+ * Returns the pair issued when this (already rotated) refresh token was spent, if it is replayed
+ * within the grace window by the same context and its successor is still the live session.
+ * Anything else returns undefined so the caller rejects the token exactly as before.
+ * The sealed pair is deleted on its last allowed use and as soon as it is found expired or unusable;
+ * a mismatching context leaves it alone so a third party cannot burn the real browser's window.
+ */
+async function replayRotatedRefresh(
+  sessionId: Types.ObjectId, refreshToken: string, userId: string, meta: IRequestMeta
+): Promise<ITokenPair | undefined> {
+  if (!meta.graceReplay) return undefined;
+  const tokenHash = hashToken(refreshToken);
+  const now = authClock.now();
+  const row = await AuthSession.findOneAndUpdate({
+    _id: sessionId, tokenHash, sessionType: SessionType.REFRESH, status: SessionStatus.REVOKED,
+    'graceReplay.ctx': graceContext(meta), 'graceReplay.until': { $gt: now },
+    'graceReplay.replays': { $lt: REFRESH_GRACE_MAX_REPLAYS },
+  }, { $inc: { 'graceReplay.replays': 1 } }, { new: true }).select('+graceReplay');
+  if (!row?.graceReplay) {
+    await dropGrace({ _id: sessionId, 'graceReplay.until': { $lte: now } });
+    return undefined;
+  }
+  const grace = row.graceReplay;
+  const lastUse = grace.replays >= REFRESH_GRACE_MAX_REPLAYS;
+  let replayable = false;
+  try {
+    const pair = openPair(grace.sealed, refreshToken);
+    if (!pair) return undefined;
+
+    const user = await loadSessionUser(userId);
+    if (!user?.isActive() || row.passwordVersion !== user.passwordVersion) return undefined;
+    assertSessionEpoch(row, user);
+    await assertSessionChain(row);
+    const successor = await AuthSession.findOne({
+      tokenHash: hashToken(pair.refreshToken), sessionType: SessionType.REFRESH, userId: row.userId,
+    });
+    if (!successor?.isValid()) return undefined;
+
+    await AuditLog.log({
+      userId: user._id, actorRole: user.role, action: AuditAction.TOKEN_REFRESH, severity: AuditSeverity.WARNING,
+      ipAddress: meta.ipAddress, userAgent: meta.userAgent,
+      details: { graceReplay: grace.replays },
+    });
+    replayable = true;
+    return {
+      ...pair,
+      accessTokenExpiresAt: getTokenExpiration(pair.accessToken)!,
+      refreshTokenExpiresAt: getTokenExpiration(pair.refreshToken)!,
+    };
+  } finally {
+    if (lastUse || !replayable) await dropGrace({ _id: sessionId });
+  }
 }
 
 /**
@@ -572,6 +670,8 @@ export async function logoutUser(
 
   if (session && session.userId.equals(userId)) {
     await revokeSessionChain(session);
+    // Rotated rows of this chain are already REVOKED, so the revoke above does not reach their sealed pairs.
+    await dropGrace(session.chainId === undefined ? { userId, sessionFamily: session.sessionFamily } : { userId, chainId: session.chainId });
   }
 
   // Audit log

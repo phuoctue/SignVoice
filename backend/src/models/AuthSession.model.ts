@@ -49,6 +49,8 @@ export interface IAuthSession extends Document {
   expiresAt: Date;
   lastUsedAt: Date;
   revokedAt?: Date;
+  // Encrypted successor pair kept for a few seconds after rotation; see auth-refresh-grace.ts.
+  graceReplay?: { sealed: string; ctx: string; until: Date; replays: number; successorSid: string };
   createdAt: Date;
   updatedAt: Date;
   
@@ -133,6 +135,17 @@ const AuthSessionSchema = new Schema<IAuthSession>(
     revokedAt: {
       type: Date,
     },
+
+    graceReplay: {
+      type: new Schema({
+        sealed: { type: String, required: true },
+        ctx: { type: String, required: true },
+        until: { type: Date, required: true },
+        replays: { type: Number, default: 0 },
+        successorSid: { type: String, required: true },
+      }, { _id: false }),
+      select: false,
+    },
   },
   {
     timestamps: true,
@@ -152,6 +165,8 @@ AuthSessionSchema.index({ userId: 1, chainId: 1, status: 1 });
 // Cleanup jobs
 AuthSessionSchema.index({ status: 1, expiresAt: 1 });
 AuthSessionSchema.index({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 90 }); // TTL: 90 days
+// Sweep of expired refresh-grace blobs (a TTL index would delete the whole row, not just the field).
+AuthSessionSchema.index({ 'graceReplay.until': 1 }, { partialFilterExpression: { 'graceReplay.until': { $exists: true } } });
 
 // Admin queries
 AuthSessionSchema.index({ ipAddress: 1, createdAt: -1 });
@@ -212,6 +227,8 @@ AuthSessionSchema.statics.revokeAllForUser = async function(
       },
     }
   );
+  // Already-rotated rows are REVOKED, so the update above skips them: drop their sealed refresh pairs now.
+  await this.updateMany({ userId, graceReplay: { $exists: true } }, { $unset: { graceReplay: 1 } });
   
   return result.modifiedCount;
 };
@@ -231,6 +248,7 @@ AuthSessionSchema.statics.cleanupExpired = async function(): Promise<number> {
       },
     }
   );
+  await this.updateMany({ 'graceReplay.until': { $lte: new Date() } }, { $unset: { graceReplay: 1 } });
   
   return result.modifiedCount;
 };

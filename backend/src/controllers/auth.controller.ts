@@ -60,6 +60,7 @@ export async function setPassword(req: Request, res: Response, next: NextFunctio
 function getRequestMeta(req: Request) {
   return {
     ipAddress: (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || undefined,
+    clientIp: req.ip,
     userAgent: req.headers['user-agent'] || undefined,
   };
 }
@@ -196,7 +197,7 @@ export async function refresh(req: Request, res: Response, next: NextFunction): 
       throw new AppError('Refresh token required', 400, ErrorCodes.AUTH_TOKEN_MISSING);
     }
     
-    const tokens = await authService.refreshTokens(refreshToken, getRequestMeta(req));
+    const tokens = await authService.refreshTokens(refreshToken, { ...getRequestMeta(req), graceReplay: true });
     setRefreshCookie(res, tokens);
     
     res.status(200).json({

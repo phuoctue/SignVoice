@@ -5,7 +5,16 @@ import { loadDisplayPrefs } from "./display-prefs.ts";
 
 export type ApiPath = `/api/v1/${string}`;
 const earlyLifetime = 10_000;
+// The server replays a lost rotation for 10 s, so a timed-out first try (5 s) still leaves the retry well inside it.
+const refreshTimeout = 5_000;
+const refreshRetryDelay = 300;
+const refreshLockName = "signvoice-auth-refresh";
 type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal };
+/** Tabs of one browser share one refresh cookie, so they take turns and hand each other the new access token. */
+export type RefreshCoordination = {
+  locks?: { request<T>(name: string, job: () => Promise<T>): Promise<T> };
+  channel?: Pick<BroadcastChannel, "postMessage" | "close" | "addEventListener">;
+};
 type GuardResult =
   | { status: "anonymous" | "expired" | "unavailable" }
   | { status: "ready"; id: string | null; displayName: string; email: string; isGuest: boolean; sessionCutoffAt: string | null };
@@ -23,7 +32,29 @@ export class ApiError extends Error {
   }
 }
 
-export function createAppSession(onExpired: () => void, fetchApi: typeof fetch = fetch, onGuestDenied?: () => void) {
+function browserCoordination(): RefreshCoordination {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(refreshLockName) : undefined;
+  // Node (tests, SSR tools) would otherwise wait for this channel to close; browsers have no unref.
+  (channel as { unref?: () => void } | undefined)?.unref?.();
+  return { locks, channel };
+}
+
+function tokenUser(token: string) {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof payload?.userId === "string" ? payload.userId : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function createAppSession(
+  onExpired: () => void,
+  fetchApi: typeof fetch = fetch,
+  onGuestDenied?: () => void,
+  coordination: RefreshCoordination = typeof window === "undefined" ? {} : browserCoordination(),
+) {
   let access: string | undefined;
   let refreshing: Promise<void> | undefined;
   let signingOut = false;
@@ -31,10 +62,19 @@ export function createAppSession(onExpired: () => void, fetchApi: typeof fetch =
   const early = new Map<string, { startedAt: number; token: string | undefined; data: Promise<unknown> }>();
   const lifetime = new AbortController();
 
+  // Another tab refreshed: take its access token (same account only) instead of rotating the cookie again.
+  coordination.channel?.addEventListener("message", (event) => {
+    const token = (event as MessageEvent).data?.accessToken;
+    if (typeof token !== "string" || !token || lifetime.signal.aborted || signingOut || !(access || refreshing)) return;
+    if (access && tokenUser(access) !== tokenUser(token)) return;
+    access = token;
+  });
+
   function close() {
     access = undefined;
     early.clear();
     lifetime.abort();
+    coordination.channel?.close();
   }
 
   function expire(): never {
@@ -45,7 +85,8 @@ export function createAppSession(onExpired: () => void, fetchApi: typeof fetch =
     throw new Error(sessionExpired);
   }
 
-  async function send(path: ApiPath, options: ApiOptions = {}, bearer?: string) {
+  /** `detached` keeps the request alive when the page goes away, so a server-side rotation is never left unanswered. */
+  async function send(path: ApiPath, options: ApiOptions = {}, bearer?: string, detached = false) {
     const origin = "https://signvoice.invalid";
     const url = new URL(path, origin);
     if (url.origin !== origin || url.hash || !url.pathname.startsWith("/api/v1/") ||
@@ -57,12 +98,12 @@ export function createAppSession(onExpired: () => void, fetchApi: typeof fetch =
     if (options.body !== undefined) headers.set("Content-Type", "application/json");
     const controller = new AbortController();
     const abort = () => controller.abort();
-    const signals = options.signal ? [lifetime.signal, options.signal] : [lifetime.signal];
+    const signals = detached ? [] : options.signal ? [lifetime.signal, options.signal] : [lifetime.signal];
     for (const signal of signals) {
       if (signal.aborted) abort();
       else signal.addEventListener("abort", abort, { once: true });
     }
-    const timeout = setTimeout(abort, 15_000);
+    const timeout = setTimeout(abort, detached ? refreshTimeout : 15_000);
     try {
       const response = await fetchApi(path, {
         ...browserRequest,
@@ -70,6 +111,7 @@ export function createAppSession(onExpired: () => void, fetchApi: typeof fetch =
         headers,
         body: JSON.stringify(options.body),
         signal: controller.signal,
+        ...(detached ? { keepalive: true } : {}),
       });
       const payload = record(await response.json().catch(() => null));
       if (!response.ok || payload?.success !== true) {
@@ -82,14 +124,34 @@ export function createAppSession(onExpired: () => void, fetchApi: typeof fetch =
     }
   }
 
+  /** One network failure is retried; the server hands back the same pair if the first attempt had already rotated. */
+  async function requestRefresh() {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await send("/api/v1/auth/refresh", { method: "POST", body: {} }, undefined, true);
+      } catch (error) {
+        if (error instanceof ApiError || attempt > 0 || lifetime.signal.aborted) throw error;
+        await new Promise((resolve) => setTimeout(resolve, refreshRetryDelay));
+      }
+    }
+  }
+
   function refresh() {
-    refreshing ??= send("/api/v1/auth/refresh", { method: "POST", body: {} })
-      .then((value) => {
-        const token = record(value)?.accessToken;
+    const before = access;
+    refreshing ??= (async () => {
+      const asked = Date.now();
+      const job = async () => {
+        // A tab holding the lock before us may already have refreshed; its message can trail the lock hand-over.
+        if (Date.now() - asked > 2) await new Promise((resolve) => setTimeout(resolve, 30));
+        if (access !== before) return;
+        const token = record(await requestRefresh())?.accessToken;
         if (lifetime.signal.aborted) expire();
         if (typeof token !== "string" || !token) throw new ApiError(200, undefined);
         access = token;
-      })
+        coordination.channel?.postMessage({ accessToken: token });
+      };
+      await (coordination.locks ? coordination.locks.request(refreshLockName, job) : job());
+    })()
       .catch((error: unknown) => {
         if (error instanceof ApiError && [400, 401, 403].includes(error.status)) expire();
         throw error;
