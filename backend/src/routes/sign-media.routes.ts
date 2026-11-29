@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { DictionaryEntry, EntryStatus } from '../models/DictionaryEntry.model';
+import { gzipSignTemplate, readSignTemplate } from '../services/sign-template.service';
 
 // Dataset and review folders are never web roots. Only linked published media is served.
 const mediaRoot = path.resolve(__dirname, '../../../.runtime/sign-library-media');
@@ -8,6 +10,25 @@ export function createSignMediaRouter(root = mediaRoot) {
 const router = Router();
 // Cache URL resolution, never publication permission: every request still checks PUBLISHED.
 const resolvedUrls = new Map<string, string[]>();
+router.get('/tpl/:file', async (req, res, next) => {
+  try {
+    const match = /^([a-f0-9]{64})\.json$/.exec(req.params.file);
+    if (!match) { res.sendStatus(404); return; }
+    const mediaId = match[1];
+    const entry = await DictionaryEntry.findOne({ status: EntryStatus.PUBLISHED,
+      videoUrl: new RegExp(`/sign-media/${mediaId}\\.mp4$`) }).select('_id').lean();
+    const template = entry ? readSignTemplate(mediaId) : null;
+    if (!template) { res.sendStatus(404); return; }
+    const gzip = req.acceptsEncodings('gzip') ? gzipSignTemplate(template) : null;
+    res.vary('Accept-Encoding');
+    res.type('application/json');
+    res.setHeader('Cache-Control', 'public, max-age=86400, must-revalidate');
+    const hash = gzip ? createHash('sha256').update(gzip).digest('hex') : template.hash;
+    res.setHeader('ETag', `"${template.version}-${hash}"`);
+    if (gzip) res.setHeader('Content-Encoding', 'gzip');
+    res.send(gzip ?? template.bytes);
+  } catch (error) { next(error); }
+});
 router.get('/license/:name', (req, res, next) => {
   if (!['apache-2.0', 'cc-by-4.0'].includes(req.params.name)) { res.sendStatus(404); return; }
   res.type('text/plain').sendFile(`LICENSE-${req.params.name}.txt`, { root, dotfiles: 'deny' }, error => {

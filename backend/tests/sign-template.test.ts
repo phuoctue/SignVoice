@@ -1,0 +1,136 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { gzipSync } from 'node:zlib';
+import express from 'express';
+import request from 'supertest';
+import { createSignMediaRouter } from '../src/routes/sign-media.routes';
+import { DictionaryEntry } from '../src/models/DictionaryEntry.model';
+import { publicDictionaryEntry } from '../src/services/dictionary.service';
+import { withAvailableMedia, topicWords } from '../src/services/learning.service';
+import { Category } from '../src/models/Category.model';
+import { TopicEnrollment } from '../src/models/Learning.model';
+import { Types } from 'mongoose';
+import { cameraPolicy } from '../src/services/camera-practice.service';
+
+const id = 'a'.repeat(64);
+const url = `/sign-media/${id}.mp4`;
+const query = (value: unknown) => ({ select: vi.fn().mockReturnThis(), lean: vi.fn().mockResolvedValue(value) });
+let folder: string;
+function fixture(status = 'READY', extra = {}) {
+  const bytes = JSON.stringify({ version: 1, mediaId: id, features: { data: 'fixture' } });
+  writeFileSync(path.join(folder, `${id}.json`), bytes);
+  writeFileSync(path.join(folder, 'manifest.json'), JSON.stringify({ version: 1, media: {
+    [id]: { status, processed: true, templateFile: `${id}.json`,
+      templateSha256: createHash('sha256').update(bytes).digest('hex'), ...extra },
+  } }));
+  return bytes;
+}
+const app = () => express().use('/sign-media', createSignMediaRouter(folder));
+beforeEach(() => {
+  folder = mkdtempSync(path.join(tmpdir(), 'signvoice-template-'));
+  vi.stubEnv('CAMERA_TEMPLATE_DIR', folder);
+  vi.stubEnv('CAMERA_TEMPLATE_STATUSES', 'READY');
+});
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); rmSync(folder, { recursive: true, force: true }); });
+
+describe('published sign templates', () => {
+  it('serves JSON with versioned ETag, caching, conditional requests and an old-origin video reference', async () => {
+    fixture();
+    const spy = vi.spyOn(DictionaryEntry, 'findOne').mockReturnValue(query({ videoUrl: `https://old.example${url}` }) as never);
+    const response = await request(app()).get(`/sign-media/tpl/${id}.json`).expect(200);
+    expect(response.headers['content-type']).toContain('application/json');
+    expect(response.headers['cache-control']).toContain('max-age=86400');
+    expect(response.headers.etag).toContain('1-');
+    expect(response.body.mediaId).toBe(id);
+    expect(spy.mock.calls[0][0]).toMatchObject({ status: 'PUBLISHED', videoUrl: expect.any(RegExp) });
+    const suffix = (spy.mock.calls[0][0] as { videoUrl: RegExp }).videoUrl;
+    expect(suffix.test(`https://old.example${url}`)).toBe(true);
+    expect(suffix.test(`${url}.evil`)).toBe(false);
+    await request(app()).get(`/sign-media/tpl/${id}.json`).set('If-None-Match', response.headers.etag).expect(304);
+    spy.mockReturnValue(query(null) as never);
+    await request(app()).get(`/sign-media/tpl/${id}.json`).set('If-None-Match', response.headers.etag).expect(404);
+  });
+  it('rejects unpublished or unknown videos even when the file exists', async () => {
+    fixture();
+    vi.spyOn(DictionaryEntry, 'findOne').mockReturnValue(query(null) as never);
+    await request(app()).get(`/sign-media/tpl/${id}.json`).expect(404);
+    await request(app()).get(`/sign-media/tpl/${'b'.repeat(64)}.json`).expect(404);
+  });
+  it('rejects traversal, manifest and raw files before querying publication', async () => {
+    fixture();
+    const spy = vi.spyOn(DictionaryEntry, 'findOne');
+    for (const file of ['manifest.json', '..%2fmanifest.json', `${id}.npz`, `${id}.json.gz`, `${id.toUpperCase()}.json`]) {
+      await request(app()).get(`/sign-media/tpl/${file}`).expect(404);
+    }
+    expect(spy).not.toHaveBeenCalled();
+  });
+  it.each(['FAILED', 'NEEDS_REVIEW'])('rejects %s by default', async status => {
+    fixture(status);
+    vi.spyOn(DictionaryEntry, 'findOne').mockReturnValue(query({ videoUrl: url }) as never);
+    await request(app()).get(`/sign-media/tpl/${id}.json`).expect(404);
+  });
+  it('permits pilot review templates but rejects pending, failed and absent artifacts', async () => {
+    vi.stubEnv('CAMERA_TEMPLATE_STATUSES', 'READY,NEEDS_REVIEW,FAILED');
+    vi.spyOn(DictionaryEntry, 'findOne').mockReturnValue(query({ videoUrl: url }) as never);
+    fixture('NEEDS_REVIEW');
+    await request(app()).get(`/sign-media/tpl/${id}.json`).expect(200);
+    fixture('NEEDS_REVIEW', { processed: false });
+    await request(app()).get(`/sign-media/tpl/${id}.json`).expect(404);
+    fixture('FAILED');
+    await request(app()).get(`/sign-media/tpl/${id}.json`).expect(404);
+    fixture(); rmSync(path.join(folder, `${id}.json`));
+    await request(app()).get(`/sign-media/tpl/${id}.json`).expect(404);
+  });
+  it('fails closed for malformed manifest, mismatched hash and unsafe templateFile', async () => {
+    vi.spyOn(DictionaryEntry, 'findOne').mockReturnValue(query({ videoUrl: url }) as never);
+    fixture('READY', { templateFile: '../secret.json' });
+    await request(app()).get(`/sign-media/tpl/${id}.json`).expect(404);
+    fixture(); writeFileSync(path.join(folder, `${id}.json`), '{}');
+    await request(app()).get(`/sign-media/tpl/${id}.json`).expect(404);
+    writeFileSync(path.join(folder, 'manifest.json'), '{');
+    await request(app()).get(`/sign-media/tpl/${id}.json`).expect(404);
+  });
+  it('negotiates an existing gzip artifact and uses distinct representation ETags', async () => {
+    const bytes = fixture(); writeFileSync(path.join(folder, `${id}.json.gz`), gzipSync(bytes));
+    vi.spyOn(DictionaryEntry, 'findOne').mockReturnValue(query({ videoUrl: url }) as never);
+    const compressed = await request(app()).get(`/sign-media/tpl/${id}.json`).set('Accept-Encoding', 'gzip').expect(200);
+    const plain = await request(app()).get(`/sign-media/tpl/${id}.json`).set('Accept-Encoding', 'identity').expect(200);
+    expect(compressed.headers['content-encoding']).toBe('gzip');
+    expect(compressed.headers.vary).toContain('Accept-Encoding');
+    expect(compressed.body).toEqual(plain.body);
+    expect(compressed.headers.etag).not.toBe(plain.headers.etag);
+    expect(plain.headers['content-encoding']).toBeUndefined();
+  });
+  it('adds template DTOs to dictionary and learning words, null when unavailable', () => {
+    fixture();
+    const expected = { status: 'READY', url: `/sign-media/tpl/${id}.json`, version: '1' };
+    expect(publicDictionaryEntry({ toJSON: () => ({ videoUrl: url }) } as never)).toHaveProperty('signTemplate', expected);
+    expect(withAvailableMedia({ videoUrl: url })).toHaveProperty('signTemplate', expected);
+    fixture('NEEDS_REVIEW');
+    expect(withAvailableMedia({ videoUrl: url })).toHaveProperty('signTemplate', null);
+    expect(withAvailableMedia({ videoUrl: 'https://example.com/unrelated.mp4' })).toHaveProperty('signTemplate', null);
+  });
+  it('includes the DTO in topicWords without altering camera status or unlocks', async () => {
+    fixture();
+    const entryId = new Types.ObjectId();
+    vi.spyOn(Category, 'findOne').mockReturnValue(query({ name: 'fixture' }) as never);
+    vi.spyOn(TopicEnrollment, 'findOne').mockReturnValue(query(null) as never);
+    vi.spyOn(TopicEnrollment, 'countDocuments').mockResolvedValue(0);
+    vi.spyOn(DictionaryEntry, 'aggregate').mockResolvedValue([{ summary: [], count: [{ total: 1 }],
+      order: [{ _id: entryId, stage: 'LEARNING', cameraStatus: 'NONE' }],
+      items: [{ _id: entryId, videoUrl: url, cameraStatus: 'NONE' }] }]);
+    const result = await topicWords(new Types.ObjectId(), new Types.ObjectId(), 1, undefined, { inlineThumbs: false });
+    expect(result.items[0]).toMatchObject({ signTemplate: { status: 'READY', version: '1' }, cameraStatus: 'NONE', unlocked: true });
+  });
+  it('advertises only supported allowed statuses, with READY as default', () => {
+    vi.stubEnv('CAMERA_TEMPLATE_STATUSES', '');
+    expect(cameraPolicy()).toHaveProperty('allowedTemplateStatuses', ['READY']);
+    vi.stubEnv('CAMERA_TEMPLATE_STATUSES', 'READY, NEEDS_REVIEW,FAILED,READY');
+    expect(cameraPolicy()).toHaveProperty('allowedTemplateStatuses', ['READY', 'NEEDS_REVIEW']);
+    vi.stubEnv('CAMERA_TEMPLATE_STATUSES', 'FAILED');
+    expect(cameraPolicy()).toHaveProperty('allowedTemplateStatuses', []);
+  });
+});

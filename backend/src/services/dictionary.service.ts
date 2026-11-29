@@ -5,6 +5,7 @@ import { SearchHistory } from '../models/SearchHistory.model';
 import { AppError } from '../common/errors/AppError';
 import { ErrorCodes } from '../common/errors/errorCodes';
 import { userTransaction } from './user-data.service';
+import { signTemplateForVideo } from './sign-template.service';
 
 export type DictionaryDocument = Pick<IDictionaryEntry, 'toJSON'>;
 
@@ -22,6 +23,7 @@ export function publicDictionaryEntry(entry: DictionaryDocument) {
     usageExample: item.usageExample,
     notes: item.notes,
     videoUrl: item.videoUrl,
+    signTemplate: signTemplateForVideo(item.videoUrl),
     thumbnailUrl: item.thumbnailUrl,
     imageUrls: item.imageUrls,
   };

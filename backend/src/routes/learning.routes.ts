@@ -19,6 +19,7 @@ import { learningInsights, learningToday, learningDayWords } from '../services/l
 import { UserSettings } from '../models/UserSettings.model';
 import { userTransaction } from '../services/user-data.service';
 import { startReviewQuiz, getReviewQuiz, saveReviewAnswers, saveReviewCapture, submitReviewQuiz, hintReviewRecall, checkReviewRecall, assessReviewRecall } from '../services/review-quiz.service';
+import { assertCameraProgress, cameraPolicy, recordCameraAttempt } from '../services/camera-practice.service';
 
 const router = Router();
 router.use(requireAuth);
@@ -40,6 +41,11 @@ function parse<S extends z.ZodTypeAny>(schema: S, value: unknown): z.output<S> {
 const querySchema = z.object({ page: pageSchema, search: z.string().trim().max(80).default('') });
 const stageSchema = z.enum(['LEARNING', 'REMEMBERED', 'REVIEW']);
 const optionalStage = z.enum(['ALL', 'LEARNING', 'REMEMBERED', 'REVIEW']).default('ALL');
+
+router.get('/camera-policy', wrap(async (req, res) => {
+  parse(z.object({}).strict(), req.query);
+  return res.json({ success: true, data: cameraPolicy() });
+}));
 
 router.get('/insights', wrap(async (req, res) => {
   const query = parse(z.object({ days: z.enum(['7', '30']).default('7'), page: pageSchema }).strict(), req.query);
@@ -96,6 +102,10 @@ const ownerKey = (req: Request) => String(req.user!.id);
 const sessionRateLimit = (limit: number) => rateLimit({ windowMs: 60000, limit, keyGenerator: ownerKey,
   message: { success: false, error: { code: 'TOO_MANY_REQUESTS', message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.' } } });
 const practiceSessionLimit = sessionRateLimit(20);
+router.post('/topics/:id/camera-attempts', sessionRateLimit(60), wrap(async (req, res) => {
+  parse(z.object({}).strict(), req.query);
+  return res.json({ success: true, data: await recordCameraAttempt(req.user!.id, objectId(req.params.id), req.body) });
+}));
 router.post('/topics/:id/practice-sessions', practiceSessionLimit, wrap(async (req, res) => {
   const body = parse(z.object({ page: z.number().int().min(1).max(10000), review: z.boolean().optional(), seedSalt: z.string().max(32).optional() }).strict(), req.body);
   return res.json({ success: true, data: await startPracticeSession(req.user!.id, objectId(req.params.id), body) });
@@ -120,6 +130,7 @@ router.patch('/words/:id/progress', rateLimit({ windowMs: 60000, limit: 120, key
   const progress = await userTransaction(req.user!.id, async session => {
     if (!await TopicEnrollment.exists({ userId: req.user!.id, topicId: entry.categoryId }).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
     const previous = await WordProgress.findOne({ userId: req.user!.id, entryId: entry._id }).session(session);
+    if (stage !== 'LEARNING') assertCameraProgress(previous);
     const reviewing = isReviewDue(previous);
     if (reviewing && stage !== 'REVIEW') throw new AppError('Hãy hoàn tất quiz camera để cập nhật từ ôn tập.', 409, 'QUIZ_REQUIRED');
     // Idempotent: repeating "remembered" on a not-yet-due word must not push the review date or add history.

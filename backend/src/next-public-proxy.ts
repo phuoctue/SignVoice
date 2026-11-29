@@ -9,13 +9,14 @@ import { addRequestId, redactShareCodes } from './common/middlewares/requestLogg
 const authPath = /^\/(?:(?:dang-nhap|dang-ky|quen-mat-khau|dat-lai-mat-khau|app(?:\/tu-dien(?:\/[a-fA-F\d]{24})?)?)\/?|app\/tu-dien\/(?:kham-pha|dang-hoc|lich-su-hoc-tap|tien-do|chu-de\/[a-fA-F\d]{24}|bo-suu-tap(?:\/them\/[a-fA-F\d]{24})?))$/;
 const migratedAppPath = /^\/app\/(?:ho-so(?:\/(?:chuyen-tai-khoan|chinh-sua|mat-khau|quyen-rieng-tu|giong-doc|giao-dien|dong-bo|lich-hoc|thong-tin))?|thong-bao|giao-tiep(?:\/(?:ky-hieu-thanh-giong-noi|giong-noi-thanh-ky-hieu))?|hoi-thoai(?:\/[a-fA-F\d]{24})?|quan-tri(?:\/(?:(?:noi-dung|nguoi-dung|bo-suu-tap)(?:\/[a-fA-F\d]{24})?|duyet-noi-dung|tai-khoan|vai-tro|tu-dien|danh-muc|phien-dang-nhap))?|tu-dien\/(?:yeu-thich|on-tap(?:\/[a-fA-F\d]{24})?|bo-suu-tap\/(?:kham-pha|chia-se\/[a-f0-9]{32}|[a-fA-F\d]{24}(?:\/(?:them|tu-rieng))?)))$/;
 const allowedPath = /^(?:\/$|\/tu-dien(?:\/.*)?$|\/_next\/.*$|\/robots\.txt$|\/sitemap\.xml$|\/website-assets\/(?:signvoice-mark\.svg|share\.png)$)/;
+const practiceAsset = /^\/sign-practice\/(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,190}\.(?:task|wasm|js|mjs|json|txt)|LICENSE|NOTICE|wasm\/vision_wasm(?:_nosimd)?_internal\.(?:js|wasm))$/;
 const isAppDocument = (path: string) => authPath.test(path) || migratedAppPath.test(path);
 /** Read-only page for a shared collection; the code is a capability, so it is never indexed. */
 const sharedCollectionPath = /^\/bo-suu-tap\/chia-se\/[a-f0-9]{32}$/;
-const isNextPath = (path: string) => allowedPath.test(path) || isAppDocument(path) || sharedCollectionPath.test(path);
+const isNextPath = (path: string) => allowedPath.test(path) || practiceAsset.test(path) || isAppDocument(path) || sharedCollectionPath.test(path);
 const isAppPath = (path: string) => path === '/app' || path.startsWith('/app/');
 const isDictionaryPath = (path: string) => path === '/tu-dien' || path.startsWith('/tu-dien/');
-const cameraPath = '/app/giao-tiep/ky-hieu-thanh-giong-noi';
+const cameraPath = /^\/app\/(?:giao-tiep\/ky-hieu-thanh-giong-noi|tu-dien\/(?:dang-hoc|chu-de\/[a-fA-F\d]{24}))$/;
 const legacyDictionaryPath = /^\/dictionary(?:\/(browse|[a-fA-F\d]{24}))?\/?$/;
 const legacySharedPath = /^\/collections\/shared\/([a-f0-9]{32})\/?$/;
 const requestHeaders = [
@@ -101,7 +102,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
   let activeSitemap = 0;
 
   function forward(req: Request, res: Response, nonce: string, path: string, requestTarget: string): void {
-    const isStatic = path.startsWith('/_next/static/') || path.startsWith('/website-assets/');
+    const isStatic = path.startsWith('/_next/static/') || path.startsWith('/website-assets/') || practiceAsset.test(path);
     const isSitemap = path === '/sitemap.xml';
     const isDetail = /^\/tu-dien\/[^/]+\/?$/.test(path);
     const isDictionaryDocument = isDictionaryPath(path) && req.get('RSC') !== '1';
@@ -165,9 +166,16 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       }
       if (headers.vary) res.vary(headers.vary);
       delete headers.vary;
-      if (path === cameraPath && req.get('RSC') !== '1' &&
+      if (cameraPath.test(path) && req.get('RSC') !== '1' &&
           incoming.statusCode === 200 && /^text\/html(?:;|$)/i.test(incoming.headers['content-type'] ?? '')) {
         res.set('Permissions-Policy', 'camera=(self), microphone=(self)');
+      }
+      if (practiceAsset.test(path)) delete headers['cache-control'];
+      if (practiceAsset.test(path) && [200, 206, 304].includes(incoming.statusCode ?? 0)) {
+        const extension = path.split('.').pop();
+        const types: Record<string, string> = { task: 'application/octet-stream', wasm: 'application/wasm', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', txt: 'text/plain' };
+        headers['content-type'] = types[extension ?? ''] ?? 'text/plain';
+        headers['cache-control'] = /[.-][a-f0-9]{8,}[.-]/i.test(path) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
       }
       res.status(incoming.statusCode ?? 503).set(headers);
       res.flushHeaders();

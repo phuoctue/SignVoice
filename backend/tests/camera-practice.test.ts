@@ -1,0 +1,310 @@
+import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import express from 'express';
+import { Types } from 'mongoose';
+import { createApp } from '../src/app';
+import { connectDatabase, disconnectDatabase } from '../src/config/database';
+import { Category, DictionaryEntry, User } from '../src/models';
+import { TopicEnrollment, WordProgress } from '../src/models/Learning.model';
+import { LearningEvent } from '../src/models/LearningEvent.model';
+import { PracticeSession } from '../src/models/PracticeSession.model';
+import { ReviewQuiz } from '../src/models/ReviewQuiz.model';
+import { SignCollection } from '../src/models/SignCollection.model';
+import { startPracticeSession, answerPracticeSession, completePracticeSession } from '../src/services/practice-session.service';
+import { recordPracticeResults } from '../src/services/learning-practice.service';
+import { clearOwnedData, userTransaction } from '../src/services/user-data.service';
+import { requestLogger } from '../src/common/middlewares/requestLogger';
+import { env } from '../src/config/env';
+import { guestGrantBody } from './guest-fixture';
+import { cameraPolicy, isLessonUnlocked, recordCameraAttempt } from '../src/services/camera-practice.service';
+import { startCollectionQuiz, checkReviewRecall, submitReviewQuiz } from '../src/services/review-quiz.service';
+
+let app: Awaited<ReturnType<typeof createApp>>;
+let user: Types.ObjectId, other: Types.ObjectId, topic: Types.ObjectId, auth: string, otherAuth: string;
+const ids: Types.ObjectId[] = [];
+const url = () => `/api/v1/learning/topics/${topic}/camera-attempts`;
+const body = (changes: Record<string, unknown> = {}) => ({ attemptId: 'attempt_0001', entryId: String(ids[0]),
+  score: 0.9, quality: 0.9, templateVersion: 'template-v1', scorerVersion: 'landmark-dtw-v1', durationMs: 4000,
+  outcome: 'PASS', ...changes });
+const post = (changes: Record<string, unknown> = {}, authorization = auth) => request(app).post(url()).set('Authorization', authorization).send(body(changes));
+const topicRead = (query = '') => request(app).get(`/api/v1/learning/topics/${topic}?inlineThumbs=0${query}`).set('Authorization', auth);
+
+beforeAll(async () => {
+  await connectDatabase(); app = await createApp();
+  await Promise.all([TopicEnrollment.init(), WordProgress.init(), LearningEvent.init(), PracticeSession.init()]);
+  const a = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const b = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  auth = `Bearer ${a.body.data.tokens.accessToken}`; otherAuth = `Bearer ${b.body.data.tokens.accessToken}`;
+  user = new Types.ObjectId(a.body.data.user.id); other = new Types.ObjectId(b.body.data.user.id);
+  topic = (await Category.create({ name: 'Camera fixture', slug: 'camera-fixture', status: 'ACTIVE' }))._id;
+  for (let i = 0; i < 12; i++) ids.push((await DictionaryEntry.create({ word: `Camera ${String(i).padStart(2, '0')}`,
+    definition: `Meaning ${i}`, videoUrl: `https://example.com/camera-${i}.mp4`, categoryId: topic, createdBy: user, status: 'PUBLISHED' }))._id);
+});
+beforeEach(async () => {
+  vi.stubEnv('CAMERA_GATE_ENABLED', 'true');
+  vi.stubEnv('CAMERA_SCORE_THRESHOLD', '0.82'); vi.stubEnv('CAMERA_QUALITY_THRESHOLD', '0.8');
+  vi.stubEnv('CAMERA_SCORER_VERSION', 'landmark-dtw-v1');
+  await WordProgress.deleteMany({}); await LearningEvent.deleteMany({}); await PracticeSession.deleteMany({});
+  await ReviewQuiz.deleteMany({}); await SignCollection.deleteMany({});
+  await TopicEnrollment.deleteMany({});
+  await TopicEnrollment.create({ userId: user, topicId: topic });
+  await DictionaryEntry.updateMany({ categoryId: topic }, { $set: { status: 'PUBLISHED' } });
+  await Category.updateOne({ _id: topic }, { $set: { status: 'ACTIVE' } });
+});
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+afterAll(async () => { await disconnectDatabase(); });
+
+describe('camera evidence and server lesson gate', () => {
+  it('publishes a private default-off policy, then advertises the configured gate', async () => {
+    vi.stubEnv('CAMERA_GATE_ENABLED', '');
+    await request(app).get('/api/v1/learning/camera-policy').expect(401);
+    const off = await request(app).get('/api/v1/learning/camera-policy').set('Authorization', auth).expect(200);
+    expect(off.headers['cache-control']).toBe('no-store');
+    expect(off.body.data).toMatchObject({ enabled: false, requiredForProgress: false, thresholds: { score: 0.82, quality: 0.8 }, scorerVersion: 'landmark-dtw-v1' });
+    expect(off.body.data.bypassReasons).toEqual(['NO_CAMERA', 'PERMISSION_DENIED', 'ACCESSIBILITY', 'NO_TEMPLATE', 'DEVICE_UNSUPPORTED']);
+    vi.stubEnv('CAMERA_GATE_ENABLED', 'true');
+    expect((await request(app).get('/api/v1/learning/camera-policy').set('Authorization', auth)).body.data.requiredForProgress).toBe(true);
+  });
+  it('uses both server thresholds and ignores a forged client PASS or FAIL', async () => {
+    const failed = await post({ score: 0.99, quality: 0.79 }).expect(200);
+    expect(failed.body.data).toEqual({ passed: false, bypass: false, bestScore: 0.99, unlocked: false });
+    const passed = await post({ attemptId: 'attempt_0002', outcome: 'FAIL', score: 0.82, quality: 0.8 }).expect(200);
+    expect(passed.body.data).toEqual({ passed: true, bypass: false, bestScore: 0.99, unlocked: true });
+    const saved = (await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean())!;
+    expect(saved).toMatchObject({ stage: 'LEARNING', reviewStep: 0, nextReviewAt: null, camera: { attempts: 2, bestScore: 0.99, lastQuality: 0.8, templateVersion: 'template-v1' } });
+    expect((saved as any).camera.passedAt).toBeInstanceOf(Date);
+    const events = await LearningEvent.find({ userId: user, kind: 'CAMERA' }).lean();
+    expect(events).toHaveLength(2);
+    expect(events.every(e => !e.applied && !e.firstLearning && e.score === null)).toBe(true);
+    expect(JSON.stringify(events)).not.toMatch(/landmarks|videoUrl|imageUrl/);
+  });
+  it('records an explicit accessibility bypass without passing or remembering', async () => {
+    const response = await post({ outcome: 'BYPASS', bypassReason: 'ACCESSIBILITY', score: 1, quality: 1, durationMs: 0 }).expect(200);
+    expect(response.body.data).toEqual({ passed: false, bypass: true, bestScore: null, unlocked: true });
+    expect(await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean()).toMatchObject({ stage: 'LEARNING', camera: { attempts: 1, bypass: { reason: 'ACCESSIBILITY' } } });
+    const read = await topicRead().expect(200);
+    expect(read.body.data.items[0]).toMatchObject({ cameraStatus: 'BYPASSED', unlocked: true });
+    expect(read.body.data.items[1].unlocked).toBe(true);
+    expect(read.body.data.items[2].unlocked).toBe(false);
+  });
+  it('keeps passing evidence and best score monotonic across later failures and bypasses', async () => {
+    await post().expect(200);
+    const before = (await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean()) as any;
+    await post({ attemptId: 'attempt_0002', score: 0.1, quality: 0.1, outcome: 'FAIL', templateVersion: 'template-v2' }).expect(200);
+    await post({ attemptId: 'attempt_0003', outcome: 'BYPASS', bypassReason: 'NO_CAMERA', templateVersion: 'template-v3' }).expect(200);
+    const after = (await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean()) as any;
+    expect(after.camera.passedAt).toEqual(before.camera.passedAt);
+    expect(after.camera.bestScore).toBe(0.9);
+    expect(after.camera.templateVersion).toBe('template-v1');
+    expect((await topicRead()).body.data.items[0].cameraStatus).toBe('PASSED');
+  });
+  it('replays the original receipt, rejects changed payload and scopes attempt IDs per owner', async () => {
+    const first = (await post().expect(200)).body.data;
+    await post({ attemptId: 'attempt_0002', score: 1 }).expect(200);
+    expect((await post().expect(200)).body.data).toEqual(first);
+    expect((await post({ score: 0.8 }).expect(409)).body.error.code).toBe('CAMERA_ATTEMPT_CONFLICT');
+    expect((await post({ entryId: String(ids[1]) }).expect(409)).body.error.code).toBe('CAMERA_ATTEMPT_CONFLICT');
+    expect((await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean() as any).camera.attempts).toBe(2);
+    await TopicEnrollment.create({ userId: other, topicId: topic });
+    await post({}, otherAuth).expect(200);
+    expect(await LearningEvent.countDocuments({ kind: 'CAMERA' })).toBe(3);
+  });
+  it('serializes concurrent identical and conflicting replays without double counting', async () => {
+    const same = await Promise.all([post(), post(), post()]);
+    expect(same.map(r => r.status)).toEqual([200, 200, 200]);
+    expect(same[0].body.data).toEqual(same[1].body.data);
+    const conflict = await Promise.all([post({ attemptId: 'attempt_race', score: 0.1 }), post({ attemptId: 'attempt_race', score: 0.95 })]);
+    expect(conflict.map(r => r.status).sort()).toEqual([200, 409]);
+    expect(await LearningEvent.countDocuments({ kind: 'CAMERA' })).toBe(2);
+    expect((await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean() as any).camera.attempts).toBe(2);
+  });
+  it('enforces enrollment, topic membership, published status, active topic and server order', async () => {
+    await request(app).post(url()).send(body()).expect(401);
+    expect((await post({}, otherAuth).expect(409)).body.error.code).toBe('NOT_ENROLLED');
+    expect((await post({ entryId: String(ids[2]) }).expect(409)).body.error.code).toBe('CAMERA_LESSON_LOCKED');
+    await post({ entryId: String(new Types.ObjectId()) }).expect(400);
+    await DictionaryEntry.updateOne({ _id: ids[0] }, { $set: { status: 'DRAFT' } });
+    await post().expect(400);
+    await Category.updateOne({ _id: topic }, { $set: { status: 'INACTIVE' } });
+    await post().expect(404);
+    expect(await LearningEvent.countDocuments({ kind: 'CAMERA' })).toBe(0);
+  });
+  it.each([
+    { attemptId: 'short' }, { attemptId: 'x'.repeat(65) }, { attemptId: '$unsafe_1' }, { entryId: 'bad' },
+    { score: -0.1 }, { score: 1.01 }, { score: '0.9' }, { score: null }, { quality: 2 }, { quality: '1' },
+    { outcome: 'MATCH' }, { outcome: 'BYPASS' }, { outcome: 'BYPASS', bypassReason: 'OTHER' },
+    { bypassReason: 'NO_CAMERA' }, { reasons: ['arbitrary text'] }, { reasons: Array(21).fill('NO_HANDS') },
+    { templateVersion: '' }, { templateVersion: 'x'.repeat(65) }, { durationMs: -1 }, { durationMs: 120001 }, { durationMs: 0.5 },
+    { video: 'sensitive-camera-data' }, { landmarks: [] }, { userId: 'attacker' }, { passed: true },
+  ])('strictly rejects malformed or extra fields: %j', async changes => {
+    await expect(recordCameraAttempt(user, topic, body(changes))).rejects.toMatchObject({ statusCode: 400, code: 'INVALID_LEARNING_INPUT' });
+    expect(await LearningEvent.countDocuments({ kind: 'CAMERA' })).toBe(0);
+  });
+  it('rejects unsupported scorer versions and uses configured thresholds', async () => {
+    await post({ landmarks: [] }).expect(400);
+    expect((await post({ scorerVersion: 'obsolete-v0' }).expect(409)).body.error.code).toBe('CAMERA_SCORER_MISMATCH');
+    vi.stubEnv('CAMERA_SCORE_THRESHOLD', '0.95');
+    expect((await post().expect(200)).body.data.passed).toBe(false);
+  });
+  it('rejects missing mandatory fields and non-finite numbers before any database write', async () => {
+    for (const field of ['attemptId', 'entryId', 'score', 'quality', 'templateVersion', 'scorerVersion', 'durationMs', 'outcome']) {
+      const input: Record<string, unknown> = body(); delete input[field];
+      await expect(recordCameraAttempt(user, topic, input)).rejects.toMatchObject({ code: 'INVALID_LEARNING_INPUT' });
+    }
+    for (const score of [NaN, Infinity, -Infinity]) await expect(recordCameraAttempt(user, topic, body({ score }))).rejects.toMatchObject({ code: 'INVALID_LEARNING_INPUT' });
+    expect(await LearningEvent.countDocuments({ kind: 'CAMERA' })).toBe(0);
+  });
+  it('accepts only catalogued bypass reasons and normalizes quality reasons for replay', async () => {
+    for (const bypassReason of ['NO_CAMERA', 'PERMISSION_DENIED', 'ACCESSIBILITY', 'NO_TEMPLATE', 'DEVICE_UNSUPPORTED']) {
+      expect(await recordCameraAttempt(user, topic, body({ attemptId: `bypass_${bypassReason}`, outcome: 'BYPASS', bypassReason, score: 0, quality: 0 })))
+        .toEqual({ passed: false, bypass: true, bestScore: null, unlocked: true });
+    }
+    const original = await recordCameraAttempt(user, topic, body({ reasons: ['LOW_FPS', 'HAND_GAP', 'LOW_FPS'], score: 0.1 }));
+    expect(await recordCameraAttempt(user, topic, body({ reasons: ['HAND_GAP', 'LOW_FPS'], score: 0.1 }))).toEqual(original);
+    expect(await LearningEvent.countDocuments({ kind: 'CAMERA' })).toBe(6);
+  });
+  it('computes unlocks across unfiltered pages and preserves old remembered/review words', async () => {
+    await WordProgress.insertMany(ids.slice(0, 10).map((entryId, i) => ({ userId: user, topicId: topic, entryId, stage: i % 2 ? 'REVIEW' : 'REMEMBERED' })));
+    const page2 = (await topicRead('&page=2').expect(200)).body.data;
+    expect(page2.items.map((w: any) => [w.cameraStatus, w.unlocked])).toEqual([['NONE', true], ['NONE', false]]);
+    expect((await topicRead('&stage=LEARNING')).body.data.items.map((w: any) => w.unlocked)).toEqual([true, false]);
+    await post({ entryId: String(ids[10]) }).expect(200);
+    expect((await topicRead('&page=2')).body.data.items[1].unlocked).toBe(true);
+    await WordProgress.deleteOne({ userId: user, entryId: ids[0] });
+    expect((await topicRead('&page=2')).body.data.items.every((w: any) => !w.unlocked)).toBe(true);
+    expect((await topicRead('&stage=LEARNING')).body.data.items.filter((w: any) => w._id !== String(ids[0])).every((w: any) => !w.unlocked)).toBe(true);
+  });
+  it('keeps gate-off topic, camera and legacy behavior compatible', async () => {
+    vi.stubEnv('CAMERA_GATE_ENABLED', 'false');
+    expect((await topicRead('&page=2')).body.data.items.every((w: any) => w.unlocked)).toBe(true);
+    await post({ entryId: String(ids[11]) }).expect(200);
+    const result = await recordPracticeResults(user, topic, 'legacy_off', [{ entryId: String(ids[0]), direction: 'WORD_TO_VIDEO', correct: true, attempts: 1 }]);
+    expect(result.updated[0].promoted).toBe(true);
+  });
+  it('blocks legacy practice and self-rating escapes but permits recorded bypass before independent practice', async () => {
+    const rows = [{ entryId: String(ids[0]), direction: 'WORD_TO_VIDEO' as const, correct: true, attempts: 1 }];
+    await expect(recordPracticeResults(user, topic, 'legacy_on', rows)).rejects.toMatchObject({ code: 'CAMERA_REQUIRED' });
+    for (const stage of ['REMEMBERED', 'REVIEW']) {
+      const r = await request(app).patch(`/api/v1/learning/words/${ids[0]}/progress`).set('Authorization', auth).send({ stage }).expect(409);
+      expect(r.body.error.code).toBe('CAMERA_REQUIRED');
+    }
+    await post({ outcome: 'BYPASS', bypassReason: 'ACCESSIBILITY' }).expect(200);
+    const result = await recordPracticeResults(user, topic, 'legacy_on', rows);
+    expect(result.updated[0].promoted).toBe(true);
+    expect((await topicRead()).body.data.items[0].cameraStatus).toBe('BYPASSED');
+  });
+  it('keeps server practice OPEN until the camera step is present, then completes exactly once', async () => {
+    const started = await startPracticeSession(user, topic, { page: 1, review: false });
+    const saved = (await PracticeSession.findById(started.sessionId))!;
+    for (const q of saved.questions) await answerPracticeSession(user, saved._id, { questionId: q.questionId,
+      optionId: q.options.find(o => String(o.entryId) === String(q.targetEntryId))!.optionId, attempt: 1 });
+    await expect(completePracticeSession(user, saved._id)).rejects.toMatchObject({ code: 'CAMERA_REQUIRED' });
+    expect((await PracticeSession.findById(saved._id))!.status).toBe('OPEN');
+    await WordProgress.insertMany(ids.slice(0, 10).map(entryId => ({ userId: user, topicId: topic, entryId, camera: { bypass: { at: new Date(), reason: 'ACCESSIBILITY' } } })));
+    const result = await completePracticeSession(user, saved._id);
+    expect(result.updated.every(w => w.promoted)).toBe(true);
+    expect(await completePracticeSession(user, saved._id)).toEqual(result);
+  });
+  it.each([{ previous: false, skip: false }, { previous: false, skip: true }, { previous: true, skip: false }, { previous: true, skip: true }])
+    ('closes collection-quiz promotion and REVIEW escapes: %j', async ({ previous, skip }) => {
+      if (previous) await WordProgress.create({ userId: user, entryId: ids[0], topicId: topic, stage: 'LEARNING' });
+      const collection = await SignCollection.create({ userId: user, name: 'Camera guard fixture', entryIds: [ids[0]] });
+      const quiz = await startCollectionQuiz(user, collection._id), id = new Types.ObjectId(quiz._id);
+      await checkReviewRecall(user, id, String(ids[0]), skip ? '' : 'Camera 00', skip);
+      await expect(submitReviewQuiz(user, id)).rejects.toMatchObject({ code: 'CAMERA_REQUIRED' });
+      expect((await ReviewQuiz.findById(id))!.status).toBe('DRAFT');
+      expect(await LearningEvent.countDocuments({ kind: 'QUIZ_REVIEWED' })).toBe(0);
+      await recordCameraAttempt(user, topic, body({ outcome: 'BYPASS', bypassReason: 'ACCESSIBILITY' }));
+      const completed = await submitReviewQuiz(user, id);
+      expect(completed.status).toBe('COMPLETED');
+      expect(await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean()).toMatchObject({ stage: skip ? 'REVIEW' : 'REMEMBERED' });
+    });
+  it.each(['REMEMBERED', 'REVIEW'])('grandfathers an existing %s word in collection quizzes without inventing camera evidence', async stage => {
+    await WordProgress.create({ userId: user, entryId: ids[0], topicId: topic, stage });
+    const collection = await SignCollection.create({ userId: user, name: 'Grandfather fixture', entryIds: [ids[0]] });
+    const quiz = await startCollectionQuiz(user, collection._id), id = new Types.ObjectId(quiz._id);
+    await checkReviewRecall(user, id, String(ids[0]), 'Camera 00');
+    expect((await submitReviewQuiz(user, id)).status).toBe('COMPLETED');
+    expect((await topicRead()).body.data.items[0].cameraStatus).toBe('NONE');
+  });
+  it('clears camera receipts/progress with owner reset and does not leak another owner data', async () => {
+    await post().expect(200);
+    await TopicEnrollment.create({ userId: other, topicId: topic }); await post({}, otherAuth).expect(200);
+    await userTransaction(user, session => clearOwnedData(user, session));
+    expect(await LearningEvent.countDocuments({ userId: user, kind: 'CAMERA' })).toBe(0);
+    expect(await WordProgress.countDocuments({ userId: user })).toBe(0);
+    expect(await LearningEvent.countDocuments({ userId: other, kind: 'CAMERA' })).toBe(1);
+    await post().expect(409);
+  });
+  it('races reset against camera recording without resurrecting cleared progress or receipts', async () => {
+    await post().expect(200);
+    const raced = await Promise.allSettled([
+      userTransaction(user, session => clearOwnedData(user, session)),
+      recordCameraAttempt(user, topic, body({ attemptId: 'reset_race_1' })),
+    ]);
+    expect(raced[0].status).toBe('fulfilled');
+    if (raced[1].status === 'rejected') expect(raced[1].reason).toMatchObject({ code: 'NOT_ENROLLED' });
+    expect(await LearningEvent.countDocuments({ userId: user, kind: 'CAMERA' })).toBe(0);
+    expect(await WordProgress.countDocuments({ userId: user })).toBe(0);
+  });
+  it('deletes camera data through permanent-account reset and deletion endpoints', async () => {
+    const password = 'CameraDeletion2026!';
+    const created = await request(app).post('/api/v1/auth/register').send({ email: 'camera-delete@example.com', password, displayName: 'Camera deletion' }).expect(201);
+    const owner = new Types.ObjectId(created.body.data.user.id), token = `Bearer ${created.body.data.tokens.accessToken}`;
+    await TopicEnrollment.create({ userId: owner, topicId: topic }); await post({}, token).expect(200);
+    await request(app).delete('/api/v1/users/data').set('Authorization', token).send({ confirm: true }).expect(200);
+    expect(await WordProgress.countDocuments({ userId: owner })).toBe(0);
+    expect(await LearningEvent.countDocuments({ userId: owner, kind: 'CAMERA' })).toBe(0);
+    await TopicEnrollment.create({ userId: owner, topicId: topic }); await post({}, token).expect(200);
+    await request(app).delete('/api/v1/users/account').set('Authorization', token).send({ confirm: true, currentPassword: password }).expect(200);
+    expect(await WordProgress.countDocuments({ userId: owner })).toBe(0);
+    expect(await LearningEvent.countDocuments({ userId: owner, kind: 'CAMERA' })).toBe(0);
+    await expect(recordCameraAttempt(owner, topic, body())).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+  it('removes camera progress and receipts through guest discard after trial expiry', async () => {
+    const created = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+    const owner = new Types.ObjectId(created.body.data.user.id), token = `Bearer ${created.body.data.tokens.accessToken}`;
+    await TopicEnrollment.create({ userId: owner, topicId: topic }); await post({}, token).expect(200);
+    await User.collection.updateOne({ _id: owner }, { $set: { guestGrantedAt: new Date(Date.now() - 601000) } });
+    const current = (await User.findById(owner).select('+dataVersion'))!;
+    await request(app).post('/api/v1/guest-data/discard').set('Authorization', token).send({ expectedDataVersion: current.dataVersion, confirmDiscard: true }).expect(200);
+    expect(await WordProgress.countDocuments({ userId: owner })).toBe(0);
+    expect(await LearningEvent.countDocuments({ userId: owner, kind: 'CAMERA' })).toBe(0);
+  });
+  it('redacts camera body even under debug logging and rejects sensitive extras without logging them', async () => {
+    const previous = env.LOG_LEVEL; env.LOG_LEVEL = 'debug';
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const fixture = express(); fixture.use(express.json(), requestLogger);
+      fixture.post('/api/v1/learning/topics/:id/camera-attempts', (_req, res) => res.sendStatus(200));
+      await request(fixture).post(url().toUpperCase() + '?video=private-query').send(body({ templateVersion: 'private-template', video: 'private-video' })).expect(200);
+      expect(JSON.stringify(log.mock.calls)).not.toMatch(/private-template|private-video|private-query/);
+      expect(JSON.stringify(log.mock.calls)).toContain('Private content redacted');
+    } finally { env.LOG_LEVEL = previous; }
+  });
+  it('denies expired guest writes including direct service transactions', async () => {
+    await post().expect(200);
+    await User.collection.updateOne({ _id: user }, { $set: { guestGrantedAt: new Date(Date.now() - 601000) } });
+    const response = await post({ attemptId: 'expired_0001' }).expect(403);
+    expect(response.body.error.code).toBe('GUEST_TRIAL_EXPIRED');
+    await expect(recordCameraAttempt(user, topic, body({ attemptId: 'expired_0002' }))).rejects.toMatchObject({ code: 'GUEST_TRIAL_EXPIRED' });
+    expect(await LearningEvent.countDocuments({ userId: user, kind: 'CAMERA' })).toBe(1);
+  });
+  it('limits submissions to sixty per minute per owner including replay', async () => {
+    const created = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+    const rateOwner = new Types.ObjectId(created.body.data.user.id);
+    const rateAuth = `Bearer ${created.body.data.tokens.accessToken}`;
+    await TopicEnrollment.create({ userId: rateOwner, topicId: topic });
+    for (let i = 0; i < 60; i++) await post({}, rateAuth).expect(200);
+    expect((await post({}, rateAuth).expect(429)).body.error.code).toBe('TOO_MANY_REQUESTS');
+    expect(await LearningEvent.countDocuments({ userId: rateOwner, kind: 'CAMERA' })).toBe(1);
+  });
+  it('uses a pure prefix rule and conservative defaults for invalid policy values', () => {
+    const entries = [{ stage: 'REMEMBERED' }, { cameraStatus: 'BYPASSED' }, { cameraStatus: 'PASSED' }, { stage: 'LEARNING' }, { stage: 'REVIEW' }];
+    expect(entries.map((_, index) => isLessonUnlocked(entries, index))).toEqual([true, true, true, true, false]);
+    expect(isLessonUnlocked(entries, -1)).toBe(false); expect(isLessonUnlocked(entries, 5)).toBe(false);
+    expect(isLessonUnlocked(entries, 0.5)).toBe(false); expect(isLessonUnlocked([], 0)).toBe(false);
+    vi.stubEnv('CAMERA_SCORE_THRESHOLD', 'NaN'); vi.stubEnv('CAMERA_QUALITY_THRESHOLD', '1.1');
+    expect(cameraPolicy().thresholds).toEqual({ score: 0.82, quality: 0.8 });
+  });
+});

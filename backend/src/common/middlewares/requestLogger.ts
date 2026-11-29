@@ -24,12 +24,13 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
 
   // Log request
   if (env.LOG_LEVEL === 'debug') {
+    const cameraAttempt = /\/learning\/topics\/[^/]+\/camera-attempts(?:\/|$)/i.test(req.path);
     console.log(`→ ${req.method} ${redactShareCodes(req.path)}`, {
       requestId: req.id,
       ip: req.ip,
       userAgent: req.get('user-agent'),
-      query: req.path.includes('/auth/oauth/') ? '[OAuth query redacted]' : sanitizeBody(req.query),
-      body: /\/sign-sequence|\/conversations|\/learning\/(?:my-words|quizzes|practice-sessions)/.test(req.path) ? '[Private content redacted]' : sanitizeBody(req.body),
+      query: cameraAttempt ? '[Private content redacted]' : req.path.includes('/auth/oauth/') ? '[OAuth query redacted]' : sanitizeBody(req.query),
+      body: cameraAttempt || /\/sign-sequence|\/conversations|\/learning\/(?:my-words|quizzes|practice-sessions)/.test(req.path) ? '[Private content redacted]' : sanitizeBody(req.body),
     });
   } else {
     console.log(`→ ${req.method} ${redactShareCodes(req.path)} [${req.id}]`);

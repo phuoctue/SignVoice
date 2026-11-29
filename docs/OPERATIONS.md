@@ -1,5 +1,23 @@
 # SignVoice production operations
 
+## Camera lesson gate
+
+`CAMERA_GATE_ENABLED` defaults to `false`; only the exact value `true` enables sequential
+camera gating and camera prerequisites on new remembered words. Keep it off until owner-approved
+template calibration and client rollout. Roll back with `false` and restart; recorded evidence stays.
+`CAMERA_SCORE_THRESHOLD` (default `0.82`) and `CAMERA_QUALITY_THRESHOLD` (default `0.8`) are
+finite numbers in `[0,1]`; missing/invalid settings use these defaults. These defaults are provisional,
+not a measured accuracy guarantee. `CAMERA_SCORER_VERSION` defaults to `landmark-dtw-v1`
+and must match clients (1–64 ASCII letters, digits, `.`, `_`, `:`, `-`).
+Read `GET /api/v1/learning/camera-policy` after restart to verify effective values; it requires auth.
+The backend computes pass from both thresholds, without trusting the client's outcome.
+Scores are still supplied by the client; this records on-device evidence, not attested video verification.
+An explicit bypass unlocks the step without camera pass or automatic memory promotion; independent
+practice remains required. Existing remembered/review words retain access. No camera images,
+video or landmarks are accepted or logged. Reset, account deletion and guest discard remove camera
+progress and receipts through the existing owner-scoped cleanup. Rate limit is 60 submissions/minute
+per account per process; configure a shared store separately before scaling to multiple replicas.
+
 For future deployments, see the cloud migration design in the Lead worktree at
 `.agents/tasks/CLOUD-MIGRATION-DESIGN/design.md`.
 
@@ -275,3 +293,32 @@ The ledger automatically archives a parseable lock only when its hostname matche
 
 Source records: Lead task folders `SEC-CLOUDFLARE-TUNNEL/plan.md` (GO-LIVE), `SEC-DB-CLUSTER-MOVE/{plan,final-checklist}.md`, `SEC-DB-DAILY-BACKUP/report.md` and `SEC-LOGOUT-ALL-DEPLOY-PLAN/release-record.md`.
 Earlier draft/paused states are superseded by go-live and the installed scheduler definition.
+
+## Camera reference templates (D3)
+
+`CAMERA_TEMPLATE_DIR` selects the local D1 output directory (default:
+repository `.runtime/sign-templates`; image: `/app/.runtime/sign-templates`).
+The extractor currently writes to the separate SignVoice runtime directory;
+set an absolute path explicitly when using that output locally. The backend
+only reads this directory; it must not be a static web root or contain learner data.
+`CAMERA_TEMPLATE_STATUSES` defaults to `READY`. The owner may use
+`READY,NEEDS_REVIEW` for a pilot; pending (`processed:false`) and `FAILED` are
+always rejected. Unsupported nonempty values allow no templates. This does not
+enable the camera gate or establish calibration; keep D4 rollout requirements.
+
+Deploy `manifest.json` and `<mediaId>.json` together after extraction/QC. Optional
+`<mediaId>.json.gz` must decode to the SHA-256 in the manifest. Raw `.npz`, input,
+progress and checkpoint files are not public assets. Manifest cache invalidates
+on file metadata changes; replace it atomically as D1 does. Template cache is
+bounded to 128 entries and verifies SHA-256, schema version and media ID.
+
+Learning topic items and public dictionary DTOs add nullable `signTemplate`:
+`{status,url,version}`, where URL is `/sign-media/tpl/<mediaId>.json` and version
+is the string schema version (`"1"`). Camera policy adds `allowedTemplateStatuses`.
+Every template HTTP request checks a current PUBLISHED video reference, including
+conditional requests. Responses are JSON, vary by Accept-Encoding and have a
+version/representation ETag plus `public, max-age=86400, must-revalidate`.
+Already downloaded/cached templates may remain usable for the one-day freshness
+window after withdrawal; server requests return 404 immediately after withdrawal.
+Docker packaging belongs on `deploy/render-test`, where the deployment Dockerfile
+and deployment guide live; the D3 handoff report contains the asset COPY instructions.

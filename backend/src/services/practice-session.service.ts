@@ -11,6 +11,7 @@ import { generatePracticeQuestions } from './practice-generator';
 import { FIRST_REMEMBER_STEP, isReviewDue, nextReviewAt, practicePassedByEntry, practicePromotes } from './learning-schedule.service';
 import { PAGE_SIZE, withAvailableMedia } from './learning.service';
 import { userTransaction } from './user-data.service';
+import { assertCameraProgress } from './camera-practice.service';
 
 const MAX_ATTEMPTS = 5;
 const expired = () => new AppError('Phiên luyện tập đã hết hạn.', 410, 'PRACTICE_SESSION_EXPIRED');
@@ -151,6 +152,7 @@ export async function completePracticeSession(userId: Types.ObjectId, id: Types.
     const events: Record<string, unknown>[] = [];
     for (const [entryId, correct] of passed) {
       const previous = progress.get(entryId), promoted = practicePromotes(previous, correct);
+      if (promoted) assertCameraProgress(previous);
       const stage = promoted ? 'REMEMBERED' : isReviewDue(previous, now) ? 'REVIEW' : previous?.stage ?? 'LEARNING';
       const next = promoted ? nextReviewAt(FIRST_REMEMBER_STEP, now) : previous?.nextReviewAt ?? null;
       result.updated.push({ entryId, stage, nextReviewAt: next, promoted });

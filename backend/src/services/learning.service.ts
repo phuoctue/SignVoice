@@ -6,6 +6,8 @@ import { AppError } from '../common/errors/AppError';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import {addInlineThumbnails} from './sign-media-preview.service';
+import { cameraPolicy, cameraStatus, isLessonUnlocked } from './camera-practice.service';
+import { signTemplateForVideo } from './sign-template.service';
 
 export const PAGE_SIZE = 10;
 export function objectId(value: string) {
@@ -30,7 +32,8 @@ export function withAvailableMedia(word: Record<string, unknown>) {
   const videoUrl = availableMedia(word.videoUrl);
   const thumbnailUrl = availableMedia(word.thumbnailUrl);
   const imageUrls = Array.isArray(word.imageUrls) ? word.imageUrls.map(availableMedia).filter(Boolean) : [];
-  return { ...word, videoUrl, thumbnailUrl, imageUrls, mediaUnavailable: !videoUrl && !thumbnailUrl && !imageUrls.length };
+  return { ...word, videoUrl, thumbnailUrl, imageUrls, signTemplate: signTemplateForVideo(word.videoUrl),
+    mediaUnavailable: !videoUrl && !thumbnailUrl && !imageUrls.length };
 }
 
 export async function topicOrFail(id: Types.ObjectId) {
@@ -43,13 +46,15 @@ export function progressStages(userId: Types.ObjectId): PipelineStage.FacetPipel
   return [
     { $lookup: { from: WordProgress.collection.name, let: { entry: '$_id' }, pipeline: [
       { $match: { userId, $expr: { $eq: ['$entryId', '$$entry'] } } },
-      { $project: { stage: 1, nextReviewAt: 1, reviewedAt: 1 } },
+      { $project: { stage: 1, nextReviewAt: 1, reviewedAt: 1, camera: 1 } },
     ], as: 'progress' } },
     { $set: { progress: { $first: '$progress' } } },
     { $set: { stage: { $cond: [
       { $and: [{ $eq: ['$progress.stage', 'REMEMBERED'] }, { $ne: [{ $ifNull: ['$progress.nextReviewAt', null] }, null] }, { $lte: ['$progress.nextReviewAt', new Date()] }] },
       'REVIEW', { $ifNull: ['$progress.stage', 'LEARNING'] },
     ] } } },
+    { $set: { cameraStatus: { $cond: [{ $ne: [{ $ifNull: ['$progress.camera.passedAt', null] }, null] }, 'PASSED',
+      { $cond: [{ $ne: [{ $ifNull: ['$progress.camera.bypass.at', null] }, null] }, 'BYPASSED', 'NONE'] }] } } },
   ];
 }
 
@@ -71,7 +76,7 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
       { $project: projectedEntry }, ...progressStages(userId),
       { $facet: {
         summary: [{ $group: { _id: '$stage', count: { $sum: 1 } } }],
-        order: [{ $sort: { word: 1, _id: 1 } }, { $project: { stage: 1 } }],
+        order: [{ $sort: { word: 1, _id: 1 } }, { $project: { stage: 1, cameraStatus: 1 } }],
         count: [...(stage ? [{ $match: { stage } }] : []), { $count: 'total' }],
         items: [...(stage ? [{ $match: { stage } }] : []), { $sort: { word: 1, _id: 1 } }, { $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }],
       } },
@@ -85,10 +90,12 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
     else if (row._id === 'REVIEW') summary.review += row.count;
     else summary.learning += row.count;
   }
-  const order = data.order as Array<{ _id: Types.ObjectId; stage: string }>;
+  const order = data.order as Array<{ _id: Types.ObjectId; stage: string; cameraStatus: ReturnType<typeof cameraStatus> }>;
   const studyPages = new Map(order.map(({ _id }, index) => [String(_id), Math.floor(index / PAGE_SIZE) + 1]));
+  const enabled = cameraPolicy().enabled;
+  const unlocked = new Map(order.map(({ _id }, index) => [String(_id), !enabled || isLessonUnlocked(order, index)]));
   const items = data.items.map((word: Record<string, unknown>) => ({
-    ...withAvailableMedia(word), studyPage: studyPages.get(String(word._id)),
+    ...withAvailableMedia(word), studyPage: studyPages.get(String(word._id)), unlocked: unlocked.get(String(word._id)),
   }));
   return { topic: { ...topic, learnerCount: learners }, enrolled: !!enrollment, summary,
     resumePage: resumePageFromStages(order.map(({ stage }) => stage)),
