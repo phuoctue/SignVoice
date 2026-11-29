@@ -1,11 +1,30 @@
 import { Schema, model } from 'mongoose';
+import { CAMERA_BYPASS_REASONS, CAMERA_REASONS } from './Learning.model';
+
+const cameraSchema = new Schema({
+  attemptId: { type: String, required: true, minlength: 8, maxlength: 64 },
+  fingerprint: { type: String, required: true, maxlength: 64 },
+  matchScore: { type: Number, required: true, min: 0, max: 1 },
+  quality: { type: Number, required: true, min: 0, max: 1 },
+  reasons: [{ type: String, enum: CAMERA_REASONS }],
+  templateVersion: { type: String, required: true, maxlength: 64 },
+  scorerVersion: { type: String, required: true, maxlength: 64 },
+  durationMs: { type: Number, required: true, min: 0, max: 120000 },
+  outcome: { type: String, required: true, enum: ['PASS', 'FAIL', 'BYPASS'] },
+  bypassReason: { type: String, enum: CAMERA_BYPASS_REASONS },
+  passed: { type: Boolean, required: true },
+  bypass: { type: Boolean, required: true },
+  bestScore: { type: Number, default: null, min: 0, max: 1 },
+  unlocked: { type: Boolean, required: true },
+}, { _id: false });
 
 export const LearningEvent = model('LearningEvent', new Schema({
   userId: { type: Schema.Types.ObjectId, required: true },
   topicId: { type: Schema.Types.ObjectId, required: true },
   entryId: { type: Schema.Types.ObjectId, default: null },
   quizId: { type: Schema.Types.ObjectId, default: null },
-  kind: { type: String, enum: ['TOPIC_STARTED', 'SELF_RATED', 'QUIZ_REVIEWED', 'PRACTICE'], required: true },
+  kind: { type: String, enum: ['TOPIC_STARTED', 'SELF_RATED', 'QUIZ_REVIEWED', 'PRACTICE', 'CAMERA'], required: true },
+  camera: { type: cameraSchema },
   practiceId: { type: String, maxlength: 64 },
   word: { type: String, default: '', maxlength: 200 },
   topicName: { type: String, required: true, maxlength: 200 },
@@ -16,5 +35,6 @@ export const LearningEvent = model('LearningEvent', new Schema({
 }, { timestamps: { createdAt: true, updatedAt: false }, collection: 'learning_events' })
   .index({ userId: 1, createdAt: -1, _id: -1 })
   .index({ userId: 1, entryId: 1, createdAt: -1 })
+  .index({ userId: 1, 'camera.attemptId': 1 }, { unique: true, partialFilterExpression: { kind: 'CAMERA' } })
   .index({ userId: 1, quizId: 1, entryId: 1 }, { unique: true, partialFilterExpression: { kind: 'QUIZ_REVIEWED' } })
   .index({ userId: 1, practiceId: 1, entryId: 1 }, { unique: true, partialFilterExpression: { practiceId: { $type: 'string' } } }));

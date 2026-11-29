@@ -51,6 +51,7 @@ beforeAll(async () => {
   publicEntry = {
     _id: String(entryId), word: fixture.word, definition: fixture.definition,
     contentSource: null,
+    signTemplate: null,
     categoryId: {...publicCategory, icon: category.icon},
     difficulty: fixture.difficulty, tags: fixture.tags, usageExample: fixture.usageExample, notes: fixture.notes,
     videoUrl: fixture.videoUrl, thumbnailUrl: fixture.thumbnailUrl, imageUrls: fixture.imageUrls,

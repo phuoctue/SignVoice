@@ -103,7 +103,7 @@ beforeAll(async () => {
       res.flushHeaders();
       return;
     }
-    res.end('Next shell');
+    res.end(req.url === '/sign-practice/asset.json' ? '{}' : 'Next shell');
   });
   stalled = createServer(() => {});
   ai = createServer((_req, res) => res.end('AI health'));
@@ -159,6 +159,40 @@ describe('opt-in Next public routing', () => {
       const page = await request(app).get(path).expect(200);
       expect(page.headers['content-security-policy']).toMatch(/script-src 'self' 'nonce-[^']+';/);
       expect(page.headers['content-security-policy']).not.toContain('wasm-unsafe-eval');
+    }
+  });
+
+  it('serves only approved practice assets with safe types and caching', async () => {
+    const app = await createApp();
+    for (const name of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm', 'vision_wasm_nosimd_internal.js', 'vision_wasm_nosimd_internal.wasm']) {
+      for (const method of ['get', 'head'] as const) {
+        const response = await request(app)[method](`/sign-practice/wasm/${name}`).expect(200);
+        expect(response.headers['content-type']).toMatch(name.endsWith('.wasm') ? /^application\/wasm/ : /javascript/);
+        expect(response.headers['cache-control']).toBe('public, max-age=3600');
+      }
+    }
+    for (const name of ['model.task', 'asset.js', 'asset.mjs', 'asset.json', 'asset.txt', 'LICENSE', 'NOTICE']) {
+      await request(app).get(`/sign-practice/${name}`).expect(200).expect('Cache-Control', 'public, max-age=3600');
+    }
+    await request(app).get('/sign-practice/model.abcdef123456.wasm').expect(200)
+      .expect('Cache-Control', 'public, max-age=31536000, immutable').expect('Content-Type', 'application/wasm');
+    for (const path of ['/sign-practice/wasm/other.js', '/sign-practice/wasm/%2e%2e/x.js', '/sign-practice/sub/sub.js', '/sign-practice/x.html', `/sign-practice/${'a'.repeat(256)}.js`]) {
+      await request(app).get(path).expect(404);
+    }
+    await request(app).post('/sign-practice/model.task').expect(405);
+  });
+
+  it('allows camera for the two study documents only', async () => {
+    const app = await createApp();
+    const topic = '/app/tu-dien/chu-de/abcdef123456abcdef123456';
+    for (const path of ['/app/tu-dien/dang-hoc', `${topic}?study=1`]) {
+      for (const method of ['get', 'head'] as const) {
+        await request(app)[method](path).expect(200).expect('Permissions-Policy', 'camera=(self), microphone=(self)');
+        await request(app)[method](path).set('RSC', '1').expect(200).expect('Permissions-Policy', 'camera=(), microphone=(self)');
+      }
+    }
+    for (const path of ['/app/tu-dien', '/app/tu-dien/kham-pha', '/app/tu-dien/on-tap']) {
+      await request(app).get(path).expect(200).expect('Permissions-Policy', 'camera=(), microphone=(self)');
     }
   });
 

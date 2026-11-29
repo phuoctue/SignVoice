@@ -1,0 +1,395 @@
+import { assessQuality } from "./quality.ts";
+import type {
+	D1Template,
+	MatchOptions,
+	MatchQuality,
+	MatchResult,
+	NormalizedClip,
+	SignTemplate,
+	TemplateReview,
+} from "./types.ts";
+import { FEATURE_DIMENSIONS, FEATURE_SCHEMA, MAX_FRAMES } from "./types.ts";
+
+export const DEFAULT_DTW_BAND = 8;
+export const DEFAULT_MAX_RUN = 2;
+export const DEFAULT_SCORE_SCALE = 0.2;
+export const DEFAULT_MISSING_PENALTY = 0.5;
+const DELTA_CLIP = 2;
+
+/** D1 packs only mask-valid int16s and uses a multiplier scale; the matcher uses a divisor's inverse. */
+export async function adaptD1Template(
+	packed: D1Template,
+	review: TemplateReview,
+): Promise<SignTemplate> {
+	const count = packed.frames * FEATURE_DIMENSIONS;
+	if (
+		packed.version !== 1 ||
+		packed.featureSchema !== FEATURE_SCHEMA ||
+		packed.dimensions !== FEATURE_DIMENSIONS ||
+		!Number.isInteger(packed.frames) ||
+		packed.frames < 2 ||
+		packed.frames > MAX_FRAMES ||
+		packed.features.encoding !== "gzip-base64-int16-le" ||
+		!Number.isFinite(packed.features.scale) ||
+		packed.features.scale <= 0 ||
+		!Number.isInteger(packed.features.count) ||
+		packed.features.count < 0 ||
+		packed.features.count > count
+	)
+		throw new Error("Invalid D1 envelope");
+	const bytes = (data: string) =>
+		Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+	const unpackMask = (mask: D1Template["mask"]) => {
+		if (
+			mask.encoding !== "base64-bitset-lsb0" ||
+			mask.count !== count ||
+			mask.data.length > Math.ceil(count / 8) * 2
+		)
+			throw new Error("Invalid D1 mask");
+		const data = bytes(mask.data);
+		if (data.length !== Math.ceil(count / 8))
+			throw new Error("Invalid D1 mask length");
+		return Array.from(
+			{ length: count },
+			(_, i) => (data[i >> 3] >> (i & 7)) & 1,
+		);
+	};
+	const valid = unpackMask(packed.mask),
+		observed = unpackMask(packed.observedMask);
+	if (
+		valid.reduce((a, b) => a + b, 0) !== packed.features.count ||
+		observed.some((v, i) => v > valid[i])
+	)
+		throw new Error("Inconsistent D1 masks");
+	if (packed.features.data.length > (count * 2 + 1024) * 2)
+		throw new Error("D1 payload too large");
+	const compressed = bytes(packed.features.data);
+	const stream = new ReadableStream<BufferSource>({
+		start(controller) {
+			controller.enqueue(compressed);
+			controller.close();
+		},
+	}).pipeThrough(new DecompressionStream("gzip"));
+	const reader = stream.getReader(),
+		inflated = new Uint8Array(packed.features.count * 2);
+	let offset = 0;
+	try {
+		while (true) {
+			const chunk = await reader.read();
+			if (chunk.done) break;
+			if (offset + chunk.value.length > inflated.length)
+				throw new Error("Invalid D1 inflated size");
+			inflated.set(chunk.value, offset);
+			offset += chunk.value.length;
+		}
+	} finally {
+		await reader.cancel();
+		reader.releaseLock();
+	}
+	if (offset !== inflated.length) throw new Error("Truncated D1 features");
+	const view = new DataView(inflated.buffer),
+		features = new Int16Array(count);
+	let cursor = 0;
+	for (let i = 0; i < count; i++)
+		if (valid[i]) {
+			features[i] = view.getInt16(cursor * 2, true);
+			cursor++;
+		}
+	const template: SignTemplate = {
+		version: 1,
+		featureSchema: FEATURE_SCHEMA,
+		frames: packed.frames,
+		dimensions: FEATURE_DIMENSIONS,
+		fps: packed.fps,
+		scale: 1 / packed.features.scale,
+		features,
+		mask: observed,
+		timestampsMs: packed.timestampsMs,
+		mirrored: false,
+		dominantHand: review.dominantHand,
+		motion: review.motion,
+		allowMirror: packed.allowMirror,
+		quality: {
+			usable:
+				review.reviewed === true &&
+				packed.quality.quantizationClippedValues === 0 &&
+				packed.quality.qcFlags.every(
+					(flag) =>
+						flag === "MANUAL_QC_REQUIRED" || flag === "UNCALIBRATED_POLICY",
+				),
+		},
+	};
+	decodeTemplate(template);
+	return template;
+}
+
+interface DtwOptions {
+	frames?: number;
+	dimensions?: number;
+	band?: number;
+	/** Omitted for the Python parity kernel; matchSign always supplies a finite limit. */
+	maxRun?: number;
+	missingPenalty?: number;
+	queryMask?: ArrayLike<number>;
+	referenceMask?: ArrayLike<number>;
+}
+
+/** Weighted features are already normalized. This kernel has no DOM or Node dependencies. */
+export function dtwDistance(
+	query: ArrayLike<number>,
+	reference: ArrayLike<number>,
+	options: DtwOptions = {},
+): number {
+	const n = options.frames ?? 32,
+		dims = options.dimensions ?? FEATURE_DIMENSIONS;
+	const band = options.band ?? DEFAULT_DTW_BAND,
+		run = options.maxRun;
+	const penalty = options.missingPenalty ?? DEFAULT_MISSING_PENALTY;
+	if (
+		!Number.isInteger(n) ||
+		n < 2 ||
+		n > MAX_FRAMES ||
+		dims !== FEATURE_DIMENSIONS ||
+		query.length !== n * dims ||
+		reference.length !== query.length ||
+		!Number.isInteger(band) ||
+		band < 0 ||
+		band > MAX_FRAMES ||
+		!Number.isFinite(penalty) ||
+		penalty <= 0 ||
+		(run !== undefined &&
+			(!Number.isInteger(run) || run < 1 || run > MAX_FRAMES))
+	)
+		return Infinity;
+	const qm = options.queryMask,
+		rm = options.referenceMask;
+	for (const [data, mask] of [
+		[query, qm],
+		[reference, rm],
+	] as const) {
+		if (mask && mask.length !== data.length) return Infinity;
+		for (let k = 0; k < data.length; k++)
+			if (
+				(mask && mask[k] !== 0 && mask[k] !== 1) ||
+				((!mask || mask[k]) && !Number.isFinite(data[k]))
+			)
+				return Infinity;
+	}
+	const states = run === undefined ? 1 : 1 + 2 * run,
+		width = (n + 1) * states;
+	let previous = new Float64Array(width).fill(Infinity);
+	previous[0] = 0;
+	const minimum = (
+		row: Float64Array,
+		column: number,
+		from = 0,
+		to = states,
+	) => {
+		let result = Infinity;
+		for (let s = from; s < to; s++)
+			result = Math.min(result, row[column * states + s]);
+		return result;
+	};
+	for (let i = 0; i < n; i++) {
+		const current = new Float64Array(width).fill(Infinity);
+		for (let j = Math.max(0, i - band); j <= Math.min(n - 1, i + band); j++) {
+			let sum = 0,
+				count = 0;
+			for (let d = 0; d < dims; d++) {
+				const a = i * dims + d,
+					b = j * dims + d;
+				// Only the template's required observations contribute; absence on both sides is not evidence.
+				if (rm && !rm[b]) continue;
+				const delta =
+					qm && !qm[a]
+						? penalty
+						: Math.min(Math.abs(query[a] - reference[b]), DELTA_CLIP);
+				sum += delta * delta;
+				count++;
+			}
+			const cost = count ? Math.sqrt(sum / count) : Infinity,
+				cell = (j + 1) * states;
+			if (run === undefined)
+				current[cell] =
+					cost + Math.min(previous[j + 1], current[j], previous[j]);
+			else {
+				current[cell] = cost + minimum(previous, j);
+				current[cell + 1] =
+					cost + Math.min(previous[cell], minimum(previous, j + 1, 1 + run));
+				current[cell + 1 + run] =
+					cost + Math.min(current[j * states], minimum(current, j, 1, 1 + run));
+				for (let k = 2; k <= run; k++) {
+					current[cell + k] = cost + previous[cell + k - 1];
+					current[cell + run + k] = cost + current[j * states + run + k - 1];
+				}
+			}
+		}
+		previous = current;
+	}
+	return minimum(previous, n) / n;
+}
+
+export function decodeTemplate(template: SignTemplate): NormalizedClip {
+	if (
+		template.version !== 1 ||
+		template.featureSchema !== FEATURE_SCHEMA ||
+		template.dimensions !== FEATURE_DIMENSIONS ||
+		!Number.isInteger(template.frames) ||
+		template.frames < 2 ||
+		template.frames > MAX_FRAMES ||
+		!Number.isFinite(template.scale) ||
+		template.scale <= 0 ||
+		!Number.isFinite(template.fps) ||
+		template.fps <= 0 ||
+		template.features.length !== template.frames * FEATURE_DIMENSIONS ||
+		template.mask.length !== template.features.length ||
+		template.timestampsMs.length !== template.frames ||
+		typeof template.mirrored !== "boolean" ||
+		typeof template.allowMirror !== "boolean" ||
+		!["left", "right"].includes(template.dominantHand) ||
+		!["static", "dynamic"].includes(template.motion) ||
+		typeof template.quality?.usable !== "boolean"
+	)
+		throw new Error("Invalid template schema");
+	const features = new Float64Array(template.features.length),
+		mask = new Uint8Array(template.mask.length);
+	for (let i = 0; i < features.length; i++) {
+		const v = template.features[i],
+			bit = template.mask[i];
+		if (
+			!Number.isInteger(v) ||
+			v < -32768 ||
+			v > 32767 ||
+			(bit !== 0 && bit !== 1) ||
+			!Number.isFinite(v * template.scale)
+		)
+			throw new Error("Invalid quantized feature");
+		mask[i] = bit;
+		features[i] = bit ? v * template.scale : NaN;
+	}
+	const timestampsMs = Float64Array.from(template.timestampsMs);
+	for (let i = 0; i < timestampsMs.length; i++)
+		if (
+			!Number.isFinite(timestampsMs[i]) ||
+			(i > 0 && timestampsMs[i] <= timestampsMs[i - 1])
+		)
+			throw new Error("Invalid template timestamps");
+	const durationMs = timestampsMs[template.frames - 1] - timestampsMs[0];
+	return {
+		frames: template.frames,
+		dimensions: FEATURE_DIMENSIONS,
+		fps: template.fps,
+		features,
+		mask,
+		timestampsMs,
+		mirrored: template.mirrored,
+		dominantHand: template.dominantHand,
+		dominantHandAdapted: false,
+		capture: {
+			invalid: false,
+			sourceFrames: template.frames,
+			durationMs,
+			fps: template.fps,
+			poseCoverage: 1,
+			maxHandGapMs: [0, 0],
+		},
+	};
+}
+
+function result(
+	distance: number,
+	quality: MatchQuality,
+	reasons: string[],
+	scale: number,
+): MatchResult {
+	const score = Number.isFinite(distance) ? Math.exp(-distance / scale) : 0;
+	return {
+		score,
+		distance,
+		quality,
+		reasons,
+		passed: (threshold) =>
+			quality.usable &&
+			reasons.length === 0 &&
+			Number.isFinite(distance) &&
+			Number.isFinite(score) &&
+			Number.isFinite(threshold) &&
+			threshold >= 0 &&
+			threshold <= 1 &&
+			score >= threshold,
+	};
+}
+
+export function matchSign(
+	query: NormalizedClip,
+	template: SignTemplate,
+	options: MatchOptions = {},
+): MatchResult {
+	const unusable: MatchQuality = {
+		usable: false,
+		coverage: 0,
+		poseCoverage: 0,
+		fps: 0,
+		durationMs: 0,
+		motion: 0,
+		referenceMotion: 0,
+	};
+	let reference: NormalizedClip;
+	try {
+		reference = decodeTemplate(template);
+	} catch {
+		return result(
+			Infinity,
+			unusable,
+			["INVALID_TEMPLATE"],
+			DEFAULT_SCORE_SCALE,
+		);
+	}
+	const scale = options.scoreScale ?? DEFAULT_SCORE_SCALE,
+		run = options.maxRun ?? DEFAULT_MAX_RUN;
+	if (
+		!Number.isFinite(scale) ||
+		scale <= 0 ||
+		!Number.isInteger(run) ||
+		run < 1 ||
+		run > MAX_FRAMES
+	)
+		return result(Infinity, unusable, ["INVALID_POLICY"], DEFAULT_SCORE_SCALE);
+	if (
+		query.frames !== reference.frames ||
+		query.dimensions !== FEATURE_DIMENSIONS ||
+		!Number.isFinite(query.fps) ||
+		query.fps <= 0 ||
+		query.timestampsMs.length !== query.frames ||
+		query.timestampsMs.some(
+			(v, i) =>
+				!Number.isFinite(v) || (i > 0 && v <= query.timestampsMs[i - 1]),
+		) ||
+		!query.capture ||
+		Object.values(query.capture).some(
+			(v) => typeof v === "number" && !Number.isFinite(v),
+		) ||
+		query.capture.maxHandGapMs.some((v) => !Number.isFinite(v))
+	)
+		return result(Infinity, unusable, ["INVALID_INPUT"], scale);
+	const distance = dtwDistance(query.features, reference.features, {
+		frames: query.frames,
+		dimensions: query.dimensions,
+		band: options.band,
+		maxRun: run,
+		missingPenalty: options.missingPenalty,
+		queryMask: query.mask,
+		referenceMask: reference.mask,
+	});
+	const { quality, reasons } = assessQuality(
+		query,
+		reference,
+		template,
+		options.quality,
+	);
+	if (!Number.isFinite(distance)) {
+		reasons.push("INVALID_DISTANCE");
+		quality.usable = false;
+	}
+	return result(distance, quality, reasons, scale);
+}

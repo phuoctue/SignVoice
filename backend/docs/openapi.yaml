@@ -489,6 +489,22 @@ components:
           type: string
           format: date-time
 
+    SignTemplate:
+      type: object
+      nullable: true
+      description: Verified D1 schema v1 template permitted by CAMERA_TEMPLATE_STATUSES; null for missing, pending, failed, corrupt or disallowed templates. URLs are relative to the origin, not /api/v1. Version is the template schema version as a string.
+      required: [status, url, version]
+      properties:
+        status:
+          type: string
+          enum: [READY, NEEDS_REVIEW]
+        url:
+          type: string
+          pattern: '^/sign-media/tpl/[a-f0-9]{64}\.json$'
+        version:
+          type: string
+          example: '1'
+
     PublicDictionaryEntry:
       type: object
       description: Trường dữ liệu công khai của một mục từ đã xuất bản.
@@ -505,6 +521,8 @@ components:
           $ref: '#/components/schemas/ContentSource'
         videoUrl:
           type: string
+        signTemplate:
+          $ref: '#/components/schemas/SignTemplate'
         thumbnailUrl:
           type: string
           nullable: true
@@ -3282,6 +3300,131 @@ paths:
                   data:
                     $ref: '#/components/schemas/UserSettings'
 
+  /api/v1/learning/camera-policy:
+    get:
+      tags: [Dictionary]
+      summary: Read the effective server camera policy
+      operationId: getLearningCameraPolicy
+      security: [{ bearerAuth: [] }]
+      description: >
+        Authenticated, no-store. Guest trial must still be active. No query fields accepted.
+        CAMERA_GATE_ENABLED defaults to false; only true enables requiredForProgress.
+        Thresholds are provisional until calibrated. Scoring runs on the client; the server
+        computes PASS from its own thresholds and accepts only its configured scorerVersion.
+      responses:
+        '200':
+          description: Effective policy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  data:
+                    type: object
+                    required: [enabled, thresholds, scorerVersion, requiredForProgress, bypassReasons, allowedTemplateStatuses]
+                    properties:
+                      enabled: { type: boolean, default: false }
+                      requiredForProgress: { type: boolean, default: false }
+                      scorerVersion: { type: string, default: landmark-dtw-v1, pattern: '^[A-Za-z0-9._:-]{1,64}$' }
+                      thresholds:
+                        type: object
+                        required: [score, quality]
+                        properties:
+                          score: { type: number, minimum: 0, maximum: 1, default: 0.82 }
+                          quality: { type: number, minimum: 0, maximum: 1, default: 0.8 }
+                      bypassReasons:
+                        type: array
+                        items: { type: string, enum: [NO_CAMERA, PERMISSION_DENIED, ACCESSIBILITY, NO_TEMPLATE, DEVICE_UNSUPPORTED] }
+                      allowedTemplateStatuses:
+                        type: array
+                        default: [READY]
+                        description: READY by default; pilot may explicitly allow NEEDS_REVIEW. FAILED is never allowed.
+                        items: { type: string, enum: [READY, NEEDS_REVIEW] }
+        '400': { description: INVALID_LEARNING_INPUT for unknown query fields }
+        '401': { description: Authentication required }
+        '403': { description: GUEST_TRIAL_EXPIRED }
+  /api/v1/learning/topics/{id}/camera-attempts:
+    post:
+      tags: [Dictionary]
+      summary: Record camera evidence and unlock the next lesson without remembering it
+      operationId: recordLearningCameraAttempt
+      security: [{ bearerAuth: [] }]
+      description: >
+        Authenticated, no-store, active guest trial required, 60 requests/minute/account/process including
+        invalid submissions and replays. Requires an ACTIVE enrolled topic and a PUBLISHED member entry.
+        Gate on rejects attempts for a lesson until every earlier published entry (word ASC, _id ASC)
+        has PASSED/BYPASSED camera evidence or stage REMEMBERED/REVIEW. Gate off preserves old access.
+        Attempt IDs are client-generated, unique per owner across all topics/entries. Same normalized
+        payload returns the original receipt; a different payload returns 409, even concurrently.
+        Non-BYPASS verdict is PASS iff score and quality each meet the effective server threshold,
+        regardless of client PASS/FAIL. BYPASS requires bypassReason, never counts as camera passed,
+        and does not contribute bestScore. Other outcomes must omit bypassReason.
+        Camera never changes stage, reviewStep or schedule. Evidence and receipts are removed by
+        owner reset/account deletion/guest discard. No images, video, landmarks, file or URL accepted.
+        Body and query are redacted in debug logs. No query fields accepted.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [attemptId, entryId, score, quality, templateVersion, scorerVersion, durationMs, outcome]
+              oneOf:
+                - required: [bypassReason]
+                  properties:
+                    outcome: { type: string, enum: [BYPASS] }
+                - not: { required: [bypassReason] }
+                  properties:
+                    outcome: { type: string, enum: [PASS, FAIL] }
+              properties:
+                attemptId: { type: string, pattern: '^[A-Za-z0-9_-]{8,64}$' }
+                entryId: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+                score: { type: number, minimum: 0, maximum: 1 }
+                quality: { type: number, minimum: 0, maximum: 1 }
+                reasons:
+                  type: array
+                  maxItems: 20
+                  default: []
+                  items: { type: string, enum: [NO_HANDS, NO_POSE, OUT_OF_FRAME, LOW_LIGHT, UNSTABLE_TRACKING, TOO_SHORT, TOO_LONG, INSUFFICIENT_MOTION, WRONG_SIGN, SCORE_TOO_LOW, QUALITY_TOO_LOW, INVALID_POLICY, INVALID_INPUT, INVALID_TEMPLATE, INVALID_DISTANCE, TEMPLATE_UNUSABLE, DOMINANT_HAND_NOT_ALLOWED, REFERENCE_FRAME_MISMATCH, LOW_FPS, POSE_COVERAGE, HAND_GAP, TEMPLATE_MISSING_HANDS, HAND_COVERAGE, FACE_COVERAGE, FROZEN_INPUT, TEMPLATE_MOTION, REVERSED_PHASE, MISSING_PHASE] }
+                templateVersion: { type: string, pattern: '^[A-Za-z0-9._:-]{1,64}$' }
+                scorerVersion: { type: string, pattern: '^[A-Za-z0-9._:-]{1,64}$', description: Must equal the effective policy scorerVersion }
+                durationMs: { type: integer, minimum: 0, maximum: 120000 }
+                outcome: { type: string, enum: [PASS, FAIL, BYPASS] }
+                bypassReason: { type: string, enum: [NO_CAMERA, PERMISSION_DENIED, ACCESSIBILITY, NO_TEMPLATE, DEVICE_UNSUPPORTED], description: Required iff outcome is BYPASS }
+      responses:
+        '200':
+          description: >
+            Immutable attempt receipt. passed/bypass describe this attempt, bestScore is the cumulative
+            best non-bypass score at that time (including low-quality failures), or null.
+            unlocked means this entry's next-lesson prerequisite is satisfied, or the gate is off;
+            it remains true after later failed attempts when earlier pass/bypass evidence persists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [passed, bypass, bestScore, unlocked]
+                    properties:
+                      passed: { type: boolean }
+                      bypass: { type: boolean }
+                      bestScore: { type: number, minimum: 0, maximum: 1, nullable: true }
+                      unlocked: { type: boolean }
+        '400': { description: 'INVALID_ID, INVALID_LEARNING_INPUT (strict finite bounds/enums) or INVALID_CAMERA_ENTRY (nonmember/unpublished)' }
+        '401': { description: Authentication required }
+        '403': { description: GUEST_TRIAL_EXPIRED }
+        '404': { description: TOPIC_NOT_FOUND }
+        '409': { description: 'NOT_ENROLLED, CAMERA_LESSON_LOCKED, CAMERA_SCORER_MISMATCH or CAMERA_ATTEMPT_CONFLICT' }
+        '429': { description: TOO_MANY_REQUESTS }
   /api/v1/learning/topics:
     get:
       tags: [Dictionary]
@@ -3306,7 +3449,24 @@ paths:
         - { in: query, name: stage, schema: { type: string, enum: [ALL, LEARNING, REMEMBERED, REVIEW] } }
         - { in: query, name: inlineThumbs, description: 'Default 1 keeps inline base64 thumbnails (thumbnailDataUrl) on the first 20 items; 0 omits them to shrink the payload.', schema: { type: string, enum: ['0', '1'], default: '1' } }
       responses:
-        '200': { description: 'Topic, enrolled flag, summary, items and pagination. Each item includes studyPage in the unfiltered topic order. resumePage is the first 1-based page (ten per page) that still holds a LEARNING word, or null when none is left; it ignores page and stage.' }
+        '200':
+          description: 'Topic, enrolled flag, summary, items and pagination. Each item includes studyPage in the unfiltered topic order, cameraStatus (PASSED, BYPASSED or NONE; PASSED takes precedence), unlocked and nullable signTemplate. With the camera gate on, unlocked requires every earlier published entry in the full topic order to have PASSED/BYPASSED or stage REMEMBERED/REVIEW; page and stage filters cannot bypass it. With the gate off all items are unlocked. Existing remembered/review progress is grandfathered without fake camera evidence. resumePage is the first 1-based page (ten per page) that still holds a LEARNING word, or null when none is left; it ignores page and stage.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            signTemplate:
+                              $ref: '#/components/schemas/SignTemplate'
         '404': { description: Topic unavailable }
   /api/v1/learning/topics/{id}/start:
     post:
@@ -3329,6 +3489,8 @@ paths:
         only when every submitted row for it is correct on the first attempt; its first review is scheduled in 3 days
         (reviewStep 1). Words in REVIEW or already remembered are never changed. Repeating a practiceId changes nothing
         and returns replayed true. Limited to 30 requests per minute per account.
+        With CAMERA_GATE_ENABLED=true, each new promotion additionally requires PASSED or BYPASSED camera
+        evidence (409 CAMERA_REQUIRED); bypass itself never awards remembered status.
       operationId: recordLearningPracticeResults
       security: [{ bearerAuth: [] }]
       parameters:
@@ -3380,7 +3542,7 @@ paths:
                             promoted: { type: boolean, description: True when this call moved the word to REMEMBERED }
         '400': { description: 'Invalid body, or a word outside the topic / not published' }
         '401': { description: Authentication required }
-        '409': { description: Topic must be started first }
+        '409': { description: Topic must be started first, or CAMERA_REQUIRED when a new promotion has no camera step }
         '429': { description: Too many requests }
   /api/v1/learning/topics/{id}/practice-sessions:
     post:
@@ -3498,6 +3660,8 @@ paths:
         commit in one account transaction. Repeated completion returns the originally stored result, including promoted
         flags, even after expiry of a completed session (until retention cleanup). Limited to 20/minute/account separately
         from creation. Terminal session retention is seven days after expiresAt (asynchronous TTL).
+        When CAMERA_GATE_ENABLED=true, any new promotion requires PASSED/BYPASSED camera evidence;
+        otherwise 409 CAMERA_REQUIRED leaves the session OPEN and progress unchanged.
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: id, required: true, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
@@ -3520,7 +3684,7 @@ paths:
         '401': { description: Authentication required or token invalid/expired }
         '403': { description: Existing account or guest-trial restriction }
         '404': { description: PRACTICE_SESSION_NOT_FOUND (also for another owner), TOPIC_NOT_FOUND or NOT_FOUND (account unavailable) }
-        '409': { description: PRACTICE_INCOMPLETE, NOT_ENROLLED or PRACTICE_ATTEMPT_CONFLICT }
+        '409': { description: PRACTICE_INCOMPLETE, NOT_ENROLLED, CAMERA_REQUIRED or PRACTICE_ATTEMPT_CONFLICT }
         '410': { description: PRACTICE_SESSION_EXPIRED }
         '429': { description: TOO_MANY_REQUESTS }
   /api/v1/learning/progress:
@@ -3538,6 +3702,7 @@ paths:
     patch:
       tags: [Dictionary]
       summary: Explicit self assessment of a published word in an enrolled topic
+      description: With the camera gate on, leaving LEARNING requires PASSED/BYPASSED camera evidence; existing remembered/review progress retains the legacy rules. Self assessment still does not constitute a camera pass.
       operationId: rateLearningWord
       security: [{ bearerAuth: [] }]
       parameters:
@@ -3554,7 +3719,7 @@ paths:
                 stage: { type: string, enum: [LEARNING, REMEMBERED, REVIEW] }
       responses:
         '200': { description: 'Saved personal rating and next review time. Idempotent: repeating REMEMBERED on a remembered word that is not yet due returns it unchanged (no new review date, no history). Limited to 120 requests per minute per account.' }
-        '409': { description: 'Topic must be started first, or the word is due for review and needs a quiz (QUIZ_REQUIRED)' }
+        '409': { description: 'Topic must be started first, or the word is due for review and needs a quiz (QUIZ_REQUIRED). With CAMERA_GATE_ENABLED=true, LEARNING/untouched words need PASSED/BYPASSED camera before any transition to REMEMBERED or REVIEW (CAMERA_REQUIRED).' }
         '429': { description: Too many requests }
   /api/v1/learning/today:
     get:
@@ -3882,6 +4047,10 @@ paths:
     post:
       tags: [Dictionary]
       summary: Save recall results or score legacy attempts and atomically update review progress
+      description: >
+        With CAMERA_GATE_ENABLED=true, collection quizzes cannot move an untouched/LEARNING word to
+        REMEMBERED or REVIEW without PASSED/BYPASSED camera evidence (409 CAMERA_REQUIRED).
+        Existing remembered/review words keep legacy behavior. Camera bypass itself does not award memory.
       operationId: submitReviewQuiz
       security: [{ bearerAuth: [] }]
       parameters:
@@ -3890,7 +4059,7 @@ paths:
         '200': { description: 'Source video-recall has summary independent/assisted/review. Only an exact approved word or alias checked without a hint becomes remembered; assisted and self-confirmed answers remain review. Changed progress is preserved. Legacy sources video-choice and sign-ai-camera remain valid. Repeated submits never duplicate events; AI never grades.' }
         '400': { description: Incomplete answers or unexpected client fields }
         '404': { description: Quiz not found }
-        '409': { description: Quiz already being graded }
+        '409': { description: Quiz already being graded, or CAMERA_REQUIRED before a new progress transition }
         '429': { description: Quiz request rate exceeded }
   /api/v1/learning/quizzes/{id}/advice:
     post:
@@ -6027,6 +6196,43 @@ paths:
                 type: string
         "404":
           description: Không tìm thấy giấy phép
+  /sign-media/tpl/{file}:
+    get:
+      tags: [Dictionary]
+      operationId: getSignTemplate
+      summary: Read a verified template linked to a currently PUBLISHED video
+      description: Only processed D1 templates with an allowed status and matching SHA-256 are served. Video references match the exact /sign-media/<mediaId>.mp4 suffix, including older origins. Publication is checked on every request, including conditional requests. Manifest and raw landmarks are never served. Missing or empty CAMERA_TEMPLATE_STATUSES defaults to READY; unsupported values are ignored, so a nonempty setting containing no supported status permits nothing.
+      security: []
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[a-f0-9]{64}\.json$' }
+        - name: If-None-Match
+          in: header
+          schema: { type: string }
+        - name: Accept-Encoding
+          in: header
+          schema: { type: string }
+      responses:
+        '200':
+          description: D1 schema v1 JSON; an existing verified .json.gz is used when gzip is accepted.
+          headers:
+            Cache-Control: { schema: { type: string }, description: 'public, max-age=86400, must-revalidate' }
+            ETag: { schema: { type: string }, description: Template version and representation hash }
+            Vary: { schema: { type: string }, description: Accept-Encoding }
+            Content-Encoding: { schema: { type: string, enum: [gzip] }, description: Present only for a negotiated gzip response }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, mediaId]
+                properties:
+                  version: { type: integer, enum: [1] }
+                  mediaId: { type: string, pattern: '^[a-f0-9]{64}$' }
+        '304': { description: Representation unchanged; publication and template eligibility rechecked }
+        '404': { description: Invalid filename, unknown/unpublished video, missing/corrupt/pending template or disallowed status }
+
   /sign-media/{file}:
     get:
       tags:

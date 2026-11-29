@@ -1,5 +1,21 @@
 import { Schema, model } from 'mongoose';
 
+export const CAMERA_BYPASS_REASONS = ['NO_CAMERA', 'PERMISSION_DENIED', 'ACCESSIBILITY', 'NO_TEMPLATE', 'DEVICE_UNSUPPORTED'] as const;
+export const CAMERA_REASONS = ['NO_HANDS', 'NO_POSE', 'OUT_OF_FRAME', 'LOW_LIGHT', 'UNSTABLE_TRACKING',
+  'TOO_SHORT', 'TOO_LONG', 'INSUFFICIENT_MOTION', 'WRONG_SIGN', 'SCORE_TOO_LOW', 'QUALITY_TOO_LOW',
+  'INVALID_POLICY', 'INVALID_INPUT', 'INVALID_TEMPLATE', 'INVALID_DISTANCE', 'TEMPLATE_UNUSABLE',
+  'DOMINANT_HAND_NOT_ALLOWED', 'REFERENCE_FRAME_MISMATCH', 'LOW_FPS', 'POSE_COVERAGE', 'HAND_GAP',
+  'TEMPLATE_MISSING_HANDS', 'HAND_COVERAGE', 'FACE_COVERAGE', 'FROZEN_INPUT', 'TEMPLATE_MOTION',
+  'REVERSED_PHASE', 'MISSING_PHASE'] as const;
+const cameraSchema = new Schema({
+  passedAt: Date,
+  bestScore: { type: Number, min: 0, max: 1 },
+  attempts: { type: Number, min: 0 },
+  lastQuality: { type: Number, min: 0, max: 1 },
+  bypass: { type: new Schema({ at: Date, reason: { type: String, enum: CAMERA_BYPASS_REASONS } }, { _id: false }) },
+  templateVersion: { type: String, maxlength: 64 },
+}, { _id: false });
+
 export const TopicEnrollment = model('TopicEnrollment', new Schema({
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   topicId: { type: Schema.Types.ObjectId, ref: 'Category', required: true },
@@ -13,6 +29,7 @@ export const WordProgress = model('WordProgress', new Schema({
   nextReviewAt: { type: Date, default: null },
   reviewedAt: { type: Date, default: null },
   reviewStep: { type: Number, default: 0, min: 0, max: 4 },
+  camera: { type: cameraSchema, default: () => ({}) },
 }, { timestamps: true, collection: 'learning_word_progress' })
   .index({ userId: 1, entryId: 1 }, { unique: true }).index({ userId: 1, topicId: 1 }));
 

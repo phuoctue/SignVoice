@@ -1,7 +1,16 @@
 import type { LibraryEntry } from "./library.ts";
+import type { CameraStatus, SignTemplateRef } from "../../../../lib/camera-practice-api.ts";
 import { ANSWER_MASK, type AnswerMaskBox, answerMaskRects, splitSource, usableDefinition } from "../../../../lib/learning-text.ts";
 
-export type StudyWord = LibraryEntry & { stage: "LEARNING" | "REMEMBERED" | "REVIEW"; aliases?: readonly string[]; studyPage?: number };
+export type { CameraStatus, SignTemplateRef };
+export type StudyWord = LibraryEntry & {
+	stage: "LEARNING" | "REMEMBERED" | "REVIEW";
+	aliases?: readonly string[];
+	studyPage?: number;
+	cameraStatus?: CameraStatus;
+	unlocked?: boolean;
+	signTemplate?: SignTemplateRef | null;
+};
 
 export { ANSWER_MASK };
 export type { AnswerMaskBox };
@@ -73,6 +82,16 @@ export function isWordSeen(word: Pick<StudyWord, "id" | "stage">, seenIds: Reado
 	return word.stage !== "LEARNING" || seenIds.has(word.id);
 }
 
+/** Whether a word satisfies the camera gate prerequisite (camera passed/bypassed or grandfathered stage). */
+export function isWordCameraCleared(word: Pick<StudyWord, "stage" | "cameraStatus">): boolean {
+	return (
+		word.stage === "REMEMBERED" ||
+		word.stage === "REVIEW" ||
+		word.cameraStatus === "PASSED" ||
+		word.cameraStatus === "BYPASSED"
+	);
+}
+
 export function isLessonUnlocked(words: readonly StudyWord[], index: number, seenIds: ReadonlySet<string>) {
 	return (
 		index >= 0 &&
@@ -81,8 +100,39 @@ export function isLessonUnlocked(words: readonly StudyWord[], index: number, see
 	);
 }
 
+/**
+ * Policy-aware sequential unlock check.
+ * - When requiredForProgress is false, preserves legacy local seen-based flow.
+ * - When requiredForProgress is true, honors server `unlocked` and live `cameraStatus` updates on the page.
+ */
+export function isLessonUnlockedForPolicy(
+	words: readonly StudyWord[],
+	index: number,
+	seenIds: ReadonlySet<string>,
+	requiredForProgress: boolean,
+): boolean {
+	if (index < 0 || index >= words.length) return false;
+	if (!requiredForProgress) return isLessonUnlocked(words, index, seenIds);
+	const target = words[index];
+	if (target.unlocked === true) return true;
+	if (index === 0) return target.unlocked !== false;
+	return isLessonUnlockedForPolicy(words, index - 1, seenIds, true) && isWordCameraCleared(words[index - 1]);
+}
+
 export function firstUnseenWord(words: readonly StudyWord[], seenIds: ReadonlySet<string>) {
 	return words.find((word) => !isWordSeen(word, seenIds))?.id ?? words[0]?.id ?? "";
+}
+
+export function firstLessonForPolicy(
+	words: readonly StudyWord[],
+	seenIds: ReadonlySet<string>,
+	requiredForProgress: boolean,
+): string {
+	if (!requiredForProgress) return firstUnseenWord(words, seenIds);
+	const nextActive = words.find(
+		(word, idx) => isLessonUnlockedForPolicy(words, idx, seenIds, true) && !isWordCameraCleared(word),
+	);
+	return nextActive?.id ?? words[0]?.id ?? "";
 }
 
 export function nextLessonButtonLabel({

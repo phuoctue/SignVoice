@@ -5,6 +5,7 @@ import {
 	ArrowLeft,
 	ArrowRight,
 	BookOpen,
+	Camera,
 	Check,
 	CheckCircle2,
 	ChevronDown,
@@ -27,6 +28,12 @@ import { AppHeaderContent } from "../../../../components/app-shell";
 import { ImageLightbox, type LightboxImage, safeLightboxImageSrc } from "../../../../components/ui-app/image-lightbox";
 import { SignVideo } from "../../../../components/ui/sign-video";
 import { record } from "../../../../lib/auth-session";
+import {
+	type CameraAttemptVerdict,
+	type CameraPolicy,
+	DEFAULT_CAMERA_POLICY,
+	getCameraPolicy,
+} from "../../../../lib/camera-practice-api";
 import { AI_DRAFT_TRANSPARENCY_LABEL, isAiDraftContent } from "../../../../lib/content-review-api";
 import { splitSource } from "../../../../lib/learning-text";
 import {
@@ -49,6 +56,7 @@ import {
 	submitPracticeAnswer,
 	writePracticeSessionId,
 } from "../../../../lib/practice-session-api";
+import { CameraPracticePanel } from "./camera-practice/camera-practice-panel";
 import { LearningError, LearningPager } from "./learn-controls";
 import {
 	decodeTopic,
@@ -62,8 +70,9 @@ import {
 } from "./learn-data";
 import { LearningPhoto } from "./learn-preview";
 import {
-	firstUnseenWord,
-	isLessonUnlocked,
+	firstLessonForPolicy,
+	isLessonUnlockedForPolicy,
+	isWordCameraCleared,
 	isWordSeen,
 	lessonCopy,
 	nextLessonButtonLabel,
@@ -123,6 +132,8 @@ function TopicStudySession({
 		return savedPositionPending.current?.page ?? 1;
 	});
 	const [revision, setRevision] = useState(0);
+	const [policyRevision, setPolicyRevision] = useState(0);
+	const [cameraPolicy, setCameraPolicy] = useState<CameraPolicy>(DEFAULT_CAMERA_POLICY);
 	const [data, setData] = useState<Topic>();
 	const cachedWordsRef = useRef<Map<string, StudyWord>>(new Map());
 	const [selected, setSelected] = useState("");
@@ -141,6 +152,7 @@ function TopicStudySession({
 	const initialWordPending = useRef(initialWordId);
 	const previousPage = useRef(false);
 	const headingRef = useRef<HTMLHeadingElement>(null);
+	const sampleMediaRef = useRef<HTMLElement>(null);
 	const zoomButtonRef = useRef<HTMLButtonElement>(null);
 	const refreshAbortRef = useRef<AbortController | null>(null);
 	const seenIdsRef = useRef(seenIds);
@@ -175,7 +187,7 @@ function TopicStudySession({
 		[storageKey],
 	);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly retries the same API read after a failure.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: revision/policyRevision explicitly retry reads after failure or scorer update.
 	useEffect(() => {
 		refreshAbortRef.current?.abort();
 		refreshAbortRef.current = null;
@@ -183,12 +195,19 @@ function TopicStudySession({
 		setBusy(true);
 		setError("");
 		void (async () => {
-			let topic = await request(topicPageUrl(id, page, "ALL"), decodeTopic, { signal: controller.signal });
+			const [loadedTopic, loadedPolicy] = await Promise.all([
+				request(topicPageUrl(id, page, "ALL"), decodeTopic, { signal: controller.signal }),
+				getCameraPolicy(request, controller.signal).catch(() => DEFAULT_CAMERA_POLICY),
+			]);
+			let topic = loadedTopic;
 			if (!topic.enrolled && topic.total > 0) {
 				await request(`/api/v1/learning/topics/${id}/start`, record, { method: "POST", signal: controller.signal });
 				topic = { ...topic, enrolled: true };
 			}
 			if (controller.signal.aborted) return;
+
+			setCameraPolicy(loadedPolicy);
+			const gateRequired = loadedPolicy.requiredForProgress;
 
 			for (const item of topic.items) {
 				cachedWordsRef.current.set(item.id, item);
@@ -219,6 +238,7 @@ function TopicStudySession({
 					resumePage: topic.resumePage,
 					savedPosition: savedPos,
 					seenIds: currentSeen,
+					requiredForProgress: gateRequired,
 				});
 				if (decision.action === "redirect") {
 					setPage(decision.page);
@@ -229,26 +249,30 @@ function TopicStudySession({
 
 			const requestedWord = initialWordPending.current;
 			initialWordPending.current = undefined;
-			const pageAllSeen = topic.items.length > 0 && topic.items.every((item) => isWordSeen(item, currentSeen));
+			const pageAllReady =
+				topic.items.length > 0 &&
+				(gateRequired
+					? topic.items.every((item) => isWordCameraCleared(item))
+					: topic.items.every((item) => isWordSeen(item, currentSeen)));
 			const storedSessionId =
-				pageAllSeen && !requestedWord && !previousPage.current
+				pageAllReady && !requestedWord && !previousPage.current
 					? readPracticeSessionId(practiceSessionStorageKey(accountId, id, page), { accountId, topicId: id, page })
 					: undefined;
 
 			setData(topic);
-			if (previousPage.current && isLessonUnlocked(topic.items, topic.items.length - 1, currentSeen)) {
+			if (previousPage.current && isLessonUnlockedForPolicy(topic.items, topic.items.length - 1, currentSeen, gateRequired)) {
 				setSelected(topic.items.at(-1)?.id ?? "");
 			} else if (requestedWord && topic.items.some((item) => item.id === requestedWord)) {
 				const requestedIdx = topic.items.findIndex((item) => item.id === requestedWord);
 				setSelected(
-					isLessonUnlocked(topic.items, requestedIdx, currentSeen)
+					isLessonUnlockedForPolicy(topic.items, requestedIdx, currentSeen, gateRequired)
 						? requestedWord
-						: firstUnseenWord(topic.items, currentSeen),
+						: firstLessonForPolicy(topic.items, currentSeen, gateRequired),
 				);
 			} else if (resolvedSelected !== undefined) {
 				setSelected(resolvedSelected);
 			} else {
-				setSelected(firstUnseenWord(topic.items, currentSeen));
+				setSelected(firstLessonForPolicy(topic.items, currentSeen, gateRequired));
 			}
 			previousPage.current = false;
 			setResumeSessionId(storedSessionId);
@@ -267,7 +291,7 @@ function TopicStudySession({
 				if (!controller.signal.aborted) setBusy(false);
 			});
 		return () => controller.abort();
-	}, [accountId, id, page, revision, request]);
+	}, [accountId, id, page, policyRevision, revision, request]);
 
 	useEffect(() => {
 		if (busy || !data || !selected || finished) return;
@@ -291,8 +315,12 @@ function TopicStudySession({
 	const copy = word ? lessonCopy(word) : undefined;
 	const guidance = word ? splitSource(word.notes).note : "";
 
+	const requiredForProgress = cameraPolicy.requiredForProgress;
 	const hasPractice = words.length > 0 && !unavailablePages.has(page);
 	const pageSeenComplete = words.length > 0 && words.every((item) => isWordSeen(item, seenIds));
+	const pageReadyForPractice =
+		words.length > 0 && (requiredForProgress ? words.every((item) => isWordCameraCleared(item)) : pageSeenComplete);
+	const canAdvanceCurrent = word ? !requiredForProgress || isWordCameraCleared(word) : false;
 	const complete = data?.summary.remembered ?? 0;
 	const total = data?.summary.total ?? 0;
 	const percent = total ? Math.round((complete / total) * 100) : 0;
@@ -333,7 +361,7 @@ function TopicStudySession({
 
 	function choose(wordId: string) {
 		const targetIndex = words.findIndex((item) => item.id === wordId);
-		if (!isLessonUnlocked(words, targetIndex, seenIds)) return;
+		if (!isLessonUnlockedForPolicy(words, targetIndex, seenIds, requiredForProgress)) return;
 		clearPracticeSessionId(practiceSessionStorageKey(accountId, id, page));
 		setResumeSessionId(undefined);
 		setSelected(wordId);
@@ -345,6 +373,45 @@ function TopicStudySession({
 		setMobileMenuOpen(false);
 		setFocusTick((tick) => tick + 1);
 	}
+
+	const handleCameraAttemptConfirmed = useCallback((entryId: string, verdict: CameraAttemptVerdict) => {
+		setData((current) => {
+			if (!current) return current;
+			const updated = current.items.map((item) => {
+				if (item.id !== entryId) return item;
+				const nextCameraStatus =
+					item.cameraStatus === "PASSED" || verdict.passed
+						? ("PASSED" as const)
+						: verdict.bypass
+							? ("BYPASSED" as const)
+							: (item.cameraStatus ?? "NONE");
+				return { ...item, cameraStatus: nextCameraStatus };
+			});
+			let prevUnlockedAndCleared = true;
+			const items = updated.map((item, idx) => {
+				if (idx === 0) {
+					const firstUnlocked = item.unlocked !== false;
+					prevUnlockedAndCleared = firstUnlocked && isWordCameraCleared(item);
+					return item;
+				}
+				const nextUnlocked = item.unlocked === true || prevUnlockedAndCleared;
+				prevUnlockedAndCleared = nextUnlocked && isWordCameraCleared(item);
+				return nextUnlocked && item.unlocked !== true ? { ...item, unlocked: true } : item;
+			});
+			for (const item of items) cachedWordsRef.current.set(item.id, item);
+			return { ...current, items };
+		});
+	}, []);
+
+	const handleReviewSample = useCallback(() => {
+		const media = sampleMediaRef.current;
+		if (!media) return;
+		media.scrollIntoView({ behavior: "smooth", block: "center" });
+		const video = media.querySelector("video");
+		if (video instanceof HTMLVideoElement) {
+			video.focus();
+		}
+	}, []);
 
 	function advanceAfterPractice() {
 		clearPracticeSessionId(practiceSessionStorageKey(accountId, id, page));
@@ -361,24 +428,31 @@ function TopicStudySession({
 	}
 
 	function handleNextLesson() {
-		if (!word || !isLessonUnlocked(words, index, seenIds)) return;
-		const nextSeen = markWordSeen(word);
+		if (!word || !isLessonUnlockedForPolicy(words, index, seenIds, requiredForProgress)) return;
+		if (requiredForProgress && !isWordCameraCleared(word)) return;
+		const nextSeen = requiredForProgress ? seenIdsRef.current : markWordSeen(word);
 		setError("");
 		setActiveFrame(0);
 		setLightboxOpen(false);
 
 		if (index + 1 < words.length) {
 			const nextWord = words[index + 1];
-			setSelected(isLessonUnlocked(words, index + 1, nextSeen) ? nextWord.id : firstUnseenWord(words, nextSeen));
+			setSelected(
+				isLessonUnlockedForPolicy(words, index + 1, nextSeen, requiredForProgress)
+					? nextWord.id
+					: firstLessonForPolicy(words, nextSeen, requiredForProgress),
+			);
 			setPractice(false);
 			setFinished(false);
 			setFocusTick((tick) => tick + 1);
 			return;
 		}
 
-		const remainingUnseen = words.find((item) => !isWordSeen(item, nextSeen));
-		if (remainingUnseen) {
-			setSelected(remainingUnseen.id);
+		const remainingPending = words.find((item) =>
+			requiredForProgress ? !isWordCameraCleared(item) : !isWordSeen(item, nextSeen),
+		);
+		if (remainingPending) {
+			setSelected(remainingPending.id);
 			setPractice(false);
 			setFocusTick((tick) => tick + 1);
 			return;
@@ -567,6 +641,16 @@ function TopicStudySession({
 														{currentStageBadge.label}
 													</span>
 												)}
+												{word.cameraStatus === "PASSED" && (
+													<span className="study-stage-badge tone-camera-passed" data-testid="lesson-camera-passed-badge">
+														Đã luyện camera
+													</span>
+												)}
+												{word.cameraStatus === "BYPASSED" && (
+													<span className="study-stage-badge tone-camera-bypass" data-testid="lesson-camera-bypass-badge">
+														Lối thay thế
+													</span>
+												)}
 											</div>
 											<h1 ref={headingRef} tabIndex={-1}>
 												Bài {String(offset + index + 1).padStart(2, "0")} – {word.word}
@@ -574,7 +658,7 @@ function TopicStudySession({
 										</header>
 									</section>
 
-									<section className="study-media" aria-label={`Ký hiệu mẫu: ${word.word}`}>
+									<section ref={sampleMediaRef} className="study-media" aria-label={`Ký hiệu mẫu: ${word.word}`}>
 										<span className="study-media-tag">Ký hiệu mẫu</span>
 										{word.videoPath ? (
 											<SignVideo
@@ -702,14 +786,33 @@ function TopicStudySession({
 												Ký hiệu này đang ở trạng thái Cần ôn. Xem lại bài học không thay đổi lịch ôn tập đã lưu.
 											</p>
 										)}
+									</article>
 
+									<CameraPracticePanel
+										key={`${accountId ?? "anon"}:${id}:${word.id}`}
+										topicId={id}
+										entryId={word.id}
+										wordLabel={word.word}
+										wordStage={word.stage}
+										cameraStatus={word.cameraStatus ?? "NONE"}
+										signTemplate={word.signTemplate}
+										sampleVideoUrl={word.videoPath}
+										samplePosterUrl={word.posterPath}
+										policy={cameraPolicy}
+										request={request}
+										onAttemptConfirmed={handleCameraAttemptConfirmed}
+										onReviewSample={handleReviewSample}
+										onPolicyStale={() => setPolicyRevision((value) => value + 1)}
+									/>
+
+									<section className="study-panel study-nav-panel" aria-label="Điều hướng bài học">
 										<footer className="study-footer">
 											<button
 												className="study-button"
 												type="button"
 												disabled={
 													(index === 0 && page === 1) ||
-													(index > 0 && !isLessonUnlocked(words, index - 1, seenIds))
+													(index > 0 && !isLessonUnlockedForPolicy(words, index - 1, seenIds, requiredForProgress))
 												}
 												onClick={() => {
 													if (index > 0) choose(words[index - 1].id);
@@ -723,19 +826,36 @@ function TopicStudySession({
 												<ArrowLeft size={18} aria-hidden="true" />
 												Bài trước
 											</button>
-											<button className="study-button primary" type="button" onClick={handleNextLesson}>
+											<button
+												className="study-button primary"
+												type="button"
+												disabled={!canAdvanceCurrent}
+												title={
+													!canAdvanceCurrent
+														? "Hoàn thành thực hành camera hoặc chọn lối học thay thế để mở bài tiếp theo"
+														: undefined
+												}
+												onClick={handleNextLesson}
+												data-testid="study-next-lesson-btn"
+											>
 												{primaryButtonText}
 												<ArrowRight size={18} aria-hidden="true" />
 											</button>
 										</footer>
-										<p className="study-note">
-											{word.stage === "LEARNING"
-												? hasPractice
-													? "Chuyển bài sẽ đánh dấu đã xem. Hoàn thành luyện tập cuối trang để xác nhận đã nhớ."
-													: "Chuyển bài sẽ đánh dấu đã xem. Trang này chưa đủ mẫu khác nhau để luyện tập với 4 lựa chọn."
-												: "Bạn đang xem lại ký hiệu đã học; xem lại không thay đổi tiến độ."}
+										<p className="study-note" data-testid="study-next-lesson-note">
+											{requiredForProgress && word.stage === "LEARNING"
+												? canAdvanceCurrent
+													? hasPractice
+														? "Bạn đã hoàn thành bước thực hành cho từ này. Hoàn thành luyện tập cuối trang để xác nhận đã nhớ."
+														: "Bạn đã hoàn thành bước thực hành cho từ này và có thể chuyển bài."
+													: "Hoàn thành thực hành bằng camera hoặc chọn lối học thay thế để mở bài tiếp theo."
+												: word.stage === "LEARNING"
+													? hasPractice
+														? "Chuyển bài sẽ đánh dấu đã xem. Hoàn thành luyện tập cuối trang để xác nhận đã nhớ."
+														: "Chuyển bài sẽ đánh dấu đã xem. Trang này chưa đủ mẫu khác nhau để luyện tập với 4 lựa chọn."
+													: "Bạn đang xem lại ký hiệu đã học; xem lại không thay đổi tiến độ."}
 										</p>
-									</article>
+									</section>
 
 									{lightboxImages.length > 0 && (
 										<ImageLightbox
@@ -785,15 +905,21 @@ function TopicStudySession({
 							<progress value={complete} max={total || 1} aria-label="Ký hiệu đã ghi nhớ" />
 							<nav aria-label="Các bài trong chủ đề">
 								{words.map((item, position) => {
-									const unlocked = isLessonUnlocked(words, position, seenIds);
-									const seen = item.stage === "LEARNING" && seenIds.has(item.id);
+									const unlocked = isLessonUnlockedForPolicy(words, position, seenIds, requiredForProgress);
+									const seen = !requiredForProgress && item.stage === "LEARNING" && seenIds.has(item.id);
 									const isActive = !practice && !finished && word?.id === item.id;
 									return (
 										<button
 											type="button"
 											key={item.id}
 											disabled={!unlocked}
-											title={!unlocked ? "Xem các bài trước để mở bài này" : undefined}
+											title={
+												!unlocked
+													? requiredForProgress
+														? "Hoàn thành thực hành camera các bài trước để mở bài này"
+														: "Xem các bài trước để mở bài này"
+													: undefined
+											}
 											className={`study-lesson ${isActive ? "active" : ""}`}
 											aria-current={isActive ? "step" : undefined}
 											onClick={() => choose(item.id)}
@@ -804,6 +930,8 @@ function TopicStudySession({
 												<CheckCircle2 className="study-learned" size={18} aria-hidden="true" />
 											) : item.stage === "REVIEW" ? (
 												<RotateCcw className="study-review-icon" size={17} aria-hidden="true" />
+											) : item.cameraStatus === "PASSED" ? (
+												<Camera className="study-camera-done" size={17} aria-hidden="true" />
 											) : seen ? (
 												<Eye className="study-seen" size={17} aria-hidden="true" />
 											) : (
@@ -812,18 +940,27 @@ function TopicStudySession({
 											<span className="study-ordinal">{String(offset + position + 1).padStart(2, "0")}</span>
 											<span className="study-lesson-word">{item.word}</span>
 											{item.stage === "REVIEW" && <span className="study-lesson-tag review">Cần ôn</span>}
+											{item.stage === "LEARNING" && item.cameraStatus === "PASSED" && (
+												<span className="study-lesson-tag camera-done">Đã luyện</span>
+											)}
 										</button>
 									);
 								})}
 								{hasPractice && (
 									<button
 										type="button"
-										disabled={!pageSeenComplete}
-										title={!pageSeenComplete ? "Xem hết các bài trên trang để mở luyện tập" : undefined}
+										disabled={!pageReadyForPractice}
+										title={
+											!pageReadyForPractice
+												? requiredForProgress
+													? "Hoàn thành thực hành camera cho mọi bài trên trang để mở luyện tập"
+													: "Xem hết các bài trên trang để mở luyện tập"
+												: undefined
+										}
 										className={`study-lesson study-practice-link ${practice ? "active" : ""}`}
 										aria-current={practice ? "step" : undefined}
 										onClick={() => {
-											if (pageSeenComplete) openPractice();
+											if (pageReadyForPractice) openPractice();
 										}}
 									>
 										<Puzzle size={19} aria-hidden="true" />
@@ -834,9 +971,9 @@ function TopicStudySession({
 							<LearningPager
 								page={page}
 								pages={data.pages}
-								nextDisabled={!pageSeenComplete}
+								nextDisabled={!pageReadyForPractice}
 								change={(next) => {
-									if (next > page && !pageSeenComplete) return;
+									if (next > page && !pageReadyForPractice) return;
 									clearPracticeSessionId(practiceSessionStorageKey(accountId, id, page));
 									setResumeSessionId(undefined);
 									setData(undefined);
@@ -847,7 +984,9 @@ function TopicStudySession({
 							<p className="study-note">
 								Trang {page}/{data.pages} · {total} ký hiệu
 								<br />
-								Xem bài trước để mở bài kế. Hoàn thành luyện tập để ghi nhớ ký hiệu.
+								{requiredForProgress
+									? "Hoàn thành thực hành camera hoặc lối thay thế để mở bài kế. Hoàn thành luyện tập để ghi nhớ ký hiệu."
+									: "Xem bài trước để mở bài kế. Hoàn thành luyện tập để ghi nhớ ký hiệu."}
 							</p>
 						</div>
 					</aside>
@@ -1328,13 +1467,22 @@ function VideoPractice({
 					<div className="study-save-error" role="alert">
 						<AlertCircle size={20} aria-hidden="true" />
 						<div>
-							<p>{completeState.error.message}</p>
+							<p>
+								{completeState.error.code === "CAMERA_REQUIRED"
+									? "Cần hoàn thành thực hành camera hoặc chọn lối học thay thế cho các từ đang học trước khi hoàn tất luyện tập."
+									: completeState.error.message}
+							</p>
 							{cooldownSeconds > 0 && (
 								<p className="study-note" role="status">
 									Vui lòng chờ {cooldownSeconds} giây rồi thử lại.
 								</p>
 							)}
-							{completeState.error.kind === "expired" || completeState.error.kind === "not_found" ? (
+							{completeState.error.code === "CAMERA_REQUIRED" ? (
+								<button type="button" className="study-button primary" onClick={back}>
+									<ArrowLeft size={16} aria-hidden="true" />
+									Quay lại bài học
+								</button>
+							) : completeState.error.kind === "expired" || completeState.error.kind === "not_found" ? (
 								<button type="button" className="study-button primary" onClick={startFreshSession}>
 									<RefreshCw size={16} aria-hidden="true" />
 									Tạo phiên mới
