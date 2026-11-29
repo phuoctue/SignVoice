@@ -1,6 +1,11 @@
 import { record } from "../../../../lib/auth-session.ts";
+import { type CameraStatus, decodeSignTemplate } from "../../../../lib/camera-practice-api.ts";
 import { decodeLibraryEntry, isObjectId } from "./library.ts";
-import { firstUnseenWord, isLessonUnlocked, type StudyWord } from "./study-model.ts";
+import {
+	firstLessonForPolicy,
+	isLessonUnlockedForPolicy,
+	type StudyWord,
+} from "./study-model.ts";
 
 export function count(value: unknown) {
 	return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : 0;
@@ -55,12 +60,19 @@ export function decodeTopic(value: unknown) {
 		const raw = record(item);
 		const stage = raw?.stage;
 		const aliases = Array.isArray(raw?.aliases) ? raw.aliases.filter((alias): alias is string => typeof alias === "string") : [];
+		const cameraStatus: CameraStatus =
+			raw?.cameraStatus === "PASSED" || raw?.cameraStatus === "BYPASSED" ? raw.cameraStatus : "NONE";
+		const unlocked = typeof raw?.unlocked === "boolean" ? raw.unlocked : undefined;
+		const signTemplate = raw?.signTemplate !== undefined ? decodeSignTemplate(raw.signTemplate) : null;
 		return [
 			{
 				...entry,
 				aliases,
 				studyPage: count(raw?.studyPage) || undefined,
 				stage: stage === "REMEMBERED" || stage === "REVIEW" ? stage : "LEARNING",
+				cameraStatus,
+				...(unlocked !== undefined ? { unlocked } : {}),
+				signTemplate,
 			} as const,
 		];
 	});
@@ -152,6 +164,7 @@ export function resolveResumeTarget({
 	resumePage,
 	savedPosition,
 	seenIds,
+	requiredForProgress = false,
 }: {
 	items: readonly StudyWord[];
 	page: number;
@@ -159,6 +172,7 @@ export function resolveResumeTarget({
 	resumePage: number | null | undefined;
 	savedPosition?: StudyPosition;
 	seenIds: ReadonlySet<string>;
+	requiredForProgress?: boolean;
 }): ResumeDecision {
 	const fallbackPage =
 		typeof resumePage === "number" && Number.isSafeInteger(resumePage) && resumePage >= 1 && resumePage <= pages
@@ -167,18 +181,18 @@ export function resolveResumeTarget({
 
 	if (savedPosition && savedPosition.page === page) {
 		const savedIndex = items.findIndex((item) => item.id === savedPosition.wordId);
-		if (savedIndex >= 0 && isLessonUnlocked(items, savedIndex, seenIds)) {
+		if (savedIndex >= 0 && isLessonUnlockedForPolicy(items, savedIndex, seenIds, requiredForProgress)) {
 			return { action: "select", wordId: savedPosition.wordId };
 		}
 		if (fallbackPage !== page) {
 			return { action: "redirect", page: fallbackPage };
 		}
-		return { action: "select", wordId: firstUnseenWord(items, seenIds) };
+		return { action: "select", wordId: firstLessonForPolicy(items, seenIds, requiredForProgress) };
 	}
 
 	if (typeof resumePage === "number" && Number.isSafeInteger(resumePage) && resumePage >= 1 && resumePage <= pages && resumePage !== page) {
 		return { action: "redirect", page: resumePage };
 	}
 
-	return { action: "select", wordId: firstUnseenWord(items, seenIds) };
+	return { action: "select", wordId: firstLessonForPolicy(items, seenIds, requiredForProgress) };
 }

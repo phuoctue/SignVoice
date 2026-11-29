@@ -1,0 +1,39 @@
+MediaPipe Tasks Vision 0.10.32 and the MediaPipe Hand/Pose Lite task models
+Copyright Google LLC. Distributed under Apache License 2.0 (see LICENSE).
+No SignVoice learner images, video or landmarks are persisted in this asset directory.
+
+SDK/WASM: https://www.npmjs.com/package/@mediapipe/tasks-vision/v/0.10.32
+Source: https://github.com/google-ai-edge/mediapipe/tree/v0.10.32
+Hand model: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+SHA-256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+Pose Lite: https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
+SHA-256: 59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a
+Models are byte-identical to the D1 offline extraction models. Runtime checks these hashes.
+The wasm directory is an unmodified copy of the exact pinned npm package (SIMD and fallback).
+
+Module API: apps/website/lib/sign-practice/capture/index.ts
+createPracticeCapture({video, signal, onState, onProgress, onDetectorReady}) exposes
+startAttempt(templateOrSameOriginUrl, {signal, review, match}), cancel(), dispose().
+startAttempt(templateOrSameOriginUrl, {video, signal, review, ...callbacks}) runs one attempt.
+Result: {score, quality, reasons, durationMs}; score is similarity [0,1], no pass threshold.
+Packed D1 templates require review:{dominantHand,motion,reviewed}; unreviewed templates are rejected.
+Abort signal must cover account logout/expiry; call dispose() on route/component unmount.
+Track stopping, hidden tab and pagehide cancel pending worker/model work; explicit action restarts.
+Only static assets/templates are fetched; no image/landmark network calls or MediaRecorder.
+Capture cadence targets 10 Hz with one frame in flight; quality rejects measured cadence below 8 Hz.
+Segmentation thresholds are pilot settings, with natural hold jitter supported for static signs.
+Changing image aspect cancels instead of mixing landscape/portrait coordinates. Preview mirror is CSS only.
+
+Deployment requirements (outside this module's backend scope):
+Next public proxy must forward /sign-practice/* and allow camera=(self) on learning document entry paths.
+The coordinator owns proxy allowlist and document camera permissions; D5 does not edit backend policy.
+Classic bundled workers under /_next/static already get script-src 'self' 'wasm-unsafe-eval';
+document CSP stays strict. No unsafe-eval, CDN, blob worker or cross-origin image transport is needed.
+Do not make document policy less strict to enable WASM: compilation runs inside the worker.
+Detector preparation includes a blank local warm-up frame so cold GPU shader compilation does not
+consume the timed learner attempt. This is synthetic input, never a stored camera frame.
+
+Real-device acceptance: Android Chrome/iOS Safari HTTPS permissions, denied permission recovery,
+portrait/landscape, anatomical hand crossing and CSS mirror, GPU failure/CPU cadence, cold/cached offline,
+thermal/RAM under repeat attempts, background/page exit/logout/expiry/unmount with camera indicator off,
+one/two-hand and static/dynamic signs with a competent signer. No production threshold is calibrated here.

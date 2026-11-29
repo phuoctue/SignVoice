@@ -1,0 +1,671 @@
+// E2E verification for V7-D6 Camera Practice UI inside Topic Study.
+// Uses intercepted API/template fixtures + mocked getUserMedia & Worker; never writes to any real database.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const home = os.homedir();
+const npxDir = path.join(home, "AppData/Local/npm-cache/_npx");
+function findNpxModule(subpath) {
+  if (!fs.existsSync(npxDir)) return undefined;
+  for (const entry of fs.readdirSync(npxDir)) {
+    const candidate = path.join(npxDir, entry, "node_modules", subpath);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+const playwrightPath = process.env.W3_PLAYWRIGHT || findNpxModule("playwright") || "playwright";
+const axePath = process.env.W3_AXE || findNpxModule("axe-core/axe.min.js");
+const chromePath =
+  process.env.W3_CHROME ||
+  ["C:/Program Files/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome"].find((p) => fs.existsSync(p));
+const { chromium } = require(playwrightPath);
+
+const site = process.env.W3_LOCAL_ORIGIN || "http://127.0.0.1:3198";
+const screenshotDir = process.env.V7_CAM_SCREENSHOTS || "";
+const topicId = "1123456789abcdef01234567";
+const userId = "2123456789abcdef01234567";
+
+const d1PackedFixture = JSON.parse(
+  fs.readFileSync(path.join(__dirname, "../lib/sign-practice/__fixtures__/d1-packed.json"), "utf8"),
+);
+const pythonGoldenFixture = JSON.parse(
+  fs.readFileSync(path.join(__dirname, "../lib/sign-practice/__fixtures__/python-golden.json"), "utf8"),
+);
+
+function buildGoldenFrameSeed() {
+  const unpack = (b64) => {
+    const bytes = Buffer.from(b64, "base64");
+    const out = [];
+    for (let i = 0; i < bytes.length; i += 8) out.push(bytes.readDoubleLE(i));
+    return out;
+  };
+  const hands = unpack(pythonGoldenFixture.handsF64LE);
+  const pose = unpack(pythonGoldenFixture.poseF64LE);
+  // Return 8 golden frames for exact template matching
+  return Array.from({ length: 8 }, (_, t) => ({
+    hands: [0, 1].map((s) =>
+      Array.from({ length: 21 }, (_, j) => hands.slice(t * 126 + s * 63 + j * 3, t * 126 + s * 63 + j * 3 + 3)),
+    ),
+    pose: Array.from({ length: 33 }, (_, j) => pose.slice(t * 132 + j * 4, t * 132 + j * 4 + 4)),
+  }));
+}
+
+const goldenSeedFrames = buildGoldenFrameSeed();
+
+function makeWords() {
+  const defs = [
+    { word: "Xin chào", stage: "LEARNING", hasTemplate: true },
+    { word: "Cảm ơn", stage: "LEARNING", hasTemplate: false },
+    { word: "Xin lỗi", stage: "REMEMBERED", hasTemplate: true },
+    { word: "Tạm biệt", stage: "REVIEW", hasTemplate: true },
+  ];
+  return defs.map((item, idx) => {
+    const hash = (idx + 1).toString(16).padStart(64, "0");
+    return {
+      _id: (idx + 1).toString(16).padStart(24, "0"),
+      word: item.word,
+      definition: `Nghĩa của từ ${item.word}.`,
+      usageExample: idx === 0 ? "Xin chào, rất vui được gặp bạn!" : "",
+      notes: "Giơ tay phải ngang vai.\nNguồn: QIPEDC.",
+      thumbnailUrl: `/sign-media/${hash}-3.jpg`,
+      imageUrls: [1, 2, 3].map((step) => `/sign-media/${hash}-${step}.jpg`),
+      videoUrl: `/sign-media/${hash}.mp4`,
+      stage: item.stage,
+      cameraStatus: "NONE",
+      bestScore: null,
+      signTemplate: item.hasTemplate
+        ? { status: "READY", url: `/sign-media/tpl/${hash}.json`, version: "1" }
+        : null,
+    };
+  });
+}
+
+function isWordCleared(w) {
+  return w.cameraStatus === "PASSED" || w.cameraStatus === "BYPASSED" || w.stage === "REMEMBERED" || w.stage === "REVIEW";
+}
+
+function isUnlocked(list, idx, required) {
+  if (!required) return true;
+  return list.slice(0, idx).every(isWordCleared);
+}
+
+async function runAxe(page, label) {
+  if (!axePath || !fs.existsSync(axePath)) return;
+  await page.evaluate(fs.readFileSync(axePath, "utf8"));
+  const results = await page.evaluate(async () =>
+    window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] },
+    }),
+  );
+  if (results.violations.length > 0) {
+    const summary = results.violations
+      .map((v) => `${v.id} (${v.impact}): ${v.help} -> ${v.nodes.map((n) => n.target.join(" ")).join("; ")}`)
+      .join("\n");
+    throw new Error(`Axe violations on [${label}]:\n${summary}`);
+  }
+}
+
+async function shot(page, name) {
+  if (!screenshotDir) return;
+  fs.mkdirSync(screenshotDir, { recursive: true });
+  await page.screenshot({ path: path.join(screenshotDir, `${name}.png`), fullPage: true });
+}
+
+async function setTheme(page, theme) {
+  await page.emulateMedia({ colorScheme: theme });
+  await page.evaluate((mode) => {
+    document.documentElement.dataset.theme = mode;
+    document.documentElement.style.colorScheme = mode;
+  }, theme);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+async function runAttemptAndWait(page, targetLocator) {
+  await page.getByTestId("camera-start-record").click();
+  await page.getByTestId("camera-countdown").waitFor();
+  await targetLocator.waitFor({ timeout: 25000 });
+}
+
+(async () => {
+  const browser = await chromium.launch({ headless: true, executablePath: chromePath });
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+
+    await context.addInitScript(
+      ({ userId, goldenSeedFrames }) => {
+        localStorage.setItem("flutter.user_id", JSON.stringify(userId));
+        localStorage.setItem("flutter.user_role", JSON.stringify("USER"));
+        localStorage.setItem("signvoice.member", JSON.stringify(userId));
+
+        const fixture = (window.__camFixture = {
+          mediaFailure: null,
+          workerMode: "match", // "match" | "mismatch" | "unscorable" | "hang_loading"
+          tracks: [],
+          stopCount: 0,
+          workerTerminated: 0,
+        });
+
+        // Mock getUserMedia with a live 4:3 canvas captureStream (zero external hardware needed)
+        navigator.mediaDevices = navigator.mediaDevices || {};
+        navigator.mediaDevices.getUserMedia = async (constraints) => {
+          if (constraints?.audio) throw new Error("Audio must never be requested");
+          if (fixture.mediaFailure) {
+            throw new DOMException("Fixture failure", fixture.mediaFailure);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = 640;
+          canvas.height = 480;
+          const ctx = canvas.getContext("2d");
+          let tick = 0;
+          const draw = () => {
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(0, 0, 640, 480);
+            ctx.fillStyle = "#38bdf8";
+            ctx.fillRect((tick * 12) % 600, 210, 40, 40);
+            tick += 1;
+          };
+          draw();
+          const timer = setInterval(draw, 80);
+          const stream = canvas.captureStream(15);
+          for (const track of stream.getTracks()) {
+            fixture.tracks.push(track);
+            const origStop = track.stop.bind(track);
+            track.stop = () => {
+              clearInterval(timer);
+              fixture.stopCount += 1;
+              origStop();
+            };
+          }
+          return stream;
+        };
+
+        // Mock LandmarkWorker so createPracticeCapture executes real ActiveSpan + extractClip + matchSign
+        class FixtureWorker {
+          constructor() {
+            this.terminated = false;
+            this.frameIndex = 0;
+            this.onmessage = null;
+            this.onerror = null;
+            this.onmessageerror = null;
+          }
+          postMessage(msg) {
+            if (this.terminated) return;
+            if (msg.type === "init") {
+              setTimeout(() => {
+                if (this.terminated) return;
+                this.onmessage?.({
+                  data: {
+                    id: msg.id,
+                    type: "progress",
+                    progress: { asset: "hand_landmarker.task", loaded: 3500000, total: 7800000 },
+                  },
+                });
+              }, 40);
+              if (fixture.workerMode === "hang_loading") return;
+              setTimeout(() => {
+                if (this.terminated) return;
+                this.onmessage?.({
+                  data: {
+                    id: msg.id,
+                    type: "progress",
+                    progress: { asset: "pose_landmarker_lite.task", loaded: 5777746, total: 5777746 },
+                  },
+                });
+                this.onmessage?.({
+                  data: {
+                    id: msg.id,
+                    type: "ready",
+                    ready: { delegate: "CPU", warning: "GPU_UNAVAILABLE_CPU_FALLBACK" },
+                  },
+                });
+              }, 110);
+              return;
+            }
+            if (msg.type === "frame") {
+              try {
+                msg.frame?.close?.();
+              } catch {}
+              const idx = this.frameIndex++;
+              // Synthesize monotonic timestamps spaced 100ms apart so 16 frames > 1000ms active + 7 quiet frames trigger ActiveSpan auto-cut!
+              const ts = 1000 + idx * 100;
+              const emit = (frame) => {
+                setTimeout(() => {
+                  if (this.terminated) return;
+                  this.onmessage?.({ data: { id: msg.id, type: "result", frame } });
+                }, 8);
+              };
+
+              if (fixture.workerMode === "unscorable") {
+                const emptyPose = Array.from({ length: 33 }, () => [0.5, 0.5, 0, 1]);
+                if (idx >= 12) {
+                  // No hands at all -> ActiveSpan finishes with NO_HANDS + TOO_SHORT after timeout/stop, wait: force quick auto-cut via 1 moving hand frame then 7 empty frames -> TOO_SHORT
+                  emit({ timestampMs: ts, hands: [null, null], pose: emptyPose });
+                  return;
+                }
+                if (idx === 1) {
+                  const seed = structuredClone(goldenSeedFrames[0]);
+                  emit({ timestampMs: ts, hands: seed.hands, pose: seed.pose });
+                  return;
+                }
+                emit({ timestampMs: ts, hands: [null, null], pose: emptyPose });
+                return;
+              }
+
+              // Produce 16 active frames interpolating across goldenSeedFrames[0..7], then 8 stationary frames to trigger ActiveSpan 600ms stillness cut!
+              const clampedIdx = Math.min(idx, 15);
+              const tNorm = clampedIdx / 15;
+              const gPos = tNorm * (goldenSeedFrames.length - 1);
+              const lo = Math.floor(gPos);
+              const hi = Math.ceil(gPos);
+              const frac = gPos - lo;
+              const a = goldenSeedFrames[lo];
+              const b = goldenSeedFrames[hi];
+
+              const hands = [0, 1].map((s) =>
+                a.hands[s].map((pt, pIdx) => {
+                  const x = pt[0] + (b.hands[s][pIdx][0] - pt[0]) * frac;
+                  const y = pt[1] + (b.hands[s][pIdx][1] - pt[1]) * frac;
+                  const z = pt[2] + (b.hands[s][pIdx][2] - pt[2]) * frac;
+                  if (fixture.workerMode === "mismatch") {
+                    // Constant spatial offset preserves valid motion phase (quality.usable=true) while lowering DTW match score below threshold
+                    return [Math.min(0.95, x + 0.28), Math.max(0.05, y - 0.28), z];
+                  }
+                  return [x, y, z];
+                }),
+              );
+              const pose = a.pose.map((pt, pIdx) => [
+                pt[0] + (b.pose[pIdx][0] - pt[0]) * frac,
+                pt[1] + (b.pose[pIdx][1] - pt[1]) * frac,
+                pt[2] + (b.pose[pIdx][2] - pt[2]) * frac,
+                pt[3],
+              ]);
+              emit({ timestampMs: ts, hands, pose });
+            }
+          }
+          terminate() {
+            this.terminated = true;
+            fixture.workerTerminated += 1;
+          }
+        }
+        window.Worker = FixtureWorker;
+      },
+      { userId, goldenSeedFrames },
+    );
+
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    const pageErrors = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+
+    let policy = {
+      enabled: true,
+      thresholds: { score: 0.82, quality: 0.8 },
+      scorerVersion: "landmark-dtw-v1",
+      requiredForProgress: true,
+      bypassReasons: ["NO_CAMERA", "PERMISSION_DENIED", "ACCESSIBILITY", "NO_TEMPLATE", "DEVICE_UNSUPPORTED"],
+      allowedTemplateStatuses: ["READY"],
+    };
+
+    let words = makeWords();
+    const receipts = new Map();
+    const attemptPosts = [];
+    let failNextAttemptStatus = null;
+
+    const jpgFixture = fs.readFileSync(path.join(__dirname, "fixtures/sign.jpg"));
+    const mp4Fixture = fs.readFileSync(path.join(__dirname, "fixtures/sign.mp4"));
+    await context.route("**/sign-media/*.jpg", (route) => route.fulfill({ contentType: "image/jpeg", body: jpgFixture }));
+    await context.route("**/sign-media/*.mp4", (route) => route.fulfill({ contentType: "video/mp4", body: mp4Fixture }));
+    await context.route("**/sign-media/tpl/*.json", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify(d1PackedFixture) }),
+    );
+
+    await context.route("**/api/v1/**", async (route) => {
+      const url = new URL(route.request().url());
+      const endpoint = url.pathname;
+      const method = route.request().method();
+
+      if (endpoint.endsWith("/auth/refresh")) {
+        return route.fulfill({ json: { success: true, data: { accessToken: "fixture-only" } } });
+      }
+      if (endpoint.endsWith("/auth/me")) {
+        return route.fulfill({
+          json: { success: true, data: { id: userId, displayName: "Người học", isGuest: false, role: "USER" } },
+        });
+      }
+      if (endpoint.endsWith("/notifications")) {
+        return route.fulfill({ json: { success: true, data: { items: [], unread: 0 } } });
+      }
+      if (endpoint.endsWith("/user/settings") || endpoint.endsWith("/users/settings")) {
+        return route.fulfill({ json: { success: true, data: {} } });
+      }
+      if (endpoint.endsWith("/learning/camera-policy") && method === "GET") {
+        return route.fulfill({ json: { success: true, data: policy } });
+      }
+      if (endpoint.endsWith(`/topics/${topicId}/start`) && method === "POST") {
+        return route.fulfill({ json: { success: true, data: { enrolled: true } } });
+      }
+      if (endpoint.endsWith(`/topics/${topicId}/camera-attempts`) && method === "POST") {
+        const body = route.request().postDataJSON();
+        attemptPosts.push(body);
+        // Strict contract check: never allow passed/image/video/landmark
+        assert.equal("passed" in body, false, "client must never send passed boolean");
+        assert.equal("video" in body || "image" in body || "landmarks" in body, false, "no media/landmarks sent");
+        assert.match(body.attemptId, /^[A-Za-z0-9_-]{8,64}$/);
+        assert.equal(body.scorerVersion, policy.scorerVersion);
+
+        if (failNextAttemptStatus === 503) {
+          failNextAttemptStatus = null;
+          return route.fulfill({
+            status: 503,
+            json: { success: false, error: { code: "UNAVAILABLE", message: "Mạng tạm gián đoạn" } },
+          });
+        }
+        if (failNextAttemptStatus === 429) {
+          failNextAttemptStatus = null;
+          return route.fulfill({
+            status: 429,
+            json: { success: false, error: { code: "TOO_MANY_REQUESTS", message: "Quá nhanh" } },
+          });
+        }
+        if (failNextAttemptStatus === 409) {
+          failNextAttemptStatus = null;
+          return route.fulfill({
+            status: 409,
+            json: { success: false, error: { code: "CAMERA_ATTEMPT_CONFLICT", message: "Xung đột mã thử" } },
+          });
+        }
+
+        const existing = receipts.get(body.attemptId);
+        if (existing) {
+          assert.deepEqual(existing.body, body, "idempotent retry sends identical payload");
+          return route.fulfill({ json: { success: true, data: existing.verdict } });
+        }
+
+        const itemIdx = words.findIndex((w) => w._id === body.entryId);
+        assert.ok(itemIdx >= 0, "valid entryId");
+        if (policy.requiredForProgress && !isUnlocked(words, itemIdx, true)) {
+          return route.fulfill({
+            status: 409,
+            json: { success: false, error: { code: "CAMERA_LESSON_LOCKED", message: "Chưa mở bài này" } },
+          });
+        }
+
+        const item = words[itemIdx];
+        const bypass = body.outcome === "BYPASS";
+        const passed = !bypass && body.score >= policy.thresholds.score && body.quality >= policy.thresholds.quality;
+        if (!bypass) {
+          item.bestScore = item.bestScore === null ? body.score : Math.max(item.bestScore, body.score);
+        }
+        if (passed) item.cameraStatus = "PASSED";
+        else if (bypass && item.cameraStatus !== "PASSED") item.cameraStatus = "BYPASSED";
+
+        const verdict = {
+          passed,
+          bypass,
+          bestScore: item.bestScore,
+          unlocked: !policy.requiredForProgress || isWordCleared(item),
+        };
+        receipts.set(body.attemptId, { body, verdict });
+        return route.fulfill({ json: { success: true, data: verdict } });
+      }
+      if (endpoint.endsWith(`/topics/${topicId}`)) {
+        const remembered = words.filter((w) => w.stage === "REMEMBERED").length;
+        const review = words.filter((w) => w.stage === "REVIEW").length;
+        const serialized = words.map((w, idx) => ({
+          ...w,
+          unlocked: isUnlocked(words, idx, policy.requiredForProgress),
+        }));
+        return route.fulfill({
+          json: {
+            success: true,
+            data: {
+              topic: { _id: topicId, name: "Giao tiếp cơ bản", learnerCount: 5 },
+              enrolled: true,
+              summary: { total: words.length, learning: words.length - remembered - review, remembered, review },
+              items: serialized,
+              pagination: { page: 1, pages: 1, total: words.length },
+              resumePage: 1,
+            },
+          },
+        });
+      }
+      return route.fulfill({ json: { success: true, data: {} } });
+    });
+
+    // =========================================================================
+    // MODE A: requiredForProgress = true (Sequential camera gate ENABLED)
+    // =========================================================================
+    await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topicId}`, { timeout: 45000 });
+    await page.getByRole("heading", { name: "Bài 01 – Xin chào", exact: true }).waitFor();
+    await page.getByTestId("camera-practice-panel").waitFor();
+
+    // Verify privacy text + policy badge + locked next button + locked sidebar lesson 02
+    await page.getByTestId("camera-privacy-banner").filter({ hasText: "Video của bạn chỉ xử lý trên máy" }).waitFor();
+    assert.equal(await page.getByTestId("camera-policy-badge").textContent(), "Bắt buộc để qua bài");
+    assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "Next button locked until camera pass");
+    const lesson2Btn = page.locator(".study-sidebar nav button").nth(1);
+    assert.equal(await lesson2Btn.isDisabled(), true, "Lesson 02 locked in sidebar");
+
+    await runAxe(page, "cam-idle-1440-light");
+    await shot(page, "V7-CAM-idle-1440-light");
+    await setTheme(page, "dark");
+    await runAxe(page, "cam-idle-1440-dark");
+    await shot(page, "V7-CAM-idle-1440-dark");
+    await setTheme(page, "light");
+
+    // 1. Permission denied -> shows alert + PERMISSION_DENIED bypass button
+    await page.evaluate(() => {
+      window.__camFixture.mediaFailure = "NotAllowedError";
+    });
+    await page.getByTestId("camera-open-btn").click();
+    await page.getByTestId("camera-capture-error").filter({ hasText: "Chưa được cấp quyền camera" }).waitFor();
+    assert.equal(await page.getByTestId("camera-bypass-permission").isVisible(), true);
+    await runAxe(page, "cam-denied-1440-light");
+    await shot(page, "V7-CAM-denied-1440-light");
+
+    // 2. Preview mirrored + side-by-side sample video + slow mode (0.5x) + tab-hide cleanup
+    await page.evaluate(() => {
+      window.__camFixture.mediaFailure = null;
+    });
+    await page.getByTestId("camera-retry-open").click();
+    await page.getByTestId("camera-preview-controls").waitFor();
+    const mirroredTransform = await page
+      .locator("[data-testid='camera-practice-viewport'] video")
+      .evaluate((el) => getComputedStyle(el).transform);
+    assert.notEqual(mirroredTransform, "none", "camera preview is CSS-mirrored");
+
+    await page.getByTestId("camera-toggle-sample").click();
+    await page.getByTestId("camera-sample-side").waitFor();
+    await page.getByTestId("camera-slow-toggle").click();
+    const slowRate = await page.locator(".cam-sample-video").evaluate((el) => el.playbackRate);
+    assert.equal(slowRate, 0.5, "slow mode sets playbackRate to 0.5");
+
+    await runAxe(page, "cam-preview-1440-light");
+    await shot(page, "V7-CAM-preview-1440-light");
+    await setTheme(page, "dark");
+    await runAxe(page, "cam-preview-1440-dark");
+    await shot(page, "V7-CAM-preview-1440-dark");
+    await setTheme(page, "light");
+
+    // Simulate tab hidden -> stops tracks immediately
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Reflect.deleteProperty(document, "hidden");
+    });
+    await page.getByTestId("camera-privacy-notice").waitFor();
+    const allStoppedOnHide = await page.evaluate(() =>
+      window.__camFixture.tracks.every((t) => t.readyState === "ended"),
+    );
+    assert.equal(allStoppedOnHide, true, "hiding tab stops all camera tracks");
+
+    // 3. Model loading progress bar + cancel button
+    await page.evaluate(() => {
+      window.__camFixture.workerMode = "hang_loading";
+    });
+    await page.getByTestId("camera-open-btn").click();
+    await page.getByTestId("camera-preview-controls").waitFor();
+    await page.getByTestId("camera-start-record").click();
+    await page.getByTestId("camera-model-loading").waitFor({ timeout: 10000 });
+    await page.getByTestId("camera-cancel-model").click();
+    await page.getByTestId("camera-idle-controls").waitFor();
+    const allStoppedOnCancel = await page.evaluate(() =>
+      window.__camFixture.tracks.every((t) => t.readyState === "ended"),
+    );
+    assert.equal(allStoppedOnCancel, true, "cancelling model load releases camera tracks");
+
+    // 4. Unscorable attempt (missing hands) -> Vietnamese tips, stays locked
+    await page.evaluate(() => {
+      window.__camFixture.workerMode = "unscorable";
+    });
+    await page.getByTestId("camera-open-btn").click();
+    await page.getByTestId("camera-preview-controls").waitFor();
+    await runAttemptAndWait(page, page.getByTestId("camera-result-card"));
+    await page.getByTestId("camera-result-card").filter({ hasText: "Chưa chấm được lượt này" }).waitFor();
+    await page.getByTestId("camera-result-tips").filter({ hasText: /quá ngắn|tay trong khung hình/ }).waitFor();
+    assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "unscorable attempt keeps next locked");
+
+    // 5. Low-score mismatch attempt -> "Chưa khớp mẫu", unlimited retry, stays locked
+    await page.evaluate(() => {
+      window.__camFixture.workerMode = "mismatch";
+    });
+    await page.getByTestId("camera-retry-btn").click();
+    await page.getByTestId("camera-preview-controls").waitFor();
+    await runAttemptAndWait(page, page.getByTestId("camera-result-card"));
+    await page.getByTestId("camera-result-card").filter({ hasText: "Chưa khớp mẫu" }).waitFor();
+    assert.equal(await page.getByTestId("camera-score-value").isVisible(), true);
+    assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "failed score keeps next locked");
+    await runAxe(page, "cam-fail-1440-light");
+    await shot(page, "V7-CAM-fail-1440-light");
+
+    // 6. Matching attempt + network 503 + 429 rate-limit + idempotent retry -> PASS & UNLOCK
+    await page.evaluate(() => {
+      window.__camFixture.workerMode = "match";
+    });
+    failNextAttemptStatus = 503;
+    const postsBeforePass = attemptPosts.length;
+    await page.getByTestId("camera-retry-btn").click();
+    await page.getByTestId("camera-preview-controls").waitFor();
+    await runAttemptAndWait(page, page.getByTestId("camera-submit-error"));
+    await page.getByTestId("camera-submit-error").filter({ hasText: /giữ nguyên/i }).waitFor();
+    assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "network error must not unlock lesson");
+
+    // Retry -> trigger 429 cooldown
+    failNextAttemptStatus = 429;
+    await page.getByTestId("camera-retry-submit").click();
+    await page.getByTestId("camera-submit-error").filter({ hasText: "hơi nhanh" }).waitFor();
+    await page.waitForFunction(() => {
+      const btn = document.querySelector('[data-testid="camera-retry-submit"]');
+      return Boolean(btn && !btn.disabled);
+    });
+
+    // Final retry -> server confirms PASS
+    await page.getByTestId("camera-retry-submit").click();
+    await page.getByTestId("camera-result-card").filter({ hasText: "Khớp mẫu — Đạt thực hành camera" }).waitFor();
+
+    const replaySlice = attemptPosts.slice(postsBeforePass);
+    assert.equal(replaySlice.length, 3, "three attempts posted across 503 -> 429 -> 200");
+    assert.equal(replaySlice[0].attemptId, replaySlice[1].attemptId, "idempotent attemptId preserved on 429");
+    assert.equal(replaySlice[1].attemptId, replaySlice[2].attemptId, "idempotent attemptId preserved on final retry");
+
+    assert.equal(await page.getByTestId("lesson-camera-passed-badge").textContent(), "Đã luyện camera");
+    assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), false, "Next button unlocked after server PASS");
+    assert.equal(await lesson2Btn.isDisabled(), false, "Lesson 02 unlocked in sidebar after Lesson 01 PASS");
+    assert.equal(await page.locator(".study-sidebar nav button").nth(2).isDisabled(), true, "Lesson 03 still locked until Lesson 02 cleared");
+
+    await runAxe(page, "cam-pass-1440-light");
+    await shot(page, "V7-CAM-pass-1440-light");
+    await setTheme(page, "dark");
+    await runAxe(page, "cam-pass-1440-dark");
+    await shot(page, "V7-CAM-pass-1440-dark");
+    await setTheme(page, "light");
+
+    // 7. Lesson 02 (NO_TEMPLATE) -> "Chưa có dữ liệu đối chiếu cho từ này" + bypass NO_TEMPLATE (never marks REMEMBERED)
+    await page.getByTestId("study-next-lesson-btn").click();
+    await page.getByRole("heading", { name: "Bài 02 – Cảm ơn", exact: true }).waitFor();
+    await page.getByTestId("camera-no-template").filter({ hasText: "Chưa có dữ liệu đối chiếu cho từ này" }).waitFor();
+    assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "NO_TEMPLATE lesson waits for bypass");
+    await runAxe(page, "cam-notemplate-1440-light");
+    await shot(page, "V7-CAM-notemplate-1440-light");
+
+    await page.getByTestId("camera-bypass-no-template").click();
+    await page.getByTestId("camera-result-card").filter({ hasText: "Đã ghi nhận lối học thay thế" }).waitFor();
+    const bypassPost = attemptPosts.at(-1);
+    assert.equal(bypassPost.outcome, "BYPASS");
+    assert.equal(bypassPost.bypassReason, "NO_TEMPLATE");
+    assert.equal(bypassPost.templateVersion, "none");
+    assert.equal(words[1].stage, "LEARNING", "bypass must never mark word as REMEMBERED");
+    assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), false, "NO_TEMPLATE bypass unlocks next lesson");
+
+    // 8. Lesson 03 (REMEMBERED grandfather) -> already unlocked & can advance immediately
+    await page.getByTestId("study-next-lesson-btn").click();
+    await page.getByRole("heading", { name: "Bài 03 – Xin lỗi", exact: true }).waitFor();
+    assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), false, "REMEMBERED lesson can advance immediately");
+
+    // 9. Mobile 390px + large text scale (1.25x) light & dark + zero overflow + axe 0 violations
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty("--app-font-scale", "1.25");
+    });
+    await setTheme(page, "light");
+    const overflowLight = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    assert.equal(overflowLight, false, "no horizontal overflow at 390px with large text (light)");
+    await runAxe(page, "cam-mobile-390-light");
+    await shot(page, "V7-CAM-mobile-390-light");
+
+    await setTheme(page, "dark");
+    const overflowDark = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    assert.equal(overflowDark, false, "no horizontal overflow at 390px with large text (dark)");
+    await runAxe(page, "cam-mobile-390-dark");
+    await shot(page, "V7-CAM-mobile-390-dark");
+
+    // Reset viewport & font scale
+    await page.evaluate(() => {
+      document.documentElement.style.removeProperty("--app-font-scale");
+    });
+    await setTheme(page, "light");
+    await page.setViewportSize({ width: 1440, height: 1000 });
+
+    // =========================================================================
+    // MODE B: requiredForProgress = false (Optional camera mode, legacy seen flow)
+    // =========================================================================
+    policy = { ...policy, enabled: false, requiredForProgress: false };
+    words = makeWords();
+    receipts.clear();
+    await page.evaluate(() => {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith("signvoice.study.")) localStorage.removeItem(key);
+      }
+      window.__camFixture.workerMode = "match";
+    });
+    await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topicId}`, { timeout: 45000 });
+    await page.getByRole("heading", { name: "Bài 01 – Xin chào", exact: true }).waitFor();
+    assert.equal(await page.getByTestId("camera-policy-badge").textContent(), "Tùy chọn khuyến khích");
+    assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), false, "Next button enabled immediately when optional");
+
+    // Optional camera practice still submits and displays "Đã luyện camera" badge
+    await page.getByTestId("camera-open-btn").click();
+    await page.getByTestId("camera-preview-controls").waitFor();
+    await runAttemptAndWait(page, page.getByTestId("camera-result-card"));
+    await page.getByTestId("camera-result-card").filter({ hasText: "Khớp mẫu — Đạt thực hành camera" }).waitFor();
+    assert.equal(await page.getByTestId("lesson-camera-passed-badge").textContent(), "Đã luyện camera");
+
+    // Clicking "Bài tiếp theo" still follows legacy local seen flow into Lesson 02 and Lesson 03
+    await page.getByTestId("study-next-lesson-btn").click();
+    await page.getByRole("heading", { name: "Bài 02 – Cảm ơn", exact: true }).waitFor();
+    assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), false, "Optional mode allows advancing past NO_TEMPLATE without bypass");
+    await page.getByTestId("study-next-lesson-btn").click();
+    await page.getByRole("heading", { name: "Bài 03 – Xin lỗi", exact: true }).waitFor();
+
+    assert.deepEqual(pageErrors, [], "zero uncaught page errors");
+    console.log("camera-practice E2E passed (gate ON/OFF, privacy, denied, preview+slow, cancel model load, unscorable, fail, 503+429 idempotent retry, pass+unlock, NO_TEMPLATE bypass, grandfather, 1440/390 light/dark, axe 0 violations).");
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error?.stack || error);
+  process.exitCode = 1;
+});

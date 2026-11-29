@@ -161,6 +161,14 @@
 	color: var(--study-muted);
 	background: var(--study-chip);
 }
+.study-stage-badge.tone-camera-passed {
+	color: var(--study-green);
+	background: var(--study-green-bg);
+}
+.study-stage-badge.tone-camera-bypass {
+	color: var(--study-amber);
+	background: var(--study-amber-bg);
+}
 .topic-study .study-lesson:disabled {
 	opacity: 0.72;
 	color: var(--study-muted);
@@ -388,6 +396,11 @@
 	padding-top: 20px;
 	margin-top: 22px;
 }
+.study-nav-panel .study-footer {
+	border-top: 0;
+	padding-top: 0;
+	margin-top: 0;
+}
 .study-footer-group {
 	display: flex;
 	flex-wrap: wrap;
@@ -529,6 +542,18 @@
 	background: var(--study-amber-bg);
 	color: var(--study-amber);
 	flex-shrink: 0;
+}
+.study-lesson-tag.camera-done {
+	font-size: 11px;
+	font-weight: 650;
+	padding: 2px 7px;
+	border-radius: 20px;
+	background: var(--study-green-bg);
+	color: var(--study-green);
+	flex-shrink: 0;
+}
+.study-lesson .study-camera-done {
+	color: var(--study-green);
 }
 .topic-study :where(.study-lesson) svg {
 	flex-shrink: 0;
