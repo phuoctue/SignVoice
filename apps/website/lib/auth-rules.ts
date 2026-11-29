@@ -70,6 +70,7 @@ const appPaths = new Set([
   "/app/ho-so/thong-tin",
   "/app/thong-bao",
   "/app/quan-tri",
+  "/app/quan-tri/duyet-noi-dung",
   "/app/quan-tri/noi-dung",
   "/app/quan-tri/nguoi-dung",
   "/app/quan-tri/tai-khoan",

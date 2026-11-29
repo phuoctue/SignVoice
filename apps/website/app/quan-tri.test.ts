@@ -147,11 +147,15 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 	const staffModules = buildAdminModules(staffAuth);
 	assert.deepEqual(
 		staffModules.map((item) => item.key),
-		["dictionary", "categories", "collections"],
+		["dictionary", "contentReview", "categories", "collections"],
 	);
 	assert.equal(
 		staffModules.find((item) => item.key === "dictionary")?.href,
 		"/app/quan-tri/tu-dien",
+	);
+	assert.equal(
+		staffModules.find((item) => item.key === "contentReview")?.href,
+		"/app/quan-tri/duyet-noi-dung",
 	);
 	assert.equal(
 		staffModules.find((item) => item.key === "categories")?.href,
@@ -169,6 +173,7 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 			["users", "/app/quan-tri/tai-khoan"],
 			["roles", "/app/quan-tri/vai-tro"],
 			["dictionary", "/app/quan-tri/tu-dien"],
+			["contentReview", "/app/quan-tri/duyet-noi-dung"],
 			["categories", "/app/quan-tri/danh-muc"],
 			["collections", "/app/quan-tri/bo-suu-tap"],
 			["sessions", "/app/quan-tri/phien-dang-nhap"],

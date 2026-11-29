@@ -15,6 +15,7 @@ export function publicDictionaryEntry(entry: DictionaryDocument) {
     _id: item._id,
     word: item.word,
     definition: item.definition,
+    contentSource: item.contentSource ?? null,
     categoryId: category && {_id: category._id, name: category.name, slug: category.slug, icon: category.icon},
     difficulty: item.difficulty,
     tags: item.tags,

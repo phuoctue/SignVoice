@@ -5,19 +5,33 @@ import {
 	type FeaturedEntry,
 	featuredEntries,
 } from "@signvoice/api-client/featured";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppLink } from "../../../components/app-link";
 import { useAppAccount } from "../../../components/app-session-guard";
 import { useDesktopLayout } from "../../../components/app-shell";
+import { HomeReviewCard } from "../../../components/home-review-card";
 import { Button } from "../../../components/ui-app/button";
 import {
 	MaterialIcon,
 	type MaterialIconName,
 } from "../../../components/ui-app/material-icon";
-import { conversationsRead, insightsRead, popularRead, progressRead } from "../../../lib/app-reads";
+import { conversationsRead, popularRead } from "../../../lib/app-reads";
 import { appIntros, signCollectionsRoute, speechToSignPath, topicHref } from "../../../lib/app-routes";
 import { record } from "../../../lib/auth-session";
 import { lazyDateFormat } from "../../../lib/lazy-date-format";
+import {
+	buildHomeReviewModel,
+	decodeEnrolledTopics,
+	fetchLearningHomeData,
+	type HomeReviewViewModel,
+	type LearningHomePayload,
+	readLearningCache,
+	readOfflineLearningSnapshot,
+	readSavedStudyPages,
+	readStaleLearningCache,
+	writeLearningCache,
+	writeOfflineLearningSnapshot,
+} from "../../../lib/learning-today";
 import "./home.css";
 
 const GuestPanel = dynamic(() => import("../../../components/guest-area").then((module) => module.GuestPanel));
@@ -78,16 +92,6 @@ function records(value: unknown): Record<string, unknown>[] {
 	return Array.isArray(value)
 		? value.map(record).filter((item) => item !== undefined)
 		: [];
-}
-
-function readLearning(request: Request, signal: AbortSignal) {
-	return Promise.all([
-		request(insightsRead, record, { signal }).then((insights) => {
-			window.dispatchEvent(new CustomEvent("signvoice:learning-insights", { detail: insights }));
-			return insights;
-		}),
-		request(progressRead, record, { signal }),
-	]);
 }
 
 function readDictionary(request: Request, signal: AbortSignal) {
@@ -184,6 +188,171 @@ function useHomeRead<T>(
 	return { ...state, load };
 }
 
+type LearningHomeState = {
+	data?: LearningHomePayload;
+	reviewModel?: HomeReviewViewModel;
+	loadedAt?: Date;
+	busy: boolean;
+	error?: string;
+	offline: boolean;
+	staleFromCache: boolean;
+	load: (options?: { force?: boolean }) => Promise<void>;
+};
+
+function useLearningHome(enabled: boolean): LearningHomeState {
+	const { id: accountId, request } = useAppAccount();
+	const initialCache = enabled ? readLearningCache(accountId) : undefined;
+	const [offline, setOffline] = useState(
+		() => typeof navigator !== "undefined" && !navigator.onLine,
+	);
+	const [state, setState] = useState<{
+		data?: LearningHomePayload;
+		loadedAt?: Date;
+		busy: boolean;
+		error?: string;
+		staleFromCache: boolean;
+	}>(() =>
+		initialCache
+			? {
+					data: initialCache.data,
+					loadedAt: new Date(initialCache.loadedAt),
+					busy: false,
+					staleFromCache: false,
+				}
+			: { busy: enabled, staleFromCache: false },
+	);
+	const pending = useRef<AbortController | null>(null);
+	const lastLoaded = useRef(initialCache?.loadedAt ?? 0);
+
+	const load = useCallback(
+		async (options?: { force?: boolean }) => {
+			if (!enabled) return;
+			if (pending.current) return;
+			const force = options?.force === true;
+			if (!force) {
+				const cached = readLearningCache(accountId);
+				if (cached) {
+					lastLoaded.current = cached.loadedAt;
+					setState({
+						data: cached.data,
+						loadedAt: new Date(cached.loadedAt),
+						busy: false,
+						error: undefined,
+						staleFromCache: false,
+					});
+					return;
+				}
+			}
+
+			const controller = new AbortController();
+			pending.current = controller;
+			setState((previous) => ({ ...previous, busy: true, error: undefined }));
+			try {
+				const data = await fetchLearningHomeData(request, controller.signal);
+				if (controller.signal.aborted) return;
+				const now = Date.now();
+				lastLoaded.current = now;
+				const cachedEntry = writeLearningCache(accountId, data, now);
+				writeOfflineLearningSnapshot(accountId, cachedEntry);
+				setOffline(false);
+				setState({
+					data,
+					loadedAt: new Date(now),
+					busy: false,
+					error: undefined,
+					staleFromCache: false,
+				});
+			} catch {
+				if (controller.signal.aborted) return;
+				const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+				if (isOffline) setOffline(true);
+				setState((previous) => {
+					if (previous.data) {
+						return {
+							...previous,
+							error: learningError,
+							busy: false,
+							staleFromCache: isOffline || previous.staleFromCache,
+						};
+					}
+					if (isOffline) {
+						const fallback =
+							readStaleLearningCache(accountId) ?? readOfflineLearningSnapshot(accountId);
+						if (fallback) {
+							return {
+								data: fallback.data,
+								loadedAt: new Date(fallback.loadedAt),
+								busy: false,
+								error: learningError,
+								staleFromCache: true,
+							};
+						}
+					}
+					return { ...previous, error: learningError, busy: false };
+				});
+			} finally {
+				if (pending.current === controller) pending.current = null;
+			}
+		},
+		[accountId, enabled, request],
+	);
+
+	useEffect(() => {
+		if (!enabled) {
+			pending.current?.abort();
+			pending.current = null;
+			setState({ busy: false, staleFromCache: false });
+			return;
+		}
+		void load();
+		function refreshOnVisible() {
+			if (
+				document.visibilityState === "visible" &&
+				Date.now() - lastLoaded.current >= 30_000
+			) {
+				void load({ force: true });
+			}
+		}
+		function handleOnline() {
+			setOffline(false);
+			void load({ force: true });
+		}
+		function handleOffline() {
+			setOffline(true);
+		}
+		document.addEventListener("visibilitychange", refreshOnVisible);
+		window.addEventListener("focus", refreshOnVisible);
+		window.addEventListener("online", handleOnline);
+		window.addEventListener("offline", handleOffline);
+		return () => {
+			pending.current?.abort();
+			pending.current = null;
+			document.removeEventListener("visibilitychange", refreshOnVisible);
+			window.removeEventListener("focus", refreshOnVisible);
+			window.removeEventListener("online", handleOnline);
+			window.removeEventListener("offline", handleOffline);
+		};
+	}, [enabled, load]);
+
+	const reviewModel = useMemo(() => {
+		if (!state.data) return undefined;
+		const topics = decodeEnrolledTopics(state.data.progress).items;
+		const savedPages = readSavedStudyPages(
+			accountId,
+			topics.map((topic) => topic.id),
+		);
+		return buildHomeReviewModel({
+			insights: state.data.insights,
+			progress: state.data.progress,
+			reviewProgress: state.data.reviewProgress,
+			streakActivity: state.data.streakActivity,
+			savedPages,
+		});
+	}, [accountId, state.data]);
+
+	return { ...state, reviewModel, offline, load };
+}
+
 function Progress({ label, testId }: { label: string; testId: string }) {
 	return (
 		<div
@@ -208,10 +377,16 @@ function Retry({ onRetry }: { onRetry: () => void }) {
 	);
 }
 
-function DashboardHeading({ name }: { name: string }) {
-	const learning = useHomeRead(readLearning, learningError, true);
+function DashboardHeading({
+	name,
+	learning,
+}: {
+	name: string;
+	learning: LearningHomeState;
+}) {
 	const focusTarget = useRef<HTMLElement>(null);
-	const [insights, progress] = learning.data ?? [];
+	const insights = learning.data?.insights;
+	const progress = learning.data?.progress;
 	const summary = record(progress?.summary);
 	const continuing = records(progress?.items).find((row) => {
 		const stats = record(row.summary);
@@ -224,6 +399,10 @@ function DashboardHeading({ name }: { name: string }) {
 	});
 	const topicId = continuing && (record(continuing.topic) ?? continuing)._id;
 	const now = new Date();
+	const retryLearning = () => {
+		focusTarget.current?.focus({ preventScroll: true });
+		void learning.load({ force: true });
+	};
 	return (
 		<>
 			<div className="home-toolbar">
@@ -232,7 +411,7 @@ function DashboardHeading({ name }: { name: string }) {
 					variant="ghost"
 					className="home-text-button"
 					disabled={learning.busy}
-					onClick={learning.load}
+					onClick={() => void learning.load({ force: true })}
 					data-testid="home-refresh"
 				>
 					<MaterialIcon name="refresh" className="size-[18px]" /> Làm mới
@@ -275,12 +454,17 @@ function DashboardHeading({ name }: { name: string }) {
 							<MaterialIcon name="info_outline" className="size-[19px]" />
 							{learning.error}
 						</div>
-						<Retry onRetry={() => {
-							focusTarget.current?.focus({ preventScroll: true });
-							void learning.load();
-						}} />
+						<Retry onRetry={retryLearning} />
 					</div>
 				)}
+				<HomeReviewCard
+					model={learning.reviewModel}
+					busy={learning.busy}
+					error={learning.error}
+					offline={learning.offline}
+					staleFromCache={learning.staleFromCache}
+					onRetry={retryLearning}
+				/>
 				{learning.busy && !learning.data && (
 					<div
 						className="home-learning-grid home-skeletons"
@@ -393,7 +577,15 @@ function GuestHeading() {
 	);
 }
 
-function MobileGreeting({ name }: { name: string }) {
+function MobileGreeting({
+	name,
+	learning,
+	showReviewCard,
+}: {
+	name: string;
+	learning: LearningHomeState;
+	showReviewCard: boolean;
+}) {
 	const hour = new Date().getHours();
 	return (
 		<>
@@ -407,6 +599,18 @@ function MobileGreeting({ name }: { name: string }) {
 			<h1>
 				<span data-testid="app-display-name">{name}</span>
 			</h1>
+			{showReviewCard && (
+				<div className="home-review-mobile-slot">
+					<HomeReviewCard
+						model={learning.reviewModel}
+						busy={learning.busy}
+						error={learning.error}
+						offline={learning.offline}
+						staleFromCache={learning.staleFromCache}
+						onRetry={() => void learning.load({ force: true })}
+					/>
+				</div>
+			)}
 			<h2 className="home-mobile-prompt">
 				{appIntros.home}
 			</h2>
@@ -616,15 +820,16 @@ function RecentHistory({ desktop }: { desktop: boolean }) {
 export default function AppHome() {
 	const { displayName, isGuest } = useAppAccount();
 	const desktop = useDesktopLayout();
+	const learning = useLearningHome(!isGuest);
 	return (
 		<div className="app-home" data-testid="app-home">
 			{isGuest && <GuestPanel compact dismissible />}
 			{desktop && isGuest ? (
 				<GuestHeading />
 			) : desktop ? (
-				<DashboardHeading name={displayName} />
+				<DashboardHeading name={displayName} learning={learning} />
 			) : (
-				<MobileGreeting name={displayName} />
+				<MobileGreeting name={displayName} learning={learning} showReviewCard={!isGuest} />
 			)}
 			<Dictionary />
 			<RecentHistory desktop={desktop} />

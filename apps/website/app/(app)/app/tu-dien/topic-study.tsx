@@ -10,6 +10,7 @@ import {
   ChevronDown,
   Eye,
   GripVertical,
+  Info,
   Lightbulb,
   ListChecks,
   LockKeyhole,
@@ -27,6 +28,7 @@ import { ImageLightbox, type LightboxImage, safeLightboxImageSrc } from "../../.
 import { answerMaskKindForWord } from "../../../../lib/learning-text";
 import { SignVideo } from "../../../../components/ui/sign-video";
 import { record } from "../../../../lib/auth-session";
+import { AI_DRAFT_TRANSPARENCY_LABEL, isAiDraftContent } from "../../../../lib/content-review-api";
 import { splitSource, usableDefinition } from "../../../../lib/learning-text";
 import { LearningError, LearningPager } from "./learn-controls";
 import {
@@ -680,6 +682,16 @@ function TopicStudySession({ id, initialPage, initialWordId, accountId, request 
                           Nghĩa
                         </h2>
                         <p className="study-text">{copy.meaning}</p>
+                        {!copy.example && isAiDraftContent(word.contentSource) && (
+                          <p
+                            className="study-note flex items-center gap-1.5"
+                            role="note"
+                            data-testid="study-ai-draft-notice"
+                          >
+                            <Info size={14} className="shrink-0" aria-hidden="true" />
+                            <span>{AI_DRAFT_TRANSPARENCY_LABEL}</span>
+                          </p>
+                        )}
                       </section>
                     )}
 
@@ -687,6 +699,16 @@ function TopicStudySession({ id, initialPage, initialWordId, accountId, request 
                       <section className="study-section">
                         <h2>Ví dụ</h2>
                         <blockquote className="study-example">{copy.example}</blockquote>
+                        {isAiDraftContent(word.contentSource) && (
+                          <p
+                            className="study-note flex items-center gap-1.5"
+                            role="note"
+                            data-testid="study-ai-draft-notice"
+                          >
+                            <Info size={14} className="shrink-0" aria-hidden="true" />
+                            <span>{AI_DRAFT_TRANSPARENCY_LABEL}</span>
+                          </p>
+                        )}
                       </section>
                     )}
 

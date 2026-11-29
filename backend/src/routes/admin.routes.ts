@@ -4,7 +4,7 @@ import { requireAuth, requireAdmin, requireManagement, requirePermission } from 
 import * as management from '../controllers/admin-management.controller';
 import { validate } from '../common/middlewares/validate.middleware';
 import { adminListSchema, adminCreateUserSchema, adminUpdateUserSchema, adminIdSchema, adminSessionIdSchema,
-  adminCreateDictionarySchema, adminUpdateDictionarySchema, adminCreateCategorySchema, adminUpdateCategorySchema, adminCreateRoleSchema, adminUpdateRoleSchema, adminResetPasswordSchema } from '../validation/admin.validation';
+  adminCreateDictionarySchema, adminUpdateDictionarySchema, adminContentReviewListSchema, adminReviewContentSchema, adminCreateCategorySchema, adminUpdateCategorySchema, adminCreateRoleSchema, adminUpdateRoleSchema, adminResetPasswordSchema } from '../validation/admin.validation';
 
 const router = Router();
 
@@ -16,6 +16,8 @@ router.post('/roles', requirePermission('roles:write'), validate(adminCreateRole
 router.patch('/roles/:id', requirePermission('roles:write'), validate(adminUpdateRoleSchema), management.updateRole);
 router.delete('/roles/:id', requirePermission('roles:write'), validate(adminIdSchema), management.deleteRole);
 router.get('/dictionary', requirePermission('dictionary:read'), validate(adminListSchema), management.listDictionary);
+router.get('/dictionary/content-review', requirePermission('dictionary:read'), validate(adminContentReviewListSchema), management.listContentReview);
+router.patch('/dictionary/:id/content', requirePermission('dictionary:write'), validate(adminReviewContentSchema), management.reviewDictionaryContent);
 router.post('/dictionary', requirePermission('dictionary:write'), validate(adminCreateDictionarySchema), management.createDictionary);
 router.patch('/dictionary/:id', requirePermission('dictionary:write'), validate(adminUpdateDictionarySchema), management.updateDictionary);
 router.delete('/dictionary/:id', requirePermission('dictionary:write'), validate(adminIdSchema), management.deleteDictionary);

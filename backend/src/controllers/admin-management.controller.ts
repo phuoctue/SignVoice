@@ -1,5 +1,6 @@
 import { administratorTransaction } from '../services/administrator-transaction.service';
-import { writeContent, removeContent, removeCategory } from '../services/content-management.service';
+import { writeContent, removeContent, removeCategory, reviewContent } from '../services/content-management.service';
+import { Types } from 'mongoose';
 import { Request, Response, NextFunction } from 'express';
 import { User, AccountType, UserRole, AccountStatus } from '../models/User.model';
 import { Role } from '../models/Role.model';
@@ -147,6 +148,37 @@ export async function listDictionary(req: Request, res: Response, next: NextFunc
 
 export async function createDictionary(req: Request, res: Response, next: NextFunction): Promise<void> {
   try { res.status(201).json({success:true,data:await writeContent(req.user!, req.body)}); } catch(error) { next(error); }
+}
+
+export async function listContentReview(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const {page, limit, skip} = paging(req);
+    const filter: Record<string, unknown> = {};
+    if (req.query.category) filter.categoryId = new Types.ObjectId(String(req.query.category));
+    if (req.query.search) filter.word = {$regex: literalSearch(req.query.search), $options: 'i'};
+    if (req.query.contentSource) filter.contentSource = req.query.contentSource === 'UNKNOWN' ? null : req.query.contentSource;
+    if (req.query.needsReview) filter['contentReview.needsReview'] = req.query.needsReview === 'true' ? true : {$ne: true};
+    const [items, summary] = await Promise.all([
+      DictionaryEntry.find(filter).populate('categoryId', 'name slug').sort({updatedAt: -1, _id: -1}).skip(skip).limit(limit),
+      DictionaryEntry.aggregate([
+        {$match: filter},
+        {$group: {_id: {source: {$ifNull: ['$contentSource', 'UNKNOWN']}, needsReview: {$eq: ['$contentReview.needsReview', true]}}, count: {$sum: 1}}},
+      ]),
+    ]);
+    const counts = {byContentSource: {AI_DRAFT: 0, HUMAN: 0, UNKNOWN: 0}, byNeedsReview: {true: 0, false: 0}};
+    let total = 0;
+    for (const group of summary) {
+      total += group.count;
+      counts.byContentSource[group._id.source as keyof typeof counts.byContentSource] += group.count;
+      counts.byNeedsReview[group._id.needsReview ? 'true' : 'false'] += group.count;
+    }
+    res.json({success: true, data: {items, pagination: {page, limit, total, pages: Math.ceil(total / limit)}, counts}});
+  } catch (error) { next(error); }
+}
+
+export async function reviewDictionaryContent(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try { res.json({success: true, data: await reviewContent(req.user!, req.params.id, req.body)}); }
+  catch (error) { next(error); }
 }
 export async function updateDictionary(req: Request, res: Response, next: NextFunction): Promise<void> {
   try { res.json({success:true,data:await writeContent(req.user!, req.body, req.params.id)}); } catch(error) { next(error); }

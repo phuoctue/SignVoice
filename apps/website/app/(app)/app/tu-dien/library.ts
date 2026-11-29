@@ -21,6 +21,7 @@ export type LibraryEntry = {
 	categoryName: string;
 	definition: string;
 	usageExample: string;
+	contentSource?: "AI_DRAFT" | "HUMAN";
 	notes?: string;
 	videoPath?: string;
 	posterPath?: string;
@@ -76,12 +77,17 @@ export function decodeLibraryEntry(
 	const imagePaths = Array.isArray(item.imageUrls)
 		? item.imageUrls.flatMap((image: unknown) => managedMedia(image, picture) ?? [])
 		: [];
+	const contentSource =
+		item.contentSource === "AI_DRAFT" || item.contentSource === "HUMAN"
+			? item.contentSource
+			: undefined;
 	return {
 		id: item._id.toLowerCase(),
 		word: item.word,
 		categoryName,
 		definition: typeof item.definition === "string" ? item.definition : "",
 		usageExample: typeof item.usageExample === "string" ? item.usageExample : "",
+		...(contentSource ? { contentSource } : {}),
 		...(typeof item.notes === "string" ? { notes: item.notes } : {}),
 		...(managedMedia(item.videoUrl, videoMediaPattern)
 			? { videoPath: managedMedia(item.videoUrl, videoMediaPattern) }
