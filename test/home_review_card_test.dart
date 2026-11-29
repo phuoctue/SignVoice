@@ -1,0 +1,225 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sign_voice/features/home/today_review_card.dart';
+import 'package:sign_voice/services/learning/learning_service.dart';
+
+class HomeLearningService extends LearningService {
+  int due = 3, enrolledWords = 12, reads = 0;
+  bool fail = false;
+  bool failInsights = false, failQuiz = false, emptyToday = false;
+  Completer<void>? pending;
+  Completer<void>? pendingInsights;
+  String? quizTopic;
+  @override
+  Future<LearningPage> progress({int page = 1, String stage = 'ALL'}) async {
+    reads++;
+    await pending?.future;
+    if (fail) throw Exception('offline');
+    return LearningPage(
+      total: enrolledWords == 0 || (stage == 'REVIEW' && due == 0) ? 0 : 1,
+      summary: {'review': due, 'total': enrolledWords},
+      items: enrolledWords == 0 || (stage == 'REVIEW' && due == 0)
+          ? []
+          : [
+              {
+                'topic': {'_id': 'topic-1', 'name': 'Chào hỏi'},
+                'summary': {'review': due, 'learning': 5},
+              },
+            ],
+    );
+  }
+
+  @override
+  Future<LearningRecord> insights({int days = 7, int page = 1}) async {
+    await pendingInsights?.future;
+    if (fail || failInsights) throw Exception('offline');
+    return {
+      'today': {'newWords': 2, 'reviewed': 1},
+      'goals': {'newWords': 5, 'reviewWords': 10},
+      'activity': [
+        {'learned': 0, 'reviewed': 0},
+        {'learned': 1, 'reviewed': 0},
+        {'learned': 0, 'reviewed': 1},
+        {'learned': emptyToday ? 0 : 2, 'reviewed': emptyToday ? 0 : 1},
+      ],
+    };
+  }
+
+  @override
+  Future<LearningRecord> startQuiz(
+    String topicId, {
+    bool choice = false,
+  }) async {
+    if (failQuiz) throw Exception('offline');
+    quizTopic = topicId;
+    return {'_id': 'quiz-1'};
+  }
+}
+
+Future<void> showCard(
+  WidgetTester tester,
+  HomeLearningService service, {
+  double scale = 1,
+  List<String>? routes,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(scale),
+          disableAnimations: true,
+        ),
+        child: child!,
+      ),
+      onGenerateRoute: (settings) {
+        routes?.add(settings.name!);
+        return MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Destination')),
+        );
+      },
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: Column(
+            children: [
+              TodayReviewCard(service: service),
+              const Text('Other home content'),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('slow insights do not disable ready review', (tester) async {
+    final service = HomeLearningService()..pendingInsights = Completer<void>();
+    await showCard(tester, service);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Ôn 3 từ'))
+          .onPressed,
+      isNotNull,
+    );
+    service.pendingInsights!.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('insights failure does not block review', (tester) async {
+    await showCard(tester, HomeLearningService()..failInsights = true);
+    expect(find.text('Ôn 3 từ'), findsOneWidget);
+    expect(
+      find.text('Chưa cập nhật được mục tiêu và chuỗi ngày học.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('quiz failure keeps an actionable button', (tester) async {
+    await showCard(tester, HomeLearningService()..failQuiz = true);
+    await tester.tap(find.text('Ôn 3 từ'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chưa mở được bài ôn. Hãy thử lại.'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Ôn 3 từ'))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('review batches respect existing ten-word quiz limit', (
+    tester,
+  ) async {
+    await showCard(tester, HomeLearningService()..due = 25);
+    expect(find.text('25 từ đến hạn ôn tập'), findsOneWidget);
+    expect(find.text('Ôn 10 từ'), findsOneWidget);
+  });
+
+  testWidgets('yesterday streak is retained before studying today', (
+    tester,
+  ) async {
+    await showCard(tester, HomeLearningService()..emptyToday = true);
+    expect(find.text('Chuỗi ngày học: 2 ngày'), findsOneWidget);
+  });
+
+  testWidgets('due words open existing quiz for the due topic', (tester) async {
+    final service = HomeLearningService();
+    final routes = <String>[];
+    await showCard(tester, service, routes: routes);
+    expect(find.text('3 từ đến hạn ôn tập'), findsOneWidget);
+    expect(find.text('Chuỗi ngày học: 3 ngày'), findsOneWidget);
+    expect(find.textContaining('2/5 từ mới'), findsOneWidget);
+    await tester.tap(find.text('Ôn 3 từ'));
+    await tester.pumpAndSettle();
+    expect(service.quizTopic, 'topic-1');
+    expect(routes, contains('/learn/quiz/quiz-1'));
+    service.due = 0;
+    Navigator.of(tester.element(find.text('Destination'))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Bạn đã ôn đủ lúc này!'), findsOneWidget);
+  });
+
+  testWidgets('no due words continue the correct topic at large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = HomeLearningService()..due = 0;
+    final routes = <String>[];
+    await showCard(tester, service, scale: 2, routes: routes);
+    expect(find.text('Bạn đã ôn đủ lúc này!'), findsOneWidget);
+    await tester.ensureVisible(find.text('Học tiếp: Chào hỏi'));
+    await tester.tap(find.text('Học tiếp: Chào hỏi'));
+    await tester.pumpAndSettle();
+    expect(routes, contains('/learn/topic/topic-1?study=1'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('new learner can start learning', (tester) async {
+    final service = HomeLearningService()
+      ..due = 0
+      ..enrolledWords = 0;
+    final routes = <String>[];
+    await showCard(tester, service, routes: routes);
+    expect(find.text('Bắt đầu với vài ký hiệu quen thuộc.'), findsOneWidget);
+    await tester.tap(find.text('Bắt đầu học'));
+    await tester.pumpAndSettle();
+    expect(routes, contains('/learn'));
+  });
+
+  testWidgets('offline failure stays local and retries', (tester) async {
+    final service = HomeLearningService()..fail = true;
+    await showCard(tester, service);
+    expect(
+      find.text('Chưa tải được lịch ôn. Hãy thử lại khi có kết nối.'),
+      findsOneWidget,
+    );
+    expect(find.text('Other home content'), findsOneWidget);
+    service.fail = false;
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ôn 3 từ'), findsOneWidget);
+  });
+
+  testWidgets(
+    'loading does not block home; refresh failure retains cached counts',
+    (tester) async {
+      final service = HomeLearningService()..pending = Completer<void>();
+      await showCard(tester, service);
+      expect(find.text('Đang tải lịch ôn…'), findsOneWidget);
+      expect(find.text('Other home content'), findsOneWidget);
+      service.pending!.complete();
+      await tester.pumpAndSettle();
+      service.fail = true;
+      await tester.tap(find.byTooltip('Cập nhật lịch ôn'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 từ đến hạn ôn tập'), findsOneWidget);
+      expect(find.textContaining('Dữ liệu lần tải trước'), findsOneWidget);
+    },
+  );
+}

@@ -13,6 +13,7 @@ import '../../widgets/user_avatar.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/learning/learning_service.dart';
 import 'featured_dictionary.dart';
+import 'today_review_card.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -54,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    final auth = context.watch<AuthProvider>();
     final name = state.guest ? 'Khách' : state.name;
     final hour = DateTime.now().hour;
     final greeting = hour < 12
@@ -93,6 +95,12 @@ class _HomeScreenState extends State<HomeScreen> {
           BodyText(greeting),
           const SizedBox(height: 4),
           Heading('$name 👋', size: 24),
+          const SizedBox(height: 16),
+          TodayReviewCard(
+            key: ValueKey('home-review:${auth.user?.id}:${auth.accountEpoch}'),
+            service: context.read<LearningService>(),
+            enabled: auth.isAuthenticated && auth.user?.isGuest == false,
+          ),
           const SizedBox(height: 24),
           const Heading('Hôm nay bạn muốn giao tiếp như thế nào?', size: 18),
           const SizedBox(height: 16),
