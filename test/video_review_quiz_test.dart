@@ -14,6 +14,8 @@ class VideoQuizService extends LearningService {
   int writes = 0, submits = 0;
   bool failSave = false, failSubmit = false, failLoad = false;
   bool finished = false;
+  String? contentSource;
+  bool exampleOnly = false;
   Completer<void>? saveGate;
   Completer<LearningRecord>? adviceGate;
   final choices = [
@@ -55,7 +57,9 @@ class VideoQuizService extends LearningService {
             'selectedAnswer': choices[int.parse(stored[i].split('-').last)],
             'score': i == 0 ? 10 : 0,
             'applied': true,
-            'definition': 'Nội dung tham khảo đã lưu.',
+            'definition': exampleOnly ? '' : 'Definition',
+            'usageExample': exampleOnly ? 'Example text' : '',
+            'contentSource': contentSource,
           },
         ),
       },
@@ -148,6 +152,28 @@ void main() {
     await choose(tester, 'Cần ôn');
     await confirmSubmit(tester);
   }
+
+  testWidgets('AI source appears only with revealed result content', (
+    tester,
+  ) async {
+    const label =
+        'Ngh\u0129a tham kh\u1ea3o (so\u1ea1n b\u1eb1ng AI, \u0111ang ch\u1edd bi\u00ean t\u1eadp)';
+    for (final source in ['AI_DRAFT', 'HUMAN', null]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      final service = VideoQuizService()
+        ..contentSource = source
+        ..exampleOnly = true;
+      await mount(tester, service, scale: 2, brightness: Brightness.dark);
+      expect(find.text(label), findsNothing);
+      await finish(tester);
+      expect(
+        find.text(label),
+        source == 'AI_DRAFT' ? findsWidgets : findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
 
   testWidgets(
     'video quiz has four tappable choices, no camera and disabled next until a selection',

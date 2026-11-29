@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -14,7 +12,6 @@ import '../../widgets/ui.dart';
 import 'learning_copy.dart';
 import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
-import 'practice_model.dart';
 import 'topic_practice_screen.dart';
 
 class TopicLearningScreen extends StatefulWidget {
@@ -39,18 +36,21 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   late final String? accountId;
   final scroll = ScrollController();
   final seen = <String>{};
-  final missed = <String>{};
   SharedPreferences? prefs;
-  PracticeSubmission? pending;
   late String stage = widget.study ? 'ALL' : widget.initialStage;
   String? selectedId, practiceError, quizError;
-  bool preparing = true, busy = false, finished = false, noPractice = false;
+  bool preparing = true, busy = false, finished = false;
   bool resumeRecall = false;
-  int attempt = 0;
 
   String get topicPath => '/learn/topic/${widget.topicId}';
   String get storageKey => 'signvoice.study.v1:$accountId:${widget.topicId}';
   int get page => controller.page;
+  String? get practiceStorageKey => accountId == null
+      ? null
+      : 'signvoice.practice.v2:$accountId:${widget.topicId}:$page';
+  bool get hasPracticeSession =>
+      practiceStorageKey != null &&
+      prefs?.containsKey(practiceStorageKey!) == true;
 
   @override
   void initState() {
@@ -91,19 +91,8 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         prefs = await SharedPreferences.getInstance();
         position = prefs?.getStringList('$storageKey:position');
         seen.addAll(prefs?.getStringList('$storageKey:seen') ?? []);
-        missed.addAll(prefs?.getStringList('$storageKey:missed') ?? []);
-        final stored = prefs?.getString('$storageKey:pending');
-        if (stored != null) {
-          final json = jsonDecode(stored) as Map<String, dynamic>;
-          pending = (
-            id: json['practiceId'] as String,
-            results: (json['results'] as List)
-                .map(
-                  (row) => PracticeResult.fromJson(row as Map<String, dynamic>),
-                )
-                .toList(),
-          );
-        }
+        await prefs?.remove('$storageKey:missed');
+        await prefs?.remove('$storageKey:pending');
       } catch (_) {
         // Local study data is best effort if storage is unavailable.
       }
@@ -161,7 +150,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     setState(() {
       selectedId = id;
       finished = false;
-      if (!noPractice) practiceError = null;
+      practiceError = null;
     });
     unawaited(
       localWrite(
@@ -178,7 +167,6 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   Future<void> changePage(int next) async {
     setState(() {
       selectedId = null;
-      noPractice = false;
       practiceError = null;
     });
     scrollToTop();
@@ -202,8 +190,6 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       choose(words[index + 1]);
     } else if (words.any((word) => !isSeen(word))) {
       choose(words[firstUnseen(words)]);
-    } else if (noPractice) {
-      await nextPageOrFinish(data);
     } else {
       // Keep the final lesson as the resume position until practice is saved.
       choose(words[index]);
@@ -220,51 +206,6 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     }
   }
 
-  PracticeWord practiceWord(LearningRecord word) => PracticeWord(
-    id: '${word['_id']}',
-    label: '${word['word']}',
-    videoUrl: '${word['videoUrl'] ?? ''}',
-    aliases: (word['aliases'] as List? ?? []).whereType<String>().toList(),
-    stage: '${word['stage']}',
-  );
-
-  Future<LearningRecord> savePractice(PracticeSubmission submission) async {
-    pending = submission;
-    final rows = submission.results.map((row) => row.toJson()).toList();
-    final summary = summarizePracticeResults(submission.results);
-    for (final word in summary.words) {
-      word.remembered ? missed.remove(word.entryId) : missed.add(word.entryId);
-    }
-    await localWrite(
-      (store) => store.setStringList('$storageKey:missed', missed.toList()),
-    );
-    await localWrite(
-      (store) => store.setString(
-        '$storageKey:pending',
-        jsonEncode({'practiceId': submission.id, 'results': rows}),
-      ),
-    );
-    if (!mounted || context.read<AuthProvider?>()?.user?.id != accountId) {
-      throw StateError('Tài khoản đã thay đổi.');
-    }
-    final reply = await service.savePractice(
-      widget.topicId,
-      submission.id,
-      rows,
-    );
-    pending = null;
-    await localWrite((store) => store.remove('$storageKey:pending'));
-    if (mounted) {
-      // A replay can return promoted=false if the first response was lost.
-      controller.applyPracticeStages({
-        for (final row in (reply['updated'] as List? ?? []).whereType<Map>())
-          if (learningLabels.containsKey(row['stage']))
-            '${row['entryId']}': row['stage'] as String,
-      });
-    }
-    return reply;
-  }
-
   Future<void> openPractice(LearningPage data) async {
     if (busy) return;
     setState(() {
@@ -272,78 +213,24 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       practiceError = null;
     });
     try {
-      final questions = <PracticeQuestion>[];
-      final media = <String, LearningRecord>{};
-      String? coverageNotice;
-      if (pending == null) {
-        final previous = <LearningRecord>[];
-        final start = max(1, page - 20);
-        for (var batch = start; batch < page && mounted; batch += 4) {
-          final loads = [
-            for (var number = batch; number < min(page, batch + 4); number++)
-              service.topic(widget.topicId, page: number),
-          ];
-          for (final result in await Future.wait(loads)) {
-            previous.addAll(result.items);
-          }
-        }
-        if (!mounted) return;
-        final targets = data.items.map(practiceWord).toList();
-        final prior = previous.map(practiceWord).toList();
-        final extra = <LearningRecord>[];
-        final playable = targets
-            .where((word) => word.videoUrl.isNotEmpty)
-            .length;
-        final date = DateTime.now().toIso8601String().split('T').first;
-        final seed =
-            '${accountId ?? 'anon'}|$date|${widget.topicId}|$page|$attempt';
-        List<PracticeQuestion> generate() => generatePracticeQuestions(
-          targets,
-          seed,
-          previousWords: prior,
-          priorIncorrectIds: missed,
-          extraDistractors: extra.map(practiceWord).toList(),
-        );
-        var generated = generate();
-        final targetIds = targets.map((word) => word.id).toSet();
-        int countCoverage() =>
-            generated.where((q) => targetIds.contains(q.target.id)).length;
-        // Later pages may supply choices only; they remain locked as lessons.
-        for (
-          var next = page + 1;
-          next <= data.pages && countCoverage() < playable;
-          next++
-        ) {
-          final result = await service.topic(widget.topicId, page: next);
-          if (!mounted) return;
-          extra.addAll(result.items);
-          generated = generate();
-        }
-        if (generated.isEmpty) {
-          setState(() {
-            noPractice = true;
-            practiceError =
-                'Chưa đủ bốn video và đáp án khác nhau để luyện tập.';
-          });
-          return;
-        }
-        if (countCoverage() < targets.length) {
-          coverageNotice =
-              'Có thể luyện ${countCoverage()} / ${targets.length} từ trong nhóm này.';
-        }
-        for (final word in [...previous, ...extra, ...data.items]) {
-          media['${word['_id']}'] = word;
-        }
-        questions.addAll(generated);
-        attempt++;
-      }
-      if (!mounted) return;
+      final updates = <String, String>{};
       final screen = TopicPracticeScreen(
-        questions: questions,
-        media: media,
-        pending: pending,
-        coverageNotice: coverageNotice,
-        save: savePractice,
+        topicId: widget.topicId,
+        page: page,
+        service: service,
+        storageKey: practiceStorageKey,
+        onCompleted: (reply) {
+          if (!mounted ||
+              context.read<AuthProvider?>()?.user?.id != accountId) {
+            return;
+          }
+          updates.addAll({
+            for (final row in reply.updated)
+              if (learningLabels.containsKey(row['stage']))
+                '${row['entryId']}': row['stage'] as String,
+          });
+          controller.applyPracticeStages(updates);
+        },
       );
       final proceed = await Navigator.of(context).push<bool>(
         MediaQuery.disableAnimationsOf(context)
@@ -354,7 +241,13 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
               )
             : MaterialPageRoute(builder: (_) => screen),
       );
-      if (mounted && proceed == true) await nextPageOrFinish(data);
+      if (!mounted) return;
+      if (updates.isNotEmpty) {
+        await controller.load();
+        if (!mounted) return;
+        controller.applyPracticeStages(updates);
+      }
+      if (proceed == true) await nextPageOrFinish(controller.data ?? data);
     } catch (_) {
       if (mounted) {
         setState(
@@ -553,11 +446,11 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     final last = index == words.length - 1;
     final label = learningLabels[word['stage']] ?? 'Đang học';
     return [
-      if (pending != null) ...[
-        const Notice('Bạn có kết quả luyện tập chưa lưu.'),
+      if (hasPracticeSession) ...[
+        const Notice('Bạn có phiên luyện tập chưa hoàn tất.'),
         const SizedBox(height: 8),
         AppButton(
-          'Mở kết quả luyện tập',
+          'Tiếp tục luyện tập',
           onPressed: busy ? null : () => openPractice(data),
         ),
         const SizedBox(height: 16),
@@ -587,14 +480,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         if (practiceError case final message?)
           Semantics(liveRegion: true, child: Notice(message)),
         const SizedBox(height: 8),
-        if (pending == null)
+        if (!hasPracticeSession)
           AppButton(
             last && words.take(index).every(isSeen)
-                ? noPractice
-                      ? (page < data.pages
-                            ? 'Sang nhóm bài tiếp theo'
-                            : 'Hoàn thành')
-                      : 'Sang luyện tập'
+                ? 'Sang luyện tập'
                 : 'Bài tiếp theo',
             busy: busy,
             onPressed: busy ? null : () => nextLesson(data, index),
@@ -632,7 +521,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           ],
         ),
       ],
-      if (allSeen && pending == null && !noPractice && (!last || finished))
+      if (allSeen && !hasPracticeSession && (!last || finished))
         TextButton(
           onPressed: busy ? null : () => openPractice(data),
           child: const Text('Luyện tập'),

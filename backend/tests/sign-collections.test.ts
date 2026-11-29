@@ -131,8 +131,14 @@ describe('Sign collections',()=>{
     expect(await SignCollection.countDocuments({userId:other})).toBe(1);
   });
   it('reviews mixed-topic collections, reuses progress and applies results only once',async()=>{
+    await DictionaryEntry.updateOne({_id:entries[0]},{$set:{contentSource:'AI_DRAFT'}});
+    await DictionaryEntry.updateOne({_id:entries[1]},{$set:{contentSource:'HUMAN'}});
+    await DictionaryEntry.updateOne({_id:entries[2]},{$unset:{contentSource:''}});
     await WordProgress.create({userId:owner,entryId:entries[0],topicId:topics[0],stage:'REVIEW'});
     const started=await request(app).post(base+'/'+id+'/quiz').set('Authorization',auth).send({}).expect(200),quiz=started.body.data;
+    expect(quiz.questions.find((q:any)=>q.entryId===String(entries[0])).contentSource).toBe('AI_DRAFT');
+    expect(quiz.questions.find((q:any)=>q.entryId===String(entries[1])).contentSource).toBe('HUMAN');
+    expect(quiz.questions.find((q:any)=>q.entryId===String(entries[2])).contentSource).toBeNull();
     expect(quiz.collectionId).toBe(id);expect(quiz).not.toHaveProperty('topicId');expect(quiz.questions).toHaveLength(10);
     expect(quiz.questions.find((q:any)=>q.entryId===String(entries[0])).answerMasked).toBe(true);
     expect(quiz.questions.find((q:any)=>q.entryId===String(entries[1])).answerMasked).toBe(true);
@@ -145,6 +151,7 @@ describe('Sign collections',()=>{
     const record=await ReviewQuiz.findById(quiz._id);
     for(const q of record!.questions)await request(app).post('/api/v1/learning/quizzes/'+quiz._id+'/check').set('Authorization',auth).send({entryId:q.entryId,answer:q.word}).expect(200);
     const finished=await request(app).post('/api/v1/learning/quizzes/'+quiz._id+'/submit').set('Authorization',auth).send({}).expect(200);
+    expect(finished.body.data.result.items.find((r:any)=>r.entryId===String(entries[0])).contentSource).toBe('AI_DRAFT');
     expect(finished.body.data.result.summary.independent).toBe(10);
     expect(await WordProgress.countDocuments({userId:owner})).toBe(10);
     expect(await TopicEnrollment.countDocuments({userId:owner})).toBe(2);

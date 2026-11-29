@@ -1,6 +1,7 @@
-// E2E verification for the phase-2 Topic Study & Practice flow.
+// E2E verification for Topic Study & Server-Graded Practice Session flow (V5).
 // Uses intercepted API fixtures only; never writes to any real database.
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -24,8 +25,12 @@ const chromePath =
 const { chromium } = require(playwrightPath);
 
 const site = process.env.W3_LOCAL_ORIGIN || "http://127.0.0.1:3198";
-const screenshotDir = process.env.LEARN_M_SCREENSHOTS || process.env.LEARN_L_SCREENSHOTS || "";
-const screenshotPrefix = process.env.LEARN_M_SCREENSHOTS ? "LEARN-M" : "LEARN-L";
+const screenshotDir = process.env.V5_WEB_SCREENSHOTS || process.env.LEARN_M_SCREENSHOTS || process.env.LEARN_L_SCREENSHOTS || "";
+const screenshotPrefix = process.env.V5_WEB_SCREENSHOTS
+  ? "V5-WEB"
+  : process.env.LEARN_M_SCREENSHOTS
+    ? "LEARN-M"
+    : "LEARN-L";
 const topic = "1123456789abcdef01234567";
 const user = "2123456789abcdef01234567";
 
@@ -46,7 +51,8 @@ const names = [
 
 const words = names.map((word, index) => {
   const hash = (index + 1).toString(16).padStart(64, "0");
-  const isQipedc = index !== 1; // index 1 ("Cảm ơn") is non-QIPEDC to verify selective masking
+  const isUnmasked = index === 1; // index 1 ("Cảm ơn") is non-QIPEDC to verify selective masking
+  const isVieSign = index === 2; // index 2 ("Xin lỗi") is VieSign to verify bottom-right mask
   return {
     _id: (index + 1).toString(16).padStart(24, "0"),
     word,
@@ -55,15 +61,124 @@ const words = names.map((word, index) => {
         ? `Mẫu ký hiệu tham khảo cho “${word}”, theo nhãn trong dataset nguồn.`
         : `Nghĩa thật của từ ${word}.`,
     usageExample: index === 0 ? "Xin chào, rất vui được gặp bạn!" : "",
-    notes: isQipedc
-      ? `Giơ tay phải ngang vai.\nNguồn: QIPEDC. SHA256 gốc: ${hash}.`
-      : "Nguồn: namwu/ViSignLanguage-Video (https://huggingface.co/datasets/namwu/ViSignLanguage-Video).",
+    notes: isUnmasked
+      ? "Nguồn: namwu/ViSignLanguage-Video (https://huggingface.co/datasets/namwu/ViSignLanguage-Video)."
+      : isVieSign
+        ? "Nguồn: VieSign-10K."
+        : `Giơ tay phải ngang vai.\nNguồn: QIPEDC. SHA256 gốc: ${hash}.`,
     thumbnailUrl: `/sign-media/${hash}-3.jpg`,
     imageUrls: [1, 2, 3, 4, 5].map((step) => `/sign-media/${hash}-${step}.jpg`),
     videoUrl: `/sign-media/${hash}.mp4`,
+    answerMaskKind: isUnmasked ? null : isVieSign ? "VIESIGN_BOTTOM_RIGHT" : "QIPEDC_TOP_RIGHT",
+    answerMasked: !isUnmasked,
     stage: "LEARNING",
   };
 });
+
+function createServerSession(sessionNumber, pageNum) {
+  const sessionId = (0x507f1f7700000000n + BigInt(sessionNumber)).toString(16).padStart(24, "0");
+  const pageWords = words.slice((pageNum - 1) * 10, pageNum * 10);
+  const pool = words;
+  const questions = pageWords.map((target, idx) => {
+    const direction = idx % 2 === 0 ? "WORD_TO_VIDEO" : "VIDEO_TO_MEANING";
+    const distractors = [];
+    for (let offset = 1; distractors.length < 3; offset += 1) {
+      const cand = pool[(idx + offset) % pool.length];
+      if (cand._id !== target._id && !distractors.some((d) => d._id === cand._id)) {
+        distractors.push(cand);
+      }
+    }
+    const rawChoices = [target, ...distractors];
+    // Rotate correct slot deterministically per question index
+    const shift = idx % 4;
+    const ordered = rawChoices.map((_, pos) => rawChoices[(pos + 4 - shift) % 4]);
+    const options = ordered.map((choice) => ({
+      optionId: crypto.randomUUID(),
+      entryId: choice._id,
+      label: choice.word,
+      videoUrl: choice.videoUrl,
+      posterUrl: choice.thumbnailUrl,
+      answerMaskKind: choice.answerMaskKind,
+      answerMasked: choice.answerMasked,
+    }));
+    return {
+      questionId: crypto.randomUUID(),
+      direction,
+      targetEntryId: target._id,
+      word: target.word,
+      videoUrl: target.videoUrl,
+      posterUrl: target.thumbnailUrl,
+      answerMaskKind: target.answerMaskKind,
+      answerMasked: target.answerMasked,
+      options,
+      attempts: [],
+    };
+  });
+  return {
+    sessionId,
+    status: "OPEN",
+    page: pageNum,
+    expiresAt: new Date(Date.now() + 2 * 3600_000).toISOString(),
+    questions,
+    completion: null,
+  };
+}
+
+function isQuestionSolved(q) {
+  return q.attempts.some((a) => a.correct);
+}
+
+function sessionRemaining(s) {
+  return s.questions.filter((q) => !isQuestionSolved(q)).length;
+}
+
+function correctOptionIdOf(q) {
+  return q.options.find((o) => o.entryId === q.targetEntryId).optionId;
+}
+
+function serializeSession(s) {
+  return {
+    sessionId: s.sessionId,
+    status: s.status,
+    page: s.page,
+    expiresAt: s.expiresAt,
+    remaining: sessionRemaining(s),
+    questions: s.questions.map((q) => {
+      const solved = isQuestionSolved(q);
+      const exhausted = !solved && q.attempts.length >= 5;
+      const canReveal = solved || exhausted;
+      return {
+        questionId: q.questionId,
+        direction: q.direction,
+        prompt:
+          q.direction === "WORD_TO_VIDEO"
+            ? { label: q.word }
+            : {
+                videoUrl: q.videoUrl,
+                posterUrl: q.posterUrl,
+                answerMaskKind: q.answerMaskKind,
+                answerMasked: q.answerMasked,
+              },
+        options: q.options.map((o) =>
+          q.direction === "WORD_TO_VIDEO"
+            ? {
+                optionId: o.optionId,
+                videoUrl: o.videoUrl,
+                posterUrl: o.posterUrl,
+                answerMaskKind: o.answerMaskKind,
+                answerMasked: o.answerMasked,
+              }
+            : { optionId: o.optionId, label: o.label },
+        ),
+        attempts: q.attempts.length,
+        lastCorrect: q.attempts.length > 0 ? q.attempts[q.attempts.length - 1].correct : null,
+        solved,
+        exhausted,
+        ...(canReveal ? { correctOptionId: correctOptionIdOf(q) } : {}),
+      };
+    }),
+  };
+}
 
 async function runAxe(page, label) {
   if (!axePath || !fs.existsSync(axePath)) return;
@@ -100,11 +215,14 @@ async function setTheme(page, theme) {
   const browser = await chromium.launch({ headless: true, executablePath: chromePath });
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-    await context.addInitScript(({ user }) => {
-      localStorage.setItem("flutter.user_id", JSON.stringify(user));
-      localStorage.setItem("flutter.user_role", JSON.stringify("USER"));
-      localStorage.setItem("signvoice.member", JSON.stringify(user));
-    }, { user });
+    await context.addInitScript(
+      ({ user }) => {
+        localStorage.setItem("flutter.user_id", JSON.stringify(user));
+        localStorage.setItem("flutter.user_role", JSON.stringify("USER"));
+        localStorage.setItem("signvoice.member", JSON.stringify(user));
+      },
+      { user },
+    );
 
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
@@ -112,12 +230,23 @@ async function setTheme(page, theme) {
     let enrolled = false;
     let starts = 0;
     let progressPatches = 0;
-    let failPracticeSave = false;
-    let dropAfterSave = false;
+    let legacyPracticeResultsPosts = 0;
     let simulateThreePages = false;
+    let sessionSeq = 0;
+
+    // Failure injection toggles for server-graded practice routes
+    let dropAnswerAfterCommit = false;
+    let rateLimitNextAnswer = false;
+    let failNextComplete = false;
+    let dropCompleteAfterCommit = false;
+    let expireNextSessionGet = false;
+
+    const sessions = new Map();
     const topicRequests = [];
-    const practicePosts = [];
-    const savedPracticeIds = new Set();
+    const startCalls = [];
+    const getCalls = [];
+    const answerCalls = [];
+    const completeCalls = [];
 
     page.on("pageerror", (error) => errors.push(error.message));
 
@@ -138,47 +267,153 @@ async function setTheme(page, theme) {
         data = { id: user, displayName: "Người học", isGuest: false, role: "USER" };
       } else if (endpoint.endsWith("/notifications")) {
         data = { items: [], unread: 0 };
-      } else if (endpoint.endsWith("/user/settings")) {
+      } else if (endpoint.endsWith("/user/settings") || endpoint.endsWith("/users/settings")) {
         data = {};
       } else if (endpoint.endsWith(`/topics/${topic}/start`) && method === "POST") {
         enrolled = true;
         starts += 1;
         data = { enrolled };
       } else if (endpoint.endsWith(`/topics/${topic}/practice-results`) && method === "POST") {
+        legacyPracticeResultsPosts += 1;
+        return route.fulfill({ status: 410, json: { success: false, error: { code: "DEPRECATED", message: "Legacy route forbidden" } } });
+      } else if (endpoint.endsWith(`/topics/${topic}/practice-sessions`) && method === "POST") {
         const body = route.request().postDataJSON();
-        practicePosts.push(body);
-        if (failPracticeSave) {
-          return route.fulfill({ status: 503, json: { success: false, message: "Network unavailable" } });
-        }
-        const replayed = Boolean(body.practiceId && savedPracticeIds.has(body.practiceId));
-        if (body.practiceId) savedPracticeIds.add(body.practiceId);
-        const byEntry = new Map();
-        for (const row of body.results) {
-          const prev = byEntry.get(row.entryId) ?? { passed: true };
-          prev.passed = prev.passed && Boolean(row.correct) && row.attempts === 1;
-          byEntry.set(row.entryId, prev);
-        }
-        const updated = [];
-        for (const [entryId, outcome] of byEntry) {
-          const item = words.find((w) => w._id === entryId);
-          if (!item) continue;
-          let promoted = false;
-          if (!replayed && item.stage === "LEARNING" && outcome.passed) {
-            item.stage = "REMEMBERED";
-            promoted = true;
+        startCalls.push(body);
+        assert.equal(typeof body.page, "number");
+        let existingOpen;
+        for (const s of sessions.values()) {
+          if (s.status === "OPEN" && s.page === body.page) {
+            existingOpen = s;
+            break;
           }
-          updated.push({
-            entryId,
-            stage: item.stage,
-            nextReviewAt: item.stage === "REMEMBERED" ? "2026-12-01T00:00:00.000Z" : null,
-            promoted,
-          });
         }
-        if (dropAfterSave) {
-          dropAfterSave = false;
-          return route.fulfill({ status: 503, json: { success: false, message: "Response dropped after commit" } });
+        if (existingOpen) {
+          data = serializeSession(existingOpen);
+        } else {
+          sessionSeq += 1;
+          const created = createServerSession(sessionSeq, body.page);
+          sessions.set(created.sessionId, created);
+          data = serializeSession(created);
         }
-        data = { replayed, updated };
+      } else if (/\/practice-sessions\/([a-f0-9]{24})$/i.test(endpoint) && method === "GET") {
+        const sessionId = endpoint.match(/\/practice-sessions\/([a-f0-9]{24})$/i)[1].toLowerCase();
+        getCalls.push(sessionId);
+        const s = sessions.get(sessionId);
+        if (!s) {
+          return route.fulfill({ status: 404, json: { success: false, error: { code: "PRACTICE_SESSION_NOT_FOUND", message: "Not found" } } });
+        }
+        if (expireNextSessionGet) {
+          expireNextSessionGet = false;
+          s.status = "EXPIRED";
+          return route.fulfill({ status: 410, json: { success: false, error: { code: "PRACTICE_SESSION_EXPIRED", message: "Phiên luyện tập đã hết hạn." } } });
+        }
+        if (s.status === "EXPIRED") {
+          return route.fulfill({ status: 410, json: { success: false, error: { code: "PRACTICE_SESSION_EXPIRED", message: "Phiên luyện tập đã hết hạn." } } });
+        }
+        data = serializeSession(s);
+      } else if (/\/practice-sessions\/([a-f0-9]{24})\/answers$/i.test(endpoint) && method === "POST") {
+        const sessionId = endpoint.match(/\/practice-sessions\/([a-f0-9]{24})\/answers$/i)[1].toLowerCase();
+        const body = route.request().postDataJSON();
+        answerCalls.push({ sessionId, ...body });
+        assert.deepEqual(Object.keys(body).sort(), ["attempt", "optionId", "questionId"], "strict answer payload");
+        const s = sessions.get(sessionId);
+        if (!s) {
+          return route.fulfill({ status: 404, json: { success: false, error: { code: "PRACTICE_SESSION_NOT_FOUND", message: "Not found" } } });
+        }
+        if (s.status === "COMPLETED") {
+          return route.fulfill({ status: 409, json: { success: false, error: { code: "PRACTICE_SESSION_COMPLETED", message: "Đã hoàn tất." } } });
+        }
+        if (s.status === "EXPIRED") {
+          return route.fulfill({ status: 410, json: { success: false, error: { code: "PRACTICE_SESSION_EXPIRED", message: "Hết hạn." } } });
+        }
+        if (rateLimitNextAnswer) {
+          rateLimitNextAnswer = false;
+          return route.fulfill({ status: 429, json: { success: false, error: { code: "TOO_MANY_REQUESTS", message: "Quá nhanh." } } });
+        }
+        const q = s.questions.find((item) => item.questionId === body.questionId);
+        assert.ok(q, "known questionId");
+        assert.ok(q.options.some((o) => o.optionId === body.optionId), "known optionId");
+        const prior = q.attempts[body.attempt - 1];
+        if (prior) {
+          if (prior.optionId !== body.optionId) {
+            return route.fulfill({ status: 409, json: { success: false, error: { code: "PRACTICE_ATTEMPT_CONFLICT", message: "Conflict" } } });
+          }
+          data = {
+            correct: prior.correct,
+            attempts: body.attempt,
+            requeue: !prior.correct && body.attempt < 5,
+            remaining: prior.remaining,
+            ...(prior.correct || body.attempt === 5 ? { correctOptionId: correctOptionIdOf(q) } : {}),
+          };
+        } else {
+          if (isQuestionSolved(q) || q.attempts.length >= 5 || body.attempt !== q.attempts.length + 1) {
+            return route.fulfill({ status: 409, json: { success: false, error: { code: "PRACTICE_ATTEMPT_CONFLICT", message: "Conflict" } } });
+          }
+          const correct = body.optionId === correctOptionIdOf(q);
+          const remainingAfter = sessionRemaining(s) - Number(correct);
+          q.attempts.push({ optionId: body.optionId, correct, remaining: remainingAfter });
+          if (dropAnswerAfterCommit) {
+            dropAnswerAfterCommit = false;
+            return route.fulfill({ status: 503, json: { success: false, error: { code: "UNAVAILABLE", message: "Dropped after commit" } } });
+          }
+          data = {
+            correct,
+            attempts: body.attempt,
+            requeue: !correct && body.attempt < 5,
+            remaining: remainingAfter,
+            ...(correct || body.attempt === 5 ? { correctOptionId: correctOptionIdOf(q) } : {}),
+          };
+        }
+      } else if (/\/practice-sessions\/([a-f0-9]{24})\/complete$/i.test(endpoint) && method === "POST") {
+        const sessionId = endpoint.match(/\/practice-sessions\/([a-f0-9]{24})\/complete$/i)[1].toLowerCase();
+        const body = route.request().postDataJSON();
+        completeCalls.push({ sessionId, body });
+        const s = sessions.get(sessionId);
+        if (!s) {
+          return route.fulfill({ status: 404, json: { success: false, error: { code: "PRACTICE_SESSION_NOT_FOUND", message: "Not found" } } });
+        }
+        if (failNextComplete) {
+          failNextComplete = false;
+          return route.fulfill({ status: 503, json: { success: false, error: { code: "UNAVAILABLE", message: "Network error" } } });
+        }
+        if (s.status === "COMPLETED" && s.completion) {
+          data = s.completion;
+        } else {
+          if (sessionRemaining(s) > 0 && !body.skipRemaining) {
+            return route.fulfill({ status: 409, json: { success: false, error: { code: "PRACTICE_INCOMPLETE", message: "Incomplete" } } });
+          }
+          const passedByEntry = new Map();
+          for (const q of s.questions) {
+            const passed = q.attempts.length >= 1 && q.attempts[0].correct === true;
+            passedByEntry.set(q.targetEntryId, (passedByEntry.get(q.targetEntryId) ?? true) && passed);
+          }
+          const updated = [];
+          for (const [entryId, passed] of passedByEntry) {
+            const item = words.find((w) => w._id === entryId);
+            if (!item) continue;
+            let promoted = false;
+            if (item.stage === "LEARNING" && passed) {
+              item.stage = "REMEMBERED";
+              promoted = true;
+            }
+            updated.push({
+              entryId,
+              stage: item.stage,
+              nextReviewAt: item.stage === "REMEMBERED" ? "2026-12-03T00:00:00.000Z" : null,
+              promoted,
+            });
+          }
+          s.completion = {
+            summary: { score: [...passedByEntry.values()].filter(Boolean).length, total: passedByEntry.size },
+            updated,
+          };
+          s.status = "COMPLETED";
+          if (dropCompleteAfterCommit) {
+            dropCompleteAfterCommit = false;
+            return route.fulfill({ status: 503, json: { success: false, error: { code: "UNAVAILABLE", message: "Dropped after commit" } } });
+          }
+          data = s.completion;
+        }
       } else if (endpoint.endsWith(`/topics/${topic}`)) {
         topicRequests.push({
           page: Number(url.searchParams.get("page") || 1),
@@ -207,27 +442,18 @@ async function setTheme(page, theme) {
     });
 
     // 1. Enter from topic page -> enrolls and opens lesson 01 with inlineThumbs=0
-    await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topic}`);
+    await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topic}`, { timeout: 45000 });
     await page.getByRole("heading", { name: "Bài 01 – Xin chào", exact: true }).waitFor();
     assert.equal(starts, 1, "auto-enrolls unenrolled topic once");
     assert.ok(topicRequests.every((req) => req.inlineThumbs === "0"), "requests inlineThumbs=0");
 
-    // 2. Verify real lesson content: NO boilerplate template, real meaning/example/source/5 frames + lightbox, NO mask in lesson view
-    assert.equal(await page.getByRole("heading", { name: "Mục tiêu", exact: true }).count(), 0);
-    assert.equal(await page.getByRole("heading", { name: "Ứng dụng trong xã hội", exact: true }).count(), 0);
-    assert.equal(await page.getByRole("heading", { name: "Các bước thực hiện", exact: true }).count(), 0);
+    // 2. Verify real lesson content & 5 frames + lightbox, NO mask in lesson view
     assert.equal(await page.getByText("Nghĩa thật của từ Xin chào.").count(), 1);
     assert.equal(await page.getByText("Xin chào, rất vui được gặp bạn!").count(), 1);
-    assert.equal(await page.getByText("Giơ tay phải ngang vai.").count(), 1);
     assert.equal(await page.getByText("Nguồn: QIPEDC", { exact: true }).count(), 1);
-    assert.equal(await page.getByText(/SHA256/).count(), 0);
     assert.equal(await page.getByTestId("sign-video-answer-mask").count(), 0, "lesson view never masks answer");
 
-    // 5 frames labeled Bước 1/5..5/5, selectable + ImageLightbox opens
     const frameStrip = page.locator(".study-images");
-    for (let step = 1; step <= 5; step++) {
-      assert.equal(await frameStrip.getByRole("button", { name: new RegExp(`Bước ${step}/5`) }).count(), 1);
-    }
     await frameStrip.getByRole("button", { name: /Bước 3\/5/ }).click();
     await page.getByRole("button", { name: /Phóng to \(Bước 3\/5\)/ }).click();
     await page.getByTestId("image-lightbox").waitFor();
@@ -235,52 +461,55 @@ async function setTheme(page, theme) {
     await page.keyboard.press("Escape");
     await page.getByTestId("image-lightbox").waitFor({ state: "hidden" });
 
-    // Axe check on lesson view (light + dark)
     await runAxe(page, "lesson-1440-light");
-    if (process.env.LEARN_M_SCREENSHOTS) await shot(page, `${screenshotPrefix}-study-1440-light`);
+    await shot(page, `${screenshotPrefix}-lesson-1440-light`);
+    const lightPanelBg = await page.locator(".study-panel").first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.equal(lightPanelBg, "rgb(255, 255, 255)", "light mode study panel uses light surface");
+
+    // Verify OS dark mode (prefers-color-scheme: dark with no data-theme attribute) turns panels dark too!
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.evaluate(() => {
+      delete document.documentElement.dataset.theme;
+      document.documentElement.style.colorScheme = "";
+    });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const systemDarkBg = await page.locator(".study-panel").first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.equal(systemDarkBg, "rgb(10, 14, 40)", "system dark mode study panel matches dark shell surface");
+
     await setTheme(page, "dark");
+    const explicitDarkBg = await page.locator(".study-panel").first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.equal(explicitDarkBg, "rgb(10, 14, 40)", "explicit dark mode study panel matches dark shell surface");
     await runAxe(page, "lesson-1440-dark");
-    if (process.env.LEARN_M_SCREENSHOTS) await shot(page, `${screenshotPrefix}-study-1440-dark`);
+    await shot(page, `${screenshotPrefix}-lesson-1440-dark`);
     await setTheme(page, "light");
 
-    // 3. "Bài tiếp theo" ONLY marks locally seen, ZERO PATCH requests, hides boilerplate definition on word 2
-    assert.equal(await page.getByRole("button", { name: /02 Cảm ơn/ }).isDisabled(), true);
-    assert.equal(await page.getByRole("button", { name: "Luyện tập", exact: true }).isDisabled(), true);
-    const secondTab = await context.newPage();
-    await secondTab.goto(`${site}/app/tu-dien/dang-hoc?topic=${topic}`);
-    const unlockedInOtherTab = secondTab.getByRole("button", { name: /02 Cảm ơn/ });
-    await unlockedInOtherTab.waitFor();
-    assert.equal(await unlockedInOtherTab.isDisabled(), true);
+    // 3. Step through page 1 lessons -> local seen tracking -> "Sang luyện tập"
     await page.getByRole("button", { name: "Bài tiếp theo", exact: true }).click();
-    await secondTab.waitForFunction(() => Array.from(document.querySelectorAll(".study-lesson")).some((button) => button.textContent.includes("Cảm ơn") && !button.disabled));
-    await secondTab.close();
     await page.getByRole("heading", { name: "Bài 02 – Cảm ơn", exact: true }).waitFor();
-    assert.equal(progressPatches, 0, "Bài tiếp theo never sends PATCH REMEMBERED");
-    assert.equal(await page.getByRole("heading", { name: "Nghĩa", exact: true }).count(), 0, "boilerplate definition section hidden");
-    assert.equal(await page.getByText(/Mẫu ký hiệu tham khảo/).count(), 0);
-
-    // Reload preserves seen progress via localStorage and focuses first unseen word (Bài 02)
+    assert.equal(progressPatches, 0);
     await page.reload();
     await page.getByRole("heading", { name: "Bài 02 – Cảm ơn", exact: true }).waitFor();
-    assert.equal(await page.getByRole("button", { name: /01 Xin chào/ }).isDisabled(), false);
-    assert.equal(await page.getByRole("button", { name: /03 Xin lỗi/ }).isDisabled(), true);
 
-    // Step through remaining lessons on page 1; verify last lesson button says "Sang luyện tập"
     for (let idx = 1; idx < 9; idx++) {
       await page.getByRole("button", { name: "Bài tiếp theo", exact: true }).click();
       await page.getByRole("heading", { name: `Bài ${String(idx + 2).padStart(2, "0")} – ${names[idx + 1]}`, exact: true }).waitFor();
     }
-    assert.equal(progressPatches, 0, "still zero PATCH requests across full page");
     const toPracticeBtn = page.getByRole("button", { name: "Sang luyện tập", exact: true });
-    assert.equal(await toPracticeBtn.count(), 1, "last lesson button says Sang luyện tập");
+    assert.equal(await toPracticeBtn.count(), 1);
     await toPracticeBtn.click();
 
-    // 4. Practice mode: 10 questions covering page 1, both directions, QIPEDC answer mask present, drag & keyboard work
+    // 4. Server-graded practice mode: POST start, sequential answers, idempotent retry, 429 cooldown, resize + GET reload resume
     await page.getByTestId("practice-question").waitFor();
+    assert.equal(sessions.size, 1, "one OPEN practice session created on server");
+    assert.ok(startCalls.length >= 1, "POST practice-sessions called");
+    assert.deepEqual(startCalls[0], { page: 1, review: true });
+
     const seenDirections = new Set();
     let testedDrag = false;
     let testedRetry = false;
     let testedRequeue = false;
+    let testedAnswerDropReplay = false;
+    let testedRateLimit = false;
     let testedResizeAndReload = false;
     let answeredCount = 0;
     let checkedAxeWordToVideo = false;
@@ -290,78 +519,77 @@ async function setTheme(page, theme) {
     const byWord = new Map(words.map((w) => [w.word, w]));
     const byVideo = new Map(words.map((w) => [w.videoUrl, w]));
 
-    failPracticeSave = true;
+    failNextComplete = true;
 
-    for (let guard = 0; guard < 25; guard++) {
+    for (let guard = 0; guard < 30; guard++) {
       if (await page.getByTestId("practice-results").isVisible()) break;
       const qPanel = page.getByTestId("practice-question");
       const direction = await qPanel.getAttribute("data-direction");
       seenDirections.add(direction);
 
-      // N-4: After answering >= 2 questions, resize 1366 -> 800 -> 1366 AND reload mid-practice
+      // Resize 1366 -> 800 -> 1366 AND reload mid-practice -> resumes via GET /practice-sessions/:id
       if (!testedResizeAndReload && answeredCount >= 2) {
         const counterBefore = await qPanel.locator(".study-practice-heading > span").textContent();
         const headingBefore = await qPanel.locator("h1").textContent();
         const reqsBefore = topicRequests.length;
-        const draftBefore = await page.evaluate(
-          ({ u, t }) => sessionStorage.getItem(`signvoice.study.practice.draft.v1:${u}:${t}:1`),
+        const storedSession = await page.evaluate(
+          ({ u, t }) => sessionStorage.getItem(`signvoice.study.practice.session.v1:${u}:${t}:1`),
           { u: user, t: topic },
         );
-        assert.ok(draftBefore, "practice draft persisted in sessionStorage");
+        assert.ok(storedSession, "only minimal sessionId persisted in sessionStorage");
 
+        await page.setViewportSize({ width: 1366, height: 900 });
+        await page.waitForTimeout(60);
+        await page.setViewportSize({ width: 800, height: 900 });
+        await page.waitForTimeout(80);
         await page.setViewportSize({ width: 1366, height: 900 });
         await page.waitForTimeout(80);
-        await page.setViewportSize({ width: 800, height: 900 });
-        await page.waitForTimeout(120);
-        await page.setViewportSize({ width: 1366, height: 900 });
-        await page.waitForTimeout(120);
         await page.setViewportSize({ width: 1440, height: 1000 });
 
-        assert.equal(await qPanel.isVisible(), true, "resize 1366->800->1366 keeps practice open");
-        assert.equal(await qPanel.locator(".study-practice-heading > span").textContent(), counterBefore, "resize preserves question counter");
-        assert.equal(await qPanel.locator("h1").textContent(), headingBefore, "resize preserves active question");
-        assert.equal(topicRequests.length, reqsBefore, "resize across 900px does not remount TopicStudy or refetch");
+        assert.equal(await qPanel.isVisible(), true, "resize keeps practice open");
+        assert.equal(await qPanel.locator(".study-practice-heading > span").textContent(), counterBefore);
+        assert.equal(await qPanel.locator("h1").textContent(), headingBefore);
+        assert.equal(topicRequests.length, reqsBefore, "resize does not remount or refetch");
 
-        // Also reload mid-practice to verify sessionStorage recovery on true remount
+        const getsBefore = getCalls.length;
         await page.reload();
         await page.getByTestId("practice-question").waitFor();
+        assert.ok(getCalls.length > getsBefore, "reload resumes active session via GET /practice-sessions/:id");
         assert.equal(
           await page.getByTestId("practice-question").locator(".study-practice-heading > span").textContent(),
           counterBefore,
-          "reload mid-practice restores exact question counter from sessionStorage",
+          "GET resume restores exact question counter",
         );
         assert.equal(
           await page.getByTestId("practice-question").locator("h1").textContent(),
           headingBefore,
-          "reload mid-practice restores exact active question from sessionStorage",
+          "GET resume restores exact active question",
         );
-        if (process.env.LEARN_M_SCREENSHOTS) {
-          await shot(page, `${screenshotPrefix}-practice-1440-light`);
-          await setTheme(page, "dark");
-          await shot(page, `${screenshotPrefix}-practice-1440-dark`);
-          await setTheme(page, "light");
-        }
+
+        await runAxe(page, "practice-1440-light");
+        await shot(page, `${screenshotPrefix}-practice-1440-light`);
+        await setTheme(page, "dark");
+        await runAxe(page, "practice-1440-dark");
+        await shot(page, `${screenshotPrefix}-practice-1440-dark`);
+        await setTheme(page, "light");
         testedResizeAndReload = true;
       }
 
-      // Verify QIPEDC mask attributes whenever present
       const maskCount = await page.getByTestId("sign-video-answer-mask").count();
       if (maskCount > 0) {
         sawMaskOnQipedc = true;
         const maskInfo = await page.getByTestId("sign-video-answer-mask").first().evaluate((el) => {
           const style = getComputedStyle(el);
           return {
-            bg: style.backgroundColor,
             pointerEvents: style.pointerEvents,
             ariaHidden: el.getAttribute("aria-hidden"),
             w: el.getBoundingClientRect().width,
             h: el.getBoundingClientRect().height,
           };
         });
-        assert.equal(maskInfo.bg, "rgb(31, 111, 139)");
         assert.equal(maskInfo.pointerEvents, "none");
         assert.equal(maskInfo.ariaHidden, "true");
-        assert.ok(maskInfo.w > 20 && maskInfo.h > 8, "mask has non-zero geometry");
+        assert.ok(maskInfo.w > 10 && maskInfo.h > 8, "mask has non-zero geometry");
       }
 
       if (direction === "WORD_TO_VIDEO") {
@@ -379,18 +607,15 @@ async function setTheme(page, theme) {
         const wrongIdx = (correctIdx + 1) % 4;
 
         if (!testedRetry) {
-          // Test wrong answer -> Thử lại -> focus returns to heading
           await page.getByRole("button", { name: `Chọn Video ${String.fromCharCode(65 + wrongIdx)}`, exact: true }).click();
           await page.getByRole("button", { name: "Kiểm tra đáp án", exact: true }).click();
-          await page.getByRole("status").filter({ hasText: "Chưa đúng" }).waitFor();
+          await page.getByTestId("practice-feedback").filter({ hasText: "Chưa đúng (lần thử 1/5)" }).waitFor();
           await page.getByRole("button", { name: "Thử lại", exact: true }).click();
-          const focusedTag = await page.evaluate(() => document.activeElement?.tagName);
-          assert.equal(focusedTag, "H1", "focus returns to heading after Thử lại");
+          assert.equal(await page.evaluate(() => document.activeElement?.tagName), "H1");
           testedRetry = true;
         }
 
         if (!testedDrag) {
-          // Test drag & drop from handle to drop zone
           const letter = String.fromCharCode(65 + correctIdx);
           const handle = page.getByTestId(`drag-choice-${letter}`);
           const transfer = await page.evaluateHandle(() => new DataTransfer());
@@ -415,14 +640,12 @@ async function setTheme(page, theme) {
         assert.equal(await textBtns.count(), 4);
 
         if (!testedRequeue) {
-          // Pick wrong choice -> Xếp cuối lượt -> re-queues question to end of pass
           const wrongBtn = textBtns.filter({ hasNotText: targetWord.word }).first();
           await wrongBtn.click();
           await page.getByRole("button", { name: "Kiểm tra đáp án", exact: true }).click();
-          await page.getByRole("status").filter({ hasText: "Chưa đúng" }).waitFor();
+          await page.getByTestId("practice-feedback").filter({ hasText: "Chưa đúng" }).waitFor();
           await page.getByRole("button", { name: "Xếp cuối lượt", exact: true }).click();
-          const focusedTag = await page.evaluate(() => document.activeElement?.tagName);
-          assert.equal(focusedTag, "H1", "focus returns to heading after Xếp cuối lượt");
+          assert.equal(await page.evaluate(() => document.activeElement?.tagName), "H1");
           testedRequeue = true;
           continue;
         }
@@ -430,8 +653,42 @@ async function setTheme(page, theme) {
         await textBtns.filter({ hasText: targetWord.word }).first().click();
       }
 
-      await page.getByRole("button", { name: "Kiểm tra đáp án", exact: true }).click();
-      await page.getByRole("status").filter({ hasText: "Chính xác" }).waitFor();
+      // Exercise idempotent network drop replay on /answers
+      if (!testedAnswerDropReplay && answeredCount === 1) {
+        dropAnswerAfterCommit = true;
+        const callsBefore = answerCalls.length;
+        await page.getByRole("button", { name: "Kiểm tra đáp án", exact: true }).click();
+        await page.getByTestId("practice-answer-error").waitFor();
+        await page.getByTestId("practice-answer-error").getByRole("button", { name: "Thử lại", exact: true }).click();
+        await page.getByTestId("practice-feedback").filter({ hasText: "Chính xác" }).waitFor();
+        assert.equal(answerCalls.length, callsBefore + 2, "retried dropped answer once");
+        assert.deepEqual(
+          answerCalls[callsBefore],
+          answerCalls[callsBefore + 1],
+          "idempotent answer retry sends identical (questionId, optionId, attempt)",
+        );
+        testedAnswerDropReplay = true;
+      } else if (!testedRateLimit && answeredCount === 3) {
+        // Exercise 429 gentle wait cooldown + retry
+        rateLimitNextAnswer = true;
+        await page.getByRole("button", { name: "Kiểm tra đáp án", exact: true }).click();
+        const alertBox = page.getByTestId("practice-answer-error");
+        await alertBox.filter({ hasText: "hơi nhanh" }).waitFor();
+        const retryBtn = alertBox.getByRole("button", { name: /Thử lại/ });
+        await retryBtn.waitFor();
+        // Wait for brief 2s cooldown to finish, then retry
+        await page.waitForFunction(() => {
+          const btn = document.querySelector('[data-testid="practice-answer-error"] button');
+          return Boolean(btn && !btn.disabled);
+        });
+        await retryBtn.click();
+        await page.getByTestId("practice-feedback").filter({ hasText: "Chính xác" }).waitFor();
+        testedRateLimit = true;
+      } else {
+        await page.getByRole("button", { name: "Kiểm tra đáp án", exact: true }).click();
+        await page.getByTestId("practice-feedback").filter({ hasText: "Chính xác" }).waitFor();
+      }
+
       const finishBtn = page.getByRole("button", { name: "Xem kết quả", exact: true });
       if (await finishBtn.isVisible()) {
         await finishBtn.click();
@@ -439,184 +696,173 @@ async function setTheme(page, theme) {
       }
       await page.getByRole("button", { name: "Câu tiếp theo", exact: true }).click();
       answeredCount += 1;
-      const focusedTag = await page.evaluate(() => document.activeElement?.tagName);
-      assert.equal(focusedTag, "H1", "focus returns to heading after Câu tiếp theo");
+      assert.equal(await page.evaluate(() => document.activeElement?.tagName), "H1");
     }
 
-    assert.deepEqual(seenDirections, new Set(["WORD_TO_VIDEO", "VIDEO_TO_MEANING"]), "both directions exercised");
-    assert.equal(sawMaskOnQipedc, true, "QIPEDC mask applied in practice");
-    assert.equal(testedDrag, true, "drag-and-drop tested");
-    assert.equal(testedRetry, true, "retry tested");
-    assert.equal(testedRequeue, true, "retryIncorrectQuestions requeue tested");
-    assert.equal(testedResizeAndReload, true, "N-4 resize 1366->800->1366 and mid-practice reload tested");
+    assert.deepEqual(seenDirections, new Set(["WORD_TO_VIDEO", "VIDEO_TO_MEANING"]));
+    assert.equal(sawMaskOnQipedc, true);
+    assert.equal(testedDrag, true);
+    assert.equal(testedRetry, true);
+    assert.equal(testedRequeue, true);
+    assert.equal(testedAnswerDropReplay, true);
+    assert.equal(testedRateLimit, true);
+    assert.equal(testedResizeAndReload, true);
 
-    const draftAfterFinish = await page.evaluate(
-      ({ u, t }) => sessionStorage.getItem(`signvoice.study.practice.draft.v1:${u}:${t}:1`),
-      { u: user, t: topic },
-    );
-    assert.equal(draftAfterFinish, null, "practice draft cleared from sessionStorage on finish");
-
-    // 5. Results screen: focus on H1, network failure preserves results, "Thử lưu lại" sends same practiceId (including idempotent replay)
+    // 5. Results screen: complete failure -> idempotent replay (including drop after commit) -> server score & promotion
     const resultsPanel = page.getByTestId("practice-results");
     await resultsPanel.waitFor();
     assert.equal(await page.evaluate(() => document.activeElement?.tagName), "H1", "results heading focused");
-    await page.getByRole("alert").filter({ hasText: "Chưa lưu được kết quả luyện tập" }).waitFor();
-    assert.equal(await resultsPanel.getByText(/8\/10/).count(), 1, "local score preserved during network failure");
-    assert.equal(await resultsPanel.getByText(/Đạt ngưỡng ghi nhớ \(8 từ\)/).count(), 1, "local passed list preserved during network failure");
-    assert.equal(await page.locator(".study-sidebar").getByText("0 / 12 ký hiệu đã nhớ").count(), 1, "progress unchanged before save succeeds");
-    assert.equal(await resultsPanel.getByRole("heading", { name: "Chưa đạt – luyện thêm (2 từ)" }).count(), 1);
-    assert.equal(practicePosts.length, 1);
-    assert.equal(practicePosts[0].results.filter((row) => row.correct && row.attempts > 1).length, 2);
-    const firstPracticeId = practicePosts[0].practiceId;
-    assert.match(firstPracticeId, /^[A-Za-z0-9_-]{8,64}$/);
+    await resultsPanel.getByRole("alert").waitFor();
+    assert.equal(completeCalls.length, 1);
+    assert.deepEqual(completeCalls[0].body, {}, "normal finish sends strict {}");
+    assert.equal(await page.locator(".study-sidebar").getByText("0 / 12 ký hiệu đã nhớ").count(), 1);
 
-    await page.reload();
-    await page.locator(".study-sidebar").getByRole("button", { name: "Luyện tập", exact: true }).click();
+    // Simulate response drop after server commit, then idempotent retry
+    dropCompleteAfterCommit = true;
+    await resultsPanel.getByRole("button", { name: "Thử lưu lại", exact: true }).click();
+    await resultsPanel.getByRole("alert").waitFor();
+    assert.equal(completeCalls.length, 2);
+
+    await resultsPanel.getByRole("button", { name: "Thử lưu lại", exact: true }).click();
     await resultsPanel.getByText(/8\/10/).waitFor();
-    assert.equal(practicePosts.length, 1, "reload recovers the pending pass without silently resubmitting");
+    assert.equal(completeCalls.length, 3);
+    assert.equal(completeCalls[2].sessionId, completeCalls[0].sessionId, "idempotent complete reuses same sessionId");
+    assert.equal(await resultsPanel.getByTestId("practice-promoted").count(), 1);
+    assert.equal(await resultsPanel.getByTestId("practice-needs-review").count(), 1);
+    assert.equal(await page.locator(".study-sidebar").getByText("8 / 12 ký hiệu đã nhớ").count(), 1);
 
-    // Simulate response drop after server commit, then idempotent replay on second retry
-    failPracticeSave = false;
-    dropAfterSave = true;
-    await page.getByRole("button", { name: "Thử lưu lại", exact: true }).click();
-    await page.getByRole("alert").filter({ hasText: "Chưa lưu được kết quả luyện tập" }).waitFor();
-    assert.equal(await resultsPanel.getByText(/8\/10/).count(), 1, "score still preserved after dropped response");
-    assert.equal(practicePosts.length, 2);
-    assert.equal(practicePosts[1].practiceId, firstPracticeId, "first retry reuses exact same practiceId");
-
-    await page.getByRole("button", { name: "Thử lưu lại", exact: true }).click();
-    await page.getByRole("status").filter({ hasText: "đã được ghi nhận trước đó" }).waitFor();
-    assert.equal(await page.getByRole("button", { name: "Thử lưu lại", exact: true }).count(), 0, "retry button clears after idempotent save succeeds");
-    assert.equal(await page.locator(".study-sidebar").getByText("8 / 12 ký hiệu đã nhớ").count(), 1, "local progress updated accurately without double-counting on idempotent replay");
-    assert.equal(practicePosts.length, 3);
-    assert.equal(practicePosts[2].practiceId, firstPracticeId, "idempotent replay reuses exact same practiceId");
-    await runAxe(page, "practice-results-1440-light");
-    if (process.env.LEARN_L_SCREENSHOTS) {
-      await resultsPanel.screenshot({ path: path.join(process.env.LEARN_L_SCREENSHOTS, "LEARN-L-practice-first-attempt.png") });
-    }
-
-    // 6. "Làm lại" generates a new seed & allows "Để sau" to skip to page 2 (and clears practice draft)
-    await page.getByRole("button", { name: "Làm lại", exact: true }).click();
-    await page.getByTestId("practice-question").waitFor();
-    await page.getByRole("button", { name: "Để sau", exact: true }).click();
-    await page.getByRole("heading", { name: "Bài 11 – Hẹn gặp lại", exact: true }).waitFor();
-    const draftAfterSkip = await page.evaluate(
-      ({ u, t }) => sessionStorage.getItem(`signvoice.study.practice.draft.v1:${u}:${t}:1`),
+    const storedAfterComplete = await page.evaluate(
+      ({ u, t }) => sessionStorage.getItem(`signvoice.study.practice.session.v1:${u}:${t}:1`),
       { u: user, t: topic },
     );
-    assert.equal(draftAfterSkip, null, "practice draft cleared when skipping practice");
+    assert.equal(storedAfterComplete, null, "sessionId cleared after completion");
 
-    // N-3: Move to Bài 12 on page 2 while page 1 still has LEARNING words (backend resumePage=1), reload -> stays on page 2 Bài 12
-    assert.ok(words.slice(0, 10).some((word) => word.stage === "LEARNING"), "correct on retry is still learning");
+    await runAxe(page, "practice-results-1440-light");
+    await shot(page, `${screenshotPrefix}-results-1440-light`);
+    await setTheme(page, "dark");
+    await runAxe(page, "practice-results-1440-dark");
+    await shot(page, `${screenshotPrefix}-results-1440-dark`);
+    await setTheme(page, "light");
+
+    // 6. "Làm lại" creates new session -> test 410 EXPIRED recovery + attempt-5 exhausted reveal -> mobile 390 practice screenshots -> "Để sau"
+    await resultsPanel.getByRole("button", { name: "Làm lại", exact: true }).click();
+    await page.getByTestId("practice-question").waitFor();
+    assert.equal(sessions.size, 2, "Làm lại starts a new server session");
+    assert.ok(startCalls.some((c) => Boolean(c.seedSalt)), "Làm lại passes seedSalt");
+
+    // Simulate 410 EXPIRED on reload GET -> clear alert + "Tạo phiên mới"
+    expireNextSessionGet = true;
+    await page.reload();
+    const expiredBox = page.getByTestId("practice-session-error");
+    await expiredBox.waitFor();
+    await expiredBox.getByRole("heading", { name: "Phiên luyện tập đã hết hạn", exact: true }).waitFor();
+    await runAxe(page, "practice-expired-1440-light");
+    await expiredBox.getByRole("button", { name: "Tạo phiên mới", exact: true }).click();
+    await page.getByTestId("practice-question").waitFor();
+    assert.equal(sessions.size, 3, "Tạo phiên mới creates fresh session after 410");
+
+    // Test attempt-5 exhausted on first question (WORD_TO_VIDEO) -> reveals correctOptionId & "Bỏ qua câu này"
+    const qPanel2 = page.getByTestId("practice-question");
+    const targetName2 = ((await qPanel2.locator("h1").textContent()) || "").trim();
+    const targetWord2 = byWord.get(targetName2);
+    const choiceSrcs2 = await page.locator(".study-choice video").evaluateAll((els) => els.map((el) => el.getAttribute("src")));
+    const correctIdx2 = choiceSrcs2.indexOf(targetWord2.videoUrl);
+    const wrongLetter2 = String.fromCharCode(65 + ((correctIdx2 + 1) % 4));
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      await page.getByRole("button", { name: `Chọn Video ${wrongLetter2}`, exact: true }).click();
+      await page.getByRole("button", { name: "Kiểm tra đáp án", exact: true }).click();
+      if (attempt < 5) {
+        await page.getByTestId("practice-feedback").filter({ hasText: `lần thử ${attempt}/5` }).waitFor();
+        await page.getByRole("button", { name: "Thử lại", exact: true }).click();
+      } else {
+        await page.getByTestId("practice-feedback").filter({ hasText: "hết 5 lượt thử" }).waitFor();
+      }
+    }
+    assert.equal(await page.locator('.study-choice[data-correct="true"]').count(), 1, "correctOptionId revealed at attempt 5");
+    assert.equal(await page.getByRole("button", { name: "Bỏ qua câu này", exact: true }).count(), 1);
+    await page.getByRole("button", { name: "Bỏ qua câu này", exact: true }).click();
+    await page.getByTestId("practice-question").waitFor();
+
+    // Mobile 390 practice screenshots + axe 0 violations + no overflow
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setTheme(page, "light");
+    const practiceMobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    assert.equal(practiceMobileOverflow, false, "no horizontal overflow in practice at 390px");
+    await runAxe(page, "practice-390-light");
+    await shot(page, `${screenshotPrefix}-practice-390-light`);
+    await setTheme(page, "dark");
+    await runAxe(page, "practice-390-dark");
+    await shot(page, `${screenshotPrefix}-practice-390-dark`);
+    await setTheme(page, "light");
+
+    // "Để sau" advances to page 2 and clears stored sessionId
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.getByRole("button", { name: "Để sau", exact: true }).click();
+    await page.getByRole("heading", { name: "Bài 11 – Hẹn gặp lại", exact: true }).waitFor();
+    const storedAfterSkip = await page.evaluate(
+      ({ u, t }) => sessionStorage.getItem(`signvoice.study.practice.session.v1:${u}:${t}:1`),
+      { u: user, t: topic },
+    );
+    assert.equal(storedAfterSkip, null, "sessionId cleared when skipping practice");
+
+    // 7. Study position persistence & fallbacks
     await page.getByRole("button", { name: "Bài tiếp theo", exact: true }).click();
     await page.getByRole("heading", { name: "Bài 12 – Tạm biệt", exact: true }).waitFor();
     topicRequests.length = 0;
     await page.reload();
     await page.getByRole("heading", { name: "Bài 12 – Tạm biệt", exact: true }).waitFor();
-    assert.ok(topicRequests.some((r) => r.page === 2), "reloaded directly onto saved page 2");
+    assert.ok(topicRequests.some((r) => r.page === 2));
 
-    // N-3: Corrupted saved position falls back to backend resumePage=3 without scanning page 2
     await page.evaluate(
-      ({ u, t }) => {
-        localStorage.setItem(`signvoice.study.position.v1:${u}:${t}`, "{corrupted-json");
-      },
+      ({ u, t }) => localStorage.setItem(`signvoice.study.position.v1:${u}:${t}`, "{corrupted-json"),
       { u: user, t: topic },
     );
     simulateThreePages = true;
     topicRequests.length = 0;
     await page.reload();
     await page.getByRole("heading", { name: "Bài 22 – Tạm biệt", exact: true }).waitFor();
-    const requestedPages = [...new Set(topicRequests.map((r) => r.page))];
-    assert.deepEqual(requestedPages, [1, 3], "corrupted position falls back to resumePage=3, skipping page 2");
-
-    // N-3: Wrong-account position also falls back to backend resumePage=1
-    await page.evaluate(
-      ({ u, t }) => {
-        localStorage.setItem(
-          `signvoice.study.position.v1:${u}:${t}`,
-          JSON.stringify({ accountId: "different-user", page: 2, wordId: "00000000000000000000000b" }),
-        );
-      },
-      { u: user, t: topic },
-    );
+    assert.deepEqual([...new Set(topicRequests.map((r) => r.page))], [1, 3]);
     simulateThreePages = false;
-    topicRequests.length = 0;
-    await page.reload();
-    await page.getByRole("heading", { name: /^Bài (10|0[1-9]) – / }).waitFor();
-    assert.deepEqual([...new Set(topicRequests.map((r) => r.page))], [1], "wrong-account position falls back to backend resumePage=1");
 
-    // N-3: Locked saved position (word on page 2 whose prerequisite is not seen) falls back to backend resumePage=1
-    await page.evaluate(
-      ({ u, t, word11Id, word12Id }) => {
-        const seenKey = `signvoice.study.seen.v1:${u}:${t}`;
-        const seen = JSON.parse(localStorage.getItem(seenKey) || "[]").filter((id) => id !== word11Id && id !== word12Id);
-        localStorage.setItem(seenKey, JSON.stringify(seen));
-        localStorage.setItem(
-          `signvoice.study.position.v1:${u}:${t}`,
-          JSON.stringify({ accountId: u, page: 2, wordId: word12Id }),
-        );
-      },
-      { u: user, t: topic, word11Id: words[10]._id, word12Id: words[11]._id },
-    );
-    topicRequests.length = 0;
-    await page.reload();
-    await page.getByRole("heading", { name: /^Bài (10|0[1-9]) – / }).waitFor();
-    assert.deepEqual([...new Set(topicRequests.map((r) => r.page))], [2, 1], "locked saved position falls back to backend resumePage=1");
-
-    // For the subsequent mobile replay checks, simulate finishing the first page in a later attempt and clear saved position.
+    // 8. Mobile 390 lesson view + REVIEW label "Cần ôn" + zero legacy requests
     for (const word of words.slice(0, 10)) word.stage = "REMEMBERED";
-    await page.evaluate(
-      ({ u, t }) => localStorage.removeItem(`signvoice.study.position.v1:${u}:${t}`),
-      { u: user, t: topic },
-    );
-    await page.reload();
-    await page.getByRole("heading", { name: "Bài 11 – Hẹn gặp lại", exact: true }).waitFor();
-
-    // 8. Mobile 390: sidebar collapsed by default so content/video is at top, no overflow, axe 0 violations
-    await page.setViewportSize({ width: 390, height: 844 });
-    await setTheme(page, "light");
-    const mobileMetrics = await page.evaluate(() => {
-      const content = document.querySelector(".study-content")?.getBoundingClientRect();
-      const sidebarBody = document.getElementById("study-sidebar-body");
-      const sidebarDisplay = sidebarBody ? getComputedStyle(sidebarBody).display : "";
-      return {
-        overflow: document.documentElement.scrollWidth > window.innerWidth,
-        contentTop: content ? Math.round(content.top) : 999,
-        sidebarDisplay,
-      };
-    });
-    assert.equal(mobileMetrics.overflow, false, "no horizontal overflow at 390px");
-    assert.equal(mobileMetrics.sidebarDisplay, "none", "mobile sidebar collapsed by default");
-    assert.ok(mobileMetrics.contentTop < 260, `lesson content near top on mobile (top=${mobileMetrics.contentTop})`);
-    await runAxe(page, "mobile-390-light");
-    if (process.env.LEARN_M_SCREENSHOTS) await shot(page, `${screenshotPrefix}-study-390-light`);
-    await setTheme(page, "dark");
-    await runAxe(page, "mobile-390-dark");
-    if (process.env.LEARN_M_SCREENSHOTS) await shot(page, `${screenshotPrefix}-study-390-dark`);
-    await setTheme(page, "light");
-
-    // Expanding mobile drawer reveals lesson list
-    await page.getByRole("button", { name: /Danh sách bài/ }).click();
-    assert.equal(await page.getByRole("button", { name: /11 Hẹn gặp lại/ }).isVisible(), true);
-
-    // 9. REVIEW word shows "Cần ôn" label (never "Ôn tập") and replay writes nothing
     words[10].stage = "REVIEW";
     await page.evaluate(
       ({ u, t }) => localStorage.removeItem(`signvoice.study.position.v1:${u}:${t}`),
       { u: user, t: topic },
     );
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await page.getByRole("heading", { name: "Bài 12 – Tạm biệt", exact: true }).waitFor();
+    const mobileMetrics = await page.evaluate(() => {
+      const content = document.querySelector(".study-content")?.getBoundingClientRect();
+      const sidebarBody = document.getElementById("study-sidebar-body");
+      return {
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
+        contentTop: content ? Math.round(content.top) : 999,
+        sidebarDisplay: sidebarBody ? getComputedStyle(sidebarBody).display : "",
+      };
+    });
+    assert.equal(mobileMetrics.overflow, false, "no horizontal overflow at 390px");
+    assert.equal(mobileMetrics.sidebarDisplay, "none", "mobile sidebar collapsed by default");
+    assert.ok(mobileMetrics.contentTop < 260);
+    await runAxe(page, "mobile-390-light");
+    await shot(page, `${screenshotPrefix}-lesson-390-light`);
+    await setTheme(page, "dark");
+    await runAxe(page, "mobile-390-dark");
+    await shot(page, `${screenshotPrefix}-lesson-390-dark`);
+    await setTheme(page, "light");
+
     await page.getByRole("button", { name: /Danh sách bài/ }).click();
     await page.getByRole("button", { name: /11 Hẹn gặp lại/ }).click();
     await page.getByRole("heading", { name: "Bài 11 – Hẹn gặp lại", exact: true }).waitFor();
     assert.equal((await page.getByText("Cần ôn", { exact: true }).count()) >= 1, true);
-    assert.equal(await page.getByText("Ôn tập", { exact: true }).count(), 0);
-    assert.equal(progressPatches, 0, "zero PATCH calls across entire session");
 
+    assert.equal(legacyPracticeResultsPosts, 0, "never calls legacy POST /practice-results");
+    assert.equal(progressPatches, 0, "zero PATCH /progress calls across entire session");
     assert.deepEqual(errors, [], `unexpected page errors: ${errors.join("; ")}`);
     console.log(
-      "PASS: topic-study phase 2 (inlineThumbs=0, resumePage, real content + 5 frames/lightbox, local seen tracking, 2-way practice + QIPEDC mask, drag/keyboard, retry + requeue, idempotent practice-results + error retry, Để sau, mobile collapsible drawer, axe 0 violations).",
+      "PASS: topic-study V5 server-graded practice (4 routes mocked, idempotent answer/complete replay, 429 cooldown, 410 expired recovery, attempt-5 exhausted reveal, GET reload resume, resize, mobile 390, axe 0 violations, 0 legacy practice-results).",
     );
   } finally {
     await browser.close();

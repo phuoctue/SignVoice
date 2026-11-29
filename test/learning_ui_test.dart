@@ -8,16 +8,14 @@ import 'package:sign_voice/features/learning/learning_widgets.dart';
 import 'package:sign_voice/features/learning/practice_model.dart';
 import 'package:sign_voice/features/learning/recall_review_quiz_screen.dart'
     as recall;
-import 'package:sign_voice/features/learning/topic_practice_screen.dart';
 import 'package:sign_voice/features/learning/video_review_quiz_screen.dart'
     as choice;
 import 'package:sign_voice/services/api/api_exception.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
 import 'package:sign_voice/widgets/ui.dart';
-import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'auth_fixtures.dart';
-import 'sign_video_dialog_test.dart' show FakeSignPlayer;
+import 'practice_session_widget_test.dart' show SessionLearningService;
 
 class PagedLearningService extends DemoLearningService {
   final List<int> requestedPages = [];
@@ -59,7 +57,7 @@ class PracticeLearningService extends DemoLearningService {
 
   final int pages, resumePage;
   final requests = <int>[];
-  final submissions = <({String id, List<LearningRecord> rows})>[];
+  final practice = SessionLearningService();
   bool loseReply = false, recallDraft = false, staleProgress = false;
   final starts = <bool>[];
   List<String> answers = [''];
@@ -104,37 +102,41 @@ class PracticeLearningService extends DemoLearningService {
   }
 
   @override
-  Future<LearningRecord> savePractice(
-    String topicId,
-    String practiceId,
-    List<LearningRecord> results,
-  ) async {
-    final replayed = submissions.any(
-      (submission) => submission.id == practiceId,
+  Future<PracticeSession> createPracticeSession(
+    String topicId, {
+    required int page,
+    bool review = true,
+  }) => practice.createPracticeSession(topicId, page: page, review: review);
+  @override
+  Future<PracticeSession> getPracticeSession(String id) =>
+      practice.getPracticeSession(id);
+  @override
+  Future<PracticeAnswerResult> answerPractice(
+    String id, {
+    required String questionId,
+    required String optionId,
+    required int attempt,
+  }) => practice.answerPractice(
+    id,
+    questionId: questionId,
+    optionId: optionId,
+    attempt: attempt,
+  );
+  @override
+  Future<PracticeCompleteSummary> completePractice(
+    String id, {
+    bool skipRemaining = false,
+  }) async {
+    practice.loseComplete = loseReply;
+    loseReply = false;
+    final result = await practice.completePractice(
+      id,
+      skipRemaining: skipRemaining,
     );
-    submissions.add((id: practiceId, rows: results));
-    final updated = [
-      for (final row in results)
-        () {
-          final id = row['entryId'] as String;
-          final promoted =
-              !replayed &&
-              !ratings.containsKey(id) &&
-              row['correct'] == true &&
-              row['attempts'] == 1;
-          if (promoted) ratings[id] = 'REMEMBERED';
-          return {
-            'entryId': id,
-            'stage': ratings[id] ?? 'LEARNING',
-            'promoted': promoted,
-          };
-        }(),
-    ];
-    if (loseReply) {
-      loseReply = false;
-      throw NetworkException();
+    for (final row in result.updated) {
+      ratings[row['entryId'] as String] = row['stage'] as String;
     }
-    return {'updated': updated, 'replayed': replayed};
+    return result;
   }
 
   @override
@@ -289,14 +291,14 @@ void main() {
       expect(find.textContaining('dataset nguồn'), findsNothing);
       await tap(tester, find.text('Bài tiếp theo'));
       expect(find.text('Bài 2 / 4 · Từ 2'), findsOneWidget);
-      expect(service.submissions, isEmpty);
+      expect(service.practice.completions, isEmpty);
       expect(service.ratings, isEmpty);
       await tester.pumpWidget(const SizedBox.shrink());
       await mount(tester, service, screen: '$topic?study=1');
       expect(find.text('Bài 2 / 4 · Từ 2'), findsOneWidget);
       await tap(tester, find.text('Bài trước'));
       expect(find.text('Đã xem'), findsOneWidget);
-      expect(service.submissions, isEmpty);
+      expect(service.practice.completions, isEmpty);
     },
   );
 
@@ -318,11 +320,8 @@ void main() {
   );
 
   testWidgets(
-    'practice masks video, requeues a miss, and retries a lost reply after reopening',
+    'server practice resumes completion and applies stages to lessons',
     (tester) async {
-      final oldPlayer = VideoPlayerPlatform.instance;
-      VideoPlayerPlatform.instance = FakeSignPlayer();
-      addTearDown(() => VideoPlayerPlatform.instance = oldPlayer);
       final service = PracticeLearningService()..loseReply = true;
       await mount(
         tester,
@@ -335,88 +334,21 @@ void main() {
         await tap(tester, find.text('Bài tiếp theo'));
       }
       await tap(tester, find.text('Sang luyện tập'));
-      final questions = tester
-          .widget<TopicPracticeScreen>(find.byType(TopicPracticeScreen))
-          .questions;
-      expect(questions, hasLength(4));
-      expect(
-        questions.map((q) => q.direction).toSet(),
-        PracticeDirection.values.toSet(),
-      );
-
-      Future<void> select(int i) =>
-          tap(tester, find.byKey(ValueKey('practice-choice-$i')));
-      final first = questions.first;
-      final wrong = first.choices.indexWhere(
-        (word) => word.id == questions[1].target.id,
-      );
-      expect(wrong, isNot(first.correctIndex));
-      await select(wrong);
-      await tap(tester, find.text('Xem video ký hiệu'));
-      final wantedColor =
-          service.words.firstWhere(
-                (w) => w['_id'] == first.choices[wrong].id,
-              )['answerMaskKind'] ==
-              'QIPEDC_TOP_RIGHT'
-          ? const Color(0xFF1F6F8B)
-          : const Color(0xFF19499D);
-      final masks = find.byKey(const ValueKey('quiz-answer-mask'));
-      expect(tester.widgetList<ColoredBox>(masks).map((w) => w.color), [
-        wantedColor,
-        wantedColor,
-      ]);
-      final preview = tester.widget<LearningWordContent>(
-        find.byType(LearningWordContent),
-      );
-      expect(preview.word['word'], startsWith('lựa chọn '));
+      await tap(tester, find.byKey(const ValueKey('practice-choice-0')));
       await tap(tester, find.text('Kiểm tra'));
-      expect(find.textContaining('Chưa đúng.'), findsOneWidget);
-      await tap(tester, find.text('Xếp cuối lượt'));
-      expect(find.text('Ký hiệu này có nghĩa là gì?'), findsOneWidget);
-      expect(masks, findsNothing);
-      await tap(tester, find.text('Xem video ký hiệu'));
-      expect(
-        tester
-            .widget<LearningWordContent>(find.byType(LearningWordContent))
-            .word['word'],
-        'câu hỏi',
-      );
-      expect(masks, findsNWidgets(2));
-
-      for (final q in questions.skip(1)) {
-        await select(q.correctIndex);
-        await tap(tester, find.text('Kiểm tra'));
-        await tap(tester, find.text('Câu tiếp theo'));
-      }
-      expect(find.text(first.target.label), findsOneWidget);
-      await select(first.correctIndex);
+      await tap(tester, find.text('Câu tiếp theo'));
+      await tap(tester, find.byKey(const ValueKey('practice-choice-2')));
       await tap(tester, find.text('Kiểm tra'));
       await tap(tester, find.text('Xem kết quả'));
-      expect(find.text('3 / 4 từ đúng ngay lần đầu'), findsOneWidget);
-      expect(find.text('Thử lưu lại'), findsOneWidget);
-      expect(
-        service.submissions.single.rows.firstWhere(
-          (r) => r['entryId'] == first.target.id,
-        )['attempts'],
-        2,
-      );
-      expect(service.ratings, hasLength(3));
-
+      expect(find.text('Thử lại kết nối'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       service.staleProgress = true;
       await mount(tester, service, screen: '$topic?study=1');
-      await tap(tester, find.text('Mở kết quả luyện tập'));
-      expect(find.text('3 / 4 từ đúng ngay lần đầu'), findsOneWidget);
-      await tap(tester, find.text('Thử lưu lại'));
-      expect(service.submissions.last.id, service.submissions.first.id);
-      expect(service.submissions.last.rows, service.submissions.first.rows);
-      expect(find.text('Đã lưu kết quả luyện tập.'), findsOneWidget);
+      await tap(tester, find.text('Tiếp tục luyện tập'));
+      expect(service.practice.creates, 1);
+      expect(find.text('3 / 7 từ đúng ngay lần đầu'), findsOneWidget);
       await tap(tester, find.text('Tiếp tục học'));
-      expect(find.text('Bạn đã xem hết các bài trong chủ đề.'), findsOneWidget);
-      await tap(tester, find.byKey(ValueKey('lesson-${first.target.id}')));
-      expect(find.text('Đã xem'), findsOneWidget);
-      final promoted = questions.last.target.id;
-      await tap(tester, find.byKey(ValueKey('lesson-$promoted')));
+      await tap(tester, find.byKey(const ValueKey('lesson-word-1')));
       expect(find.text('Đã nhớ'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

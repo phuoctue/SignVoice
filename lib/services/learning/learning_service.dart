@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import '../../features/learning/practice_model.dart';
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../media/managed_media.dart';
@@ -209,18 +210,62 @@ class LearningService {
     invalidatePages();
   }
 
-  Future<LearningRecord> savePractice(
-    String topicId,
-    String practiceId,
-    List<LearningRecord> results,
-  ) async {
-    final epoch = _client.sessionEpoch;
-    final response = await _client.post(
-      '/learning/topics/$topicId/practice-results',
-      body: {'practiceId': practiceId, 'results': results},
+  Future<PracticeSession> createPracticeSession(
+    String topicId, {
+    required int page,
+    bool review = true,
+  }) async => PracticeSession.fromJson(
+    await _practiceRequest(
+      '/learning/topics/$topicId/practice-sessions',
+      body: {'page': page, 'review': review},
+    ),
+  );
+
+  Future<PracticeSession> getPracticeSession(String sessionId) async =>
+      PracticeSession.fromJson(
+        await _practiceRequest('/learning/practice-sessions/$sessionId'),
+      );
+
+  Future<PracticeAnswerResult> answerPractice(
+    String sessionId, {
+    required String questionId,
+    required String optionId,
+    required int attempt,
+  }) async => PracticeAnswerResult.fromJson(
+    await _practiceRequest(
+      '/learning/practice-sessions/$sessionId/answers',
+      body: {
+        'questionId': questionId,
+        'optionId': optionId,
+        'attempt': attempt,
+      },
+    ),
+  );
+
+  Future<PracticeCompleteSummary> completePractice(
+    String sessionId, {
+    bool skipRemaining = false,
+  }) async {
+    final result = PracticeCompleteSummary.fromJson(
+      await _practiceRequest(
+        '/learning/practice-sessions/$sessionId/complete',
+        body: {if (skipRemaining) 'skipRemaining': true},
+      ),
     );
-    _client.checkSession(epoch);
     invalidatePages();
+    return result;
+  }
+
+  // Preserve status/code (409/410/429/403) for the screen's recovery actions.
+  Future<LearningRecord> _practiceRequest(
+    String path, {
+    LearningRecord? body,
+  }) async {
+    final epoch = _client.sessionEpoch;
+    final response = body == null
+        ? await _client.get(path)
+        : await _client.post(path, body: body);
+    _client.checkSession(epoch);
     return LearningRecord.from(response['data'] as Map);
   }
 

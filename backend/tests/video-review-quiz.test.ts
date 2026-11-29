@@ -24,7 +24,7 @@ beforeAll(async () => {
   topic = (await Category.create({name:'Video quiz '+Date.now(),slug:'video-quiz-'+Date.now(),status:'ACTIVE'}))._id;
   await TopicEnrollment.create({userId:owner,topicId:topic});
   for(let i=0;i<6;i++) {
-    const row = await DictionaryEntry.create({word:`Nghĩa ${i}`,aliases:[`Tên khác ${i}`],notes:i===0?'Nguồn QIPEDC':i===1?'VieSign-10K':i===2?'namwu/ViSignLanguage':'',definition:`Định nghĩa đã lưu ${i}.`,
+    const row = await DictionaryEntry.create({contentSource:i===0?'AI_DRAFT':i===1?'HUMAN':null,word:`Nghĩa ${i}`,aliases:[`Tên khác ${i}`],notes:i===0?'Nguồn QIPEDC':i===1?'VieSign-10K':i===2?'namwu/ViSignLanguage':'',definition:`Định nghĩa đã lưu ${i}.`,
       usageExample:`Ví dụ đã lưu ${i}.`, videoUrl:`https://example.com/quiz-${i}.mp4`,categoryId:topic,createdBy:owner,status:'PUBLISHED'});
     entries.push(row._id);
     await WordProgress.create({userId:owner,topicId:topic,entryId:row._id,stage:i<2?'REVIEW':'LEARNING',reviewedAt:new Date(Date.now()-60000)});
@@ -53,6 +53,8 @@ describe('Video-choice quiz',()=>{
     await request(app).post(`/api/v1/learning/topics/${topic}/quiz`).set('Authorization',otherAuth).send({format:'VIDEO_CHOICE'}).expect(409);
     const response=await request(app).post(`/api/v1/learning/topics/${topic}/quiz`).set('Authorization',auth).send({format:'VIDEO_CHOICE'}).expect(200);
     const quiz=response.body.data; id=quiz._id;
+    expect(quiz.questions.map((q:any)=>q.contentSource).sort()).toEqual(['AI_DRAFT','HUMAN']);
+    expect(quiz.questions.every((q:any)=>q.options.every((o:any)=>!('contentSource' in o)))).toBe(true);
     expect(quiz.kind).toBe('VIDEO_CHOICE'); expect(quiz.questions).toHaveLength(2); expect(quiz.answers).toEqual(['','']);
     expect(quiz.questions.map((q:any)=>q.answerMasked)).toEqual([true,true]);
     expect(quiz.questions.map((q:any)=>q.answerMaskKind).sort()).toEqual(['QIPEDC_TOP_RIGHT','VIESIGN_BOTTOM_RIGHT']);
@@ -77,10 +79,11 @@ describe('Video-choice quiz',()=>{
   });
 
   it('recovers both prompt kinds when a pre-upgrade draft is fetched or saved', async () => {
-    await ReviewQuiz.updateOne({_id:id}, {$unset: {'questions.0.answerMaskKind': '', 'questions.1.answerMaskKind': ''}});
+    await ReviewQuiz.updateOne({_id:id}, {$unset: {'questions.0.answerMaskKind': '', 'questions.1.answerMaskKind': '', 'questions.0.contentSource': '', 'questions.1.contentSource': ''}});
     const fetched = await request(app).get(path()).set('Authorization', auth).expect(200);
     const saved = await request(app).patch(path()+'/answers').set('Authorization',auth).send({answers:['','']}).expect(200);
     for (const response of [fetched, saved]) {
+      expect(response.body.data.questions.map((q:any)=>q.contentSource).sort()).toEqual(['AI_DRAFT','HUMAN']);
       expect(response.body.data.questions.map((q:any)=>q.answerMasked)).toEqual([true,true]);
       expect(response.body.data.questions.map((q:any)=>q.answerMaskKind).sort()).toEqual(['QIPEDC_TOP_RIGHT','VIESIGN_BOTTOM_RIGHT']);
       expect(JSON.stringify(response.body.data)).not.toMatch(/"notes"|"source"|người vận hành/);
@@ -106,6 +109,7 @@ describe('Video-choice quiz',()=>{
     const generated=vi.spyOn(globalThis,'fetch');
     const response=await request(app).post(path()+'/submit').set('Authorization',auth).send({}).expect(200);
     expect(generated).not.toHaveBeenCalled();
+    expect(response.body.data.result.items.map((item:any)=>item.contentSource).sort()).toEqual(['AI_DRAFT','HUMAN']);
     expect(response.body.data.result).toMatchObject({source:'video-choice',score:5,total:2});
     expect(response.body.data.result.items[0]).toMatchObject({score:10,stage:'REMEMBERED',correctAnswer:questions[0].word});
     expect(response.body.data.result.items[1]).toMatchObject({score:0,stage:'REVIEW',correctAnswer:questions[1].word});
@@ -153,11 +157,17 @@ describe('Video-choice quiz',()=>{
   });
 
   it('marks source-backed CAMERA prompts',async()=>{
+    await WordProgress.updateMany({userId:owner,entryId:{$in:[entries[0],entries[2]]}},{$set:{stage:'REVIEW'}});
     const quiz=(await request(app).post(`/api/v1/learning/topics/${topic}/quiz`).set('Authorization',auth).send({format:'CAMERA'}).expect(200)).body.data;
+    expect(quiz.questions.find((q:any)=>q.entryId===String(entries[0])).contentSource).toBe('AI_DRAFT');
+    expect(quiz.questions.find((q:any)=>q.entryId===String(entries[1])).contentSource).toBe('HUMAN');
+    expect(quiz.questions.find((q:any)=>q.entryId===String(entries[2])).contentSource).toBeNull();
     expect(quiz.kind).toBe('CAMERA');
     expect(quiz.questions.find((q:any)=>q.entryId===String(entries[1])).answerMasked).toBe(true);
     expect(JSON.stringify(quiz)).not.toMatch(/"notes"|"source"|người vận hành/);
     await ReviewQuiz.deleteOne({_id:quiz._id});
+    await WordProgress.updateOne({userId:owner,entryId:entries[0]},{$set:{stage:'REMEMBERED'}});
+    await WordProgress.updateOne({userId:owner,entryId:entries[2]},{$set:{stage:'LEARNING'}});
   });
 
   it('replaces an old camera draft only when a valid video quiz can be created',async()=>{

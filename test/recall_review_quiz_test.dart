@@ -23,6 +23,7 @@ class RecallQuizService extends LearningService {
       failLoad = false,
       finished = false;
   String? matchOverride;
+  String? contentSource;
   Completer<void>? checkGate, saveGate;
   Completer<LearningRecord>? adviceGate;
   LearningRecord snapshot(String id) => {
@@ -78,6 +79,7 @@ class RecallQuizService extends LearningService {
             'usedHint': responses[i]?['usedHint'],
             'selfAssessment': responses[i]?['assessment'],
             'definition': 'Nội dung tham khảo đã được lưu.',
+            'contentSource': contentSource,
             'applied': true,
           },
         ),
@@ -136,6 +138,7 @@ class RecallQuizService extends LearningService {
       'correctAnswer': words[i],
       'definition': 'Nội dung tham khảo đã được lưu.',
       'usageExample': '',
+      'contentSource': contentSource,
     };
     return snapshot(id);
   }
@@ -258,6 +261,37 @@ void main() {
     await check(tester, 'bàn bạc');
     await tap(tester, cta('Hoàn tất lượt ôn'));
   }
+
+  testWidgets('AI source is revealed with recall feedback and result', (
+    tester,
+  ) async {
+    const label =
+        'Ngh\u0129a tham kh\u1ea3o (so\u1ea1n b\u1eb1ng AI, \u0111ang ch\u1edd bi\u00ean t\u1eadp)';
+    for (final source in ['AI_DRAFT', 'HUMAN', null]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      final service = RecallQuizService()..contentSource = source;
+      await mount(tester, service, scale: 2);
+      expect(find.text(label), findsNothing);
+      await check(tester, 'xin ch\u00e0o');
+      expect(
+        find.text(label),
+        source == 'AI_DRAFT' ? findsOneWidget : findsNothing,
+      );
+      await tap(tester, cta('T\u1eeb ti\u1ebfp'));
+      await check(tester, 'b\u00e0n b\u1ea1c');
+      await tap(tester, cta('Ho\u00e0n t\u1ea5t l\u01b0\u1ee3t \u00f4n'));
+      await tap(
+        tester,
+        find.text('Xem m\u1eabu v\u00e0 \u00fd ngh\u0129a').first,
+      );
+      expect(
+        find.text(label),
+        source == 'AI_DRAFT' ? findsWidgets : findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
 
   testWidgets(
     'desktop keeps media and assessment side by side, large text stacks',

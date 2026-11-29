@@ -1,89 +1,286 @@
-import 'dart:math';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_widgets.dart';
 import 'practice_model.dart';
 
-typedef PracticeSubmission = ({String id, List<PracticeResult> results});
+typedef _PendingAnswer = ({String questionId, String optionId, int attempt});
 
 class TopicPracticeScreen extends StatefulWidget {
   const TopicPracticeScreen({
     super.key,
-    required this.questions,
-    required this.media,
-    required this.save,
-    this.pending,
-    this.coverageNotice,
+    required this.topicId,
+    required this.page,
+    required this.service,
+    this.storageKey,
+    this.onCompleted,
   });
 
-  final List<PracticeQuestion> questions;
-  final Map<String, LearningRecord> media;
-  final Future<LearningRecord> Function(PracticeSubmission) save;
-  final PracticeSubmission? pending;
-  final String? coverageNotice;
+  final String topicId;
+  final int page;
+  final LearningService service;
+  final String? storageKey;
+  final void Function(PracticeCompleteSummary)? onCompleted;
 
   @override
   State<TopicPracticeScreen> createState() => _TopicPracticeScreenState();
 }
 
-class _TopicPracticeScreenState extends State<TopicPracticeScreen> {
-  late final queue = [...widget.questions];
-  final results = <String, PracticeResult>{};
+class _TopicPracticeScreenState extends State<TopicPracticeScreen>
+    with WidgetsBindingObserver {
   final scroll = ScrollController();
-  late final String practiceId = widget.pending?.id ?? _newPracticeId();
-  PracticeSummary? summary;
-  LearningRecord? saved;
-  int cursor = 0;
+  final queue = <String>[];
+  SharedPreferences? prefs;
+  String? sessionId, error, notice;
+  PracticeSession? session;
+  PracticeAnswerResult? verdict;
+  PracticeCompleteSummary? summary;
+  _PendingAnswer? pendingAnswer;
+  Future<void> Function()? retryOperation;
+  Timer? cooldown;
   int? selection;
-  bool checked = false, saving = false;
+  bool busy = false, needsNew = false, forbidden = false, waiting = false;
 
-  String _newPracticeId() {
-    final random = Random.secure();
-    return 'prac_${List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
-  }
+  PracticeQuestion? get question => queue.isEmpty
+      ? null
+      : session?.questions
+            .where((q) => q.questionId == queue.first)
+            .firstOrNull;
 
   @override
   void initState() {
     super.initState();
-    if (widget.pending case final pending?) {
-      summary = summarizePracticeResults(pending.results);
-    }
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(run(open));
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    cooldown?.cancel();
     scroll.dispose();
     super.dispose();
   }
 
-  void check(PracticeQuestion question) {
-    if (checked || selection == null) return;
-    final id = question.target.id;
-    setState(() {
-      checked = true;
-      results[id] = PracticeResult(
-        id,
-        question.direction,
-        correct: selection == question.correctIndex,
-        attempts: (results[id]?.attempts ?? 0) + 1,
-      );
-    });
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        !busy &&
+        summary == null &&
+        sessionId != null &&
+        !forbidden) {
+      unawaited(run(refresh));
+    }
   }
 
-  void retry({bool atEnd = false}) {
-    setState(() {
-      if (atEnd) {
-        final remaining = retryIncorrectQuestions(queue.sublist(cursor), [
-          queue[cursor].target.id,
-        ]);
-        queue.replaceRange(cursor, queue.length, remaining);
+  Future<void> remember(String? id) async {
+    final key = widget.storageKey;
+    if (key == null) return;
+    try {
+      final store = prefs ??= await SharedPreferences.getInstance();
+      if (id == null) {
+        await store.remove(key);
+      } else {
+        await store.setString(key, id);
       }
-      checked = false;
+    } catch (_) {
+      // POST also resumes the server's open session if device storage fails.
+    }
+  }
+
+  Future<void> open() async {
+    if (widget.storageKey != null) {
+      try {
+        prefs = await SharedPreferences.getInstance();
+        sessionId = prefs?.getString(widget.storageKey!);
+      } catch (_) {
+        /* Server can still resume via POST. */
+      }
+    }
+    if (sessionId == null) {
+      await create();
+    } else {
+      await refresh();
+    }
+  }
+
+  Future<void> create() async {
+    final value = await widget.service.createPracticeSession(
+      widget.topicId,
+      page: widget.page,
+    );
+    sessionId = value.sessionId;
+    await remember(sessionId);
+    adopt(value);
+    if (value.status == 'COMPLETED' || value.remaining == 0) await complete();
+  }
+
+  void adopt(PracticeSession value) {
+    session = value;
+    // Only presentation order lives here; attempt counts and verdicts are GET data.
+    queue
+      ..clear()
+      ..addAll(
+        [
+          ...value.questions.where(
+            (q) => !q.solved && !q.exhausted && q.attempts == 0,
+          ),
+          ...value.questions.where(
+            (q) => !q.solved && !q.exhausted && q.attempts > 0,
+          ),
+          ...value.questions.where((q) => q.exhausted),
+        ].map((q) => q.questionId),
+      );
+    pendingAnswer = null;
+    verdict = null;
+    selection = null;
+  }
+
+  Future<void> refresh() async {
+    final value = await widget.service.getPracticeSession(sessionId!);
+    adopt(value);
+    if (value.status == 'COMPLETED' || value.remaining == 0) await complete();
+  }
+
+  Future<void> run(Future<void> Function() operation) async {
+    if (busy || waiting || !mounted) return;
+    setState(() {
+      busy = true;
+      error = null;
+      needsNew = false;
+      notice = null;
+    });
+    retryOperation = operation;
+    try {
+      await operation();
+      retryOperation = null;
+    } catch (e) {
+      if (!mounted) return;
+      if (e is ApiException &&
+          e.statusCode == 409 &&
+          (e.code == 'PRACTICE_ATTEMPT_CONFLICT' ||
+              e.code == 'PRACTICE_SESSION_COMPLETED' ||
+              e.code == 'PRACTICE_INCOMPLETE')) {
+        try {
+          await refresh();
+          notice = 'Phiên đã thay đổi. Đã tải lại trạng thái từ máy chủ.';
+          retryOperation = null;
+        } catch (refreshError) {
+          retryOperation = refresh;
+          handleError(refreshError);
+        }
+      } else {
+        handleError(e);
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  void handleError(Object e) {
+    final api = e is ApiException ? e : null;
+    forbidden = api?.statusCode == 403 || api?.code == 'SESSION_CHANGED';
+    needsNew =
+        api?.statusCode == 410 ||
+        api?.statusCode == 404 ||
+        (api?.statusCode == 409 &&
+            api?.code != 'PRACTICE_UNAVAILABLE' &&
+            api?.code != 'NOT_ENROLLED');
+    if (forbidden) {
+      error = api?.code == 'GUEST_TRIAL_EXPIRED'
+          ? 'Phiên dùng thử đã hết hạn. Hãy đăng nhập để tiếp tục.'
+          : api?.message ?? 'Tài khoản đã thay đổi. Hãy mở lại bài học.';
+    } else if (needsNew) {
+      error = 'Phiên luyện tập đã hết hạn hoặc không còn khả dụng. Hãy tạo phiên mới.';
+    } else if (api?.code == 'PRACTICE_UNAVAILABLE') {
+      error = 'Chưa đủ bốn video và đáp án khác nhau để luyện tập.';
+    } else if (api?.code == 'NOT_ENROLLED') {
+      error = 'Hãy ghi danh chủ đề trước khi luyện tập.';
+    } else if (api?.statusCode == 429) {
+      error = 'Bạn thao tác hơi nhanh. Hãy chờ một chút rồi thử lại.';
+      waiting = true;
+      cooldown?.cancel();
+      cooldown = Timer(const Duration(seconds: 2), () {
+        if (mounted) setState(() => waiting = false);
+      });
+    } else {
+      error =
+          'Chưa kết nối được máy chủ. Bài luyện tập được giữ để bạn thử lại.';
+    }
+  }
+
+  Future<void> newSession() async {
+    sessionId = null;
+    session = null;
+    queue.clear();
+    pendingAnswer = null;
+    verdict = null;
+    selection = null;
+    await remember(null);
+    await create();
+  }
+
+  Future<void> answer() async {
+    final q = question;
+    if (q == null || selection == null || verdict != null || q.exhausted) {
+      return;
+    }
+    pendingAnswer ??= (
+      questionId: q.questionId,
+      optionId: q.options[selection!].optionId,
+      attempt: q.attempts + 1,
+    );
+    await sendAnswer();
+  }
+
+  Future<void> sendAnswer() async {
+    final payload = pendingAnswer!;
+    final result = await widget.service.answerPractice(
+      sessionId!,
+      questionId: payload.questionId,
+      optionId: payload.optionId,
+      attempt: payload.attempt,
+    );
+    // A replay's remaining count is historical: always reconcile through GET.
+    final value = await widget.service.getPracticeSession(sessionId!);
+    session = value;
+    pendingAnswer = null;
+    verdict = result;
+    if (value.status == 'COMPLETED') {
+      await complete();
+    }
+  }
+
+  void retryQuestion({bool atEnd = false}) {
+    setState(() {
+      if (atEnd && verdict?.requeue == true) queue.add(queue.removeAt(0));
+      verdict = null;
       selection = null;
     });
+    top();
+  }
+
+  Future<void> advance() async {
+    if (queue.isNotEmpty) queue.removeAt(0);
+    verdict = null;
+    selection = null;
+    if (queue.isEmpty && session!.remaining == 0) await complete();
+    top();
+  }
+
+  Future<void> complete({bool skipRemaining = false}) async {
+    final value = await widget.service.completePractice(
+      sessionId!,
+      skipRemaining: skipRemaining,
+    );
+    summary = value;
+    widget.onCompleted?.call(value);
+    await remember(null);
     top();
   }
 
@@ -91,77 +288,53 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen> {
     if (mounted && scroll.hasClients) scroll.jumpTo(0);
   });
 
-  void advance() {
-    if (cursor + 1 == queue.length) {
-      setState(() => summary = summarizePracticeResults(results.values));
-      top();
-      submit();
-      return;
-    }
-    setState(() {
-      cursor++;
-      checked = false;
-      selection = null;
-    });
-    top();
-  }
+  Widget video(PracticeContent content, String label, String id) =>
+      LearningWordContent(
+        {...content.toMediaRecord(), 'word': label},
+        key: ValueKey('practice-video-${question?.questionId}-$id'),
+        showMeaning: false,
+        hideQuizLabels: true,
+        showFrames: false,
+        previewHeight: 176,
+      );
 
-  Future<void> submit() async {
-    if (saving || saved != null) return;
-    setState(() => saving = true);
-    try {
-      final result = await widget.save((
-        id: practiceId,
-        results: summary!.payload,
-      ));
-      if (mounted) setState(() => saved = result);
-    } catch (_) {
-      // The same submission stays available for retry.
-    } finally {
-      if (mounted) setState(() => saving = false);
-    }
-  }
-
-  Widget video(PracticeWord word, String label) => LearningWordContent(
-    {...widget.media[word.id]!, 'word': label},
-    key: ValueKey('practice-video-${queue[cursor].target.id}-${word.id}'),
-    showMeaning: false,
-    hideQuizLabels: true,
-    showFrames: false,
-    previewHeight: 176,
-  );
-
-  List<Widget> questionView(PracticeQuestion question) {
-    final wordToVideo = question.direction == PracticeDirection.wordToVideo;
-    final selected = selection;
-    final isCorrect = selection == question.correctIndex;
-    final canRetry = (results[question.target.id]?.attempts ?? 0) < 5;
+  List<Widget> questionView(PracticeQuestion q) {
+    final wordToVideo = q.direction == PracticeDirection.wordToVideo;
+    final checked = verdict != null || q.exhausted;
+    final canRetry = verdict?.requeue == true && !q.exhausted;
+    final correctId = verdict?.correctOptionId ?? q.correctOptionId;
+    final correctIndex = q.options.indexWhere((o) => o.optionId == correctId);
     final colors = Theme.of(context).colorScheme;
     return [
       Semantics(
         header: true,
-        child: Heading('Câu ${cursor + 1} / ${queue.length}', size: 18),
+        child: Heading(
+          'Còn ${session!.remaining} câu chưa giải đúng',
+          size: 18,
+        ),
       ),
+      if (q.attempts > 0) BodyText('Đã thử ${q.attempts} / 5 lần'),
       const SizedBox(height: 8),
-      LinearProgressIndicator(value: (cursor + 1) / queue.length),
-      if (widget.coverageNotice case final notice?) ...[
-        const SizedBox(height: 8),
-        BodyText(notice),
-      ],
+      LinearProgressIndicator(
+        value: session!.questions.isEmpty
+            ? 0
+            : (session!.questions.length - session!.remaining) /
+                  session!.questions.length,
+      ),
       const SizedBox(height: 16),
       if (wordToVideo) ...[
         const BodyText('Chọn video thể hiện từ sau'),
         const SizedBox(height: 4),
-        Heading(question.target.label, size: 24),
+        Heading(q.prompt.label!, size: 24),
       ] else ...[
         const Heading('Ký hiệu này có nghĩa là gì?', size: 24),
         const SizedBox(height: 12),
-        video(question.target, 'câu hỏi'),
+        video(q.prompt, 'câu hỏi', 'prompt'),
       ],
       const SizedBox(height: 12),
-      for (final (index, choice) in question.choices.indexed)
+      for (final (index, option) in q.options.indexed)
         Padding(
-          padding: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.only(bottom: 8),
           child: Semantics(
             selected: selection == index,
             child: OutlinedButton(
@@ -169,79 +342,110 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen> {
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(48, 48),
                 alignment: Alignment.centerLeft,
-                backgroundColor: selected == index
+                backgroundColor: selection == index
                     ? colors.primaryContainer
                     : null,
-                foregroundColor: selected == index
+                foregroundColor: selection == index
                     ? colors.onPrimaryContainer
                     : null,
-                disabledBackgroundColor: selected == index
+                disabledBackgroundColor: selection == index
                     ? colors.primaryContainer
                     : null,
-                disabledForegroundColor: selected == index
+                disabledForegroundColor: selection == index
                     ? colors.onPrimaryContainer
                     : null,
               ),
-              onPressed: checked
+              onPressed:
+                  checked || busy || error != null || pendingAnswer != null
                   ? null
                   : () => setState(() => selection = index),
               child: Text(
                 wordToVideo
                     ? 'Video ${String.fromCharCode(65 + index)}'
-                    : choice.label,
+                    : option.content.label!,
               ),
             ),
           ),
         ),
-      if (wordToVideo && selected != null) ...[
+      if (wordToVideo && selection != null) ...[
         const SizedBox(height: 8),
         video(
-          question.choices[selected],
-          'lựa chọn ${String.fromCharCode(65 + selected)}',
+          q.options[selection!].content,
+          'lựa chọn ${String.fromCharCode(65 + selection!)}',
+          q.options[selection!].optionId,
         ),
       ],
       const SizedBox(height: 12),
       if (!checked)
         AppButton(
           'Kiểm tra',
-          onPressed: selection == null ? null : () => check(question),
+          onPressed:
+              selection == null ||
+                  busy ||
+                  error != null ||
+                  pendingAnswer != null
+              ? null
+              : () => run(answer),
         )
       else ...[
         Semantics(
           liveRegion: true,
           child: Notice(
-            isCorrect
+            verdict?.correct == true
                 ? 'Chính xác!'
                 : canRetry
                 ? 'Chưa đúng. Hãy quan sát ký hiệu và thử lại.'
                 : 'Chưa đúng sau 5 lần thử. Bạn có thể chuyển sang câu khác.',
           ),
         ),
+        if (correctIndex >= 0) ...[
+          const SizedBox(height: 8),
+          BodyText(
+            'Đáp án đúng: ${wordToVideo ? 'Video ${String.fromCharCode(65 + correctIndex)}' : q.options[correctIndex].content.label}',
+          ),
+          if (wordToVideo && (q.exhausted || verdict?.correct == false))
+            video(
+              q.options[correctIndex].content,
+              'đáp án đúng',
+              'answer-${q.options[correctIndex].optionId}',
+            ),
+        ],
         const SizedBox(height: 12),
-        if (isCorrect)
+        if (verdict?.correct == true)
           AppButton(
-            cursor + 1 == queue.length ? 'Xem kết quả' : 'Câu tiếp theo',
-            onPressed: advance,
+            queue.length == 1 ? 'Xem kết quả' : 'Câu tiếp theo',
+            onPressed: busy || error != null ? null : () => run(advance),
           )
         else ...[
           if (canRetry) ...[
-            AppButton('Thử lại câu này', onPressed: retry),
-            if (cursor + 1 < queue.length)
+            AppButton(
+              'Thử lại câu này',
+              onPressed: busy || error != null ? null : retryQuestion,
+            ),
+            if (queue.length > 1)
               TextButton(
-                onPressed: () => retry(atEnd: true),
+                onPressed: busy || error != null
+                    ? null
+                    : () => retryQuestion(atEnd: true),
                 child: const Text('Xếp cuối lượt'),
               ),
           ],
-          TextButton(onPressed: advance, child: const Text('Bỏ qua câu này')),
+          TextButton(
+            onPressed: busy || error != null ? null : () => run(advance),
+            child: const Text('Bỏ qua câu này'),
+          ),
         ],
       ],
     ];
   }
 
-  List<Widget> resultView(PracticeSummary summary) {
-    final updates = (saved?['updated'] as List? ?? []).whereType<Map>();
-    final promoted = updates.where((row) => row['promoted'] == true).length;
-    final needsReview = updates.where((row) => row['stage'] == 'REVIEW').length;
+  List<Widget> resultView(PracticeCompleteSummary value) {
+    final promoted = value.updated
+        .where((row) => row['promoted'] == true)
+        .length;
+    final needsReview = value.updated
+        .where((row) => row['stage'] == 'REVIEW')
+        .length;
     return [
       Semantics(
         header: true,
@@ -253,7 +457,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Heading(
-              '${summary.score} / ${summary.total} từ đúng ngay lần đầu',
+              '${value.score} / ${value.total} từ đúng ngay lần đầu',
               size: 20,
             ),
             const SizedBox(height: 8),
@@ -266,42 +470,23 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen> {
         ),
       ),
       const SizedBox(height: 12),
-      if (saving)
-        Semantics(
-          liveRegion: true,
-          child: const Notice('Đang lưu kết quả luyện tập…'),
-        )
-      else if (saved == null) ...[
-        Semantics(
-          liveRegion: true,
-          child: const Notice(
-            'Chưa lưu được kết quả. Điểm được giữ lại để bạn thử lưu lại.',
-          ),
-        ),
-        const SizedBox(height: 12),
-        AppButton('Thử lưu lại', onPressed: submit),
-      ] else ...[
-        Semantics(
-          liveRegion: true,
-          child: const Notice('Đã lưu kết quả luyện tập.'),
-        ),
-        const SizedBox(height: 12),
-        AppButton(
-          'Tiếp tục học',
-          onPressed: () => Navigator.pop(context, true),
-        ),
-      ],
+      Semantics(
+        liveRegion: true,
+        child: const Notice('Đã lưu kết quả luyện tập.'),
+      ),
+      const SizedBox(height: 12),
+      AppButton('Tiếp tục học', onPressed: () => Navigator.pop(context, true)),
     ];
   }
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !saving,
+    canPop: !busy,
     child: AppPage(
       title: 'Luyện tập',
       contentMaxWidth: 650,
       onBack: () {
-        if (!saving) Navigator.pop(context);
+        if (!busy) Navigator.pop(context);
       },
       scroll: false,
       padding: EdgeInsets.zero,
@@ -310,9 +495,48 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen> {
         padding: pageInsets(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: summary == null
-              ? questionView(queue[cursor])
-              : resultView(summary!),
+          children: [
+            if (summary != null)
+              ...resultView(summary!)
+            else if (question case final q?)
+              ...questionView(q)
+            else if (session != null && error == null && !busy) ...[
+              const Notice(
+                'Vẫn còn câu chưa giải đúng. Bạn có thể quay lại hoặc chủ động bỏ qua để hoàn tất.',
+              ),
+              AppButton(
+                'Quay lại câu chưa giải',
+                onPressed: () => run(refresh),
+              ),
+              TextButton(
+                onPressed: () => run(() => complete(skipRemaining: true)),
+                child: const Text('Bỏ qua câu còn lại và hoàn tất'),
+              ),
+            ],
+            if (notice case final text?)
+              Semantics(liveRegion: true, child: Notice(text)),
+            if (busy)
+              Semantics(
+                liveRegion: true,
+                child: const Notice('Đang đồng bộ luyện tập…'),
+              ),
+            if (error case final text?) ...[
+              Semantics(liveRegion: true, child: Notice(text)),
+              const SizedBox(height: 12),
+              if (needsNew)
+                AppButton(
+                  'Tạo phiên mới',
+                  onPressed: busy ? null : () => run(newSession),
+                )
+              else if (!forbidden && retryOperation != null)
+                AppButton(
+                  'Thử lại kết nối',
+                  onPressed: busy || waiting
+                      ? null
+                      : () => run(retryOperation!),
+                ),
+            ],
+          ],
         ),
       ),
     ),

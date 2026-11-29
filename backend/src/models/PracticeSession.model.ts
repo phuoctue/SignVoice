@@ -1,0 +1,50 @@
+import { Schema, model, Types } from 'mongoose';
+import type { PracticeDirection } from '../services/practice-generator';
+import type { AnswerMaskKind } from '../services/answer-mask';
+import type { PracticeUpdate } from '../services/learning-practice.service';
+
+export interface PracticeMedia { videoUrl: string; posterUrl: string; answerMaskKind: AnswerMaskKind | null; answerMasked: boolean }
+export interface SessionOption extends PracticeMedia { optionId: string; entryId: Types.ObjectId; label: string }
+export interface SessionAttempt { optionId: string; correct: boolean; remaining: number }
+export interface SessionQuestion extends PracticeMedia {
+  questionId: string; direction: PracticeDirection; targetEntryId: Types.ObjectId; word: string;
+  options: SessionOption[]; attempts: SessionAttempt[];
+}
+export interface PracticeCompletion { summary: { score: number; total: number }; updated: PracticeUpdate[] }
+export interface StoredPracticeSession {
+  userId: Types.ObjectId; topicId: Types.ObjectId; page: number; topicName: string;
+  questions: SessionQuestion[]; firstAttemptCorrectByEntry: Map<string, boolean>;
+  status: 'OPEN' | 'COMPLETED' | 'EXPIRED'; expiresAt: Date; completion?: PracticeCompletion | null; __v: number;
+}
+const media = {
+  videoUrl: { type: String, default: '' }, posterUrl: { type: String, default: '' },
+  answerMaskKind: { type: String, enum: ['QIPEDC_TOP_RIGHT', 'VIESIGN_BOTTOM_RIGHT', null], default: null },
+  answerMasked: { type: Boolean, default: true },
+};
+const option = new Schema<SessionOption>({ ...media, optionId: { type: String, required: true },
+  entryId: { type: Schema.Types.ObjectId, required: true }, label: { type: String, required: true } }, { _id: false });
+const attempt = new Schema<SessionAttempt>({ optionId: { type: String, required: true },
+  correct: { type: Boolean, required: true }, remaining: { type: Number, required: true } }, { _id: false });
+const question = new Schema<SessionQuestion>({ ...media, questionId: { type: String, required: true },
+  direction: { type: String, enum: ['WORD_TO_VIDEO', 'VIDEO_TO_MEANING'], required: true },
+  targetEntryId: { type: Schema.Types.ObjectId, required: true }, word: { type: String, required: true },
+  options: { type: [option], required: true, validate: (options: SessionOption[]) => options.length === 4 },
+  attempts: { type: [attempt], default: [], validate: (attempts: SessionAttempt[]) => attempts.length <= 5 },
+}, { _id: false });
+const completion = new Schema<PracticeCompletion>({
+  summary: { score: { type: Number, required: true }, total: { type: Number, required: true } },
+  updated: { type: [new Schema<PracticeUpdate>({ entryId: { type: String, required: true },
+    stage: { type: String, enum: ['LEARNING', 'REMEMBERED', 'REVIEW'], required: true },
+    nextReviewAt: { type: Date, default: null }, promoted: { type: Boolean, required: true } }, { _id: false })], required: true },
+}, { _id: false });
+export const PracticeSession = model<StoredPracticeSession>('PracticeSession', new Schema<StoredPracticeSession>({
+  userId: { type: Schema.Types.ObjectId, required: true }, topicId: { type: Schema.Types.ObjectId, required: true },
+  page: { type: Number, required: true, min: 1 }, topicName: { type: String, required: true },
+  questions: { type: [question], required: true }, firstAttemptCorrectByEntry: { type: Map, of: Boolean, default: {} },
+  status: { type: String, enum: ['OPEN', 'COMPLETED', 'EXPIRED'], required: true, default: 'OPEN' },
+  expiresAt: { type: Date, required: true }, completion: { type: completion, default: null },
+}, { timestamps: true, collection: 'learning_practice_sessions' })
+  .index({ userId: 1, topicId: 1, page: 1 }, { unique: true, partialFilterExpression: { status: 'OPEN' } })
+  .index({ userId: 1, topicId: 1, createdAt: -1 })
+  // Keep terminal sessions briefly for retry/resume; expiry is enforced in the service, independently of TTL.
+  .index({ expiresAt: 1 }, { expireAfterSeconds: 7 * 86400 }));

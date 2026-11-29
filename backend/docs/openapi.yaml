@@ -75,6 +75,121 @@ components:
       description: JWT access token nhận được từ endpoint đăng nhập
 
   schemas:
+    PracticeVideo:
+      type: object
+      additionalProperties: false
+      required: [videoUrl, posterUrl, answerMaskKind, answerMasked]
+      properties:
+        videoUrl: { type: string }
+        posterUrl: { type: string, description: May be empty }
+        answerMaskKind: { type: string, nullable: true, enum: [QIPEDC_TOP_RIGHT, VIESIGN_BOTTOM_RIGHT, null] }
+        answerMasked: { type: boolean, description: 'If true and kind is null, apply both masks; null/false means no mask.' }
+    PracticeText:
+      type: object
+      additionalProperties: false
+      required: [label]
+      properties:
+        label: { type: string }
+    PracticeQuestion:
+      type: object
+      additionalProperties: false
+      required: [questionId, direction, prompt, options, attempts, lastCorrect, solved, exhausted]
+      properties:
+        questionId: { type: string, format: uuid }
+        direction: { type: string, enum: [WORD_TO_VIDEO, VIDEO_TO_MEANING] }
+        prompt:
+          description: Text for WORD_TO_VIDEO; masked media without label for VIDEO_TO_MEANING.
+          oneOf:
+            - { $ref: '#/components/schemas/PracticeText' }
+            - { $ref: '#/components/schemas/PracticeVideo' }
+        options:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            oneOf:
+              - type: object
+                additionalProperties: false
+                required: [optionId, label]
+                properties:
+                  optionId: { type: string, format: uuid }
+                  label: { type: string }
+              - type: object
+                additionalProperties: false
+                required: [optionId, videoUrl, posterUrl, answerMaskKind, answerMasked]
+                properties:
+                  optionId: { type: string, format: uuid }
+                  videoUrl: { type: string }
+                  posterUrl: { type: string }
+                  answerMaskKind: { type: string, nullable: true, enum: [QIPEDC_TOP_RIGHT, VIESIGN_BOTTOM_RIGHT, null] }
+                  answerMasked: { type: boolean }
+        attempts: { type: integer, minimum: 0, maximum: 5 }
+        lastCorrect: { type: boolean, nullable: true }
+        solved: { type: boolean }
+        exhausted: { type: boolean, description: Five wrong attempts; requires explicit skip to complete }
+        correctOptionId: { type: string, format: uuid, description: Present only after correct answer or five attempts }
+    PracticeSessionResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          additionalProperties: false
+          required: [sessionId, status, page, expiresAt, remaining, questions]
+          properties:
+            sessionId: { type: string, pattern: '^[a-f0-9]{24}$' }
+            status: { type: string, enum: [OPEN, COMPLETED] }
+            page: { type: integer, minimum: 1, maximum: 10000 }
+            expiresAt: { type: string, format: date-time }
+            remaining: { type: integer, minimum: 0, description: Unsolved questions, including exhausted questions }
+            questions:
+              type: array
+              minItems: 1
+              maxItems: 13
+              items: { $ref: '#/components/schemas/PracticeQuestion' }
+    PracticeAnswerResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          additionalProperties: false
+          required: [correct, attempts, requeue, remaining]
+          properties:
+            correct: { type: boolean }
+            attempts: { type: integer, minimum: 1, maximum: 5 }
+            correctOptionId: { type: string, format: uuid, description: Only when correct or attempt 5 }
+            requeue: { type: boolean, description: True for wrong answers before attempt 5 }
+            remaining: { type: integer, minimum: 0, description: Unsolved count at this attempt; identical on replay }
+    PracticeCompletionResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          additionalProperties: false
+          required: [summary, updated]
+          properties:
+            summary:
+              type: object
+              required: [score, total]
+              properties:
+                score: { type: integer, minimum: 0, description: Distinct words correct on first attempt in every asked direction }
+                total: { type: integer, minimum: 1, description: Distinct target words including mixed review }
+            updated:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [entryId, stage, nextReviewAt, promoted]
+                properties:
+                  entryId: { type: string }
+                  stage: { type: string, enum: [LEARNING, REMEMBERED, REVIEW] }
+                  nextReviewAt: { type: string, format: date-time, nullable: true }
+                  promoted: { type: boolean }
     CollectionPersonalWord:
       type: object
       additionalProperties: false
@@ -3206,6 +3321,7 @@ paths:
         '409': { description: Topic contains no published words }
   /api/v1/learning/topics/{id}/practice-results:
     post:
+      deprecated: true
       tags: [Dictionary]
       summary: Record practice results for words of an enrolled topic
       description: >
@@ -3266,6 +3382,147 @@ paths:
         '401': { description: Authentication required }
         '409': { description: Topic must be started first }
         '429': { description: Too many requests }
+  /api/v1/learning/topics/{id}/practice-sessions:
+    post:
+      tags: [Dictionary]
+      operationId: startLearningPracticeSession
+      summary: Create or resume one server-graded practice session per topic page
+      description: >
+        Requires enrollment. Ten words per page sorted by word then id, plus at most three previous-page review
+        targets (latest missed words first). review defaults to true; false still allows previous-page distractors.
+        Fixed question snapshot, two-hour expiry, opaque random question/option IDs and unpredictable server seed.
+        Repeated calls resume the OPEN session regardless of review/seedSalt. Insufficient distinct videos/meanings
+        or any unplayable page word returns PRACTICE_UNAVAILABLE; no partially covered page is issued.
+        No target IDs, answer keys, notes or source metadata are returned. Limited to 20/minute/account.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [page]
+              properties:
+                page: { type: integer, minimum: 1, maximum: 10000 }
+                review: { type: boolean, default: true }
+                seedSalt: { type: string, maxLength: 32, description: Extra seed input; does not make server order predictable }
+      responses:
+        '200':
+          description: Created or resumed session; Cache-Control no-store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PracticeSessionResponse' }
+        '400': { description: INVALID_LEARNING_INPUT or INVALID_ID }
+        '401': { description: Authentication required or token invalid/expired }
+        '403': { description: Existing account or guest-trial restriction }
+        '404': { description: TOPIC_NOT_FOUND or PRACTICE_PAGE_NOT_FOUND }
+        '409': { description: NOT_ENROLLED or PRACTICE_UNAVAILABLE }
+        '429': { description: TOO_MANY_REQUESTS }
+  /api/v1/learning/practice-sessions/{id}:
+    get:
+      tags: [Dictionary]
+      operationId: getLearningPracticeSession
+      summary: Resume an owner-scoped practice session without revealing unsolved answers
+      description: >
+        No query parameters. Returns question order, attempts, last correctness, solved/exhausted flags and remaining.
+        Clients requeue wrong non-exhausted questions at the end. Reveals correctOptionId only for solved/exhausted
+        questions. COMPLETED snapshots remain readable until retention cleanup; EXPIRED sessions return 410.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
+      responses:
+        '200':
+          description: Session snapshot; Cache-Control no-store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PracticeSessionResponse' }
+        '400': { description: INVALID_ID or INVALID_LEARNING_INPUT }
+        '401': { description: Authentication required or token invalid/expired }
+        '403': { description: Existing account or guest-trial restriction }
+        '404': { description: PRACTICE_SESSION_NOT_FOUND (also for another owner) }
+        '410': { description: PRACTICE_SESSION_EXPIRED }
+  /api/v1/learning/practice-sessions/{id}/answers:
+    post:
+      tags: [Dictionary]
+      operationId: answerLearningPracticeSession
+      summary: Grade an opaque option on the server with at most five attempts
+      description: >
+        attempt is REQUIRED, starts at 1 and must equal the persisted count plus 1 for a new answer.
+        Resending the same questionId/attempt/optionId returns the original response (including its original remaining).
+        A different option for an already recorded attempt or an out-of-order attempt returns 409; no attempt is consumed.
+        After solving, only identical prior attempts can replay. Five wrong attempts exhaust the question, reveal the
+        answer and set requeue false, but do not solve it; complete requires skipRemaining true for exhausted questions.
+        COMPLETED sessions reject answers, including retries. Owner/account transaction plus version CAS prevents races.
+        Limited to 120/minute/account, including retries and invalid requests.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [questionId, optionId, attempt]
+              properties:
+                questionId: { type: string, format: uuid }
+                optionId: { type: string, format: uuid }
+                attempt: { type: integer, minimum: 1, maximum: 5 }
+      responses:
+        '200':
+          description: Server verdict or identical attempt replay
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PracticeAnswerResponse' }
+        '400': { description: INVALID_ID, INVALID_LEARNING_INPUT, INVALID_PRACTICE_QUESTION or INVALID_PRACTICE_OPTION }
+        '401': { description: Authentication required or token invalid/expired }
+        '403': { description: Existing account or guest-trial restriction }
+        '404': { description: PRACTICE_SESSION_NOT_FOUND (also for another owner) }
+        '409': { description: PRACTICE_ATTEMPT_CONFLICT or PRACTICE_SESSION_COMPLETED }
+        '410': { description: PRACTICE_SESSION_EXPIRED }
+        '429': { description: TOO_MANY_REQUESTS }
+  /api/v1/learning/practice-sessions/{id}/complete:
+    post:
+      tags: [Dictionary]
+      operationId: completeLearningPracticeSession
+      summary: Apply first-attempt results and schedule promotions atomically, once per session
+      description: >
+        Every question must be solved unless skipRemaining true is explicitly sent. Unanswered, skipped, wrong-first
+        or retried words never pass; every asked direction must pass. LEARNING/untouched passing words become
+        REMEMBERED at reviewStep 1 with nextReviewAt +3 days. REVIEW/due/already-remembered words do not change.
+        One PRACTICE event per distinct target word uses practiceId session:{sessionId} (reserved outside legacy input). Completion, events and progress
+        commit in one account transaction. Repeated completion returns the originally stored result, including promoted
+        flags, even after expiry of a completed session (until retention cleanup). Limited to 20/minute/account separately
+        from creation. Terminal session retention is seven days after expiresAt (asynchronous TTL).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                skipRemaining: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Stored completion result (also on idempotent replay)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PracticeCompletionResponse' }
+        '400': { description: INVALID_ID, INVALID_LEARNING_INPUT or INVALID_PRACTICE_ENTRY }
+        '401': { description: Authentication required or token invalid/expired }
+        '403': { description: Existing account or guest-trial restriction }
+        '404': { description: PRACTICE_SESSION_NOT_FOUND (also for another owner), TOPIC_NOT_FOUND or NOT_FOUND (account unavailable) }
+        '409': { description: PRACTICE_INCOMPLETE, NOT_ENROLLED or PRACTICE_ATTEMPT_CONFLICT }
+        '410': { description: PRACTICE_SESSION_EXPIRED }
+        '429': { description: TOO_MANY_REQUESTS }
   /api/v1/learning/progress:
     get:
       tags: [Dictionary]
@@ -3556,7 +3813,7 @@ paths:
               properties:
                 format: { type: string, enum: [CAMERA, VIDEO_CHOICE, VIDEO_RECALL], default: CAMERA }
       responses:
-        '200': { description: 'VIDEO_RECALL returns up to ten media questions and text drafts; no options or answer labels before each check. Questions and VIDEO_CHOICE options include answerMaskKind (QIPEDC_TOP_RIGHT, VIESIGN_BOTTOM_RIGHT, or null) and the legacy answerMasked boolean. A null kind with answerMasked true requests both masks for an unknown source. A null kind with answerMasked false requires no mask. Raw notes/source are omitted. Hints and checked responses survive resuming. VIDEO_CHOICE retains opaque option values; empty legacy bodies retain camera behavior.' }
+        '200': { description: 'VIDEO_RECALL returns up to ten media questions and text drafts; no options or answer labels before each check. Each questions[] object, VIDEO_CHOICE questions[].options[] object, VIDEO_RECALL questions[].response object when present, and result.items[] object includes contentSource (AI_DRAFT, HUMAN, or null). Legacy options may have null when their source was not saved. Questions and VIDEO_CHOICE options include answerMaskKind (QIPEDC_TOP_RIGHT, VIESIGN_BOTTOM_RIGHT, or null) and the legacy answerMasked boolean. A null kind with answerMasked true requests both masks for an unknown source. A null kind with answerMasked false requires no mask. Raw notes/source are omitted. Hints and checked responses survive resuming. VIDEO_CHOICE retains opaque option values; empty legacy bodies retain camera behavior.' }
         '409': { description: Not enrolled, no due words, or insufficient available media and distinct distractors }
         '429': { description: Quiz request rate exceeded }
   /api/v1/learning/quizzes/{id}:
