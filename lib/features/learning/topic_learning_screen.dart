@@ -448,6 +448,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                 if (hasLearningDefinition(word['definition'] as String?)) ...[
                   const SizedBox(height: 4),
                   BodyText('${word['definition']}'),
+                  AiDraftBadge(word['contentSource'] as String?),
                 ],
                 if (controller.data?.enrolled == true) ...[
                   const SizedBox(height: 6),

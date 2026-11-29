@@ -174,7 +174,8 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 14px;
+  align-self: center;
+  gap: 12px;
   padding: 14px 16px;
   border: 1px solid var(--ui-border);
   border-radius: 16px;
@@ -278,17 +279,37 @@
 
 .home-review-goals {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--ui-border);
-}
-
-.home-review-goals-head {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ui-border);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.home-review-goals-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  color: var(--ui-muted-foreground);
+  font-weight: 500;
+}
+
+.home-review-goals-label {
+  font-weight: 600;
+}
+
+.home-review-goals-line strong {
+  color: var(--ui-foreground);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-review-goals-sep {
+  color: var(--ui-muted-foreground);
 }
 
 .home-review-goals-badge {
@@ -300,49 +321,6 @@
   color: var(--ui-success-soft-fg);
   font-size: 11.5px;
   font-weight: 700;
-}
-
-.home-review-goal-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.home-review-goal-meta {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
-}
-
-.home-review-goal-meta span {
-  color: var(--ui-muted-foreground);
-  font-weight: 500;
-}
-
-.home-review-goal-meta strong {
-  color: var(--ui-foreground);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.home-review-goal-track {
-  height: 6px;
-  overflow: hidden;
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-primary-track);
-}
-
-.home-review-goal-track span {
-  display: block;
-  height: 100%;
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-primary);
-}
-
-.home-review-goal-row[data-complete="true"] .home-review-goal-track span {
-  background: var(--ui-success);
 }
 
 .home-review-stale {

@@ -127,7 +127,7 @@ async function runAxe(page, label) {
 	}
 	const hasAxe = await page.evaluate(() => Boolean(window.axe));
 	if (!hasAxe) {
-		await page.addScriptTag({ path: axePath });
+		await page.evaluate(fs.readFileSync(axePath, "utf8"));
 	}
 	const results = await page.evaluate(async () =>
 		window.axe.run(document, {

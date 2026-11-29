@@ -35,7 +35,6 @@ import {
 	nextLessonButtonLabel,
 	retryIncorrectQuestions,
 	seenStorageKey,
-	sortStudyWordsByDifficulty,
 	studyQuestions,
 	summarizePracticeResults,
 	type StudyWord,
@@ -185,15 +184,6 @@ test("lesson copy exposes only real meaning, example, ordered frames and short s
 	assert.equal("source" in empty, false);
 	assert.deepEqual(empty.frames, []);
 	assert.deepEqual(lessonCopy({ ...word("draft"), definition: "Mẫu ký hiệu tham khảo cho “draft”, theo nhãn trong dataset nguồn." }).meaning, undefined);
-});
-
-test("difficulty sorter uses supplied difficulty and video duration with stable fallback", () => {
-	const words = [
-		{ ...word("long"), difficulty: "BEGINNER", duration: 9 },
-		{ ...word("advanced"), difficulty: "ADVANCED", duration: 1 },
-		{ ...word("short"), difficulty: "BEGINNER", duration: 3 },
-	];
-	assert.deepEqual(sortStudyWordsByDifficulty(words).map(({ id }) => id), ["short", "long", "advanced"]);
 });
 
 test("only the first unfinished lesson opens; completed and due-review lessons remain replayable", () => {

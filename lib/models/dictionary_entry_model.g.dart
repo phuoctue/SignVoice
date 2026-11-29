@@ -42,6 +42,7 @@ DictionaryEntryModel _$DictionaryEntryModelFromJson(
   tags: (json['tags'] as List<dynamic>?)?.map((e) => e as String).toList(),
   difficulty: $enumDecodeNullable(_$DifficultyLevelEnumMap, json['difficulty']),
   usageExample: json['usageExample'] as String?,
+  contentSource: json['contentSource'] as String?,
   notes: json['notes'] as String?,
   relatedWords: (json['relatedWords'] as List<dynamic>?)
       ?.map((e) => RelatedWord.fromJson(e as Map<String, dynamic>))
@@ -72,6 +73,7 @@ Map<String, dynamic> _$DictionaryEntryModelToJson(
   'tags': instance.tags,
   'difficulty': _$DifficultyLevelEnumMap[instance.difficulty],
   'usageExample': instance.usageExample,
+  'contentSource': instance.contentSource,
   'notes': instance.notes,
   'relatedWords': instance.relatedWords,
   'status': _$EntryStatusEnumMap[instance.status]!,

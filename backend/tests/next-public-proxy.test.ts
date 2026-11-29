@@ -252,6 +252,42 @@ describe('opt-in Next public routing', () => {
     expect(hits).toHaveLength(count);
   });
 
+  it('forwards review and moderation documents without widening the app allowlist', async () => {
+    const app = await createApp();
+    for (const path of [
+      '/app/quan-tri/duyet-noi-dung', '/app/tu-dien/on-tap',
+      '/app/tu-dien/on-tap/0123456789abcdef01234567',
+      '/app/tu-dien/on-tap/0123456789ABCDEF01234567?mode=recall',
+    ]) {
+      await request(app).get(path).expect(200, /Next shell/).expect('Cache-Control', 'no-store');
+      expect(hits.at(-1)?.url).toBe(path);
+      await request(app).head(path).expect(200).expect('Cache-Control', 'no-store');
+      await request(app).post(path).expect(405).expect('Allow', 'GET, HEAD, OPTIONS');
+    }
+    const count = hits.length;
+    for (const path of [
+      '/app/quan-tri/duyet-noi-dung/', '/app/quan-tri/duyet-noi-dung-extra',
+      '/app/quan-tri/duyet-noi-dung/0123456789abcdef01234567', '/app/quan-tri/unknown',
+      '/app/tu-dien/on-tap/', '/app/tu-dien/on-tap-extra', '/app/tu-dien/on-tap/not-an-id',
+      '/app/tu-dien/on-tap/0123456789abcdef0123456', '/app/tu-dien/on-tap/0123456789abcdef012345670',
+      '/app/tu-dien/on-tap/0123456789abcdef0123456g', '/app/tu-dien/on-tap/0123456789abcdef01234567/extra',
+      '/app/tu-dien/on-tap/0123456789abcdef0123456%37', '/app/tu-dien/on-tap%2f0123456789abcdef01234567',
+    ]) {
+      await request(app).get(path).expect(404);
+      await request(app).head(path).expect(404);
+    }
+    const server = createServer(app);
+    const origin = await listen(server);
+    try {
+      for (const path of ['/app/tu-dien/on-tap/%2e%2e/tien-do', '/app/quan-tri/duyet-noi-dung/../tai-khoan']) {
+        const response = await rawRequest(origin, path);
+        expect(response.statusCode).toBe(404);
+        expect(await readBody(response)).not.toBe('Next shell');
+      }
+    } finally { await close(server); }
+    expect(hits).toHaveLength(count);
+  });
+
   it('serves exact studying and topic documents for GET and HEAD only', async () => {
     const studying = '/app/tu-dien/dang-hoc';
     const topic = '/app/tu-dien/chu-de/0123456789ABCDEF01234567';

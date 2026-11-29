@@ -192,37 +192,45 @@ export function LearningActivityChart({ days, onOpen }: { days: LearningRecord[]
 				<span>Ôn</span>
 			</div>
 			<div className="home-chart-columns" ref={columns}>
-				{days.map((day, index) => (
-					<button
-						// biome-ignore lint/suspicious/noArrayIndexKey: Chart positions distinguish missing or duplicate dates.
-						key={`${dateLabel(day.date)}:${index}`}
-						type="button"
-						onClick={() => { setSelected(index); onOpen?.(day.date); }}
-						aria-pressed={index === active}
-						aria-label={`${dateLabel(day.date)}: học ${count(day, "learned")} từ, ôn ${count(day, "reviewed")} từ`}
-						title={`${dateLabel(day.date)}: học ${count(day, "learned")}, ôn ${count(day, "reviewed")}`}
-					>
-						<span className="home-chart-values" aria-hidden="true">
-							<span>
-								{typeof day.learned === "number" ? count(day, "learned") : "—"}
+				{days.map((day, index) => {
+					const fullDate = dateLabel(day.date);
+					const shortDate = dateLabel(day.date, true);
+					const learned = count(day, "learned");
+					const reviewed = count(day, "reviewed");
+					return (
+						<button
+							// biome-ignore lint/suspicious/noArrayIndexKey: Chart positions distinguish missing or duplicate dates.
+							key={`${fullDate}:${index}`}
+							type="button"
+							onClick={() => { setSelected(index); onOpen?.(day.date); }}
+							aria-pressed={index === active}
+							title={`${fullDate}: học ${learned}, ôn ${reviewed}`}
+						>
+							<span className="home-chart-values" aria-hidden="true">
+								<span>
+									{typeof day.learned === "number" ? learned : "—"}
+								</span>
+								<span>
+									{typeof day.reviewed === "number" ? reviewed : "—"}
+								</span>
+							</span>
+							<span className="home-chart-bars" aria-hidden="true">
+								<span
+									style={{ height: (learned / maximum) * 104 }}
+								/>
+								<span
+									style={{ height: (reviewed / maximum) * 104 }}
+								/>
 							</span>
 							<span>
-								{typeof day.reviewed === "number"
-									? count(day, "reviewed")
-									: "—"}
+								{shortDate}
+								<span className="sr-only">
+									{fullDate !== shortDate ? ` (${fullDate})` : ""}: học {learned} từ, ôn {reviewed} từ
+								</span>
 							</span>
-						</span>
-						<span className="home-chart-bars" aria-hidden="true">
-							<span
-								style={{ height: (count(day, "learned") / maximum) * 104 }}
-							/>
-							<span
-								style={{ height: (count(day, "reviewed") / maximum) * 104 }}
-							/>
-						</span>
-						<span>{dateLabel(day.date, true)}</span>
-					</button>
-				))}
+						</button>
+					);
+				})}
 			</div>
 			<p role="status">
 				Ngày {dateLabel(chosen.date)}: học {count(chosen, "learned")} từ · ôn{" "}

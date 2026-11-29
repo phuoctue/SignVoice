@@ -515,6 +515,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                 style: TextStyle(color: colors.onPrimaryContainer),
               ),
             ],
+            if (hasLearningDefinition('${r['definition'] ?? ''}') ||
+                '${r['usageExample'] ?? ''}'.trim().isNotEmpty)
+              AiDraftBadge(r['contentSource'] as String?),
             const SizedBox(height: 12),
             Text(
               independent
