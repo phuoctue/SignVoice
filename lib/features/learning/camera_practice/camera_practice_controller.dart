@@ -1,0 +1,433 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../../../services/api/api_exception.dart';
+import '../../../services/learning/learning_service.dart';
+import 'active_span.dart';
+import 'camera_api_model.dart';
+import 'landmark_frame.dart';
+import 'matcher.dart';
+import 'normalize.dart';
+import 'template.dart';
+
+enum CameraPracticePhase {
+  idle,
+  permission,
+  loading,
+  ready,
+  countdown,
+  recording,
+  scoring,
+  result,
+  error,
+}
+
+MatchResult _scoreCapture(({LandmarkClip clip, SignTemplate template}) data) =>
+    matchSign(
+      normalizeClip(
+        data.clip,
+        frames: data.template.frames,
+        correctMirror: true,
+      ),
+      data.template,
+    );
+
+class CameraPracticeController extends ChangeNotifier {
+  CameraPracticeController({
+    required this.service,
+    required this.source,
+    required this.topicId,
+    required this.entryId,
+    required this.policy,
+    required this.templateRef,
+    this.onConfirmed,
+  }) : _sessionEpoch = service.cameraSessionEpoch {
+    _sessionSignals = service.cameraSessionSignals;
+    _sessionSignals.addListener(_sessionEnded);
+  }
+  final int _sessionEpoch;
+  late final Listenable _sessionSignals;
+  void _sessionEnded() {
+    unawaited(
+      cancel().then((_) {
+        if (!_disposed) {
+          error = 'Phiên học đã kết thúc. Hãy mở lại bài học.';
+          _phase(CameraPracticePhase.error);
+        }
+      }),
+    );
+  }
+
+  final LearningService service;
+  final LandmarkSource source;
+  final String topicId, entryId;
+  final CameraPolicy policy;
+  final SignTemplateRef? templateRef;
+  final void Function(CameraAttemptVerdict)? onConfirmed;
+  final preview = ValueNotifier<LandmarkFrame?>(null);
+  CameraPracticePhase phase = CameraPracticePhase.idle;
+  CameraAttemptVerdict? verdict;
+  MatchResult? match;
+  LearningRecord? pending;
+  String? error;
+  List<String> reasons = [];
+  int countdown = 3;
+  bool waiting = false;
+  bool _disposed = false;
+  int _generation = 0;
+  Timer? _timer, _cooldown;
+  StreamSubscription<LandmarkFrame>? _subscription;
+  SignTemplate? _template;
+  ActiveSpan? _span;
+  double? _aspect;
+  double _captureAspect = 1;
+  bool _mirrored = false;
+
+  bool get hasTemplate => templateRef?.available(policy) == true;
+  bool get busy => [
+    CameraPracticePhase.permission,
+    CameraPracticePhase.loading,
+    CameraPracticePhase.countdown,
+    CameraPracticePhase.recording,
+    CameraPracticePhase.scoring,
+  ].contains(phase);
+  bool current(int token) => !_disposed && token == _generation;
+  void _phase(CameraPracticePhase value) {
+    if (_disposed) {
+      return;
+    }
+    phase = value;
+    notifyListeners();
+  }
+
+  String _id() => List.generate(
+    16,
+    (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
+
+  Future<void> prepare() async {
+    if (_disposed || busy || pending != null) {
+      return;
+    }
+    _phase(CameraPracticePhase.loading);
+    await cancel();
+    if (_disposed) {
+      return;
+    }
+    final token = ++_generation;
+    error = null;
+    match = null;
+    verdict = null;
+    reasons = [];
+    if (!hasTemplate) {
+      error =
+          'Từ này chưa có mẫu đối chiếu khả dụng. Hãy chọn lối học thay thế.';
+      _phase(CameraPracticePhase.error);
+      return;
+    }
+    _phase(CameraPracticePhase.loading);
+    try {
+      service.checkCameraSession(_sessionEpoch);
+      final template = await service.getSignTemplate(templateRef!);
+      service.checkCameraSession(_sessionEpoch);
+      if (!current(token)) {
+        return;
+      }
+      if (!template.usable) {
+        throw const FormatException('TEMPLATE_UNUSABLE');
+      }
+      _template = template;
+      _phase(CameraPracticePhase.permission);
+      _subscription = source.frames.listen(
+        (frame) => _frame(frame, token),
+        onError: (Object e) {
+          if (current(token)) {
+            unawaited(_captureError(e));
+          }
+        },
+      );
+      await source.start();
+      if (!current(token)) {
+        await source.stop();
+        return;
+      }
+      _phase(CameraPracticePhase.ready);
+    } catch (e) {
+      if (current(token)) {
+        await _captureError(e);
+      }
+    }
+  }
+
+  void record() {
+    if (_disposed || phase != CameraPracticePhase.ready || _template == null) {
+      return;
+    }
+    final token = _generation;
+    countdown = 3;
+    _phase(CameraPracticePhase.countdown);
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!current(token)) {
+        timer.cancel();
+        return;
+      }
+      countdown--;
+      if (countdown > 0) {
+        notifyListeners();
+        return;
+      }
+      timer.cancel();
+      _span = ActiveSpan(motion: _template!.motion);
+      _aspect = null;
+      _phase(CameraPracticePhase.recording);
+      _timer = Timer(const Duration(seconds: 12), () {
+        if (current(token)) {
+          unawaited(finish());
+        }
+      });
+    });
+  }
+
+  void _frame(LandmarkFrame frame, int token) {
+    if (!current(token)) {
+      return;
+    }
+    preview.value = frame;
+    if (phase != CameraPracticePhase.recording) {
+      return;
+    }
+    try {
+      if (_aspect != null && (_aspect! - frame.aspect).abs() > .001) {
+        throw const FormatException('CAMERA_ORIENTATION_CHANGED');
+      }
+      _aspect = frame.aspect;
+      _captureAspect = frame.aspect;
+      _mirrored = frame.mirrored;
+      final sample = LandmarkSample(
+        timestampMs: frame.timestampMs,
+        hands: frame.hands,
+        pose: frame.pose,
+      );
+      if (_span!.push(sample, frame.aspect)) {
+        unawaited(finish());
+      }
+    } catch (e) {
+      unawaited(_captureError(e));
+    }
+  }
+
+  Future<void> _stopCapture() async {
+    _timer?.cancel();
+    _timer = null;
+    final subscription = _subscription;
+    _subscription = null;
+    await Future.wait([
+      if (subscription != null) subscription.cancel(),
+      if (subscription != null || source.status != LandmarkSourceStatus.stopped)
+        source.stop(),
+    ]);
+    if (!_disposed) {
+      preview.value = null;
+    }
+  }
+
+  Future<void> _captureError(Object e) async {
+    final token = _generation;
+    await _stopCapture();
+    if (!current(token)) {
+      return;
+    }
+    _span?.clear();
+    _span = null;
+    error = e is LandmarkSourceException
+        ? e.message
+        : e is FormatException && e.message == 'CAMERA_ORIENTATION_CHANGED'
+        ? 'Hướng máy vừa thay đổi. Hãy giữ cố định và thử lại.'
+        : 'Chưa xử lý được camera hoặc mẫu đối chiếu. Hãy thử lại hoặc chọn lối học thay thế.';
+    _phase(CameraPracticePhase.error);
+  }
+
+  Future<void> finish() async {
+    if (phase != CameraPracticePhase.recording || _span == null) {
+      return;
+    }
+    final token = _generation, segment = _span!.finish(), template = _template!;
+    _span!.clear();
+    _span = null;
+    _phase(CameraPracticePhase.scoring);
+    try {
+      await _stopCapture();
+      if (!current(token)) {
+        return;
+      }
+      reasons = segment.reasons;
+      if (reasons.isEmpty) {
+        match = await compute(_scoreCapture, (
+          clip: LandmarkClip(
+            frames: segment.frames,
+            fps: 10,
+            aspect: _captureAspect,
+            mirrored: _mirrored,
+            dominantHand: 'right',
+          ),
+          template: template,
+        ));
+        if (!current(token)) {
+          segment.frames.clear();
+          return;
+        }
+        reasons = match!.reasons;
+      }
+      segment.frames.clear();
+      final usable = match?.quality.usable == true && reasons.isEmpty;
+      final score = usable ? (match!.score * 10000).round() / 10000 : 0.0;
+      final quality = match?.quality.scalar ?? 0.0;
+      pending = {
+        'attemptId': _id(),
+        'entryId': entryId.toLowerCase(),
+        'score': score,
+        'quality': quality,
+        'reasons': reasons,
+        'templateVersion': templateRef!.version,
+        'scorerVersion': policy.scorerVersion,
+        'durationMs': segment.durationMs.round().clamp(0, 120000),
+        'outcome':
+            usable &&
+                score >= policy.scoreThreshold &&
+                quality >= policy.qualityThreshold
+            ? 'PASS'
+            : 'FAIL',
+      };
+      await retrySubmission();
+    } catch (e) {
+      if (current(token)) {
+        error = 'Chưa chấm được lượt này. Hãy thử lại.';
+        _phase(CameraPracticePhase.error);
+      }
+    }
+  }
+
+  Future<void> bypass(String reason) async {
+    if (_disposed ||
+        busy ||
+        pending != null ||
+        !policy.bypassReasons.contains(reason)) {
+      return;
+    }
+    _phase(CameraPracticePhase.scoring);
+    await cancel();
+    if (_disposed) {
+      return;
+    }
+    match = null;
+    reasons = [];
+    verdict = null;
+    pending = {
+      'attemptId': _id(),
+      'entryId': entryId.toLowerCase(),
+      'score': 0.0,
+      'quality': 0.0,
+      'reasons': <String>[],
+      'templateVersion': templateRef?.version ?? 'none',
+      'scorerVersion': policy.scorerVersion,
+      'durationMs': 0,
+      'outcome': 'BYPASS',
+      'bypassReason': reason,
+    };
+    await retrySubmission();
+  }
+
+  Future<void> retrySubmission() async {
+    if (_disposed ||
+        pending == null ||
+        waiting ||
+        _sendingToken == _generation) {
+      return;
+    }
+    final token = _generation, body = Map<String, dynamic>.of(pending!);
+    _sendingToken = token;
+    error = null;
+    _phase(CameraPracticePhase.scoring);
+    try {
+      service.checkCameraSession(_sessionEpoch);
+      final reply = await service.postCameraAttempt(topicId, body);
+      if (!current(token)) {
+        return;
+      }
+      pending = null;
+      verdict = reply;
+      _phase(CameraPracticePhase.result);
+      onConfirmed?.call(reply);
+    } catch (e) {
+      if (!current(token)) {
+        return;
+      }
+      final api = e is ApiException ? e : null;
+      if (api?.statusCode == 429) {
+        waiting = true;
+        _cooldown?.cancel();
+        _cooldown = Timer(const Duration(seconds: 2), () {
+          if (current(token)) {
+            waiting = false;
+            notifyListeners();
+          }
+        });
+        error = 'Bạn thao tác hơi nhanh. Hãy chờ rồi gửi lại cùng lượt.';
+      } else if (api?.code == 'CAMERA_ATTEMPT_CONFLICT') {
+        pending = null;
+        error = 'Lượt này đã có dữ liệu khác trên máy chủ. Hãy tải lại bài trước khi thử lượt mới.';
+      } else if (api?.code == 'CAMERA_SCORER_MISMATCH' ||
+          api?.code == 'CAMERA_LESSON_LOCKED' ||
+          api?.code == 'CAMERA_REQUIRED') {
+        pending = null;
+        error = 'Chính sách hoặc tiến độ đã thay đổi. Hãy tải lại bài học.';
+      } else if (api?.statusCode == 401 ||
+          api?.statusCode == 403 ||
+          api?.code == 'SESSION_CHANGED') {
+        pending = null;
+        error = 'Phiên học đã kết thúc. Hãy mở lại bài học sau khi đăng nhập.';
+      } else {
+        error = 'Chưa gửi được kết quả. Bài tiếp theo vẫn khóa; hãy gửi lại cùng lượt khi có mạng.';
+      }
+      _phase(CameraPracticePhase.error);
+    } finally {
+      if (_sendingToken == token) _sendingToken = null;
+    }
+  }
+
+  int? _sendingToken;
+  Future<void> cancel() async {
+    ++_generation;
+    _cooldown?.cancel();
+    waiting = false;
+    pending = null;
+    _span?.clear();
+    _span = null;
+    _template = null;
+    await _stopCapture();
+    if (!_disposed) {
+      _phase(CameraPracticePhase.idle);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_disposed) {
+      return;
+    }
+    _sessionSignals.removeListener(_sessionEnded);
+    preview.value = null;
+    _disposed = true;
+    ++_generation;
+    _timer?.cancel();
+    _cooldown?.cancel();
+    _span?.clear();
+    pending = null;
+    _template = null;
+    unawaited(_stopCapture().catchError((Object _) {}));
+    preview.dispose();
+    super.dispose();
+  }
+}

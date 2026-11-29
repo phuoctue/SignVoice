@@ -1,3 +1,4 @@
+import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sign_voice/models/user_model.dart';
@@ -11,6 +12,15 @@ import 'package:sign_voice/services/learning/learning_service.dart';
 import 'package:sign_voice/services/auth/guest_trial_access.dart';
 
 class DemoLearningService extends LearningService {
+  @override
+  Future<CameraPolicy> getCameraPolicy() async => const CameraPolicy(
+    enabled: false,
+    requiredForProgress: false,
+    scoreThreshold: .82,
+    qualityThreshold: .8,
+    scorerVersion: 'landmark-dtw-v1',
+    bypassReasons: cameraBypassReasons,
+  );
   static const topicId = '000000000000000000000001';
   bool enrolled = false;
   final Map<String, String> ratings = {};

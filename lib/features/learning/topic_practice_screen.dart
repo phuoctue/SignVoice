@@ -195,6 +195,9 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
       error = api?.code == 'GUEST_TRIAL_EXPIRED'
           ? 'Phiên dùng thử đã hết hạn. Hãy đăng nhập để tiếp tục.'
           : api?.message ?? 'Tài khoản đã thay đổi. Hãy mở lại bài học.';
+    } else if (api?.code == 'CAMERA_REQUIRED') {
+      needsNew = false;
+      error = 'Hãy quay lại bài học và hoàn thành thực hành camera hoặc lối học thay thế trước khi xác nhận kết quả.';
     } else if (needsNew) {
       error = 'Phiên luyện tập đã hết hạn hoặc không còn khả dụng. Hãy tạo phiên mới.';
     } else if (api?.code == 'PRACTICE_UNAVAILABLE') {

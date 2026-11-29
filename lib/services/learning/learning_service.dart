@@ -1,6 +1,13 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart' show Listenable;
+
+import '../../features/learning/camera_practice/camera_api_model.dart';
+import '../../features/learning/camera_practice/template.dart';
+import '../api/api_config.dart';
+
 import '../../features/learning/practice_model.dart';
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
@@ -22,9 +29,23 @@ class LearningPage {
   });
   factory LearningPage.fromJson(LearningRecord data) {
     final pagination = data['pagination'] as Map? ?? {};
-    final items = (data['items'] as List? ?? [])
-        .map((v) => LearningRecord.from(v as Map))
-        .toList();
+    final items = (data['items'] as List? ?? []).map((v) {
+      final word = LearningRecord.from(v as Map);
+      if (word.containsKey('cameraStatus') &&
+          !['PASSED', 'BYPASSED', 'NONE'].contains(word['cameraStatus'])) {
+        word['cameraStatus'] = 'NONE';
+      }
+      if (word.containsKey('unlocked')) {
+        word['unlocked'] = word['unlocked'] == true;
+      }
+      if (word.containsKey('signTemplate')) {
+        final ref = SignTemplateRef.decode(word['signTemplate']);
+        word['signTemplate'] = ref == null
+            ? null
+            : {'status': ref.status, 'url': ref.url, 'version': ref.version};
+      }
+      return word;
+    }).toList();
     primeImagePreviews(items);
     return LearningPage(
       items: items,
@@ -208,6 +229,72 @@ class LearningService {
   Future<void> start(String id) async {
     await _client.post('/learning/topics/$id/start');
     invalidatePages();
+  }
+
+  int get cameraSessionEpoch => _client.sessionEpoch;
+  void checkCameraSession(int epoch) => _client.checkSession(epoch);
+  Listenable get cameraSessionSignals =>
+      Listenable.merge([_client.sessionInvalidated, _client.guestTrialExpired]);
+
+  Future<CameraPolicy> getCameraPolicy() async =>
+      CameraPolicy.fromJson(await _practiceRequest('/learning/camera-policy'));
+
+  Future<CameraAttemptVerdict> postCameraAttempt(
+    String topicId,
+    LearningRecord body,
+  ) async {
+    final result = CameraAttemptVerdict.fromJson(
+      await _practiceRequest(
+        '/learning/topics/$topicId/camera-attempts',
+        body: body,
+      ),
+    );
+    invalidatePages();
+    return result;
+  }
+
+  /// Public, same-origin template asset; learner frames never enter this request.
+  Future<SignTemplate> getSignTemplate(SignTemplateRef ref) async {
+    if (SignTemplateRef.decode({
+          'status': ref.status,
+          'url': ref.url,
+          'version': ref.version,
+        }) ==
+        null) {
+      throw const FormatException('Invalid template reference');
+    }
+    final client = http.Client();
+    try {
+      final uri = Uri.base.resolve(ApiConfig.baseUrl).resolve(ref.url);
+      final request = http.Request('GET', uri)..followRedirects = false;
+      final response = await client
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode != 200) {
+        throw const FormatException('Template unavailable');
+      }
+      final bytes = <int>[];
+      await for (final chunk in response.stream.timeout(
+        const Duration(seconds: 30),
+      )) {
+        if (bytes.length + chunk.length > 256 * 1024) {
+          throw const FormatException('Template too large');
+        }
+        bytes.addAll(chunk);
+      }
+      final packed = LearningRecord.from(jsonDecode(utf8.decode(bytes)) as Map);
+      // D1 has no linguistic metadata: same pilot review convention as web.
+      return adaptD1Template(
+        packed,
+        const TemplateReview(
+          dominantHand: 'right',
+          motion: 'dynamic',
+          reviewed: true,
+        ),
+      );
+    } finally {
+      client.close();
+    }
   }
 
   Future<PracticeSession> createPracticeSession(

@@ -13,6 +13,8 @@ import 'learning_copy.dart';
 import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
 import 'topic_practice_screen.dart';
+import 'camera_practice/camera_api_model.dart';
+import 'camera_practice/camera_practice_panel.dart';
 
 class TopicLearningScreen extends StatefulWidget {
   const TopicLearningScreen({
@@ -41,6 +43,53 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   String? selectedId, practiceError, quizError;
   bool preparing = true, busy = false, finished = false;
   bool resumeRecall = false;
+  CameraPolicy? cameraPolicy;
+  String? cameraPolicyError;
+  final cameraReceipts = <String, CameraAttemptVerdict>{};
+
+  bool cameraDone(LearningRecord word) =>
+      cameraCleared(word) || cameraReceipts['${word['_id']}']?.unlocked == true;
+  bool canAdvance(LearningRecord word) =>
+      cameraPolicy != null &&
+      (!cameraPolicy!.requiredForProgress ||
+          ((word['unlocked'] == true ||
+                  cameraReceipts['${word['_id']}']?.unlocked == true) &&
+              cameraDone(word)));
+  bool canPractice(LearningPage data) =>
+      cameraPolicy != null &&
+      (!cameraPolicy!.requiredForProgress || data.items.every(canAdvance));
+
+  Future<void> cameraConfirmed(String id, CameraAttemptVerdict receipt) async {
+    setState(() => cameraReceipts[id] = receipt);
+    await controller.load(background: true);
+    if (mounted && controller.error == null) {
+      setState(() => cameraReceipts.remove(id));
+    }
+  }
+
+  Future<void> loadCameraPolicy() async {
+    setState(() {
+      cameraPolicy = null;
+      cameraReceipts.clear();
+      cameraPolicyError = null;
+    });
+    try {
+      final value = await service.getCameraPolicy();
+      if (!mounted) return;
+      setState(() {
+        cameraPolicy = value;
+        cameraPolicyError = null;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          cameraPolicy = null;
+          cameraPolicyError =
+              'Chưa tải được chính sách camera. Hãy kiểm tra mạng và thử lại.';
+        });
+      }
+    }
+  }
 
   String get topicPath => '/learn/topic/${widget.topicId}';
   String get storageKey => 'signvoice.study.v1:$accountId:${widget.topicId}';
@@ -79,6 +128,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   void onPageChanged() => setState(() {});
 
   Future<void> initialize() async {
+    if (widget.study) {
+      await loadCameraPolicy();
+      if (!mounted) return;
+    }
     if (!widget.study) {
       setState(() => preparing = false);
       await controller.load();
@@ -133,12 +186,23 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       word['stage'] != 'LEARNING' || seen.contains('${word['_id']}');
 
   int firstUnseen(List<LearningRecord> words) {
-    final index = words.indexWhere((word) => !isSeen(word));
+    final index = words.indexWhere(
+      (word) => cameraPolicy?.requiredForProgress == true
+          ? word['unlocked'] == true && !cameraDone(word)
+          : !isSeen(word),
+    );
     return index < 0 ? 0 : index;
   }
 
-  bool unlocked(List<LearningRecord> words, int index) =>
-      isSeen(words[index]) || words.take(index).every(isSeen);
+  bool unlocked(List<LearningRecord> words, int index) {
+    if (cameraPolicy == null) return false;
+    if (cameraPolicy!.requiredForProgress) {
+      return words[index]['unlocked'] == true ||
+          (index > 0 &&
+              cameraReceipts['${words[index - 1]['_id']}']?.unlocked == true);
+    }
+    return isSeen(words[index]) || words.take(index).every(isSeen);
+  }
 
   int selectedIndex(List<LearningRecord> words) {
     final index = words.indexWhere((word) => word['_id'] == selectedId);
@@ -178,6 +242,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
 
   Future<void> nextLesson(LearningPage data, int index) async {
     final words = data.items;
+    if (!canAdvance(words[index])) return;
     if (!isSeen(words[index])) {
       seen.add('${words[index]['_id']}');
       unawaited(
@@ -207,7 +272,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   }
 
   Future<void> openPractice(LearningPage data) async {
-    if (busy) return;
+    if (busy || !canPractice(data)) return;
     setState(() {
       busy = true;
       practiceError = null;
@@ -451,7 +516,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         const SizedBox(height: 8),
         AppButton(
           'Tiếp tục luyện tập',
-          onPressed: busy ? null : () => openPractice(data),
+          onPressed: busy || !canPractice(data)
+              ? null
+              : () => openPractice(data),
         ),
         const SizedBox(height: 16),
       ],
@@ -477,6 +544,47 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           pauseVideo: busy || ModalRoute.isCurrentOf(context) == false,
         ),
         const SizedBox(height: 16),
+        if (cameraPolicyError case final message?) ...[
+          Semantics(liveRegion: true, child: Notice(message)),
+          TextButton(
+            onPressed: loadCameraPolicy,
+            child: const Text('Tải lại chính sách camera'),
+          ),
+        ] else if (cameraPolicy case final policy?)
+          CameraPracticePanel(
+            key: ValueKey('camera-${word['_id']}'),
+            topicId: widget.topicId,
+            word: word,
+            service: service,
+            policy: policy,
+            active:
+                !busy &&
+                unlocked(words, index) &&
+                ModalRoute.isCurrentOf(context) != false &&
+                context.watch<AuthProvider?>()?.user?.id == accountId,
+            onConfirmed: (receipt) {
+              if (!mounted ||
+                  context.read<AuthProvider?>()?.user?.id != accountId) {
+                return;
+              }
+              unawaited(cameraConfirmed('${word['_id']}', receipt));
+            },
+          ),
+        if (cameraPolicy == null && cameraPolicyError == null)
+          const Notice('Đang tải chính sách camera…'),
+        if (!unlocked(words, index) &&
+            cameraPolicy?.requiredForProgress == true) ...[
+          const Notice('Bài này chưa mở. Hãy hoàn thành các bài trước.'),
+          if (page > 1)
+            TextButton(
+              onPressed: () => changePage(page - 1),
+              child: const Text('Nhóm bài trước'),
+            ),
+        ],
+        if (!canAdvance(word))
+          const Notice(
+            'Hoàn thành thực hành camera hoặc lối học thay thế để tiếp tục. Máy chủ quyết định mở bài.',
+          ),
         if (practiceError case final message?)
           Semantics(liveRegion: true, child: Notice(message)),
         const SizedBox(height: 8),
@@ -486,7 +594,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                 ? 'Sang luyện tập'
                 : 'Bài tiếp theo',
             busy: busy,
-            onPressed: busy ? null : () => nextLesson(data, index),
+            onPressed: busy || !canAdvance(word)
+                ? null
+                : () => nextLesson(data, index),
           ),
         Wrap(
           spacing: 8,
@@ -523,7 +633,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       ],
       if (allSeen && !hasPracticeSession && (!last || finished))
         TextButton(
-          onPressed: busy ? null : () => openPractice(data),
+          onPressed: busy || !canPractice(data)
+              ? null
+              : () => openPractice(data),
           child: const Text('Luyện tập'),
         ),
       if (finished)
@@ -565,6 +677,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
               ? null
               : () {
                   service.invalidatePages();
+                  if (widget.study) {
+                    unawaited(loadCameraPolicy());
+                  }
                   if (data == null) {
                     initialize();
                   } else {
