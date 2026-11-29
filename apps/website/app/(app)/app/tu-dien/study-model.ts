@@ -229,16 +229,6 @@ export function summarizePracticeResults(results: readonly PracticeResult[]): Pr
 	return { score: words.filter((word) => word.correctFirstTry).length, total: words.length, words, payload: words.flatMap((word) => word.results) };
 }
 
-/** Stable easy-first ordering; missing metadata keeps the original order. */
-export function sortStudyWordsByDifficulty<T extends StudyWord & { difficulty?: string; duration?: number; videoDuration?: number }>(words: readonly T[]): T[] {
-	const rank: Record<string, number> = { BEGINNER: 0, EASY: 0, INTERMEDIATE: 1, MEDIUM: 1, ADVANCED: 2, HARD: 2 };
-	return words.map((word, index) => ({ word, index })).sort((a, b) =>
-		(rank[a.word.difficulty ?? ""] ?? 3) - (rank[b.word.difficulty ?? ""] ?? 3)
-		|| (a.word.videoDuration ?? a.word.duration ?? Number.POSITIVE_INFINITY) - (b.word.videoDuration ?? b.word.duration ?? Number.POSITIVE_INFINITY)
-		|| a.index - b.index,
-	).map(({ word }) => word);
-}
-
 export function studyQuestions(words: readonly StudyWord[]) {
   const videos = words.filter((word) => word.videoPath);
   // One video cannot represent two different choices in the same question.

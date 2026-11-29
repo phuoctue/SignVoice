@@ -27,11 +27,6 @@ export type HomeReviewCardProps = {
 	onRetry: () => void;
 };
 
-function progressPercent(done: number, target: number): number {
-	if (target <= 0) return 0;
-	return Math.min(100, Math.round((done / target) * 100));
-}
-
 function liveSummaryText({
 	model,
 	busy,
@@ -80,10 +75,6 @@ function DueBreakdown({ model }: { model: HomeReviewViewModel }) {
 
 function StreakAndGoalsAside({ model }: { model: HomeReviewViewModel }) {
 	const { streak, goals } = model;
-	const newWordsRatio = progressPercent(goals.newWordsDone, goals.newWordsTarget);
-	const reviewedRatio = progressPercent(goals.reviewedDone, goals.reviewedTarget);
-	const newWordsComplete = goals.newWordsTarget > 0 && goals.newWordsDone >= goals.newWordsTarget;
-	const reviewedComplete = goals.reviewedTarget > 0 && goals.reviewedDone >= goals.reviewedTarget;
 
 	const streakHeading =
 		streak.days > 0
@@ -141,37 +132,32 @@ function StreakAndGoalsAside({ model }: { model: HomeReviewViewModel }) {
 				)}
 			</div>
 
-			<div className="home-review-goals" data-testid="home-review-goals">
-				<div className="home-review-goals-head">
-					<span className="home-review-aside-kicker">Mục tiêu hôm nay</span>
-					{goals.allCompleted && (
-						<span className="home-review-goals-badge">Hoàn thành</span>
-					)}
-				</div>
-
-				<div className="home-review-goal-row" data-complete={newWordsComplete ? "true" : "false"}>
-					<div className="home-review-goal-meta">
-						<span>Từ mới</span>
+			<div
+				className="home-review-goals"
+				data-testid="home-review-goals"
+				data-complete={goals.allCompleted ? "true" : "false"}
+			>
+				<span className="home-review-goals-line">
+					<span className="home-review-goals-label">Mục tiêu:</span>
+					<span>
+						Từ mới{" "}
 						<strong>
 							{goals.newWordsDone}/{goals.newWordsTarget}
 						</strong>
-					</div>
-					<div className="home-review-goal-track" aria-hidden="true">
-						<span style={{ width: `${newWordsRatio}%` }} />
-					</div>
-				</div>
-
-				<div className="home-review-goal-row" data-complete={reviewedComplete ? "true" : "false"}>
-					<div className="home-review-goal-meta">
-						<span>Ôn tập</span>
+					</span>
+					<span className="home-review-goals-sep" aria-hidden="true">
+						·
+					</span>
+					<span>
+						Ôn{" "}
 						<strong>
 							{goals.reviewedDone}/{goals.reviewedTarget}
 						</strong>
-					</div>
-					<div className="home-review-goal-track" aria-hidden="true">
-						<span style={{ width: `${reviewedRatio}%` }} />
-					</div>
-				</div>
+					</span>
+				</span>
+				{goals.allCompleted && (
+					<span className="home-review-goals-badge">Hoàn thành</span>
+				)}
 			</div>
 		</div>
 	);

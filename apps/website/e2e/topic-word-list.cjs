@@ -131,7 +131,7 @@ async function runAxe(page, label) {
   if (!axePath || !fs.existsSync(axePath)) {
     throw new Error(`axe-core not found at ${axePath}`);
   }
-  await page.addScriptTag({ path: axePath });
+  await page.evaluate(fs.readFileSync(axePath, "utf8"));
   const results = await page.evaluate(async () => {
     return window.axe.run(document, {
       runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] },

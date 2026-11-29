@@ -170,24 +170,24 @@ export default function LearningInsights() {
         {activity.length ? <LearningActivityChart key={days} days={activity} onOpen={(value) => {
           if (typeof value === "string" && value.length === 10 && datePattern.test(value)) setDay(value);
         }} /> : <p>Chưa có hoạt động trong kỳ.</p>}
-        <p>Mục Học đếm số từ đã học qua luyện tập hoặc tự đánh giá trên ứng dụng di động. Mục Ôn đếm số từ trong bài ôn tập đã hoàn tất. Mỗi từ chỉ tính một lần mỗi ngày trong từng nhóm, dựa trên lượt học hoặc ôn đã được ghi nhận.</p>
+        <p>Mục Học đếm số từ đã luyện tập; từ trả lời đúng ngay lần đầu chuyển sang Đã nhớ. Mục Ôn ghi nhận bài quiz chọn video hoặc gõ nghĩa đã hoàn tất, theo lịch 1/3/7/14/30 ngày. Mỗi từ chỉ tính một lần mỗi ngày trong từng nhóm.</p>
       </section>
       <section className="learn-weak-section" aria-label="Từ cần củng cố">
         <h2>Từ cần củng cố</h2>
-        <p>Sau khi nộp quiz camera, các từ từng nhận diện chưa khớp sẽ xuất hiện ở đây.</p>
+        <p>Sau khi hoàn tất quiz ôn tập, các từ từng trả lời sai sẽ xuất hiện ở đây.</p>
         <details>
           <summary>Mục củng cố hoạt động thế nào?</summary>
           <ol>
-            <li>Vào chủ đề đã học, chọn bộ lọc Cần ôn → Bắt đầu quiz ôn tập. Nếu chưa có từ đến hạn, hoàn thành luyện tập các từ đang học để lên lịch ôn.</li>
-            <li>Làm ký hiệu bằng camera, ghi nhận kết quả từng từ rồi nộp quiz.</li>
-            <li>Các từ chưa khớp được xếp theo số lượt cần luyện trong 30 ngày.</li>
+            <li>Vào Ôn tập, chọn chủ đề có từ đến hạn. Nếu chưa có từ đến hạn, hoàn thành luyện tập các từ đang học để lên lịch ôn.</li>
+            <li>Chọn video hoặc gõ nghĩa cho từng câu rồi hoàn tất quiz.</li>
+            <li>Các từ trả lời sai được xếp theo số lượt cần luyện trong 30 ngày.</li>
           </ol>
-          <p>Nếu lần gần nhất đã khớp, từ vẫn có thể còn trong danh sách do các lượt chưa khớp trước đó. Xem lại mẫu hoặc mở chủ đề để luyện tiếp.</p>
+          <p>Nếu lần gần nhất đã đúng, từ vẫn có thể còn trong danh sách do các lượt trả lời sai trước đó. Xem lại mẫu hoặc mở chủ đề để luyện tiếp.</p>
         </details>
         {entries.length === 0 && <div className="lib-empty" role="status">
           <MaterialIcon name="task_alt" className="size-[58px]" />
           <h3>Chưa có từ cần củng cố</h3>
-          <p>Chưa có quiz camera đã nộp hoặc chưa có từ nhận diện chưa khớp trong 30 ngày. Hãy vào Đang học → chủ đề → Cần ôn để bắt đầu.</p>
+          <p>Chưa có quiz ôn tập hoàn tất hoặc chưa có từ trả lời sai trong 30 ngày. Vào Ôn tập để xem các từ đến hạn.</p>
         </div>}
         {entries.map((row) => {
           const word = decodeLibraryEntry(row);

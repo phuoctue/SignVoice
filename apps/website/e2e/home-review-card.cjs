@@ -25,7 +25,8 @@ const { chromium } = require(playwrightPath);
 
 const site = process.env.W3_LOCAL_ORIGIN || "http://127.0.0.1:3199";
 assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(new URL(site).hostname), "Use a loopback Next.js listener");
-const screenshotDir = process.env.V3_HOME_SCREENSHOTS || "";
+const screenshotDir = process.env.V4_HOME_SCREENSHOTS || process.env.V3_HOME_SCREENSHOTS || "";
+const screenshotPrefix = process.env.HOME_SCREENSHOT_PREFIX || "V4-HOME";
 
 const userId = "2123456789abcdef01234567";
 const topicGiaoTiep = "51a110ca1d1c700000000001";
@@ -130,10 +131,10 @@ async function runAxe(page, label) {
 	if (!axePath || !fs.existsSync(axePath)) {
 		throw new Error(`axe-core not found at ${axePath}`);
 	}
-	await page.addScriptTag({ path: axePath });
+	await page.evaluate(fs.readFileSync(axePath, "utf8"));
 	const results = await page.evaluate(async () =>
 		window.axe.run(document, {
-			runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "best-practice"] },
+			runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] },
 		}),
 	);
 	if (results.violations.length > 0) {
@@ -280,17 +281,34 @@ async function run() {
 			const goalsText = await page.getByTestId("home-review-goals").textContent();
 			assert.match(goalsText ?? "", /3\/5/);
 			assert.match(goalsText ?? "", /2\/10/);
+			assert.doesNotMatch(goalsText ?? "", /Mục tiêu hôm nay/, "Review card should not repeat the detailed DailyGoals heading");
+			assert.equal(await card.locator(".home-review-goal-track").count(), 0, "Review card should not repeat detailed goal progress bars");
+			await page.getByTestId("home-goals").waitFor();
+			assert.match((await page.getByTestId("home-goals").textContent()) ?? "", /Đã học 3\/5 từ mới/);
+			const activityButtons = page.getByTestId("home-activity").locator(".home-chart-columns button");
+			assert.equal(await activityButtons.count(), 7);
+			const chartCheck = await activityButtons.evaluateAll((buttons) =>
+				buttons.map((btn) => ({
+					ariaLabel: btn.getAttribute("aria-label"),
+					visibleDate: btn.querySelector(":scope > span:last-child")?.firstChild?.textContent?.trim() ?? "",
+					text: btn.querySelector(":scope > span:last-child")?.textContent?.trim() ?? "",
+				})),
+			);
+			for (const entry of chartCheck) {
+				assert.equal(entry.ariaLabel, null, "Activity column button should rely on content + sr-only instead of aria-label");
+				assert.ok(entry.visibleDate.length > 0 && entry.text.startsWith(entry.visibleDate), `Accessible text "${entry.text}" must start with visible date "${entry.visibleDate}"`);
+			}
 			const liveText = await page.getByTestId("home-review-live").textContent();
 			assert.match(liveText ?? "", /6 từ đến hạn/);
 
 			await setTheme(page, "light");
 			await assertNoHorizontalOverflow(page, "due-desktop-light");
 			await runAxe(page, "due-desktop-light");
-			await shot(page, "V3-HOME-due-desktop-light");
+			await shot(page, `${screenshotPrefix}-due-desktop-light`);
 
 			await setTheme(page, "dark");
 			await runAxe(page, "due-desktop-dark");
-			await shot(page, "V3-HOME-due-desktop-dark");
+			await shot(page, `${screenshotPrefix}-due-desktop-dark`);
 
 			// Session cache check: navigate to /app/tu-dien then back to /app via sidebar nav -> no extra API call
 			const callsBeforeNav = state.learningCalls;
@@ -307,11 +325,11 @@ async function run() {
 			await setTheme(page, "light");
 			await assertNoHorizontalOverflow(page, "due-mobile-light");
 			await runAxe(page, "due-mobile-light");
-			await shot(page, "V3-HOME-due-mobile-light");
+			await shot(page, `${screenshotPrefix}-due-mobile-light`);
 
 			await setTheme(page, "dark");
 			await runAxe(page, "due-mobile-dark");
-			await shot(page, "V3-HOME-due-mobile-dark");
+			await shot(page, `${screenshotPrefix}-due-mobile-dark`);
 
 			assert.deepEqual(state.pageErrors, []);
 			await context.close();
@@ -340,13 +358,13 @@ async function run() {
 			await setTheme(page, "light");
 			await assertNoHorizontalOverflow(page, "caught-up-desktop-light");
 			await runAxe(page, "caught-up-desktop-light");
-			await shot(page, "V3-HOME-caught-up-desktop-light");
+			await shot(page, `${screenshotPrefix}-caught-up-desktop-light`);
 
 			await page.setViewportSize({ width: 390, height: 844 });
 			await page.getByTestId("home-review-card").waitFor();
 			await assertNoHorizontalOverflow(page, "caught-up-mobile-light");
 			await runAxe(page, "caught-up-mobile-light");
-			await shot(page, "V3-HOME-caught-up-mobile-light");
+			await shot(page, `${screenshotPrefix}-caught-up-mobile-light`);
 
 			assert.deepEqual(state.pageErrors, []);
 			await context.close();
@@ -369,7 +387,7 @@ async function run() {
 			await setTheme(page, "light");
 			await assertNoHorizontalOverflow(page, "new-learner-desktop-light");
 			await runAxe(page, "new-learner-desktop-light");
-			await shot(page, "V3-HOME-new-learner-desktop-light");
+			await shot(page, `${screenshotPrefix}-new-learner-desktop-light`);
 
 			await page.setViewportSize({ width: 390, height: 844 });
 			await assertNoHorizontalOverflow(page, "new-learner-mobile-light");
@@ -400,7 +418,7 @@ async function run() {
 			await errorCard.waitFor();
 			await setTheme(page, "light");
 			await runAxe(page, "error-desktop-light");
-			await shot(page, "V3-HOME-error-desktop-light");
+			await shot(page, `${screenshotPrefix}-error-desktop-light`);
 
 			// Retry recovers cleanly
 			state.mode = "due";
