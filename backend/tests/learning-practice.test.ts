@@ -8,7 +8,7 @@ import { Category, DictionaryEntry, User, AuthSession, UserSettings } from '../s
 import { TopicEnrollment, WordProgress } from '../src/models/Learning.model';
 import { LearningEvent } from '../src/models/LearningEvent.model';
 import * as preview from '../src/services/sign-media-preview.service';
-import { createPracticeId, generatePracticeQuestions, summarizePracticeResults } from '../../apps/website/app/(app)/app/tu-dien/study-model';
+import { randomUUID } from 'node:crypto';
 
 const DAY = 86400000;
 let app: Awaited<ReturnType<typeof createApp>>;
@@ -179,17 +179,12 @@ describe('topic reading', () => {
     await request(app).get(`/api/v1/learning/topics/${topic}?inlineThumbs=2`).set('Authorization', a).expect(400);
   });
 
-  it('accepts the generated web payload through the strict route and records concurrent retries once', async () => {
-    const page = words.slice(0, 10).map((id, i) => ({
-      id: String(id), word: `Từ ${i}`, stage: 'LEARNING' as const, categoryName: 'Kiểm thử',
-      videoPath: `/sign-media/${i}.mp4`, imagePaths: [], definition: '', usageExample: '',
+  it('accepts a client payload through the strict route and records concurrent retries once', async () => {
+    const page = words.slice(0, 10).map((id, i) => ({ id: String(id), word: `Từ ${i}` }));
+    const results = page.map((item, index) => ({
+      entryId: item.id, direction: 'WORD_TO_VIDEO' as const, correct: index !== 2, attempts: index === 2 ? 5 : index % 3 + 1,
     }));
-    const questions = generatePracticeQuestions(page, 'web-contract');
-    expect(questions).toHaveLength(10);
-    const results = summarizePracticeResults(questions.map((question, index) => ({
-      entryId: question.target.id, direction: question.direction, correct: index !== 2, attempts: index === 2 ? 5 : index % 3 + 1,
-    }))).payload;
-    const practiceId = createPracticeId();
+    const practiceId = randomUUID().replace(/-/g, '');
     const send = () => request(app).post(url()).set('Authorization', a).send({ practiceId, results }).expect(200);
     const responses = await Promise.all([send(), send()]);
     expect(responses.map(({ body }) => body.data.replayed).sort()).toEqual([false, true]);

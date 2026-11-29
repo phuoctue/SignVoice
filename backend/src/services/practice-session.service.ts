@@ -1,0 +1,171 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { ClientSession, Types } from 'mongoose';
+import { AppError } from '../common/errors/AppError';
+import { Category } from '../models/Category.model';
+import { DictionaryEntry } from '../models/DictionaryEntry.model';
+import { TopicEnrollment, WordProgress } from '../models/Learning.model';
+import { LearningEvent } from '../models/LearningEvent.model';
+import { PracticeSession, PracticeMedia, SessionQuestion, StoredPracticeSession, PracticeCompletion } from '../models/PracticeSession.model';
+import { entryAnswerMask } from './answer-mask';
+import { generatePracticeQuestions } from './practice-generator';
+import { FIRST_REMEMBER_STEP, isReviewDue, nextReviewAt, practicePassedByEntry, practicePromotes } from './learning-schedule.service';
+import { PAGE_SIZE, withAvailableMedia } from './learning.service';
+import { userTransaction } from './user-data.service';
+
+const MAX_ATTEMPTS = 5;
+const expired = () => new AppError('Phiên luyện tập đã hết hạn.', 410, 'PRACTICE_SESSION_EXPIRED');
+const conflict = () => new AppError('Lần thử đã thay đổi. Hãy tải lại phiên.', 409, 'PRACTICE_ATTEMPT_CONFLICT');
+const solved = (q: SessionQuestion) => q.attempts.some(a => a.correct);
+const remaining = (s: StoredPracticeSession) => s.questions.filter(q => !solved(q)).length;
+const correctOptionId = (q: SessionQuestion) => q.options.find(o => String(o.entryId) === String(q.targetEntryId))!.optionId;
+const canReveal = (q: SessionQuestion) => solved(q) || q.attempts.length >= MAX_ATTEMPTS;
+function mediaDto(media: PracticeMedia) {
+  return { videoUrl: media.videoUrl, posterUrl: media.posterUrl, answerMaskKind: media.answerMaskKind, answerMasked: media.answerMasked };
+}
+function sessionDto(s: StoredPracticeSession & { _id: Types.ObjectId }) {
+  return { sessionId: String(s._id), status: s.status, page: s.page, expiresAt: s.expiresAt, remaining: remaining(s),
+    questions: s.questions.map(q => ({ questionId: q.questionId, direction: q.direction,
+      prompt: q.direction === 'WORD_TO_VIDEO' ? { label: q.word } : mediaDto(q),
+      options: q.options.map(o => ({ optionId: o.optionId,
+        ...(q.direction === 'WORD_TO_VIDEO' ? mediaDto(o) : { label: o.label }) })),
+      attempts: q.attempts.length, lastCorrect: q.attempts.at(-1)?.correct ?? null,
+      solved: solved(q), exhausted: !solved(q) && q.attempts.length >= MAX_ATTEMPTS,
+      ...(canReveal(q) ? { correctOptionId: correctOptionId(q) } : {}),
+    })),
+  };
+}
+function assertOpen(s: StoredPracticeSession) {
+  if (s.status === 'COMPLETED') throw new AppError('Phiên luyện tập đã hoàn tất.', 409, 'PRACTICE_SESSION_COMPLETED');
+  if (s.status === 'EXPIRED' || s.expiresAt <= new Date()) throw expired();
+}
+async function ownedSession(userId: Types.ObjectId, id: Types.ObjectId, session: ClientSession | null = null) {
+  const s = await PracticeSession.findOne({ _id: id, userId }).session(session);
+  if (!s) throw new AppError('Không tìm thấy phiên luyện tập.', 404, 'PRACTICE_SESSION_NOT_FOUND');
+  if (s.status !== 'COMPLETED' && (s.status === 'EXPIRED' || s.expiresAt <= new Date())) {
+    await PracticeSession.updateOne({ _id: id, userId, status: 'OPEN', expiresAt: { $lte: new Date() } }, { $set: { status: 'EXPIRED' } }, { session: session ?? undefined });
+    throw expired();
+  }
+  return s;
+}
+
+/** One active snapshot per owner/topic/page. The account transaction also fences reset and deletion. */
+export async function startPracticeSession(userId: Types.ObjectId, topicId: Types.ObjectId, input: { page: number; review?: boolean; seedSalt?: string }) {
+  return userTransaction(userId, async session => {
+    const topic = await Category.findOne({ _id: topicId, status: 'ACTIVE' }).session(session).lean();
+    if (!topic) throw new AppError('Chủ đề không còn khả dụng.', 404, 'TOPIC_NOT_FOUND');
+    if (!await TopicEnrollment.exists({ userId, topicId }).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
+    await PracticeSession.updateMany({ userId, topicId, page: input.page, status: 'OPEN', expiresAt: { $lte: new Date() } }, { $set: { status: 'EXPIRED' } }, { session });
+    const open = await PracticeSession.findOne({ userId, topicId, page: input.page, status: 'OPEN' }).session(session);
+    if (open) return sessionDto(open);
+    const entries = await DictionaryEntry.find({ categoryId: topicId, status: 'PUBLISHED' })
+      .select('word aliases videoUrl thumbnailUrl notes').sort({ word: 1, _id: 1 }).session(session).lean();
+    const pageEntries = entries.slice((input.page - 1) * PAGE_SIZE, input.page * PAGE_SIZE);
+    if (!pageEntries.length) throw new AppError('Trang học không tồn tại.', 404, 'PRACTICE_PAGE_NOT_FOUND');
+    const progress = new Map((await WordProgress.find({ userId, topicId }).session(session).lean()).map(p => [String(p.entryId), p]));
+    const prior = await LearningEvent.find({ userId, topicId, kind: 'PRACTICE' }).sort({ createdAt: -1, _id: -1 })
+      .select('entryId score').session(session).lean();
+    const latest = new Map<string, number | null>();
+    for (const event of prior) if (event.entryId && !latest.has(String(event.entryId))) latest.set(String(event.entryId), event.score ?? null);
+    const missed = input.review === false ? [] : [...latest].filter(([, score]) => score === 0).map(([id]) => id);
+    const now = new Date();
+    const words = entries.map(entry => ({ id: String(entry._id), word: entry.word, aliases: entry.aliases,
+      videoPath: withAvailableMedia({ videoUrl: entry.videoUrl }).videoUrl,
+      stage: isReviewDue(progress.get(String(entry._id)), now) ? 'REVIEW' : progress.get(String(entry._id))?.stage ?? 'LEARNING',
+    }));
+    const pageWords = words.slice((input.page - 1) * PAGE_SIZE, input.page * PAGE_SIZE);
+    const previous = words.slice(0, (input.page - 1) * PAGE_SIZE).map(w => input.review === false ? { ...w, stage: 'LEARNING' } : w);
+    // Random server entropy prevents known page content + client salt from predicting the correct option order.
+    const seed = `${userId}|${topicId}|${input.page}|${input.seedSalt ?? ''}|${randomBytes(32).toString('hex')}`;
+    const generated = generatePracticeQuestions(pageWords, seed, previous, missed);
+    if (pageWords.some(w => !generated.some(q => q.target.id === w.id))) throw new AppError('Chưa đủ video và nghĩa khác nhau để luyện đủ trang.', 409, 'PRACTICE_UNAVAILABLE');
+    const byId = new Map(entries.map(e => [String(e._id), e]));
+    const mediaFor = (id: string): PracticeMedia => {
+      const entry = byId.get(id)!;
+      const available = withAvailableMedia({ videoUrl: entry.videoUrl, thumbnailUrl: entry.thumbnailUrl });
+      return { videoUrl: available.videoUrl, posterUrl: available.thumbnailUrl, ...entryAnswerMask(entry.notes ?? '') };
+    };
+    const questions = generated.map(q => ({ questionId: randomUUID(), direction: q.direction,
+      targetEntryId: new Types.ObjectId(q.target.id), word: q.target.word, ...mediaFor(q.target.id), attempts: [],
+      options: q.choices.map(o => ({ optionId: randomUUID(), entryId: new Types.ObjectId(o.id), label: o.word, ...mediaFor(o.id) })),
+    }));
+    const [created] = await PracticeSession.create([{ userId, topicId, page: input.page, topicName: topic.name,
+      questions, expiresAt: new Date(now.getTime() + 2 * 3600000) }], { session });
+    return sessionDto(created);
+  });
+}
+
+export async function getPracticeSession(userId: Types.ObjectId, id: Types.ObjectId) {
+  return sessionDto(await ownedSession(userId, id));
+}
+function answerDto(q: SessionQuestion, attempt: number) {
+  const a = q.attempts[attempt - 1];
+  return { correct: a.correct, attempts: attempt, remaining: a.remaining, requeue: !a.correct && attempt < MAX_ATTEMPTS,
+    ...(a.correct || attempt === MAX_ATTEMPTS ? { correctOptionId: correctOptionId(q) } : {}),
+  };
+}
+export async function answerPracticeSession(userId: Types.ObjectId, id: Types.ObjectId, input: { questionId: string; optionId: string; attempt: number }) {
+  await ownedSession(userId, id);
+  return userTransaction(userId, async session => {
+    const s = await ownedSession(userId, id, session); assertOpen(s);
+    const q = s.questions.find(q => q.questionId === input.questionId);
+    if (!q) throw new AppError('Câu hỏi không thuộc phiên.', 400, 'INVALID_PRACTICE_QUESTION');
+    if (!q.options.some(o => o.optionId === input.optionId)) throw new AppError('Lựa chọn không thuộc câu hỏi.', 400, 'INVALID_PRACTICE_OPTION');
+    if (!Number.isInteger(input.attempt) || input.attempt < 1 || input.attempt > MAX_ATTEMPTS) throw conflict();
+    const old = q.attempts[input.attempt - 1];
+    if (old) { if (old.optionId !== input.optionId) throw conflict(); return answerDto(q, input.attempt); }
+    if (solved(q) || q.attempts.length >= MAX_ATTEMPTS || input.attempt !== q.attempts.length + 1) throw conflict();
+    const correct = input.optionId === correctOptionId(q);
+    const count = remaining(s) - Number(correct);
+    q.attempts.push({ optionId: input.optionId, correct, remaining: count });
+    if (input.attempt === 1) {
+      const entryId = String(q.targetEntryId);
+      s.firstAttemptCorrectByEntry.set(entryId, (s.firstAttemptCorrectByEntry.get(entryId) ?? true) && correct);
+    }
+    const saved = await PracticeSession.findOneAndUpdate({ _id: id, userId, status: 'OPEN', __v: s.__v, expiresAt: { $gt: new Date() } },
+      { $set: { questions: s.questions, firstAttemptCorrectByEntry: s.firstAttemptCorrectByEntry }, $inc: { __v: 1 } }, { session, new: true, runValidators: true });
+    if (!saved) { if (s.expiresAt <= new Date()) throw expired(); throw conflict(); }
+    return answerDto(q, input.attempt);
+  });
+}
+
+export async function completePracticeSession(userId: Types.ObjectId, id: Types.ObjectId, skipRemaining = false): Promise<PracticeCompletion> {
+  await ownedSession(userId, id);
+  return userTransaction(userId, async session => {
+    const s = await ownedSession(userId, id, session);
+    if (s.status === 'COMPLETED') return { summary: { score: s.completion!.summary.score, total: s.completion!.summary.total },
+      updated: s.completion!.updated.map(row => ({ entryId: row.entryId, stage: row.stage, nextReviewAt: row.nextReviewAt, promoted: row.promoted })) };
+    assertOpen(s);
+    if (remaining(s) && !skipRemaining) throw new AppError('Hãy trả lời hết hoặc chủ động bỏ qua các câu còn lại.', 409, 'PRACTICE_INCOMPLETE');
+    if (!await TopicEnrollment.exists({ userId, topicId: s.topicId }).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
+    if (!await Category.exists({ _id: s.topicId, status: 'ACTIVE' }).session(session)) throw new AppError('Chủ đề không còn khả dụng.', 404, 'TOPIC_NOT_FOUND');
+    const passed = practicePassedByEntry(s.questions.map(q => ({ entryId: String(q.targetEntryId), direction: q.direction,
+      correct: q.attempts[0]?.correct ?? false, attempts: q.attempts.length === 1 ? 1 : Math.max(2, q.attempts.length) })));
+    const ids = [...passed.keys()].map(id => new Types.ObjectId(id));
+    if (await DictionaryEntry.countDocuments({ _id: { $in: ids }, categoryId: s.topicId, status: 'PUBLISHED' }).session(session) !== ids.length) {
+      throw new AppError('Từ không thuộc chủ đề hoặc không còn khả dụng.', 400, 'INVALID_PRACTICE_ENTRY');
+    }
+    const progress = new Map((await WordProgress.find({ userId, entryId: { $in: ids } }).session(session).lean()).map(p => [String(p.entryId), p]));
+    const now = new Date();
+    const result: PracticeCompletion = { summary: { score: [...passed.values()].filter(Boolean).length, total: passed.size }, updated: [] };
+    const writes: Parameters<typeof WordProgress.bulkWrite>[0] = [];
+    const events: Record<string, unknown>[] = [];
+    for (const [entryId, correct] of passed) {
+      const previous = progress.get(entryId), promoted = practicePromotes(previous, correct);
+      const stage = promoted ? 'REMEMBERED' : isReviewDue(previous, now) ? 'REVIEW' : previous?.stage ?? 'LEARNING';
+      const next = promoted ? nextReviewAt(FIRST_REMEMBER_STEP, now) : previous?.nextReviewAt ?? null;
+      result.updated.push({ entryId, stage, nextReviewAt: next, promoted });
+      if (promoted) writes.push({ updateOne: { filter: { userId, entryId: new Types.ObjectId(entryId) },
+        update: { $set: { topicId: s.topicId, stage: 'REMEMBERED', reviewedAt: now, nextReviewAt: next, reviewStep: FIRST_REMEMBER_STEP } }, upsert: true } });
+      events.push({ userId, topicId: s.topicId, entryId, word: s.questions.find(q => String(q.targetEntryId) === entryId)!.word,
+        // Colon keeps this namespace outside the legacy client-supplied practiceId pattern.
+        topicName: s.topicName, kind: 'PRACTICE', practiceId: `session:${id}`, stage, score: correct ? 10 : 0,
+        applied: promoted, firstLearning: promoted && !previous });
+    }
+    if (writes.length) await WordProgress.bulkWrite(writes, { session });
+    await LearningEvent.insertMany(events, { session });
+    const saved = await PracticeSession.findOneAndUpdate({ _id: id, userId, status: 'OPEN', __v: s.__v, expiresAt: { $gt: new Date() } },
+      { $set: { status: 'COMPLETED', completion: result }, $inc: { __v: 1 } }, { session });
+    if (!saved) { if (s.expiresAt <= new Date()) throw expired(); throw conflict(); }
+    return result;
+  });
+}

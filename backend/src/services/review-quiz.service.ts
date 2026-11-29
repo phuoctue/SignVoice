@@ -15,14 +15,15 @@ import {SignCollection} from '../models/SignCollection.model';
 import {ownedCollection} from './sign-collection.service';
 import {entryAnswerMask, type AnswerMaskKind} from './answer-mask';
 
+type ContentSource = 'AI_DRAFT' | 'HUMAN' | null;
 type MaskFields = { answerMaskKind?: AnswerMaskKind | null; answerMasked?: boolean };
 function maskDto(media: MaskFields) {
   return { answerMaskKind: media.answerMaskKind ?? null, answerMasked: media.answerMaskKind !== null || media.answerMasked !== false };
 }
 
-type Question = MaskFields & { entryId: string; word: string; aliases: string[]; videoUrl: string; thumbnailUrl: string; imageUrls: string[];
+type Question = MaskFields & { contentSource?: ContentSource; entryId: string; word: string; aliases: string[]; videoUrl: string; thumbnailUrl: string; imageUrls: string[];
   topicId?:string;topicName?:string;
-  options?: (MaskFields & { value: string; label: string; videoUrl?: string; thumbnailUrl?: string })[]; correctOptionId?: string; definition?: string; usageExample?: string };
+  options?: (MaskFields & { contentSource?: ContentSource; value: string; label: string; videoUrl?: string; thumbnailUrl?: string })[]; correctOptionId?: string; definition?: string; usageExample?: string };
 type Capture = { entryId: string; recognizedLabel: string };
 type RecallResponse = {entryId:string;answer:string;usedHint:boolean;match:'EXACT'|'CLOSE'|'DIFFERENT'|'SKIPPED';assessment:'SAME_MEANING'|'REVIEW'|null};
 type QuizResult = {items: Array<Record<string, unknown>>; [key: string]: unknown};
@@ -53,18 +54,18 @@ function dto(quiz: Attempt) {
     questions: quiz.questions.map((q) => {
       if(recall) {
         const response=quiz.recallResponses?.find(row=>row.entryId===q.entryId);
-        return {entryId:q.entryId,prompt:'Ký hiệu này có nghĩa là gì?',videoUrl:q.videoUrl,thumbnailUrl:q.thumbnailUrl,imageUrls:q.imageUrls,...maskDto(q),
+        return {entryId:q.entryId,contentSource:q.contentSource ?? null,prompt:'Ký hiệu này có nghĩa là gì?',videoUrl:q.videoUrl,thumbnailUrl:q.thumbnailUrl,imageUrls:q.imageUrls,...maskDto(q),
           hint:quiz.hintedEntries?.includes(q.entryId)?hintFor(q.word):null,
-          response:response?{...response,correctAnswer:q.word.normalize('NFC'),definition:q.definition || '',usageExample:q.usageExample || ''}:null};
+          response:response?{...response,contentSource:q.contentSource ?? null,correctAnswer:q.word.normalize('NFC'),definition:q.definition || '',usageExample:q.usageExample || ''}:null};
       }
-      return choice ? ({ entryId: q.entryId,
+      return choice ? ({ entryId: q.entryId, contentSource:q.contentSource ?? null,
       prompt: 'Ký hiệu trong video hoặc chuỗi ảnh có nghĩa là gì?', options: q.options?.map(option=>({value:option.value,label:option.label,videoUrl:option.videoUrl,thumbnailUrl:option.thumbnailUrl,...maskDto(option)})),
       videoUrl: q.videoUrl, thumbnailUrl: q.thumbnailUrl, imageUrls: q.imageUrls, ...maskDto(q),
-    }) : ({ entryId: q.entryId, word: q.word.normalize('NFC'), aliases: (q.aliases || []).map(label => label.normalize('NFC')),
+    }) : ({ entryId: q.entryId, contentSource:q.contentSource ?? null, word: q.word.normalize('NFC'), aliases: (q.aliases || []).map(label => label.normalize('NFC')),
       prompt: `Hãy thực hiện ký hiệu “${q.word}” trước camera.`, videoUrl: q.videoUrl,
       thumbnailUrl: q.thumbnailUrl, imageUrls: q.imageUrls, ...maskDto(q),
       recognizedLabel: captures.find(c => c.entryId === q.entryId)?.recognizedLabel ?? '' });}),
-    result: quiz.result,libraryChanged:!!quiz.libraryChanged, grading: !!quiz.gradingUntil && quiz.gradingUntil > new Date(), createdAt: quiz.createdAt };
+    result: quiz.result ? {...quiz.result,items:quiz.result.items.map(item=>({...item,contentSource:quiz.questions.find(q=>q.entryId===item.entryId)?.contentSource ?? null}))} : null,libraryChanged:!!quiz.libraryChanged, grading: !!quiz.gradingUntil && quiz.gradingUntil > new Date(), createdAt: quiz.createdAt };
 }
 async function owned(userId: Types.ObjectId, id: Types.ObjectId) {
   const quiz = await ReviewQuiz.findOne({ _id: id, userId }).lean() as unknown as Attempt | null;
@@ -72,14 +73,14 @@ async function owned(userId: Types.ObjectId, id: Types.ObjectId) {
   return quiz;
 }
 async function dtoWithLegacyMasks(quiz: Attempt) {
-  const missing = quiz.questions.filter(q => q.answerMaskKind === undefined && Types.ObjectId.isValid(q.entryId));
+  const missing = quiz.questions.filter(q => (q.answerMaskKind === undefined || q.contentSource === undefined) && Types.ObjectId.isValid(q.entryId));
   if (!missing.length) return dto(quiz);
-  const entries = await DictionaryEntry.find({_id: {$in: missing.map(q => q.entryId)}}).select('notes').lean();
-  const masks = new Map(entries.map(row => [String(row._id), entryAnswerMask(row.notes || '')]));
-  return dto({...quiz, questions: quiz.questions.map(q => ({...q, ...(q.answerMaskKind === undefined ? masks.get(q.entryId) : undefined)}))});
+  const entries = await DictionaryEntry.find({_id: {$in: missing.map(q => q.entryId)}}).select('notes contentSource').lean();
+  const masks = new Map(entries.map(row => [String(row._id), {...entryAnswerMask(row.notes || ''),contentSource:row.contentSource ?? null}]));
+  return dto({...quiz, questions: quiz.questions.map(q => ({...q, ...(q.answerMaskKind === undefined ? masks.get(q.entryId) : undefined), contentSource:q.contentSource === undefined ? masks.get(q.entryId)?.contentSource ?? null : q.contentSource}))});
 }
 async function previewDto(quiz: Attempt) {
-  const value = quiz.status === 'COMPLETED' ? dto(quiz) : await dtoWithLegacyMasks(quiz);
+  const value = await dtoWithLegacyMasks(quiz);
   if(quiz.status==='COMPLETED') {
     const entries=await DictionaryEntry.find({_id:{$in:quiz.questions.map(q=>q.entryId)},status:'PUBLISHED'}).select('categoryId videoUrl thumbnailUrl imageUrls notes').lean();
     const active=new Set((await Category.find({_id:{$in:entries.map(row=>row.categoryId)},status:'ACTIVE'}).select('_id').lean()).map(row=>String(row._id)));
@@ -100,7 +101,7 @@ export async function startCollectionQuiz(userId:Types.ObjectId,collectionId:Typ
   const topicNames=new Map(topics.map(topic=>[String(topic._id),topic.name]));
   const [entries,progress,last]=await Promise.all([
     DictionaryEntry.find({_id:{$in:collection.entryIds},status:'PUBLISHED',categoryId:{$in:topics.map(topic=>topic._id)}})
-      .select('word aliases categoryId videoUrl thumbnailUrl imageUrls definition usageExample notes').lean(),
+      .select('word aliases categoryId videoUrl thumbnailUrl imageUrls definition usageExample notes contentSource').lean(),
     WordProgress.find({userId,entryId:{$in:collection.entryIds}}).select('entryId stage nextReviewAt').lean(),
     ReviewQuiz.findOne({userId,collectionId,status:'COMPLETED'}).sort({completedAt:-1}).select('questions').lean(),
   ]);
@@ -110,7 +111,7 @@ export async function startCollectionQuiz(userId:Types.ObjectId,collectionId:Typ
   const questions:Question[]=entries.sort((a,b)=>priority(String(a._id))-priority(String(b._id)) || Number(seen.has(String(a._id)))-Number(seen.has(String(b._id))) || a.word.localeCompare(b.word,'vi'))
     .flatMap(entry=>{
       const media=withAvailableMedia(entry as unknown as Record<string,unknown>);
-      return media.mediaUnavailable || !normalizeRecall(entry.word)?[]:[{entryId:String(entry._id),word:entry.word.normalize('NFC'),aliases:entry.aliases || [],
+      return media.mediaUnavailable || !normalizeRecall(entry.word)?[]:[{entryId:String(entry._id),contentSource:entry.contentSource ?? null,word:entry.word.normalize('NFC'),aliases:entry.aliases || [],
         topicId:String(entry.categoryId),topicName:topicNames.get(String(entry.categoryId)),...entryAnswerMask(entry.notes || ''),videoUrl:String(media.videoUrl || ''),
         thumbnailUrl:String(media.thumbnailUrl || ''),imageUrls:media.imageUrls,definition:entry.definition,usageExample:entry.usageExample || ''}];
     }).slice(0,10);
@@ -152,12 +153,12 @@ export async function startReviewQuiz(userId: Types.ObjectId, topicId: Types.Obj
   if (!selected.length) selected.push(...review.items);
   const ids = selected.map(w => new Types.ObjectId(String(w._id)));
   const entries = await DictionaryEntry.find({ _id: { $in: ids }, categoryId: topicId, status: 'PUBLISHED' })
-    .select('word aliases notes').lean();
+    .select('word aliases notes contentSource').lean();
   const byId = new Map(entries.map(e => [String(e._id), e]));
   const questions = selected.flatMap(w => {
     const entry = byId.get(String(w._id));
     if (!entry) return [];
-    return [{ entryId: String(entry._id), word: entry.word, aliases: entry.aliases || [], ...entryAnswerMask(entry.notes || ''),
+    return [{ entryId: String(entry._id), contentSource:entry.contentSource ?? null, word: entry.word, aliases: entry.aliases || [], ...entryAnswerMask(entry.notes || ''),
       videoUrl: String(w.videoUrl || ''), thumbnailUrl: String(w.thumbnailUrl || ''),
       imageUrls: Array.isArray(w.imageUrls) ? w.imageUrls.map(String) : [] }];
   });
@@ -194,7 +195,7 @@ async function startVideoReviewQuiz(userId: Types.ObjectId, topicId: Types.Objec
   ] }).select('entryId').lean();
   if (!due.length) throw new AppError('Chủ đề chưa có từ cần ôn tập.', 409, 'EMPTY_REVIEW');
   const active = await Category.find({ status: 'ACTIVE' }).select('_id').lean();
-  const fields = 'word aliases videoUrl thumbnailUrl imageUrls definition usageExample notes';
+  const fields = 'word aliases videoUrl thumbnailUrl imageUrls definition usageExample notes contentSource';
   const [sameTopic, otherTopics, last] = await Promise.all([
     DictionaryEntry.find({ categoryId: topicId, status: 'PUBLISHED' }).select(fields).limit(1000).lean(),
     format==='VIDEO_CHOICE'?DictionaryEntry.find({ categoryId: { $in: active.map(c => c._id).filter(id => !id.equals(topicId)) }, status: 'PUBLISHED' }).select(fields).limit(500).lean():Promise.resolve([]),
@@ -213,24 +214,24 @@ async function startVideoReviewQuiz(userId: Types.ObjectId, topicId: Types.Objec
     if (media.mediaUnavailable) continue;
     if(format==='VIDEO_RECALL') {
       if(!normalizeRecall(entry.word))continue;
-      questions.push({entryId:String(entry._id),word:entry.word.normalize('NFC'),aliases:entry.aliases || [],...entryAnswerMask(entry.notes || ''),
+      questions.push({entryId:String(entry._id),contentSource:entry.contentSource ?? null,word:entry.word.normalize('NFC'),aliases:entry.aliases || [],...entryAnswerMask(entry.notes || ''),
         videoUrl:String(media.videoUrl || ''),thumbnailUrl:String(media.thumbnailUrl || ''),imageUrls:media.imageUrls,
         definition:entry.definition,usageExample:entry.usageExample || ''});
       continue;
     }
     const labels = new Set([entry.word, ...(entry.aliases || [])].map(normalize));
-    const options = [{ value: randomUUID(), label: entry.word.normalize('NFC'), ...entryAnswerMask(entry.notes || '') }];
+    const options = [{ value: randomUUID(), label: entry.word.normalize('NFC'), contentSource:entry.contentSource ?? null, ...entryAnswerMask(entry.notes || '') }];
     const correctOptionId = options[0].value;
     for (const distractor of pool) {
       const names = [distractor.word, ...(distractor.aliases || [])].map(normalize);
       if (String(distractor._id) === String(entry._id) || names.some(name => labels.has(name)) ||
         (entry.videoUrl && distractor.videoUrl === entry.videoUrl)) continue;
-      options.push({ value: randomUUID(), label: distractor.word.normalize('NFC'), ...entryAnswerMask(distractor.notes || '') });
+      options.push({ value: randomUUID(), label: distractor.word.normalize('NFC'), contentSource:distractor.contentSource ?? null, ...entryAnswerMask(distractor.notes || '') });
       names.forEach(name => labels.add(name));
       if (options.length === 4) break;
     }
     if (options.length !== 4) continue;
-    questions.push({ entryId: String(entry._id), word: entry.word.normalize('NFC'), aliases: entry.aliases || [],...entryAnswerMask(entry.notes || ''),
+    questions.push({ entryId: String(entry._id), contentSource:entry.contentSource ?? null, word: entry.word.normalize('NFC'), aliases: entry.aliases || [],...entryAnswerMask(entry.notes || ''),
       videoUrl: String(media.videoUrl || ''), thumbnailUrl: String(media.thumbnailUrl || ''), imageUrls: media.imageUrls,
       options: shuffled(options), correctOptionId, definition: entry.definition, usageExample: entry.usageExample || '' });
   }

@@ -35,7 +35,7 @@ beforeAll(async()=>{
   const topic=await Category.create({name:'Recall '+Date.now(),slug:'recall-'+Date.now(),status:'ACTIVE'});topics.push(topic._id);
   await TopicEnrollment.create({userId:owner,topicId:topic._id});
   for(let i=0;i<words.length;i++) {
-    const entry=await DictionaryEntry.create({word:words[i],notes:i===0?'QIPEDC':i===1?'Nguồn: namwu/ViSignLanguage':i===2?'Nguồn VieSign-10K':'',aliases:i===0?['thảo luận']:i===1?['cám ơn']:[],
+    const entry=await DictionaryEntry.create({contentSource:i===0?'AI_DRAFT':i===1?'HUMAN':null,word:words[i],notes:i===0?'QIPEDC':i===1?'Nguồn: namwu/ViSignLanguage':i===2?'Nguồn VieSign-10K':'',aliases:i===0?['thảo luận']:i===1?['cám ơn']:[],
       ...(i===0?{thumbnailUrl:`/sign-media/${previewName}`} : {}),
       definition:`Mô tả đã duyệt cho ${words[i]}.`,usageExample:`Ví dụ đã duyệt ${words[i]}.`,
       videoUrl:i===8?`http://localhost/sign-media/${'f'.repeat(64)}.mp4`:`https://example.com/recall-${i}.mp4`,
@@ -63,6 +63,7 @@ describe('Recall quiz: first recall, hints and self-assessment',()=>{
     await request(app).post(`/api/v1/learning/topics/${topics[0]}/quiz`).set('Authorization',otherAuth).send({format:'VIDEO_RECALL'}).expect(409);
     const response=await request(app).post(`/api/v1/learning/topics/${topics[0]}/quiz`).set('Authorization',auth).send({format:'VIDEO_RECALL'}).expect(200);
     const quiz=response.body.data;id=quiz._id;
+    expect([question(quiz,0).contentSource,question(quiz,1).contentSource,question(quiz,2).contentSource]).toEqual(['AI_DRAFT','HUMAN',null]);
     expect(quiz.kind).toBe('VIDEO_RECALL');expect(quiz.questions).toHaveLength(8);
     expect(question(quiz,0).answerMasked).toBe(true);
     expect(question(quiz,0).answerMaskKind).toBe('QIPEDC_TOP_RIGHT');
@@ -96,6 +97,7 @@ describe('Recall quiz: first recall, hints and self-assessment',()=>{
     const first=await check(0,'  THẢO   LUẬN!  ').expect(200);
     expect(reads).toHaveBeenCalledTimes(1);
     reads.mockRestore();
+    expect(question(first.body.data,0).response.contentSource).toBe('AI_DRAFT');
     expect(question(first.body.data,0).response).toMatchObject({match:'EXACT',usedHint:false,correctAnswer:'bàn bạc'});
     expect(question(first.body.data,0)).not.toHaveProperty('thumbnailDataUrl');
     expect(question(first.body.data,2).response).toBeNull();
@@ -137,6 +139,7 @@ describe('Recall quiz: first recall, hints and self-assessment',()=>{
     expect(model).not.toHaveBeenCalled();
     expect(finished.body.data.result).toMatchObject({source:'video-recall',score:5,total:8,summary:{independent:4,assisted:2,review:2}});
     const results=finished.body.data.result.items;
+    expect(results.find((r:any)=>r.entryId===String(entries[0])).contentSource).toBe('AI_DRAFT');
     expect(results.find((r:any)=>r.word==='gia đình')).toMatchObject({score:0,stage:'REVIEW',usedHint:true});
     expect(results.find((r:any)=>r.word==='bạn')).toMatchObject({score:0,stage:'REVIEW',selfAssessment:'SAME_MEANING'});
     expect(results.find((r:any)=>r.word==='ăn cơm').applied).toBe(false);

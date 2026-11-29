@@ -7,6 +7,7 @@ import { AppError } from '../common/errors/AppError';
 import { DictionaryEntry } from '../models/DictionaryEntry.model';
 import { PersonalWord, TopicEnrollment, WordProgress } from '../models/Learning.model';
 import { recordPracticeResults } from '../services/learning-practice.service';
+import { startPracticeSession, getPracticeSession, answerPracticeSession, completePracticeSession } from '../services/practice-session.service';
 import { FIRST_REMEMBER_STEP, isReviewDue, nextReviewAt } from '../services/learning-schedule.service';
 import { exploreTopics, enrolledTopics, objectId, pagination, regexLiteral, topicOrFail, topicWords, PAGE_SIZE } from '../services/learning.service';
 import { learningAdvice } from '../services/learning-coach.service';
@@ -92,6 +93,25 @@ router.post('/topics/:id/start', wrap(async (req, res) => {
   return res.json({ success: true, data: { enrolled: true } });
 }));
 const ownerKey = (req: Request) => String(req.user!.id);
+const sessionRateLimit = (limit: number) => rateLimit({ windowMs: 60000, limit, keyGenerator: ownerKey,
+  message: { success: false, error: { code: 'TOO_MANY_REQUESTS', message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.' } } });
+const practiceSessionLimit = sessionRateLimit(20);
+router.post('/topics/:id/practice-sessions', practiceSessionLimit, wrap(async (req, res) => {
+  const body = parse(z.object({ page: z.number().int().min(1).max(10000), review: z.boolean().optional(), seedSalt: z.string().max(32).optional() }).strict(), req.body);
+  return res.json({ success: true, data: await startPracticeSession(req.user!.id, objectId(req.params.id), body) });
+}));
+router.get('/practice-sessions/:id', wrap(async (req, res) => {
+  parse(z.object({}).strict(), req.query);
+  return res.json({ success: true, data: await getPracticeSession(req.user!.id, objectId(req.params.id)) });
+}));
+router.post('/practice-sessions/:id/answers', sessionRateLimit(120), wrap(async (req, res) => {
+  const body = parse(z.object({ questionId: z.string().uuid(), optionId: z.string().uuid(), attempt: z.number().int().min(1).max(5) }).strict(), req.body);
+  return res.json({ success: true, data: await answerPracticeSession(req.user!.id, objectId(req.params.id), body) });
+}));
+router.post('/practice-sessions/:id/complete', sessionRateLimit(20), wrap(async (req, res) => {
+  const body = parse(z.object({ skipRemaining: z.boolean().optional() }).strict(), req.body);
+  return res.json({ success: true, data: await completePracticeSession(req.user!.id, objectId(req.params.id), body.skipRemaining) });
+}));
 router.patch('/words/:id/progress', rateLimit({ windowMs: 60000, limit: 120, keyGenerator: ownerKey }), wrap(async (req, res) => {
   const { stage } = parse(z.object({ stage: stageSchema }).strict(), req.body);
   const entry = await DictionaryEntry.findOne({ _id: objectId(req.params.id), status: 'PUBLISHED' }).select('categoryId word').lean();
