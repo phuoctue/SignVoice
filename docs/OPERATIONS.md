@@ -12,6 +12,13 @@ Keep the ledger and owner key outside the repository and backup directory with o
 Reuse the saved owner key across restarts; never print it or pass it in command arguments.
 Cleanup, legacy-retention activation and strict session-chain transitions require separate owner approval.
 
+## Refresh grace window and TRUST_PROXY
+
+`/auth/refresh` replays a just-rotated token for 10 s, at most twice, only to the same User-Agent and the same
+IPv4 /24 (IPv6 /64) as `req.ip`. `TRUST_PROXY` must equal the real number of proxy hops (or the exact proxy
+addresses): a larger value lets a client choose its own `X-Forwarded-For` address and widens that network check,
+and the auth rate limits depend on the same value. Re-check it whenever the proxy chain changes.
+
 ## Health and acceptance
 
 ```powershell

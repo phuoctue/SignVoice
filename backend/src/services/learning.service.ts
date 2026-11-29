@@ -16,7 +16,7 @@ export function regexLiteral(value: string) { return value.replace(/[.*+?^${}()|
 export function pagination(page: number, total: number) {
   return { page, pageSize: PAGE_SIZE, total, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
 }
-const projectedEntry = { word: 1, definition: 1, categoryId: 1, thumbnailUrl: 1, imageUrls: 1, videoUrl: 1, usageExample: 1, notes: 1 };
+const projectedEntry = { word: 1, aliases: 1, definition: 1, categoryId: 1, thumbnailUrl: 1, imageUrls: 1, videoUrl: 1, usageExample: 1, notes: 1 };
 const mediaRoot = path.resolve(__dirname, '../../../.runtime/sign-library-media');
 function availableMedia(value: unknown): string {
   if (typeof value !== 'string' || !value) return '';
@@ -53,8 +53,14 @@ export function progressStages(userId: Types.ObjectId): PipelineStage.FacetPipel
   ];
 }
 
-export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId, page: number, stage?: string): Promise<{
-  topic: Record<string, unknown>; enrolled: boolean;
+/** First page (1-based, topic order) that still holds a LEARNING word; null when none is left. */
+export function resumePageFromStages(stages: readonly string[]): number | null {
+  const index = stages.indexOf('LEARNING');
+  return index < 0 ? null : Math.floor(index / PAGE_SIZE) + 1;
+}
+
+export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId, page: number, stage?: string, options: { inlineThumbs?: boolean } = {}): Promise<{
+  topic: Record<string, unknown>; enrolled: boolean; resumePage: number | null;
   summary: { learning: number; remembered: number; review: number; total: number };
   items: Record<string, unknown>[]; pagination: ReturnType<typeof pagination>;
 }> {
@@ -65,6 +71,7 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
       { $project: projectedEntry }, ...progressStages(userId),
       { $facet: {
         summary: [{ $group: { _id: '$stage', count: { $sum: 1 } } }],
+        order: [{ $sort: { word: 1, _id: 1 } }, { $project: { stage: 1 } }],
         count: [...(stage ? [{ $match: { stage } }] : []), { $count: 'total' }],
         items: [...(stage ? [{ $match: { stage } }] : []), { $sort: { word: 1, _id: 1 } }, { $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }],
       } },
@@ -78,8 +85,14 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
     else if (row._id === 'REVIEW') summary.review += row.count;
     else summary.learning += row.count;
   }
+  const order = data.order as Array<{ _id: Types.ObjectId; stage: string }>;
+  const studyPages = new Map(order.map(({ _id }, index) => [String(_id), Math.floor(index / PAGE_SIZE) + 1]));
+  const items = data.items.map((word: Record<string, unknown>) => ({
+    ...withAvailableMedia(word), studyPage: studyPages.get(String(word._id)),
+  }));
   return { topic: { ...topic, learnerCount: learners }, enrolled: !!enrollment, summary,
-    items: await addInlineThumbnails(data.items.map(withAvailableMedia)),
+    resumePage: resumePageFromStages(order.map(({ stage }) => stage)),
+    items: options.inlineThumbs === false ? items : await addInlineThumbnails(items),
     pagination: pagination(page, data.count[0]?.total || 0) };
 }
 

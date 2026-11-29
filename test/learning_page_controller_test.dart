@@ -34,38 +34,42 @@ void main() {
       expect(controller.data!.items.single['word'], 'mới');
     },
   );
-  test('acknowledged ratings update counts without hiding the page during reconciliation', () async {
-    final refresh = Completer<LearningPage>();
-    var calls = 0;
-    final controller = LearningPageController(
-      loadPage: (_) async {
-        if (calls++ > 0) return refresh.future;
-        return LearningPage(
-          items: [
-            {'_id': 'one', 'stage': 'LEARNING'},
-            {'_id': 'two', 'stage': 'LEARNING'},
-          ],
-          total: 2,
-          summary: {'total': 2, 'learning': 2, 'remembered': 0, 'review': 0},
-          enrolled: true,
-        );
-      },
-      errorMessage: 'offline',
-    );
-    addTearDown(controller.dispose);
-    await controller.load();
-    controller.applyStage('one', 'REMEMBERED', filter: 'LEARNING');
-    final reconciliation = controller.load(background: true);
-    expect(controller.loading, isFalse);
-    expect(controller.data!.items.single['_id'], 'two');
-    expect(controller.data!.summary['remembered'], 1);
-    expect(controller.data!.summary['learning'], 1);
-    expect(controller.data!.total, 1);
-    refresh.completeError(StateError('offline'));
-    await reconciliation;
-    expect(controller.data!.summary['remembered'], 1);
-    expect(controller.error, 'offline');
-  });
+  test(
+    'acknowledged practice updates stages in place and preserves lesson order',
+    () async {
+      final refresh = Completer<LearningPage>();
+      var calls = 0;
+      final controller = LearningPageController(
+        loadPage: (_) async {
+          if (calls++ > 0) return refresh.future;
+          return LearningPage(
+            items: [
+              {'_id': 'one', 'stage': 'LEARNING'},
+              {'_id': 'two', 'stage': 'LEARNING'},
+            ],
+            total: 2,
+            summary: {'total': 2, 'learning': 2, 'remembered': 0, 'review': 0},
+            enrolled: true,
+          );
+        },
+        errorMessage: 'offline',
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+      controller.applyPracticeStages({'one': 'REMEMBERED'});
+      final reconciliation = controller.load(background: true);
+      expect(controller.loading, isFalse);
+      expect(controller.data!.items.map((item) => item['_id']), ['one', 'two']);
+      expect(controller.data!.items.first['stage'], 'REMEMBERED');
+      expect(controller.data!.summary['remembered'], 1);
+      expect(controller.data!.summary['learning'], 1);
+      expect(controller.data!.total, 2);
+      refresh.completeError(StateError('offline'));
+      await reconciliation;
+      expect(controller.data!.summary['remembered'], 1);
+      expect(controller.error, 'offline');
+    },
+  );
 
   test('a late earlier request cannot replace the latest page', () async {
     final first = Completer<LearningPage>();

@@ -9,6 +9,7 @@ import '../../services/media/sign_video_prefetch.dart';
 import '../../services/media/managed_media.dart';
 import '../../widgets/ui.dart';
 import 'learning_widgets.dart';
+import 'learning_copy.dart';
 import 'quiz_practice_sheet.dart';
 
 class ReviewQuizScreen extends StatefulWidget {
@@ -76,12 +77,6 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
 
   String message(Object e, String fallback) =>
       e is ApiException ? e.message : fallback;
-  bool meaningfulDefinition(String value) =>
-      value.trim().isNotEmpty &&
-      !RegExp(
-        r'mẫu ký hiệu tham khảo|theo nhãn trong dataset|dataset nguồn',
-        caseSensitive: false,
-      ).hasMatch(value);
   void apply(
     LearningRecord value, {
     bool keepDraft = false,
@@ -506,7 +501,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                 color: colors.onPrimaryContainer,
               ),
             ),
-            if (meaningfulDefinition('${r['definition'] ?? ''}')) ...[
+            if (hasLearningDefinition('${r['definition'] ?? ''}')) ...[
               const SizedBox(height: 8),
               Text(
                 '${r['definition']}',
@@ -566,7 +561,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Phần này là tự đánh giá. Từ vẫn ở Ôn tập cho đến khi bạn tự nhớ lại.',
+                'Phần này là tự đánh giá. Từ vẫn ở Cần ôn cho đến khi bạn tự nhớ lại.',
                 style: TextStyle(color: colors.onPrimaryContainer),
               ),
             ],
@@ -675,7 +670,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
           AppCard(child: Text('Kết quả đã lưu: ${result['score']} / 10 điểm')),
         const SizedBox(height: 12),
         const BodyText(
-          'Từ có gợi ý hoặc tự đối chiếu vẫn ở Ôn tập. Phần này ghi nhận hiểu nghĩa, không chấm động tác.',
+          'Từ có gợi ý hoặc tự đối chiếu vẫn ở Cần ôn. Phần này ghi nhận hiểu nghĩa, không chấm động tác.',
         ),
         const SizedBox(height: 20),
         adviceCard(),
@@ -791,7 +786,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                       {...q, 'word': r?['correctAnswer'] ?? 'Ký hiệu đang ôn'},
                       key: ValueKey('recall-media-${q['entryId']}'),
                       showMeaning: false,
-                      hideQuizLabels: r == null,
+                      hideQuizLabels: true,
                       quizControls: true,
                       previewHeight: keyboard ? 128 : 208,
                       showFrames: !keyboard && showFrames,
@@ -944,7 +939,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         quiz?['collectionId'] != null ? 'Về bộ sưu tập' : 'Về chủ đề',
         icon: Icons.arrow_back,
         onPressed: () {
-          if (quiz?['collectionId'] != null && Navigator.of(context).canPop()) {
+          if (Navigator.of(context).canPop()) {
             Navigator.pop(context);
             return;
           }
@@ -952,7 +947,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
             context,
             quiz?['collectionId'] != null
                 ? '/collections/${quiz!['collectionId']}'
-                : '/learn/topic/${quiz!['topicId']}?study=1',
+                : '/learn/topic/${quiz!['topicId']}?stage=REVIEW',
           );
         },
       );

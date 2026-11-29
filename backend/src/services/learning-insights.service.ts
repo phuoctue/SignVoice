@@ -9,6 +9,8 @@ import { TopicEnrollment } from '../models/Learning.model';
 import { pagination, PAGE_SIZE, withAvailableMedia } from './learning.service';
 
 const DAY = 86400000, VN_OFFSET = 7 * 3600000;
+/** Self ratings, plus practice runs that actually promoted a word. */
+const LEARNED_EVENTS = [{ kind: 'SELF_RATED' }, { kind: 'PRACTICE', applied: true }];
 interface WeakWord extends Record<string, unknown> { _id: Types.ObjectId; missRate: number }
 interface WeakFacet { items: WeakWord[]; count: { total: number }[] }
 export function learningCalendar(days: 1 | 7 | 30, now = new Date()) {
@@ -20,7 +22,7 @@ export function learningCalendar(days: 1 | 7 | 30, now = new Date()) {
 
 function studyStages(userId: Types.ObjectId, start: Date, now: Date): PipelineStage[] {
   return [
-    { $match: { userId, kind: 'SELF_RATED', entryId: { $ne: null }, createdAt: { $gte: start, $lte: now } } },
+    { $match: { userId, $or: LEARNED_EVENTS, entryId: { $ne: null }, createdAt: { $gte: start, $lte: now } } },
     { $group: { _id: { day: { $dateToString: { date: '$createdAt', format: '%Y-%m-%d', timezone: '+07:00' } }, entry: '$entryId' },
       first: { $max: { $cond: [{ $eq: ['$firstLearning', true] }, 1, 0] } } } },
     { $group: { _id: '$_id.day', learned: { $sum: 1 }, newWords: { $sum: '$first' } } },
@@ -64,7 +66,7 @@ export async function learningDayWords(userId: Types.ObjectId, date: string, kin
     { $facet: { count: [{ $count: 'total' }], items: [{ $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }] } }];
   const rows = kind === 'learned'
     ? await LearningEvent.aggregate<DayFacet>([
-      { $match: { userId, kind: 'SELF_RATED', entryId: { $ne: null }, createdAt: range } },
+      { $match: { userId, $or: LEARNED_EVENTS, entryId: { $ne: null }, createdAt: range } },
       { $sort: { createdAt: -1, _id: -1 } },
       { $group: { _id: '$entryId', word: { $first: '$word' }, topicName: { $first: '$topicName' },
         occurredAt: { $first: '$createdAt' }, stage: { $first: '$stage' }, isNew: { $max: { $cond: [{ $eq: ['$firstLearning', true] }, 1, 0] } } } },

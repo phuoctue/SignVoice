@@ -261,12 +261,16 @@ it.each(['access', 'refresh'] as const)('a %s fence read error is 500 and preser
   await refreshWith(app, user.tokens.refreshToken).expect(200);
 });
 
-it('R1 concurrent refresh has one winner; replay does not revoke the winner', async () => {
+it('R1 concurrent refresh rotates once; the loser replays the winner pair inside the grace window only', async () => {
   const app = await createApp(), user = await fixture(app);
   const responses = await Promise.all([refreshWith(app, user.tokens.refreshToken), refreshWith(app, user.tokens.refreshToken)]);
-  expect(responses.map(response => response.status).sort()).toEqual([200, 401]);
-  const winner = responses.find(response => response.status === 200)!.body.data as Tokens;
+  expect(responses.map(response => response.status)).toEqual([200, 200]);
+  const winner = responses[0].body.data as Tokens;
+  expect(responses[1].body.data.refreshToken).toBe(winner.refreshToken);
+  const base = Date.now();
+  const clock = vi.spyOn(authClock, 'now').mockImplementation(() => new Date(base + 60_000));
   await refreshWith(app, user.tokens.refreshToken).expect(401);
+  clock.mockRestore();
   await useAccess(app, winner.accessToken).expect(200);
   await refreshWith(app, winner.refreshToken).expect(200);
 });

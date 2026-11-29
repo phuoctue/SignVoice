@@ -20,8 +20,15 @@ String learningEventLabel(Object? kind) => switch (kind) {
   'TOPIC_STARTED' => 'Bắt đầu chủ đề',
   'SELF_RATED' => 'Tự đánh giá',
   'QUIZ_REVIEWED' => 'Ôn tập',
+  'PRACTICE' => 'Luyện tập',
   _ => 'Trạng thái đã lưu',
 };
+
+String? learningEventResult(Object? kind, Object? score, Object? applied) {
+  if (kind != 'PRACTICE' || score == null) return null;
+  return '${score == 10 ? 'Luyện tập đạt' : 'Luyện tập chưa đạt'}'
+      '${applied == false ? ' · Chưa cập nhật tiến độ' : ''}';
+}
 
 class LearningHistoryScreen extends StatefulWidget {
   const LearningHistoryScreen({super.key, this.entryId});
@@ -158,6 +165,9 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
               if (item['applied'] == false)
                 const BodyText('Không cập nhật tiến độ.'),
             ],
+            if (learningEventResult(kind, item['score'], item['applied'])
+                case final result?)
+              BodyText(result),
             const SizedBox(height: 8),
             Text(
               time(item['createdAt']),
@@ -300,12 +310,25 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
                             ),
                             DataCell(Text(learningEventLabel(item['kind']))),
                             DataCell(
-                              SignVoiceBadge(
-                                learningLabels[item['stage']] ??
-                                    'Chưa đánh giá',
-                                color:
-                                    learningColors[item['stage']] ??
-                                    Theme.of(context).colorScheme.primary,
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  SignVoiceBadge(
+                                    learningLabels[item['stage']] ??
+                                        'Chưa đánh giá',
+                                    color:
+                                        learningColors[item['stage']] ??
+                                        Theme.of(context).colorScheme.primary,
+                                  ),
+                                  if (learningEventResult(
+                                        item['kind'],
+                                        item['score'],
+                                        item['applied'],
+                                      )
+                                      case final result?)
+                                    Text(result),
+                                ],
                               ),
                             ),
                             DataCell(Text(time(item['createdAt']))),

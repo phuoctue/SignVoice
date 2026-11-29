@@ -12,11 +12,12 @@ import '../../widgets/sign_video_surface.dart';
 import '../../services/media/sign_video_source.dart';
 import '../../services/media/video_source.dart';
 import '../../services/media/managed_media.dart';
+import 'learning_copy.dart';
 
 const learningLabels = {
   'LEARNING': 'Đang học',
   'REMEMBERED': 'Đã nhớ',
-  'REVIEW': 'Ôn tập',
+  'REVIEW': 'Cần ôn',
 };
 const learningColors = {
   'LEARNING': Color(0xFF2563EB),
@@ -32,12 +33,14 @@ class SignPhoto extends StatefulWidget {
     this.height = 140,
     this.width,
     this.fit = BoxFit.contain,
+    this.frameOverlay,
   });
   final String? source;
   final String word;
   final double height;
   final double? width;
   final BoxFit fit;
+  final Widget Function(Widget)? frameOverlay;
   @override
   State<SignPhoto> createState() => _SignPhotoState();
 }
@@ -52,7 +55,25 @@ class _SignPhotoState extends State<SignPhoto> {
 
   @override
   Widget build(BuildContext context) {
-    final SignPhoto(:source, :word, :height, :width, :fit) = widget;
+    final SignPhoto(:source, :word, :height, :width, :fit, :frameOverlay) =
+        widget;
+    ImageFrameBuilder? frameBuilder;
+    if (frameOverlay != null) {
+      frameBuilder = (_, child, _, _) {
+        final image = child is RawImage ? child.image : null;
+        if (image == null) return child;
+        return Semantics(
+          image: true,
+          label: 'Ảnh ký hiệu $word',
+          child: Center(
+            child: AspectRatio(
+              aspectRatio: image.width / image.height,
+              child: frameOverlay(child),
+            ),
+          ),
+        );
+      };
+    }
     Widget fallback({bool loading = false}) {
       final message = loading ? 'Đang tải ảnh' : 'Chưa có ảnh';
       return Semantics(
@@ -99,6 +120,8 @@ class _SignPhotoState extends State<SignPhoto> {
           base64Decode(url.split(',').last),
           fit: fit,
           semanticLabel: 'Ảnh ký hiệu $word',
+          excludeFromSemantics: frameOverlay != null,
+          frameBuilder: frameBuilder,
           errorBuilder: (_, _, _) => fallback(),
         );
       } catch (_) {
@@ -118,6 +141,8 @@ class _SignPhotoState extends State<SignPhoto> {
         cacheWidth: decodeWidth,
         gaplessPlayback: true,
         semanticLabel: 'Ảnh ký hiệu $word',
+        excludeFromSemantics: frameOverlay != null,
+        frameBuilder: frameBuilder,
         errorBuilder: (_, _, _) => fallback(),
       );
       final cached = isManagedMedia(uri) ? managedMediaBytes.peek(uri) : null;
@@ -143,6 +168,8 @@ class _SignPhotoState extends State<SignPhoto> {
                 ),
           gaplessPlayback: true,
           semanticLabel: 'Ảnh ký hiệu $word',
+          excludeFromSemantics: frameOverlay != null,
+          frameBuilder: frameBuilder,
           errorBuilder: (_, _, _) => fallback(),
           loadingBuilder: (_, child, progress) =>
               progress == null ? child : fallback(loading: true),
@@ -227,7 +254,7 @@ class LearningSummary extends StatelessWidget {
       for (final entry in {
         'learning': 'Đang học',
         'remembered': 'Đã nhớ',
-        'review': 'Ôn tập',
+        'review': 'Cần ôn',
       }.entries)
         Expanded(
           child: Padding(
@@ -445,33 +472,59 @@ class _LearningWordContentState extends State<LearningWordContent>
     }
   }
 
-  Widget _quizMedia(Widget child, {bool thumbnail = false}) {
-    if (!widget.hideQuizLabels) return child;
-    // Source samples may embed the word in their upper-right corner. Conceal
-    // that caption only during a quiz; retain the source logo and original file.
+  LearningAnswerMask get _answerMask => widget.hideQuizLabels
+      ? learningAnswerMask(widget.word)
+      : LearningAnswerMask.none;
+
+  Widget _quizMedia(Widget child) {
+    final mask = _answerMask;
+    if (mask == LearningAnswerMask.none) return child;
+    const vieSignBlue = Color(0xFF19499D);
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
-      child: Stack(
-        children: [
-          child,
-          Positioned.fill(
+      child: LayoutBuilder(
+        builder: (context, size) {
+          Positioned overlay(Rect rect, Color color) => Positioned.fromRect(
+            rect: Rect.fromLTWH(
+              rect.left * size.maxWidth,
+              rect.top * size.maxHeight,
+              rect.width * size.maxWidth,
+              rect.height * size.maxHeight,
+            ),
             child: IgnorePointer(
-              child: Align(
-                alignment: Alignment.topRight,
-                child: FractionallySizedBox(
-                  widthFactor: .55,
-                  heightFactor: thumbnail ? .34 : .2,
-                  child: ColoredBox(
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  ),
-                ),
+              child: ColoredBox(
+                key: const ValueKey('quiz-answer-mask'),
+                color: color,
               ),
             ),
-          ),
-        ],
+          );
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              child,
+              if (mask != LearningAnswerMask.vieSign) ...[
+                overlay(
+                  const Rect.fromLTWH(.365, .055, .635, .082),
+                  const Color(0xFF1F6F8B),
+                ),
+                overlay(
+                  const Rect.fromLTWH(.60, .137, .40, .05),
+                  const Color(0xFF1F6F8B),
+                ),
+              ],
+              if (mask != LearningAnswerMask.qipedc) ...[
+                overlay(const Rect.fromLTWH(.48, .79, .12, .117), vieSignBlue),
+                overlay(const Rect.fromLTWH(.60, .78, .38, .132), vieSignBlue),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
+
+  Widget Function(Widget)? get _photoOverlay =>
+      _answerMask == LearningAnswerMask.none ? null : _quizMedia;
 
   @override
   Widget build(BuildContext context) {
@@ -493,27 +546,24 @@ class _LearningWordContentState extends State<LearningWordContent>
             child: Notice('Chưa có ảnh/video mẫu để xem cho từ này.'),
           ),
         if (ready && _showVideo)
-          _quizMedia(
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: SizedBox(
-                height: widget.previewHeight,
-                child: Center(
-                  child: AspectRatio(
-                    aspectRatio: _video!.value.aspectRatio,
-                    child: SignVideoSurface(_video!),
-                  ),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: SizedBox(
+              height: widget.previewHeight,
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: _video!.value.aspectRatio,
+                  child: _quizMedia(SignVideoSurface(_video!)),
                 ),
               ),
             ),
           )
         else
-          _quizMedia(
-            SignPhoto(
-              image as String?,
-              word: name,
-              height: widget.previewHeight,
-            ),
+          SignPhoto(
+            image as String?,
+            word: name,
+            height: widget.previewHeight,
+            frameOverlay: _photoOverlay,
           ),
         if ('${word['videoUrl'] ?? ''}'.isNotEmpty) ...[
           const SizedBox(height: 8),
@@ -596,14 +646,12 @@ class _LearningWordContentState extends State<LearningWordContent>
                               ),
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            child: _quizMedia(
-                              SignPhoto(
-                                images[i],
-                                width: 66,
-                                height: 68,
-                                word: '$name, bước ${i + 1}',
-                              ),
-                              thumbnail: true,
+                            child: SignPhoto(
+                              images[i],
+                              width: 66,
+                              height: 68,
+                              word: '$name, bước ${i + 1}',
+                              frameOverlay: _photoOverlay,
                             ),
                           ),
                         ),
@@ -616,9 +664,11 @@ class _LearningWordContentState extends State<LearningWordContent>
         ],
         if (widget.showMeaning) ...[
           const SizedBox(height: 18),
-          const Heading('Ý nghĩa', size: 17),
-          const SizedBox(height: 6),
-          BodyText('${word['definition'] ?? ''}'),
+          if (hasLearningDefinition('${word['definition'] ?? ''}')) ...[
+            const Heading('Ý nghĩa', size: 17),
+            const SizedBox(height: 6),
+            BodyText('${word['definition']}'),
+          ],
           if ('${word['usageExample'] ?? ''}'.trim().isNotEmpty) ...[
             const SizedBox(height: 18),
             const Heading('Ví dụ sử dụng', size: 17),

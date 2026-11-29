@@ -1,101 +1,382 @@
-import '../../core/navigation.dart';
-
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/navigation.dart';
+import '../../providers/auth_provider.dart';
 import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
-import '../../services/media/sign_video_source.dart';
 import '../../widgets/ui.dart';
+import 'learning_copy.dart';
 import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
+import 'practice_model.dart';
+import 'topic_practice_screen.dart';
 
 class TopicLearningScreen extends StatefulWidget {
   const TopicLearningScreen({
     super.key,
     required this.topicId,
     this.study = false,
+    this.initialStage = 'ALL',
   });
+
   final String topicId;
   final bool study;
+  final String initialStage;
+
   @override
   State<TopicLearningScreen> createState() => _TopicLearningScreenState();
 }
 
 class _TopicLearningScreenState extends State<TopicLearningScreen> {
   late final LearningPageController controller;
-  LearningPage? get data => controller.data;
+  late final LearningService service;
+  late final String? accountId;
+  final scroll = ScrollController();
+  final seen = <String>{};
+  final missed = <String>{};
+  SharedPreferences? prefs;
+  PracticeSubmission? pending;
+  late String stage = widget.study ? 'ALL' : widget.initialStage;
+  String? selectedId, practiceError, quizError;
+  bool preparing = true, busy = false, finished = false, noPractice = false;
+  bool resumeRecall = false;
+  int attempt = 0;
+
+  String get topicPath => '/learn/topic/${widget.topicId}';
+  String get storageKey => 'signvoice.study.v1:$accountId:${widget.topicId}';
   int get page => controller.page;
-  bool get loading => controller.loading;
-  String? get error => controller.error;
-  bool saving = false;
-  String? ratingId, ratingStage;
-  Timer? _warmup;
-  String? _prefetched;
-  late String stage = widget.study ? 'LEARNING' : 'ALL';
-  LearningService get service => context.read<LearningService>();
+
   @override
   void initState() {
     super.initState();
-    final source = service;
+    service = context.read<LearningService>();
+    accountId = context.read<AuthProvider?>()?.user?.id;
     controller = LearningPageController(
-      cachedPage: (page) => source.cachedPage('topics/${widget.topicId}', {
-        'page': '$page',
-        'stage': stage,
-      }),
+      cachedPage: (page) =>
+          service.cachedTopic(widget.topicId, page: page, stage: stage),
       loadPage: (page) =>
-          source.topic(widget.topicId, page: page, stage: stage),
+          service.topic(widget.topicId, page: page, stage: stage),
       errorMessage: 'Chưa tải được chủ đề. Hãy thử lại.',
-    )..addListener(_onPageChanged);
+    )..addListener(onPageChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) load();
+      if (mounted) initialize();
     });
   }
 
   @override
   void dispose() {
-    _warmup?.cancel();
     controller.dispose();
+    scroll.dispose();
     super.dispose();
   }
 
-  void _onPageChanged() {
-    setState(() {});
-    final result = data;
-    if (loading || result == null || error != null) return;
-    final next = page + 1, filter = stage;
-    final video = result.items.firstOrNull?['videoUrl'] as String? ?? '';
-    final key = '$filter:$next:$video';
-    if (_prefetched == key) return;
-    _prefetched = key;
-    _warmup?.cancel();
-    final source = service;
-    _warmup = Timer(const Duration(milliseconds: 700), () async {
-      if (video.isNotEmpty) unawaited(prefetchSignVideo(video));
-      if (next > result.pages) return;
+  void onPageChanged() => setState(() {});
+
+  Future<void> initialize() async {
+    if (!widget.study) {
+      setState(() => preparing = false);
+      await controller.load();
+      return;
+    }
+    setState(() => preparing = true);
+    List<String>? position;
+    if (accountId != null) {
       try {
-        await source.topic(widget.topicId, page: next, stage: filter);
+        prefs = await SharedPreferences.getInstance();
+        position = prefs?.getStringList('$storageKey:position');
+        seen.addAll(prefs?.getStringList('$storageKey:seen') ?? []);
+        missed.addAll(prefs?.getStringList('$storageKey:missed') ?? []);
+        final stored = prefs?.getString('$storageKey:pending');
+        if (stored != null) {
+          final json = jsonDecode(stored) as Map<String, dynamic>;
+          pending = (
+            id: json['practiceId'] as String,
+            results: (json['results'] as List)
+                .map(
+                  (row) => PracticeResult.fromJson(row as Map<String, dynamic>),
+                )
+                .toList(),
+          );
+        }
       } catch (_) {
-        /* The requested page can retry normally. */
+        // Local study data is best effort if storage is unavailable.
       }
-    });
+    }
+    if (!mounted) return;
+    final storedPage = int.tryParse(position?.firstOrNull ?? '');
+    await controller.load(page: storedPage ?? 1);
+    if (!mounted) return;
+    final resume = controller.data?.resumePage ?? 1;
+    if (storedPage == null && resume > 1) {
+      await controller.load(page: resume);
+    }
+    if (!mounted) return;
+    if (storedPage == page && position?.length == 2) selectedId = position![1];
+    setState(() => preparing = false);
+    final data = controller.data;
+    if (controller.error == null &&
+        data != null &&
+        data.enrolled &&
+        data.items.isNotEmpty) {
+      choose(data.items[selectedIndex(data.items)]);
+    }
   }
 
-  Future<void> load({int? page, bool force = false}) {
-    if (force) service.invalidatePages();
-    return controller.load(page: page);
+  Future<void> localWrite(
+    Future<bool> Function(SharedPreferences) write,
+  ) async {
+    final store = prefs;
+    if (store == null) return;
+    try {
+      await write(store);
+    } catch (_) {
+      // Keep the current study state in memory if the local write fails.
+    }
+  }
+
+  bool isSeen(LearningRecord word) =>
+      word['stage'] != 'LEARNING' || seen.contains('${word['_id']}');
+
+  int firstUnseen(List<LearningRecord> words) {
+    final index = words.indexWhere((word) => !isSeen(word));
+    return index < 0 ? 0 : index;
+  }
+
+  bool unlocked(List<LearningRecord> words, int index) =>
+      isSeen(words[index]) || words.take(index).every(isSeen);
+
+  int selectedIndex(List<LearningRecord> words) {
+    final index = words.indexWhere((word) => word['_id'] == selectedId);
+    return index >= 0 && unlocked(words, index) ? index : firstUnseen(words);
+  }
+
+  void choose(LearningRecord word) {
+    final id = '${word['_id']}';
+    setState(() {
+      selectedId = id;
+      finished = false;
+      if (!noPractice) practiceError = null;
+    });
+    unawaited(
+      localWrite(
+        (store) => store.setStringList('$storageKey:position', ['$page', id]),
+      ),
+    );
+    scrollToTop();
+  }
+
+  void scrollToTop() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && scroll.hasClients) scroll.jumpTo(0);
+  });
+
+  Future<void> changePage(int next) async {
+    setState(() {
+      selectedId = null;
+      noPractice = false;
+      practiceError = null;
+    });
+    scrollToTop();
+    await controller.load(page: next);
+    if (!mounted || !widget.study || controller.error != null) return;
+    final words = controller.data?.items ?? [];
+    if (words.isNotEmpty) choose(words[firstUnseen(words)]);
+  }
+
+  Future<void> nextLesson(LearningPage data, int index) async {
+    final words = data.items;
+    if (!isSeen(words[index])) {
+      seen.add('${words[index]['_id']}');
+      unawaited(
+        localWrite(
+          (store) => store.setStringList('$storageKey:seen', seen.toList()),
+        ),
+      );
+    }
+    if (index + 1 < words.length && unlocked(words, index + 1)) {
+      choose(words[index + 1]);
+    } else if (words.any((word) => !isSeen(word))) {
+      choose(words[firstUnseen(words)]);
+    } else if (noPractice) {
+      await nextPageOrFinish(data);
+    } else {
+      // Keep the final lesson as the resume position until practice is saved.
+      choose(words[index]);
+      await openPractice(data);
+    }
+  }
+
+  Future<void> nextPageOrFinish(LearningPage data) async {
+    if (page < data.pages) {
+      await changePage(page + 1);
+    } else {
+      setState(() => finished = true);
+      scrollToTop();
+    }
+  }
+
+  PracticeWord practiceWord(LearningRecord word) => PracticeWord(
+    id: '${word['_id']}',
+    label: '${word['word']}',
+    videoUrl: '${word['videoUrl'] ?? ''}',
+    aliases: (word['aliases'] as List? ?? []).whereType<String>().toList(),
+    stage: '${word['stage']}',
+  );
+
+  Future<LearningRecord> savePractice(PracticeSubmission submission) async {
+    pending = submission;
+    final rows = submission.results.map((row) => row.toJson()).toList();
+    final summary = summarizePracticeResults(submission.results);
+    for (final word in summary.words) {
+      word.remembered ? missed.remove(word.entryId) : missed.add(word.entryId);
+    }
+    await localWrite(
+      (store) => store.setStringList('$storageKey:missed', missed.toList()),
+    );
+    await localWrite(
+      (store) => store.setString(
+        '$storageKey:pending',
+        jsonEncode({'practiceId': submission.id, 'results': rows}),
+      ),
+    );
+    if (!mounted || context.read<AuthProvider?>()?.user?.id != accountId) {
+      throw StateError('Tài khoản đã thay đổi.');
+    }
+    final reply = await service.savePractice(
+      widget.topicId,
+      submission.id,
+      rows,
+    );
+    pending = null;
+    await localWrite((store) => store.remove('$storageKey:pending'));
+    if (mounted) {
+      // A replay can return promoted=false if the first response was lost.
+      controller.applyPracticeStages({
+        for (final row in (reply['updated'] as List? ?? []).whereType<Map>())
+          if (learningLabels.containsKey(row['stage']))
+            '${row['entryId']}': row['stage'] as String,
+      });
+    }
+    return reply;
+  }
+
+  Future<void> openPractice(LearningPage data) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      practiceError = null;
+    });
+    try {
+      final questions = <PracticeQuestion>[];
+      final media = <String, LearningRecord>{};
+      String? coverageNotice;
+      if (pending == null) {
+        final previous = <LearningRecord>[];
+        final start = max(1, page - 20);
+        for (var batch = start; batch < page && mounted; batch += 4) {
+          final loads = [
+            for (var number = batch; number < min(page, batch + 4); number++)
+              service.topic(widget.topicId, page: number),
+          ];
+          for (final result in await Future.wait(loads)) {
+            previous.addAll(result.items);
+          }
+        }
+        if (!mounted) return;
+        final targets = data.items.map(practiceWord).toList();
+        final prior = previous.map(practiceWord).toList();
+        final extra = <LearningRecord>[];
+        final playable = targets
+            .where((word) => word.videoUrl.isNotEmpty)
+            .length;
+        final date = DateTime.now().toIso8601String().split('T').first;
+        final seed =
+            '${accountId ?? 'anon'}|$date|${widget.topicId}|$page|$attempt';
+        List<PracticeQuestion> generate() => generatePracticeQuestions(
+          targets,
+          seed,
+          previousWords: prior,
+          priorIncorrectIds: missed,
+          extraDistractors: extra.map(practiceWord).toList(),
+        );
+        var generated = generate();
+        final targetIds = targets.map((word) => word.id).toSet();
+        int countCoverage() =>
+            generated.where((q) => targetIds.contains(q.target.id)).length;
+        // Later pages may supply choices only; they remain locked as lessons.
+        for (
+          var next = page + 1;
+          next <= data.pages && countCoverage() < playable;
+          next++
+        ) {
+          final result = await service.topic(widget.topicId, page: next);
+          if (!mounted) return;
+          extra.addAll(result.items);
+          generated = generate();
+        }
+        if (generated.isEmpty) {
+          setState(() {
+            noPractice = true;
+            practiceError =
+                'Chưa đủ bốn video và đáp án khác nhau để luyện tập.';
+          });
+          return;
+        }
+        if (countCoverage() < targets.length) {
+          coverageNotice =
+              'Có thể luyện ${countCoverage()} / ${targets.length} từ trong nhóm này.';
+        }
+        for (final word in [...previous, ...extra, ...data.items]) {
+          media['${word['_id']}'] = word;
+        }
+        questions.addAll(generated);
+        attempt++;
+      }
+      if (!mounted) return;
+      final screen = TopicPracticeScreen(
+        questions: questions,
+        media: media,
+        pending: pending,
+        coverageNotice: coverageNotice,
+        save: savePractice,
+      );
+      final proceed = await Navigator.of(context).push<bool>(
+        MediaQuery.disableAnimationsOf(context)
+            ? PageRouteBuilder(
+                pageBuilder: (_, _, _) => screen,
+                transitionDuration: Duration.zero,
+                reverseTransitionDuration: Duration.zero,
+              )
+            : MaterialPageRoute(builder: (_) => screen),
+      );
+      if (mounted && proceed == true) await nextPageOrFinish(data);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => practiceError =
+              'Chưa chuẩn bị được bài luyện tập. Hãy kiểm tra mạng và thử lại.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   Future<void> start() async {
-    setState(() => saving = true);
+    if (busy) return;
+    setState(() => busy = true);
     try {
-      if (data?.enrolled != true) await service.start(widget.topicId);
-      if (mounted) {
-        await pushAppRoute(context, '/learn/topic/${widget.topicId}?study=1');
+      if (controller.data?.enrolled != true) {
+        await service.start(widget.topicId);
       }
-      if (mounted) await load();
+      if (!mounted) return;
+      await pushAppRoute(context, '$topicPath?study=1');
+      if (mounted) await controller.load();
     } catch (e) {
       if (mounted) {
         toast(
@@ -106,318 +387,321 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => saving = false);
+      if (mounted) setState(() => busy = false);
     }
   }
 
-  Future<void> openQuiz() async {
-    if (saving) return;
-    setState(() => saving = true);
-    try {
-      final quiz = await service.startQuiz(widget.topicId);
-      if (!mounted) return;
-      await pushAppRoute(context, '/learn/quiz/${quiz['_id']}');
-      if (mounted) await load();
-    } catch (e) {
-      if (mounted) {
-        toast(
-          context,
-          e is ApiException
-              ? e.message
-              : 'Chưa mở được bài ôn tập. Hãy thử lại.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => saving = false);
-    }
-  }
-
-  Future<void> rate(LearningRecord word, String selectedStage) async {
-    if (saving || word['stage'] != 'LEARNING') return;
+  Future<void> openQuiz({required bool choice}) async {
+    if (busy) return;
     setState(() {
-      saving = true;
-      ratingId = '${word['_id']}';
-      ratingStage = selectedStage;
+      busy = true;
+      quizError = null;
+      resumeRecall = false;
     });
     try {
-      await service.rate('${word['_id']}', selectedStage);
+      final quiz = await service.startQuiz(widget.topicId, choice: choice);
       if (!mounted) return;
-      controller.applyStage('${word['_id']}', selectedStage, filter: stage);
-      toast(context, 'Đã lưu: ${learningLabels[selectedStage]}');
-      unawaited(controller.load(background: true));
-    } catch (_) {
-      if (mounted) {
-        toast(context, 'Chưa lưu được đánh giá. Hãy kiểm tra mạng và thử lại.');
-      }
-    } finally {
+      final format = quiz['kind'] == 'VIDEO_CHOICE' ? '?format=choice' : '';
+      await pushAppRoute(context, '/learn/quiz/${quiz['_id']}$format');
+      if (mounted) await controller.load();
+    } catch (e) {
       if (mounted) {
         setState(() {
-          saving = false;
-          ratingId = ratingStage = null;
+          resumeRecall =
+              choice && e is ApiException && e.code == 'QUIZ_UPDATED';
+          quizError = resumeRecall
+              ? 'Chủ đề có bài tự nhớ nghĩa đang làm. Hãy hoàn tất bài đó để bắt đầu bài chọn đáp án.'
+              : e is ApiException
+              ? e.message
+              : 'Chưa mở được bài ôn tập. Hãy thử lại.';
         });
       }
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
-  void changePage(int next) {
-    load(page: next);
-  }
-
-  Widget wordCard(LearningRecord word, bool enrolled) => Padding(
-    key: ValueKey('learning-word-${word['_id']}'),
-    padding: const EdgeInsets.only(bottom: 12),
-    child: AppCard(
+  Widget wordCard(LearningRecord word) {
+    final id = '${word['_id']}';
+    final name = '${word['word']}';
+    return AppCard(
+      key: ValueKey('learning-word-$id'),
       padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      onTap: () => showLearningWord(context, word),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InkWell(
-            onTap: () => showLearningWord(context, word),
-            child: Row(
+          ExcludeSemantics(
+            child: SignPhoto(
+              word['thumbnailUrl'] as String?,
+              word: name,
+              width: 82,
+              height: 64,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SignPhoto(
-                  word['thumbnailUrl'] as String?,
-                  word: '${word['word']}',
-                  width: 90,
-                  height: 104,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${word['word']}',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${word['definition']}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        enrolled
-                            ? learningLabels[word['stage']] ?? 'Đang học'
-                            : 'Xem ảnh & video →',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
+                Heading(name, size: 18),
+                if (hasLearningDefinition(word['definition'] as String?)) ...[
+                  const SizedBox(height: 4),
+                  BodyText('${word['definition']}'),
+                ],
+                if (controller.data?.enrolled == true) ...[
+                  const SizedBox(height: 6),
+                  Text(learningLabels[word['stage']] ?? 'Đang học'),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              TextButton.icon(
-                key: ValueKey('learn-preview-${word['_id']}'),
-                onPressed: () => showLearningWord(context, word),
-                icon: const Icon(Icons.visibility_outlined),
-                label: const Text('Xem ký hiệu & ví dụ'),
-              ),
-              if (enrolled)
-                TextButton.icon(
-                  onPressed: () => pushAppRoute(
-                    context,
-                    '/learn/history?entryId=${word['_id']}',
-                  ),
-                  icon: const Icon(Icons.history),
-                  label: const Text('Lịch sử từ này'),
-                ),
-            ],
-          ),
-          if (enrolled && word['stage'] == 'LEARNING') ...[
-            const SizedBox(height: 8),
-            const Text('Bạn nhớ từ này đến đâu?'),
-            const SizedBox(height: 8),
-            ActionGroup(
-              children: [
-                for (final value in ['REMEMBERED', 'REVIEW'])
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: AppButton(
-                      learningLabels[value]!,
-                      key: ValueKey('learn-rate-${word['_id']}-$value'),
-                      secondary: true,
-                      busy:
-                          ratingId == '${word['_id']}' && ratingStage == value,
-                      color: learningColors[value],
-                      icon: value == 'REMEMBERED'
-                          ? Icons.check_circle_outline
-                          : Icons.refresh,
-                      onPressed: saving ? null : () => rate(word, value),
-                    ),
-                  ),
-              ],
-            ),
-          ],
+          const ExcludeSemantics(child: Icon(Icons.chevron_right)),
         ],
       ),
+    );
+  }
+
+  List<Widget> topicView(LearningPage data) => [
+    BodyText(
+      '${data.summary['total'] ?? data.total} từ · ${data.topic['learnerCount'] ?? 0} người đã tham gia',
     ),
-  );
+    const SizedBox(height: 12),
+    const BodyText('Xem từng bài, sau đó luyện tập với video và nghĩa của từ.'),
+    const SizedBox(height: 12),
+    AppButton(
+      data.enrolled ? 'Tiếp tục học' : 'Bắt đầu học',
+      key: const ValueKey('learn-start'),
+      icon: Icons.play_arrow_rounded,
+      onPressed: busy || (data.summary['total'] ?? data.total) == 0
+          ? null
+          : start,
+    ),
+    if (data.enrolled) ...[
+      const SizedBox(height: 12),
+      LearningSummary(data.summary),
+      const SizedBox(height: 12),
+      StageFilters(
+        value: stage,
+        onChanged: (value) {
+          if (busy || value == stage) return;
+          setState(() {
+            stage = value;
+            quizError = null;
+            resumeRecall = false;
+          });
+          changePage(1);
+        },
+      ),
+    ],
+    if (data.enrolled && stage == 'REVIEW' && data.items.isNotEmpty) ...[
+      const SizedBox(height: 12),
+      AppButton(
+        'Tự nhớ nghĩa',
+        onPressed: busy ? null : () => openQuiz(choice: false),
+      ),
+      const SizedBox(height: 8),
+      AppButton(
+        'Xem video và chọn đáp án',
+        secondary: true,
+        onPressed: busy ? null : () => openQuiz(choice: true),
+      ),
+      if (quizError case final message?) ...[
+        const SizedBox(height: 8),
+        Semantics(liveRegion: true, child: Notice(message)),
+        if (resumeRecall)
+          TextButton(
+            onPressed: busy ? null : () => openQuiz(choice: false),
+            child: const Text('Tiếp tục bài tự nhớ nghĩa'),
+          ),
+      ],
+    ],
+    const SizedBox(height: 16),
+    if (data.items.isEmpty)
+      const EmptyView(
+        title: 'Không còn từ trong mục này',
+        description: 'Chọn bộ lọc khác để tiếp tục học hoặc ôn tập.',
+      ),
+    for (final word in data.items) ...[
+      wordCard(word),
+      const SizedBox(height: 10),
+    ],
+    if (data.pages > 1)
+      LearningPager(
+        page: page,
+        pages: data.pages,
+        busy: busy,
+        onPage: changePage,
+      ),
+  ];
+
+  List<Widget> studyView(LearningPage data) {
+    final words = data.items;
+    if (words.isEmpty) {
+      return [
+        const EmptyView(
+          title: 'Chưa có bài học',
+          description: 'Hãy quay lại khi chủ đề có thêm từ.',
+        ),
+      ];
+    }
+    final index = selectedIndex(words);
+    final word = words[index];
+    final number = (page - 1) * data.pageSize + index + 1;
+    final allSeen = words.every(isSeen);
+    final last = index == words.length - 1;
+    final label = learningLabels[word['stage']] ?? 'Đang học';
+    return [
+      if (pending != null) ...[
+        const Notice('Bạn có kết quả luyện tập chưa lưu.'),
+        const SizedBox(height: 8),
+        AppButton(
+          'Mở kết quả luyện tập',
+          onPressed: busy ? null : () => openPractice(data),
+        ),
+        const SizedBox(height: 16),
+      ],
+      if (finished)
+        Semantics(
+          liveRegion: true,
+          child: const Notice('Bạn đã xem hết các bài trong chủ đề.'),
+        )
+      else ...[
+        Semantics(
+          header: true,
+          child: Heading(
+            'Bài $number / ${data.total} · ${word['word']}',
+            size: 24,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(isSeen(word) && word['stage'] == 'LEARNING' ? 'Đã xem' : label),
+        const SizedBox(height: 12),
+        LearningWordContent(
+          word,
+          key: ValueKey('lesson-media-${word['_id']}'),
+          pauseVideo: busy || ModalRoute.isCurrentOf(context) == false,
+        ),
+        const SizedBox(height: 16),
+        if (practiceError case final message?)
+          Semantics(liveRegion: true, child: Notice(message)),
+        const SizedBox(height: 8),
+        if (pending == null)
+          AppButton(
+            last && words.take(index).every(isSeen)
+                ? noPractice
+                      ? (page < data.pages
+                            ? 'Sang nhóm bài tiếp theo'
+                            : 'Hoàn thành')
+                      : 'Sang luyện tập'
+                : 'Bài tiếp theo',
+            busy: busy,
+            onPressed: busy ? null : () => nextLesson(data, index),
+          ),
+        Wrap(
+          spacing: 8,
+          children: [
+            if (index > 0 && unlocked(words, index - 1))
+              TextButton(
+                onPressed: busy ? null : () => choose(words[index - 1]),
+                child: const Text('Bài trước'),
+              ),
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () => replaceAppRoute(context, topicPath),
+              child: const Text('Danh sách từ'),
+            ),
+            if ((data.summary['review'] as num? ?? 0) > 0)
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () => replaceAppRoute(context, '$topicPath?stage=REVIEW'),
+                child: const Text('Cần ôn'),
+              ),
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () => pushAppRoute(
+                      context,
+                      '/learn/history?entryId=${word['_id']}',
+                    ),
+              child: const Text('Lịch sử từ này'),
+            ),
+          ],
+        ),
+      ],
+      if (allSeen && pending == null && !noPractice && (!last || finished))
+        TextButton(
+          onPressed: busy ? null : () => openPractice(data),
+          child: const Text('Luyện tập'),
+        ),
+      if (finished)
+        TextButton(
+          onPressed: busy ? null : () => replaceAppRoute(context, topicPath),
+          child: const Text('Danh sách từ'),
+        ),
+      const SizedBox(height: 12),
+      const Heading('Bài trong nhóm', size: 18),
+      const SizedBox(height: 4),
+      for (final (i, item) in words.indexed)
+        Semantics(
+          selected: !finished && i == index,
+          child: TextButton(
+            key: ValueKey('lesson-${item['_id']}'),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              alignment: Alignment.centerLeft,
+            ),
+            onPressed: busy || !unlocked(words, i) ? null : () => choose(item),
+            child: Text(
+              '${(page - 1) * data.pageSize + i + 1}. ${item['word']}${unlocked(words, i) ? '' : ' · Chưa mở'}',
+            ),
+          ),
+        ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
-    final result = data;
-    final words = result?.items ?? <LearningRecord>[];
-    final enrolled = result?.enrolled == true;
-    final isStudy = widget.study && enrolled;
+    final data = controller.data;
     return AppPage(
-      title: result?.topic['name'] as String? ?? 'Chủ đề ký hiệu',
-      contentMaxWidth: 1120,
+      title: '${data?.topic['name'] ?? 'Chủ đề ký hiệu'}',
+      contentMaxWidth: 720,
       actions: [
         IconButton(
           tooltip: 'Làm mới',
-          onPressed: loading || saving ? null : () => load(force: true),
+          onPressed: preparing || controller.loading || busy
+              ? null
+              : () {
+                  service.invalidatePages();
+                  if (data == null) {
+                    initialize();
+                  } else {
+                    controller.load();
+                  }
+                },
           icon: const Icon(Icons.refresh),
         ),
       ],
       scroll: false,
       padding: EdgeInsets.zero,
       child: ListView(
-        key: PageStorageKey('topic-${widget.topicId}-$stage-$page'),
+        controller: scroll,
         padding: pageInsets(context),
         children: [
-          if (loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 14),
-              child: LinearProgressIndicator(),
+          if (preparing || controller.loading)
+            const LinearProgressIndicator()
+          else if (controller.error case final message?) ...[
+            Semantics(liveRegion: true, child: Notice(message)),
+            TextButton(
+              onPressed: () => data == null ? initialize() : changePage(page),
+              child: const Text('Thử lại'),
             ),
-          if (error != null) ...[
-            Notice(error!),
-            TextButton(onPressed: load, child: const Text('Thử lại')),
-          ],
-          if (result != null) ...[
-            if (!isStudy) ...[
-              if (words.isNotEmpty)
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    child: SignPhoto(
-                      words.first['thumbnailUrl'] as String?,
-                      word: '${result.topic['name']}',
-                      height: 220,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 18),
-              Heading('${result.topic['name']}', size: 24),
-              const SizedBox(height: 8),
-              BodyText(
-                '${result.summary['total'] ?? result.total} từ · ${result.topic['learnerCount'] ?? 0} người đã tham gia',
-              ),
-              const SizedBox(height: 14),
-              const BodyText(
-                'Xem ảnh và video, tự thực hành, rồi chọn mức độ ghi nhớ. Học chậm và đều theo nhịp của bạn.',
-              ),
-              const SizedBox(height: 18),
-              AppButton(
-                enrolled ? 'Tiếp tục học' : 'Bắt đầu học',
-                key: const ValueKey('learn-start'),
-                icon: Icons.play_arrow_rounded,
-                busy: saving,
-                onPressed: saving || result.total == 0 ? null : start,
-              ),
-            ] else ...[
-              Row(
-                children: [
-                  const Icon(Icons.school_outlined),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Heading(
-                      'Danh sách học · ${result.total} từ',
-                      size: 18,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 18),
-            if (enrolled) ...[
-              LearningSummary(result.summary),
-              const SizedBox(height: 16),
-              StageFilters(
-                value: stage,
-                onChanged: saving
-                    ? (_) {}
-                    : (v) {
-                        stage = v;
-                        load(page: 1);
-                      },
-              ),
-              const SizedBox(height: 18),
-            ],
-            if (words.isEmpty)
-              const EmptyView(
-                title: 'Không còn từ trong mục này',
-                description: 'Chọn bộ lọc khác để tiếp tục học hoặc ôn tập.',
-                icon: Icons.check_circle_outline,
-              ),
-            if (enrolled && stage == 'REVIEW' && words.isNotEmpty) ...[
-              const Notice(
-                'Xem ký hiệu, tự nhập nghĩa bạn nhớ rồi đối chiếu. Mỗi lượt tối đa 10 từ; có gợi ý khi cần.',
-              ),
-              const SizedBox(height: 12),
-              AppButton(
-                'Bắt đầu quiz ôn tập',
-                icon: Icons.quiz_outlined,
-                busy: saving,
-                onPressed: saving ? null : openQuiz,
-              ),
-              const SizedBox(height: 18),
-            ],
-            LayoutBuilder(
-              builder: (context, size) {
-                final columns =
-                    size.maxWidth >= 860 &&
-                        MediaQuery.textScalerOf(context).scale(1) < 1.5
-                    ? 2
-                    : 1;
-                return Wrap(
-                  spacing: 16,
-                  runSpacing: 16,
-                  children: [
-                    for (final word in words)
-                      SizedBox(
-                        width: (size.maxWidth - (columns - 1) * 16) / columns,
-                        child: wordCard(word, enrolled),
-                      ),
-                  ],
-                );
-              },
-            ),
-            if (result.pages > 1)
-              LearningPager(
-                page: page,
-                pages: result.pages,
-                busy: saving,
-                onPage: changePage,
-              ),
-            const SizedBox(height: 12),
-            if (words.isNotEmpty)
-              const Notice(
-                'Học theo mẫu, tự nhớ nghĩa qua bài ôn tập và nhận gợi ý ôn từ AI sau khi hoàn tất.',
-              ),
-            if (isStudy)
-              TextButton(
-                onPressed: saving
-                    ? null
-                    : () => replaceAppRoute(
-                        context,
-                        '/learn/topic/${widget.topicId}',
-                      ),
-                child: const Text('Xem danh sách từ trong chủ đề'),
-              ),
-          ],
+          ] else if (data != null)
+            ...widget.study && data.enrolled
+                ? studyView(data)
+                : topicView(data),
         ],
       ),
     );

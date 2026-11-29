@@ -27,6 +27,7 @@ function eventLabel(kind: unknown) {
   switch (kind) {
     case "TOPIC_STARTED": return "Bắt đầu chủ đề";
     case "SELF_RATED": return "Tự đánh giá";
+    case "PRACTICE": return "Luyện tập";
     case "QUIZ_REVIEWED": return "Ôn tập";
     default: return "Trạng thái đã lưu";
   }

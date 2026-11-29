@@ -6,6 +6,8 @@ import { requireAuth, requirePermanentAccount } from '../common/middlewares/auth
 import { AppError } from '../common/errors/AppError';
 import { DictionaryEntry } from '../models/DictionaryEntry.model';
 import { PersonalWord, TopicEnrollment, WordProgress } from '../models/Learning.model';
+import { recordPracticeResults } from '../services/learning-practice.service';
+import { FIRST_REMEMBER_STEP, isReviewDue, nextReviewAt } from '../services/learning-schedule.service';
 import { exploreTopics, enrolledTopics, objectId, pagination, regexLiteral, topicOrFail, topicWords, PAGE_SIZE } from '../services/learning.service';
 import { learningAdvice } from '../services/learning-coach.service';
 import { analyzeLearningProgress } from '../services/learning-analysis.service';
@@ -73,7 +75,8 @@ router.get('/progress', wrap(async (req, res) => {
 }));
 router.get('/topics/:id', wrap(async (req, res) => {
   const stage = parse(optionalStage, req.query.stage);
-  return res.json({ success: true, data: await topicWords(req.user!.id, objectId(req.params.id), parse(pageSchema, req.query.page), stage === 'ALL' ? undefined : stage) });
+  const inlineThumbs = parse(z.enum(['0', '1']).default('1'), req.query.inlineThumbs) === '1';
+  return res.json({ success: true, data: await topicWords(req.user!.id, objectId(req.params.id), parse(pageSchema, req.query.page), stage === 'ALL' ? undefined : stage, { inlineThumbs }) });
 }));
 router.post('/topics/:id/start', wrap(async (req, res) => {
   const topicId = objectId(req.params.id);
@@ -88,7 +91,8 @@ router.post('/topics/:id/start', wrap(async (req, res) => {
   } catch (error) { if ((error as { code?: number }).code !== 11000) throw error; }
   return res.json({ success: true, data: { enrolled: true } });
 }));
-router.patch('/words/:id/progress', wrap(async (req, res) => {
+const ownerKey = (req: Request) => String(req.user!.id);
+router.patch('/words/:id/progress', rateLimit({ windowMs: 60000, limit: 120, keyGenerator: ownerKey }), wrap(async (req, res) => {
   const { stage } = parse(z.object({ stage: stageSchema }).strict(), req.body);
   const entry = await DictionaryEntry.findOne({ _id: objectId(req.params.id), status: 'PUBLISHED' }).select('categoryId word').lean();
   if (!entry) throw new AppError('Từ không còn khả dụng.', 404, 'WORD_NOT_FOUND');
@@ -96,17 +100,34 @@ router.patch('/words/:id/progress', wrap(async (req, res) => {
   const progress = await userTransaction(req.user!.id, async session => {
     if (!await TopicEnrollment.exists({ userId: req.user!.id, topicId: entry.categoryId }).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
     const previous = await WordProgress.findOne({ userId: req.user!.id, entryId: entry._id }).session(session);
-    const reviewing = previous && (previous.stage === 'REVIEW' ||
-      previous.stage === 'REMEMBERED' && previous.nextReviewAt && previous.nextReviewAt <= new Date());
+    const reviewing = isReviewDue(previous);
     if (reviewing && stage !== 'REVIEW') throw new AppError('Hãy hoàn tất quiz camera để cập nhật từ ôn tập.', 409, 'QUIZ_REQUIRED');
+    // Idempotent: repeating "remembered" on a not-yet-due word must not push the review date or add history.
+    if (previous?.stage === 'REMEMBERED' && stage === 'REMEMBERED') return previous;
     if (!previous || previous.stage !== stage) await LearningEvent.create([{ userId: req.user!.id,
       topicId: entry.categoryId, entryId: entry._id, word: entry.word, topicName: topic.name,
       kind: 'SELF_RATED', stage, firstLearning: !previous }], { session });
+    const now = new Date();
     return WordProgress.findOneAndUpdate({ userId: req.user!.id, entryId: entry._id }, {
-      $set: { topicId: entry.categoryId, stage, reviewedAt: new Date(), nextReviewAt: stage === 'REMEMBERED' ? new Date(Date.now() + 3 * 86400000) : null },
+      $set: { topicId: entry.categoryId, stage, reviewedAt: now, nextReviewAt: stage === 'REMEMBERED' ? nextReviewAt(FIRST_REMEMBER_STEP, now) : null,
+        ...(stage === 'REMEMBERED' ? { reviewStep: FIRST_REMEMBER_STEP } : stage === 'LEARNING' ? { reviewStep: 0 } : {}) },
     }, { upsert: true, new: true, runValidators: true, session });
   });
   return res.json({ success: true, data: progress });
+}));
+const practiceSchema = z.object({
+  practiceId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
+  results: z.array(z.object({
+    entryId: z.string().regex(/^[a-f0-9]{24}$/i).transform(value => value.toLowerCase()),
+    direction: z.enum(['WORD_TO_VIDEO', 'VIDEO_TO_MEANING']),
+    correct: z.boolean(),
+    attempts: z.number().int().min(1).max(5),
+  }).strict()).min(1).max(20),
+}).strict();
+router.post('/topics/:id/practice-results', rateLimit({ windowMs: 60000, limit: 30, keyGenerator: ownerKey }), wrap(async (req, res) => {
+  const body = parse(practiceSchema, req.body);
+  const { updated, replayed } = await recordPracticeResults(req.user!.id, objectId(req.params.id), body.practiceId, body.results);
+  return res.json({ success: true, data: { updated, replayed } });
 }));
 
 const quizLimit = rateLimit({ windowMs: 60000, limit: 15 });

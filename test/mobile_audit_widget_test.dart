@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
@@ -193,6 +194,7 @@ void main() {
   testWidgets(
     'cold and warm learning routes match and malformed links show recovery',
     (tester) async {
+      SharedPreferences.setMockInitialValues({});
       final auth = await authenticatedProvider();
       addTearDown(auth.dispose);
       final state = AppState();

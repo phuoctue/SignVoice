@@ -62,7 +62,7 @@ function ActivityDay({ date, close }: { date: string; close: () => void }) {
       </div>}
       {data.items.map((row) => {
         const occurred = new Date(text(row.occurredAt));
-        const learned = row.stage === "REMEMBERED" ? "Đã nhớ" : row.stage === "REVIEW" ? "Ôn tập" : "Đã ghi nhận học";
+        const learned = row.stage === "REMEMBERED" ? "Đã nhớ" : row.stage === "REVIEW" ? "Cần ôn" : "Đã ghi nhận học";
         return <article className="learn-panel" key={row.entryId}>
           <h3>{text(row.word)}</h3>
           <p>{text(row.topicName)}</p>
@@ -170,7 +170,7 @@ export default function LearningInsights() {
         {activity.length ? <LearningActivityChart key={days} days={activity} onOpen={(value) => {
           if (typeof value === "string" && value.length === 10 && datePattern.test(value)) setDay(value);
         }} /> : <p>Chưa có hoạt động trong kỳ.</p>}
-        <p>Học: số từ tự đánh giá. Ôn: số từ trong quiz camera đã hoàn tất. Mỗi từ chỉ tính một lần mỗi ngày trong từng nhóm; lịch sử cũ chỉ có trạng thái không được coi là một lượt học.</p>
+        <p>Mục Học đếm số từ đã học qua luyện tập hoặc tự đánh giá trên ứng dụng di động. Mục Ôn đếm số từ trong bài ôn tập đã hoàn tất. Mỗi từ chỉ tính một lần mỗi ngày trong từng nhóm, dựa trên lượt học hoặc ôn đã được ghi nhận.</p>
       </section>
       <section className="learn-weak-section" aria-label="Từ cần củng cố">
         <h2>Từ cần củng cố</h2>
@@ -178,7 +178,7 @@ export default function LearningInsights() {
         <details>
           <summary>Mục củng cố hoạt động thế nào?</summary>
           <ol>
-            <li>Vào chủ đề đã học, chọn bộ lọc Ôn tập → Bắt đầu quiz ôn tập. Nếu chưa có từ ôn, chọn Ôn tập ở từ đang học cần luyện.</li>
+            <li>Vào chủ đề đã học, chọn bộ lọc Cần ôn → Bắt đầu quiz ôn tập. Nếu chưa có từ đến hạn, hoàn thành luyện tập các từ đang học để lên lịch ôn.</li>
             <li>Làm ký hiệu bằng camera, ghi nhận kết quả từng từ rồi nộp quiz.</li>
             <li>Các từ chưa khớp được xếp theo số lượt cần luyện trong 30 ngày.</li>
           </ol>
@@ -187,7 +187,7 @@ export default function LearningInsights() {
         {entries.length === 0 && <div className="lib-empty" role="status">
           <MaterialIcon name="task_alt" className="size-[58px]" />
           <h3>Chưa có từ cần củng cố</h3>
-          <p>Chưa có quiz camera đã nộp hoặc chưa có từ nhận diện chưa khớp trong 30 ngày. Hãy vào Đang học → chủ đề → Ôn tập để bắt đầu.</p>
+          <p>Chưa có quiz camera đã nộp hoặc chưa có từ nhận diện chưa khớp trong 30 ngày. Hãy vào Đang học → chủ đề → Cần ôn để bắt đầu.</p>
         </div>}
         {entries.map((row) => {
           const word = decodeLibraryEntry(row);

@@ -1,17 +1,20 @@
 "use client";
 
-import { ChartNoAxesCombined, ChartNoAxesColumn, History, Play, Sparkles } from "lucide-react";
+import { ChartNoAxesCombined, ChartNoAxesColumn, History, Play, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
-import { learningHistoryRoute, learningInsightsRoute, topicHref } from "../../../../../lib/app-routes";
+import { learningHistoryRoute, learningInsightsRoute, reviewPlaceholderRoute } from "../../../../../lib/app-routes";
 import { record } from "../../../../../lib/auth-session";
 import { LearningError, LearningPager, LearningRefresh, LearningTabs, ProgressSummary } from "../learn-controls";
 import { count, decodeStudying, text } from "../learn-data";
 import { topicColumns } from "../learning-hub";
 import { useLearningPage } from "../use-learning-page";
+import { isObjectId } from "../library";
+import TopicStudy from "../topic-study";
 
 const jobId = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 type Feature = "analysis" | "coach";
@@ -40,6 +43,19 @@ function AnalysisResult({ result }: { result: Record<string, unknown> }) {
 }
 
 export default function Studying() {
+  const params = useSearchParams();
+  const id = params.get("topic");
+  const rawWord = params.get("word");
+  const rawPage = Number(params.get("page"));
+  const initialPage = Number.isSafeInteger(rawPage) && rawPage >= 1 ? rawPage : undefined;
+  const initialWordId = rawWord && isObjectId(rawWord) ? rawWord.toLowerCase() : undefined;
+  if (id !== null) return isObjectId(id)
+    ? <TopicStudy key={id} id={id.toLowerCase()} initialPage={initialPage} initialWordId={initialWordId} />
+    : <div role="alert"><h1>Không tìm thấy chủ đề</h1><AppLink href="/app/tu-dien">Về Khám phá</AppLink></div>;
+  return <StudyingTopics />;
+}
+
+function StudyingTopics() {
   const { request } = useAppAccount();
   const [page, setPage] = useState(1);
   const { data, failed, busy, reload } = useLearningPage(`/api/v1/learning/progress?page=${page}&stage=ALL`, decodeStudying);
@@ -88,8 +104,22 @@ export default function Studying() {
     <LearningRefresh refresh={reload} busy={busy} title="Đang học" />
     <LearningTabs selected={1} />
     <h1>Chủ đề đang học</h1>
-    <p className="hub-intro">Tự đánh giá sau mỗi từ. Những từ đã nhớ sẽ được nhắc ôn lại sau 3 ngày.</p>
+    <p className="hub-intro">Hoàn thành bài học để ghi nhớ. Những từ đến hạn sẽ được nhắc ôn theo lịch giãn cách 1 / 3 / 7 / 14 / 30 ngày.</p>
     <ProgressSummary summary={data?.summary} />
+    {(data?.summary.review ?? 0) > 0 && (
+      <section className="learn-review-notice mt-4" aria-label="Nhắc ôn tập" data-testid="studying-review-callout">
+        <div className="learn-review-notice-icon" aria-hidden="true">
+          <RotateCcw size={20} />
+        </div>
+        <div className="learn-review-notice-body">
+          <h2 className="m-0 text-[15px] font-bold leading-snug">Bạn có {data?.summary.review} từ đến hạn ôn tập</h2>
+          <p>Làm bài quiz ôn tập để củng cố ký hiệu và cập nhật lịch ôn tiếp theo.</p>
+          <Button className="learn-action" asChild>
+            <AppLink href={reviewPlaceholderRoute.next}>Ôn {data?.summary.review} từ đến hạn</AppLink>
+          </Button>
+        </div>
+      </section>
+    )}
     <div className="learn-mobile-links">
       <AppLink className="hub-text-button" href={learningHistoryRoute.next}><History aria-hidden="true" />Lịch sử học tập</AppLink>
       <AppLink className="hub-text-button" href={learningInsightsRoute.next}><ChartNoAxesColumn aria-hidden="true" />Thống kê &amp; mục tiêu</AppLink>
@@ -118,7 +148,7 @@ export default function Studying() {
         <AppLink href="/app/tu-dien" className="hub-text-button">Khám phá chủ đề</AppLink>
       </div>}
       {!!data?.items.length && <div className="hub-grid" data-testid="learn-studying-topics" data-columns={topicColumns(data.items.length)}>
-        {data.items.map(({ id, name, summary }) => <AppLink key={id} href={topicHref(id, true)} className="hub-card learn-progress-card">
+        {data.items.map(({ id, name, summary }) => <AppLink key={id} href={`/app/tu-dien/dang-hoc?topic=${id}`} className="hub-card learn-progress-card">
           <div className="learn-card-heading">
             <MaterialIcon name="menu_book_outlined" className="size-6" />
             <h2>{name}</h2>
@@ -128,7 +158,7 @@ export default function Studying() {
           <p>Đã nhớ {summary.remembered} / {summary.total} từ</p>
           <div className="learn-badges">
             <span className="lib-badge">{summary.learning} đang học</span>
-            <span className="lib-badge learn-review-badge">{summary.review} ôn tập</span>
+            <span className="lib-badge learn-review-badge">{summary.review} cần ôn</span>
           </div>
           <span className="hub-text-button learn-continue"><Play aria-hidden="true" />Tiếp tục học</span>
         </AppLink>)}

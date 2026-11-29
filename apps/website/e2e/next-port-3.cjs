@@ -274,7 +274,7 @@ async function capture(browser, colorScheme) {
     await go("/app/thong-bao"); await heading(page, "Chưa có thông báo"); await capture("notifications-empty");
     state.errors.add("/users/notifications");
     await go("/app/thong-bao"); await page.getByRole("alert").filter({ hasText: "Chưa tải được thông báo" }).waitFor(); await capture("notifications-error");
-    await go(hub + "/on-tap"); await heading(page, "Đang thiết kế lại"); await capture("learning-placeholder");
+    await go(hub + "/on-tap"); await heading(page, "Ôn tập ký hiệu"); await capture("review-hub");
   } finally {
     await context.close();
   }
@@ -329,7 +329,7 @@ async function exercise(browser) {
     assert.equal(state.collection.shareCode, "");
     await click(page, "Đóng");
     await page.getByRole("link", { name: "Ôn bộ này" }).click();
-    await heading(page, "Đang thiết kế lại");
+    await heading(page, "Ôn tập ký hiệu");
     await go(collection);
     await openMenu(page, "Tùy chọn ký hiệu Xin chào", "Bỏ khỏi bộ");
     await click(page, "Xóa"); await heading(page, "Bộ sưu tập đang trống");
@@ -359,7 +359,7 @@ async function exercise(browser) {
     await updates.click();
     await page.waitForFunction(() => document.querySelector("#inbox-updates")?.checked === false);
     await page.getByRole("button", { name: /Lịch học hôm nay/ }).click();
-    await heading(page, "Đang thiết kế lại");
+    await heading(page, "Chủ đề đang học");
     assert.equal(state.notice.read, true);
     await go(profilePath + "/chinh-sua");
     await page.getByLabel("Họ và tên").fill("Minh Anh Mới");

@@ -12,6 +12,7 @@ export const WordProgress = model('WordProgress', new Schema({
   stage: { type: String, enum: ['LEARNING', 'REMEMBERED', 'REVIEW'], default: 'LEARNING', required: true },
   nextReviewAt: { type: Date, default: null },
   reviewedAt: { type: Date, default: null },
+  reviewStep: { type: Number, default: 0, min: 0, max: 4 },
 }, { timestamps: true, collection: 'learning_word_progress' })
   .index({ userId: 1, entryId: 1 }, { unique: true }).index({ userId: 1, topicId: 1 }));
 

@@ -1,1 +1,1 @@
-export { default } from "../../learning-redesign";
+export { ReviewQuizPage as default } from "../review-quiz";

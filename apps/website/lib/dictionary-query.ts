@@ -1,6 +1,6 @@
 import type { DictionaryListQuery, PublicDictionaryEntry } from "@signvoice/api-client";
 
-const boilerplateDefinition = /^Mẫu ký hiệu tham khảo cho\s+[“"].+[”"],\s*theo nhãn trong dataset nguồn\.?$/iu;
+export const boilerplateDefinition = /^Mẫu ký hiệu tham khảo cho\s+[“"].+[”"],\s*theo nhãn trong dataset nguồn\.?$/iu;
 const difficultyLabels = { BEGINNER: "Cơ bản", INTERMEDIATE: "Trung cấp", ADVANCED: "Nâng cao" } as const;
 const localOriginUrl = /https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(\/[^\s.;)]*)?/gi;
 const internalTags = new Set(["mau-tham-khao"]);
