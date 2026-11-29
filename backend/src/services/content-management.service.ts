@@ -71,6 +71,28 @@ export async function removeContent(actor: Actor, id: string) {
     await audit(session, actor, entry._id, AuditAction.ENTRY_DELETE);
   });
 }
+
+export async function reviewContent(actor: Actor, id: string, body: {definition?: string; usageExample?: string; markReviewed?: boolean}) {
+  return mongoose.connection.transaction(async session => {
+    const entry = await DictionaryEntry.findById(id).session(session);
+    if (!entry) throw missing();
+    // Content review must preserve the existing edit/publish authorization boundary.
+    if (!actor.permissions.includes('content:publish') && (entry.status === EntryStatus.PUBLISHED ||
+        (!actor.permissions.includes('admin:access') && (String(entry.createdBy) !== String(actor.id) || entry.status !== EntryStatus.DRAFT)))) {
+      throw new AppError('Not authorized to edit this content.', 403, 'AUTH_FORBIDDEN');
+    }
+    const fields: string[] = [];
+    if (body.definition !== undefined) { entry.definition = body.definition; fields.push('definition'); }
+    if (body.usageExample !== undefined) { entry.usageExample = body.usageExample; fields.push('usageExample'); }
+    entry.contentSource = 'HUMAN';
+    entry.contentReview = {needsReview: false, reviewedAt: new Date(), reviewedBy: actor.id};
+    entry.lastModifiedBy = actor.id;
+    await entry.save({session});
+    await AuditLog.create([{userId: actor.id, actorRole: actor.role, action: AuditAction.ENTRY_UPDATE,
+      resourceType: 'DictionaryEntry', resourceId: entry._id, details: {contentReview: true, fields}}], {session});
+    return entry;
+  });
+}
 export async function removeCategory(id: string) {
   await mongoose.connection.transaction(async session => {
     await categories(session, [id]);

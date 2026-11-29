@@ -248,6 +248,71 @@ components:
         customRoleName:
           type: string
 
+    ContentSource:
+      type: string
+      nullable: true
+      enum: [AI_DRAFT, HUMAN, null]
+      readOnly: true
+      description: AI_DRAFT is unreviewed AI content; HUMAN is editor-reviewed content; null means unknown legacy provenance.
+    ContentReview:
+      type: object
+      readOnly: true
+      required: [needsReview]
+      properties:
+        needsReview: {type: boolean}
+        reviewedAt: {type: string, format: date-time}
+        reviewedBy: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+    AdminContentReviewEntry:
+      type: object
+      description: Full management dictionary entry, including optional editorial metadata. Category is populated with name and slug.
+      required: [_id, word, definition, status, categoryId]
+      properties:
+        _id: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+        word: {type: string}
+        definition: {type: string}
+        usageExample: {type: string, nullable: true}
+        status: {type: string, enum: [DRAFT, PUBLISHED, ARCHIVED]}
+        categoryId:
+          type: object
+          nullable: true
+          properties:
+            _id: {type: string}
+            name: {type: string}
+            slug: {type: string}
+        contentSource: {$ref: '#/components/schemas/ContentSource'}
+        contentReview: {$ref: '#/components/schemas/ContentReview'}
+    AdminContentUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Trimmed plain text only; HTML, encoded HTML, control characters and URLs are rejected. At least one text field or markReviewed=true is required. Any submitted text edit or markReviewed=true sets HUMAN, needsReview=false and server-owned reviewer/time; markReviewed=false alone is invalid. No publication status change.
+      anyOf:
+        - required: [definition]
+        - required: [usageExample]
+        - required: [markReviewed]
+          properties:
+            markReviewed: {enum: [true]}
+      properties:
+        definition: {type: string, minLength: 5, maxLength: 300}
+        usageExample: {type: string, maxLength: 200}
+        markReviewed: {type: boolean}
+    ContentReviewCounts:
+      type: object
+      required: [byContentSource, byNeedsReview]
+      properties:
+        byContentSource:
+          type: object
+          required: [AI_DRAFT, HUMAN, UNKNOWN]
+          properties:
+            AI_DRAFT: {type: integer, minimum: 0}
+            HUMAN: {type: integer, minimum: 0}
+            UNKNOWN: {type: integer, minimum: 0}
+        byNeedsReview:
+          type: object
+          required: ['true', 'false']
+          properties:
+            'true': {type: integer, minimum: 0}
+            'false': {type: integer, minimum: 0}
     DictionaryEntry:
       type: object
       properties:
@@ -260,6 +325,10 @@ components:
         definition:
           type: string
           example: "Lời chào hỏi khi gặp gỡ"
+        contentSource:
+          $ref: '#/components/schemas/ContentSource'
+        contentReview:
+          $ref: '#/components/schemas/ContentReview'
         videoUrl:
           type: string
           example: "https://example.com/videos/xin-chao.mp4"
@@ -317,6 +386,8 @@ components:
           type: string
         definition:
           type: string
+        contentSource:
+          $ref: '#/components/schemas/ContentSource'
         videoUrl:
           type: string
         thumbnailUrl:
@@ -4822,6 +4893,97 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/AdminDictionaryInput"
+  /api/v1/admin/dictionary/content-review:
+    get:
+      tags: [Admin]
+      operationId: listDictionaryContentReview
+      summary: List dictionary editorial review queue and counts
+      description: Requires management access (admin:access or staff:access) and dictionary:read. All filters are optional and combined. Counts and total cover all filtered rows before pagination, including all publication statuses. UNKNOWN matches null or missing contentSource. needsReview=false includes absent review metadata. Search is a literal case-insensitive word substring. Sort is updatedAt descending, then _id descending.
+      security:
+        - bearerAuth: []
+      x-permissions: [dictionary:read]
+      parameters:
+        - in: query
+          name: needsReview
+          schema: {type: boolean}
+        - in: query
+          name: contentSource
+          schema: {type: string, enum: [AI_DRAFT, HUMAN, UNKNOWN]}
+        - in: query
+          name: category
+          schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+        - in: query
+          name: search
+          schema: {type: string, maxLength: 100}
+        - in: query
+          name: page
+          schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}
+        - in: query
+          name: limit
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Filtered entries and counts (no default needsReview filter)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: {type: boolean, enum: [true]}
+                  data:
+                    type: object
+                    required: [items, pagination, counts]
+                    properties:
+                      items:
+                        type: array
+                        items: {$ref: '#/components/schemas/AdminContentReviewEntry'}
+                      pagination:
+                        type: object
+                        required: [page, limit, total, pages]
+                        properties:
+                          page: {type: integer}
+                          limit: {type: integer}
+                          total: {type: integer}
+                          pages: {type: integer}
+                      counts: {$ref: '#/components/schemas/ContentReviewCounts'}
+        '400': {description: Invalid or unknown query parameter}
+        '401': {description: Authentication required}
+        '403': {description: Missing management access or dictionary read permission}
+  /api/v1/admin/dictionary/{id}/content:
+    patch:
+      tags: [Admin]
+      operationId: reviewDictionaryContent
+      summary: Edit or approve dictionary AI content
+      description: Requires management access (admin:access or staff:access) and dictionary:write. Preserves existing editing guards; PUBLISHED entries additionally require content:publish, and staff without publish permission can only edit their own DRAFT. Updates content and ENTRY_UPDATE audit in one transaction. Publication status and media remain unchanged. The response is the updated full dictionary entry with an unpopulated categoryId.
+      security:
+        - bearerAuth: []
+      x-permissions: [dictionary:write]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminContentUpdate'}
+      responses:
+        '200':
+          description: Updated editorial content with HUMAN source and server-owned reviewer/time
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: {type: boolean, enum: [true]}
+                  data: {$ref: '#/components/schemas/DictionaryEntry'}
+        '400': {description: Invalid ID, unknown body field, empty/no-op body or invalid text}
+        '401': {description: Authentication required}
+        '403': {description: Missing management/write permission or existing content editing guard denied}
+        '404': {description: Dictionary entry not found}
   /api/v1/admin/dictionary/{id}:
     patch:
       tags:

@@ -38,6 +38,8 @@ export interface IDictionaryEntry extends Document {
   referenceMissing?:boolean;
   aliases?: string[];
   definition: string; // Explanation
+  contentSource?: 'AI_DRAFT' | 'HUMAN' | null;
+  contentReview?: { needsReview: boolean; reviewedAt?: Date; reviewedBy?: Types.ObjectId };
   
   // Media
   videoUrl: string; // Primary demo video (required)
@@ -82,6 +84,15 @@ export interface IDictionaryEntry extends Document {
 const DictionaryEntrySchema = new Schema<IDictionaryEntry>(
   {
     referenceMissing:{type:Boolean,default:false},
+    contentSource: { type: String, enum: ['AI_DRAFT', 'HUMAN', null], default: null },
+    contentReview: {
+      type: new Schema({
+        needsReview: { type: Boolean, required: true },
+        reviewedAt: Date,
+        reviewedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+      }, { _id: false }),
+      default: undefined,
+    },
     word: {
       type: String,
       required: [true, 'Word is required'],
@@ -247,6 +258,7 @@ DictionaryEntrySchema.index(
 
 // Primary queries
 DictionaryEntrySchema.index({ status: 1, publishedAt: -1 }); // Published entries
+DictionaryEntrySchema.index({ contentSource: 1, 'contentReview.needsReview': 1 });
 DictionaryEntrySchema.index({ status: 1, word: 1, _id: 1 }); // Paged collection picker
 DictionaryEntrySchema.index({ status: 1, videoUrl: 1 });
 DictionaryEntrySchema.index({ status: 1, thumbnailUrl: 1 });

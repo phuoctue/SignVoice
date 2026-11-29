@@ -16,7 +16,7 @@ export function regexLiteral(value: string) { return value.replace(/[.*+?^${}()|
 export function pagination(page: number, total: number) {
   return { page, pageSize: PAGE_SIZE, total, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
 }
-const projectedEntry = { word: 1, aliases: 1, definition: 1, categoryId: 1, thumbnailUrl: 1, imageUrls: 1, videoUrl: 1, usageExample: 1, notes: 1 };
+const projectedEntry = { word: 1, aliases: 1, definition: 1, categoryId: 1, thumbnailUrl: 1, imageUrls: 1, videoUrl: 1, usageExample: 1, notes: 1, contentSource: 1 };
 const mediaRoot = path.resolve(__dirname, '../../../.runtime/sign-library-media');
 function availableMedia(value: unknown): string {
   if (typeof value !== 'string' || !value) return '';

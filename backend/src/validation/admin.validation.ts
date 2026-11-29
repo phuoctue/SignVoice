@@ -56,6 +56,27 @@ export const adminCreateDictionarySchema = z.object({body:dictionaryFields.stric
 export const staffCreateDictionarySchema = z.object({body:dictionaryFields.omit({status:true}).strict()});
 export const staffUpdateDictionarySchema = z.object({params:z.object({id:objectId}),body:dictionaryFields.omit({status:true}).partial().strict()});
 export const adminUpdateDictionarySchema = z.object({params:z.object({id:objectId}),body:dictionaryFields.partial().strict().refine(body=>Object.keys(body).length>0,'No changes provided')});
+
+// Match the content pipeline's plain-text policy; reject encoded HTML and URLs too.
+const unsafeContent = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]|&(?:#x?[\da-f]+|[a-z]+);|\b(?:[a-z][a-z\d+.-]*:\/\/|mailto:|data:|javascript:|www\.)|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:[\p{L}]{2,63}|xn--[\p{L}\p{N}-]{2,59})(?![\p{L}\p{N}-])/iu;
+const plainContent = (max: number, min = 0) => z.string().trim().min(min).max(max)
+  .refine(value => !unsafeContent.test(value), 'Use plain text without HTML, URLs or control characters');
+export const adminReviewContentSchema = z.object({
+  params: z.object({id: objectId}),
+  body: z.object({
+    definition: plainContent(300, 5).optional(),
+    usageExample: plainContent(200).optional(),
+    markReviewed: z.boolean().optional(),
+  }).strict().refine(body => body.definition !== undefined || body.usageExample !== undefined || body.markReviewed === true, 'No changes provided'),
+});
+export const adminContentReviewListSchema = z.object({query: z.object({
+  page: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(1000000)).default('1'),
+  limit: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(100)).default('20'),
+  needsReview: z.enum(['true', 'false']).optional(),
+  contentSource: z.enum(['AI_DRAFT', 'HUMAN', 'UNKNOWN']).optional(),
+  category: objectId.optional(),
+  search: z.string().trim().max(100).optional(),
+}).strict()});
 const categoryFields = z.object({
   name:z.string().trim().min(2).max(50),
   slug:z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/),
