@@ -1,0 +1,355 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sign_voice/features/learning/learning_widgets.dart';
+import 'package:sign_voice/features/learning/practice_model.dart';
+import 'package:sign_voice/features/learning/topic_practice_screen.dart';
+import 'package:sign_voice/services/api/api_exception.dart';
+import 'package:sign_voice/services/learning/learning_service.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
+import 'practice_model_test.dart' show sessionFixture;
+import 'sign_video_dialog_test.dart' show FakeSignPlayer;
+
+class SessionLearningService extends LearningService {
+  final data = sessionFixture();
+  final answers = <Map<String, dynamic>>[];
+  final completions = <bool>[];
+  int creates = 0, gets = 0;
+  bool loseAnswer = false, loseComplete = false;
+  ApiException? getError, answerError;
+  SessionLearningService() {
+    data['remaining'] = 2;
+    for (final q in data['questions'] as List) {
+      q['attempts'] = 0;
+      q['lastCorrect'] = null;
+      q['solved'] = false;
+      q.remove('correctOptionId');
+    }
+  }
+  PracticeSession snapshot() => PracticeSession.fromJson(
+    jsonDecode(jsonEncode(data)) as Map<String, dynamic>,
+  );
+  @override
+  Future<PracticeSession> createPracticeSession(
+    String topicId, {
+    required int page,
+    bool review = true,
+  }) async {
+    creates++;
+    return snapshot();
+  }
+
+  @override
+  Future<PracticeSession> getPracticeSession(String id) async {
+    gets++;
+    if (getError case final e?) {
+      getError = null;
+      throw e;
+    }
+    return snapshot();
+  }
+
+  @override
+  Future<PracticeAnswerResult> answerPractice(
+    String id, {
+    required String questionId,
+    required String optionId,
+    required int attempt,
+  }) async {
+    answers.add({
+      'questionId': questionId,
+      'optionId': optionId,
+      'attempt': attempt,
+    });
+    if (answerError case final e?) {
+      answerError = null;
+      throw e;
+    }
+    final q = (data['questions'] as List).firstWhere(
+      (q) => q['questionId'] == questionId,
+    );
+    if (q['attempts'] < attempt) {
+      q['attempts'] = attempt;
+      q['lastCorrect'] = optionId == (questionId == 'q1' ? 'o0' : 'm2');
+      q['solved'] = q['lastCorrect'];
+      q['exhausted'] = attempt == 5 && q['solved'] == false;
+      if (q['solved'] == true) {
+        data['remaining'] = (data['remaining'] as int) - 1;
+      }
+      if (q['solved'] == true || q['exhausted'] == true) {
+        q['correctOptionId'] = questionId == 'q1' ? 'o0' : 'm2';
+      }
+    }
+    if (loseAnswer) {
+      loseAnswer = false;
+      throw NetworkException();
+    }
+    return PracticeAnswerResult.fromJson({
+      'correct': q['lastCorrect'],
+      'attempts': q['attempts'],
+      'requeue': !q['solved'] && !q['exhausted'],
+      'remaining': data['remaining'],
+      if (q['correctOptionId'] != null) 'correctOptionId': q['correctOptionId'],
+    });
+  }
+
+  @override
+  Future<PracticeCompleteSummary> completePractice(
+    String id, {
+    bool skipRemaining = false,
+  }) async {
+    completions.add(skipRemaining);
+    data['status'] = 'COMPLETED';
+    if (loseComplete) {
+      loseComplete = false;
+      throw NetworkException();
+    }
+    return PracticeCompleteSummary.fromJson({
+      'summary': {'score': 3, 'total': 7},
+      'updated': [
+        {
+          'entryId': 'word-1',
+          'stage': 'REMEMBERED',
+          'nextReviewAt': null,
+          'promoted': true,
+        },
+      ],
+    });
+  }
+}
+
+Future<void> practiceTap(WidgetTester tester, String text) async {
+  final finder = find.text(text);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<void> practiceSelect(WidgetTester tester, int i) async {
+  final finder = find.byKey(ValueKey('practice-choice-$i'));
+  await tester.ensureVisible(finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+  await practiceTap(tester, 'Kiểm tra');
+}
+
+Future<void> mountPractice(
+  WidgetTester tester,
+  SessionLearningService service,
+) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(
+          size: Size(700, 375),
+          textScaler: TextScaler.linear(1.8),
+          disableAnimations: true,
+        ),
+        child: TopicPracticeScreen(
+          topicId: 'topic',
+          page: 2,
+          service: service,
+          storageKey: 'account:topic:2',
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets(
+    'server verdict retries and requeues, completes with server score and promoted words',
+    (tester) async {
+      final oldPlayer = VideoPlayerPlatform.instance;
+      VideoPlayerPlatform.instance = FakeSignPlayer();
+      addTearDown(() => VideoPlayerPlatform.instance = oldPlayer);
+      final service = SessionLearningService();
+      await mountPractice(tester, service);
+      expect(service.creates, 1);
+      await tester.tap(find.byKey(const ValueKey('practice-choice-1')));
+      await tester.pumpAndSettle();
+      final media = tester.widget<LearningWordContent>(
+        find.byType(LearningWordContent),
+      );
+      expect(media.word['word'], 'lựa chọn B');
+      expect(media.word['answerMaskKind'], isNull);
+      expect(media.word['answerMasked'], true);
+      await practiceTap(tester, 'Xem video ký hiệu');
+      expect(find.byKey(const ValueKey('quiz-answer-mask')), findsNWidgets(4));
+      await practiceSelect(tester, 1);
+      expect(find.textContaining('Chưa đúng.'), findsOneWidget);
+      await practiceTap(tester, 'Thử lại câu này');
+      await practiceSelect(tester, 1);
+      await practiceTap(tester, 'Xếp cuối lượt');
+      expect(find.text('Ký hiệu này có nghĩa là gì?'), findsOneWidget);
+      await practiceTap(tester, 'Xem video ký hiệu');
+      expect(find.byKey(const ValueKey('quiz-answer-mask')), findsNWidgets(2));
+      expect(
+        tester
+            .widget<LearningWordContent>(find.byType(LearningWordContent))
+            .word['word'],
+        'câu hỏi',
+      );
+      await practiceSelect(tester, 2);
+      await practiceTap(tester, 'Câu tiếp theo');
+      await practiceSelect(tester, 0);
+      await practiceTap(tester, 'Xem kết quả');
+      expect(find.text('3 / 7 từ đúng ngay lần đầu'), findsOneWidget);
+      expect(find.text('1 từ chuyển sang Đã nhớ.'), findsOneWidget);
+      expect(service.answers.map((a) => a['attempt']), [1, 2, 1, 3]);
+      expect(service.completions, [false]);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'lost answer retries identical UUID payload and lost complete resumes by GET',
+    (tester) async {
+      final service = SessionLearningService()
+        ..loseAnswer = true
+        ..loseComplete = true;
+      await mountPractice(tester, service);
+      await practiceSelect(tester, 0);
+      expect(find.text('Thử lại kết nối'), findsOneWidget);
+      await practiceTap(tester, 'Thử lại kết nối');
+      expect(service.answers[1], service.answers[0]);
+      expect(service.snapshot().questions.first.attempts, 1);
+      await practiceTap(tester, 'Câu tiếp theo');
+      await practiceSelect(tester, 2);
+      await practiceTap(tester, 'Xem kết quả');
+      expect(find.text('Thử lại kết nối'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await mountPractice(tester, service);
+      expect(service.creates, 1);
+      expect(service.gets, greaterThan(0));
+      expect(service.completions, [false, false]);
+      expect(find.text('3 / 7 từ đúng ngay lần đầu'), findsOneWidget);
+    },
+  );
+  testWidgets('GET expired session offers explicit new session', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'account:topic:2': 'old-session'});
+    final service = SessionLearningService()
+      ..getError = ApiException(
+        message: 'expired',
+        statusCode: 410,
+        code: 'PRACTICE_SESSION_EXPIRED',
+      );
+    await mountPractice(tester, service);
+    expect(find.text('Tạo phiên mới'), findsOneWidget);
+    await practiceTap(tester, 'Tạo phiên mới');
+    expect(service.creates, 1);
+    expect(find.text('Xin chào'), findsOneWidget);
+  });
+  testWidgets('complete retry never advances an empty queue', (tester) async {
+    final service = SessionLearningService()..loseComplete = true;
+    await mountPractice(tester, service);
+    await practiceSelect(tester, 0);
+    await practiceTap(tester, 'Câu tiếp theo');
+    await practiceSelect(tester, 2);
+    await practiceTap(tester, 'Xem kết quả');
+    await practiceTap(tester, 'Thử lại kết nối');
+    expect(service.completions, [false, false]);
+    expect(find.text('3 / 7 từ đúng ngay lần đầu'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('GET failure after answer replays the same attempt', (
+    tester,
+  ) async {
+    final service = SessionLearningService()..getError = NetworkException();
+    await mountPractice(tester, service);
+    await practiceSelect(tester, 0);
+    expect(find.text('Thử lại kết nối'), findsOneWidget);
+    await practiceTap(tester, 'Thử lại kết nối');
+    expect(service.answers[1], service.answers[0]);
+    expect(find.text('Chính xác!'), findsOneWidget);
+    expect(find.text('Đã thử 1 / 5 lần'), findsOneWidget);
+  });
+  testWidgets('foreground resume GET restores attempts and solved state', (
+    tester,
+  ) async {
+    final service = SessionLearningService();
+    await mountPractice(tester, service);
+    await practiceSelect(tester, 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(service.gets, 2);
+    expect(find.text('Ký hiệu này có nghĩa là gì?'), findsOneWidget);
+    await practiceSelect(tester, 2);
+    await practiceTap(tester, 'Câu tiếp theo');
+    expect(find.text('Đã thử 1 / 5 lần'), findsOneWidget);
+    await practiceSelect(tester, 0);
+    expect(service.answers.last['attempt'], 2);
+  });
+  testWidgets(
+    'conflict refreshes server attempts without repeating grading locally',
+    (tester) async {
+      final service = SessionLearningService()
+        ..answerError = ApiException(
+          message: 'conflict',
+          statusCode: 409,
+          code: 'PRACTICE_ATTEMPT_CONFLICT',
+        );
+      await mountPractice(tester, service);
+      await practiceSelect(tester, 0);
+      expect(service.gets, 1);
+      await practiceSelect(tester, 0);
+      expect(service.answers.last['attempt'], 1);
+      expect(find.text('Chính xác!'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'fifth wrong attempt reveals answer and requires deliberate skip complete',
+    (tester) async {
+      final service = SessionLearningService();
+      await mountPractice(tester, service);
+      for (var i = 0; i < 5; i++) {
+        await practiceSelect(tester, 1);
+        if (i < 4) await practiceTap(tester, 'Thử lại câu này');
+      }
+      expect(find.text('Thử lại câu này'), findsNothing);
+      expect(find.textContaining('Đáp án đúng: Video A'), findsOneWidget);
+      await practiceTap(tester, 'Bỏ qua câu này');
+      await practiceSelect(tester, 2);
+      await practiceTap(tester, 'Xem kết quả');
+      expect(service.completions, isEmpty);
+      await practiceTap(tester, 'Bỏ qua câu còn lại và hoàn tất');
+      expect(service.completions, [true]);
+    },
+  );
+  testWidgets('rate limit waits briefly then allows identical retry', (
+    tester,
+  ) async {
+    final service = SessionLearningService()
+      ..answerError = ApiException(
+        message: 'slow',
+        statusCode: 429,
+        code: 'TOO_MANY_REQUESTS',
+      );
+    await mountPractice(tester, service);
+    await practiceSelect(tester, 0);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    await practiceTap(tester, 'Thử lại kết nối');
+    expect(service.answers[1], service.answers[0]);
+    expect(find.text('Chính xác!'), findsOneWidget);
+  });
+  testWidgets(
+    'guest expiry prevents answer retry and explains session expiry',
+    (tester) async {
+      final service = SessionLearningService()
+        ..answerError = ForbiddenException(code: 'GUEST_TRIAL_EXPIRED');
+      await mountPractice(tester, service);
+      await practiceSelect(tester, 0);
+      expect(find.textContaining('Phiên dùng thử đã hết hạn'), findsOneWidget);
+      expect(find.text('Thử lại kết nối'), findsNothing);
+    },
+  );
+}

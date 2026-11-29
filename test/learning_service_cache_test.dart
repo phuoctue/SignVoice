@@ -277,40 +277,29 @@ void main() {
           expect(request.method, 'POST');
           expect(
             request.url.path,
-            endsWith('/learning/topics/topic/practice-results'),
+            endsWith('/learning/practice-sessions/session/complete'),
           );
           bodies.add(jsonDecode(request.body));
           return http.Response(
-            '{"data":{"updated":[]}}',
+            '{"data":{"summary":{"score":0,"total":0},"updated":[]}}',
             failWrite ? 503 : 200,
           );
         }),
         tokenStorage: MemoryTokenStore(),
       );
       final service = LearningService(client: client);
-      final results = <LearningRecord>[
-        {
-          'entryId': '000000000000000000000001',
-          'direction': 'WORD_TO_VIDEO',
-          'correct': true,
-          'attempts': 1,
-        },
-      ];
       await service.topics();
       await expectLater(
-        service.savePractice('topic', 'prac_test_result', results),
+        service.completePractice('session'),
         throwsA(isA<ApiException>()),
       );
       await service.topics();
       expect(reads, 1);
       failWrite = false;
-      await service.savePractice('topic', 'prac_test_result', results);
+      await service.completePractice('session');
       await service.topics();
       expect(reads, 2);
-      expect(
-        bodies,
-        List.filled(2, {'practiceId': 'prac_test_result', 'results': results}),
-      );
+      expect(bodies, List.filled(2, <String, dynamic>{}));
     },
   );
 
@@ -322,7 +311,10 @@ void main() {
       final client = ApiClient(
         client: MockClient((request) async {
           if (request.method != 'GET') {
-            return http.Response('{"data":{"updated":[]}}', 200);
+            return http.Response(
+              '{"data":{"summary":{"score":0,"total":0},"updated":[]}}',
+              200,
+            );
           }
           return ++reads == 1 ? stale.future : pageResponse('mới');
         }),
@@ -331,7 +323,7 @@ void main() {
       final service = LearningService(client: client);
       final pending = service.topics();
       await Future<void>.delayed(Duration.zero);
-      await service.savePractice('topic', 'prac_test_result', []);
+      await service.completePractice('session');
       stale.complete(pageResponse('cũ'));
       expect((await pending).items.single['word'], 'mới');
       expect((await service.topics()).items.single['word'], 'mới');
