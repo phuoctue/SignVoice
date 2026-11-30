@@ -1040,6 +1040,7 @@ function VideoPractice({
 	const [view, setView] = useState<PracticeView>("loading");
 	const [session, setSession] = useState<PracticeSession | null>(null);
 	const [queue, setQueue] = useState<string[]>([]);
+	const skippedCameras = useRef({ sessionId: "", ids: new Set<string>() });
 	const [selectedOptionId, setSelectedOptionId] = useState("");
 	const [verdict, setVerdict] = useState<PracticeAnswerVerdict | null>(null);
 	const [submittingAnswer, setSubmittingAnswer] = useState(false);
@@ -1123,6 +1124,9 @@ function VideoPractice({
 
 	const applyLoadedSession = useCallback(
 		(loaded: PracticeSession, priorOrder?: readonly string[]) => {
+			if (skippedCameras.current.sessionId !== loaded.sessionId) {
+				skippedCameras.current = { sessionId: loaded.sessionId, ids: new Set<string>() };
+			}
 			setSession(loaded);
 			setSelectedOptionId("");
 			setVerdict(null);
@@ -1142,7 +1146,10 @@ function VideoPractice({
 				sessionId: loaded.sessionId,
 			});
 
-			const nextQueue = buildPracticeQueue(loaded.questions, priorOrder);
+			// Optional skips are local intent; GET still reports these items unsolved.
+			const nextQueue = buildPracticeQueue(loaded.questions, priorOrder).filter(
+				id => !skippedCameras.current.ids.has(id),
+			);
 			setQueue(nextQueue);
 			if (nextQueue.length === 0) {
 				if (loaded.remaining === 0) {
@@ -1595,6 +1602,7 @@ function VideoPractice({
       onBack={back} onResync={() => void resyncCurrentSession(session.sessionId, queue)}
       onLoaded={(fresh) => applyLoadedSession(fresh, queue)}
       onSkip={() => {
+        skippedCameras.current.ids.add(question.questionId);
         const next = queue.slice(1); setQueue(next);
         if (!next.length) {
           if (session.remaining === 0) void runComplete(session.sessionId, false);

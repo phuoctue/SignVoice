@@ -242,6 +242,22 @@ if (mode === "skip-then-quiz")
 			},
 		],
 	};
+if (mode.startsWith("skip-receipt") || mode === "skip-new-session")
+	session = {
+		...session,
+		remaining:
+			mode.endsWith("exhausted") || mode === "skip-new-session" ? 1 : 0,
+		questions: [
+			{ ...quiz, solved: !mode.endsWith("exhausted") },
+			camera,
+			{
+				...camera,
+				questionId: id(4),
+				entryId: "0123456789abcdef01234570",
+				prompt: { label: "Camera B" },
+			},
+		],
+	};
 const completions = [];
 let saved;
 const request = async (url, decode, options = {}) => {
@@ -263,6 +279,23 @@ const request = async (url, decode, options = {}) => {
 					promoted: false,
 				},
 			],
+		});
+	}
+	if (url.endsWith("/camera-results")) {
+		assert.equal(options.body.questionId, id(4));
+		session = {
+			...session,
+			questions: session.questions.map((q) =>
+				q.questionId === id(4)
+					? { ...q, solved: true, attempts: 1, lastCorrect: true }
+					: q,
+			),
+		};
+		return decode({
+			correct: true,
+			attempts: 1,
+			remaining: session.remaining,
+			requeue: false,
 		});
 	}
 	if (url.endsWith("/answers")) {
@@ -392,7 +425,56 @@ async function click(label) {
 }
 flush();
 await settle();
-if (mode === "skip") {
+if (mode === "skip-new-session") {
+	await click("Bỏ qua camera tùy chọn");
+	session = { ...session, sessionId: "0123456789abcdef01234572" };
+	nodes(tree)
+		.find((n) => n.type === "CameraPracticePanel")
+		.props.onPolicyStale();
+	await settle();
+	await click("Bỏ qua camera tùy chọn");
+	assert.ok(
+		nodes(tree).some(
+			(n) =>
+				n.type === "CameraPracticePanel" && n.props.entryId === camera.entryId,
+		),
+		"new session retained the previous session's skips",
+	);
+	assert.equal(completions.length, 0);
+} else if (mode.startsWith("skip-receipt")) {
+	await click("Bỏ qua camera tùy chọn");
+	assert.match(text(tree), /Camera B/);
+	// Policy reload uses another GET before the receipt GET; both must retain A's skip.
+	let panel = nodes(tree).find((n) => n.type === "CameraPracticePanel");
+	panel.props.onPolicyStale();
+	await settle();
+	assert.match(text(tree), /Camera B/);
+	panel = nodes(tree).find((n) => n.type === "CameraPracticePanel");
+	panel.props.onAttemptConfirmed(null, {
+		attemptId: "0123456789abcdef01234571",
+	});
+	await settle();
+	assert.ok(
+		!nodes(tree).some((n) => n.type === "CameraPracticePanel"),
+		"GET replayed skipped camera A",
+	);
+	if (mode.endsWith("exhausted")) {
+		assert.equal(completions.length, 0);
+		assert.ok(
+			nodes(tree).some(
+				(n) => n.props?.["data-testid"] === "practice-exhausted-finish",
+			),
+		);
+		await click("Lưu kết quả");
+	}
+	assert.deepEqual(completions, [
+		mode.endsWith("exhausted") ? { skipRemaining: true } : {},
+	]);
+	assert.deepEqual(saved.summary, { score: 0, total: 1 });
+	assert.ok(
+		nodes(tree).some((n) => n.props?.["data-testid"] === "practice-results"),
+	);
+} else if (mode === "skip") {
 	await click("Bỏ qua camera tùy chọn");
 	assert.equal(
 		completions.length,

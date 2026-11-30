@@ -3750,6 +3750,8 @@ paths:
         commit in one account transaction. Repeated completion returns the originally stored result, including promoted
         flags, even after expiry of a completed session (until retention cleanup). Limited to 20/minute/account separately
         from creation. Terminal session retention is seven days after expiresAt (asynchronous TTL).
+        Completion returns target entryId values in updated, including skipped targets. This terminal disclosure is intentional:
+        the session is closed and further answers are rejected; OPEN camera item masking is unaffected.
         When CAMERA_GATE_ENABLED=true, any new promotion requires explicit camera exemption or PASSED/BYPASSED camera evidence;
         otherwise 409 CAMERA_REQUIRED leaves the session OPEN and progress unchanged.
       security: [{ bearerAuth: [] }]

@@ -37,6 +37,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
     with WidgetsBindingObserver {
   final scroll = ScrollController();
   final queue = <String>[];
+  final skippedCameras = <String>{};
   SharedPreferences? prefs;
   String? sessionId, error, notice;
   PracticeSession? session;
@@ -126,6 +127,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
   }
 
   void adopt(PracticeSession value) {
+    if (session?.sessionId != value.sessionId) skippedCameras.clear();
     session = value;
     // Only presentation order lives here; attempt counts and verdicts are GET data.
     queue
@@ -139,7 +141,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
             (q) => !q.locked && !q.solved && !q.exhausted && q.attempts > 0,
           ),
           ...value.questions.where((q) => q.exhausted),
-        ].map((q) => q.questionId),
+        ].map((q) => q.questionId).where((id) => !skippedCameras.contains(id)),
       );
     pendingAnswer = null;
     verdict = null;
@@ -414,6 +416,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
         onPressed: busy
             ? null
             : () => run(() async {
+                skippedCameras.add(q.questionId);
                 queue.remove(q.questionId);
                 if (queue.isEmpty && session!.remaining == 0) await complete();
               }),
