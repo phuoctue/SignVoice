@@ -1,3 +1,4 @@
+import { decodeSignTemplate, type SignTemplateRef } from "./camera-practice-api.ts";
 import { managedMedia, picture } from "@signvoice/api-client/featured";
 import { isObjectId, videoMediaPattern } from "../app/(app)/app/tu-dien/library.ts";
 import { ApiError, type createAppSession } from "./app-session.ts";
@@ -49,9 +50,18 @@ export type VideoToMeaningQuestion = PracticeQuestionBase & {
 	options: PracticeTextOption[];
 };
 
-export type PracticeSessionQuestion = WordToVideoQuestion | VideoToMeaningQuestion;
+export type CameraSessionQuestion = PracticeQuestionBase & {
+  type: "camera"; direction: "CAMERA"; locked?: false; entryId: string; required: boolean; cameraExempt?: boolean;
+  prompt: PracticeTextPrompt; sample?: PracticeVideoMedia; signTemplate: SignTemplateRef | null; options: [];
+};
+export type LockedCameraSessionQuestion = PracticeQuestionBase & {
+  type: "camera"; direction: "CAMERA"; locked: true; options: [];
+  entryId?: never; required?: never; prompt?: never; sample?: never; signTemplate?: never;
+};
+export type PracticeSessionQuestion = WordToVideoQuestion | VideoToMeaningQuestion | CameraSessionQuestion | LockedCameraSessionQuestion;
 
 export type PracticeSession = {
+  cameraRequired?: boolean;
 	sessionId: string;
 	status: "OPEN" | "COMPLETED";
 	page: number;
@@ -150,6 +160,24 @@ function decodeTextLabel(value: unknown): string | undefined {
 function decodeSessionQuestion(value: unknown): PracticeSessionQuestion | undefined {
 	const raw = record(value);
 	if (!raw || !isUuid(raw.questionId)) return undefined;
+	if (raw.direction === "CAMERA") {
+    if (raw.locked === true) {
+      if (raw.type !== "camera" || Object.keys(raw).some(key => !["questionId", "type", "direction", "locked"].includes(key))) return undefined;
+      return { questionId: raw.questionId, type: "camera", direction: "CAMERA", locked: true,
+        options: [], attempts: 0, lastCorrect: null, solved: false, exhausted: false };
+    }
+    const prompt = record(raw.prompt);
+    if (raw.type !== "camera" || !isObjectId(raw.entryId) || typeof raw.required !== "boolean" ||
+      !decodeTextLabel(prompt?.label) || !isNonNegativeInt(raw.attempts) ||
+      (raw.lastCorrect !== null && typeof raw.lastCorrect !== "boolean") ||
+      typeof raw.solved !== "boolean" || raw.exhausted !== false ||
+      !Array.isArray(raw.options) || raw.options.length !== 0) return undefined;
+    const signTemplate = raw.signTemplate === null ? null : decodeSignTemplate(raw.signTemplate);
+    if (raw.signTemplate !== null && !signTemplate) return undefined;
+    return { questionId: raw.questionId, type: "camera", direction: "CAMERA", locked: false, entryId: raw.entryId,
+      sample: decodeVideoMedia(raw.sample), required: raw.required, cameraExempt: raw.cameraExempt === true, prompt: { label: prompt!.label as string }, signTemplate,
+      options: [], attempts: raw.attempts, lastCorrect: raw.lastCorrect, solved: raw.solved, exhausted: false };
+  }
 	if (raw.direction !== "WORD_TO_VIDEO" && raw.direction !== "VIDEO_TO_MEANING") return undefined;
 	if (!isNonNegativeInt(raw.attempts) || raw.attempts > MAX_PRACTICE_ATTEMPTS) return undefined;
 	if (raw.lastCorrect !== null && typeof raw.lastCorrect !== "boolean") return undefined;
@@ -206,6 +234,7 @@ function decodeSessionQuestion(value: unknown): PracticeSessionQuestion | undefi
 export function decodePracticeSession(value: unknown): PracticeSession | undefined {
 	const data = record(value);
 	if (!data || !isObjectId(data.sessionId)) return undefined;
+  if (data.cameraRequired !== undefined && typeof data.cameraRequired !== "boolean") return undefined;
 	if (data.status !== "OPEN" && data.status !== "COMPLETED") return undefined;
 	if (!isNonNegativeInt(data.page) || data.page < 1 || data.page > 10_000) return undefined;
 	if (!isIsoDate(data.expiresAt) || !isNonNegativeInt(data.remaining)) return undefined;
@@ -220,6 +249,7 @@ export function decodePracticeSession(value: unknown): PracticeSession | undefin
 		questions.push(decoded);
 	}
 	return {
+		cameraRequired: typeof data.cameraRequired === "boolean" ? data.cameraRequired : questions.some(q => q.direction === "CAMERA" && !q.locked && q.required),
 		sessionId: data.sessionId.toLowerCase(),
 		status: data.status,
 		page: data.page,
@@ -229,10 +259,10 @@ export function decodePracticeSession(value: unknown): PracticeSession | undefin
 	};
 }
 
-export function decodePracticeAnswerVerdict(value: unknown): PracticeAnswerVerdict | undefined {
+export function decodePracticeAnswerVerdict(value: unknown, camera = false): PracticeAnswerVerdict | undefined {
 	const data = record(value);
 	if (!data || typeof data.correct !== "boolean" || typeof data.requeue !== "boolean") return undefined;
-	if (!isNonNegativeInt(data.attempts) || data.attempts < 1 || data.attempts > MAX_PRACTICE_ATTEMPTS) return undefined;
+	if (!isNonNegativeInt(data.attempts) || data.attempts < 1 || (!camera && data.attempts > MAX_PRACTICE_ATTEMPTS)) return undefined;
 	if (!isNonNegativeInt(data.remaining)) return undefined;
 	if (data.correctOptionId !== undefined && !isUuid(data.correctOptionId)) return undefined;
 	return {
@@ -283,7 +313,7 @@ export function buildPracticeQueue(
 ): string[] {
 	const activeById = new Map<string, PracticeSessionQuestion>();
 	for (const q of questions) {
-		if (!q.solved && !q.exhausted) activeById.set(q.questionId, q);
+		if (!q.solved && !q.exhausted && !(q.direction === "CAMERA" && q.locked)) activeById.set(q.questionId, q);
 	}
 	const ordered: string[] = [];
 	const placed = new Set<string>();
@@ -320,7 +350,7 @@ export function applyAnswerVerdict(
 				attempts: verdict.attempts,
 				lastCorrect: verdict.correct,
 				solved: verdict.correct,
-				exhausted: !verdict.correct && (!verdict.requeue || verdict.attempts >= MAX_PRACTICE_ATTEMPTS),
+				exhausted: question.direction !== "CAMERA" && !verdict.correct && (!verdict.requeue || verdict.attempts >= MAX_PRACTICE_ATTEMPTS),
 				...(verdict.correctOptionId ? { correctOptionId: verdict.correctOptionId } : {}),
 			};
 		}),
@@ -474,6 +504,12 @@ export function submitPracticeAnswer(
 		},
 		signal,
 	});
+}
+
+export function submitPracticeCameraResult(request: SessionRequest, sessionId: string,
+  payload: { questionId: string; attemptId: string }, signal?: AbortSignal): Promise<PracticeAnswerVerdict> {
+  return request(`/api/v1/learning/practice-sessions/${sessionId}/camera-results`, value => decodePracticeAnswerVerdict(value, true),
+    { method: "POST", body: payload, signal });
 }
 
 export function completePracticeSession(

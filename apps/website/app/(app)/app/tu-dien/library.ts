@@ -15,6 +15,16 @@ export type LibraryTopic = {
 	slug: string;
 };
 
+export type CategoryTreeNode = {
+	id: string;
+	name: string;
+	slug: string;
+	description?: string;
+	sortOrder: number;
+	wordCount: number;
+	parentId?: string;
+};
+
 export type LibraryEntry = {
 	cameraExempt?: boolean;
 	id: string;
@@ -62,6 +72,47 @@ export function decodeCategories(value: unknown): LibraryTopic[] | undefined {
 		});
 	}
 	return topics;
+}
+
+/**
+ * Decodes GET /api/v1/categories including 0-word parent categories, parentId, and sortOrder.
+ */
+export function decodeCategoryTreeNodes(value: unknown): CategoryTreeNode[] | undefined {
+	if (!Array.isArray(value)) return;
+	const nodes: CategoryTreeNode[] = [];
+	for (const raw of value) {
+		const item = record(raw);
+		if (!item || !isObjectId(item._id) || typeof item.name !== "string" || !item.name.trim()) {
+			return;
+		}
+		const parentRaw =
+			typeof item.parentId === "string"
+				? item.parentId
+				: typeof record(item.parentId)?._id === "string"
+					? (record(item.parentId)?._id as string)
+					: undefined;
+		const parentId = parentRaw && isObjectId(parentRaw) ? parentRaw.toLowerCase() : undefined;
+		const sortOrder =
+			typeof item.sortOrder === "number" && Number.isFinite(item.sortOrder) ? item.sortOrder : 0;
+		const wordCount =
+			typeof item.wordCount === "number" && Number.isSafeInteger(item.wordCount) && item.wordCount >= 0
+				? item.wordCount
+				: 0;
+		const description =
+			typeof item.description === "string" && item.description.trim()
+				? item.description.trim()
+				: undefined;
+		nodes.push({
+			id: item._id.toLowerCase(),
+			name: item.name.trim(),
+			slug: typeof item.slug === "string" ? item.slug : "",
+			sortOrder,
+			wordCount,
+			...(parentId ? { parentId } : {}),
+			...(description ? { description } : {}),
+		});
+	}
+	return nodes.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "vi"));
 }
 
 export function decodeLibraryEntry(
@@ -185,6 +236,200 @@ export function paginationNumbers(page: number, pages: number): number[] {
 	if (page > 2) numbers.add(page - 1);
 	if (page < pages - 1) numbers.add(page + 1);
 	return [...numbers].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+}
+
+export type WordDisplayStage = "UNSEEN" | "LEARNING" | "REMEMBERED" | "REVIEW";
+
+/**
+ * Splits backend LEARNING into UNSEEN ("Chưa học") vs LEARNING ("Đang học")
+ * using existing server progress/cameraStatus plus local seenIds.
+ */
+export function deriveWordDisplayStage(
+	word: {
+		id: string;
+		stage: "LEARNING" | "REMEMBERED" | "REVIEW";
+		cameraStatus?: string;
+	},
+	seenIds: ReadonlySet<string>,
+	hasServerProgress = false,
+): WordDisplayStage {
+	if (word.stage === "REMEMBERED") return "REMEMBERED";
+	if (word.stage === "REVIEW") return "REVIEW";
+	if (
+		hasServerProgress ||
+		seenIds.has(word.id) ||
+		word.cameraStatus === "PASSED" ||
+		word.cameraStatus === "BYPASSED"
+	) {
+		return "LEARNING";
+	}
+	return "UNSEEN";
+}
+
+export type TopicProgressMeta = {
+	progressedIds: Set<string>;
+	nextReviewById: Map<string, string>;
+	sortOrder?: number;
+	description?: string;
+};
+
+/**
+ * Extracts optional progress & topic metadata already emitted by GET /api/v1/learning/topics/:id
+ * without altering shared learn-data.ts contracts.
+ */
+export function decodeTopicProgressMeta(value: unknown): TopicProgressMeta {
+	const progressedIds = new Set<string>();
+	const nextReviewById = new Map<string, string>();
+	const data = record(value);
+	const topic = record(data?.topic);
+	const sortOrder =
+		typeof topic?.sortOrder === "number" && Number.isFinite(topic.sortOrder)
+			? topic.sortOrder
+			: undefined;
+	const description =
+		typeof topic?.description === "string" && topic.description.trim()
+			? topic.description.trim()
+			: undefined;
+	if (Array.isArray(data?.items)) {
+		for (const raw of data.items) {
+			const item = record(raw);
+			const id = typeof item?._id === "string" ? item._id.toLowerCase() : "";
+			if (!isObjectId(id)) continue;
+			const progress = record(item?.progress);
+			if (progress) {
+				progressedIds.add(id);
+				if (typeof progress.nextReviewAt === "string" && progress.nextReviewAt) {
+					nextReviewById.set(id, progress.nextReviewAt);
+				}
+			}
+		}
+	}
+	return {
+		progressedIds,
+		nextReviewById,
+		...(sortOrder !== undefined ? { sortOrder } : {}),
+		...(description ? { description } : {}),
+	};
+}
+
+export function normalizeViSearch(value: string): string {
+	return value
+		.trim()
+		.toLowerCase()
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.replace(/đ/g, "d")
+		.replace(/\s+/g, " ");
+}
+
+export function matchesTopicWord(
+	word: { word: string; definition: string; aliases?: readonly string[] },
+	query: string,
+): boolean {
+	const needle = normalizeViSearch(query);
+	if (!needle) return true;
+	if (normalizeViSearch(word.word).includes(needle)) return true;
+	if (word.definition && normalizeViSearch(word.definition).includes(needle)) return true;
+	if (word.aliases?.some((alias) => normalizeViSearch(alias).includes(needle))) return true;
+	return false;
+}
+
+export type TopicHierarchy = {
+	group: string | null;
+	shortTitle: string;
+	explicitIndex?: number;
+	explicitTotal?: number;
+};
+
+const topicFractionPattern = /\s*\((\d{1,3})\s*\/\s*(\d{1,3})\)\s*$/;
+const topicDelimiterPattern = /^(.+?)\s*(?:—|–|:|\||\/|\s-\s)\s*(.+)$/;
+const topicPartParenPattern = /^(.+?)\s*\(((?:phần|bài|nhóm|mục|chủ đề)\s*\d+|#?\d+)\)\s*$/i;
+const topicTrailingNumberPattern = /^(.+?)\s+((?:phần|bài|nhóm|mục)\s*\d+|\d{1,2})$/i;
+
+/**
+ * Parses split sub-topic names like "Giao tiếp — Chào hỏi", "Giao tiếp: Phần 2",
+ * "Giao tiếp (3/12)", or "Giao tiếp 2" into parent group + concise sub-title.
+ */
+export function parseTopicHierarchy(rawName: string): TopicHierarchy {
+	const trimmed = rawName.trim();
+	if (!trimmed) return { group: null, shortTitle: "" };
+
+	let working = trimmed;
+	let explicitIndex: number | undefined;
+	let explicitTotal: number | undefined;
+
+	const fractionMatch = topicFractionPattern.exec(working);
+	if (fractionMatch) {
+		const idx = Number.parseInt(fractionMatch[1], 10);
+		const total = Number.parseInt(fractionMatch[2], 10);
+		if (idx >= 1 && total >= idx) {
+			explicitIndex = idx;
+			explicitTotal = total;
+			working = working.slice(0, fractionMatch.index).trim();
+		}
+	}
+
+	const delimiterMatch = topicDelimiterPattern.exec(working);
+	if (delimiterMatch) {
+		const group = delimiterMatch[1].trim();
+		const shortTitle = delimiterMatch[2].trim();
+		if (group.length >= 2 && shortTitle.length >= 1) {
+			return {
+				group,
+				shortTitle,
+				...(explicitIndex !== undefined ? { explicitIndex, explicitTotal } : {}),
+			};
+		}
+	}
+
+	const parenMatch = topicPartParenPattern.exec(working);
+	if (parenMatch) {
+		const group = parenMatch[1].trim();
+		const shortTitle = parenMatch[2].trim();
+		if (group.length >= 2) {
+			const numMatch = /\d+/.exec(shortTitle);
+			const parsedIdx = numMatch ? Number.parseInt(numMatch[0], 10) : undefined;
+			return {
+				group,
+				shortTitle: /^\d+$/.test(shortTitle) ? `Phần ${shortTitle}` : shortTitle,
+				...(explicitIndex !== undefined
+					? { explicitIndex, explicitTotal }
+					: parsedIdx && parsedIdx >= 1
+						? { explicitIndex: parsedIdx }
+						: {}),
+			};
+		}
+	}
+
+	const trailingMatch = topicTrailingNumberPattern.exec(working);
+	if (trailingMatch) {
+		const group = trailingMatch[1].trim();
+		const suffix = trailingMatch[2].trim();
+		if (group.length >= 2) {
+			const numMatch = /\d+/.exec(suffix);
+			const parsedIdx = numMatch ? Number.parseInt(numMatch[0], 10) : undefined;
+			return {
+				group,
+				shortTitle: /^\d+$/.test(suffix) ? `Phần ${suffix}` : suffix,
+				...(explicitIndex !== undefined
+					? { explicitIndex, explicitTotal }
+					: parsedIdx && parsedIdx >= 1
+						? { explicitIndex: parsedIdx }
+						: {}),
+			};
+		}
+	}
+
+	if (explicitIndex !== undefined && explicitTotal !== undefined && working.length >= 2) {
+		return {
+			group: working,
+			shortTitle: `Phần ${explicitIndex}`,
+			explicitIndex,
+			explicitTotal,
+		};
+	}
+
+	return { group: null, shortTitle: trimmed };
 }
 
 export function buildDictionaryApiUrl({

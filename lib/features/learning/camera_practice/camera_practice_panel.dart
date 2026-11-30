@@ -45,6 +45,7 @@ class CameraPracticePanel extends StatefulWidget {
     this.source,
     this.onConfirmed,
     this.active = true,
+    this.onReload,
   });
   final String topicId;
   final LearningRecord word;
@@ -53,6 +54,7 @@ class CameraPracticePanel extends StatefulWidget {
   final LandmarkSource? source;
   final void Function(CameraAttemptVerdict)? onConfirmed;
   final bool active;
+  final Future<void> Function()? onReload;
   @override
   State<CameraPracticePanel> createState() => _CameraPracticePanelState();
 }
@@ -175,6 +177,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               const Text(
                 'Riêng tư: video chỉ xử lý trên máy. Không gửi ảnh, video hay điểm cơ thể lên máy chủ.',
               ),
+              Text(
+                '${widget.policy.requiredForProgress ? 'Bắt buộc' : 'Tùy chọn'} · Đạt từ ${(widget.policy.scoreThreshold * 100).round()}% · Thử lại không giới hạn',
+              ),
               if (!widget.policy.requiredForProgress)
                 const Text('Camera đang tùy chọn theo chính sách máy chủ.'),
               const SizedBox(height: 12),
@@ -255,10 +260,17 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                     minimumSize: const Size(48, 48),
                   ),
                   onPressed: active
-                      ? () => replaceAppRoute(
-                          context,
-                          '/learn/topic/${widget.topicId}?study=1',
-                        )
+                      ? () {
+                          final reload = widget.onReload;
+                          if (reload != null) {
+                            unawaited(reload());
+                          } else {
+                            replaceAppRoute(
+                              context,
+                              '/learn/topic/${widget.topicId}?study=1',
+                            );
+                          }
+                        }
                       : null,
                   child: const Text('Tải lại bài học'),
                 )

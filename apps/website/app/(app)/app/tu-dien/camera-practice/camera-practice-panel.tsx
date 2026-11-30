@@ -155,7 +155,7 @@ function ActiveCameraPracticePanel({
 						className={`cam-policy-badge ${policy.requiredForProgress ? "tone-required" : "tone-optional"}`}
 						data-testid="camera-policy-badge"
 					>
-						{policy.requiredForProgress ? "Bắt buộc để qua bài" : "Tùy chọn khuyến khích"}
+						{policy.requiredForProgress ? "Bắt buộc để qua bài" : "Tùy chọn"}
 					</span>
 					{cameraStatus === "PASSED" && (
 						<span className="cam-status-badge tone-passed" data-testid="camera-passed-badge">

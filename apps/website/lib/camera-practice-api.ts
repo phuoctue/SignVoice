@@ -85,6 +85,7 @@ export type CameraAttemptPayload = {
 };
 
 export type CameraAttemptVerdict = {
+	attemptId?: string;
 	passed: boolean;
 	bypass: boolean;
 	bestScore: number | null;
@@ -115,7 +116,7 @@ export type CameraErrorInfo = {
 
 export const DEFAULT_CAMERA_POLICY: Readonly<CameraPolicy> = Object.freeze({
 	enabled: false,
-	thresholds: { score: 0.82, quality: 0.8 },
+	thresholds: { score: 0.5, quality: 0.8 },
 	scorerVersion: "landmark-dtw-v1",
 	requiredForProgress: false,
 	bypassReasons: [...CAMERA_BYPASS_REASONS],

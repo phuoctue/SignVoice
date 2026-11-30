@@ -8,6 +8,8 @@ import '../../services/learning/learning_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_widgets.dart';
 import 'practice_model.dart';
+import 'camera_practice/camera_api_model.dart';
+import 'camera_practice/camera_practice_panel.dart';
 
 typedef _PendingAnswer = ({String questionId, String optionId, int attempt});
 
@@ -35,12 +37,15 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
     with WidgetsBindingObserver {
   final scroll = ScrollController();
   final queue = <String>[];
+  final skippedCameras = <String>{};
   SharedPreferences? prefs;
   String? sessionId, error, notice;
   PracticeSession? session;
   PracticeAnswerResult? verdict;
   PracticeCompleteSummary? summary;
   _PendingAnswer? pendingAnswer;
+  ({String questionId, String attemptId})? pendingCamera;
+  Future<CameraPolicy>? cameraPolicy;
   Future<void> Function()? retryOperation;
   Timer? cooldown;
   int? selection;
@@ -110,6 +115,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
   }
 
   Future<void> create() async {
+    pendingCamera = null;
     final value = await widget.service.createPracticeSession(
       widget.topicId,
       page: widget.page,
@@ -117,10 +123,14 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
     sessionId = value.sessionId;
     await remember(sessionId);
     adopt(value);
-    if (value.status == 'COMPLETED' || value.remaining == 0) await complete();
+    if (value.status == 'COMPLETED' ||
+        (value.remaining == 0 && queue.isEmpty)) {
+      await complete();
+    }
   }
 
   void adopt(PracticeSession value) {
+    if (session?.sessionId != value.sessionId) skippedCameras.clear();
     session = value;
     // Only presentation order lives here; attempt counts and verdicts are GET data.
     queue
@@ -128,13 +138,13 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
       ..addAll(
         [
           ...value.questions.where(
-            (q) => !q.solved && !q.exhausted && q.attempts == 0,
+            (q) => !q.locked && !q.solved && !q.exhausted && q.attempts == 0,
           ),
           ...value.questions.where(
-            (q) => !q.solved && !q.exhausted && q.attempts > 0,
+            (q) => !q.locked && !q.solved && !q.exhausted && q.attempts > 0,
           ),
           ...value.questions.where((q) => q.exhausted),
-        ].map((q) => q.questionId),
+        ].map((q) => q.questionId).where((id) => !skippedCameras.contains(id)),
       );
     pendingAnswer = null;
     verdict = null;
@@ -144,7 +154,10 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
   Future<void> refresh() async {
     final value = await widget.service.getPracticeSession(sessionId!);
     adopt(value);
-    if (value.status == 'COMPLETED' || value.remaining == 0) await complete();
+    if (value.status == 'COMPLETED' ||
+        (value.remaining == 0 && queue.isEmpty)) {
+      await complete();
+    }
   }
 
   Future<void> run(Future<void> Function() operation) async {
@@ -251,7 +264,22 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
     );
     // A replay's remaining count is historical: always reconcile through GET.
     final value = await widget.service.getPracticeSession(sessionId!);
+    final previouslyLocked = session!.questions
+        .where((q) => q.locked)
+        .map((q) => q.questionId)
+        .toSet();
     session = value;
+    // Preserve deliberate skips/requeue order while adding only camera items unlocked by this answer.
+    queue.addAll(
+      value.questions
+          .where(
+            (q) =>
+                previouslyLocked.contains(q.questionId) &&
+                !q.locked &&
+                !q.solved,
+          )
+          .map((q) => q.questionId),
+    );
     pendingAnswer = null;
     verdict = result;
     if (value.status == 'COMPLETED') {
@@ -301,7 +329,115 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
         previewHeight: 176,
       );
 
+  Future<void> attachCamera() async {
+    final payload = pendingCamera!;
+    await widget.service.answerCameraPractice(
+      sessionId!,
+      questionId: payload.questionId,
+      attemptId: payload.attemptId,
+    );
+    final fresh = await widget.service.getPracticeSession(sessionId!);
+    pendingCamera = null;
+    adopt(fresh);
+    if (fresh.status == 'COMPLETED' ||
+        (fresh.remaining == 0 && queue.isEmpty)) {
+      await complete();
+    }
+  }
+
+  List<Widget> cameraView(PracticeQuestion q) => [
+    Heading('Thực hành camera · ${q.prompt.label}', size: 24),
+    const BodyText(
+      'Có thể thử lại không giới hạn. Quiz chỉ ghi nhớ khi đúng lần đầu.',
+    ),
+    if (q.lastCorrect == false)
+      const Notice('Lần trước chưa đạt. Hãy thực hiện lại ký hiệu theo mẫu.'),
+    if (pendingCamera != null)
+      AppButton(
+        'Gửi lại kết quả camera',
+        busy: busy,
+        onPressed: busy ? null : () => run(attachCamera),
+      )
+    else
+      FutureBuilder<CameraPolicy>(
+        future: cameraPolicy ??= widget.service.getCameraPolicy(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return TextButton(
+              onPressed: () => setState(() => cameraPolicy = null),
+              child: const Text('Tải lại chính sách camera'),
+            );
+          }
+          final policy = snapshot.data;
+          if (policy == null) {
+            return const Notice('Đang tải chính sách camera…');
+          }
+          return CameraPracticePanel(
+            key: ValueKey('session-camera-${q.questionId}'),
+            onReload: () => run(() async {
+              cameraPolicy = null;
+              await refresh();
+            }),
+            topicId: widget.topicId,
+            word: {
+              '_id': q.entryId,
+              'word': q.prompt.label,
+              'stage': 'LEARNING',
+              'cameraStatus': 'NONE',
+              'signTemplate': q.signTemplate,
+              'cameraExempt': q.cameraExempt,
+              if (q.sample?.videoUrl?.isNotEmpty == true)
+                'videoUrl': q.sample!.videoUrl,
+            },
+            service: widget.service,
+            policy: CameraPolicy(
+              enabled: policy.enabled,
+              requiredForProgress: q.requiredCamera,
+              scoreThreshold: policy.scoreThreshold,
+              qualityThreshold: policy.qualityThreshold,
+              scorerVersion: policy.scorerVersion,
+              bypassReasons: policy.bypassReasons,
+              allowedTemplateStatuses: policy.allowedTemplateStatuses,
+            ),
+            active:
+                !busy &&
+                !waiting &&
+                !forbidden &&
+                ModalRoute.isCurrentOf(context) != false,
+            onConfirmed: (receipt) {
+              if (receipt.attemptId == null ||
+                  !mounted ||
+                  busy ||
+                  pendingCamera != null) {
+                return;
+              }
+              pendingCamera = (
+                questionId: q.questionId,
+                attemptId: receipt.attemptId!,
+              );
+              unawaited(run(attachCamera));
+            },
+          );
+        },
+      ),
+    if (!q.requiredCamera)
+      TextButton(
+        onPressed: busy
+            ? null
+            : () => run(() async {
+                skippedCameras.add(q.questionId);
+                queue.remove(q.questionId);
+                if (queue.isEmpty && session!.remaining == 0) await complete();
+              }),
+        child: const Text('Bỏ qua camera tùy chọn'),
+      ),
+  ];
+
   List<Widget> questionView(PracticeQuestion q) {
+    if (q.locked) {
+      return [const Notice('Hãy trả lời quiz để mở nội dung camera.')];
+    }
+    if (q.direction == PracticeDirection.camera) return cameraView(q);
     final wordToVideo = q.direction == PracticeDirection.wordToVideo;
     final checked = verdict != null || q.exhausted;
     final canRetry = verdict?.requeue == true && !q.exhausted;
@@ -460,12 +596,16 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Heading(
-              '${value.score} / ${value.total} từ đúng ngay lần đầu',
+              session?.cameraRequired == true
+                  ? '${value.score} / ${value.total} từ đạt điều kiện trong phiên'
+                  : '${value.score} / ${value.total} từ đúng ngay lần đầu',
               size: 20,
             ),
             const SizedBox(height: 8),
-            const BodyText(
-              'Từ đang học được ghi nhớ khi trả lời đúng ngay lần đầu.',
+            BodyText(
+              session?.cameraRequired == true
+                  ? 'Một từ đạt điều kiện khi mọi quiz đúng lần đầu và camera bắt buộc đã đạt, hoàn tất bằng lối thay thế hoặc được miễn.'
+                  : 'Từ đang học được ghi nhớ khi trả lời đúng ngay lần đầu.',
             ),
             if (promoted > 0) BodyText('$promoted từ chuyển sang Đã nhớ.'),
             if (needsReview > 0) BodyText('$needsReview từ vẫn Cần ôn.'),

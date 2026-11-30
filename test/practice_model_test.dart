@@ -50,6 +50,37 @@ Map<String, dynamic> sessionFixture({String status = 'OPEN'}) => {
 };
 
 void main() {
+  test('reads opaque locked camera placeholders without target metadata', () {
+    final json = sessionFixture();
+    (json['questions'] as List)[0] = <String, dynamic>{
+      'questionId': 'camera-locked',
+      'type': 'camera',
+      'direction': 'CAMERA',
+      'locked': true,
+    };
+    final camera = PracticeSession.fromJson(json).questions.first;
+    expect(camera.entryId, isNull);
+    expect(camera.prompt.label, isNull);
+    expect(camera.sample, isNull);
+    expect(camera.signTemplate, isNull);
+  });
+  test('reads camera practice items beyond five attempts', () {
+    final fixture = sessionFixture();
+    final q = (fixture['questions'] as List).first as Map<String, dynamic>;
+    q.addAll({
+      'type': 'camera',
+      'direction': 'CAMERA',
+      'entryId': 'word-camera',
+      'sample': {'videoUrl': '/sign-media/sample.mp4'},
+      'required': true,
+      'options': <dynamic>[],
+      'attempts': 8,
+    });
+    final camera = PracticeSession.fromJson(fixture).questions.first;
+    expect(camera.direction.apiName, 'CAMERA');
+    expect(camera.attempts, 8);
+    expect(camera.sample?.videoUrl, '/sign-media/sample.mp4');
+  });
   test(
     'reads opaque question and option IDs, both media unions and server state',
     () {

@@ -7,14 +7,14 @@ export interface PracticeMedia { videoUrl: string; posterUrl: string; answerMask
 export interface SessionOption extends PracticeMedia { optionId: string; entryId: Types.ObjectId; label: string }
 export interface SessionAttempt { optionId: string; correct: boolean; remaining: number }
 export interface SessionQuestion extends PracticeMedia {
-  questionId: string; direction: PracticeDirection; targetEntryId: Types.ObjectId; word: string;
+  questionId: string; direction: PracticeDirection | 'CAMERA'; required?: boolean; targetEntryId: Types.ObjectId; word: string;
   options: SessionOption[]; attempts: SessionAttempt[];
 }
 export interface PracticeCompletion { summary: { score: number; total: number }; updated: PracticeUpdate[] }
 export interface StoredPracticeSession {
   userId: Types.ObjectId; topicId: Types.ObjectId; page: number; topicName: string;
   questions: SessionQuestion[]; firstAttemptCorrectByEntry: Map<string, boolean>;
-  status: 'OPEN' | 'COMPLETED' | 'EXPIRED'; expiresAt: Date; completion?: PracticeCompletion | null; __v: number;
+  createdAt: Date; status: 'OPEN' | 'COMPLETED' | 'EXPIRED'; expiresAt: Date; completion?: PracticeCompletion | null; __v: number;
 }
 const media = {
   videoUrl: { type: String, default: '' }, posterUrl: { type: String, default: '' },
@@ -26,10 +26,11 @@ const option = new Schema<SessionOption>({ ...media, optionId: { type: String, r
 const attempt = new Schema<SessionAttempt>({ optionId: { type: String, required: true },
   correct: { type: Boolean, required: true }, remaining: { type: Number, required: true } }, { _id: false });
 const question = new Schema<SessionQuestion>({ ...media, questionId: { type: String, required: true },
-  direction: { type: String, enum: ['WORD_TO_VIDEO', 'VIDEO_TO_MEANING'], required: true },
+  direction: { type: String, enum: ['WORD_TO_VIDEO', 'VIDEO_TO_MEANING', 'CAMERA'], required: true },
+  required: { type: Boolean, default: false },
   targetEntryId: { type: Schema.Types.ObjectId, required: true }, word: { type: String, required: true },
-  options: { type: [option], required: true, validate: (options: SessionOption[]) => options.length === 4 },
-  attempts: { type: [attempt], default: [], validate: (attempts: SessionAttempt[]) => attempts.length <= 5 },
+  options: { type: [option], required: true, validate: function(this: SessionQuestion, options: SessionOption[]) { return options.length === (this.direction === 'CAMERA' ? 0 : 4); } },
+  attempts: { type: [attempt], default: [], validate: function(this: SessionQuestion, attempts: SessionAttempt[]) { return this.direction === 'CAMERA' || attempts.length <= 5; } },
 }, { _id: false });
 const completion = new Schema<PracticeCompletion>({
   summary: { score: { type: Number, required: true }, total: { type: Number, required: true } },

@@ -26,9 +26,10 @@ function threshold(value: string | undefined, fallback: number) {
   const number = Number(value);
   return Number.isFinite(number) && number >= 0 && number <= 1 ? number : fallback;
 }
+export const CAMERA_PASS_SCORE = 0.5;
 export function cameraPolicy() {
   const enabled = process.env.CAMERA_GATE_ENABLED === 'true';
-  return { enabled, thresholds: { score: threshold(process.env.CAMERA_SCORE_THRESHOLD, 0.82),
+  return { enabled, thresholds: { score: threshold(process.env.CAMERA_PASS_SCORE, CAMERA_PASS_SCORE),
     quality: threshold(process.env.CAMERA_QUALITY_THRESHOLD, 0.8) },
   scorerVersion: version.safeParse(process.env.CAMERA_SCORER_VERSION).success ? process.env.CAMERA_SCORER_VERSION! : 'landmark-dtw-v1',
   requiredForProgress: enabled, bypassReasons: [...CAMERA_BYPASS_REASONS], allowedTemplateStatuses: allowedTemplateStatuses() };

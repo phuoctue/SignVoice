@@ -1,5 +1,7 @@
 "use client";
 
+import { lessonPhase } from "./study-model";
+
 import {
 	AlertCircle,
 	ArrowLeft,
@@ -37,7 +39,6 @@ import {
 import { AI_DRAFT_TRANSPARENCY_LABEL, isAiDraftContent } from "../../../../lib/content-review-api";
 import { splitSource } from "../../../../lib/learning-text";
 import {
-	applyAnswerVerdict,
 	buildPracticeQueue,
 	classifyPracticeError,
 	clearPracticeSessionId,
@@ -54,6 +55,8 @@ import {
 	readPracticeSessionId,
 	startPracticeSession,
 	submitPracticeAnswer,
+	submitPracticeCameraResult,
+	type CameraSessionQuestion,
 	writePracticeSessionId,
 } from "../../../../lib/practice-session-api";
 import { CameraPracticePanel } from "./camera-practice/camera-practice-panel";
@@ -319,8 +322,8 @@ function TopicStudySession({
 	const hasPractice = words.length > 0 && !unavailablePages.has(page);
 	const pageSeenComplete = words.length > 0 && words.every((item) => isWordSeen(item, seenIds));
 	const pageReadyForPractice =
-		words.length > 0 && (requiredForProgress ? words.every((item) => isWordCameraCleared(item)) : pageSeenComplete);
-	const canAdvanceCurrent = word ? !requiredForProgress || isWordCameraCleared(word) : false;
+		words.length > 0 && pageSeenComplete && (!requiredForProgress || words.every((item) => isWordCameraCleared(item)));
+	const canAdvanceCurrent = word ? !isWordSeen(word, seenIds) || !requiredForProgress || isWordCameraCleared(word) : false;
 	const complete = data?.summary.remembered ?? 0;
 	const total = data?.summary.total ?? 0;
 	const percent = total ? Math.round((complete / total) * 100) : 0;
@@ -429,6 +432,7 @@ function TopicStudySession({
 
 	function handleNextLesson() {
 		if (!word || !isLessonUnlockedForPolicy(words, index, seenIds, requiredForProgress)) return;
+		if (!isWordSeen(word, seenIds)) { markWordSeen(word); return; }
 		if (requiredForProgress && !isWordCameraCleared(word)) return;
 		const nextSeen = requiredForProgress ? seenIdsRef.current : markWordSeen(word);
 		setError("");
@@ -788,7 +792,7 @@ function TopicStudySession({
 										)}
 									</article>
 
-									<CameraPracticePanel
+									{lessonPhase(word, seenIds) !== "WATCH" && <CameraPracticePanel
 										key={`${accountId ?? "anon"}:${id}:${word.id}`}
 										topicId={id}
 										entryId={word.id}
@@ -804,7 +808,7 @@ function TopicStudySession({
 										onAttemptConfirmed={handleCameraAttemptConfirmed}
 										onReviewSample={handleReviewSample}
 										onPolicyStale={() => setPolicyRevision((value) => value + 1)}
-									/>
+									/>}
 
 									<section className="study-panel study-nav-panel" aria-label="Điều hướng bài học">
 										<footer className="study-footer">
@@ -839,12 +843,12 @@ function TopicStudySession({
 												onClick={handleNextLesson}
 												data-testid="study-next-lesson-btn"
 											>
-												{primaryButtonText}
+												{!isWordSeen(word, seenIds) ? "Tôi đã xem · Sang thực hành" : primaryButtonText}
 												<ArrowRight size={18} aria-hidden="true" />
 											</button>
 										</footer>
 										<p className="study-note" data-testid="study-next-lesson-note">
-											{requiredForProgress && word.stage === "LEARNING"
+											{!isWordSeen(word, seenIds) ? "Xem video và xác nhận để bắt đầu thực hành camera." : requiredForProgress && word.stage === "LEARNING"
 												? canAdvanceCurrent
 													? hasPractice
 														? "Bạn đã hoàn thành bước thực hành cho từ này. Hoàn thành luyện tập cuối trang để xác nhận đã nhớ."
@@ -1036,6 +1040,7 @@ function VideoPractice({
 	const [view, setView] = useState<PracticeView>("loading");
 	const [session, setSession] = useState<PracticeSession | null>(null);
 	const [queue, setQueue] = useState<string[]>([]);
+	const skippedCameras = useRef({ sessionId: "", ids: new Set<string>() });
 	const [selectedOptionId, setSelectedOptionId] = useState("");
 	const [verdict, setVerdict] = useState<PracticeAnswerVerdict | null>(null);
 	const [submittingAnswer, setSubmittingAnswer] = useState(false);
@@ -1119,6 +1124,9 @@ function VideoPractice({
 
 	const applyLoadedSession = useCallback(
 		(loaded: PracticeSession, priorOrder?: readonly string[]) => {
+			if (skippedCameras.current.sessionId !== loaded.sessionId) {
+				skippedCameras.current = { sessionId: loaded.sessionId, ids: new Set<string>() };
+			}
 			setSession(loaded);
 			setSelectedOptionId("");
 			setVerdict(null);
@@ -1138,7 +1146,10 @@ function VideoPractice({
 				sessionId: loaded.sessionId,
 			});
 
-			const nextQueue = buildPracticeQueue(loaded.questions, priorOrder);
+			// Optional skips are local intent; GET still reports these items unsolved.
+			const nextQueue = buildPracticeQueue(loaded.questions, priorOrder).filter(
+				id => !skippedCameras.current.ids.has(id),
+			);
 			setQueue(nextQueue);
 			if (nextQueue.length === 0) {
 				if (loaded.remaining === 0) {
@@ -1273,7 +1284,14 @@ function VideoPractice({
 		try {
 			const nextVerdict = await submitPracticeAnswer(request, session.sessionId, payload, controller.signal);
 			if (controller.signal.aborted) return;
-			setSession((prev) => (prev ? applyAnswerVerdict(prev, payload.questionId, nextVerdict) : prev));
+			// GET supplies camera content only after the server has locked all same-target quiz first attempts.
+      const fresh = await getPracticeSession(request, session.sessionId, controller.signal);
+      if (controller.signal.aborted) return;
+      setSession(fresh);
+      const previouslyLocked = new Set(session.questions.filter(item => item.direction === "CAMERA" && item.locked).map(item => item.questionId));
+      const unlocked = fresh.questions.filter(item => item.direction === "CAMERA" && !item.locked && !item.solved && previouslyLocked.has(item.questionId));
+      // Keep deliberate skips and retry order; only append camera items newly unlocked by this answer.
+      setQueue(prior => [...prior, ...unlocked.map(item => item.questionId).filter(id => !prior.includes(id))]);
 			setVerdict(nextVerdict);
 			setPendingAnswer(null);
 		} catch (err) {
@@ -1444,11 +1462,13 @@ function VideoPractice({
 
 				{saved ? (
 					<p role="status">
-						Bạn trả lời đúng ngay lần đầu{" "}
+						{session?.cameraRequired ? "Số từ đạt điều kiện trong phiên" : "Bạn trả lời đúng ngay lần đầu"}{" "}
 						<strong>
 							{saved.summary.score}/{saved.summary.total}
 						</strong>{" "}
-						từ. Một từ đạt ngưỡng ghi nhớ khi bạn trả lời đúng ngay lần đầu ở mọi câu về từ đó.
+						từ. {session?.cameraRequired
+                ? "Một từ đạt điều kiện khi mọi quiz đúng lần đầu và camera bắt buộc đã đạt, hoàn tất bằng lối thay thế hoặc được miễn."
+                : "Một từ đạt ngưỡng ghi nhớ khi bạn trả lời đúng ngay lần đầu ở mọi câu về từ đó."}
 					</p>
 				) : (
 					<p role="status">
@@ -1575,8 +1595,24 @@ function VideoPractice({
 		return null;
 	}
 
+  if (question.direction === "CAMERA" && question.locked) return <p role="status">Hãy trả lời quiz để mở nội dung camera.</p>;
+  if (question.direction === "CAMERA") return (
+    <SessionCameraPractice key={question.questionId} question={question} topicId={topicId}
+      sessionId={session.sessionId} request={request}
+      onBack={back} onResync={() => void resyncCurrentSession(session.sessionId, queue)}
+      onLoaded={(fresh) => applyLoadedSession(fresh, queue)}
+      onSkip={() => {
+        skippedCameras.current.ids.add(question.questionId);
+        const next = queue.slice(1); setQueue(next);
+        if (!next.length) {
+          if (session.remaining === 0) void runComplete(session.sessionId, false);
+          else { setView("exhausted_finish"); setFocusTick(tick => tick + 1); }
+        }
+      }} />
+  );
+
 	const totalQuestions = session.questions.length;
-	const doneCount = totalQuestions - queue.length;
+	const doneCount = totalQuestions - queue.length - session.questions.filter(item => item.direction === "CAMERA" && item.locked).length;
 	const hasMoreInQueue = queue.length > 1;
 	const isWordToVideo = question.direction === "WORD_TO_VIDEO";
 	const isRetryQuestion = question.attempts > 0;
@@ -1958,4 +1994,55 @@ function VideoPractice({
 			</section>
 		</>
 	);
+}
+
+function SessionCameraPractice({ question, topicId, sessionId, request, onLoaded, onSkip, onBack, onResync }: {
+  question: CameraSessionQuestion; topicId: string; sessionId: string; request: RequestFn;
+  onLoaded: (session: PracticeSession) => void; onSkip: () => void; onBack: () => void; onResync: () => void;
+}) {
+  const [policy, setPolicy] = useState<CameraPolicy | null>(null);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const sampleRef = useRef<HTMLVideoElement>(null);
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const refreshPolicy = useCallback(async () => {
+    try { const value = await getCameraPolicy(request); if (active.current) { setPolicy(value); setError(""); } }
+    catch { if (active.current) setError("Chưa tải được chính sách camera. Hãy thử lại."); }
+  }, [request]);
+  useEffect(() => { void refreshPolicy(); }, [refreshPolicy]);
+  async function attach(attemptId: string) {
+    if (saving) return;
+    setPending(attemptId); setSaving(true); setError("");
+    try {
+      await submitPracticeCameraResult(request, sessionId, { questionId: question.questionId, attemptId });
+      const fresh = await getPracticeSession(request, sessionId);
+      if (active.current) { setPending(undefined); onLoaded(fresh); }
+    } catch { if (active.current) setError("Chưa lưu được kết quả camera. Gửi lại kết quả để tiếp tục."); }
+    finally { if (active.current) setSaving(false); }
+  }
+  return <section className="study-panel" aria-label="Thực hành camera cuối bài">
+    <h2>Thực hành camera · {question.prompt.label}</h2>
+    <p>{question.required ? "Bắt buộc" : "Tùy chọn"} · Có thể thử lại không giới hạn. Quiz chỉ ghi nhớ khi đúng lần đầu.</p>
+    {question.lastCorrect === false && <p role="status">Lần trước chưa đạt. Hãy thực hiện lại ký hiệu theo mẫu.</p>}
+    {question.sample && <video ref={sampleRef} src={question.sample.videoUrl} poster={question.sample.posterUrl || undefined}
+      controls playsInline muted preload="metadata" tabIndex={0} aria-label={`Video mẫu ${question.prompt.label}`} />}
+    {error && <p role="alert">{error}</p>}
+    {!policy && <button type="button" onClick={() => void refreshPolicy()}>Tải lại chính sách camera</button>}
+    {policy && !saving && !pending && <CameraPracticePanel topicId={topicId} entryId={question.entryId}
+      wordLabel={question.prompt.label} wordStage="LEARNING" cameraStatus="NONE" cameraExempt={question.cameraExempt}
+      sampleVideoUrl={question.sample?.videoUrl} samplePosterUrl={question.sample?.posterUrl}
+      signTemplate={question.signTemplate} policy={{ ...policy, requiredForProgress: question.required }} request={request}
+      onAttemptConfirmed={(_, verdict) => { if (verdict.attemptId) void attach(verdict.attemptId); }}
+      onReviewSample={() => { sampleRef.current?.scrollIntoView({ block: "center" }); sampleRef.current?.focus(); }} onPolicyStale={() => {
+        void getPracticeSession(request, sessionId).then(onLoaded).catch(() => setError("Hãy tải lại phiên luyện tập."));
+        void refreshPolicy();
+      }} />}
+    {saving && <p role="status">Đang lưu kết quả camera…</p>}
+    {pending && !saving && <button type="button" onClick={() => void attach(pending)}>Gửi lại kết quả camera</button>}
+    {error && <button type="button" disabled={saving} onClick={onResync}>Đồng bộ lại phiên luyện tập</button>}
+    {!question.required && <button type="button" disabled={saving || !!pending} onClick={onSkip}>Bỏ qua camera tùy chọn</button>}
+    <button type="button" disabled={saving} onClick={onBack}>Quay lại bài học</button>
+  </section>;
 }

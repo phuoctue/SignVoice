@@ -362,7 +362,15 @@ class CameraPracticeController extends ChangeNotifier {
       pending = null;
       verdict = reply;
       _phase(CameraPracticePhase.result);
-      onConfirmed?.call(reply);
+      onConfirmed?.call(
+        CameraAttemptVerdict(
+          passed: reply.passed,
+          bypass: reply.bypass,
+          unlocked: reply.unlocked,
+          bestScore: reply.bestScore,
+          attemptId: body['attemptId'] as String,
+        ),
+      );
     } catch (e) {
       if (!current(token)) {
         return;

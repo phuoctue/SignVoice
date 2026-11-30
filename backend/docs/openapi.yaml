@@ -96,6 +96,7 @@ components:
       required: [questionId, direction, prompt, options, attempts, lastCorrect, solved, exhausted]
       properties:
         questionId: { type: string, format: uuid }
+        type: { type: string, enum: [quiz] }
         direction: { type: string, enum: [WORD_TO_VIDEO, VIDEO_TO_MEANING] }
         prompt:
           description: Text for WORD_TO_VIDEO; masked media without label for VIDEO_TO_MEANING.
@@ -128,6 +129,43 @@ components:
         solved: { type: boolean }
         exhausted: { type: boolean, description: Five wrong attempts; requires explicit skip to complete }
         correctOptionId: { type: string, format: uuid, description: Present only after correct answer or five attempts }
+    LockedPracticeCameraQuestion:
+      type: object
+      additionalProperties: false
+      required: [questionId, type, direction, locked]
+      properties:
+        questionId: { type: string, format: uuid }
+        type: { type: string, enum: [camera] }
+        direction: { type: string, enum: [CAMERA] }
+        locked: { type: boolean, enum: [true] }
+      description: Only opaque identity/type/order is public until every quiz for the same target has a persisted first attempt. No entryId, label, sample, template or target mapping is returned, including start and GET/resume.
+    PracticeCameraQuestion:
+      type: object
+      additionalProperties: false
+      required: [questionId, type, direction, locked, entryId, required, signTemplate, prompt, options, attempts, lastCorrect, solved, exhausted]
+      properties:
+        questionId: { type: string, format: uuid }
+        type: { type: string, enum: [camera] }
+        direction: { type: string, enum: [CAMERA] }
+        locked: { type: boolean, enum: [false] }
+        entryId: { type: string, pattern: '^[a-f0-9]{24}$' }
+        required: { type: boolean, description: Snapshot of CAMERA_GATE_ENABLED when the session starts }
+        cameraExempt: { type: boolean, description: Current published word exemption; exempt camera items are treated as solved }
+        signTemplate:
+          type: object
+          nullable: true
+          required: [status, url, version]
+          properties:
+            status: { type: string, enum: [READY, NEEDS_REVIEW] }
+            url: { type: string }
+            version: { type: string }
+        prompt: { $ref: '#/components/schemas/PracticeText' }
+        sample: { $ref: '#/components/schemas/PracticeVideo' }
+        options: { type: array, maxItems: 0, items: { type: object } }
+        attempts: { type: integer, minimum: 0, description: Camera retries have no per-item limit }
+        lastCorrect: { type: boolean, nullable: true }
+        solved: { type: boolean, description: Server receipt passed or an accepted accessibility/device/template bypass }
+        exhausted: { type: boolean, enum: [false] }
     PracticeSessionResponse:
       type: object
       required: [success, data]
@@ -138,16 +176,21 @@ components:
           additionalProperties: false
           required: [sessionId, status, page, expiresAt, remaining, questions]
           properties:
+            cameraRequired: { type: boolean, description: True when this snapshot has required camera items; use composite completion copy even while targets are concealed }
             sessionId: { type: string, pattern: '^[a-f0-9]{24}$' }
             status: { type: string, enum: [OPEN, COMPLETED] }
             page: { type: integer, minimum: 1, maximum: 10000 }
             expiresAt: { type: string, format: date-time }
-            remaining: { type: integer, minimum: 0, description: Unsolved questions, including exhausted questions }
+            remaining: { type: integer, minimum: 0, description: Unsolved required items including exhausted quiz items; optional camera items excluded }
             questions:
               type: array
               minItems: 1
-              maxItems: 13
-              items: { $ref: '#/components/schemas/PracticeQuestion' }
+              maxItems: 26
+              items:
+                oneOf:
+                  - { $ref: '#/components/schemas/PracticeQuestion' }
+                  - { $ref: '#/components/schemas/PracticeCameraQuestion' }
+                  - { $ref: '#/components/schemas/LockedPracticeCameraQuestion' }
     PracticeAnswerResponse:
       type: object
       required: [success, data]
@@ -159,9 +202,9 @@ components:
           required: [correct, attempts, requeue, remaining]
           properties:
             correct: { type: boolean }
-            attempts: { type: integer, minimum: 1, maximum: 5 }
+            attempts: { type: integer, minimum: 1, description: Quiz at most five; camera unlimited }
             correctOptionId: { type: string, format: uuid, description: Only when correct or attempt 5 }
-            requeue: { type: boolean, description: True for wrong answers before attempt 5 }
+            requeue: { type: boolean, description: Quiz retries before attempt 5; camera retries until solved }
             remaining: { type: integer, minimum: 0, description: Unsolved count at this attempt; identical on replay }
     PracticeCompletionResponse:
       type: object
@@ -3312,7 +3355,7 @@ paths:
       description: >
         Authenticated, no-store. Guest trial must still be active. No query fields accepted.
         CAMERA_GATE_ENABLED defaults to false; only true enables requiredForProgress.
-        Thresholds are provisional until calibrated. Scoring runs on the client; the server
+        CAMERA_PASS_SCORE defaults to 0.5 (inclusive) and is exposed as thresholds.score; invalid values use 0.5. CAMERA_SCORE_THRESHOLD is no longer read. The quality threshold remains independent. Thresholds need hardware calibration. Scoring runs on the client; the server
         computes PASS from its own thresholds and accepts only its configured scorerVersion.
       responses:
         '200':
@@ -3335,7 +3378,7 @@ paths:
                         type: object
                         required: [score, quality]
                         properties:
-                          score: { type: number, minimum: 0, maximum: 1, default: 0.82 }
+                          score: { type: number, minimum: 0, maximum: 1, default: 0.5 }
                           quality: { type: number, minimum: 0, maximum: 1, default: 0.8 }
                       bypassReasons:
                         type: array
@@ -3654,19 +3697,61 @@ paths:
         '409': { description: PRACTICE_ATTEMPT_CONFLICT or PRACTICE_SESSION_COMPLETED }
         '410': { description: PRACTICE_SESSION_EXPIRED }
         '429': { description: TOO_MANY_REQUESTS }
+  /api/v1/learning/practice-sessions/{id}/camera-results:
+    post:
+      tags: [Dictionary]
+      operationId: answerLearningPracticeCamera
+      summary: Attach a recorded camera attempt to a camera session item
+      description: >
+        Camera content and submission unlock only after every quiz for that target has a persisted first attempt (right or wrong); earlier camera-results return 409 PRACTICE_CAMERA_LOCKED. Clients GET after quiz answers to receive newly unlocked content. First POST the usual camera-attempts payload for this topic and word, then submit its attemptId here.
+        Only a CAMERA receipt owned by this user, for the session topic and item entry, created at or after
+        the session started is accepted. Client score/correct/bypass fields are forbidden. The server uses
+        the stored passed or bypass result. Failed attempts can retry without a per-item cap; 120/minute/account applies.
+        Exact questionId/attemptId replay returns its original verdict and historical remaining count; GET to reconcile.
+        A solved item rejects a new attempt; completed/expired sessions reject submissions. Version CAS and the owner transaction fence races.
+        NO_TEMPLATE and ACCESSIBILITY (plus the existing device/permission reasons) count as accepted bypass, never a camera PASS.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [questionId, attemptId]
+              properties:
+                questionId: { type: string, format: uuid }
+                attemptId: { type: string, pattern: '^[A-Za-z0-9_-]{8,64}$' }
+      responses:
+        '200':
+          description: Camera result with correct, attempts, requeue and remaining; no correctOptionId
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PracticeAnswerResponse' }
+        '400': { description: INVALID_LEARNING_INPUT, INVALID_PRACTICE_QUESTION or INVALID_CAMERA_RECEIPT }
+        '401': { description: Authentication required }
+        '403': { description: Account or guest-trial restriction }
+        '404': { description: PRACTICE_SESSION_NOT_FOUND including other owners }
+        '409': { description: PRACTICE_CAMERA_LOCKED, PRACTICE_ATTEMPT_CONFLICT or PRACTICE_SESSION_COMPLETED }
+        '410': { description: PRACTICE_SESSION_EXPIRED }
+        '429': { description: TOO_MANY_REQUESTS }
   /api/v1/learning/practice-sessions/{id}/complete:
     post:
       tags: [Dictionary]
       operationId: completeLearningPracticeSession
       summary: Apply first-attempt results and schedule promotions atomically, once per session
       description: >
-        Every question must be solved unless skipRemaining true is explicitly sent. Unanswered, skipped, wrong-first
+        Every quiz and required camera item must be solved unless skipRemaining true is explicitly sent. One camera item per selected word with an available allowed template and no camera exemption is interleaved with quizzes; missing templates and exempt words retain the quiz-only lane. Camera items are optional when the gate is off. Each word passes only if all quiz directions are first-attempt correct AND its required camera item is solved. Camera retries do not affect the first-attempt quiz rule. A previously recorded lesson camera pass is insufficient for a new session camera item. Skipping an unsolved required camera item never promotes that word. Unanswered, skipped, wrong-first
         or retried words never pass; every asked direction must pass. LEARNING/untouched passing words become
         REMEMBERED at reviewStep 1 with nextReviewAt +3 days. REVIEW/due/already-remembered words do not change.
         One PRACTICE event per distinct target word uses practiceId session:{sessionId} (reserved outside legacy input). Completion, events and progress
         commit in one account transaction. Repeated completion returns the originally stored result, including promoted
         flags, even after expiry of a completed session (until retention cleanup). Limited to 20/minute/account separately
         from creation. Terminal session retention is seven days after expiresAt (asynchronous TTL).
+        Completion returns target entryId values in updated, including skipped targets. This terminal disclosure is intentional:
+        the session is closed and further answers are rejected; OPEN camera item masking is unaffected.
         When CAMERA_GATE_ENABLED=true, any new promotion requires explicit camera exemption or PASSED/BYPASSED camera evidence;
         otherwise 409 CAMERA_REQUIRED leaves the session OPEN and progress unchanged.
       security: [{ bearerAuth: [] }]

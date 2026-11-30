@@ -1,6 +1,7 @@
 enum PracticeDirection {
   wordToVideo('WORD_TO_VIDEO'),
-  videoToMeaning('VIDEO_TO_MEANING');
+  videoToMeaning('VIDEO_TO_MEANING'),
+  camera('CAMERA');
 
   const PracticeDirection(this.apiName);
   final String apiName;
@@ -37,25 +38,43 @@ class PracticeOption {
 
 class PracticeQuestion {
   PracticeQuestion.fromJson(Map<String, dynamic> json)
-    : questionId = json['questionId'] as String,
+    : locked = json['locked'] == true,
+      sample = json['locked'] != true && json['sample'] is Map
+          ? PracticeContent.fromJson(
+              Map<String, dynamic>.from(json['sample'] as Map),
+            )
+          : null,
+      cameraExempt = json['cameraExempt'] == true,
+      entryId = json['locked'] == true ? null : json['entryId'] as String?,
+      requiredCamera = json['required'] == true,
+      signTemplate = json['locked'] == true
+          ? null
+          : json['signTemplate'] as Map?,
+      questionId = json['questionId'] as String,
       direction = PracticeDirection.values.firstWhere(
         (value) => value.apiName == json['direction'],
       ),
       prompt = PracticeContent.fromJson(
-        Map<String, dynamic>.from(json['prompt'] as Map),
+        json['locked'] == true
+            ? <String, dynamic>{}
+            : Map<String, dynamic>.from(json['prompt'] as Map),
       ),
-      options = (json['options'] as List)
+      options = (json['locked'] == true ? <dynamic>[] : json['options'] as List)
           .map(
             (row) =>
                 PracticeOption.fromJson(Map<String, dynamic>.from(row as Map)),
           )
           .toList(growable: false),
-      attempts = json['attempts'] as int,
+      attempts = json['locked'] == true ? 0 : json['attempts'] as int,
       lastCorrect = json['lastCorrect'] as bool?,
-      solved = json['solved'] as bool,
-      exhausted = json['exhausted'] as bool,
+      solved = json['locked'] == true ? false : json['solved'] as bool,
+      exhausted = json['locked'] == true ? false : json['exhausted'] as bool,
       correctOptionId = json['correctOptionId'] as String?;
 
+  final PracticeContent? sample;
+  final String? entryId;
+  final bool requiredCamera, cameraExempt, locked;
+  final Map? signTemplate;
   final String questionId;
   final PracticeDirection direction;
   final PracticeContent prompt;
@@ -68,7 +87,15 @@ class PracticeQuestion {
 
 class PracticeSession {
   PracticeSession.fromJson(Map<String, dynamic> json)
-    : sessionId = json['sessionId'] as String,
+    : cameraRequired =
+          json['cameraRequired'] as bool? ??
+          (json['questions'] as List).any(
+            (row) =>
+                row is Map &&
+                row['direction'] == 'CAMERA' &&
+                row['required'] == true,
+          ),
+      sessionId = json['sessionId'] as String,
       status = json['status'] as String,
       page = json['page'] as int,
       expiresAt = DateTime.parse(json['expiresAt'] as String),
@@ -81,6 +108,7 @@ class PracticeSession {
           )
           .toList(growable: false);
 
+  final bool cameraRequired;
   final String sessionId, status;
   final int page, remaining;
   final DateTime expiresAt;

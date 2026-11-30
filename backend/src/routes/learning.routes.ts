@@ -7,7 +7,7 @@ import { AppError } from '../common/errors/AppError';
 import { DictionaryEntry } from '../models/DictionaryEntry.model';
 import { PersonalWord, TopicEnrollment, WordProgress } from '../models/Learning.model';
 import { recordPracticeResults } from '../services/learning-practice.service';
-import { startPracticeSession, getPracticeSession, answerPracticeSession, completePracticeSession } from '../services/practice-session.service';
+import { startPracticeSession, getPracticeSession, answerPracticeSession, answerCameraPracticeSession, completePracticeSession } from '../services/practice-session.service';
 import { FIRST_REMEMBER_STEP, isReviewDue, nextReviewAt } from '../services/learning-schedule.service';
 import { exploreTopics, enrolledTopics, objectId, pagination, regexLiteral, topicOrFail, topicWords, PAGE_SIZE } from '../services/learning.service';
 import { learningAdvice } from '../services/learning-coach.service';
@@ -117,6 +117,10 @@ router.get('/practice-sessions/:id', wrap(async (req, res) => {
 router.post('/practice-sessions/:id/answers', sessionRateLimit(120), wrap(async (req, res) => {
   const body = parse(z.object({ questionId: z.string().uuid(), optionId: z.string().uuid(), attempt: z.number().int().min(1).max(5) }).strict(), req.body);
   return res.json({ success: true, data: await answerPracticeSession(req.user!.id, objectId(req.params.id), body) });
+}));
+router.post('/practice-sessions/:id/camera-results', sessionRateLimit(120), wrap(async (req, res) => {
+  const body = parse(z.object({ questionId: z.string().uuid(), attemptId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/) }).strict(), req.body);
+  return res.json({ success: true, data: await answerCameraPracticeSession(req.user!.id, objectId(req.params.id), body) });
 }));
 router.post('/practice-sessions/:id/complete', sessionRateLimit(20), wrap(async (req, res) => {
   const body = parse(z.object({ skipRemaining: z.boolean().optional() }).strict(), req.body);

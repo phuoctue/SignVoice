@@ -57,6 +57,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
               cameraDone(word)));
   bool canPractice(LearningPage data) =>
       cameraPolicy != null &&
+      data.items.every(isSeen) &&
       (!cameraPolicy!.requiredForProgress || data.items.every(canAdvance));
 
   Future<void> cameraConfirmed(String id, CameraAttemptVerdict receipt) async {
@@ -242,15 +243,16 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
 
   Future<void> nextLesson(LearningPage data, int index) async {
     final words = data.items;
-    if (!canAdvance(words[index])) return;
     if (!isSeen(words[index])) {
-      seen.add('${words[index]['_id']}');
+      setState(() => seen.add('${words[index]['_id']}'));
       unawaited(
         localWrite(
           (store) => store.setStringList('$storageKey:seen', seen.toList()),
         ),
       );
+      return;
     }
+    if (!canAdvance(words[index])) return;
     if (index + 1 < words.length && unlocked(words, index + 1)) {
       choose(words[index + 1]);
     } else if (words.any((word) => !isSeen(word))) {
@@ -550,13 +552,13 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
             onPressed: loadCameraPolicy,
             child: const Text('Tải lại chính sách camera'),
           ),
-        ] else if (cameraPolicy case final policy?)
+        ] else if (isSeen(word) && cameraPolicy != null)
           CameraPracticePanel(
             key: ValueKey('camera-${word['_id']}'),
             topicId: widget.topicId,
             word: word,
             service: service,
-            policy: policy,
+            policy: cameraPolicy!,
             active:
                 !busy &&
                 unlocked(words, index) &&
@@ -581,7 +583,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
               child: const Text('Nhóm bài trước'),
             ),
         ],
-        if (!canAdvance(word))
+        if (!isSeen(word))
+          const Notice('Xem video và xác nhận để bắt đầu thực hành camera.'),
+        if (isSeen(word) && !canAdvance(word))
           const Notice(
             'Hoàn thành thực hành camera hoặc lối học thay thế để tiếp tục. Máy chủ quyết định mở bài.',
           ),
@@ -590,11 +594,13 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         const SizedBox(height: 8),
         if (!hasPracticeSession)
           AppButton(
-            last && words.take(index).every(isSeen)
+            !isSeen(word)
+                ? 'Tôi đã xem · Sang thực hành'
+                : last && words.take(index).every(isSeen)
                 ? 'Sang luyện tập'
                 : 'Bài tiếp theo',
             busy: busy,
-            onPressed: busy || !canAdvance(word)
+            onPressed: busy || (isSeen(word) && !canAdvance(word))
                 ? null
                 : () => nextLesson(data, index),
           ),
