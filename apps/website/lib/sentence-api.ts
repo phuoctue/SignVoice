@@ -1,0 +1,612 @@
+import { managedMedia } from "@signvoice/api-client/featured";
+import { isObjectId, videoMediaPattern } from "../app/(app)/app/tu-dien/library.ts";
+import { ApiError, type createAppSession } from "./app-session.ts";
+import { sessionExpired } from "./auth-rules.ts";
+import { record } from "./auth-session.ts";
+import { isUuid } from "./practice-session-api.ts";
+
+export type SessionRequest = ReturnType<typeof createAppSession>["request"];
+
+export type SentenceUnitType = "PHRASE" | "SENTENCE" | "DIALOGUE";
+export type SentenceLockReason = "WORDS_REQUIRED" | "CONTENT_UNAVAILABLE";
+export type SentenceExerciseType = "WATCH_AND_PICK_MEANING" | "ARRANGE_SIGNS";
+
+export type SentenceUnlockInfo = {
+	required: number;
+	remembered: number;
+	threshold: number;
+};
+
+export type SentenceProgressInfo = {
+	seen: boolean;
+	meaningCorrect: boolean;
+	orderCorrect: boolean;
+	attempts: number;
+	firstTryCorrect: number;
+	nextReviewAt: string | null;
+};
+
+export type SentenceUnitSummary = {
+	total: number;
+	unlocked: number;
+	seen: number;
+	meaningCorrect: number;
+};
+
+export type SentenceUnitItem = {
+	id: string;
+	topicId: string;
+	order: number;
+	title: string;
+	type: SentenceUnitType;
+	contentVersion: number;
+	locked: boolean;
+	lockReason: SentenceLockReason | null;
+	unlock: SentenceUnlockInfo;
+	availableExerciseTypes: SentenceExerciseType[];
+	progress: SentenceProgressInfo | null;
+	videoUrl?: string;
+	attribution?: string;
+	license?: string;
+};
+
+export type TopicSentencesData = {
+	units: SentenceUnitItem[];
+	summary: SentenceUnitSummary;
+};
+
+export type SentenceExerciseOption = {
+	id: string;
+	text: string;
+};
+
+export type SentenceExerciseData = {
+	exerciseId: string;
+	unitId: string;
+	contentVersion: number;
+	type: SentenceExerciseType;
+	videoUrl: string;
+	options: SentenceExerciseOption[];
+	expiresAt: string;
+};
+
+export type SentenceAnswerPayload =
+	| { exerciseId: string; choiceId: string }
+	| { exerciseId: string; entryIds: string[] };
+
+export type SentenceAnswerVerdict = {
+	correct: boolean;
+	firstTry: boolean;
+	replayed: boolean;
+	vietnameseMeaning?: string;
+	signGloss?: string;
+};
+
+export type SentenceErrorKind =
+	| "locked_words"
+	| "content_unavailable"
+	| "insufficient_distractors"
+	| "order_not_approved"
+	| "content_changed"
+	| "expired"
+	| "already_submitted"
+	| "invalid_input"
+	| "not_found"
+	| "rate_limited"
+	| "guest_expired"
+	| "auth_expired"
+	| "network";
+
+export type SentenceErrorInfo = {
+	kind: SentenceErrorKind;
+	message: string;
+	retryable: boolean;
+	reloadUnits?: boolean;
+	restartExercise?: boolean;
+	status?: number;
+	code?: string;
+};
+
+function isNonNegativeInt(value: unknown): value is number {
+	return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isPositiveInt(value: unknown): value is number {
+	return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
+}
+
+function isIsoDate(value: unknown): value is string {
+	return typeof value === "string" && value.length > 0 && Number.isFinite(Date.parse(value));
+}
+
+function decodeNonEmptyString(value: unknown): string | undefined {
+	return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+function isUnitType(value: unknown): value is SentenceUnitType {
+	return value === "PHRASE" || value === "SENTENCE" || value === "DIALOGUE";
+}
+
+function isLockReason(value: unknown): value is SentenceLockReason {
+	return value === "WORDS_REQUIRED" || value === "CONTENT_UNAVAILABLE";
+}
+
+function isExerciseType(value: unknown): value is SentenceExerciseType {
+	return value === "WATCH_AND_PICK_MEANING" || value === "ARRANGE_SIGNS";
+}
+
+export function decodeSentenceSummary(value: unknown): SentenceUnitSummary | undefined {
+	const raw = record(value);
+	if (!raw) return undefined;
+	if (
+		!isNonNegativeInt(raw.total) ||
+		!isNonNegativeInt(raw.unlocked) ||
+		!isNonNegativeInt(raw.seen) ||
+		!isNonNegativeInt(raw.meaningCorrect)
+	) {
+		return undefined;
+	}
+	if (raw.unlocked > raw.total || raw.seen > raw.total || raw.meaningCorrect > raw.total) {
+		return undefined;
+	}
+	return {
+		total: raw.total,
+		unlocked: raw.unlocked,
+		seen: raw.seen,
+		meaningCorrect: raw.meaningCorrect,
+	};
+}
+
+function decodeUnlockInfo(value: unknown): SentenceUnlockInfo | undefined {
+	const raw = record(value);
+	if (!raw) return undefined;
+	if (!isNonNegativeInt(raw.required) || !isNonNegativeInt(raw.remembered) || !isNonNegativeInt(raw.threshold)) {
+		return undefined;
+	}
+	return {
+		required: raw.required,
+		remembered: raw.remembered,
+		threshold: raw.threshold,
+	};
+}
+
+function decodeProgressInfo(value: unknown): SentenceProgressInfo | null | undefined {
+	if (value === null) return null;
+	const raw = record(value);
+	if (!raw) return undefined;
+	if (
+		typeof raw.seen !== "boolean" ||
+		typeof raw.meaningCorrect !== "boolean" ||
+		typeof raw.orderCorrect !== "boolean" ||
+		!isNonNegativeInt(raw.attempts) ||
+		!isNonNegativeInt(raw.firstTryCorrect) ||
+		raw.firstTryCorrect > raw.attempts
+	) {
+		return undefined;
+	}
+	if (raw.nextReviewAt !== null && raw.nextReviewAt !== undefined && !isIsoDate(raw.nextReviewAt)) {
+		return undefined;
+	}
+	return {
+		seen: raw.seen,
+		meaningCorrect: raw.meaningCorrect,
+		orderCorrect: raw.orderCorrect,
+		attempts: raw.attempts,
+		firstTryCorrect: raw.firstTryCorrect,
+		nextReviewAt: typeof raw.nextReviewAt === "string" ? raw.nextReviewAt : null,
+	};
+}
+
+function decodeSentenceUnit(value: unknown): SentenceUnitItem | undefined {
+	const raw = record(value);
+	if (!raw) return undefined;
+	if (!isObjectId(raw.id) || !isObjectId(raw.topicId)) return undefined;
+	const title = decodeNonEmptyString(raw.title);
+	if (!title || !isPositiveInt(raw.order) || !isUnitType(raw.type) || !isPositiveInt(raw.contentVersion)) {
+		return undefined;
+	}
+	if (typeof raw.locked !== "boolean") return undefined;
+	let lockReason: SentenceLockReason | null;
+	if (raw.lockReason === null) {
+		lockReason = null;
+	} else if (isLockReason(raw.lockReason)) {
+		lockReason = raw.lockReason;
+	} else {
+		return undefined;
+	}
+	if (raw.locked && lockReason === null) return undefined;
+	if (!raw.locked && lockReason !== null) return undefined;
+
+	const unlock = decodeUnlockInfo(raw.unlock);
+	if (!unlock) return undefined;
+
+	if (!Array.isArray(raw.availableExerciseTypes)) return undefined;
+	const availableExerciseTypes: SentenceExerciseType[] = [];
+	const seenTypes = new Set<SentenceExerciseType>();
+	for (const item of raw.availableExerciseTypes) {
+		if (!isExerciseType(item)) return undefined;
+		if (!seenTypes.has(item)) {
+			seenTypes.add(item);
+			availableExerciseTypes.push(item);
+		}
+	}
+	if (raw.locked && availableExerciseTypes.length > 0) return undefined;
+
+	const progress = decodeProgressInfo(raw.progress);
+	if (progress === undefined) return undefined;
+
+	// Only accept managed video media for unlocked units; never surface hidden meaning/gloss/answer fields.
+	let videoUrl: string | undefined;
+	let attribution: string | undefined;
+	let license: string | undefined;
+	if (!raw.locked) {
+		if (raw.videoUrl !== undefined) {
+			videoUrl = managedMedia(raw.videoUrl, videoMediaPattern);
+			if (!videoUrl) return undefined;
+		}
+		if (typeof raw.attribution === "string" && raw.attribution.trim()) {
+			attribution = raw.attribution.trim();
+		}
+		if (typeof raw.license === "string" && raw.license.trim()) {
+			license = raw.license.trim();
+		}
+	}
+
+	return {
+		id: raw.id.toLowerCase(),
+		topicId: raw.topicId.toLowerCase(),
+		order: raw.order,
+		title,
+		type: raw.type,
+		contentVersion: raw.contentVersion,
+		locked: raw.locked,
+		lockReason,
+		unlock,
+		availableExerciseTypes,
+		progress,
+		...(videoUrl ? { videoUrl } : {}),
+		...(attribution ? { attribution } : {}),
+		...(license ? { license } : {}),
+	};
+}
+
+export function decodeTopicSentences(value: unknown): TopicSentencesData | undefined {
+	const raw = record(value);
+	if (!raw || !Array.isArray(raw.units)) return undefined;
+	const summary = decodeSentenceSummary(raw.summary);
+	if (!summary) return undefined;
+	const units: SentenceUnitItem[] = [];
+	const seenIds = new Set<string>();
+	for (const entry of raw.units) {
+		const decoded = decodeSentenceUnit(entry);
+		if (!decoded || seenIds.has(decoded.id)) return undefined;
+		seenIds.add(decoded.id);
+		units.push(decoded);
+	}
+	if (summary.total !== units.length) return undefined;
+	return { units, summary };
+}
+
+export function decodeSentenceExercise(value: unknown): SentenceExerciseData | undefined {
+	const raw = record(value);
+	if (!raw) return undefined;
+	if (
+		!isObjectId(raw.exerciseId) ||
+		!isObjectId(raw.unitId) ||
+		!isPositiveInt(raw.contentVersion) ||
+		!isExerciseType(raw.type) ||
+		!isIsoDate(raw.expiresAt)
+	) {
+		return undefined;
+	}
+	const videoUrl = managedMedia(raw.videoUrl, videoMediaPattern);
+	if (!videoUrl) return undefined;
+	if (!Array.isArray(raw.options)) return undefined;
+	if (raw.type === "WATCH_AND_PICK_MEANING" && raw.options.length !== 4) return undefined;
+	if (raw.type === "ARRANGE_SIGNS" && (raw.options.length < 1 || raw.options.length > 50)) return undefined;
+
+	const options: SentenceExerciseOption[] = [];
+	const seenIds = new Set<string>();
+	for (const entry of raw.options) {
+		const opt = record(entry);
+		const text = decodeNonEmptyString(opt?.text);
+		if (!opt || !text) return undefined;
+		if (raw.type === "WATCH_AND_PICK_MEANING") {
+			if (!isUuid(opt.id) || seenIds.has(opt.id)) return undefined;
+			seenIds.add(opt.id);
+			options.push({ id: opt.id, text });
+		} else {
+			if (!isObjectId(opt.id)) return undefined;
+			const normalized = opt.id.toLowerCase();
+			if (seenIds.has(normalized)) return undefined;
+			seenIds.add(normalized);
+			options.push({ id: normalized, text });
+		}
+	}
+
+	return {
+		exerciseId: raw.exerciseId.toLowerCase(),
+		unitId: raw.unitId.toLowerCase(),
+		contentVersion: raw.contentVersion,
+		type: raw.type,
+		videoUrl,
+		options,
+		expiresAt: raw.expiresAt,
+	};
+}
+
+export function decodeSentenceAnswerVerdict(value: unknown): SentenceAnswerVerdict | undefined {
+	const raw = record(value);
+	if (!raw) return undefined;
+	if (typeof raw.correct !== "boolean" || typeof raw.firstTry !== "boolean" || typeof raw.replayed !== "boolean") {
+		return undefined;
+	}
+	const vietnameseMeaning = decodeNonEmptyString(raw.vietnameseMeaning);
+	const signGloss = decodeNonEmptyString(raw.signGloss);
+	if (raw.vietnameseMeaning !== undefined && !vietnameseMeaning) return undefined;
+	if (raw.signGloss !== undefined && !signGloss) return undefined;
+	return {
+		correct: raw.correct,
+		firstTry: raw.firstTry,
+		replayed: raw.replayed,
+		...(vietnameseMeaning ? { vietnameseMeaning } : {}),
+		...(signGloss ? { signGloss } : {}),
+	};
+}
+
+export function classifySentenceError(error: unknown): SentenceErrorInfo {
+	if (error instanceof ApiError) {
+		const code = typeof error.code === "string" ? error.code : undefined;
+		if (error.status === 403 && (code === "GUEST_TRIAL_EXPIRED" || code === "GUEST_DATA_EXPIRED")) {
+			return {
+				kind: "guest_expired",
+				message: "Phiên dùng thử đã hết hạn. Hãy đăng ký hoặc đăng nhập để tiếp tục học câu.",
+				retryable: false,
+				status: error.status,
+				code,
+			};
+		}
+		if (error.status === 409 && code === "WORDS_REQUIRED") {
+			return {
+				kind: "locked_words",
+				message: "Bài câu này chưa mở khóa. Bạn cần ghi nhớ ít nhất 80% số từ thành phần trong chủ đề.",
+				retryable: false,
+				reloadUnits: true,
+				status: error.status,
+				code,
+			};
+		}
+		if (error.status === 409 && code === "CONTENT_UNAVAILABLE") {
+			return {
+				kind: "content_unavailable",
+				message: "Một số ký hiệu thành phần của bài câu này hiện tạm chưa khả dụng.",
+				retryable: false,
+				reloadUnits: true,
+				status: error.status,
+				code,
+			};
+		}
+		if (error.status === 409 && code === "INSUFFICIENT_DISTRACTORS") {
+			return {
+				kind: "insufficient_distractors",
+				message: "Chủ đề hiện chưa đủ 4 câu khác nghĩa để tạo câu hỏi 4 lựa chọn.",
+				retryable: false,
+				status: error.status,
+				code,
+			};
+		}
+		if (error.status === 409 && code === "ORDER_NOT_APPROVED") {
+			return {
+				kind: "order_not_approved",
+				message: "Bài sắp xếp ký hiệu chưa được duyệt cho câu này.",
+				retryable: false,
+				reloadUnits: true,
+				status: error.status,
+				code,
+			};
+		}
+		if (error.status === 409 && code === "CONTENT_CHANGED") {
+			return {
+				kind: "content_changed",
+				message: "Nội dung bài câu vừa được cập nhật phiên bản mới. Đang tải lại danh sách mới nhất.",
+				retryable: true,
+				reloadUnits: true,
+				restartExercise: true,
+				status: error.status,
+				code,
+			};
+		}
+		if (error.status === 409 && code === "EXERCISE_EXPIRED") {
+			return {
+				kind: "expired",
+				message: "Lượt câu hỏi đã quá hạn 30 phút. Hãy tạo lượt mới để tiếp tục.",
+				retryable: true,
+				restartExercise: true,
+				status: error.status,
+				code,
+			};
+		}
+		if (error.status === 409 && code === "ANSWER_ALREADY_SUBMITTED") {
+			return {
+				kind: "already_submitted",
+				message: "Lượt câu hỏi này đã được nộp trước đó. Hãy tạo lượt mới nếu bạn muốn làm lại.",
+				retryable: false,
+				restartExercise: true,
+				status: error.status,
+				code,
+			};
+		}
+		if (error.status === 400 && (code === "INVALID_ID" || code === "INVALID_SENTENCE_INPUT" || code === "INVALID_SENTENCE_ANSWER")) {
+			return {
+				kind: "invalid_input",
+				message: "Dữ liệu gửi lên không hợp lệ. Hãy kiểm tra lại lựa chọn và thử lại.",
+				retryable: false,
+				status: error.status,
+				code,
+			};
+		}
+		if (error.status === 404 && (code === "TOPIC_NOT_FOUND" || code === "SENTENCE_NOT_FOUND" || code === "EXERCISE_NOT_FOUND")) {
+			return {
+				kind: "not_found",
+				message:
+					code === "EXERCISE_NOT_FOUND"
+						? "Không tìm thấy lượt câu hỏi này. Hãy tạo lượt mới để tiếp tục."
+						: "Không tìm thấy chủ đề hoặc bài học câu này.",
+				retryable: false,
+				restartExercise: code === "EXERCISE_NOT_FOUND",
+				status: error.status,
+				code,
+			};
+		}
+		if (error.status === 429 || code === "TOO_MANY_REQUESTS") {
+			return {
+				kind: "rate_limited",
+				message: "Bạn thao tác hơi nhanh (giới hạn 30 lượt/phút). Hãy chờ vài giây rồi thử lại.",
+				retryable: true,
+				status: error.status,
+				code,
+			};
+		}
+		return {
+			kind: "network",
+			message: "Không kết nối được máy chủ bài học câu. Bạn có thể thử lại ngay.",
+			retryable: true,
+			status: error.status,
+			code,
+		};
+	}
+	if (error instanceof Error && error.message === sessionExpired) {
+		return {
+			kind: "auth_expired",
+			message: "Phiên đăng nhập đã hết hạn. Đang chuyển về trang đăng nhập…",
+			retryable: false,
+		};
+	}
+	return {
+		kind: "network",
+		message: "Mất kết nối mạng hoặc máy chủ tạm bận. Hãy thử lại.",
+		retryable: true,
+	};
+}
+
+export function topicSentencesHref(topicId: string): `/app/tu-dien/chu-de/${string}/cau` {
+	return `/app/tu-dien/chu-de/${topicId.toLowerCase()}/cau`;
+}
+
+export function fetchTopicSentences(
+	request: SessionRequest,
+	topicId: string,
+	signal?: AbortSignal,
+): Promise<TopicSentencesData> {
+	return request(`/api/v1/learning/topics/${topicId}/sentences`, decodeTopicSentences, { signal });
+}
+
+export function fetchTopicSentenceSummary(
+	request: SessionRequest,
+	topicId: string,
+	signal?: AbortSignal,
+): Promise<SentenceUnitSummary> {
+	return request(`/api/v1/learning/topics/${topicId}/sentences/summary`, decodeSentenceSummary, { signal });
+}
+
+export function startSentenceExercise(
+	request: SessionRequest,
+	unitId: string,
+	type: SentenceExerciseType,
+	signal?: AbortSignal,
+): Promise<SentenceExerciseData> {
+	return request(`/api/v1/learning/sentences/${unitId}/exercises`, decodeSentenceExercise, {
+		method: "POST",
+		body: { type },
+		signal,
+	});
+}
+
+export function submitSentenceAnswer(
+	request: SessionRequest,
+	unitId: string,
+	payload: SentenceAnswerPayload,
+	signal?: AbortSignal,
+): Promise<SentenceAnswerVerdict> {
+	const body =
+		"choiceId" in payload
+			? { exerciseId: payload.exerciseId, choiceId: payload.choiceId }
+			: { exerciseId: payload.exerciseId, entryIds: [...payload.entryIds] };
+	return request(`/api/v1/learning/sentences/${unitId}/answer`, decodeSentenceAnswerVerdict, {
+		method: "POST",
+		body,
+		signal,
+	});
+}
+
+/** Pure helpers for UI state and keyboard/accessibility interactions. */
+
+export function remainingWordsToUnlock(unlock: SentenceUnlockInfo): number {
+	return Math.max(0, unlock.threshold - unlock.remembered);
+}
+
+export function isFirstTryCorrectVerdict(verdict: Pick<SentenceAnswerVerdict, "correct" | "firstTry">): boolean {
+	return verdict.correct && verdict.firstTry;
+}
+
+export function pickInitialSentenceUnitId(units: readonly SentenceUnitItem[]): string | undefined {
+	if (units.length === 0) return undefined;
+	const firstTodo = units.find((u) => !u.locked && !u.progress?.meaningCorrect);
+	if (firstTodo) return firstTodo.id;
+	const firstUnlocked = units.find((u) => !u.locked);
+	if (firstUnlocked) return firstUnlocked.id;
+	return units[0].id;
+}
+
+export function findNextUnlockedUnitId(
+	units: readonly SentenceUnitItem[],
+	currentId: string,
+): string | undefined {
+	const idx = units.findIndex((u) => u.id === currentId);
+	if (idx < 0) return undefined;
+	for (let i = idx + 1; i < units.length; i++) {
+		if (!units[i].locked) return units[i].id;
+	}
+	return undefined;
+}
+
+export function isExerciseExpired(exercise: Pick<SentenceExerciseData, "expiresAt">, nowMs = Date.now()): boolean {
+	const expiry = Date.parse(exercise.expiresAt);
+	return !Number.isFinite(expiry) || expiry <= nowMs;
+}
+
+export function moveArrangedItem(items: readonly string[], index: number, delta: -1 | 1): string[] {
+	const target = index + delta;
+	if (index < 0 || index >= items.length || target < 0 || target >= items.length) {
+		return [...items];
+	}
+	const copy = [...items];
+	const [moved] = copy.splice(index, 1);
+	copy.splice(target, 0, moved);
+	return copy;
+}
+
+export function isCompleteArrangement(
+	selectedIds: readonly string[],
+	options: readonly SentenceExerciseOption[],
+): boolean {
+	if (selectedIds.length !== options.length || options.length === 0) return false;
+	const expected = new Set(options.map((opt) => opt.id));
+	const seen = new Set<string>();
+	for (const id of selectedIds) {
+		if (!expected.has(id) || seen.has(id)) return false;
+		seen.add(id);
+	}
+	return seen.size === expected.size;
+}
+
+export const SENTENCE_UNIT_TYPE_LABELS: Record<SentenceUnitType, string> = {
+	PHRASE: "Cụm ký hiệu",
+	SENTENCE: "Câu",
+	DIALOGUE: "Hội thoại",
+};
+
+export const SENTENCE_EXERCISE_TYPE_LABELS: Record<SentenceExerciseType, string> = {
+	WATCH_AND_PICK_MEANING: "Xem video · Chọn nghĩa",
+	ARRANGE_SIGNS: "Sắp xếp ký hiệu",
+};

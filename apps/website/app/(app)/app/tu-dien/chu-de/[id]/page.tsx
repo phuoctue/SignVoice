@@ -14,6 +14,7 @@ import {
 	Info,
 	Layers,
 	LockKeyhole,
+	MessageSquareText,
 	MoreHorizontal,
 	Play,
 	RotateCcw,
@@ -38,6 +39,11 @@ import { learningHistoryHref, reviewPlaceholderRoute, topicHref } from "../../..
 import { record } from "../../../../../../lib/auth-session";
 import { usableDefinition } from "../../../../../../lib/learning-text";
 import { notify } from "../../../../../../lib/notify";
+import {
+	fetchTopicSentenceSummary,
+	type SentenceUnitSummary,
+	topicSentencesHref,
+} from "../../../../../../lib/sentence-api";
 import { LearningError, LearningRefresh } from "../../learn-controls";
 import { decodeTopic, type Stage, topicPageUrl } from "../../learn-data";
 import { LearningPhoto, WordPreview } from "../../learn-preview";
@@ -807,6 +813,7 @@ function Topic({ id }: { id: string }) {
 	const [categoryNodes, setCategoryNodes] = useState<CategoryTreeNode[]>();
 	const [childProgress, setChildProgress] = useState<Map<string, TopicProgressEntry>>();
 	const [position, setPosition] = useState<TopicPosition | undefined>(() => readTopicPositionCache(id));
+	const [sentenceSummary, setSentenceSummary] = useState<SentenceUnitSummary>();
 	const active = useRef<AbortController>(null);
 	const legendId = useId();
 	const searchId = useId();
@@ -1069,6 +1076,23 @@ function Topic({ id }: { id: string }) {
 	const nextHighlightId = nextLesson?.id ?? decoratedItems.find((item) => item.unlocked && item.word.stage === "LEARNING")?.word.id;
 
 	const isParentOverview = categoryContext?.kind === "parent" && (summary?.total ?? 0) === 0;
+
+	// Fetch published sentence counts for sub-topics only; stays hidden when total === 0 or unavailable.
+	useEffect(() => {
+		if (isParentOverview || !enrolled) {
+			setSentenceSummary(undefined);
+			return;
+		}
+		const controller = new AbortController();
+		void fetchTopicSentenceSummary(request, id, controller.signal)
+			.then((result) => {
+				if (!controller.signal.aborted) setSentenceSummary(result);
+			})
+			.catch(() => {
+				if (!controller.signal.aborted) setSentenceSummary(undefined);
+			});
+		return () => controller.abort();
+	}, [enrolled, id, isParentOverview, request]);
 
 	return (
 		<div className="app-learning-hub learn-topic" data-testid="learn-topic">
@@ -1523,6 +1547,47 @@ function Topic({ id }: { id: string }) {
 							</div>
 							<TopicPagination page={data.page} pages={data.pages} busy={disabled} change={changePage} />
 						</>
+					)}
+
+					{sentenceSummary && sentenceSummary.total > 0 && (
+						<section
+							className="learn-sentence-card"
+							aria-labelledby="learn-sentence-card-heading"
+							data-testid="learn-sentence-card"
+						>
+							<div className="learn-sentence-card-head">
+								<span className="learn-sentence-card-icon" aria-hidden="true">
+									<MessageSquareText size={22} />
+								</span>
+								<div className="learn-sentence-card-info">
+									<div className="learn-sentence-card-title-row">
+										<h3 id="learn-sentence-card-heading">Câu của chủ đề</h3>
+										<span className="learn-sentence-card-pill" data-testid="learn-sentence-progress-pill">
+											{sentenceSummary.meaningCorrect}/{sentenceSummary.total} câu đã hiểu
+										</span>
+									</div>
+									<p className="learn-sentence-card-desc">
+										{sentenceSummary.unlocked === 0
+											? "Chưa mở khóa · Ghi nhớ ít nhất 80% số từ thành phần trong chủ đề để mở bài học câu."
+											: sentenceSummary.meaningCorrect >= sentenceSummary.total
+												? `Bạn đã hiểu toàn bộ ${sentenceSummary.total} câu đã xuất bản trong chủ đề này.`
+												: `Đã mở khóa ${sentenceSummary.unlocked}/${sentenceSummary.total} câu · Xem video người ký thật và chọn nghĩa đúng.`}
+									</p>
+									<progress
+										className="learn-sentence-card-bar"
+										value={sentenceSummary.meaningCorrect}
+										max={sentenceSummary.total}
+										aria-label={`Tiến độ bài học câu: đã hiểu ${sentenceSummary.meaningCorrect} trên ${sentenceSummary.total} câu`}
+									/>
+								</div>
+							</div>
+							<Button className="learn-action learn-sentence-card-cta" asChild>
+								<AppLink href={topicSentencesHref(id)} data-testid="learn-sentence-cta">
+									<Play size={16} aria-hidden="true" />
+									<span>Học câu</span>
+								</AppLink>
+							</Button>
+						</section>
 					)}
 				</>
 			)}
