@@ -218,6 +218,7 @@ class OptionalEndCameraService extends SessionLearningService {
 }
 
 class TwoOptionalCameraService extends OptionalEndCameraService {
+  bool terminalAfterReceipt = false;
   final receipts = <String>[];
   TwoOptionalCameraService({required bool exhausted}) {
     final quiz = (data['questions'] as List).first as Map<String, dynamic>;
@@ -251,6 +252,7 @@ class TwoOptionalCameraService extends OptionalEndCameraService {
       (q) => q['questionId'] == questionId,
     ) as Map<String, dynamic>;
     q.addAll({'solved': true, 'lastCorrect': true, 'attempts': 1});
+    if (terminalAfterReceipt) data['status'] = 'COMPLETED';
     return PracticeAnswerResult.fromJson({
       'correct': true,
       'attempts': 1,
@@ -337,6 +339,55 @@ void main() {
       expect(service.completions, isEmpty);
     },
   );
+  for (final (terminal, remaining) in [(true, 0), (true, 1), (false, 0)]) {
+    testWidgets(
+      'receipt GET terminal=$terminal remaining=$remaining respects session status before optional B',
+      (tester) async {
+        final service = TwoOptionalCameraService(exhausted: false);
+        service.data['remaining'] = 0;
+        ((service.data['questions'] as List).first as Map<String, dynamic>)
+            .addAll({'solved': true, 'attempts': 1, 'lastCorrect': true});
+        service.resultScore = 1;
+        service.resultTotal = 2;
+        await mountPractice(tester, service);
+        expect(service.completions, isEmpty);
+        service.terminalAfterReceipt = terminal;
+        service.data['remaining'] = remaining;
+        const receipt = CameraAttemptVerdict(
+          passed: true,
+          bypass: false,
+          unlocked: true,
+          bestScore: .8,
+          attemptId: 'receipt-a',
+        );
+        tester
+            .widget<CameraPracticePanel>(find.byType(CameraPracticePanel))
+            .onConfirmed!(receipt);
+        await tester.pumpAndSettle();
+        expect(service.receipts, ['optional-end']);
+        if (terminal) {
+          expect(service.completions, [false]);
+          expect(find.byType(CameraPracticePanel), findsNothing);
+          expect(find.text('Thực hành camera · Camera B'), findsNothing);
+          expect(
+            ((service.data['questions'] as List).last as Map)['solved'],
+            false,
+          );
+        } else {
+          expect(service.completions, isEmpty);
+          expect(find.text('Thực hành camera · Camera B'), findsOneWidget);
+          tester
+              .widget<CameraPracticePanel>(find.byType(CameraPracticePanel))
+              .onConfirmed!(receipt);
+          await tester.pumpAndSettle();
+          expect(service.receipts, ['optional-end', 'camera-b']);
+          expect(service.completions, [false]);
+        }
+        expect(find.text('1 / 2 từ đúng ngay lần đầu'), findsOneWidget);
+        expect(find.text('Đã lưu kết quả luyện tập.'), findsOneWidget);
+      },
+    );
+  }
   for (final resume in [false, true]) {
     testWidgets(
       'OPEN zero remaining keeps optional camera on ${resume ? "resume GET" : "create"}',

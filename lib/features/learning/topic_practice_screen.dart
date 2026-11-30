@@ -339,7 +339,10 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
     final fresh = await widget.service.getPracticeSession(sessionId!);
     pendingCamera = null;
     adopt(fresh);
-    if (fresh.remaining == 0 && queue.isEmpty) await complete();
+    if (fresh.status == 'COMPLETED' ||
+        (fresh.remaining == 0 && queue.isEmpty)) {
+      await complete();
+    }
   }
 
   List<Widget> cameraView(PracticeQuestion q) => [
