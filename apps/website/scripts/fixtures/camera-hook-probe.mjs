@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+// Only React scheduling and capture I/O are replaced; the hook and API modules execute unchanged.
+// shortcut: no DOM or concurrent scheduling; use a renderer when testing those React semantics.
+const cells = [];
+let cursor = 0, dirty = false, effects = [], render, view;
+const changed = (a, b) => !a || !b || a.length !== b.length || a.some((x, i) => !Object.is(x, b[i]));
+const hooks = {
+  useState(initial) {
+    const i = cursor++;
+    cells[i] ??= { value: typeof initial === 'function' ? initial() : initial };
+    return [cells[i].value, value => {
+      const next = typeof value === 'function' ? value(cells[i].value) : value;
+      if (!Object.is(next, cells[i].value)) { cells[i].value = next; dirty = true; }
+    }];
+  },
+  useRef(initial) { const i = cursor++; cells[i] ??= { current: initial }; return cells[i]; },
+  useCallback(fn, deps) {
+    const i = cursor++;
+    if (!cells[i] || changed(cells[i].deps, deps)) cells[i] = { fn, deps };
+    return cells[i].fn;
+  },
+  useEffect(fn, deps) {
+    const i = cursor++;
+    if (!cells[i] || changed(cells[i].deps, deps)) {
+      const previous = cells[i]; cells[i] = { deps };
+      effects.push(() => { previous?.cleanup?.(); cells[i].cleanup = fn(); });
+    }
+  },
+};
+function flush() {
+  for (let i = 0; i < 30; i++) {
+    dirty = false; cursor = 0; view = render();
+    const pending = effects; effects = []; for (const effect of pending) effect();
+    if (!dirty) return;
+  }
+  throw new Error('Hook did not settle');
+}
+async function settle() {
+  for (let i = 0; i < 8; i++) { await new Promise(resolve => setImmediate(resolve)); flush(); }
+}
+globalThis.__cameraHookTest = hooks;
+const reactShim = `data:text/javascript,${encodeURIComponent('export const {useState,useRef,useCallback,useEffect}=globalThis.__cameraHookTest;')}`;
+let captureCalls = 0;
+globalThis.__cameraCaptureTest = {
+  CameraSession: class { async open() {} dispose() {} },
+  createPracticeCapture: () => {
+    captureCalls++;
+    return { dispose() {}, async startAttempt() {
+      return { score: .94, durationMs: 3200, reasons: [], quality: {
+        usable: true, coverage: .95, poseCoverage: .96, fps: 12, durationMs: 3200, motion: .05, referenceMotion: .06,
+      } };
+    } };
+  },
+};
+const captureShim = `data:text/javascript,${encodeURIComponent('export const {CameraSession,createPracticeCapture}=globalThis.__cameraCaptureTest;')}`;
+const hookUrl = new URL('../../app/(app)/app/tu-dien/camera-practice/use-camera-practice.ts', import.meta.url);
+const loader = registerHooks({ resolve(specifier, context, next) {
+  if (context.parentURL === hookUrl.href && specifier === 'react') return { url: reactShim, shortCircuit: true };
+  if (context.parentURL === hookUrl.href && specifier.endsWith('/sign-practice/capture')) return { url: captureShim, shortCircuit: true };
+  if (specifier.startsWith('.') && context.parentURL?.startsWith('file:')) {
+    const base = new URL(specifier, context.parentURL);
+    for (const suffix of ['.ts', '/index.ts']) {
+      const candidate = new URL(base.href + suffix);
+      if (existsSync(fileURLToPath(candidate))) return next(candidate.href, context);
+    }
+  }
+  return next(specifier, context);
+} });
+const { useCameraPractice } = await import(hookUrl.href);
+const { ApiError } = await import('../../lib/app-session.ts');
+const { getCameraPolicy } = await import('../../lib/camera-practice-api.ts');
+const { decodeTopic } = await import('../../app/(app)/app/tu-dien/learn-data.ts');
+
+globalThis.window = new EventTarget();
+globalThis.document = Object.assign(new EventTarget(), { hidden: false });
+let now = 10000, sequence = 0;
+const timers = new Map();
+const originalNow = Date.now, originalInterval = globalThis.setInterval, originalClear = globalThis.clearInterval;
+Date.now = () => now;
+globalThis.setInterval = (fn, delay) => { const id = ++sequence; timers.set(id, { fn, delay, due: now + delay }); return id; };
+globalThis.clearInterval = id => timers.delete(id);
+function tick(ms) {
+  const end = now + ms;
+  while (true) {
+    const next = [...timers].filter(([, t]) => t.due <= end).sort((a, b) => a[1].due - b[1].due)[0];
+    if (!next) break;
+    now = next[1].due; next[1].due += next[1].delay; next[1].fn(); flush();
+  }
+  now = end;
+}
+
+const code = process.argv[2];
+const terminal = code.startsWith('CAMERA_TEMPLATE_');
+const topicId = '1123456789abcdef01234567', entryId = '0123456789abcdef01234567';
+const policy = { enabled: true, requiredForProgress: true, thresholds: { score: .82, quality: .8 },
+  scorerVersion: 'landmark-dtw-v1', allowedTemplateStatuses: ['READY'], bypassReasons: ['NO_TEMPLATE'] };
+const requests = [], receipts = [];
+let release, refreshPromise, refreshes = 0;
+const refreshGate = new Promise(resolve => { release = resolve; });
+const request = async (path, decode, options) => {
+  requests.push({ path, method: options?.method ?? 'GET', body: options?.body });
+  let data;
+  if (options?.method === 'POST') {
+    const posts = requests.filter(row => row.method === 'POST');
+    if (posts.length === 1) throw code === 'NETWORK' ? new TypeError('offline') : new ApiError(code === '429' ? 429 : 409, code);
+    data = { passed: options.body.outcome !== 'BYPASS', bypass: options.body.outcome === 'BYPASS', unlocked: true, bestScore: null };
+  } else {
+    await refreshGate;
+    data = path.endsWith('/camera-policy') ? { ...policy, allowedTemplateStatuses: ['READY'] } : {
+      topic: { _id: topicId, name: 'Topic' }, enrolled: true,
+      summary: { total: 1, learning: 1, remembered: 0, review: 0 },
+      items: [{ _id: entryId, word: 'Word', stage: 'LEARNING', signTemplate: null }], pagination: { page: 1, pages: 1, total: 1 },
+    };
+  }
+  const value = decode(data); assert.notEqual(value, undefined); return value;
+};
+let props = { topicId, entryId, policy, request,
+  signTemplate: { status: 'READY', url: `/sign-media/tpl/${'a'.repeat(64)}.json`, version: '1' },
+  onAttemptConfirmed: (_entry, receipt) => receipts.push(receipt),
+  onPolicyStale: () => {
+    refreshes++;
+    refreshPromise = Promise.all([getCameraPolicy(request), request(`/api/v1/learning/topics/${topicId}`, decodeTopic)])
+      .then(([nextPolicy, topic]) => { props = { ...props, policy: nextPolicy, signTemplate: topic.items[0].signTemplate }; flush(); });
+  },
+};
+render = () => useCameraPractice(props);
+try {
+  flush(); view.videoRef.current = {};
+  await view.openCamera(); await settle(); assert.equal(view.phase, 'preview');
+  view.startCountdownAndRecord(); flush(); tick(3000); await settle();
+  let posts = requests.filter(row => row.method === 'POST');
+  assert.equal(posts.length, 1); const scored = posts[0].body;
+  assert.equal(scored.outcome, 'PASS'); assert.equal(scored.templateVersion, '1');
+  assert.equal(view.phase, 'submit_error'); assert.equal(captureCalls, 1);
+  if (terminal) {
+    assert.equal(view.pendingSubmission, null, 'hook must drop the rejected scored payload');
+    assert.equal(view.submitError.retryable, false);
+    assert.match(view.submitError.message, /tải lại bài/i);
+    assert.doesNotMatch(view.submitError.message, /mạng|giữ nguyên|gửi lại/i);
+    assert.equal(refreshes, 1, 'hook must initiate the lesson refresh');
+    assert.deepEqual(requests.filter(row => row.method === 'GET').map(row => row.path).sort(),
+      [`/api/v1/learning/camera-policy`, `/api/v1/learning/topics/${topicId}`].sort());
+    view.retrySubmit(); view.retryPractice(); await view.submitBypass('NO_TEMPLATE'); await settle();
+    assert.equal(requests.filter(row => row.method === 'POST').length, 1, 'stale input must not create or replay a request');
+    release(); await refreshPromise; await settle();
+    assert.equal(view.phase, 'no_template', 'fresh null DTO must expose the bypass lane');
+    assert.equal(view.hasTemplate, false); assert.equal(view.submitError, null);
+    await view.submitBypass('NO_TEMPLATE'); await settle();
+    posts = requests.filter(row => row.method === 'POST');
+    assert.equal(posts.length, 2); assert.equal(posts[1].body.outcome, 'BYPASS');
+    assert.equal(posts[1].body.bypassReason, 'NO_TEMPLATE'); assert.equal(posts[1].body.templateVersion, 'none');
+    assert.notEqual(posts[1].body.attemptId, scored.attemptId);
+    assert.equal(posts.filter(row => row.body.attemptId === scored.attemptId).length, 1);
+    assert.equal(view.phase, 'result'); assert.equal(receipts[0].bypass, true);
+  } else {
+    assert.deepEqual(view.pendingSubmission.payload, scored); assert.equal(refreshes, 0);
+    if (code === '429') {
+      assert.equal(view.cooldownSeconds, 2); view.retrySubmit(); await settle();
+      assert.equal(requests.filter(row => row.method === 'POST').length, 1); tick(2000); await settle();
+    }
+    view.retrySubmit(); await settle();
+    posts = requests.filter(row => row.method === 'POST');
+    assert.equal(posts.length, 2); assert.deepEqual(posts[1].body, scored); assert.equal(view.phase, 'result');
+  }
+  console.log(JSON.stringify({ code, posts: posts.map(row => row.body.outcome), phase: view.phase, refreshes }));
+} finally {
+  for (const cell of cells) cell?.cleanup?.();
+  globalThis.setInterval = originalInterval; globalThis.clearInterval = originalClear; Date.now = originalNow;
+  loader.deregister();
+}

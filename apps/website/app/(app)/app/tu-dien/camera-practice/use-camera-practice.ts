@@ -9,8 +9,8 @@ import {
 	type CameraBypassReason,
 	type CameraErrorInfo,
 	type CameraPolicy,
-	classifyCameraError,
 	generateAttemptId,
+	recoverCameraSubmission,
 	isSignTemplateAvailable,
 	mapCameraReasonsToVi,
 	type SessionRequest,
@@ -198,6 +198,7 @@ export function useCameraPractice({
 	const busyRef = useRef(false);
 	const userCancelledRef = useRef(false);
 	const mountedRef = useRef(true);
+	const lessonStaleRef = useRef(false);
 	const phaseRef = useRef<CameraPracticePhase>(initialPhase);
 	phaseRef.current = phase;
 
@@ -265,14 +266,19 @@ export function useCameraPractice({
 		[clearCooldownTimer],
 	);
 
-	// Sync initial phase if policy or template availability changes while idle/no_template
+	// A fresh DTO/policy releases terminal template errors into the current availability lane.
 	useEffect(() => {
-		if (phaseRef.current === "idle" && !hasTemplate) {
+		const available = isSignTemplateAvailable(signTemplate, policy.allowedTemplateStatuses);
+		if (lessonStaleRef.current) {
+			lessonStaleRef.current = false;
+			setSubmitError(null);
+			setPhase(available ? "idle" : "no_template");
+		} else if (phaseRef.current === "idle" && !available) {
 			setPhase("no_template");
-		} else if (phaseRef.current === "no_template" && hasTemplate) {
+		} else if (phaseRef.current === "no_template" && available) {
 			setPhase("idle");
 		}
-	}, [hasTemplate]);
+	}, [policy.allowedTemplateStatuses, signTemplate]);
 
 	// Privacy & lifecycle guards: unmount, visibilitychange, pagehide, guest expiration
 	useEffect(() => {
@@ -362,9 +368,13 @@ export function useCameraPractice({
 				onAttemptConfirmedRef.current(entryId, verdict);
 			} catch (err) {
 				if (controller.signal.aborted || !mountedRef.current) return;
-				const info = classifyCameraError(err);
+				const recovery = recoverCameraSubmission(err, pending, () => {
+					lessonStaleRef.current = true;
+					onPolicyStaleRef.current?.();
+				});
+				const info = recovery.error;
+				setPendingSubmission(recovery.pending);
 				if (info.kind === "rate_limited") startCooldown();
-				if (info.kind === "scorer_mismatch") onPolicyStaleRef.current?.();
 				setSubmitError(info);
 				setPhase("submit_error");
 				setStatusAnnouncement(info.message);
@@ -376,7 +386,7 @@ export function useCameraPractice({
 	);
 
 	const openCamera = useCallback(async () => {
-		if (busyRef.current || !hasTemplate) return;
+		if (busyRef.current || !hasTemplate || lessonStaleRef.current) return;
 		const video = videoRef.current;
 		if (!video) return;
 		busyRef.current = true;
@@ -579,7 +589,7 @@ export function useCameraPractice({
 
 	const submitBypass = useCallback(
 		async (reason: CameraBypassReason) => {
-			if (busyRef.current) return;
+			if (busyRef.current || lessonStaleRef.current) return;
 			stopCapture();
 			const payload = buildBypassAttemptPayload({
 				attemptId: generateAttemptId(),
@@ -598,11 +608,12 @@ export function useCameraPractice({
 	);
 
 	const retrySubmit = useCallback(() => {
-		if (!pendingSubmission || cooldownSeconds > 0) return;
+		if (!pendingSubmission || !submitError?.retryable || cooldownSeconds > 0) return;
 		void sendAttemptPayload(pendingSubmission);
-	}, [cooldownSeconds, pendingSubmission, sendAttemptPayload]);
+	}, [cooldownSeconds, pendingSubmission, sendAttemptPayload, submitError]);
 
 	const retryPractice = useCallback(() => {
+		if (lessonStaleRef.current) return;
 		setCompleted(null);
 		setPendingSubmission(null);
 		setSubmitError(null);

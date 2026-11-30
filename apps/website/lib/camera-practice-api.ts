@@ -96,6 +96,7 @@ export type CameraErrorKind =
 	| "attempt_conflict"
 	| "lesson_locked"
 	| "scorer_mismatch"
+	| "template_stale"
 	| "camera_required"
 	| "not_enrolled"
 	| "invalid_input"
@@ -396,6 +397,15 @@ export function classifyCameraError(error: unknown): CameraErrorInfo {
 				code,
 			};
 		}
+		if (error.status === 409 && (code === "CAMERA_TEMPLATE_UNAVAILABLE" || code === "CAMERA_TEMPLATE_MISMATCH")) {
+			return {
+				kind: "template_stale",
+				message: "Mẫu đối chiếu đã thay đổi hoặc không còn khả dụng. Hãy tải lại bài học; nếu chưa có mẫu, bạn có thể chọn lối học thay thế.",
+				retryable: false,
+				status: error.status,
+				code,
+			};
+		}
 		if (error.status === 409 && code === "CAMERA_SCORER_MISMATCH") {
 			return {
 				kind: "scorer_mismatch",
@@ -550,4 +560,22 @@ export function qualityLevelLabel(quality: number, usable: boolean): { label: st
 	if (quality >= 0.85) return { label: "Tốt", tone: "good" };
 	if (quality >= 0.7) return { label: "Khá", tone: "warn" };
 	return { label: "Thấp", tone: "bad" };
+}
+
+/** Decides whether the camera panel is needed before any capture hook mounts. */
+export function cameraPracticeMode(
+  template: SignTemplateRef | null | undefined,
+  policy: CameraPolicy,
+  cameraExempt = false,
+): "exempt" | "optional" | "no_template" | "idle" {
+  if (cameraExempt) return "exempt";
+  if (isSignTemplateAvailable(template, policy.allowedTemplateStatuses)) return "idle";
+  return policy.requiredForProgress ? "no_template" : "optional";
+}
+
+/** Keep the same attempt only when the server may not have accepted it yet. */
+export function recoverCameraSubmission<T>(error: unknown, pending: T, onLessonStale: () => void) {
+	const info = classifyCameraError(error);
+	if (info.kind === "template_stale" || info.kind === "scorer_mismatch") onLessonStale();
+	return { error: info, pending: info.retryable ? pending : null };
 }

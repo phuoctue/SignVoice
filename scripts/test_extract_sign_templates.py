@@ -4,6 +4,7 @@ import gzip
 import importlib.util
 from pathlib import Path
 import tempfile
+from unittest.mock import patch
 import unittest
 
 import numpy as np
@@ -29,6 +30,33 @@ def landmarks(n=12):
 
 
 class TemplateTests(unittest.TestCase):
+    def test_hand_confidence_cli_and_fingerprint_isolation(self):
+        m = load()
+        default = m.parse_args([])
+        retry = m.parse_args(['--hand-confidence', '0.2'])
+        self.assertEqual(default.hand_confidence, .5)
+        self.assertEqual(retry.hand_confidence, .2)
+        for value in ['-0.1', '1.1', 'nan', 'inf']:
+            with self.subTest(value=value), patch('sys.stderr'), self.assertRaises(SystemExit):
+                m.parse_args(['--hand-confidence', value])
+        with patch.object(m, 'sha256', side_effect=lambda p: m.MODEL_HASHES[0] if p == m.HAND else m.MODEL_HASHES[1]), patch('importlib.metadata.version', return_value='0.10.32'):
+            baseline, lowered = m.extractor_info(default), m.extractor_info(retry)
+        self.assertEqual(baseline['handConfidence'], .5)
+        self.assertEqual(lowered['handConfidence'], .2)
+        self.assertNotEqual(baseline['fingerprint'], lowered['fingerprint'])
+        record = dict(status='FAILED', processed=True, sourceVideoSha256='s', extractorFingerprint=baseline['fingerprint'])
+        self.assertFalse(m.cache_valid(record, 's', lowered['fingerprint'], Path('.'), False))
+
+    def test_media_id_subset_keeps_aliases_and_rejects_unknown_ids(self):
+        m = load()
+        rows = m.canonical_rows([dict(entryId=str(i), word='word', mediaId=key * 64)
+                                 for i, key in enumerate(['a', 'b', 'a'])])
+        self.assertEqual(m.select_media(rows, ['a' * 64]), [rows[0], rows[2]])
+        self.assertEqual(m.select_media(rows, None), rows)
+        for ids in [['../outside'], ['c' * 64], []]:
+            with self.assertRaises(ValueError):
+                m.select_media(rows, ids)
+
     def test_script_exists(self):
         self.assertTrue(SCRIPT.is_file(), 'The requested extraction pipeline is missing')
 

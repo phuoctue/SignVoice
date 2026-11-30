@@ -402,7 +402,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
       const output = [];
       const entryIds=quiz.questions.map(question=>new Types.ObjectId(question.entryId));
       const progresses=await WordProgress.find({userId,entryId:{$in:entryIds}}).session(session).lean();
-      const publishedEntries=await DictionaryEntry.find({_id:{$in:entryIds},status:'PUBLISHED'}).select('categoryId').session(session).lean();
+      const publishedEntries=await DictionaryEntry.find({_id:{$in:entryIds},status:'PUBLISHED'}).select('categoryId videoUrl').session(session).lean();
       const topics=await Category.find({_id:{$in:quiz.questions.map(q=>q.topicId || quiz.topicId).filter(Boolean)}}).select('name status').session(session).lean();
       const progressMap=new Map(progresses.map(row=>[String(row.entryId),row]));
       const entriesMap=new Map(publishedEntries.map(row=>[String(row._id),row]));
@@ -433,7 +433,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
         const stage = matched ? 'REMEMBERED' : 'REVIEW';
         const reviewStep=matched?stepAfterCorrect(progress?.reviewStep):stepAfterWrong(progress?.reviewStep);
         if (applied) {
-          assertCameraProgress(previous);
+          assertCameraProgress(previous, entriesMap.get(question.entryId));
           progressWrites.push({updateOne:{filter:{userId,entryId:new Types.ObjectId(question.entryId)},
             update:{$set:{topicId,stage,reviewedAt:new Date(),reviewStep,nextReviewAt:matched?nextReviewAt(reviewStep):null}},upsert:!!quiz.collectionId}});
           if(quiz.collectionId)enrollments.set(String(topicId),topicId);

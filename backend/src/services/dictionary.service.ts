@@ -1,3 +1,4 @@
+import { isCameraExempt } from './camera-exemption';
 import { Types } from 'mongoose';
 import { DictionaryEntry, EntryStatus, IDictionaryEntry } from '../models/DictionaryEntry.model';
 import { Category } from '../models/Category.model';
@@ -23,7 +24,7 @@ export function publicDictionaryEntry(entry: DictionaryDocument) {
     usageExample: item.usageExample,
     notes: item.notes,
     videoUrl: item.videoUrl,
-    signTemplate: signTemplateForVideo(item.videoUrl),
+    signTemplate: signTemplateForVideo(item.videoUrl), cameraExempt: isCameraExempt({ videoUrl: item.videoUrl }),
     thumbnailUrl: item.thumbnailUrl,
     imageUrls: item.imageUrls,
   };

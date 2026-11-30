@@ -15,7 +15,7 @@ export async function recordPracticeResults(userId: Types.ObjectId, topicId: Typ
   const topic = await topicOrFail(topicId);
   const passedByEntry = practicePassedByEntry(rows);
   const ids = [...passedByEntry.keys()].map(id => new Types.ObjectId(id));
-  const entries = await DictionaryEntry.find({ _id: { $in: ids }, categoryId: topicId, status: 'PUBLISHED' }).select('word').lean();
+  const entries = await DictionaryEntry.find({ _id: { $in: ids }, categoryId: topicId, status: 'PUBLISHED' }).select('word videoUrl').lean();
   if (entries.length !== ids.length) throw new AppError('Từ không thuộc chủ đề hoặc không còn khả dụng.', 400, 'INVALID_PRACTICE_ENTRY');
   const words = new Map(entries.map(entry => [String(entry._id), entry.word]));
   return userTransaction(userId, async session => {
@@ -29,7 +29,7 @@ export async function recordPracticeResults(userId: Types.ObjectId, topicId: Typ
     for (const [entryId, passed] of passedByEntry) {
       const previous = progress.get(entryId);
       const promoted = !replayed && practicePromotes(previous, passed);
-      if (promoted) assertCameraProgress(previous);
+      if (promoted) assertCameraProgress(previous, entries.find(entry => String(entry._id) === entryId));
       const next = promoted ? nextReviewAt(FIRST_REMEMBER_STEP, now) : previous?.nextReviewAt ?? null;
       const stage = promoted ? 'REMEMBERED' : isReviewDue(previous, now) ? 'REVIEW' : previous?.stage ?? 'LEARNING';
       updated.push({ entryId, stage, nextReviewAt: next, promoted });

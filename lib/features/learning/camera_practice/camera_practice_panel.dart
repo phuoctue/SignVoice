@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../services/learning/learning_service.dart';
+import '../../../core/navigation.dart';
 import '../../../services/media/sign_video_source.dart';
 import '../../../services/media/video_source.dart';
 import '../../../widgets/sign_video_surface.dart';
@@ -147,6 +148,14 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: c,
     builder: (context, _) {
+      if (widget.word['cameraExempt'] == true) {
+        return const Text('Từ này không cần luyện bằng camera tay.');
+      }
+      if (!widget.policy.requiredForProgress &&
+          !c.hasTemplate &&
+          !c.templateStale) {
+        return const Text('Chưa có mẫu đối chiếu, bạn vẫn học bình thường.');
+      }
       final active = widget.active && foreground;
       final enabled = active && !c.busy;
       return Card(
@@ -240,7 +249,20 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                   Text('• $tip'),
               ],
               const SizedBox(height: 12),
-              if (c.phase == CameraPracticePhase.ready)
+              if (c.templateStale)
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: active
+                      ? () => replaceAppRoute(
+                          context,
+                          '/learn/topic/${widget.topicId}?study=1',
+                        )
+                      : null,
+                  child: const Text('Tải lại bài học'),
+                )
+              else if (c.phase == CameraPracticePhase.ready)
                 FilledButton(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(48, 48),
@@ -278,14 +300,15 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 ),
               if (widget.word['videoUrl'] is String)
                 _SlowSample(url: widget.word['videoUrl'], active: active),
-              TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: enabled && c.pending == null
-                    ? () => setState(() => alternatives = !alternatives)
-                    : null,
-                child: const Text('Học bằng lối thay thế'),
-              ),
-              if (alternatives) ...[
+              if (!c.templateStale)
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: enabled && c.pending == null
+                      ? () => setState(() => alternatives = !alternatives)
+                      : null,
+                  child: const Text('Học bằng lối thay thế'),
+                ),
+              if (alternatives && !c.templateStale) ...[
                 const Text(
                   'Chọn lý do phù hợp. Lối thay thế không tính đã nhớ và vẫn cần máy chủ xác nhận.',
                 ),

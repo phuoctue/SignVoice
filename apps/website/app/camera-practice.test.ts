@@ -4,12 +4,14 @@ import { ApiError } from "../lib/app-session.ts";
 import { sessionExpired } from "../lib/auth-rules.ts";
 import {
 	BYPASS_REASON_COPY,
+	cameraPracticeMode,
 	buildBypassAttemptPayload,
 	buildScoredAttemptPayload,
 	CAMERA_BYPASS_REASONS,
 	CAMERA_REASONS,
 	type CameraPolicy,
 	classifyCameraError,
+	recoverCameraSubmission,
 	computeQualityScalar,
 	decodeCameraAttemptVerdict,
 	decodeCameraPolicy,
@@ -152,6 +154,7 @@ test("decodeTopic decodes cameraStatus, unlocked, and signTemplate per item", ()
 				word: "Xin chào",
 				stage: "LEARNING",
 				cameraStatus: "PASSED",
+				cameraExempt: true,
 				unlocked: true,
 				signTemplate: { status: "READY", url: `/sign-media/tpl/${HASH}.json`, version: "1" },
 				videoUrl: `/sign-media/${HASH}.mp4`,
@@ -173,6 +176,8 @@ test("decodeTopic decodes cameraStatus, unlocked, and signTemplate per item", ()
 	});
 	assert.ok(decoded);
 	assert.equal(decoded.items[0].cameraStatus, "PASSED");
+	assert.equal(decoded.items[0].cameraExempt, true);
+	assert.equal(decoded.items[1].cameraExempt, false);
 	assert.equal(decoded.items[0].unlocked, true);
 	assert.deepEqual(decoded.items[0].signTemplate, {
 		status: "READY",
@@ -400,3 +405,68 @@ test("policy-aware unlocking enforces sequential camera gate when enabled and pr
 		{ action: "select", wordId: "w1" },
 	);
 });
+
+test("explicit exemption clears camera while null alone never does", () => {
+  const ordinary = makeWord("null", { signTemplate: null });
+  assert.equal(isWordCameraCleared(ordinary), false);
+  const exempt = { ...ordinary, cameraExempt: true };
+  assert.equal(isWordCameraCleared(exempt), true);
+  assert.equal(isLessonUnlockedForPolicy([exempt, makeWord("next")], 1, new Set(), true), true);
+});
+
+test("null panel mode respects gate, explicit exemption and NO_TEMPLATE receipt", () => {
+  for (const required of [false, true]) {
+    const policy = { ...GATE_ON_POLICY, requiredForProgress: required };
+    assert.equal(cameraPracticeMode(null, policy, true), "exempt");
+    assert.equal(cameraPracticeMode(null, policy, false), required ? "no_template" : "optional");
+    const word = makeWord("null", { signTemplate: null, unlocked: true });
+    assert.equal(isLessonUnlockedForPolicy([word, makeWord("next")], 1, new Set([word.id]), required), !required);
+    const payload = buildBypassAttemptPayload({ attemptId: "null_attempt_1", entryId: ENTRY_ID, bypassReason: "NO_TEMPLATE", policy, templateVersion: "none" });
+    assert.equal(payload.templateVersion, "none");
+    assert.equal(payload.bypassReason, "NO_TEMPLATE");
+    assert.equal(isWordCameraCleared({ ...word, cameraStatus: "BYPASSED" }), true);
+  }
+});
+
+for (const code of ["CAMERA_TEMPLATE_UNAVAILABLE", "CAMERA_TEMPLATE_MISMATCH"]) {
+  test(`${code} drops the stale scored attempt, refreshes the lesson and permits fresh NO_TEMPLATE`, async () => {
+    const error = new ApiError(409, code);
+    const info = classifyCameraError(error);
+    assert.equal(info.retryable, false);
+    assert.equal(info.kind, "template_stale");
+    assert.match(info.message, /tải lại bài/i);
+    assert.doesNotMatch(info.message, /mạng|giữ nguyên|gửi lại/i);
+    let refreshes = 0;
+    const scored = { payload: { attemptId: "old_scored_1", outcome: "PASS" } };
+    const recovery = recoverCameraSubmission(error, scored, () => { refreshes++; });
+    assert.equal(recovery.pending, null);
+    assert.equal(refreshes, 1);
+    const requests: unknown[] = [];
+    const fresh = decodeTopic({ topic: { _id: TOPIC_ID, name: "Topic" }, enrolled: true,
+      summary: { total: 1, learning: 1, remembered: 0, review: 0 },
+      items: [{ _id: ENTRY_ID, word: "Word", stage: "LEARNING", signTemplate: null }], pagination: { page: 1, pages: 1, total: 1 } });
+    assert.ok(fresh);
+    assert.equal(cameraPracticeMode(fresh.items[0].signTemplate, GATE_ON_POLICY), "no_template");
+    const bypass = buildBypassAttemptPayload({ attemptId: "fresh_bypass_1", entryId: ENTRY_ID,
+      bypassReason: "NO_TEMPLATE", templateVersion: fresh.items[0].signTemplate?.version, policy: GATE_ON_POLICY });
+    const request: SessionRequest = async (_path, decode, options) => {
+      requests.push(options?.body);
+      const value = decode({ passed: false, bypass: true, bestScore: null, unlocked: true });
+      assert.notEqual(value, undefined);
+      if (value === undefined) throw new Error("Invalid receipt fixture");
+      return value;
+    };
+    if (recovery.pending) throw new Error("A terminal payload must not be available for retry");
+    const receipt = await submitCameraAttempt(request, TOPIC_ID, bypass);
+    assert.equal(receipt.unlocked, true);
+    assert.equal(requests.length, 1);
+    assert.equal(bypass.templateVersion, "none");
+    assert.notEqual(bypass.attemptId, scored.payload.attemptId);
+    for (const transient of [new TypeError("offline"), new ApiError(429, "TOO_MANY_REQUESTS")]) {
+      const retry = recoverCameraSubmission(transient, scored, () => { refreshes++; });
+      assert.equal(retry.pending, scored);
+      assert.equal(retry.error.retryable, true);
+    }
+    assert.equal(refreshes, 1);
+  });
+}

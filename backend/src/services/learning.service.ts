@@ -1,3 +1,4 @@
+import { isCameraExempt } from './camera-exemption';
 import { PipelineStage, Types } from 'mongoose';
 import { Category } from '../models/Category.model';
 import { DictionaryEntry } from '../models/DictionaryEntry.model';
@@ -32,7 +33,7 @@ export function withAvailableMedia(word: Record<string, unknown>) {
   const videoUrl = availableMedia(word.videoUrl);
   const thumbnailUrl = availableMedia(word.thumbnailUrl);
   const imageUrls = Array.isArray(word.imageUrls) ? word.imageUrls.map(availableMedia).filter(Boolean) : [];
-  return { ...word, videoUrl, thumbnailUrl, imageUrls, signTemplate: signTemplateForVideo(word.videoUrl),
+  return { ...word, videoUrl, thumbnailUrl, imageUrls, signTemplate: signTemplateForVideo(word.videoUrl), cameraExempt: isCameraExempt(word),
     mediaUnavailable: !videoUrl && !thumbnailUrl && !imageUrls.length };
 }
 
@@ -76,7 +77,7 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
       { $project: projectedEntry }, ...progressStages(userId),
       { $facet: {
         summary: [{ $group: { _id: '$stage', count: { $sum: 1 } } }],
-        order: [{ $sort: { word: 1, _id: 1 } }, { $project: { stage: 1, cameraStatus: 1 } }],
+        order: [{ $sort: { word: 1, _id: 1 } }, { $project: { stage: 1, cameraStatus: 1, videoUrl: 1 } }],
         count: [...(stage ? [{ $match: { stage } }] : []), { $count: 'total' }],
         items: [...(stage ? [{ $match: { stage } }] : []), { $sort: { word: 1, _id: 1 } }, { $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }],
       } },

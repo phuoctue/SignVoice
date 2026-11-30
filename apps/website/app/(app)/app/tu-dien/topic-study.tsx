@@ -796,6 +796,7 @@ function TopicStudySession({
 										wordStage={word.stage}
 										cameraStatus={word.cameraStatus ?? "NONE"}
 										signTemplate={word.signTemplate}
+										cameraExempt={word.cameraExempt}
 										sampleVideoUrl={word.videoPath}
 										samplePosterUrl={word.posterPath}
 										policy={cameraPolicy}

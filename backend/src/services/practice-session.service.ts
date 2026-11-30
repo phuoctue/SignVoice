@@ -142,7 +142,8 @@ export async function completePracticeSession(userId: Types.ObjectId, id: Types.
     const passed = practicePassedByEntry(s.questions.map(q => ({ entryId: String(q.targetEntryId), direction: q.direction,
       correct: q.attempts[0]?.correct ?? false, attempts: q.attempts.length === 1 ? 1 : Math.max(2, q.attempts.length) })));
     const ids = [...passed.keys()].map(id => new Types.ObjectId(id));
-    if (await DictionaryEntry.countDocuments({ _id: { $in: ids }, categoryId: s.topicId, status: 'PUBLISHED' }).session(session) !== ids.length) {
+    const entries = await DictionaryEntry.find({ _id: { $in: ids }, categoryId: s.topicId, status: 'PUBLISHED' }).select('videoUrl').session(session).lean();
+    if (entries.length !== ids.length) {
       throw new AppError('Từ không thuộc chủ đề hoặc không còn khả dụng.', 400, 'INVALID_PRACTICE_ENTRY');
     }
     const progress = new Map((await WordProgress.find({ userId, entryId: { $in: ids } }).session(session).lean()).map(p => [String(p.entryId), p]));
@@ -152,7 +153,7 @@ export async function completePracticeSession(userId: Types.ObjectId, id: Types.
     const events: Record<string, unknown>[] = [];
     for (const [entryId, correct] of passed) {
       const previous = progress.get(entryId), promoted = practicePromotes(previous, correct);
-      if (promoted) assertCameraProgress(previous);
+      if (promoted) assertCameraProgress(previous, entries.find(entry => String(entry._id) === entryId));
       const stage = promoted ? 'REMEMBERED' : isReviewDue(previous, now) ? 'REVIEW' : previous?.stage ?? 'LEARNING';
       const next = promoted ? nextReviewAt(FIRST_REMEMBER_STEP, now) : previous?.nextReviewAt ?? null;
       result.updated.push({ entryId, stage, nextReviewAt: next, promoted });

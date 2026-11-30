@@ -33,6 +33,35 @@ smoke output. `--refresh-input` explicitly replaces the snapshot from the API or
 the installed Hand task and camera-proto Pose Lite. Run from the repository with
 `python -I`, never from the data directory.
 
+### Isolated confidence retry
+
+`--hand-confidence 0.2` explicitly sets hand detection, hand presence and tracking
+confidence together; the default remains **0.5**. The value is stored in
+`extractor.handConfidence` and participates in the extractor fingerprint, so
+resume never reuses results from another confidence setting. Sampling, pose and
+normalization remain unchanged. Lower confidence can produce false landmarks;
+normalization success is not manual QC or calibration approval.
+
+Use `--media-ids <id> [<id> ...]` with a saved local `--input` snapshot and a **new**
+`--output` directory. IDs must be 64 lowercase hex characters and all must exist
+in the input; aliases for selected videos are retained. Filtering occurs before
+`--limit` and before the output snapshot is saved. No API is contacted with
+`--input`. An existing output with a different input hash is rejected unless
+`--refresh-input` is explicitly requested; do not refresh the original batch.
+
+```powershell
+# One extraction child; never run alongside another extraction batch.
+& $python -I scripts/extract-sign-templates.py `
+  --input E:\WorkSpace\SignVoice\SignVoice\.runtime\sign-templates\input.json `
+  --media-ids a1d5876442ddd0ddfd187df685270dfd3f5b969a518592be5d47000773972840 `
+  --hand-confidence 0.2 --workers 1 `
+  --output E:\WorkSpace\SignVoice\SignVoice\.runtime\sign-templates-retry02
+```
+
+This writes only the selected snapshot, manifest, raw data and templates into the
+new output. Keep all retry artifacts out of `deploy/sign-templates`; manually
+inspect hand identity, landmarks and coverage before considering further review.
+
 Detach with `Start-Process -WindowStyle Hidden`, absolute script path and
 `-WorkingDirectory` set to the repository. Redirect stdout to
 `E:\WorkSpace\SignVoice\camera-templates.log` and stderr to

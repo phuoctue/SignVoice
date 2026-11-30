@@ -12,11 +12,21 @@ import 'controller_test.dart' show policy;
 
 class GatedService extends DemoLearningService {
   bool cleared = false, policyOffline = false;
-  bool receiptUnlocks = true;
+  bool receiptUnlocks = true, required = true, exempt = false;
+  final cameraBodies = <LearningRecord>[];
   @override
   Future<CameraPolicy> getCameraPolicy() async {
     if (policyOffline) throw Exception('offline');
-    return policy;
+    return required
+        ? policy
+        : const CameraPolicy(
+            enabled: false,
+            requiredForProgress: false,
+            scoreThreshold: .82,
+            qualityThreshold: .8,
+            scorerVersion: 'landmark-dtw-v1',
+            bypassReasons: cameraBypassReasons,
+          );
   }
 
   @override
@@ -30,6 +40,8 @@ class GatedService extends DemoLearningService {
         '_id': 'word-1',
         'word': 'Từ 1',
         'stage': 'LEARNING',
+        'cameraExempt': exempt,
+        'signTemplate': null,
         'cameraStatus': cleared ? 'BYPASSED' : 'NONE',
         'unlocked': true,
       },
@@ -37,8 +49,10 @@ class GatedService extends DemoLearningService {
         '_id': 'word-2',
         'word': 'Từ 2',
         'stage': 'LEARNING',
+        'cameraExempt': exempt,
+        'signTemplate': null,
         'cameraStatus': 'NONE',
-        'unlocked': cleared,
+        'unlocked': cleared || exempt || !required,
       },
     ],
     total: 2,
@@ -50,6 +64,7 @@ class GatedService extends DemoLearningService {
     String topicId,
     LearningRecord body,
   ) async {
+    cameraBodies.add(Map.of(body));
     cleared = receiptUnlocks;
     return CameraAttemptVerdict(
       passed: false,
@@ -108,17 +123,48 @@ void main() {
       );
       expect(tester.widget<AppButton>(next).onPressed, isNull);
       await tap(tester, find.text('Học bằng lối thay thế'));
-      await tap(tester, find.text('Lối học trợ năng'));
+      await tap(tester, find.text('Chưa có mẫu đối chiếu'));
       expect(tester.widget<AppButton>(next).onPressed, isNull);
       service.receiptUnlocks = true;
-      await tap(tester, find.text('Lối học trợ năng'));
+      await tap(tester, find.text('Chưa có mẫu đối chiếu'));
       expect(tester.widget<AppButton>(next).onPressed, isNotNull);
       await tap(tester, next);
       expect(find.text('Bài 2 / 2 · Từ 2'), findsOneWidget);
+      expect(service.cameraBodies.last['bypassReason'], 'NO_TEMPLATE');
+      expect(service.cameraBodies.last['templateVersion'], 'none');
       expect(service.ratings, isEmpty);
       expect(tester.takeException(), isNull);
     },
   );
+  for (final exempt in [false, true]) {
+    testWidgets(
+      'null template opens Next and Practice without bypass when exempt=$exempt',
+      (tester) async {
+        final service = GatedService()
+          ..required = exempt
+          ..exempt = exempt;
+        await mount(tester, service);
+        final next = find.widgetWithText(AppButton, 'Bài tiếp theo');
+        await tester.scrollUntilVisible(
+          next,
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(tester.widget<AppButton>(next).onPressed, isNotNull);
+        await tap(tester, next);
+        final practice = find.widgetWithText(AppButton, 'Sang luyện tập');
+        await tester.scrollUntilVisible(
+          practice,
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(tester.widget<AppButton>(practice).onPressed, isNotNull);
+        expect(service.cameraBodies, isEmpty);
+        expect(find.text('Học bằng lối thay thế'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
   testWidgets('policy unavailable keeps progress closed and offers retry', (
     tester,
   ) async {

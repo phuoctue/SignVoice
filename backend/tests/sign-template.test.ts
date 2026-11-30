@@ -37,6 +37,31 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); rmSync(folder, { recursive: true, force: true }); });
 
 describe('published sign templates', () => {
+  it.each(['FAILED', 'ABSENT'])('keeps %s template null in both DTOs without granting exemption', status => {
+    if (status === 'FAILED') fixture('FAILED');
+    const entry = { word: 'ordinary', videoUrl: url };
+    expect(publicDictionaryEntry({ toJSON: () => entry } as never)).toMatchObject({ signTemplate: null, cameraExempt: false });
+    expect(withAvailableMedia(entry)).toMatchObject({ signTemplate: null, cameraExempt: false });
+  });
+  it.each([
+    '3b64af5e9829ba67da8002cbe381ceac5e95c8315ac15d9ecb927d5bf659b4af',
+    'c46991198677936b271892ec07afe2feea6aa47801e45d1a8702c865dbb4a43a',
+    'a46e6c6eae5bfac2c06ac2690ccf1f7681face0b34bc989aae9522f9ab358f5d',
+    '95eae541905120bdc41c14adb4437ac1895b4d90bf5b5e790564fcc8ba548f24',
+    '909291873c54ad87aae2a3e57badc9cbe360da0a66be3c24200b842a46971b7c',
+    'f48ebf2290a3c323825aa5090dc037537016848d5c9440001edefc9c11106af3',
+  ])('exempts the approved gesture %s only with an exact managed media suffix', mediaId => {
+    const videoUrl = `https://old.example/sign-media/${mediaId}.mp4`;
+    expect(withAvailableMedia({ videoUrl }).cameraExempt).toBe(true);
+    expect(withAvailableMedia({ videoUrl: `${videoUrl}.evil` }).cameraExempt).toBe(false);
+  });
+  it('uses the explicit media key across origins rather than the word or null template', () => {
+    const entry = { word: 'bất động', videoUrl: 'https://old.example/sign-media/3b64af5e9829ba67da8002cbe381ceac5e95c8315ac15d9ecb927d5bf659b4af.mp4' };
+    expect(withAvailableMedia(entry)).toMatchObject({ signTemplate: null, cameraExempt: true });
+    expect(publicDictionaryEntry({ toJSON: () => entry } as never)).toMatchObject({ signTemplate: null, cameraExempt: true });
+    expect(withAvailableMedia({ ...entry, videoUrl: url })).toHaveProperty('cameraExempt', false);
+  });
+
   it('serves JSON with versioned ETag, caching, conditional requests and an old-origin video reference', async () => {
     fixture();
     const spy = vi.spyOn(DictionaryEntry, 'findOne').mockReturnValue(query({ videoUrl: `https://old.example${url}` }) as never);
