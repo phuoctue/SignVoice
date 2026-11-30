@@ -521,6 +521,9 @@ components:
           $ref: '#/components/schemas/ContentSource'
         videoUrl:
           type: string
+        cameraExempt:
+          type: boolean
+          description: Explicit owner-approved exemption keyed by video mediaId; null signTemplate alone never grants exemption.
         signTemplate:
           $ref: '#/components/schemas/SignTemplate'
         thumbnailUrl:
@@ -3355,9 +3358,12 @@ paths:
         Authenticated, no-store, active guest trial required, 60 requests/minute/account/process including
         invalid submissions and replays. Requires an ACTIVE enrolled topic and a PUBLISHED member entry.
         Gate on rejects attempts for a lesson until every earlier published entry (word ASC, _id ASC)
-        has PASSED/BYPASSED camera evidence or stage REMEMBERED/REVIEW. Gate off preserves old access.
+        is explicitly camera-exempt, has PASSED/BYPASSED camera evidence or stage REMEMBERED/REVIEW. Gate off preserves old access.
         Attempt IDs are client-generated, unique per owner across all topics/entries. Same normalized
         payload returns the original receipt; a different payload returns 409, even concurrently.
+        PASS/FAIL scoring requires the same available server template as the DTO and its exact version;
+        missing/FAILED/disallowed/corrupt templates return CAMERA_TEMPLATE_UNAVAILABLE, stale versions
+        return CAMERA_TEMPLATE_MISMATCH (409). BYPASS including NO_TEMPLATE remains accepted without a template.
         Non-BYPASS verdict is PASS iff score and quality each meet the effective server threshold,
         regardless of client PASS/FAIL. BYPASS requires bypassReason, never counts as camera passed,
         and does not contribute bestScore. Other outcomes must omit bypassReason.
@@ -3423,7 +3429,7 @@ paths:
         '401': { description: Authentication required }
         '403': { description: GUEST_TRIAL_EXPIRED }
         '404': { description: TOPIC_NOT_FOUND }
-        '409': { description: 'NOT_ENROLLED, CAMERA_LESSON_LOCKED, CAMERA_SCORER_MISMATCH or CAMERA_ATTEMPT_CONFLICT' }
+        '409': { description: 'NOT_ENROLLED, CAMERA_LESSON_LOCKED, CAMERA_SCORER_MISMATCH, CAMERA_TEMPLATE_UNAVAILABLE, CAMERA_TEMPLATE_MISMATCH or CAMERA_ATTEMPT_CONFLICT' }
         '429': { description: TOO_MANY_REQUESTS }
   /api/v1/learning/topics:
     get:
@@ -3450,7 +3456,7 @@ paths:
         - { in: query, name: inlineThumbs, description: 'Default 1 keeps inline base64 thumbnails (thumbnailDataUrl) on the first 20 items; 0 omits them to shrink the payload.', schema: { type: string, enum: ['0', '1'], default: '1' } }
       responses:
         '200':
-          description: 'Topic, enrolled flag, summary, items and pagination. Each item includes studyPage in the unfiltered topic order, cameraStatus (PASSED, BYPASSED or NONE; PASSED takes precedence), unlocked and nullable signTemplate. With the camera gate on, unlocked requires every earlier published entry in the full topic order to have PASSED/BYPASSED or stage REMEMBERED/REVIEW; page and stage filters cannot bypass it. With the gate off all items are unlocked. Existing remembered/review progress is grandfathered without fake camera evidence. resumePage is the first 1-based page (ten per page) that still holds a LEARNING word, or null when none is left; it ignores page and stage.'
+          description: 'Topic, enrolled flag, summary, items and pagination. Each item includes studyPage in the unfiltered topic order, cameraStatus (PASSED, BYPASSED or NONE; PASSED takes precedence), cameraExempt, unlocked and nullable signTemplate. With the camera gate on, unlocked requires every earlier published entry in the full topic order to be explicitly camera-exempt or have PASSED/BYPASSED or stage REMEMBERED/REVIEW; page and stage filters cannot bypass it. With the gate off all items are unlocked. Existing remembered/review progress is grandfathered without fake camera evidence. resumePage is the first 1-based page (ten per page) that still holds a LEARNING word, or null when none is left; it ignores page and stage.'
           content:
             application/json:
               schema:
@@ -3465,6 +3471,7 @@ paths:
                         items:
                           type: object
                           properties:
+                            cameraExempt: { type: boolean, description: Explicit mediaId exemption; does not mark the word remembered. }
                             signTemplate:
                               $ref: '#/components/schemas/SignTemplate'
         '404': { description: Topic unavailable }
@@ -3489,7 +3496,7 @@ paths:
         only when every submitted row for it is correct on the first attempt; its first review is scheduled in 3 days
         (reviewStep 1). Words in REVIEW or already remembered are never changed. Repeating a practiceId changes nothing
         and returns replayed true. Limited to 30 requests per minute per account.
-        With CAMERA_GATE_ENABLED=true, each new promotion additionally requires PASSED or BYPASSED camera
+        With CAMERA_GATE_ENABLED=true, each new promotion additionally requires explicit camera exemption or PASSED or BYPASSED camera
         evidence (409 CAMERA_REQUIRED); bypass itself never awards remembered status.
       operationId: recordLearningPracticeResults
       security: [{ bearerAuth: [] }]
@@ -3660,7 +3667,7 @@ paths:
         commit in one account transaction. Repeated completion returns the originally stored result, including promoted
         flags, even after expiry of a completed session (until retention cleanup). Limited to 20/minute/account separately
         from creation. Terminal session retention is seven days after expiresAt (asynchronous TTL).
-        When CAMERA_GATE_ENABLED=true, any new promotion requires PASSED/BYPASSED camera evidence;
+        When CAMERA_GATE_ENABLED=true, any new promotion requires explicit camera exemption or PASSED/BYPASSED camera evidence;
         otherwise 409 CAMERA_REQUIRED leaves the session OPEN and progress unchanged.
       security: [{ bearerAuth: [] }]
       parameters:
@@ -3702,7 +3709,7 @@ paths:
     patch:
       tags: [Dictionary]
       summary: Explicit self assessment of a published word in an enrolled topic
-      description: With the camera gate on, leaving LEARNING requires PASSED/BYPASSED camera evidence; existing remembered/review progress retains the legacy rules. Self assessment still does not constitute a camera pass.
+      description: With the camera gate on, leaving LEARNING requires explicit camera exemption or PASSED/BYPASSED camera evidence; existing remembered/review progress retains the legacy rules. Self assessment still does not constitute a camera pass.
       operationId: rateLearningWord
       security: [{ bearerAuth: [] }]
       parameters:
@@ -3719,7 +3726,7 @@ paths:
                 stage: { type: string, enum: [LEARNING, REMEMBERED, REVIEW] }
       responses:
         '200': { description: 'Saved personal rating and next review time. Idempotent: repeating REMEMBERED on a remembered word that is not yet due returns it unchanged (no new review date, no history). Limited to 120 requests per minute per account.' }
-        '409': { description: 'Topic must be started first, or the word is due for review and needs a quiz (QUIZ_REQUIRED). With CAMERA_GATE_ENABLED=true, LEARNING/untouched words need PASSED/BYPASSED camera before any transition to REMEMBERED or REVIEW (CAMERA_REQUIRED).' }
+        '409': { description: 'Topic must be started first, or the word is due for review and needs a quiz (QUIZ_REQUIRED). With CAMERA_GATE_ENABLED=true, LEARNING/untouched non-exempt words need PASSED/BYPASSED camera before any transition to REMEMBERED or REVIEW (CAMERA_REQUIRED).' }
         '429': { description: Too many requests }
   /api/v1/learning/today:
     get:
@@ -4049,7 +4056,7 @@ paths:
       summary: Save recall results or score legacy attempts and atomically update review progress
       description: >
         With CAMERA_GATE_ENABLED=true, collection quizzes cannot move an untouched/LEARNING word to
-        REMEMBERED or REVIEW without PASSED/BYPASSED camera evidence (409 CAMERA_REQUIRED).
+        REMEMBERED or REVIEW without explicit camera exemption or PASSED/BYPASSED camera evidence (409 CAMERA_REQUIRED).
         Existing remembered/review words keep legacy behavior. Camera bypass itself does not award memory.
       operationId: submitReviewQuiz
       security: [{ bearerAuth: [] }]

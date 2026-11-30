@@ -4,6 +4,7 @@ import { ApiError } from "../lib/app-session.ts";
 import { sessionExpired } from "../lib/auth-rules.ts";
 import {
 	BYPASS_REASON_COPY,
+	cameraPracticeMode,
 	buildBypassAttemptPayload,
 	buildScoredAttemptPayload,
 	CAMERA_BYPASS_REASONS,
@@ -152,6 +153,7 @@ test("decodeTopic decodes cameraStatus, unlocked, and signTemplate per item", ()
 				word: "Xin chào",
 				stage: "LEARNING",
 				cameraStatus: "PASSED",
+				cameraExempt: true,
 				unlocked: true,
 				signTemplate: { status: "READY", url: `/sign-media/tpl/${HASH}.json`, version: "1" },
 				videoUrl: `/sign-media/${HASH}.mp4`,
@@ -173,6 +175,8 @@ test("decodeTopic decodes cameraStatus, unlocked, and signTemplate per item", ()
 	});
 	assert.ok(decoded);
 	assert.equal(decoded.items[0].cameraStatus, "PASSED");
+	assert.equal(decoded.items[0].cameraExempt, true);
+	assert.equal(decoded.items[1].cameraExempt, false);
 	assert.equal(decoded.items[0].unlocked, true);
 	assert.deepEqual(decoded.items[0].signTemplate, {
 		status: "READY",
@@ -399,4 +403,26 @@ test("policy-aware unlocking enforces sequential camera gate when enabled and pr
 		}),
 		{ action: "select", wordId: "w1" },
 	);
+});
+
+test("explicit exemption clears camera while null alone never does", () => {
+  const ordinary = makeWord("null", { signTemplate: null });
+  assert.equal(isWordCameraCleared(ordinary), false);
+  const exempt = { ...ordinary, cameraExempt: true };
+  assert.equal(isWordCameraCleared(exempt), true);
+  assert.equal(isLessonUnlockedForPolicy([exempt, makeWord("next")], 1, new Set(), true), true);
+});
+
+test("null panel mode respects gate, explicit exemption and NO_TEMPLATE receipt", () => {
+  for (const required of [false, true]) {
+    const policy = { ...GATE_ON_POLICY, requiredForProgress: required };
+    assert.equal(cameraPracticeMode(null, policy, true), "exempt");
+    assert.equal(cameraPracticeMode(null, policy, false), required ? "no_template" : "optional");
+    const word = makeWord("null", { signTemplate: null, unlocked: true });
+    assert.equal(isLessonUnlockedForPolicy([word, makeWord("next")], 1, new Set([word.id]), required), !required);
+    const payload = buildBypassAttemptPayload({ attemptId: "null_attempt_1", entryId: ENTRY_ID, bypassReason: "NO_TEMPLATE", policy, templateVersion: "none" });
+    assert.equal(payload.templateVersion, "none");
+    assert.equal(payload.bypassReason, "NO_TEMPLATE");
+    assert.equal(isWordCameraCleared({ ...word, cameraStatus: "BYPASSED" }), true);
+  }
 });

@@ -21,6 +21,29 @@ per account per process; configure a shared store separately before scaling to m
 For future deployments, see the cloud migration design in the Lead worktree at
 `.agents/tasks/CLOUD-MIGRATION-DESIGN/design.md`.
 
+### Explicit camera exemptions and unavailable templates
+
+Dictionary and learning words expose additive `cameraExempt: boolean` while retaining nullable
+`signTemplate`. Only the six owner-approved head/face/body gesture videos in
+`backend/src/services/camera-exemption.ts` are exempt (bất động, cười nhếch mép, đứng nghiêm,
+gật gù, hắt hơi, lắc đầu). Match the exact mediaId from `/sign-media/<mediaId>.mp4`, including
+old origins; spelling and database IDs are not authority. Changing a video removes its exemption
+unless the new mediaId is reviewed and added to the list. No environment switch or DB migration.
+The same helper applies to full-topic lesson ordering, attempt access and every promotion guard.
+Exemption satisfies only the camera prerequisite; it writes neither PASS nor BYPASS evidence and
+independent practice still decides promotion. Clients show “Từ này không cần luyện bằng camera tay.”
+without a camera or NO_TEMPLATE prompt. Non-exempt null templates retain the explicit bypass lane.
+With the gate off, missing templates show neutral copy and require no bypass for Next/Practice.
+
+PASS/FAIL scoring must reference an available server template from the same registry/status/file/hash
+check used for the DTO (`signTemplateForVideo`), and match its version exactly. Missing, FAILED,
+corrupt or disallowed templates return `409 CAMERA_TEMPLATE_UNAVAILABLE`; a mismatched version
+returns `409 CAMERA_TEMPLATE_MISMATCH`. Neither writes progress or a receipt. BYPASS (including
+NO_TEMPLATE with version `none`) stays accepted under the existing lesson/access guards. Exact
+idempotent replays still return their original receipt even if a template was later withdrawn.
+`CAMERA_TEMPLATE_STATUSES` continues to default to READY: a package containing only NEEDS_REVIEW
+is unavailable by default; no allowlist broadening is part of this change.
+
 ## Guest v1 environment additions
 
 The production environment adds these keys by name: `SESSION_CHAIN_MODE`,

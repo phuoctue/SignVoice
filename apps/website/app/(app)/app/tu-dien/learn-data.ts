@@ -73,6 +73,7 @@ export function decodeTopic(value: unknown) {
 				cameraStatus,
 				...(unlocked !== undefined ? { unlocked } : {}),
 				signTemplate,
+				cameraExempt: raw?.cameraExempt === true,
 			} as const,
 		];
 	});

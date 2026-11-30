@@ -147,6 +147,12 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: c,
     builder: (context, _) {
+      if (widget.word['cameraExempt'] == true) {
+        return const Text('Từ này không cần luyện bằng camera tay.');
+      }
+      if (!widget.policy.requiredForProgress && !c.hasTemplate) {
+        return const Text('Chưa có mẫu đối chiếu, bạn vẫn học bình thường.');
+      }
       final active = widget.active && foreground;
       final enabled = active && !c.busy;
       return Card(

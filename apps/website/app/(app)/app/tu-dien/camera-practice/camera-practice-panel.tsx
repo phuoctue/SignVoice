@@ -17,6 +17,7 @@ import {
 import { useEffect, useRef } from "react";
 import {
 	BYPASS_REASON_COPY,
+	cameraPracticeMode,
 	type CameraAttemptVerdict,
 	type CameraBypassReason,
 	type CameraPolicy,
@@ -29,6 +30,7 @@ import { MAX_RECORDING_MS, useCameraPractice } from "./use-camera-practice";
 import "./camera-practice.css";
 
 export type CameraPracticePanelProps = {
+	cameraExempt?: boolean;
 	topicId: string;
 	entryId: string;
 	wordLabel: string;
@@ -44,7 +46,14 @@ export type CameraPracticePanelProps = {
 	onPolicyStale?: () => void;
 };
 
-export function CameraPracticePanel({
+export function CameraPracticePanel(props: CameraPracticePanelProps) {
+  const mode = cameraPracticeMode(props.signTemplate, props.policy, props.cameraExempt);
+  if (mode === "exempt") return <p>Từ này không cần luyện bằng camera tay.</p>;
+  if (mode === "optional") return <p>Chưa có mẫu đối chiếu, bạn vẫn học bình thường.</p>;
+  return <ActiveCameraPracticePanel {...props} />;
+}
+
+function ActiveCameraPracticePanel({
 	topicId,
 	entryId,
 	wordLabel,

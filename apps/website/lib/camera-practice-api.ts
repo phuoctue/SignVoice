@@ -551,3 +551,14 @@ export function qualityLevelLabel(quality: number, usable: boolean): { label: st
 	if (quality >= 0.7) return { label: "Khá", tone: "warn" };
 	return { label: "Thấp", tone: "bad" };
 }
+
+/** Decides whether the camera panel is needed before any capture hook mounts. */
+export function cameraPracticeMode(
+  template: SignTemplateRef | null | undefined,
+  policy: CameraPolicy,
+  cameraExempt = false,
+): "exempt" | "optional" | "no_template" | "idle" {
+  if (cameraExempt) return "exempt";
+  if (isSignTemplateAvailable(template, policy.allowedTemplateStatuses)) return "idle";
+  return policy.requiredForProgress ? "no_template" : "optional";
+}

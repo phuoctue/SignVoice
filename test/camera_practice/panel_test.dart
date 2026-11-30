@@ -5,7 +5,76 @@ import 'package:sign_voice/features/learning/camera_practice/camera_practice_con
 
 import 'controller_test.dart';
 
+import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
+
 void main() {
+  for (final exempt in [false, true]) {
+    for (final required in [false, true]) {
+      testWidgets(
+        'null template exempt=$exempt gate=$required never opens camera',
+        (tester) async {
+          final source = FakeLandmarkSource(), service = CameraService();
+          final p = CameraPolicy(
+            enabled: required,
+            requiredForProgress: required,
+            scoreThreshold: .82,
+            qualityThreshold: .8,
+            scorerVersion: 'landmark-dtw-v1',
+            bypassReasons: cameraBypassReasons,
+          );
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: CameraPracticePanel(
+                    topicId: 'topic',
+                    word: {
+                      '_id': 'entry',
+                      'signTemplate': null,
+                      'cameraExempt': exempt,
+                    },
+                    policy: p,
+                    service: service,
+                    source: source,
+                  ),
+                ),
+              ),
+            ),
+          );
+          expect(source.starts, 0);
+          expect(service.templateRequests, 0);
+          if (exempt) {
+            expect(
+              find.text('Từ này không cần luyện bằng camera tay.'),
+              findsOneWidget,
+            );
+            expect(find.text('Học bằng lối thay thế'), findsNothing);
+          } else if (!required) {
+            expect(
+              find.text('Chưa có mẫu đối chiếu, bạn vẫn học bình thường.'),
+              findsOneWidget,
+            );
+            expect(find.text('Học bằng lối thay thế'), findsNothing);
+          } else {
+            await tester.ensureVisible(find.text('Học bằng lối thay thế'));
+            await tester.tap(find.text('Học bằng lối thay thế'));
+            await tester.pumpAndSettle();
+            await tester.ensureVisible(find.text('Chưa có mẫu đối chiếu'));
+            await tester.tap(find.text('Chưa có mẫu đối chiếu'));
+            await tester.pumpAndSettle();
+            expect(service.bodies.single['templateVersion'], 'none');
+            expect(service.bodies.single['bypassReason'], 'NO_TEMPLATE');
+          }
+          expect(tester.takeException(), isNull);
+          expect(source.starts, 0);
+          expect(service.templateRequests, 0);
+          await tester.pumpWidget(const SizedBox());
+          await source.events.close();
+        },
+      );
+    }
+  }
+
   testWidgets(
     'background stops capture and returning never reopens camera automatically',
     (tester) async {
@@ -76,6 +145,7 @@ void main() {
         ),
       );
       expect(source.starts, 0);
+      expect(service.templateRequests, 0);
       expect(find.textContaining('video chỉ xử lý trên máy'), findsOneWidget);
       await tester.tap(find.text('Học bằng lối thay thế'));
       await tester.pumpAndSettle();

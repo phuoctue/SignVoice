@@ -1,3 +1,8 @@
+import fs from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import express from 'express';
@@ -19,12 +24,20 @@ import { guestGrantBody } from './guest-fixture';
 import { cameraPolicy, isLessonUnlocked, recordCameraAttempt } from '../src/services/camera-practice.service';
 import { startCollectionQuiz, checkReviewRecall, submitReviewQuiz } from '../src/services/review-quiz.service';
 
+vi.mock('node:fs', async () => {
+  const actual = await vi.importActual<typeof import('node:fs')>('node:fs');
+  return { ...actual, existsSync: vi.fn(actual.existsSync) };
+});
+const realExistsSync = fs.existsSync;
+const templateFolder = mkdtempSync(path.join(tmpdir(), 'signvoice-camera-'));
+const mediaId = (i: number) => createHash('sha256').update(`camera-fixture-${i}`).digest('hex');
+const videoUrl = (i: number) => `https://old.example/sign-media/${mediaId(i)}.mp4`;
 let app: Awaited<ReturnType<typeof createApp>>;
 let user: Types.ObjectId, other: Types.ObjectId, topic: Types.ObjectId, auth: string, otherAuth: string;
 const ids: Types.ObjectId[] = [];
 const url = () => `/api/v1/learning/topics/${topic}/camera-attempts`;
 const body = (changes: Record<string, unknown> = {}) => ({ attemptId: 'attempt_0001', entryId: String(ids[0]),
-  score: 0.9, quality: 0.9, templateVersion: 'template-v1', scorerVersion: 'landmark-dtw-v1', durationMs: 4000,
+  score: 0.9, quality: 0.9, templateVersion: '1', scorerVersion: 'landmark-dtw-v1', durationMs: 4000,
   outcome: 'PASS', ...changes });
 const post = (changes: Record<string, unknown> = {}, authorization = auth) => request(app).post(url()).set('Authorization', authorization).send(body(changes));
 const topicRead = (query = '') => request(app).get(`/api/v1/learning/topics/${topic}?inlineThumbs=0${query}`).set('Authorization', auth);
@@ -38,10 +51,21 @@ beforeAll(async () => {
   user = new Types.ObjectId(a.body.data.user.id); other = new Types.ObjectId(b.body.data.user.id);
   topic = (await Category.create({ name: 'Camera fixture', slug: 'camera-fixture', status: 'ACTIVE' }))._id;
   for (let i = 0; i < 12; i++) ids.push((await DictionaryEntry.create({ word: `Camera ${String(i).padStart(2, '0')}`,
-    definition: `Meaning ${i}`, videoUrl: `https://example.com/camera-${i}.mp4`, categoryId: topic, createdBy: user, status: 'PUBLISHED' }))._id);
+    definition: `Meaning ${i}`, videoUrl: videoUrl(i), categoryId: topic, createdBy: user, status: 'PUBLISHED' }))._id);
 });
 beforeEach(async () => {
   vi.stubEnv('CAMERA_GATE_ENABLED', 'true');
+  vi.mocked(existsSync).mockImplementation(file => ids.some((_, i) => String(file).endsWith(`${mediaId(i)}.mp4`)) || realExistsSync(file));
+  vi.stubEnv('CAMERA_TEMPLATE_DIR', templateFolder);
+  vi.stubEnv('CAMERA_TEMPLATE_STATUSES', 'READY');
+  const media: Record<string, unknown> = {};
+  for (let i = 0; i < 12; i++) {
+    const id = mediaId(i), bytes = JSON.stringify({ version: 1, mediaId: id });
+    writeFileSync(path.join(templateFolder, `${id}.json`), bytes);
+    media[id] = { status: 'READY', processed: true, templateFile: `${id}.json`, templateSha256: createHash('sha256').update(bytes).digest('hex') };
+    await DictionaryEntry.updateOne({ _id: ids[i] }, { $set: { videoUrl: videoUrl(i), thumbnailUrl: '' } });
+  }
+  writeFileSync(path.join(templateFolder, 'manifest.json'), JSON.stringify({ version: 1, media }));
   vi.stubEnv('CAMERA_SCORE_THRESHOLD', '0.82'); vi.stubEnv('CAMERA_QUALITY_THRESHOLD', '0.8');
   vi.stubEnv('CAMERA_SCORER_VERSION', 'landmark-dtw-v1');
   await WordProgress.deleteMany({}); await LearningEvent.deleteMany({}); await PracticeSession.deleteMany({});
@@ -52,9 +76,69 @@ beforeEach(async () => {
   await Category.updateOne({ _id: topic }, { $set: { status: 'ACTIVE' } });
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
-afterAll(async () => { await disconnectDatabase(); });
+afterAll(async () => { await disconnectDatabase(); rmSync(templateFolder, { recursive: true, force: true }); });
 
 describe('camera evidence and server lesson gate', () => {
+  it.each(['PASS', 'FAIL'])('rejects %s scoring for a missing server template but accepts NO_TEMPLATE', async outcome => {
+    await DictionaryEntry.updateOne({ _id: ids[0] }, { $set: { videoUrl: 'https://example.com/missing.mp4' } });
+    expect((await post({ outcome }).expect(409)).body.error.code).toBe('CAMERA_TEMPLATE_UNAVAILABLE');
+    expect(await WordProgress.countDocuments({ userId: user })).toBe(0);
+    await post({ outcome: 'BYPASS', bypassReason: 'NO_TEMPLATE', templateVersion: 'none' }).expect(200);
+  });
+  it.each(['FAILED', 'NEEDS_REVIEW', 'ABSENT'])('rejects unavailable %s templates consistently with the DTO', async status => {
+    const manifestFile = path.join(templateFolder, 'manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+    if (status === 'ABSENT') delete manifest.media[mediaId(0)];
+    else manifest.media[mediaId(0)].status = status;
+    writeFileSync(manifestFile, JSON.stringify(manifest));
+    expect((await topicRead()).body.data.items[0].signTemplate).toBeNull();
+    expect((await post().expect(409)).body.error.code).toBe('CAMERA_TEMPLATE_UNAVAILABLE');
+    await post({ outcome: 'BYPASS', bypassReason: 'NO_TEMPLATE', templateVersion: 'none' }).expect(200);
+  });
+  it('rejects a stale template version without writing evidence', async () => {
+    expect((await post({ templateVersion: 'stale' }).expect(409)).body.error.code).toBe('CAMERA_TEMPLATE_MISMATCH');
+    expect(await WordProgress.countDocuments({ userId: user })).toBe(0);
+  });
+  it('exempts only explicit media and unlocks the next word and promotion without a bypass', async () => {
+    await DictionaryEntry.updateOne({ _id: ids[0] }, { $set: { videoUrl: '/sign-media/3b64af5e9829ba67da8002cbe381ceac5e95c8315ac15d9ecb927d5bf659b4af.mp4' } });
+    const read = await topicRead().expect(200);
+    expect(read.body.data.items[0]).toMatchObject({ cameraExempt: true, cameraStatus: 'NONE', signTemplate: null });
+    expect(read.body.data.items[1].unlocked).toBe(true);
+    await post({ entryId: String(ids[1]), outcome: 'BYPASS', bypassReason: 'NO_TEMPLATE', templateVersion: 'none' }).expect(200);
+    const result = await recordPracticeResults(user, topic, undefined, [
+      { entryId: String(ids[0]), direction: 'WORD_TO_VIDEO', correct: true, attempts: 1 },
+      { entryId: String(ids[0]), direction: 'VIDEO_TO_MEANING', correct: true, attempts: 1 },
+    ]);
+    expect(result.updated[0].promoted).toBe(true);
+    expect((await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean())?.camera?.bypass?.at).toBeFalsy();
+  });
+
+  it.each(['self-rating', 'session', 'collection'])('applies explicit exemption to the %s promotion guard', async lane => {
+    // A valid practice video is available before replacing it with the exempt gesture.
+    const started = lane === 'session' ? await startPracticeSession(user, topic, { page: 1, review: false }) : null;
+    await DictionaryEntry.updateOne({ _id: ids[0] }, { $set: {
+      videoUrl: '/sign-media/3b64af5e9829ba67da8002cbe381ceac5e95c8315ac15d9ecb927d5bf659b4af.mp4',
+      thumbnailUrl: 'https://example.com/exempt.jpg',
+    } });
+    if (lane === 'self-rating') {
+      await request(app).patch(`/api/v1/learning/words/${ids[0]}/progress`).set('Authorization', auth).send({ stage: 'REMEMBERED' }).expect(200);
+    } else if (lane === 'session') {
+      const saved = (await PracticeSession.findById(started!.sessionId))!;
+      for (const q of saved.questions) await answerPracticeSession(user, saved._id, { questionId: q.questionId,
+        optionId: q.options.find(o => String(o.entryId) === String(q.targetEntryId))!.optionId, attempt: 1 });
+      await WordProgress.insertMany(ids.slice(1, 10).map(entryId => ({ userId: user, topicId: topic, entryId, camera: { bypass: { at: new Date(), reason: 'ACCESSIBILITY' } } })));
+      expect((await completePracticeSession(user, saved._id)).updated.find(row => row.entryId === String(ids[0]))?.promoted).toBe(true);
+    } else {
+      const collection = await SignCollection.create({ userId: user, name: 'Exempt fixture', entryIds: [ids[0]] });
+      const quiz = await startCollectionQuiz(user, collection._id), id = new Types.ObjectId(quiz._id);
+      await checkReviewRecall(user, id, String(ids[0]), 'Camera 00');
+      expect((await submitReviewQuiz(user, id)).status).toBe('COMPLETED');
+    }
+    const word = await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean();
+    expect(word?.stage).toBe('REMEMBERED');
+    expect(word?.camera?.bypass?.at).toBeFalsy();
+    expect(word?.camera?.passedAt).toBeFalsy();
+  });
   it('publishes a private default-off policy, then advertises the configured gate', async () => {
     vi.stubEnv('CAMERA_GATE_ENABLED', '');
     await request(app).get('/api/v1/learning/camera-policy').expect(401);
@@ -71,7 +155,7 @@ describe('camera evidence and server lesson gate', () => {
     const passed = await post({ attemptId: 'attempt_0002', outcome: 'FAIL', score: 0.82, quality: 0.8 }).expect(200);
     expect(passed.body.data).toEqual({ passed: true, bypass: false, bestScore: 0.99, unlocked: true });
     const saved = (await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean())!;
-    expect(saved).toMatchObject({ stage: 'LEARNING', reviewStep: 0, nextReviewAt: null, camera: { attempts: 2, bestScore: 0.99, lastQuality: 0.8, templateVersion: 'template-v1' } });
+    expect(saved).toMatchObject({ stage: 'LEARNING', reviewStep: 0, nextReviewAt: null, camera: { attempts: 2, bestScore: 0.99, lastQuality: 0.8, templateVersion: '1' } });
     expect((saved as any).camera.passedAt).toBeInstanceOf(Date);
     const events = await LearningEvent.find({ userId: user, kind: 'CAMERA' }).lean();
     expect(events).toHaveLength(2);
@@ -90,12 +174,12 @@ describe('camera evidence and server lesson gate', () => {
   it('keeps passing evidence and best score monotonic across later failures and bypasses', async () => {
     await post().expect(200);
     const before = (await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean()) as any;
-    await post({ attemptId: 'attempt_0002', score: 0.1, quality: 0.1, outcome: 'FAIL', templateVersion: 'template-v2' }).expect(200);
+    await post({ attemptId: 'attempt_0002', score: 0.1, quality: 0.1, outcome: 'FAIL', templateVersion: '1' }).expect(200);
     await post({ attemptId: 'attempt_0003', outcome: 'BYPASS', bypassReason: 'NO_CAMERA', templateVersion: 'template-v3' }).expect(200);
     const after = (await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean()) as any;
     expect(after.camera.passedAt).toEqual(before.camera.passedAt);
     expect(after.camera.bestScore).toBe(0.9);
-    expect(after.camera.templateVersion).toBe('template-v1');
+    expect(after.camera.templateVersion).toBe('1');
     expect((await topicRead()).body.data.items[0].cameraStatus).toBe('PASSED');
   });
   it('replays the original receipt, rejects changed payload and scopes attempt IDs per owner', async () => {

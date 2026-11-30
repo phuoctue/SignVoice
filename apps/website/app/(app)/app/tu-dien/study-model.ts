@@ -8,6 +8,7 @@ export type StudyWord = LibraryEntry & {
 	aliases?: readonly string[];
 	studyPage?: number;
 	cameraStatus?: CameraStatus;
+	cameraExempt?: boolean;
 	unlocked?: boolean;
 	signTemplate?: SignTemplateRef | null;
 };
@@ -83,8 +84,9 @@ export function isWordSeen(word: Pick<StudyWord, "id" | "stage">, seenIds: Reado
 }
 
 /** Whether a word satisfies the camera gate prerequisite (camera passed/bypassed or grandfathered stage). */
-export function isWordCameraCleared(word: Pick<StudyWord, "stage" | "cameraStatus">): boolean {
+export function isWordCameraCleared(word: Pick<StudyWord, "stage" | "cameraStatus" | "cameraExempt">): boolean {
 	return (
+		word.cameraExempt === true ||
 		word.stage === "REMEMBERED" ||
 		word.stage === "REVIEW" ||
 		word.cameraStatus === "PASSED" ||

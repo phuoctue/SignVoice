@@ -16,6 +16,7 @@ export type LibraryTopic = {
 };
 
 export type LibraryEntry = {
+	cameraExempt?: boolean;
 	id: string;
 	word: string;
 	categoryName: string;
@@ -84,6 +85,7 @@ export function decodeLibraryEntry(
 	return {
 		id: item._id.toLowerCase(),
 		word: item.word,
+		cameraExempt: item.cameraExempt === true,
 		categoryName,
 		definition: typeof item.definition === "string" ? item.definition : "",
 		usageExample: typeof item.usageExample === "string" ? item.usageExample : "",

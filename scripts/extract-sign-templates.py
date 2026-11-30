@@ -143,6 +143,17 @@ def canonical_rows(rows):
     return output
 
 
+def select_media(rows, media_ids):
+    if media_ids is None:
+        return rows
+    selected = set(media_ids)
+    if not selected or any(not re.fullmatch('[0-9a-f]{64}', key) for key in selected):
+        raise ValueError('INVALID_MEDIA_ID')
+    if selected - {row['mediaId'] for row in rows}:
+        raise ValueError('MEDIA_ID_NOT_IN_INPUT')
+    return [row for row in rows if row['mediaId'] in selected]
+
+
 def api_rows(url):
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme not in ('http', 'https') or parsed.username or parsed.password or parsed.query or parsed.fragment:
@@ -317,7 +328,10 @@ def extract_job(job):
         aspect = None
         with HandLandmarker.create_from_options(HandLandmarkerOptions(
                 base_options=BaseOptions(model_asset_path=job['handModel'], delegate=BaseOptions.Delegate.CPU),
-                running_mode=RunningMode.VIDEO, num_hands=2)) as detector, PoseLandmarker.create_from_options(PoseLandmarkerOptions(
+                running_mode=RunningMode.VIDEO, num_hands=2,
+                min_hand_detection_confidence=job['extractor']['handConfidence'],
+                min_hand_presence_confidence=job['extractor']['handConfidence'],
+                min_tracking_confidence=job['extractor']['handConfidence'])) as detector, PoseLandmarker.create_from_options(PoseLandmarkerOptions(
                 base_options=BaseOptions(model_asset_path=job['poseModel'], delegate=BaseOptions.Delegate.CPU),
                 running_mode=RunningMode.VIDEO, num_poses=1, output_segmentation_masks=False)) as body:
             for frame_id in range(count):
@@ -419,6 +433,7 @@ def extractor_info(args):
     info = dict(version=EXTRACTOR_VERSION, featureSchema=FEATURE_SCHEMA, scriptSha256=sha256(__file__),
         mediapipe=version('mediapipe'), numpy=np.__version__, opencv=version('opencv-contrib-python'),
         handModelSha256=hashes[0], poseModelSha256=hashes[1], delegate='CPU',
+        handConfidence=args.hand_confidence,
         sampling=dict(targetFps=8, maxFrames=80, maxWidth=640),
         normalization=dict(frames=FRAMES, dimensions=DIMENSIONS, scale=SCALE, maxGapSamples=2))
     info['fingerprint'] = hashlib.sha256(json_bytes(info)).hexdigest()
@@ -439,6 +454,7 @@ def run(args):
             rows = canonical_rows(json.loads((root / 'input.json').read_text(encoding='utf8')))
         else:
             rows = api_rows(args.api_url)
+        rows = select_media(rows, args.media_ids)
         if args.limit:
             rows = rows[:args.limit]
         info = extractor_info(args)
@@ -517,9 +533,12 @@ def run(args):
         return 130 if interrupted else (2 if any(r['status'] == 'FAILED' for r in records.values()) else 0)
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input', type=Path, help='JSON entry/media list; otherwise public API or cached input.json')
+    parser.add_argument('--media-ids', nargs='+', help='Only these media IDs from the input; use a new --output')
+    parser.add_argument('--hand-confidence', type=float, default=.5,
+                        help='All three hand confidence thresholds (default: 0.5); experimental opt-in')
     parser.add_argument('--api-url', default='http://127.0.0.1:3002/api/v1/dictionary')
     parser.add_argument('--media-root', type=Path, default=MEDIA)
     parser.add_argument('--output', type=Path, default=OUTPUT)
@@ -530,11 +549,18 @@ def main():
     parser.add_argument('--limit', type=int, help='First N entries for a separate smoke output directory')
     parser.add_argument('--refresh-input', action='store_true', help='Explicitly replace the saved entry snapshot')
     parser.add_argument('--retry-failed', action='store_true')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not sys.flags.isolated:
         parser.error('Use python -I')
     if args.limit is not None and args.limit < 1:
         parser.error('--limit must be positive')
+    if not math.isfinite(args.hand_confidence) or not 0 <= args.hand_confidence <= 1:
+        parser.error('--hand-confidence must be finite and between 0 and 1')
+    return args
+
+
+def main():
+    args = parse_args()
     try:
         return run(args)
     except Exception as error:

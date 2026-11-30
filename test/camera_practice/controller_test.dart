@@ -50,6 +50,7 @@ class FakeLandmarkSource implements LandmarkSource {
 
 class CameraService extends LearningService {
   final bodies = <LearningRecord>[];
+  int templateRequests = 0;
   bool offline = false;
   Object? failure;
   CameraAttemptVerdict verdict = const CameraAttemptVerdict(
@@ -59,8 +60,11 @@ class CameraService extends LearningService {
     bestScore: null,
   );
   @override
-  Future<SignTemplate> getSignTemplate(SignTemplateRef ref) async =>
-      reference(normalizeClip(raw(), frames: 32));
+  Future<SignTemplate> getSignTemplate(SignTemplateRef ref) async {
+    templateRequests++;
+    return reference(normalizeClip(raw(), frames: 32));
+  }
+
   @override
   Future<CameraAttemptVerdict> postCameraAttempt(
     String topicId,

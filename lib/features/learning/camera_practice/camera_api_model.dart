@@ -104,5 +104,6 @@ class CameraAttemptVerdict {
 }
 
 bool cameraCleared(Map<String, dynamic> word) =>
+    word['cameraExempt'] == true ||
     ['PASSED', 'BYPASSED'].contains(word['cameraStatus']) ||
     ['REMEMBERED', 'REVIEW'].contains(word['stage']);

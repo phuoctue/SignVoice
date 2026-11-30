@@ -124,13 +124,13 @@ router.post('/practice-sessions/:id/complete', sessionRateLimit(20), wrap(async 
 }));
 router.patch('/words/:id/progress', rateLimit({ windowMs: 60000, limit: 120, keyGenerator: ownerKey }), wrap(async (req, res) => {
   const { stage } = parse(z.object({ stage: stageSchema }).strict(), req.body);
-  const entry = await DictionaryEntry.findOne({ _id: objectId(req.params.id), status: 'PUBLISHED' }).select('categoryId word').lean();
+  const entry = await DictionaryEntry.findOne({ _id: objectId(req.params.id), status: 'PUBLISHED' }).select('categoryId word videoUrl').lean();
   if (!entry) throw new AppError('Từ không còn khả dụng.', 404, 'WORD_NOT_FOUND');
   const topic = await topicOrFail(entry.categoryId);
   const progress = await userTransaction(req.user!.id, async session => {
     if (!await TopicEnrollment.exists({ userId: req.user!.id, topicId: entry.categoryId }).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
     const previous = await WordProgress.findOne({ userId: req.user!.id, entryId: entry._id }).session(session);
-    if (stage !== 'LEARNING') assertCameraProgress(previous);
+    if (stage !== 'LEARNING') assertCameraProgress(previous, entry);
     const reviewing = isReviewDue(previous);
     if (reviewing && stage !== 'REVIEW') throw new AppError('Hãy hoàn tất quiz camera để cập nhật từ ôn tập.', 409, 'QUIZ_REQUIRED');
     // Idempotent: repeating "remembered" on a not-yet-due word must not push the review date or add history.
