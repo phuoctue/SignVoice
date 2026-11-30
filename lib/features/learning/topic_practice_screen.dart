@@ -133,10 +133,10 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
       ..addAll(
         [
           ...value.questions.where(
-            (q) => !q.solved && !q.exhausted && q.attempts == 0,
+            (q) => !q.locked && !q.solved && !q.exhausted && q.attempts == 0,
           ),
           ...value.questions.where(
-            (q) => !q.solved && !q.exhausted && q.attempts > 0,
+            (q) => !q.locked && !q.solved && !q.exhausted && q.attempts > 0,
           ),
           ...value.questions.where((q) => q.exhausted),
         ].map((q) => q.questionId),
@@ -256,7 +256,22 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
     );
     // A replay's remaining count is historical: always reconcile through GET.
     final value = await widget.service.getPracticeSession(sessionId!);
+    final previouslyLocked = session!.questions
+        .where((q) => q.locked)
+        .map((q) => q.questionId)
+        .toSet();
     session = value;
+    // Preserve deliberate skips/requeue order while adding only camera items unlocked by this answer.
+    queue.addAll(
+      value.questions
+          .where(
+            (q) =>
+                previouslyLocked.contains(q.questionId) &&
+                !q.locked &&
+                !q.solved,
+          )
+          .map((q) => q.questionId),
+    );
     pendingAnswer = null;
     verdict = result;
     if (value.status == 'COMPLETED') {
@@ -400,13 +415,16 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
             ? null
             : () => run(() async {
                 queue.remove(q.questionId);
-                if (queue.isEmpty) await complete();
+                if (queue.isEmpty && session!.remaining == 0) await complete();
               }),
         child: const Text('Bỏ qua camera tùy chọn'),
       ),
   ];
 
   List<Widget> questionView(PracticeQuestion q) {
+    if (q.locked) {
+      return [const Notice('Hãy trả lời quiz để mở nội dung camera.')];
+    }
     if (q.direction == PracticeDirection.camera) return cameraView(q);
     final wordToVideo = q.direction == PracticeDirection.wordToVideo;
     final checked = verdict != null || q.exhausted;
@@ -566,12 +584,16 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Heading(
-              '${value.score} / ${value.total} từ đúng ngay lần đầu',
+              session?.cameraRequired == true
+                  ? '${value.score} / ${value.total} từ đạt điều kiện trong phiên'
+                  : '${value.score} / ${value.total} từ đúng ngay lần đầu',
               size: 20,
             ),
             const SizedBox(height: 8),
-            const BodyText(
-              'Từ đang học được ghi nhớ khi trả lời đúng ngay lần đầu.',
+            BodyText(
+              session?.cameraRequired == true
+                  ? 'Một từ đạt điều kiện khi mọi quiz đúng lần đầu và camera bắt buộc đã đạt, hoàn tất bằng lối thay thế hoặc được miễn.'
+                  : 'Từ đang học được ghi nhớ khi trả lời đúng ngay lần đầu.',
             ),
             if (promoted > 0) BodyText('$promoted từ chuyển sang Đã nhớ.'),
             if (needsReview > 0) BodyText('$needsReview từ vẫn Cần ôn.'),

@@ -50,6 +50,20 @@ Map<String, dynamic> sessionFixture({String status = 'OPEN'}) => {
 };
 
 void main() {
+  test('reads opaque locked camera placeholders without target metadata', () {
+    final json = sessionFixture();
+    (json['questions'] as List)[0] = <String, dynamic>{
+      'questionId': 'camera-locked',
+      'type': 'camera',
+      'direction': 'CAMERA',
+      'locked': true,
+    };
+    final camera = PracticeSession.fromJson(json).questions.first;
+    expect(camera.entryId, isNull);
+    expect(camera.prompt.label, isNull);
+    expect(camera.sample, isNull);
+    expect(camera.signTemplate, isNull);
+  });
   test('reads camera practice items beyond five attempts', () {
     final fixture = sessionFixture();
     final q = (fixture['questions'] as List).first as Map<String, dynamic>;

@@ -129,14 +129,25 @@ components:
         solved: { type: boolean }
         exhausted: { type: boolean, description: Five wrong attempts; requires explicit skip to complete }
         correctOptionId: { type: string, format: uuid, description: Present only after correct answer or five attempts }
-    PracticeCameraQuestion:
+    LockedPracticeCameraQuestion:
       type: object
       additionalProperties: false
-      required: [questionId, type, direction, entryId, required, signTemplate, prompt, options, attempts, lastCorrect, solved, exhausted]
+      required: [questionId, type, direction, locked]
       properties:
         questionId: { type: string, format: uuid }
         type: { type: string, enum: [camera] }
         direction: { type: string, enum: [CAMERA] }
+        locked: { type: boolean, enum: [true] }
+      description: Only opaque identity/type/order is public until every quiz for the same target has a persisted first attempt. No entryId, label, sample, template or target mapping is returned, including start and GET/resume.
+    PracticeCameraQuestion:
+      type: object
+      additionalProperties: false
+      required: [questionId, type, direction, locked, entryId, required, signTemplate, prompt, options, attempts, lastCorrect, solved, exhausted]
+      properties:
+        questionId: { type: string, format: uuid }
+        type: { type: string, enum: [camera] }
+        direction: { type: string, enum: [CAMERA] }
+        locked: { type: boolean, enum: [false] }
         entryId: { type: string, pattern: '^[a-f0-9]{24}$' }
         required: { type: boolean, description: Snapshot of CAMERA_GATE_ENABLED when the session starts }
         cameraExempt: { type: boolean, description: Current published word exemption; exempt camera items are treated as solved }
@@ -165,6 +176,7 @@ components:
           additionalProperties: false
           required: [sessionId, status, page, expiresAt, remaining, questions]
           properties:
+            cameraRequired: { type: boolean, description: True when this snapshot has required camera items; use composite completion copy even while targets are concealed }
             sessionId: { type: string, pattern: '^[a-f0-9]{24}$' }
             status: { type: string, enum: [OPEN, COMPLETED] }
             page: { type: integer, minimum: 1, maximum: 10000 }
@@ -178,6 +190,7 @@ components:
                 oneOf:
                   - { $ref: '#/components/schemas/PracticeQuestion' }
                   - { $ref: '#/components/schemas/PracticeCameraQuestion' }
+                  - { $ref: '#/components/schemas/LockedPracticeCameraQuestion' }
     PracticeAnswerResponse:
       type: object
       required: [success, data]
@@ -3690,7 +3703,7 @@ paths:
       operationId: answerLearningPracticeCamera
       summary: Attach a recorded camera attempt to a camera session item
       description: >
-        First POST the usual camera-attempts payload for this topic and word, then submit its attemptId here.
+        Camera content and submission unlock only after every quiz for that target has a persisted first attempt (right or wrong); earlier camera-results return 409 PRACTICE_CAMERA_LOCKED. Clients GET after quiz answers to receive newly unlocked content. First POST the usual camera-attempts payload for this topic and word, then submit its attemptId here.
         Only a CAMERA receipt owned by this user, for the session topic and item entry, created at or after
         the session started is accepted. Client score/correct/bypass fields are forbidden. The server uses
         the stored passed or bypass result. Failed attempts can retry without a per-item cap; 120/minute/account applies.
@@ -3721,7 +3734,7 @@ paths:
         '401': { description: Authentication required }
         '403': { description: Account or guest-trial restriction }
         '404': { description: PRACTICE_SESSION_NOT_FOUND including other owners }
-        '409': { description: PRACTICE_ATTEMPT_CONFLICT or PRACTICE_SESSION_COMPLETED }
+        '409': { description: PRACTICE_CAMERA_LOCKED, PRACTICE_ATTEMPT_CONFLICT or PRACTICE_SESSION_COMPLETED }
         '410': { description: PRACTICE_SESSION_EXPIRED }
         '429': { description: TOO_MANY_REQUESTS }
   /api/v1/learning/practice-sessions/{id}/complete:

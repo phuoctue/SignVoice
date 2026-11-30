@@ -21,7 +21,7 @@ class SessionLearningService extends LearningService {
   final data = sessionFixture();
   final answers = <Map<String, dynamic>>[];
   final completions = <bool>[];
-  int creates = 0, gets = 0;
+  int creates = 0, gets = 0, resultScore = 3, resultTotal = 7;
   bool loseAnswer = false, loseComplete = false;
   ApiException? getError, answerError;
   SessionLearningService() {
@@ -112,7 +112,7 @@ class SessionLearningService extends LearningService {
       throw NetworkException();
     }
     return PracticeCompleteSummary.fromJson({
-      'summary': {'score': 3, 'total': 7},
+      'summary': {'score': resultScore, 'total': resultTotal},
       'updated': [
         {
           'entryId': 'word-1',
@@ -182,6 +182,58 @@ class CameraSessionLearningService extends SessionLearningService {
   }
 }
 
+class OptionalEndCameraService extends SessionLearningService {
+  OptionalEndCameraService() {
+    data['remaining'] = 1;
+    data['questions'] = [
+      (data['questions'] as List).first,
+      <String, dynamic>{
+        'questionId': 'optional-end',
+        'type': 'camera',
+        'direction': 'CAMERA',
+        'entryId': 'word-1',
+        'required': false,
+        'signTemplate': null,
+        'prompt': {'label': 'Xin chào'},
+        'options': <dynamic>[],
+        'attempts': 0,
+        'lastCorrect': null,
+        'solved': false,
+        'exhausted': false,
+      },
+    ];
+    resultScore = 0;
+    resultTotal = 1;
+  }
+  @override
+  Future<CameraPolicy> getCameraPolicy() async => const CameraPolicy(
+    enabled: false,
+    requiredForProgress: false,
+    scoreThreshold: .5,
+    qualityThreshold: .8,
+    scorerVersion: 'landmark-dtw-v1',
+    bypassReasons: cameraBypassReasons,
+  );
+}
+
+class LockedQuizCameraService extends OptionalEndCameraService {
+  late final Map<String, dynamic> camera;
+  LockedQuizCameraService() {
+    camera = Map<String, dynamic>.from((data['questions'] as List).last as Map);
+    (data['questions'] as List)[1] = <String, dynamic>{
+      'questionId': camera['questionId'],
+      'type': 'camera',
+      'direction': 'CAMERA',
+      'locked': true,
+    };
+  }
+  @override
+  Future<PracticeSession> getPracticeSession(String id) async {
+    if (answers.isNotEmpty) (data['questions'] as List)[1] = camera;
+    return super.getPracticeSession(id);
+  }
+}
+
 Future<void> practiceTap(WidgetTester tester, String text) async {
   final finder = find.text(text);
   await tester.ensureVisible(finder);
@@ -224,6 +276,51 @@ Future<void> mountPractice(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets(
+    'quiz answer GET unlocks camera content and keeps it in the next-step queue',
+    (tester) async {
+      final service = LockedQuizCameraService();
+      await mountPractice(tester, service);
+      expect(find.textContaining('Thực hành camera ·'), findsNothing);
+      await practiceSelect(tester, 0);
+      expect(service.gets, 1);
+      await practiceTap(tester, 'Câu tiếp theo');
+      expect(find.text('Thực hành camera · Xin chào'), findsOneWidget);
+      expect(service.completions, isEmpty);
+    },
+  );
+  testWidgets(
+    'skipping the final optional camera waits for explicit exhausted-quiz skip before saving',
+    (tester) async {
+      final service = OptionalEndCameraService();
+      await mountPractice(tester, service);
+      for (var i = 0; i < 5; i++) {
+        await practiceSelect(tester, 1);
+        if (i < 4) await practiceTap(tester, 'Thử lại câu này');
+      }
+      await practiceTap(tester, 'Bỏ qua câu này');
+      await practiceTap(tester, 'Bỏ qua camera tùy chọn');
+      expect(service.completions, isEmpty);
+      await practiceTap(tester, 'Bỏ qua câu còn lại và hoàn tất');
+      expect(service.completions, [true]);
+      expect(find.text('0 / 1 từ đúng ngay lần đầu'), findsOneWidget);
+      expect(find.text('Đã lưu kết quả luyện tập.'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'mixed completion labels eligible words and explains required camera for a zero score',
+    (tester) async {
+      final service = CameraSessionLearningService();
+      service.data['status'] = 'COMPLETED';
+      service.data['cameraRequired'] = true;
+      service.resultScore = 0;
+      service.resultTotal = 1;
+      await mountPractice(tester, service);
+      expect(find.text('0 / 1 từ đạt điều kiện trong phiên'), findsOneWidget);
+      expect(find.textContaining('camera bắt buộc'), findsOneWidget);
+      expect(find.text('0 / 1 từ đúng ngay lần đầu'), findsNothing);
+    },
+  );
   testWidgets(
     'camera item submits a receipt and retries the identical reference after network failure',
     (tester) async {

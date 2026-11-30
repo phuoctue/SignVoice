@@ -39,7 +39,6 @@ import {
 import { AI_DRAFT_TRANSPARENCY_LABEL, isAiDraftContent } from "../../../../lib/content-review-api";
 import { splitSource } from "../../../../lib/learning-text";
 import {
-	applyAnswerVerdict,
 	buildPracticeQueue,
 	classifyPracticeError,
 	clearPracticeSessionId,
@@ -1278,7 +1277,14 @@ function VideoPractice({
 		try {
 			const nextVerdict = await submitPracticeAnswer(request, session.sessionId, payload, controller.signal);
 			if (controller.signal.aborted) return;
-			setSession((prev) => (prev ? applyAnswerVerdict(prev, payload.questionId, nextVerdict) : prev));
+			// GET supplies camera content only after the server has locked all same-target quiz first attempts.
+      const fresh = await getPracticeSession(request, session.sessionId, controller.signal);
+      if (controller.signal.aborted) return;
+      setSession(fresh);
+      const previouslyLocked = new Set(session.questions.filter(item => item.direction === "CAMERA" && item.locked).map(item => item.questionId));
+      const unlocked = fresh.questions.filter(item => item.direction === "CAMERA" && !item.locked && !item.solved && previouslyLocked.has(item.questionId));
+      // Keep deliberate skips and retry order; only append camera items newly unlocked by this answer.
+      setQueue(prior => [...prior, ...unlocked.map(item => item.questionId).filter(id => !prior.includes(id))]);
 			setVerdict(nextVerdict);
 			setPendingAnswer(null);
 		} catch (err) {
@@ -1449,11 +1455,13 @@ function VideoPractice({
 
 				{saved ? (
 					<p role="status">
-						Bạn trả lời đúng ngay lần đầu{" "}
+						{session?.cameraRequired ? "Số từ đạt điều kiện trong phiên" : "Bạn trả lời đúng ngay lần đầu"}{" "}
 						<strong>
 							{saved.summary.score}/{saved.summary.total}
 						</strong>{" "}
-						từ. Một từ đạt ngưỡng ghi nhớ khi bạn trả lời đúng ngay lần đầu ở mọi câu về từ đó.
+						từ. {session?.cameraRequired
+                ? "Một từ đạt điều kiện khi mọi quiz đúng lần đầu và camera bắt buộc đã đạt, hoàn tất bằng lối thay thế hoặc được miễn."
+                : "Một từ đạt ngưỡng ghi nhớ khi bạn trả lời đúng ngay lần đầu ở mọi câu về từ đó."}
 					</p>
 				) : (
 					<p role="status">
@@ -1580,6 +1588,7 @@ function VideoPractice({
 		return null;
 	}
 
+  if (question.direction === "CAMERA" && question.locked) return <p role="status">Hãy trả lời quiz để mở nội dung camera.</p>;
   if (question.direction === "CAMERA") return (
     <SessionCameraPractice key={question.questionId} question={question} topicId={topicId}
       sessionId={session.sessionId} request={request}
@@ -1587,12 +1596,15 @@ function VideoPractice({
       onLoaded={(fresh) => applyLoadedSession(fresh, queue)}
       onSkip={() => {
         const next = queue.slice(1); setQueue(next);
-        if (!next.length) void runComplete(session.sessionId, false);
+        if (!next.length) {
+          if (session.remaining === 0) void runComplete(session.sessionId, false);
+          else { setView("exhausted_finish"); setFocusTick(tick => tick + 1); }
+        }
       }} />
   );
 
 	const totalQuestions = session.questions.length;
-	const doneCount = totalQuestions - queue.length;
+	const doneCount = totalQuestions - queue.length - session.questions.filter(item => item.direction === "CAMERA" && item.locked).length;
 	const hasMoreInQueue = queue.length > 1;
 	const isWordToVideo = question.direction === "WORD_TO_VIDEO";
 	const isRetryQuestion = question.attempts > 0;

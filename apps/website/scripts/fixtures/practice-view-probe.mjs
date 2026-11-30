@@ -1,0 +1,453 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { readFileSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { loadBindings, transformSync } from "next/dist/build/swc/index.js";
+// Production TSX + API decoders; only React scheduling, JSX tree and leaf device/UI surfaces are replaced.
+// shortcut: no DOM/concurrent React; browser QA is still needed for focus/layout and hardware.
+let context,
+	effects = [],
+	dirty = false,
+	tree;
+const contexts = new Map(),
+	changed = (a, b) =>
+		!a || !b || a.length !== b.length || a.some((v, i) => !Object.is(v, b[i]));
+const hooks = {
+	useState(init) {
+		const c = context,
+			i = c.cursor++;
+		c.cells[i] ??= { value: typeof init === "function" ? init() : init };
+		return [
+			c.cells[i].value,
+			(v) => {
+				const n = typeof v === "function" ? v(c.cells[i].value) : v;
+				if (!Object.is(n, c.cells[i].value)) {
+					c.cells[i].value = n;
+					dirty = true;
+				}
+			},
+		];
+	},
+	useRef(init) {
+		const c = context,
+			i = c.cursor++;
+		c.cells[i] ??= { current: init };
+		return c.cells[i];
+	},
+	useCallback(fn, deps) {
+		const c = context,
+			i = c.cursor++;
+		if (!c.cells[i] || changed(c.cells[i].deps, deps))
+			c.cells[i] = { fn, deps };
+		return c.cells[i].fn;
+	},
+	useMemo(fn, deps) {
+		return hooks.useCallback(fn, deps)();
+	},
+	useEffect(fn, deps) {
+		const c = context,
+			i = c.cursor++;
+		if (!c.cells[i] || changed(c.cells[i].deps, deps)) {
+			const old = c.cells[i];
+			c.cells[i] = { deps };
+			effects.push(() => {
+				old?.cleanup?.();
+				c.cells[i].cleanup = fn();
+			});
+		}
+	},
+};
+globalThis.__practiceViewHooks = hooks;
+const data = (s) => `data:text/javascript,${encodeURIComponent(s)}`;
+const react = data(
+	"export const {useState,useRef,useCallback,useMemo,useEffect}=globalThis.__practiceViewHooks;",
+);
+const jsx = data(
+	"export const Fragment='fragment';export const jsx=(type,props,key)=>({type,props,key});export const jsxs=jsx;",
+);
+const target = new URL(
+	"../../app/(app)/app/tu-dien/topic-study.tsx",
+	import.meta.url,
+);
+await loadBindings();
+const code = transformSync(
+	`${readFileSync(target, "utf8")}\nexport { VideoPractice };`,
+	{
+		filename: fileURLToPath(target),
+		jsc: {
+			parser: { syntax: "typescript", tsx: true },
+			transform: { react: { runtime: "automatic" } },
+		},
+		module: { type: "es6" },
+	},
+).code;
+const stubs = {
+	"lucide-react":
+		"AlertCircle ArrowLeft ArrowRight BookOpen Camera Check CheckCircle2 ChevronDown Eye GripVertical Info Lightbulb ListChecks LockKeyhole Maximize2 Play Puzzle RefreshCw RotateCcw",
+	"app-link": "AppLink",
+	"app-session-guard": "useAppAccount",
+	"app-shell": "AppHeaderContent",
+	"image-lightbox": "ImageLightbox safeLightboxImageSrc",
+	"sign-video": "SignVideo",
+	"camera-practice-panel": "CameraPracticePanel",
+	"learn-controls": "LearningError LearningPager",
+	"learn-preview": "LearningPhoto",
+};
+registerHooks({
+	resolve(s, c, next) {
+		if (c.parentURL === target.href) {
+			if (s === "react") return { url: react, shortCircuit: true };
+			if (s === "react/jsx-runtime") return { url: jsx, shortCircuit: true };
+			for (const [name, fields] of Object.entries(stubs))
+				if (s === name || s.endsWith(`/${name}`))
+					return {
+						url: data(
+							fields
+								.split(" ")
+								.map((n) => `export const ${n}=${JSON.stringify(n)};`)
+								.join(""),
+						),
+						shortCircuit: true,
+					};
+		}
+		if (s.endsWith(".css"))
+			return { url: data("export {};"), shortCircuit: true };
+		if (s.startsWith(".") && c.parentURL?.startsWith("file:")) {
+			const base = new URL(s, c.parentURL);
+			for (const ext of [".ts", "/index.ts"]) {
+				const url = new URL(base.href + ext);
+				if (existsSync(url)) return next(url.href, c);
+			}
+		}
+		return next(s, c);
+	},
+	load(url, c, next) {
+		return url === target.href
+			? { format: "module", source: code, shortCircuit: true }
+			: next(url, c);
+	},
+});
+const { VideoPractice } = await import(target.href);
+const { ApiError } = await import("../../lib/app-session.ts");
+const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const media = {
+	videoUrl: `/sign-media/${"a".repeat(64)}.mp4`,
+	posterUrl: "",
+	answerMaskKind: null,
+	answerMasked: true,
+};
+const quiz = {
+	questionId: id(1),
+	direction: "VIDEO_TO_MEANING",
+	prompt: media,
+	options: [1, 2, 3, 4].map((n) => ({
+		optionId: id(n + 10),
+		label: `Nghĩa ${n}`,
+	})),
+	attempts: 5,
+	lastCorrect: false,
+	solved: false,
+	exhausted: true,
+	correctOptionId: id(11),
+};
+const camera = {
+	questionId: id(2),
+	type: "camera",
+	direction: "CAMERA",
+	entryId: "0123456789abcdef01234568",
+	required: false,
+	signTemplate: null,
+	prompt: { label: "Xin chào" },
+	options: [],
+	attempts: 0,
+	lastCorrect: null,
+	solved: false,
+	exhausted: false,
+};
+const mode = process.argv[2];
+let session = {
+	sessionId: "0123456789abcdef01234567",
+	status: "OPEN",
+	page: 1,
+	expiresAt: "2030-01-01T00:00:00Z",
+	remaining: 1,
+	questions: [quiz, camera],
+};
+if (mode === "legacy")
+	session = { ...session, status: "COMPLETED", questions: [quiz] };
+if (mode === "gate-off")
+	session = { ...session, status: "COMPLETED", cameraRequired: false };
+if (mode === "skip-empty")
+	session = {
+		...session,
+		remaining: 0,
+		questions: [{ ...quiz, solved: true, lastCorrect: true }, camera],
+	};
+if (mode === "composite")
+	session = {
+		...session,
+		cameraRequired: true,
+		status: "COMPLETED",
+		questions: [
+			{
+				...quiz,
+				attempts: 1,
+				lastCorrect: true,
+				solved: true,
+				exhausted: false,
+			},
+			{ ...camera, required: true },
+		],
+	};
+if (mode === "unlock")
+	session = {
+		...session,
+		cameraRequired: true,
+		remaining: 2,
+		questions: [
+			{
+				...quiz,
+				attempts: 0,
+				lastCorrect: null,
+				exhausted: false,
+				correctOptionId: undefined,
+			},
+			{
+				questionId: camera.questionId,
+				type: "camera",
+				direction: "CAMERA",
+				locked: true,
+			},
+		],
+	};
+if (mode === "skip-then-quiz")
+	session = {
+		...session,
+		questions: [
+			{
+				...quiz,
+				questionId: id(3),
+				attempts: 1,
+				solved: true,
+				exhausted: false,
+				lastCorrect: true,
+			},
+			camera,
+			{
+				...quiz,
+				attempts: 0,
+				lastCorrect: null,
+				exhausted: false,
+				correctOptionId: undefined,
+			},
+		],
+	};
+const completions = [];
+let saved;
+const request = async (url, decode, options = {}) => {
+	if (url.endsWith("/complete")) {
+		completions.push(options.body);
+		if (
+			session.status !== "COMPLETED" &&
+			session.remaining &&
+			!options.body.skipRemaining
+		)
+			throw new ApiError(409, "PRACTICE_INCOMPLETE");
+		return decode({
+			summary: { score: 0, total: 1 },
+			updated: [
+				{
+					entryId: camera.entryId,
+					stage: "LEARNING",
+					nextReviewAt: null,
+					promoted: false,
+				},
+			],
+		});
+	}
+	if (url.endsWith("/answers")) {
+		if (mode === "skip-then-quiz") {
+			session = {
+				...session,
+				remaining: 0,
+				questions: session.questions.map((q) =>
+					q.questionId === quiz.questionId
+						? { ...q, attempts: 1, solved: true, lastCorrect: true }
+						: q,
+				),
+			};
+			return decode({
+				correct: true,
+				attempts: 1,
+				remaining: 0,
+				requeue: false,
+				correctOptionId: id(11),
+			});
+		}
+		session = {
+			...session,
+			remaining: 1,
+			questions: [
+				{
+					...session.questions[0],
+					attempts: 1,
+					lastCorrect: true,
+					solved: true,
+				},
+				{ ...camera, required: true, locked: false },
+			],
+		};
+		return decode({
+			correct: true,
+			attempts: 1,
+			remaining: 1,
+			requeue: false,
+			correctOptionId: id(11),
+		});
+	}
+	if (url.endsWith("camera-policy"))
+		return decode({
+			enabled: false,
+			requiredForProgress: false,
+			thresholds: { score: 0.5, quality: 0.8 },
+			scorerVersion: "landmark-dtw-v1",
+			bypassReasons: ["NO_TEMPLATE"],
+			allowedTemplateStatuses: ["READY"],
+		});
+	const value = decode(structuredClone(session));
+	assert.ok(value, "GET/start session decoder rejected fixture");
+	return value;
+};
+const props = {
+	topicId: "0123456789abcdef01234569",
+	accountId: "account",
+	page: 1,
+	pages: 1,
+	wordLookup: new Map(),
+	initialSessionId: session.sessionId,
+	request,
+	back() {},
+	skip() {},
+	done() {},
+	onUnavailable() {},
+	onCompleted(v) {
+		saved = v;
+	},
+};
+function mount(n, path = "root") {
+	if (n == null || typeof n !== "object") return n;
+	if (Array.isArray(n)) return n.map((v, i) => mount(v, `${path}/${i}`));
+	if (typeof n.type === "function") {
+		const key = `${path}/${n.type.name}/${n.key ?? ""}`;
+		context = contexts.get(key) ?? { cells: [], cursor: 0 };
+		contexts.set(key, context);
+		context.cursor = 0;
+		return mount(n.type(n.props), key);
+	}
+	return {
+		...n,
+		props: {
+			...n.props,
+			children: mount(n.props?.children, `${path}/children`),
+		},
+	};
+}
+function flush() {
+	for (let i = 0; i < 30; i++) {
+		dirty = false;
+		tree = mount({ type: VideoPractice, props });
+		const pending = effects;
+		effects = [];
+		for (const effect of pending) effect();
+		if (!dirty) return;
+	}
+	throw Error("render did not settle");
+}
+async function settle() {
+	for (let i = 0; i < 12; i++) {
+		await new Promise((r) => setImmediate(r));
+		flush();
+	}
+}
+function nodes(n) {
+	if (n == null || typeof n !== "object") return [];
+	if (Array.isArray(n)) return n.flatMap(nodes);
+	return [n, ...nodes(n.props?.children)];
+}
+function text(n) {
+	if (n == null || typeof n === "boolean") return "";
+	if (typeof n !== "object") return String(n);
+	if (Array.isArray(n)) return n.map(text).join("");
+	return text(n.props?.children);
+}
+async function click(label) {
+	const n = nodes(tree).find(
+		(n) => n.type === "button" && text(n).includes(label),
+	);
+	assert.ok(n, `Missing button ${label}: ${text(tree)}`);
+	assert.ok(!n.props.disabled);
+	n.props.onClick();
+	flush();
+	await settle();
+}
+flush();
+await settle();
+if (mode === "skip") {
+	await click("Bỏ qua camera tùy chọn");
+	assert.equal(
+		completions.length,
+		0,
+		"Skip optional camera with exhausted quiz must await explicit skip confirmation",
+	);
+	assert.ok(
+		nodes(tree).some(
+			(n) => n.props?.["data-testid"] === "practice-exhausted-finish",
+		),
+	);
+	await click("Lưu kết quả");
+	assert.deepEqual(completions, [{ skipRemaining: true }]);
+	assert.equal(saved.summary.score, 0);
+	assert.ok(
+		nodes(tree).some((n) => n.props?.["data-testid"] === "practice-results"),
+	);
+	assert.match(text(tree), /Bạn trả lời đúng ngay lần đầu/);
+	assert.doesNotMatch(text(tree), /camera bắt buộc/);
+} else if (mode === "skip-empty") {
+	await click("Bỏ qua camera tùy chọn");
+	assert.deepEqual(completions, [{}]);
+	assert.ok(saved);
+} else if (mode === "legacy" || mode === "gate-off") {
+	assert.match(text(tree), /Bạn trả lời đúng ngay lần đầu/);
+	assert.doesNotMatch(text(tree), /camera bắt buộc/);
+} else if (mode === "composite") {
+	assert.match(text(tree), /đạt điều kiện trong phiên/);
+	assert.match(text(tree), /camera bắt buộc/);
+	assert.equal(saved.summary.score, 0);
+} else if (mode === "skip-then-quiz") {
+	await click("Bỏ qua camera tùy chọn");
+	const option = nodes(tree).find(
+		(n) => n.props?.["data-option-id"] === id(11),
+	);
+	option.props.onClick();
+	flush();
+	await click("Kiểm tra");
+	await click("Xem kết quả");
+	assert.deepEqual(completions, [{}]);
+} else if (mode === "unlock") {
+	assert.match(text(tree), /Câu 1 \/ 2/);
+	assert.ok(
+		nodes(tree).some((n) => n.props?.["data-testid"] === "practice-question"),
+	);
+	const option = nodes(tree).find(
+		(n) => n.props?.["data-option-id"] === id(11),
+	);
+	option.props.onClick();
+	flush();
+	await click("Kiểm tra");
+	await click("Câu tiếp theo");
+	assert.match(text(tree), /Thực hành camera/);
+	assert.equal(completions.length, 0);
+}
+process.stdout.write(
+	JSON.stringify({ mode, completions, score: saved?.summary.score }),
+);

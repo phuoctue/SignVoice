@@ -1,7 +1,7 @@
 import { lessonPhase } from "./(app)/app/tu-dien/study-model.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { decodePracticeSession, decodePracticeAnswerVerdict, applyAnswerVerdict, submitPracticeCameraResult } from "../lib/practice-session-api.ts";
+import { decodePracticeSession, decodePracticeAnswerVerdict, applyAnswerVerdict, buildPracticeQueue, submitPracticeCameraResult } from "../lib/practice-session-api.ts";
 const fixture = {
   sessionId: "0123456789abcdef01234567", status: "OPEN", page: 1,
   expiresAt: "2026-12-01T00:00:00Z", remaining: 1,
@@ -41,4 +41,15 @@ test("watch confirmation precedes camera practice and camera clearance never cha
   assert.equal(lessonPhase(word, new Set([word.id])), "PRACTICE");
   assert.equal(lessonPhase({ ...word, cameraStatus: "PASSED" }, new Set([word.id])), "CLEARED");
   assert.equal(word.stage, "LEARNING");
+});
+
+test("locked camera DTO stays opaque and out of the active queue until a fresh server response", () => {
+  const hidden = { questionId: fixture.questions[0].questionId, type: "camera", direction: "CAMERA", locked: true };
+  const session = decodePracticeSession({ ...fixture, cameraRequired: true, questions: [hidden] });
+  assert.ok(session);
+  assert.equal(session.cameraRequired, true);
+  assert.deepEqual(buildPracticeQueue(session.questions), []);
+  for (const secret of ["entryId", "prompt", "sample", "signTemplate"]) {
+    assert.equal(decodePracticeSession({ ...fixture, questions: [{ ...hidden, [secret]: (fixture.questions[0] as Record<string, unknown>)[secret] }] }), undefined);
+  }
 });

@@ -22,6 +22,10 @@ const solved = (q: SessionQuestion) => q.attempts.some(a => a.correct);
 const remaining = (s: StoredPracticeSession) => s.questions.filter(q => !solved(q) && (q.direction !== 'CAMERA' || q.required)).length;
 const correctOptionId = (q: SessionQuestion) => q.options.find(o => String(o.entryId) === String(q.targetEntryId))!.optionId;
 const canReveal = (q: SessionQuestion) => q.direction !== 'CAMERA' && (solved(q) || q.attempts.length >= MAX_ATTEMPTS);
+function cameraUnlocked(s: StoredPracticeSession, q: SessionQuestion) {
+  const quizzes = s.questions.filter(item => item.direction !== 'CAMERA' && String(item.targetEntryId) === String(q.targetEntryId));
+  return quizzes.length > 0 && quizzes.every(item => item.attempts.length > 0);
+}
 function mediaDto(media: PracticeMedia) {
   return { videoUrl: media.videoUrl, posterUrl: media.posterUrl, answerMaskKind: media.answerMaskKind, answerMasked: media.answerMasked };
 }
@@ -30,17 +34,20 @@ async function sessionDto(s: StoredPracticeSession & { _id: Types.ObjectId }) {
   const current = cameraIds.length ? await DictionaryEntry.find({ _id: { $in: cameraIds }, categoryId: s.topicId, status: 'PUBLISHED' }).select('videoUrl').lean() : [];
   const entryFor = (q: SessionQuestion) => current.find(entry => String(entry._id) === String(q.targetEntryId));
   const cleared = (q: SessionQuestion) => solved(q) || (q.direction === 'CAMERA' && isCameraExempt(entryFor(q)));
-  return { sessionId: String(s._id), status: s.status, page: s.page, expiresAt: s.expiresAt, remaining: s.questions.filter(q => !cleared(q) && (q.direction !== 'CAMERA' || q.required)).length,
-    questions: s.questions.map(q => ({ questionId: q.questionId, direction: q.direction,
+  return { sessionId: String(s._id), status: s.status, page: s.page, expiresAt: s.expiresAt, cameraRequired: s.questions.some(q => q.direction === 'CAMERA' && q.required), remaining: s.questions.filter(q => !cleared(q) && (q.direction !== 'CAMERA' || q.required)).length,
+    questions: s.questions.map(q => {
+      // No target metadata may cross the boundary until every quiz first attempt for this word is immutable.
+      if (q.direction === 'CAMERA' && !cameraUnlocked(s, q)) return { questionId: q.questionId, type: 'camera' as const, direction: 'CAMERA' as const, locked: true as const };
+      return { questionId: q.questionId, direction: q.direction,
       type: q.direction === 'CAMERA' ? 'camera' as const : 'quiz' as const,
-      ...(q.direction === 'CAMERA' ? { entryId: String(q.targetEntryId), required: q.required === true, cameraExempt: isCameraExempt(entryFor(q)), sample: { ...mediaDto(q), videoUrl: withAvailableMedia({ videoUrl: entryFor(q)?.videoUrl }).videoUrl }, signTemplate: signTemplateForVideo(entryFor(q)?.videoUrl) } : {}),
+      ...(q.direction === 'CAMERA' ? { locked: false as const, entryId: String(q.targetEntryId), required: q.required === true, cameraExempt: isCameraExempt(entryFor(q)), sample: { ...mediaDto(q), videoUrl: withAvailableMedia({ videoUrl: entryFor(q)?.videoUrl }).videoUrl }, signTemplate: signTemplateForVideo(entryFor(q)?.videoUrl) } : {}),
       prompt: q.direction !== 'VIDEO_TO_MEANING' ? { label: q.word } : mediaDto(q),
       options: q.options.map(o => ({ optionId: o.optionId,
         ...(q.direction === 'WORD_TO_VIDEO' ? mediaDto(o) : { label: o.label }) })),
       attempts: q.attempts.length, lastCorrect: q.attempts.at(-1)?.correct ?? null,
       solved: cleared(q), exhausted: q.direction !== 'CAMERA' && !solved(q) && q.attempts.length >= MAX_ATTEMPTS,
       ...(canReveal(q) ? { correctOptionId: correctOptionId(q) } : {}),
-    })),
+    }; }),
   };
 }
 function assertOpen(s: StoredPracticeSession) {
@@ -155,6 +162,7 @@ export async function answerCameraPracticeSession(userId: Types.ObjectId, id: Ty
     const s = await ownedSession(userId, id, session); assertOpen(s);
     const q = s.questions.find(q => q.questionId === input.questionId && q.direction === 'CAMERA');
     if (!q) throw new AppError('Câu camera không thuộc phiên.', 400, 'INVALID_PRACTICE_QUESTION');
+    if (!cameraUnlocked(s, q)) throw new AppError('Hãy trả lời mọi quiz của từ này trước khi mở camera.', 409, 'PRACTICE_CAMERA_LOCKED');
     const old = q.attempts.findIndex(a => a.optionId === input.attemptId);
     const dto = (index: number) => ({ correct: q.attempts[index].correct, attempts: index + 1,
       remaining: q.attempts[index].remaining, requeue: !q.attempts[index].correct });

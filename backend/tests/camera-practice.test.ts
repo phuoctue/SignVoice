@@ -15,7 +15,7 @@ import { LearningEvent } from '../src/models/LearningEvent.model';
 import { PracticeSession } from '../src/models/PracticeSession.model';
 import { ReviewQuiz } from '../src/models/ReviewQuiz.model';
 import { SignCollection } from '../src/models/SignCollection.model';
-import { startPracticeSession, answerPracticeSession, answerCameraPracticeSession, completePracticeSession } from '../src/services/practice-session.service';
+import { startPracticeSession, answerPracticeSession, answerCameraPracticeSession, getPracticeSession, completePracticeSession } from '../src/services/practice-session.service';
 import { recordPracticeResults } from '../src/services/learning-practice.service';
 import { clearOwnedData, userTransaction } from '../src/services/user-data.service';
 import { requestLogger } from '../src/common/middlewares/requestLogger';
@@ -43,6 +43,14 @@ const body = (changes: Record<string, unknown> = {}) => ({ attemptId: 'attempt_0
 const post = (changes: Record<string, unknown> = {}, authorization = auth) => request(app).post(url()).set('Authorization', authorization).send(body(changes));
 const topicRead = (query = '') => request(app).get(`/api/v1/learning/topics/${topic}?inlineThumbs=0${query}`).set('Authorization', auth);
 
+async function unlockCamera(sessionId: string, entryId: Types.ObjectId) {
+  const saved = (await PracticeSession.findById(sessionId))!;
+  for (const q of saved.questions.filter(q => q.direction !== 'CAMERA' && String(q.targetEntryId) === String(entryId))) {
+    await answerPracticeSession(user, saved._id, { questionId: q.questionId,
+      optionId: q.options.find(o => String(o.entryId) === String(entryId))!.optionId, attempt: 1 });
+  }
+  return (await getPracticeSession(user, saved._id)).questions.find(q => q.direction === 'CAMERA' && q.entryId === String(entryId))!;
+}
 async function finishCameras(sessionId: Types.ObjectId) {
   const saved = (await PracticeSession.findById(sessionId))!;
   for (const q of saved.questions.filter(q => q.direction === 'CAMERA')) {
@@ -90,6 +98,38 @@ afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 afterAll(async () => { await disconnectDatabase(); rmSync(templateFolder, { recursive: true, force: true }); });
 
 describe('camera evidence and server lesson gate', () => {
+  it('conceals every camera target until all same-target quiz first attempts are locked, including HTTP resume', async () => {
+    const endpoint = `/api/v1/learning/topics/${topic}/practice-sessions`;
+    const started = (await request(app).post(endpoint).set('Authorization', auth).send({ page: 1, review: false }).expect(200)).body.data;
+    const saved = (await PracticeSession.findById(started.sessionId))!;
+    const quiz = saved.questions.find(q => q.direction !== 'CAMERA' && String(q.targetEntryId) === String(ids[0]))!;
+    const cam = saved.questions.find(q => q.direction === 'CAMERA' && String(q.targetEntryId) === String(ids[0]))!;
+    const safe = (dto: typeof started) => {
+      for (const q of dto.questions.filter((q: { direction: string }) => q.direction === 'CAMERA')) {
+        expect(q).toEqual({ questionId: q.questionId, type: 'camera', direction: 'CAMERA', locked: true });
+        for (const key of ['entryId', 'prompt', 'sample', 'signTemplate', 'videoUrl', 'label']) expect(q).not.toHaveProperty(key);
+      }
+    };
+    safe(started);
+    const get = () => request(app).get(`/api/v1/learning/practice-sessions/${started.sessionId}`).set('Authorization', auth);
+    safe((await get().expect(200)).body.data);
+    safe((await request(app).post(endpoint).set('Authorization', auth).send({ page: 1 }).expect(200)).body.data);
+    const { randomUUID } = await import('node:crypto');
+    const secondId = randomUUID();
+    const duplicate = { ...JSON.parse(JSON.stringify(quiz)), questionId: secondId, direction: quiz.direction === 'WORD_TO_VIDEO' ? 'VIDEO_TO_MEANING' : 'WORD_TO_VIDEO', attempts: [] };
+    await PracticeSession.updateOne({ _id: saved._id }, { $push: { questions: duplicate } });
+    const attachUrl = `/api/v1/learning/practice-sessions/${saved._id}/camera-results`;
+    expect((await request(app).post(attachUrl).set('Authorization', auth).send({ questionId: cam.questionId, attemptId: 'not_recorded' }).expect(409)).body.error.code).toBe('PRACTICE_CAMERA_LOCKED');
+    const wrong = quiz.options.find(o => String(o.entryId) !== String(ids[0]))!.optionId;
+    const answerUrl = `/api/v1/learning/practice-sessions/${saved._id}/answers`;
+    await request(app).post(answerUrl).set('Authorization', auth).send({ questionId: quiz.questionId, optionId: wrong, attempt: 1 }).expect(200);
+    safe((await get().expect(200)).body.data);
+    await request(app).post(answerUrl).set('Authorization', auth).send({ questionId: secondId, optionId: wrong, attempt: 1 }).expect(200);
+    const unlocked = (await get().expect(200)).body.data;
+    expect(unlocked.cameraRequired).toBe(true);
+    expect(unlocked.questions.find((q: { questionId: string }) => q.questionId === cam.questionId)).toMatchObject({ locked: false, entryId: String(ids[0]), prompt: { label: 'Camera 00' }, sample: { videoUrl: expect.stringContaining(mediaId(0)) } });
+    safe({ ...unlocked, questions: unlocked.questions.filter((q: { questionId: string; direction: string }) => q.direction === 'CAMERA' && q.questionId !== cam.questionId) });
+  });
   it('defaults to a 50 percent score and applies the inclusive boundary on the server', async () => {
     vi.stubEnv('CAMERA_PASS_SCORE', '');
     expect(cameraPolicy().thresholds.score).toBe(0.5);
@@ -99,7 +139,7 @@ describe('camera evidence and server lesson gate', () => {
   it('issues mixed camera items and requires session-scoped server receipts, with unlimited retries', async () => {
     vi.stubEnv('CAMERA_PASS_SCORE', '');
     const started = await startPracticeSession(user, topic, { page: 1, review: false });
-    const camera = started.questions.find(q => q.direction === 'CAMERA' && q.entryId === String(ids[0]))!;
+    const camera = await unlockCamera(started.sessionId, ids[0]);
     expect(camera).toMatchObject({ type: 'camera', required: true, entryId: String(ids[0]), options: [] });
     expect(camera.sample?.videoUrl).toContain(mediaId(0));
     const endpoint = `/api/v1/learning/practice-sessions/${started.sessionId}/camera-results`;
@@ -115,7 +155,7 @@ describe('camera evidence and server lesson gate', () => {
     expect(result).toMatchObject({ correct: true, attempts: 7 });
     expect((await attach('session_pass').expect(200)).body.data).toEqual(result);
     const saved = (await PracticeSession.findById(started.sessionId))!;
-    expect(saved.firstAttemptCorrectByEntry.size).toBe(0);
+    expect([...saved.firstAttemptCorrectByEntry]).toEqual([[String(ids[0]), true]]);
     const quiz = saved.questions.find(q => q.direction !== 'CAMERA' && String(q.targetEntryId) === String(ids[0]))!;
     await answerPracticeSession(user, saved._id, { questionId: quiz.questionId,
       optionId: quiz.options.find(o => String(o.entryId) === String(ids[0]))!.optionId, attempt: 1 });
@@ -136,7 +176,7 @@ describe('camera evidence and server lesson gate', () => {
   it('rejects old, foreign, wrong-entry receipts and client result fields', async () => {
     await post({ attemptId: 'before_session' }).expect(200);
     const started = await startPracticeSession(user, topic, { page: 1, review: false });
-    const camera = started.questions.find(q => q.direction === 'CAMERA' && q.entryId === String(ids[0]))!;
+    const camera = await unlockCamera(started.sessionId, ids[0]);
     const endpoint = `/api/v1/learning/practice-sessions/${started.sessionId}/camera-results`;
     const payload = { questionId: camera.questionId, attemptId: 'before_session' };
     await request(app).post(endpoint).set('Authorization', auth).send(payload).expect(400);
@@ -149,9 +189,9 @@ describe('camera evidence and server lesson gate', () => {
     vi.stubEnv('CAMERA_GATE_ENABLED', 'false');
     await DictionaryEntry.updateOne({ _id: ids[0] }, { $set: { videoUrl: 'https://example.com/no-template.mp4' } });
     const started = await startPracticeSession(user, topic, { page: 1, review: false });
-    expect(started.questions.some(q => q.direction === 'CAMERA' && q.entryId === String(ids[0]))).toBe(false);
-    expect(started.questions.filter(q => q.direction === 'CAMERA').every(q => !q.required)).toBe(true);
+    expect(started.cameraRequired).toBe(false);
     const saved = (await PracticeSession.findById(started.sessionId))!;
+    expect(saved.questions.some(q => q.direction === 'CAMERA' && String(q.targetEntryId) === String(ids[0]))).toBe(false);
     for (const q of saved.questions.filter(q => q.direction !== 'CAMERA')) await answerPracticeSession(user, saved._id,
       { questionId: q.questionId, optionId: q.options.find(o => String(o.entryId) === String(q.targetEntryId))!.optionId, attempt: 1 });
     expect((await completePracticeSession(user, saved._id)).updated.every(row => row.promoted)).toBe(true);
