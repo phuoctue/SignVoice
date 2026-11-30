@@ -27,3 +27,26 @@
 **/*.zip
 **/*.exe
 **/*.test.*
+
+# Curated camera templates only; never copy extraction inputs or raw data.
+!deploy/
+deploy/**
+!deploy/sign-templates/
+deploy/sign-templates/**
+!deploy/sign-templates/*.json
+!deploy/sign-templates/*.json.gz
+deploy/sign-templates/raw/
+deploy/sign-templates/input.json
+deploy/sign-templates/progress.json
+!deploy/sign-library-media/
+!deploy/sign-library-media/**
+deploy/sign-library-media/**/.env*
+deploy/sign-library-media/**/.runtime
+deploy/sign-library-media/**/node_modules
+deploy/sign-library-media/**/.next
+deploy/sign-library-media/**/dist
+deploy/sign-library-media/**/e2e
+deploy/sign-library-media/**/*.apk
+deploy/sign-library-media/**/*.zip
+deploy/sign-library-media/**/*.exe
+deploy/sign-library-media/**/*.test.*

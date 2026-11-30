@@ -127,3 +127,11 @@ docker run --rm -p 10000:10000 --memory=512m --cpus=0.1 `
 ```
 
 `RENDER_TEST_ALLOW_HTTP=true` chỉ cho phép origin HTTP loopback khi chạy trên máy. Không đặt biến này trên Render.
+
+### Template luyện camera (V8, chưa duyệt thủ công)
+
+- `deploy/sign-templates/` chứa manifest đã lọc FAILED và 3.667 template JSON được kiểm schema/mask/features/SHA-256; 3.668 entry dùng chung 3.667 media. Tổng 42.360.934 byte (~40,40 MiB), chưa có `.json.gz`; không kèm raw/input/progress/lock.
+- Stage `sign-template-assets` dùng `node:22-bookworm-slim`, tạo `/templates` kể cả khi nguồn vắng, đặt file 0444/thư mục 0555 rồi chép vào `/app/.runtime/sign-templates`; `CAMERA_TEMPLATE_DIR` trỏ tới đây. Runtime vẫn user `node`, asset root-owned; không mount volume writable đè thư mục này.
+- `.dockerignore` chỉ mở JSON/gzip của thư mục curate; giữ allowlist video/ảnh từ điển hiện có bằng rule mở lại riêng sau `deploy/**`. Không đặt file khác vào thư mục curate vì glob JSON không tự kiểm tên hash.
+- Tất cả vẫn `NEEDS_REVIEW`, `calibrated:false`, không tự bật `CAMERA_TEMPLATE_STATUSES`: mặc định READY sẽ chặn toàn bộ gói này. Chỉ owner mới quyết định pilot và nghiệm thu/manual QC/calibration; phân loại tự động không thay thế READY.
+- Kiểm V8: 16/16 test sign-template/sign-media PASS với Mongo tạm cô lập. Docker daemon không sẵn sàng nên chưa xác minh build khi có/vắng assets, quyền runtime thực tế hoặc HTTP từ image; kiểm tĩnh được ghi trong `E:\WorkSpace\SignVoice\V8-template-qc-report.md`.

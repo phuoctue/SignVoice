@@ -23,8 +23,15 @@ COPY backend/tsconfig.json ./
 COPY backend/src src
 RUN npm run build && npm prune --omit=dev
 
+FROM node:22-bookworm-slim AS sign-template-assets
+WORKDIR /context
+COPY . .
+RUN mkdir -p /templates && if [ -d deploy/sign-templates ]; then cp -R deploy/sign-templates/. /templates/; fi && find /templates -type f -exec chmod 0444 {} + && find /templates -type d -exec chmod 0555 {} +
+
 FROM ${NODE_IMAGE}
 WORKDIR /app
+COPY --from=sign-template-assets /templates/ /app/.runtime/sign-templates/
+ENV CAMERA_TEMPLATE_DIR=/app/.runtime/sign-templates
 ENV NODE_ENV=test DEPLOY_TARGET=render-test NEXT_TELEMETRY_DISABLED=1 PORT=10000 NEXT_INTERNAL_PORT=3004
 # Standalone output keeps the monorepo layout: /app/apps/website/server.js + traced /app/node_modules.
 COPY --from=web /src/apps/website/.next/standalone ./
