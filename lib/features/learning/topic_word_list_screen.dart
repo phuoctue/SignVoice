@@ -1,0 +1,1238 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/navigation.dart';
+import '../../providers/auth_provider.dart';
+import '../../services/admin/admin_workspace_service.dart';
+import '../../services/api/api_exception.dart';
+import '../../services/learning/learning_service.dart';
+import '../../widgets/ui.dart';
+import 'learning_copy.dart';
+import 'learning_page_controller.dart';
+import 'learning_widgets.dart';
+import 'topic_hierarchy.dart';
+import 'topic_word_list_widgets.dart';
+
+enum _LearningSubFilter { all, unseen, inProgress }
+
+enum _ParentChildFilter { all, learning, unseen, completed }
+
+class TopicWordListScreen extends StatefulWidget {
+  const TopicWordListScreen({
+    super.key,
+    required this.topicId,
+    this.initialStage = 'ALL',
+  });
+
+  final String topicId;
+  final String initialStage;
+
+  @override
+  State<TopicWordListScreen> createState() => _TopicWordListScreenState();
+}
+
+class _TopicWordListScreenState extends State<TopicWordListScreen> {
+  static const _maxProgressPages = 8;
+
+  late final LearningPageController controller;
+  late final LearningService service;
+  late final String? accountId;
+  final _scroll = ScrollController();
+  final _searchController = TextEditingController();
+  final _seen = <String>{};
+
+  late String stage = topicStageLabels.containsKey(widget.initialStage)
+      ? widget.initialStage
+      : 'ALL';
+  String _searchQuery = '';
+  bool _legendExpanded = false;
+  bool _busy = false;
+  bool _resumeRecall = false;
+  String? _quizError;
+  _LearningSubFilter _learningSubFilter = _LearningSubFilter.all;
+  _ParentChildFilter _parentFilter = _ParentChildFilter.all;
+
+  List<CategoryTreeNode> _categoryNodes = const [];
+  Map<String, TopicProgressEntry> _childProgress = const {};
+  bool _loadingTree = true;
+
+  String get _storageKey => 'signvoice.study.v1:$accountId:${widget.topicId}';
+  int get _page => controller.page;
+
+  CategoryTopicContext? get _categoryContext => resolveCategoryContext(
+    widget.topicId,
+    _categoryNodes,
+    progress: _childProgress,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    service = context.read<LearningService>();
+    accountId = context.read<AuthProvider?>()?.user?.id;
+    controller = LearningPageController(
+      cachedPage: (page) =>
+          service.cachedTopic(widget.topicId, page: page, stage: stage),
+      loadPage: (page) =>
+          service.topic(widget.topicId, page: page, stage: stage),
+      errorMessage: 'Chưa tải được chủ đề. Hãy thử lại.',
+    )..addListener(_onControllerChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_initialize());
+    });
+  }
+
+  @override
+  void dispose() {
+    controller.removeListener(_onControllerChanged);
+    controller.dispose();
+    _scroll.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _initialize() async {
+    await Future.wait([
+      _loadSeenIds(),
+      _loadCategoryTree(),
+      controller.load(),
+    ]);
+  }
+
+  Future<void> _loadSeenIds() async {
+    if (accountId == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final stored = prefs.getStringList('$_storageKey:seen') ?? const [];
+      if (!mounted) return;
+      setState(() {
+        _seen
+          ..clear()
+          ..addAll(stored);
+      });
+    } catch (_) {
+      // Local seen state is best-effort only.
+    }
+  }
+
+  Future<void> _loadCategoryTree() async {
+    final admin = context.read<AdminWorkspaceService?>();
+    if (admin == null) {
+      if (mounted) setState(() => _loadingTree = false);
+      return;
+    }
+    try {
+      final raw = await admin.activeCategories();
+      if (!mounted) return;
+      final nodes = decodeCategoryTreeNodes(raw);
+      setState(() {
+        _categoryNodes = nodes;
+        _loadingTree = false;
+      });
+      final ctx = resolveCategoryContext(widget.topicId, nodes);
+      if (ctx is ParentTopicContext) {
+        unawaited(_loadChildProgress());
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingTree = false);
+    }
+  }
+
+  Future<void> _loadChildProgress() async {
+    // shortcut: scans up to 8 progress pages (80 topics) until backend adds a parentId progress summary endpoint.
+    final merged = <String, TopicProgressEntry>{};
+    try {
+      for (var p = 1; p <= _maxProgressPages; p++) {
+        final page = await service.progress(page: p);
+        if (!mounted) return;
+        merged.addAll(decodeTopicProgressMap(page.items));
+        if (p >= page.pages || page.items.isEmpty) break;
+      }
+      if (mounted) {
+        setState(() => _childProgress = merged);
+      }
+    } catch (_) {
+      // Progress enrichment is best-effort and must not block parent view.
+    }
+  }
+
+  Future<void> _refresh() async {
+    service.invalidatePages();
+    await _initialize();
+  }
+
+  Future<void> _changePage(int next) async {
+    setState(() {
+      _quizError = null;
+      _resumeRecall = false;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    await controller.load(page: next);
+  }
+
+  void _selectStage(String next) {
+    if (_busy || next == stage) return;
+    setState(() {
+      stage = next;
+      _quizError = null;
+      _resumeRecall = false;
+      _learningSubFilter = _LearningSubFilter.all;
+    });
+    unawaited(_changePage(1));
+  }
+
+  Future<void> _startOrContinue({
+    String? targetTopicId,
+    bool enrolled = true,
+  }) async {
+    if (_busy) return;
+    final id = targetTopicId ?? widget.topicId;
+    setState(() => _busy = true);
+    try {
+      if (!enrolled) {
+        await service.start(id);
+      }
+      if (!mounted) return;
+      await pushAppRoute(context, '/learn/topic/$id?study=1');
+      if (mounted) {
+        await _loadSeenIds();
+        await controller.load(background: true);
+        if (_categoryContext is ParentTopicContext) {
+          unawaited(_loadChildProgress());
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        toast(
+          context,
+          e is ApiException
+              ? e.message
+              : 'Chưa bắt đầu được chủ đề. Hãy thử lại.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openQuiz({required bool choice}) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _quizError = null;
+      _resumeRecall = false;
+    });
+    try {
+      final quiz = await service.startQuiz(widget.topicId, choice: choice);
+      if (!mounted) return;
+      final format = quiz['kind'] == 'VIDEO_CHOICE' ? '?format=choice' : '';
+      await pushAppRoute(context, '/learn/quiz/${quiz['_id']}$format');
+      if (mounted) await controller.load();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _resumeRecall =
+              choice && e is ApiException && e.code == 'QUIZ_UPDATED';
+          _quizError = _resumeRecall
+              ? 'Chủ đề có bài tự nhớ nghĩa đang làm. Hãy hoàn tất bài đó để bắt đầu bài chọn đáp án.'
+              : e is ApiException
+              ? e.message
+              : 'Chưa mở được bài ôn tập. Hãy thử lại.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openSiblingTopic(String id) async {
+    await replaceAppRoute(context, '/learn/topic/$id');
+  }
+
+  Future<void> _openChildTopic(String id) async {
+    await pushAppRoute(context, '/learn/topic/$id');
+    if (mounted) unawaited(_loadChildProgress());
+  }
+
+  int _stageCount(LearningPage data, String key) {
+    final s = data.summary;
+    return switch (key) {
+      'ALL' => (s['total'] as num? ?? data.total).toInt(),
+      'LEARNING' => (s['learning'] as num? ?? 0).toInt(),
+      'REMEMBERED' => (s['remembered'] as num? ?? 0).toInt(),
+      'REVIEW' => (s['review'] as num? ?? 0).toInt(),
+      _ => 0,
+    };
+  }
+
+  ({String id, int number, String word})? _nextLesson(LearningPage data) {
+    if (data.items.isEmpty) return null;
+    final offset = (_page - 1) * data.pageSize;
+    for (var i = 0; i < data.items.length; i++) {
+      final item = data.items[i];
+      final ds = deriveWordDisplayStage(item, _seen);
+      if (ds == WordDisplayStage.unseen || ds == WordDisplayStage.learning) {
+        return (
+          id: '${item['_id']}',
+          number: offset + i + 1,
+          word: '${item['word'] ?? ''}',
+        );
+      }
+    }
+    final first = data.items.first;
+    return (
+      id: '${first['_id']}',
+      number: offset + 1,
+      word: '${first['word'] ?? ''}',
+    );
+  }
+
+  bool _isRowLocked(List<LearningRecord> words, int index, bool enrolled) {
+    if (!enrolled) return false;
+    final word = words[index];
+    if (isWordSeenForList(word, _seen)) return false;
+    if (stage == 'ALL') {
+      return words.take(index).any((item) => !isWordSeenForList(item, _seen));
+    }
+    if (stage == 'LEARNING') {
+      return _page > 1 ||
+          words.take(index).any((item) => !isWordSeenForList(item, _seen));
+    }
+    return false;
+  }
+
+  Widget _buildSearchField({required String hint, required String label}) =>
+      Semantics(
+        textField: true,
+        label: label,
+        child: TextField(
+          key: const ValueKey('topic-word-search'),
+          controller: _searchController,
+          onChanged: (value) => setState(() => _searchQuery = value),
+          decoration: InputDecoration(
+            hintText: hint,
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: _searchQuery.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Xóa tìm kiếm',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                    },
+                    icon: const Icon(Icons.close),
+                  ),
+          ),
+        ),
+      );
+
+  Widget _buildParentView(ParentTopicContext ctx) {
+    final scheme = Theme.of(context).colorScheme;
+    final children = ctx.children;
+    final totalWords = children.fold<int>(
+      0,
+      (sum, item) => sum + item.effectiveTotal,
+    );
+    final rememberedWords = children.fold<int>(
+      0,
+      (sum, item) => sum + item.remembered,
+    );
+    final completedCount = children.where((c) => c.completed).length;
+    final fraction = totalWords <= 0 ? 0.0 : rememberedWords / totalWords;
+    final percent = (fraction * 100).round();
+
+    final nextChild = children.cast<GroupedTopicItem?>().firstWhere(
+      (c) => c != null && !c.completed,
+      orElse: () => children.isNotEmpty ? children.first : null,
+    );
+
+    final filtered = children.where((child) {
+      final matchesFilter = switch (_parentFilter) {
+        _ParentChildFilter.all => true,
+        _ParentChildFilter.learning => child.enrolled && !child.completed,
+        _ParentChildFilter.unseen => !child.enrolled && !child.completed,
+        _ParentChildFilter.completed => child.completed,
+      };
+      if (!matchesFilter) return false;
+      final needle = normalizeViSearch(_searchQuery);
+      if (needle.isEmpty) return true;
+      return normalizeViSearch(child.name).contains(needle) ||
+          normalizeViSearch(child.shortTitle).contains(needle) ||
+          (child.description != null &&
+              normalizeViSearch(child.description!).contains(needle));
+    }).toList();
+
+    return ListView(
+      controller: _scroll,
+      padding: pageInsets(context),
+      children: [
+        AppCard(
+          key: const ValueKey('parent-topic-header'),
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TopicBreadcrumbBar(
+                onOpenDictionary: () => openRoot(context, '/learn?tab=0'),
+                currentLabel: ctx.parent.name,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  TopicProgressRing(
+                    fraction: fraction,
+                    semanticsLabel:
+                        'Tiến độ nhóm chủ đề ${ctx.parent.name}: $rememberedWords trên $totalWords từ đã nhớ, $percent phần trăm',
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Heading(ctx.parent.name, size: 20),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '$rememberedWords/$totalWords đã nhớ · $percent%',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TopicMultiProgressBar(
+                          total: totalWords,
+                          remembered: rememberedWords,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    '${children.length} chủ đề con',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  Text(
+                    '$totalWords ký hiệu',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  Text(
+                    '$completedCount/${children.length} hoàn thành',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              if (ctx.parent.description != null) ...[
+                const SizedBox(height: 8),
+                BodyText(ctx.parent.description!),
+              ],
+              if (nextChild != null) ...[
+                const SizedBox(height: 14),
+                AppButton(
+                  'Học tiếp: ${nextChild.shortTitle}',
+                  key: const ValueKey('learn-start'),
+                  icon: Icons.play_arrow_rounded,
+                  busy: _busy,
+                  onPressed: _busy
+                      ? null
+                      : () => _startOrContinue(
+                          targetTopicId: nextChild.id,
+                          enrolled: nextChild.enrolled,
+                        ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        _buildSearchField(
+          hint: 'Tìm trong ${children.length} chủ đề con...',
+          label: 'Tìm chủ đề con',
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            ChoiceChip(
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              label: Text('Tất cả (${children.length})'),
+              selected: _parentFilter == _ParentChildFilter.all,
+              onSelected: (_) =>
+                  setState(() => _parentFilter = _ParentChildFilter.all),
+            ),
+            ChoiceChip(
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              label: const Text('Đang học'),
+              selected: _parentFilter == _ParentChildFilter.learning,
+              onSelected: (_) =>
+                  setState(() => _parentFilter = _ParentChildFilter.learning),
+            ),
+            ChoiceChip(
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              label: const Text('Chưa học'),
+              selected: _parentFilter == _ParentChildFilter.unseen,
+              onSelected: (_) =>
+                  setState(() => _parentFilter = _ParentChildFilter.unseen),
+            ),
+            ChoiceChip(
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              label: Text('Hoàn thành ($completedCount)'),
+              selected: _parentFilter == _ParentChildFilter.completed,
+              onSelected: (_) =>
+                  setState(() => _parentFilter = _ParentChildFilter.completed),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (filtered.isEmpty)
+          EmptyView(
+            title: 'Không tìm thấy chủ đề con phù hợp',
+            description: 'Thử xóa từ khóa hoặc chuyển sang bộ lọc Tất cả.',
+            icon: Icons.search_off_outlined,
+            action: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+              ),
+              onPressed: () {
+                _searchController.clear();
+                setState(() {
+                  _searchQuery = '';
+                  _parentFilter = _ParentChildFilter.all;
+                });
+              },
+              child: const Text('Xem tất cả chủ đề con'),
+            ),
+          )
+        else
+          AdaptiveCardGrid(
+            preferDesktop: true,
+            children: [
+              for (final child in filtered)
+                _buildChildTopicCard(
+                  child,
+                  isNext: nextChild != null && child.id == nextChild.id,
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _buildChildTopicCard(GroupedTopicItem child, {required bool isNext}) {
+    final scheme = Theme.of(context).colorScheme;
+    final total = child.effectiveTotal;
+    final remembered = child.remembered;
+    final percent = total <= 0 ? 0 : ((remembered / total) * 100).round();
+    final statusStage = child.completed
+        ? WordDisplayStage.remembered
+        : child.enrolled
+        ? WordDisplayStage.learning
+        : WordDisplayStage.unseen;
+    final statusLabel = child.completed
+        ? 'Hoàn thành'
+        : child.enrolled
+        ? 'Đang học'
+        : 'Chưa học';
+
+    return Semantics(
+      button: true,
+      label:
+          'Chủ đề ${child.orderIndex} trên ${child.groupSize}, ${child.shortTitle}, ${difficultyLabel(child.difficulty)}, $total từ, $statusLabel, đã nhớ $remembered trên $total từ',
+      child: AppCard(
+        key: ValueKey('parent-child-${child.id}'),
+        padding: const EdgeInsets.all(14),
+        borderColor: isNext ? scheme.primary : null,
+        onTap: () => _openChildTopic(child.id),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TopicChildOrderBadge(
+                  orderIndex: child.orderIndex,
+                  completed: child.completed,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'Chủ đề ${child.orderIndex}/${child.groupSize}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          TopicDifficultyBadge(child.difficulty),
+                          if (isNext)
+                            SignVoiceBadge(
+                              'Tiếp theo',
+                              color: scheme.primary,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        child.shortTitle,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            '$total từ',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.primary,
+                            ),
+                          ),
+                          TopicStatusChip(
+                            statusStage,
+                            labelOverride: statusLabel,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TopicMultiProgressBar(
+              total: total,
+              remembered: remembered,
+              review: child.progress?.review ?? 0,
+              inProgress: child.enrolled && !child.completed ? 1 : 0,
+              height: 6,
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Text(
+                    'Đã nhớ $remembered/$total từ',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Text(
+                  '$percent%',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWordCard(
+    LearningRecord word, {
+    required int number,
+    required bool enrolled,
+    required bool isNext,
+    required bool locked,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final id = '${word['_id']}';
+    final name = '${word['word'] ?? ''}';
+    final displayStage = deriveWordDisplayStage(word, _seen);
+    final numberText = number.toString().padLeft(2, '0');
+    final hasDef = hasLearningDefinition(word['definition'] as String?);
+    final stageDesc = enrolled ? ', ${displayStageLabels[displayStage]}' : '';
+    final lockDesc = locked ? ', mở sau bài trước, chạm để xem nhanh' : '';
+
+    return Semantics(
+      button: true,
+      label:
+          'Bài $number, $name$stageDesc$lockDesc. Chạm để xem chi tiết ký hiệu',
+      child: AppCard(
+        key: ValueKey('learning-word-$id'),
+        padding: const EdgeInsets.all(12),
+        borderColor: isNext ? scheme.primary : null,
+        onTap: () => showLearningWord(context, word),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 72),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: SignPhoto(
+                  word['thumbnailUrl'] as String?,
+                  word: name,
+                  width: 82,
+                  height: 64,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          numberText,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        Text(
+                          name,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        if (isNext)
+                          SignVoiceBadge(
+                            'Tiếp theo',
+                            color: scheme.primary,
+                          ),
+                      ],
+                    ),
+                    if (hasDef) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '${word['definition']}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.4,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      AiDraftBadge(word['contentSource'] as String?),
+                    ],
+                    if (enrolled) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          TopicStatusChip(displayStage),
+                          if (locked)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.lock_outline,
+                                  size: 14,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    'Mở sau bài trước · Xem nhanh',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const ExcludeSemantics(child: Icon(Icons.chevron_right)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildTopicBody(LearningPage data) {
+    final scheme = Theme.of(context).colorScheme;
+    final topicName = '${data.topic['name'] ?? 'Chủ đề ký hiệu'}';
+    final total = (data.summary['total'] as num? ?? data.total).toInt();
+    final remembered = (data.summary['remembered'] as num? ?? 0).toInt();
+    final review = (data.summary['review'] as num? ?? 0).toInt();
+    final learners = (data.topic['learnerCount'] as num? ?? 0).toInt();
+    final fraction = total <= 0 ? 0.0 : remembered / total;
+    final percent = (fraction * 100).round();
+
+    final parsedHierarchy = parseTopicHierarchy(topicName);
+    final ctx = _categoryContext;
+    final childCtx = ctx is ChildTopicContext ? ctx : null;
+
+    final inProgressOnPage = data.items
+        .where(
+          (w) => deriveWordDisplayStage(w, _seen) == WordDisplayStage.learning,
+        )
+        .length;
+    final unseenOnPage = data.items
+        .where(
+          (w) => deriveWordDisplayStage(w, _seen) == WordDisplayStage.unseen,
+        )
+        .length;
+
+    final nextLesson = data.enrolled ? _nextLesson(data) : null;
+    final ctaLabel = !data.enrolled
+        ? 'Bắt đầu học'
+        : nextLesson != null
+        ? 'Học tiếp: Bài ${nextLesson.number} – ${nextLesson.word}'
+        : 'Học tiếp';
+
+    final offset = (_page - 1) * data.pageSize;
+    final indexedWords = <(int, LearningRecord)>[];
+    for (var i = 0; i < data.items.length; i++) {
+      final word = data.items[i];
+      if (!matchesTopicWord(word, _searchQuery)) continue;
+      if (stage == 'LEARNING') {
+        final ds = deriveWordDisplayStage(word, _seen);
+        if (_learningSubFilter == _LearningSubFilter.unseen &&
+            ds != WordDisplayStage.unseen) {
+          continue;
+        }
+        if (_learningSubFilter == _LearningSubFilter.inProgress &&
+            ds != WordDisplayStage.learning) {
+          continue;
+        }
+      }
+      indexedWords.add((i, word));
+    }
+
+    return [
+      AppCard(
+        key: const ValueKey('topic-header-card'),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TopicBreadcrumbBar(
+              onOpenDictionary: () => openRoot(context, '/learn?tab=0'),
+              parentName: childCtx?.parent.name ?? parsedHierarchy.group,
+              onOpenParent: childCtx != null
+                  ? () => _openSiblingTopic(childCtx.parent.id)
+                  : null,
+              currentLabel: childCtx?.shortTitle ?? parsedHierarchy.shortTitle,
+              positionLabel: childCtx != null
+                  ? 'Chủ đề ${childCtx.index}/${childCtx.total}'
+                  : (parsedHierarchy.explicitIndex != null &&
+                          parsedHierarchy.explicitTotal != null)
+                  ? 'Chủ đề ${parsedHierarchy.explicitIndex}/${parsedHierarchy.explicitTotal}'
+                  : null,
+              prevName: childCtx?.prev?.name,
+              onPrev: childCtx?.prev != null
+                  ? () => _openSiblingTopic(childCtx!.prev!.id)
+                  : null,
+              nextName: childCtx?.next?.name,
+              onNext: childCtx?.next != null
+                  ? () => _openSiblingTopic(childCtx!.next!.id)
+                  : null,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                TopicProgressRing(
+                  fraction: data.enrolled ? fraction : 0,
+                  semanticsLabel: data.enrolled
+                      ? 'Tiến độ chủ đề: $remembered trên $total từ đã nhớ, $percent phần trăm'
+                      : 'Chưa bắt đầu chủ đề, $total ký hiệu',
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Heading(topicName, size: 19),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        data.enrolled
+                            ? '$remembered/$total đã nhớ · $percent%'
+                            : '$total từ · $learners người đã tham gia',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (data.enrolled) ...[
+                        const SizedBox(height: 8),
+                        TopicMultiProgressBar(
+                          total: total,
+                          remembered: remembered,
+                          review: review,
+                          inProgress: inProgressOnPage,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (!data.enrolled) ...[
+              const SizedBox(height: 10),
+              const BodyText(
+                'Xem từng bài, sau đó luyện tập với video và nghĩa của từ.',
+              ),
+            ],
+            const SizedBox(height: 14),
+            AppButton(
+              ctaLabel,
+              key: const ValueKey('learn-start'),
+              icon: Icons.play_arrow_rounded,
+              busy: _busy,
+              onPressed: _busy || total == 0
+                  ? null
+                  : () => _startOrContinue(enrolled: data.enrolled),
+            ),
+            if (data.enrolled) ...[
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final key in topicStageOrder)
+                    ChoiceChip(
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      selected: stage == key,
+                      onSelected: (_) => _selectStage(key),
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(topicStageLabels[key]!),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.onSurface.withValues(alpha: .1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '${_stageCount(data, key)}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(
+                      Icons.info_outline,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      stageExplanations[stage] ?? stageExplanations['ALL']!,
+                      key: ValueKey('stage-explanation-$stage'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.45,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TopicStageLegendPanel(
+                expanded: _legendExpanded,
+                onToggle: () =>
+                    setState(() => _legendExpanded = !_legendExpanded),
+              ),
+            ],
+          ],
+        ),
+      ),
+      if (data.enrolled && stage == 'REVIEW' && data.items.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        AppButton(
+          'Tự nhớ nghĩa',
+          onPressed: _busy ? null : () => _openQuiz(choice: false),
+        ),
+        const SizedBox(height: 8),
+        AppButton(
+          'Xem video và chọn đáp án',
+          secondary: true,
+          onPressed: _busy ? null : () => _openQuiz(choice: true),
+        ),
+        if (_quizError case final message?) ...[
+          const SizedBox(height: 8),
+          Semantics(liveRegion: true, child: Notice(message)),
+          if (_resumeRecall)
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: _busy ? null : () => _openQuiz(choice: false),
+              child: const Text('Tiếp tục bài tự nhớ nghĩa'),
+            ),
+        ],
+      ],
+      if (data.items.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        _buildSearchField(
+          hint: data.pages > 1
+              ? 'Lọc nhanh trên trang $_page/${data.pages}...'
+              : 'Tìm ký hiệu trong chủ đề...',
+          label: 'Tìm kiếm từ trong chủ đề',
+        ),
+        if (_searchQuery.trim().isNotEmpty && data.pages > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'Đang lọc trên trang $_page/${data.pages}. Chuyển trang để tìm thêm.',
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            ),
+          ),
+        if (data.enrolled && stage == 'LEARNING') ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              ChoiceChip(
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                label: Text('Tất cả (${data.items.length})'),
+                selected: _learningSubFilter == _LearningSubFilter.all,
+                onSelected: (_) => setState(
+                  () => _learningSubFilter = _LearningSubFilter.all,
+                ),
+              ),
+              ChoiceChip(
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                label: Text('Chưa học ($unseenOnPage)'),
+                selected: _learningSubFilter == _LearningSubFilter.unseen,
+                onSelected: (_) => setState(
+                  () => _learningSubFilter = _LearningSubFilter.unseen,
+                ),
+              ),
+              ChoiceChip(
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                label: Text('Đã mở ($inProgressOnPage)'),
+                selected: _learningSubFilter == _LearningSubFilter.inProgress,
+                onSelected: (_) => setState(
+                  () => _learningSubFilter = _LearningSubFilter.inProgress,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+      const SizedBox(height: 14),
+      if (data.items.isEmpty)
+        stage == 'REVIEW'
+            ? TopicReviewEmptyState(
+                rememberedCount: remembered,
+                onContinueLearning: () =>
+                    _startOrContinue(enrolled: data.enrolled),
+                onViewAllWords: () => _selectStage('ALL'),
+              )
+            : const EmptyView(
+                title: 'Không còn từ trong mục này',
+                description: 'Chọn bộ lọc khác để tiếp tục học hoặc ôn tập.',
+              )
+      else if (indexedWords.isEmpty)
+        EmptyView(
+          title: 'Không tìm thấy ký hiệu phù hợp',
+          description: 'Thử từ khóa khác hoặc xóa bộ lọc đang chọn.',
+          icon: Icons.search_off_outlined,
+          action: OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () {
+              _searchController.clear();
+              setState(() {
+                _searchQuery = '';
+                _learningSubFilter = _LearningSubFilter.all;
+              });
+            },
+            child: const Text('Xóa bộ lọc'),
+          ),
+        )
+      else
+        AdaptiveCardGrid(
+          preferDesktop: true,
+          children: [
+            for (final (i, word) in indexedWords)
+              _buildWordCard(
+                word,
+                number: offset + i + 1,
+                enrolled: data.enrolled,
+                isNext: nextLesson != null && nextLesson.id == '${word['_id']}',
+                locked: _isRowLocked(data.items, i, data.enrolled),
+              ),
+          ],
+        ),
+      if (data.pages > 1)
+        LearningPager(
+          page: _page,
+          pages: data.pages,
+          busy: _busy,
+          onPage: _changePage,
+        ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ctx = _categoryContext;
+    final data = controller.data;
+    final title = switch (ctx) {
+      ParentTopicContext(:final parent) => parent.name,
+      ChildTopicContext(:final current) =>
+        '${data?.topic['name'] ?? current.name}',
+      null => '${data?.topic['name'] ?? 'Chủ đề ký hiệu'}',
+    };
+
+    Widget body;
+    if (ctx is ParentTopicContext) {
+      body = _buildParentView(ctx);
+    } else if (controller.loading && data == null) {
+      body = ListView(
+        padding: pageInsets(context),
+        children: const [LinearProgressIndicator()],
+      );
+    } else if (controller.error != null && data == null) {
+      body = ListView(
+        padding: pageInsets(context),
+        children: [
+          Semantics(liveRegion: true, child: Notice(controller.error!)),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: _initialize,
+              child: const Text('Thử lại'),
+            ),
+          ),
+        ],
+      );
+    } else if (data != null &&
+        data.items.isEmpty &&
+        (data.summary['total'] as num? ?? data.total) == 0 &&
+        _loadingTree) {
+      body = ListView(
+        padding: pageInsets(context),
+        children: const [LinearProgressIndicator()],
+      );
+    } else if (data != null) {
+      body = SingleChildScrollView(
+        controller: _scroll,
+        padding: pageInsets(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (controller.loading)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: LinearProgressIndicator(),
+              ),
+            ..._buildTopicBody(data),
+          ],
+        ),
+      );
+    } else {
+      body = ListView(
+        padding: pageInsets(context),
+        children: const [
+          EmptyView(
+            title: 'Chưa có dữ liệu chủ đề',
+            description: 'Hãy thử tải lại sau ít phút.',
+          ),
+        ],
+      );
+    }
+
+    return AppPage(
+      title: title,
+      contentMaxWidth: 960,
+      actions: [
+        IconButton(
+          tooltip: 'Làm mới',
+          onPressed: controller.loading || _busy ? null : _refresh,
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+      scroll: false,
+      padding: EdgeInsets.zero,
+      child: body,
+    );
+  }
+}

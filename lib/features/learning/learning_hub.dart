@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../services/admin/admin_workspace_service.dart';
 import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
 import '../../widgets/ui.dart';
@@ -13,6 +14,10 @@ import 'learning_widgets.dart';
 import 'personal_word_form.dart';
 import 'learning_analysis_card.dart';
 import 'collection_widgets.dart';
+import 'topic_hierarchy.dart';
+import 'topic_word_list_widgets.dart';
+
+enum _HubProgressFilter { all, learning, notStarted }
 
 class LearningHub extends StatefulWidget {
   const LearningHub({
@@ -43,6 +48,16 @@ class _LearningHubState extends State<LearningHub> {
   final search = TextEditingController();
   Timer? _warmup;
   Timer? _searchDebounce;
+  List<CategoryTreeNode> _categoryNodes = const [];
+  Map<String, TopicProgressEntry> _progressByTopicId = const {};
+  final Set<String> _expandedGroups = {};
+  bool _initializedExpanded = false;
+  String? _selectedGroupKey;
+  _HubProgressFilter _hubFilter = _HubProgressFilter.all;
+  String _treeSearch = '';
+
+  bool get _useCategoryTree => tab == 0 && hasCategoryHierarchy(_categoryNodes);
+
   @override
   void didUpdateWidget(LearningHub oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -52,6 +67,9 @@ class _LearningHubState extends State<LearningHub> {
       _searchDebounce?.cancel();
       tab = widget.initialTab;
       query = '';
+      _treeSearch = '';
+      _selectedGroupKey = null;
+      _hubFilter = _HubProgressFilter.all;
       search.clear();
       advice = null;
       load(page: 1);
@@ -76,8 +94,44 @@ class _LearningHubState extends State<LearningHub> {
       errorMessage: 'Chưa tải được nội dung. Hãy thử lại.',
     )..addListener(_onPageChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) load();
+      if (mounted) {
+        load();
+        unawaited(_loadCategoryTree());
+      }
     });
+  }
+
+  Future<void> _loadCategoryTree() async {
+    final admin = context.read<AdminWorkspaceService?>();
+    if (admin == null) return;
+    try {
+      final raw = await admin.activeCategories();
+      if (!mounted) return;
+      final nodes = decodeCategoryTreeNodes(raw);
+      if (!hasCategoryHierarchy(nodes)) return;
+      setState(() => _categoryNodes = nodes);
+      unawaited(_loadAllProgress());
+    } catch (_) {
+      // Fall back silently to paginated topics when categories tree is unavailable.
+    }
+  }
+
+  Future<void> _loadAllProgress() async {
+    // shortcut: scans up to 8 progress pages (80 topics) until backend provides a bulk summary endpoint.
+    final merged = <String, TopicProgressEntry>{};
+    try {
+      for (var p = 1; p <= 8; p++) {
+        final result = await service.progress(page: p);
+        if (!mounted) return;
+        merged.addAll(decodeTopicProgressMap(result.items));
+        if (p >= result.pages || result.items.isEmpty) break;
+      }
+      if (mounted) {
+        setState(() => _progressByTopicId = merged);
+      }
+    } catch (_) {
+      // Progress enrichment is best-effort only.
+    }
   }
 
   @override
@@ -111,7 +165,10 @@ class _LearningHubState extends State<LearningHub> {
   }
 
   Future<void> load({int? page, bool force = false, bool background = false}) {
-    if (force) service.invalidatePages();
+    if (force) {
+      service.invalidatePages();
+      unawaited(_loadCategoryTree());
+    }
     analysisRequest++;
     setState(() {
       analysis = null;
@@ -123,7 +180,10 @@ class _LearningHubState extends State<LearningHub> {
 
   Future<void> openTopic(String id, {bool study = false}) async {
     await pushAppRoute(context, '/learn/topic/$id${study ? '?study=1' : ''}');
-    if (mounted) load(background: true);
+    if (mounted) {
+      load(background: true);
+      if (_useCategoryTree) unawaited(_loadAllProgress());
+    }
   }
 
   Future<void> coach() async {
@@ -393,8 +453,418 @@ class _LearningHubState extends State<LearningHub> {
     ),
   );
 
+  Widget _treeChildCard(GroupedTopicItem item) {
+    final scheme = Theme.of(context).colorScheme;
+    final total = item.effectiveTotal;
+    final remembered = item.remembered;
+    final percent = total <= 0 ? 0 : ((remembered / total) * 100).round();
+    final showProgress = item.enrolled || remembered > 0;
+    final statusStage = item.completed
+        ? WordDisplayStage.remembered
+        : WordDisplayStage.learning;
+    final statusLabel = item.completed ? 'Hoàn thành' : 'Đang học';
+
+    return Semantics(
+      button: true,
+      label:
+          'Chủ đề ${item.orderIndex} trên ${item.groupSize}, ${item.shortTitle}, ${difficultyLabel(item.difficulty)}, $total từ${showProgress ? ', $statusLabel, đã nhớ $remembered trên $total từ' : ''}',
+      child: AppCard(
+        key: ValueKey('hub-tree-child-${item.id}'),
+        padding: const EdgeInsets.all(14),
+        onTap: () => openTopic(item.id),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TopicChildOrderBadge(
+                  orderIndex: item.orderIndex,
+                  completed: item.completed,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'Chủ đề ${item.orderIndex}/${item.groupSize}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          TopicDifficultyBadge(item.difficulty),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        item.shortTitle,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            '$total từ',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.primary,
+                            ),
+                          ),
+                          if (showProgress)
+                            TopicStatusChip(
+                              statusStage,
+                              labelOverride: statusLabel,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (showProgress) ...[
+              const SizedBox(height: 10),
+              TopicMultiProgressBar(
+                total: total,
+                remembered: remembered,
+                review: item.progress?.review ?? 0,
+                inProgress: item.enrolled && !item.completed ? 1 : 0,
+                height: 6,
+              ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
+                      'Đã nhớ $remembered/$total từ',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '$percent%',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildCategoryTreeSection() {
+    final scheme = Theme.of(context).colorScheme;
+    final metaById = <String, LearningRecord>{
+      for (final row in data?.items ?? const <LearningRecord>[])
+        if (row['_id'] is String) normalizeTopicId('${row['_id']}'): row,
+    };
+    final allGroups = buildCategoryTree(
+      _categoryNodes,
+      progress: _progressByTopicId,
+      metaById: metaById,
+    );
+    if (!_initializedExpanded && allGroups.isNotEmpty) {
+      _initializedExpanded = true;
+      _expandedGroups.add(allGroups.first.key);
+    }
+
+    final totalSubTopics = allGroups.fold<int>(
+      0,
+      (sum, group) => sum + group.items.length,
+    );
+    final needle = normalizeViSearch(_treeSearch);
+    final filteredGroups = <TopicGroup>[];
+    for (final group in allGroups) {
+      if (_selectedGroupKey != null && group.key != _selectedGroupKey) continue;
+      final groupMatchesName =
+          needle.isNotEmpty && normalizeViSearch(group.label).contains(needle);
+      final items = group.items.where((item) {
+        final matchesStatus = switch (_hubFilter) {
+          _HubProgressFilter.all => true,
+          _HubProgressFilter.learning => item.enrolled || item.remembered > 0,
+          _HubProgressFilter.notStarted =>
+            !item.enrolled && item.remembered == 0,
+        };
+        if (!matchesStatus) return false;
+        if (needle.isEmpty || groupMatchesName) return true;
+        return normalizeViSearch(item.name).contains(needle) ||
+            normalizeViSearch(item.shortTitle).contains(needle) ||
+            (item.description != null &&
+                normalizeViSearch(item.description!).contains(needle));
+      }).toList();
+      if (items.isNotEmpty) {
+        filteredGroups.add(
+          TopicGroup(
+            key: group.key,
+            label: group.label,
+            parentId: group.parentId,
+            description: group.description,
+            isGrouped: group.isGrouped,
+            items: items,
+            totalWords: group.totalWords,
+            rememberedWords: group.rememberedWords,
+            enrolledCount: group.enrolledCount,
+            completedCount: group.completedCount,
+          ),
+        );
+      }
+    }
+
+    final allExpanded =
+        filteredGroups.isNotEmpty &&
+        filteredGroups.every((g) => _expandedGroups.contains(g.key));
+
+    return [
+      Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          ChoiceChip(
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            label: Text('Tất cả nhóm ($totalSubTopics)'),
+            selected: _selectedGroupKey == null,
+            onSelected: (_) => setState(() => _selectedGroupKey = null),
+          ),
+          for (final group in allGroups)
+            ChoiceChip(
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              label: Text('${group.label} (${group.items.length})'),
+              selected: _selectedGroupKey == group.key,
+              onSelected: (_) => setState(() {
+                _selectedGroupKey = group.key;
+                _expandedGroups.add(group.key);
+              }),
+            ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          ChoiceChip(
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            label: const Text('Tất cả'),
+            selected: _hubFilter == _HubProgressFilter.all,
+            onSelected: (_) =>
+                setState(() => _hubFilter = _HubProgressFilter.all),
+          ),
+          ChoiceChip(
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            label: const Text('Đang học'),
+            selected: _hubFilter == _HubProgressFilter.learning,
+            onSelected: (_) =>
+                setState(() => _hubFilter = _HubProgressFilter.learning),
+          ),
+          ChoiceChip(
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            label: const Text('Chưa bắt đầu'),
+            selected: _hubFilter == _HubProgressFilter.notStarted,
+            onSelected: (_) =>
+                setState(() => _hubFilter = _HubProgressFilter.notStarted),
+          ),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            onPressed: filteredGroups.isEmpty
+                ? null
+                : () => setState(() {
+                    if (allExpanded) {
+                      _expandedGroups.clear();
+                    } else {
+                      _expandedGroups.addAll(filteredGroups.map((g) => g.key));
+                    }
+                  }),
+            icon: Icon(
+              allExpanded ? Icons.unfold_less : Icons.unfold_more,
+              size: 18,
+            ),
+            label: Text(allExpanded ? 'Thu gọn tất cả' : 'Mở rộng tất cả'),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      if (filteredGroups.isEmpty)
+        EmptyView(
+          title: 'Chưa tìm thấy chủ đề phù hợp',
+          description: 'Thử xóa từ khóa hoặc chuyển về bộ lọc Tất cả nhóm.',
+          icon: Icons.search_off_outlined,
+          action: OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () {
+              search.clear();
+              setState(() {
+                _treeSearch = '';
+                _selectedGroupKey = null;
+                _hubFilter = _HubProgressFilter.all;
+              });
+            },
+            child: const Text('Xóa bộ lọc'),
+          ),
+        )
+      else
+        for (final group in filteredGroups) ...[
+          Builder(
+            builder: (context) {
+              final expanded =
+                  needle.isNotEmpty || _expandedGroups.contains(group.key);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: AppCard(
+                  key: ValueKey('hub-tree-group-${group.key}'),
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Semantics(
+                        button: true,
+                        expanded: expanded,
+                        label:
+                            'Nhóm chủ đề ${group.label}, ${group.items.length} chủ đề con, ${group.totalWords} từ, đã nhớ ${group.rememberedWords} trên ${group.totalWords} từ',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => setState(() {
+                            if (_expandedGroups.contains(group.key)) {
+                              _expandedGroups.remove(group.key);
+                            } else {
+                              _expandedGroups.add(group.key);
+                            }
+                          }),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 4,
+                                horizontal: 2,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    expanded
+                                        ? Icons.expand_more
+                                        : Icons.chevron_right,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Icon(
+                                    Icons.layers_outlined,
+                                    size: 18,
+                                    color: scheme.primary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          group.label,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${group.items.length} chủ đề con · ${group.totalWords} từ · ${group.rememberedWords}/${group.totalWords} đã nhớ (${group.percent}%)',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TopicMultiProgressBar(
+                        total: group.totalWords,
+                        remembered: group.rememberedWords,
+                        height: 6,
+                      ),
+                      if (group.parentId != null) ...[
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            key: ValueKey('hub-open-parent-${group.parentId}'),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                            ),
+                            onPressed: () => openTopic(group.parentId!),
+                            icon: const Icon(Icons.arrow_forward, size: 16),
+                            label: const Text('Mở nhóm'),
+                          ),
+                        ),
+                      ],
+                      if (expanded) ...[
+                        const SizedBox(height: 12),
+                        AdaptiveCardGrid(
+                          preferDesktop: true,
+                          children: [
+                            for (final item in group.items)
+                              _treeChildCard(item),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+    ];
+  }
+
   @override
-  Widget build(BuildContext context) => AppPage(
+  Widget build(BuildContext context) {
+    final treeMode = _useCategoryTree;
+    final treeGroups = treeMode
+        ? buildCategoryTree(_categoryNodes, progress: _progressByTopicId)
+        : const <TopicGroup>[];
+    final totalSubTopics = treeGroups.fold<int>(
+      0,
+      (sum, g) => sum + g.items.length,
+    );
+
+    return AppPage(
     title: widget.personalOnly
         ? 'Thẻ riêng'
         : tab == 1
@@ -437,17 +907,23 @@ class _LearningHubState extends State<LearningHub> {
         ),
         const SizedBox(height: 8),
         BodyText(
-          [
-            'Chọn một chủ đề gần gũi. Xem ảnh, video và học từng nhóm 10 từ.',
-            'Xem mẫu ký hiệu để luyện tập, rồi làm bài ôn theo lịch giãn cách 1–30 ngày.',
-            'Tự tạo từ, thêm ảnh ký hiệu và câu ví dụ. Danh sách được lưu riêng theo tài khoản.',
-          ][tab],
+          treeMode
+              ? 'Khám phá $totalSubTopics chủ đề nhỏ trong ${treeGroups.length} nhóm lớn — mỗi chủ đề khoảng 10–15 ký hiệu để dễ học mỗi ngày.'
+              : [
+                  'Chọn một chủ đề gần gũi. Xem ảnh, video và học từng nhóm 10 từ.',
+                  'Xem mẫu ký hiệu để luyện tập, rồi làm bài ôn theo lịch giãn cách 1–30 ngày.',
+                  'Tự tạo từ, thêm ảnh ký hiệu và câu ví dụ. Danh sách được lưu riêng theo tài khoản.',
+                ][tab],
         ),
         const SizedBox(height: 18),
         if (tab != 1)
           TextField(
             controller: search,
             onChanged: (value) {
+              if (treeMode) {
+                setState(() => _treeSearch = value);
+                return;
+              }
               _searchDebounce?.cancel();
               _searchDebounce = Timer(const Duration(milliseconds: 350), () {
                 if (mounted) {
@@ -461,22 +937,47 @@ class _LearningHubState extends State<LearningHub> {
                   ? 'Tìm chủ đề bạn quan tâm...'
                   : 'Tìm trong từ của tôi...',
               prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                tooltip: 'Tìm kiếm',
-                icon: const Icon(Icons.arrow_forward),
-                onPressed: () {
-                  _searchDebounce?.cancel();
-                  query = search.text.trim();
-                  load(page: 1);
-                },
-              ),
+              suffixIcon: treeMode && _treeSearch.isNotEmpty
+                  ? IconButton(
+                      tooltip: 'Xóa tìm kiếm',
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        search.clear();
+                        setState(() => _treeSearch = '');
+                      },
+                    )
+                  : IconButton(
+                      tooltip: 'Tìm kiếm',
+                      icon: const Icon(Icons.arrow_forward),
+                      onPressed: () {
+                        if (treeMode) {
+                          setState(() => _treeSearch = search.text);
+                          return;
+                        }
+                        _searchDebounce?.cancel();
+                        query = search.text.trim();
+                        load(page: 1);
+                      },
+                    ),
             ),
             onSubmitted: (v) {
+              if (treeMode) {
+                setState(() => _treeSearch = v);
+                return;
+              }
               _searchDebounce?.cancel();
               query = v.trim();
               load(page: 1);
             },
           ),
+        if (treeMode) ...[
+          const SizedBox(height: 12),
+          ..._buildCategoryTreeSection(),
+        ],
         if (tab == 2) ...[
           const SizedBox(height: 12),
           AppButton('Tạo từ mới', icon: Icons.add, onPressed: () => edit()),
@@ -546,71 +1047,74 @@ class _LearningHubState extends State<LearningHub> {
               ),
             ),
         ],
-        const SizedBox(height: 20),
-        if (loading)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: LinearProgressIndicator(),
-          ),
-        if (error != null) ...[
-          Notice(error!),
-          TextButton(onPressed: load, child: const Text('Thử lại')),
-        ],
-        if (!loading && error == null && data?.items.isEmpty == true)
-          EmptyView(
-            title: query.isNotEmpty
-                ? 'Chưa tìm thấy kết quả'
-                : [
-                    'Chưa có chủ đề',
-                    'Chưa có chủ đề trong mục này',
-                    'Danh sách của bạn đang trống',
-                  ][tab],
-            description: query.isNotEmpty
-                ? 'Thử từ khóa ngắn hơn hoặc tìm tên chủ đề khác.'
-                : tab == 1
-                ? 'Chọn một chủ đề trong Khám phá và bấm Bắt đầu học.'
-                : tab == 2
-                ? 'Bấm Tạo từ mới để thêm thẻ học đầu tiên.'
-                : 'Các chủ đề có từ đã xuất bản sẽ xuất hiện tại đây.',
-            icon: tab == 2
-                ? Icons.bookmark_add_outlined
-                : Icons.auto_stories_outlined,
-            action: tab == 1
-                ? TextButton(
-                    onPressed: () => replaceAppRoute(context, '/learn?tab=0'),
-                    child: const Text('Khám phá chủ đề'),
-                  )
-                : null,
-          ),
-        if (!loading && error == null && data != null) ...[
-          AdaptiveCardGrid(
-            children: [
-              for (final item in data!.items)
-                switch (tab) {
-                  0 => topicCard(item),
-                  1 => progressCard(item),
-                  _ => personalCard(item),
+        if (!treeMode) ...[
+          const SizedBox(height: 20),
+          if (loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: LinearProgressIndicator(),
+            ),
+          if (error != null) ...[
+            Notice(error!),
+            TextButton(onPressed: load, child: const Text('Thử lại')),
+          ],
+          if (!loading && error == null && data?.items.isEmpty == true)
+            EmptyView(
+              title: query.isNotEmpty
+                  ? 'Chưa tìm thấy kết quả'
+                  : [
+                      'Chưa có chủ đề',
+                      'Chưa có chủ đề trong mục này',
+                      'Danh sách của bạn đang trống',
+                    ][tab],
+              description: query.isNotEmpty
+                  ? 'Thử từ khóa ngắn hơn hoặc tìm tên chủ đề khác.'
+                  : tab == 1
+                  ? 'Chọn một chủ đề trong Khám phá và bấm Bắt đầu học.'
+                  : tab == 2
+                  ? 'Bấm Tạo từ mới để thêm thẻ học đầu tiên.'
+                  : 'Các chủ đề có từ đã xuất bản sẽ xuất hiện tại đây.',
+              icon: tab == 2
+                  ? Icons.bookmark_add_outlined
+                  : Icons.auto_stories_outlined,
+              action: tab == 1
+                  ? TextButton(
+                      onPressed: () => replaceAppRoute(context, '/learn?tab=0'),
+                      child: const Text('Khám phá chủ đề'),
+                    )
+                  : null,
+            ),
+          if (!loading && error == null && data != null) ...[
+            AdaptiveCardGrid(
+              children: [
+                for (final item in data!.items)
+                  switch (tab) {
+                    0 => topicCard(item),
+                    1 => progressCard(item),
+                    _ => personalCard(item),
+                  },
+              ],
+            ),
+            if (data!.pages > 1)
+              LearningPager(
+                page: page,
+                pages: data!.pages,
+                onPage: (v) {
+                  load(page: v);
                 },
-            ],
-          ),
-          if (data!.pages > 1)
-            LearningPager(
-              page: page,
-              pages: data!.pages,
-              onPage: (v) {
-                load(page: v);
-              },
-            ),
-          if (data!.pages > 1)
-            Text(
-              tab == 2
-                  ? '${data!.total} từ của bạn · 10 từ/trang'
-                  : '${data!.total} chủ đề · 10 chủ đề/trang',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+              ),
+            if (data!.pages > 1)
+              Text(
+                tab == 2
+                    ? '${data!.total} từ của bạn · 10 từ/trang'
+                    : '${data!.total} chủ đề · 10 chủ đề/trang',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+          ],
         ],
       ],
     ),
   );
+  }
 }

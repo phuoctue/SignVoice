@@ -41,6 +41,7 @@ import 'features/learning/recall_review_quiz_screen.dart';
 import 'features/learning/video_review_quiz_screen.dart' as video_quiz;
 import 'features/learning/collection_screens.dart';
 import 'features/learning/topic_learning_screen.dart';
+import 'features/learning/topic_word_list_screen.dart';
 import 'services/learning/learning_service.dart';
 import 'services/api/api_client.dart';
 import 'services/notifications/notification_service.dart';
@@ -593,12 +594,20 @@ class AccessGate extends StatelessWidget {
         return ReviewQuizScreen(quizId: uri.pathSegments[2]);
       }
       if (uri.pathSegments.length == 3 && uri.pathSegments[1] == 'topic') {
-        return TopicLearningScreen(
-          initialStage: uri.queryParameters['stage'] == 'REVIEW'
-              ? 'REVIEW'
-              : 'ALL',
-          topicId: uri.pathSegments[2],
-          study: uri.queryParameters['study'] == '1',
+        final topicId = uri.pathSegments[2];
+        if (uri.queryParameters['study'] == '1') {
+          return TopicLearningScreen(topicId: topicId, study: true);
+        }
+        final stageParam = uri.queryParameters['stage'];
+        final initialStage =
+            const {'ALL', 'LEARNING', 'REMEMBERED', 'REVIEW'}.contains(
+              stageParam,
+            )
+            ? stageParam!
+            : 'ALL';
+        return TopicWordListScreen(
+          topicId: topicId,
+          initialStage: initialStage,
         );
       }
       if (uri.path == '/learn' && uri.queryParameters['tab'] == '2') {
