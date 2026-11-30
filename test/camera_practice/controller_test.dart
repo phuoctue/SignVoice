@@ -91,6 +91,59 @@ CameraPracticeController makeController(
   templateRef: ref,
 );
 void main() {
+  for (final code in [
+    'CAMERA_TEMPLATE_UNAVAILABLE',
+    'CAMERA_TEMPLATE_MISMATCH',
+  ]) {
+    test(
+      '$code discards stale scoring, requires reload and allows bypass with a fresh null ref',
+      () async {
+        final service = CameraService()
+          ..failure = ApiException(message: code, statusCode: 409, code: code);
+        final source = FakeLandmarkSource(),
+            c = makeController(service, source);
+        c.pending = {
+          'attemptId': 'old_scored_1',
+          'entryId': 'entry',
+          'outcome': 'PASS',
+          'score': .9,
+          'quality': .9,
+          'templateVersion': '1',
+          'scorerVersion': 'landmark-dtw-v1',
+          'reasons': <String>[],
+          'durationMs': 2000,
+        };
+        await c.retrySubmission();
+        expect(c.pending, isNull);
+        expect(c.hasTemplate, isFalse);
+        expect(c.error, contains('tải lại bài'));
+        expect(c.error, isNot(contains('khi có mạng')));
+        await c.retrySubmission();
+        await c.prepare();
+        expect(service.bodies, hasLength(1));
+        expect(source.starts, 0);
+        service.failure = null;
+        final refreshed = CameraPracticeController(
+          service: service,
+          source: source,
+          topicId: 'topic',
+          entryId: 'entry',
+          policy: policy,
+          templateRef: null,
+        );
+        await refreshed.bypass('NO_TEMPLATE');
+        expect(service.bodies, hasLength(2));
+        expect(service.bodies.last['templateVersion'], 'none');
+        expect(service.bodies.last['bypassReason'], 'NO_TEMPLATE');
+        expect(service.bodies.last['attemptId'], isNot('old_scored_1'));
+        expect(refreshed.verdict?.unlocked, isTrue);
+        c.dispose();
+        refreshed.dispose();
+        await source.events.close();
+      },
+    );
+  }
+
   test('double activation preserves the same pending attempt after a lost response', () async {
     final service = CameraService()..offline = true,
         source = FakeLandmarkSource(),

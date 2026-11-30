@@ -75,6 +75,7 @@ class CameraPracticeController extends ChangeNotifier {
   List<String> reasons = [];
   int countdown = 3;
   bool waiting = false;
+  bool templateStale = false;
   bool _disposed = false;
   int _generation = 0;
   Timer? _timer, _cooldown;
@@ -85,7 +86,8 @@ class CameraPracticeController extends ChangeNotifier {
   double _captureAspect = 1;
   bool _mirrored = false;
 
-  bool get hasTemplate => templateRef?.available(policy) == true;
+  bool get hasTemplate =>
+      !templateStale && templateRef?.available(policy) == true;
   bool get busy => [
     CameraPracticePhase.permission,
     CameraPracticePhase.loading,
@@ -108,7 +110,7 @@ class CameraPracticeController extends ChangeNotifier {
   ).join();
 
   Future<void> prepare() async {
-    if (_disposed || busy || pending != null) {
+    if (_disposed || busy || pending != null || templateStale) {
       return;
     }
     _phase(CameraPracticePhase.loading);
@@ -313,6 +315,7 @@ class CameraPracticeController extends ChangeNotifier {
     if (_disposed ||
         busy ||
         pending != null ||
+        templateStale ||
         !policy.bypassReasons.contains(reason)) {
       return;
     }
@@ -375,6 +378,12 @@ class CameraPracticeController extends ChangeNotifier {
           }
         });
         error = 'Bạn thao tác hơi nhanh. Hãy chờ rồi gửi lại cùng lượt.';
+      } else if (api?.code == 'CAMERA_TEMPLATE_UNAVAILABLE' ||
+          api?.code == 'CAMERA_TEMPLATE_MISMATCH') {
+        pending = null;
+        _template = null;
+        templateStale = true;
+        error = 'Mẫu đối chiếu đã thay đổi hoặc không còn khả dụng. Hãy tải lại bài học; nếu chưa có mẫu, bạn có thể chọn lối học thay thế.';
       } else if (api?.code == 'CAMERA_ATTEMPT_CONFLICT') {
         pending = null;
         error = 'Lượt này đã có dữ liệu khác trên máy chủ. Hãy tải lại bài trước khi thử lượt mới.';
