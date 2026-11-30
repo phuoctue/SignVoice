@@ -170,6 +170,40 @@ class LearningService {
       _page('topics', {'page': '$page', 'search': search});
   Future<LearningPage> progress({int page = 1, String stage = 'ALL'}) =>
       _page('progress', {'page': '$page', 'stage': stage});
+
+  /// Uses bounded summaries; old servers fall back to every enrolled page.
+  Future<List<LearningRecord>> progressSummary({String? parentId}) async {
+    final rows = <LearningRecord>[];
+    final epoch = _client.sessionEpoch;
+    var legacy = false;
+    for (var page = 1; page <= 10000; page++) {
+      _client.checkSession(epoch);
+      LearningPage result;
+      try {
+        result = legacy
+            ? await progress(page: page)
+            : await _page('progress/summary', {
+                'parentId': ?parentId,
+                'page': '$page',
+              });
+      } on ApiException catch (error) {
+        if (!legacy &&
+            page == 1 &&
+            error.statusCode == 404 &&
+            error.code != 'TOPIC_NOT_FOUND') {
+          legacy = true;
+          page = 0;
+          continue;
+        }
+        rethrow;
+      }
+      _client.checkSession(epoch);
+      rows.addAll(result.items);
+      if (page >= result.pages) return rows;
+    }
+    throw ApiException(message: 'Danh sách tiến độ vượt giới hạn phân trang.');
+  }
+
   Map<String, String> _topicQuery(int page, String stage) => {
     'page': '$page',
     'stage': stage,

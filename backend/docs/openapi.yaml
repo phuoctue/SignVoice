@@ -3495,11 +3495,11 @@ paths:
       parameters:
         - { in: path, name: id, required: true, schema: { type: string } }
         - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
-        - { in: query, name: stage, schema: { type: string, enum: [ALL, LEARNING, REMEMBERED, REVIEW] } }
+        - { in: query, name: stage, schema: { type: string, enum: [ALL, UNSEEN, LEARNING, REMEMBERED, REVIEW] } }
         - { in: query, name: inlineThumbs, description: 'Default 1 keeps inline base64 thumbnails (thumbnailDataUrl) on the first 20 items; 0 omits them to shrink the payload.', schema: { type: string, enum: ['0', '1'], default: '1' } }
       responses:
         '200':
-          description: 'Topic, enrolled flag, summary, items and pagination. Each item includes studyPage in the unfiltered topic order, cameraStatus (PASSED, BYPASSED or NONE; PASSED takes precedence), cameraExempt, unlocked and nullable signTemplate. With the camera gate on, unlocked requires every earlier published entry in the full topic order to be explicitly camera-exempt or have PASSED/BYPASSED or stage REMEMBERED/REVIEW; page and stage filters cannot bypass it. With the gate off all items are unlocked. Existing remembered/review progress is grandfathered without fake camera evidence. resumePage is the first 1-based page (ten per page) that still holds a LEARNING word, or null when none is left; it ignores page and stage.'
+          description: 'Topic, enrolled flag, summary, items and pagination. summary.unseen counts published words with no caller WordProgress; legacy summary.learning includes unseen, so total = learning + remembered + review and opened learning = learning - unseen. stage=UNSEEN filters these words across all pages; summary is unfiltered and pagination.total is filtered. displayStage is the authoritative UNSEEN/LEARNING/REMEMBERED/REVIEW label while stage keeps its legacy values. Each item includes studyPage in the unfiltered topic order, cameraStatus (PASSED, BYPASSED or NONE; PASSED takes precedence), cameraExempt, unlocked and nullable signTemplate. With the camera gate on, unlocked requires every earlier published entry in the full topic order to be explicitly camera-exempt or have PASSED/BYPASSED or stage REMEMBERED/REVIEW; page and stage filters cannot bypass it. With the gate off all items are unlocked. Existing remembered/review progress is grandfathered without fake camera evidence. resumePage is the first 1-based page (ten per page) that still holds a LEARNING word, or null when none is left; it ignores page and stage.'
           content:
             application/json:
               schema:
@@ -3509,11 +3509,20 @@ paths:
                   data:
                     type: object
                     properties:
+                      summary:
+                        type: object
+                        properties:
+                          total: { type: integer, minimum: 0 }
+                          unseen: { type: integer, minimum: 0 }
+                          learning: { type: integer, minimum: 0, description: Includes unseen for backward compatibility. }
+                          remembered: { type: integer, minimum: 0 }
+                          review: { type: integer, minimum: 0 }
                       items:
                         type: array
                         items:
                           type: object
                           properties:
+                            displayStage: { type: string, enum: [UNSEEN, LEARNING, REMEMBERED, REVIEW] }
                             cameraExempt: { type: boolean, description: Explicit mediaId exemption; does not mark the word remembered. }
                             signTemplate:
                               $ref: '#/components/schemas/SignTemplate'
@@ -3790,6 +3799,65 @@ paths:
         - { in: query, name: stage, schema: { type: string, enum: [ALL, LEARNING, REMEMBERED, REVIEW] } }
       responses:
         '200': { description: Summary of word stages, topic items and pagination }
+  /api/v1/learning/progress/summary:
+    get:
+      tags: [Dictionary]
+      summary: Bounded personal summaries for all active topics or direct children of a parent
+      description: Requires authentication and an active guest trial or permanent account, as for learning progress. Includes unenrolled and empty active children; only published words are counted. Counts and enrollment belong only to the caller. No enrollments or progress are created. Unlike the legacy topic endpoint, learning excludes unseen here; total = unseen + learning + remembered + review. Due remembered words count as review. Completed requires enrollment, a positive total and every word currently remembered. Omitting parentId lists all active categories for the topic hub, including empty parents. Sorting is sortOrder then ObjectId; all pages must be read when pagination.pages exceeds one.
+      operationId: getLearningProgressSummary
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: parentId, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+      responses:
+        '200':
+          description: Summaries and bounded pagination, including unenrolled topics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        maxItems: 200
+                        items:
+                          type: object
+                          required: [topic, enrolled, completed, summary]
+                          properties:
+                            topic:
+                              type: object
+                              properties:
+                                _id: { type: string }
+                                name: { type: string }
+                                parentId: { type: string }
+                                sortOrder: { type: number }
+                            enrolled: { type: boolean }
+                            completed: { type: boolean }
+                            summary:
+                              type: object
+                              required: [total, unseen, learning, remembered, review]
+                              properties:
+                                total: { type: integer, minimum: 0 }
+                                unseen: { type: integer, minimum: 0 }
+                                learning: { type: integer, minimum: 0, description: Opened words only; excludes unseen. }
+                                remembered: { type: integer, minimum: 0 }
+                                review: { type: integer, minimum: 0 }
+                      pagination:
+                        type: object
+                        properties:
+                          page: { type: integer, minimum: 1 }
+                          pageSize: { type: integer, minimum: 1, maximum: 200 }
+                          total: { type: integer, minimum: 0 }
+                          pages: { type: integer, minimum: 1 }
+        '400': { description: Invalid ObjectId, page, pageSize or unknown query parameter }
+        '401': { description: Authentication required }
+        '403': { description: Guest trial not active or data no longer available }
+        '404': { description: Parent missing or archived (TOPIC_NOT_FOUND) }
   /api/v1/learning/words/{id}/progress:
     patch:
       tags: [Dictionary]
@@ -6554,3 +6622,171 @@ paths:
           description: Phiên xác thực không còn hợp lệ
         '403':
           description: Phiên thử chưa bắt đầu hoặc đã hết hạn
+
+  /api/v1/learning/topics/{id}/sentences:
+    get:
+      tags: [Learning]
+      operationId: listTopicSentences
+      summary: List published sentence units and unlock state
+      description: Only OWNER_APPROVED PUBLISHED MIT video units; drafts hidden. Unlock requires ceil(80% unique constituents) in REMEMBERED or REVIEW; empty never unlocks. Meaning, gloss and keys are withheld.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+      responses:
+        '200':
+          description: Published units with unlock state and summary; display after the sub-topic word lessons.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  data:
+                    type: object
+                    properties:
+                      units:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: {type: string}
+                            topicId: {type: string}
+                            order: {type: integer}
+                            title: {type: string, description: Neutral title without meaning or answer}
+                            type: {type: string, enum: [PHRASE, SENTENCE, DIALOGUE]}
+                            contentVersion: {type: integer}
+                            locked: {type: boolean}
+                            lockReason: {type: string, nullable: true, enum: [WORDS_REQUIRED, CONTENT_UNAVAILABLE, null]}
+                            unlock:
+                              type: object
+                              properties:
+                                required: {type: integer}
+                                remembered: {type: integer}
+                                threshold: {type: integer}
+                            availableExerciseTypes:
+                              type: array
+                              description: Only currently available exercises; no ARRANGE_SIGNS without an approved complete sequence.
+                              items: {type: string, enum: [WATCH_AND_PICK_MEANING, ARRANGE_SIGNS]}
+                            videoUrl: {type: string, description: Only returned when unlocked}
+                            attribution: {type: string}
+                            license: {type: string}
+                            progress:
+                              type: object
+                              nullable: true
+                              properties:
+                                seen: {type: boolean}
+                                meaningCorrect: {type: boolean}
+                                orderCorrect: {type: boolean}
+                                attempts: {type: integer}
+                                firstTryCorrect: {type: integer}
+                                nextReviewAt: {type: string, format: date-time, nullable: true}
+                      summary:
+                        type: object
+                        properties:
+                          total: {type: integer}
+                          unlocked: {type: integer}
+                          seen: {type: integer}
+                          meaningCorrect: {type: integer}
+        '400': {description: Invalid identifier or exercise input}
+        '401': {description: Authentication required}
+        '403': {description: Guest trial unavailable}
+        '404': {description: Topic, unit or owned exercise not found}
+  /api/v1/learning/topics/{id}/sentences/summary:
+    get:
+      tags: [Learning]
+      operationId: topicSentenceSummary
+      summary: Sentence counts for the sub-topic card
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+      responses:
+        '200':
+          description: success=true; data contains total, unlocked, seen and meaningCorrect counts.
+        '401': {description: Authentication required}
+        '403': {description: Guest trial unavailable}
+        '404': {description: Topic, unit or owned exercise not found}
+  /api/v1/learning/sentences/{id}/exercises:
+    post:
+      tags: [Learning]
+      operationId: startSentenceExercise
+      summary: Start an owned versioned sentence exercise
+      description: Shared 30 requests per minute per user; 30-minute expiry. WATCH requires three distinct published same-topic distractors. ARRANGE requires an owner-approved complete ordering list. No answer key.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [type]
+              properties:
+                type: {type: string, enum: [WATCH_AND_PICK_MEANING, ARRANGE_SIGNS]}
+      responses:
+        '201':
+          description: Exercise payload without answers; records seen=true. Each exercise accepts one submission.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  data:
+                    type: object
+                    properties:
+                      exerciseId: {type: string}
+                      unitId: {type: string}
+                      contentVersion: {type: integer}
+                      type: {type: string}
+                      videoUrl: {type: string}
+                      expiresAt: {type: string, format: date-time}
+                      options:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: {type: string, description: Opaque UUID for meaning options or entry ObjectId for sign cards}
+                            text: {type: string}
+        '400': {description: Invalid identifier or exercise input}
+        '401': {description: Authentication required}
+        '403': {description: Guest trial unavailable}
+        '404': {description: Topic, unit or owned exercise not found}
+        '409': {description: Locked, expired, changed content, insufficient distractors or answer already submitted}
+        '429': {description: Too many requests}
+  /api/v1/learning/sentences/{id}/answer:
+    post:
+      tags: [Learning]
+      operationId: answerSentenceExercise
+      summary: Validate a sentence answer idempotently
+      description: Validate owner, unit, version, expiry and option or permutation. Exact retry returns replayed=true; changed retry returns 409. Receipt retention is seven days. Word progress is unchanged.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [exerciseId]
+              properties:
+                exerciseId: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+                choiceId: {type: string, format: uuid, description: WATCH_AND_PICK_MEANING only}
+                entryIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  description: ARRANGE_SIGNS only; exact permutation of the issued cards.
+                  items: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+      responses:
+        '200':
+          description: success=true; data contains correct, firstTry=true and replayed; initial submission also returns vietnameseMeaning and signGloss.
+        '400': {description: Invalid identifier or exercise input}
+        '401': {description: Authentication required}
+        '403': {description: Guest trial unavailable}
+        '404': {description: Topic, unit or owned exercise not found}
+        '409': {description: Locked, expired, changed content, insufficient distractors or answer already submitted}
+        '429': {description: Too many requests}

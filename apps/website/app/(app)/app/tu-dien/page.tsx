@@ -16,13 +16,12 @@ import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { Button } from "../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
-import { progressRead } from "../../../../lib/app-reads";
 import { appIntros, favoritesRoute, topicHref } from "../../../../lib/app-routes";
 import { LearningTabs } from "./learn-controls";
 import {
 	buildCategoryTree,
 	decodeTopicPage,
-	decodeTopicProgressPage,
+	loadTopicProgress,
 	type GroupedTopicCard,
 	groupTopicsByParent,
 	type TopicProgressEntry,
@@ -68,9 +67,9 @@ function TopicCard({
 	compactTree?: boolean;
 }) {
 	const { topic } = card;
-	const total = counts?.total || topic.wordCount;
+	const total = counts?.total ?? topic.wordCount;
 	const remembered = counts?.remembered ?? 0;
-	const isComplete = total > 0 && remembered >= total;
+	const isComplete = counts?.completed ?? (total > 0 && remembered >= total);
 	const percent = counts && counts.total > 0 ? Math.round(counts.fraction * 100) : 0;
 
 	if (compactTree) {
@@ -241,21 +240,8 @@ export default function LearningHub() {
 		if (revision > 0) setProgress(undefined);
 		void (async () => {
 			try {
-				const merged = new Map<string, TopicProgressEntry>();
-				const first = await request(progressRead, decodeTopicProgressPage, { signal: controller.signal });
-				if (controller.signal.aborted || !first) return;
-				for (const [k, v] of first.map) merged.set(k, v);
-				setProgress(new Map(merged));
-				// shortcut: read up to 8 progress pages (80 enrolled sub-topics) until a batch summary endpoint exists.
-				const maxPages = Math.min(first.pages, 8);
-				for (let p = 2; p <= maxPages; p++) {
-					const next = await request(`/api/v1/learning/progress?page=${p}&stage=ALL`, decodeTopicProgressPage, {
-						signal: controller.signal,
-					});
-					if (controller.signal.aborted || !next) return;
-					for (const [k, v] of next.map) merged.set(k, v);
-					setProgress(new Map(merged));
-				}
+				const merged = await loadTopicProgress(request, { signal: controller.signal });
+				if (!controller.signal.aborted) setProgress(merged);
 			} catch {
 				// Silent background read; never blocks topic browsing.
 			}

@@ -13,6 +13,10 @@ import 'package:sign_voice/services/auth/guest_trial_access.dart';
 
 class DemoLearningService extends LearningService {
   @override
+  Future<List<LearningRecord>> progressSummary({String? parentId}) async =>
+      (await progress()).items;
+
+  @override
   Future<CameraPolicy> getCameraPolicy() async => const CameraPolicy(
     enabled: false,
     requiredForProgress: false,

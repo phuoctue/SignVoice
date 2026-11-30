@@ -60,6 +60,14 @@ WordDisplayStage deriveWordDisplayStage(
   LearningRecord word,
   Set<String> seenIds,
 ) {
+  final authoritative = switch (word['displayStage']) {
+    'UNSEEN' => WordDisplayStage.unseen,
+    'LEARNING' => WordDisplayStage.learning,
+    'REMEMBERED' => WordDisplayStage.remembered,
+    'REVIEW' => WordDisplayStage.review,
+    _ => null,
+  };
+  if (authoritative != null) return authoritative;
   final stage = '${word['stage'] ?? 'LEARNING'}';
   if (stage == 'REMEMBERED') return WordDisplayStage.remembered;
   if (stage == 'REVIEW') return WordDisplayStage.review;
@@ -294,7 +302,9 @@ String difficultyLabel(TopicDifficulty difficulty) => switch (difficulty) {
   TopicDifficulty.advanced => 'Nâng cao',
 };
 
-final _advancedHint = RegExp(r'\b(nang cao|chuyen sau|mo rong nang cao|phuc tap)\b');
+final _advancedHint = RegExp(
+  r'\b(nang cao|chuyen sau|mo rong nang cao|phuc tap)\b',
+);
 final _intermediateHint = RegExp(r'\b(trung cap|mo rong|van dung)\b');
 final _basicHint = RegExp(r'\b(co ban|nhap mon|lam quen|chao hoi|so dem)\b');
 
@@ -327,16 +337,22 @@ class TopicProgressEntry {
     required this.total,
     this.learning = 0,
     this.review = 0,
+    this.unseen,
+    this.enrolled,
+    this.isCompleted,
   });
 
   final int remembered;
   final int total;
   final int learning;
   final int review;
+  final int? unseen;
+  final bool? enrolled;
+  final bool? isCompleted;
 
   double get fraction => total <= 0 ? 0 : (remembered / total).clamp(0.0, 1.0);
   int get percent => (fraction * 100).round();
-  bool get completed => total > 0 && remembered >= total;
+  bool get completed => isCompleted ?? (enrolled != false && total > 0 && remembered >= total);
 }
 
 Map<String, TopicProgressEntry> decodeTopicProgressMap(
@@ -355,6 +371,9 @@ Map<String, TopicProgressEntry> decodeTopicProgressMap(
       total: (summary['total'] as num? ?? 0).toInt(),
       learning: (summary['learning'] as num? ?? 0).toInt(),
       review: (summary['review'] as num? ?? 0).toInt(),
+      unseen: (summary['unseen'] as num?)?.toInt(),
+      enrolled: row['enrolled'] as bool?,
+      isCompleted: row['completed'] as bool?,
     );
   }
   return result;
@@ -391,7 +410,7 @@ class GroupedTopicItem {
 
   int get effectiveTotal => progress?.total ?? wordCount;
   int get remembered => progress?.remembered ?? 0;
-  bool get completed => effectiveTotal > 0 && remembered >= effectiveTotal;
+  bool get completed => progress?.completed ?? (effectiveTotal > 0 && remembered >= effectiveTotal);
 }
 
 class TopicGroup {
@@ -459,15 +478,14 @@ List<TopicGroup> buildCategoryTree(
         final orderIndex = i + 1;
         final meta = metaById[child.id];
         final prog = progress[child.id];
-        final enrolled = meta?['enrolled'] == true || prog != null;
-        final effectiveTotal = prog != null && prog.total > 0
-            ? prog.total
-            : child.wordCount;
+        final enrolled =
+            prog?.enrolled ?? (meta?['enrolled'] == true || prog != null);
+        final effectiveTotal = prog?.total ?? child.wordCount;
         final remembered = prog?.remembered ?? 0;
         totalWords += effectiveTotal;
         rememberedWords += remembered;
         if (enrolled) enrolledCount++;
-        if (effectiveTotal > 0 && remembered >= effectiveTotal) {
+        if (prog?.completed ?? (effectiveTotal > 0 && remembered >= effectiveTotal)) {
           completedCount++;
         }
         final parsed = parseTopicHierarchy(child.name);
@@ -524,15 +542,14 @@ List<TopicGroup> buildCategoryTree(
       final node = standalone[i];
       final meta = metaById[node.id];
       final prog = progress[node.id];
-      final enrolled = meta?['enrolled'] == true || prog != null;
-      final effectiveTotal = prog != null && prog.total > 0
-          ? prog.total
-          : node.wordCount;
+      final enrolled =
+          prog?.enrolled ?? (meta?['enrolled'] == true || prog != null);
+      final effectiveTotal = prog?.total ?? node.wordCount;
       final remembered = prog?.remembered ?? 0;
       totalWords += effectiveTotal;
       rememberedWords += remembered;
       if (enrolled) enrolledCount++;
-      if (effectiveTotal > 0 && remembered >= effectiveTotal) {
+      if (prog?.completed ?? (effectiveTotal > 0 && remembered >= effectiveTotal)) {
         completedCount++;
       }
       items.add(
@@ -647,7 +664,7 @@ CategoryTopicContext? resolveCategoryContext(
             child.name,
           ),
           description: child.description,
-          enrolled: prog != null,
+          enrolled: prog?.enrolled ?? (prog != null),
           progress: prog,
         ),
       );

@@ -1,0 +1,38 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import { z } from 'zod';
+import { requireAuth } from '../common/middlewares/auth.middleware';
+import { requireActiveTrial } from '../common/middlewares/guest-trial.middleware';
+import { AppError } from '../common/errors/AppError';
+import { objectId } from '../services/learning.service';
+import { answerSentence, sentenceTopics, startSentenceExercise } from '../services/sentence-learning.service';
+
+const router = Router();
+// Scope middleware to these paths so unrelated learning endpoints keep their existing policy.
+router.use(['/topics/:id/sentences', '/sentences/:id'], requireAuth, requireActiveTrial,
+  (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
+const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => { void fn(req, res).catch(next); };
+const limiter = rateLimit({ windowMs: 60000, limit: 30, keyGenerator: req => String(req.user!.id) });
+const oid = z.string().regex(/^[a-f0-9]{24}$/i);
+function parse<S extends z.ZodTypeAny>(schema: S, value: unknown): z.output<S> {
+  const result = schema.safeParse(value);
+  if (!result.success) throw new AppError('Dữ liệu bài học câu không hợp lệ.', 400, 'INVALID_SENTENCE_INPUT');
+  return result.data;
+}
+router.get('/topics/:id/sentences', wrap(async (req, res) => {
+  parse(z.object({}).strict(), req.query);
+  return res.json({ success: true, data: await sentenceTopics(req.user!.id, objectId(req.params.id)) });
+}));
+router.get('/topics/:id/sentences/summary', wrap(async (req, res) => {
+  parse(z.object({}).strict(), req.query);
+  return res.json({ success: true, data: (await sentenceTopics(req.user!.id, objectId(req.params.id))).summary });
+}));
+router.post('/sentences/:id/exercises', limiter, wrap(async (req, res) => {
+  const body = parse(z.object({ type: z.enum(['WATCH_AND_PICK_MEANING', 'ARRANGE_SIGNS']) }).strict(), req.body);
+  return res.status(201).json({ success: true, data: await startSentenceExercise(req.user!.id, objectId(req.params.id), body.type) });
+}));
+router.post('/sentences/:id/answer', limiter, wrap(async (req, res) => {
+  const body = parse(z.object({ exerciseId: oid, choiceId: z.string().uuid().optional(), entryIds: z.array(oid).min(1).max(50).optional() }).strict(), req.body);
+  return res.json({ success: true, data: await answerSentence(req.user!.id, objectId(req.params.id), body) });
+}));
+export default router;

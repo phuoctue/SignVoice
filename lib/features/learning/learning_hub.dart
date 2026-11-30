@@ -117,15 +117,9 @@ class _LearningHubState extends State<LearningHub> {
   }
 
   Future<void> _loadAllProgress() async {
-    // shortcut: scans up to 8 progress pages (80 topics) until backend provides a bulk summary endpoint.
-    final merged = <String, TopicProgressEntry>{};
     try {
-      for (var p = 1; p <= 8; p++) {
-        final result = await service.progress(page: p);
-        if (!mounted) return;
-        merged.addAll(decodeTopicProgressMap(result.items));
-        if (p >= result.pages || result.items.isEmpty) break;
-      }
+      final rows = await service.progressSummary();
+      final merged = decodeTopicProgressMap(rows);
       if (mounted) {
         setState(() => _progressByTopicId = merged);
       }

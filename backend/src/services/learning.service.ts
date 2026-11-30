@@ -67,7 +67,7 @@ export function resumePageFromStages(stages: readonly string[]): number | null {
 
 export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId, page: number, stage?: string, options: { inlineThumbs?: boolean } = {}): Promise<{
   topic: Record<string, unknown>; enrolled: boolean; resumePage: number | null;
-  summary: { learning: number; remembered: number; review: number; total: number };
+  summary: { unseen: number; learning: number; remembered: number; review: number; total: number };
   items: Record<string, unknown>[]; pagination: ReturnType<typeof pagination>;
 }> {
   const [topic, enrollment, result, learners] = await Promise.all([
@@ -75,21 +75,25 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
     DictionaryEntry.aggregate([
       { $match: { categoryId: topicId, status: 'PUBLISHED' } },
       { $project: projectedEntry }, ...progressStages(userId),
+      { $set: { displayStage: { $cond: [{ $eq: [{ $ifNull: ['$progress', null] }, null] }, 'UNSEEN', '$stage'] } } },
       { $facet: {
-        summary: [{ $group: { _id: '$stage', count: { $sum: 1 } } }],
+        summary: [{ $group: { _id: '$displayStage', count: { $sum: 1 } } }],
         order: [{ $sort: { word: 1, _id: 1 } }, { $project: { stage: 1, cameraStatus: 1, videoUrl: 1 } }],
-        count: [...(stage ? [{ $match: { stage } }] : []), { $count: 'total' }],
-        items: [...(stage ? [{ $match: { stage } }] : []), { $sort: { word: 1, _id: 1 } }, { $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }],
+        count: [...(stage ? [{ $match: stage === 'UNSEEN' ? { displayStage: stage } : { stage } }] : []), { $count: 'total' }],
+        items: [...(stage ? [{ $match: stage === 'UNSEEN' ? { displayStage: stage } : { stage } }] : []), { $sort: { word: 1, _id: 1 } }, { $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }],
       } },
     ]), TopicEnrollment.countDocuments({ topicId }),
   ]);
   const data = result[0];
-  const summary = { learning: 0, remembered: 0, review: 0, total: 0 };
+  const summary = { unseen: 0, learning: 0, remembered: 0, review: 0, total: 0 };
   for (const row of data.summary) {
     summary.total += row.count;
     if (row._id === 'REMEMBERED') summary.remembered += row.count;
     else if (row._id === 'REVIEW') summary.review += row.count;
-    else summary.learning += row.count;
+    else {
+      summary.learning += row.count;
+      if (row._id === 'UNSEEN') summary.unseen += row.count;
+    }
   }
   const order = data.order as Array<{ _id: Types.ObjectId; stage: string; cameraStatus: ReturnType<typeof cameraStatus> }>;
   const studyPages = new Map(order.map(({ _id }, index) => [String(_id), Math.floor(index / PAGE_SIZE) + 1]));
@@ -102,6 +106,44 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
     resumePage: resumePageFromStages(order.map(({ stage }) => stage)),
     items: options.inlineThumbs === false ? items : await addInlineThumbnails(items),
     pagination: pagination(page, data.count[0]?.total || 0) };
+}
+
+/** Bounded catalog summaries; personal counts and enrollment always belong to the caller. */
+export async function topicProgressSummary(userId: Types.ObjectId, page: number, pageSize: number, parentId?: Types.ObjectId) {
+  if (parentId) await topicOrFail(parentId);
+  const result = await Category.aggregate([
+    { $match: { status: 'ACTIVE', ...(parentId ? { parentId } : {}) } },
+    { $sort: { sortOrder: 1, _id: 1 } },
+    { $facet: {
+      count: [{ $count: 'total' }],
+      items: [
+        { $skip: (page - 1) * pageSize }, { $limit: pageSize },
+        { $project: { name: 1, parentId: 1, sortOrder: 1 } },
+        { $lookup: { from: DictionaryEntry.collection.name, let: { topic: '$_id' }, pipeline: [
+          { $match: { status: 'PUBLISHED', $expr: { $eq: ['$categoryId', '$$topic'] } } },
+          { $project: { _id: 1 } }, ...progressStages(userId),
+          { $group: { _id: null, total: { $sum: 1 },
+            unseen: { $sum: { $cond: [{ $eq: [{ $ifNull: ['$progress', null] }, null] }, 1, 0] } },
+            learning: { $sum: { $cond: [{ $and: [{ $ne: [{ $ifNull: ['$progress', null] }, null] }, { $eq: ['$stage', 'LEARNING'] }] }, 1, 0] } },
+            remembered: { $sum: { $cond: [{ $eq: ['$stage', 'REMEMBERED'] }, 1, 0] } },
+            review: { $sum: { $cond: [{ $eq: ['$stage', 'REVIEW'] }, 1, 0] } },
+          } },
+        ], as: 'counts' } },
+        { $lookup: { from: TopicEnrollment.collection.name, let: { topic: '$_id' }, pipeline: [
+          { $match: { userId, $expr: { $eq: ['$topicId', '$$topic'] } } },
+          { $project: { _id: 1 } }, { $limit: 1 },
+        ], as: 'enrollment' } },
+        { $project: { _id: 0, topic: { _id: '$_id', name: '$name', parentId: '$parentId', sortOrder: '$sortOrder' },
+          enrolled: { $gt: [{ $size: '$enrollment' }, 0] },
+          summary: { $ifNull: [{ $first: '$counts' }, { total: 0, unseen: 0, learning: 0, remembered: 0, review: 0 }] },
+        } },
+        { $unset: 'summary._id' },
+        { $set: { completed: { $and: ['$enrolled', { $gt: ['$summary.total', 0] }, { $eq: ['$summary.remembered', '$summary.total'] }] } } },
+      ],
+    } },
+  ]);
+  const total = result[0].count[0]?.total || 0;
+  return { items: result[0].items, pagination: { page, pageSize, total, pages: Math.max(1, Math.ceil(total / pageSize)) } };
 }
 
 export async function exploreTopics(userId: Types.ObjectId, page: number, search = '') {

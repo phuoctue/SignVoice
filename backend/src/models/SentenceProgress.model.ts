@@ -1,0 +1,38 @@
+import { Schema, model, Types } from 'mongoose';
+
+export const SentenceProgress = model('SentenceProgress', new Schema({
+  userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  unitId: { type: Schema.Types.ObjectId, ref: 'SentenceUnit', required: true },
+  contentVersion: { type: Number, required: true },
+  unlockedAt: { type: Date, required: true },
+  seen: { type: Boolean, default: false },
+  meaningCorrect: { type: Boolean, default: false },
+  orderCorrect: { type: Boolean, default: false },
+  attempts: { type: Number, default: 0 },
+  firstTryCorrect: { type: Number, default: 0 },
+  reviewStep: { type: Number, default: 0 },
+  nextReviewAt: { type: Date, default: null },
+}, { timestamps: true, collection: 'sentence_progress' })
+  .index({ userId: 1, unitId: 1, contentVersion: 1 }, { unique: true }));
+
+// Bounded receipts expire after seven days; retries after expiry must start a new exercise.
+interface SentenceExerciseRecord {
+  userId: Types.ObjectId; unitId: Types.ObjectId; contentVersion: number; type: string;
+  options: { id: string; text: string }[]; correctOptionId: string; allowedOrderings: string[][];
+  expiresAt: Date; purgeAt: Date; submission: string; correct?: boolean; answeredAt?: Date;
+}
+export const SentenceExercise = model('SentenceExercise', new Schema<SentenceExerciseRecord>({
+  userId: { type: Schema.Types.ObjectId, required: true },
+  unitId: { type: Schema.Types.ObjectId, required: true },
+  contentVersion: { type: Number, required: true },
+  type: { type: String, enum: ['WATCH_AND_PICK_MEANING', 'ARRANGE_SIGNS'], required: true },
+  options: [{ _id: false, id: String, text: String }],
+  correctOptionId: { type: String, select: false },
+  allowedOrderings: { type: [[String]], select: false },
+  expiresAt: { type: Date, required: true },
+  purgeAt: { type: Date, required: true },
+  submission: { type: String, default: '' },
+  correct: Boolean,
+  answeredAt: Date,
+}, { collection: 'sentence_exercises', timestamps: true }).index({ purgeAt: 1 }, { expireAfterSeconds: 0 })
+  .index({ userId: 1, unitId: 1 }));

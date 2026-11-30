@@ -35,7 +35,6 @@ import {
 } from "../../../../../../components/ui-app/dropdown-menu";
 import { MaterialIcon } from "../../../../../../components/ui-app/material-icon";
 import { learningHistoryHref, reviewPlaceholderRoute, topicHref } from "../../../../../../lib/app-routes";
-import { progressRead } from "../../../../../../lib/app-reads";
 import { record } from "../../../../../../lib/auth-session";
 import { usableDefinition } from "../../../../../../lib/learning-text";
 import { notify } from "../../../../../../lib/notify";
@@ -45,7 +44,7 @@ import { LearningPhoto, WordPreview } from "../../learn-preview";
 import {
 	type CategoryTopicContext,
 	decodeTopicPage,
-	decodeTopicProgressPage,
+	loadTopicProgress,
 	readTopicPositionCache,
 	resolveCategoryContext,
 	resolveTopicPosition,
@@ -534,12 +533,12 @@ function ParentTopicView({
 
 		for (const child of context.children) {
 			const prog = progress?.get(child.id);
-			const total = prog?.total || child.wordCount;
+			const total = prog?.total ?? child.wordCount;
 			const remembered = prog?.remembered ?? 0;
-			const isDone = total > 0 && remembered >= total;
+			const isDone = prog?.completed ?? (total > 0 && remembered >= total);
 			totalWords += total;
 			rememberedWords += remembered;
-			if (prog) enrolledCount++;
+			if (prog?.enrolled ?? !!prog) enrolledCount++;
 			if (isDone) completedCount++;
 			if (!foundNext && !isDone) {
 				nextChild = child;
@@ -555,11 +554,11 @@ function ParentTopicView({
 		const needle = normalizeViSearch(query);
 		return context.children.filter((child) => {
 			const prog = progress?.get(child.id);
-			const total = prog?.total || child.wordCount;
+			const total = prog?.total ?? child.wordCount;
 			const remembered = prog?.remembered ?? 0;
-			const isDone = total > 0 && remembered >= total;
-			const isStarted = !!prog && !isDone;
-			const isUnstarted = !prog;
+			const isDone = prog?.completed ?? (total > 0 && remembered >= total);
+			const isStarted = (prog?.enrolled ?? !!prog) && !isDone;
+			const isUnstarted = !(prog?.enrolled ?? !!prog);
 			if (statusFilter === "DONE" && !isDone) return false;
 			if (statusFilter === "IN_PROGRESS" && !isStarted) return false;
 			if (statusFilter === "UNSTARTED" && !isUnstarted) return false;
@@ -711,11 +710,11 @@ function ParentTopicView({
 				<div className="learn-child-grid" data-testid="learn-child-grid">
 					{filteredChildren.map((child) => {
 						const prog = progress?.get(child.id);
-						const total = prog?.total || child.wordCount;
+						const total = prog?.total ?? child.wordCount;
 						const remembered = prog?.remembered ?? 0;
 						const pct = total > 0 ? Math.round((remembered / total) * 100) : 0;
-						const isDone = total > 0 && remembered >= total;
-						const isStarted = !!prog && !isDone;
+						const isDone = prog?.completed ?? (total > 0 && remembered >= total);
+						const isStarted = (prog?.enrolled ?? !!prog) && !isDone;
 						const isRecommended = stats.nextChild?.id === child.id && !isDone;
 
 						return (
@@ -798,6 +797,7 @@ function Topic({ id }: { id: string }) {
 	const [stage, setStage] = useState<Stage>("ALL");
 	const [wordQuery, setWordQuery] = useState("");
 	const [learningSubFilter, setLearningSubFilter] = useState<LearningSubFilter>("ALL");
+	const [hasUnseenSummary, setHasUnseenSummary] = useState(false);
 	const [legendOpen, setLegendOpen] = useState(false);
 	const [preview, setPreview] = useState<LibraryEntry>();
 	const [saving, setSaving] = useState("");
@@ -812,7 +812,10 @@ function Topic({ id }: { id: string }) {
 	const searchId = useId();
 
 	const decode = useCallback((value: unknown) => decodeTopicWithMeta(value), []);
-	const { data, busy, failed, reload } = useLearningPage(topicPageUrl(id, page, stage), decode);
+	const { data, busy, failed, reload } = useLearningPage(
+    stage === "LEARNING" && learningSubFilter === "UNSEEN" && hasUnseenSummary
+      ? `/api/v1/learning/topics/${id}?page=${page}&stage=UNSEEN&inlineThumbs=0`
+      : topicPageUrl(id, page, stage), decode);
 
 	useEffect(() => () => active.current?.abort(), []);
 	useEffect(() => {
@@ -841,27 +844,14 @@ function Topic({ id }: { id: string }) {
 		const controller = new AbortController();
 		void (async () => {
 			try {
-				const merged = new Map<string, TopicProgressEntry>();
-				const first = await request(progressRead, decodeTopicProgressPage, { signal: controller.signal });
-				if (controller.signal.aborted || !first) return;
-				for (const [k, v] of first.map) merged.set(k, v);
-				setChildProgress(new Map(merged));
-				// shortcut: cap at 8 progress pages (80 enrolled topics); replace with parent-scoped progress endpoint when added.
-				const maxPages = Math.min(first.pages, 8);
-				for (let p = 2; p <= maxPages; p++) {
-					const next = await request(`/api/v1/learning/progress?page=${p}&stage=ALL`, decodeTopicProgressPage, {
-						signal: controller.signal,
-					});
-					if (controller.signal.aborted || !next) return;
-					for (const [k, v] of next.map) merged.set(k, v);
-					setChildProgress(new Map(merged));
-				}
+				const merged = await loadTopicProgress(request, { parentId: id, signal: controller.signal });
+				if (!controller.signal.aborted) setChildProgress(merged);
 			} catch {
 				// Best-effort progress read on parent overview.
 			}
 		})();
 		return () => controller.abort();
-	}, [categoryContext?.kind, request]);
+	}, [categoryContext?.kind, request, id]);
 
 	const topicName = data?.name ?? cachedTopic?.name;
 
@@ -924,6 +914,7 @@ function Topic({ id }: { id: string }) {
 
 	useEffect(() => {
 		if (!data) return;
+		setHasUnseenSummary(data.meta.unseen !== undefined);
 		setCachedTopic({
 			name: data.name,
 			learners: data.learners,
@@ -1027,7 +1018,7 @@ function Topic({ id }: { id: string }) {
 		const progressedIds = data.meta.progressedIds;
 		return data.items.map((word, index) => {
 			const unlocked = isRowUnlocked(data.items, index, stage, data.page, seenIds);
-			const displayStage = deriveWordDisplayStage(word, seenIds, progressedIds.has(word.id));
+			const displayStage = deriveWordDisplayStage({ ...word, displayStage: data.meta.displayStages.get(word.id) }, seenIds, progressedIds.has(word.id));
 			const prevWordTitle = index > 0 ? data.items[index - 1]?.word : undefined;
 			return { word, index, unlocked, displayStage, prevWordTitle };
 		});
@@ -1053,7 +1044,9 @@ function Topic({ id }: { id: string }) {
 	}, [decoratedItems, learningSubFilter, stage, wordQuery]);
 
 	const singlePageExactBreakdown =
-		data && data.pages === 1 && stage === "ALL"
+		data?.meta.unseen !== undefined
+      ? { unseen: data.meta.unseen, inProgress: Math.max(0, data.summary.learning - data.meta.unseen) }
+      : data && data.pages === 1 && stage === "ALL"
 			? {
 					unseen: pageLearningBreakdown.unseen,
 					inProgress: pageLearningBreakdown.inProgress,
@@ -1401,7 +1394,7 @@ function Topic({ id }: { id: string }) {
 								)}
 							</div>
 
-							{stage === "LEARNING" && pageLearningBreakdown.unseen > 0 && (
+							{stage === "LEARNING" && (data.meta.unseen ?? pageLearningBreakdown.unseen) > 0 && (
 								<fieldset className="learn-subfilter">
 									<legend className="sr-only">Phân loại từ chưa nhớ trên trang này</legend>
 									{(
@@ -1416,7 +1409,7 @@ function Topic({ id }: { id: string }) {
 											type="button"
 											className="learn-subfilter-btn"
 											aria-pressed={learningSubFilter === value}
-											onClick={() => setLearningSubFilter(value)}
+											onClick={() => { setLearningSubFilter(value); if (hasUnseenSummary) setPage(1); }}
 										>
 											{label}
 										</button>

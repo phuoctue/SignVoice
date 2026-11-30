@@ -249,10 +249,12 @@ export function deriveWordDisplayStage(
 		id: string;
 		stage: "LEARNING" | "REMEMBERED" | "REVIEW";
 		cameraStatus?: string;
+		displayStage?: WordDisplayStage;
 	},
 	seenIds: ReadonlySet<string>,
 	hasServerProgress = false,
 ): WordDisplayStage {
+	if (word.displayStage) return word.displayStage;
 	if (word.stage === "REMEMBERED") return "REMEMBERED";
 	if (word.stage === "REVIEW") return "REVIEW";
 	if (
@@ -268,6 +270,8 @@ export function deriveWordDisplayStage(
 
 export type TopicProgressMeta = {
 	progressedIds: Set<string>;
+	displayStages: Map<string, WordDisplayStage>;
+	unseen?: number;
 	nextReviewById: Map<string, string>;
 	sortOrder?: number;
 	description?: string;
@@ -279,8 +283,11 @@ export type TopicProgressMeta = {
  */
 export function decodeTopicProgressMeta(value: unknown): TopicProgressMeta {
 	const progressedIds = new Set<string>();
+	const displayStages = new Map<string, WordDisplayStage>();
 	const nextReviewById = new Map<string, string>();
 	const data = record(value);
+	const rawUnseen = record(data?.summary)?.unseen;
+	const unseen = typeof rawUnseen === "number" && Number.isSafeInteger(rawUnseen) && rawUnseen >= 0 ? rawUnseen : undefined;
 	const topic = record(data?.topic);
 	const sortOrder =
 		typeof topic?.sortOrder === "number" && Number.isFinite(topic.sortOrder)
@@ -295,6 +302,9 @@ export function decodeTopicProgressMeta(value: unknown): TopicProgressMeta {
 			const item = record(raw);
 			const id = typeof item?._id === "string" ? item._id.toLowerCase() : "";
 			if (!isObjectId(id)) continue;
+			if (item?.displayStage === "UNSEEN" || item?.displayStage === "LEARNING" || item?.displayStage === "REMEMBERED" || item?.displayStage === "REVIEW") {
+				displayStages.set(id, item.displayStage);
+			}
 			const progress = record(item?.progress);
 			if (progress) {
 				progressedIds.add(id);
@@ -306,6 +316,8 @@ export function decodeTopicProgressMeta(value: unknown): TopicProgressMeta {
 	}
 	return {
 		progressedIds,
+		displayStages,
+		...(unseen !== undefined ? { unseen } : {}),
 		nextReviewById,
 		...(sortOrder !== undefined ? { sortOrder } : {}),
 		...(description ? { description } : {}),
