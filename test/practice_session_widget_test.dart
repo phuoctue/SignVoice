@@ -337,30 +337,32 @@ void main() {
       expect(service.completions, isEmpty);
     },
   );
-  for (final exhausted in [false, true]) {
+  for (final resume in [false, true]) {
     testWidgets(
-      'optional skip A survives policy and receipt B GET (exhausted=$exhausted)',
+      'OPEN zero remaining keeps optional camera on ${resume ? "resume GET" : "create"}',
       (tester) async {
-        final service = TwoOptionalCameraService(exhausted: exhausted);
+        final service = TwoOptionalCameraService(exhausted: false);
+        service.data['remaining'] = 0;
+        final questions = service.data['questions'] as List;
+        (questions.first as Map<String, dynamic>).addAll({
+          'solved': true,
+          'attempts': 1,
+          'lastCorrect': true,
+        });
+        questions.removeAt(1); // Only B remains to practice.
+        if (resume) {
+          SharedPreferences.setMockInitialValues({
+            'account:topic:2': service.snapshot().sessionId,
+          });
+        }
         await mountPractice(tester, service);
-        if (!exhausted) {
-          await practiceSelect(tester, 0);
-          await practiceTap(tester, 'Câu tiếp theo');
-        }
-        await practiceTap(tester, 'Bỏ qua camera tùy chọn');
+        expect(service.creates, resume ? 0 : 1);
+        expect(service.gets, resume ? 1 : 0);
+        expect(service.completions, isEmpty);
         expect(find.text('Thực hành camera · Camera B'), findsOneWidget);
-        var panel = tester.widget<CameraPracticePanel>(
-          find.byType(CameraPracticePanel),
-        );
-        if (exhausted) {
-          panel.onReload!();
-          await tester.pumpAndSettle();
-          expect(find.text('Thực hành camera · Camera B'), findsOneWidget);
-        }
-        panel = tester.widget<CameraPracticePanel>(
-          find.byType(CameraPracticePanel),
-        );
-        panel.onConfirmed!(
+        tester
+            .widget<CameraPracticePanel>(find.byType(CameraPracticePanel))
+            .onConfirmed!(
           const CameraAttemptVerdict(
             passed: true,
             bypass: false,
@@ -370,19 +372,69 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Thực hành camera · Xin chào'), findsNothing);
         expect(service.receipts, ['camera-b']);
-        if (exhausted) {
-          expect(service.completions, isEmpty);
-          // The existing exhausted-quiz flow still requires an explicit skip.
-          await practiceTap(tester, 'Bỏ qua câu này');
-          await practiceTap(tester, 'Bỏ qua câu còn lại và hoàn tất');
-        }
-        expect(service.completions, [exhausted]);
+        expect(service.completions, [false]);
         expect(find.text('0 / 1 từ đúng ngay lần đầu'), findsOneWidget);
         expect(find.text('Đã lưu kết quả luyện tập.'), findsOneWidget);
       },
     );
+  }
+  for (final exhausted in [false, true]) {
+    for (final recovery in ['reload', 'lifecycle']) {
+      testWidgets(
+        'optional skip A survives $recovery and receipt B GET (exhausted=$exhausted)',
+        (tester) async {
+          final service = TwoOptionalCameraService(exhausted: exhausted);
+          await mountPractice(tester, service);
+          if (!exhausted) {
+            await practiceSelect(tester, 0);
+            await practiceTap(tester, 'Câu tiếp theo');
+          }
+          await practiceTap(tester, 'Bỏ qua camera tùy chọn');
+          expect(find.text('Thực hành camera · Camera B'), findsOneWidget);
+          var panel = tester.widget<CameraPracticePanel>(
+            find.byType(CameraPracticePanel),
+          );
+          if (recovery == 'reload') {
+            panel.onReload!();
+          } else {
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.paused,
+            );
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.resumed,
+            );
+          }
+          await tester.pumpAndSettle();
+          expect(service.completions, isEmpty);
+          expect(find.text('Thực hành camera · Camera B'), findsOneWidget);
+          panel = tester.widget<CameraPracticePanel>(
+            find.byType(CameraPracticePanel),
+          );
+          panel.onConfirmed!(
+            const CameraAttemptVerdict(
+              passed: true,
+              bypass: false,
+              unlocked: true,
+              bestScore: .8,
+              attemptId: 'receipt-b',
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Thực hành camera · Xin chào'), findsNothing);
+          expect(service.receipts, ['camera-b']);
+          if (exhausted) {
+            expect(service.completions, isEmpty);
+            // The existing exhausted-quiz flow still requires an explicit skip.
+            await practiceTap(tester, 'Bỏ qua câu này');
+            await practiceTap(tester, 'Bỏ qua câu còn lại và hoàn tất');
+          }
+          expect(service.completions, [exhausted]);
+          expect(find.text('0 / 1 từ đúng ngay lần đầu'), findsOneWidget);
+          expect(find.text('Đã lưu kết quả luyện tập.'), findsOneWidget);
+        },
+      );
+    }
   }
   testWidgets(
     'quiz answer GET unlocks camera content and keeps it in the next-step queue',

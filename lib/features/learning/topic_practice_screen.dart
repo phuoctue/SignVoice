@@ -123,7 +123,10 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
     sessionId = value.sessionId;
     await remember(sessionId);
     adopt(value);
-    if (value.status == 'COMPLETED' || value.remaining == 0) await complete();
+    if (value.status == 'COMPLETED' ||
+        (value.remaining == 0 && queue.isEmpty)) {
+      await complete();
+    }
   }
 
   void adopt(PracticeSession value) {
@@ -151,7 +154,10 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
   Future<void> refresh() async {
     final value = await widget.service.getPracticeSession(sessionId!);
     adopt(value);
-    if (value.status == 'COMPLETED' || value.remaining == 0) await complete();
+    if (value.status == 'COMPLETED' ||
+        (value.remaining == 0 && queue.isEmpty)) {
+      await complete();
+    }
   }
 
   Future<void> run(Future<void> Function() operation) async {
