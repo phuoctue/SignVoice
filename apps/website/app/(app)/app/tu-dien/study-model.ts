@@ -83,6 +83,12 @@ export function isWordSeen(word: Pick<StudyWord, "id" | "stage">, seenIds: Reado
 	return word.stage !== "LEARNING" || seenIds.has(word.id);
 }
 
+/** Watching is confirmed before entering camera practice; camera never marks a word remembered. */
+export function lessonPhase(word: Pick<StudyWord, "id" | "stage" | "cameraStatus" | "cameraExempt">, seenIds: ReadonlySet<string>): "WATCH" | "PRACTICE" | "CLEARED" {
+  if (!isWordSeen(word, seenIds)) return "WATCH";
+  return isWordCameraCleared(word) ? "CLEARED" : "PRACTICE";
+}
+
 /** Whether a word satisfies the camera gate prerequisite (camera passed/bypassed or grandfathered stage). */
 export function isWordCameraCleared(word: Pick<StudyWord, "stage" | "cameraStatus" | "cameraExempt">): boolean {
 	return (

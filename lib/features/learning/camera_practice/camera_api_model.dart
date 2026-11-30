@@ -84,6 +84,7 @@ class CameraAttemptVerdict {
     required this.bypass,
     required this.unlocked,
     required this.bestScore,
+    this.attemptId,
   });
   factory CameraAttemptVerdict.fromJson(Map<String, dynamic> value) {
     if (value['passed'] is! bool ||
@@ -99,6 +100,7 @@ class CameraAttemptVerdict {
       bestScore: (value['bestScore'] as num?)?.toDouble(),
     );
   }
+  final String? attemptId;
   final bool passed, bypass, unlocked;
   final double? bestScore;
 }

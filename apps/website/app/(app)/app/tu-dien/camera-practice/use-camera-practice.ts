@@ -365,7 +365,7 @@ export function useCameraPractice({
 							? "Chưa chấm được lượt thực hành này do chất lượng hình ảnh. Hãy xem gợi ý và thử lại."
 							: `Chưa khớp mẫu. Mức giống mẫu ${Math.round(pending.payload.score * 100)} trên 100. Hãy thử lại.`;
 				setStatusAnnouncement(announce);
-				onAttemptConfirmedRef.current(entryId, verdict);
+				onAttemptConfirmedRef.current(entryId, { ...verdict, attemptId: pending.payload.attemptId });
 			} catch (err) {
 				if (controller.signal.aborted || !mountedRef.current) return;
 				const recovery = recoverCameraSubmission(err, pending, () => {

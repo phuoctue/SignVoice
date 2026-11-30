@@ -1,6 +1,7 @@
 enum PracticeDirection {
   wordToVideo('WORD_TO_VIDEO'),
-  videoToMeaning('VIDEO_TO_MEANING');
+  videoToMeaning('VIDEO_TO_MEANING'),
+  camera('CAMERA');
 
   const PracticeDirection(this.apiName);
   final String apiName;
@@ -37,7 +38,16 @@ class PracticeOption {
 
 class PracticeQuestion {
   PracticeQuestion.fromJson(Map<String, dynamic> json)
-    : questionId = json['questionId'] as String,
+    : sample = json['sample'] is Map
+          ? PracticeContent.fromJson(
+              Map<String, dynamic>.from(json['sample'] as Map),
+            )
+          : null,
+      cameraExempt = json['cameraExempt'] == true,
+      entryId = json['entryId'] as String?,
+      requiredCamera = json['required'] == true,
+      signTemplate = json['signTemplate'] as Map?,
+      questionId = json['questionId'] as String,
       direction = PracticeDirection.values.firstWhere(
         (value) => value.apiName == json['direction'],
       ),
@@ -56,6 +66,10 @@ class PracticeQuestion {
       exhausted = json['exhausted'] as bool,
       correctOptionId = json['correctOptionId'] as String?;
 
+  final PracticeContent? sample;
+  final String? entryId;
+  final bool requiredCamera, cameraExempt;
+  final Map? signTemplate;
   final String questionId;
   final PracticeDirection direction;
   final PracticeContent prompt;

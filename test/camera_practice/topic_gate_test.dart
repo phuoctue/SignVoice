@@ -76,14 +76,18 @@ class GatedService extends DemoLearningService {
 }
 
 void main() {
-  Future<void> mount(WidgetTester tester, GatedService service) async {
+  Future<void> mount(
+    WidgetTester tester,
+    GatedService service, {
+    bool preSeen = true,
+  }) async {
     final auth = await authenticatedProvider();
     addTearDown(auth.dispose);
     final state = AppState()..bindAccount(auth.user!.id, asGuest: false);
     addTearDown(state.dispose);
     SharedPreferences.setMockInitialValues({
       'signvoice.study.v1:${auth.user!.id}:${DemoLearningService.topicId}:seen':
-          ['word-1', 'word-2'],
+          preSeen ? ['word-1', 'word-2'] : <String>[],
     });
     await tester.pumpWidget(
       SignVoiceApp(
@@ -110,6 +114,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('watch confirmation comes before the required camera stage', (
+    tester,
+  ) async {
+    final service = GatedService();
+    await mount(tester, service, preSeen: false);
+    expect(find.text('Học bằng lối thay thế'), findsNothing);
+    await tap(tester, find.text('Tôi đã xem · Sang thực hành'));
+    expect(find.text('Học bằng lối thay thế'), findsOneWidget);
+    final next = find.widgetWithText(AppButton, 'Bài tiếp theo');
+    await tester.scrollUntilVisible(
+      next,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.widget<AppButton>(next).onPressed, isNull);
+    expect(service.cameraBodies, isEmpty);
+  });
   testWidgets(
     'local seen cannot unlock lessons; only server receipt opens next',
     (tester) async {

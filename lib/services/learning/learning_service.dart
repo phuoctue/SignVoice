@@ -329,6 +329,17 @@ class LearningService {
     ),
   );
 
+  Future<PracticeAnswerResult> answerCameraPractice(
+    String sessionId, {
+    required String questionId,
+    required String attemptId,
+  }) async => PracticeAnswerResult.fromJson(
+    await _practiceRequest(
+      '/learning/practice-sessions/$sessionId/camera-results',
+      body: {'questionId': questionId, 'attemptId': attemptId},
+    ),
+  );
+
   Future<PracticeCompleteSummary> completePractice(
     String sessionId, {
     bool skipRemaining = false,

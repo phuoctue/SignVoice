@@ -8,6 +8,8 @@ import '../../services/learning/learning_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_widgets.dart';
 import 'practice_model.dart';
+import 'camera_practice/camera_api_model.dart';
+import 'camera_practice/camera_practice_panel.dart';
 
 typedef _PendingAnswer = ({String questionId, String optionId, int attempt});
 
@@ -41,6 +43,8 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
   PracticeAnswerResult? verdict;
   PracticeCompleteSummary? summary;
   _PendingAnswer? pendingAnswer;
+  ({String questionId, String attemptId})? pendingCamera;
+  Future<CameraPolicy>? cameraPolicy;
   Future<void> Function()? retryOperation;
   Timer? cooldown;
   int? selection;
@@ -110,6 +114,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
   }
 
   Future<void> create() async {
+    pendingCamera = null;
     final value = await widget.service.createPracticeSession(
       widget.topicId,
       page: widget.page,
@@ -301,7 +306,108 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
         previewHeight: 176,
       );
 
+  Future<void> attachCamera() async {
+    final payload = pendingCamera!;
+    await widget.service.answerCameraPractice(
+      sessionId!,
+      questionId: payload.questionId,
+      attemptId: payload.attemptId,
+    );
+    final fresh = await widget.service.getPracticeSession(sessionId!);
+    pendingCamera = null;
+    adopt(fresh);
+    if (fresh.remaining == 0 && queue.isEmpty) await complete();
+  }
+
+  List<Widget> cameraView(PracticeQuestion q) => [
+    Heading('Thực hành camera · ${q.prompt.label}', size: 24),
+    const BodyText(
+      'Có thể thử lại không giới hạn. Quiz chỉ ghi nhớ khi đúng lần đầu.',
+    ),
+    if (q.lastCorrect == false)
+      const Notice('Lần trước chưa đạt. Hãy thực hiện lại ký hiệu theo mẫu.'),
+    if (pendingCamera != null)
+      AppButton(
+        'Gửi lại kết quả camera',
+        busy: busy,
+        onPressed: busy ? null : () => run(attachCamera),
+      )
+    else
+      FutureBuilder<CameraPolicy>(
+        future: cameraPolicy ??= widget.service.getCameraPolicy(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return TextButton(
+              onPressed: () => setState(() => cameraPolicy = null),
+              child: const Text('Tải lại chính sách camera'),
+            );
+          }
+          final policy = snapshot.data;
+          if (policy == null) {
+            return const Notice('Đang tải chính sách camera…');
+          }
+          return CameraPracticePanel(
+            key: ValueKey('session-camera-${q.questionId}'),
+            onReload: () => run(() async {
+              cameraPolicy = null;
+              await refresh();
+            }),
+            topicId: widget.topicId,
+            word: {
+              '_id': q.entryId,
+              'word': q.prompt.label,
+              'stage': 'LEARNING',
+              'cameraStatus': 'NONE',
+              'signTemplate': q.signTemplate,
+              'cameraExempt': q.cameraExempt,
+              if (q.sample?.videoUrl?.isNotEmpty == true)
+                'videoUrl': q.sample!.videoUrl,
+            },
+            service: widget.service,
+            policy: CameraPolicy(
+              enabled: policy.enabled,
+              requiredForProgress: q.requiredCamera,
+              scoreThreshold: policy.scoreThreshold,
+              qualityThreshold: policy.qualityThreshold,
+              scorerVersion: policy.scorerVersion,
+              bypassReasons: policy.bypassReasons,
+              allowedTemplateStatuses: policy.allowedTemplateStatuses,
+            ),
+            active:
+                !busy &&
+                !waiting &&
+                !forbidden &&
+                ModalRoute.isCurrentOf(context) != false,
+            onConfirmed: (receipt) {
+              if (receipt.attemptId == null ||
+                  !mounted ||
+                  busy ||
+                  pendingCamera != null) {
+                return;
+              }
+              pendingCamera = (
+                questionId: q.questionId,
+                attemptId: receipt.attemptId!,
+              );
+              unawaited(run(attachCamera));
+            },
+          );
+        },
+      ),
+    if (!q.requiredCamera)
+      TextButton(
+        onPressed: busy
+            ? null
+            : () => run(() async {
+                queue.remove(q.questionId);
+                if (queue.isEmpty) await complete();
+              }),
+        child: const Text('Bỏ qua camera tùy chọn'),
+      ),
+  ];
+
   List<Widget> questionView(PracticeQuestion q) {
+    if (q.direction == PracticeDirection.camera) return cameraView(q);
     final wordToVideo = q.direction == PracticeDirection.wordToVideo;
     final checked = verdict != null || q.exhausted;
     final canRetry = verdict?.requeue == true && !q.exhausted;

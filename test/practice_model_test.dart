@@ -50,6 +50,23 @@ Map<String, dynamic> sessionFixture({String status = 'OPEN'}) => {
 };
 
 void main() {
+  test('reads camera practice items beyond five attempts', () {
+    final fixture = sessionFixture();
+    final q = (fixture['questions'] as List).first as Map<String, dynamic>;
+    q.addAll({
+      'type': 'camera',
+      'direction': 'CAMERA',
+      'entryId': 'word-camera',
+      'sample': {'videoUrl': '/sign-media/sample.mp4'},
+      'required': true,
+      'options': <dynamic>[],
+      'attempts': 8,
+    });
+    final camera = PracticeSession.fromJson(fixture).questions.first;
+    expect(camera.direction.apiName, 'CAMERA');
+    expect(camera.attempts, 8);
+    expect(camera.sample?.videoUrl, '/sign-media/sample.mp4');
+  });
   test(
     'reads opaque question and option IDs, both media unions and server state',
     () {

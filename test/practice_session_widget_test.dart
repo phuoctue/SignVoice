@@ -11,6 +11,10 @@ import 'package:sign_voice/services/learning/learning_service.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'practice_model_test.dart' show sessionFixture;
+import 'camera_practice/controller_test.dart' show policy;
+
+import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
+
 import 'sign_video_dialog_test.dart' show FakeSignPlayer;
 
 class SessionLearningService extends LearningService {
@@ -121,6 +125,63 @@ class SessionLearningService extends LearningService {
   }
 }
 
+class CameraSessionLearningService extends SessionLearningService {
+  final cameraReceipts = <String>[];
+  bool loseReceipt = true;
+  CameraSessionLearningService() {
+    data['remaining'] = 1;
+    data['questions'] = [
+      <String, dynamic>{
+        'questionId': 'camera-q',
+        'direction': 'CAMERA',
+        'type': 'camera',
+        'entryId': 'word-1',
+        'required': true,
+        'signTemplate': null,
+        'prompt': {'label': 'Xin chào'},
+        'options': <dynamic>[],
+        'attempts': 0,
+        'lastCorrect': null,
+        'solved': false,
+        'exhausted': false,
+      },
+    ];
+  }
+  @override
+  Future<CameraPolicy> getCameraPolicy() async => policy;
+  @override
+  Future<CameraAttemptVerdict> postCameraAttempt(
+    String topicId,
+    LearningRecord body,
+  ) async => const CameraAttemptVerdict(
+    passed: false,
+    bypass: true,
+    unlocked: true,
+    bestScore: null,
+  );
+  @override
+  Future<PracticeAnswerResult> answerCameraPractice(
+    String sessionId, {
+    required String questionId,
+    required String attemptId,
+  }) async {
+    cameraReceipts.add(attemptId);
+    if (loseReceipt) {
+      loseReceipt = false;
+      throw NetworkException();
+    }
+    final q = (data['questions'] as List).first as Map<String, dynamic>;
+    q.addAll({'attempts': 1, 'lastCorrect': true, 'solved': true});
+    data['remaining'] = 0;
+    return PracticeAnswerResult.fromJson({
+      'correct': true,
+      'attempts': 1,
+      'remaining': 0,
+      'requeue': false,
+    });
+  }
+}
+
 Future<void> practiceTap(WidgetTester tester, String text) async {
   final finder = find.text(text);
   await tester.ensureVisible(finder);
@@ -163,6 +224,23 @@ Future<void> mountPractice(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets(
+    'camera item submits a receipt and retries the identical reference after network failure',
+    (tester) async {
+      final service = CameraSessionLearningService();
+      await mountPractice(tester, service);
+      await practiceTap(tester, 'Học bằng lối thay thế');
+      await practiceTap(tester, 'Chưa có mẫu đối chiếu');
+      expect(service.cameraReceipts, hasLength(1));
+      await practiceTap(tester, 'Gửi lại kết quả camera');
+      expect(service.cameraReceipts, [
+        service.cameraReceipts.first,
+        service.cameraReceipts.first,
+      ]);
+      expect(service.completions, [false]);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets(
     'server verdict retries and requeues, completes with server score and promoted words',
     (tester) async {
