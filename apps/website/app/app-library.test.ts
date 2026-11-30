@@ -3,13 +3,19 @@ import { test } from "node:test";
 import {
 	buildDictionaryApiUrl,
 	decodeCategories,
+	decodeCategoryTreeNodes,
 	decodeFavoriteBatch,
 	decodeFavoriteEntries,
 	decodeFavoriteIds,
 	decodeLibraryDetail,
 	decodeLibraryEntry,
 	decodeLibraryPage,
+	decodeTopicProgressMeta,
+	deriveWordDisplayStage,
+	matchesTopicWord,
+	normalizeViSearch,
 	paginationNumbers,
+	parseTopicHierarchy,
 	prioritizeTopicChips,
 } from "./(app)/app/tu-dien/library.ts";
 
@@ -112,4 +118,82 @@ test("prioritizes Flutter topic chips, pagination numbers, and query parameters"
 	assert.equal(detail?.id, idA);
 	assert.equal(detail?.categoryName, "Danh mục");
 	assert.equal(decodeLibraryDetail({ success: false, data: null }), undefined);
+});
+
+test("derives UNSEEN vs LEARNING display stages from seenIds, cameraStatus, and server progress", () => {
+	const seen = new Set([idB]);
+	assert.equal(deriveWordDisplayStage({ id: idA, stage: "LEARNING", cameraStatus: "NONE" }, seen, false), "UNSEEN");
+	assert.equal(deriveWordDisplayStage({ id: idB, stage: "LEARNING", cameraStatus: "NONE" }, seen, false), "LEARNING");
+	assert.equal(deriveWordDisplayStage({ id: idA, stage: "LEARNING", cameraStatus: "PASSED" }, new Set(), false), "LEARNING");
+	assert.equal(deriveWordDisplayStage({ id: idA, stage: "LEARNING", cameraStatus: "NONE" }, new Set(), true), "LEARNING");
+	assert.equal(deriveWordDisplayStage({ id: idA, stage: "REMEMBERED" }, new Set(), false), "REMEMBERED");
+	assert.equal(deriveWordDisplayStage({ id: idA, stage: "REVIEW" }, new Set(), false), "REVIEW");
+});
+
+test("decodes topic progress metadata and normalizes Vietnamese search", () => {
+	const meta = decodeTopicProgressMeta({
+		topic: { _id: idA, sortOrder: 3, description: "  Các câu chào cơ bản  " },
+		items: [
+			{ _id: idA, progress: { stage: "REMEMBERED", nextReviewAt: "2026-12-04T00:00:00.000Z" } },
+			{ _id: idB, progress: null },
+		],
+	});
+	assert.equal(meta.sortOrder, 3);
+	assert.equal(meta.description, "Các câu chào cơ bản");
+	assert.equal(meta.progressedIds.has(idA), true);
+	assert.equal(meta.progressedIds.has(idB), false);
+	assert.equal(meta.nextReviewById.get(idA), "2026-12-04T00:00:00.000Z");
+
+	assert.equal(normalizeViSearch("  Đang Học  "), "dang hoc");
+	assert.equal(
+		matchesTopicWord({ word: "Đường phố", definition: "Con đường lớn", aliases: ["Phố xá"] }, "duong"),
+		true,
+	);
+	assert.equal(
+		matchesTopicWord({ word: "Xin chào", definition: "Lời chào", aliases: ["Chào hỏi"] }, "chao hoi"),
+		true,
+	);
+	assert.equal(
+		matchesTopicWord({ word: "Xin chào", definition: "Lời chào" }, "tam biet"),
+		false,
+	);
+});
+
+test("parses split sub-topic names into parent group and short title", () => {
+	assert.deepEqual(parseTopicHierarchy("Giao tiếp — Chào hỏi"), {
+		group: "Giao tiếp",
+		shortTitle: "Chào hỏi",
+	});
+	assert.deepEqual(parseTopicHierarchy("Giao tiếp: Hỏi thăm (3/12)"), {
+		group: "Giao tiếp",
+		shortTitle: "Hỏi thăm",
+		explicitIndex: 3,
+		explicitTotal: 12,
+	});
+	assert.deepEqual(parseTopicHierarchy("Gia đình (Phần 2)"), {
+		group: "Gia đình",
+		shortTitle: "Phần 2",
+		explicitIndex: 2,
+	});
+	assert.deepEqual(parseTopicHierarchy("Cảm xúc 4"), {
+		group: "Cảm xúc",
+		shortTitle: "Phần 4",
+		explicitIndex: 4,
+	});
+	assert.deepEqual(parseTopicHierarchy("Giao tiếp và câu hỏi"), {
+		group: null,
+		shortTitle: "Giao tiếp và câu hỏi",
+	});
+});
+
+test("decodes category tree nodes preserving 0-word parents, parentId, and sortOrder", () => {
+	const nodes = decodeCategoryTreeNodes([
+		{ _id: idB, name: "Giao tiếp: Chào hỏi 1", slug: "giao-tiep-chao-hoi-1", sortOrder: 1.01, wordCount: 11, parentId: idA },
+		{ _id: idA, name: "Giao tiếp và câu hỏi", slug: "giao-tiep", sortOrder: 1, wordCount: 0, description: "Nhóm lớn" },
+	]);
+	assert.deepEqual(nodes, [
+		{ id: idA, name: "Giao tiếp và câu hỏi", slug: "giao-tiep", sortOrder: 1, wordCount: 0, description: "Nhóm lớn" },
+		{ id: idB, name: "Giao tiếp: Chào hỏi 1", slug: "giao-tiep-chao-hoi-1", sortOrder: 1.01, wordCount: 11, parentId: idA },
+	]);
+	assert.equal(decodeCategoryTreeNodes({ bad: true }), undefined);
 });
