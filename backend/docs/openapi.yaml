@@ -631,6 +631,9 @@ components:
         wordCount:
           type: integer
           example: 25
+        imageUrl:
+          type: string
+          description: Optional available cover from the first published word with a thumbnail, image, or derived JPEG; empty parents use the first child cover.
         parentId:
           type: string
           nullable: true
@@ -4222,10 +4225,10 @@ paths:
       parameters:
         - { in: path, name: id, required: true, schema: { type: string } }
       responses:
-        '200': { description: 'Source video-recall has summary independent/assisted/review. Only an exact approved word or alias checked without a hint becomes remembered; assisted and self-confirmed answers remain review. Changed progress is preserved. Legacy sources video-choice and sign-ai-camera remain valid. Repeated submits never duplicate events; AI never grades.' }
+        '200': { description: 'Source video-recall has summary independent/assisted/review. Only an exact approved word or alias checked without a hint becomes remembered; assisted and self-confirmed answers remain review. Changed progress is preserved. Legacy sources video-choice and sign-ai-camera remain valid. Camera policy never rejects the whole submission; result.items may include optional cameraRequired (boolean, true) with applied false when camera evidence or the lesson prefix is missing. Such items still receive scores and QUIZ_REVIEWED events without progress writes. Repeated submits never duplicate events; AI never grades.' }
         '400': { description: Incomplete answers or unexpected client fields }
         '404': { description: Quiz not found }
-        '409': { description: Quiz already being graded, or CAMERA_REQUIRED before a new progress transition }
+        '409': { description: Quiz already being graded }
         '429': { description: Quiz request rate exceeded }
   /api/v1/learning/quizzes/{id}/advice:
     post:

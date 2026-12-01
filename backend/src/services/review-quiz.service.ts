@@ -429,11 +429,20 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
           progress.stage === 'REMEMBERED' && progress.nextReviewAt && progress.nextReviewAt <= new Date());
         const published=entriesMap.get(question.entryId)?.categoryId.equals(topicId);
         const eligible=quiz.collectionId?members.has(question.entryId) && topic?.status==='ACTIVE' && (!previous || !!progress):stillReview;
-        const applied = !!(eligible && published && (!progress?.reviewedAt || progress.reviewedAt <= quiz.createdAt));
+        let applied = !!(eligible && published && (!progress?.reviewedAt || progress.reviewedAt <= quiz.createdAt));
         const stage = matched ? 'REMEMBERED' : 'REVIEW';
         const reviewStep=matched?stepAfterCorrect(progress?.reviewStep):stepAfterWrong(progress?.reviewStep);
+        let cameraRequired = false;
         if (applied) {
-          await assertCameraProgress(userId, topicId, new Types.ObjectId(question.entryId), previous, entriesMap.get(question.entryId), session);
+          try {
+            await assertCameraProgress(userId, topicId, new Types.ObjectId(question.entryId), previous, entriesMap.get(question.entryId), session);
+          } catch (error) {
+            if (!(error instanceof AppError) || !['CAMERA_REQUIRED', 'CAMERA_LESSON_LOCKED'].includes(error.code)) throw error;
+            applied = false;
+            cameraRequired = true;
+          }
+        }
+        if (applied) {
           progressWrites.push({updateOne:{filter:{userId,entryId:new Types.ObjectId(question.entryId)},
             update:{$set:{topicId,stage,reviewedAt:new Date(),reviewStep,nextReviewAt:matched?nextReviewAt(reviewStep):null}},upsert:!!quiz.collectionId}});
           if(quiz.collectionId)enrollments.set(String(topicId),topicId);
@@ -448,7 +457,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
             definition:question.definition || '',usageExample:question.usageExample || ''} : choice ? { selectedAnswer: selected?.label || '', correctAnswer: question.word,
             definition: question.definition || '', usageExample: question.usageExample || '' } : { recognizedLabel: capture!.recognizedLabel }),
           score, feedback: recall ? (matched?'Bạn tự nhớ đúng nghĩa ký hiệu.':'Từ đã dùng gợi ý hoặc đối chiếu được giữ ở Ôn tập để củng cố.') : choice ? (matched ? 'Bạn đã chọn đúng nghĩa của ký hiệu.' : 'Chưa đúng. Hãy xem lại mẫu ký hiệu và đáp án.')
-            : matched ? 'Camera nhận diện đúng ký hiệu.' : 'Ký hiệu nhận diện chưa khớp. Hãy xem lại mẫu và ôn tập thêm.', stage, applied });
+            : matched ? 'Camera nhận diện đúng ký hiệu.' : 'Ký hiệu nhận diện chưa khớp. Hãy xem lại mẫu và ôn tập thêm.', stage, applied, ...(cameraRequired ? {cameraRequired:true} : {}) });
       }
       if(progressWrites.length)await WordProgress.bulkWrite(progressWrites,{session});
       if(enrollments.size)await TopicEnrollment.bulkWrite([...enrollments.values()].map(topicId=>({updateOne:{filter:{userId,topicId},update:{$setOnInsert:{userId,topicId}},upsert:true}})),{session});
