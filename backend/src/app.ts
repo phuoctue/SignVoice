@@ -13,6 +13,7 @@ import { servePublicInformation } from './public-information';
 import {createAvatarMediaRouter} from './services/avatar-media.service';
 import {dictionaryCompression} from './common/middlewares/dictionary-compression';
 import {servePasswordResetLinks} from './password-reset-links';
+import {ensureSentenceIndexes} from './services/sentence-indexes.service';
 
 /**
  * Create and configure Express application
@@ -102,8 +103,11 @@ export async function createApp(): Promise<Application> {
     });
   });
 
-  app.get('/health/ready', (_req, res) => {
-    const dbReady = isDatabaseReady();
+  app.get('/health/ready', async (_req, res) => {
+    let dbReady = isDatabaseReady();
+    if (dbReady) {
+      try {await ensureSentenceIndexes();} catch {dbReady = false;}
+    }
     const dbInfo = getDatabaseInfo();
 
     if (!dbReady) {

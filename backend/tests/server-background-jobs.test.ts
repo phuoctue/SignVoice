@@ -5,6 +5,7 @@ import { env, validateNextProxyConfig } from '../src/config/env';
 import { createApp } from '../src/app';
 import { warmNextDocuments } from '../src/next-document-warmup';
 import { ensureLearningIndexes } from '../src/services/learning-indexes.service';
+import {ensureSentenceIndexes} from '../src/services/sentence-indexes.service';
 import { startNotificationDelivery } from '../src/services/notification.service';
 import { startGuestLedgerExporter } from '../src/services/guest-ledger.service';
 import { startGuestCleanup } from '../src/services/guest-cleanup.service';
@@ -24,6 +25,7 @@ vi.mock('../src/config/database', () => ({
 }));
 vi.mock('../src/services/session-chain.service', () => ({ loadChainTransition: vi.fn() }));
 vi.mock('../src/services/learning-indexes.service', () => ({ ensureLearningIndexes: vi.fn() }));
+vi.mock('../src/services/sentence-indexes.service', () => ({ensureSentenceIndexes: vi.fn()}));
 vi.mock('../src/services/notification.service', () => ({ startNotificationDelivery: vi.fn() }));
 vi.mock('../src/services/guest-ledger.service', () => ({ startGuestLedgerExporter: vi.fn() }));
 vi.mock('../src/services/guest-cleanup.service', () => ({ startGuestCleanup: vi.fn() }));
@@ -46,6 +48,7 @@ describe('server background jobs', () => {
 
     expect(createApp).toHaveBeenCalledOnce();
     expect(ensureLearningIndexes).toHaveBeenCalledTimes(Number(!isLocalAtlas));
+    expect(ensureSentenceIndexes).toHaveBeenCalledWith({provision: !isLocalAtlas});
     const expectedStarts = Number(isProduction);
     expect(startNotificationDelivery).toHaveBeenCalledTimes(expectedStarts);
     expect(startGuestLedgerExporter).toHaveBeenCalledTimes(expectedStarts);
@@ -89,5 +92,14 @@ describe('server background jobs', () => {
     expect(() => handler?.(error)).toThrow('process exited');
     expect(log.mock.calls).toEqual([['❌ Unhandled rejection:', 'MongoServerError']]);
     expect(exit).toHaveBeenCalledWith(1);
+  });
+  it('F2 fails startup before creating traffic when Atlas sentence indexes are missing', async () => {
+    env.isLocalAtlas = true;
+    vi.spyOn(process, 'on').mockReturnValue(process);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(process, 'exit').mockImplementation(() => {throw new Error('startup blocked');});
+    vi.mocked(ensureSentenceIndexes).mockRejectedValueOnce(new Error('SENTENCE_INDEXES_NOT_READY'));
+    await expect(startServer()).rejects.toThrow('startup blocked');
+    expect(createApp).not.toHaveBeenCalled();
   });
 });

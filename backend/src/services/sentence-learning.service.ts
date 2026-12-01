@@ -20,7 +20,7 @@ function shuffle<T>(rows: T[]): T[] {
 }
 function orderingApproved(unit: InstanceType<typeof SentenceUnit>) {
   const ids = unit.constituentEntryIds.map(String);
-  return unit.orderable && unit.orderReviewStatus === 'OWNER_APPROVED' && unit.allowedOrderings.length > 0 &&
+  return new Set(ids).size === ids.length && unit.orderable && unit.orderReviewStatus === 'OWNER_APPROVED' && unit.allowedOrderings.length > 0 &&
     unit.allowedOrderings.every(row => row.length === ids.length && [...row].sort().join() === [...ids].sort().join());
 }
 async function topicAvailable(topicId: Types.ObjectId, session: ClientSession) {
@@ -70,6 +70,11 @@ export async function startSentenceExercise(userId: Types.ObjectId, id: Types.Ob
     if (!unit) throw fail('SENTENCE_NOT_FOUND', 404);
     const state = await access(userId, unit, session);
     if (state.locked) throw fail(state.reason!);
+    if (type === 'ARRANGE_SIGNS' && !orderingApproved(unit)) throw fail('ORDER_NOT_APPROVED');
+    const pending = await SentenceExercise.findOne({userId, unitId: id, contentVersion: unit.contentVersion, type,
+      answeredAt: {$exists: false}, expiresAt: {$gt: new Date()}}).sort({createdAt: 1, _id: 1}).session(session);
+    if (pending) return {exerciseId: String(pending._id), unitId: String(id), contentVersion: pending.contentVersion,
+      type, videoUrl: unit.videoUrl, options: pending.options.map(o => ({id: o.id, text: o.text})), expiresAt: pending.expiresAt};
     const options: { id: string; text: string }[] = [];
     let correctOptionId = '';
     let orderings: string[][] = [];
@@ -121,7 +126,7 @@ export async function answerSentence(userId: Types.ObjectId, id: Types.ObjectId,
       correct = exercise.allowedOrderings.some(row => row.join() === body.entryIds!.join());
     }
     const p = state.progress!;
-    const reviewStep = correct ? (p.meaningCorrect || p.orderCorrect ? stepAfterCorrect(p.reviewStep) : FIRST_REMEMBER_STEP) : stepAfterWrong(p.reviewStep);
+    const reviewStep = correct ? (p.firstTryCorrect > 0 ? stepAfterCorrect(p.reviewStep) : FIRST_REMEMBER_STEP) : stepAfterWrong(p.reviewStep);
     await SentenceProgress.updateOne({ _id: p._id }, { $inc: { attempts: 1, firstTryCorrect: correct ? 1 : 0 },
       $set: { seen: true, [exercise.type === 'WATCH_AND_PICK_MEANING' ? 'meaningCorrect' : 'orderCorrect']: correct,
         reviewStep, nextReviewAt: nextReviewAt(reviewStep) } }, { session });

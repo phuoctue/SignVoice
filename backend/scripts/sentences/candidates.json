@@ -1,0 +1,261 @@
+[
+  {
+    "id": "H01",
+    "topic": "G",
+    "gloss": "xin chào · bạn khỏe không",
+    "meaning": "Xin chào, bạn khỏe không?",
+    "labels": [
+      "xin chào",
+      "bạn khỏe không"
+    ]
+  },
+  {
+    "id": "H02",
+    "topic": "G",
+    "gloss": "chào · mời vào",
+    "meaning": "Chào, mời vào.",
+    "labels": [
+      "chào",
+      "mời vào"
+    ]
+  },
+  {
+    "id": "H03",
+    "topic": "G",
+    "gloss": "chào mừng · mời vào",
+    "meaning": "Chào mừng, mời vào.",
+    "labels": [
+      "chào mừng",
+      "mời vào"
+    ]
+  },
+  {
+    "id": "H04",
+    "topic": "G",
+    "gloss": "xin chào · mình khỏe",
+    "meaning": "Chào bạn, mình khỏe.",
+    "labels": [
+      "xin chào",
+      "mình khỏe"
+    ]
+  },
+  {
+    "id": "H05",
+    "topic": "G",
+    "gloss": "chúc tết · bạn khỏe không",
+    "meaning": "Chúc Tết và hỏi thăm sức khỏe.",
+    "labels": [
+      "chúc tết",
+      "bạn khỏe không"
+    ]
+  },
+  {
+    "id": "H06",
+    "topic": "G",
+    "gloss": "xin phép · hỏi han",
+    "meaning": "Xin phép hỏi thăm.",
+    "labels": [
+      "xin phép",
+      "hỏi han"
+    ]
+  },
+  {
+    "id": "H07",
+    "topic": "G",
+    "gloss": "A: bạn khỏe không / B: mình khỏe",
+    "meaning": "Hỏi sức khỏe, đáp mình khỏe.",
+    "labels": [
+      "bạn khỏe không",
+      "mình khỏe"
+    ]
+  },
+  {
+    "id": "H08",
+    "topic": "G",
+    "gloss": "A: chào / B: xin chào",
+    "meaning": "Hai người chào nhau.",
+    "labels": [
+      "chào",
+      "xin chào"
+    ]
+  },
+  {
+    "id": "H09",
+    "topic": "Q1",
+    "gloss": "xin phép · ở đâu",
+    "meaning": "Xin hỏi, ở đâu? Đối tượng đã rõ trong tình huống.",
+    "labels": [
+      "xin phép",
+      "ở đâu"
+    ]
+  },
+  {
+    "id": "H10",
+    "topic": "Q1",
+    "gloss": "xin chào · đi đâu",
+    "meaning": "Chào, bạn đi đâu?",
+    "labels": [
+      "xin chào",
+      "đi đâu"
+    ]
+  },
+  {
+    "id": "H11",
+    "topic": "Q1",
+    "gloss": "xin phép · là gì?",
+    "meaning": "Xin hỏi, đó là gì? Đối tượng trong ngữ cảnh.",
+    "labels": [
+      "xin phép",
+      "là gì?"
+    ]
+  },
+  {
+    "id": "H12",
+    "topic": "Q1",
+    "gloss": "xin phép · bao nhiêu?",
+    "meaning": "Xin hỏi, bao nhiêu? Đối tượng đã rõ.",
+    "labels": [
+      "xin phép",
+      "bao nhiêu?"
+    ]
+  },
+  {
+    "id": "H13",
+    "topic": "Q1",
+    "gloss": "chào · cần không?",
+    "meaning": "Chào, có cần không? Có đề nghị cụ thể nhìn thấy.",
+    "labels": [
+      "chào",
+      "cần không?"
+    ]
+  },
+  {
+    "id": "H14",
+    "topic": "Q1",
+    "gloss": "xin phép · muốn không?",
+    "meaning": "Xin hỏi, có muốn không? Đồ/việc đã rõ.",
+    "labels": [
+      "xin phép",
+      "muốn không?"
+    ]
+  },
+  {
+    "id": "H15",
+    "topic": "Q1",
+    "gloss": "xin chào · bạn khỏe không · mời vào",
+    "meaning": "Chào, hỏi thăm rồi mời khách vào.",
+    "labels": [
+      "xin chào",
+      "bạn khỏe không",
+      "mời vào"
+    ]
+  },
+  {
+    "id": "H16",
+    "topic": "Q1",
+    "gloss": "A: thắc mắc / B: trả lời · đúng không?",
+    "meaning": "A nêu thắc mắc, B trả lời và hỏi xác nhận.",
+    "labels": [
+      "thắc mắc",
+      "trả lời",
+      "đúng không?"
+    ]
+  },
+  {
+    "id": "H17",
+    "topic": "Q1",
+    "gloss": "A: ai / B: xin phép · trả lời",
+    "meaning": "A hỏi Ai?, B xin phép trả lời, chưa có tên riêng.",
+    "labels": [
+      "ai",
+      "xin phép",
+      "trả lời"
+    ]
+  },
+  {
+    "id": "H18",
+    "topic": "Q2",
+    "gloss": "xin chào · tên là gì?",
+    "meaning": "Chào, bạn tên là gì?",
+    "labels": [
+      "xin chào",
+      "tên là gì?"
+    ]
+  },
+  {
+    "id": "H19",
+    "topic": "Q2",
+    "gloss": "xin chào · mệt không?",
+    "meaning": "Chào, có mệt không?",
+    "labels": [
+      "xin chào",
+      "mệt không?"
+    ]
+  },
+  {
+    "id": "H20",
+    "topic": "Q2",
+    "gloss": "xin phép · đói không?",
+    "meaning": "Xin hỏi, có đói không?",
+    "labels": [
+      "xin phép",
+      "đói không?"
+    ]
+  },
+  {
+    "id": "H21",
+    "topic": "Q2",
+    "gloss": "xin phép · hỏi · vì sao?",
+    "meaning": "Xin phép hỏi vì sao.",
+    "labels": [
+      "xin phép",
+      "hỏi",
+      "vì sao?"
+    ]
+  },
+  {
+    "id": "H22",
+    "topic": "Q2",
+    "gloss": "xin phép · hỏi · thế nào?",
+    "meaning": "Xin hỏi thực hiện thế nào, việc đã rõ trong tình huống.",
+    "labels": [
+      "xin phép",
+      "hỏi",
+      "thế nào?"
+    ]
+  },
+  {
+    "id": "H23",
+    "topic": "Q2",
+    "gloss": "xin chào · xin phép · hỏi · cái gì",
+    "meaning": "Chào, xin hỏi đó là cái gì?",
+    "labels": [
+      "xin chào",
+      "xin phép",
+      "hỏi",
+      "cái gì"
+    ]
+  },
+  {
+    "id": "H24",
+    "topic": "Q2",
+    "gloss": "A: mệt không? / B: mình khỏe",
+    "meaning": "Hỏi có mệt không, đáp mình khỏe.",
+    "labels": [
+      "mệt không?",
+      "mình khỏe"
+    ]
+  },
+  {
+    "id": "H25",
+    "topic": "Q2",
+    "gloss": "A: ai bảo / B: xin phép · hỏi · vì sao?",
+    "meaning": "Hỏi ai nói; xin hỏi lý do, tình huống sửa hiểu nhầm.",
+    "labels": [
+      "ai bảo",
+      "xin phép",
+      "hỏi",
+      "vì sao?"
+    ]
+  }
+]

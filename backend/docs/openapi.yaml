@@ -2025,7 +2025,7 @@ paths:
       tags:
         - System
       summary: Kiểm tra server sẵn sàng phục vụ
-      description: Kiểm tra server và database đã kết nối và sẵn sàng
+      description: Kiểm tra database đã kết nối và đầy đủ sentence indexes bắt buộc; thiếu hoặc không đọc được index trả 503 SERVICE_UNAVAILABLE. Chỉ kiểm tra, không tạo collection/index trong health request.
       operationId: healthReady
       responses:
         '200':
@@ -6628,7 +6628,7 @@ paths:
       tags: [Learning]
       operationId: listTopicSentences
       summary: List published sentence units and unlock state
-      description: Only OWNER_APPROVED PUBLISHED MIT video units; drafts hidden. Unlock requires ceil(80% unique constituents) in REMEMBERED or REVIEW; empty never unlocks. Meaning, gloss and keys are withheld.
+      description: Only OWNER_APPROVED PUBLISHED MIT video units; drafts hidden. Unlock requires ceil(80% unique constituents) in REMEMBERED or REVIEW; empty never unlocks. Sentence learning intentionally does not require TopicEnrollment; sufficient constituent progress permits access before enrollment and retained unlocks remain usable after leaving. Meaning, gloss and keys are withheld.
       security: [{bearerAuth: []}]
       parameters:
         - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
@@ -6710,7 +6710,7 @@ paths:
       tags: [Learning]
       operationId: startSentenceExercise
       summary: Start an owned versioned sentence exercise
-      description: Shared 30 requests per minute per user; 30-minute expiry. WATCH requires three distinct published same-topic distractors. ARRANGE requires an owner-approved complete ordering list. No answer key.
+      description: Shared 30 requests per minute per user; 30-minute expiry. Repeated/concurrent starts for the same user/unit/version/type return the identical unexpired unanswered exercise and option set, preventing option-intersection leakage. A new receipt is issued only after submission or expiry. WATCH requires three distinct published same-topic distractors. ARRANGE requires unique constituent IDs and an owner-approved complete ordering list; repeated-sign sequences are suppressed and return ORDER_NOT_APPROVED until occurrence-aware cards exist. No answer key. TopicEnrollment is intentionally optional.
       security: [{bearerAuth: []}]
       parameters:
         - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
@@ -6760,7 +6760,7 @@ paths:
       tags: [Learning]
       operationId: answerSentenceExercise
       summary: Validate a sentence answer idempotently
-      description: Validate owner, unit, version, expiry and option or permutation. Exact retry returns replayed=true; changed retry returns 409. Receipt retention is seven days. Word progress is unchanged.
+      description: Validate owner, unit, version, expiry and option or permutation. Exact retry returns replayed=true; changed retry returns 409. Receipt retention uses a mandatory seven-day purgeAt TTL (asynchronous deletion); sentence startup/readiness requires verified indexes. Word progress is unchanged. Sentence SRS uses retained firstTryCorrect history, so step 4 then wrong then correct yields 4 then 2 then 3. TopicEnrollment is intentionally optional.
       security: [{bearerAuth: []}]
       parameters:
         - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}

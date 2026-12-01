@@ -35,4 +35,5 @@ export const SentenceExercise = model('SentenceExercise', new Schema<SentenceExe
   correct: Boolean,
   answeredAt: Date,
 }, { collection: 'sentence_exercises', timestamps: true }).index({ purgeAt: 1 }, { expireAfterSeconds: 0 })
-  .index({ userId: 1, unitId: 1 }));
+  .index({ userId: 1, unitId: 1 })
+  .index({userId: 1, unitId: 1, contentVersion: 1, type: 1, answeredAt: 1, expiresAt: 1}));
