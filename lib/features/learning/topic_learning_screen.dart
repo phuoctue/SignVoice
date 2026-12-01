@@ -596,7 +596,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     final last = index == words.length - 1;
     final seenWord = isSeen(word);
     final label = learningLabels[word['stage']] ?? 'Đang học';
-    final stageText = seenWord && word['stage'] == 'LEARNING' ? 'Đã xem' : label;
+    final stageText = seenWord && word['stage'] == 'LEARNING'
+        ? 'Đã xem'
+        : label;
     final stageTone = switch (word['stage']) {
       'REMEMBERED' => 'remembered',
       'REVIEW' => 'review',
@@ -669,10 +671,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           ),
         ],
         const SizedBox(height: 12),
-        LessonDetailsCard(
-          word: word,
-          hasStepFrames: images.length > 1,
-        ),
+        LessonDetailsCard(word: word, hasStepFrames: images.length > 1),
         const SizedBox(height: 12),
         KeyedSubtree(
           key: _cameraSectionKey,
@@ -841,31 +840,39 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       ],
       scroll: false,
       padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              controller: scroll,
-              padding: listPadding,
-              children: [
-                if (preparing || controller.loading)
-                  const LinearProgressIndicator()
-                else if (controller.error case final message?) ...[
-                  Semantics(liveRegion: true, child: Notice(message)),
-                  TextButton(
-                    onPressed: () =>
-                        data == null ? initialize() : changePage(page),
-                    child: const Text('Thử lại'),
-                  ),
-                ] else if (data != null)
-                  ...widget.study && data.enrolled
-                      ? studyView(data)
-                      : topicView(data),
-              ],
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            Expanded(
+              child: ListView(
+                controller: scroll,
+                padding: listPadding,
+                children: [
+                  if (preparing || controller.loading)
+                    const LinearProgressIndicator()
+                  else if (controller.error case final message?) ...[
+                    Semantics(liveRegion: true, child: Notice(message)),
+                    TextButton(
+                      onPressed: () =>
+                          data == null ? initialize() : changePage(page),
+                      child: const Text('Thử lại'),
+                    ),
+                  ] else if (data != null)
+                    ...widget.study && data.enrolled
+                        ? studyView(data)
+                        : topicView(data),
+                ],
+              ),
             ),
-          ),
-          ?studyBottomBar,
-        ],
+            if (studyBottomBar != null)
+              MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  size: Size(constraints.maxWidth, constraints.maxHeight),
+                ),
+                child: studyBottomBar,
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -73,7 +73,7 @@ class CameraScoreThresholdMeter extends StatelessWidget {
     final palette = CameraVisualPalette.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
 
-    final clampedThreshold = threshold.clamp(0.05, 0.95);
+    final clampedThreshold = threshold.clamp(0.0, 1.0);
     final thresholdPct = (clampedThreshold * 100).round();
     final scorePct = score == null ? null : (score!.clamp(0.0, 1.0) * 100).round();
     final bestPct =
@@ -172,7 +172,10 @@ class CameraScoreThresholdMeter extends StatelessWidget {
               LayoutBuilder(
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;
-                  final markerX = (width * clampedThreshold).clamp(6.0, width - 6.0);
+                  final markerX = (width * clampedThreshold).clamp(
+                    6.0,
+                    width - 6.0,
+                  );
                   final fillWidth = (width * fillRatio).clamp(0.0, width);
                   return SizedBox(
                     height: 18,
@@ -185,26 +188,22 @@ class CameraScoreThresholdMeter extends StatelessWidget {
                           child: SizedBox(
                             height: 10,
                             width: width,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Expanded(
-                                  flex: thresholdPct.clamp(1, 99),
-                                  child: ColoredBox(
-                                    color: dark
-                                        ? const Color(0xFF334155)
-                                        : const Color(0xFFCBD5E1),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: (100 - thresholdPct).clamp(1, 99),
+                            child: ColoredBox(
+                              color: dark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFCBD5E1),
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: FractionallySizedBox(
+                                  widthFactor: 1 - clampedThreshold,
+                                  heightFactor: 1,
                                   child: ColoredBox(
                                     color: palette.passFg.withValues(
                                       alpha: dark ? 0.30 : 0.24,
                                     ),
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
@@ -339,10 +338,7 @@ class CameraStageFrame extends StatelessWidget {
                     label: targetLabel,
                     dotColor: palette.bracketColor,
                   ),
-                  _ViewfinderChip(
-                    label: phaseBadge,
-                    dotColor: phaseBadgeColor,
-                  ),
+                  _ViewfinderChip(label: phaseBadge, dotColor: phaseBadgeColor),
                 ],
               ),
             ),
@@ -518,10 +514,7 @@ class CameraMetricTile extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             subtitle,
-            style: TextStyle(
-              fontSize: 11,
-              color: scheme.onSurfaceVariant,
-            ),
+            style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
           ),
         ],
       ),

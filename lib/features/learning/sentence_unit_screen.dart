@@ -1305,8 +1305,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
         if (!collapsible) ...[
           const Heading('Câu của chủ đề', size: 16),
           const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 4,
             children: [
               Text(
                 '${data.summary.meaningCorrect}/${data.summary.total} câu đã hiểu',
@@ -1386,7 +1388,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                           if (unit.locked)
                             SentenceStatusPill(label: 'Khóa', color: warning)
                           else if (unit.progress?.meaningCorrect == true)
-                            SentenceStatusPill(label: 'Đã hiểu', color: success),
+                            SentenceStatusPill(
+                              label: 'Đã hiểu',
+                              color: success,
+                            ),
                         ],
                       ),
                     ),

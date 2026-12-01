@@ -257,6 +257,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
   VideoSource? _source;
   int _generation = 0;
   bool _loading = false;
+  bool _foreground = true;
   bool _loop = false;
   double _rate = 1.0;
   String? _error;
@@ -265,12 +266,16 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _foreground =
+        WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     unawaited(prefetchSignVideo(widget.videoUrl));
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) {
       _controller?.pause();
     }
   }
@@ -310,7 +315,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
   }
 
   Future<void> _togglePlay() async {
-    if (_loading) return;
+    if (_loading || !_foreground || widget.pauseVideo) return;
     final current = _controller;
     if (current != null && current.value.isInitialized) {
       if (current.value.isPlaying) {
@@ -349,7 +354,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
         await created.setPlaybackSpeed(_rate);
       }
       if (!mounted || gen != _generation) return;
-      if (!widget.pauseVideo) {
+      if (_foreground && !widget.pauseVideo) {
         await created.play();
       }
     } catch (_) {
@@ -398,6 +403,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
   }
 
   Future<void> _replay() async {
+    if (_loading || !_foreground || widget.pauseVideo) return;
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) {
       await _loadAndPlay();
@@ -406,7 +412,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
     try {
       setState(() => _error = null);
       await controller.seekTo(Duration.zero);
-      if (!mounted) return;
+      if (!mounted || !_foreground || widget.pauseVideo) return;
       await controller.play();
     } catch (_) {
       if (mounted) {
@@ -449,7 +455,10 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
             ClipRRect(
               borderRadius: BorderRadius.circular(14),
               child: Container(
-                constraints: const BoxConstraints(minHeight: 200, maxHeight: 320),
+                constraints: const BoxConstraints(
+                  minHeight: 200,
+                  maxHeight: 320,
+                ),
                 color: const Color(0xFF090E1A),
                 child: AspectRatio(
                   aspectRatio: ready ? _controller!.value.aspectRatio : 16 / 9,
@@ -1053,7 +1062,11 @@ class SentenceCompletionView extends StatelessWidget {
                 border: Border.all(color: success.withValues(alpha: .35)),
               ),
               child: ExcludeSemantics(
-                child: Icon(Icons.emoji_events_outlined, color: success, size: 32),
+                child: Icon(
+                  Icons.emoji_events_outlined,
+                  color: success,
+                  size: 32,
+                ),
               ),
             ),
           ),

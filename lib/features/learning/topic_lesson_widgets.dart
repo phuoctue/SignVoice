@@ -128,8 +128,9 @@ class LessonBottomActionBar extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final size = MediaQuery.sizeOf(context);
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final compactHeight = size.height < 460;
-    final stackControls = !compactHeight && size.width < 420 && textScale >= 1.45;
+    final compactHeight =
+        size.height - MediaQuery.viewInsetsOf(context).bottom < 460;
+    final stackControls = size.width < 420 && textScale >= 1.45;
     final progress = total > 0 ? (position / total).clamp(0.0, 1.0) : 0.0;
     final positionText = '$position/$total';
 
@@ -188,122 +189,129 @@ class LessonBottomActionBar extends StatelessWidget {
       onPressed: onPrimary,
     );
 
-    return Material(
-      key: const ValueKey('lesson-bottom-bar'),
-      color: scheme.surface,
-      surfaceTintColor: Colors.transparent,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: scheme.outlineVariant)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Thin progress bar giving immediate spatial orientation in the topic.
-              Semantics(
-                label: 'Tiến độ bài học $position trên $total',
-                child: ExcludeSemantics(
-                  child: SizedBox(
-                    height: 3,
-                    width: double.infinity,
-                    child: ColoredBox(
-                      color: scheme.outlineVariant.withValues(alpha: 0.35),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: FractionallySizedBox(
-                          widthFactor: progress,
-                          child: ColoredBox(color: scheme.primary),
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: size.height),
+      child: SingleChildScrollView(
+        child: Material(
+          key: const ValueKey('lesson-bottom-bar'),
+          color: scheme.surface,
+          surfaceTintColor: Colors.transparent,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: scheme.outlineVariant)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Thin progress bar giving immediate spatial orientation in the topic.
+                  Semantics(
+                    label: 'Tiến độ bài học $position trên $total',
+                    child: ExcludeSemantics(
+                      child: SizedBox(
+                        height: 3,
+                        width: double.infinity,
+                        child: ColoredBox(
+                          color: scheme.outlineVariant.withValues(alpha: 0.35),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: FractionallySizedBox(
+                              widthFactor: progress,
+                              child: ColoredBox(color: scheme.primary),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  12,
-                  compactHeight ? 6 : 8,
-                  12,
-                  compactHeight ? 6 : 10,
-                ),
-                child: compactHeight
-                    ? Row(
-                        children: [
-                          prevButton,
-                          const SizedBox(width: 8),
-                          positionPill,
-                          const SizedBox(width: 8),
-                          Expanded(child: primaryButton),
-                        ],
-                      )
-                    : stackControls
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: [prevButton, positionPill],
-                          ),
-                          if (statusHint != null && statusHint!.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              statusHint!,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 8),
-                          primaryButton,
-                        ],
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      12,
+                      compactHeight ? 6 : 8,
+                      12,
+                      compactHeight ? 6 : 10,
+                    ),
+                    child: compactHeight && !stackControls
+                        ? Row(
                             children: [
+                              prevButton,
+                              const SizedBox(width: 8),
                               positionPill,
-                              if (statusHint != null &&
+                              const SizedBox(width: 8),
+                              Expanded(child: primaryButton),
+                            ],
+                          )
+                        : stackControls
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [prevButton, positionPill],
+                              ),
+                              if (!compactHeight &&
+                                  statusHint != null &&
                                   statusHint!.isNotEmpty) ...[
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    statusHint!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  statusHint!,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: scheme.onSurfaceVariant,
                                   ),
                                 ),
                               ],
+                              const SizedBox(height: 8),
+                              primaryButton,
                             ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              prevButton,
-                              const SizedBox(width: 10),
-                              Expanded(child: primaryButton),
+                              Row(
+                                children: [
+                                  positionPill,
+                                  if (statusHint != null &&
+                                      statusHint!.isNotEmpty) ...[
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        statusHint!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  prevButton,
+                                  const SizedBox(width: 10),
+                                  Expanded(child: primaryButton),
+                                ],
+                              ),
                             ],
                           ),
-                        ],
-                      ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

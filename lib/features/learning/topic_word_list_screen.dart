@@ -124,7 +124,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
     final total = data == null
         ? 0
         : (data.summary['total'] as num? ?? data.total).toInt();
-    if (data == null || !data.enrolled || total <= 0) {
+    if (data == null || total <= 0) {
       if (mounted && _sentenceSummary != null) {
         setState(() => _sentenceSummary = null);
       }
@@ -1185,9 +1185,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
           busy: _busy,
           onPage: _changePage,
         ),
-      if (data.enrolled &&
-          _sentenceSummary != null &&
-          _sentenceSummary!.total > 0) ...[
+      if (_sentenceSummary != null && _sentenceSummary!.total > 0) ...[
         const SizedBox(height: 16),
         TopicSentenceCard(
           summary: _sentenceSummary!,

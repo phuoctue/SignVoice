@@ -676,6 +676,29 @@ void main() {
   );
 
   testWidgets(
+    'lesson owner fits keyboard and 200 percent text with safe inset',
+    (tester) async {
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+      addTearDown(tester.view.resetViewInsets);
+      addTearDown(tester.view.resetViewPadding);
+      await mountStudy(
+        tester,
+        _LessonFixtureService(),
+        size: const Size(360, 640),
+        fontScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      for (final key in ['lesson-primary-action', 'lesson-prev-button']) {
+        final action = find.byKey(ValueKey(key));
+        await tester.ensureVisible(action);
+        expect(tester.getSize(action).height, greaterThanOrEqualTo(48));
+        expect(action.hitTestable(), findsOneWidget);
+      }
+    },
+  );
+
+  testWidgets(
     'capture V22F screenshots with fixture data when enabled',
     (tester) async {
       if (!_captureScreenshots) return;
