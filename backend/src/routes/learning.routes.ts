@@ -9,7 +9,7 @@ import { PersonalWord, TopicEnrollment, WordProgress } from '../models/Learning.
 import { recordPracticeResults } from '../services/learning-practice.service';
 import { startPracticeSession, getPracticeSession, answerPracticeSession, answerCameraPracticeSession, completePracticeSession } from '../services/practice-session.service';
 import { FIRST_REMEMBER_STEP, isReviewDue, nextReviewAt } from '../services/learning-schedule.service';
-import { exploreTopics, enrolledTopics, objectId, pagination, regexLiteral, topicOrFail, topicWords, PAGE_SIZE } from '../services/learning.service';
+import { exploreTopics, enrolledTopics, objectId, pagination, regexLiteral, topicOrFail, topicWords, topicProgressSummary, PAGE_SIZE } from '../services/learning.service';
 import { learningAdvice } from '../services/learning-coach.service';
 import { analyzeLearningProgress } from '../services/learning-analysis.service';
 import {startLearningAiJob,getLearningAiJob} from '../services/learning-ai-jobs.service';
@@ -20,6 +20,7 @@ import { UserSettings } from '../models/UserSettings.model';
 import { userTransaction } from '../services/user-data.service';
 import { startReviewQuiz, getReviewQuiz, saveReviewAnswers, saveReviewCapture, submitReviewQuiz, hintReviewRecall, checkReviewRecall, assessReviewRecall } from '../services/review-quiz.service';
 import { assertCameraProgress, cameraPolicy, recordCameraAttempt } from '../services/camera-practice.service';
+import {SUMMARY_DEFAULT_PAGE_SIZE} from '../services/learning-progress-summary.service';
 
 const router = Router();
 router.use(requireAuth);
@@ -80,8 +81,20 @@ router.get('/progress', wrap(async (req, res) => {
   const stage = parse(optionalStage, req.query.stage);
   return res.json({ success: true, data: await enrolledTopics(req.user!.id, page, stage === 'ALL' ? undefined : stage.toLowerCase()) });
 }));
+const summaryRateLimit = rateLimit({windowMs: 60000, limit: 60, keyGenerator: req => String(req.user!.id),
+  standardHeaders: true, legacyHeaders: false,
+  handler: (_req, _res, next) => next(new AppError('Bạn tải tiến độ quá nhanh. Vui lòng thử lại sau.', 429, 'PROGRESS_SUMMARY_RATE_LIMITED'))});
+router.get('/progress/summary', summaryRateLimit, wrap(async (req, res) => {
+  const query = parse(z.object({
+    page: pageSchema,
+    pageSize: z.coerce.number().int().min(1).max(200).default(SUMMARY_DEFAULT_PAGE_SIZE),
+    parentId: z.string().regex(/^[a-f0-9]{24}$/i).optional(),
+  }).strict(), req.query);
+  return res.json({ success: true, data: await topicProgressSummary(req.user!.id, query.page, query.pageSize,
+    query.parentId ? objectId(query.parentId) : undefined) });
+}));
 router.get('/topics/:id', wrap(async (req, res) => {
-  const stage = parse(optionalStage, req.query.stage);
+  const stage = parse(z.enum(['ALL', 'UNSEEN', 'LEARNING', 'REMEMBERED', 'REVIEW']).default('ALL'), req.query.stage);
   const inlineThumbs = parse(z.enum(['0', '1']).default('1'), req.query.inlineThumbs) === '1';
   return res.json({ success: true, data: await topicWords(req.user!.id, objectId(req.params.id), parse(pageSchema, req.query.page), stage === 'ALL' ? undefined : stage, { inlineThumbs }) });
 }));

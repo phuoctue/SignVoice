@@ -9,10 +9,12 @@ import '../../providers/auth_provider.dart';
 import '../../services/admin/admin_workspace_service.dart';
 import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
+import '../../services/learning/sentence_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_copy.dart';
 import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
+import 'sentence_widgets.dart';
 import 'topic_hierarchy.dart';
 import 'topic_word_list_widgets.dart';
 
@@ -35,8 +37,6 @@ class TopicWordListScreen extends StatefulWidget {
 }
 
 class _TopicWordListScreenState extends State<TopicWordListScreen> {
-  static const _maxProgressPages = 8;
-
   late final LearningPageController controller;
   late final LearningService service;
   late final String? accountId;
@@ -58,9 +58,17 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
   List<CategoryTreeNode> _categoryNodes = const [];
   Map<String, TopicProgressEntry> _childProgress = const {};
   bool _loadingTree = true;
+  SentenceUnitSummary? _sentenceSummary;
 
   String get _storageKey => 'signvoice.study.v1:$accountId:${widget.topicId}';
   int get _page => controller.page;
+  bool _hasUnseenSummary = false;
+  String get _requestStage =>
+      stage == 'LEARNING' &&
+          _learningSubFilter == _LearningSubFilter.unseen &&
+          _hasUnseenSummary
+      ? 'UNSEEN'
+      : stage;
 
   CategoryTopicContext? get _categoryContext => resolveCategoryContext(
     widget.topicId,
@@ -75,9 +83,9 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
     accountId = context.read<AuthProvider?>()?.user?.id;
     controller = LearningPageController(
       cachedPage: (page) =>
-          service.cachedTopic(widget.topicId, page: page, stage: stage),
+          service.cachedTopic(widget.topicId, page: page, stage: _requestStage),
       loadPage: (page) =>
-          service.topic(widget.topicId, page: page, stage: stage),
+          service.topic(widget.topicId, page: page, stage: _requestStage),
       errorMessage: 'Chưa tải được chủ đề. Hãy thử lại.',
     )..addListener(_onControllerChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -96,15 +104,49 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
   }
 
   void _onControllerChanged() {
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {
+        if (controller.data != null) {
+          _hasUnseenSummary = controller.data!.summary['unseen'] is num;
+        }
+      });
+    }
   }
 
   Future<void> _initialize() async {
-    await Future.wait([
-      _loadSeenIds(),
-      _loadCategoryTree(),
-      controller.load(),
-    ]);
+    await Future.wait([_loadSeenIds(), _loadCategoryTree(), controller.load()]);
+    if (mounted) unawaited(_loadSentenceSummary());
+  }
+
+  Future<void> _loadSentenceSummary() async {
+    if (_categoryContext is ParentTopicContext) return;
+    final data = controller.data;
+    final total = data == null
+        ? 0
+        : (data.summary['total'] as num? ?? data.total).toInt();
+    if (data == null || total <= 0) {
+      if (mounted && _sentenceSummary != null) {
+        setState(() => _sentenceSummary = null);
+      }
+      return;
+    }
+    final sentenceService = context.read<SentenceService?>();
+    if (sentenceService == null) return;
+    try {
+      final summary = await sentenceService.topicSummary(widget.topicId);
+      if (mounted) setState(() => _sentenceSummary = summary);
+    } catch (_) {
+      // Sentence summary is non-blocking; hide card when unavailable or empty.
+    }
+  }
+
+  Future<void> _openSentences() async {
+    if (_busy) return;
+    await pushAppRoute(context, topicSentencesRoute(widget.topicId));
+    if (mounted) {
+      await controller.load(background: true);
+      unawaited(_loadSentenceSummary());
+    }
   }
 
   Future<void> _loadSeenIds() async {
@@ -147,15 +189,9 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
   }
 
   Future<void> _loadChildProgress() async {
-    // shortcut: scans up to 8 progress pages (80 topics) until backend adds a parentId progress summary endpoint.
-    final merged = <String, TopicProgressEntry>{};
     try {
-      for (var p = 1; p <= _maxProgressPages; p++) {
-        final page = await service.progress(page: p);
-        if (!mounted) return;
-        merged.addAll(decodeTopicProgressMap(page.items));
-        if (p >= page.pages || page.items.isEmpty) break;
-      }
+      final rows = await service.progressSummary(parentId: widget.topicId);
+      final merged = decodeTopicProgressMap(rows);
       if (mounted) {
         setState(() => _childProgress = merged);
       }
@@ -189,6 +225,12 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
     unawaited(_changePage(1));
   }
 
+  void _selectLearningSubFilter(_LearningSubFilter next) {
+    if (next == _learningSubFilter) return;
+    setState(() => _learningSubFilter = next);
+    if (_hasUnseenSummary) unawaited(_changePage(1));
+  }
+
   Future<void> _startOrContinue({
     String? targetTopicId,
     bool enrolled = true,
@@ -207,6 +249,8 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
         await controller.load(background: true);
         if (_categoryContext is ParentTopicContext) {
           unawaited(_loadChildProgress());
+        } else {
+          unawaited(_loadSentenceSummary());
         }
       }
     } catch (e) {
@@ -522,9 +566,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
             description: 'Thử xóa từ khóa hoặc chuyển sang bộ lọc Tất cả.',
             icon: Icons.search_off_outlined,
             action: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(48, 48),
-              ),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: () {
                 _searchController.clear();
                 setState(() {
@@ -605,10 +647,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                           ),
                           TopicDifficultyBadge(child.difficulty),
                           if (isNext)
-                            SignVoiceBadge(
-                              'Tiếp theo',
-                              color: scheme.primary,
-                            ),
+                            SignVoiceBadge('Tiếp theo', color: scheme.primary),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -745,10 +784,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                           ),
                         ),
                         if (isNext)
-                          SignVoiceBadge(
-                            'Tiếp theo',
-                            color: scheme.primary,
-                          ),
+                          SignVoiceBadge('Tiếp theo', color: scheme.primary),
                       ],
                     ),
                     if (hasDef) ...[
@@ -822,6 +858,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
     final ctx = _categoryContext;
     final childCtx = ctx is ChildTopicContext ? ctx : null;
 
+    final serverUnseen = (data.summary['unseen'] as num?)?.toInt();
     final inProgressOnPage = data.items
         .where(
           (w) => deriveWordDisplayStage(w, _seen) == WordDisplayStage.learning,
@@ -924,7 +961,12 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                           total: total,
                           remembered: remembered,
                           review: review,
-                          inProgress: inProgressOnPage,
+                          inProgress: serverUnseen == null
+                              ? inProgressOnPage
+                              : ((data.summary['learning'] as num? ?? 0)
+                                            .toInt() -
+                                        serverUnseen)
+                                    .clamp(0, total),
                         ),
                       ],
                     ],
@@ -1071,25 +1113,22 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                 materialTapTargetSize: MaterialTapTargetSize.padded,
                 label: Text('Tất cả (${data.items.length})'),
                 selected: _learningSubFilter == _LearningSubFilter.all,
-                onSelected: (_) => setState(
-                  () => _learningSubFilter = _LearningSubFilter.all,
-                ),
+                onSelected: (_) =>
+                    _selectLearningSubFilter(_LearningSubFilter.all),
               ),
               ChoiceChip(
                 materialTapTargetSize: MaterialTapTargetSize.padded,
-                label: Text('Chưa học ($unseenOnPage)'),
+                label: Text('Chưa học (${serverUnseen ?? unseenOnPage})'),
                 selected: _learningSubFilter == _LearningSubFilter.unseen,
-                onSelected: (_) => setState(
-                  () => _learningSubFilter = _LearningSubFilter.unseen,
-                ),
+                onSelected: (_) =>
+                    _selectLearningSubFilter(_LearningSubFilter.unseen),
               ),
               ChoiceChip(
                 materialTapTargetSize: MaterialTapTargetSize.padded,
                 label: Text('Đã mở ($inProgressOnPage)'),
                 selected: _learningSubFilter == _LearningSubFilter.inProgress,
-                onSelected: (_) => setState(
-                  () => _learningSubFilter = _LearningSubFilter.inProgress,
-                ),
+                onSelected: (_) =>
+                    _selectLearningSubFilter(_LearningSubFilter.inProgress),
               ),
             ],
           ),
@@ -1146,6 +1185,14 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
           busy: _busy,
           onPage: _changePage,
         ),
+      if (_sentenceSummary != null && _sentenceSummary!.total > 0) ...[
+        const SizedBox(height: 16),
+        TopicSentenceCard(
+          summary: _sentenceSummary!,
+          busy: _busy,
+          onStart: _openSentences,
+        ),
+      ],
     ];
   }
 

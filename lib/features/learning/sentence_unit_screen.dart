@@ -1,0 +1,1769 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/navigation.dart';
+import '../../services/learning/learning_service.dart';
+import '../../services/learning/sentence_service.dart';
+import '../../widgets/ui.dart';
+import 'learning_widgets.dart';
+import 'sentence_widgets.dart';
+
+class _PendingSubmission {
+  const _PendingSubmission({
+    required this.unitId,
+    required this.exerciseId,
+    required this.payload,
+  });
+
+  final String unitId;
+  final String exerciseId;
+  final SentenceAnswerPayload payload;
+}
+
+class SentenceUnitScreen extends StatefulWidget {
+  const SentenceUnitScreen({super.key, required this.topicId});
+
+  final String topicId;
+
+  @override
+  State<SentenceUnitScreen> createState() => _SentenceUnitScreenState();
+}
+
+class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
+  static const _optionLetters = ['A', 'B', 'C', 'D'];
+
+  late final SentenceService _service;
+  LearningService? _learningService;
+  final _scroll = ScrollController();
+
+  TopicSentencesData? _data;
+  bool _loading = true;
+  SentenceErrorInfo? _loadError;
+
+  String _topicName = 'Chủ đề ký hiệu';
+  bool _enrolled = false;
+  List<LearningRecord> _learningWords = const [];
+  int _learningTotal = 0;
+
+  String? _activeUnitId;
+  SentenceExerciseType _activeMode = SentenceExerciseType.watchAndPickMeaning;
+  bool _showCompletion = false;
+  bool _mobileListOpen = false;
+
+  // Cache active unanswered exercises per "$unitId:${mode.apiValue}" to avoid spamming POST /exercises.
+  final Map<String, SentenceExerciseData> _exerciseCache = {};
+  bool _exerciseBusy = false;
+  SentenceErrorInfo? _exerciseError;
+
+  String _selectedChoiceId = '';
+  List<String> _arrangedIds = const [];
+  bool _submitting = false;
+  SentenceErrorInfo? _submitError;
+  _PendingSubmission? _pendingSubmission;
+  SentenceAnswerVerdict? _verdict;
+  SentenceSessionTally _tally = const SentenceSessionTally();
+
+  int _loadGen = 0;
+  int _exerciseGen = 0;
+  int _submitGen = 0;
+
+  bool get _validTopicId => isSentenceObjectId(widget.topicId);
+  String get _normalizedTopicId => widget.topicId.toLowerCase();
+
+  SentenceUnitItem? get _activeUnit {
+    final units = _data?.units;
+    final id = _activeUnitId;
+    if (units == null || id == null) return null;
+    for (final u in units) {
+      if (u.id == id) return u;
+    }
+    return null;
+  }
+
+  String _cacheKey(String unitId, SentenceExerciseType mode) =>
+      '$unitId:${mode.apiValue}';
+
+  SentenceExerciseData? get _activeExercise {
+    final unit = _activeUnit;
+    if (unit == null) return null;
+    return _exerciseCache[_cacheKey(unit.id, _activeMode)];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _service = context.read<SentenceService?>() ?? SentenceService();
+    _learningService = context.read<LearningService?>();
+    if (_validTopicId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_loadUnits(silent: false));
+        unawaited(_loadTopicContext());
+      });
+    } else {
+      _loading = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _loadGen++;
+    _exerciseGen++;
+    _submitGen++;
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadUnits({required bool silent}) async {
+    final gen = ++_loadGen;
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _loadError = null;
+      });
+    }
+    try {
+      final result = await _service.listTopicSentences(_normalizedTopicId);
+      if (!mounted || gen != _loadGen) return;
+      final nextUnitId =
+          _activeUnitId != null &&
+              result.units.any((u) => u.id == _activeUnitId)
+          ? _activeUnitId
+          : pickInitialSentenceUnitId(result.units);
+      SentenceUnitItem? nextUnit;
+      if (nextUnitId != null) {
+        for (final u in result.units) {
+          if (u.id == nextUnitId) {
+            nextUnit = u;
+            break;
+          }
+        }
+      }
+      var nextMode = _activeMode;
+      if (nextUnit != null &&
+          !nextUnit.locked &&
+          nextUnit.availableExerciseTypes.isNotEmpty &&
+          !nextUnit.availableExerciseTypes.contains(nextMode)) {
+        nextMode = nextUnit.availableExerciseTypes.first;
+      }
+      setState(() {
+        _data = result;
+        _activeUnitId = nextUnitId;
+        _activeMode = nextMode;
+        if (!silent) _loading = false;
+      });
+      _maybeAutoStartExercise();
+    } catch (error) {
+      if (!mounted || gen != _loadGen) return;
+      if (!silent) {
+        setState(() {
+          _loadError = classifySentenceError(error);
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadTopicContext() async {
+    final learning = _learningService;
+    if (learning == null) return;
+    try {
+      final page = await learning.topic(
+        _normalizedTopicId,
+        page: 1,
+        stage: 'LEARNING',
+      );
+      if (!mounted) return;
+      final name = '${page.topic['name'] ?? ''}'.trim();
+      setState(() {
+        if (name.isNotEmpty) _topicName = name;
+        _enrolled = page.enrolled;
+        _learningWords = page.items;
+        _learningTotal = (page.summary['learning'] as num? ?? page.total)
+            .toInt();
+      });
+    } catch (_) {
+      // Topic context is best-effort enrichment for title & locked-panel missing words.
+    }
+  }
+
+  void _maybeAutoStartExercise() {
+    if (!mounted ||
+        _showCompletion ||
+        _verdict != null ||
+        _exerciseError != null ||
+        _submitError != null ||
+        _exerciseBusy) {
+      return;
+    }
+    final unit = _activeUnit;
+    if (unit == null || unit.locked) return;
+    if (!unit.availableExerciseTypes.contains(_activeMode)) return;
+    final existing = _exerciseCache[_cacheKey(unit.id, _activeMode)];
+    if (existing != null && !isExerciseExpired(existing)) return;
+    unawaited(_startFreshExercise(unit, _activeMode));
+  }
+
+  Future<void> _startFreshExercise(
+    SentenceUnitItem unit,
+    SentenceExerciseType mode,
+  ) async {
+    final gen = ++_exerciseGen;
+    final key = _cacheKey(unit.id, mode);
+    setState(() {
+      _exerciseBusy = true;
+      _exerciseError = null;
+      _submitError = null;
+      _pendingSubmission = null;
+      _verdict = null;
+      _selectedChoiceId = '';
+      _arrangedIds = const [];
+    });
+    try {
+      final created = await _service.startExercise(unit.id, mode);
+      if (!mounted || gen != _exerciseGen) return;
+      setState(() {
+        _exerciseCache[key] = created;
+        _exerciseBusy = false;
+        final current = _data;
+        if (current != null) {
+          final updatedUnits = current.units.map((u) {
+            if (u.id != unit.id) return u;
+            final base =
+                u.progress ??
+                const SentenceProgressInfo(
+                  seen: false,
+                  meaningCorrect: false,
+                  orderCorrect: false,
+                  attempts: 0,
+                  firstTryCorrect: 0,
+                  nextReviewAt: null,
+                );
+            return u.withProgress(base.copyWith(seen: true));
+          }).toList();
+          final seenCount = updatedUnits
+              .where((u) => u.progress?.seen == true)
+              .length;
+          _data = TopicSentencesData(
+            units: List.unmodifiable(updatedUnits),
+            summary: current.summary.copyWith(seen: seenCount),
+          );
+        }
+      });
+    } catch (error) {
+      if (!mounted || gen != _exerciseGen) return;
+      final info = classifySentenceError(error, exerciseContext: true);
+      setState(() {
+        _exerciseError = info;
+        _exerciseBusy = false;
+      });
+      if (info.reloadUnits) {
+        unawaited(_loadUnits(silent: true));
+      }
+    }
+  }
+
+  void _selectUnit(String unitId) {
+    _exerciseGen++;
+    _submitGen++;
+    final leaving = _activeUnit;
+    if (_verdict != null && leaving != null) {
+      _exerciseCache.remove(_cacheKey(leaving.id, _activeMode));
+    }
+    SentenceUnitItem? target;
+    for (final u in _data?.units ?? const <SentenceUnitItem>[]) {
+      if (u.id == unitId) {
+        target = u;
+        break;
+      }
+    }
+    var nextMode = _activeMode;
+    if (target != null &&
+        !target.locked &&
+        target.availableExerciseTypes.isNotEmpty) {
+      nextMode = target.availableExerciseTypes.first;
+    }
+    setState(() {
+      _showCompletion = false;
+      _mobileListOpen = false;
+      _activeUnitId = unitId;
+      _activeMode = nextMode;
+      _exerciseBusy = false;
+      _exerciseError = null;
+      _submitting = false;
+      _submitError = null;
+      _pendingSubmission = null;
+      _verdict = null;
+      _selectedChoiceId = '';
+      _arrangedIds = const [];
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    _maybeAutoStartExercise();
+  }
+
+  void _switchMode(SentenceExerciseType mode) {
+    if (mode == _activeMode || _exerciseBusy || _submitting) return;
+    final current = _activeUnit;
+    if (_verdict != null && current != null) {
+      _exerciseCache.remove(_cacheKey(current.id, _activeMode));
+    }
+    setState(() {
+      _activeMode = mode;
+      _exerciseError = null;
+      _submitError = null;
+      _pendingSubmission = null;
+      _verdict = null;
+      _selectedChoiceId = '';
+      _arrangedIds = const [];
+    });
+    _maybeAutoStartExercise();
+  }
+
+  Future<void> _executeSubmit(
+    SentenceUnitItem unit,
+    SentenceExerciseData exercise,
+    SentenceAnswerPayload payload,
+  ) async {
+    if (_submitting) return;
+    final gen = ++_submitGen;
+    final key = _cacheKey(unit.id, exercise.type);
+    setState(() {
+      _submitting = true;
+      _submitError = null;
+    });
+    try {
+      final result = await _service.submitAnswer(unit.id, payload);
+      if (!mounted || gen != _submitGen) return;
+      setState(() {
+        _verdict = result;
+        _pendingSubmission = null;
+        _submitting = false;
+        if (!result.replayed) {
+          _tally = _tally.record(result);
+        }
+      });
+      unawaited(_loadUnits(silent: true));
+    } catch (error) {
+      if (!mounted || gen != _submitGen) return;
+      final info = classifySentenceError(error, exerciseContext: true);
+      setState(() {
+        _submitError = info;
+        _submitting = false;
+        if (info.retryable && !info.restartExercise) {
+          // Preserve exact payload for safe idempotent retry (network/429).
+          _pendingSubmission = _PendingSubmission(
+            unitId: unit.id,
+            exerciseId: exercise.exerciseId,
+            payload: payload,
+          );
+        } else {
+          _pendingSubmission = null;
+          if (info.restartExercise) {
+            _exerciseCache.remove(key);
+          }
+        }
+      });
+      if (info.reloadUnits) {
+        unawaited(_loadUnits(silent: true));
+      }
+    }
+  }
+
+  void _handleSubmitWatch() {
+    final unit = _activeUnit;
+    final exercise = _activeExercise;
+    if (unit == null ||
+        exercise == null ||
+        exercise.type != SentenceExerciseType.watchAndPickMeaning) {
+      return;
+    }
+    if (_selectedChoiceId.isEmpty || _submitting || _verdict != null) return;
+    if (isExerciseExpired(exercise)) {
+      _exerciseCache.remove(_cacheKey(unit.id, exercise.type));
+      setState(() {
+        _submitError = const SentenceErrorInfo(
+          kind: SentenceErrorKind.expired,
+          message:
+              'Lượt câu hỏi đã quá hạn 30 phút. Hãy tạo lượt mới để tiếp tục.',
+          retryable: true,
+          restartExercise: true,
+        );
+      });
+      return;
+    }
+    unawaited(
+      _executeSubmit(
+        unit,
+        exercise,
+        WatchSentenceAnswer(
+          exerciseId: exercise.exerciseId,
+          choiceId: _selectedChoiceId,
+        ),
+      ),
+    );
+  }
+
+  void _handleSubmitArrange() {
+    final unit = _activeUnit;
+    final exercise = _activeExercise;
+    if (unit == null ||
+        exercise == null ||
+        exercise.type != SentenceExerciseType.arrangeSigns) {
+      return;
+    }
+    if (!isCompleteArrangement(_arrangedIds, exercise.options) ||
+        _submitting ||
+        _verdict != null) {
+      return;
+    }
+    if (isExerciseExpired(exercise)) {
+      _exerciseCache.remove(_cacheKey(unit.id, exercise.type));
+      setState(() {
+        _submitError = const SentenceErrorInfo(
+          kind: SentenceErrorKind.expired,
+          message:
+              'Lượt câu hỏi đã quá hạn 30 phút. Hãy tạo lượt mới để tiếp tục.',
+          retryable: true,
+          restartExercise: true,
+        );
+      });
+      return;
+    }
+    unawaited(
+      _executeSubmit(
+        unit,
+        exercise,
+        ArrangeSentenceAnswer(
+          exerciseId: exercise.exerciseId,
+          entryIds: _arrangedIds,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openPracticeTopic() async {
+    await pushAppRoute(context, '/learn/topic/$_normalizedTopicId?study=1');
+    if (mounted) {
+      unawaited(_loadUnits(silent: true));
+      unawaited(_loadTopicContext());
+    }
+  }
+
+  void _openWordList() {
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+    } else {
+      replaceAppRoute(context, '/learn/topic/$_normalizedTopicId');
+    }
+  }
+
+  Widget _buildTopSummaryBar(TopicSentencesData data) {
+    final scheme = Theme.of(context).colorScheme;
+    final s = data.summary;
+    final fraction = s.total > 0 ? (s.meaningCorrect / s.total).clamp(0.0, 1.0) : 0.0;
+    return AppCard(
+      key: const ValueKey('sentence-top-stats'),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 6,
+            children: [
+              Text(
+                _topicName,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                'Đã hiểu ${s.meaningCorrect}/${s.total} câu · Mở khóa ${s.unlocked}/${s.total}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Semantics(
+            label:
+                'Đã hiểu ${s.meaningCorrect} trên ${s.total} bài học câu, đã mở khóa ${s.unlocked} trên ${s.total} câu',
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: fraction,
+                minHeight: 7,
+                backgroundColor: scheme.outlineVariant.withValues(alpha: .4),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUnitHeader(SentenceUnitItem unit) {
+    final scheme = Theme.of(context).colorScheme;
+    final success = sentenceSuccessColor(context);
+    final warning = sentenceWarningColor(context);
+    final Widget statusBadge;
+    if (unit.locked) {
+      statusBadge = SentenceStatusPill(
+        key: const ValueKey('sentence-status-badge'),
+        label: 'Chưa mở khóa',
+        color: warning,
+        icon: Icons.lock_outline_rounded,
+      );
+    } else if (unit.progress?.meaningCorrect == true) {
+      statusBadge = SentenceStatusPill(
+        key: const ValueKey('sentence-status-badge'),
+        label: 'Đã hiểu',
+        color: success,
+        icon: Icons.check_circle_outline_rounded,
+      );
+    } else if (unit.progress?.seen == true) {
+      statusBadge = SentenceStatusPill(
+        key: const ValueKey('sentence-status-badge'),
+        label: 'Đang học',
+        color: scheme.onSurfaceVariant,
+      );
+    } else {
+      statusBadge = SentenceStatusPill(
+        key: const ValueKey('sentence-status-badge'),
+        label: 'Chưa học',
+        color: scheme.onSurfaceVariant,
+      );
+    }
+
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 10,
+      runSpacing: 8,
+      children: [
+        Semantics(
+          header: true,
+          child: Heading(unit.title, size: 20),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            SentenceStatusPill(label: unit.type.label, color: scheme.primary),
+            statusBadge,
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildModeSwitcher(SentenceUnitItem unit) {
+    if (unit.availableExerciseTypes.length <= 1) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final mode in unit.availableExerciseTypes)
+            ChoiceChip(
+              key: ValueKey('sentence-mode-${mode.apiValue}'),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              label: Text(mode.label),
+              selected: _activeMode == mode,
+              onSelected: _exerciseBusy || _submitting
+                  ? null
+                  : (_) => _switchMode(mode),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWatchQuestion(SentenceExerciseData exercise) {
+    final scheme = Theme.of(context).colorScheme;
+    final success = sentenceSuccessColor(context);
+    final danger = sentenceDangerColor(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final lockedControls =
+        _submitting || _verdict != null || _pendingSubmission != null;
+
+    return AppCard(
+      key: const ValueKey('sentence-watch-question'),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: const Heading('Chọn nghĩa đúng của câu bạn vừa xem', size: 17),
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < exercise.options.length; i++) ...[
+            Builder(
+              builder: (context) {
+                final opt = exercise.options[i];
+                final isSelected = _selectedChoiceId == opt.id;
+                final showCorrect =
+                    _verdict != null && isSelected && _verdict!.correct;
+                final showWrong =
+                    _verdict != null && isSelected && !_verdict!.correct;
+                final Color borderColor;
+                final Color bgColor;
+                if (showCorrect) {
+                  borderColor = success;
+                  bgColor = success.withValues(alpha: dark ? .18 : .10);
+                } else if (showWrong) {
+                  borderColor = danger;
+                  bgColor = danger.withValues(alpha: dark ? .18 : .10);
+                } else if (isSelected) {
+                  borderColor = scheme.primary;
+                  bgColor = scheme.primaryContainer;
+                } else {
+                  borderColor = scheme.outlineVariant;
+                  bgColor = scheme.surfaceContainerLow;
+                }
+                final keyText = i < _optionLetters.length
+                    ? _optionLetters[i]
+                    : '${i + 1}';
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Semantics(
+                    button: true,
+                    selected: isSelected,
+                    enabled: !lockedControls,
+                    label: 'Đáp án $keyText: ${opt.text}',
+                    child: Material(
+                      color: bgColor,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: borderColor,
+                          width: isSelected ? 2 : 1,
+                        ),
+                      ),
+                      child: InkWell(
+                        key: ValueKey('sentence-option-$i'),
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: lockedControls
+                            ? null
+                            : () => setState(() => _selectedChoiceId = opt.id),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 52),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 30,
+                                  height: 30,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? (showCorrect
+                                              ? success
+                                              : showWrong
+                                              ? danger
+                                              : scheme.primary)
+                                        : scheme.surface,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: borderColor),
+                                  ),
+                                  child: Text(
+                                    keyText,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: isSelected
+                                          ? scheme.onPrimary
+                                          : scheme.onSurface,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    opt.text,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: showCorrect
+                                          ? success
+                                          : showWrong
+                                          ? danger
+                                          : isSelected
+                                          ? scheme.onPrimaryContainer
+                                          : scheme.onSurface,
+                                    ),
+                                  ),
+                                ),
+                                if (showCorrect) ...[
+                                  const SizedBox(width: 8),
+                                  ExcludeSemantics(
+                                    child: Icon(
+                                      Icons.check_circle_outline_rounded,
+                                      color: success,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ],
+                                if (showWrong) ...[
+                                  const SizedBox(width: 8),
+                                  ExcludeSemantics(
+                                    child: Icon(
+                                      Icons.cancel_outlined,
+                                      color: danger,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+          if (_verdict == null && _pendingSubmission == null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Mỗi lượt chỉ nộp một lần. Bạn có thể xem lại video chậm trước khi nộp.',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.4,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const ValueKey('sentence-submit-btn'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 12,
+                ),
+              ),
+              onPressed: _selectedChoiceId.isEmpty || _submitting
+                  ? null
+                  : _handleSubmitWatch,
+              child: Text(
+                _submitting ? 'Đang chấm đáp án…' : 'Kiểm tra đáp án',
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildArrangeQuestion(SentenceExerciseData exercise) {
+    final scheme = Theme.of(context).colorScheme;
+    final lockedControls =
+        _submitting || _verdict != null || _pendingSubmission != null;
+    final labelMap = {for (final opt in exercise.options) opt.id: opt.text};
+    final remaining = exercise.options
+        .where((opt) => !_arrangedIds.contains(opt.id))
+        .toList();
+    final complete = isCompleteArrangement(_arrangedIds, exercise.options);
+
+    return AppCard(
+      key: const ValueKey('sentence-arrange-question'),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Semantics(
+                header: true,
+                child: const Heading(
+                  'Sắp xếp các ký hiệu theo đúng thứ tự',
+                  size: 17,
+                ),
+              ),
+              Text(
+                'Đã xếp ${_arrangedIds.length}/${exercise.options.length} thẻ',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: _arrangedIds.isEmpty
+                ? Text(
+                    'Chọn các thẻ ký hiệu bên dưới để xếp thành câu hoàn chỉnh. Dùng nút mũi tên lên/xuống để đổi thứ tự.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  )
+                : Column(
+                    children: [
+                      for (var i = 0; i < _arrangedIds.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 8),
+                        Container(
+                          key: ValueKey('sentence-arranged-$i'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 26,
+                                height: 26,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: scheme.primaryContainer,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Text(
+                                  '${i + 1}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: scheme.onPrimaryContainer,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  labelMap[_arrangedIds[i]] ?? _arrangedIds[i],
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                key: ValueKey('sentence-arrange-up-$i'),
+                                tooltip:
+                                    'Di chuyển “${labelMap[_arrangedIds[i]] ?? ''}” lên trước',
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                onPressed: lockedControls || i == 0
+                                    ? null
+                                    : () => setState(
+                                        () => _arrangedIds = moveArrangedItem(
+                                          _arrangedIds,
+                                          i,
+                                          -1,
+                                        ),
+                                      ),
+                                icon: const Icon(Icons.keyboard_arrow_up),
+                              ),
+                              IconButton(
+                                key: ValueKey('sentence-arrange-down-$i'),
+                                tooltip:
+                                    'Di chuyển “${labelMap[_arrangedIds[i]] ?? ''}” xuống sau',
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                onPressed:
+                                    lockedControls ||
+                                        i == _arrangedIds.length - 1
+                                    ? null
+                                    : () => setState(
+                                        () => _arrangedIds = moveArrangedItem(
+                                          _arrangedIds,
+                                          i,
+                                          1,
+                                        ),
+                                      ),
+                                icon: const Icon(Icons.keyboard_arrow_down),
+                              ),
+                              IconButton(
+                                key: ValueKey('sentence-arrange-remove-$i'),
+                                tooltip:
+                                    'Bỏ “${labelMap[_arrangedIds[i]] ?? ''}” khỏi thứ tự',
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                onPressed: lockedControls
+                                    ? null
+                                    : () => setState(
+                                        () => _arrangedIds = _arrangedIds
+                                            .where(
+                                              (id) => id != _arrangedIds[i],
+                                            )
+                                            .toList(),
+                                      ),
+                                icon: const Icon(Icons.close, size: 18),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
+          if (remaining.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final opt in remaining)
+                  OutlinedButton(
+                    key: ValueKey('sentence-bank-${opt.id}'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                    ),
+                    onPressed: lockedControls
+                        ? null
+                        : () => setState(
+                            () => _arrangedIds = [..._arrangedIds, opt.id],
+                          ),
+                    child: Text(opt.text),
+                  ),
+              ],
+            ),
+          ],
+          if (_verdict == null && _pendingSubmission == null) ...[
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: _arrangedIds.isEmpty || _submitting
+                      ? null
+                      : () => setState(() => _arrangedIds = const []),
+                  child: const Text('Xếp lại'),
+                ),
+                FilledButton(
+                  key: const ValueKey('sentence-arrange-submit-btn'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 12,
+                    ),
+                  ),
+                  onPressed: !complete || _submitting
+                      ? null
+                      : _handleSubmitArrange,
+                  child: Text(
+                    _submitting ? 'Đang chấm thứ tự…' : 'Kiểm tra thứ tự',
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubmitErrorBanner(SentenceUnitItem unit) {
+    final err = _submitError;
+    if (err == null) return const SizedBox.shrink();
+    final pending = _pendingSubmission;
+    final exercise = _activeExercise;
+    return Semantics(
+      liveRegion: true,
+      child: AppCard(
+        key: const ValueKey('sentence-submit-error'),
+        padding: const EdgeInsets.all(14),
+        borderColor: sentenceDangerColor(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Notice(err.message),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                if (pending != null && exercise != null)
+                  FilledButton(
+                    key: const ValueKey('sentence-retry-same-payload-btn'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: _submitting
+                        ? null
+                        : () => unawaited(
+                            _executeSubmit(unit, exercise, pending.payload),
+                          ),
+                    child: const Text('Gửi lại đáp án vừa chọn'),
+                  ),
+                if (err.restartExercise || pending != null)
+                  OutlinedButton(
+                    key: const ValueKey('sentence-new-exercise-btn'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: _exerciseBusy || _submitting
+                        ? null
+                        : () => unawaited(_startFreshExercise(unit, _activeMode)),
+                    child: const Text('Tạo lượt câu hỏi mới'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFeedbackCard(SentenceUnitItem unit, TopicSentencesData data) {
+    final verdict = _verdict;
+    if (verdict == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tone = verdict.correct
+        ? sentenceSuccessColor(context)
+        : sentenceDangerColor(context);
+    final firstTryWin = isFirstTryCorrectVerdict(verdict);
+    final nextId = findNextUnlockedUnitId(data.units, unit.id);
+
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const ValueKey('sentence-feedback'),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: tone.withValues(alpha: dark ? .14 : .08),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: tone.withValues(alpha: dark ? .5 : .35)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ExcludeSemantics(
+                      child: Icon(
+                        verdict.correct
+                            ? Icons.check_circle_outline_rounded
+                            : Icons.warning_amber_rounded,
+                        color: tone,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      verdict.correct ? 'Chính xác!' : 'Chưa đúng',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: tone,
+                      ),
+                    ),
+                  ],
+                ),
+                SentenceStatusPill(
+                  key: const ValueKey('sentence-first-try-chip'),
+                  label: firstTryWin
+                      ? 'Đúng ngay lần đầu'
+                      : 'Lần thử đầu chưa đạt',
+                  color: firstTryWin
+                      ? sentenceSuccessColor(context)
+                      : sentenceDangerColor(context),
+                  icon: firstTryWin ? Icons.auto_awesome : null,
+                ),
+              ],
+            ),
+            if (verdict.vietnameseMeaning != null ||
+                verdict.signGloss != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                key: const ValueKey('sentence-feedback-reveal'),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (verdict.vietnameseMeaning != null) ...[
+                      Text(
+                        verdict.correct ? 'NGHĨA TIẾNG VIỆT' : 'NGHĨA ĐÚNG',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        verdict.vietnameseMeaning!,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                    if (verdict.signGloss != null) ...[
+                      if (verdict.vietnameseMeaning != null)
+                        const SizedBox(height: 10),
+                      Text(
+                        'MÔ TẢ KÝ HIỆU',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        verdict.signGloss!,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+            if (verdict.replayed) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Kết quả này đã được máy chủ ghi nhận từ lần gửi trước (không tính lặp lại).',
+                key: const ValueKey('sentence-replayed-note'),
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            if (!verdict.correct) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Mỗi lượt câu hỏi chỉ nộp một lần. Xem lại video rồi tạo lượt mới để thử lại với thứ tự đáp án mới.',
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: verdict.correct
+                  ? [
+                      if (nextId != null)
+                        FilledButton.icon(
+                          key: const ValueKey('sentence-next-unit-btn'),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: () => _selectUnit(nextId),
+                          icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                          label: const Text('Câu tiếp theo'),
+                        )
+                      else
+                        FilledButton.icon(
+                          key: const ValueKey('sentence-finish-btn'),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: () =>
+                              setState(() => _showCompletion = true),
+                          icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                          label: const Text('Xem tổng kết'),
+                        ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('sentence-retry-new-btn'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        onPressed: _exerciseBusy
+                            ? null
+                            : () => unawaited(
+                                _startFreshExercise(unit, _activeMode),
+                              ),
+                        icon: const Icon(Icons.replay_rounded, size: 18),
+                        label: const Text('Luyện lại câu này'),
+                      ),
+                    ]
+                  : [
+                      FilledButton.icon(
+                        key: const ValueKey('sentence-retry-new-btn'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        onPressed: _exerciseBusy
+                            ? null
+                            : () => unawaited(
+                                _startFreshExercise(unit, _activeMode),
+                              ),
+                        icon: const Icon(Icons.replay_rounded, size: 18),
+                        label: const Text('Thử lại với lượt mới'),
+                      ),
+                      if (nextId != null)
+                        OutlinedButton.icon(
+                          key: const ValueKey('sentence-next-unit-btn'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: () => _selectUnit(nextId),
+                          icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                          label: const Text('Sang câu tiếp theo'),
+                        )
+                      else
+                        OutlinedButton(
+                          key: const ValueKey('sentence-finish-btn'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: () =>
+                              setState(() => _showCompletion = true),
+                          child: const Text('Xem tổng kết'),
+                        ),
+                    ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUnitListPanel(
+    TopicSentencesData data,
+    SentenceUnitItem activeUnit, {
+    required bool collapsible,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final success = sentenceSuccessColor(context);
+    final warning = sentenceWarningColor(context);
+    final pct = data.summary.total > 0
+        ? ((data.summary.meaningCorrect / data.summary.total) * 100).round()
+        : 0;
+
+    final listBody = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!collapsible) ...[
+          const Heading('Câu của chủ đề', size: 16),
+          const SizedBox(height: 4),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(
+                '${data.summary.meaningCorrect}/${data.summary.total} câu đã hiểu',
+                style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+              ),
+              Text(
+                '$pct%',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: scheme.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
+        for (final unit in data.units) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Semantics(
+              button: true,
+              selected: unit.id == activeUnit.id,
+              label:
+                  '${unit.title}${unit.locked ? ', chưa mở khóa' : unit.progress?.meaningCorrect == true ? ', đã hiểu' : ''}',
+              child: Material(
+                color: unit.id == activeUnit.id
+                    ? scheme.primaryContainer
+                    : scheme.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: unit.id == activeUnit.id
+                        ? scheme.primary
+                        : scheme.outlineVariant,
+                    width: unit.id == activeUnit.id ? 1.5 : 1,
+                  ),
+                ),
+                child: InkWell(
+                  key: ValueKey('sentence-unit-row-${unit.order}'),
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => _selectUnit(unit.id),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            unit.order.toString().padLeft(2, '0'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: unit.id == activeUnit.id
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              unit.title,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: unit.id == activeUnit.id
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: unit.id == activeUnit.id
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.onSurface,
+                              ),
+                            ),
+                          ),
+                          if (unit.locked)
+                            SentenceStatusPill(label: 'Khóa', color: warning)
+                          else if (unit.progress?.meaningCorrect == true)
+                            SentenceStatusPill(
+                              label: 'Đã hiểu',
+                              color: success,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+        if (data.summary.unlocked > 0 &&
+            data.summary.meaningCorrect >= data.summary.unlocked) ...[
+          const SizedBox(height: 6),
+          OutlinedButton.icon(
+            key: const ValueKey('sentence-sidebar-summary-btn'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => setState(() => _showCompletion = true),
+            icon: const Icon(Icons.emoji_events_outlined, size: 18),
+            label: const Text('Xem tổng kết'),
+          ),
+        ],
+      ],
+    );
+
+    if (!collapsible) {
+      return AppCard(padding: const EdgeInsets.all(14), child: listBody);
+    }
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: true,
+            toggled: _mobileListOpen,
+            child: InkWell(
+              key: const ValueKey('sentence-mobile-list-toggle'),
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => setState(() => _mobileListOpen = !_mobileListOpen),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 52),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      const ExcludeSemantics(
+                        child: Icon(Icons.checklist_rounded, size: 20),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Danh sách câu (${data.summary.meaningCorrect}/${data.summary.total} đã hiểu)',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      ExcludeSemantics(
+                        child: Icon(
+                          _mobileListOpen
+                              ? Icons.keyboard_arrow_up
+                              : Icons.keyboard_arrow_down,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (_mobileListOpen)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: listBody,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMainUnitColumn(
+    TopicSentencesData data,
+    SentenceUnitItem unit,
+  ) {
+    final exercise = _activeExercise;
+    final videoUrl = exercise?.videoUrl ?? unit.videoUrl;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildUnitHeader(unit),
+        if (unit.locked) ...[
+          const SizedBox(height: 14),
+          LockedSentencePanel(
+            unit: unit,
+            enrolled: _enrolled,
+            learningWords: _learningWords,
+            learningTotal: _learningTotal,
+            onPracticeTopic: _openPracticeTopic,
+            onOpenWordList: _openWordList,
+            onOpenWord: (word) => showLearningWord(context, word),
+          ),
+        ] else ...[
+          _buildModeSwitcher(unit),
+          if (videoUrl != null) ...[
+            const SizedBox(height: 14),
+            SentenceVideoPlayer(
+              key: ValueKey(videoUrl),
+              videoUrl: videoUrl,
+              title: unit.title,
+              attribution: unit.attribution,
+              license: unit.license,
+            ),
+          ],
+          if (unit.availableExerciseTypes.isEmpty) ...[
+            const SizedBox(height: 14),
+            AppCard(
+              key: const ValueKey('sentence-no-exercise'),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Heading('Chưa thể tạo câu hỏi trắc nghiệm cho câu này', size: 16),
+                  SizedBox(height: 6),
+                  BodyText(
+                    'Chủ đề hiện chưa đủ 4 câu đã xuất bản có nghĩa khác nhau để tạo 4 lựa chọn hợp lệ. Bạn vẫn có thể xem video người ký mẫu ở trên.',
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (_exerciseBusy) ...[
+            const SizedBox(height: 14),
+            const AppCard(
+              padding: EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  LinearProgressIndicator(),
+                  SizedBox(height: 10),
+                  BodyText('Đang tạo lượt câu hỏi…'),
+                ],
+              ),
+            ),
+          ],
+          if (_exerciseError != null && !_exerciseBusy) ...[
+            const SizedBox(height: 14),
+            Semantics(
+              liveRegion: true,
+              child: AppCard(
+                key: const ValueKey('sentence-exercise-error'),
+                padding: const EdgeInsets.all(14),
+                borderColor: sentenceDangerColor(context),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Notice(_exerciseError!.message),
+                    if (_exerciseError!.retryable) ...[
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: () =>
+                              unawaited(_startFreshExercise(unit, _activeMode)),
+                          child: const Text('Thử tạo lại câu hỏi'),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (!_exerciseBusy &&
+              exercise != null &&
+              exercise.type == SentenceExerciseType.watchAndPickMeaning) ...[
+            const SizedBox(height: 14),
+            _buildWatchQuestion(exercise),
+          ],
+          if (!_exerciseBusy &&
+              exercise != null &&
+              exercise.type == SentenceExerciseType.arrangeSigns) ...[
+            const SizedBox(height: 14),
+            _buildArrangeQuestion(exercise),
+          ],
+          if (_submitError != null) ...[
+            const SizedBox(height: 14),
+            _buildSubmitErrorBanner(unit),
+          ],
+          if (_verdict != null) ...[
+            const SizedBox(height: 14),
+            _buildFeedbackCard(unit, data),
+          ],
+        ],
+        if (unit.reviewStatus == 'NEEDS_EXPERT_REVIEW' ||
+            unit.attribution?.isNotEmpty == true || unit.source?.isNotEmpty == true) ...[
+          const SizedBox(height: 12),
+          DefaultTextStyle.merge(
+            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            child: SentencePublicationNotice(unit: unit),
+          ),
+        ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_validTopicId) {
+      return AppPage(
+        title: 'Câu của chủ đề',
+        child: EmptyView(
+          title: 'Không tìm thấy chủ đề',
+          description: 'Đường dẫn bài học câu không hợp lệ.',
+          icon: Icons.error_outline_rounded,
+          action: FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => openRoot(context, '/learn?tab=0'),
+            child: const Text('Về trang Từ điển'),
+          ),
+        ),
+      );
+    }
+
+    final data = _data;
+    Widget body;
+
+    if (_loading && data == null) {
+      body = ListView(
+        padding: pageInsets(context),
+        children: const [LinearProgressIndicator()],
+      );
+    } else if (_loadError != null && data == null) {
+      body = ListView(
+        padding: pageInsets(context),
+        children: [
+          Semantics(liveRegion: true, child: Notice(_loadError!.message)),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => unawaited(_loadUnits(silent: false)),
+              child: const Text('Thử lại'),
+            ),
+          ),
+        ],
+      );
+    } else if (data != null && data.units.isEmpty) {
+      body = ListView(
+        padding: pageInsets(context),
+        children: [
+          EmptyView(
+            key: const ValueKey('sentence-empty'),
+            title: 'Chủ đề này chưa có bài học câu đã xuất bản',
+            description:
+                'Các bài học câu chỉ xuất hiện khi đã có video người ký thật và được duyệt đầy đủ. Hãy tiếp tục học và ôn các từ trong chủ đề này trước nhé.',
+            icon: Icons.chat_bubble_outline_rounded,
+            action: FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: _openWordList,
+              child: const Text('Quay lại danh sách từ'),
+            ),
+          ),
+        ],
+      );
+    } else if (data != null && _showCompletion) {
+      body = SingleChildScrollView(
+        controller: _scroll,
+        padding: pageInsets(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildTopSummaryBar(data),
+            const SizedBox(height: 16),
+            SentenceCompletionView(
+              topicName: _topicName,
+              data: data,
+              tally: _tally,
+              onRestart: () {
+                _exerciseCache.clear();
+                setState(() {
+                  _showCompletion = false;
+                  _tally = const SentenceSessionTally();
+                });
+                final firstUnlocked = data.units
+                    .where((u) => !u.locked)
+                    .firstOrNull;
+                if (firstUnlocked != null) {
+                  _selectUnit(firstUnlocked.id);
+                }
+              },
+              onSelectUnit: _selectUnit,
+              onBackToTopic: _openWordList,
+              onExploreDictionary: () => openRoot(context, '/learn?tab=0'),
+            ),
+          ],
+        ),
+      );
+    } else if (data != null && _activeUnit != null) {
+      final activeUnit = _activeUnit!;
+      body = LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 840;
+          return SingleChildScrollView(
+            controller: _scroll,
+            padding: pageInsets(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildTopSummaryBar(data),
+                const SizedBox(height: 16),
+                if (wide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: _buildMainUnitColumn(data, activeUnit)),
+                      const SizedBox(width: 18),
+                      SizedBox(
+                        width: 280,
+                        child: _buildUnitListPanel(
+                          data,
+                          activeUnit,
+                          collapsible: false,
+                        ),
+                      ),
+                    ],
+                  )
+                else ...[
+                  _buildUnitListPanel(data, activeUnit, collapsible: true),
+                  const SizedBox(height: 14),
+                  _buildMainUnitColumn(data, activeUnit),
+                ],
+              ],
+            ),
+          );
+        },
+      );
+    } else {
+      body = ListView(
+        padding: pageInsets(context),
+        children: const [
+          EmptyView(
+            title: 'Chưa có dữ liệu bài học câu',
+            description: 'Hãy thử tải lại sau ít phút.',
+          ),
+        ],
+      );
+    }
+
+    return AppPage(
+      title: 'Câu của chủ đề',
+      contentMaxWidth: 1080,
+      scroll: false,
+      padding: EdgeInsets.zero,
+      actions: [
+        IconButton(
+          tooltip: 'Làm mới',
+          onPressed: _loading || _exerciseBusy || _submitting
+              ? null
+              : () => unawaited(_loadUnits(silent: false)),
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+      child: body,
+    );
+  }
+}

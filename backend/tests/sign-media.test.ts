@@ -6,13 +6,36 @@ import express from 'express';
 import request from 'supertest';
 import { createSignMediaRouter } from '../src/routes/sign-media.routes';
 import { DictionaryEntry } from '../src/models/DictionaryEntry.model';
+import { SentenceUnit } from '../src/models/SentenceUnit.model';
 
 let folder: string;
-beforeEach(() => { folder = mkdtempSync(path.join(tmpdir(), 'signvoice-media-test-')); });
+beforeEach(() => {
+  folder = mkdtempSync(path.join(tmpdir(), 'signvoice-media-test-'));
+  vi.spyOn(SentenceUnit, 'findOne').mockReturnValue(query(null) as never);
+});
 afterEach(() => { vi.restoreAllMocks(); rmSync(folder, { recursive: true, force: true }); });
 const file = `${'a'.repeat(64)}.mp4`;
 const query = (value: unknown) => ({ select: vi.fn().mockReturnThis(), lean: vi.fn().mockResolvedValue(value) });
 describe('published reference media', () => {
+  it('bounds sentence cache freshness to five minutes and preserves conditional and range responses', async () => {
+    writeFileSync(path.join(folder, file), '0123456789');
+    vi.spyOn(DictionaryEntry, 'findOne').mockReturnValue(query(null) as never);
+    vi.mocked(SentenceUnit.findOne).mockReturnValue(query({_id: 'published', videoUrl: `/sign-media/${file}`}) as never);
+    const app = express().use('/sign-media', createSignMediaRouter(folder));
+    const response = await request(app).get(`/sign-media/${file}`).expect(200);
+    expect(response.headers['cache-control']).toBe('public, max-age=300, must-revalidate');
+    expect(response.headers.etag).toBeTruthy();
+    expect(response.headers['last-modified']).toBeTruthy();
+    await request(app).get(`/sign-media/${file}`).set('Range', 'bytes=2-5').expect(206)
+      .expect('Cache-Control', 'public, max-age=300, must-revalidate');
+    await request(app).get(`/sign-media/${file}`).set('If-None-Match', response.headers.etag).expect(304)
+      .expect('Cache-Control', 'public, max-age=300, must-revalidate');
+    await request(app).get(`/sign-media/${file}`).set('If-Modified-Since', response.headers['last-modified']).expect(304)
+      .expect('Cache-Control', 'public, max-age=300, must-revalidate');
+    vi.mocked(SentenceUnit.findOne).mockReturnValue(query(null) as never);
+    await request(app).get(`/sign-media/${file}`).set('If-None-Match', response.headers.etag).expect(404);
+    await request(app).get(`/sign-media/${file}`).set('Range', 'bytes=2-5').expect(404);
+  });
   it('uses exact indexed URL checks after resolving an older origin and still blocks withdrawn media', async () => {
     writeFileSync(path.join(folder, file), '0123456789');
     const url = `https://old-tunnel.example/sign-media/${file}`;
@@ -34,6 +57,7 @@ describe('published reference media', () => {
     const app = express().use('/sign-media', createSignMediaRouter(folder));
     const response = await request(app).get(`/sign-media/${file}`).set('Range', 'bytes=2-5');
     expect(response.status).toBe(206);
+    expect(response.headers['cache-control']).toBe('public, max-age=86400');
     expect(response.headers['content-range']).toBe('bytes 2-5/10');
     expect(response.headers['content-type']).toContain('video/mp4');
     expect(Buffer.from(response.body).toString()).toBe('2345');

@@ -5,6 +5,7 @@ import { env, validateEnv, validateNextProxyConfig } from './config/env';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import {startNotificationDelivery} from './services/notification.service';
 import {ensureLearningIndexes} from './services/learning-indexes.service';
+import {ensureSentenceIndexes} from './services/sentence-indexes.service';
 import {loadChainTransition} from './services/session-chain.service';
 import {startGuestLedgerExporter} from './services/guest-ledger.service';
 import {startGuestCleanup} from './services/guest-cleanup.service';
@@ -30,6 +31,7 @@ async function startServer(): Promise<void> {
     await connectDatabase();
     await loadChainTransition();
     if (!env.isLocalAtlas) await ensureLearningIndexes();
+    await ensureSentenceIndexes({provision: !env.isLocalAtlas});
 
     // Create Express app
     const app = await createApp();

@@ -1,0 +1,13 @@
+# Progress summary sau V26 Round-2-fix
+
+`GET /api/v1/learning/progress/summary` giữ tất cả trường thống kê, enrollment, completion và pagination hiện có; không tạo progress/enrollment. LEARNING ở summary này vẫn chỉ gồm từ đã mở, UNSEEN là nhóm riêng; due REMEMBERED tính REVIEW. Chỉ dùng tiến độ của caller và từ PUBLISHED thuộc topic ACTIVE đang trả về; không dựa vào topicId cũ trong WordProgress nếu từ đã chuyển nhóm.
+
+Mặc định **25 topic/trang**, hiệu lực tối đa **50**. Query cũ pageSize 1–200 vẫn được chấp nhận, giá trị >50 được giới hạn và trả size thực trong `pagination.pageSize`; thêm `pagination.maxPageSize=50`. `page` vẫn 1–10000. Client phải đọc đến `pagination.pages`, không tự giả định size 100 hoặc cắt ở 8 trang. Web/Flutter hiện đã làm vậy; test mới mô phỏng 200 topic qua 8 trang size 25 và metadata mới, không sửa loader/UI. Tài liệu V23 mô tả default 100/max 200 là lịch sử trước giới hạn mới này.
+
+Luồng đọc cố định theo trang: metadata/count topic → gom PUBLISHED entry IDs theo category bằng một aggregation → batch progress của user qua các entry IDs đó → batch enrollment user/topic. Không `$lookup` từng từ hoặc HTTP/truy vấn cho từng child. Sử dụng index category/status và user/entry hiện có; query planner được kiểm tra trên Mongo disposable. Không cache để tránh số đếm cũ sau khi ghi nhớ/đến hạn.
+
+Tổng ngân sách logic mỗi request **1500ms**; mọi read có maxTimeMS và driver timeoutMS bằng thời gian còn lại. Hết ngân sách trả **503 PROGRESS_SUMMARY_TIMEOUT** với thông điệp tiếng Việt, không tiếp tục trả số đếm một phần. Tối đa **20.000 từ published/trang**; vượt cap trả **503 PROGRESS_SUMMARY_TOO_LARGE**, gợi ý chọn nhóm nhỏ hơn. Mục tiêu <2 giây được đo cho fixture 200 topic/20.000 từ qua toàn bộ các trang, không phải cam kết latency mọi môi trường hoặc HTTP/network.
+
+Giới hạn service **1 request đang chạy/user, 4/process**; trùng/vượt trả **429 PROGRESS_SUMMARY_BUSY** ngay trước DB work và giải phóng budget trong finally, kể cả timeout/lỗi. Route thêm **60 request/phút/user**, malformed query cũng tiêu quota; trả **429 PROGRESS_SUMMARY_RATE_LIMITED** với message tiếng Việt và Retry-After. Các giới hạn đều process-local như practice limiter; chạy nhiều instance cần shared/edge budget riêng. Thêm mã lỗi mới, không đổi/xóa mã cũ; client không được fallback sang backend legacy cho 429/503.
+
+Test chỉ dùng runner Mongo loopback disposable; không đọc/ghi DB thật. Kết quả trước/sau và log nằm trong V26 Round-2-fix. Fixture cũ 200 children ×100 words/20.000 progress được giữ nguyên; sau sửa đọc đủ 200 children qua 4 hoặc 8 trang, không dùng cache và không giảm số từ thống kê để đạt mục tiêu.

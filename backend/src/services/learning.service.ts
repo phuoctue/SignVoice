@@ -67,7 +67,7 @@ export function resumePageFromStages(stages: readonly string[]): number | null {
 
 export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId, page: number, stage?: string, options: { inlineThumbs?: boolean } = {}): Promise<{
   topic: Record<string, unknown>; enrolled: boolean; resumePage: number | null;
-  summary: { learning: number; remembered: number; review: number; total: number };
+  summary: { unseen: number; learning: number; remembered: number; review: number; total: number };
   items: Record<string, unknown>[]; pagination: ReturnType<typeof pagination>;
 }> {
   const [topic, enrollment, result, learners] = await Promise.all([
@@ -75,21 +75,25 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
     DictionaryEntry.aggregate([
       { $match: { categoryId: topicId, status: 'PUBLISHED' } },
       { $project: projectedEntry }, ...progressStages(userId),
+      { $set: { displayStage: { $cond: [{ $eq: [{ $ifNull: ['$progress', null] }, null] }, 'UNSEEN', '$stage'] } } },
       { $facet: {
-        summary: [{ $group: { _id: '$stage', count: { $sum: 1 } } }],
+        summary: [{ $group: { _id: '$displayStage', count: { $sum: 1 } } }],
         order: [{ $sort: { word: 1, _id: 1 } }, { $project: { stage: 1, cameraStatus: 1, videoUrl: 1 } }],
-        count: [...(stage ? [{ $match: { stage } }] : []), { $count: 'total' }],
-        items: [...(stage ? [{ $match: { stage } }] : []), { $sort: { word: 1, _id: 1 } }, { $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }],
+        count: [...(stage ? [{ $match: stage === 'UNSEEN' ? { displayStage: stage } : { stage } }] : []), { $count: 'total' }],
+        items: [...(stage ? [{ $match: stage === 'UNSEEN' ? { displayStage: stage } : { stage } }] : []), { $sort: { word: 1, _id: 1 } }, { $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }],
       } },
     ]), TopicEnrollment.countDocuments({ topicId }),
   ]);
   const data = result[0];
-  const summary = { learning: 0, remembered: 0, review: 0, total: 0 };
+  const summary = { unseen: 0, learning: 0, remembered: 0, review: 0, total: 0 };
   for (const row of data.summary) {
     summary.total += row.count;
     if (row._id === 'REMEMBERED') summary.remembered += row.count;
     else if (row._id === 'REVIEW') summary.review += row.count;
-    else summary.learning += row.count;
+    else {
+      summary.learning += row.count;
+      if (row._id === 'UNSEEN') summary.unseen += row.count;
+    }
   }
   const order = data.order as Array<{ _id: Types.ObjectId; stage: string; cameraStatus: ReturnType<typeof cameraStatus> }>;
   const studyPages = new Map(order.map(({ _id }, index) => [String(_id), Math.floor(index / PAGE_SIZE) + 1]));
@@ -103,6 +107,8 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
     items: options.inlineThumbs === false ? items : await addInlineThumbnails(items),
     pagination: pagination(page, data.count[0]?.total || 0) };
 }
+
+export {topicProgressSummary} from './learning-progress-summary.service';
 
 export async function exploreTopics(userId: Types.ObjectId, page: number, search = '') {
   const result = await Category.aggregate([

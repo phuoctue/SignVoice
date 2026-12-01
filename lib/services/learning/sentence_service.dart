@@ -1,0 +1,917 @@
+import 'dart:math' as math;
+
+import '../api/api_client.dart';
+import '../api/api_exception.dart';
+
+enum SentenceUnitType {
+  phrase('PHRASE', 'Cụm ký hiệu'),
+  sentence('SENTENCE', 'Câu'),
+  dialogue('DIALOGUE', 'Hội thoại');
+
+  const SentenceUnitType(this.apiValue, this.label);
+  final String apiValue;
+  final String label;
+
+  static SentenceUnitType? parse(Object? value) => switch (value) {
+    'PHRASE' => SentenceUnitType.phrase,
+    'SENTENCE' => SentenceUnitType.sentence,
+    'DIALOGUE' => SentenceUnitType.dialogue,
+    _ => null,
+  };
+}
+
+enum SentenceLockReason {
+  wordsRequired('WORDS_REQUIRED'),
+  contentUnavailable('CONTENT_UNAVAILABLE');
+
+  const SentenceLockReason(this.apiValue);
+  final String apiValue;
+
+  static SentenceLockReason? parse(Object? value) => switch (value) {
+    'WORDS_REQUIRED' => SentenceLockReason.wordsRequired,
+    'CONTENT_UNAVAILABLE' => SentenceLockReason.contentUnavailable,
+    _ => null,
+  };
+}
+
+enum SentenceExerciseType {
+  watchAndPickMeaning('WATCH_AND_PICK_MEANING', 'Xem video · Chọn nghĩa'),
+  arrangeSigns('ARRANGE_SIGNS', 'Sắp xếp ký hiệu');
+
+  const SentenceExerciseType(this.apiValue, this.label);
+  final String apiValue;
+  final String label;
+
+  static SentenceExerciseType? parse(Object? value) => switch (value) {
+    'WATCH_AND_PICK_MEANING' => SentenceExerciseType.watchAndPickMeaning,
+    'ARRANGE_SIGNS' => SentenceExerciseType.arrangeSigns,
+    _ => null,
+  };
+}
+
+class SentenceUnlockInfo {
+  const SentenceUnlockInfo({
+    required this.requiredCount,
+    required this.remembered,
+    required this.threshold,
+  });
+
+  final int requiredCount;
+  final int remembered;
+  final int threshold;
+}
+
+class SentenceProgressInfo {
+  const SentenceProgressInfo({
+    required this.seen,
+    required this.meaningCorrect,
+    required this.orderCorrect,
+    required this.attempts,
+    required this.firstTryCorrect,
+    required this.nextReviewAt,
+  });
+
+  final bool seen;
+  final bool meaningCorrect;
+  final bool orderCorrect;
+  final int attempts;
+  final int firstTryCorrect;
+  final String? nextReviewAt;
+
+  SentenceProgressInfo copyWith({bool? seen}) => SentenceProgressInfo(
+    seen: seen ?? this.seen,
+    meaningCorrect: meaningCorrect,
+    orderCorrect: orderCorrect,
+    attempts: attempts,
+    firstTryCorrect: firstTryCorrect,
+    nextReviewAt: nextReviewAt,
+  );
+}
+
+class SentenceUnitSummary {
+  const SentenceUnitSummary({
+    required this.total,
+    required this.unlocked,
+    required this.seen,
+    required this.meaningCorrect,
+  });
+
+  final int total;
+  final int unlocked;
+  final int seen;
+  final int meaningCorrect;
+
+  SentenceUnitSummary copyWith({int? seen}) => SentenceUnitSummary(
+    total: total,
+    unlocked: unlocked,
+    seen: seen ?? this.seen,
+    meaningCorrect: meaningCorrect,
+  );
+}
+
+class SentenceUnitItem {
+  const SentenceUnitItem({
+    required this.id,
+    required this.topicId,
+    required this.order,
+    required this.title,
+    required this.type,
+    required this.contentVersion,
+    required this.locked,
+    required this.lockReason,
+    required this.unlock,
+    required this.availableExerciseTypes,
+    required this.progress,
+    this.videoUrl,
+    this.attribution,
+    this.source,
+    this.reviewStatus,
+    this.license,
+  });
+
+  final String id;
+  final String topicId;
+  final int order;
+  final String title;
+  final SentenceUnitType type;
+  final int contentVersion;
+  final bool locked;
+  final SentenceLockReason? lockReason;
+  final SentenceUnlockInfo unlock;
+  final List<SentenceExerciseType> availableExerciseTypes;
+  final SentenceProgressInfo? progress;
+  final String? videoUrl;
+  final String? attribution;
+  final String? source;
+  final String? reviewStatus;
+  final String? license;
+
+  SentenceUnitItem withProgress(SentenceProgressInfo nextProgress) =>
+      SentenceUnitItem(
+        id: id,
+        topicId: topicId,
+        order: order,
+        title: title,
+        type: type,
+        contentVersion: contentVersion,
+        locked: locked,
+        lockReason: lockReason,
+        unlock: unlock,
+        availableExerciseTypes: availableExerciseTypes,
+        progress: nextProgress,
+        videoUrl: videoUrl,
+        attribution: attribution,
+        source: source,
+        reviewStatus: reviewStatus,
+        license: license,
+      );
+}
+
+class TopicSentencesData {
+  const TopicSentencesData({required this.units, required this.summary});
+
+  final List<SentenceUnitItem> units;
+  final SentenceUnitSummary summary;
+}
+
+class SentenceExerciseOption {
+  const SentenceExerciseOption({required this.id, required this.text});
+
+  final String id;
+  final String text;
+}
+
+class SentenceExerciseData {
+  const SentenceExerciseData({
+    required this.exerciseId,
+    required this.unitId,
+    required this.contentVersion,
+    required this.type,
+    required this.videoUrl,
+    required this.options,
+    required this.expiresAt,
+  });
+
+  final String exerciseId;
+  final String unitId;
+  final int contentVersion;
+  final SentenceExerciseType type;
+  final String videoUrl;
+  final List<SentenceExerciseOption> options;
+  final DateTime expiresAt;
+}
+
+sealed class SentenceAnswerPayload {
+  const SentenceAnswerPayload({required this.exerciseId});
+
+  final String exerciseId;
+
+  Map<String, dynamic> toJson();
+}
+
+class WatchSentenceAnswer extends SentenceAnswerPayload {
+  const WatchSentenceAnswer({
+    required super.exerciseId,
+    required this.choiceId,
+  });
+
+  final String choiceId;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'exerciseId': exerciseId,
+    'choiceId': choiceId,
+  };
+}
+
+class ArrangeSentenceAnswer extends SentenceAnswerPayload {
+  const ArrangeSentenceAnswer({
+    required super.exerciseId,
+    required this.entryIds,
+  });
+
+  final List<String> entryIds;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'exerciseId': exerciseId,
+    'entryIds': List<String>.from(entryIds),
+  };
+}
+
+class SentenceAnswerVerdict {
+  const SentenceAnswerVerdict({
+    required this.correct,
+    required this.firstTry,
+    required this.replayed,
+    this.vietnameseMeaning,
+    this.signGloss,
+  });
+
+  final bool correct;
+  final bool firstTry;
+  final bool replayed;
+  final String? vietnameseMeaning;
+  final String? signGloss;
+}
+
+enum SentenceErrorKind {
+  lockedWords,
+  contentUnavailable,
+  insufficientDistractors,
+  orderNotApproved,
+  contentChanged,
+  expired,
+  alreadySubmitted,
+  invalidInput,
+  notFound,
+  rateLimited,
+  guestExpired,
+  authExpired,
+  network,
+}
+
+class SentenceErrorInfo {
+  const SentenceErrorInfo({
+    required this.kind,
+    required this.message,
+    required this.retryable,
+    this.reloadUnits = false,
+    this.restartExercise = false,
+    this.statusCode,
+    this.code,
+  });
+
+  final SentenceErrorKind kind;
+  final String message;
+  final bool retryable;
+  final bool reloadUnits;
+  final bool restartExercise;
+  final int? statusCode;
+  final String? code;
+}
+
+final _objectIdPattern = RegExp(r'^[a-fA-F0-9]{24}$');
+final _uuidPattern = RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+);
+final _managedVideoPattern = RegExp(r'^/sign-media/[a-f0-9]{64}\.mp4$');
+
+bool isSentenceObjectId(Object? value) =>
+    value is String && _objectIdPattern.hasMatch(value);
+
+bool isSentenceUuid(Object? value) =>
+    value is String && _uuidPattern.hasMatch(value);
+
+int? _nonNegativeInt(Object? value) {
+  if (value is int && value >= 0) return value;
+  if (value is num && value >= 0 && value.truncateToDouble() == value) {
+    return value.toInt();
+  }
+  return null;
+}
+
+int? _positiveInt(Object? value) {
+  final n = _nonNegativeInt(value);
+  return n != null && n >= 1 ? n : null;
+}
+
+String? _nonEmptyTrimmed(Object? value) {
+  if (value is! String) return null;
+  final trimmed = value.trim();
+  return trimmed.isEmpty ? null : trimmed;
+}
+
+String? decodeManagedSentenceVideoUrl(Object? value) {
+  if (value is! String) return null;
+  final trimmed = value.trim();
+  if (!_managedVideoPattern.hasMatch(trimmed)) return null;
+  return trimmed;
+}
+
+SentenceUnitSummary? decodeSentenceSummary(Object? value) {
+  if (value is! Map) return null;
+  final total = _nonNegativeInt(value['total']);
+  final unlocked = _nonNegativeInt(value['unlocked']);
+  final seen = _nonNegativeInt(value['seen']);
+  final meaningCorrect = _nonNegativeInt(value['meaningCorrect']);
+  if (total == null ||
+      unlocked == null ||
+      seen == null ||
+      meaningCorrect == null) {
+    return null;
+  }
+  if (unlocked > total || seen > total || meaningCorrect > total) {
+    return null;
+  }
+  return SentenceUnitSummary(
+    total: total,
+    unlocked: unlocked,
+    seen: seen,
+    meaningCorrect: meaningCorrect,
+  );
+}
+
+SentenceUnlockInfo? _decodeUnlockInfo(Object? value) {
+  if (value is! Map) return null;
+  final requiredCount = _nonNegativeInt(value['required']);
+  final remembered = _nonNegativeInt(value['remembered']);
+  final threshold = _nonNegativeInt(value['threshold']);
+  if (requiredCount == null || remembered == null || threshold == null) {
+    return null;
+  }
+  return SentenceUnlockInfo(
+    requiredCount: requiredCount,
+    remembered: remembered,
+    threshold: threshold,
+  );
+}
+
+({bool valid, SentenceProgressInfo? value}) _decodeProgressInfo(Object? raw) {
+  if (raw == null) return (valid: true, value: null);
+  if (raw is! Map) return (valid: false, value: null);
+  final seen = raw['seen'];
+  final meaningCorrect = raw['meaningCorrect'];
+  final orderCorrect = raw['orderCorrect'];
+  final attempts = _nonNegativeInt(raw['attempts']);
+  final firstTryCorrect = _nonNegativeInt(raw['firstTryCorrect']);
+  if (seen is! bool ||
+      meaningCorrect is! bool ||
+      orderCorrect is! bool ||
+      attempts == null ||
+      firstTryCorrect == null ||
+      firstTryCorrect > attempts) {
+    return (valid: false, value: null);
+  }
+  final rawNext = raw['nextReviewAt'];
+  String? nextReviewAt;
+  if (rawNext != null) {
+    if (rawNext is! String || DateTime.tryParse(rawNext) == null) {
+      return (valid: false, value: null);
+    }
+    nextReviewAt = rawNext;
+  }
+  return (
+    valid: true,
+    value: SentenceProgressInfo(
+      seen: seen,
+      meaningCorrect: meaningCorrect,
+      orderCorrect: orderCorrect,
+      attempts: attempts,
+      firstTryCorrect: firstTryCorrect,
+      nextReviewAt: nextReviewAt,
+    ),
+  );
+}
+
+SentenceUnitItem? _decodeSentenceUnit(Object? value) {
+  if (value is! Map) return null;
+  if (!isSentenceObjectId(value['id']) ||
+      !isSentenceObjectId(value['topicId'])) {
+    return null;
+  }
+  final title = _nonEmptyTrimmed(value['title']);
+  final order = _positiveInt(value['order']);
+  final type = SentenceUnitType.parse(value['type']);
+  final contentVersion = _positiveInt(value['contentVersion']);
+  final locked = value['locked'];
+  if (title == null ||
+      order == null ||
+      type == null ||
+      contentVersion == null ||
+      locked is! bool) {
+    return null;
+  }
+
+  SentenceLockReason? lockReason;
+  if (value['lockReason'] != null) {
+    lockReason = SentenceLockReason.parse(value['lockReason']);
+    if (lockReason == null) return null;
+  }
+  if (locked && lockReason == null) return null;
+  if (!locked && lockReason != null) return null;
+
+  final unlock = _decodeUnlockInfo(value['unlock']);
+  if (unlock == null) return null;
+
+  final rawTypes = value['availableExerciseTypes'];
+  if (rawTypes is! List) return null;
+  final availableExerciseTypes = <SentenceExerciseType>[];
+  final seenTypes = <SentenceExerciseType>{};
+  for (final item in rawTypes) {
+    final parsed = SentenceExerciseType.parse(item);
+    if (parsed == null) return null;
+    if (seenTypes.add(parsed)) {
+      availableExerciseTypes.add(parsed);
+    }
+  }
+  if (locked && availableExerciseTypes.isNotEmpty) return null;
+
+  final decodedProgress = _decodeProgressInfo(value['progress']);
+  if (!decodedProgress.valid) return null;
+
+  // Anti-leak: accept managed video only on unlocked units; never read hidden meaning/gloss/answer keys.
+  String? videoUrl;
+  final attribution = _nonEmptyTrimmed(value['attribution']);
+  final source = _nonEmptyTrimmed(value['source']);
+  final reviewStatus = value['reviewStatus'];
+  if (reviewStatus != null &&
+      reviewStatus != 'OWNER_APPROVED' &&
+      reviewStatus != 'NEEDS_EXPERT_REVIEW') {
+    return null;
+  }
+  String? license;
+  if (!locked) {
+    if (value.containsKey('videoUrl') && value['videoUrl'] != null) {
+      videoUrl = decodeManagedSentenceVideoUrl(value['videoUrl']);
+      if (videoUrl == null) return null;
+    }
+    license = _nonEmptyTrimmed(value['license']);
+  }
+
+  return SentenceUnitItem(
+    id: (value['id'] as String).toLowerCase(),
+    topicId: (value['topicId'] as String).toLowerCase(),
+    order: order,
+    title: title,
+    type: type,
+    contentVersion: contentVersion,
+    locked: locked,
+    lockReason: lockReason,
+    unlock: unlock,
+    availableExerciseTypes: List.unmodifiable(availableExerciseTypes),
+    progress: decodedProgress.value,
+    videoUrl: videoUrl,
+    attribution: attribution,
+    source: source,
+    reviewStatus: reviewStatus as String?,
+    license: license,
+  );
+}
+
+TopicSentencesData? decodeTopicSentences(Object? value) {
+  if (value is! Map) return null;
+  final rawUnits = value['units'];
+  if (rawUnits is! List) return null;
+  final summary = decodeSentenceSummary(value['summary']);
+  if (summary == null) return null;
+
+  final units = <SentenceUnitItem>[];
+  final seenIds = <String>{};
+  for (final item in rawUnits) {
+    final unit = _decodeSentenceUnit(item);
+    if (unit == null || !seenIds.add(unit.id)) return null;
+    units.add(unit);
+  }
+  if (summary.total != units.length) return null;
+  return TopicSentencesData(
+    units: List.unmodifiable(units),
+    summary: summary,
+  );
+}
+
+SentenceExerciseData? decodeSentenceExercise(Object? value) {
+  if (value is! Map) return null;
+  if (!isSentenceObjectId(value['exerciseId']) ||
+      !isSentenceObjectId(value['unitId'])) {
+    return null;
+  }
+  final contentVersion = _positiveInt(value['contentVersion']);
+  final type = SentenceExerciseType.parse(value['type']);
+  final rawExpires = value['expiresAt'];
+  final expiresAt = rawExpires is String ? DateTime.tryParse(rawExpires) : null;
+  final videoUrl = decodeManagedSentenceVideoUrl(value['videoUrl']);
+  final rawOptions = value['options'];
+  if (contentVersion == null ||
+      type == null ||
+      expiresAt == null ||
+      videoUrl == null ||
+      rawOptions is! List) {
+    return null;
+  }
+  if (type == SentenceExerciseType.watchAndPickMeaning &&
+      rawOptions.length != 4) {
+    return null;
+  }
+  if (type == SentenceExerciseType.arrangeSigns &&
+      (rawOptions.isEmpty || rawOptions.length > 50)) {
+    return null;
+  }
+
+  final options = <SentenceExerciseOption>[];
+  final seenIds = <String>{};
+  for (final entry in rawOptions) {
+    if (entry is! Map) return null;
+    final text = _nonEmptyTrimmed(entry['text']);
+    if (text == null) return null;
+    if (type == SentenceExerciseType.watchAndPickMeaning) {
+      if (!isSentenceUuid(entry['id'])) return null;
+      final id = entry['id'] as String;
+      if (!seenIds.add(id)) return null;
+      options.add(SentenceExerciseOption(id: id, text: text));
+    } else {
+      if (!isSentenceObjectId(entry['id'])) return null;
+      final id = (entry['id'] as String).toLowerCase();
+      if (!seenIds.add(id)) return null;
+      options.add(SentenceExerciseOption(id: id, text: text));
+    }
+  }
+
+  return SentenceExerciseData(
+    exerciseId: (value['exerciseId'] as String).toLowerCase(),
+    unitId: (value['unitId'] as String).toLowerCase(),
+    contentVersion: contentVersion,
+    type: type,
+    videoUrl: videoUrl,
+    options: List.unmodifiable(options),
+    expiresAt: expiresAt,
+  );
+}
+
+SentenceAnswerVerdict? decodeSentenceAnswerVerdict(Object? value) {
+  if (value is! Map) return null;
+  final correct = value['correct'];
+  final firstTry = value['firstTry'];
+  final replayed = value['replayed'];
+  if (correct is! bool || firstTry is! bool || replayed is! bool) {
+    return null;
+  }
+  String? vietnameseMeaning;
+  if (value.containsKey('vietnameseMeaning') &&
+      value['vietnameseMeaning'] != null) {
+    vietnameseMeaning = _nonEmptyTrimmed(value['vietnameseMeaning']);
+    if (vietnameseMeaning == null) return null;
+  }
+  String? signGloss;
+  if (value.containsKey('signGloss') && value['signGloss'] != null) {
+    if (value['signGloss'] is! String) return null;
+    signGloss = _nonEmptyTrimmed(value['signGloss']);
+  }
+  return SentenceAnswerVerdict(
+    correct: correct,
+    firstTry: firstTry,
+    replayed: replayed,
+    vietnameseMeaning: vietnameseMeaning,
+    signGloss: signGloss,
+  );
+}
+
+SentenceErrorInfo classifySentenceError(
+  Object error, {
+  bool exerciseContext = false,
+}) {
+  if (error is TokenExpiredException || error is UnauthorizedException) {
+    return SentenceErrorInfo(
+      kind: SentenceErrorKind.authExpired,
+      message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      retryable: false,
+      statusCode: 401,
+      code: error is ApiException ? error.code : null,
+    );
+  }
+  if (error is ApiException) {
+    final status = error.statusCode;
+    final code = error.code;
+    if (status == 401) {
+      return SentenceErrorInfo(
+        kind: SentenceErrorKind.authExpired,
+        message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+        retryable: false,
+        statusCode: status,
+        code: code,
+      );
+    }
+    if (status == 403 &&
+        (code == 'GUEST_TRIAL_EXPIRED' || code == 'GUEST_DATA_EXPIRED')) {
+      return SentenceErrorInfo(
+        kind: SentenceErrorKind.guestExpired,
+        message:
+            'Phiên dùng thử đã hết hạn. Hãy đăng ký hoặc đăng nhập để tiếp tục học câu.',
+        retryable: false,
+        statusCode: status,
+        code: code,
+      );
+    }
+    if (status == 409 && code == 'WORDS_REQUIRED') {
+      return SentenceErrorInfo(
+        kind: SentenceErrorKind.lockedWords,
+        message:
+            'Bài câu này chưa mở khóa. Bạn cần ghi nhớ ít nhất 80% số từ thành phần trong chủ đề.',
+        retryable: false,
+        reloadUnits: true,
+        statusCode: status,
+        code: code,
+      );
+    }
+    if (status == 409 && code == 'CONTENT_UNAVAILABLE') {
+      return SentenceErrorInfo(
+        kind: SentenceErrorKind.contentUnavailable,
+        message:
+            'Một số ký hiệu thành phần của bài câu này hiện tạm chưa khả dụng.',
+        retryable: false,
+        reloadUnits: true,
+        statusCode: status,
+        code: code,
+      );
+    }
+    if (status == 409 && code == 'INSUFFICIENT_DISTRACTORS') {
+      return SentenceErrorInfo(
+        kind: SentenceErrorKind.insufficientDistractors,
+        message:
+            'Chủ đề hiện chưa đủ 4 câu khác nghĩa để tạo câu hỏi 4 lựa chọn.',
+        retryable: false,
+        statusCode: status,
+        code: code,
+      );
+    }
+    if (status == 409 && code == 'ORDER_NOT_APPROVED') {
+      return SentenceErrorInfo(
+        kind: SentenceErrorKind.orderNotApproved,
+        message: 'Bài sắp xếp ký hiệu chưa được duyệt cho câu này.',
+        retryable: false,
+        reloadUnits: true,
+        statusCode: status,
+        code: code,
+      );
+    }
+    if (status == 409 && code == 'CONTENT_CHANGED') {
+      return SentenceErrorInfo(
+        kind: SentenceErrorKind.contentChanged,
+        message:
+            'Nội dung bài câu vừa được cập nhật phiên bản mới. Đang tải lại danh sách mới nhất.',
+        retryable: true,
+        reloadUnits: true,
+        restartExercise: true,
+        statusCode: status,
+        code: code,
+      );
+    }
+    if (status == 409 && code == 'EXERCISE_EXPIRED') {
+      return SentenceErrorInfo(
+        kind: SentenceErrorKind.expired,
+        message:
+            'Lượt câu hỏi đã quá hạn 30 phút. Hãy tạo lượt mới để tiếp tục.',
+        retryable: true,
+        restartExercise: true,
+        statusCode: status,
+        code: code,
+      );
+    }
+    if (status == 409 && code == 'ANSWER_ALREADY_SUBMITTED') {
+      return SentenceErrorInfo(
+        kind: SentenceErrorKind.alreadySubmitted,
+        message:
+            'Lượt câu hỏi này đã được nộp trước đó. Hãy tạo lượt mới nếu bạn muốn làm lại.',
+        retryable: false,
+        restartExercise: true,
+        statusCode: status,
+        code: code,
+      );
+    }
+    if (status == 400 &&
+        const {
+          'INVALID_ID',
+          'INVALID_SENTENCE_INPUT',
+          'INVALID_SENTENCE_ANSWER',
+          'VALIDATION_ERROR',
+        }.contains(code)) {
+      return SentenceErrorInfo(
+        kind: SentenceErrorKind.invalidInput,
+        message:
+            'Dữ liệu gửi lên không hợp lệ. Hãy kiểm tra lại lựa chọn và thử lại.',
+        retryable: false,
+        statusCode: status,
+        code: code,
+      );
+    }
+    if (status == 404) {
+      final isExercise =
+          code == 'EXERCISE_NOT_FOUND' ||
+          (exerciseContext && code == 'NOT_FOUND');
+      return SentenceErrorInfo(
+        kind: SentenceErrorKind.notFound,
+        message: isExercise
+            ? 'Không tìm thấy lượt câu hỏi này. Hãy tạo lượt mới để tiếp tục.'
+            : 'Không tìm thấy chủ đề hoặc bài học câu này.',
+        retryable: false,
+        restartExercise: isExercise,
+        statusCode: status,
+        code: code,
+      );
+    }
+    if (status == 429 || code == 'TOO_MANY_REQUESTS') {
+      return SentenceErrorInfo(
+        kind: SentenceErrorKind.rateLimited,
+        message:
+            'Bạn thao tác hơi nhanh (giới hạn 30 lượt/phút). Hãy chờ vài giây rồi thử lại.',
+        retryable: true,
+        statusCode: status,
+        code: code,
+      );
+    }
+    return SentenceErrorInfo(
+      kind: SentenceErrorKind.network,
+      message: 'Không kết nối được máy chủ bài học câu. Bạn có thể thử lại ngay.',
+      retryable: true,
+      statusCode: status,
+      code: code,
+    );
+  }
+  return const SentenceErrorInfo(
+    kind: SentenceErrorKind.network,
+    message: 'Mất kết nối mạng hoặc máy chủ tạm bận. Hãy thử lại.',
+    retryable: true,
+  );
+}
+
+int remainingWordsToUnlock(SentenceUnlockInfo unlock) =>
+    math.max(0, unlock.threshold - unlock.remembered);
+
+/// Backend sets `firstTry=true` on the initial submission even when wrong;
+/// UI must require both `correct` and `firstTry` for the first-try chip.
+bool isFirstTryCorrectVerdict(SentenceAnswerVerdict verdict) =>
+    verdict.correct && verdict.firstTry;
+
+String? pickInitialSentenceUnitId(List<SentenceUnitItem> units) {
+  if (units.isEmpty) return null;
+  for (final u in units) {
+    if (!u.locked && u.progress?.meaningCorrect != true) return u.id;
+  }
+  for (final u in units) {
+    if (!u.locked) return u.id;
+  }
+  return units.first.id;
+}
+
+String? findNextUnlockedUnitId(
+  List<SentenceUnitItem> units,
+  String currentId,
+) {
+  final idx = units.indexWhere((u) => u.id == currentId);
+  if (idx < 0) return null;
+  for (var i = idx + 1; i < units.length; i++) {
+    if (!units[i].locked) return units[i].id;
+  }
+  return null;
+}
+
+bool isExerciseExpired(SentenceExerciseData exercise, {DateTime? now}) {
+  final current = now ?? DateTime.now();
+  return !exercise.expiresAt.isAfter(current);
+}
+
+List<String> moveArrangedItem(List<String> items, int index, int delta) {
+  final target = index + delta;
+  if (index < 0 ||
+      index >= items.length ||
+      target < 0 ||
+      target >= items.length) {
+    return List<String>.from(items);
+  }
+  final copy = List<String>.from(items);
+  final moved = copy.removeAt(index);
+  copy.insert(target, moved);
+  return copy;
+}
+
+bool isCompleteArrangement(
+  List<String> selectedIds,
+  List<SentenceExerciseOption> options,
+) {
+  if (options.isEmpty || selectedIds.length != options.length) return false;
+  final expected = options.map((o) => o.id).toSet();
+  final seen = <String>{};
+  for (final id in selectedIds) {
+    if (!expected.contains(id) || !seen.add(id)) return false;
+  }
+  return seen.length == expected.length;
+}
+
+String topicSentencesRoute(String topicId) =>
+    '/learn/topic/${topicId.toLowerCase()}?sentences=1';
+
+class SentenceService {
+  SentenceService({ApiClient? client}) : _client = client ?? ApiClient.instance;
+
+  final ApiClient _client;
+
+  Future<TopicSentencesData> listTopicSentences(String topicId) async {
+    final epoch = _client.sessionEpoch;
+    final response = await _client.get(
+      '/learning/topics/${topicId.toLowerCase()}/sentences',
+    );
+    _client.checkSession(epoch);
+    final decoded = decodeTopicSentences(
+      response is Map ? response['data'] : null,
+    );
+    if (decoded == null) {
+      throw ApiException(
+        message: 'Dữ liệu bài học câu không hợp lệ.',
+        code: 'INVALID_RESPONSE',
+      );
+    }
+    return decoded;
+  }
+
+  Future<SentenceUnitSummary> topicSummary(String topicId) async {
+    final epoch = _client.sessionEpoch;
+    final response = await _client.get(
+      '/learning/topics/${topicId.toLowerCase()}/sentences/summary',
+    );
+    _client.checkSession(epoch);
+    final decoded = decodeSentenceSummary(
+      response is Map ? response['data'] : null,
+    );
+    if (decoded == null) {
+      throw ApiException(
+        message: 'Dữ liệu tiến độ bài học câu không hợp lệ.',
+        code: 'INVALID_RESPONSE',
+      );
+    }
+    return decoded;
+  }
+
+  Future<SentenceExerciseData> startExercise(
+    String unitId,
+    SentenceExerciseType type,
+  ) async {
+    final epoch = _client.sessionEpoch;
+    final response = await _client.post(
+      '/learning/sentences/${unitId.toLowerCase()}/exercises',
+      body: {'type': type.apiValue},
+    );
+    _client.checkSession(epoch);
+    final decoded = decodeSentenceExercise(
+      response is Map ? response['data'] : null,
+    );
+    if (decoded == null) {
+      throw ApiException(
+        message: 'Dữ liệu lượt câu hỏi không hợp lệ.',
+        code: 'INVALID_RESPONSE',
+      );
+    }
+    return decoded;
+  }
+
+  Future<SentenceAnswerVerdict> submitAnswer(
+    String unitId,
+    SentenceAnswerPayload payload,
+  ) async {
+    final epoch = _client.sessionEpoch;
+    final response = await _client.post(
+      '/learning/sentences/${unitId.toLowerCase()}/answer',
+      body: payload.toJson(),
+    );
+    _client.checkSession(epoch);
+    final decoded = decodeSentenceAnswerVerdict(
+      response is Map ? response['data'] : null,
+    );
+    if (decoded == null) {
+      throw ApiException(
+        message: 'Kết quả chấm đáp án không hợp lệ.',
+        code: 'INVALID_RESPONSE',
+      );
+    }
+    return decoded;
+  }
+}

@@ -1,5 +1,6 @@
 import { managedMedia, picture } from "@signvoice/api-client/featured";
 import { record } from "../../../../lib/auth-session.ts";
+import { ApiError, type createAppSession } from "../../../../lib/app-session.ts";
 import { dictionaryId } from "../../../../lib/dictionary-query.ts";
 import { type CategoryTreeNode, normalizeViSearch, parseTopicHierarchy } from "./library.ts";
 
@@ -61,6 +62,11 @@ export type TopicProgressEntry = {
   remembered: number;
   total: number;
   fraction: number;
+  unseen?: number;
+  learning?: number;
+  review?: number;
+  enrolled?: boolean;
+  completed?: boolean;
 };
 
 export function decodeTopicProgress(value: unknown) {
@@ -73,7 +79,13 @@ export function decodeTopicProgress(value: unknown) {
     if (!id || !summary) return [];
     const remembered = count(summary.remembered);
     const total = count(summary.total);
-    return [[id, { remembered, total, fraction: total ? Math.min(1, remembered / total) : 0 }] as const];
+    return [[id, { remembered, total, fraction: total ? Math.min(1, remembered / total) : 0,
+      ...(typeof summary.unseen === "number" ? { unseen: count(summary.unseen) } : {}),
+      ...(typeof summary.learning === "number" ? { learning: count(summary.learning) } : {}),
+      ...(typeof summary.review === "number" ? { review: count(summary.review) } : {}),
+      ...(typeof row?.enrolled === "boolean" ? { enrolled: row.enrolled } : {}),
+      ...(typeof row?.completed === "boolean" ? { completed: row.completed } : {}),
+    }] as const];
   }));
 }
 
@@ -86,6 +98,35 @@ export function decodeTopicProgressPage(value: unknown) {
     page: Math.max(1, count(pagination?.page)),
     pages: Math.max(1, count(pagination?.pages)),
   };
+}
+
+export async function loadTopicProgress(
+  request: ReturnType<typeof createAppSession>["request"],
+  options: { parentId?: string; signal?: AbortSignal } = {},
+) {
+  const merged = new Map<string, TopicProgressEntry>();
+  let legacy = false;
+  for (let page = 1; page <= 10000; page++) {
+    if (options.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const path: `/api/v1/${string}` = legacy
+      ? `/api/v1/learning/progress?page=${page}&stage=ALL`
+      : `/api/v1/learning/progress/summary?${options.parentId ? `parentId=${options.parentId}&` : ""}page=${page}`;
+    let result: ReturnType<typeof decodeTopicProgressPage>;
+    try {
+      result = await request(path, decodeTopicProgressPage, { signal: options.signal });
+    } catch (error) {
+      if (!legacy && page === 1 && error instanceof ApiError && error.status === 404 && error.code !== "TOPIC_NOT_FOUND") {
+        legacy = true;
+        page = 0;
+        continue;
+      }
+      throw error;
+    }
+    if (!result) throw new Error("Chưa tải được tiến độ chủ đề.");
+    for (const [id, entry] of result.map) merged.set(id, entry);
+    if (page >= result.pages) return merged;
+  }
+  throw new Error("Danh sách tiến độ vượt giới hạn phân trang.");
 }
 
 export function topicColumns(count: number) {
@@ -295,13 +336,13 @@ export function buildCategoryTree(
         const orderIndex = idx + 1;
         const meta = metaById?.get(child.id);
         const prog = progress?.get(child.id);
-        const enrolled = meta?.enrolled === true || !!prog;
-        const effectiveTotal = prog?.total || child.wordCount;
+        const enrolled = prog?.enrolled ?? (meta?.enrolled === true || !!prog);
+        const effectiveTotal = prog?.total ?? child.wordCount;
         const remembered = prog?.remembered ?? 0;
         totalWords += effectiveTotal;
         rememberedWords += remembered;
         if (enrolled) enrolledCount++;
-        if (effectiveTotal > 0 && remembered >= effectiveTotal) completedCount++;
+        if (prog?.completed ?? (effectiveTotal > 0 && remembered >= effectiveTotal)) completedCount++;
         const parsed = parseTopicHierarchy(child.name);
         return {
           topic: {
@@ -345,13 +386,13 @@ export function buildCategoryTree(
     const cards: GroupedTopicCard[] = standalone.map((node, idx) => {
       const meta = metaById?.get(node.id);
       const prog = progress?.get(node.id);
-      const enrolled = meta?.enrolled === true || !!prog;
-      const effectiveTotal = prog?.total || node.wordCount;
+      const enrolled = prog?.enrolled ?? (meta?.enrolled === true || !!prog);
+      const effectiveTotal = prog?.total ?? node.wordCount;
       const remembered = prog?.remembered ?? 0;
       totalWords += effectiveTotal;
       rememberedWords += remembered;
       if (enrolled) enrolledCount++;
-      if (effectiveTotal > 0 && remembered >= effectiveTotal) completedCount++;
+      if (prog?.completed ?? (effectiveTotal > 0 && remembered >= effectiveTotal)) completedCount++;
       return {
         topic: {
           id: node.id,

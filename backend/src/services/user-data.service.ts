@@ -12,6 +12,7 @@ import { ReviewQuiz } from '../models/ReviewQuiz.model';
 import { TopicEnrollment, WordProgress, PersonalWord } from '../models/Learning.model';
 import { LearningEvent } from '../models/LearningEvent.model';
 import { PracticeSession } from '../models/PracticeSession.model';
+import {SentenceProgress, SentenceExercise} from '../models/SentenceProgress.model';
 import {NotificationDevice, UserNotification} from '../models/Notification.model';
 import {SignCollection,SignNote,CollectionReport} from '../models/SignCollection.model';
 import {assertTrialActive} from './guest-trial.service';
@@ -55,7 +56,7 @@ export async function clearOwnedData(userId: Types.ObjectId, session: ClientSess
   const conversations = await Conversation.deleteMany({userId}, {session});
   const history = await SearchHistory.deleteMany({userId}, {session});
   await UserSettings.deleteOne({userId}, {session});
-  for (const model of [TopicEnrollment, WordProgress, PersonalWord, ReviewQuiz, LearningEvent, PracticeSession, NotificationDevice, UserNotification,SignCollection,SignNote,CollectionReport]) {
+  for (const model of [TopicEnrollment, WordProgress, PersonalWord, ReviewQuiz, LearningEvent, PracticeSession, SentenceProgress, SentenceExercise, NotificationDevice, UserNotification,SignCollection,SignNote,CollectionReport]) {
     await model.collection.deleteMany({userId}, {session});
   }
   return {favorites: removedFavorites.deletedCount, conversations: conversations.deletedCount, searchHistory: history.deletedCount};

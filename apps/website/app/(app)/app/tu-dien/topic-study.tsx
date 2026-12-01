@@ -147,6 +147,8 @@ function TopicStudySession({
 	const [busy, setBusy] = useState(true);
 	const [error, setError] = useState("");
 	const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+	const [stepsExpanded, setStepsExpanded] = useState(false);
+	const [tipOpen, setTipOpen] = useState(false);
 	const [activeFrame, setActiveFrame] = useState(0);
 	const [lightboxOpen, setLightboxOpen] = useState(false);
 	const [focusTick, setFocusTick] = useState(0);
@@ -156,7 +158,10 @@ function TopicStudySession({
 	const previousPage = useRef(false);
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const sampleMediaRef = useRef<HTMLElement>(null);
+	const cameraSectionRef = useRef<HTMLDivElement>(null);
+	const stepsToggleRef = useRef<HTMLButtonElement>(null);
 	const zoomButtonRef = useRef<HTMLButtonElement>(null);
+	const pendingCameraScrollRef = useRef(false);
 	const refreshAbortRef = useRef<AbortController | null>(null);
 	const seenIdsRef = useRef(seenIds);
 	seenIdsRef.current = seenIds;
@@ -281,6 +286,8 @@ function TopicStudySession({
 			setResumeSessionId(storedSessionId);
 			setPractice(Boolean(storedSessionId));
 			setFinished(false);
+			setStepsExpanded(false);
+			setTipOpen(false);
 			setActiveFrame(0);
 			setLightboxOpen(false);
 		})()
@@ -324,6 +331,13 @@ function TopicStudySession({
 	const pageReadyForPractice =
 		words.length > 0 && pageSeenComplete && (!requiredForProgress || words.every((item) => isWordCameraCleared(item)));
 	const canAdvanceCurrent = word ? !isWordSeen(word, seenIds) || !requiredForProgress || isWordCameraCleared(word) : false;
+	const canGoPrev = Boolean(
+		word &&
+			!(
+				(index === 0 && page === 1) ||
+				(index > 0 && !isLessonUnlockedForPolicy(words, index - 1, seenIds, requiredForProgress))
+			),
+	);
 	const complete = data?.summary.remembered ?? 0;
 	const total = data?.summary.total ?? 0;
 	const percent = total ? Math.round((complete / total) * 100) : 0;
@@ -371,6 +385,8 @@ function TopicStudySession({
 		setPractice(false);
 		setFinished(false);
 		setError("");
+		setStepsExpanded(false);
+		setTipOpen(false);
 		setActiveFrame(0);
 		setLightboxOpen(false);
 		setMobileMenuOpen(false);
@@ -430,12 +446,28 @@ function TopicStudySession({
 		}
 	}
 
+	function handlePrevLesson() {
+		if (!canGoPrev) return;
+		if (index > 0) choose(words[index - 1].id);
+		else if (page > 1) {
+			previousPage.current = true;
+			setData(undefined);
+			setPage(page - 1);
+		}
+	}
+
 	function handleNextLesson() {
 		if (!word || !isLessonUnlockedForPolicy(words, index, seenIds, requiredForProgress)) return;
-		if (!isWordSeen(word, seenIds)) { markWordSeen(word); return; }
+		if (!isWordSeen(word, seenIds)) {
+			pendingCameraScrollRef.current = true;
+			markWordSeen(word);
+			return;
+		}
 		if (requiredForProgress && !isWordCameraCleared(word)) return;
 		const nextSeen = requiredForProgress ? seenIdsRef.current : markWordSeen(word);
 		setError("");
+		setStepsExpanded(false);
+		setTipOpen(false);
 		setActiveFrame(0);
 		setLightboxOpen(false);
 
@@ -549,6 +581,73 @@ function TopicStudySession({
 		hasNextPage: page < (data?.pages ?? 1),
 	});
 
+	const currentLessonPhase = word ? lessonPhase(word, seenIds) : undefined;
+	const lessonPosition = offset + index + 1;
+	const lessonTotal = total || words.length;
+
+	const navHandlersRef = useRef({
+		canGoPrev,
+		canAdvanceCurrent,
+		prev: handlePrevLesson,
+		next: handleNextLesson,
+	});
+	navHandlersRef.current = {
+		canGoPrev,
+		canAdvanceCurrent,
+		prev: handlePrevLesson,
+		next: handleNextLesson,
+	};
+
+	useEffect(() => {
+		if (!pendingCameraScrollRef.current) return;
+		if (currentLessonPhase === "WATCH") return;
+		pendingCameraScrollRef.current = false;
+		const target = cameraSectionRef.current;
+		if (!target) return;
+		const prefersReduced =
+			typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+		target.scrollIntoView({ behavior: prefersReduced ? "auto" : "smooth", block: "nearest" });
+	}, [currentLessonPhase]);
+
+	useEffect(() => {
+		if (busy || practice || finished || lightboxOpen || !word) return;
+		function onKeyDown(event: KeyboardEvent) {
+			if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+			if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+			const target = event.target as HTMLElement | null;
+			if (target) {
+				const tag = target.tagName;
+				if (
+					tag === "INPUT" ||
+					tag === "TEXTAREA" ||
+					tag === "SELECT" ||
+					tag === "VIDEO" ||
+					tag === "AUDIO" ||
+					target.isContentEditable ||
+					target.closest('[role="dialog"]')
+				) {
+					return;
+				}
+			}
+			if (
+				document.querySelector(
+					'[data-testid="camera-practice-panel"][data-phase="countdown"], [data-testid="camera-practice-panel"][data-phase="recording"]',
+				)
+			) {
+				return;
+			}
+			if (event.key === "ArrowLeft" && navHandlersRef.current.canGoPrev) {
+				event.preventDefault();
+				navHandlersRef.current.prev();
+			} else if (event.key === "ArrowRight" && navHandlersRef.current.canAdvanceCurrent) {
+				event.preventDefault();
+				navHandlersRef.current.next();
+			}
+		}
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [busy, finished, lightboxOpen, practice, word]);
+
 	const currentStageBadge = word
 		? word.stage === "REMEMBERED"
 			? { label: stageLabels.REMEMBERED, tone: "remembered" }
@@ -559,19 +658,28 @@ function TopicStudySession({
 					: { label: stageLabels.LEARNING, tone: "learning" }
 		: undefined;
 
+	const phaseIndicator =
+		word && word.stage === "LEARNING"
+			? currentLessonPhase === "WATCH"
+				? { label: "Bước 1/2 · Xem mẫu", tone: "watch" }
+				: currentLessonPhase === "PRACTICE"
+					? { label: "Bước 2/2 · Thực hành", tone: "practice" }
+					: { label: "Đã thực hành", tone: "cleared" }
+			: undefined;
+
 	return (
-		<div className="topic-study" data-testid="topic-study">
+		<div className={`topic-study${!busy && data && words.length > 0 && !finished && !practice && word ? " has-sticky-bar" : ""}`} data-testid="topic-study">
 			<AppHeaderContent title="Đang học" />
 			<header className="study-header">
 				<AppLink href={`/app/tu-dien/chu-de/${id}`} className="study-back">
-					<ArrowLeft size={20} aria-hidden="true" />
-					{data?.name ?? "Bài học chủ đề"}
+					<ArrowLeft size={18} aria-hidden="true" />
+					<span className="study-back-name">{data?.name ?? "Bài học chủ đề"}</span>
 				</AppLink>
-				<div>
+				<div className="study-header-meta">
 					<span className="study-pill">
-						{practice ? "Luyện tập" : `Bài ${String(offset + index + 1).padStart(2, "0")} / ${total}`}
+						{practice ? "Luyện tập" : `${lessonPosition}/${lessonTotal}`}
 					</span>
-					<span>
+					<span className="study-header-percent">
 						Đã nhớ <strong>{percent}%</strong>
 					</span>
 				</div>
@@ -636,30 +744,32 @@ function TopicStudySession({
 						) : (
 							word && (
 								<>
-									<section className="study-panel study-overview">
-										<header className="study-lesson-title">
-											<div className="study-lesson-badges">
-												<span className="study-pill">{data.name}</span>
-												{currentStageBadge && (
-													<span className={`study-stage-badge tone-${currentStageBadge.tone}`}>
-														{currentStageBadge.label}
-													</span>
-												)}
-												{word.cameraStatus === "PASSED" && (
-													<span className="study-stage-badge tone-camera-passed" data-testid="lesson-camera-passed-badge">
-														Đã luyện camera
-													</span>
-												)}
-												{word.cameraStatus === "BYPASSED" && (
-													<span className="study-stage-badge tone-camera-bypass" data-testid="lesson-camera-bypass-badge">
-														Lối thay thế
-													</span>
-												)}
-											</div>
-											<h1 ref={headingRef} tabIndex={-1}>
-												Bài {String(offset + index + 1).padStart(2, "0")} – {word.word}
-											</h1>
-										</header>
+									<section className="study-lesson-bar">
+										<h1 ref={headingRef} tabIndex={-1}>
+											Bài {String(lessonPosition).padStart(2, "0")} – {word.word}
+										</h1>
+										<div className="study-lesson-badges">
+											{phaseIndicator && (
+												<span className={`study-phase-pill tone-${phaseIndicator.tone}`} data-testid="study-phase-badge">
+													{phaseIndicator.label}
+												</span>
+											)}
+											{currentStageBadge && (
+												<span className={`study-stage-badge tone-${currentStageBadge.tone}`}>
+													{currentStageBadge.label}
+												</span>
+											)}
+											{word.cameraStatus === "PASSED" && (
+												<span className="study-stage-badge tone-camera-passed" data-testid="lesson-camera-passed-badge">
+													Đã luyện camera
+												</span>
+											)}
+											{word.cameraStatus === "BYPASSED" && (
+												<span className="study-stage-badge tone-camera-bypass" data-testid="lesson-camera-bypass-badge">
+													Lối thay thế
+												</span>
+											)}
+										</div>
 									</section>
 
 									<section ref={sampleMediaRef} className="study-media" aria-label={`Ký hiệu mẫu: ${word.word}`}>
@@ -681,53 +791,173 @@ function TopicStudySession({
 										)}
 									</section>
 
+									<section
+										className="study-panel study-action-bar"
+										aria-label="Điều hướng bài học"
+										data-testid="study-action-bar"
+									>
+										<div className="study-action-row">
+											<button
+												className="study-button study-action-prev"
+												type="button"
+												disabled={!canGoPrev}
+												aria-keyshortcuts="ArrowLeft"
+												title="Bài trước (Phím mũi tên trái)"
+												onClick={handlePrevLesson}
+												data-testid="study-prev-lesson-btn"
+											>
+												<ArrowLeft size={17} aria-hidden="true" />
+												<span className="study-action-prev-label">Bài trước</span>
+											</button>
+
+											<div className="study-action-center">
+												<span
+													className="study-position-pill"
+													data-testid="study-position-count"
+												>
+													<span className="sr-only">Bài </span>
+													{lessonPosition}/{lessonTotal}
+												</span>
+												<kbd
+													className="study-kbd-hint"
+													title="Phím tắt: mũi tên trái/phải để chuyển bài"
+												>
+													← →
+												</kbd>
+											</div>
+
+											<button
+												className="study-button primary study-action-next"
+												type="button"
+												disabled={!canAdvanceCurrent}
+												aria-keyshortcuts="ArrowRight"
+												title={
+													!canAdvanceCurrent
+														? "Hoàn thành thực hành camera hoặc chọn lối học thay thế để mở bài tiếp theo"
+														: "Tiếp tục (Phím mũi tên phải)"
+												}
+												onClick={handleNextLesson}
+												data-testid="study-next-lesson-btn"
+											>
+												<span>{!isWordSeen(word, seenIds) ? "Tôi đã xem · Sang thực hành" : primaryButtonText}</span>
+												<ArrowRight size={17} aria-hidden="true" />
+											</button>
+										</div>
+
+										<p className="study-action-note" data-testid="study-next-lesson-note">
+											{!isWordSeen(word, seenIds)
+												? "Xem video và xác nhận để bắt đầu thực hành camera."
+												: requiredForProgress && word.stage === "LEARNING"
+													? canAdvanceCurrent
+														? hasPractice
+															? "Đã qua bước thực hành. Hoàn thành luyện tập cuối trang để xác nhận đã nhớ."
+															: "Đã qua bước thực hành và sẵn sàng chuyển bài."
+														: "Hoàn thành thực hành camera hoặc chọn lối thay thế để mở bài kế."
+													: word.stage === "LEARNING"
+														? hasPractice
+															? "Đã đánh dấu xem. Hoàn thành luyện tập cuối trang để xác nhận đã nhớ."
+															: "Đã đánh dấu xem. Trang này chưa đủ 4 mẫu khác nhau để luyện tập."
+														: "Đang xem lại ký hiệu đã học; không thay đổi tiến độ đã lưu."}
+										</p>
+									</section>
+
 									<article className="study-panel study-details">
-										{copy?.meaning && (
-											<section className="study-section">
-												<h2>
-													<BookOpen size={18} aria-hidden="true" />
-													Nghĩa
-												</h2>
-												<p className="study-text">{copy.meaning}</p>
-												{!copy.example && isAiDraftContent(word.contentSource) && (
-													<p
-														className="study-note flex items-center gap-1.5"
-														role="note"
-														data-testid="study-ai-draft-notice"
-													>
-														<Info size={14} className="shrink-0" aria-hidden="true" />
-														<span>{AI_DRAFT_TRANSPARENCY_LABEL}</span>
-													</p>
-												)}
-											</section>
-										)}
+										<div className="study-details-body">
+											{copy?.meaning && (
+												<section className="study-section">
+													<h2>
+														<BookOpen size={16} aria-hidden="true" />
+														Nghĩa
+													</h2>
+													<p className="study-text">{copy.meaning}</p>
+													{!copy.example && isAiDraftContent(word.contentSource) && (
+														<p
+															className="study-note study-ai-note"
+															role="note"
+															data-testid="study-ai-draft-notice"
+														>
+															<Info size={13} aria-hidden="true" />
+															<span>{AI_DRAFT_TRANSPARENCY_LABEL}</span>
+														</p>
+													)}
+												</section>
+											)}
 
-										{copy?.example && (
-											<section className="study-section">
-												<h2>Ví dụ</h2>
-												<blockquote className="study-example">{copy.example}</blockquote>
-												{isAiDraftContent(word.contentSource) && (
-													<p
-														className="study-note flex items-center gap-1.5"
-														role="note"
-														data-testid="study-ai-draft-notice"
-													>
-														<Info size={14} className="shrink-0" aria-hidden="true" />
-														<span>{AI_DRAFT_TRANSPARENCY_LABEL}</span>
-													</p>
-												)}
-											</section>
-										)}
+											{copy?.example && (
+												<section className="study-section">
+													<h2>Ví dụ</h2>
+													<blockquote className="study-example">{copy.example}</blockquote>
+													{isAiDraftContent(word.contentSource) && (
+														<p
+															className="study-note study-ai-note"
+															role="note"
+															data-testid="study-ai-draft-notice"
+														>
+															<Info size={13} aria-hidden="true" />
+															<span>{AI_DRAFT_TRANSPARENCY_LABEL}</span>
+														</p>
+													)}
+												</section>
+											)}
 
-										{guidance && (
-											<section className="study-section">
-												<h2>Hướng dẫn</h2>
-												<p className="study-text">{guidance}</p>
-											</section>
-										)}
+											{guidance && (
+												<section className="study-section">
+													<h2>Hướng dẫn</h2>
+													<p className="study-text">{guidance}</p>
+												</section>
+											)}
+										</div>
 
-										{copy && copy.frames.length > 0 && (
-											<section className="study-section">
+										<div className="study-utility-row">
+											{copy && copy.frames.length > 0 && (
+												<button
+													ref={stepsToggleRef}
+													type="button"
+													className={`study-disclosure-btn${stepsExpanded ? " is-open" : ""}`}
+													aria-expanded={stepsExpanded}
+													aria-controls="study-steps-strip"
+													onClick={() => setStepsExpanded((open) => !open)}
+													data-testid="study-steps-toggle"
+												>
+													<Eye size={15} aria-hidden="true" />
+													<span>
+														{stepsExpanded
+															? "Ẩn từng bước"
+															: `Xem từng bước (${copy.frames.length})`}
+													</span>
+													<ChevronDown
+														size={15}
+														aria-hidden="true"
+														className={`study-disclosure-chevron${stepsExpanded ? " rotated" : ""}`}
+													/>
+												</button>
+											)}
+
+											<button
+												type="button"
+												className={`study-disclosure-btn study-tip-trigger${tipOpen ? " is-open" : ""}`}
+												aria-expanded={tipOpen}
+												aria-controls="study-tip-body"
+												onClick={() => setTipOpen((open) => !open)}
+												data-testid="study-tip-toggle"
+											>
+												<Lightbulb size={15} aria-hidden="true" />
+												<span>Mẹo học</span>
+												<ChevronDown
+													size={15}
+													aria-hidden="true"
+													className={`study-disclosure-chevron${tipOpen ? " rotated" : ""}`}
+												/>
+											</button>
+										</div>
+
+										{stepsExpanded && copy && copy.frames.length > 0 && (
+											<section
+												id="study-steps-strip"
+												className="study-steps-panel"
+												aria-label="Khung hình theo thứ tự"
+												data-testid="study-steps-strip"
+											>
 												<div className="study-frames-header">
 													<h2>Khung hình theo thứ tự</h2>
 													{lightboxImages.length > 0 && (
@@ -736,8 +966,9 @@ function TopicStudySession({
 															type="button"
 															className="study-zoom-btn"
 															onClick={() => setLightboxOpen(true)}
+															data-testid="study-zoom-btn"
 														>
-															<Maximize2 size={15} aria-hidden="true" />
+															<Maximize2 size={14} aria-hidden="true" />
 															Phóng to (Bước {Math.min(activeFrame, copy.frames.length - 1) + 1}/{copy.frames.length})
 														</button>
 													)}
@@ -773,94 +1004,48 @@ function TopicStudySession({
 											</section>
 										)}
 
-										<aside className="study-tip">
-											<Lightbulb size={20} aria-hidden="true" />
-											<div>
-												<h2>Mẹo học</h2>
+										{tipOpen && (
+											<aside id="study-tip-body" className="study-tip" data-testid="study-tip-body">
+												<Lightbulb size={18} aria-hidden="true" />
 												<p>
 													Chỉnh tốc độ chậm hơn trong trình phát video để quan sát hướng tay, rồi lặp lại theo từng khung hình.
 												</p>
+											</aside>
+										)}
+
+										{(copy?.source || word.stage === "REVIEW") && (
+											<div className="study-meta-foot">
+												{copy?.source && <p className="study-source">{copy.source}</p>}
+												{word.stage === "REVIEW" && (
+													<p className="study-review-note">
+														Đang ở trạng thái Cần ôn · xem lại không đổi lịch ôn tập.
+													</p>
+												)}
 											</div>
-										</aside>
-
-										{copy?.source && <p className="study-source">{copy.source}</p>}
-
-										{word.stage === "REVIEW" && (
-											<p className="study-note">
-												Ký hiệu này đang ở trạng thái Cần ôn. Xem lại bài học không thay đổi lịch ôn tập đã lưu.
-											</p>
 										)}
 									</article>
 
-									{lessonPhase(word, seenIds) !== "WATCH" && <CameraPracticePanel
-										key={`${accountId ?? "anon"}:${id}:${word.id}`}
-										topicId={id}
-										entryId={word.id}
-										wordLabel={word.word}
-										wordStage={word.stage}
-										cameraStatus={word.cameraStatus ?? "NONE"}
-										signTemplate={word.signTemplate}
-										cameraExempt={word.cameraExempt}
-										sampleVideoUrl={word.videoPath}
-										samplePosterUrl={word.posterPath}
-										policy={cameraPolicy}
-										request={request}
-										onAttemptConfirmed={handleCameraAttemptConfirmed}
-										onReviewSample={handleReviewSample}
-										onPolicyStale={() => setPolicyRevision((value) => value + 1)}
-									/>}
-
-									<section className="study-panel study-nav-panel" aria-label="Điều hướng bài học">
-										<footer className="study-footer">
-											<button
-												className="study-button"
-												type="button"
-												disabled={
-													(index === 0 && page === 1) ||
-													(index > 0 && !isLessonUnlockedForPolicy(words, index - 1, seenIds, requiredForProgress))
-												}
-												onClick={() => {
-													if (index > 0) choose(words[index - 1].id);
-													else {
-														previousPage.current = true;
-														setData(undefined);
-														setPage(page - 1);
-													}
-												}}
-											>
-												<ArrowLeft size={18} aria-hidden="true" />
-												Bài trước
-											</button>
-											<button
-												className="study-button primary"
-												type="button"
-												disabled={!canAdvanceCurrent}
-												title={
-													!canAdvanceCurrent
-														? "Hoàn thành thực hành camera hoặc chọn lối học thay thế để mở bài tiếp theo"
-														: undefined
-												}
-												onClick={handleNextLesson}
-												data-testid="study-next-lesson-btn"
-											>
-												{!isWordSeen(word, seenIds) ? "Tôi đã xem · Sang thực hành" : primaryButtonText}
-												<ArrowRight size={18} aria-hidden="true" />
-											</button>
-										</footer>
-										<p className="study-note" data-testid="study-next-lesson-note">
-											{!isWordSeen(word, seenIds) ? "Xem video và xác nhận để bắt đầu thực hành camera." : requiredForProgress && word.stage === "LEARNING"
-												? canAdvanceCurrent
-													? hasPractice
-														? "Bạn đã hoàn thành bước thực hành cho từ này. Hoàn thành luyện tập cuối trang để xác nhận đã nhớ."
-														: "Bạn đã hoàn thành bước thực hành cho từ này và có thể chuyển bài."
-													: "Hoàn thành thực hành bằng camera hoặc chọn lối học thay thế để mở bài tiếp theo."
-												: word.stage === "LEARNING"
-													? hasPractice
-														? "Chuyển bài sẽ đánh dấu đã xem. Hoàn thành luyện tập cuối trang để xác nhận đã nhớ."
-														: "Chuyển bài sẽ đánh dấu đã xem. Trang này chưa đủ mẫu khác nhau để luyện tập với 4 lựa chọn."
-													: "Bạn đang xem lại ký hiệu đã học; xem lại không thay đổi tiến độ."}
-										</p>
-									</section>
+									<div ref={cameraSectionRef} className="study-camera-anchor">
+										{currentLessonPhase !== "WATCH" && (
+											<CameraPracticePanel
+												key={`${accountId ?? "anon"}:${id}:${word.id}`}
+												topicId={id}
+												entryId={word.id}
+												wordLabel={word.word}
+												wordStage={word.stage}
+												cameraStatus={word.cameraStatus ?? "NONE"}
+												signTemplate={word.signTemplate}
+												cameraExempt={word.cameraExempt}
+												sampleVideoUrl={word.videoPath}
+												samplePosterUrl={word.posterPath}
+												policy={cameraPolicy}
+												request={request}
+												onAttemptConfirmed={handleCameraAttemptConfirmed}
+												onReviewSample={handleReviewSample}
+												onPolicyStale={() => setPolicyRevision((value) => value + 1)}
+											/>
+										)}
+									</div>
 
 									{lightboxImages.length > 0 && (
 										<ImageLightbox
@@ -870,7 +1055,7 @@ function TopicStudySession({
 											title={word.word}
 											onIndexChange={setActiveFrame}
 											onClose={() => setLightboxOpen(false)}
-											returnFocusRef={zoomButtonRef}
+											returnFocusRef={stepsExpanded ? zoomButtonRef : stepsToggleRef}
 										/>
 									)}
 								</>
@@ -2022,14 +2207,55 @@ function SessionCameraPractice({ question, topicId, sessionId, request, onLoaded
     } catch { if (active.current) setError("Chưa lưu được kết quả camera. Gửi lại kết quả để tiếp tục."); }
     finally { if (active.current) setSaving(false); }
   }
-  return <section className="study-panel" aria-label="Thực hành camera cuối bài">
-    <h2>Thực hành camera · {question.prompt.label}</h2>
-    <p>{question.required ? "Bắt buộc" : "Tùy chọn"} · Có thể thử lại không giới hạn. Quiz chỉ ghi nhớ khi đúng lần đầu.</p>
-    {question.lastCorrect === false && <p role="status">Lần trước chưa đạt. Hãy thực hiện lại ký hiệu theo mẫu.</p>}
-    {question.sample && <video ref={sampleRef} src={question.sample.videoUrl} poster={question.sample.posterUrl || undefined}
-      controls playsInline muted preload="metadata" tabIndex={0} aria-label={`Video mẫu ${question.prompt.label}`} />}
-    {error && <p role="alert">{error}</p>}
-    {!policy && <button type="button" onClick={() => void refreshPolicy()}>Tải lại chính sách camera</button>}
+  return <section className="study-panel study-session-camera" aria-label="Thực hành camera cuối bài" data-testid="practice-camera-item">
+    <header className="study-session-camera-head">
+      <div>
+        <span className="study-pill">
+          <Camera size={14} aria-hidden="true" />
+          {question.required ? "Bắt buộc" : "Tùy chọn"}
+        </span>
+        <h2>Thực hành camera · {question.prompt.label}</h2>
+      </div>
+      <p className="study-session-camera-sub">
+        {question.required ? "Bắt buộc" : "Tùy chọn"} · Có thể thử lại không giới hạn. Quiz chỉ ghi nhớ khi đúng lần đầu.
+      </p>
+    </header>
+    {question.lastCorrect === false && (
+      <p className="study-sync-notice" role="status">
+        Lần trước chưa đạt. Hãy thực hiện lại ký hiệu theo mẫu.
+      </p>
+    )}
+    {question.sample && (
+      <div className="study-session-sample">
+        <span className="study-media-tag">Video mẫu · {question.prompt.label}</span>
+        <video
+          ref={sampleRef}
+          className="study-session-sample-video"
+          src={question.sample.videoUrl}
+          poster={question.sample.posterUrl || undefined}
+          controls
+          playsInline
+          muted
+          preload="metadata"
+          tabIndex={0}
+          aria-label={`Video mẫu ${question.prompt.label}`}
+        />
+      </div>
+    )}
+    {error && (
+      <div className="study-inline-alert" role="alert">
+        <AlertCircle size={18} aria-hidden="true" />
+        <p>{error}</p>
+      </div>
+    )}
+    {!policy && (
+      <div className="study-footer-group">
+        <button type="button" className="study-button primary" onClick={() => void refreshPolicy()}>
+          <RefreshCw size={16} aria-hidden="true" />
+          Tải lại chính sách camera
+        </button>
+      </div>
+    )}
     {policy && !saving && !pending && <CameraPracticePanel topicId={topicId} entryId={question.entryId}
       wordLabel={question.prompt.label} wordStage="LEARNING" cameraStatus="NONE" cameraExempt={question.cameraExempt}
       sampleVideoUrl={question.sample?.videoUrl} samplePosterUrl={question.sample?.posterUrl}
@@ -2039,10 +2265,33 @@ function SessionCameraPractice({ question, topicId, sessionId, request, onLoaded
         void getPracticeSession(request, sessionId).then(onLoaded).catch(() => setError("Hãy tải lại phiên luyện tập."));
         void refreshPolicy();
       }} />}
-    {saving && <p role="status">Đang lưu kết quả camera…</p>}
-    {pending && !saving && <button type="button" onClick={() => void attach(pending)}>Gửi lại kết quả camera</button>}
-    {error && <button type="button" disabled={saving} onClick={onResync}>Đồng bộ lại phiên luyện tập</button>}
-    {!question.required && <button type="button" disabled={saving || !!pending} onClick={onSkip}>Bỏ qua camera tùy chọn</button>}
-    <button type="button" disabled={saving} onClick={onBack}>Quay lại bài học</button>
+    {saving && <p className="study-save-status" role="status">Đang lưu kết quả camera…</p>}
+    <footer className="study-footer study-session-camera-actions">
+      <div className="study-footer-group">
+        <button type="button" className="study-button" disabled={saving} onClick={onBack}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          Quay lại bài học
+        </button>
+        {!question.required && (
+          <button type="button" className="study-button study-button-subtle" disabled={saving || !!pending} onClick={onSkip}>
+            Bỏ qua camera tùy chọn
+          </button>
+        )}
+      </div>
+      <div className="study-footer-group">
+        {error && (
+          <button type="button" className="study-button" disabled={saving} onClick={onResync}>
+            <RefreshCw size={16} aria-hidden="true" />
+            Đồng bộ lại phiên luyện tập
+          </button>
+        )}
+        {pending && !saving && (
+          <button type="button" className="study-button primary" onClick={() => void attach(pending)}>
+            <RefreshCw size={16} aria-hidden="true" />
+            Gửi lại kết quả camera
+          </button>
+        )}
+      </div>
+    </footer>
   </section>;
 }

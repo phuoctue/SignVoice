@@ -12,6 +12,7 @@ import '../../widgets/ui.dart';
 import 'learning_copy.dart';
 import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
+import 'topic_lesson_widgets.dart';
 import 'topic_practice_screen.dart';
 import 'camera_practice/camera_api_model.dart';
 import 'camera_practice/camera_practice_panel.dart';
@@ -37,6 +38,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   late final LearningService service;
   late final String? accountId;
   final scroll = ScrollController();
+  final _cameraSectionKey = GlobalKey();
   final seen = <String>{};
   SharedPreferences? prefs;
   late String stage = widget.study ? 'ALL' : widget.initialStage;
@@ -241,6 +243,22 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     if (words.isNotEmpty) choose(words[firstUnseen(words)]);
   }
 
+  void scrollToCameraSection() => WidgetsBinding.instance.addPostFrameCallback((
+    _,
+  ) {
+    final target = _cameraSectionKey.currentContext;
+    if (!mounted || target == null) return;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    unawaited(
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.08,
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  });
+
   Future<void> nextLesson(LearningPage data, int index) async {
     final words = data.items;
     if (!isSeen(words[index])) {
@@ -250,6 +268,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           (store) => store.setStringList('$storageKey:seen', seen.toList()),
         ),
       );
+      scrollToCameraSection();
       return;
     }
     if (!canAdvance(words[index])) return;
@@ -496,6 +515,70 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       ),
   ];
 
+  Widget? _buildStudyBottomBar(LearningPage? data) {
+    if (!widget.study ||
+        preparing ||
+        controller.loading ||
+        controller.error != null ||
+        data == null ||
+        !data.enrolled ||
+        finished ||
+        data.items.isEmpty) {
+      return null;
+    }
+    final words = data.items;
+    final index = selectedIndex(words);
+    final word = words[index];
+    final number = (page - 1) * data.pageSize + index + 1;
+    final last = index == words.length - 1;
+    final seenWord = isSeen(word);
+    final advanceReady = canAdvance(word);
+    final readyForPractice = last && words.take(index).every(isSeen);
+    final hasPrevious = index > 0 && unlocked(words, index - 1);
+
+    final String primaryLabel;
+    final IconData primaryIcon;
+    final VoidCallback? onPrimary;
+    final String statusHint;
+
+    if (hasPracticeSession) {
+      primaryLabel = 'Tiếp tục luyện tập';
+      primaryIcon = Icons.play_arrow_rounded;
+      onPrimary = busy || !canPractice(data) ? null : () => openPractice(data);
+      statusHint = 'Bạn có phiên luyện tập chưa hoàn tất.';
+    } else if (!seenWord) {
+      primaryLabel = 'Tôi đã xem · Sang thực hành';
+      primaryIcon = Icons.videocam_outlined;
+      onPrimary = busy ? null : () => nextLesson(data, index);
+      statusHint = 'Xem video và xác nhận để bắt đầu thực hành camera.';
+    } else if (readyForPractice) {
+      primaryLabel = 'Sang luyện tập';
+      primaryIcon = Icons.quiz_outlined;
+      onPrimary = busy || !advanceReady ? null : () => nextLesson(data, index);
+      statusHint = advanceReady
+          ? 'Đã sẵn sàng luyện tập cuối nhóm để ghi nhớ từ.'
+          : 'Hoàn thành thực hành camera hoặc lối thay thế để tiếp tục.';
+    } else {
+      primaryLabel = 'Bài tiếp theo';
+      primaryIcon = Icons.arrow_forward_rounded;
+      onPrimary = busy || !advanceReady ? null : () => nextLesson(data, index);
+      statusHint = advanceReady
+          ? 'Đã mở bài kế tiếp. Hoàn thành luyện tập để ghi nhớ từ.'
+          : 'Hoàn thành thực hành camera hoặc lối thay thế để mở bài kế.';
+    }
+
+    return LessonBottomActionBar(
+      position: number,
+      total: data.total,
+      primaryLabel: primaryLabel,
+      primaryIcon: primaryIcon,
+      primaryBusy: busy,
+      onPrimary: onPrimary,
+      onPrevious: hasPrevious && !busy ? () => choose(words[index - 1]) : null,
+      statusHint: statusHint,
+    );
+  }
+
   List<Widget> studyView(LearningPage data) {
     final words = data.items;
     if (words.isEmpty) {
@@ -511,18 +594,49 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     final number = (page - 1) * data.pageSize + index + 1;
     final allSeen = words.every(isSeen);
     final last = index == words.length - 1;
+    final seenWord = isSeen(word);
     final label = learningLabels[word['stage']] ?? 'Đang học';
+    final stageText = seenWord && word['stage'] == 'LEARNING'
+        ? 'Đã xem'
+        : label;
+    final stageTone = switch (word['stage']) {
+      'REMEMBERED' => 'remembered',
+      'REVIEW' => 'review',
+      _ => seenWord ? 'seen' : 'info',
+    };
+    final stepLabel = !seenWord
+        ? 'Bước 1/2 · Xem mẫu'
+        : cameraDone(word)
+        ? 'Đã thực hành'
+        : 'Bước 2/2 · Thực hành';
+    final stepTone = !seenWord
+        ? 'info'
+        : cameraDone(word)
+        ? 'pass'
+        : 'review';
+    final images = (word['imageUrls'] as List? ?? [])
+        .whereType<String>()
+        .toList();
+    final viewportHeight = MediaQuery.sizeOf(context).height;
+    final previewHeight = viewportHeight < 460
+        ? 176.0
+        : isDesktopLayout(context)
+        ? 256.0
+        : 216.0;
+
     return [
       if (hasPracticeSession) ...[
         const Notice('Bạn có phiên luyện tập chưa hoàn tất.'),
-        const SizedBox(height: 8),
-        AppButton(
-          'Tiếp tục luyện tập',
-          onPressed: busy || !canPractice(data)
-              ? null
-              : () => openPractice(data),
-        ),
-        const SizedBox(height: 16),
+        if (finished) ...[
+          const SizedBox(height: 8),
+          AppButton(
+            'Tiếp tục luyện tập',
+            onPressed: busy || !canPractice(data)
+                ? null
+                : () => openPractice(data),
+          ),
+        ],
+        const SizedBox(height: 12),
       ],
       if (finished)
         Semantics(
@@ -530,89 +644,96 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           child: const Notice('Bạn đã xem hết các bài trong chủ đề.'),
         )
       else ...[
-        Semantics(
-          header: true,
-          child: Heading(
-            'Bài $number / ${data.total} · ${word['word']}',
-            size: 24,
-          ),
+        LessonHeaderBar(
+          number: number,
+          total: data.total,
+          wordName: '${word['word']}',
+          stepLabel: stepLabel,
+          stepTone: stepTone,
+          stageLabel: stageText,
+          stageTone: stageTone,
         ),
-        const SizedBox(height: 8),
-        Text(isSeen(word) && word['stage'] == 'LEARNING' ? 'Đã xem' : label),
         const SizedBox(height: 12),
         LearningWordContent(
           word,
           key: ValueKey('lesson-media-${word['_id']}'),
+          showMeaning: false,
+          showFrames: false,
+          previewHeight: previewHeight,
           pauseVideo: busy || ModalRoute.isCurrentOf(context) == false,
         ),
-        const SizedBox(height: 16),
-        if (cameraPolicyError case final message?) ...[
-          Semantics(liveRegion: true, child: Notice(message)),
-          TextButton(
-            onPressed: loadCameraPolicy,
-            child: const Text('Tải lại chính sách camera'),
+        if (images.length > 1) ...[
+          const SizedBox(height: 10),
+          LessonStepFramesTrigger(
+            wordName: '${word['word'] ?? ''}',
+            images: images,
+            enabled: !busy,
           ),
-        ] else if (isSeen(word) && cameraPolicy != null)
-          CameraPracticePanel(
-            key: ValueKey('camera-${word['_id']}'),
-            topicId: widget.topicId,
-            word: word,
-            service: service,
-            policy: cameraPolicy!,
-            active:
-                !busy &&
-                unlocked(words, index) &&
-                ModalRoute.isCurrentOf(context) != false &&
-                context.watch<AuthProvider?>()?.user?.id == accountId,
-            onConfirmed: (receipt) {
-              if (!mounted ||
-                  context.read<AuthProvider?>()?.user?.id != accountId) {
-                return;
-              }
-              unawaited(cameraConfirmed('${word['_id']}', receipt));
-            },
-          ),
-        if (cameraPolicy == null && cameraPolicyError == null)
-          const Notice('Đang tải chính sách camera…'),
-        if (!unlocked(words, index) &&
-            cameraPolicy?.requiredForProgress == true) ...[
-          const Notice('Bài này chưa mở. Hãy hoàn thành các bài trước.'),
-          if (page > 1)
-            TextButton(
-              onPressed: () => changePage(page - 1),
-              child: const Text('Nhóm bài trước'),
-            ),
         ],
-        if (!isSeen(word))
-          const Notice('Xem video và xác nhận để bắt đầu thực hành camera.'),
-        if (isSeen(word) && !canAdvance(word))
-          const Notice(
-            'Hoàn thành thực hành camera hoặc lối học thay thế để tiếp tục. Máy chủ quyết định mở bài.',
+        const SizedBox(height: 12),
+        LessonDetailsCard(word: word, hasStepFrames: images.length > 1),
+        const SizedBox(height: 12),
+        KeyedSubtree(
+          key: _cameraSectionKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (cameraPolicyError case final message?) ...[
+                Semantics(liveRegion: true, child: Notice(message)),
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: loadCameraPolicy,
+                  child: const Text('Tải lại chính sách camera'),
+                ),
+              ] else if (seenWord && cameraPolicy != null)
+                CameraPracticePanel(
+                  key: ValueKey('camera-${word['_id']}'),
+                  topicId: widget.topicId,
+                  word: word,
+                  service: service,
+                  policy: cameraPolicy!,
+                  active:
+                      !busy &&
+                      unlocked(words, index) &&
+                      ModalRoute.isCurrentOf(context) != false &&
+                      context.watch<AuthProvider?>()?.user?.id == accountId,
+                  onConfirmed: (receipt) {
+                    if (!mounted ||
+                        context.read<AuthProvider?>()?.user?.id != accountId) {
+                      return;
+                    }
+                    unawaited(cameraConfirmed('${word['_id']}', receipt));
+                  },
+                ),
+              if (cameraPolicy == null && cameraPolicyError == null)
+                const Notice('Đang tải chính sách camera…'),
+              if (!unlocked(words, index) &&
+                  cameraPolicy?.requiredForProgress == true) ...[
+                const SizedBox(height: 8),
+                const Notice('Bài này chưa mở. Hãy hoàn thành các bài trước.'),
+                if (page > 1)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: () => changePage(page - 1),
+                    child: const Text('Nhóm bài trước'),
+                  ),
+              ],
+              if (practiceError case final message?) ...[
+                const SizedBox(height: 8),
+                Semantics(liveRegion: true, child: Notice(message)),
+              ],
+            ],
           ),
-        if (practiceError case final message?)
-          Semantics(liveRegion: true, child: Notice(message)),
+        ),
         const SizedBox(height: 8),
-        if (!hasPracticeSession)
-          AppButton(
-            !isSeen(word)
-                ? 'Tôi đã xem · Sang thực hành'
-                : last && words.take(index).every(isSeen)
-                ? 'Sang luyện tập'
-                : 'Bài tiếp theo',
-            busy: busy,
-            onPressed: busy || (isSeen(word) && !canAdvance(word))
-                ? null
-                : () => nextLesson(data, index),
-          ),
         Wrap(
           spacing: 8,
+          runSpacing: 4,
           children: [
-            if (index > 0 && unlocked(words, index - 1))
-              TextButton(
-                onPressed: busy ? null : () => choose(words[index - 1]),
-                child: const Text('Bài trước'),
-              ),
             TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: busy
                   ? null
                   : () => replaceAppRoute(context, topicPath),
@@ -620,12 +741,14 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
             ),
             if ((data.summary['review'] as num? ?? 0) > 0)
               TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: busy
                     ? null
                     : () => replaceAppRoute(context, '$topicPath?stage=REVIEW'),
                 child: const Text('Cần ôn'),
               ),
             TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: busy
                   ? null
                   : () => pushAppRoute(
@@ -634,45 +757,65 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                     ),
               child: const Text('Lịch sử từ này'),
             ),
+            if (allSeen && !hasPracticeSession && !last)
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: busy || !canPractice(data)
+                    ? null
+                    : () => openPractice(data),
+                child: const Text('Luyện tập'),
+              ),
           ],
         ),
       ],
-      if (allSeen && !hasPracticeSession && (!last || finished))
-        TextButton(
-          onPressed: busy || !canPractice(data)
-              ? null
-              : () => openPractice(data),
-          child: const Text('Luyện tập'),
+      if (finished) ...[
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            if (allSeen && !hasPracticeSession)
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: busy || !canPractice(data)
+                    ? null
+                    : () => openPractice(data),
+                child: const Text('Luyện tập'),
+              ),
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: busy
+                  ? null
+                  : () => replaceAppRoute(context, topicPath),
+              child: const Text('Danh sách từ'),
+            ),
+          ],
         ),
-      if (finished)
-        TextButton(
-          onPressed: busy ? null : () => replaceAppRoute(context, topicPath),
-          child: const Text('Danh sách từ'),
-        ),
+      ],
       const SizedBox(height: 12),
-      const Heading('Bài trong nhóm', size: 18),
-      const SizedBox(height: 4),
-      for (final (i, item) in words.indexed)
-        Semantics(
-          selected: !finished && i == index,
-          child: TextButton(
-            key: ValueKey('lesson-${item['_id']}'),
-            style: TextButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              alignment: Alignment.centerLeft,
-            ),
-            onPressed: busy || !unlocked(words, i) ? null : () => choose(item),
-            child: Text(
-              '${(page - 1) * data.pageSize + i + 1}. ${item['word']}${unlocked(words, i) ? '' : ' · Chưa mở'}',
-            ),
-          ),
-        ),
+      LessonGroupListSection(
+        words: words,
+        page: page,
+        pageSize: data.pageSize,
+        activeIndex: index,
+        finished: finished,
+        busy: busy,
+        isUnlocked: (i) => unlocked(words, i),
+        isSeen: isSeen,
+        isCameraDone: cameraDone,
+        onChoose: choose,
+      ),
     ];
   }
 
   @override
   Widget build(BuildContext context) {
     final data = controller.data;
+    final studyBottomBar = _buildStudyBottomBar(data);
+    final insets = pageInsets(context);
+    final listPadding = studyBottomBar != null
+        ? EdgeInsets.fromLTRB(insets.left, 14, insets.right, 16)
+        : insets;
+
     return AppPage(
       title: '${data?.topic['name'] ?? 'Chủ đề ký hiệu'}',
       contentMaxWidth: 720,
@@ -697,23 +840,39 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       ],
       scroll: false,
       padding: EdgeInsets.zero,
-      child: ListView(
-        controller: scroll,
-        padding: pageInsets(context),
-        children: [
-          if (preparing || controller.loading)
-            const LinearProgressIndicator()
-          else if (controller.error case final message?) ...[
-            Semantics(liveRegion: true, child: Notice(message)),
-            TextButton(
-              onPressed: () => data == null ? initialize() : changePage(page),
-              child: const Text('Thử lại'),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            Expanded(
+              child: ListView(
+                controller: scroll,
+                padding: listPadding,
+                children: [
+                  if (preparing || controller.loading)
+                    const LinearProgressIndicator()
+                  else if (controller.error case final message?) ...[
+                    Semantics(liveRegion: true, child: Notice(message)),
+                    TextButton(
+                      onPressed: () =>
+                          data == null ? initialize() : changePage(page),
+                      child: const Text('Thử lại'),
+                    ),
+                  ] else if (data != null)
+                    ...widget.study && data.enrolled
+                        ? studyView(data)
+                        : topicView(data),
+                ],
+              ),
             ),
-          ] else if (data != null)
-            ...widget.study && data.enrolled
-                ? studyView(data)
-                : topicView(data),
-        ],
+            if (studyBottomBar != null)
+              MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  size: Size(constraints.maxWidth, constraints.maxHeight),
+                ),
+                child: studyBottomBar,
+              ),
+          ],
+        ),
       ),
     );
   }

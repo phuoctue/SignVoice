@@ -1574,6 +1574,103 @@
   color: var(--ui-on-primary-container);
 }
 
+/* Sub-topic sentence unit card (shown only when published sentences > 0) */
+.learn-sentence-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 22px;
+  padding: 18px 20px;
+  border: 1px solid color-mix(in srgb, var(--ui-primary) 28%, var(--ui-border));
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ui-primary-container) 34%, var(--ui-card));
+  box-shadow: var(--ui-shadow-card);
+}
+.learn-sentence-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.learn-sentence-card-icon {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  background: var(--ui-primary-container);
+  color: var(--ui-on-primary-container);
+}
+.learn-sentence-card-info {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.learn-sentence-card-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.learn-sentence-card-title-row h3 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--ui-foreground);
+}
+.learn-sentence-card-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--ui-teal-soft);
+  color: var(--ui-teal-soft-fg);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.learn-sentence-card-desc {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ui-muted-foreground);
+  line-height: 1.5;
+}
+.learn-sentence-card-bar {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: 6px;
+  margin-top: 2px;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--ui-primary-track);
+}
+.learn-sentence-card-bar::-webkit-progress-bar {
+  background: var(--ui-primary-track);
+  border-radius: 999px;
+}
+.learn-sentence-card-bar::-webkit-progress-value {
+  background: var(--ui-teal);
+  border-radius: 999px;
+}
+.learn-sentence-card-bar::-moz-progress-bar {
+  background: var(--ui-teal);
+  border-radius: 999px;
+}
+.learn-sentence-card-cta {
+  flex: none;
+  min-height: 44px;
+  text-decoration: none;
+}
+
 /* Shared classes preserved for bo-suu-tap, tien-do, topic-study */
 .learn-topic-cover, .learn-word-photo {
   display: flex;

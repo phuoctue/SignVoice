@@ -3,6 +3,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { DictionaryEntry, EntryStatus } from '../models/DictionaryEntry.model';
 import { gzipSignTemplate, readSignTemplate } from '../services/sign-template.service';
+import { SentenceUnit } from '../models/SentenceUnit.model';
+import { sentencePublicationFilter } from '../services/sentence-publication.service';
 
 // Dataset and review folders are never web roots. Only linked published media is served.
 const mediaRoot = path.resolve(__dirname, '../../../.runtime/sign-library-media');
@@ -56,14 +58,19 @@ router.get('/:file', async (req, res, next) => {
         {videoUrl: suffix}, {thumbnailUrl: suffix}, {imageUrls: suffix},
       ]}).select('_id videoUrl thumbnailUrl imageUrls').lean();
     }
-    if (!entry) { res.sendStatus(404); return; }
-    const urls = [entry.videoUrl, entry.thumbnailUrl, ...(entry.imageUrls ?? [])]
+    const sentence = !entry && /^[a-f0-9]{64}\.mp4$/.test(filename)
+      ? await SentenceUnit.findOne({...sentencePublicationFilter, mediaId: filename.slice(0, 64),
+        videoUrl: new RegExp(`/sign-media/${filename.replace('.', '\\.')}$`)}).select('_id videoUrl').lean()
+      : null;
+    if (!entry && !sentence) { res.sendStatus(404); return; }
+    const urls = (entry ? [entry.videoUrl, entry.thumbnailUrl, ...(entry.imageUrls ?? [])] : [sentence!.videoUrl])
       .filter((url): url is string => typeof url === 'string' && url.endsWith(mediaPath));
     if (urls.length) {
       if (resolvedUrls.size >= 10000 && !resolvedUrls.has(filename)) resolvedUrls.delete(resolvedUrls.keys().next().value!);
       resolvedUrls.set(filename, urls);
     }
     res.setHeader('Server-Timing', `media_lookup;dur=${(performance.now() - started).toFixed(1)}`);
+    if (sentence) res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
     res.sendFile(filename, { root, dotfiles: 'deny', maxAge: '1d', acceptRanges: true }, error => {
       if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') res.sendStatus(404);
       else if (error) next(error);
