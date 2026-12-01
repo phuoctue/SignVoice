@@ -12,6 +12,7 @@ import {
 	UsersRound,
 } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { Button } from "../../../../components/ui-app/button";
@@ -686,12 +687,14 @@ export default function LearningHub() {
 															<button
 																type="button"
 																className="hub-tree-more-btn"
-																onClick={() =>
-																	setVisibleCountInGroup((prev) => ({
+																onClick={(event) => {
+																	const panel = event.currentTarget.closest(".hub-tree-panel");
+																	flushSync(() => setVisibleCountInGroup((prev) => ({
 																		...prev,
 																		[group.key]: (prev[group.key] ?? PREVIEW_LIMIT) + BATCH_STEP,
-																	}))
-																}
+																	})));
+																	panel?.querySelectorAll<HTMLAnchorElement>(".hub-tree-children > a")[currentCap]?.focus();
+																}}
 															>
 																<span>
 																	Xem thêm {nextReveal}

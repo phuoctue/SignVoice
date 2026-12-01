@@ -25,6 +25,7 @@ import {
 import dynamic from "next/dynamic";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AppLink } from "../../../../../../components/app-link";
 import { useAppAccount } from "../../../../../../components/app-session-guard";
 import { Button } from "../../../../../../components/ui-app/button";
@@ -560,6 +561,7 @@ function ParentTopicView({
 	const [query, setQuery] = useState("");
 	const [statusFilter, setStatusFilter] = useState<ParentChildFilter>("ALL");
 	const [visibleCount, setVisibleCount] = useState(PARENT_PAGE_SIZE);
+	const childGrid = useRef<HTMLDivElement>(null);
 	const searchId = useId();
 
 	const stats = useMemo(() => {
@@ -747,7 +749,7 @@ function ParentTopicView({
 				</div>
 			) : (
 				<>
-					<div className="learn-child-grid" data-testid="learn-child-grid">
+					<div ref={childGrid} className="learn-child-grid" data-testid="learn-child-grid">
 						{filteredChildren.slice(0, visibleCount).map((child) => {
 							const prog = progress?.get(child.id);
 							const total = prog?.total ?? child.wordCount;
@@ -821,7 +823,10 @@ function ParentTopicView({
 							<button
 								type="button"
 								className="hub-tree-more-btn"
-								onClick={() => setVisibleCount((prev) => prev + PARENT_PAGE_SIZE)}
+								onClick={() => {
+									flushSync(() => setVisibleCount((prev) => prev + PARENT_PAGE_SIZE));
+									childGrid.current?.querySelectorAll<HTMLAnchorElement>("a")[visibleCount]?.focus();
+								}}
 							>
 								<span>
 									Xem thêm {Math.min(PARENT_PAGE_SIZE, filteredChildren.length - visibleCount)} /{" "}
