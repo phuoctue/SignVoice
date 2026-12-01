@@ -292,6 +292,7 @@ describe('opt-in Next public routing', () => {
       '/app/quan-tri/duyet-noi-dung', '/app/tu-dien/on-tap',
       '/app/tu-dien/on-tap/0123456789abcdef01234567',
       '/app/tu-dien/on-tap/0123456789ABCDEF01234567?mode=recall',
+      '/app/tu-dien/on-tap/cau', '/app/tu-dien/chu-de/0123456789abcdef01234567/cau',
     ]) {
       await request(app).get(path).expect(200, /Next shell/).expect('Cache-Control', 'no-store');
       expect(hits.at(-1)?.url).toBe(path);
@@ -302,6 +303,7 @@ describe('opt-in Next public routing', () => {
     for (const path of [
       '/app/quan-tri/duyet-noi-dung/', '/app/quan-tri/duyet-noi-dung-extra',
       '/app/quan-tri/duyet-noi-dung/0123456789abcdef01234567', '/app/quan-tri/unknown',
+      '/app/tu-dien/on-tap/cau/', '/app/tu-dien/chu-de/0123456789abcdef01234567/cau/x', '/app/tu-dien/chu-de/not-an-id/cau',
       '/app/tu-dien/on-tap/', '/app/tu-dien/on-tap-extra', '/app/tu-dien/on-tap/not-an-id',
       '/app/tu-dien/on-tap/0123456789abcdef0123456', '/app/tu-dien/on-tap/0123456789abcdef012345670',
       '/app/tu-dien/on-tap/0123456789abcdef0123456g', '/app/tu-dien/on-tap/0123456789abcdef01234567/extra',
