@@ -1,0 +1,20 @@
+{
+  "file": "W00489.mp4",
+  "sourceSha256": "9830d076df2c8ce22d333a8d7cfcaaecaf1ec6ad3ceb503e8d77ae4b0e4b5be3",
+  "mediaId": "77dd6d13e0ee0db755aba0e336dc23fe79cfcae5505d55e857ba8fd5ed8cc667",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "meaning": "chào",
+  "source": "https://qipedc.moet.gov.vn/videos/W00489.mp4",
+  "license": "MIT",
+  "attribution": "QIPEDC (origin); Lakeserl (Hugging Face uploader)",
+  "candidates": [
+    "H02",
+    "H08",
+    "H13"
+  ],
+  "confidence": "HIGH_PARTIAL_ONLY",
+  "fullMeaningMatch": false,
+  "rightsDecision": "Owner task C2 explicitly authorizes these 16 MIT-declared clips; upstream clearance remains ledger evidence, not independently certified.",
+  "outputSha256": "0eb9bb57aa0f7b1e47b7006ad84848c28b4b70345dd9c2e22effaa6732445f1b",
+  "normalization": "Recorder convert(); source aspect 1280x720, no crop/mirror/audio; H264/yuv420p/faststart, crf20 slow <=30fps"
+}

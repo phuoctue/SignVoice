@@ -1,0 +1,39 @@
+{
+  "seedKey": "V31-H2-S0014",
+  "candidateId": "H2-S0014",
+  "relativePath": "SignConnect2/SignConnect-D0142.mp4",
+  "originalSha256": "f3aec1b8629c3598239f901f1af05e57b72d15ea508c61c900b17c4745fa8b79",
+  "start": 0,
+  "end": 2.569,
+  "meaning": "bạn ấy yêu bạn",
+  "topic": "Quan hệ: Bạn bè và tình yêu 1",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "MIT",
+  "source": "https://huggingface.co/datasets/Lakeserl/SignConnect/resolve/b7b674200686b3e770f706c9debe337c877f35f2/Videos/D0142.mp4",
+  "channel": "Lakeserl (mirror uploader); QIPEDC original provenance",
+  "downloadedAt": "2026-12-01T03:57:11.987900+00:00",
+  "meaningEvidence": {
+    "kind": "SOURCE_LABEL_CSV",
+    "source": "SignConnect/source-labels.csv ID 225",
+    "sourceRevision": "b7b674200686b3e770f706c9debe337c877f35f2",
+    "labelFile": "SignConnect/source-labels.csv",
+    "videoFrameSheet": "research2/frames/SignConnect-D0142-overview.jpg"
+  },
+  "boundaryEvidence": "Full original utterance; no trimming; source rest poses retained",
+  "upstreamLicenseNotice": "Dataset card MIT; original QIPEDC video rights/consent unverified",
+  "sourcePage": "https://huggingface.co/datasets/Lakeserl/SignConnect/blob/b7b674200686b3e770f706c9debe337c877f35f2/Videos/D0142.mp4",
+  "cutSha256": "2d07ff632413483270471d8af7aff6f54f70ead6ca795ee7a8d6b93af8b409b5",
+  "mediaId": "6a94340ed9dc8b53b3cd559dada945764d44776ff8c9b38fdc2ed43d81f09fca",
+  "outputSha256": "b29f7527248b8a0fa5c7b7636d101c1b93e0618b80864906a9688ef4a96fd5bc",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 29.97,
+    "duration": 2.569236,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

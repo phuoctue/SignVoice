@@ -1,0 +1,38 @@
+{
+  "seedKey": "V31-H2-S0003",
+  "candidateId": "H2-S0003",
+  "relativePath": "QIPEDC2/QIPEDC-H2-3.mp4",
+  "originalSha256": "23892cbcda598d9e7cbc231e4f27dbc8cbb4a2264d141bfddf9c0362280a8c66",
+  "start": 20.85,
+  "end": 48.7,
+  "meaning": "Hôm nay tôi xin giới thiệu với các bạn bộ học liệu bằng video môn Tiếng Việt thông qua NNKH từ lớp 1 đến lớp 5 dành cho HS Điếc/Nghe kém cấp tiểu học, mỗi khối lớp có 20 video.",
+  "topic": "Học tập: Trường lớp và thầy cô 1",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "MIT",
+  "source": "https://qipedc.moet.gov.vn/videos/different/H%C6%B0%E1%BB%9Bng%20d%E1%BA%ABn%20HS%20%C4%90i%E1%BA%BFc%20s%E1%BB%AD%20d%E1%BB%A5ng%20video%20b%C3%A0i%20gi%E1%BA%A3ng%20m%C3%B4n%20Ti%E1%BA%BFng%20Vi%E1%BB%87t.mp4",
+  "channel": "QIPEDC / Bộ Giáo dục và Đào tạo / Nguyễn Hoàng Lâm (người giới thiệu theo caption)",
+  "downloadedAt": "2026-12-01T03:51:47.708404+00:00",
+  "meaningEvidence": {
+    "kind": "BURNED_IN_VIETNAMESE_CAPTION",
+    "observedAtSeconds": 36,
+    "frameFile": "research2/frames/QIPEDC-H2-3-dense1.jpg",
+    "location": "Vietnamese text in lower part of video; source wording visible in saved frame"
+  },
+  "boundaryEvidence": "Reviewed 2fps source motion/caption sheets h2-dense-*; adjusted to rest poses surrounding complete caption-supported passage; expert review pending",
+  "upstreamLicenseNotice": "No explicit open media license found; public educational download; copyright/redistribution terms unconfirmed",
+  "sourcePage": "https://qipedc.moet.gov.vn/videos/",
+  "cutSha256": "779da9b781522d84014273b0475a16f080740e799cf0203fb59e65fe09a2f1c1",
+  "mediaId": "ce3e47331e88c8e6638fc3e4f431461e351fb7ac916ede136feeb62ee8d9dc6d",
+  "outputSha256": "f4766f2303cb6ce88750f184b22ead48cedfaa6104e6d9ed84c053b49f5c2671",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "duration": 27.833333,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "seedKey": "V31-_m8SBIZUDT4-02",
+  "relativePath": "youtube/Hai-Ly-Song-Cham/_m8SBIZUDT4.mp4",
+  "originalSha256": "5253202fcbb0ae9e372f3f6336b9e837d9b3313870ad2d1855166aeae3ce6d25",
+  "start": 25.85,
+  "end": 29,
+  "meaning": "Đi đâu?",
+  "topic": "Giao tiếp: Câu hỏi thường ngày 1",
+  "labels": [
+    "đi đâu"
+  ],
+  "type": "PHRASE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://www.youtube.com/watch?v=_m8SBIZUDT4",
+  "channel": "Hải Ly Sống Chậm",
+  "downloadedAt": "2026-11-30T16:25:52.059448+00:00",
+  "meaningEvidence": "Ledger annotation + burned-in Vietnamese caption read from inspection frames",
+  "boundaryEvidence": "Dense 2fps inspection: transition/neutral frames plus short padding; not linguistic expert validation",
+  "cutSha256": "5d466484fca73b5e4837c04c1438a4c1833f68dfb66ca2821995ecd0586361ae",
+  "mediaId": "9ec148e2c4864cd8f6e7264a2edf78264dad076dd4a99919478602c9d912d44e",
+  "outputSha256": "944e0a47c10be6c36d5a2f26ddc8ccad189de0541838692dc092d508304803fb",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "duration": 3.133333,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

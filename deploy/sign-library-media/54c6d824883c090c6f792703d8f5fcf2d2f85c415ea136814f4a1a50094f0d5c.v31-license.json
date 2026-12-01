@@ -1,0 +1,32 @@
+{
+  "seedKey": "V31-sSyZfP2cSQI-05",
+  "relativePath": "youtube/ACDC/sSyZfP2cSQI.mp4",
+  "originalSha256": "7e47a2842d0c4fd0e9a1a4e1865f345d39c8fab17d9b9bb89770cc39286835a2",
+  "start": 114.85,
+  "end": 121.52,
+  "meaning": "Bạn có bất kỳ điều gì lo lắng, hãy mạnh dạn chia sẻ với bác sĩ nhé!",
+  "topic": "Sức khỏe: Khám chữa và thuốc 1",
+  "labels": [
+    "bác sĩ"
+  ],
+  "type": "SENTENCE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://www.youtube.com/watch?v=sSyZfP2cSQI",
+  "channel": "Viện Nghiên cứu phát triển cộng đồng",
+  "downloadedAt": "2026-11-30T16:34:41.466493+00:00",
+  "meaningEvidence": "Ledger annotation + burned-in Vietnamese caption read from inspection frames",
+  "boundaryEvidence": "Dense 2fps inspection: transition/neutral frames plus short padding; not linguistic expert validation",
+  "cutSha256": "2d52c8b1c0b7a817112882642a79c0556ea41ae2ed29bf8c937f1ecf3648ef4f",
+  "mediaId": "54c6d824883c090c6f792703d8f5fcf2d2f85c415ea136814f4a1a50094f0d5c",
+  "outputSha256": "1687c8a77671828663e813b65ffa526f4960c198f4ab8384fe6466bd986b3f19",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "duration": 6.733333,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "file": "D0371.mp4",
+  "sourceSha256": "3fa1ea3b24628c32244991fccd9f73a01e7c199bfee91a062967d9eec1599b08",
+  "mediaId": "8a370148de3dd76619b7414da58e72d3ba2f68dd18fad74559322f15242f8d8b",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "meaning": "đói không?",
+  "source": "https://qipedc.moet.gov.vn/videos/D0371.mp4",
+  "license": "MIT",
+  "attribution": "QIPEDC (origin); Lakeserl (Hugging Face uploader)",
+  "candidates": [
+    "H20"
+  ],
+  "confidence": "HIGH_PARTIAL_ONLY",
+  "fullMeaningMatch": false,
+  "rightsDecision": "Owner task C2 explicitly authorizes these 16 MIT-declared clips; upstream clearance remains ledger evidence, not independently certified.",
+  "outputSha256": "736507ce21b7f594b7d23d48d20e123b1016374a16057420a6e792cf89c0317f",
+  "normalization": "Recorder convert(); source aspect 1280x720, no crop/mirror/audio; H264/yuv420p/faststart, crf20 slow <=30fps"
+}

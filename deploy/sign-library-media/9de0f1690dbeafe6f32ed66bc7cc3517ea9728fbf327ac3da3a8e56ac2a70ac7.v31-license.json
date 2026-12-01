@@ -1,0 +1,32 @@
+{
+  "seedKey": "V31-D0119T-01",
+  "relativePath": "SignConnect/D0119T.mp4",
+  "originalSha256": "1f1686add0f024ac1c6315c7f6357a4ff726503573c622feda55997f95e82330",
+  "start": 0,
+  "end": 2.936,
+  "meaning": "đúng không?",
+  "topic": "Giao tiếp: Câu hỏi thường ngày 1",
+  "labels": [
+    "đúng không?"
+  ],
+  "type": "PHRASE",
+  "license": "MIT",
+  "source": "https://qipedc.moet.gov.vn/videos/D0119T.mp4",
+  "channel": "QIPEDC (origin); Lakeserl (Hugging Face uploader)",
+  "downloadedAt": "2026-11-30T16:08:10.125382+00:00",
+  "meaningEvidence": "Upstream label.csv",
+  "boundaryEvidence": "Whole upstream utterance, preserve all source frames",
+  "cutSha256": "c58bda7f0c2c82491a885444611c2b6e8576723d65da5611c6726816c3aaeab0",
+  "mediaId": "9de0f1690dbeafe6f32ed66bc7cc3517ea9728fbf327ac3da3a8e56ac2a70ac7",
+  "outputSha256": "8579cfea29235172f15c0a494405addc364f063f612109744a73f8170a558e07",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 29.97,
+    "duration": 2.93627,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

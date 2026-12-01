@@ -1,0 +1,32 @@
+{
+  "seedKey": "V31-D0370-01",
+  "relativePath": "SignConnect/D0370.mp4",
+  "originalSha256": "6652ab04f6344989b10b17c843323dbeb5c7af63cf69897614b768475126a7b4",
+  "start": 0,
+  "end": 2.402,
+  "meaning": "mệt không?",
+  "topic": "Giao tiếp: Câu hỏi thường ngày 2",
+  "labels": [
+    "mệt không?"
+  ],
+  "type": "PHRASE",
+  "license": "MIT",
+  "source": "https://qipedc.moet.gov.vn/videos/D0370.mp4",
+  "channel": "QIPEDC (origin); Lakeserl (Hugging Face uploader)",
+  "downloadedAt": "2026-11-30T16:07:47.254668+00:00",
+  "meaningEvidence": "Upstream label.csv",
+  "boundaryEvidence": "Whole upstream utterance, preserve all source frames",
+  "cutSha256": "f7474a067a93bed7985122c7e9f26d4d18831fedab9a2b0dce13f3da89fdf0e4",
+  "mediaId": "ca47af4fbd25ab6f4357fa14278802688982d84d9b7d3b66185d95ac08d8df16",
+  "outputSha256": "bb96088d17e208c66ea0376f1d635b1de9d2d105c65f0f81a1bb70a44d4d5a33",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 29.97,
+    "duration": 2.402402,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

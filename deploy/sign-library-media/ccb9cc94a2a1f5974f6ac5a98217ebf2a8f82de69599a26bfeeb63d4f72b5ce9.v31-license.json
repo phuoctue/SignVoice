@@ -1,0 +1,38 @@
+{
+  "seedKey": "V31-H2-S0009",
+  "candidateId": "H2-S0009",
+  "relativePath": "QIPEDC2/QIPEDC-H2-3.mp4",
+  "originalSha256": "23892cbcda598d9e7cbc231e4f27dbc8cbb4a2264d141bfddf9c0362280a8c66",
+  "start": 213.5,
+  "end": 229.15,
+  "meaning": "Tổ chức học theo nhóm/khối lớp: có thể sử dụng một máy tính có màn hình rộng hoặc sử dụng mỗi HS Điếc/Nghe kém một máy tính trong phòng máy tính.",
+  "topic": "Học tập: Tin học và truyền thông 2",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "MIT",
+  "source": "https://qipedc.moet.gov.vn/videos/different/H%C6%B0%E1%BB%9Bng%20d%E1%BA%ABn%20HS%20%C4%90i%E1%BA%BFc%20s%E1%BB%AD%20d%E1%BB%A5ng%20video%20b%C3%A0i%20gi%E1%BA%A3ng%20m%C3%B4n%20Ti%E1%BA%BFng%20Vi%E1%BB%87t.mp4",
+  "channel": "QIPEDC / Bộ Giáo dục và Đào tạo / Nguyễn Hoàng Lâm (người giới thiệu theo caption)",
+  "downloadedAt": "2026-12-01T03:51:47.708404+00:00",
+  "meaningEvidence": {
+    "kind": "BURNED_IN_VIETNAMESE_CAPTION",
+    "observedAtSeconds": 225,
+    "frameFile": "research2/frames/QIPEDC-H2-3-dense2.jpg",
+    "location": "Vietnamese text in lower part of video; source wording visible in saved frame"
+  },
+  "boundaryEvidence": "Reviewed 2fps source motion/caption sheets h2-dense-*; adjusted to rest poses surrounding complete caption-supported passage; expert review pending",
+  "upstreamLicenseNotice": "No explicit open media license found; public educational download; copyright/redistribution terms unconfirmed",
+  "sourcePage": "https://qipedc.moet.gov.vn/videos/",
+  "cutSha256": "460bd3f1392b99f5ad087a212829ae9df98b1afa8ebe5cfb1bb24a59fce59759",
+  "mediaId": "ccb9cc94a2a1f5974f6ac5a98217ebf2a8f82de69599a26bfeeb63d4f72b5ce9",
+  "outputSha256": "6de32b182ac72f54691abbd7ce02a0e8c0c196e6122a661b14de713684639467",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "duration": 15.666667,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

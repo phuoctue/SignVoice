@@ -1,0 +1,38 @@
+{
+  "seedKey": "V31-H2-S0001",
+  "candidateId": "H2-S0001",
+  "relativePath": "QIPEDC2/QIPEDC-H2-3.mp4",
+  "originalSha256": "23892cbcda598d9e7cbc231e4f27dbc8cbb4a2264d141bfddf9c0362280a8c66",
+  "start": 4.1,
+  "end": 16.75,
+  "meaning": "Xin chào mọi người! Tôi giới thiệu: Tên tôi là Nguyễn Hoàng Lâm, tốt nghiệp cử nhân sư phạm tiểu học – Trường đại học Đồng Nai;",
+  "topic": "Giao tiếp: Chào hỏi và phép lịch sự 2",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "MIT",
+  "source": "https://qipedc.moet.gov.vn/videos/different/H%C6%B0%E1%BB%9Bng%20d%E1%BA%ABn%20HS%20%C4%90i%E1%BA%BFc%20s%E1%BB%AD%20d%E1%BB%A5ng%20video%20b%C3%A0i%20gi%E1%BA%A3ng%20m%C3%B4n%20Ti%E1%BA%BFng%20Vi%E1%BB%87t.mp4",
+  "channel": "QIPEDC / Bộ Giáo dục và Đào tạo / Nguyễn Hoàng Lâm (người giới thiệu theo caption)",
+  "downloadedAt": "2026-12-01T03:51:47.708404+00:00",
+  "meaningEvidence": {
+    "kind": "BURNED_IN_VIETNAMESE_CAPTION",
+    "observedAtSeconds": 12,
+    "frameFile": "research2/frames/QIPEDC-H2-3-dense1.jpg",
+    "location": "Vietnamese text in lower part of video; source wording visible in saved frame"
+  },
+  "boundaryEvidence": "Reviewed 2fps source motion/caption sheets h2-dense-*; adjusted to rest poses surrounding complete caption-supported passage; expert review pending",
+  "upstreamLicenseNotice": "No explicit open media license found; public educational download; copyright/redistribution terms unconfirmed",
+  "sourcePage": "https://qipedc.moet.gov.vn/videos/",
+  "cutSha256": "7bd051214aba4eb27950f8bd2b6f68b3afe7a29ab09d0d7f28483235f61fccd4",
+  "mediaId": "94a26eb2dac3ff16e15c0c403f78dbd9db7b1dea346f844dbaa0d6703e3f9b17",
+  "outputSha256": "7690bce5a37f3dd2d771b4ae9407f0d6e66e3da58b02885210badc885d3e0798",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "duration": 12.666667,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

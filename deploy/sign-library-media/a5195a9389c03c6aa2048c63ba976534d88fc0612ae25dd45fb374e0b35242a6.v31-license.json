@@ -1,0 +1,32 @@
+{
+  "seedKey": "V31-W03129N-01",
+  "relativePath": "SignConnect/W03129N.mp4",
+  "originalSha256": "ba5f99ae4f6c6c4c62ae8a28a6b52ab09a6e7cdf3db67b3e694d88fdeabc428e",
+  "start": 0,
+  "end": 3.237,
+  "meaning": "tên là gì?",
+  "topic": "Giao tiếp: Câu hỏi thường ngày 2",
+  "labels": [
+    "tên là gì?"
+  ],
+  "type": "PHRASE",
+  "license": "MIT",
+  "source": "https://qipedc.moet.gov.vn/videos/W03129N.mp4",
+  "channel": "QIPEDC (origin); Lakeserl (Hugging Face uploader)",
+  "downloadedAt": "2026-11-30T16:07:55.041448+00:00",
+  "meaningEvidence": "Upstream label.csv",
+  "boundaryEvidence": "Whole upstream utterance, preserve all source frames",
+  "cutSha256": "67a42d74b40bf239afbb19f03d4bbcc54d151d15a2e8ca735f25b80e7f479628",
+  "mediaId": "a5195a9389c03c6aa2048c63ba976534d88fc0612ae25dd45fb374e0b35242a6",
+  "outputSha256": "7eebfa4cd2897f2727c9ce0c5935dd7e23d94ad74e51b12dc2f651a4c1a2b52a",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 29.97,
+    "duration": 3.23657,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

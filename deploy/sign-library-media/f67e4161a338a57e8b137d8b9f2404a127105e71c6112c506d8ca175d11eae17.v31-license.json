@@ -1,0 +1,32 @@
+{
+  "seedKey": "V31-YSPRe4TeTxw-03",
+  "relativePath": "youtube/NNKH-Ha-Noi/YSPRe4TeTxw.mp4",
+  "originalSha256": "d02bf24bcf8ed95f1cc815dced727d0bb46056eccd12db0621e0c0b1fb80c37a",
+  "start": 21.65,
+  "end": 25.75,
+  "meaning": "Xin lỗi",
+  "topic": "Giao tiếp: Chào hỏi và phép lịch sự 2",
+  "labels": [
+    "Xin lỗi"
+  ],
+  "type": "PHRASE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://www.youtube.com/watch?v=YSPRe4TeTxw",
+  "channel": "Trung tâm đào tạo Ngôn ngữ ký hiệu Hà Nội",
+  "downloadedAt": "2026-11-30T16:28:48.400247+00:00",
+  "meaningEvidence": "Ledger annotation + burned-in Vietnamese caption read from inspection frames",
+  "boundaryEvidence": "Dense 2fps inspection: transition/neutral frames plus short padding; not linguistic expert validation",
+  "cutSha256": "33ac5f8049e1c3db34656cf9bf09ec257629cefb60aa6ef32fe90205c4769a80",
+  "mediaId": "f67e4161a338a57e8b137d8b9f2404a127105e71c6112c506d8ca175d11eae17",
+  "outputSha256": "eefaf804fb615023e9317276c09a7409a6a89a8c4e8aa9b1e837fda511ededc5",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 29.97,
+    "duration": 4.104104,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

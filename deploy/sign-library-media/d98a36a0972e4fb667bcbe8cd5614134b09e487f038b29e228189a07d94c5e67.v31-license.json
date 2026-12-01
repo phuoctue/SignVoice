@@ -1,0 +1,38 @@
+{
+  "seedKey": "V31-H2-S0008",
+  "candidateId": "H2-S0008",
+  "relativePath": "QIPEDC2/QIPEDC-H2-3.mp4",
+  "originalSha256": "23892cbcda598d9e7cbc231e4f27dbc8cbb4a2264d141bfddf9c0362280a8c66",
+  "start": 171.6,
+  "end": 186.25,
+  "meaning": "Video tiếng Việt liên kết với danh mục NNKH, có thể kích tra cứu những kí hiệu của bài giảng.",
+  "topic": "Học tập: Tin học và truyền thông 1",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "MIT",
+  "source": "https://qipedc.moet.gov.vn/videos/different/H%C6%B0%E1%BB%9Bng%20d%E1%BA%ABn%20HS%20%C4%90i%E1%BA%BFc%20s%E1%BB%AD%20d%E1%BB%A5ng%20video%20b%C3%A0i%20gi%E1%BA%A3ng%20m%C3%B4n%20Ti%E1%BA%BFng%20Vi%E1%BB%87t.mp4",
+  "channel": "QIPEDC / Bộ Giáo dục và Đào tạo / Nguyễn Hoàng Lâm (người giới thiệu theo caption)",
+  "downloadedAt": "2026-12-01T03:51:47.708404+00:00",
+  "meaningEvidence": {
+    "kind": "BURNED_IN_VIETNAMESE_CAPTION",
+    "observedAtSeconds": 185,
+    "frameFile": "research2/frames/QIPEDC-H2-3-dense2.jpg",
+    "location": "Vietnamese text in lower part of video; source wording visible in saved frame"
+  },
+  "boundaryEvidence": "Reviewed 2fps source motion/caption sheets h2-dense-*; adjusted to rest poses surrounding complete caption-supported passage; expert review pending",
+  "upstreamLicenseNotice": "No explicit open media license found; public educational download; copyright/redistribution terms unconfirmed",
+  "sourcePage": "https://qipedc.moet.gov.vn/videos/",
+  "cutSha256": "e85219f8c5248944883463ae02d2a5524048797022069252cb271f82dd54a0ed",
+  "mediaId": "d98a36a0972e4fb667bcbe8cd5614134b09e487f038b29e228189a07d94c5e67",
+  "outputSha256": "16419d222776b30e4a9b3829d717bdbcbba31a11e5890c58d792fbdec4ac6b36",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "duration": 14.666667,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

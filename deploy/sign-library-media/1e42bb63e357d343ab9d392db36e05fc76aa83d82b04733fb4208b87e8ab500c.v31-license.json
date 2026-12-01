@@ -1,0 +1,32 @@
+{
+  "seedKey": "V31-W03075-01",
+  "relativePath": "SignConnect/W03075.mp4",
+  "originalSha256": "1b06b8e8c83b784281b538f61958a8cbaaef902b98209bde2b7af3fe2161c301",
+  "start": 0,
+  "end": 3.136,
+  "meaning": "tạm biệt",
+  "topic": "Giao tiếp: Chào hỏi và phép lịch sự 2",
+  "labels": [
+    "tạm biệt"
+  ],
+  "type": "PHRASE",
+  "license": "MIT",
+  "source": "https://qipedc.moet.gov.vn/videos/W03075.mp4",
+  "channel": "QIPEDC (origin); Lakeserl (Hugging Face uploader)",
+  "downloadedAt": "2026-11-30T16:08:41.084103+00:00",
+  "meaningEvidence": "Upstream label.csv",
+  "boundaryEvidence": "Whole upstream utterance, preserve all source frames",
+  "cutSha256": "f4a0af9be557132db50d2c34057f4e089ab236ad61cc35c3a95d80eabc81be5c",
+  "mediaId": "1e42bb63e357d343ab9d392db36e05fc76aa83d82b04733fb4208b87e8ab500c",
+  "outputSha256": "e23ec75a6592270ac6ff9b283c96c8e04040ef75bbe4e76fd8681b9dea9904d6",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 29.97,
+    "duration": 3.13647,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

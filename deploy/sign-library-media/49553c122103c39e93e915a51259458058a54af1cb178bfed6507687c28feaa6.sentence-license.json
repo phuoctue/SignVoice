@@ -1,0 +1,18 @@
+{
+  "file": "W01911N.mp4",
+  "sourceSha256": "70f94c3b21a5ad77ae7055b4d589fc447477706c7691191199b989482a58fc15",
+  "mediaId": "49553c122103c39e93e915a51259458058a54af1cb178bfed6507687c28feaa6",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "meaning": "là gì?",
+  "source": "https://qipedc.moet.gov.vn/videos/W01911N.mp4",
+  "license": "MIT",
+  "attribution": "QIPEDC (origin); Lakeserl (Hugging Face uploader)",
+  "candidates": [
+    "H11"
+  ],
+  "confidence": "HIGH_PARTIAL_ONLY",
+  "fullMeaningMatch": false,
+  "rightsDecision": "Owner task C2 explicitly authorizes these 16 MIT-declared clips; upstream clearance remains ledger evidence, not independently certified.",
+  "outputSha256": "237e0ff46c703880e6c62639c3243e04784f990a8ad26f6410670be881c5c07a",
+  "normalization": "Recorder convert(); source aspect 1280x720, no crop/mirror/audio; H264/yuv420p/faststart, crf20 slow <=30fps"
+}
