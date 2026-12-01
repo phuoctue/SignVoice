@@ -45,9 +45,19 @@ it('C2-b lists all approved publication policies, preserves locks, and returns c
   const locked = (await request(app).get(url).set('Authorization', token).expect(200)).body.data;
   expect(locked.summary).toMatchObject({total: 6, unlocked: 0});
   for (const row of locked.units) {
-    expect(row).toMatchObject({locked: true, attribution: 'Kênh mẫu', source: 'https://example.org/original'});
+    expect(row).toMatchObject({locked: true, lockReason: 'WORDS_REQUIRED', attribution: 'Kênh mẫu', source: 'https://example.org/original'});
     expect(['OWNER_APPROVED', 'NEEDS_EXPERT_REVIEW']).toContain(row.reviewStatus);
     for (const key of ['videoUrl', 'vietnameseMeaning', 'signGloss', 'allowedOrderings']) expect(row).not.toHaveProperty(key);
+  }
+  // Owner policy: the learning lock protects exercises/progress, while published MP4s are public.
+  for (const unit of units) {
+    await request(app).post(`/api/v1/learning/sentences/${unit._id}/exercises`)
+      .set('Authorization', token).send({type: 'WATCH_AND_PICK_MEANING'}).expect(409);
+    const response = await request(media).get(unit.videoUrl).expect(200)
+      .expect('Cache-Control', 'public, max-age=300, must-revalidate');
+    expect(Buffer.from(response.body).toString()).toBe('0123456789');
+    await request(media).get(unit.videoUrl).set('Range', 'bytes=2-5').expect(206);
+    await request(media).get(unit.videoUrl).set('Authorization', token).expect(200);
   }
   await WordProgress.create({userId, entryId, topicId, stage: 'REMEMBERED'});
   const unlocked = (await request(app).get(url).set('Authorization', token).expect(200)).body.data;
@@ -68,8 +78,13 @@ it('C2-b serves only matching published sentence MP4s, rechecks withdrawals, and
     expect(Buffer.from(response.body).toString()).toBe('2345');
   }
   const unit = units[1];
+  const cached = await request(media).get(unit.videoUrl).expect(200);
   await SentenceUnit.updateOne({_id: unit._id}, {$set: {status: 'DRAFT_NO_MEDIA'}});
   await request(media).get(unit.videoUrl).expect(404);
+  await request(media).get(unit.videoUrl).set('If-None-Match', cached.headers.etag).expect(404);
+  await request(media).get(unit.videoUrl).set('If-Modified-Since', cached.headers['last-modified']).expect(404);
+  await request(media).get(unit.videoUrl).set('Range', 'bytes=2-5').expect(404);
+  await request(media).head(unit.videoUrl).expect(404);
   await SentenceUnit.updateOne({_id: unit._id}, {$set: {status: 'PUBLISHED'}});
   await request(media).get(unit.videoUrl).expect(200);
   for (const patch of [{license: 'UNKNOWN'}, {reviewStatus: 'UNKNOWN'}, {videoUrl: ''}, {mediaId: 'e'.repeat(64)},
@@ -83,6 +98,9 @@ it('C2-b serves only matching published sentence MP4s, rechecks withdrawals, and
   for (const file of ['secret.mp4', '..%2fsecret.mp4', units[0].mediaId + '-1.mp4', units[0].mediaId + '.jpg']) {
     await request(media).get('/sign-media/' + file).expect(404);
   }
+  const unknown = 'd'.repeat(64) + '.mp4';
+  writeFileSync(path.join(folder, unknown), 'unreferenced');
+  await request(media).get('/sign-media/' + unknown).expect(404);
 });
 
 it('C2-b excludes drafts, archives, blank/null/missing media and unapproved policies from list, summary, unlock and media', async () => {
@@ -107,6 +125,8 @@ it('C2-b excludes drafts, archives, blank/null/missing media and unapproved poli
   expect(summary.total).toBe(6);
   for (const row of invalid) {
     await request(media).get(`/sign-media/${row.mediaId}.mp4`).expect(404);
+    await request(media).get(`/sign-media/${row.mediaId}.mp4`).set('Range', 'bytes=0-3').expect(404);
+    await request(media).head(`/sign-media/${row.mediaId}.mp4`).expect(404);
     await request(app).post(`/api/v1/learning/sentences/${row.id}/exercises`).set('Authorization', token)
       .send({type: 'WATCH_AND_PICK_MEANING'}).expect(404);
   }

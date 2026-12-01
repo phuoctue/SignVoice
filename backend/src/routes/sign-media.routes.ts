@@ -70,6 +70,7 @@ router.get('/:file', async (req, res, next) => {
       resolvedUrls.set(filename, urls);
     }
     res.setHeader('Server-Timing', `media_lookup;dur=${(performance.now() - started).toFixed(1)}`);
+    if (sentence) res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
     res.sendFile(filename, { root, dotfiles: 'deny', maxAge: '1d', acceptRanges: true }, error => {
       if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') res.sendStatus(404);
       else if (error) next(error);

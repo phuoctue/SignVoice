@@ -6401,7 +6401,23 @@ paths:
       tags:
         - Dictionary
       summary: Đọc media từ mục từ điển hoặc bài câu đã xuất bản, hỗ trợ byte range
-      description: Dictionary images/videos retain their existing publication checks. A sentence MP4 additionally requires its exact 64-hex mediaId and matching managed video URL on a PUBLISHED unit, reviewStatus OWNER_APPROVED or NEEDS_EXPERT_REVIEW, and license MIT, THIRD_PARTY_UNCLEARED or OWNER_RECORDED. Permission is rechecked on every request; draft/archived/no-media units never authorize a file. Public media access does not grant sentence unlock or answer access. Hash filename validation and byte ranges are unchanged.
+      description: >-
+        Dictionary images/videos retain their existing publication checks and caching.
+        A sentence MP4 additionally requires its exact 64-hex mediaId and matching managed video URL on a PUBLISHED unit,
+        reviewStatus OWNER_APPROVED or NEEDS_EXPERT_REVIEW, and license MIT, THIRD_PARTY_UNCLEARED or OWNER_RECORDED.
+        Owner-approved policy intentionally makes published sentence videos public (200/206), including anonymous callers
+        and learners in WORDS_REQUIRED. The 80 percent unlock threshold is a pedagogical exercise/progress boundary,
+        not MP4 access control; the video contains no quiz answer and the owner chose to publish the content.
+        Public media access does not grant sentence unlock or answer access.
+        Publication is rechecked before every file or 304 response; draft/archived/unpublished/no-media/unknown units
+        never authorize a file, including Range, HEAD and conditional requests.
+        Sentence-authorized media uses Cache-Control public, max-age=300, must-revalidate with ETag and Last-Modified;
+        If-None-Match and If-Modified-Since support 304 while the reference remains eligible.
+        After the last eligible reference is withdrawn, origin returns 404 even with an old validator;
+        compliant caches may reuse a fresh response for at most five minutes before revalidation.
+        Older 24-hour cache entries require operator purge or expiry during rollout; downloaded copies cannot be recalled.
+        A remaining published dictionary reference retains dictionary caching and availability.
+        Hash filename validation and byte ranges are unchanged.
       security: []
       parameters:
         - name: file
@@ -6428,6 +6444,8 @@ paths:
                 format: binary
         "206":
           description: Nội dung theo byte range
+        "304":
+          description: Media unchanged; publication rechecked, sentence cache remains public, max-age=300, must-revalidate
         "404":
           description: File không tồn tại hoặc không có tham chiếu được xuất bản
 
