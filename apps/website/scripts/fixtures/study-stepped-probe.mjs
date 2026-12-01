@@ -96,9 +96,13 @@ const mode = process.argv[2] ?? "stepped";
 const TOPIC_ID = "0123456789abcdef01234569";
 const WORD_1 = "0123456789abcdef01234561";
 const WORD_2 = "0123456789abcdef01234562";
+const WORD_PAGE2 = "0123456789abcdef01234563";
+const WORD_MISSING = "0123456789abcdef01234599";
 const HASH = "a".repeat(64);
 const postedAttempts = [];
+const requestedTopicPages = [];
 let word1Passed = false;
+const isDeeplinkMode = mode.startsWith("deeplink-");
 
 const request = async (url, decode, options = {}) => {
 	if (url.endsWith("camera-policy")) {
@@ -114,6 +118,42 @@ const request = async (url, decode, options = {}) => {
 	if (url.endsWith("/camera-attempts")) {
 		postedAttempts.push(options.body);
 		return decode({ passed: false, bypass: true, bestScore: null, unlocked: true });
+	}
+	const pageMatch = /[?&]page=(\d+)/.exec(url);
+	const reqPage = pageMatch ? Number(pageMatch[1]) : 1;
+	requestedTopicPages.push(reqPage);
+	if (isDeeplinkMode) {
+		const reviewWord = (id, word, unlocked = true) => ({
+			_id: id,
+			word,
+			stage: "REVIEW",
+			cameraStatus: "NONE",
+			cameraExempt: false,
+			unlocked,
+			signTemplate: {
+				status: "READY",
+				url: `/sign-media/tpl/${HASH}.json`,
+				version: "1",
+			},
+			videoUrl: `/sign-media/${HASH}.mp4`,
+			imageUrls: [],
+			definition: `Nghĩa của ${word}.`,
+		});
+		const page1Items = Array.from({ length: 10 }, (_, idx) =>
+			reviewWord(idx === 0 ? WORD_1 : `${"b".repeat(23)}${idx}`, `Từ trang 1 #${idx + 1}`, true),
+		);
+		const page2Items = [
+			reviewWord(WORD_2, "Từ trang 2 #1", true),
+			reviewWord(WORD_PAGE2, "Từ cần luyện trang 2", mode !== "deeplink-locked"),
+		];
+		return decode({
+			topic: { _id: TOPIC_ID, name: "Giao tiếp", learnerCount: 5 },
+			enrolled: true,
+			summary: { total: 12, learning: 0, remembered: 0, review: 12 },
+			items: reqPage === 2 ? page2Items : page1Items,
+			pagination: { page: reqPage, pages: 2, total: 12 },
+			resumePage: null,
+		});
 	}
 	const isLegacyRemembered = mode === "legacy-remembered";
 	return decode({
@@ -249,10 +289,16 @@ function mount(n, path = "root") {
 		},
 	};
 }
+const mountProps =
+	mode === "deeplink-page2" || mode === "deeplink-locked"
+		? { id: TOPIC_ID, initialWordId: WORD_PAGE2, initialStep: "CAMERA" }
+		: mode === "deeplink-unresolved"
+			? { id: TOPIC_ID, initialWordId: WORD_MISSING, initialStep: "CAMERA" }
+			: { id: TOPIC_ID };
 function flush() {
 	for (let i = 0; i < 30; i++) {
 		dirty = false;
-		tree = mount({ type: TopicStudy, props: { id: TOPIC_ID } });
+		tree = mount({ type: TopicStudy, props: mountProps });
 		const pending = effects;
 		effects = [];
 		for (const effect of pending) effect();
@@ -280,6 +326,56 @@ function text(n) {
 
 flush();
 await settle();
+
+if (mode === "deeplink-page2") {
+	assert.deepEqual(requestedTopicPages, [1, 2], "must scan page 1 then page 2 once without duplicate fetches");
+	assert.ok(
+		nodes(tree).some((n) => n.props?.["data-testid"] === "study-camera-step"),
+		"page 2 deeplink must open study-camera-step",
+	);
+	const camPanel = nodes(tree).find((n) => n.type === "CameraPracticePanel");
+	assert.ok(camPanel, "CameraPracticePanel must render for page 2 target word");
+	assert.equal(camPanel.props.entryId, WORD_PAGE2, "camera panel must target the requested page 2 word, never page 1");
+	assert.equal(camPanel.props.wordLabel, "Từ cần luyện trang 2");
+	assert.ok(
+		nodes(tree).some((n) => n.type === "h1" && text(n).includes("Bài 12")),
+		"page 2 target must preserve page 2 ordinal offset",
+	);
+	process.stdout.write(JSON.stringify({ ok: true, entryId: camPanel.props.entryId, pages: requestedTopicPages }));
+	process.exit(0);
+}
+
+if (mode === "deeplink-unresolved" || mode === "deeplink-locked") {
+	assert.deepEqual(requestedTopicPages, [1, 2]);
+	assert.ok(
+		!nodes(tree).some((n) => n.type === "CameraPracticePanel"),
+		"unresolved/locked deeplink must NEVER open another word's camera step",
+	);
+	assert.ok(
+		!nodes(tree).some((n) => n.props?.["data-testid"] === "study-camera-step"),
+		"unresolved/locked deeplink must not enter study-camera-step",
+	);
+	const alert = nodes(tree).find((n) => n.props?.["data-testid"] === "study-deeplink-unresolved");
+	assert.ok(alert, "unresolved/locked deeplink must display a clear message");
+	assert.equal(alert.props.role, "alert");
+	const lessonBtn = nodes(tree).find(
+		(n) => n.type === "button" && typeof n.props?.className === "string" && n.props.className.includes("study-lesson") && !n.props.disabled,
+	);
+	assert.ok(lessonBtn, "learner must stay on the lesson list and be able to pick an unlocked lesson");
+	lessonBtn.props.onClick();
+	flush();
+	await settle();
+	assert.ok(
+		nodes(tree).some((n) => n.props?.["data-testid"] === "study-watch-step"),
+		"selecting a lesson manually from the list opens its watch step",
+	);
+	assert.ok(
+		!nodes(tree).some((n) => n.type === "CameraPracticePanel"),
+		"manual selection after unresolved deeplink must not hijack into camera step",
+	);
+	process.stdout.write(JSON.stringify({ ok: true, mode, pages: requestedTopicPages }));
+	process.exit(0);
+}
 
 // Step 1 (WATCH): shows video+meaning, primary CTA is "Thực hành camera", NO CameraPracticePanel on same screen
 assert.ok(

@@ -121,7 +121,7 @@ export default function Studying() {
   const initialWordId = rawWord && isObjectId(rawWord) ? rawWord.toLowerCase() : undefined;
   const initialStep = rawStep === "camera" ? "CAMERA" : undefined;
   if (id !== null) return isObjectId(id)
-    ? <TopicStudy key={id} id={id.toLowerCase()} initialPage={initialPage} initialWordId={initialWordId} initialStep={initialStep} />
+    ? <TopicStudy key={`${id.toLowerCase()}:${initialPage ?? ""}:${initialWordId ?? ""}:${initialStep ?? ""}`} id={id.toLowerCase()} initialPage={initialPage} initialWordId={initialWordId} initialStep={initialStep} />
     : <div role="alert"><h1>Không tìm thấy chủ đề</h1><AppLink href="/app/tu-dien">Về Khám phá</AppLink></div>;
   return <StudyingTopics />;
 }

@@ -21,14 +21,18 @@ class RecallQuizService extends LearningService {
       failSave = false,
       failSubmit = false,
       failLoad = false,
-      finished = false;
+      finished = false,
+      collectionQuiz = false,
+      cameraRequiredItems = false;
   String? matchOverride;
   String? contentSource;
   Completer<void>? checkGate, saveGate;
   Completer<LearningRecord>? adviceGate;
   LearningRecord snapshot(String id) => {
     '_id': id,
-    'topicId': 'topic',
+    if (!collectionQuiz) 'topicId': 'topic',
+    if (collectionQuiz) 'collectionId': 'collection-1',
+    if (collectionQuiz) 'collectionName': 'Bộ ôn tập',
     'kind': 'VIDEO_RECALL',
     'status': finished ? 'COMPLETED' : 'DRAFT',
     'answers': [...stored],
@@ -36,6 +40,7 @@ class RecallQuizService extends LearningService {
       2,
       (i) => {
         'entryId': 'word$i',
+        if (collectionQuiz) 'topicId': i == 0 ? 'topic-alpha' : 'topic-beta',
         'videoUrl': '',
         'imageUrls': <String>[],
         'hint': hints.contains(i)
@@ -69,6 +74,7 @@ class RecallQuizService extends LearningService {
           (i) => {
             'word': words[i],
             'entryId': 'word$i',
+            if (collectionQuiz && i == 0) 'topicId': 'topic-alpha',
             'selectedAnswer': stored[i],
             'score':
                 responses[i]?['match'] == 'EXACT' &&
@@ -80,7 +86,8 @@ class RecallQuizService extends LearningService {
             'selfAssessment': responses[i]?['assessment'],
             'definition': 'Nội dung tham khảo đã được lưu.',
             'contentSource': contentSource,
-            'applied': true,
+            'applied': !cameraRequiredItems,
+            if (cameraRequiredItems) 'cameraRequired': true,
           },
         ),
       },
@@ -669,4 +676,45 @@ void main() {
       );
     }
   }
+
+  testWidgets(
+    'collection recall quiz without quiz-level topicId renders camera recovery using item/question topicId',
+    (tester) async {
+      final pushedRoutes = <String>[];
+      final service = RecallQuizService()
+        ..collectionQuiz = true
+        ..cameraRequiredItems = true
+        ..finished = true
+        ..stored = ['xin chào', 'bàn bạc'];
+      await tester.pumpWidget(
+        Provider<LearningService>.value(
+          value: service,
+          child: MaterialApp(
+            theme: makeTheme(dark: false, highContrast: false),
+            onGenerateRoute: (settings) {
+              if (settings.name != null) pushedRoutes.add(settings.name!);
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => Scaffold(body: Text('Route ${settings.name}')),
+              );
+            },
+            home: const ReviewQuizScreen(quizId: 'collection-quiz'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final cameraButtons = find.text('Thực hành camera');
+      expect(cameraButtons, findsNWidgets(2));
+
+      await tap(tester, cameraButtons.at(0));
+      expect(pushedRoutes.last, '/learn/topic/topic-alpha?study=1');
+      Navigator.of(tester.element(find.text('Route /learn/topic/topic-alpha?study=1'))).pop();
+      await tester.pumpAndSettle();
+
+      await tap(tester, find.text('Thực hành camera').at(1));
+      expect(pushedRoutes.last, '/learn/topic/topic-beta?study=1');
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -133,7 +133,9 @@ let props = { topicId, entryId, policy, request,
 };
 render = () => useCameraPractice(props);
 try {
-  flush(); view.videoRef.current = {};
+  flush(); await settle();
+  const initialPermissionState = view.permissionState;
+  view.videoRef.current = {};
   await view.openCamera(); await settle(); assert.equal(view.phase, 'preview');
   view.startCountdownAndRecord(); flush(); tick(3000); await settle();
   let posts = requests.filter(row => row.method === 'POST');
@@ -170,9 +172,10 @@ try {
     posts = requests.filter(row => row.method === 'POST');
     assert.equal(posts.length, 2); assert.deepEqual(posts[1].body, scored); assert.equal(view.phase, 'result');
   }
-  console.log(JSON.stringify({ code, posts: posts.map(row => row.body.outcome), phase: view.phase, refreshes }));
+  console.log(JSON.stringify({ code, posts: posts.map(row => row.body.outcome), phase: view.phase, refreshes, initialPermissionState }));
 } finally {
   for (const cell of cells) cell?.cleanup?.();
+  globalThis.__onCameraHookCleanup?.();
   globalThis.setInterval = originalInterval; globalThis.clearInterval = originalClear; Date.now = originalNow;
   loader.deregister();
 }

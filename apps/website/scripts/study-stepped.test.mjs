@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-for (const mode of ["stepped", "legacy-remembered"]) {
+for (const mode of ["stepped", "legacy-remembered", "deeplink-page2", "deeplink-unresolved", "deeplink-locked"]) {
 	test(`topic study stepped flow: ${mode}`, () => {
 		const result = spawnSync(
 			process.execPath,

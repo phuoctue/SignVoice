@@ -85,19 +85,23 @@ function labelForModelAsset(asset: string): string {
 	return "Đang chuẩn bị mô hình nhận diện…";
 }
 
-export async function queryCameraPermissionState(): Promise<CameraPermissionHint> {
-	if (typeof navigator === "undefined" || typeof navigator.permissions?.query !== "function") {
-		return "unknown";
-	}
+async function queryCameraPermissionStatus(): Promise<PermissionStatus | null> {
 	try {
-		const status = await navigator.permissions.query({ name: "camera" as PermissionName });
-		if (status.state === "granted" || status.state === "denied" || status.state === "prompt") {
-			return status.state;
+		if (typeof navigator === "undefined" || typeof navigator.permissions?.query !== "function") {
+			return null;
 		}
-		return "unknown";
+		return await navigator.permissions.query({ name: "camera" as PermissionName });
 	} catch {
-		return "unknown";
+		return null;
 	}
+}
+
+export async function queryCameraPermissionState(): Promise<CameraPermissionHint> {
+	const status = await queryCameraPermissionStatus();
+	if (status && (status.state === "granted" || status.state === "denied" || status.state === "prompt")) {
+		return status.state;
+	}
+	return "unknown";
 }
 
 export function classifyCaptureFailure(error: unknown): {
@@ -405,7 +409,6 @@ export function useCameraPractice({
 	// Pre-check browser camera permission before click so blocked users see a calm guide immediately.
 	useEffect(() => {
 		if (!hasTemplate) return;
-		if (typeof navigator === "undefined" || typeof navigator.permissions?.query !== "function") return;
 		let cancelled = false;
 		let permStatus: PermissionStatus | null = null;
 		const syncState = (next: PermissionState) => {
@@ -415,20 +418,27 @@ export function useCameraPractice({
 		const onChange = () => {
 			if (permStatus) syncState(permStatus.state);
 		};
-		void navigator.permissions
-			.query({ name: "camera" as PermissionName })
-			.then((status) => {
-				if (cancelled || !mountedRef.current) return;
-				permStatus = status;
-				syncState(status.state);
+		void queryCameraPermissionStatus().then((status) => {
+			if (cancelled || !mountedRef.current) return;
+			if (!status) {
+				setPermissionState("unknown");
+				return;
+			}
+			permStatus = status;
+			syncState(status.state);
+			try {
 				status.addEventListener?.("change", onChange);
-			})
-			.catch(() => {
-				// Permissions API for camera is optional across browsers.
-			});
+			} catch {
+				// Ignore listener registration failures on partial Permissions API shims.
+			}
+		});
 		return () => {
 			cancelled = true;
-			permStatus?.removeEventListener?.("change", onChange);
+			try {
+				permStatus?.removeEventListener?.("change", onChange);
+			} catch {
+				// Ignore listener cleanup failures on partial Permissions API shims.
+			}
 		};
 	}, [hasTemplate]);
 

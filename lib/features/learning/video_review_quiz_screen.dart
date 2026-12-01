@@ -328,6 +328,31 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     );
   }
 
+  String? cameraTopicId(LearningRecord item, int index) {
+    LearningRecord? matchedQuestion;
+    final entryId = item['entryId'];
+    if (entryId != null) {
+      for (final q in questions) {
+        if (q['entryId'] == entryId) {
+          matchedQuestion = q;
+          break;
+        }
+      }
+    }
+    matchedQuestion ??= index < questions.length ? questions[index] : null;
+    for (final candidate in [
+      item['topicId'],
+      matchedQuestion?['topicId'],
+      quiz?['topicId'],
+    ]) {
+      if (candidate != null) {
+        final value = '$candidate'.trim();
+        if (value.isNotEmpty) return value;
+      }
+    }
+    return null;
+  }
+
   Widget resultView() {
     final result = LearningRecord.from(quiz!['result'] as Map);
     final items = (result['items'] as List? ?? [])
@@ -429,11 +454,11 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                           const Text(
                             'Thực hành camera từ này để cập nhật tiến độ',
                           ),
-                          if (quiz!['topicId'] != null)
+                          if (cameraTopicId(item, i) case final targetTopicId?)
                             TextButton.icon(
                               onPressed: () => pushAppRoute(
                                 context,
-                                '/learn/topic/${quiz!['topicId']}?study=1',
+                                '/learn/topic/$targetTopicId?study=1',
                               ),
                               icon: const Icon(
                                 Icons.videocam_outlined,

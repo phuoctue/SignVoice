@@ -15,6 +15,7 @@ class VideoQuizService extends LearningService {
   bool failSave = false, failSubmit = false, failLoad = false;
   bool finished = false;
   bool cameraRequiredItem = false;
+  bool collectionQuiz = false;
   String? contentSource;
   bool exampleOnly = false;
   Completer<void>? saveGate;
@@ -28,7 +29,9 @@ class VideoQuizService extends LearningService {
 
   LearningRecord snapshot(String id) => {
     '_id': id,
-    'topicId': 'topic',
+    if (!collectionQuiz) 'topicId': 'topic',
+    if (collectionQuiz) 'collectionId': 'collection-1',
+    if (collectionQuiz) 'collectionName': 'Bộ ôn tập',
     'kind': 'VIDEO_CHOICE',
     'status': finished ? 'COMPLETED' : 'DRAFT',
     'answers': [...stored],
@@ -36,6 +39,7 @@ class VideoQuizService extends LearningService {
       2,
       (i) => {
         'entryId': 'word-$i',
+        if (collectionQuiz) 'topicId': i == 0 ? 'topic-alpha' : 'topic-beta',
         'videoUrl': '',
         'imageUrls': <String>[],
         'options': List.generate(
@@ -53,12 +57,14 @@ class VideoQuizService extends LearningService {
           2,
           (i) => {
             'entryId': 'word-$i',
+            if (collectionQuiz && i == 0) 'topicId': 'topic-alpha',
             'word': choices[i],
             'correctAnswer': choices[i],
             'selectedAnswer': choices[int.parse(stored[i].split('-').last)],
             'score': i == 0 ? 10 : 0,
-            'applied': !(cameraRequiredItem && i == 1),
-            if (cameraRequiredItem && i == 1) 'cameraRequired': true,
+            'applied': !(cameraRequiredItem && (collectionQuiz || i == 1)),
+            if (cameraRequiredItem && (collectionQuiz || i == 1))
+              'cameraRequired': true,
             'definition': exampleOnly ? '' : 'Definition',
             'usageExample': exampleOnly ? 'Example text' : '',
             'contentSource': contentSource,
@@ -393,6 +399,51 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Thực hành camera'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'collection video quiz without quiz-level topicId renders camera recovery using item/question topicId',
+    (tester) async {
+      final pushedRoutes = <String>[];
+      final service = VideoQuizService()
+        ..collectionQuiz = true
+        ..cameraRequiredItem = true
+        ..finished = true
+        ..stored = ['0-0', '1-1'];
+      await tester.pumpWidget(
+        Provider<LearningService>.value(
+          value: service,
+          child: MaterialApp(
+            theme: ThemeData(useMaterial3: true),
+            onGenerateRoute: (settings) {
+              if (settings.name != null) pushedRoutes.add(settings.name!);
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => Scaffold(body: Text('Route ${settings.name}')),
+              );
+            },
+            home: const ReviewQuizScreen(quizId: 'collection-video-quiz'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final cameraButtons = find.text('Thực hành camera');
+      expect(cameraButtons, findsNWidgets(2));
+
+      await tester.ensureVisible(cameraButtons.at(0));
+      await tester.tap(cameraButtons.at(0));
+      await tester.pumpAndSettle();
+      expect(pushedRoutes.last, '/learn/topic/topic-alpha?study=1');
+      Navigator.of(tester.element(find.text('Route /learn/topic/topic-alpha?study=1'))).pop();
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Thực hành camera').at(1));
+      await tester.tap(find.text('Thực hành camera').at(1));
+      await tester.pumpAndSettle();
+      expect(pushedRoutes.last, '/learn/topic/topic-beta?study=1');
+      expect(tester.takeException(), isNull);
     },
   );
 }

@@ -36,6 +36,8 @@ export type QuizRecallResponse = {
 
 export type QuizQuestion = {
 	entryId: string;
+	topicId?: string;
+	studyPage?: number;
 	prompt: string;
 	videoPath?: string;
 	posterPath?: string;
@@ -50,6 +52,8 @@ export type QuizQuestion = {
 
 export type QuizResultItem = {
 	entryId: string;
+	topicId?: string;
+	studyPage?: number;
 	word: string;
 	selectedAnswer: string;
 	correctAnswer: string;
@@ -193,8 +197,14 @@ function decodeQuestion(value: unknown): QuizQuestion | undefined {
 			options.push(decoded);
 		}
 	}
+	const studyPage =
+		typeof item.studyPage === "number" && Number.isSafeInteger(item.studyPage) && item.studyPage >= 1
+			? item.studyPage
+			: undefined;
 	return {
 		entryId: item.entryId.toLowerCase(),
+		...(isObjectId(item.topicId) ? { topicId: item.topicId.toLowerCase() } : {}),
+		...(studyPage ? { studyPage } : {}),
 		prompt: safeText(item.prompt) || "Ký hiệu này có nghĩa là gì?",
 		...(videoPath ? { videoPath } : {}),
 		...(posterPath ? { posterPath } : {}),
@@ -211,8 +221,14 @@ function decodeResultItem(value: unknown): QuizResultItem | undefined {
 	const item = record(value);
 	if (!item || !isObjectId(item.entryId) || typeof item.word !== "string") return undefined;
 	const matchStatus = decodeRecallMatch(item.matchStatus);
+	const studyPage =
+		typeof item.studyPage === "number" && Number.isSafeInteger(item.studyPage) && item.studyPage >= 1
+			? item.studyPage
+			: undefined;
 	return {
 		entryId: item.entryId.toLowerCase(),
+		...(isObjectId(item.topicId) ? { topicId: item.topicId.toLowerCase() } : {}),
+		...(studyPage ? { studyPage } : {}),
 		word: item.word,
 		selectedAnswer: safeText(item.selectedAnswer || item.recognizedLabel),
 		correctAnswer: safeText(item.correctAnswer) || item.word,
@@ -447,6 +463,33 @@ export function ladderStatusLabel(item: QuizResultItem, nowMs = Date.now()): str
 
 export function itemNeedsCameraPractice(item: QuizResultItem): boolean {
 	return item.cameraRequired === true || !item.applied;
+}
+
+export function cameraRecoveryTopicId(
+	quiz: Pick<ReviewQuizData, "topicId">,
+	item: Pick<QuizResultItem, "topicId">,
+	question?: Pick<QuizQuestion, "topicId">,
+): string | undefined {
+	return item.topicId ?? question?.topicId ?? quiz.topicId;
+}
+
+export function cameraRecoveryHref(
+	quiz: Pick<ReviewQuizData, "topicId">,
+	item: Pick<QuizResultItem, "entryId" | "topicId" | "studyPage">,
+	question?: Pick<QuizQuestion, "topicId" | "studyPage">,
+): string | undefined {
+	const targetTopicId = cameraRecoveryTopicId(quiz, item, question);
+	if (!targetTopicId) return undefined;
+	const params = new URLSearchParams({
+		topic: targetTopicId,
+		word: item.entryId,
+		step: "camera",
+	});
+	const studyPage = item.studyPage ?? question?.studyPage;
+	if (studyPage && Number.isSafeInteger(studyPage) && studyPage >= 1) {
+		params.set("page", String(studyPage));
+	}
+	return `/app/tu-dien/dang-hoc?${params.toString()}`;
 }
 
 export function cleanQuizDefinition(definition: string): string {

@@ -42,6 +42,7 @@ import { LearningError, LearningPager, LearningRefresh } from "../learn-controls
 import { isObjectId } from "../library";
 import { type AnswerMask, answerMaskRectsForKind } from "../../../../../lib/learning-text";
 import {
+	cameraRecoveryHref,
 	classifyResultItem,
 	cleanQuizDefinition,
 	countAnsweredQuestions,
@@ -877,8 +878,9 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 					<div className="review-result-list" data-testid="review-result-list">
 						{quiz.result.items.map((item, idx) => {
 							const outcome = classifyResultItem(item);
-							const q = quiz.questions[idx];
+							const q = quiz.questions.find((question) => question.entryId === item.entryId) ?? quiz.questions[idx];
 							const meaning = cleanQuizDefinition(item.definition);
+							const recoveryHref = cameraRecoveryHref(quiz, item, q);
 							return (
 								<article className="review-result-item" key={item.entryId} data-outcome={outcome}>
 									<div className="review-result-item-head">
@@ -910,9 +912,9 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 												<Camera size={15} aria-hidden="true" />
 												<span>Thực hành camera từ này để cập nhật tiến độ</span>
 											</span>
-											{quiz.topicId && (
+											{recoveryHref && (
 												<AppLink
-													href={`/app/tu-dien/dang-hoc?topic=${quiz.topicId}&word=${item.entryId}&step=camera`}
+													href={recoveryHref}
 													className="review-camera-link"
 													data-testid="review-camera-required-link"
 												>
