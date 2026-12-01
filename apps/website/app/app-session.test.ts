@@ -361,6 +361,13 @@ test("early reads match the first requests of their screens", () => {
   assert.equal(topicsRead, `/api/v1/learning/topics?${new URLSearchParams({ page: "1", search: "" })}`);
   assert.deepEqual(earlyReads("/app", false), ["/api/v1/dictionary/popular?limit=6", conversationsRead]);
   assert.equal(earlyReads("/app", true).length, 4);
+  assert.deepEqual(earlyReads("/app/tu-dien", true), [
+    "/api/v1/categories",
+    topicsRead,
+    "/api/v1/learning/progress/summary?page=1",
+  ]);
+  assert.deepEqual(earlyReads("/app/tu-dien/on-tap", true), ["/api/v1/learning/progress?page=1&stage=REVIEW"]);
+  assert.deepEqual(earlyReads("/app/tu-dien/tien-do", true), ["/api/v1/learning/insights?days=7&page=1"]);
   for (const path of ["/app/quan-tri", "/app/ho-so/mat-khau", "/app/thong-bao", "/"]) assert.deepEqual(earlyReads(path, true), []);
 });
 

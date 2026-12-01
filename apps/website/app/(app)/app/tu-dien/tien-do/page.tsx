@@ -154,7 +154,19 @@ export default function LearningInsights() {
     <LearningRefresh title="Thống kê & mục tiêu" refresh={reload} busy={busy} />
     <div className="learn-insight-tabs"><LearningTabs selected={3} /></div>
     <p className="learn-subtitle">Hoạt động học tập theo giờ Việt Nam (UTC+7).</p>
-    {busy && <div className="lib-progress" role="progressbar" aria-label="Đang tải thống kê" />}
+    {busy && data && <div className="lib-progress" role="progressbar" aria-label="Đang tải thống kê" />}
+    {busy && !data && (
+      <div className="learn-topic-loading" role="status" aria-label="Đang tải thống kê">
+        <div className="learn-topic-sticky-skeleton">
+          <span className="app-skeleton-line app-skeleton-title" />
+          <span className="app-skeleton-line app-skeleton-mid" />
+        </div>
+        <div className="learn-topic-sticky-skeleton">
+          <span className="app-skeleton-line app-skeleton-title" />
+          <span className="app-skeleton-line app-skeleton-mid" />
+        </div>
+      </div>
+    )}
     {failed && <LearningError message="Chưa tải được thống kê. Hãy thử lại." retry={reload} />}
     {data && <>
       <DailyGoals today={record(data.today)} goals={goals} loadedAt={loadedAt} onEdit={() => setEditing(true)} />

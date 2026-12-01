@@ -2,7 +2,37 @@ import { managedMedia, picture } from "@signvoice/api-client/featured";
 import { record } from "../../../../lib/auth-session.ts";
 import { ApiError, type createAppSession } from "../../../../lib/app-session.ts";
 import { dictionaryId } from "../../../../lib/dictionary-query.ts";
-import { type CategoryTreeNode, normalizeViSearch, parseTopicHierarchy } from "./library.ts";
+import { type CategoryTreeNode, decodeCategoryTreeNodes, normalizeViSearch, parseTopicHierarchy } from "./library.ts";
+
+const CATEGORY_TREE_TTL_MS = 60_000;
+let cachedCategoryTree: { nodes: CategoryTreeNode[]; fetchedAt: number } | undefined;
+
+export function clearCategoryTreeCache() {
+  cachedCategoryTree = undefined;
+}
+
+export async function loadCategoryTreeCached(
+  request: ReturnType<typeof createAppSession>["request"],
+  options: { signal?: AbortSignal; force?: boolean } = {},
+): Promise<CategoryTreeNode[] | undefined> {
+  if (!options.force && cachedCategoryTree && Date.now() - cachedCategoryTree.fetchedAt < CATEGORY_TREE_TTL_MS) {
+    return cachedCategoryTree.nodes;
+  }
+  const nodes = await request("/api/v1/categories", decodeCategoryTreeNodes, { signal: options.signal });
+  if (nodes) cachedCategoryTree = { nodes, fetchedAt: Date.now() };
+  return nodes;
+}
+
+export function topicInitials(title: string): string {
+  const words = title
+    .replace(/[^\p{L}\p{N}\s]+/gu, " ")
+    .trim()
+    .split(/\s+/)
+    .filter((token) => /\p{L}/u.test(token));
+  if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toLocaleUpperCase("vi-VN");
+  if (words.length === 1) return words[0].slice(0, 2).toLocaleUpperCase("vi-VN");
+  return "KH";
+}
 
 function count(value: unknown) {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : 0;
@@ -351,7 +381,7 @@ export function buildCategoryTree(
             wordCount: child.wordCount,
             learnerCount: meta?.learnerCount ?? 0,
             enrolled,
-            imagePath: meta?.imagePath,
+            imagePath: meta?.imagePath ?? child.imagePath,
             sortOrder: child.sortOrder,
             ...(child.description ? { description: child.description } : {}),
           },
@@ -400,7 +430,7 @@ export function buildCategoryTree(
           wordCount: node.wordCount,
           learnerCount: meta?.learnerCount ?? 0,
           enrolled,
-          imagePath: meta?.imagePath,
+          imagePath: meta?.imagePath ?? node.imagePath,
           sortOrder: node.sortOrder,
           ...(node.description ? { description: node.description } : {}),
         },

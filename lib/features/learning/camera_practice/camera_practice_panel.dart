@@ -181,6 +181,93 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     return best;
   }
 
+  Widget _buildErrorPanel(BuildContext context, CameraVisualPalette palette) {
+    final scheme = Theme.of(context).colorScheme;
+    final code = c.errorCode;
+    final isCalmInfo =
+        code == 'permission_denied' ||
+        code == 'no_camera' ||
+        code == 'camera_busy' ||
+        code == 'unsupported';
+    final title = switch (code) {
+      'permission_denied' => 'Chưa được cấp quyền camera',
+      'no_camera' => 'Không tìm thấy camera',
+      'camera_busy' => 'Camera đang bận ở ứng dụng khác',
+      'unsupported' => 'Thiết bị chưa hỗ trợ xử lý camera',
+      _ => 'Chưa thực hiện được lượt camera',
+    };
+    final bg = isCalmInfo
+        ? scheme.surfaceContainerLow
+        : scheme.errorContainer.withValues(alpha: 0.45);
+    final border = isCalmInfo
+        ? scheme.outlineVariant
+        : scheme.error.withValues(alpha: 0.45);
+    final iconBg = isCalmInfo
+        ? scheme.primary.withValues(alpha: 0.12)
+        : scheme.error.withValues(alpha: 0.14);
+    final iconFg = isCalmInfo ? scheme.primary : scheme.error;
+
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: ValueKey(isCalmInfo ? 'camera-info-panel' : 'camera-alert-panel'),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: border),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: iconBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                isCalmInfo
+                    ? (code == 'permission_denied' || code == 'no_camera'
+                          ? Icons.videocam_off_outlined
+                          : Icons.info_outline)
+                    : Icons.error_outline,
+                size: 20,
+                color: iconFg,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: isCalmInfo ? scheme.onSurface : scheme.error,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    status,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSkipLine(BuildContext context, {required bool exempt}) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
@@ -763,19 +850,20 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               ),
             ],
             const SizedBox(height: 10),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                status,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: c.phase == CameraPracticePhase.error
-                      ? palette.retryFg
-                      : scheme.onSurface,
+            if (c.phase == CameraPracticePhase.error)
+              _buildErrorPanel(context, palette)
+            else
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  status,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
+                  ),
                 ),
               ),
-            ),
             if (showStage) ...[
               const SizedBox(height: 12),
               _buildStageArea(context, palette, thresholdPct, wordName),
@@ -918,7 +1006,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 ),
                 onPressed: widget.onReviewSample,
                 icon: const Icon(Icons.visibility_outlined, size: 18),
-                label: const Text('Xem lại mẫu'),
+                label: const Text('Xem lại video mẫu'),
               ),
             ] else if (widget.word['videoUrl'] is String &&
                 '${widget.word['videoUrl']}'.isNotEmpty) ...[

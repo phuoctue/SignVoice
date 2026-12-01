@@ -11,7 +11,7 @@ import {
 	RefreshCw,
 	UsersRound,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { Button } from "../../../../components/ui-app/button";
@@ -20,18 +20,20 @@ import { appIntros, favoritesRoute, topicHref } from "../../../../lib/app-routes
 import { LearningTabs } from "./learn-controls";
 import {
 	buildCategoryTree,
+	clearCategoryTreeCache,
 	decodeTopicPage,
+	loadCategoryTreeCached,
 	loadTopicProgress,
 	type GroupedTopicCard,
 	groupTopicsByParent,
 	type TopicProgressEntry,
 	topicColumns,
+	topicInitials,
 	topicSearch,
 	writeTopicPositionCache,
 } from "./learning-hub";
 import {
 	type CategoryTreeNode,
-	decodeCategoryTreeNodes,
 	normalizeViSearch,
 	paginationNumbers,
 } from "./library";
@@ -41,21 +43,56 @@ type Topics = NonNullable<ReturnType<typeof decodeTopicPage>>;
 type Progress = Map<string, TopicProgressEntry>;
 type StatusFilter = "ALL" | "ENROLLED" | "UNSTARTED";
 
-function TopicPhoto({ src }: { src?: string }) {
+function TopicPhoto({
+	src,
+	title,
+	orderIndex,
+	completed = false,
+	compact = false,
+}: {
+	src?: string;
+	title: string;
+	orderIndex: number;
+	completed?: boolean;
+	compact?: boolean;
+}) {
 	const [unavailable, setUnavailable] = useState(false);
+	const hasImg = Boolean(src && !unavailable);
+	const width = compact ? 64 : 92;
+	const height = compact ? 76 : 112;
+	const tone = Math.max(0, orderIndex - 1) % 6;
+	const stepBadge = String(orderIndex).padStart(2, "0");
+	const initials = topicInitials(title);
+
 	return (
-		<span className="hub-photo" aria-hidden="true">
-			{src && !unavailable ? (
+		<span
+			className={`hub-photo${compact ? " is-compact" : ""}${hasImg ? "" : " is-placeholder"}${completed ? " is-done" : ""}`}
+			data-tone={!hasImg ? String(tone) : undefined}
+			data-testid={hasImg ? "topic-card-img-wrap" : "topic-card-placeholder"}
+			aria-hidden="true"
+		>
+			{hasImg ? (
 				// biome-ignore lint/performance/noImgElement: Managed photos are served by Express.
-				<img src={src} alt="" loading="lazy" width={92} height={112} onError={() => setUnavailable(true)} />
+				<img
+					src={src}
+					alt=""
+					loading="lazy"
+					decoding="async"
+					width={width}
+					height={height}
+					onError={() => setUnavailable(true)}
+				/>
 			) : (
-				<MaterialIcon name="sign_language" className="size-9" />
+				<span className="hub-photo-placeholder">
+					<span className="hub-photo-step">{completed ? <CheckCircle2 size={15} /> : stepBadge}</span>
+					<span className="hub-photo-initials">{initials}</span>
+				</span>
 			)}
 		</span>
 	);
 }
 
-function TopicCard({
+const TopicCard = memo(function TopicCard({
 	card,
 	showGroupOrder,
 	counts,
@@ -80,13 +117,14 @@ function TopicCard({
 				data-enrolled={topic.enrolled || undefined}
 				data-testid="hub-tree-child"
 			>
-				{topic.imagePath ? (
-					<TopicPhoto key={topic.imagePath} src={topic.imagePath} />
-				) : (
-					<span className={`learn-child-step${isComplete ? " is-done" : ""}`} aria-hidden="true">
-						{isComplete ? <CheckCircle2 size={18} /> : String(card.orderIndex).padStart(2, "0")}
-					</span>
-				)}
+				<TopicPhoto
+					key={topic.imagePath ?? topic.id}
+					src={topic.imagePath}
+					title={showGroupOrder ? card.shortTitle : topic.name}
+					orderIndex={card.orderIndex}
+					completed={isComplete}
+					compact
+				/>
 				<div className="learn-child-body">
 					<div className="learn-child-eyebrow">
 						{showGroupOrder && (
@@ -134,7 +172,13 @@ function TopicCard({
 
 	return (
 		<AppLink href={topicHref(topic.id)} className="hub-card" data-enrolled={topic.enrolled || undefined}>
-			<TopicPhoto key={topic.imagePath} src={topic.imagePath} />
+			<TopicPhoto
+				key={topic.imagePath ?? topic.id}
+				src={topic.imagePath}
+				title={card.shortTitle || topic.name}
+				orderIndex={card.orderIndex}
+				completed={isComplete}
+			/>
 			<div className="hub-card-body">
 				<div className="hub-card-eyebrow">
 					{showGroupOrder && (
@@ -182,7 +226,7 @@ function TopicCard({
 			</div>
 		</AppLink>
 	);
-}
+});
 
 export default function LearningHub() {
 	const { request } = useAppAccount();
@@ -191,13 +235,14 @@ export default function LearningHub() {
 	const [revision, setRevision] = useState(0);
 	const [topics, setTopics] = useState<Topics>();
 	const [categoryNodes, setCategoryNodes] = useState<CategoryTreeNode[]>();
+	const [categoriesSettled, setCategoriesSettled] = useState(false);
 	const [progress, setProgress] = useState<Progress>();
 	const [busy, setBusy] = useState(true);
 	const [failed, setFailed] = useState(false);
 	const [selectedGroup, setSelectedGroup] = useState<string>("ALL");
 	const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
 	const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
-	const [showAllInGroup, setShowAllInGroup] = useState<Record<string, boolean>>({});
+	const [visibleCountInGroup, setVisibleCountInGroup] = useState<Record<string, number>>({});
 	const debounce = useRef<number | undefined>(undefined);
 
 	useEffect(() => () => window.clearTimeout(debounce.current), []);
@@ -224,16 +269,19 @@ export default function LearningHub() {
 		return () => controller.abort();
 	}, [request, query]);
 
-	// Non-blocking read of GET /api/v1/categories so split parent/child categories render as a collapsible tree.
+	// Read GET /api/v1/categories (cached across routes, prefetched via earlyReads) before revealing flat grid to prevent CLS.
 	useEffect(() => {
 		const controller = new AbortController();
-		void request("/api/v1/categories", decodeCategoryTreeNodes, { signal: controller.signal })
+		void loadCategoryTreeCached(request, { signal: controller.signal, force: revision > 0 })
 			.then((nodes) => {
 				if (!controller.signal.aborted && nodes) setCategoryNodes(nodes);
 			})
-			.catch(() => {});
+			.catch(() => {})
+			.finally(() => {
+				if (!controller.signal.aborted) setCategoriesSettled(true);
+			});
 		return () => controller.abort();
-	}, [request]);
+	}, [request, revision]);
 
 	// Flutter loads progress separately so a failed background read never blocks topic browsing.
 	useEffect(() => {
@@ -250,22 +298,24 @@ export default function LearningHub() {
 		return () => controller.abort();
 	}, [request, revision]);
 
-	function submit(value: string, page = 1) {
-		window.clearTimeout(debounce.current);
-		setQuery({ search: topicSearch(value), page });
-	}
-
-	function refresh() {
-		setRevision((value) => value + 1);
-		submit(search, topicSearch(search) === query.search ? query.page : 1);
-	}
-
-	const results = !busy && !failed ? topics : undefined;
-
 	const hasParentChildTree = useMemo(
 		() => !!categoryNodes?.some((node) => !!node.parentId),
 		[categoryNodes],
 	);
+
+	function submit(value: string, page = 1, forceTopics = false) {
+		window.clearTimeout(debounce.current);
+		if (hasParentChildTree && !forceTopics) return;
+		setQuery({ search: topicSearch(value), page });
+	}
+
+	function refresh() {
+		clearCategoryTreeCache();
+		setRevision((value) => value + 1);
+		submit(search, topicSearch(search) === query.search ? query.page : 1, true);
+	}
+
+	const results = !busy && !failed ? topics : undefined;
 
 	const topicMetaById = useMemo(() => {
 		const map = new Map<string, { imagePath: string | undefined; learnerCount: number; enrolled: boolean }>();
@@ -353,8 +403,8 @@ export default function LearningHub() {
 		setExpandedMap(next);
 	}
 
-	const showResultsReady = hasParentChildTree ? !failed && !!categoryNodes : !!results;
-	const showLoading = busy && !hasParentChildTree;
+	const showResultsReady = categoriesSettled && (hasParentChildTree ? !failed && !!categoryNodes : !!results);
+	const showLoading = !categoriesSettled || (busy && !hasParentChildTree);
 	const pageNumbers = !hasParentChildTree && results && results.pages > 1 ? paginationNumbers(results.page, results.pages) : [];
 
 	return (
@@ -406,6 +456,16 @@ export default function LearningHub() {
 					</button>
 				</form>
 			</search>
+
+			{showLoading && (
+				<div className="hub-filter-bar" aria-hidden="true">
+					<div className="hub-group-chips">
+						<span className="app-skeleton-line" style={{ width: 112, height: 36, borderRadius: 999 }} />
+						<span className="app-skeleton-line" style={{ width: 136, height: 36, borderRadius: 999 }} />
+						<span className="app-skeleton-line" style={{ width: 124, height: 36, borderRadius: 999 }} />
+					</div>
+				</div>
+			)}
 
 			{showResultsReady && (hasNamedGroups || hasStatusMix) && (
 				<div className="hub-filter-bar" data-testid="hub-filter-bar">
@@ -596,14 +656,16 @@ export default function LearningHub() {
 										</header>
 										{expanded && (() => {
 											const PREVIEW_LIMIT = 6;
+											const BATCH_STEP = 12;
+											const currentCap = visibleCountInGroup[group.key] ?? PREVIEW_LIMIT;
 											const shouldCap =
 												hasParentChildTree &&
 												selectedGroup === "ALL" &&
 												!normalizedSearch &&
-												!showAllInGroup[group.key] &&
-												group.items.length > PREVIEW_LIMIT;
-											const displayedItems = shouldCap ? group.items.slice(0, PREVIEW_LIMIT) : group.items;
+												group.items.length > currentCap;
+											const displayedItems = shouldCap ? group.items.slice(0, currentCap) : group.items;
 											const remainingCount = group.items.length - displayedItems.length;
+											const nextReveal = Math.min(remainingCount, BATCH_STEP);
 											return (
 												<div id={panelId} className="hub-tree-panel">
 													<div
@@ -626,10 +688,16 @@ export default function LearningHub() {
 																type="button"
 																className="hub-tree-more-btn"
 																onClick={() =>
-																	setShowAllInGroup((prev) => ({ ...prev, [group.key]: true }))
+																	setVisibleCountInGroup((prev) => ({
+																		...prev,
+																		[group.key]: (prev[group.key] ?? PREVIEW_LIMIT) + BATCH_STEP,
+																	}))
 																}
 															>
-																<span>Xem thêm {remainingCount} chủ đề con</span>
+																<span>
+																	Xem thêm {nextReveal}
+																	{remainingCount > nextReveal ? ` / ${remainingCount}` : ""} chủ đề con
+																</span>
 																<ChevronDown size={14} aria-hidden="true" />
 															</button>
 															{group.parentId && (

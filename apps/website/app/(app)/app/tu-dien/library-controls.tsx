@@ -285,6 +285,7 @@ export function SignPreview({ entry }: { entry: LibraryEntry }) {
 						src={photoSrc}
 						alt={`Ảnh ký hiệu ${entry.word}`}
 						loading="lazy"
+						decoding="async"
 						data-ready={photoState === "ready"}
 						onLoad={() => setPhotoState("ready")}
 						onError={() => setPhotoState("missing")}

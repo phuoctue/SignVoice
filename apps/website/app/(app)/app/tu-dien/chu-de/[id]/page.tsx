@@ -22,8 +22,9 @@ import {
 	Users,
 	X,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AppLink } from "../../../../../../components/app-link";
 import { useAppAccount } from "../../../../../../components/app-session-guard";
 import { Button } from "../../../../../../components/ui-app/button";
@@ -44,17 +45,18 @@ import { LearningPhoto, WordPreview } from "../../learn-preview";
 import {
 	type CategoryTopicContext,
 	decodeTopicPage,
+	loadCategoryTreeCached,
 	loadTopicProgress,
 	readTopicPositionCache,
 	resolveCategoryContext,
 	resolveTopicPosition,
 	type TopicPosition,
 	type TopicProgressEntry,
+	topicInitials,
 	topicSearch,
 } from "../../learning-hub";
 import {
 	type CategoryTreeNode,
-	decodeCategoryTreeNodes,
 	decodeTopicProgressMeta,
 	deriveWordDisplayStage,
 	isObjectId,
@@ -67,8 +69,19 @@ import {
 	type WordDisplayStage,
 } from "../../library";
 import { isLessonUnlocked, isWordSeen, readSeenIds, seenStorageKey, type StudyWord } from "../../study-model";
-import TopicStudy from "../../topic-study";
 import { useLearningPage } from "../../use-learning-page";
+
+const TopicStudy = dynamic(() => import("../../topic-study"), {
+	ssr: false,
+	loading: () => (
+		<div className="app-learning-hub learn-topic" role="status" aria-label="Đang mở bài học">
+			<div className="learn-topic-sticky-skeleton">
+				<span className="app-skeleton-line app-skeleton-title" />
+				<span className="app-skeleton-line app-skeleton-mid" />
+			</div>
+		</div>
+	),
+});
 
 type BaseTopicData = NonNullable<ReturnType<typeof decodeTopic>>;
 type TopicData = BaseTopicData & { meta: TopicProgressMeta };
@@ -345,7 +358,7 @@ function WordListSkeleton({ rows = 6 }: { rows?: number }) {
 	);
 }
 
-function TopicWordRow({
+const TopicWordRow = memo(function TopicWordRow({
 	word,
 	ordinal,
 	enrolled,
@@ -450,7 +463,7 @@ function TopicWordRow({
 			)}
 		</article>
 	);
-}
+});
 
 function TopicPositionBar({ position }: { position?: TopicPosition }) {
 	if (!position) return null;
@@ -500,6 +513,40 @@ function TopicPositionBar({ position }: { position?: TopicPosition }) {
 }
 
 type ParentChildFilter = "ALL" | "IN_PROGRESS" | "UNSTARTED" | "DONE";
+const PARENT_PAGE_SIZE = 12;
+
+function ParentChildMedia({
+	src,
+	title,
+	orderIndex,
+	isDone,
+}: {
+	src?: string;
+	title: string;
+	orderIndex: number;
+	isDone: boolean;
+}) {
+	const [failed, setFailed] = useState(false);
+	const hasImg = Boolean(src && !failed);
+	const tone = Math.max(0, orderIndex - 1) % 6;
+	return (
+		<span
+			className={`hub-photo is-compact${hasImg ? "" : " is-placeholder"}${isDone ? " is-done" : ""}`}
+			data-tone={!hasImg ? String(tone) : undefined}
+			aria-hidden="true"
+		>
+			{hasImg ? (
+				// biome-ignore lint/performance/noImgElement: Managed photos are served by Express.
+				<img src={src} alt="" loading="lazy" decoding="async" width={64} height={76} onError={() => setFailed(true)} />
+			) : (
+				<span className="hub-photo-placeholder">
+					<span className="hub-photo-step">{isDone ? <CheckCircle2 size={15} /> : String(orderIndex).padStart(2, "0")}</span>
+					<span className="hub-photo-initials">{topicInitials(title)}</span>
+				</span>
+			)}
+		</span>
+	);
+}
 
 function ParentTopicView({
 	context,
@@ -512,6 +559,7 @@ function ParentTopicView({
 }) {
 	const [query, setQuery] = useState("");
 	const [statusFilter, setStatusFilter] = useState<ParentChildFilter>("ALL");
+	const [visibleCount, setVisibleCount] = useState(PARENT_PAGE_SIZE);
 	const searchId = useId();
 
 	const stats = useMemo(() => {
@@ -698,72 +746,95 @@ function ParentTopicView({
 					</Button>
 				</div>
 			) : (
-				<div className="learn-child-grid" data-testid="learn-child-grid">
-					{filteredChildren.map((child) => {
-						const prog = progress?.get(child.id);
-						const total = prog?.total ?? child.wordCount;
-						const remembered = prog?.remembered ?? 0;
-						const pct = total > 0 ? Math.round((remembered / total) * 100) : 0;
-						const isDone = prog?.completed ?? (total > 0 && remembered >= total);
-						const isStarted = (prog?.enrolled ?? !!prog) && !isDone;
-						const isRecommended = stats.nextChild?.id === child.id && !isDone;
+				<>
+					<div className="learn-child-grid" data-testid="learn-child-grid">
+						{(query.trim() || statusFilter !== "ALL"
+							? filteredChildren
+							: filteredChildren.slice(0, visibleCount)
+						).map((child) => {
+							const prog = progress?.get(child.id);
+							const total = prog?.total ?? child.wordCount;
+							const remembered = prog?.remembered ?? 0;
+							const pct = total > 0 ? Math.round((remembered / total) * 100) : 0;
+							const isDone = prog?.completed ?? (total > 0 && remembered >= total);
+							const isStarted = (prog?.enrolled ?? !!prog) && !isDone;
+							const isRecommended = stats.nextChild?.id === child.id && !isDone;
 
-						return (
-							<AppLink
-								key={child.id}
-								href={topicHref(child.id)}
-								className={`learn-child-card${isRecommended ? " is-next" : ""}${isDone ? " is-done" : ""}`}
-								data-testid="learn-child-card"
-							>
-								<span className={`learn-child-step${isDone ? " is-done" : ""}`} aria-hidden="true">
-									{isDone ? <CheckCircle2 size={18} /> : String(child.orderIndex).padStart(2, "0")}
-								</span>
-								<div className="learn-child-body">
-									<div className="learn-child-eyebrow">
-										<span className="hub-order-pill">
-											Chủ đề {child.orderIndex}/{context.children.length}
-										</span>
-										<span className="hub-difficulty-pill" data-level={child.difficulty}>
-											{child.difficulty}
-										</span>
-										{isRecommended && <span className="learn-word-next-pill">Tiếp theo</span>}
-									</div>
-									<h3>{child.shortTitle}</h3>
-									<div className="learn-child-stats">
-										<strong>{child.wordCount} từ</strong>
-										{isDone ? (
-											<span className="learn-word-status" data-stage="REMEMBERED">
-												<CheckCircle2 size={11} aria-hidden="true" />
-												Hoàn thành
+							return (
+								<AppLink
+									key={child.id}
+									href={topicHref(child.id)}
+									className={`learn-child-card${isRecommended ? " is-next" : ""}${isDone ? " is-done" : ""}`}
+									data-testid="learn-child-card"
+								>
+									<ParentChildMedia
+										src={child.imagePath}
+										title={child.shortTitle}
+										orderIndex={child.orderIndex}
+										isDone={isDone}
+									/>
+									<div className="learn-child-body">
+										<div className="learn-child-eyebrow">
+											<span className="hub-order-pill">
+												Chủ đề {child.orderIndex}/{context.children.length}
 											</span>
-										) : isStarted ? (
-											<span className="learn-word-status" data-stage="LEARNING">
-												Đang học
+											<span className="hub-difficulty-pill" data-level={child.difficulty}>
+												{child.difficulty}
 											</span>
-										) : (
-											<span className="learn-word-status" data-stage="UNSEEN">
-												Chưa học
-											</span>
-										)}
-									</div>
-									<div className="hub-card-progress">
-										<progress
-											max={total || 1}
-											value={remembered}
-											aria-label={`${child.shortTitle}: đã nhớ ${remembered}/${total} từ`}
-										/>
-										<div className="hub-card-progress-meta">
-											<small>
-												Đã nhớ {remembered}/{total} từ
-											</small>
-											<span className="hub-card-percent">{pct}%</span>
+											{isRecommended && <span className="learn-word-next-pill">Tiếp theo</span>}
+										</div>
+										<h3>{child.shortTitle}</h3>
+										<div className="learn-child-stats">
+											<strong>{child.wordCount} từ</strong>
+											{isDone ? (
+												<span className="learn-word-status" data-stage="REMEMBERED">
+													<CheckCircle2 size={11} aria-hidden="true" />
+													Hoàn thành
+												</span>
+											) : isStarted ? (
+												<span className="learn-word-status" data-stage="LEARNING">
+													Đang học
+												</span>
+											) : (
+												<span className="learn-word-status" data-stage="UNSEEN">
+													Chưa học
+												</span>
+											)}
+										</div>
+										<div className="hub-card-progress">
+											<progress
+												max={total || 1}
+												value={remembered}
+												aria-label={`${child.shortTitle}: đã nhớ ${remembered}/${total} từ`}
+											/>
+											<div className="hub-card-progress-meta">
+												<small>
+													Đã nhớ {remembered}/{total} từ
+												</small>
+												<span className="hub-card-percent">{pct}%</span>
+											</div>
 										</div>
 									</div>
-								</div>
-							</AppLink>
-						);
-					})}
-				</div>
+								</AppLink>
+							);
+						})}
+					</div>
+					{!query.trim() && statusFilter === "ALL" && filteredChildren.length > visibleCount && (
+						<div className="hub-tree-more-row">
+							<button
+								type="button"
+								className="hub-tree-more-btn"
+								onClick={() => setVisibleCount((prev) => prev + PARENT_PAGE_SIZE)}
+							>
+								<span>
+									Xem thêm {Math.min(PARENT_PAGE_SIZE, filteredChildren.length - visibleCount)} /{" "}
+									{filteredChildren.length - visibleCount} chủ đề con
+								</span>
+								<ChevronDown size={14} aria-hidden="true" />
+							</button>
+						</div>
+					)}
+				</>
 			)}
 		</div>
 	);
@@ -813,10 +884,10 @@ function Topic({ id }: { id: string }) {
 		if (data && page > data.pages) setPage(data.pages);
 	}, [data, page]);
 
-	// Fetch active category tree once (non-blocking) to resolve parent landing page & child breadcrumb/position.
+	// Fetch active category tree once (cached across routes, non-blocking) to resolve parent landing page & child breadcrumb/position.
 	useEffect(() => {
 		const controller = new AbortController();
-		void request("/api/v1/categories", decodeCategoryTreeNodes, { signal: controller.signal })
+		void loadCategoryTreeCached(request, { signal: controller.signal })
 			.then((nodes) => {
 				if (!controller.signal.aborted && nodes) setCategoryNodes(nodes);
 			})

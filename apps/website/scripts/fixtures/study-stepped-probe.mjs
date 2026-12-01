@@ -166,6 +166,12 @@ registerHooks({
 		if (c.parentURL === target.href) {
 			if (s === "react") return { url: react, shortCircuit: true };
 			if (s === "react/jsx-runtime") return { url: jsx, shortCircuit: true };
+			if (s === "next/dynamic") {
+				return {
+					url: data("export default function dynamic(){return 'CameraPracticePanel';}"),
+					shortCircuit: true,
+				};
+			}
 			if (s.endsWith("/app-session-guard")) {
 				return {
 					url: data(

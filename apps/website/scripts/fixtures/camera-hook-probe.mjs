@@ -70,7 +70,11 @@ const loader = registerHooks({ resolve(specifier, context, next) {
   }
   return next(specifier, context);
 } });
-const { useCameraPractice } = await import(hookUrl.href);
+const { useCameraPractice, classifyCaptureFailure } = await import(hookUrl.href);
+assert.equal(classifyCaptureFailure(Object.assign(new Error("denied"), { name: "NotAllowedError" })).phase, "denied");
+assert.equal(classifyCaptureFailure(Object.assign(new Error("missing"), { name: "NotFoundError" })).phase, "no_camera");
+assert.equal(classifyCaptureFailure(Object.assign(new Error("busy"), { name: "NotReadableError" })).phase, "camera_busy");
+assert.equal(classifyCaptureFailure(new Error("MODEL_OFFLINE")).phase, "error");
 const { ApiError } = await import('../../lib/app-session.ts');
 const { getCameraPolicy } = await import('../../lib/camera-practice-api.ts');
 const { decodeTopic } = await import('../../app/(app)/app/tu-dien/learn-data.ts');

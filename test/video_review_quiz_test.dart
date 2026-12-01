@@ -14,6 +14,7 @@ class VideoQuizService extends LearningService {
   int writes = 0, submits = 0;
   bool failSave = false, failSubmit = false, failLoad = false;
   bool finished = false;
+  bool cameraRequiredItem = false;
   String? contentSource;
   bool exampleOnly = false;
   Completer<void>? saveGate;
@@ -56,7 +57,8 @@ class VideoQuizService extends LearningService {
             'correctAnswer': choices[i],
             'selectedAnswer': choices[int.parse(stored[i].split('-').last)],
             'score': i == 0 ? 10 : 0,
-            'applied': true,
+            'applied': !(cameraRequiredItem && i == 1),
+            if (cameraRequiredItem && i == 1) 'cameraRequired': true,
             'definition': exampleOnly ? '' : 'Definition',
             'usageExample': exampleOnly ? 'Example text' : '',
             'contentSource': contentSource,
@@ -363,4 +365,34 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'submit error shows specific API error with Thử lại, and cameraRequired result shows camera practice note',
+    (tester) async {
+      final service = VideoQuizService()
+        ..failSubmit = true
+        ..cameraRequiredItem = true;
+      await mount(tester, service);
+      await finish(tester);
+      expect(find.text('Chưa nộp được bài'), findsOneWidget);
+      expect(find.text('Thử lại'), findsOneWidget);
+
+      service.failSubmit = false;
+      await tester.tap(find.text('Thử lại'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Nộp bài'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('5 / 10 điểm'), findsOneWidget);
+      expect(
+        find.text('Thực hành camera từ này để cập nhật tiến độ'),
+        findsOneWidget,
+      );
+      expect(find.text('Thực hành camera'), findsOneWidget);
+    },
+  );
 }

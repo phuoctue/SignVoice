@@ -21,6 +21,7 @@ import {
 	RefreshCw,
 	RotateCcw,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
@@ -72,8 +73,20 @@ import {
 	submitSentenceAnswer,
 	topicSentencesHref,
 } from "../../../../lib/sentence-api";
-import { CameraPracticePanel } from "./camera-practice/camera-practice-panel";
 import { LearningError, LearningPager } from "./learn-controls";
+
+const CameraPracticePanel = dynamic(
+	() => import("./camera-practice/camera-practice-panel").then((mod) => mod.CameraPracticePanel),
+	{
+		ssr: false,
+		loading: () => (
+			<section className="study-panel" role="status" aria-label="Đang chuẩn bị bước thực hành camera">
+				<span className="app-skeleton-line app-skeleton-title" />
+				<span className="app-skeleton-line app-skeleton-mid" />
+			</section>
+		),
+	},
+);
 import {
 	decodeTopic,
 	readStudyPosition,
@@ -121,6 +134,7 @@ type TopicStudyProps = {
 	id: string;
 	initialPage?: number;
 	initialWordId?: string;
+	initialStep?: "WATCH" | "CAMERA";
 };
 
 export default function TopicStudy(props: TopicStudyProps) {
@@ -132,6 +146,7 @@ function TopicStudySession({
 	id,
 	initialPage,
 	initialWordId,
+	initialStep,
 	accountId,
 	request,
 }: TopicStudyProps & {
@@ -171,6 +186,7 @@ function TopicStudySession({
 
 	const resume = useRef(!initialPage);
 	const initialWordPending = useRef(initialWordId);
+	const initialStepPending = useRef(initialStep);
 	const previousPage = useRef(false);
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const stepsToggleRef = useRef<HTMLButtonElement>(null);
@@ -271,6 +287,8 @@ function TopicStudySession({
 
 			const requestedWord = initialWordPending.current;
 			initialWordPending.current = undefined;
+			const requestedStep = initialStepPending.current;
+			initialStepPending.current = undefined;
 			const pageAllReady =
 				topic.items.length > 0 &&
 				(gateRequired
@@ -282,25 +300,30 @@ function TopicStudySession({
 					: undefined;
 
 			setData(topic);
+			let nextSelectedId = "";
 			if (
 				previousPage.current &&
 				isLessonUnlockedForPolicy(topic.items, topic.items.length - 1, currentSeen, gateRequired, loadedPolicy)
 			) {
-				setSelected(topic.items.at(-1)?.id ?? "");
+				nextSelectedId = topic.items.at(-1)?.id ?? "";
 			} else if (requestedWord && topic.items.some((item) => item.id === requestedWord)) {
 				const requestedIdx = topic.items.findIndex((item) => item.id === requestedWord);
-				setSelected(
-					isLessonUnlockedForPolicy(topic.items, requestedIdx, currentSeen, gateRequired, loadedPolicy)
-						? requestedWord
-						: firstLessonForPolicy(topic.items, currentSeen, gateRequired, loadedPolicy),
-				);
+				nextSelectedId = isLessonUnlockedForPolicy(topic.items, requestedIdx, currentSeen, gateRequired, loadedPolicy)
+					? requestedWord
+					: firstLessonForPolicy(topic.items, currentSeen, gateRequired, loadedPolicy);
 			} else if (resolvedSelected !== undefined) {
-				setSelected(resolvedSelected);
+				nextSelectedId = resolvedSelected;
 			} else {
-				setSelected(firstLessonForPolicy(topic.items, currentSeen, gateRequired, loadedPolicy));
+				nextSelectedId = firstLessonForPolicy(topic.items, currentSeen, gateRequired, loadedPolicy);
 			}
+			setSelected(nextSelectedId);
 			previousPage.current = false;
-			setLessonStep("WATCH");
+			const nextWordObj = topic.items.find((item) => item.id === nextSelectedId);
+			setLessonStep(
+				requestedStep === "CAMERA" && nextWordObj && hasCameraPracticeStep(nextWordObj, loadedPolicy)
+					? "CAMERA"
+					: "WATCH",
+			);
 			setResumeSessionId(storedSessionId);
 			setPractice(Boolean(storedSessionId));
 			setFinished(false);
@@ -760,9 +783,22 @@ function TopicStudySession({
 			</header>
 			<progress className="study-top-track" value={complete} max={total || 1} aria-label="Tiến độ ghi nhớ chủ đề" />
 			{busy && (
-				<p role="status" className="study-panel">
-					Đang tải bài học…
-				</p>
+				<div className="study-layout" role="status" aria-label="Đang tải bài học">
+					<div className="study-content">
+						<section className="study-panel">
+							<span className="app-skeleton-line app-skeleton-title" />
+							<span className="app-skeleton-line app-skeleton-mid" />
+						</section>
+						<section className="study-panel">
+							<span className="app-skeleton-line app-skeleton-title" />
+							<span className="app-skeleton-line app-skeleton-mid" />
+						</section>
+					</div>
+					<aside className="study-panel study-sidebar" aria-hidden="true">
+						<span className="app-skeleton-line app-skeleton-title" />
+						<span className="app-skeleton-line app-skeleton-mid" />
+					</aside>
+				</div>
 			)}
 			{error && <LearningError message={error} retry={() => setRevision((value) => value + 1)} />}
 			{!busy && data && !words.length && (
@@ -1769,7 +1805,8 @@ function VideoPractice({
 				<h1 ref={headingRef} tabIndex={-1}>
 					Đang chuẩn bị bài luyện tập…
 				</h1>
-				<p>Đang tải câu hỏi luyện tập từ máy chủ.</p>
+				<span className="app-skeleton-line app-skeleton-title" />
+				<span className="app-skeleton-line app-skeleton-mid" />
 			</section>
 		);
 	}

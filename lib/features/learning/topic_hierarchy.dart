@@ -144,6 +144,7 @@ class CategoryTreeNode {
     required this.name,
     this.slug = '',
     this.description,
+    this.imageUrl,
     this.sortOrder = 0,
     this.wordCount = 0,
     this.parentId,
@@ -153,9 +154,27 @@ class CategoryTreeNode {
   final String name;
   final String slug;
   final String? description;
+  final String? imageUrl;
   final int sortOrder;
   final int wordCount;
   final String? parentId;
+}
+
+String topicInitials(String title) {
+  final words = title
+      .replaceAll(RegExp(r'[^\p{L}\p{N}\s]+', unicode: true), ' ')
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((w) => RegExp(r'\p{L}', unicode: true).hasMatch(w))
+      .toList();
+  if (words.length >= 2) {
+    return '${words[0][0]}${words[1][0]}'.toUpperCase();
+  }
+  if (words.length == 1) {
+    final w = words[0];
+    return (w.length >= 2 ? w.substring(0, 2) : w).toUpperCase();
+  }
+  return 'KH';
 }
 
 final _objectIdPattern = RegExp(r'^[a-f\d]{24}$', caseSensitive: false);
@@ -191,12 +210,17 @@ List<CategoryTreeNode> decodeCategoryTreeNodes(List<Map<String, dynamic>> raw) {
     final description = descRaw is String && descRaw.trim().isNotEmpty
         ? descRaw.trim()
         : null;
+    final imgRaw = item['imageUrl'];
+    final imageUrl = imgRaw is String && imgRaw.trim().isNotEmpty
+        ? imgRaw.trim()
+        : null;
     nodes.add(
       CategoryTreeNode(
         id: id,
         name: rawName.trim(),
         slug: item['slug'] is String ? item['slug'] as String : '',
         description: description,
+        imageUrl: imageUrl,
         sortOrder: sortOrder,
         wordCount: wordCount,
         parentId: parentId,
@@ -507,7 +531,7 @@ List<TopicGroup> buildCategoryTree(
             description: child.description,
             enrolled: enrolled,
             learnerCount: (meta?['learnerCount'] as num? ?? 0).toInt(),
-            imageUrl: meta?['imageUrl'] as String?,
+            imageUrl: (meta?['imageUrl'] as String?) ?? child.imageUrl,
             progress: prog,
           ),
         );
@@ -568,7 +592,7 @@ List<TopicGroup> buildCategoryTree(
           description: node.description,
           enrolled: enrolled,
           learnerCount: (meta?['learnerCount'] as num? ?? 0).toInt(),
-          imageUrl: meta?['imageUrl'] as String?,
+          imageUrl: (meta?['imageUrl'] as String?) ?? node.imageUrl,
           progress: prog,
         ),
       );
@@ -663,6 +687,7 @@ CategoryTopicContext? resolveCategoryContext(
             child.name,
           ),
           description: child.description,
+          imageUrl: child.imageUrl,
           enrolled: prog?.enrolled ?? (prog != null),
           progress: prog,
         ),

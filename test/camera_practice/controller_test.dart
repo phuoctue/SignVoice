@@ -30,6 +30,7 @@ class FakeLandmarkSource implements LandmarkSource {
   final events = StreamController<LandmarkFrame>.broadcast(sync: true);
   int starts = 0, stops = 0;
   Completer<void>? opening;
+  Object? startError;
   @override
   LandmarkSourceStatus status = LandmarkSourceStatus.stopped;
   @override
@@ -38,6 +39,12 @@ class FakeLandmarkSource implements LandmarkSource {
   Future<void> start() async {
     starts++;
     await opening?.future;
+    if (startError case final err?) {
+      if (err is LandmarkSourceException && err.code == 'permission_denied') {
+        status = LandmarkSourceStatus.permissionDenied;
+      }
+      throw err;
+    }
     status = LandmarkSourceStatus.running;
   }
 
@@ -288,5 +295,23 @@ void main() {
     expect(source.events.hasListener, isFalse);
     c.dispose();
     await tester.runAsync(source.events.close);
+  });
+
+  test('startError permission_denied and camera_busy set errorCode and calm hints', () async {
+    final source = FakeLandmarkSource()
+      ..startError = const LandmarkSourceException('permission_denied', 'Chưa cấp quyền');
+    final c = makeController(CameraService(), source);
+    addTearDown(() => source.events.close());
+    addTearDown(c.dispose);
+    await c.prepare();
+    expect(c.phase, CameraPracticePhase.error);
+    expect(c.errorCode, 'permission_denied');
+    expect(c.error, contains('Cài đặt ứng dụng'));
+
+    source.startError = const LandmarkSourceException('camera_busy', 'Busy');
+    await c.prepare();
+    expect(c.phase, CameraPracticePhase.error);
+    expect(c.errorCode, 'camera_busy');
+    expect(c.error, contains('ứng dụng khác'));
   });
 }

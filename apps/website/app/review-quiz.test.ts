@@ -11,6 +11,7 @@ import {
 	isQuestionDone,
 	isQuizComplete,
 	isSessionExpiredError,
+	itemNeedsCameraPractice,
 	ladderStatusLabel,
 	quizErrorMessage,
 	REVIEW_LADDER_DAYS,
@@ -281,6 +282,63 @@ test("maps backend quiz errors and session expiry to actionable messages", () =>
 	assert.match(quizErrorMessage(new ApiError(409, "EMPTY_REVIEW"), "fallback"), /không còn từ/);
 	assert.match(quizErrorMessage(new ApiError(429, "RATE_LIMIT"), "fallback"), /nhanh/);
 	assert.match(quizErrorMessage(new ApiError(503, undefined), "fallback"), /Máy chủ/);
+	assert.match(quizErrorMessage(new ApiError(409, "CAMERA_REQUIRED"), "fallback"), /camera/i);
+	assert.equal(
+		quizErrorMessage(new ApiError(409, "CUSTOM_CONFLICT", undefined, "Cần luyện camera trước."), "fallback"),
+		"Cần luyện camera trước.",
+	);
+	assert.equal(
+		quizErrorMessage(new ApiError(400, "UNKNOWN_CODE"), "fallback"),
+		"fallback (Mã lỗi: UNKNOWN_CODE)",
+	);
+	assert.equal(quizErrorMessage(new Error("offline"), "fallback"), "fallback");
+});
+
+test("decodes cameraRequired result items and flags camera practice note when cameraRequired or not applied", () => {
+	const raw = {
+		...makeChoiceQuizRaw(["opt-1", "opt-5"]),
+		status: "COMPLETED",
+		result: {
+			source: "video-choice",
+			score: 5,
+			total: 2,
+			feedback: "",
+			items: [
+				{
+					entryId: entryA,
+					word: "Xin chào",
+					selectedAnswer: "Xin chào",
+					correctAnswer: "Xin chào",
+					definition: "",
+					usageExample: "",
+					score: 10,
+					feedback: "",
+					stage: "REMEMBERED",
+					applied: true,
+				},
+				{
+					entryId: entryB,
+					word: "Cảm ơn",
+					selectedAnswer: "Cảm ơn",
+					correctAnswer: "Cảm ơn",
+					definition: "",
+					usageExample: "",
+					score: 10,
+					feedback: "",
+					stage: "REVIEW",
+					applied: false,
+					cameraRequired: true,
+				},
+			],
+		},
+	};
+	const decoded = decodeReviewQuiz(raw);
+	assert.ok(decoded?.result);
+	assert.equal(decoded.result.items[0].cameraRequired, undefined);
+	assert.equal(itemNeedsCameraPractice(decoded.result.items[0]), false);
+	assert.equal(decoded.result.items[1].cameraRequired, true);
+	assert.equal(itemNeedsCameraPractice(decoded.result.items[1]), true);
+	assert.equal(itemNeedsCameraPractice({ ...decoded.result.items[0], applied: false }), true);
 });
 
 test("review-quiz-api calls exact backend endpoints and payloads", async () => {

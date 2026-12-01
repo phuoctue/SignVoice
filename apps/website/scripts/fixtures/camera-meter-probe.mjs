@@ -6,7 +6,7 @@ import { loadBindings, transformSync } from "next/dist/build/swc/index.js";
 // Run the real meter renderer; device hooks are unused in this focused probe.
 const data = (s) => `data:text/javascript,${encodeURIComponent(s)}`;
 const react = data(
-	"export const useEffect=()=>{}; export const useRef=()=>({current:null});",
+	"export const memo=(fn)=>fn; export const useEffect=()=>{}; export const useRef=()=>({current:null});",
 );
 const jsx = data(
 	"export const Fragment='fragment';export const jsx=(type,props,key)=>({type,props,key});export const jsxs=jsx;",
@@ -247,3 +247,43 @@ for (const [label, practiceOverrides, propOverrides] of [
 		);
 	}
 }
+
+// U1: pre-click denied permission shows calm neutral guide; prompt shows nothing extra; busy/no_camera/denied use neutral info panel; real error uses alert box.
+globalThis.__mockPractice = basePractice({ phase: "idle", permissionState: "denied" });
+const deniedPreTree = expand(CameraPracticePanel({ ...commonProps, signTemplate: template }));
+assert.ok(
+	nodes(deniedPreTree).some(
+		(n) => n.props?.["data-testid"] === "camera-permission-guide" && n.props?.className === "cam-info-panel",
+	),
+	"pre-click denied must render calm neutral info panel",
+);
+assert.match(text(deniedPreTree), /Settings > Privacy > Camera/);
+assert.match(text(deniedPreTree), /Xem lại video mẫu/);
+
+globalThis.__mockPractice = basePractice({ phase: "idle", permissionState: "prompt" });
+const promptTree = expand(CameraPracticePanel({ ...commonProps, signTemplate: template }));
+assert.ok(
+	!nodes(promptTree).some((n) => n.props?.["data-testid"] === "camera-permission-guide"),
+	"prompt state must show nothing extra",
+);
+
+for (const calmPhase of ["denied", "no_camera", "camera_busy", "unsupported"]) {
+	globalThis.__mockPractice = basePractice({ phase: calmPhase, captureError: "Hint" });
+	const tree = expand(CameraPracticePanel({ ...commonProps, signTemplate: template }));
+	assert.ok(
+		nodes(tree).some(
+			(n) => n.props?.["data-testid"] === "camera-capture-error" && n.props?.className === "cam-info-panel",
+		),
+		`${calmPhase} must use calm neutral cam-info-panel`,
+	);
+	assert.match(text(tree), /Xem lại video mẫu/);
+}
+
+globalThis.__mockPractice = basePractice({ phase: "error", captureError: "Real failure" });
+const errTree = expand(CameraPracticePanel({ ...commonProps, signTemplate: template }));
+assert.ok(
+	nodes(errTree).some(
+		(n) => n.props?.["data-testid"] === "camera-capture-error" && n.props?.className === "cam-alert-box",
+	),
+	"real capture error must keep cam-alert-box",
+);
