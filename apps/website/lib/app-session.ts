@@ -23,12 +23,14 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: unknown;
   readonly data?: Record<string, unknown>;
+  readonly serverMessage?: string;
 
-  constructor(status: number, code: unknown, data?: Record<string, unknown>) {
+  constructor(status: number, code: unknown, data?: Record<string, unknown>, serverMessage?: string) {
     super("Không thể tải dữ liệu. Vui lòng thử lại.");
     this.status = status;
     this.code = code;
     this.data = data;
+    this.serverMessage = serverMessage;
   }
 }
 
@@ -115,7 +117,9 @@ export function createAppSession(
       });
       const payload = record(await response.json().catch(() => null));
       if (!response.ok || payload?.success !== true) {
-        throw new ApiError(response.status, record(payload?.error)?.code, record(payload?.data));
+        const err = record(payload?.error);
+        const serverMessage = typeof err?.message === "string" && err.message.trim() ? err.message.trim() : undefined;
+        throw new ApiError(response.status, err?.code, record(payload?.data), serverMessage);
       }
       return payload.data;
     } finally {

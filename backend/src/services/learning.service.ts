@@ -5,7 +5,7 @@ import { Category } from '../models/Category.model';
 import { DictionaryEntry } from '../models/DictionaryEntry.model';
 import { TopicEnrollment, WordProgress } from '../models/Learning.model';
 import { AppError } from '../common/errors/AppError';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import {addInlineThumbnails} from './sign-media-preview.service';
 import { cameraPolicy, cameraStatus, isLessonUnlocked } from './camera-practice.service';
@@ -22,17 +22,76 @@ export function pagination(page: number, total: number) {
 }
 const projectedEntry = { word: 1, aliases: 1, definition: 1, categoryId: 1, thumbnailUrl: 1, imageUrls: 1, videoUrl: 1, usageExample: 1, notes: 1, contentSource: 1 };
 const mediaRoot = path.resolve(__dirname, '../../../.runtime/sign-library-media');
+// Deployment media is immutable for the lifetime of a backend process.
+let availableImages: Set<string> | undefined;
+function imageFiles() {
+  if (!availableImages) {
+    try { availableImages = new Set(readdirSync(mediaRoot).filter(name => name.endsWith('.jpg'))); }
+    catch { availableImages = new Set(); }
+  }
+  return availableImages;
+}
 function availableMedia(value: unknown): string {
   if (typeof value !== 'string' || !value) return '';
   let filename: string;
   try { filename = new URL(value, 'http://localhost').pathname.split('/sign-media/')[1] || ''; }
   catch { return ''; }
   if (!filename) return value;
-  return /^[a-f0-9]{64}(?:-[1-5])?\.(?:mp4|jpg)$/.test(filename) && existsSync(path.join(mediaRoot, filename)) ? value : '';
+  return /^[a-f0-9]{64}(?:-[1-5])?\.(?:mp4|jpg)$/.test(filename) && (filename.endsWith('.jpg') ? imageFiles().has(filename) : existsSync(path.join(mediaRoot, filename))) ? value : '';
 }
+export function availableTopicImage(word: Record<string, unknown>): string {
+  const candidates = [word.thumbnailUrl, ...(Array.isArray(word.imageUrls) ? word.imageUrls : [])];
+  if (typeof word.videoUrl === 'string' && /^\/sign-media\/[a-f0-9]{64}\.mp4$/.test(word.videoUrl)) {
+    const derived = word.videoUrl.replace(/(\/sign-media\/[a-f0-9]{64})\.mp4(?=[?#]|$)/, '$1-1.jpg');
+    if (derived !== word.videoUrl) candidates.push(derived);
+  }
+  return candidates.filter((value): value is string => typeof value === 'string' && /^\/sign-media\/[a-f0-9]{64}(?:-[1-5])?\.jpg$/.test(value))
+    .map(availableMedia).find(Boolean) || '';
+}
+
+const topicCoverCache = new Map<string, {image:string; expires:number}>();
+/** Only static public covers are cached; publication/progress checks stay live. */
+export async function topicImages(topicIds: Types.ObjectId[]) {
+  const now = Date.now();
+  const missing = topicIds.filter(id => (topicCoverCache.get(String(id))?.expires || 0) <= now);
+  if (missing.length) {
+    const entries = await DictionaryEntry.find({categoryId: {$in: missing}, status: 'PUBLISHED'})
+      .select('categoryId thumbnailUrl imageUrls videoUrl').sort({_id:1}).lean();
+    const images = new Map<string,string>();
+    for (const entry of entries) {
+      const key = String(entry.categoryId);
+      if (images.has(key)) continue;
+      const image = availableTopicImage(entry as unknown as Record<string, unknown>);
+      if (image) images.set(key, image);
+    }
+    for (const id of missing) topicCoverCache.set(String(id), {image:images.get(String(id)) || '', expires:now + 15000});
+  }
+  const images = new Map(topicIds.map(id => [String(id), topicCoverCache.get(String(id))?.image || '']));
+  while (topicCoverCache.size > 1024) topicCoverCache.delete(topicCoverCache.keys().next().value!);
+  return images;
+}
+
+function topicImageLookup(topic: string): PipelineStage.FacetPipelineStage {
+  return {$lookup:{from:DictionaryEntry.collection.name,let:{topic},pipeline:[
+    {$match:{status:'PUBLISHED',$expr:{$eq:['$categoryId','$$topic']}}},
+    {$sort:{_id:1}},{$project:{thumbnailUrl:1,imageUrls:1,videoUrl:1}},
+  ],as:'_topicImages'}};
+}
+function imageFromEntries(entries: Record<string, unknown>[]) {
+  for (const entry of entries) {
+    const image = availableTopicImage(entry);
+    if (image) return image;
+  }
+  return '';
+}
+function withTopicImage(topic: Record<string, unknown>) {
+  const {_topicImages, ...rest} = topic;
+  return {...rest,imageUrl:imageFromEntries(_topicImages as Record<string, unknown>[])};
+}
+
 export function withAvailableMedia(word: Record<string, unknown>) {
   const videoUrl = availableMedia(word.videoUrl);
-  const thumbnailUrl = availableMedia(word.thumbnailUrl);
+  const thumbnailUrl = availableTopicImage(word);
   const imageUrls = Array.isArray(word.imageUrls) ? word.imageUrls.map(availableMedia).filter(Boolean) : [];
   return { ...word, videoUrl, thumbnailUrl, imageUrls, signTemplate: signTemplateForVideo(word.videoUrl), cameraExempt: isCameraExempt(word),
     mediaUnavailable: !videoUrl && !thumbnailUrl && !imageUrls.length };
@@ -79,7 +138,7 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
       { $set: { displayStage: { $cond: [{ $eq: [{ $ifNull: ['$progress', null] }, null] }, 'UNSEEN', '$stage'] } } },
       { $facet: {
         summary: [{ $group: { _id: '$displayStage', count: { $sum: 1 } } }],
-        order: [{ $sort: { word: 1, _id: 1 } }, { $project: { stage: 1, cameraStatus: 1, videoUrl: 1 } }],
+        order: [{ $sort: { word: 1, _id: 1 } }, { $project: { stage: 1, cameraStatus: 1, videoUrl: 1, thumbnailUrl: 1, imageUrls: 1 } }],
         count: [...(stage ? [{ $match: stage === 'UNSEEN' ? { displayStage: stage } : { stage } }] : []), { $count: 'total' }],
         items: [...(stage ? [{ $match: stage === 'UNSEEN' ? { displayStage: stage } : { stage } }] : []), { $sort: { word: 1, _id: 1 } }, { $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }],
       } },
@@ -103,7 +162,7 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
   const items = data.items.map((word: Record<string, unknown>) => ({
     ...withAvailableMedia(word), cameraStatus: cameraStatus(word.progress as Parameters<typeof cameraStatus>[0], word), studyPage: studyPages.get(String(word._id)), unlocked: unlocked.get(String(word._id)),
   }));
-  return { topic: { ...topic, learnerCount: learners }, enrolled: !!enrollment, summary,
+  return { topic: { ...topic, learnerCount: learners, imageUrl: imageFromEntries([...data.order].sort((a: {_id:Types.ObjectId}, b: {_id:Types.ObjectId}) => String(a._id).localeCompare(String(b._id)))) }, enrolled: !!enrollment, summary,
     resumePage: resumePageFromStages(order.map(({ stage }) => stage)),
     items: options.inlineThumbs === false ? items : await addInlineThumbnails(items),
     pagination: pagination(page, data.count[0]?.total || 0) };
@@ -116,21 +175,25 @@ export async function exploreTopics(userId: Types.ObjectId, page: number, search
     { $match: { status: 'ACTIVE', ...(search ? { name: { $regex: regexLiteral(search), $options: 'i' } } : {}) } },
     { $lookup: { from: DictionaryEntry.collection.name, let: { topic: '$_id' }, pipeline: [
       { $match: { status: 'PUBLISHED', $expr: { $eq: ['$categoryId', '$$topic'] } } },
-      { $sort: { _id: 1 } },
-      { $group: { _id: null, count: { $sum: 1 }, image: { $first: '$thumbnailUrl' } } },
+      { $count: 'count' },
     ], as: 'words' } },
-    { $set: { wordCount: { $ifNull: [{ $first: '$words.count' }, 0] }, imageUrl: { $first: '$words.image' } } },
+    { $set: { wordCount: { $ifNull: [{ $first: '$words.count' }, 0] } } },
     { $match: { wordCount: { $gt: 0 } } },
-    { $lookup: { from: TopicEnrollment.collection.name, let: { topic: '$_id' }, pipeline: [
-      { $match: { $expr: { $eq: ['$topicId', '$$topic'] } } },
-      { $group: { _id: null, count: { $sum: 1 }, enrolled: { $max: { $cond: [{ $eq: ['$userId', userId] }, 1, 0] } } } },
-    ], as: 'learners' } },
-    { $set: { learnerCount: { $ifNull: [{ $first: '$learners.count' }, 0] }, enrolled: { $eq: [{ $first: '$learners.enrolled' }, 1] } } },
-    { $project: { words: 0, learners: 0 } },
     { $sort: { sortOrder: 1, _id: 1 } },
-    { $facet: { items: [{ $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }], count: [{ $count: 'total' }] } },
+    { $facet: {
+      items: [
+        { $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE },
+        { $lookup: { from: TopicEnrollment.collection.name, let: { topic: '$_id' }, pipeline: [
+          { $match: { $expr: { $eq: ['$topicId', '$$topic'] } } },
+          { $group: { _id: null, count: { $sum: 1 }, enrolled: { $max: { $cond: [{ $eq: ['$userId', userId] }, 1, 0] } } } },
+        ], as: 'learners' } },
+        { $set: { learnerCount: { $ifNull: [{ $first: '$learners.count' }, 0] }, enrolled: { $eq: [{ $first: '$learners.enrolled' }, 1] } } },
+        { $project: { words: 0, learners: 0 } }, topicImageLookup('$_id'),
+      ],
+      count: [{ $count: 'total' }],
+    } },
   ]);
-  return { items: await addInlineThumbnails(result[0].items.map((topic: Record<string, unknown>) => ({ ...topic, imageUrl: availableMedia(topic.imageUrl) })), 'imageUrl'), pagination: pagination(page, result[0].count[0]?.total || 0) };
+  return { items: await addInlineThumbnails(result[0].items.map(withTopicImage), 'imageUrl'), pagination: pagination(page, result[0].count[0]?.total || 0) };
 }
 
 /** Shared owner-scoped counts before pagination, also used by personal analysis. */
@@ -160,8 +223,12 @@ export async function enrolledTopics(userId: Types.ObjectId, page: number, stage
     { $facet: {
       totals: [{ $group: { _id: null, total: { $sum: '$summary.total' }, learning: { $sum: '$summary.learning' }, remembered: { $sum: '$summary.remembered' }, review: { $sum: '$summary.review' } } }],
       count: [...(stage ? [{ $match: { [`summary.${stage}`]: { $gt: 0 } } }] : []), { $count: 'total' }],
-      items: [...(stage ? [{ $match: { [`summary.${stage}`]: { $gt: 0 } } }] : []), { $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }, { $project: { counts: 0 } }],
+      items: [...(stage ? [{ $match: { [`summary.${stage}`]: { $gt: 0 } } }] : []), { $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }, { $project: { counts: 0 } }, topicImageLookup('$topicId')],
     } },
   ]);
-  return { items: result[0].items, summary: {...(result[0].totals[0] || { total: 0, learning: 0, remembered: 0, review: 0 }), sentenceReview: await sentenceReviewCount(userId)}, pagination: pagination(page, result[0].count[0]?.total || 0) };
+  const items = result[0].items.map((row: {topic:Record<string,unknown>;_topicImages:Record<string,unknown>[]}) => {
+    const {_topicImages, ...rest} = row;
+    return {...rest, topic:{...row.topic, imageUrl:imageFromEntries(_topicImages)}};
+  });
+  return { items, summary: {...(result[0].totals[0] || { total: 0, learning: 0, remembered: 0, review: 0 }), sentenceReview: await sentenceReviewCount(userId)}, pagination: pagination(page, result[0].count[0]?.total || 0) };
 }

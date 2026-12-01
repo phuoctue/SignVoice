@@ -10,8 +10,10 @@ import {
   resolveCategoryContext,
   resolveTopicPosition,
   topicColumns,
+  topicInitials,
   topicSearch,
 } from "./(app)/app/tu-dien/learning-hub.ts";
+import { decodeCategoryTreeNodes } from "./(app)/app/tu-dien/library.ts";
 
 const id = "0123456789abcdef01234567";
 
@@ -143,4 +145,21 @@ test("builds parent/child tree from parentId and resolves parent and child topic
   });
   assert.equal(progressPage?.pages, 3);
   assert.equal(progressPage?.map.get(c1)?.remembered, 11);
+});
+
+test("extracts topic initials and preserves managed category imagePath fallbacks in tree", () => {
+  assert.equal(topicInitials("Chào hỏi hằng ngày"), "CH");
+  assert.equal(topicInitials("Gia đình"), "GĐ");
+  assert.equal(topicInitials("123"), "KH");
+  const parentId = "0123456789abcdef01234510";
+  const childId = "0123456789abcdef01234511";
+  const img = `/sign-media/${"b".repeat(64)}-2.jpg`;
+  const nodes = decodeCategoryTreeNodes([
+    { _id: parentId, name: "Giao tiếp", slug: "gt", sortOrder: 1, wordCount: 0 },
+    { _id: childId, name: "Giao tiếp — Chào hỏi", slug: "gt-1", sortOrder: 1, wordCount: 10, parentId, imageUrl: img },
+  ]);
+  assert.ok(nodes);
+  assert.equal(nodes[1].imagePath, img);
+  const tree = buildCategoryTree(nodes);
+  assert.equal(tree[0].items[0].topic.imagePath, img);
 });

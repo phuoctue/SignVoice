@@ -21,6 +21,7 @@ import {
 	RefreshCw,
 	RotateCcw,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
@@ -72,8 +73,20 @@ import {
 	submitSentenceAnswer,
 	topicSentencesHref,
 } from "../../../../lib/sentence-api";
-import { CameraPracticePanel } from "./camera-practice/camera-practice-panel";
 import { LearningError, LearningPager } from "./learn-controls";
+
+const CameraPracticePanel = dynamic(
+	() => import("./camera-practice/camera-practice-panel").then((mod) => mod.CameraPracticePanel),
+	{
+		ssr: false,
+		loading: () => (
+			<section className="study-panel" role="status" aria-label="Đang chuẩn bị bước thực hành camera">
+				<span className="app-skeleton-line app-skeleton-title" />
+				<span className="app-skeleton-line app-skeleton-mid" />
+			</section>
+		),
+	},
+);
 import {
 	decodeTopic,
 	readStudyPosition,
@@ -121,6 +134,7 @@ type TopicStudyProps = {
 	id: string;
 	initialPage?: number;
 	initialWordId?: string;
+	initialStep?: "WATCH" | "CAMERA";
 };
 
 export default function TopicStudy(props: TopicStudyProps) {
@@ -132,6 +146,7 @@ function TopicStudySession({
 	id,
 	initialPage,
 	initialWordId,
+	initialStep,
 	accountId,
 	request,
 }: TopicStudyProps & {
@@ -162,6 +177,7 @@ function TopicStudySession({
 	const [finished, setFinished] = useState(false);
 	const [busy, setBusy] = useState(true);
 	const [error, setError] = useState("");
+	const [unresolvedWordMessage, setUnresolvedWordMessage] = useState("");
 	const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 	const [stepsExpanded, setStepsExpanded] = useState(false);
 	const [tipOpen, setTipOpen] = useState(false);
@@ -169,8 +185,10 @@ function TopicStudySession({
 	const [lightboxOpen, setLightboxOpen] = useState(false);
 	const [focusTick, setFocusTick] = useState(0);
 
-	const resume = useRef(!initialPage);
+	const resume = useRef(!initialPage && !initialWordId);
 	const initialWordPending = useRef(initialWordId);
+	const initialStepPending = useRef(initialStep);
+	const prefetchedTopicRef = useRef<{ page: number; topic: Topic; policy: CameraPolicy } | null>(null);
 	const previousPage = useRef(false);
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const stepsToggleRef = useRef<HTMLButtonElement>(null);
@@ -215,11 +233,16 @@ function TopicStudySession({
 		const controller = new AbortController();
 		setBusy(true);
 		setError("");
+		setUnresolvedWordMessage("");
 		void (async () => {
-			const [loadedTopic, loadedPolicy] = await Promise.all([
-				request(topicPageUrl(id, page, "ALL"), decodeTopic, { signal: controller.signal }),
-				getCameraPolicy(request, controller.signal).catch(() => DEFAULT_CAMERA_POLICY),
-			]);
+			const prefetched = prefetchedTopicRef.current?.page === page ? prefetchedTopicRef.current : null;
+			prefetchedTopicRef.current = null;
+			const [loadedTopic, loadedPolicy] = prefetched
+				? [prefetched.topic, prefetched.policy]
+				: await Promise.all([
+						request(topicPageUrl(id, page, "ALL"), decodeTopic, { signal: controller.signal }),
+						getCameraPolicy(request, controller.signal).catch(() => DEFAULT_CAMERA_POLICY),
+					]);
 			let topic = loadedTopic;
 			if (!topic.enrolled && topic.total > 0) {
 				await request(`/api/v1/learning/topics/${id}/start`, record, { method: "POST", signal: controller.signal });
@@ -237,8 +260,9 @@ function TopicStudySession({
 			if (page > topic.pages) {
 				resume.current = false;
 				savedPositionPending.current = undefined;
-				const fallback =
-					typeof topic.resumePage === "number" && topic.resumePage >= 1 && topic.resumePage <= topic.pages
+				const fallback = initialWordPending.current
+					? 1
+					: typeof topic.resumePage === "number" && topic.resumePage >= 1 && topic.resumePage <= topic.pages
 						? topic.resumePage
 						: topic.pages;
 				setPage(fallback);
@@ -270,35 +294,109 @@ function TopicStudySession({
 			}
 
 			const requestedWord = initialWordPending.current;
-			initialWordPending.current = undefined;
+			const requestedStep = initialStepPending.current;
+			if (requestedWord) {
+				const requestedIdx = topic.items.findIndex((item) => item.id === requestedWord);
+				if (requestedIdx < 0) {
+					for (let candidatePage = 1; candidatePage <= topic.pages; candidatePage += 1) {
+						if (candidatePage === page) continue;
+						const candidate = await request(topicPageUrl(id, candidatePage, "ALL"), decodeTopic, {
+							signal: controller.signal,
+						});
+						if (controller.signal.aborted) return;
+						for (const item of candidate.items) {
+							cachedWordsRef.current.set(item.id, item);
+						}
+						if (candidate.items.some((item) => item.id === requestedWord)) {
+							prefetchedTopicRef.current = { page: candidatePage, topic: candidate, policy: loadedPolicy };
+							setPage(candidatePage);
+							return;
+						}
+					}
+					setData(topic);
+					setSelected("");
+					previousPage.current = false;
+					setLessonStep("WATCH");
+					setResumeSessionId(undefined);
+					setPractice(false);
+					setFinished(false);
+					setStepsExpanded(false);
+					setTipOpen(false);
+					setActiveFrame(0);
+					setLightboxOpen(false);
+					setMobileMenuOpen(true);
+					setUnresolvedWordMessage(
+						requestedStep === "CAMERA"
+							? "Không tìm thấy từ cần thực hành camera trong chủ đề này. Hãy chọn bài trong danh sách bài học."
+							: "Không tìm thấy bài học được yêu cầu trong chủ đề này. Hãy chọn bài trong danh sách bài học.",
+					);
+					return;
+				}
+				if (!isLessonUnlockedForPolicy(topic.items, requestedIdx, currentSeen, gateRequired, loadedPolicy)) {
+					setData(topic);
+					setSelected("");
+					previousPage.current = false;
+					setLessonStep("WATCH");
+					setResumeSessionId(undefined);
+					setPractice(false);
+					setFinished(false);
+					setStepsExpanded(false);
+					setTipOpen(false);
+					setActiveFrame(0);
+					setLightboxOpen(false);
+					setMobileMenuOpen(true);
+					setUnresolvedWordMessage(
+						requestedStep === "CAMERA"
+							? "Từ này chưa mở khóa. Hãy hoàn thành các bài trước trong danh sách để mở thực hành camera."
+							: "Từ này chưa mở khóa. Hãy hoàn thành các bài trước trong danh sách bài học.",
+					);
+					return;
+				}
+				initialWordPending.current = undefined;
+				initialStepPending.current = undefined;
+				setData(topic);
+				setSelected(requestedWord);
+				previousPage.current = false;
+				const nextWordObj = topic.items[requestedIdx];
+				setLessonStep(
+					requestedStep === "CAMERA" && hasCameraPracticeStep(nextWordObj, loadedPolicy)
+						? "CAMERA"
+						: "WATCH",
+				);
+				setResumeSessionId(undefined);
+				setPractice(false);
+				setFinished(false);
+				setStepsExpanded(false);
+				setTipOpen(false);
+				setActiveFrame(0);
+				setLightboxOpen(false);
+				return;
+			}
+
+			initialStepPending.current = undefined;
 			const pageAllReady =
 				topic.items.length > 0 &&
 				(gateRequired
 					? topic.items.every((item) => item.unlocked !== false && isWordCameraCleared(item, loadedPolicy))
 					: topic.items.every((item) => isWordSeen(item, currentSeen)));
 			const storedSessionId =
-				pageAllReady && !requestedWord && !previousPage.current
+				pageAllReady && !previousPage.current
 					? readPracticeSessionId(practiceSessionStorageKey(accountId, id, page), { accountId, topicId: id, page })
 					: undefined;
 
 			setData(topic);
+			let nextSelectedId = "";
 			if (
 				previousPage.current &&
 				isLessonUnlockedForPolicy(topic.items, topic.items.length - 1, currentSeen, gateRequired, loadedPolicy)
 			) {
-				setSelected(topic.items.at(-1)?.id ?? "");
-			} else if (requestedWord && topic.items.some((item) => item.id === requestedWord)) {
-				const requestedIdx = topic.items.findIndex((item) => item.id === requestedWord);
-				setSelected(
-					isLessonUnlockedForPolicy(topic.items, requestedIdx, currentSeen, gateRequired, loadedPolicy)
-						? requestedWord
-						: firstLessonForPolicy(topic.items, currentSeen, gateRequired, loadedPolicy),
-				);
+				nextSelectedId = topic.items.at(-1)?.id ?? "";
 			} else if (resolvedSelected !== undefined) {
-				setSelected(resolvedSelected);
+				nextSelectedId = resolvedSelected;
 			} else {
-				setSelected(firstLessonForPolicy(topic.items, currentSeen, gateRequired, loadedPolicy));
+				nextSelectedId = firstLessonForPolicy(topic.items, currentSeen, gateRequired, loadedPolicy);
 			}
+			setSelected(nextSelectedId);
 			previousPage.current = false;
 			setLessonStep("WATCH");
 			setResumeSessionId(storedSessionId);
@@ -338,8 +436,9 @@ function TopicStudySession({
 	}, [focusTick, selected, finished]);
 
 	const words = data?.items ?? EMPTY_WORDS;
-	const index = Math.max(0, words.findIndex((item) => item.id === selected));
-	const word = words[index];
+	const rawIndex = words.findIndex((item) => item.id === selected);
+	const index = Math.max(0, rawIndex);
+	const word = rawIndex >= 0 ? words[rawIndex] : undefined;
 	const copy = word ? lessonCopy(word) : undefined;
 	const guidance = word ? splitSource(word.notes).note : "";
 
@@ -418,6 +517,9 @@ function TopicStudySession({
 	function choose(wordId: string) {
 		const targetIndex = words.findIndex((item) => item.id === wordId);
 		if (!isLessonUnlockedForPolicy(words, targetIndex, seenIds, requiredForProgress, cameraPolicy)) return;
+		initialWordPending.current = undefined;
+		initialStepPending.current = undefined;
+		setUnresolvedWordMessage("");
 		clearPracticeSessionId(practiceSessionStorageKey(accountId, id, page));
 		setResumeSessionId(undefined);
 		setSelected(wordId);
@@ -742,7 +844,7 @@ function TopicStudySession({
 			: undefined;
 
 	return (
-		<div className={`topic-study${!busy && data && words.length > 0 && !finished && !practice && word ? " has-sticky-bar" : ""}`} data-testid="topic-study">
+		<div className={`topic-study${!busy && data && words.length > 0 && !finished && !practice && !unresolvedWordMessage && word ? " has-sticky-bar" : ""}`} data-testid="topic-study">
 			<AppHeaderContent title="Đang học" />
 			<header className="study-header">
 				<AppLink href={`/app/tu-dien/chu-de/${id}`} className="study-back">
@@ -751,7 +853,7 @@ function TopicStudySession({
 				</AppLink>
 				<div className="study-header-meta">
 					<span className="study-pill">
-						{practice ? "Luyện tập" : `${lessonPosition}/${lessonTotal}`}
+						{practice ? "Luyện tập" : unresolvedWordMessage ? `Trang ${page}/${data?.pages ?? 1}` : `${lessonPosition}/${lessonTotal}`}
 					</span>
 					<span className="study-header-percent">
 						Đã nhớ <strong>{percent}%</strong>
@@ -760,9 +862,22 @@ function TopicStudySession({
 			</header>
 			<progress className="study-top-track" value={complete} max={total || 1} aria-label="Tiến độ ghi nhớ chủ đề" />
 			{busy && (
-				<p role="status" className="study-panel">
-					Đang tải bài học…
-				</p>
+				<div className="study-layout" role="status" aria-label="Đang tải bài học">
+					<div className="study-content">
+						<section className="study-panel">
+							<span className="app-skeleton-line app-skeleton-title" />
+							<span className="app-skeleton-line app-skeleton-mid" />
+						</section>
+						<section className="study-panel">
+							<span className="app-skeleton-line app-skeleton-title" />
+							<span className="app-skeleton-line app-skeleton-mid" />
+						</section>
+					</div>
+					<aside className="study-panel study-sidebar" aria-hidden="true">
+						<span className="app-skeleton-line app-skeleton-title" />
+						<span className="app-skeleton-line app-skeleton-mid" />
+					</aside>
+				</div>
 			)}
 			{error && <LearningError message={error} retry={() => setRevision((value) => value + 1)} />}
 			{!busy && data && !words.length && (
@@ -815,6 +930,19 @@ function TopicStudySession({
 								onUnavailable={handlePracticeUnavailable}
 								onCompleted={handlePracticeCompleted}
 							/>
+						) : unresolvedWordMessage ? (
+							<section className="study-panel study-finish" role="alert" data-testid="study-deeplink-unresolved">
+								<AlertCircle size={40} aria-hidden="true" />
+								<h1 ref={headingRef} tabIndex={-1}>
+									Không mở được bài học được yêu cầu
+								</h1>
+								<p>{unresolvedWordMessage}</p>
+								<div className="study-footer study-finish-actions">
+									<AppLink href={`/app/tu-dien/chu-de/${id}`} className="study-button">
+										Danh sách từ chủ đề
+									</AppLink>
+								</div>
+							</section>
 						) : (
 							word && (
 								lessonStep === "CAMERA" && hasCameraPath ? (
@@ -1324,6 +1452,9 @@ function TopicStudySession({
 								nextDisabled={!pageReadyForPractice}
 								change={(next) => {
 									if (next > page && !pageReadyForPractice) return;
+									initialWordPending.current = undefined;
+									initialStepPending.current = undefined;
+									setUnresolvedWordMessage("");
 									clearPracticeSessionId(practiceSessionStorageKey(accountId, id, page));
 									setResumeSessionId(undefined);
 									setData(undefined);
@@ -1769,7 +1900,8 @@ function VideoPractice({
 				<h1 ref={headingRef} tabIndex={-1}>
 					Đang chuẩn bị bài luyện tập…
 				</h1>
-				<p>Đang tải câu hỏi luyện tập từ máy chủ.</p>
+				<span className="app-skeleton-line app-skeleton-title" />
+				<span className="app-skeleton-line app-skeleton-mid" />
 			</section>
 		);
 	}

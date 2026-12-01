@@ -20,6 +20,7 @@ export type CategoryTreeNode = {
 	name: string;
 	slug: string;
 	description?: string;
+	imagePath?: string;
 	sortOrder: number;
 	wordCount: number;
 	parentId?: string;
@@ -102,6 +103,7 @@ export function decodeCategoryTreeNodes(value: unknown): CategoryTreeNode[] | un
 			typeof item.description === "string" && item.description.trim()
 				? item.description.trim()
 				: undefined;
+		const imagePath = managedMedia(item.imageUrl, picture);
 		nodes.push({
 			id: item._id.toLowerCase(),
 			name: item.name.trim(),
@@ -110,6 +112,7 @@ export function decodeCategoryTreeNodes(value: unknown): CategoryTreeNode[] | un
 			wordCount,
 			...(parentId ? { parentId } : {}),
 			...(description ? { description } : {}),
+			...(imagePath ? { imagePath } : {}),
 		});
 	}
 	return nodes.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "vi"));

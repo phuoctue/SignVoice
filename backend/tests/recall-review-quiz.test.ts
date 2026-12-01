@@ -63,6 +63,7 @@ describe('Recall quiz: first recall, hints and self-assessment',()=>{
     await request(app).post(`/api/v1/learning/topics/${topics[0]}/quiz`).set('Authorization',otherAuth).send({format:'VIDEO_RECALL'}).expect(409);
     const response=await request(app).post(`/api/v1/learning/topics/${topics[0]}/quiz`).set('Authorization',auth).send({format:'VIDEO_RECALL'}).expect(200);
     const quiz=response.body.data;id=quiz._id;
+    expect(quiz.questions.every((q:any)=>q.topicId===String(topics[0]))).toBe(true);
     expect([question(quiz,0).contentSource,question(quiz,1).contentSource,question(quiz,2).contentSource]).toEqual(['AI_DRAFT','HUMAN',null]);
     expect(quiz.kind).toBe('VIDEO_RECALL');expect(quiz.questions).toHaveLength(8);
     expect(question(quiz,0).answerMasked).toBe(true);

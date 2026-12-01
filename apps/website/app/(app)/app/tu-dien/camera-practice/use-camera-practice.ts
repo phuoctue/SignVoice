@@ -18,14 +18,16 @@ import {
 	submitCameraAttempt,
 } from "../../../../../lib/camera-practice-api";
 import { guestDeniedEvent } from "../../../../../lib/guest";
-import {
-	type AttemptResult,
+import type {
+	AttemptResult,
 	CameraSession,
 	createPracticeCapture,
-	type DetectorReady,
-	type LoadProgress,
+	DetectorReady,
+	LoadProgress,
 } from "../../../../../lib/sign-practice/capture";
 import type { TemplateReview } from "../../../../../lib/sign-practice/types";
+
+export type CameraPermissionHint = "unknown" | "granted" | "prompt" | "denied";
 
 export type CameraPracticePhase =
 	| "no_template"
@@ -40,6 +42,7 @@ export type CameraPracticePhase =
 	| "submit_error"
 	| "denied"
 	| "no_camera"
+	| "camera_busy"
 	| "unsupported"
 	| "error";
 
@@ -82,8 +85,27 @@ function labelForModelAsset(asset: string): string {
 	return "Đang chuẩn bị mô hình nhận diện…";
 }
 
-function classifyCaptureFailure(error: unknown): {
-	phase: "denied" | "no_camera" | "unsupported" | "error";
+async function queryCameraPermissionStatus(): Promise<PermissionStatus | null> {
+	try {
+		if (typeof navigator === "undefined" || typeof navigator.permissions?.query !== "function") {
+			return null;
+		}
+		return await navigator.permissions.query({ name: "camera" as PermissionName });
+	} catch {
+		return null;
+	}
+}
+
+export async function queryCameraPermissionState(): Promise<CameraPermissionHint> {
+	const status = await queryCameraPermissionStatus();
+	if (status && (status.state === "granted" || status.state === "denied" || status.state === "prompt")) {
+		return status.state;
+	}
+	return "unknown";
+}
+
+export function classifyCaptureFailure(error: unknown): {
+	phase: "denied" | "no_camera" | "camera_busy" | "unsupported" | "error";
 	message: string;
 } {
 	const name = error instanceof Error ? error.name : "";
@@ -92,13 +114,19 @@ function classifyCaptureFailure(error: unknown): {
 		return {
 			phase: "denied",
 			message:
-				"Trình duyệt đang chặn quyền camera. Hãy cấp quyền camera trong cài đặt trang rồi thử lại.",
+				"Trình duyệt hoặc thiết bị đang chặn quyền camera. Bạn chỉ cần bật lại quyền camera rồi thử lại.",
 		};
 	}
 	if (name === "NotFoundError" || name === "DevicesNotFoundError") {
 		return {
 			phase: "no_camera",
-			message: "Không tìm thấy camera trên thiết bị này. Hãy kết nối camera rồi thử lại.",
+			message: "Không tìm thấy camera trên thiết bị này. Hãy kết nối hoặc bật camera rồi thử lại.",
+		};
+	}
+	if (name === "NotReadableError" || name === "TrackStartError") {
+		return {
+			phase: "camera_busy",
+			message: "Camera đang được ứng dụng hoặc tab khác sử dụng (Zoom, Teams, Meet…). Hãy đóng ứng dụng đó rồi thử lại.",
 		};
 	}
 	if (
@@ -110,12 +138,6 @@ function classifyCaptureFailure(error: unknown): {
 			phase: "unsupported",
 			message:
 				"Trình duyệt hoặc thiết bị hiện chưa hỗ trợ xử lý camera trên máy (cần HTTPS và WebAssembly).",
-		};
-	}
-	if (name === "NotReadableError") {
-		return {
-			phase: "error",
-			message: "Camera đang được ứng dụng hoặc tab khác sử dụng. Hãy đóng ứng dụng đó rồi thử lại.",
 		};
 	}
 	if (msg.includes("MODEL_OFFLINE") || msg.includes("MODEL_ASSET") || msg.includes("MODEL_HASH")) {
@@ -185,6 +207,7 @@ export function useCameraPractice({
 	const [cooldownSeconds, setCooldownSeconds] = useState(0);
 	const [showSampleSideBySide, setShowSampleSideBySide] = useState(false);
 	const [slowSample, setSlowSample] = useState(false);
+	const [permissionState, setPermissionState] = useState<CameraPermissionHint>("unknown");
 
 	const videoRef = useRef<HTMLVideoElement | null>(null);
 	const previewSessionRef = useRef<CameraSession | null>(null);
@@ -383,6 +406,42 @@ export function useCameraPractice({
 		[entryId, request, startCooldown, topicId],
 	);
 
+	// Pre-check browser camera permission before click so blocked users see a calm guide immediately.
+	useEffect(() => {
+		if (!hasTemplate) return;
+		let cancelled = false;
+		let permStatus: PermissionStatus | null = null;
+		const syncState = (next: PermissionState) => {
+			if (cancelled || !mountedRef.current) return;
+			setPermissionState(next === "granted" || next === "denied" || next === "prompt" ? next : "unknown");
+		};
+		const onChange = () => {
+			if (permStatus) syncState(permStatus.state);
+		};
+		void queryCameraPermissionStatus().then((status) => {
+			if (cancelled || !mountedRef.current) return;
+			if (!status) {
+				setPermissionState("unknown");
+				return;
+			}
+			permStatus = status;
+			syncState(status.state);
+			try {
+				status.addEventListener?.("change", onChange);
+			} catch {
+				// Ignore listener registration failures on partial Permissions API shims.
+			}
+		});
+		return () => {
+			cancelled = true;
+			try {
+				permStatus?.removeEventListener?.("change", onChange);
+			} catch {
+				// Ignore listener cleanup failures on partial Permissions API shims.
+			}
+		};
+	}, [hasTemplate]);
+
 	const openCamera = useCallback(async () => {
 		if (busyRef.current || !hasTemplate || lessonStaleRef.current) return;
 		const video = videoRef.current;
@@ -398,24 +457,30 @@ export function useCameraPractice({
 		setPhase("requesting");
 		setStatusAnnouncement("Đang xin quyền truy cập camera…");
 
-		const session = new CameraSession({
-			video,
-			signal: lifetimeAbortRef.current?.signal,
-		});
-		previewSessionRef.current = session;
-
+		let session: CameraSession | null = null;
 		try {
+			const { CameraSession: CameraSessionCtor } = await import("../../../../../lib/sign-practice/capture");
+			if (!mountedRef.current || userCancelledRef.current) {
+				busyRef.current = false;
+				return;
+			}
+			session = new CameraSessionCtor({
+				video,
+				signal: lifetimeAbortRef.current?.signal,
+			});
+			previewSessionRef.current = session;
 			await session.open();
 			if (!mountedRef.current || previewSessionRef.current !== session) {
 				session.dispose();
 				return;
 			}
 			busyRef.current = false;
+			setPermissionState("granted");
 			setPhase("preview");
 			setStatusAnnouncement("Camera đã sẵn sàng. Đặt vai và hai tay trong khung rồi bấm bắt đầu quay.");
 		} catch (error) {
-			session.dispose();
-			if (previewSessionRef.current === session) previewSessionRef.current = null;
+			session?.dispose();
+			if (session && previewSessionRef.current === session) previewSessionRef.current = null;
 			busyRef.current = false;
 			if (!mountedRef.current) return;
 			if (userCancelledRef.current || isAbortLike(error)) {
@@ -424,6 +489,7 @@ export function useCameraPractice({
 				return;
 			}
 			const failure = classifyCaptureFailure(error);
+			if (failure.phase === "denied") setPermissionState("denied");
 			setCaptureError(failure.message);
 			setPhase(failure.phase);
 			setStatusAnnouncement(failure.message);
@@ -452,44 +518,49 @@ export function useCameraPractice({
 		const controller = new AbortController();
 		attemptAbortRef.current = controller;
 
-		const capture = createPracticeCapture({
-			video,
-			signal: lifetimeAbortRef.current?.signal,
-			onState: (state) => {
-				if (!mountedRef.current || controller.signal.aborted) return;
-				if (state === "recording") {
-					setModelProgress(null);
-					setPhase("recording");
-					setStatusAnnouncement("Đang quay ký hiệu. Hãy thực hiện động tác theo mẫu.");
-					const startedAt = Date.now();
-					clearRecordingTimer();
-					recordingTimerRef.current = setInterval(() => {
-						const elapsed = Date.now() - startedAt;
-						setRecordingMs(Math.min(elapsed, MAX_RECORDING_MS));
-					}, 100);
-				}
-			},
-			onProgress: (progress: LoadProgress) => {
-				if (!mountedRef.current || controller.signal.aborted) return;
-				const percent =
-					progress.total && progress.total > 0
-						? Math.min(100, Math.round((progress.loaded / progress.total) * 100))
-						: null;
-				setModelProgress({
-					assetLabel: labelForModelAsset(progress.asset),
-					percent,
-					loadedBytes: progress.loaded,
-					totalBytes: progress.total,
-				});
-			},
-			onDetectorReady: (ready: DetectorReady) => {
-				if (!mountedRef.current) return;
-				setCpuFallbackNotice(ready.warning === "GPU_UNAVAILABLE_CPU_FALLBACK");
-			},
-		});
-		captureRef.current = capture;
-
+		let capture: ReturnType<typeof createPracticeCapture> | null = null;
 		try {
+			const { createPracticeCapture: createCapture } = await import("../../../../../lib/sign-practice/capture");
+			if (!mountedRef.current || controller.signal.aborted || userCancelledRef.current) {
+				busyRef.current = false;
+				return;
+			}
+			capture = createCapture({
+				video,
+				signal: lifetimeAbortRef.current?.signal,
+				onState: (state) => {
+					if (!mountedRef.current || controller.signal.aborted) return;
+					if (state === "recording") {
+						setModelProgress(null);
+						setPhase("recording");
+						setStatusAnnouncement("Đang quay ký hiệu. Hãy thực hiện động tác theo mẫu.");
+						const startedAt = Date.now();
+						clearRecordingTimer();
+						recordingTimerRef.current = setInterval(() => {
+							const elapsed = Date.now() - startedAt;
+							setRecordingMs(Math.min(elapsed, MAX_RECORDING_MS));
+						}, 100);
+					}
+				},
+				onProgress: (progress: LoadProgress) => {
+					if (!mountedRef.current || controller.signal.aborted) return;
+					const percent =
+						progress.total && progress.total > 0
+							? Math.min(100, Math.round((progress.loaded / progress.total) * 100))
+							: null;
+					setModelProgress({
+						assetLabel: labelForModelAsset(progress.asset),
+						percent,
+						loadedBytes: progress.loaded,
+						totalBytes: progress.total,
+					});
+				},
+				onDetectorReady: (ready: DetectorReady) => {
+					if (!mountedRef.current) return;
+					setCpuFallbackNotice(ready.warning === "GPU_UNAVAILABLE_CPU_FALLBACK");
+				},
+			});
+			captureRef.current = capture;
 			const result = await capture.startAttempt(signTemplate.url, {
 				review: DEFAULT_TEMPLATE_REVIEW,
 				signal: controller.signal,
@@ -521,8 +592,8 @@ export function useCameraPractice({
 			});
 		} catch (error) {
 			clearRecordingTimer();
-			capture.dispose();
-			if (captureRef.current === capture) captureRef.current = null;
+			capture?.dispose();
+			if (capture && captureRef.current === capture) captureRef.current = null;
 			if (attemptAbortRef.current === controller) attemptAbortRef.current = null;
 			busyRef.current = false;
 			if (!mountedRef.current) return;
@@ -535,6 +606,7 @@ export function useCameraPractice({
 				return;
 			}
 			const failure = classifyCaptureFailure(error);
+			if (failure.phase === "denied") setPermissionState("denied");
 			setModelProgress(null);
 			setRecordingMs(0);
 			setCaptureError(failure.message);
@@ -642,6 +714,7 @@ export function useCameraPractice({
 		setShowSampleSideBySide,
 		slowSample,
 		setSlowSample,
+		permissionState,
 		videoRef,
 		openCamera,
 		startCountdownAndRecord,

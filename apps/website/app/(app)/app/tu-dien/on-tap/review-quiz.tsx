@@ -4,6 +4,7 @@ import {
 	ArrowLeft,
 	ArrowRight,
 	BookOpen,
+	Camera,
 	Check,
 	CheckCircle2,
 	Eye,
@@ -41,12 +42,14 @@ import { LearningError, LearningPager, LearningRefresh } from "../learn-controls
 import { isObjectId } from "../library";
 import { type AnswerMask, answerMaskRectsForKind } from "../../../../../lib/learning-text";
 import {
+	cameraRecoveryHref,
 	classifyResultItem,
 	cleanQuizDefinition,
 	countAnsweredQuestions,
 	firstUnansweredIndex,
 	isQuestionDone,
 	isQuizComplete,
+	itemNeedsCameraPractice,
 	ladderStatusLabel,
 	MAX_QUIZ_QUESTIONS,
 	type DueOverview,
@@ -82,7 +85,7 @@ function QuizFrame({ src, label, mask, testId }: {
 			height: `${Math.min(1, 1 / frameRatio) * 100}%`,
 		}}>
 			{/* biome-ignore lint/performance/noImgElement: Managed media frames. */}
-			<img className="quiz-media-img" src={src} alt={label} onLoad={({ currentTarget }) => {
+			<img className="quiz-media-img" src={src} alt={label} loading="lazy" decoding="async" onLoad={({ currentTarget }) => {
 				setRatio(currentTarget.naturalWidth / currentTarget.naturalHeight);
 			}} />
 			{answerMaskRectsForKind(mask).map(({ x, y, w, h, color }) => (
@@ -171,6 +174,29 @@ function QuizMedia({
 				</>
 			)}
 		</div>
+	);
+}
+
+function ReviewResultMediaDetails({ question, word }: { question: QuizQuestion; word: string }) {
+	const [open, setOpen] = useState(false);
+	return (
+		<details
+			className="review-result-details"
+			onToggle={(event) => setOpen(event.currentTarget.open)}
+		>
+			<summary>Xem lại video mẫu (đã mở nhãn)</summary>
+			{open && (
+				<div className="review-result-media">
+					<QuizMedia
+						videoPath={question.videoPath}
+						posterPath={question.posterPath}
+						imagePaths={question.imagePaths}
+						label={`Video mẫu ${word}`}
+						masked={false}
+					/>
+				</div>
+			)}
+		</details>
 	);
 }
 
@@ -473,6 +499,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	const [loadRevision, setLoadRevision] = useState(0);
 	const [loadError, setLoadError] = useState("");
 	const [actionError, setActionError] = useState("");
+	const [failedOp, setFailedOp] = useState("");
 	const [pending, setPending] = useState("");
 	const [saveStatus, setSaveStatus] = useState("");
 
@@ -528,11 +555,13 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 			activeOp.current = controller;
 			setPending(tag);
 			setActionError("");
+			setFailedOp("");
 			try {
 				await fn(controller.signal);
 			} catch (error: unknown) {
 				if (!controller.signal.aborted) {
 					setActionError(quizErrorMessage(error, fallback));
+					setFailedOp(tag);
 				}
 			} finally {
 				if (!controller.signal.aborted) {
@@ -849,8 +878,9 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 					<div className="review-result-list" data-testid="review-result-list">
 						{quiz.result.items.map((item, idx) => {
 							const outcome = classifyResultItem(item);
-							const q = quiz.questions[idx];
+							const q = quiz.questions.find((question) => question.entryId === item.entryId) ?? quiz.questions[idx];
 							const meaning = cleanQuizDefinition(item.definition);
+							const recoveryHref = cameraRecoveryHref(quiz, item, q);
 							return (
 								<article className="review-result-item" key={item.entryId} data-outcome={outcome}>
 									<div className="review-result-item-head">
@@ -876,24 +906,26 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 									{item.feedback && <p className="review-prompt-hint">{item.feedback}</p>}
 									{meaning && <p>Nghĩa: {meaning}</p>}
 									{item.usageExample && <p className="review-prompt-hint">Ví dụ: {item.usageExample}</p>}
-									{!item.applied && (
-										<p className="review-prompt-hint">
-											Tiến độ từ này đã thay đổi trong lúc làm bài; giữ trạng thái mới nhất.
-										</p>
+									{itemNeedsCameraPractice(item) && (
+										<div className="review-camera-note" data-testid="review-camera-required-note">
+											<span className="review-camera-note-copy">
+												<Camera size={15} aria-hidden="true" />
+												<span>Thực hành camera từ này để cập nhật tiến độ</span>
+											</span>
+											{recoveryHref && (
+												<AppLink
+													href={recoveryHref}
+													className="review-camera-link"
+													data-testid="review-camera-required-link"
+												>
+													<Camera size={14} aria-hidden="true" />
+													Thực hành camera
+												</AppLink>
+											)}
+										</div>
 									)}
 									{q && (q.videoPath || q.posterPath || q.imagePaths.length > 0) && (
-										<details className="review-result-details">
-											<summary>Xem lại video mẫu (đã mở nhãn)</summary>
-											<div className="review-result-media">
-												<QuizMedia
-													videoPath={q.videoPath}
-													posterPath={q.posterPath}
-													imagePaths={q.imagePaths}
-													label={`Video mẫu ${item.word}`}
-													masked={false}
-												/>
-											</div>
-										</details>
+										<ReviewResultMediaDetails question={q} word={item.word} />
 									)}
 								</article>
 							);
@@ -1002,21 +1034,36 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 			{actionError && (
 				<div className="review-alert" role="alert" data-testid="review-action-error">
 					<p>{actionError}</p>
-					{isChoice && isDirty && (
+					{failedOp === "submit" ? (
 						<div className="review-alert-actions">
 							<Button
 								type="button"
 								variant="outline"
 								disabled={busy}
-								onClick={() =>
-									void runOp("save", "Chưa lưu được lựa chọn. Hãy thử lại.", (signal) =>
-										persistAnswers(answers, signal),
-									)
-								}
+								onClick={handleSubmit}
+								data-testid="review-retry-submit"
 							>
-								Thử lưu lại
+								Thử lại
 							</Button>
 						</div>
+					) : (
+						isChoice &&
+						isDirty && (
+							<div className="review-alert-actions">
+								<Button
+									type="button"
+									variant="outline"
+									disabled={busy}
+									onClick={() =>
+										void runOp("save", "Chưa lưu được lựa chọn. Hãy thử lại.", (signal) =>
+											persistAnswers(answers, signal),
+										)
+									}
+								>
+									Thử lưu lại
+								</Button>
+							</div>
+						)
 					)}
 				</div>
 			)}

@@ -50,6 +50,7 @@ describe('Camera review quiz access and account cleanup', () => {
     const attemptId = created.body.data._id;
     const questions = created.body.data.questions as { entryId: string; word: string }[];
     expect(questions).toHaveLength(10);
+    expect(questions.every(q => (q as {topicId?:string}).topicId === String(topicId))).toBe(true);
     expect(questions.some(q => [String(ids[12]), String(ids[13])].includes(q.entryId))).toBe(false);
     expect(JSON.stringify(created.body)).not.toContain('Ví dụ tham khảo riêng');
     expect(JSON.stringify(created.body)).not.toContain('Dữ liệu tham khảo');

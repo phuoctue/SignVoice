@@ -36,6 +36,8 @@ export type QuizRecallResponse = {
 
 export type QuizQuestion = {
 	entryId: string;
+	topicId?: string;
+	studyPage?: number;
 	prompt: string;
 	videoPath?: string;
 	posterPath?: string;
@@ -50,6 +52,8 @@ export type QuizQuestion = {
 
 export type QuizResultItem = {
 	entryId: string;
+	topicId?: string;
+	studyPage?: number;
 	word: string;
 	selectedAnswer: string;
 	correctAnswer: string;
@@ -62,6 +66,7 @@ export type QuizResultItem = {
 	feedback: string;
 	stage: "REMEMBERED" | "REVIEW";
 	applied: boolean;
+	cameraRequired?: boolean;
 	reviewStep?: number;
 	nextReviewAt?: string | null;
 };
@@ -192,8 +197,14 @@ function decodeQuestion(value: unknown): QuizQuestion | undefined {
 			options.push(decoded);
 		}
 	}
+	const studyPage =
+		typeof item.studyPage === "number" && Number.isSafeInteger(item.studyPage) && item.studyPage >= 1
+			? item.studyPage
+			: undefined;
 	return {
 		entryId: item.entryId.toLowerCase(),
+		...(isObjectId(item.topicId) ? { topicId: item.topicId.toLowerCase() } : {}),
+		...(studyPage ? { studyPage } : {}),
 		prompt: safeText(item.prompt) || "Ký hiệu này có nghĩa là gì?",
 		...(videoPath ? { videoPath } : {}),
 		...(posterPath ? { posterPath } : {}),
@@ -210,8 +221,14 @@ function decodeResultItem(value: unknown): QuizResultItem | undefined {
 	const item = record(value);
 	if (!item || !isObjectId(item.entryId) || typeof item.word !== "string") return undefined;
 	const matchStatus = decodeRecallMatch(item.matchStatus);
+	const studyPage =
+		typeof item.studyPage === "number" && Number.isSafeInteger(item.studyPage) && item.studyPage >= 1
+			? item.studyPage
+			: undefined;
 	return {
 		entryId: item.entryId.toLowerCase(),
+		...(isObjectId(item.topicId) ? { topicId: item.topicId.toLowerCase() } : {}),
+		...(studyPage ? { studyPage } : {}),
 		word: item.word,
 		selectedAnswer: safeText(item.selectedAnswer || item.recognizedLabel),
 		correctAnswer: safeText(item.correctAnswer) || item.word,
@@ -224,6 +241,7 @@ function decodeResultItem(value: unknown): QuizResultItem | undefined {
 		feedback: safeText(item.feedback),
 		stage: item.stage === "REMEMBERED" ? "REMEMBERED" : "REVIEW",
 		applied: item.applied !== false,
+		...(item.cameraRequired === true ? { cameraRequired: true } : {}),
 		...(typeof item.reviewStep === "number" && Number.isFinite(item.reviewStep) ? { reviewStep: item.reviewStep } : {}),
 		...(item.nextReviewAt !== undefined
 			? { nextReviewAt: typeof item.nextReviewAt === "string" ? item.nextReviewAt : null }
@@ -443,6 +461,37 @@ export function ladderStatusLabel(item: QuizResultItem, nowMs = Date.now()): str
 	return "Lùi bậc ôn · Giữ ở Cần ôn";
 }
 
+export function itemNeedsCameraPractice(item: QuizResultItem): boolean {
+	return item.cameraRequired === true || !item.applied;
+}
+
+export function cameraRecoveryTopicId(
+	quiz: Pick<ReviewQuizData, "topicId">,
+	item: Pick<QuizResultItem, "topicId">,
+	question?: Pick<QuizQuestion, "topicId">,
+): string | undefined {
+	return item.topicId ?? question?.topicId ?? quiz.topicId;
+}
+
+export function cameraRecoveryHref(
+	quiz: Pick<ReviewQuizData, "topicId">,
+	item: Pick<QuizResultItem, "entryId" | "topicId" | "studyPage">,
+	question?: Pick<QuizQuestion, "topicId" | "studyPage">,
+): string | undefined {
+	const targetTopicId = cameraRecoveryTopicId(quiz, item, question);
+	if (!targetTopicId) return undefined;
+	const params = new URLSearchParams({
+		topic: targetTopicId,
+		word: item.entryId,
+		step: "camera",
+	});
+	const studyPage = item.studyPage ?? question?.studyPage;
+	if (studyPage && Number.isSafeInteger(studyPage) && studyPage >= 1) {
+		params.set("page", String(studyPage));
+	}
+	return `/app/tu-dien/dang-hoc?${params.toString()}`;
+}
+
 export function cleanQuizDefinition(definition: string): string {
 	return usableDefinition(definition);
 }
@@ -450,6 +499,13 @@ export function cleanQuizDefinition(definition: string): string {
 export function isSessionExpiredError(error: unknown): boolean {
 	if (error instanceof ApiError) return error.status === 401;
 	return error instanceof Error && error.message === sessionExpired;
+}
+
+function safeApiMessage(value: string | undefined): string | undefined {
+	if (!value) return undefined;
+	const trimmed = value.replace(/\s+/g, " ").trim();
+	if (!trimmed || trimmed.length > 240 || /<[a-z!/]/i.test(trimmed)) return undefined;
+	return trimmed;
 }
 
 export function quizErrorMessage(error: unknown, fallback: string): string {
@@ -481,11 +537,19 @@ export function quizErrorMessage(error: unknown, fallback: string): string {
 				return "Hãy kiểm tra câu trả lời trước khi tự đối chiếu.";
 			case "QUIZ_UNAVAILABLE":
 				return "Lượt ôn này không còn khả dụng. Hãy mở lượt ôn mới.";
+			case "CAMERA_REQUIRED":
+				return "Cần hoàn thành thực hành camera cho từ trong bài trước khi cập nhật tiến độ.";
 			case "GUEST_TRIAL_EXPIRED":
 			case "GUEST_DATA_EXPIRED":
 				return "Phiên dùng thử đã hết hạn. Hãy đăng ký hoặc đăng nhập để tiếp tục ôn tập.";
-			default:
+			default: {
+				const apiMessage = safeApiMessage(error.serverMessage);
+				if (apiMessage) return apiMessage;
 				if (error.status >= 500) return "Máy chủ đang bận hoặc mất kết nối. Hãy thử lại.";
+				if (typeof error.code === "string" && error.code.trim()) {
+					return `${fallback} (Mã lỗi: ${error.code.trim()})`;
+				}
+			}
 		}
 	}
 	return fallback;

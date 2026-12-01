@@ -14,3 +14,35 @@ for (const code of ['CAMERA_TEMPLATE_UNAVAILABLE', 'CAMERA_TEMPLATE_MISMATCH', '
     assert.equal(receipt.phase, 'result');
   });
 }
+
+test('camera hook guards synchronous navigator.permissions.query throws and keeps unknown permission lane', () => {
+  const preloadUrl = new URL('./fixtures/permissions-throw-preload.mjs', import.meta.url).href;
+  const result = spawnSync(
+    process.execPath,
+    ['--import', preloadUrl, fileURLToPath(new URL('./fixtures/camera-hook-probe.mjs', import.meta.url)), 'NETWORK'],
+    { encoding: 'utf8', timeout: 15000 },
+  );
+  assert.equal(result.status, 0, result.stderr || result.stdout || String(result.error));
+  const receipt = JSON.parse(result.stdout.trim());
+  assert.equal(receipt.initialPermissionState, 'unknown');
+  assert.equal(receipt.phase, 'result');
+});
+
+test('camera hook attaches and cleans up Permissions API change listener on unmount', () => {
+  const preload = `data:text/javascript,${encodeURIComponent(
+    "import assert from 'node:assert/strict';" +
+      'let added=0,removed=0;' +
+      "const status={state:'prompt',addEventListener(e,fn){if(e==='change'&&typeof fn==='function')added++;},removeEventListener(e,fn){if(e==='change'&&typeof fn==='function')removed++;}};" +
+      "Object.defineProperty(globalThis,'navigator',{configurable:true,value:{permissions:{query:()=>Promise.resolve(status)}}});" +
+      "globalThis.__onCameraHookCleanup=()=>{assert.equal(added,1,'must attach change listener');assert.equal(removed,1,'must remove change listener on unmount');};",
+  )}`;
+  const result = spawnSync(
+    process.execPath,
+    ['--import', preload, fileURLToPath(new URL('./fixtures/camera-hook-probe.mjs', import.meta.url)), 'NETWORK'],
+    { encoding: 'utf8', timeout: 15000 },
+  );
+  assert.equal(result.status, 0, result.stderr || result.stdout || String(result.error));
+  const receipt = JSON.parse(result.stdout.trim());
+  assert.equal(receipt.initialPermissionState, 'prompt');
+  assert.equal(receipt.phase, 'result');
+});

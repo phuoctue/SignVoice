@@ -98,6 +98,12 @@ registerHooks({
 		if (c.parentURL === target.href) {
 			if (s === "react") return { url: react, shortCircuit: true };
 			if (s === "react/jsx-runtime") return { url: jsx, shortCircuit: true };
+			if (s === "next/dynamic") {
+				return {
+					url: data("export default function dynamic(){return 'CameraPracticePanel';}"),
+					shortCircuit: true,
+				};
+			}
 			for (const [name, fields] of Object.entries(stubs))
 				if (s === name || s.endsWith(`/${name}`))
 					return {

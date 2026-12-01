@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+	cameraRecoveryHref,
+	cameraRecoveryTopicId,
 	classifyResultItem,
 	cleanQuizDefinition,
 	countAnsweredQuestions,
@@ -11,6 +13,7 @@ import {
 	isQuestionDone,
 	isQuizComplete,
 	isSessionExpiredError,
+	itemNeedsCameraPractice,
 	ladderStatusLabel,
 	quizErrorMessage,
 	REVIEW_LADDER_DAYS,
@@ -281,6 +284,184 @@ test("maps backend quiz errors and session expiry to actionable messages", () =>
 	assert.match(quizErrorMessage(new ApiError(409, "EMPTY_REVIEW"), "fallback"), /không còn từ/);
 	assert.match(quizErrorMessage(new ApiError(429, "RATE_LIMIT"), "fallback"), /nhanh/);
 	assert.match(quizErrorMessage(new ApiError(503, undefined), "fallback"), /Máy chủ/);
+	assert.match(quizErrorMessage(new ApiError(409, "CAMERA_REQUIRED"), "fallback"), /camera/i);
+	assert.equal(
+		quizErrorMessage(new ApiError(409, "CUSTOM_CONFLICT", undefined, "Cần luyện camera trước."), "fallback"),
+		"Cần luyện camera trước.",
+	);
+	assert.equal(
+		quizErrorMessage(new ApiError(400, "UNKNOWN_CODE"), "fallback"),
+		"fallback (Mã lỗi: UNKNOWN_CODE)",
+	);
+	assert.equal(quizErrorMessage(new Error("offline"), "fallback"), "fallback");
+});
+
+test("decodes cameraRequired result items and flags camera practice note when cameraRequired or not applied", () => {
+	const raw = {
+		...makeChoiceQuizRaw(["opt-1", "opt-5"]),
+		status: "COMPLETED",
+		result: {
+			source: "video-choice",
+			score: 5,
+			total: 2,
+			feedback: "",
+			items: [
+				{
+					entryId: entryA,
+					word: "Xin chào",
+					selectedAnswer: "Xin chào",
+					correctAnswer: "Xin chào",
+					definition: "",
+					usageExample: "",
+					score: 10,
+					feedback: "",
+					stage: "REMEMBERED",
+					applied: true,
+				},
+				{
+					entryId: entryB,
+					word: "Cảm ơn",
+					selectedAnswer: "Cảm ơn",
+					correctAnswer: "Cảm ơn",
+					definition: "",
+					usageExample: "",
+					score: 10,
+					feedback: "",
+					stage: "REVIEW",
+					applied: false,
+					cameraRequired: true,
+				},
+			],
+		},
+	};
+	const decoded = decodeReviewQuiz(raw);
+	assert.ok(decoded?.result);
+	assert.equal(decoded.result.items[0].cameraRequired, undefined);
+	assert.equal(itemNeedsCameraPractice(decoded.result.items[0]), false);
+	assert.equal(decoded.result.items[1].cameraRequired, true);
+	assert.equal(itemNeedsCameraPractice(decoded.result.items[1]), true);
+	assert.equal(itemNeedsCameraPractice({ ...decoded.result.items[0], applied: false }), true);
+	assert.equal(
+		cameraRecoveryHref(decoded, decoded.result.items[1], decoded.questions[1]),
+		`/app/tu-dien/dang-hoc?topic=${topicId}&word=${entryB}&step=camera`,
+	);
+});
+
+test("collection quiz without top-level topicId decodes per-item/question topicId and builds camera recovery links", () => {
+	const topicAlpha = "a123456789abcdef01234567";
+	const topicBeta = "b123456789abcdef01234567";
+	const collectionId = "c123456789abcdef01234567";
+	const entryC = "000000000000000000000003";
+	const decoded = decodeReviewQuiz({
+		_id: quizId,
+		collectionId,
+		collectionName: "Bộ ôn giao tiếp",
+		status: "COMPLETED",
+		kind: "VIDEO_RECALL",
+		answers: ["xin chào", "cảm ơn", "tạm biệt"],
+		questions: [
+			{
+				entryId: entryA,
+				topicId: topicAlpha.toUpperCase(),
+				prompt: "Ký hiệu này có nghĩa là gì?",
+				videoUrl: `/sign-media/${shaA}.mp4`,
+				imageUrls: [],
+				hint: null,
+				response: null,
+			},
+			{
+				entryId: entryB,
+				topicId: topicBeta,
+				studyPage: 2,
+				prompt: "Ký hiệu này có nghĩa là gì?",
+				videoUrl: `/sign-media/${shaB}.mp4`,
+				imageUrls: [],
+				hint: null,
+				response: null,
+			},
+			{
+				entryId: entryC,
+				prompt: "Ký hiệu này có nghĩa là gì?",
+				videoUrl: `/sign-media/${shaA}.mp4`,
+				imageUrls: [],
+				hint: null,
+				response: null,
+			},
+		],
+		result: {
+			source: "video-recall",
+			score: 3.3,
+			total: 3,
+			feedback: "",
+			items: [
+				{
+					entryId: entryA,
+					topicId: topicAlpha,
+					studyPage: 3,
+					word: "Xin chào",
+					selectedAnswer: "Xin chào",
+					correctAnswer: "Xin chào",
+					definition: "",
+					usageExample: "",
+					score: 10,
+					feedback: "",
+					stage: "REVIEW",
+					applied: false,
+					cameraRequired: true,
+				},
+				{
+					entryId: entryB,
+					word: "Cảm ơn",
+					selectedAnswer: "Cảm ơn",
+					correctAnswer: "Cảm ơn",
+					definition: "",
+					usageExample: "",
+					score: 10,
+					feedback: "",
+					stage: "REVIEW",
+					applied: false,
+					cameraRequired: true,
+				},
+				{
+					entryId: entryC,
+					word: "Tạm biệt",
+					selectedAnswer: "Tạm biệt",
+					correctAnswer: "Tạm biệt",
+					definition: "",
+					usageExample: "",
+					score: 10,
+					feedback: "",
+					stage: "REVIEW",
+					applied: false,
+					cameraRequired: true,
+				},
+			],
+		},
+		libraryChanged: false,
+		grading: false,
+		createdAt: "2026-12-01T00:00:00.000Z",
+	});
+	assert.ok(decoded?.result);
+	assert.equal(decoded.topicId, undefined);
+	assert.equal(decoded.collectionId, collectionId);
+	assert.equal(decoded.result.items[0].topicId, topicAlpha);
+	assert.equal(decoded.result.items[0].studyPage, 3);
+	assert.equal(decoded.questions[0].topicId, topicAlpha);
+	assert.equal(decoded.questions[1].topicId, topicBeta);
+	assert.equal(decoded.questions[1].studyPage, 2);
+
+	assert.equal(cameraRecoveryTopicId(decoded, decoded.result.items[0], decoded.questions[0]), topicAlpha);
+	assert.equal(
+		cameraRecoveryHref(decoded, decoded.result.items[0], decoded.questions[0]),
+		`/app/tu-dien/dang-hoc?topic=${topicAlpha}&word=${entryA}&step=camera&page=3`,
+	);
+	// Falls back to question.topicId & question.studyPage when result item omits them
+	assert.equal(
+		cameraRecoveryHref(decoded, decoded.result.items[1], decoded.questions[1]),
+		`/app/tu-dien/dang-hoc?topic=${topicBeta}&word=${entryB}&step=camera&page=2`,
+	);
+	// Omits link cleanly when neither item, question, nor quiz carries a topicId
+	assert.equal(cameraRecoveryHref(decoded, decoded.result.items[2], decoded.questions[2]), undefined);
 });
 
 test("review-quiz-api calls exact backend endpoints and payloads", async () => {

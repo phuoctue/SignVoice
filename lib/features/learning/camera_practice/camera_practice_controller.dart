@@ -72,6 +72,7 @@ class CameraPracticeController extends ChangeNotifier {
   MatchResult? match;
   LearningRecord? pending;
   String? error;
+  String? errorCode;
   List<String> reasons = [];
   int countdown = 3;
   bool waiting = false;
@@ -120,6 +121,7 @@ class CameraPracticeController extends ChangeNotifier {
     }
     final token = ++_generation;
     error = null;
+    errorCode = null;
     match = null;
     verdict = null;
     reasons = [];
@@ -242,11 +244,39 @@ class CameraPracticeController extends ChangeNotifier {
     }
     _span?.clear();
     _span = null;
-    error = e is LandmarkSourceException
-        ? e.message
-        : e is FormatException && e.message == 'CAMERA_ORIENTATION_CHANGED'
-        ? 'Hướng máy vừa thay đổi. Hãy giữ cố định và thử lại.'
-        : 'Chưa xử lý được camera hoặc mẫu đối chiếu. Hãy thử lại.';
+    if (e is LandmarkSourceException) {
+      final normalized = e.code.toLowerCase();
+      if (normalized == 'permission_denied' ||
+          normalized == 'not_allowed' ||
+          source.status == LandmarkSourceStatus.permissionDenied) {
+        errorCode = 'permission_denied';
+        error =
+            'Mở Cài đặt ứng dụng → Quyền → Camera → Cho phép, rồi quay lại bấm Thử lại.';
+      } else if (normalized == 'no_camera' || normalized == 'not_found') {
+        errorCode = 'no_camera';
+        error =
+            'Không tìm thấy camera trên thiết bị này. Hãy kiểm tra thiết bị rồi thử lại.';
+      } else if (normalized == 'camera_busy' ||
+          normalized == 'not_readable' ||
+          normalized == 'in_use') {
+        errorCode = 'camera_busy';
+        error =
+            'Camera đang được ứng dụng khác sử dụng. Hãy đóng ứng dụng đó rồi thử lại.';
+      } else if (normalized == 'unsupported') {
+        errorCode = 'unsupported';
+        error = e.message;
+      } else {
+        errorCode = e.code;
+        error = e.message;
+      }
+    } else if (e is FormatException &&
+        e.message == 'CAMERA_ORIENTATION_CHANGED') {
+      errorCode = 'orientation_changed';
+      error = 'Hướng máy vừa thay đổi. Hãy giữ cố định và thử lại.';
+    } else {
+      errorCode = 'capture_error';
+      error = 'Chưa xử lý được camera hoặc mẫu đối chiếu. Hãy thử lại.';
+    }
     _phase(CameraPracticePhase.error);
   }
 
@@ -351,6 +381,7 @@ class CameraPracticeController extends ChangeNotifier {
     final token = _generation, body = Map<String, dynamic>.of(pending!);
     _sendingToken = token;
     error = null;
+    errorCode = null;
     _phase(CameraPracticePhase.scoring);
     try {
       service.checkCameraSession(_sessionEpoch);
@@ -419,6 +450,8 @@ class CameraPracticeController extends ChangeNotifier {
     _cooldown?.cancel();
     waiting = false;
     pending = null;
+    error = null;
+    errorCode = null;
     _span?.clear();
     _span = null;
     _template = null;

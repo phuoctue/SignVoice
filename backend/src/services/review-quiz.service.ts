@@ -53,20 +53,25 @@ function dto(quiz: Attempt) {
     ...(quiz.collectionId?{collectionId:String(quiz.collectionId),collectionName:quiz.collectionName}:{}), status: quiz.status, kind: quiz.kind,
     ...(choice || recall ? { answers: quiz.questions.map((_, i) => quiz.answers?.[i] || '') } : {}),
     questions: quiz.questions.map((q) => {
+      const topicId = q.topicId || (quiz.topicId ? String(quiz.topicId) : undefined);
       if(recall) {
         const response=quiz.recallResponses?.find(row=>row.entryId===q.entryId);
-        return {entryId:q.entryId,contentSource:q.contentSource ?? null,prompt:'Ký hiệu này có nghĩa là gì?',videoUrl:q.videoUrl,thumbnailUrl:q.thumbnailUrl,imageUrls:q.imageUrls,...maskDto(q),
+        return {entryId:q.entryId,...(topicId?{topicId}:{}),contentSource:q.contentSource ?? null,prompt:'Ký hiệu này có nghĩa là gì?',videoUrl:q.videoUrl,thumbnailUrl:q.thumbnailUrl,imageUrls:q.imageUrls,...maskDto(q),
           hint:quiz.hintedEntries?.includes(q.entryId)?hintFor(q.word):null,
           response:response?{...response,contentSource:q.contentSource ?? null,correctAnswer:q.word.normalize('NFC'),definition:q.definition || '',usageExample:q.usageExample || ''}:null};
       }
-      return choice ? ({ entryId: q.entryId, contentSource:q.contentSource ?? null,
+      return choice ? ({ entryId: q.entryId, ...(topicId?{topicId}:{}), contentSource:q.contentSource ?? null,
       prompt: 'Ký hiệu trong video hoặc chuỗi ảnh có nghĩa là gì?', options: q.options?.map(option=>({value:option.value,label:option.label,videoUrl:option.videoUrl,thumbnailUrl:option.thumbnailUrl,...maskDto(option)})),
       videoUrl: q.videoUrl, thumbnailUrl: q.thumbnailUrl, imageUrls: q.imageUrls, ...maskDto(q),
-    }) : ({ entryId: q.entryId, contentSource:q.contentSource ?? null, word: q.word.normalize('NFC'), aliases: (q.aliases || []).map(label => label.normalize('NFC')),
+    }) : ({ entryId: q.entryId, ...(topicId?{topicId}:{}), contentSource:q.contentSource ?? null, word: q.word.normalize('NFC'), aliases: (q.aliases || []).map(label => label.normalize('NFC')),
       prompt: `Hãy thực hiện ký hiệu “${q.word}” trước camera.`, videoUrl: q.videoUrl,
       thumbnailUrl: q.thumbnailUrl, imageUrls: q.imageUrls, ...maskDto(q),
       recognizedLabel: captures.find(c => c.entryId === q.entryId)?.recognizedLabel ?? '' });}),
-    result: quiz.result ? {...quiz.result,items:quiz.result.items.map(item=>({...item,contentSource:quiz.questions.find(q=>q.entryId===item.entryId)?.contentSource ?? null}))} : null,libraryChanged:!!quiz.libraryChanged, grading: !!quiz.gradingUntil && quiz.gradingUntil > new Date(), createdAt: quiz.createdAt };
+    result: quiz.result ? {...quiz.result,items:quiz.result.items.map(item=>{
+      const question = quiz.questions.find(q=>q.entryId===item.entryId);
+      const topicId = question?.topicId || (quiz.topicId ? String(quiz.topicId) : undefined);
+      return {...item,...(topicId?{topicId}:{}),contentSource:question?.contentSource ?? null};
+    })} : null,libraryChanged:!!quiz.libraryChanged, grading: !!quiz.gradingUntil && quiz.gradingUntil > new Date(), createdAt: quiz.createdAt };
 }
 async function owned(userId: Types.ObjectId, id: Types.ObjectId) {
   const quiz = await ReviewQuiz.findOne({ _id: id, userId }).lean() as unknown as Attempt | null;
@@ -429,11 +434,20 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
           progress.stage === 'REMEMBERED' && progress.nextReviewAt && progress.nextReviewAt <= new Date());
         const published=entriesMap.get(question.entryId)?.categoryId.equals(topicId);
         const eligible=quiz.collectionId?members.has(question.entryId) && topic?.status==='ACTIVE' && (!previous || !!progress):stillReview;
-        const applied = !!(eligible && published && (!progress?.reviewedAt || progress.reviewedAt <= quiz.createdAt));
+        let applied = !!(eligible && published && (!progress?.reviewedAt || progress.reviewedAt <= quiz.createdAt));
         const stage = matched ? 'REMEMBERED' : 'REVIEW';
         const reviewStep=matched?stepAfterCorrect(progress?.reviewStep):stepAfterWrong(progress?.reviewStep);
+        let cameraRequired = false;
         if (applied) {
-          await assertCameraProgress(userId, topicId, new Types.ObjectId(question.entryId), previous, entriesMap.get(question.entryId), session);
+          try {
+            await assertCameraProgress(userId, topicId, new Types.ObjectId(question.entryId), previous, entriesMap.get(question.entryId), session);
+          } catch (error) {
+            if (!(error instanceof AppError) || !['CAMERA_REQUIRED', 'CAMERA_LESSON_LOCKED'].includes(error.code)) throw error;
+            applied = false;
+            cameraRequired = true;
+          }
+        }
+        if (applied) {
           progressWrites.push({updateOne:{filter:{userId,entryId:new Types.ObjectId(question.entryId)},
             update:{$set:{topicId,stage,reviewedAt:new Date(),reviewStep,nextReviewAt:matched?nextReviewAt(reviewStep):null}},upsert:!!quiz.collectionId}});
           if(quiz.collectionId)enrollments.set(String(topicId),topicId);
@@ -442,13 +456,13 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
         events.push({ userId, topicId, entryId: question.entryId, quizId: id,
           word: question.word, topicName: topic?.name || 'Chủ đề đã được gỡ', kind: 'QUIZ_REVIEWED',
           stage, score, applied });
-        output.push({ entryId: question.entryId, word: question.word,
+        output.push({ entryId: question.entryId, topicId: String(topicId), word: question.word,
           ...(recall ? {selectedAnswer:recalled!.answer,correctAnswer:question.word,matchStatus:recalled!.match,
             usedHint:recalled!.usedHint,selfAssessment:recalled!.assessment,
             definition:question.definition || '',usageExample:question.usageExample || ''} : choice ? { selectedAnswer: selected?.label || '', correctAnswer: question.word,
             definition: question.definition || '', usageExample: question.usageExample || '' } : { recognizedLabel: capture!.recognizedLabel }),
           score, feedback: recall ? (matched?'Bạn tự nhớ đúng nghĩa ký hiệu.':'Từ đã dùng gợi ý hoặc đối chiếu được giữ ở Ôn tập để củng cố.') : choice ? (matched ? 'Bạn đã chọn đúng nghĩa của ký hiệu.' : 'Chưa đúng. Hãy xem lại mẫu ký hiệu và đáp án.')
-            : matched ? 'Camera nhận diện đúng ký hiệu.' : 'Ký hiệu nhận diện chưa khớp. Hãy xem lại mẫu và ôn tập thêm.', stage, applied });
+            : matched ? 'Camera nhận diện đúng ký hiệu.' : 'Ký hiệu nhận diện chưa khớp. Hãy xem lại mẫu và ôn tập thêm.', stage, applied, ...(cameraRequired ? {cameraRequired:true} : {}) });
       }
       if(progressWrites.length)await WordProgress.bulkWrite(progressWrites,{session});
       if(enrollments.size)await TopicEnrollment.bulkWrite([...enrollments.values()].map(topicId=>({updateOne:{filter:{userId,topicId},update:{$setOnInsert:{userId,topicId}},upsert:true}})),{session});

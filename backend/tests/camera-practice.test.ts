@@ -23,7 +23,7 @@ import { env } from '../src/config/env';
 import { guestGrantBody } from './guest-fixture';
 import { isCameraExempt } from '../src/services/camera-exemption';
 import { cameraPolicy, isLessonUnlocked, recordCameraAttempt } from '../src/services/camera-practice.service';
-import { startCollectionQuiz, checkReviewRecall, submitReviewQuiz } from '../src/services/review-quiz.service';
+import { startCollectionQuiz, getReviewQuiz, checkReviewRecall, submitReviewQuiz } from '../src/services/review-quiz.service';
 
 vi.mock('node:fs', async () => {
   const actual = await vi.importActual<typeof import('node:fs')>('node:fs');
@@ -468,11 +468,15 @@ describe('camera evidence and server lesson gate', () => {
       const collection = await SignCollection.create({ userId: user, name: 'Camera guard fixture', entryIds: [ids[0]] });
       const quiz = await startCollectionQuiz(user, collection._id), id = new Types.ObjectId(quiz._id);
       await checkReviewRecall(user, id, String(ids[0]), skip ? '' : 'Camera 00', skip);
-      await expect(submitReviewQuiz(user, id)).rejects.toMatchObject({ code: 'CAMERA_REQUIRED' });
-      expect((await ReviewQuiz.findById(id))!.status).toBe('DRAFT');
-      expect(await LearningEvent.countDocuments({ kind: 'QUIZ_REVIEWED' })).toBe(0);
+      const blocked = await submitReviewQuiz(user, id);
+      expect(blocked.status).toBe('COMPLETED');
+      expect(blocked.result!.items[0]).toMatchObject({applied:false,cameraRequired:true});
+      expect(await LearningEvent.countDocuments({kind:'QUIZ_REVIEWED',applied:false})).toBe(1);
       await recordCameraAttempt(user, topic, body({ outcome: 'PASS' }));
-      const completed = await submitReviewQuiz(user, id);
+      const next = await startCollectionQuiz(user, collection._id);
+      await checkReviewRecall(user, new Types.ObjectId(next._id), String(ids[0]), skip ? '' : 'Camera 00', skip);
+      const completed = await submitReviewQuiz(user, new Types.ObjectId(next._id));
+      expect(completed.result!.items[0]).toMatchObject({applied:true});
       expect(completed.status).toBe('COMPLETED');
       expect(await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean()).toMatchObject({ stage: skip ? 'REVIEW' : 'REMEMBERED' });
     });
@@ -481,9 +485,65 @@ describe('camera evidence and server lesson gate', () => {
     const collection = await SignCollection.create({ userId: user, name: 'Grandfather fixture', entryIds: [ids[0]] });
     const quiz = await startCollectionQuiz(user, collection._id), id = new Types.ObjectId(quiz._id);
     await checkReviewRecall(user, id, String(ids[0]), 'Camera 00');
-    await expect(submitReviewQuiz(user, id)).rejects.toMatchObject({ code: 'CAMERA_REQUIRED' });
+    const completed = await submitReviewQuiz(user, id);
+    expect(completed.status).toBe('COMPLETED');
+    expect(completed.result!.items[0]).toMatchObject({applied:false,cameraRequired:true,score:10});
+    expect((await WordProgress.findOne({userId:user,entryId:ids[0]}))!.stage).toBe(stage);
     await post().expect(200);
-    expect((await submitReviewQuiz(user, id)).status).toBe('COMPLETED');
+    const next = await startCollectionQuiz(user, collection._id);
+    await checkReviewRecall(user, new Types.ObjectId(next._id), String(ids[0]), 'Camera 00');
+    expect((await submitReviewQuiz(user, new Types.ObjectId(next._id))).result!.items[0]).toMatchObject({applied:true});
+  });
+  it.each(['VIDEO_CHOICE', 'VIDEO_RECALL'])('completes %s with per-item camera requirements and unchanged progress', async kind => {
+    await WordProgress.create({userId:user,topicId:topic,entryId:ids[0],stage:'REVIEW'});
+    const [quiz] = await ReviewQuiz.create([{userId:user,topicId:topic,kind,
+      questions:[{entryId:String(ids[0]),word:'Camera 00',videoUrl:videoUrl(0),options:[{value:'yes',label:'Camera 00'}],correctOptionId:'yes'}],
+      answers:['yes'],recallResponses:[{entryId:String(ids[0]),answer:'Camera 00',usedHint:false,match:'EXACT',assessment:null}]}]);
+    const completed = await submitReviewQuiz(user, quiz._id);
+    expect(completed.status).toBe('COMPLETED');
+    expect(completed.result!.score).toBe(10);
+    expect(completed.result!.items[0]).toMatchObject({applied:false,cameraRequired:true,topicId:String(topic)});
+    expect(completed.questions[0]).toMatchObject({topicId:String(topic)});
+    expect((await WordProgress.findOne({userId:user,entryId:ids[0]}))!.stage).toBe('REVIEW');
+    expect(await LearningEvent.countDocuments({quizId:quiz._id,kind:'QUIZ_REVIEWED',applied:false})).toBe(1);
+    expect(await submitReviewQuiz(user, quiz._id)).toMatchObject({status:'COMPLETED'});
+    expect(await LearningEvent.countDocuments({quizId:quiz._id})).toBe(1);
+  });
+  it('exposes each collection item topic for camera recovery across topics and restored results', async () => {
+    const secondTopic = await Category.create({name:'Recovery topic',slug:'v46-recovery',status:'ACTIVE'});
+    try {
+      await DictionaryEntry.updateOne({_id:ids[1]},{$set:{categoryId:secondTopic._id}});
+      await WordProgress.create({userId:user,topicId:secondTopic._id,entryId:ids[1],stage:'REVIEW',camera:{passedAt:new Date()}});
+      const collection = await SignCollection.create({userId:user,name:'Cross-topic recovery',entryIds:[ids[0],ids[1]]});
+      const draft = await startCollectionQuiz(user,collection._id), id = new Types.ObjectId(draft._id);
+      expect(draft).not.toHaveProperty('topicId');
+      expect(draft.questions.find(q=>q.entryId===String(ids[0]))).toMatchObject({topicId:String(topic)});
+      expect(draft.questions.find(q=>q.entryId===String(ids[1]))).toMatchObject({topicId:String(secondTopic._id)});
+      await checkReviewRecall(user,id,String(ids[0]),'Camera 00');
+      await checkReviewRecall(user,id,String(ids[1]),'Camera 01');
+      const completed = await submitReviewQuiz(user,id);
+      expect(completed.result!.items.find(q=>q.entryId===String(ids[0]))).toMatchObject({cameraRequired:true,applied:false,topicId:String(topic)});
+      expect(completed.result!.items.find(q=>q.entryId===String(ids[1]))).toMatchObject({applied:true,topicId:String(secondTopic._id)});
+      expect(await getReviewQuiz(user,id)).toEqual(completed);
+      await ReviewQuiz.updateOne({_id:id},{$unset:{'result.items.0.topicId':'','result.items.1.topicId':''}});
+      expect((await getReviewQuiz(user,id)).result!.items).toEqual(completed.result!.items);
+    } finally {
+      await DictionaryEntry.updateOne({_id:ids[1]},{$set:{categoryId:topic}});
+      await Category.deleteOne({_id:secondTopic._id});
+    }
+  });
+  it('scores a mixed collection quiz while skipping only the locked lesson prefix', async () => {
+    await post().expect(200);
+    const collection=await SignCollection.create({userId:user,name:'Mixed camera policy',entryIds:[ids[0],ids[11]]});
+    const quiz=await startCollectionQuiz(user,collection._id), id=new Types.ObjectId(quiz._id);
+    await checkReviewRecall(user,id,String(ids[0]),'Camera 00');
+    await checkReviewRecall(user,id,String(ids[11]),'Camera 11');
+    const result=(await submitReviewQuiz(user,id)).result!;
+    expect(result.score).toBe(10);
+    expect(result.items.find(item=>item.entryId===String(ids[0]))).toMatchObject({applied:true});
+    expect(result.items.find(item=>item.entryId===String(ids[11]))).toMatchObject({applied:false,cameraRequired:true});
+    expect(await WordProgress.exists({userId:user,entryId:ids[11]})).toBeNull();
+    expect(await LearningEvent.countDocuments({quizId:id,kind:'QUIZ_REVIEWED'})).toBe(2);
   });
   it('clears camera receipts/progress with owner reset and does not leak another owner data', async () => {
     await post().expect(200);

@@ -7,6 +7,7 @@ import {
 	CheckCircle2,
 	Eye,
 	Gauge,
+	Info,
 	Loader2,
 	RefreshCw,
 	ShieldCheck,
@@ -15,7 +16,7 @@ import {
 	Video,
 	X,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import {
 	type CameraAttemptVerdict,
 	type CameraPolicy,
@@ -56,7 +57,7 @@ type ScoreThresholdMeterProps = {
 	scoreTestId?: string;
 };
 
-function ScoreThresholdMeter({
+const ScoreThresholdMeter = memo(function ScoreThresholdMeter({
 	scorePercent,
 	thresholdPercent,
 	passed = false,
@@ -149,6 +150,20 @@ function ScoreThresholdMeter({
 				</span>
 			</div>
 		</div>
+	);
+});
+
+function CameraPermissionSteps() {
+	return (
+		<ul className="cam-guide-list">
+			<li>
+				<strong>Trình duyệt:</strong> bấm biểu tượng ổ khóa trên thanh địa chỉ → <strong>Camera</strong> →{" "}
+				<strong>Cho phép</strong>, rồi tải lại trang.
+			</li>
+			<li>
+				<strong>Windows:</strong> mở <strong>Settings &gt; Privacy &gt; Camera</strong> và bật quyền cho trình duyệt.
+			</li>
+		</ul>
 	);
 }
 
@@ -316,6 +331,7 @@ function ActiveCameraPracticePanel({
 						className="cam-video-mirrored"
 						playsInline
 						muted
+						preload="none"
 						aria-label={`Khung xem trước camera thực hành từ ${wordLabel}`}
 					/>
 					<div className="cam-guide-frame" aria-hidden="true">
@@ -400,6 +416,7 @@ function ActiveCameraPracticePanel({
 							className="cam-sample-video"
 							src={sampleVideoUrl}
 							poster={samplePosterUrl}
+							preload="metadata"
 							controls
 							loop
 							muted
@@ -432,44 +449,77 @@ function ActiveCameraPracticePanel({
 						</div>
 					)}
 
-					<div className="cam-launchpad">
-						<div className="cam-launchpad-visual" aria-hidden="true">
-							<span className="cam-corner tl" />
-							<span className="cam-corner tr" />
-							<span className="cam-corner bl" />
-							<span className="cam-corner br" />
-							<div className="cam-launchpad-center">
-								<span className="cam-launchpad-icon">
-									<Camera size={26} />
-								</span>
-								<strong>Sẵn sàng thực hành “{wordLabel}”</strong>
-								<span>Đứng cách camera khoảng 1 sải tay, đủ sáng để thấy rõ vai và hai tay.</span>
+					{practice.permissionState === "denied" ? (
+						<div className="cam-info-panel" role="status" data-testid="camera-permission-guide">
+							<span className="cam-info-icon" aria-hidden="true">
+								<Info size={20} />
+							</span>
+							<div className="cam-alert-body">
+								<h3>Camera đang bị chặn trên trình duyệt hoặc thiết bị</h3>
+								<p>Hãy bật lại quyền camera theo hướng dẫn ngắn bên dưới rồi thử lại.</p>
+								<CameraPermissionSteps />
+								<div className="cam-actions">
+									<button
+										type="button"
+										className="study-button primary"
+										onClick={() => void practice.openCamera()}
+										data-testid="camera-retry-open"
+									>
+										<RefreshCw size={16} aria-hidden="true" />
+										Thử lại
+									</button>
+									<button
+										type="button"
+										className="study-button study-button-subtle"
+										onClick={onReviewSample}
+										data-testid="camera-idle-review-sample-btn"
+									>
+										<Eye size={17} aria-hidden="true" />
+										Xem lại video mẫu
+									</button>
+								</div>
 							</div>
 						</div>
+					) : (
+						<div className="cam-launchpad">
+							<div className="cam-launchpad-visual" aria-hidden="true">
+								<span className="cam-corner tl" />
+								<span className="cam-corner tr" />
+								<span className="cam-corner bl" />
+								<span className="cam-corner br" />
+								<div className="cam-launchpad-center">
+									<span className="cam-launchpad-icon">
+										<Camera size={26} />
+									</span>
+									<strong>Sẵn sàng thực hành “{wordLabel}”</strong>
+									<span>Đứng cách camera khoảng 1 sải tay, đủ sáng để thấy rõ vai và hai tay.</span>
+								</div>
+							</div>
 
-						<ScoreThresholdMeter scorePercent={null} thresholdPercent={scoreThresholdPoints} />
+							<ScoreThresholdMeter scorePercent={null} thresholdPercent={scoreThresholdPoints} />
 
-						<div className="cam-actions">
-							<button
-								type="button"
-								className="study-button primary"
-								onClick={() => void practice.openCamera()}
-								data-testid="camera-open-btn"
-							>
-								<Camera size={18} aria-hidden="true" />
-								{cameraStatus === "PASSED" ? "Luyện lại bằng camera" : "Bật camera thực hành"}
-							</button>
-							<button
-								type="button"
-								className="study-button study-button-subtle"
-								onClick={onReviewSample}
-								data-testid="camera-idle-review-sample-btn"
-							>
-								<Eye size={17} aria-hidden="true" />
-								Xem lại video mẫu
-							</button>
+							<div className="cam-actions">
+								<button
+									type="button"
+									className="study-button primary"
+									onClick={() => void practice.openCamera()}
+									data-testid="camera-open-btn"
+								>
+									<Camera size={18} aria-hidden="true" />
+									{cameraStatus === "PASSED" ? "Luyện lại bằng camera" : "Bật camera thực hành"}
+								</button>
+								<button
+									type="button"
+									className="study-button study-button-subtle"
+									onClick={onReviewSample}
+									data-testid="camera-idle-review-sample-btn"
+								>
+									<Eye size={17} aria-hidden="true" />
+									Xem lại video mẫu
+								</button>
+							</div>
 						</div>
-					</div>
+					)}
 				</div>
 			)}
 
@@ -597,20 +647,56 @@ function ActiveCameraPracticePanel({
 
 			{(practice.phase === "denied" ||
 				practice.phase === "no_camera" ||
-				practice.phase === "unsupported" ||
-				practice.phase === "error") && (
-				<div className="cam-alert-box" role="alert" data-testid="camera-capture-error">
-					<AlertCircle size={20} aria-hidden="true" />
+				practice.phase === "camera_busy" ||
+				practice.phase === "unsupported") && (
+				<div className="cam-info-panel" role="status" data-testid="camera-capture-error">
+					<span className="cam-info-icon" aria-hidden="true">
+						{practice.phase === "denied" || practice.phase === "no_camera" ? (
+							<CameraOff size={20} />
+						) : (
+							<Info size={20} />
+						)}
+					</span>
 					<div className="cam-alert-body">
 						<h3>
 							{practice.phase === "denied"
 								? "Chưa được cấp quyền camera"
 								: practice.phase === "no_camera"
 									? "Không tìm thấy camera"
-									: practice.phase === "unsupported"
-										? "Thiết bị chưa hỗ trợ xử lý camera"
-										: "Chưa thực hiện được lượt camera"}
+									: practice.phase === "camera_busy"
+										? "Camera đang bận ở ứng dụng khác"
+										: "Thiết bị chưa hỗ trợ xử lý camera"}
 						</h3>
+						<p>{practice.captureError}</p>
+						{practice.phase === "denied" && <CameraPermissionSteps />}
+						<div className="cam-actions">
+							<button
+								type="button"
+								className="study-button primary"
+								onClick={() => void practice.openCamera()}
+								data-testid="camera-retry-open"
+							>
+								<RefreshCw size={16} aria-hidden="true" />
+								Thử lại
+							</button>
+							<button
+								type="button"
+								className="study-button study-button-subtle"
+								onClick={onReviewSample}
+							>
+								<Eye size={16} aria-hidden="true" />
+								Xem lại video mẫu
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{practice.phase === "error" && (
+				<div className="cam-alert-box" role="alert" data-testid="camera-capture-error">
+					<AlertCircle size={20} aria-hidden="true" />
+					<div className="cam-alert-body">
+						<h3>Chưa thực hiện được lượt camera</h3>
 						<p>{practice.captureError}</p>
 						<div className="cam-actions">
 							<button
@@ -628,7 +714,7 @@ function ActiveCameraPracticePanel({
 								onClick={onReviewSample}
 							>
 								<Eye size={16} aria-hidden="true" />
-								Xem lại mẫu
+								Xem lại video mẫu
 							</button>
 						</div>
 					</div>

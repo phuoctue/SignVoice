@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_panel.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_controller.dart';
+import 'package:sign_voice/features/learning/camera_practice/landmark_frame.dart';
 
 import 'controller_test.dart';
 
@@ -245,4 +246,64 @@ void main() {
     expect(tester.takeException(), isNull);
     await source.events.close();
   });
+
+  testWidgets(
+    'permission_denied and camera_busy render calm neutral info panel with app settings hint and Xem lại video mẫu',
+    (tester) async {
+      final source = FakeLandmarkSource()
+        ..startError = const LandmarkSourceException(
+          'permission_denied',
+          'Chưa cấp quyền',
+        );
+      var reviewedSample = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: CameraPracticePanel(
+                topicId: 'topic',
+                word: {
+                  '_id': 'entry',
+                  'word': 'Xin chào',
+                  'signTemplate': {
+                    'status': 'READY',
+                    'url': ref.url,
+                    'version': '1',
+                  },
+                },
+                service: CameraService(),
+                policy: policy,
+                source: source,
+                onReviewSample: () => reviewedSample = true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.ensureVisible(find.text('Thực hành bằng camera'));
+      await tester.tap(find.text('Thực hành bằng camera'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('camera-info-panel')), findsOneWidget);
+      expect(find.byKey(const ValueKey('camera-alert-panel')), findsNothing);
+      expect(find.text('Chưa được cấp quyền camera'), findsOneWidget);
+      expect(find.textContaining('Cài đặt ứng dụng'), findsOneWidget);
+      expect(find.text('Xem lại video mẫu'), findsOneWidget);
+      await tester.tap(find.text('Xem lại video mẫu'));
+      expect(reviewedSample, isTrue);
+
+      source.startError = const LandmarkSourceException(
+        'camera_busy',
+        'Busy',
+      );
+      await tester.tap(find.text('Thử lại bằng camera'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('camera-info-panel')), findsOneWidget);
+      expect(find.text('Camera đang bận ở ứng dụng khác'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await source.events.close();
+    },
+  );
 }

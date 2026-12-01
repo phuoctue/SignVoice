@@ -21,7 +21,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   LearningRecord? quiz, advice;
   List<String> answers = [], saved = [];
   int index = 0;
-  bool loading = true, busy = false, adviceBusy = false;
+  bool loading = true, busy = false, adviceBusy = false, submitFailed = false;
   String? error, adviceError;
   final prefetch = SignVideoPrefetch();
   final scroll = ScrollController();
@@ -45,8 +45,15 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     super.dispose();
   }
 
-  String message(Object exception, String fallback) =>
-      exception is ApiException ? exception.message : fallback;
+  String message(Object exception, String fallback) {
+    if (exception is ApiException) {
+      final msg = exception.message.trim();
+      if (msg.isNotEmpty) return msg;
+      final code = exception.code?.trim();
+      if (code != null && code.isNotEmpty) return '$fallback (Mã lỗi: $code)';
+    }
+    return fallback;
+  }
 
   Future<void> load() async {
     if (!mounted) return;
@@ -153,6 +160,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     setState(() {
       busy = true;
       error = null;
+      submitFailed = false;
     });
     try {
       await persist();
@@ -163,12 +171,13 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       top();
     } catch (e) {
       if (mounted) {
-        setState(
-          () => error = message(
+        setState(() {
+          submitFailed = true;
+          error = message(
             e,
             'Chưa nộp được bài. Lựa chọn được giữ lại; hãy thử nộp lại.',
-          ),
-        );
+          );
+        });
         top();
       }
     } finally {
@@ -319,6 +328,31 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     );
   }
 
+  String? cameraTopicId(LearningRecord item, int index) {
+    LearningRecord? matchedQuestion;
+    final entryId = item['entryId'];
+    if (entryId != null) {
+      for (final q in questions) {
+        if (q['entryId'] == entryId) {
+          matchedQuestion = q;
+          break;
+        }
+      }
+    }
+    matchedQuestion ??= index < questions.length ? questions[index] : null;
+    for (final candidate in [
+      item['topicId'],
+      matchedQuestion?['topicId'],
+      quiz?['topicId'],
+    ]) {
+      if (candidate != null) {
+        final value = '$candidate'.trim();
+        if (value.isNotEmpty) return value;
+      }
+    }
+    return null;
+  }
+
   Widget resultView() {
     final result = LearningRecord.from(quiz!['result'] as Map);
     final items = (result['items'] as List? ?? [])
@@ -394,10 +428,46 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                   if (hasLearningDefinition('${item['definition'] ?? ''}') ||
                       '${item['usageExample'] ?? ''}'.trim().isNotEmpty)
                     AiDraftBadge(item['contentSource'] as String?),
-                  if (item['applied'] == false) ...[
+                  if (item['cameraRequired'] == true ||
+                      item['applied'] == false) ...[
                     const SizedBox(height: 8),
-                    const BodyText(
-                      'Tiến độ đã thay đổi trong lúc làm bài; hệ thống giữ trạng thái mới nhất.',
+                    Container(
+                      key: ValueKey('review-camera-note-${item['entryId']}'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                        ),
+                      ),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          const Text(
+                            'Thực hành camera từ này để cập nhật tiến độ',
+                          ),
+                          if (cameraTopicId(item, i) case final targetTopicId?)
+                            TextButton.icon(
+                              onPressed: () => pushAppRoute(
+                                context,
+                                '/learn/topic/$targetTopicId?study=1',
+                              ),
+                              icon: const Icon(
+                                Icons.videocam_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Thực hành camera'),
+                            ),
+                        ],
+                      ),
                     ),
                   ],
                   if (i < questions.length)
@@ -547,7 +617,12 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
               if (error != null) ...[
                 Notice(error!),
                 if (quiz == null)
-                  TextButton(onPressed: load, child: const Text('Thử lại')),
+                  TextButton(onPressed: load, child: const Text('Thử lại'))
+                else if (submitFailed)
+                  TextButton(
+                    onPressed: busy ? null : submit,
+                    child: const Text('Thử lại'),
+                  ),
                 const SizedBox(height: 12),
               ],
               if (ready && completed && quiz!['result'] is Map)

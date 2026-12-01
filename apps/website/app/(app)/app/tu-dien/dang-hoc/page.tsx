@@ -1,6 +1,7 @@
 "use client";
 
 import { ChartNoAxesCombined, ChartNoAxesColumn, History, Play, RotateCcw, Sparkles } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AppLink } from "../../../../../components/app-link";
@@ -14,7 +15,19 @@ import { count, decodeStudying, text } from "../learn-data";
 import { topicColumns } from "../learning-hub";
 import { useLearningPage } from "../use-learning-page";
 import { isObjectId } from "../library";
-import TopicStudy from "../topic-study";
+import { ListSkeleton } from "../list-skeleton";
+
+const TopicStudy = dynamic(() => import("../topic-study"), {
+  ssr: false,
+  loading: () => (
+    <div className="app-learning-hub learn-topic" role="status" aria-label="Đang mở bài học">
+      <div className="learn-topic-sticky-skeleton">
+        <span className="app-skeleton-line app-skeleton-title" />
+        <span className="app-skeleton-line app-skeleton-mid" />
+      </div>
+    </div>
+  ),
+});
 
 const jobId = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 type Feature = "analysis" | "coach";
@@ -103,10 +116,12 @@ export default function Studying() {
   const id = params.get("topic");
   const rawWord = params.get("word");
   const rawPage = Number(params.get("page"));
+  const rawStep = params.get("step");
   const initialPage = Number.isSafeInteger(rawPage) && rawPage >= 1 ? rawPage : undefined;
   const initialWordId = rawWord && isObjectId(rawWord) ? rawWord.toLowerCase() : undefined;
+  const initialStep = rawStep === "camera" ? "CAMERA" : undefined;
   if (id !== null) return isObjectId(id)
-    ? <TopicStudy key={id} id={id.toLowerCase()} initialPage={initialPage} initialWordId={initialWordId} />
+    ? <TopicStudy key={`${id.toLowerCase()}:${initialPage ?? ""}:${initialWordId ?? ""}:${initialStep ?? ""}`} id={id.toLowerCase()} initialPage={initialPage} initialWordId={initialWordId} initialStep={initialStep} />
     : <div role="alert"><h1>Không tìm thấy chủ đề</h1><AppLink href="/app/tu-dien">Về Khám phá</AppLink></div>;
   return <StudyingTopics />;
 }
@@ -193,7 +208,8 @@ function StudyingTopics() {
     {error && <p className="hub-error" role="alert">{error}</p>}
     {(analysis || advice) && <InsightSummaryCard analysis={analysis} advice={advice} />}
     <section className="hub-results" aria-label="Danh sách chủ đề đang học" aria-busy={busy}>
-      {busy && <div className="lib-progress" role="progressbar" aria-label="Đang tải tiến độ" />}
+      {busy && data && <div className="lib-progress" role="progressbar" aria-label="Đang tải tiến độ" />}
+      {busy && !data && <ListSkeleton variant="topics" label="Đang tải chủ đề đang học…" />}
       {failed && <LearningError message="Chưa tải được nội dung. Hãy thử lại." retry={reload} />}
       {!busy && data?.items.length === 0 && <div className="lib-empty" role="status">
         <MaterialIcon name="auto_stories_rounded" className="size-[58px]" />

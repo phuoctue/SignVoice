@@ -25,7 +25,7 @@ export function LearningPhoto({
 		<span className={frameClass}>
 			{src && src !== failedSource ? (
 				// biome-ignore lint/performance/noImgElement: Express serves the decoded managed media.
-				<img src={src} alt={`Ký hiệu ${word}`} onError={() => setFailedSource(src)} />
+				<img src={src} alt={`Ký hiệu ${word}`} loading="lazy" decoding="async" onError={() => setFailedSource(src)} />
 			) : (
 				<MaterialIcon name="sign_language" className="size-8" />
 			)}

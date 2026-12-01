@@ -764,6 +764,42 @@
 	font-weight: 650;
 }
 
+.cam-info-panel {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 16px;
+	border-radius: 14px;
+	border: 1px solid var(--study-line);
+	background: var(--study-elevated);
+	color: var(--study-ink);
+}
+
+.cam-info-icon {
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	flex-shrink: 0;
+	border-radius: 10px;
+	background: var(--study-tint);
+	color: var(--study-tint-ink);
+}
+
+.cam-guide-list {
+	margin: 0;
+	padding-left: 18px;
+	display: grid;
+	gap: 4px;
+	font-size: calc(0.8125rem * var(--app-font-scale, 1));
+	line-height: 1.5;
+	color: var(--study-muted);
+}
+
+.cam-guide-list strong {
+	color: var(--study-ink);
+}
+
 .cam-alert-box {
 	display: flex;
 	align-items: flex-start;

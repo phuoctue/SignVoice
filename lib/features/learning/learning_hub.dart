@@ -258,6 +258,107 @@ class _LearningHubState extends State<LearningHub> {
     return null;
   }
 
+  Widget _topicCardVisual({
+    required String? imageUrl,
+    required String title,
+    required int orderIndex,
+    required double width,
+    required double height,
+    bool completed = false,
+  }) {
+    final trimmed = imageUrl?.trim() ?? '';
+    if (trimmed.isNotEmpty) {
+      return SignPhoto(
+        trimmed,
+        word: title,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+      );
+    }
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    const lightPalettes = [
+      (Color(0xFFE3EDFF), Color(0xFFD3E6FF), Color(0xFF1D4ED8)),
+      (Color(0xFFE2F5F0), Color(0xFFCDF0E6), Color(0xFF0F766E)),
+      (Color(0xFFEFE8FF), Color(0xFFE2D7FF), Color(0xFF6D28D9)),
+      (Color(0xFFFEF2E0), Color(0xFFFCE5C5), Color(0xFFB45309)),
+      (Color(0xFFE4F3FC), Color(0xFFCFE9FA), Color(0xFF0369A1)),
+      (Color(0xFFFDEBF1), Color(0xFFF9D9E5), Color(0xFFBE185D)),
+    ];
+    const darkPalettes = [
+      (Color(0xFF1D2B4A), Color(0xFF15213A), Color(0xFF93C5FD)),
+      (Color(0xFF12312E), Color(0xFF0D2522), Color(0xFF7DE2D1)),
+      (Color(0xFF2A1F45), Color(0xFF201736), Color(0xFFC4B5FD)),
+      (Color(0xFF382814), Color(0xFF2B1E0E), Color(0xFFFCD34D)),
+      (Color(0xFF142C3D), Color(0xFF0E202E), Color(0xFF7DD3FC)),
+      (Color(0xFF3A1D2A), Color(0xFF2D1520), Color(0xFFF9A8D4)),
+    ];
+    final palette = completed
+        ? (isDark
+              ? (
+                  const Color(0xFF10322B),
+                  const Color(0xFF0B2620),
+                  const Color(0xFF6EE7B7),
+                )
+              : (
+                  const Color(0xFFDCF5EC),
+                  const Color(0xFFC6EEDF),
+                  const Color(0xFF047857),
+                ))
+        : (isDark ? darkPalettes : lightPalettes)[(orderIndex - 1).clamp(
+                  0,
+                  999999,
+                ) %
+                6];
+    final step = orderIndex.toString().padLeft(2, '0');
+    final initials = topicInitials(title);
+
+    return ExcludeSemantics(
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [palette.$1, palette.$2],
+          ),
+          border: Border.all(
+            color: Theme.of(
+              context,
+            ).colorScheme.outlineVariant.withValues(alpha: 0.7),
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (completed)
+              Icon(Icons.check_circle_outline, size: 15, color: palette.$3)
+            else
+              Text(
+                step,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: palette.$3.withValues(alpha: 0.8),
+                ),
+              ),
+            const SizedBox(height: 2),
+            Text(
+              initials,
+              style: TextStyle(
+                fontSize: width < 72 ? 16 : 20,
+                fontWeight: FontWeight.w800,
+                color: palette.$3,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget topicCard(LearningRecord topic) => Padding(
     padding: const EdgeInsets.only(bottom: 2),
     child: AppCard(
@@ -270,12 +371,15 @@ class _LearningHubState extends State<LearningHub> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SignPhoto(
-              topic['imageUrl'] as String?,
-              word: '${topic['name']}',
+            _topicCardVisual(
+              imageUrl: topic['imageUrl'] as String?,
+              title: '${topic['name'] ?? ''}',
+              orderIndex: ((topic['sortOrder'] as num?)?.toInt() ?? 1).clamp(
+                1,
+                999,
+              ),
               width: 92,
               height: 112,
-              fit: BoxFit.contain,
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -474,8 +578,12 @@ class _LearningHubState extends State<LearningHub> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TopicChildOrderBadge(
+                _topicCardVisual(
+                  imageUrl: item.imageUrl,
+                  title: item.shortTitle,
                   orderIndex: item.orderIndex,
+                  width: 60,
+                  height: 72,
                   completed: item.completed,
                 ),
                 const SizedBox(width: 12),
