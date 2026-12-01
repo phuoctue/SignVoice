@@ -5,7 +5,7 @@ import { requireAuth } from '../common/middlewares/auth.middleware';
 import { requireActiveTrial } from '../common/middlewares/guest-trial.middleware';
 import { AppError } from '../common/errors/AppError';
 import { objectId } from '../services/learning.service';
-import { answerSentence, sentenceTopics, startSentenceExercise } from '../services/sentence-learning.service';
+import { answerSentence, sentenceTopics, sentenceReviewDue, startSentenceExercise } from '../services/sentence-learning.service';
 
 const router = Router();
 // Scope middleware to these paths so unrelated learning endpoints keep their existing policy.
@@ -19,6 +19,10 @@ function parse<S extends z.ZodTypeAny>(schema: S, value: unknown): z.output<S> {
   if (!result.success) throw new AppError('Dữ liệu bài học câu không hợp lệ.', 400, 'INVALID_SENTENCE_INPUT');
   return result.data;
 }
+router.get('/sentences/review-due', limiter, wrap(async (req, res) => {
+  const query = parse(z.object({limit: z.coerce.number().int().min(1).max(100).default(30), topicId: oid.optional()}).strict(), req.query);
+  return res.json({success: true, data: await sentenceReviewDue(req.user!.id, query.limit, query.topicId ? objectId(query.topicId) : undefined)});
+}));
 router.get('/topics/:id/sentences', wrap(async (req, res) => {
   parse(z.object({}).strict(), req.query);
   return res.json({ success: true, data: await sentenceTopics(req.user!.id, objectId(req.params.id)) });
@@ -28,8 +32,8 @@ router.get('/topics/:id/sentences/summary', wrap(async (req, res) => {
   return res.json({ success: true, data: (await sentenceTopics(req.user!.id, objectId(req.params.id))).summary });
 }));
 router.post('/sentences/:id/exercises', limiter, wrap(async (req, res) => {
-  const body = parse(z.object({ type: z.enum(['WATCH_AND_PICK_MEANING', 'ARRANGE_SIGNS']) }).strict(), req.body);
-  return res.status(201).json({ success: true, data: await startSentenceExercise(req.user!.id, objectId(req.params.id), body.type) });
+  const body = parse(z.object({ type: z.enum(['WATCH_AND_PICK_MEANING', 'ARRANGE_SIGNS']), mode: z.enum(['LEARN', 'REVIEW']).default('LEARN') }).strict(), req.body);
+  return res.status(201).json({ success: true, data: await startSentenceExercise(req.user!.id, objectId(req.params.id), body.type, body.mode) });
 }));
 router.post('/sentences/:id/answer', limiter, wrap(async (req, res) => {
   const body = parse(z.object({ exerciseId: oid, choiceId: z.string().uuid().optional(), entryIds: z.array(oid).min(1).max(50).optional() }).strict(), req.body);

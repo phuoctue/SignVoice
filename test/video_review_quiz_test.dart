@@ -285,7 +285,7 @@ void main() {
       'advice': 'Hãy ôn lại từ bàn bạc trong 5 phút.',
     });
     await tester.pumpAndSettle();
-    expect(find.text('Gợi ý từ LM Studio'), findsOneWidget);
+    expect(find.text('Gợi ý từ trợ lý AI'), findsOneWidget);
     expect(find.text('Hãy ôn lại từ bàn bạc trong 5 phút.'), findsOneWidget);
   });
 

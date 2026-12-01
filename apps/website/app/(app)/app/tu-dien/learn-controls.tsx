@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, ChartNoAxesCombined, Compass, LibraryBig, ScrollText } from "lucide-react";
+import { AlertCircle, BookOpen, ChartNoAxesCombined, Compass, LibraryBig, RefreshCw, ScrollText } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { AppHeaderContent } from "../../../../components/app-shell";
@@ -74,8 +74,17 @@ export function LearningPager({ page, pages, busy, nextDisabled = false, change,
 }
 
 export function LearningError({ message, retry }: { message: string; retry: () => void }) {
-  return <div className="hub-error">
-    <p role="alert">{message}</p>
-    <Button variant="ghost" className="hub-text-button" onClick={retry}>Thử lại</Button>
+  return <div className="hub-error hub-error-card">
+    <span className="hub-error-icon" aria-hidden="true">
+      <AlertCircle size={22} />
+    </span>
+    <div className="hub-error-copy">
+      <p role="alert">{message}</p>
+      <span className="hub-error-hint">Dữ liệu học tập đã lưu của bạn vẫn an toàn.</span>
+    </div>
+    <Button variant="outline" className="hub-error-retry" onClick={retry}>
+      <RefreshCw size={15} aria-hidden="true" />
+      Thử lại
+    </Button>
   </div>;
 }

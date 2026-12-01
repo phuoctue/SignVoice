@@ -30,7 +30,7 @@ async function permanent() {
 }
 async function seed(userId: Types.ObjectId) {
   const unitId = new Types.ObjectId();
-  await SentenceProgress.create([1, 2].map(contentVersion => ({userId, unitId, contentVersion, unlockedAt: new Date(), seen: true})));
+  await SentenceProgress.create([1, 2].map(contentVersion => ({userId, unitId, contentVersion, unlockedAt: new Date(), seen: true, stage: 'REVIEW', firstTryCorrect: 1, reviewStep: 3, nextReviewAt: new Date()})));
   await SentenceExercise.create({userId, unitId, contentVersion: 1, type: 'WATCH_AND_PICK_MEANING', options: [],
     expiresAt: new Date(Date.now() + 60000), purgeAt: new Date(Date.now() + 86400000)});
 }

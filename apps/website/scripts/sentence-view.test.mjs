@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-for (const mode of ["start", "submit", "same-start", "same-submit", "keyboard"])
+for (const mode of [
+	"start",
+	"submit",
+	"same-start",
+	"same-submit",
+	"keyboard",
+	"review",
+	"review-context",
+])
 	test(`sentence production view: ${mode}`, () => {
 		const result = spawnSync(
 			process.execPath,

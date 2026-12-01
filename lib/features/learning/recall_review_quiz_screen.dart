@@ -606,7 +606,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         if (advice != null) ...[
           Text(
             advice!['source'] == 'lm-studio'
-                ? 'Gợi ý từ LM Studio'
+                ? 'Gợi ý từ trợ lý AI'
                 : 'Gợi ý ôn tập cơ bản',
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),

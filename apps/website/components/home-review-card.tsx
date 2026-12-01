@@ -12,6 +12,7 @@ import {
 	RotateCcw,
 	WifiOff,
 } from "lucide-react";
+import { sentenceReviewHref } from "../lib/sentence-api";
 import { reviewPlaceholderRoute } from "../lib/app-routes";
 import type { HomeReviewViewModel } from "../lib/learning-today";
 import { AppLink } from "./app-link";
@@ -38,7 +39,14 @@ function liveSummaryText({
 	if (!model && error) return "Chưa tải được lịch ôn tập hôm nay.";
 	if (!model) return "";
 	if (model.mode === "due") {
-		return `Ôn tập hôm nay: có ${model.dueTotal} từ đến hạn.`;
+		const sentenceDue = model.sentenceDue ?? 0;
+		if (model.dueTotal > 0 && sentenceDue > 0) {
+			return `Ôn tập hôm nay: có ${model.dueTotal} từ và ${sentenceDue} câu đến hạn.`;
+		}
+		if (model.dueTotal > 0) {
+			return `Ôn tập hôm nay: có ${model.dueTotal} từ đến hạn.`;
+		}
+		return `Ôn tập hôm nay: có ${sentenceDue} câu đến hạn.`;
 	}
 	if (model.mode === "caught_up") {
 		return "Ôn tập hôm nay: hôm nay bạn đã ôn xong.";
@@ -310,25 +318,64 @@ export function HomeReviewCard({
 						)}
 					</div>
 
-					{model.mode === "due" && (
-						<>
-							<h2 id="home-review-heading" className="home-review-heading">
-								<span className="home-review-count" data-testid="home-review-due-count">
-									{model.dueTotal}
-								</span>{" "}
-								từ đến hạn ôn hôm nay
-							</h2>
-							<DueBreakdown model={model} />
-							<div className="home-review-actions">
-								<Button asChild className="home-review-cta">
-									<AppLink href={model.reviewHref} data-testid="home-review-cta">
-										<Play size={16} aria-hidden="true" />
-										Ôn {model.dueTotal} từ
-									</AppLink>
-								</Button>
-							</div>
-						</>
-					)}
+					{model.mode === "due" && (() => {
+						const sentenceDue = model.sentenceDue ?? 0;
+						const hasWords = model.dueTotal > 0;
+						const hasSentences = sentenceDue > 0;
+						return (
+							<>
+								<h2 id="home-review-heading" className="home-review-heading">
+									{hasWords ? (
+										<>
+											<span className="home-review-count" data-testid="home-review-due-count">
+												{model.dueTotal}
+											</span>{" "}
+											từ đến hạn ôn hôm nay
+											{hasSentences && (
+												<span className="home-review-sentence-sep">
+													{" "}
+													· <strong>{sentenceDue}</strong> câu cần ôn
+												</span>
+											)}
+										</>
+									) : (
+										<>
+											<span className="home-review-count" data-testid="home-review-due-count">
+												{sentenceDue}
+											</span>{" "}
+											câu đến hạn ôn hôm nay
+										</>
+									)}
+								</h2>
+								{hasWords ? (
+									<DueBreakdown model={model} />
+								) : (
+									<p className="home-review-desc">
+										Xem lại video người ký thật và chọn nghĩa đúng để giữ nhịp ghi nhớ câu dài hạn.
+									</p>
+								)}
+								<div className="home-review-actions">
+									<Button asChild className="home-review-cta">
+										<AppLink
+											href={hasWords ? model.reviewHref : sentenceReviewHref}
+											data-testid="home-review-cta"
+										>
+											<Play size={16} aria-hidden="true" />
+											{hasWords ? `Ôn ${model.dueTotal} từ` : `Ôn ${sentenceDue} câu`}
+										</AppLink>
+									</Button>
+									{hasWords && hasSentences && (
+										<Button asChild variant="outline" className="home-review-secondary-cta">
+											<AppLink href={sentenceReviewHref} data-testid="home-review-sentence-cta">
+												<RotateCcw size={15} aria-hidden="true" />
+												Ôn {sentenceDue} câu đến hạn
+											</AppLink>
+										</Button>
+									)}
+								</div>
+							</>
+						);
+					})()}
 
 					{model.mode === "caught_up" && (
 						<>

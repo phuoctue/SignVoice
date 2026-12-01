@@ -3793,6 +3793,7 @@ paths:
       tags: [Dictionary]
       summary: Personal learning totals and ten enrolled topics per page
       operationId: getLearningProgress
+      description: Summary adds sentenceReview, the full count of visible due mastered sentences for this user, independently of word enrollment and pagination; existing word counts unchanged.
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
@@ -6645,6 +6646,41 @@ paths:
         '403':
           description: Phiên thử chưa bắt đầu hoặc đã hết hạn
 
+  /api/v1/learning/sentences/review-due:
+    get:
+      tags: [Learning]
+      operationId: sentenceReviewDue
+      summary: List due mastered sentence units for the authenticated learner
+      description: Active trial required; shared 30 requests/minute with sentence start/answer. Only current-version PUBLISHED visible units with ACTIVE topics and all constituents PUBLISHED; no enrollment requirement. Mastery is retained firstTryCorrect greater than zero. Due means REVIEW stage or nonnull nextReviewAt at or before server time. Stable order by nextReviewAt and progress id. Unknown query fields rejected. No answer keys, meaning or gloss.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+        - {in: query, name: topicId, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+      responses:
+        '200':
+          description: Bounded safe unit list; summary.due is the full matching count before limit. Empty list/count zero when none due. Counts reflect server time; start and answer revalidate availability and due state.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  data:
+                    type: object
+                    properties:
+                      limit: {type: integer}
+                      summary:
+                        type: object
+                        properties:
+                          due: {type: integer, minimum: 0}
+                      units:
+                        type: array
+                        maxItems: 100
+                        items: {$ref: '#/paths/~1api~1v1~1learning~1topics~1{id}~1sentences/get/responses/200/content/application~1json/schema/properties/data/properties/units/items'}
+        '400': {description: Invalid or unknown query}
+        '401': {description: Authentication required}
+        '403': {description: Guest trial unavailable}
+        '429': {description: Too many requests}
   /api/v1/learning/topics/{id}/sentences:
     get:
       tags: [Learning]
@@ -6725,7 +6761,7 @@ paths:
         - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
       responses:
         '200':
-          description: success=true; data contains total, unlocked, seen and meaningCorrect counts.
+          description: success=true; data contains total, unlocked, seen, meaningCorrect and due counts. Due excludes locked content.
         '401': {description: Authentication required}
         '403': {description: Guest trial unavailable}
         '404': {description: Topic, unit or owned exercise not found}
@@ -6734,7 +6770,7 @@ paths:
       tags: [Learning]
       operationId: startSentenceExercise
       summary: Start an owned versioned sentence exercise
-      description: Shared 30 requests per minute per user; 30-minute expiry. Repeated/concurrent starts for the same user/unit/version/type return the identical unexpired unanswered exercise and option set, preventing option-intersection leakage. A new receipt is issued only after submission or expiry. WATCH requires three distinct published same-topic distractors. ARRANGE requires unique constituent IDs and an owner-approved complete ordering list; repeated-sign sequences are suppressed and return ORDER_NOT_APPROVED until occurrence-aware cards exist. No answer key. TopicEnrollment is intentionally optional.
+      description: Shared 30 requests per minute per user; 30-minute expiry. Repeated/concurrent starts for the same user/unit/version/type return the identical unexpired unanswered exercise and option set, preventing option-intersection leakage. A new receipt is issued only after submission or expiry. WATCH requires three distinct published same-topic distractors. ARRANGE requires unique constituent IDs and an owner-approved complete ordering list; repeated-sign sequences are suppressed and return ORDER_NOT_APPROVED until occurrence-aware cards exist. REVIEW mode requires a mastered due unit; otherwise 409 SENTENCE_NOT_DUE. Pending options are reused across modes. No answer key. TopicEnrollment is intentionally optional.
       security: [{bearerAuth: []}]
       parameters:
         - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
@@ -6784,7 +6820,7 @@ paths:
       tags: [Learning]
       operationId: answerSentenceExercise
       summary: Validate a sentence answer idempotently
-      description: Validate owner, unit, version, expiry and option or permutation. Exact retry returns replayed=true; changed retry returns 409. Initial feedback always has a nonempty signGloss (safe Vietnamese fallback if annotation is absent); tolerant clients may normalize legacy blank/null gloss to absent while still rejecting non-string values. Receipt retention uses a mandatory seven-day purgeAt TTL (asynchronous deletion); sentence startup/readiness requires verified indexes. Word progress is unchanged. Sentence SRS uses retained firstTryCorrect history, so step 4 then wrong then correct yields 4 then 2 then 3. TopicEnrollment is intentionally optional.
+      description: Validate owner, unit, version, expiry and option or permutation. Exact retry returns replayed=true; changed retry returns 409. Initial feedback always has a nonempty signGloss (safe Vietnamese fallback if annotation is absent); tolerant clients may normalize legacy blank/null gloss to absent while still rejecting non-string values. Receipt retention uses a mandatory seven-day purgeAt TTL (asynchronous deletion); sentence startup/readiness requires verified indexes. Word progress is unchanged. First correct learning submission masters the unit at step 1 (+3 days); early LEARN repetitions do not change its schedule. REVIEW submissions revalidate due state and progress revision; correct advances one rung (max 4), wrong falls two rungs (min 0) and stays REVIEW with nextReviewAt=null, immediately due until passed. Uses the shared word ladder [1,3,7,14,30]; 4 then wrong then correct yields 4 then 2 then 3. Identical receipt replay never changes the schedule. TopicEnrollment is intentionally optional.
       security: [{bearerAuth: []}]
       parameters:
         - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}

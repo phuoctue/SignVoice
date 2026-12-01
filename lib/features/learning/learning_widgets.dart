@@ -198,7 +198,81 @@ class _SignPhotoState extends State<SignPhoto> {
       child: SizedBox(
         height: height,
         width: width ?? double.infinity,
-        child: ColoredBox(color: const Color(0xFFF2F5FC), child: image),
+        child: ColoredBox(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          child: image,
+        ),
+      ),
+    );
+  }
+}
+
+class LearningLoadingSkeleton extends StatelessWidget {
+  const LearningLoadingSkeleton({
+    super.key,
+    this.rows = 3,
+    this.label = 'Đang tải nội dung…',
+  });
+
+  final int rows;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final barColor = scheme.surfaceContainerHighest;
+    final subtleBar = scheme.surfaceContainerHigh;
+    return Semantics(
+      label: label,
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < rows; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              AppCard(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FractionallySizedBox(
+                      widthFactor: i == 0 ? 0.58 : 0.46,
+                      child: Container(
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: barColor,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    FractionallySizedBox(
+                      widthFactor: 0.88,
+                      child: Container(
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: subtleBar,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    FractionallySizedBox(
+                      widthFactor: 0.64,
+                      child: Container(
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: subtleBar,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

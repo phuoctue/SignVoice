@@ -142,7 +142,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
 
   Future<void> _openSentences() async {
     if (_busy) return;
-    await pushAppRoute(context, topicSentencesRoute(widget.topicId));
+    await pushAppRoute(context, (_sentenceSummary?.due ?? 0) > 0 ? sentenceReviewRoute(widget.topicId) : topicSentencesRoute(widget.topicId));
     if (mounted) {
       await controller.load(background: true);
       unawaited(_loadSentenceSummary());
@@ -430,7 +430,6 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
             children: [
               TopicBreadcrumbBar(
                 onOpenDictionary: () => openRoot(context, '/learn?tab=0'),
-                currentLabel: ctx.parent.name,
               ),
               const SizedBox(height: 12),
               Row(
@@ -859,6 +858,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
     final childCtx = ctx is ChildTopicContext ? ctx : null;
 
     final serverUnseen = (data.summary['unseen'] as num?)?.toInt();
+    final serverLearning = (data.summary['learning'] as num?)?.toInt();
     final inProgressOnPage = data.items
         .where(
           (w) => deriveWordDisplayStage(w, _seen) == WordDisplayStage.learning,
@@ -869,6 +869,17 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
           (w) => deriveWordDisplayStage(w, _seen) == WordDisplayStage.unseen,
         )
         .length;
+    final learningAllCount = serverUnseen != null && serverLearning != null
+        ? serverLearning
+        : data.items.length;
+    final learningUnseenCount = serverUnseen ?? unseenOnPage;
+    final learningInProgressCount =
+        serverUnseen != null && serverLearning != null
+        ? (serverLearning - serverUnseen).clamp(0, serverLearning)
+        : inProgressOnPage;
+    final displayHeading =
+        childCtx?.shortTitle ??
+        (parsedHierarchy.group != null ? parsedHierarchy.shortTitle : topicName);
 
     final nextLesson = data.enrolled ? _nextLesson(data) : null;
     final ctaLabel = !data.enrolled
@@ -909,7 +920,6 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
               onOpenParent: childCtx != null
                   ? () => _openSiblingTopic(childCtx.parent.id)
                   : null,
-              currentLabel: childCtx?.shortTitle ?? parsedHierarchy.shortTitle,
               positionLabel: childCtx != null
                   ? 'Chủ đề ${childCtx.index}/${childCtx.total}'
                   : (parsedHierarchy.explicitIndex != null &&
@@ -925,71 +935,107 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                   ? () => _openSiblingTopic(childCtx!.next!.id)
                   : null,
             ),
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                TopicProgressRing(
-                  fraction: data.enrolled ? fraction : 0,
-                  semanticsLabel: data.enrolled
-                      ? 'Tiến độ chủ đề: $remembered trên $total từ đã nhớ, $percent phần trăm'
-                      : 'Chưa bắt đầu chủ đề, $total ký hiệu',
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final wideHeader =
+                    constraints.maxWidth >= 680 &&
+                    MediaQuery.textScalerOf(context).scale(1) < 1.45;
+                final progressSummary = Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    TopicProgressRing(
+                      fraction: data.enrolled ? fraction : 0,
+                      semanticsLabel: data.enrolled
+                          ? 'Tiến độ chủ đề: $remembered trên $total từ đã nhớ, $percent phần trăm'
+                          : 'Chưa bắt đầu chủ đề, $total ký hiệu',
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Heading(displayHeading, size: 19),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            data.enrolled
+                                ? '$remembered/$total đã nhớ · $percent%'
+                                : '$total từ · $learners người đã tham gia',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          if (data.enrolled) ...[
+                            const SizedBox(height: 8),
+                            TopicMultiProgressBar(
+                              total: total,
+                              remembered: remembered,
+                              review: review,
+                              inProgress: learningInProgressCount,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+                final startCta = AppButton(
+                  ctaLabel,
+                  key: const ValueKey('learn-start'),
+                  icon: Icons.play_arrow_rounded,
+                  compact: wideHeader,
+                  busy: _busy,
+                  onPressed: _busy || total == 0
+                      ? null
+                      : () => _startOrContinue(enrolled: data.enrolled),
+                );
+                if (wideHeader) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Semantics(
-                        header: true,
-                        child: Heading(topicName, size: 19),
+                      Expanded(child: progressSummary),
+                      const SizedBox(width: 16),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 320),
+                        child: startCta,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        data.enrolled
-                            ? '$remembered/$total đã nhớ · $percent%'
-                            : '$total từ · $learners người đã tham gia',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      if (data.enrolled) ...[
-                        const SizedBox(height: 8),
-                        TopicMultiProgressBar(
-                          total: total,
-                          remembered: remembered,
-                          review: review,
-                          inProgress: serverUnseen == null
-                              ? inProgressOnPage
-                              : ((data.summary['learning'] as num? ?? 0)
-                                            .toInt() -
-                                        serverUnseen)
-                                    .clamp(0, total),
-                        ),
-                      ],
                     ],
-                  ),
-                ),
-              ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    progressSummary,
+                    if (!data.enrolled) ...[
+                      const SizedBox(height: 10),
+                      const BodyText(
+                        'Xem từng bài, sau đó luyện tập với video và nghĩa của từ.',
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    startCta,
+                  ],
+                );
+              },
             ),
-            if (!data.enrolled) ...[
-              const SizedBox(height: 10),
-              const BodyText(
-                'Xem từng bài, sau đó luyện tập với video và nghĩa của từ.',
+            if (!data.enrolled)
+              LayoutBuilder(
+                builder: (context, constraints) =>
+                    constraints.maxWidth >= 680 &&
+                        MediaQuery.textScalerOf(context).scale(1) < 1.45
+                    ? const Padding(
+                        padding: EdgeInsets.only(top: 10),
+                        child: BodyText(
+                          'Xem từng bài, sau đó luyện tập với video và nghĩa của từ.',
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
-            ],
-            const SizedBox(height: 14),
-            AppButton(
-              ctaLabel,
-              key: const ValueKey('learn-start'),
-              icon: Icons.play_arrow_rounded,
-              busy: _busy,
-              onPressed: _busy || total == 0
-                  ? null
-                  : () => _startOrContinue(enrolled: data.enrolled),
-            ),
             if (data.enrolled) ...[
               const SizedBox(height: 14),
               Wrap(
@@ -1004,7 +1050,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                       label: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(topicStageLabels[key]!),
+                          Flexible(child: Text(topicStageLabels[key]!)),
                           const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -1111,21 +1157,21 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
             children: [
               ChoiceChip(
                 materialTapTargetSize: MaterialTapTargetSize.padded,
-                label: Text('Tất cả (${data.items.length})'),
+                label: Text('Tất cả ($learningAllCount)'),
                 selected: _learningSubFilter == _LearningSubFilter.all,
                 onSelected: (_) =>
                     _selectLearningSubFilter(_LearningSubFilter.all),
               ),
               ChoiceChip(
                 materialTapTargetSize: MaterialTapTargetSize.padded,
-                label: Text('Chưa học (${serverUnseen ?? unseenOnPage})'),
+                label: Text('Chưa học ($learningUnseenCount)'),
                 selected: _learningSubFilter == _LearningSubFilter.unseen,
                 onSelected: (_) =>
                     _selectLearningSubFilter(_LearningSubFilter.unseen),
               ),
               ChoiceChip(
                 materialTapTargetSize: MaterialTapTargetSize.padded,
-                label: Text('Đã mở ($inProgressOnPage)'),
+                label: Text('Đã mở ($learningInProgressCount)'),
                 selected: _learningSubFilter == _LearningSubFilter.inProgress,
                 onSelected: (_) =>
                     _selectLearningSubFilter(_LearningSubFilter.inProgress),
@@ -1213,20 +1259,28 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
     } else if (controller.loading && data == null) {
       body = ListView(
         padding: pageInsets(context),
-        children: const [LinearProgressIndicator()],
+        children: const [LearningLoadingSkeleton(rows: 4)],
       );
     } else if (controller.error != null && data == null) {
       body = ListView(
         padding: pageInsets(context),
         children: [
-          Semantics(liveRegion: true, child: Notice(controller.error!)),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: _initialize,
-              child: const Text('Thử lại'),
+          AppCard(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(liveRegion: true, child: Notice(controller.error!)),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: _initialize,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Thử lại'),
+                ),
+              ],
             ),
           ),
         ],
@@ -1237,7 +1291,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
         _loadingTree) {
       body = ListView(
         padding: pageInsets(context),
-        children: const [LinearProgressIndicator()],
+        children: const [LearningLoadingSkeleton(rows: 3)],
       );
     } else if (data != null) {
       body = SingleChildScrollView(

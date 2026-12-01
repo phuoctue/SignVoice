@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { ClientSession, Types } from 'mongoose';
+import { ClientSession, PipelineStage, Types } from 'mongoose';
 import { AppError } from '../common/errors/AppError';
 import { Category } from '../models/Category.model';
 import { DictionaryEntry } from '../models/DictionaryEntry.model';
@@ -40,12 +40,69 @@ async function access(userId: Types.ObjectId, unit: InstanceType<typeof Sentence
   return { locked: !available || !progress, reason: !available ? 'CONTENT_UNAVAILABLE' : !progress ? 'WORDS_REQUIRED' : null,
     required: ids.length, remembered, threshold: Math.ceil(ids.length * .8), progress };
 }
-export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.ObjectId) {
+// Historical successful receipts count as mastery without a data backfill.
+export function isSentenceDue(p: {firstTryCorrect: number; stage?: string; nextReviewAt?: Date | null}, now = new Date()) {
+  return p.firstTryCorrect > 0 && (p.stage === 'REVIEW' || !!p.nextReviewAt && p.nextReviewAt <= now);
+}
+function dueStages(userId: Types.ObjectId, topicId?: Types.ObjectId): PipelineStage[] {
+  return [
+    {$match: {userId, firstTryCorrect: {$gt: 0}, $or: [{stage: 'REVIEW'}, {nextReviewAt: {$ne: null, $lte: new Date()}}]}},
+    {$lookup: {from: SentenceUnit.collection.name, localField: 'unitId', foreignField: '_id', as: 'unit'}},
+    {$unwind: '$unit'},
+    {$match: {...Object.fromEntries(Object.entries(visible).map(([key, value]) => [`unit.${key}`, value])),
+      ...(topicId ? {'unit.topicId': topicId} : {}), $expr: {$eq: ['$contentVersion', '$unit.contentVersion']}}},
+    {$lookup: {from: Category.collection.name, localField: 'unit.topicId', foreignField: '_id', as: 'topic'}},
+    {$match: {'topic.status': 'ACTIVE'}},
+    {$lookup: {from: DictionaryEntry.collection.name, localField: 'unit.constituentEntryIds', foreignField: '_id', pipeline: [
+      {$match: {status: 'PUBLISHED'}}, {$project: {_id: 1}},
+    ], as: 'words'}},
+    {$match: {$expr: {$and: [{$gt: [{$size: '$words'}, 0]}, {$setEquals: ['$words._id', '$unit.constituentEntryIds']}]}}},
+  ];
+}
+const reviewUsers = new Set<string>();
+let reviewInFlight = 0;
+async function reviewAggregate(userId: Types.ObjectId, pipeline: PipelineStage[]) {
+  const owner = String(userId);
+  if (reviewUsers.has(owner) || reviewInFlight >= 4) {
+    throw new AppError('Đang tải ôn tập câu. Vui lòng thử lại sau.', 429, 'SENTENCE_REVIEW_BUSY');
+  }
+  reviewUsers.add(owner); reviewInFlight++;
+  try {
+    return await SentenceProgress.aggregate(pipeline).option({maxTimeMS: 1500, timeoutMS: 1500});
+  } catch (error) {
+    const failure = error as {code?: unknown; name?: string};
+    if (failure.code === 50 || failure.name === 'MongoOperationTimeoutError' || failure.name === 'MongoNetworkTimeoutError') {
+      throw new AppError('Tải ôn tập câu quá thời gian cho phép. Vui lòng thử lại.', 503, 'SENTENCE_REVIEW_TIMEOUT');
+    }
+    throw error;
+  } finally {reviewUsers.delete(owner); reviewInFlight--;}
+}
+export async function sentenceReviewCount(userId: Types.ObjectId, topicId?: Types.ObjectId) {
+  const rows = await reviewAggregate(userId, [...dueStages(userId, topicId), {$count: 'count'}]);
+  return rows[0]?.count ?? 0;
+}
+export async function sentenceReviewDue(userId: Types.ObjectId, limit = 30, topicId?: Types.ObjectId) {
+  const [result] = await reviewAggregate(userId, [...dueStages(userId, topicId), {$facet: {
+    count: [{$count: 'total'}], items: [{$sort: {nextReviewAt: 1, _id: 1}}, {$limit: limit},
+      {$project: {unitId: 1, topicId: '$unit.topicId'}}],
+  }}]);
+  // Reuse the safe learning DTO and its exercise availability policy.
+  const units = [];
+  const ids = new Set<string>(result.items.map((r: {unitId: Types.ObjectId}) => String(r.unitId)));
+  for (const tid of [...new Set<string>(result.items.map((r: {topicId: Types.ObjectId}) => String(r.topicId)))]) {
+    const topic = await sentenceTopics(userId, new Types.ObjectId(tid), ids);
+    units.push(...topic.units.filter(u => ids.has(u.id) && !u.locked));
+  }
+  const order = new Map(result.items.map((r: {unitId: Types.ObjectId}, i: number) => [String(r.unitId), i]));
+  units.sort((a, b) => Number(order.get(a.id)) - Number(order.get(b.id)));
+  return {units, summary: {due: result.count[0]?.total ?? 0}, limit};
+}
+export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.ObjectId, unitIds?: Set<string>) {
   return userTransaction(userId, async session => {
     await topicAvailable(topicId, session);
     const units = await SentenceUnit.find({ ...visible, topicId }).select('+allowedOrderings').sort({ order: 1, _id: 1 }).session(session);
     const result = [];
-    for (const unit of units) {
+    for (const unit of units.filter(u => !unitIds || unitIds.has(String(u._id)))) {
       const state = await access(userId, unit, session);
       const p = state.progress;
       result.push({ id: String(unit._id), topicId: String(unit.topicId), order: unit.order,
@@ -58,22 +115,27 @@ export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.Obje
           ...(orderingApproved(unit) ? ['ARRANGE_SIGNS'] : []),
         ],
         progress: p ? { seen: p.seen, meaningCorrect: p.meaningCorrect, orderCorrect: p.orderCorrect,
-          attempts: p.attempts, firstTryCorrect: p.firstTryCorrect, nextReviewAt: p.nextReviewAt } : null,
+          attempts: p.attempts, firstTryCorrect: p.firstTryCorrect, stage: isSentenceDue(p) ? 'REVIEW' : p.firstTryCorrect > 0 ? 'REMEMBERED' : 'LEARNING', reviewStep: p.reviewStep, nextReviewAt: p.nextReviewAt } : null,
         ...(!state.locked ? { videoUrl: unit.videoUrl } : {}) });
     }
     return { units: result, summary: { total: result.length, unlocked: result.filter(u => !u.locked).length,
-      seen: result.filter(u => u.progress?.seen).length, meaningCorrect: result.filter(u => u.progress?.meaningCorrect).length } };
+      seen: result.filter(u => u.progress?.seen).length, meaningCorrect: result.filter(u => u.progress?.meaningCorrect).length, due: result.filter(u => !u.locked && u.progress?.stage === 'REVIEW').length } };
   });
 }
-export async function startSentenceExercise(userId: Types.ObjectId, id: Types.ObjectId, type: 'WATCH_AND_PICK_MEANING' | 'ARRANGE_SIGNS') {
+export async function startSentenceExercise(userId: Types.ObjectId, id: Types.ObjectId, type: 'WATCH_AND_PICK_MEANING' | 'ARRANGE_SIGNS', mode: 'LEARN' | 'REVIEW' = 'LEARN') {
   return userTransaction(userId, async session => {
     const unit = await SentenceUnit.findOne({ _id: id, ...visible }).select('+allowedOrderings').session(session);
     if (!unit) throw fail('SENTENCE_NOT_FOUND', 404);
     const state = await access(userId, unit, session);
     if (state.locked) throw fail(state.reason!);
+    if (mode === 'REVIEW' && !isSentenceDue(state.progress!)) throw fail('SENTENCE_NOT_DUE');
     if (type === 'ARRANGE_SIGNS' && !orderingApproved(unit)) throw fail('ORDER_NOT_APPROVED');
     const pending = await SentenceExercise.findOne({userId, unitId: id, contentVersion: unit.contentVersion, type,
       answeredAt: {$exists: false}, expiresAt: {$gt: new Date()}}).sort({createdAt: 1, _id: 1}).session(session);
+    if (pending && mode === 'REVIEW' && (pending.mode !== 'REVIEW' || pending.progressAttempts !== state.progress!.attempts)) {
+      pending.mode = 'REVIEW'; pending.progressAttempts = state.progress!.attempts;
+      await pending.save({session});
+    }
     if (pending) return {exerciseId: String(pending._id), unitId: String(id), contentVersion: pending.contentVersion,
       type, videoUrl: unit.videoUrl, options: pending.options.map(o => ({id: o.id, text: o.text})), expiresAt: pending.expiresAt};
     const options: { id: string; text: string }[] = [];
@@ -94,7 +156,7 @@ export async function startSentenceExercise(userId: Types.ObjectId, id: Types.Ob
       options.push(...shuffle(words.map(word => ({ id: String(word._id), text: word.word }))));
     }
     const now = new Date();
-    const [exercise] = await SentenceExercise.create([{ userId, unitId: id, contentVersion: unit.contentVersion, type, options,
+    const [exercise] = await SentenceExercise.create([{ userId, unitId: id, contentVersion: unit.contentVersion, type, mode, progressAttempts: state.progress!.attempts, options,
       correctOptionId, allowedOrderings: orderings, expiresAt: new Date(+now + 30 * 60000), purgeAt: new Date(+now + 7 * 86400000) }], { session });
     await SentenceProgress.updateOne({ _id: state.progress!._id }, { $set: { seen: true } }, { session });
     return { exerciseId: String(exercise._id), unitId: String(id), contentVersion: unit.contentVersion,
@@ -127,10 +189,12 @@ export async function answerSentence(userId: Types.ObjectId, id: Types.ObjectId,
       correct = exercise.allowedOrderings.some(row => row.join() === body.entryIds!.join());
     }
     const p = state.progress!;
+    if (exercise.mode === 'REVIEW' && (!isSentenceDue(p) || exercise.progressAttempts !== p.attempts)) throw fail('SENTENCE_NOT_DUE');
+    const schedules = exercise.mode === 'REVIEW' || p.firstTryCorrect === 0 && correct;
     const reviewStep = correct ? (p.firstTryCorrect > 0 ? stepAfterCorrect(p.reviewStep) : FIRST_REMEMBER_STEP) : stepAfterWrong(p.reviewStep);
     await SentenceProgress.updateOne({ _id: p._id }, { $inc: { attempts: 1, firstTryCorrect: correct ? 1 : 0 },
       $set: { seen: true, [exercise.type === 'WATCH_AND_PICK_MEANING' ? 'meaningCorrect' : 'orderCorrect']: correct,
-        reviewStep, nextReviewAt: nextReviewAt(reviewStep) } }, { session });
+        ...(schedules ? {stage: correct ? 'REMEMBERED' : 'REVIEW', reviewStep, nextReviewAt: correct ? nextReviewAt(reviewStep) : null} : {}) } }, { session });
     await SentenceExercise.updateOne({ _id: exercise._id }, { $set: { submission, correct, answeredAt: new Date() } }, { session });
     // Constituent SRS hook: intentionally never promote/demote every word from a sentence result.
     return { correct, firstTry: true, replayed: false, vietnameseMeaning: unit.vietnameseMeaning,

@@ -601,13 +601,14 @@ class AccessGate extends StatelessWidget {
         }
         return ReviewQuizScreen(quizId: uri.pathSegments[2]);
       }
+      if (uri.path == '/learn/sentence-review') return const SentenceUnitScreen(reviewOnly: true);
       if (uri.pathSegments.length == 3 && uri.pathSegments[1] == 'topic') {
         final topicId = uri.pathSegments[2];
         if (uri.queryParameters['study'] == '1') {
           return TopicLearningScreen(topicId: topicId, study: true);
         }
         if (uri.queryParameters['sentences'] == '1') {
-          return SentenceUnitScreen(topicId: topicId);
+          return SentenceUnitScreen(topicId: topicId, reviewOnly: uri.queryParameters['review'] == '1');
         }
         final stageParam = uri.queryParameters['stage'];
         final initialStage =

@@ -197,6 +197,7 @@ export default function LearningHub() {
 	const [selectedGroup, setSelectedGroup] = useState<string>("ALL");
 	const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
 	const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
+	const [showAllInGroup, setShowAllInGroup] = useState<Record<string, boolean>>({});
 	const debounce = useRef<number | undefined>(undefined);
 
 	useEffect(() => () => window.clearTimeout(debounce.current), []);
@@ -593,23 +594,55 @@ export default function LearningHub() {
 												)}
 											</div>
 										</header>
-										{expanded && (
-											<div
-												id={panelId}
-												className={hasParentChildTree ? "learn-child-grid hub-tree-children" : "hub-grid"}
-												data-columns={!hasParentChildTree ? topicColumns(group.items.length) : undefined}
-											>
-												{group.items.map((card) => (
-													<TopicCard
-														key={card.topic.id}
-														card={card}
-														showGroupOrder={group.key !== "__other__"}
-														counts={progress?.get(card.topic.id)}
-														compactTree={hasParentChildTree}
-													/>
-												))}
-											</div>
-										)}
+										{expanded && (() => {
+											const PREVIEW_LIMIT = 6;
+											const shouldCap =
+												hasParentChildTree &&
+												selectedGroup === "ALL" &&
+												!normalizedSearch &&
+												!showAllInGroup[group.key] &&
+												group.items.length > PREVIEW_LIMIT;
+											const displayedItems = shouldCap ? group.items.slice(0, PREVIEW_LIMIT) : group.items;
+											const remainingCount = group.items.length - displayedItems.length;
+											return (
+												<div id={panelId} className="hub-tree-panel">
+													<div
+														className={hasParentChildTree ? "learn-child-grid hub-tree-children" : "hub-grid"}
+														data-columns={!hasParentChildTree ? topicColumns(displayedItems.length) : undefined}
+													>
+														{displayedItems.map((card) => (
+															<TopicCard
+																key={card.topic.id}
+																card={card}
+																showGroupOrder={group.key !== "__other__"}
+																counts={progress?.get(card.topic.id)}
+																compactTree={hasParentChildTree}
+															/>
+														))}
+													</div>
+													{shouldCap && (
+														<div className="hub-tree-more-row">
+															<button
+																type="button"
+																className="hub-tree-more-btn"
+																onClick={() =>
+																	setShowAllInGroup((prev) => ({ ...prev, [group.key]: true }))
+																}
+															>
+																<span>Xem thêm {remainingCount} chủ đề con</span>
+																<ChevronDown size={14} aria-hidden="true" />
+															</button>
+															{group.parentId && (
+																<AppLink href={topicHref(group.parentId)} className="hub-parent-link">
+																	<span>Mở toàn bộ nhóm ({group.items.length})</span>
+																	<ArrowRight size={14} aria-hidden="true" />
+																</AppLink>
+															)}
+														</div>
+													)}
+												</div>
+											);
+										})()}
 									</section>
 								);
 							})

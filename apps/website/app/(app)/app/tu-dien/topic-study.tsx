@@ -1085,7 +1085,7 @@ function TopicStudySession({
 						</button>
 
 						<div id="study-sidebar-body" className="study-sidebar-body">
-							<h2>{data.name}</h2>
+							<h2>Danh sách bài học</h2>
 							<div className="study-progress-label">
 								<span>
 									{complete} / {total} ký hiệu đã nhớ

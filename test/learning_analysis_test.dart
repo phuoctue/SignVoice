@@ -202,7 +202,7 @@ void main() {
       expect(
         find.text(
           source == 'lm-studio'
-              ? 'Phân tích từ LM Studio'
+              ? 'Phân tích từ trợ lý AI'
               : 'Phân tích từ số liệu',
         ),
         findsOneWidget,

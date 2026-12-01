@@ -54,14 +54,14 @@ it.each(['WATCH_AND_PICK_MEANING', 'ARRANGE_SIGNS'] as const)('F4 retains succes
   };
   await answerSentence(userId, unitId, await correctBody(first.exerciseId));
   expect((await SentenceProgress.findOne({userId, unitId}))!.reviewStep).toBe(1);
-  await SentenceProgress.updateOne({userId, unitId}, {$set: {reviewStep: 4}});
-  const second = await startSentenceExercise(userId, unitId, type);
+  await SentenceProgress.updateOne({userId, unitId}, {$set: {reviewStep: 4, nextReviewAt: new Date(0)}});
+  const second = await startSentenceExercise(userId, unitId, type, 'REVIEW');
   const correct = await correctBody(second.exerciseId);
   const wrong = type === 'WATCH_AND_PICK_MEANING' ? {exerciseId: second.exerciseId, choiceId: second.options.find(o => o.id !== correct.choiceId)!.id} :
     {exerciseId: second.exerciseId, entryIds: [...ids].reverse().map(String)};
   await answerSentence(userId, unitId, wrong);
   expect((await SentenceProgress.findOne({userId, unitId}))!.reviewStep).toBe(2);
-  const third = await startSentenceExercise(userId, unitId, type);
+  const third = await startSentenceExercise(userId, unitId, type, 'REVIEW');
   await answerSentence(userId, unitId, await correctBody(third.exerciseId));
   expect((await SentenceProgress.findOne({userId, unitId}))!.reviewStep).toBe(3);
 });
@@ -79,4 +79,17 @@ it('documents the compatible enrollment exception: sufficient word progress perm
   await TopicEnrollment.create({userId, topicId}); await TopicEnrollment.deleteMany({userId, topicId});
   const row = await SentenceExercise.findById(start.exerciseId).select('+correctOptionId');
   expect((await answerSentence(userId, unitId, {exerciseId: start.exerciseId, choiceId: row!.correctOptionId})).correct).toBe(true);
+});
+
+it('resumes a stale review with the same options after another exercise regresses progress', async () => {
+  await SentenceProgress.create({userId, unitId, contentVersion: 1, unlockedAt: new Date(), firstTryCorrect: 1, reviewStep: 4, nextReviewAt: new Date(0)});
+  const meaning = await startSentenceExercise(userId, unitId, 'WATCH_AND_PICK_MEANING', 'REVIEW');
+  const ordering = await startSentenceExercise(userId, unitId, 'ARRANGE_SIGNS', 'REVIEW');
+  const stored = await SentenceExercise.findById(meaning.exerciseId).select('+correctOptionId');
+  await answerSentence(userId, unitId, {exerciseId: meaning.exerciseId, choiceId: meaning.options.find(o => o.id !== stored!.correctOptionId)!.id});
+  await expect(answerSentence(userId, unitId, {exerciseId: ordering.exerciseId, entryIds: ids.map(String)})).rejects.toMatchObject({code: 'SENTENCE_NOT_DUE'});
+  const resumed = await startSentenceExercise(userId, unitId, 'ARRANGE_SIGNS', 'REVIEW');
+  expect(resumed).toEqual(ordering);
+  await answerSentence(userId, unitId, {exerciseId: resumed.exerciseId, entryIds: ids.map(String)});
+  expect((await SentenceProgress.findOne({userId, unitId}))!.reviewStep).toBe(3);
 });

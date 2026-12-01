@@ -102,13 +102,10 @@ const DISPLAY_STAGE_LABELS: Record<WordDisplayStage, string> = {
 };
 
 const STAGE_EXPLANATIONS: Record<Stage, string> = {
-	ALL: "Toàn bộ ký hiệu trong chủ đề. Từ chưa mở lần nào gắn nhãn “Chưa học”; từ đã mở nhưng chưa qua luyện tập gắn nhãn “Đang học”.",
-	LEARNING:
-		"Các từ chưa đạt “Đã nhớ” — gồm cả từ chưa mở (“Chưa học”) và từ đang luyện tập. Trả lời đúng ngay lần đầu trong phần luyện tập để chuyển sang “Đã nhớ”.",
-	REMEMBERED:
-		"Các từ bạn đã trả lời đúng ngay lần đầu trong phần luyện tập. Sau vài ngày, từ sẽ tự động quay lại mục “Cần ôn” để củng cố trí nhớ.",
-	REVIEW:
-		"Các từ đã nhớ nhưng đã đến hạn ôn lại theo lịch lặp lại ngắt quãng (3 → 7 → 14 → 30 ngày).",
+	ALL: "Toàn bộ ký hiệu trong chủ đề — bấm “Chú thích trạng thái” để xem ý nghĩa từng nhãn.",
+	LEARNING: "Các từ chưa đạt “Đã nhớ”. Trả lời đúng ngay lần đầu khi luyện tập để ghi nhớ.",
+	REMEMBERED: "Các từ đã trả lời đúng ngay lần đầu và sẽ tự động nhắc ôn theo lịch giãn cách.",
+	REVIEW: "Các từ đến hạn ôn lại theo lịch lặp lại ngắt quãng (3 → 7 → 14 → 30 ngày).",
 };
 
 const STAGE_LEGEND: ReadonlyArray<{ stage: WordDisplayStage; label: string; desc: string }> = [
@@ -471,12 +468,6 @@ function TopicPositionBar({ position }: { position?: TopicPosition }) {
 						<AppLink href="/app/tu-dien">Từ điển</AppLink>
 						<ChevronRight size={13} aria-hidden="true" />
 						<AppLink href={topicHref(position.parentId)}>{position.groupName}</AppLink>
-						{position.shortTitle && (
-							<>
-								<ChevronRight size={13} aria-hidden="true" />
-								<span aria-current="page">{position.shortTitle}</span>
-							</>
-						)}
 					</nav>
 				)}
 				<span className="learn-topic-position-pill">
@@ -1214,9 +1205,9 @@ function Topic({ id }: { id: string }) {
 
 			{!isParentOverview && topicMeta && enrolled && summary && (
 				<>
-					<header className="learn-topic-sticky" data-testid="learn-topic-sticky">
-						<TopicPositionBar position={position} />
+					<TopicPositionBar position={position} />
 
+					<header className="learn-topic-sticky" data-testid="learn-topic-sticky">
 						<div className="learn-topic-head">
 							<div className="learn-topic-head-left">
 								<TopicProgressRing percent={percent} />
@@ -1420,12 +1411,19 @@ function Topic({ id }: { id: string }) {
 
 							{stage === "LEARNING" && (data.meta.unseen ?? pageLearningBreakdown.unseen) > 0 && (
 								<fieldset className="learn-subfilter">
-									<legend className="sr-only">Phân loại từ chưa nhớ trên trang này</legend>
+									<legend className="sr-only">Phân loại từ chưa nhớ</legend>
 									{(
 										[
-											["ALL", `Tất cả (${data.items.length})`],
-											["UNSEEN", `Chưa học (${pageLearningBreakdown.unseen})`],
-											["IN_PROGRESS", `Đã mở (${pageLearningBreakdown.inProgress})`],
+											["ALL", `Tất cả (${hasUnseenSummary ? summary.learning : data.items.length})`],
+											["UNSEEN", `Chưa học (${data.meta.unseen ?? pageLearningBreakdown.unseen})`],
+											[
+												"IN_PROGRESS",
+												`Đã mở (${
+													data.meta.unseen !== undefined
+														? Math.max(0, summary.learning - data.meta.unseen)
+														: pageLearningBreakdown.inProgress
+												})`,
+											],
 										] as const
 									).map(([value, label]) => (
 										<button
@@ -1562,15 +1560,29 @@ function Topic({ id }: { id: string }) {
 								<div className="learn-sentence-card-info">
 									<div className="learn-sentence-card-title-row">
 										<h3 id="learn-sentence-card-heading">Câu của chủ đề</h3>
-										<span className="learn-sentence-card-pill" data-testid="learn-sentence-progress-pill">
+										{(sentenceSummary.due ?? 0) > 0 && (
+											<AppLink
+												href={`${topicSentencesHref(id)}?review=1`}
+												className="learn-sentence-due-pill"
+												data-testid="learn-sentence-due-pill"
+											>
+												<RotateCcw size={12} aria-hidden="true" />
+												<span>{sentenceSummary.due} câu cần ôn</span>
+											</AppLink>
+										)}
+										<span
+											className="learn-sentence-card-pill"
+											data-empty={sentenceSummary.meaningCorrect === 0 ? "true" : undefined}
+											data-testid="learn-sentence-progress-pill"
+										>
 											{sentenceSummary.meaningCorrect}/{sentenceSummary.total} câu đã hiểu
 										</span>
 									</div>
 									<p className="learn-sentence-card-desc">
 										{sentenceSummary.unlocked === 0
-											? "Chưa mở khóa · Ghi nhớ ít nhất 80% số từ thành phần trong chủ đề để mở bài học câu."
+											? "Chưa mở khóa · Ghi nhớ ít nhất 80% số từ trong chủ đề để mở bài học câu."
 											: sentenceSummary.meaningCorrect >= sentenceSummary.total
-												? `Bạn đã hiểu toàn bộ ${sentenceSummary.total} câu đã xuất bản trong chủ đề này.`
+												? `Bạn đã hiểu toàn bộ ${sentenceSummary.total} câu trong chủ đề này.`
 												: `Đã mở khóa ${sentenceSummary.unlocked}/${sentenceSummary.total} câu · Xem video người ký thật và chọn nghĩa đúng.`}
 									</p>
 									<progress
@@ -1581,12 +1593,22 @@ function Topic({ id }: { id: string }) {
 									/>
 								</div>
 							</div>
-							<Button className="learn-action learn-sentence-card-cta" asChild>
-								<AppLink href={topicSentencesHref(id)} data-testid="learn-sentence-cta">
-									<Play size={16} aria-hidden="true" />
-									<span>Học câu</span>
-								</AppLink>
-							</Button>
+							<div className="learn-sentence-card-actions">
+								{(sentenceSummary.due ?? 0) > 0 && (
+									<Button variant="outline" className="learn-sentence-card-review" asChild>
+										<AppLink href={`${topicSentencesHref(id)}?review=1`}>
+											<RotateCcw size={15} aria-hidden="true" />
+											<span>Ôn {sentenceSummary.due} câu</span>
+										</AppLink>
+									</Button>
+								)}
+								<Button className="learn-action learn-sentence-card-cta" asChild>
+									<AppLink href={topicSentencesHref(id)} data-testid="learn-sentence-cta">
+										<Play size={16} aria-hidden="true" />
+										<span>Học câu</span>
+									</AppLink>
+								</Button>
+							</div>
 						</section>
 					)}
 				</>

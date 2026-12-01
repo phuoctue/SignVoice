@@ -541,7 +541,7 @@ void main() {
         'advice': 'Bạn tự nhớ hai từ. Ôn lại sau ba ngày.',
       });
       await tester.pumpAndSettle();
-      expect(find.text('Gợi ý từ LM Studio'), findsOneWidget);
+      expect(find.text('Gợi ý từ trợ lý AI'), findsOneWidget);
     },
   );
   testWidgets(

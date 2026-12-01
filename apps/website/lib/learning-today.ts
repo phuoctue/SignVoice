@@ -72,6 +72,7 @@ export type HomeReviewMode = "due" | "caught_up" | "new_learner";
 export type HomeReviewViewModel = {
 	mode: HomeReviewMode;
 	dueTotal: number;
+	sentenceDue?: number;
 	dueTopicCount: number;
 	largestDueTopic: EnrolledTopicProgress | null;
 	continueSuggestion: ContinueLessonSuggestion | null;
@@ -247,7 +248,12 @@ export function computeStudyStreak(
 
 export function decodeEnrolledTopics(progress: Record<string, unknown> | undefined): {
 	items: EnrolledTopicProgress[];
-	summary: { total: number; learning: number; remembered: number; review: number };
+	summary: {
+		total: number;
+		learning: number;
+		remembered: number;
+		review: number;
+	};
 	pages: number;
 	totalEnrolledTopics: number;
 } {
@@ -424,8 +430,13 @@ export function buildHomeReviewModel({
 		goals.newWordsDone > 0 ||
 		goals.reviewedDone > 0;
 
+	const sentenceDue = nonNegativeInt(record(progress?.summary)?.sentenceReview);
 	const mode: HomeReviewMode =
-		dueTotal > 0 ? "due" : hasStartedLearning ? "caught_up" : "new_learner";
+		dueTotal + sentenceDue > 0
+			? "due"
+			: hasStartedLearning
+				? "caught_up"
+				: "new_learner";
 
 	const rawLastQuizAt = insights?.lastQuizAt ?? today?.lastQuizAt;
 	const lastQuizAt =
@@ -435,6 +446,7 @@ export function buildHomeReviewModel({
 
 	return {
 		mode,
+		sentenceDue,
 		dueTotal,
 		dueTopicCount: Math.max(dueTopicCount, dueTotal > 0 ? 1 : 0),
 		largestDueTopic,

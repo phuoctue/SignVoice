@@ -1,3 +1,4 @@
+import {sentenceReviewCount} from './sentence-learning.service';
 import { isCameraExempt } from './camera-exemption';
 import { PipelineStage, Types } from 'mongoose';
 import { Category } from '../models/Category.model';
@@ -162,5 +163,5 @@ export async function enrolledTopics(userId: Types.ObjectId, page: number, stage
       items: [...(stage ? [{ $match: { [`summary.${stage}`]: { $gt: 0 } } }] : []), { $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }, { $project: { counts: 0 } }],
     } },
   ]);
-  return { items: result[0].items, summary: result[0].totals[0] || { total: 0, learning: 0, remembered: 0, review: 0 }, pagination: pagination(page, result[0].count[0]?.total || 0) };
+  return { items: result[0].items, summary: {...(result[0].totals[0] || { total: 0, learning: 0, remembered: 0, review: 0 }), sentenceReview: await sentenceReviewCount(userId)}, pagination: pagination(page, result[0].count[0]?.total || 0) };
 }

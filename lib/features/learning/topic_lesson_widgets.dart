@@ -131,6 +131,7 @@ class LessonBottomActionBar extends StatelessWidget {
     final compactHeight =
         size.height - MediaQuery.viewInsetsOf(context).bottom < 460;
     final stackControls = size.width < 420 && textScale >= 1.45;
+    final iconOnlyPrev = size.width < 400 && textScale >= 1.6;
     final progress = total > 0 ? (position / total).clamp(0.0, 1.0) : 0.0;
     final positionText = '$position/$total';
 
@@ -156,27 +157,44 @@ class LessonBottomActionBar extends StatelessWidget {
       ),
     );
 
-    final prevButton = OutlinedButton(
-      key: const ValueKey('lesson-prev-button'),
-      onPressed: onPrevious,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(48, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        side: BorderSide(
-          color: onPrevious == null
-              ? scheme.outlineVariant.withValues(alpha: 0.5)
-              : scheme.outlineVariant,
+    final prevButton = Tooltip(
+      message: 'Bài trước',
+      child: Semantics(
+        button: true,
+        label: 'Bài trước',
+        child: OutlinedButton(
+          key: const ValueKey('lesson-prev-button'),
+          onPressed: onPrevious,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            padding: EdgeInsets.symmetric(
+              horizontal: iconOnlyPrev ? 10 : 12,
+              vertical: 10,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            side: BorderSide(
+              color: onPrevious == null
+                  ? scheme.outlineVariant.withValues(alpha: 0.5)
+                  : scheme.outlineVariant,
+            ),
+            tapTargetSize: MaterialTapTargetSize.padded,
+          ),
+          child: iconOnlyPrev
+              ? const Icon(Icons.chevron_left, size: 22)
+              : const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.chevron_left, size: 18),
+                    SizedBox(width: 2),
+                    Text(
+                      'Bài trước',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
         ),
-        tapTargetSize: MaterialTapTargetSize.padded,
-      ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.chevron_left, size: 18),
-          SizedBox(width: 2),
-          Text('Bài trước', style: TextStyle(fontWeight: FontWeight.w700)),
-        ],
       ),
     );
 
@@ -247,28 +265,11 @@ class LessonBottomActionBar extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Wrap(
-                                alignment: WrapAlignment.spaceBetween,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 8,
-                                runSpacing: 6,
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [prevButton, positionPill],
                               ),
-                              if (!compactHeight &&
-                                  statusHint != null &&
-                                  statusHint!.isNotEmpty) ...[
-                                const SizedBox(height: 6),
-                                Text(
-                                  statusHint!,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
                               const SizedBox(height: 8),
                               primaryButton,
                             ],
