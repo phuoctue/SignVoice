@@ -23,7 +23,7 @@ import 'camera_practice/controller_test.dart'
     show CameraService, FakeLandmarkSource, ref;
 import 'camera_practice/matcher_test.dart' show raw;
 
-const _captureScreenshots = bool.fromEnvironment('CAPTURE_V22F_SCREENSHOTS');
+const _captureScreenshots = bool.fromEnvironment('CAPTURE_V22F_SCREENSHOTS') || bool.fromEnvironment('V47_CAPTURE');
 const _screenshotDir = r'E:\WorkSpace\SignVoice\Image';
 
 const _policy50 = CameraPolicy(
@@ -298,6 +298,9 @@ Future<void> _saveBoundaryPng(
   });
   final dir = Directory(_screenshotDir);
   if (!dir.existsSync()) dir.createSync(recursive: true);
+  if (const bool.fromEnvironment('V47_CAPTURE')) {
+    fileName = fileName.replaceFirst('V22F-', 'V47-');
+  }
   File('$_screenshotDir\\$fileName').writeAsBytesSync(bytes!);
 }
 

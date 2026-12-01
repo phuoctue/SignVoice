@@ -1138,7 +1138,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
-              final inlineAction = constraints.maxHeight < 240 * textScale;
+              final inlineAction =
+                  constraints.maxHeight < 240 * textScale ||
+                  (constraints.maxWidth < 600 && textScale >= 1.6);
               final gutter = constraints.maxWidth < 360 ? 16.0 : 20.0;
               final body = SingleChildScrollView(
                 controller: scroll,

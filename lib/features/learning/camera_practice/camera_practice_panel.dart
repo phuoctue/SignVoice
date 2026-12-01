@@ -318,7 +318,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     Widget? bottomOverlay;
 
     if (liveCamera) {
-      stageBody = Semantics(
+      stageBody = RepaintBoundary(child: Semantics(
         image: true,
         label: 'Xem trước điểm tay và tư thế trực tiếp, không lưu hình ảnh',
         child: ExcludeSemantics(
@@ -375,7 +375,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
             ),
           ),
         ),
-      );
+      ));
       bottomOverlay = ValueListenableBuilder<LandmarkFrame?>(
         valueListenable: c.preview,
         builder: (context, frame, _) {

@@ -362,6 +362,11 @@ void main() {
     final service = PracticeLearningService()..ratings['word-1'] = 'REVIEW';
     await mount(tester, service, screen: topic);
     await tap(tester, find.widgetWithText(ChoiceChip, 'Cần ôn'));
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('learning-word-word-1')),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(const ValueKey('learning-word-word-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('learning-word-word-2')), findsNothing);
     expect(find.textContaining('dataset nguồn'), findsNothing);
@@ -380,6 +385,11 @@ void main() {
     await tap(tester, find.widgetWithText(FilledButton, 'Nộp bài').last);
     expect(service.answers, ['option-1']);
     await tap(tester, find.text('Về chủ đề'));
+    await tester.scrollUntilVisible(
+      find.text('Không còn từ trong mục này'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Không còn từ trong mục này'), findsOneWidget);
   });
 

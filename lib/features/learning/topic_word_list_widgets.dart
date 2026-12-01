@@ -724,9 +724,13 @@ class TopicChildOrderBadge extends StatelessWidget {
         height: 44,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: completed
-              ? doneColor.withValues(alpha: .16)
-              : scheme.surfaceContainerHigh,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: completed
+                ? [doneColor.withValues(alpha: .16), scheme.surfaceContainerLow]
+                : [scheme.primaryContainer, scheme.surfaceContainerHigh],
+          ),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: completed

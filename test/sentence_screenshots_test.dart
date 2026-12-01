@@ -13,8 +13,9 @@ import 'package:sign_voice/services/learning/sentence_service.dart';
 
 import 'auth_fixtures.dart';
 import 'sentence_fixtures.dart';
+import 'v47_learning_performance_test.dart' show loadV47Fonts;
 
-const _writeScreenshots = bool.fromEnvironment('WRITE_V28_SCREENSHOTS');
+const _writeScreenshots = bool.fromEnvironment('WRITE_V28_SCREENSHOTS') || bool.fromEnvironment('V47_CAPTURE');
 const _outputDir = r'E:\WorkSpace\SignVoice\Image';
 
 bool _fontsLoaded = false;
@@ -49,7 +50,7 @@ Future<void> _loadRealFonts() async {
     final loader = FontLoader(family);
     var added = 0;
     for (final path in paths) {
-      final file = File(path);
+    final file = File(path);
       if (file.existsSync()) {
         final bytes = await file.readAsBytes();
         loader.addFont(Future.value(ByteData.sublistView(bytes)));
@@ -80,6 +81,9 @@ Future<void> _captureBoundary(
   GlobalKey boundaryKey,
   String filename,
 ) async {
+  if (const bool.fromEnvironment('V47_CAPTURE')) {
+    filename = filename.replaceFirst('V28-', 'V47-');
+  }
   if (!_writeScreenshots) return;
   await tester.runAsync(() async {
     final dir = Directory(_outputDir);
@@ -109,6 +113,9 @@ void main() {
   }) async {
     if (_writeScreenshots) {
       await tester.runAsync(_loadRealFonts);
+      if (const bool.fromEnvironment('V47_CAPTURE')) {
+        await tester.runAsync(loadV47Fonts);
+      }
     }
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;

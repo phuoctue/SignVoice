@@ -64,10 +64,14 @@ class SignPhoto extends StatefulWidget {
 
 class _SignPhotoState extends State<SignPhoto> {
   Future<Uint8List>? _loading;
+  Uint8List? _inlineBytes;
   @override
   void didUpdateWidget(SignPhoto oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.source != widget.source) _loading = null;
+    if (oldWidget.source != widget.source) {
+      _loading = null;
+      _inlineBytes = null;
+    }
   }
 
   @override
@@ -129,13 +133,20 @@ class _SignPhotoState extends State<SignPhoto> {
 
     Widget image;
     final url = source ?? '';
+    final decodeWidth = width == null
+        ? 640
+        : (width * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(
+            64,
+            640,
+          );
     if (url.isEmpty) {
       image = fallback();
     } else if (url.startsWith('data:image/')) {
       try {
         image = Image.memory(
-          base64Decode(url.split(',').last),
+          _inlineBytes ??= base64Decode(url.split(',').last),
           fit: fit,
+          cacheWidth: decodeWidth,
           semanticLabel: 'Ảnh ký hiệu $word',
           excludeFromSemantics: frameOverlay != null,
           frameBuilder: frameBuilder,
@@ -146,12 +157,6 @@ class _SignPhotoState extends State<SignPhoto> {
       }
     } else {
       final uri = Uri.parse(ApiConfig.mediaUrl(url));
-      final decodeWidth = width == null
-          ? 640
-          : (width * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(
-              64,
-              640,
-            );
       Widget memory(Uint8List bytes) => Image.memory(
         bytes,
         fit: fit,
@@ -177,12 +182,7 @@ class _SignPhotoState extends State<SignPhoto> {
         image = Image.network(
           uri.toString(),
           fit: fit,
-          cacheWidth: width == null
-              ? 640
-              : (width * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(
-                  64,
-                  640,
-                ),
+          cacheWidth: decodeWidth,
           gaplessPlayback: true,
           semanticLabel: 'Ảnh ký hiệu $word',
           excludeFromSemantics: frameOverlay != null,
@@ -434,6 +434,10 @@ class _LearningWordContentState extends State<LearningWordContent>
   String? _videoError;
   int _frame = 0;
   double _speed = 1;
+  bool get _canPlay =>
+      !widget.pauseVideo &&
+      (WidgetsBinding.instance.lifecycleState == null ||
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed);
   @override
   void didUpdateWidget(covariant LearningWordContent oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -478,7 +482,7 @@ class _LearningWordContentState extends State<LearningWordContent>
       setState(() => _showVideo = true);
       if (pause) {
         await controller.pause();
-      } else {
+      } else if (_canPlay) {
         await controller.play();
       }
       return;
@@ -507,7 +511,7 @@ class _LearningWordContentState extends State<LearningWordContent>
         await controller.setPlaybackSpeed(_speed);
       }
       if (!mounted || generation != _generation) return;
-      if (_showVideo && (!widget.quizControls || !widget.pauseVideo)) {
+      if (_showVideo && _canPlay) {
         await controller.play();
       }
     } catch (_) {
@@ -554,7 +558,9 @@ class _LearningWordContentState extends State<LearningWordContent>
     try {
       setState(() => _showVideo = true);
       await controller.seekTo(Duration.zero);
-      if (!mounted || generation != _generation || !_showVideo) return;
+      if (!mounted || generation != _generation || !_showVideo || !_canPlay) {
+        return;
+      }
       await controller.play();
     } catch (_) {
       if (mounted && generation == _generation) {
