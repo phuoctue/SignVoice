@@ -1,0 +1,419 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sign_voice/app.dart';
+import 'package:sign_voice/core/app_state.dart';
+import 'package:sign_voice/features/learning/sentence_unit_screen.dart';
+import 'package:sign_voice/features/learning/topic_word_list_screen.dart';
+import 'package:sign_voice/services/api/api_exception.dart';
+import 'package:sign_voice/services/learning/sentence_service.dart';
+
+import 'auth_fixtures.dart';
+import 'sentence_fixtures.dart';
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  Future<void> mountApp(
+    WidgetTester tester, {
+    required String screen,
+    required FakeSentenceService sentenceService,
+    SentenceTopicLearningService? learningService,
+    Size size = const Size(412, 915),
+    ThemeMode themeMode = ThemeMode.dark,
+    double fontScale = 1.0,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final auth = await authenticatedProvider();
+    addTearDown(auth.dispose);
+    final state = AppState()
+      ..bindAccount(auth.user!.id, asGuest: false)
+      ..themeMode = themeMode
+      ..fontScale = fontScale;
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      SignVoiceApp(
+        auth: auth,
+        state: state,
+        initialScreen: screen,
+        learningService: learningService ?? SentenceTopicLearningService(),
+        adminService: SentenceTopicAdminService(),
+        sentenceService: sentenceService,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  group('TopicWordListScreen sentence entry hook', () {
+    testWidgets(
+      'hides Câu của chủ đề card completely when topic has 0 PUBLISHED sentences (current 25 DRAFT_NO_MEDIA)',
+      (tester) async {
+        final service = FakeSentenceService(emptyPublished: true);
+        await mountApp(
+          tester,
+          screen: '/learn/topic/$kSentenceTopicId',
+          sentenceService: service,
+        );
+
+        expect(find.byType(TopicWordListScreen), findsOneWidget);
+        expect(service.summaryCalls, greaterThanOrEqualTo(1));
+        expect(find.byKey(const ValueKey('topic-sentence-card')), findsNothing);
+        expect(find.text('Câu của chủ đề'), findsNothing);
+        expect(find.text('Học câu'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'shows Câu của chủ đề card with progress and Học câu CTA when PUBLISHED units exist and navigates to SentenceUnitScreen',
+      (tester) async {
+        final service = FakeSentenceService();
+        await mountApp(
+          tester,
+          screen: '/learn/topic/$kSentenceTopicId',
+          sentenceService: service,
+        );
+
+        final card = find.byKey(const ValueKey('topic-sentence-card'));
+        await tester.ensureVisible(card);
+        expect(card, findsOneWidget);
+        expect(find.text('Câu của chủ đề'), findsOneWidget);
+        expect(find.text('0/3 câu đã hiểu'), findsOneWidget);
+        expect(find.textContaining('Đã mở khóa 2/3 câu'), findsOneWidget);
+
+        final cta = find.byKey(const ValueKey('topic-sentence-cta'));
+        expect(tester.getSize(cta).height, greaterThanOrEqualTo(48));
+        await tester.ensureVisible(cta);
+        await tester.tap(cta);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SentenceUnitScreen), findsOneWidget);
+        expect(find.text('Bài học câu 1'), findsWidgets);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('SentenceUnitScreen core flows', () {
+    testWidgets(
+      'WATCH_AND_PICK_MEANING withholds gloss/verdict before submit, reveals immediately after submit with Đúng ngay lần đầu chip',
+      (tester) async {
+        final service = FakeSentenceService();
+        await mountApp(
+          tester,
+          screen: topicSentencesRoute(kSentenceTopicId),
+          sentenceService: service,
+          size: const Size(1024, 900),
+          themeMode: ThemeMode.light,
+        );
+
+        // Anti-leak before submission: gloss and reveal panel must NOT exist.
+        expect(find.byKey(const ValueKey('sentence-watch-question')), findsOneWidget);
+        expect(find.text(kUnit1Gloss), findsNothing);
+        expect(find.byKey(const ValueKey('sentence-feedback')), findsNothing);
+        expect(find.byKey(const ValueKey('sentence-feedback-reveal')), findsNothing);
+        // Unit 1 is watch-only: ARRANGE_SIGNS mode toggle must NOT appear.
+        expect(find.byKey(const ValueKey('sentence-mode-ARRANGE_SIGNS')), findsNothing);
+
+        // Video player and attribution credit shown.
+        expect(find.byKey(const ValueKey('sentence-video-player')), findsOneWidget);
+        expect(find.text('Video người ký thật'), findsOneWidget);
+        expect(find.text('Nguồn: SignConnect (MIT) · Giấy phép: MIT'), findsOneWidget);
+
+        // Pick option A (correct) and submit.
+        final option0 = find.byKey(const ValueKey('sentence-option-0'));
+        expect(tester.getSize(option0).height, greaterThanOrEqualTo(48));
+        await tester.ensureVisible(option0);
+        await tester.tap(option0);
+        await tester.pumpAndSettle();
+
+        final submitBtn = find.byKey(const ValueKey('sentence-submit-btn'));
+        expect(tester.getSize(submitBtn).height, greaterThanOrEqualTo(48));
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
+
+        // Immediate feedback + first-try chip + reveal after server verdict.
+        expect(find.byKey(const ValueKey('sentence-feedback')), findsOneWidget);
+        expect(find.text('Chính xác!'), findsOneWidget);
+        expect(find.text('Đúng ngay lần đầu'), findsOneWidget);
+        expect(find.text(kUnit1Gloss), findsOneWidget);
+        expect(service.submittedAnswers.length, 1);
+        expect(service.submittedAnswers.first.payload.keys.toSet(), {
+          'exerciseId',
+          'choiceId',
+        });
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'wrong answer shows Lần thử đầu chưa đạt and retry creates a NEW exerciseId',
+      (tester) async {
+        final service = FakeSentenceService();
+        await mountApp(
+          tester,
+          screen: topicSentencesRoute(kSentenceTopicId),
+          sentenceService: service,
+          size: const Size(1024, 900),
+        );
+
+        expect(service.startedExercises.length, 1);
+        final firstExerciseId = service.startedExercises.first.exerciseId;
+
+        // Pick wrong option B and submit.
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-option-1')));
+        await tester.tap(find.byKey(const ValueKey('sentence-option-1')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-submit-btn')));
+        await tester.tap(find.byKey(const ValueKey('sentence-submit-btn')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Chưa đúng'), findsOneWidget);
+        expect(find.text('Lần thử đầu chưa đạt'), findsOneWidget);
+        expect(find.text('Đúng ngay lần đầu'), findsNothing);
+        expect(find.text('NGHĨA ĐÚNG'), findsOneWidget);
+        expect(find.text(kUnit1Gloss), findsOneWidget);
+
+        // Tap "Thử lại với lượt mới" -> must start a brand-new exerciseId.
+        final retryBtn = find.byKey(const ValueKey('sentence-retry-new-btn'));
+        expect(tester.getSize(retryBtn).height, greaterThanOrEqualTo(48));
+        await tester.ensureVisible(retryBtn);
+        await tester.tap(retryBtn);
+        await tester.pumpAndSettle();
+
+        expect(service.startedExercises.length, 2);
+        expect(service.startedExercises.last.exerciseId, isNot(firstExerciseId));
+        expect(find.byKey(const ValueKey('sentence-feedback')), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'network/429 error preserves exact payload for idempotent retry and handles replayed verdict',
+      (tester) async {
+        final service = FakeSentenceService(
+          failNextSubmitWith: ApiException(
+            message: 'Too many requests',
+            code: 'TOO_MANY_REQUESTS',
+            statusCode: 429,
+          ),
+          replayNextSubmit: true,
+        );
+        await mountApp(
+          tester,
+          screen: topicSentencesRoute(kSentenceTopicId),
+          sentenceService: service,
+          size: const Size(1024, 900),
+        );
+
+        final firstExerciseId = service.startedExercises.first.exerciseId;
+
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-option-0')));
+        await tester.tap(find.byKey(const ValueKey('sentence-option-0')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-submit-btn')));
+        await tester.tap(find.byKey(const ValueKey('sentence-submit-btn')));
+        await tester.pumpAndSettle();
+
+        // Rate-limit banner + idempotent retry CTA shown.
+        expect(find.byKey(const ValueKey('sentence-submit-error')), findsOneWidget);
+        final retrySame = find.byKey(
+          const ValueKey('sentence-retry-same-payload-btn'),
+        );
+        expect(retrySame, findsOneWidget);
+        expect(tester.getSize(retrySame).height, greaterThanOrEqualTo(48));
+
+        await tester.ensureVisible(retrySame);
+        await tester.tap(retrySame);
+        await tester.pumpAndSettle();
+
+        // Must have sent the EXACT same exerciseId + choiceId, and show replayed note.
+        expect(service.submittedAnswers.length, 2);
+        expect(service.submittedAnswers[0].payload, {
+          'exerciseId': firstExerciseId,
+          'choiceId': kOptCorrectUuid,
+        });
+        expect(service.submittedAnswers[1].payload, {
+          'exerciseId': firstExerciseId,
+          'choiceId': kOptCorrectUuid,
+        });
+        expect(find.byKey(const ValueKey('sentence-replayed-note')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'conditional ARRANGE_SIGNS appears when API marks unit orderable, supports reorder and submit',
+      (tester) async {
+        final service = FakeSentenceService();
+        await mountApp(
+          tester,
+          screen: topicSentencesRoute(kSentenceTopicId),
+          sentenceService: service,
+          size: const Size(1024, 900),
+        );
+
+        // Select unit 2 (which has WATCH_AND_PICK_MEANING + ARRANGE_SIGNS).
+        final unit2Row = find.byKey(const ValueKey('sentence-unit-row-2'));
+        await tester.ensureVisible(unit2Row);
+        await tester.tap(unit2Row);
+        await tester.pumpAndSettle();
+
+        final arrangeModeChip = find.byKey(
+          const ValueKey('sentence-mode-ARRANGE_SIGNS'),
+        );
+        expect(arrangeModeChip, findsOneWidget);
+        await tester.ensureVisible(arrangeModeChip);
+        await tester.tap(arrangeModeChip);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('sentence-arrange-question')), findsOneWidget);
+
+        // Pick "mời vào" then "chào" from bank, then move "chào" up to index 0.
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('sentence-bank-$kArrangeEntry2Id')),
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('sentence-bank-$kArrangeEntry2Id')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('sentence-bank-$kArrangeEntry1Id')),
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('sentence-bank-$kArrangeEntry1Id')),
+        );
+        await tester.pumpAndSettle();
+
+        final moveUp = find.byKey(const ValueKey('sentence-arrange-up-1'));
+        expect(tester.getSize(moveUp).height, greaterThanOrEqualTo(48));
+        await tester.ensureVisible(moveUp);
+        await tester.tap(moveUp);
+        await tester.pumpAndSettle();
+
+        final submitArrange = find.byKey(
+          const ValueKey('sentence-arrange-submit-btn'),
+        );
+        expect(tester.getSize(submitArrange).height, greaterThanOrEqualTo(48));
+        await tester.ensureVisible(submitArrange);
+        await tester.tap(submitArrange);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Chính xác!'), findsOneWidget);
+        expect(service.submittedAnswers.last.payload['entryIds'], [
+          kArrangeEntry1Id,
+          kArrangeEntry2Id,
+        ]);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'locked unit displays reason, 80% progress meter, missing LEARNING words, and completion screen works',
+      (tester) async {
+        final service = FakeSentenceService(includeUnavailableLocked: true);
+        await mountApp(
+          tester,
+          screen: topicSentencesRoute(kSentenceTopicId),
+          sentenceService: service,
+          size: const Size(1024, 900),
+        );
+
+        // Open locked unit 3 (WORDS_REQUIRED).
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-unit-row-3')));
+        await tester.tap(find.byKey(const ValueKey('sentence-unit-row-3')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('sentence-locked-panel')), findsOneWidget);
+        expect(find.text('Chưa mở khóa bài học câu này'), findsOneWidget);
+        expect(find.textContaining('10/12 từ thành phần'), findsOneWidget);
+        expect(find.byKey(const ValueKey('sentence-missing-words')), findsOneWidget);
+        expect(find.text('xin phép'), findsOneWidget);
+        expect(find.text('không quen'), findsOneWidget);
+        expect(
+          tester.getSize(find.byKey(const ValueKey('sentence-locked-practice-cta'))).height,
+          greaterThanOrEqualTo(48),
+        );
+
+        // Open locked unit 4 (CONTENT_UNAVAILABLE).
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-unit-row-4')));
+        await tester.tap(find.byKey(const ValueKey('sentence-unit-row-4')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Bài học câu tạm thời chưa khả dụng'), findsOneWidget);
+
+        // Complete unit 1 & unit 2, then open completion screen.
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-unit-row-1')));
+        await tester.tap(find.byKey(const ValueKey('sentence-unit-row-1')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-option-0')));
+        await tester.tap(find.byKey(const ValueKey('sentence-option-0')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-submit-btn')));
+        await tester.tap(find.byKey(const ValueKey('sentence-submit-btn')));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-next-unit-btn')));
+        await tester.tap(find.byKey(const ValueKey('sentence-next-unit-btn')));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-option-1')));
+        await tester.tap(find.byKey(const ValueKey('sentence-option-1')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-submit-btn')));
+        await tester.tap(find.byKey(const ValueKey('sentence-submit-btn')));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-finish-btn')));
+        await tester.tap(find.byKey(const ValueKey('sentence-finish-btn')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('sentence-completion')), findsOneWidget);
+        expect(find.text('Hoàn thành các câu đã mở khóa!'), findsOneWidget);
+        expect(find.text('Câu đã hiểu'), findsOneWidget);
+        expect(find.text('Đúng ngay lần đầu (phiên này)'), findsOneWidget);
+        expect(find.text('Câu đã mở khóa'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'renders cleanly on narrow mobile in dark & light themes with 1.4x text scale and Semantics',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+            final service = FakeSentenceService();
+            await mountApp(
+              tester,
+              screen: topicSentencesRoute(kSentenceTopicId),
+              sentenceService: service,
+              size: const Size(360, 780),
+              themeMode: mode,
+              fontScale: 1.4,
+            );
+            expect(find.byType(SentenceUnitScreen), findsOneWidget);
+            expect(
+              find.bySemanticsLabel(RegExp('Đã hiểu 0 trên 3 bài học câu')),
+              findsOneWidget,
+            );
+            expect(
+              tester
+                  .getSize(find.byKey(const ValueKey('sentence-mobile-list-toggle')))
+                  .height,
+              greaterThanOrEqualTo(48),
+            );
+            expect(tester.takeException(), isNull);
+          }
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+  });
+}

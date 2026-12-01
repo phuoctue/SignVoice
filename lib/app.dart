@@ -40,9 +40,11 @@ import 'features/learning/learning_insights_screen.dart';
 import 'features/learning/recall_review_quiz_screen.dart';
 import 'features/learning/video_review_quiz_screen.dart' as video_quiz;
 import 'features/learning/collection_screens.dart';
+import 'features/learning/sentence_unit_screen.dart';
 import 'features/learning/topic_learning_screen.dart';
 import 'features/learning/topic_word_list_screen.dart';
 import 'services/learning/learning_service.dart';
+import 'services/learning/sentence_service.dart';
 import 'services/api/api_client.dart';
 import 'services/notifications/notification_service.dart';
 import 'features/notifications/notification_screens.dart';
@@ -56,6 +58,7 @@ class SignVoiceApp extends StatefulWidget {
     this.adminService,
     this.staffService,
     this.learningService,
+    this.sentenceService,
     this.enableLibraryUpdates = false,
   });
   final String initialScreen;
@@ -64,6 +67,7 @@ class SignVoiceApp extends StatefulWidget {
   final AdminWorkspaceService? adminService;
   final StaffWorkspaceService? staffService;
   final LearningService? learningService;
+  final SentenceService? sentenceService;
   final bool enableLibraryUpdates;
   @override
   State<SignVoiceApp> createState() => _SignVoiceAppState();
@@ -116,6 +120,8 @@ class _SignVoiceAppState extends State<SignVoiceApp>
       widget.adminService ?? AdminWorkspaceService();
   late final LearningService learningService =
       widget.learningService ?? LearningService();
+  late final SentenceService sentenceService =
+      widget.sentenceService ?? SentenceService();
   String? _currentUserId;
   bool _notificationsStarted = false;
   Timer? _libraryTimer;
@@ -295,6 +301,7 @@ if (route.uri.path == '/reset-password') {
       ChangeNotifierProvider.value(value: notifications),
       Provider.value(value: adminService),
       Provider.value(value: learningService),
+      Provider.value(value: sentenceService),
       Provider.value(value: widget.staffService ?? StaffWorkspaceService()),
     ],
     child: AppScope(
@@ -475,7 +482,8 @@ class AccessGate extends StatelessWidget {
           }.contains(screenId) ||
           screenId.startsWith('/dictionary/') ||
           (uri.path.startsWith('/learn/topic/') &&
-              uri.queryParameters['study'] != '1');
+              uri.queryParameters['study'] != '1' &&
+              uri.queryParameters['sentences'] != '1');
       if (!publicCatalog) {
         final permanent =
             const {
@@ -597,6 +605,9 @@ class AccessGate extends StatelessWidget {
         final topicId = uri.pathSegments[2];
         if (uri.queryParameters['study'] == '1') {
           return TopicLearningScreen(topicId: topicId, study: true);
+        }
+        if (uri.queryParameters['sentences'] == '1') {
+          return SentenceUnitScreen(topicId: topicId);
         }
         final stageParam = uri.queryParameters['stage'];
         final initialStage =

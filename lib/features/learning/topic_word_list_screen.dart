@@ -9,10 +9,12 @@ import '../../providers/auth_provider.dart';
 import '../../services/admin/admin_workspace_service.dart';
 import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
+import '../../services/learning/sentence_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_copy.dart';
 import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
+import 'sentence_widgets.dart';
 import 'topic_hierarchy.dart';
 import 'topic_word_list_widgets.dart';
 
@@ -56,6 +58,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
   List<CategoryTreeNode> _categoryNodes = const [];
   Map<String, TopicProgressEntry> _childProgress = const {};
   bool _loadingTree = true;
+  SentenceUnitSummary? _sentenceSummary;
 
   String get _storageKey => 'signvoice.study.v1:$accountId:${widget.topicId}';
   int get _page => controller.page;
@@ -112,6 +115,38 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
 
   Future<void> _initialize() async {
     await Future.wait([_loadSeenIds(), _loadCategoryTree(), controller.load()]);
+    if (mounted) unawaited(_loadSentenceSummary());
+  }
+
+  Future<void> _loadSentenceSummary() async {
+    if (_categoryContext is ParentTopicContext) return;
+    final data = controller.data;
+    final total = data == null
+        ? 0
+        : (data.summary['total'] as num? ?? data.total).toInt();
+    if (data == null || !data.enrolled || total <= 0) {
+      if (mounted && _sentenceSummary != null) {
+        setState(() => _sentenceSummary = null);
+      }
+      return;
+    }
+    final sentenceService = context.read<SentenceService?>();
+    if (sentenceService == null) return;
+    try {
+      final summary = await sentenceService.topicSummary(widget.topicId);
+      if (mounted) setState(() => _sentenceSummary = summary);
+    } catch (_) {
+      // Sentence summary is non-blocking; hide card when unavailable or empty.
+    }
+  }
+
+  Future<void> _openSentences() async {
+    if (_busy) return;
+    await pushAppRoute(context, topicSentencesRoute(widget.topicId));
+    if (mounted) {
+      await controller.load(background: true);
+      unawaited(_loadSentenceSummary());
+    }
   }
 
   Future<void> _loadSeenIds() async {
@@ -214,6 +249,8 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
         await controller.load(background: true);
         if (_categoryContext is ParentTopicContext) {
           unawaited(_loadChildProgress());
+        } else {
+          unawaited(_loadSentenceSummary());
         }
       }
     } catch (e) {
@@ -1148,6 +1185,16 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
           busy: _busy,
           onPage: _changePage,
         ),
+      if (data.enrolled &&
+          _sentenceSummary != null &&
+          _sentenceSummary!.total > 0) ...[
+        const SizedBox(height: 16),
+        TopicSentenceCard(
+          summary: _sentenceSummary!,
+          busy: _busy,
+          onStart: _openSentences,
+        ),
+      ],
     ];
   }
 
