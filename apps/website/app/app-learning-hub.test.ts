@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildCategoryTree,
+  clearCategoryTreeCache,
+  loadCategoryTreeCached,
   decodeTopicPage,
   decodeTopicProgress,
   decodeTopicProgressPage,
@@ -162,4 +164,57 @@ test("extracts topic initials and preserves managed category imagePath fallbacks
   assert.equal(nodes[1].imagePath, img);
   const tree = buildCategoryTree(nodes);
   assert.equal(tree[0].items[0].topic.imagePath, img);
+});
+
+
+test("category reads share one in-flight request within a session and never cross accounts", async () => {
+  clearCategoryTreeCache();
+  let calls = 0;
+  let release!: (value: unknown) => void;
+  const pending = new Promise<unknown>((resolve) => { release = resolve; });
+  const request = (async (_path, decode) => { calls++; return decode(await pending); }) as Parameters<typeof loadCategoryTreeCached>[0];
+  const first = loadCategoryTreeCached(request);
+  const second = loadCategoryTreeCached(request);
+  assert.equal(calls, 1);
+  release([{ _id: id, name: "Public topic", wordCount: 10 }]);
+  assert.deepEqual(await first, await second);
+  await loadCategoryTreeCached(request);
+  assert.equal(calls, 1);
+  const other = (async (_path, decode) => { calls++; return decode([]); }) as Parameters<typeof loadCategoryTreeCached>[0];
+  assert.deepEqual(await loadCategoryTreeCached(other), []);
+  assert.equal(calls, 2);
+});
+
+test("canceling a category consumer does not poison another consumer or the cache", async () => {
+  clearCategoryTreeCache();
+  let release!: (value: unknown) => void;
+  const pending = new Promise<unknown>((resolve) => { release = resolve; });
+  const request = (async (_path, decode) => decode(await pending)) as Parameters<typeof loadCategoryTreeCached>[0];
+  const controller = new AbortController();
+  const first = loadCategoryTreeCached(request, { signal: controller.signal });
+  const second = loadCategoryTreeCached(request);
+  controller.abort();
+  release([]);
+  await assert.rejects(first, { name: "AbortError" });
+  assert.deepEqual(await second, []);
+  await assert.rejects(loadCategoryTreeCached(request, { signal: controller.signal }), { name: "AbortError" });
+});
+
+
+test("forced category refresh cannot be overwritten by an older response and failures retry", async () => {
+  clearCategoryTreeCache();
+  const pending: Array<(value: unknown) => void> = [];
+  const request = (async (_path, decode) => decode(await new Promise((resolve) => pending.push(resolve)))) as Parameters<typeof loadCategoryTreeCached>[0];
+  const old = loadCategoryTreeCached(request);
+  const fresh = loadCategoryTreeCached(request, { force: true });
+  pending[1]([]);
+  assert.deepEqual(await fresh, []);
+  pending[0]([{ _id: id, name: "Old topic", wordCount: 1 }]);
+  await old;
+  assert.deepEqual(await loadCategoryTreeCached(request), []);
+  let calls = 0;
+  const flaky = (async () => { if (++calls === 1) throw new Error("offline"); return []; }) as Parameters<typeof loadCategoryTreeCached>[0];
+  await assert.rejects(loadCategoryTreeCached(flaky), /offline/);
+  assert.deepEqual(await loadCategoryTreeCached(flaky), []);
+  assert.equal(calls, 2);
 });

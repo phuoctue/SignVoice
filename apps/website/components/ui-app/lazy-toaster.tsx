@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { onToastWaiting } from "../../lib/notify";
-import { onIdle } from "../../lib/on-idle";
 import type { AppToaster } from "./sonner";
 
-/** Loads the toast library with the first toast, or once the page is idle so its live region is ready. */
+/** Load on the first queued toast; connecting the live region then flushes it exactly once. */
 export function LazyToaster() {
   const [Toaster, setToaster] = useState<typeof AppToaster>();
   useEffect(() => {
@@ -13,9 +12,7 @@ export function LazyToaster() {
       // A failed download is retried by the next toast.
       import("./sonner").then((module) => setToaster(() => module.AppToaster)).catch(() => {});
     };
-    const cancelIdle = onIdle(load);
-    const cancelWaiting = onToastWaiting(load);
-    return () => { cancelIdle(); cancelWaiting(); };
+    return onToastWaiting(load);
   }, []);
   return Toaster ? <Toaster /> : null;
 }

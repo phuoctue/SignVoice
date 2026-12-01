@@ -121,6 +121,7 @@ async function setTheme(page, theme) {
     document.documentElement.style.colorScheme = mode;
   }, theme);
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))));
 }
 
 async function runAttemptAndWait(page, targetLocator) {
@@ -440,11 +441,11 @@ async function runAttemptAndWait(page, targetLocator) {
     // =========================================================================
     await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topicId}`, { timeout: 45000 });
     await page.getByRole("heading", { name: "Bài 01 – Xin chào", exact: true }).waitFor();
+    await page.getByTestId("study-next-lesson-btn").click();
     await page.getByTestId("camera-practice-panel").waitFor();
 
-    // Verify privacy text + policy badge + locked next button + locked sidebar lesson 02
-    await page.getByTestId("camera-privacy-banner").filter({ hasText: "Video của bạn chỉ xử lý trên máy" }).waitFor();
-    assert.equal(await page.getByTestId("camera-policy-badge").textContent(), "Bắt buộc để qua bài");
+    // Verify privacy text and the locked next button/sidebar lesson 02
+    await page.getByTestId("camera-privacy-banner").filter({ hasText: "Video chỉ xử lý trên máy bạn" }).waitFor();
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "Next button locked until camera pass");
     const lesson2Btn = page.locator(".study-sidebar nav button").nth(1);
     assert.equal(await lesson2Btn.isDisabled(), true, "Lesson 02 locked in sidebar");
@@ -456,13 +457,13 @@ async function runAttemptAndWait(page, targetLocator) {
     await shot(page, "V7-CAM-idle-1440-dark");
     await setTheme(page, "light");
 
-    // 1. Permission denied -> shows alert + PERMISSION_DENIED bypass button
+    // Permission denied explains recovery without a bypass lane.
     await page.evaluate(() => {
       window.__camFixture.mediaFailure = "NotAllowedError";
     });
     await page.getByTestId("camera-open-btn").click();
     await page.getByTestId("camera-capture-error").filter({ hasText: "Chưa được cấp quyền camera" }).waitFor();
-    assert.equal(await page.getByTestId("camera-bypass-permission").isVisible(), true);
+    assert.equal(await page.getByTestId("camera-bypass-permission").count(), 0, "permission failure never bypasses required practice");
     await runAxe(page, "cam-denied-1440-light");
     await shot(page, "V7-CAM-denied-1440-light");
 
@@ -528,14 +529,14 @@ async function runAttemptAndWait(page, targetLocator) {
     await page.getByTestId("camera-result-tips").filter({ hasText: /quá ngắn|tay trong khung hình/ }).waitFor();
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "unscorable attempt keeps next locked");
 
-    // 5. Low-score mismatch attempt -> "Chưa khớp mẫu", unlimited retry, stays locked
+    // 5. Low-score mismatch attempt -> "Chưa đạt — Hãy thử lại", unlimited retry, stays locked
     await page.evaluate(() => {
       window.__camFixture.workerMode = "mismatch";
     });
     await page.getByTestId("camera-retry-btn").click();
     await page.getByTestId("camera-preview-controls").waitFor();
     await runAttemptAndWait(page, page.getByTestId("camera-result-card"));
-    await page.getByTestId("camera-result-card").filter({ hasText: "Chưa khớp mẫu" }).waitFor();
+    await page.getByTestId("camera-result-card").filter({ hasText: "Chưa đạt — Hãy thử lại" }).waitFor();
     assert.equal(await page.getByTestId("camera-score-value").isVisible(), true);
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "failed score keeps next locked");
     await runAxe(page, "cam-fail-1440-light");
@@ -564,14 +565,14 @@ async function runAttemptAndWait(page, targetLocator) {
 
     // Final retry -> server confirms PASS
     await page.getByTestId("camera-retry-submit").click();
-    await page.getByTestId("camera-result-card").filter({ hasText: "Khớp mẫu — Đạt thực hành camera" }).waitFor();
+    await page.getByTestId("camera-result-card").filter({ hasText: "Đạt thực hành camera" }).waitFor();
 
     const replaySlice = attemptPosts.slice(postsBeforePass);
     assert.equal(replaySlice.length, 3, "three attempts posted across 503 -> 429 -> 200");
     assert.equal(replaySlice[0].attemptId, replaySlice[1].attemptId, "idempotent attemptId preserved on 429");
     assert.equal(replaySlice[1].attemptId, replaySlice[2].attemptId, "idempotent attemptId preserved on final retry");
 
-    assert.equal(await page.getByTestId("lesson-camera-passed-badge").textContent(), "Đã luyện camera");
+    assert.equal(await page.getByTestId("camera-passed-badge").textContent(), "Đã đạt");
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), false, "Next button unlocked after server PASS");
     assert.equal(await lesson2Btn.isDisabled(), false, "Lesson 02 unlocked in sidebar after Lesson 01 PASS");
     assert.equal(await page.locator(".study-sidebar nav button").nth(2).isDisabled(), true, "Lesson 03 still locked until Lesson 02 cleared");
@@ -583,27 +584,21 @@ async function runAttemptAndWait(page, targetLocator) {
     await shot(page, "V7-CAM-pass-1440-dark");
     await setTheme(page, "light");
 
-    // 7. Lesson 02 (NO_TEMPLATE) -> "Chưa có dữ liệu đối chiếu cho từ này" + bypass NO_TEMPLATE (never marks REMEMBERED)
+    // Missing-template words advance from the watch step and record only NO_TEMPLATE.
     await page.getByTestId("study-next-lesson-btn").click();
     await page.getByRole("heading", { name: "Bài 02 – Cảm ơn", exact: true }).waitFor();
-    await page.getByTestId("camera-no-template").filter({ hasText: "Chưa có dữ liệu đối chiếu cho từ này" }).waitFor();
-    assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "NO_TEMPLATE lesson waits for bypass");
+    assert.equal(await page.getByTestId("camera-practice-panel").count(), 0);
     await runAxe(page, "cam-notemplate-1440-light");
-    await shot(page, "V7-CAM-notemplate-1440-light");
-
-    await page.getByTestId("camera-bypass-no-template").click();
-    await page.getByTestId("camera-result-card").filter({ hasText: "Đã ghi nhận lối học thay thế" }).waitFor();
+    await page.getByTestId("study-next-lesson-btn").click();
+    await page.getByRole("heading", { name: "Bài 03 – Xin lỗi", exact: true }).waitFor();
     const bypassPost = attemptPosts.at(-1);
     assert.equal(bypassPost.outcome, "BYPASS");
     assert.equal(bypassPost.bypassReason, "NO_TEMPLATE");
-    assert.equal(bypassPost.templateVersion, "none");
-    assert.equal(words[1].stage, "LEARNING", "bypass must never mark word as REMEMBERED");
-    assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), false, "NO_TEMPLATE bypass unlocks next lesson");
-
-    // 8. Lesson 03 (REMEMBERED grandfather) -> already unlocked & can advance immediately
+    assert.equal(words[1].stage, "LEARNING", "bypass never marks a word remembered");
+    // Remembered vocabulary with a template still has a camera step.
     await page.getByTestId("study-next-lesson-btn").click();
-    await page.getByRole("heading", { name: "Bài 03 – Xin lỗi", exact: true }).waitFor();
-    assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), false, "REMEMBERED lesson can advance immediately");
+    await page.getByTestId("camera-practice-panel").waitFor();
+    assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true);
 
     // 9. Mobile 390px + large text scale (1.25x) light & dark + zero overflow + axe 0 violations
     await page.setViewportSize({ width: 390, height: 844 });
@@ -643,15 +638,17 @@ async function runAttemptAndWait(page, targetLocator) {
     });
     await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topicId}`, { timeout: 45000 });
     await page.getByRole("heading", { name: "Bài 01 – Xin chào", exact: true }).waitFor();
-    assert.equal(await page.getByTestId("camera-policy-badge").textContent(), "Tùy chọn khuyến khích");
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), false, "Next button enabled immediately when optional");
 
-    // Optional camera practice still submits and displays "Đã luyện camera" badge
+    await page.getByTestId("study-next-lesson-btn").click();
+    await page.getByTestId("camera-practice-panel").waitFor();
+
+    // Optional camera practice still submits and displays the confirmed pass badge
     await page.getByTestId("camera-open-btn").click();
     await page.getByTestId("camera-preview-controls").waitFor();
     await runAttemptAndWait(page, page.getByTestId("camera-result-card"));
-    await page.getByTestId("camera-result-card").filter({ hasText: "Khớp mẫu — Đạt thực hành camera" }).waitFor();
-    assert.equal(await page.getByTestId("lesson-camera-passed-badge").textContent(), "Đã luyện camera");
+    await page.getByTestId("camera-result-card").filter({ hasText: "Đạt thực hành camera" }).waitFor();
+    assert.equal(await page.getByTestId("camera-passed-badge").textContent(), "Đã đạt");
 
     // Clicking "Bài tiếp theo" still follows legacy local seen flow into Lesson 02 and Lesson 03
     await page.getByTestId("study-next-lesson-btn").click();
@@ -661,7 +658,7 @@ async function runAttemptAndWait(page, targetLocator) {
     await page.getByRole("heading", { name: "Bài 03 – Xin lỗi", exact: true }).waitFor();
 
     assert.deepEqual(pageErrors, [], "zero uncaught page errors");
-    console.log("camera-practice E2E passed (gate ON/OFF, privacy, denied, preview+slow, cancel model load, unscorable, fail, 503+429 idempotent retry, pass+unlock, NO_TEMPLATE bypass, grandfather, 1440/390 light/dark, axe 0 violations).");
+    console.log("camera-practice E2E passed (gate ON/OFF, privacy, denied, preview+slow, cancel model load, unscorable, fail, 503+429 idempotent retry, pass+unlock, NO_TEMPLATE bypass, remembered-word camera step, 1440/390 light/dark, axe 0 violations).");
   } finally {
     await browser.close();
   }

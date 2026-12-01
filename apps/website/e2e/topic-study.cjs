@@ -190,7 +190,7 @@ async function runAxe(page, label) {
   );
   if (results.violations.length > 0) {
     const summary = results.violations
-      .map((v) => `${v.id} (${v.impact}): ${v.help} -> ${v.nodes.map((n) => n.target.join(" ")).join("; ")}`)
+      .map((v) => `${v.id} (${v.impact}): ${v.help} -> ${v.nodes.map((n) => `${n.target.join(" ")}: ${n.failureSummary}`).join("; ")}`)
       .join("\n");
     throw new Error(`Axe violations on [${label}]:\n${summary}`);
   }
@@ -209,6 +209,7 @@ async function setTheme(page, theme) {
     document.documentElement.style.colorScheme = mode;
   }, theme);
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))));
 }
 
 (async () => {
@@ -487,6 +488,7 @@ async function setTheme(page, theme) {
       document.documentElement.style.colorScheme = "";
     });
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))));
     const systemDarkBg = await page.locator(".study-panel").first().evaluate((el) => getComputedStyle(el).backgroundColor);
     assert.equal(systemDarkBg, "rgb(10, 14, 40)", "system dark mode study panel matches dark shell surface");
 

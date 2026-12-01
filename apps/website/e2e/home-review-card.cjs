@@ -152,6 +152,7 @@ async function setTheme(page, theme) {
 		document.documentElement.style.colorScheme = mode;
 	}, theme);
 	await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))));
 }
 
 async function assertNoHorizontalOverflow(page, label) {

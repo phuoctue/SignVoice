@@ -150,16 +150,16 @@ const TopicCard = memo(function TopicCard({
 							</span>
 						) : null}
 					</div>
-					{counts && (
-						<div className="hub-card-progress">
+					{(
+						<div className="hub-card-progress" style={{ visibility: counts ? undefined : "hidden" }} aria-hidden={!counts || undefined}>
 							<progress
 								max={1}
-								value={counts.fraction}
-								aria-label={`Đã nhớ ${counts.remembered}/${counts.total} từ`}
+								value={counts?.fraction ?? 0}
+								aria-label={`Đã nhớ ${counts?.remembered ?? 0}/${counts?.total ?? 0} từ`}
 							/>
 							<div className="hub-card-progress-meta">
 								<small>
-									Đã nhớ {counts.remembered}/{counts.total} từ
+									Đã nhớ {counts?.remembered ?? 0}/{counts?.total ?? 0} từ
 								</small>
 								<span className="hub-card-percent">{percent}%</span>
 							</div>
@@ -208,16 +208,16 @@ const TopicCard = memo(function TopicCard({
 				) : (
 					topic.enrolled && <span className="lib-badge">Đang học</span>
 				)}
-				{counts && (
-					<div className="hub-card-progress">
+				{(
+					<div className="hub-card-progress" style={{ visibility: counts ? undefined : "hidden" }} aria-hidden={!counts || undefined}>
 						<progress
 							max={1}
-							value={counts.fraction}
-							aria-label={`Đã nhớ ${counts.remembered}/${counts.total} từ`}
+							value={counts?.fraction ?? 0}
+							aria-label={`Đã nhớ ${counts?.remembered ?? 0}/${counts?.total ?? 0} từ`}
 						/>
 						<div className="hub-card-progress-meta">
 							<small>
-								Đã nhớ {counts.remembered}/{counts.total} từ
+								Đã nhớ {counts?.remembered ?? 0}/{counts?.total ?? 0} từ
 							</small>
 							<span className="hub-card-percent">{percent}%</span>
 						</div>
@@ -387,7 +387,7 @@ export default function LearningHub() {
 	function isGroupExpanded(key: string): boolean {
 		if (!hasParentChildTree) return expandedMap[key] !== false;
 		if (normalizedSearch.length > 0 || selectedGroup !== "ALL") return true;
-		return expandedMap[key] === true;
+		return expandedMap[key] ?? (key === (allGroups.find((group) => group.enrolledCount > 0) ?? allGroups[0])?.key);
 	}
 
 	function toggleGroup(key: string) {
@@ -460,10 +460,11 @@ export default function LearningHub() {
 			{showLoading && (
 				<div className="hub-filter-bar" aria-hidden="true">
 					<div className="hub-group-chips">
-						<span className="app-skeleton-line" style={{ width: 112, height: 36, borderRadius: 999 }} />
-						<span className="app-skeleton-line" style={{ width: 136, height: 36, borderRadius: 999 }} />
-						<span className="app-skeleton-line" style={{ width: 124, height: 36, borderRadius: 999 }} />
+						<span className="app-skeleton-line" style={{ width: 112, height: 44, borderRadius: 999 }} />
+						<span className="app-skeleton-line" style={{ width: 136, height: 44, borderRadius: 999 }} />
+						<span className="app-skeleton-line" style={{ width: 124, height: 44, borderRadius: 999 }} />
 					</div>
+					<div className="hub-filter-right"><span className="app-skeleton-line" style={{ width: 180, height: 44 }} /></div>
 				</div>
 			)}
 
@@ -660,8 +661,6 @@ export default function LearningHub() {
 											const currentCap = visibleCountInGroup[group.key] ?? PREVIEW_LIMIT;
 											const shouldCap =
 												hasParentChildTree &&
-												selectedGroup === "ALL" &&
-												!normalizedSearch &&
 												group.items.length > currentCap;
 											const displayedItems = shouldCap ? group.items.slice(0, currentCap) : group.items;
 											const remainingCount = group.items.length - displayedItems.length;

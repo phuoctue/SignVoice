@@ -739,3 +739,7 @@
     transition: none;
   }
 }
+
+/* Reserve the same action row as the verified learning page. */
+.app-session-preview .app-preview-refresh { width: 118px; min-height: var(--touch-min); }
+.app-session-preview .app-brand small { display: block; }

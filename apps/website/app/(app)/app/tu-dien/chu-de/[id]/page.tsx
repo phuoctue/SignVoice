@@ -748,10 +748,7 @@ function ParentTopicView({
 			) : (
 				<>
 					<div className="learn-child-grid" data-testid="learn-child-grid">
-						{(query.trim() || statusFilter !== "ALL"
-							? filteredChildren
-							: filteredChildren.slice(0, visibleCount)
-						).map((child) => {
+						{filteredChildren.slice(0, visibleCount).map((child) => {
 							const prog = progress?.get(child.id);
 							const total = prog?.total ?? child.wordCount;
 							const remembered = prog?.remembered ?? 0;
@@ -819,7 +816,7 @@ function ParentTopicView({
 							);
 						})}
 					</div>
-					{!query.trim() && statusFilter === "ALL" && filteredChildren.length > visibleCount && (
+					{filteredChildren.length > visibleCount && (
 						<div className="hub-tree-more-row">
 							<button
 								type="button"

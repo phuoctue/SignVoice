@@ -47,3 +47,20 @@ npm run test:e2e --workspace @signvoice/website
 Set `W3_REAL_DICTIONARY=1` for the restored-data checks, including sample thumbnails, search, filtering and HTTP 206 video playback. Set `W3_LOCAL_SKIP_AI=1` when the launcher was started with `-SkipAi`. The local run opens guest sessions, so use it only with a database you can discard.
 
 Default `/tu-dien` ordering (when `search` and `sort` are unset) presents a curated set of everyday starter words first (such as `xin chào`, `cảm ơn`, `tạm biệt`, `xin lỗi`), followed by alphabetical (`word_asc`) entries, without changing backend API contracts.
+
+
+## Production learning performance and accessibility
+
+The fixture-only learning suites are part of `run-all.cjs`: `topic-study`, `camera-practice`, `topic-word-list`, `review-quiz`, and `home-review-card`. Camera tests enter the camera step after the watch step and retain pass/fail, retry, locking, cleanup and permission-recovery checks.
+
+For a running **production** Next listener on loopback, audit 14 learning states with 308 topic fixtures and 73 sentence fixtures:
+
+```powershell
+$env:W3_LOCAL_ORIGIN = 'http://127.0.0.1:3477'
+node apps/website/e2e/web-performance.cjs baseline
+node apps/website/e2e/web-performance.cjs candidate --matrix
+```
+
+The matrix covers 390px/1440px, light/dark, reduced motion, horizontal overflow, CLS below 0.1 (0.02 for explore), WCAG 2.1 AA axe checks, and bounded topic-search rendering with incremental reveal. All API/media requests use local fixtures; the origin is restricted to loopback. It never contacts a database. Use the same production builds, Chrome version, machine load and fixture settings for comparisons.
+
+Results default to `output/playwright/performance/`. Set `PERF_OUTPUT_DIR`, `PERF_SCREENSHOT_DIR`, and `PERF_PREFIX` to choose artifact destinations; `PERF_ROUTES=explore,parent` selects states. `W3_PLAYWRIGHT`, `W3_AXE`, and `W3_CHROME` reuse installed tools without downloads. Each state gets a fresh context, 4x CPU throttle, and a four-second idle window after its ready marker. LCP and CLS come from browser observers; `tbt` is lab long-task blocking time over that window, **not Lighthouse TBT or field INP**. JS KB comes from CDP transferred script bytes, and requests count CDP responses. Matrix failures set a nonzero exit code and retain diagnostics/screenshots.
