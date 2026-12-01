@@ -99,7 +99,9 @@ void main() {
     );
     await tester.tap(find.text('Gợi ý ôn tập'));
     await tester.pumpAndSettle();
-    expect(find.text('Lộ trình ôn tập cơ bản'), findsOneWidget);
+    expect(find.byKey(const ValueKey('learning-insight-card')), findsOneWidget);
+    expect(find.text('Lộ trình ôn tập cơ bản'), findsNothing);
+    expect(find.text('AI chưa sẵn sàng'), findsNothing);
     expect(service.ratings, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -197,20 +199,23 @@ void main() {
       expect(service.analyses, 1);
       service.response.complete(analysisResult(source));
       await tester.pumpAndSettle();
-      expect(find.text('Đã nhớ 1 / 22 từ (5%)'), findsOneWidget);
-      expect(find.text('11 chủ đề đã bắt đầu'), findsOneWidget);
-      expect(
-        find.text(
-          source == 'lm-studio'
-              ? 'Phân tích từ trợ lý AI'
-              : 'Phân tích từ số liệu',
-        ),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('learning-insight-card')), findsOneWidget);
+      expect(find.text('Đã nhớ 1/22 từ (5%) · 11 chủ đề'), findsOneWidget);
+      expect(find.text('Phân tích từ trợ lý AI'), findsNothing);
+      expect(find.text('Phân tích từ số liệu'), findsNothing);
+      expect(find.text('AI chưa sẵn sàng'), findsNothing);
       expect(
         find.text('Bạn cần củng cố các chủ đề có nhiều từ đang học.'),
         findsOneWidget,
       );
+      final toggle = find.byKey(const ValueKey('learning-insight-details-toggle'));
+      expect(toggle, findsOneWidget);
+      expect(find.text('Xem chi tiết'), findsOneWidget);
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('Thu gọn'), findsOneWidget);
+      expect(find.textContaining('• Chào hỏi:'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Gợi ý ôn tập'),
         300,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-test("camera meter preserves policy thresholds 0, 50, 100", () => {
+test("camera meter preserves policy thresholds 0, 50, 100 and panel omits alternative lane UI", () => {
 	const result = spawnSync(
 		process.execPath,
 		[

@@ -15,7 +15,9 @@ import 'camera_practice/controller_test.dart' show policy;
 
 import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_panel.dart';
+import 'package:sign_voice/services/learning/sentence_service.dart';
 
+import 'sentence_fixtures.dart' show FakeSentenceService;
 import 'sign_video_dialog_test.dart' show FakeSignPlayer;
 
 class SessionLearningService extends LearningService {
@@ -298,8 +300,9 @@ Future<void> practiceSelect(WidgetTester tester, int i) async {
 
 Future<void> mountPractice(
   WidgetTester tester,
-  SessionLearningService service,
-) async {
+  SessionLearningService service, {
+  SentenceService? sentenceService,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
       home: MediaQuery(
@@ -312,6 +315,7 @@ Future<void> mountPractice(
           topicId: 'topic',
           page: 2,
           service: service,
+          sentenceService: sentenceService,
           storageKey: 'account:topic:2',
         ),
       ),
@@ -537,15 +541,77 @@ void main() {
     (tester) async {
       final service = CameraSessionLearningService();
       await mountPractice(tester, service);
-      await practiceTap(tester, 'Học bằng lối thay thế');
-      await practiceTap(tester, 'Chưa có mẫu đối chiếu');
-      expect(service.cameraReceipts, hasLength(1));
+      expect(find.text('Học bằng lối thay thế'), findsNothing);
+      const receipt = CameraAttemptVerdict(
+        passed: true,
+        bypass: false,
+        unlocked: true,
+        bestScore: 0.85,
+        attemptId: 'receipt-retry-1',
+      );
+      tester
+          .widget<CameraPracticePanel>(find.byType(CameraPracticePanel))
+          .onConfirmed!(receipt);
+      await tester.pumpAndSettle();
+      expect(service.cameraReceipts, ['receipt-retry-1']);
       await practiceTap(tester, 'Gửi lại kết quả camera');
-      expect(service.cameraReceipts, [
-        service.cameraReceipts.first,
-        service.cameraReceipts.first,
-      ]);
+      expect(service.cameraReceipts, ['receipt-retry-1', 'receipt-retry-1']);
       expect(service.completions, [false]);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'Stage 2 Ký hiệu trong câu runs after word quiz when unlocked sentences exist and skips silently when none',
+    (tester) async {
+      // With unlocked sentences -> Stage 2 runs before summary.
+      final service = SessionLearningService();
+      final sentenceService = FakeSentenceService();
+      await mountPractice(tester, service, sentenceService: sentenceService);
+      await practiceSelect(tester, 0);
+      await practiceTap(tester, 'Câu tiếp theo');
+      await practiceSelect(tester, 2);
+      await practiceTap(tester, 'Xem kết quả');
+
+      expect(
+        find.byKey(const ValueKey('practice-sentence-stage')),
+        findsOneWidget,
+      );
+      expect(find.text('Phần 2/2 · Ký hiệu trong câu'), findsOneWidget);
+
+      // Answer both unlocked sentence units (units 1 and 2).
+      for (var i = 0; i < 2; i++) {
+        final opt = find.byKey(const ValueKey('practice-sentence-option-0'));
+        await tester.ensureVisible(opt);
+        await tester.tap(opt);
+        await tester.pumpAndSettle();
+        await practiceTap(tester, 'Kiểm tra đáp án');
+        await practiceTap(tester, i == 0 ? 'Câu tiếp theo' : 'Xem tổng kết');
+      }
+
+      expect(
+        find.byKey(const ValueKey('practice-sentence-stage')),
+        findsNothing,
+      );
+      expect(find.text('3 / 7 từ đúng ngay lần đầu'), findsOneWidget);
+      expect(find.textContaining('Ký hiệu trong câu'), findsOneWidget);
+      expect(find.text('Luyện thêm câu'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // With 0 unlocked sentences -> silently skips Stage 2 straight to summary.
+      await tester.pumpWidget(const SizedBox.shrink());
+      final service2 = SessionLearningService();
+      final emptySentences = FakeSentenceService(emptyPublished: true);
+      await mountPractice(tester, service2, sentenceService: emptySentences);
+      await practiceSelect(tester, 0);
+      await practiceTap(tester, 'Câu tiếp theo');
+      await practiceSelect(tester, 2);
+      await practiceTap(tester, 'Xem kết quả');
+
+      expect(
+        find.byKey(const ValueKey('practice-sentence-stage')),
+        findsNothing,
+      );
+      expect(find.text('3 / 7 từ đúng ngay lần đầu'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

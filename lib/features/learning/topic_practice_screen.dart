@@ -1,13 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/navigation.dart';
 import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
+import '../../services/learning/sentence_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_widgets.dart';
 import 'practice_model.dart';
+import 'sentence_widgets.dart';
 import 'camera_practice/camera_api_model.dart';
 import 'camera_practice/camera_practice_panel.dart';
 
@@ -19,6 +23,7 @@ class TopicPracticeScreen extends StatefulWidget {
     required this.topicId,
     required this.page,
     required this.service,
+    this.sentenceService,
     this.storageKey,
     this.onCompleted,
   });
@@ -26,6 +31,7 @@ class TopicPracticeScreen extends StatefulWidget {
   final String topicId;
   final int page;
   final LearningService service;
+  final SentenceService? sentenceService;
   final String? storageKey;
   final void Function(PracticeCompleteSummary)? onCompleted;
 
@@ -50,6 +56,28 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
   Timer? cooldown;
   int? selection;
   bool busy = false, needsNew = false, forbidden = false, waiting = false;
+
+  List<SentenceUnitItem> _sentenceUnits = const [];
+  int _sentenceTotalAvailable = 0;
+  int _sentenceIndex = 0;
+  bool _inSentenceStage = false;
+  bool _sentenceLoading = false;
+  bool _sentenceSubmitting = false;
+  SentenceExerciseData? _sentenceExercise;
+  String? _sentenceChoiceId;
+  SentenceAnswerVerdict? _sentenceVerdict;
+  String? _sentenceError;
+  int _sentenceAnswered = 0;
+  int _sentenceCorrect = 0;
+
+  SentenceService? get _effectiveSentenceService {
+    if (widget.sentenceService != null) return widget.sentenceService;
+    try {
+      return context.read<SentenceService>();
+    } catch (_) {
+      return null;
+    }
+  }
 
   PracticeQuestion? get question => queue.isEmpty
       ? null
@@ -210,7 +238,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
           : api?.message ?? 'Tài khoản đã thay đổi. Hãy mở lại bài học.';
     } else if (api?.code == 'CAMERA_REQUIRED') {
       needsNew = false;
-      error = 'Hãy quay lại bài học và hoàn thành thực hành camera hoặc lối học thay thế trước khi xác nhận kết quả.';
+      error = 'Hãy quay lại bài học và hoàn thành thực hành camera trước khi xác nhận kết quả.';
     } else if (needsNew) {
       error = 'Phiên luyện tập đã hết hạn hoặc không còn khả dụng. Hãy tạo phiên mới.';
     } else if (api?.code == 'PRACTICE_UNAVAILABLE') {
@@ -312,7 +340,128 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
     summary = value;
     widget.onCompleted?.call(value);
     await remember(null);
+    await _maybeStartSentenceStage();
     top();
+  }
+
+  Future<void> _maybeStartSentenceStage() async {
+    final svc = _effectiveSentenceService;
+    if (svc == null || !mounted) return;
+    try {
+      final data = await svc.listTopicSentences(widget.topicId);
+      if (!mounted) return;
+      final picked = pickPracticeSentenceUnits(data.units, maxCount: 5);
+      _sentenceTotalAvailable = data.summary.unlocked;
+      if (picked.isEmpty) return;
+      _sentenceUnits = picked;
+      _sentenceIndex = 0;
+      _sentenceAnswered = 0;
+      _sentenceCorrect = 0;
+      _inSentenceStage = true;
+      unawaited(_loadSentenceExercise(0));
+    } catch (_) {
+      // Silently skip Stage 2 when sentence service is unavailable or empty.
+    }
+  }
+
+  Future<void> _loadSentenceExercise(int idx) async {
+    final svc = _effectiveSentenceService;
+    if (svc == null || idx >= _sentenceUnits.length) {
+      if (mounted) setState(() => _inSentenceStage = false);
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _sentenceLoading = true;
+        _sentenceExercise = null;
+        _sentenceChoiceId = null;
+        _sentenceVerdict = null;
+        _sentenceError = null;
+      });
+    }
+    try {
+      final ex = await svc.startExercise(
+        _sentenceUnits[idx].id,
+        SentenceExerciseType.watchAndPickMeaning,
+      );
+      if (!mounted) return;
+      setState(() {
+        _sentenceExercise = ex;
+        _sentenceLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      final info = classifySentenceError(e, exerciseContext: true);
+      if (!info.retryable) {
+        if (idx + 1 < _sentenceUnits.length) {
+          setState(() => _sentenceIndex = idx + 1);
+          unawaited(_loadSentenceExercise(idx + 1));
+        } else {
+          setState(() {
+            _sentenceLoading = false;
+            _inSentenceStage = false;
+          });
+        }
+        return;
+      }
+      setState(() {
+        _sentenceError = info.message;
+        _sentenceLoading = false;
+      });
+    }
+  }
+
+  Future<void> _submitSentenceChoice() async {
+    final svc = _effectiveSentenceService;
+    final ex = _sentenceExercise;
+    final choiceId = _sentenceChoiceId;
+    if (svc == null ||
+        ex == null ||
+        choiceId == null ||
+        _sentenceSubmitting ||
+        _sentenceVerdict != null) {
+      return;
+    }
+    setState(() {
+      _sentenceSubmitting = true;
+      _sentenceError = null;
+    });
+    try {
+      final result = await svc.submitAnswer(
+        _sentenceUnits[_sentenceIndex].id,
+        WatchSentenceAnswer(exerciseId: ex.exerciseId, choiceId: choiceId),
+      );
+      if (!mounted) return;
+      setState(() {
+        _sentenceVerdict = result;
+        if (!result.replayed) {
+          _sentenceAnswered++;
+          if (result.correct) _sentenceCorrect++;
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _sentenceError = classifySentenceError(
+          e,
+          exerciseContext: true,
+        ).message,
+      );
+    } finally {
+      if (mounted) setState(() => _sentenceSubmitting = false);
+    }
+  }
+
+  void _advanceSentence() {
+    if (_sentenceIndex + 1 < _sentenceUnits.length) {
+      final next = _sentenceIndex + 1;
+      setState(() => _sentenceIndex = next);
+      unawaited(_loadSentenceExercise(next));
+      top();
+    } else {
+      setState(() => _inSentenceStage = false);
+      top();
+    }
   }
 
   void top() => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -578,6 +727,143 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
     ];
   }
 
+  List<Widget> _sentenceStageView() {
+    final unit = _sentenceUnits[_sentenceIndex];
+    final ex = _sentenceExercise;
+    final hasMore = _sentenceIndex + 1 < _sentenceUnits.length;
+    final scheme = Theme.of(context).colorScheme;
+    return [
+      KeyedSubtree(
+        key: const ValueKey('practice-sentence-stage'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const SignVoiceBadge('Phần 2/2 · Ký hiệu trong câu'),
+                Text(
+                  'Câu ${_sentenceIndex + 1} / ${_sentenceUnits.length}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Semantics(
+              header: true,
+              child: Heading(unit.title, size: 20),
+            ),
+            const SizedBox(height: 4),
+            const BodyText('Xem video người ký thật và chọn nghĩa đúng của câu.'),
+            const SizedBox(height: 12),
+            if (_sentenceLoading)
+              const Notice('Đang tải video câu hỏi…')
+            else if (ex != null) ...[
+              SentenceVideoPlayer(
+                key: ValueKey('practice-sentence-video-${ex.exerciseId}'),
+                videoUrl: ex.videoUrl,
+                title: unit.title,
+                pauseVideo: ModalRoute.isCurrentOf(context) == false,
+              ),
+              const SizedBox(height: 12),
+              for (var i = 0; i < ex.options.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Semantics(
+                    selected: _sentenceChoiceId == ex.options[i].id,
+                    child: OutlinedButton(
+                      key: ValueKey('practice-sentence-option-$i'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 48),
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        backgroundColor: _sentenceChoiceId == ex.options[i].id
+                            ? scheme.primaryContainer
+                            : null,
+                        foregroundColor: _sentenceChoiceId == ex.options[i].id
+                            ? scheme.onPrimaryContainer
+                            : null,
+                      ),
+                      onPressed: _sentenceVerdict != null || _sentenceSubmitting
+                          ? null
+                          : () => setState(
+                              () => _sentenceChoiceId = ex.options[i].id,
+                            ),
+                      child: Text(
+                        '${String.fromCharCode(65 + i)}. ${ex.options[i].text}',
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              if (_sentenceVerdict == null)
+                AppButton(
+                  'Kiểm tra đáp án',
+                  key: const ValueKey('practice-sentence-submit-btn'),
+                  busy: _sentenceSubmitting,
+                  onPressed: _sentenceChoiceId == null || _sentenceSubmitting
+                      ? null
+                      : _submitSentenceChoice,
+                )
+              else ...[
+                Semantics(
+                  liveRegion: true,
+                  child: Notice(
+                    '${_sentenceVerdict!.correct ? 'Chính xác!' : 'Chưa đúng.'}${_sentenceVerdict!.vietnameseMeaning != null ? ' Nghĩa: “${_sentenceVerdict!.vietnameseMeaning}”.' : ''}',
+                    key: const ValueKey('practice-sentence-feedback'),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                AppButton(
+                  hasMore ? 'Câu tiếp theo' : 'Xem tổng kết',
+                  key: const ValueKey('practice-sentence-next-btn'),
+                  onPressed: _advanceSentence,
+                ),
+              ],
+            ],
+            if (_sentenceError case final err?) ...[
+              const SizedBox(height: 10),
+              Semantics(liveRegion: true, child: Notice(err)),
+              TextButton(
+                onPressed: () => unawaited(_loadSentenceExercise(_sentenceIndex)),
+                child: const Text('Thử lại'),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: () => setState(() => _inSentenceStage = false),
+                  child: const Text('Bỏ qua phần câu'),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: () => pushAppRoute(
+                    context,
+                    topicSentencesRoute(widget.topicId),
+                  ),
+                  child: const Text('Mở danh sách câu'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
   List<Widget> resultView(PracticeCompleteSummary value) {
     final promoted = value.updated
         .where((row) => row['promoted'] == true)
@@ -604,11 +890,17 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
             const SizedBox(height: 8),
             BodyText(
               session?.cameraRequired == true
-                  ? 'Một từ đạt điều kiện khi mọi quiz đúng lần đầu và camera bắt buộc đã đạt, hoàn tất bằng lối thay thế hoặc được miễn.'
+                  ? 'Một từ đạt điều kiện khi mọi quiz đúng lần đầu và camera bắt buộc đã đạt hoặc được miễn.'
                   : 'Từ đang học được ghi nhớ khi trả lời đúng ngay lần đầu.',
             ),
             if (promoted > 0) BodyText('$promoted từ chuyển sang Đã nhớ.'),
             if (needsReview > 0) BodyText('$needsReview từ vẫn Cần ôn.'),
+            if (_sentenceAnswered > 0) ...[
+              const SizedBox(height: 6),
+              BodyText(
+                'Ký hiệu trong câu: đúng $_sentenceCorrect/$_sentenceAnswered câu.',
+              ),
+            ],
           ],
         ),
       ),
@@ -619,6 +911,15 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
       ),
       const SizedBox(height: 12),
       AppButton('Tiếp tục học', onPressed: () => Navigator.pop(context, true)),
+      if (_sentenceTotalAvailable > 0)
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: () => pushAppRoute(
+            context,
+            topicSentencesRoute(widget.topicId),
+          ),
+          child: const Text('Luyện thêm câu'),
+        ),
     ];
   }
 
@@ -639,7 +940,9 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (summary != null)
+            if (_inSentenceStage && _sentenceUnits.isNotEmpty)
+              ..._sentenceStageView()
+            else if (summary != null)
               ...resultView(summary!)
             else if (question case final q?)
               ...questionView(q)

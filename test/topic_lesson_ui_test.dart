@@ -447,7 +447,8 @@ void main() {
           find.byKey(const ValueKey('lesson-bottom-bar')),
         );
         expect(barRectAfter.bottom, closeTo(barRectBefore.bottom, 1));
-        expect(find.text('Tôi đã xem · Sang thực hành'), findsOneWidget);
+        expect(find.text('Thực hành camera'), findsOneWidget);
+        expect(find.byType(CameraPracticePanel), findsNothing);
         expect(find.text('Bài trước'), findsOneWidget);
 
         // Verify Semantics on position badge.
@@ -644,7 +645,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('camera-result-pass')), findsOneWidget);
-      expect(find.text('Khớp mẫu — Đạt thực hành camera'), findsOneWidget);
+      expect(find.text('Đạt thực hành camera'), findsOneWidget);
       expect(find.text('Điểm cao nhất'), findsOneWidget);
       expect(find.text('Chất lượng ghi hình'), findsOneWidget);
       expect(tester.takeException(), isNull);

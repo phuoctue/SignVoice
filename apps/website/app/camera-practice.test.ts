@@ -30,6 +30,7 @@ import {
 import { decodeTopic, resolveResumeTarget } from "./(app)/app/tu-dien/learn-data.ts";
 import {
 	firstLessonForPolicy,
+	hasCameraPracticeStep,
 	isLessonUnlockedForPolicy,
 	isWordCameraCleared,
 	type StudyWord,
@@ -470,3 +471,21 @@ for (const code of ["CAMERA_TEMPLATE_UNAVAILABLE", "CAMERA_TEMPLATE_MISMATCH"]) 
     assert.equal(refreshes, 1);
   });
 }
+
+test("hasCameraPracticeStep enables Step 2 only for non-exempt words with allowed signTemplate", () => {
+	const readyTpl = { status: "READY" as const, url: `/sign-media/tpl/${HASH}.json`, version: "1" };
+	const reviewTpl = { status: "NEEDS_REVIEW" as const, url: `/sign-media/tpl/${HASH}.json`, version: "1" };
+	const withTpl = makeWord("w1", { signTemplate: readyTpl });
+	const withReview = makeWord("w2", { signTemplate: reviewTpl });
+	const noTpl = makeWord("w3", { signTemplate: null });
+	const exemptWithTpl = makeWord("w4", { signTemplate: readyTpl, cameraExempt: true });
+
+	assert.equal(hasCameraPracticeStep(withTpl, GATE_ON_POLICY), true);
+	assert.equal(hasCameraPracticeStep(withReview, GATE_ON_POLICY), false);
+	assert.equal(
+		hasCameraPracticeStep(withReview, { allowedTemplateStatuses: ["READY", "NEEDS_REVIEW"] }),
+		true,
+	);
+	assert.equal(hasCameraPracticeStep(noTpl, GATE_ON_POLICY), false);
+	assert.equal(hasCameraPracticeStep(exemptWithTpl, GATE_ON_POLICY), false);
+});

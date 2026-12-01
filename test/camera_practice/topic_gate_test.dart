@@ -4,15 +4,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
+import 'package:sign_voice/features/learning/camera_practice/camera_practice_panel.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
 import 'package:sign_voice/widgets/ui.dart';
 
 import '../auth_fixtures.dart';
-import 'controller_test.dart' show policy;
+import 'controller_test.dart' show policy, ref;
 
 class GatedService extends DemoLearningService {
   bool cleared = false, policyOffline = false;
   bool receiptUnlocks = true, required = true, exempt = false;
+  bool withTemplate = false;
   final cameraBodies = <LearningRecord>[];
   @override
   Future<CameraPolicy> getCameraPolicy() async {
@@ -22,7 +24,7 @@ class GatedService extends DemoLearningService {
         : const CameraPolicy(
             enabled: false,
             requiredForProgress: false,
-            scoreThreshold: .82,
+            scoreThreshold: .5,
             qualityThreshold: .8,
             scorerVersion: 'landmark-dtw-v1',
             bypassReasons: cameraBypassReasons,
@@ -41,8 +43,10 @@ class GatedService extends DemoLearningService {
         'word': 'Từ 1',
         'stage': 'LEARNING',
         'cameraExempt': exempt,
-        'signTemplate': null,
-        'cameraStatus': cleared ? 'BYPASSED' : 'NONE',
+        'signTemplate': withTemplate
+            ? {'status': 'READY', 'url': ref.url, 'version': '1'}
+            : null,
+        'cameraStatus': cleared ? 'PASSED' : 'NONE',
         'unlocked': true,
       },
       {
@@ -67,10 +71,10 @@ class GatedService extends DemoLearningService {
     cameraBodies.add(Map.of(body));
     cleared = receiptUnlocks;
     return CameraAttemptVerdict(
-      passed: false,
-      bypass: true,
+      passed: body['outcome'] == 'PASS',
+      bypass: body['outcome'] == 'BYPASS',
       unlocked: receiptUnlocks,
-      bestScore: null,
+      bestScore: body['outcome'] == 'PASS' ? 0.85 : null,
     );
   }
 }
@@ -114,41 +118,66 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('watch confirmation comes before the required camera stage', (
-    tester,
-  ) async {
-    final service = GatedService();
-    await mount(tester, service, preSeen: false);
-    expect(find.text('Học bằng lối thay thế'), findsNothing);
-    await tap(tester, find.text('Tôi đã xem · Sang thực hành'));
-    expect(find.text('Học bằng lối thay thế'), findsOneWidget);
-    final next = find.widgetWithText(AppButton, 'Bài tiếp theo');
-    await tester.scrollUntilVisible(
-      next,
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(tester.widget<AppButton>(next).onPressed, isNull);
-    expect(service.cameraBodies, isEmpty);
-  });
   testWidgets(
-    'local seen cannot unlock lessons; only server receipt opens next',
+    'stepped flow separates watch step from camera step and locks next until pass',
+    (tester) async {
+      final service = GatedService()..withTemplate = true;
+      await mount(tester, service, preSeen: false);
+      // Step 1: video view only, primary CTA opens camera step, no alternative lane UI.
+      expect(find.byType(CameraPracticePanel), findsNothing);
+      expect(find.text('Học bằng lối thay thế'), findsNothing);
+      expect(find.text('Lối học trợ năng'), findsNothing);
+      expect(find.text('Thực hành camera'), findsOneWidget);
+
+      await tap(tester, find.text('Thực hành camera'));
+      // Step 2: separate camera step replaces video view, with back-to-video button.
+      expect(find.byType(CameraPracticePanel), findsOneWidget);
+      expect(find.byKey(const ValueKey('lesson-back-to-video')), findsOneWidget);
+      expect(find.text('Học bằng lối thay thế'), findsNothing);
+      expect(find.text('Lối học trợ năng'), findsNothing);
+
+      final next = find.widgetWithText(AppButton, 'Bài tiếp theo');
+      expect(tester.widget<AppButton>(next).onPressed, isNull);
+
+      // Back to video returns cleanly to Step 1.
+      await tap(tester, find.byKey(const ValueKey('lesson-back-to-video')));
+      expect(find.byType(CameraPracticePanel), findsNothing);
+      expect(find.text('Thực hành camera'), findsOneWidget);
+
+      // Re-enter camera step and confirm a passing >= 50% receipt unlocks Next.
+      await tap(tester, find.text('Thực hành camera'));
+      final panel = tester.widget<CameraPracticePanel>(
+        find.byType(CameraPracticePanel),
+      );
+      service.cleared = true;
+      panel.onConfirmed!(
+        const CameraAttemptVerdict(
+          passed: true,
+          bypass: false,
+          unlocked: true,
+          bestScore: 0.78,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<AppButton>(next).onPressed, isNotNull);
+      await tap(tester, next);
+      expect(find.text('Bài 2 / 2 · Từ 2'), findsOneWidget);
+      expect(service.ratings, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'no-template word skips camera step quietly and advances via server NO_TEMPLATE receipt',
     (tester) async {
       final service = GatedService()..receiptUnlocks = false;
       await mount(tester, service);
+      expect(find.byType(CameraPracticePanel), findsNothing);
+      expect(find.byKey(const ValueKey('camera-skip-note')), findsOneWidget);
+      expect(find.text('Học bằng lối thay thế'), findsNothing);
       final next = find.widgetWithText(AppButton, 'Bài tiếp theo');
-      await tester.scrollUntilVisible(
-        next,
-        250,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(tester.widget<AppButton>(next).onPressed, isNull);
-      await tap(tester, find.text('Học bằng lối thay thế'));
-      await tap(tester, find.text('Chưa có mẫu đối chiếu'));
-      expect(tester.widget<AppButton>(next).onPressed, isNull);
+      await tap(tester, next);
+      expect(find.text('Bài 1 / 2 · Từ 1'), findsOneWidget);
       service.receiptUnlocks = true;
-      await tap(tester, find.text('Chưa có mẫu đối chiếu'));
-      expect(tester.widget<AppButton>(next).onPressed, isNotNull);
       await tap(tester, next);
       expect(find.text('Bài 2 / 2 · Từ 2'), findsOneWidget);
       expect(service.cameraBodies.last['bypassReason'], 'NO_TEMPLATE');
@@ -197,6 +226,12 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(tester.widget<AppButton>(next).onPressed, isNull);
-    expect(find.text('Tải lại chính sách camera'), findsOneWidget);
+    final reloadPolicy = find.text('Tải lại chính sách camera');
+    await tester.scrollUntilVisible(
+      reloadPolicy,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(reloadPolicy, findsOneWidget);
   });
 }

@@ -1,0 +1,366 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
+import { loadBindings, transformSync } from "next/dist/build/swc/index.js";
+
+// Production TopicStudy TSX; only React scheduling and leaf UI/router surfaces are stubbed.
+let context;
+let effects = [];
+let dirty = false;
+let tree;
+const contexts = new Map();
+const changed = (a, b) =>
+	!a || !b || a.length !== b.length || a.some((v, i) => !Object.is(v, b[i]));
+const hooks = {
+	useState(init) {
+		const c = context;
+		const i = c.cursor++;
+		c.cells[i] ??= { value: typeof init === "function" ? init() : init };
+		return [
+			c.cells[i].value,
+			(v) => {
+				const n = typeof v === "function" ? v(c.cells[i].value) : v;
+				if (!Object.is(n, c.cells[i].value)) {
+					c.cells[i].value = n;
+					dirty = true;
+				}
+			},
+		];
+	},
+	useRef(init) {
+		const c = context;
+		const i = c.cursor++;
+		c.cells[i] ??= { current: init };
+		return c.cells[i];
+	},
+	useCallback(fn, deps) {
+		const c = context;
+		const i = c.cursor++;
+		if (!c.cells[i] || changed(c.cells[i].deps, deps))
+			c.cells[i] = { fn, deps };
+		return c.cells[i].fn;
+	},
+	useMemo(fn, deps) {
+		return hooks.useCallback(fn, deps)();
+	},
+	useEffect(fn, deps) {
+		const c = context;
+		const i = c.cursor++;
+		if (!c.cells[i] || changed(c.cells[i].deps, deps)) {
+			const old = c.cells[i];
+			c.cells[i] = { deps };
+			effects.push(() => {
+				old?.cleanup?.();
+				c.cells[i].cleanup = fn();
+			});
+		}
+	},
+};
+globalThis.__studySteppedHooks = hooks;
+
+const data = (s) => `data:text/javascript,${encodeURIComponent(s)}`;
+const react = data(
+	"export const {useState,useRef,useCallback,useMemo,useEffect}=globalThis.__studySteppedHooks;",
+);
+const jsx = data(
+	"export const Fragment='fragment';export const jsx=(type,props,key)=>({type,props,key});export const jsxs=jsx;",
+);
+const target = new URL(
+	"../../app/(app)/app/tu-dien/topic-study.tsx",
+	import.meta.url,
+);
+await loadBindings();
+const code = transformSync(readFileSync(target, "utf8"), {
+	filename: fileURLToPath(target),
+	jsc: {
+		parser: { syntax: "typescript", tsx: true },
+		transform: { react: { runtime: "automatic" } },
+	},
+	module: { type: "es6" },
+}).code;
+
+const stubs = {
+	"lucide-react":
+		"AlertCircle ArrowLeft ArrowRight BookOpen Camera Check CheckCircle2 ChevronDown Eye GripVertical Info Lightbulb ListChecks LockKeyhole Maximize2 Play Puzzle RefreshCw RotateCcw",
+	"app-link": "AppLink",
+	"app-shell": "AppHeaderContent",
+	"image-lightbox": "ImageLightbox safeLightboxImageSrc",
+	"sign-video": "SignVideo",
+	"camera-practice-panel": "CameraPracticePanel",
+	"learn-controls": "LearningError LearningPager",
+	"learn-preview": "LearningPhoto",
+};
+
+const TOPIC_ID = "0123456789abcdef01234569";
+const WORD_1 = "0123456789abcdef01234561";
+const WORD_2 = "0123456789abcdef01234562";
+const HASH = "a".repeat(64);
+const postedAttempts = [];
+let word1Passed = false;
+
+const request = async (url, decode, options = {}) => {
+	if (url.endsWith("camera-policy")) {
+		return decode({
+			enabled: true,
+			requiredForProgress: true,
+			thresholds: { score: 0.5, quality: 0.8 },
+			scorerVersion: "landmark-dtw-v1",
+			bypassReasons: ["NO_TEMPLATE"],
+			allowedTemplateStatuses: ["READY"],
+		});
+	}
+	if (url.endsWith("/camera-attempts")) {
+		postedAttempts.push(options.body);
+		return decode({ passed: false, bypass: true, bestScore: null, unlocked: true });
+	}
+	return decode({
+		topic: { _id: TOPIC_ID, name: "Giao tiếp", learnerCount: 5 },
+		enrolled: true,
+		summary: { total: 2, learning: 2, remembered: 0, review: 0 },
+		items: [
+			{
+				_id: WORD_1,
+				word: "Xin chào",
+				stage: "LEARNING",
+				cameraStatus: word1Passed ? "PASSED" : "NONE",
+				cameraExempt: false,
+				unlocked: true,
+				signTemplate: {
+					status: "READY",
+					url: `/sign-media/tpl/${HASH}.json`,
+					version: "1",
+				},
+				videoUrl: `/sign-media/${HASH}.mp4`,
+				imageUrls: [],
+				definition: "Lời chào khi gặp nhau.",
+			},
+			{
+				_id: WORD_2,
+				word: "Tạm biệt",
+				stage: "LEARNING",
+				cameraStatus: "NONE",
+				cameraExempt: true,
+				unlocked: word1Passed,
+				signTemplate: null,
+				videoUrl: `/sign-media/${HASH}.mp4`,
+				imageUrls: [],
+				definition: "Lời chào khi chia tay.",
+			},
+		],
+		pagination: { page: 1, pages: 1, total: 2 },
+		resumePage: 1,
+	});
+};
+globalThis.__studyRequest = request;
+
+registerHooks({
+	resolve(s, c, next) {
+		if (c.parentURL === target.href) {
+			if (s === "react") return { url: react, shortCircuit: true };
+			if (s === "react/jsx-runtime") return { url: jsx, shortCircuit: true };
+			if (s.endsWith("/app-session-guard")) {
+				return {
+					url: data(
+						"export const useAppAccount=()=>({id:'user-1',request:globalThis.__studyRequest});",
+					),
+					shortCircuit: true,
+				};
+			}
+			for (const [name, fields] of Object.entries(stubs))
+				if (s === name || s.endsWith(`/${name}`))
+					return {
+						url: data(
+							fields
+								.split(" ")
+								.map((n) => `export const ${n}=${JSON.stringify(n)};`)
+								.join(""),
+						),
+						shortCircuit: true,
+					};
+		}
+		if (s.endsWith(".css"))
+			return { url: data("export {};"), shortCircuit: true };
+		if (s.startsWith(".") && c.parentURL?.startsWith("file:")) {
+			const base = new URL(s, c.parentURL);
+			for (const ext of [".ts", "/index.ts"]) {
+				const url = new URL(base.href + ext);
+				if (existsSync(url)) return next(url.href, c);
+			}
+		}
+		return next(s, c);
+	},
+	load(url, c, next) {
+		return url === target.href
+			? { format: "module", source: code, shortCircuit: true }
+			: next(url, c);
+	},
+});
+
+const memStore = new Map();
+const fakeStorage = {
+	getItem: (k) => memStore.get(k) ?? null,
+	setItem: (k, v) => {
+		memStore.set(k, String(v));
+	},
+	removeItem: (k) => {
+		memStore.delete(k);
+	},
+};
+globalThis.window = {
+	localStorage: fakeStorage,
+	sessionStorage: fakeStorage,
+	addEventListener() {},
+	removeEventListener() {},
+	scrollTo() {},
+	matchMedia: () => ({ matches: false }),
+};
+
+const { default: TopicStudy } = await import(target.href);
+
+function mount(n, path = "root") {
+	if (n == null || typeof n !== "object") return n;
+	if (Array.isArray(n)) return n.map((v, i) => mount(v, `${path}/${i}`));
+	if (typeof n.type === "function") {
+		const key = `${path}/${n.type.name}/${n.key ?? ""}`;
+		context = contexts.get(key) ?? { cells: [], cursor: 0 };
+		contexts.set(key, context);
+		context.cursor = 0;
+		return mount(n.type(n.props), key);
+	}
+	return {
+		...n,
+		props: {
+			...n.props,
+			children: mount(n.props?.children, `${path}/children`),
+		},
+	};
+}
+function flush() {
+	for (let i = 0; i < 30; i++) {
+		dirty = false;
+		tree = mount({ type: TopicStudy, props: { id: TOPIC_ID } });
+		const pending = effects;
+		effects = [];
+		for (const effect of pending) effect();
+		if (!dirty) return;
+	}
+	throw Error("render did not settle");
+}
+async function settle() {
+	for (let i = 0; i < 12; i++) {
+		await new Promise((r) => setImmediate(r));
+		flush();
+	}
+}
+function nodes(n) {
+	if (n == null || typeof n !== "object") return [];
+	if (Array.isArray(n)) return n.flatMap(nodes);
+	return [n, ...nodes(n.props?.children)];
+}
+function text(n) {
+	if (n == null || typeof n === "boolean") return "";
+	if (typeof n !== "object") return String(n);
+	if (Array.isArray(n)) return n.map(text).join("");
+	return text(n.props?.children);
+}
+
+flush();
+await settle();
+
+// Step 1 (WATCH): shows video+meaning, primary CTA is "Thực hành camera", NO CameraPracticePanel on same screen
+assert.ok(
+	nodes(tree).some((n) => n.props?.["data-testid"] === "study-watch-step"),
+	"initial step must be study-watch-step",
+);
+assert.ok(
+	!nodes(tree).some((n) => n.type === "CameraPracticePanel"),
+	"camera panel must NOT appear on Step 1 watch screen",
+);
+const goCamBtn = nodes(tree).find(
+	(n) => n.props?.["data-testid"] === "study-next-lesson-btn",
+);
+assert.ok(goCamBtn, "missing primary CTA on Step 1");
+assert.match(text(goCamBtn), /Thực hành camera/);
+
+// Click "Thực hành camera" -> switches to Step 2 (CAMERA), replacing video+meaning view
+goCamBtn.props.onClick();
+flush();
+await settle();
+
+assert.ok(
+	nodes(tree).some((n) => n.props?.["data-testid"] === "study-camera-step"),
+	"clicking CTA must open study-camera-step",
+);
+assert.ok(
+	!nodes(tree).some((n) => n.props?.["data-testid"] === "study-watch-step"),
+	"video+meaning step must be replaced by camera step",
+);
+const camPanel = nodes(tree).find((n) => n.type === "CameraPracticePanel");
+assert.ok(camPanel, "CameraPracticePanel must render inside Step 2");
+
+// While not yet passed >= 50%, next lesson button is disabled
+const blockedNextBtn = nodes(tree).find(
+	(n) => n.props?.["data-testid"] === "study-next-lesson-btn",
+);
+assert.ok(blockedNextBtn?.props?.disabled, "next button must stay disabled until >= 50% pass");
+
+// Back to video returns cleanly to Step 1
+const backBtn = nodes(tree).find(
+	(n) => n.props?.["data-testid"] === "study-back-to-video-btn",
+);
+assert.ok(backBtn, "Step 2 must have back-to-video button");
+backBtn.props.onClick();
+flush();
+await settle();
+assert.ok(
+	nodes(tree).some((n) => n.props?.["data-testid"] === "study-watch-step"),
+	"back button must return to watch step",
+);
+
+// Re-enter camera step and simulate server-confirmed pass >= 50%
+nodes(tree)
+	.find((n) => n.props?.["data-testid"] === "study-next-lesson-btn")
+	.props.onClick();
+flush();
+await settle();
+
+word1Passed = true;
+nodes(tree)
+	.find((n) => n.type === "CameraPracticePanel")
+	.props.onAttemptConfirmed(WORD_1, {
+		passed: true,
+		bypass: false,
+		bestScore: 0.72,
+		unlocked: true,
+	});
+flush();
+await settle();
+
+const unlockedNextBtn = nodes(tree).find(
+	(n) => n.props?.["data-testid"] === "study-next-lesson-btn",
+);
+assert.ok(unlockedNextBtn && !unlockedNextBtn.props.disabled, "next button must unlock after >= 50% pass");
+assert.match(text(unlockedNextBtn), /Bài tiếp theo/);
+
+// Advance to Word 2 (cameraExempt: true, no template) -> skips camera step with calm note
+unlockedNextBtn.props.onClick();
+flush();
+await settle();
+
+assert.ok(
+	nodes(tree).some((n) => n.props?.["data-testid"] === "study-watch-step"),
+	"word 2 starts on watch step",
+);
+assert.ok(
+	nodes(tree).some((n) => n.props?.["data-testid"] === "camera-skip-note"),
+	"exempt/no-template word shows one calm skip note",
+);
+assert.doesNotMatch(
+	text(nodes(tree).find((n) => n.props?.["data-testid"] === "study-next-lesson-btn")),
+	/Thực hành camera/,
+	"exempt word does not route to camera step",
+);
+assert.equal(postedAttempts.length, 0);
+
+process.stdout.write(JSON.stringify({ ok: true }));

@@ -7,7 +7,6 @@ import {
 	CheckCircle2,
 	Eye,
 	Gauge,
-	Info,
 	Loader2,
 	RefreshCw,
 	ShieldCheck,
@@ -18,9 +17,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import {
-	BYPASS_REASON_COPY,
 	type CameraAttemptVerdict,
-	type CameraBypassReason,
 	type CameraPolicy,
 	type CameraStatus,
 	cameraPracticeMode,
@@ -159,52 +156,16 @@ export function CameraPracticePanel(props: CameraPracticePanelProps) {
 	const mode = cameraPracticeMode(props.signTemplate, props.policy, props.cameraExempt);
 	if (mode === "exempt") {
 		return (
-			<section
-				className="study-panel cam-practice-panel cam-mode-card tone-exempt"
-				aria-label="Thông tin thực hành camera"
-				data-testid="camera-exempt-card"
-			>
-				<div className="cam-mode-card-row">
-					<span className="cam-mode-icon" aria-hidden="true">
-						<CheckCircle2 size={20} />
-					</span>
-					<div className="cam-mode-body">
-						<div className="cam-mode-head">
-							<h2>Thực hành bằng camera</h2>
-							<span className="cam-policy-badge tone-optional">Miễn camera</span>
-						</div>
-						<p className="cam-mode-primary">Từ này không cần luyện bằng camera tay.</p>
-						<p className="cam-mode-sub">
-							Bạn có thể tiếp tục sang bài kế và xác nhận đã nhớ ở phần luyện tập cuối trang.
-						</p>
-					</div>
-				</div>
-			</section>
+			<p className="cam-skip-line" data-testid="camera-exempt-card">
+				Từ này không cần thực hành camera.
+			</p>
 		);
 	}
-	if (mode === "optional") {
+	if (mode === "optional" || mode === "no_template") {
 		return (
-			<section
-				className="study-panel cam-practice-panel cam-mode-card tone-optional"
-				aria-label="Thông tin thực hành camera"
-				data-testid="camera-optional-note"
-			>
-				<div className="cam-mode-card-row">
-					<span className="cam-mode-icon" aria-hidden="true">
-						<Info size={20} />
-					</span>
-					<div className="cam-mode-body">
-						<div className="cam-mode-head">
-							<h2>Thực hành bằng camera</h2>
-							<span className="cam-policy-badge tone-optional">Tùy chọn</span>
-						</div>
-						<p className="cam-mode-primary">Chưa có mẫu đối chiếu, bạn vẫn học bình thường.</p>
-						<p className="cam-mode-sub">
-							Hoàn thành phần luyện tập cuối trang để ghi nhớ ký hiệu này.
-						</p>
-					</div>
-				</div>
-			</section>
+			<p className="cam-skip-line" data-testid="camera-skip-note">
+				Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.
+			</p>
 		);
 	}
 	return <ActiveCameraPracticePanel {...props} />;
@@ -263,13 +224,6 @@ function ActiveCameraPracticePanel({
 		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, [practice.cancelActive, practice.phase]);
 
-	const canUseBypass = (reason: CameraBypassReason) => policy.bypassReasons.includes(reason);
-	const isAlreadyCleared =
-		cameraStatus === "PASSED" ||
-		cameraStatus === "BYPASSED" ||
-		wordStage === "REMEMBERED" ||
-		wordStage === "REVIEW";
-
 	const stageVisible =
 		practice.phase === "requesting" ||
 		practice.phase === "preview" ||
@@ -315,37 +269,24 @@ function ActiveCameraPracticePanel({
 					<div className="cam-practice-title-copy">
 						<h2 id={`cam-practice-heading-${entryId}`}>Thực hành bằng camera</h2>
 						<p className="cam-practice-sub">
-							Ký hiệu <strong>“{wordLabel}”</strong> · Đạt từ <strong>{scoreThresholdPoints}%</strong> · Thử lại không giới hạn
+							Ký hiệu <strong>“{wordLabel}”</strong> · Đạt từ <strong>{scoreThresholdPoints}%</strong>
 						</p>
 					</div>
 				</div>
-				<div className="cam-practice-badges">
-					<span
-						className={`cam-policy-badge ${policy.requiredForProgress ? "tone-required" : "tone-optional"}`}
-						data-testid="camera-policy-badge"
-					>
-						{policy.requiredForProgress ? "Bắt buộc để qua bài" : "Tùy chọn"}
-					</span>
-					{cameraStatus === "PASSED" && (
+				{cameraStatus === "PASSED" && (
+					<div className="cam-practice-badges">
 						<span className="cam-status-badge tone-passed" data-testid="camera-passed-badge">
 							<CheckCircle2 size={14} aria-hidden="true" />
-							Đã luyện camera
+							Đã đạt
 						</span>
-					)}
-					{cameraStatus === "BYPASSED" && (
-						<span className="cam-status-badge tone-bypass" data-testid="camera-bypass-badge">
-							Đã dùng lối thay thế
-						</span>
-					)}
-				</div>
+					</div>
+				)}
 			</header>
 
-			<div className="cam-privacy-banner" data-testid="camera-privacy-banner">
-				<ShieldCheck size={15} aria-hidden="true" />
-				<p>
-					<strong>Riêng tư trên thiết bị:</strong> Video của bạn chỉ xử lý trên máy, không gửi đi hay lưu trữ.
-				</p>
-			</div>
+			<p className="cam-privacy-caption" data-testid="camera-privacy-banner">
+				<ShieldCheck size={14} aria-hidden="true" />
+				<span>Video chỉ xử lý trên máy bạn</span>
+			</p>
 
 			{practice.privacyNotice && (
 				<p className="cam-inline-notice" role="status" data-testid="camera-privacy-notice">
@@ -355,7 +296,7 @@ function ActiveCameraPracticePanel({
 
 			{practice.cpuFallbackNotice && stageVisible && (
 				<p className="cam-inline-notice" role="status">
-					Thiết bị đang dùng chế độ xử lý CPU nên tốc độ nhận diện có thể chậm hơn một chút.
+					Thiết bị đang dùng chế độ xử lý CPU nên nhận diện có thể chậm hơn một chút.
 				</p>
 			)}
 
@@ -474,48 +415,19 @@ function ActiveCameraPracticePanel({
 
 			{/* Phase-specific controls & views */}
 			{practice.phase === "no_template" && (
-				<div className="cam-no-template" data-testid="camera-no-template">
-					<p className="cam-no-template-title">Chưa có dữ liệu đối chiếu cho từ này.</p>
-					<p>
-						Từ “{wordLabel}” hiện chưa có dữ liệu mẫu để chấm bằng camera. Bạn có thể chọn lối thay thế để tiếp tục học bài tiếp theo (không tự đánh dấu đã nhớ từ).
-					</p>
-					{!isAlreadyCleared && canUseBypass("NO_TEMPLATE") && (
-						<div className="cam-actions">
-							<button
-								type="button"
-								className="study-button primary"
-								onClick={() => void practice.submitBypass("NO_TEMPLATE")}
-								data-testid="camera-bypass-no-template"
-							>
-								{BYPASS_REASON_COPY.NO_TEMPLATE.buttonLabel}
-							</button>
-						</div>
-					)}
-					{isAlreadyCleared && (
-						<p className="cam-cleared-note">
-							Từ này đã đủ điều kiện mở bài tiếp theo. Bạn vẫn cần làm bài luyện tập để xác nhận đã nhớ.
-						</p>
-					)}
-				</div>
+				<p className="cam-skip-line" data-testid="camera-no-template">
+					Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.
+				</p>
 			)}
 
 			{practice.phase === "idle" && (
 				<div className="cam-idle-stage" data-testid="camera-idle-controls">
 					{cameraStatus === "PASSED" && (
 						<div className="cam-cleared-banner tone-passed">
-							<CheckCircle2 size={20} aria-hidden="true" />
+							<CheckCircle2 size={18} aria-hidden="true" />
 							<div>
 								<strong>Đã đạt thực hành camera cho từ “{wordLabel}”</strong>
-								<p>Bạn có thể chuyển bài tiếp theo hoặc bật camera luyện thêm bất cứ lúc nào.</p>
-							</div>
-						</div>
-					)}
-					{cameraStatus === "BYPASSED" && (
-						<div className="cam-cleared-banner tone-bypass">
-							<Info size={20} aria-hidden="true" />
-							<div>
-								<strong>Đã ghi nhận lối học thay thế</strong>
-								<p>Bạn đã mở đường sang bài kế; vẫn có thể luyện camera thêm nếu muốn.</p>
+								<p>Bạn có thể chuyển sang bài tiếp theo hoặc luyện thêm bất cứ lúc nào.</p>
 							</div>
 						</div>
 					)}
@@ -549,27 +461,14 @@ function ActiveCameraPracticePanel({
 							</button>
 							<button
 								type="button"
-								className="study-button"
+								className="study-button study-button-subtle"
 								onClick={onReviewSample}
+								data-testid="camera-idle-review-sample-btn"
 							>
 								<Eye size={17} aria-hidden="true" />
 								Xem lại video mẫu
 							</button>
-							{canUseBypass("ACCESSIBILITY") && !isAlreadyCleared && (
-								<button
-									type="button"
-									className="study-button study-button-subtle"
-									onClick={() => void practice.submitBypass("ACCESSIBILITY")}
-									data-testid="camera-bypass-accessibility"
-								>
-									{BYPASS_REASON_COPY.ACCESSIBILITY.buttonLabel}
-								</button>
-							)}
 						</div>
-
-						<p className="cam-hint-note">
-							Chỉ dùng camera (không xin micro). Chất lượng ghi hình tối thiểu {qualityThresholdPoints}% · Thực hành camera chưa tự tính đã nhớ từ.
-						</p>
 					</div>
 				</div>
 			)}
@@ -723,47 +622,14 @@ function ActiveCameraPracticePanel({
 								<RefreshCw size={16} aria-hidden="true" />
 								Thử lại
 							</button>
-							{practice.phase === "denied" && canUseBypass("PERMISSION_DENIED") && (
-								<button
-									type="button"
-									className="study-button"
-									onClick={() => void practice.submitBypass("PERMISSION_DENIED")}
-									data-testid="camera-bypass-permission"
-								>
-									{BYPASS_REASON_COPY.PERMISSION_DENIED.buttonLabel}
-								</button>
-							)}
-							{practice.phase === "no_camera" && canUseBypass("NO_CAMERA") && (
-								<button
-									type="button"
-									className="study-button"
-									onClick={() => void practice.submitBypass("NO_CAMERA")}
-									data-testid="camera-bypass-no-camera"
-								>
-									{BYPASS_REASON_COPY.NO_CAMERA.buttonLabel}
-								</button>
-							)}
-							{(practice.phase === "unsupported" || practice.phase === "error") &&
-								canUseBypass("DEVICE_UNSUPPORTED") && (
-									<button
-										type="button"
-										className="study-button"
-										onClick={() => void practice.submitBypass("DEVICE_UNSUPPORTED")}
-										data-testid="camera-bypass-unsupported"
-									>
-										{BYPASS_REASON_COPY.DEVICE_UNSUPPORTED.buttonLabel}
-									</button>
-								)}
-							{canUseBypass("ACCESSIBILITY") && (
-								<button
-									type="button"
-									className="study-button study-button-subtle"
-									onClick={() => void practice.submitBypass("ACCESSIBILITY")}
-									data-testid="camera-bypass-accessibility-alt"
-								>
-									Lối học trợ năng
-								</button>
-							)}
+							<button
+								type="button"
+								className="study-button study-button-subtle"
+								onClick={onReviewSample}
+							>
+								<Eye size={16} aria-hidden="true" />
+								Xem lại mẫu
+							</button>
 						</div>
 					</div>
 				</div>
@@ -833,130 +699,96 @@ function ActiveCameraPracticePanel({
 			{practice.phase === "result" && practice.completed && (
 				<div
 					className={`cam-result-card ${
-						practice.completed.verdict.bypass
-							? "tone-bypass"
-							: practice.completed.verdict.passed
-								? "tone-passed"
-								: practice.completed.unscorable
-									? "tone-unscorable"
-									: "tone-retry"
+						practice.completed.verdict.passed
+							? "tone-passed"
+							: practice.completed.unscorable
+								? "tone-unscorable"
+								: "tone-retry"
 					}`}
 					data-testid="camera-result-card"
-					data-verdict={
-						practice.completed.verdict.bypass
-							? "bypass"
-							: practice.completed.verdict.passed
-								? "passed"
-								: "failed"
-					}
+					data-verdict={practice.completed.verdict.passed ? "passed" : "failed"}
 				>
 					<div className="cam-result-head">
 						<span className="cam-result-icon" aria-hidden="true">
 							{practice.completed.verdict.passed ? (
 								<Sparkles size={20} />
-							) : practice.completed.verdict.bypass ? (
-								<CheckCircle2 size={20} />
 							) : (
 								<RefreshCw size={20} />
 							)}
 						</span>
 						<div className="cam-result-title-wrap">
 							<h3 ref={resultHeadingRef} tabIndex={-1}>
-								{practice.completed.verdict.bypass
-									? "Đã ghi nhận lối học thay thế"
-									: practice.completed.verdict.passed
-										? "Khớp mẫu — Đạt thực hành camera"
-										: practice.completed.unscorable
-											? "Chưa chấm được lượt này"
-											: "Chưa khớp mẫu — Hãy thử lại"}
+								{practice.completed.verdict.passed
+									? "Đạt thực hành camera"
+									: practice.completed.unscorable
+										? "Chưa chấm được lượt này"
+										: "Chưa đạt — Hãy thử lại"}
 							</h3>
-							{!practice.completed.verdict.bypass && (
-								<p className="cam-result-lead">
-									{practice.completed.verdict.passed
-										? wordStage === "LEARNING"
-											? "Tuyệt vời! Bạn đã mở khóa bước tiếp theo. Hoàn thành luyện tập cuối trang để xác nhận đã nhớ từ."
-											: "Tuyệt vời! Động tác khớp mẫu rõ ràng."
-										: practice.completed.unscorable
-											? "Khung hình chưa đủ rõ để chấm điểm. Chỉnh ánh sáng và giữ hai tay trong khung rồi thử lại nhé!"
-											: completedScorePercent !== null &&
-												  completedScorePercent >= scoreThresholdPoints &&
-												  completedQualityPercent !== null &&
-												  completedQualityPercent < qualityThresholdPoints
-												? `Động tác đạt ${completedScorePercent}%, nhưng chất lượng ghi hình mới đạt ${completedQualityPercent}% (cần ${qualityThresholdPoints}%). Giữ đủ sáng và thử lại nhé!`
-												: "Gần đạt rồi! Bạn có thể thử lại không giới hạn hoặc xem lại mẫu ở tốc độ chậm."}
-								</p>
-							)}
+							<p className="cam-result-lead">
+								{practice.completed.verdict.passed
+									? wordStage === "LEARNING"
+										? "Động tác khớp mẫu. Bạn có thể chuyển sang bài tiếp theo."
+										: "Động tác khớp mẫu rõ ràng."
+									: practice.completed.unscorable
+										? "Khung hình chưa đủ rõ để chấm điểm. Giữ đủ sáng và hai tay trong khung rồi thử lại."
+										: completedScorePercent !== null &&
+											  completedScorePercent >= scoreThresholdPoints &&
+											  completedQualityPercent !== null &&
+											  completedQualityPercent < qualityThresholdPoints
+											? `Động tác đạt ${completedScorePercent}%, nhưng chất lượng ghi hình mới đạt ${completedQualityPercent}% (cần ${qualityThresholdPoints}%).`
+											: `Cần đạt từ ${scoreThresholdPoints}% để chuyển bài tiếp theo.`}
+							</p>
 						</div>
 					</div>
 
-					{practice.completed.verdict.bypass ? (
-						<p>
-							Lý do:{" "}
-							<strong>
-								{practice.completed.payload.bypassReason
-									? BYPASS_REASON_COPY[practice.completed.payload.bypassReason].label
-									: "Lối học thay thế"}
+					<ScoreThresholdMeter
+						scorePercent={completedScorePercent}
+						thresholdPercent={scoreThresholdPoints}
+						passed={practice.completed.verdict.passed}
+						unscorable={practice.completed.unscorable}
+						bestPercent={completedBestPercent}
+						scoreTestId={!practice.completed.unscorable ? "camera-score-value" : undefined}
+					/>
+
+					<div className="cam-metrics-row">
+						<div className="cam-metric">
+							<span className="cam-metric-label">Chất lượng ghi hình</span>
+							<strong className="cam-metric-value" data-testid="camera-quality-value">
+								{qualityLevelLabel(
+									practice.completed.payload.quality,
+									!practice.completed.unscorable,
+								).label}
+								{!practice.completed.unscorable && completedQualityPercent !== null
+									? ` (${completedQualityPercent}%)`
+									: ""}
 							</strong>
-							. Lối thay thế mở đường sang bài tiếp theo và không đánh dấu đã nhớ từ.
-						</p>
-					) : (
-						<>
-							<ScoreThresholdMeter
-								scorePercent={completedScorePercent}
-								thresholdPercent={scoreThresholdPoints}
-								passed={practice.completed.verdict.passed}
-								unscorable={practice.completed.unscorable}
-								bestPercent={completedBestPercent}
-								scoreTestId={!practice.completed.unscorable ? "camera-score-value" : undefined}
-							/>
+							<span className="cam-metric-sub">Tối thiểu {qualityThresholdPoints}%</span>
+						</div>
+						<div className="cam-metric">
+							<span className="cam-metric-label">Điểm cao nhất</span>
+							<strong className="cam-metric-value">
+								{completedBestPercent !== null ? `${completedBestPercent}/100` : "Chưa đạt"}
+							</strong>
+							<span className="cam-metric-sub">Thử lại không giới hạn</span>
+						</div>
+					</div>
 
-							<div className="cam-metrics-row">
-								<div className="cam-metric">
-									<span className="cam-metric-label">Chất lượng ghi hình</span>
-									<strong className="cam-metric-value" data-testid="camera-quality-value">
-										{qualityLevelLabel(
-											practice.completed.payload.quality,
-											!practice.completed.unscorable,
-										).label}
-										{!practice.completed.unscorable && completedQualityPercent !== null
-											? ` (${completedQualityPercent}%)`
-											: ""}
-									</strong>
-									<span className="cam-metric-sub">Ngưỡng chất lượng riêng: {qualityThresholdPoints}%</span>
-								</div>
-								<div className="cam-metric">
-									<span className="cam-metric-label">Điểm cao nhất</span>
-									<strong className="cam-metric-value">
-										{completedBestPercent !== null ? `${completedBestPercent}/100` : "Chưa đạt"}
-									</strong>
-									<span className="cam-metric-sub">Thử lại không giới hạn</span>
-								</div>
-							</div>
-
-							{practice.completed.tips.length > 0 && (
-								<div className="cam-tips-box" data-testid="camera-result-tips">
-									<p className="cam-tips-title">Gợi ý cải thiện:</p>
-									<ul>
-										{practice.completed.tips.map((tip) => (
-											<li key={tip}>{tip}</li>
-										))}
-									</ul>
-								</div>
-							)}
-
-							{!practice.completed.verdict.passed && practice.completed.tips.length === 0 && (
-								<p className="cam-hint-note">
-									Hãy xem lại video mẫu ở tốc độ chậm để chỉnh hướng tay và nhịp động tác, sau đó thử lại.
-								</p>
-							)}
-						</>
+					{practice.completed.tips.length > 0 && (
+						<div className="cam-tips-box" data-testid="camera-result-tips">
+							<p className="cam-tips-title">Gợi ý cải thiện:</p>
+							<ul>
+								{practice.completed.tips.map((tip) => (
+									<li key={tip}>{tip}</li>
+								))}
+							</ul>
+						</div>
 					)}
 
 					<div className="cam-actions">
 						{practice.hasTemplate && (
 							<button
 								type="button"
-								className={`study-button${practice.completed.verdict.passed || practice.completed.verdict.bypass ? "" : " primary"}`}
+								className="study-button"
 								onClick={practice.retryPractice}
 								data-testid="camera-retry-btn"
 							>
@@ -966,7 +798,7 @@ function ActiveCameraPracticePanel({
 						)}
 						<button
 							type="button"
-							className="study-button"
+							className="study-button study-button-subtle"
 							onClick={onReviewSample}
 							data-testid="camera-review-sample-btn"
 						>

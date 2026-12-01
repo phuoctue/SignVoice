@@ -1,5 +1,10 @@
 import type { LibraryEntry } from "./library.ts";
-import type { CameraStatus, SignTemplateRef } from "../../../../lib/camera-practice-api.ts";
+import {
+	type CameraPolicy,
+	type CameraStatus,
+	isSignTemplateAvailable,
+	type SignTemplateRef,
+} from "../../../../lib/camera-practice-api.ts";
 import { ANSWER_MASK, type AnswerMaskBox, answerMaskRects, splitSource, usableDefinition } from "../../../../lib/learning-text.ts";
 
 export type { CameraStatus, SignTemplateRef };
@@ -87,6 +92,15 @@ export function isWordSeen(word: Pick<StudyWord, "id" | "stage">, seenIds: Reado
 export function lessonPhase(word: Pick<StudyWord, "id" | "stage" | "cameraStatus" | "cameraExempt">, seenIds: ReadonlySet<string>): "WATCH" | "PRACTICE" | "CLEARED" {
   if (!isWordSeen(word, seenIds)) return "WATCH";
   return isWordCameraCleared(word) ? "CLEARED" : "PRACTICE";
+}
+
+/** Whether a word has a real camera practice step (has available template and is not exempt). */
+export function hasCameraPracticeStep(
+	word: Pick<StudyWord, "signTemplate" | "cameraExempt">,
+	policy: Pick<CameraPolicy, "allowedTemplateStatuses">,
+): boolean {
+	if (word.cameraExempt === true) return false;
+	return isSignTemplateAvailable(word.signTemplate, policy.allowedTemplateStatuses);
 }
 
 /** Whether a word satisfies the camera gate prerequisite (camera passed/bypassed or grandfathered stage). */

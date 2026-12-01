@@ -61,15 +61,11 @@ void main() {
           'advice': 'Ôn lại nhóm từ cần luyện tập.',
         });
         await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('learning-insight-card')), findsOneWidget);
         expect(find.text('Ôn lại nhóm từ cần luyện tập.'), findsOneWidget);
-        expect(
-          find.text(
-            source == 'lm-studio'
-                ? 'Gợi ý từ trợ lý AI'
-                : 'Lộ trình ôn tập cơ bản',
-          ),
-          findsOneWidget,
-        );
+        expect(find.text('Gợi ý từ trợ lý AI'), findsNothing);
+        expect(find.text('Lộ trình ôn tập cơ bản'), findsNothing);
+        expect(find.text('AI chưa sẵn sàng'), findsNothing);
         expect(service.ratings, before);
         await tester.pumpWidget(const SizedBox.shrink());
       },

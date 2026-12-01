@@ -16,6 +16,7 @@ import 'package:sign_voice/widgets/ui.dart';
 
 import 'auth_fixtures.dart';
 import 'practice_session_widget_test.dart' show SessionLearningService;
+import 'sentence_fixtures.dart' show FakeSentenceService;
 
 class PagedLearningService extends DemoLearningService {
   final List<int> requestedPages = [];
@@ -237,6 +238,7 @@ void main() {
         state: state,
         initialScreen: screen,
         learningService: service,
+        sentenceService: FakeSentenceService(emptyPublished: true),
       ),
     );
     await tester.pumpAndSettle();
@@ -289,7 +291,6 @@ void main() {
       );
       expect(tester.widget<TextButton>(locked).onPressed, isNull);
       expect(find.textContaining('dataset nguồn'), findsNothing);
-      await tap(tester, find.text('Tôi đã xem · Sang thực hành'));
       await tap(tester, find.text('Bài tiếp theo', skipOffstage: false));
       expect(find.text('Bài 2 / 4 · Từ 2'), findsOneWidget);
       expect(service.practice.completions, isEmpty);
@@ -310,7 +311,6 @@ void main() {
       await mount(tester, service, screen: '$topic?study=1');
       expect(service.requests, [1, 2]);
       expect(find.text('Bài 5 / 8 · Từ 5'), findsOneWidget);
-      await tap(tester, find.text('Tôi đã xem · Sang thực hành'));
       await tap(tester, find.text('Bài tiếp theo', skipOffstage: false));
       expect(find.text('Bài 6 / 8 · Từ 6'), findsOneWidget);
       service.requests.clear();
@@ -333,10 +333,8 @@ void main() {
         size: const Size(700, 375),
       );
       for (var i = 0; i < 3; i++) {
-        await tap(tester, find.text('Tôi đã xem · Sang thực hành'));
         await tap(tester, find.text('Bài tiếp theo', skipOffstage: false));
       }
-      await tap(tester, find.text('Tôi đã xem · Sang thực hành'));
       await tap(tester, find.text('Sang luyện tập', skipOffstage: false));
       await tap(tester, find.byKey(const ValueKey('practice-choice-0')));
       await tap(tester, find.text('Kiểm tra'));

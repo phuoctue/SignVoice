@@ -177,7 +177,7 @@ if (mode === "legacy")
 	session = { ...session, status: "COMPLETED", questions: [quiz] };
 if (mode === "gate-off")
 	session = { ...session, status: "COMPLETED", cameraRequired: false };
-if (mode === "skip-empty")
+if (mode === "skip-empty" || mode === "sentence-stage2")
 	session = {
 		...session,
 		remaining: 0,
@@ -336,6 +336,58 @@ const request = async (url, decode, options = {}) => {
 			remaining: 1,
 			requeue: false,
 			correctOptionId: id(11),
+		});
+	}
+	if (url.endsWith("/sentences")) {
+		if (mode === "sentence-stage2") {
+			return decode({
+				units: [
+					{
+						id: "0123456789abcdef01234581",
+						topicId: "0123456789abcdef01234569",
+						order: 1,
+						title: "Chào hỏi buổi sáng",
+						type: "SENTENCE",
+						contentVersion: 1,
+						locked: false,
+						lockReason: null,
+						unlock: { required: 2, remembered: 2, threshold: 2 },
+						availableExerciseTypes: ["WATCH_AND_PICK_MEANING"],
+						progress: null,
+						videoUrl: media.videoUrl,
+					},
+				],
+				summary: { total: 1, unlocked: 1, seen: 0, meaningCorrect: 0 },
+			});
+		}
+		return decode({
+			units: [],
+			summary: { total: 0, unlocked: 0, seen: 0, meaningCorrect: 0 },
+		});
+	}
+	if (url.endsWith("/exercises")) {
+		return decode({
+			exerciseId: "2123456789abcdef01234581",
+			unitId: "0123456789abcdef01234581",
+			contentVersion: 1,
+			type: "WATCH_AND_PICK_MEANING",
+			videoUrl: media.videoUrl,
+			options: [
+				{ id: id(21), text: "Chào buổi sáng" },
+				{ id: id(22), text: "Tạm biệt bạn" },
+				{ id: id(23), text: "Cảm ơn nhiều" },
+				{ id: id(24), text: "Hẹn gặp lại" },
+			],
+			expiresAt: "2030-01-01T00:00:00Z",
+		});
+	}
+	if (url.endsWith("/answer")) {
+		return decode({
+			correct: true,
+			firstTry: true,
+			replayed: false,
+			vietnameseMeaning: "Chào buổi sáng",
+			signGloss: "CHÀO · BUỔI-SÁNG",
 		});
 	}
 	if (url.endsWith("camera-policy"))
@@ -498,6 +550,33 @@ if (mode === "skip-new-session") {
 	await click("Bỏ qua camera tùy chọn");
 	assert.deepEqual(completions, [{}]);
 	assert.ok(saved);
+	assert.ok(
+		nodes(tree).some((n) => n.props?.["data-testid"] === "practice-results"),
+		"no unlocked sentences silently skips Stage 2 straight to results",
+	);
+} else if (mode === "sentence-stage2") {
+	await click("Bỏ qua camera tùy chọn");
+	assert.deepEqual(completions, [{}]);
+	assert.ok(
+		nodes(tree).some((n) => n.props?.["data-testid"] === "practice-sentence-stage"),
+		"unlocked topic sentences enter Stage 2 Ký hiệu trong câu",
+	);
+	assert.match(text(tree), /Ký hiệu trong câu/);
+	const sentenceOpt = nodes(tree).find(
+		(n) => n.props?.["data-testid"] === "practice-sentence-option-0",
+	);
+	assert.ok(sentenceOpt, "missing sentence option 0");
+	sentenceOpt.props.onClick();
+	flush();
+	await click("Kiểm tra");
+	assert.match(text(tree), /Chính xác/);
+	await click("Xem tổng kết");
+	assert.ok(
+		nodes(tree).some((n) => n.props?.["data-testid"] === "practice-results"),
+		"finishes on session summary after Stage 2",
+	);
+	assert.match(text(tree), /Ký hiệu trong câu.*Đúng 1\/1 câu/);
+	assert.match(text(tree), /Luyện thêm câu/);
 } else if (mode === "legacy" || mode === "gate-off") {
 	assert.match(text(tree), /Bạn trả lời đúng ngay lần đầu/);
 	assert.doesNotMatch(text(tree), /camera bắt buộc/);

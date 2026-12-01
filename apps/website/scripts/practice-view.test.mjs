@@ -5,6 +5,7 @@ import { test } from "node:test";
 for (const mode of [
 	"skip",
 	"skip-empty",
+	"sentence-stage2",
 	"skip-then-quiz",
 	"skip-receipt",
 	"skip-receipt-exhausted",

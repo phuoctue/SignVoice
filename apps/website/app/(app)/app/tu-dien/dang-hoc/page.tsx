@@ -19,27 +19,83 @@ import TopicStudy from "../topic-study";
 const jobId = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 type Feature = "analysis" | "coach";
 
-function AnalysisResult({ result }: { result: Record<string, unknown> }) {
-  const counts = record(result.summary);
+function InsightSummaryCard({
+  analysis,
+  advice,
+}: {
+  analysis?: Record<string, unknown>;
+  advice?: Record<string, unknown>;
+}) {
+  const counts = analysis ? record(analysis.summary) : undefined;
   const percent = Math.min(100, count(counts?.rememberedPercent));
-  const topics = Array.isArray(result.topics) ? result.topics.slice(0, 5).map(record).filter((topic) => topic !== undefined) : [];
-  return <section className="learn-panel" aria-label="Phân tích tiến độ">
-    <span className="lib-badge">{result.source === "lm-studio" ? "Phân tích từ trợ lý AI" : "Phân tích từ số liệu"}</span>
-    <h2>Đã nhớ {count(counts?.remembered)} / {count(counts?.total)} từ ({percent}%)</h2>
-    <progress className="learn-track" max={100} value={percent} aria-label="Tỉ lệ ghi nhớ" />
-    <p>{count(counts?.topicCount)} chủ đề đã bắt đầu</p>
-    <p>{text(result.analysis)}</p>
-    {result.source === "rules" && <p>AI chưa sẵn sàng. Phần phân tích trên được tính từ tiến độ đã lưu.</p>}
-    {topics.length > 0 && <>
-      <h3>Chủ đề cần chú ý</h3>
-      <ul>{topics.map((topic) =>
-        <li key={text(topic.id) || text(topic.name)}>
-          {text(topic.name)}: đã nhớ {count(topic.remembered)}/{count(topic.total)} từ ({count(topic.rememberedPercent)}%), cần ôn {count(topic.review)} từ.
-        </li>
-      )}</ul>
-    </>}
-    <p>Số liệu tại thời điểm phân tích, theo tiến độ đã ghi nhận.</p>
-  </section>;
+  const allTopics = analysis && Array.isArray(analysis.topics)
+    ? analysis.topics.slice(0, 5).map(record).filter((topic) => topic !== undefined)
+    : [];
+  const focusTopics = allTopics.slice(0, 3);
+  const analysisText = analysis ? text(analysis.analysis).trim() : "";
+  const adviceText = advice ? text(advice.advice).trim() : "";
+  const primaryTip = adviceText || analysisText;
+  const secondaryTip = adviceText && analysisText && adviceText !== analysisText ? analysisText : "";
+  const hasDetails = allTopics.length > 0 || Boolean(secondaryTip);
+
+  return (
+    <section
+      className="learn-panel learn-insight-card"
+      aria-label={analysis ? "Phân tích tiến độ" : "Gợi ý ôn tập"}
+      data-testid="learning-insight-card"
+    >
+      <div className="learn-insight-head">
+        {analysis ? (
+          <p className="learn-insight-summary">
+            Đã nhớ <strong>{count(counts?.remembered)}/{count(counts?.total)}</strong> từ ({percent}%)
+            {count(counts?.topicCount) > 0 ? ` · ${count(counts?.topicCount)} chủ đề` : ""}
+          </p>
+        ) : (
+          <p className="learn-insight-summary">
+            <strong>Gợi ý ôn tập</strong>
+          </p>
+        )}
+      </div>
+
+      {focusTopics.length > 0 && (
+        <ul className="learn-insight-chips" aria-label="Chủ đề cần tập trung">
+          {focusTopics.map((topic) => {
+            const name = text(topic.name);
+            const reviewCount = count(topic.review);
+            const remembered = count(topic.remembered);
+            const total = count(topic.total);
+            return (
+              <li key={text(topic.id) || name} className="learn-insight-chip">
+                <span>{name}</span>
+                <small>{reviewCount > 0 ? `${reviewCount} cần ôn` : `${remembered}/${total}`}</small>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {primaryTip && <p className="learn-insight-tip">{primaryTip}</p>}
+
+      {hasDetails && (
+        <details className="learn-insight-details" data-testid="learning-insight-details">
+          <summary>Xem chi tiết</summary>
+          <div className="learn-insight-details-body">
+            {secondaryTip && <p>{secondaryTip}</p>}
+            {allTopics.length > 0 && (
+              <ul>
+                {allTopics.map((topic) => (
+                  <li key={text(topic.id) || text(topic.name)}>
+                    <strong>{text(topic.name)}</strong>: đã nhớ {count(topic.remembered)}/{count(topic.total)} từ ({count(topic.rememberedPercent)}%)
+                    {count(topic.review) > 0 ? `, cần ôn ${count(topic.review)} từ` : ""}.
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </details>
+      )}
+    </section>
+  );
 }
 
 export default function Studying() {
@@ -107,17 +163,19 @@ function StudyingTopics() {
     <p className="hub-intro">Hoàn thành bài học để ghi nhớ. Những từ đến hạn sẽ được nhắc ôn theo lịch giãn cách 1 / 3 / 7 / 14 / 30 ngày.</p>
     <ProgressSummary summary={data?.summary} />
     {(data?.summary.review ?? 0) > 0 && (
-      <section className="learn-review-notice mt-4" aria-label="Nhắc ôn tập" data-testid="studying-review-callout">
-        <div className="learn-review-notice-icon" aria-hidden="true">
-          <RotateCcw size={20} />
+      <section className="learn-review-strip" aria-label="Nhắc ôn tập" data-testid="studying-review-callout">
+        <div className="learn-review-strip-main">
+          <span className="learn-review-strip-icon" aria-hidden="true">
+            <RotateCcw size={18} />
+          </span>
+          <div className="learn-review-strip-copy">
+            <h2>Bạn có {data?.summary.review} từ đến hạn ôn tập</h2>
+            <p>Ôn nhanh để củng cố ký hiệu và cập nhật lịch nhắc.</p>
+          </div>
         </div>
-        <div className="learn-review-notice-body">
-          <h2 className="m-0 text-[15px] font-bold leading-snug">Bạn có {data?.summary.review} từ đến hạn ôn tập</h2>
-          <p>Làm bài quiz ôn tập để củng cố ký hiệu và cập nhật lịch ôn tiếp theo.</p>
-          <Button className="learn-action" asChild>
-            <AppLink href={reviewPlaceholderRoute.next}>Ôn {data?.summary.review} từ đến hạn</AppLink>
-          </Button>
-        </div>
+        <Button className="learn-action learn-review-strip-cta" asChild>
+          <AppLink href={reviewPlaceholderRoute.next}>Ôn {data?.summary.review} từ đến hạn</AppLink>
+        </Button>
       </section>
     )}
     <div className="learn-mobile-links">
@@ -133,11 +191,7 @@ function StudyingTopics() {
       </Button>
     </div>
     {error && <p className="hub-error" role="alert">{error}</p>}
-    {analysis && <AnalysisResult result={analysis} />}
-    {advice && <section className="learn-panel" aria-label="Gợi ý ôn tập">
-      <span className="lib-badge">{advice.source === "lm-studio" ? "Gợi ý từ trợ lý AI" : "Lộ trình ôn tập cơ bản"}</span>
-      <p>{text(advice.advice)}</p>
-    </section>}
+    {(analysis || advice) && <InsightSummaryCard analysis={analysis} advice={advice} />}
     <section className="hub-results" aria-label="Danh sách chủ đề đang học" aria-busy={busy}>
       {busy && <div className="lib-progress" role="progressbar" aria-label="Đang tải tiến độ" />}
       {failed && <LearningError message="Chưa tải được nội dung. Hãy thử lại." retry={reload} />}

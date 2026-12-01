@@ -92,13 +92,13 @@ function classifyCaptureFailure(error: unknown): {
 		return {
 			phase: "denied",
 			message:
-				"Trình duyệt đang chặn quyền camera. Bạn có thể cấp quyền camera trong cài đặt trang rồi thử lại, hoặc chọn lối học thay thế.",
+				"Trình duyệt đang chặn quyền camera. Hãy cấp quyền camera trong cài đặt trang rồi thử lại.",
 		};
 	}
 	if (name === "NotFoundError" || name === "DevicesNotFoundError") {
 		return {
 			phase: "no_camera",
-			message: "Không tìm thấy camera trên thiết bị này. Hãy kết nối camera rồi thử lại, hoặc chọn lối học thay thế.",
+			message: "Không tìm thấy camera trên thiết bị này. Hãy kết nối camera rồi thử lại.",
 		};
 	}
 	if (
@@ -109,7 +109,7 @@ function classifyCaptureFailure(error: unknown): {
 		return {
 			phase: "unsupported",
 			message:
-				"Trình duyệt hoặc thiết bị hiện chưa hỗ trợ xử lý camera an toàn trên máy (cần HTTPS và WebAssembly). Bạn có thể chọn lối học thay thế.",
+				"Trình duyệt hoặc thiết bị hiện chưa hỗ trợ xử lý camera trên máy (cần HTTPS và WebAssembly).",
 		};
 	}
 	if (name === "NotReadableError") {
@@ -121,13 +121,13 @@ function classifyCaptureFailure(error: unknown): {
 	if (msg.includes("MODEL_OFFLINE") || msg.includes("MODEL_ASSET") || msg.includes("MODEL_HASH")) {
 		return {
 			phase: "error",
-			message: "Chưa tải được mô hình nhận diện về thiết bị. Hãy kiểm tra mạng và thử lại, hoặc chọn lối học thay thế.",
+			message: "Chưa tải được mô hình nhận diện về thiết bị. Hãy kiểm tra mạng và thử lại.",
 		};
 	}
 	if (msg.includes("TEMPLATE_UNAVAILABLE") || msg.includes("TEMPLATE_UNUSABLE") || msg.includes("TEMPLATE_")) {
 		return {
 			phase: "error",
-			message: "Không tải được dữ liệu đối chiếu của từ này. Hãy thử lại hoặc chọn lối học thay thế.",
+			message: "Không tải được dữ liệu đối chiếu của từ này. Hãy tải lại bài học và thử lại.",
 		};
 	}
 	if (msg.includes("CAMERA_ORIENTATION_CHANGED")) {
@@ -138,7 +138,7 @@ function classifyCaptureFailure(error: unknown): {
 	}
 	return {
 		phase: "error",
-		message: "Chưa mở được camera thực hành. Hãy kiểm tra thiết bị và thử lại, hoặc chọn lối học thay thế.",
+		message: "Chưa mở được camera thực hành. Hãy kiểm tra thiết bị và thử lại.",
 	};
 }
 
@@ -357,13 +357,11 @@ export function useCameraPractice({
 					unscorable: pending.unscorable,
 				});
 				setPhase("result");
-				const announce = verdict.bypass
-					? "Đã ghi nhận lối học thay thế. Bạn có thể chuyển sang bài tiếp theo."
-					: verdict.passed
-						? `Đạt thực hành camera. Mức giống mẫu ${Math.round(pending.payload.score * 100)} trên 100.`
-						: pending.unscorable
-							? "Chưa chấm được lượt thực hành này do chất lượng hình ảnh. Hãy xem gợi ý và thử lại."
-							: `Chưa khớp mẫu. Mức giống mẫu ${Math.round(pending.payload.score * 100)} trên 100. Hãy thử lại.`;
+				const announce = verdict.passed
+					? `Đạt thực hành camera. Mức giống mẫu ${Math.round(pending.payload.score * 100)} trên 100.`
+					: pending.unscorable
+						? "Chưa chấm được lượt thực hành này do chất lượng hình ảnh. Hãy xem gợi ý và thử lại."
+						: `Chưa khớp mẫu. Mức giống mẫu ${Math.round(pending.payload.score * 100)} trên 100. Hãy thử lại.`;
 				setStatusAnnouncement(announce);
 				onAttemptConfirmedRef.current(entryId, { ...verdict, attemptId: pending.payload.attemptId });
 			} catch (err) {

@@ -576,11 +576,161 @@
 .learn-panel {
   padding: 16px;
   border: 1px solid var(--ui-border);
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--ui-card);
 }
-.learn-panel h2 { font-size: 17px; margin-top: 12px; }
-.learn-panel p { margin-block: 8px; color: var(--ui-muted-foreground); white-space: pre-wrap; }
+.learn-panel h2 { font-size: 16px; margin-top: 8px; }
+.learn-panel p { margin-block: 6px; color: var(--ui-muted-foreground); white-space: pre-wrap; }
+
+/* Compact one-row review due strip on /app/tu-dien/dang-hoc */
+.learn-review-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 14px;
+  padding: 11px 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-card);
+  color: var(--ui-foreground);
+}
+.learn-review-strip-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.learn-review-strip-icon {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--ui-primary-container);
+  color: var(--ui-on-primary-container);
+}
+.learn-review-strip-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.learn-review-strip-copy h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0;
+  color: var(--ui-foreground);
+}
+.learn-review-strip-copy p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ui-muted-foreground);
+}
+.learn-review-strip-cta {
+  flex: none;
+  min-height: 40px;
+  text-decoration: none;
+}
+
+/* Compact combined analysis + coach insight card */
+.learn-insight-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+}
+.learn-insight-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.learn-insight-card .learn-insight-summary {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ui-foreground);
+}
+.learn-insight-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.learn-insight-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-chip);
+  color: var(--ui-foreground);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.learn-insight-chip small {
+  color: var(--ui-muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+.learn-insight-card .learn-insight-tip {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ui-muted-foreground);
+}
+.learn-insight-details {
+  border-top: 1px solid var(--ui-border);
+  padding-top: 8px;
+}
+.learn-insight-details summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-primary-text);
+  list-style: none;
+}
+.learn-insight-details summary::-webkit-details-marker { display: none; }
+.learn-insight-details summary::after {
+  content: " ▾";
+  font-size: 11px;
+}
+.learn-insight-details[open] summary::after {
+  content: " ▴";
+}
+.learn-insight-details-body {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--ui-muted-foreground);
+}
+.learn-insight-details-body p {
+  margin: 0;
+}
+.learn-insight-details-body ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.learn-insight-details-body strong {
+  color: var(--ui-foreground);
+}
 .learn-card-heading { display: flex; align-items: center; gap: 10px; }
 .learn-card-heading > h2 { flex: 1; }
 .hub-grid > .learn-progress-card {

@@ -538,5 +538,60 @@ void main() {
       );
       expect(isExerciseExpired(active, now: now), isFalse);
     });
+
+    test(
+      'pickPracticeSentenceUnits selects up to 5 unlocked WATCH units prioritizing unmastered',
+      () {
+        SentenceUnitItem unit(
+          int order, {
+          bool locked = false,
+          bool? meaningCorrect,
+          bool watch = true,
+        }) => SentenceUnitItem(
+          id: '0123456789abcdef0123450$order',
+          topicId: kSentenceTopicId,
+          order: order,
+          title: 'Câu $order',
+          type: SentenceUnitType.sentence,
+          contentVersion: 1,
+          locked: locked,
+          lockReason: locked ? SentenceLockReason.wordsRequired : null,
+          unlock: const SentenceUnlockInfo(
+            requiredCount: 4,
+            remembered: 4,
+            threshold: 3,
+          ),
+          availableExerciseTypes: locked
+              ? const []
+              : watch
+              ? const [SentenceExerciseType.watchAndPickMeaning]
+              : const [SentenceExerciseType.arrangeSigns],
+          progress: meaningCorrect == null
+              ? null
+              : SentenceProgressInfo(
+                  seen: true,
+                  meaningCorrect: meaningCorrect,
+                  orderCorrect: false,
+                  attempts: 1,
+                  firstTryCorrect: meaningCorrect ? 1 : 0,
+                  nextReviewAt: null,
+                ),
+          videoUrl: locked ? null : kSentenceVideoUrl1,
+        );
+
+        final picked = pickPracticeSentenceUnits([
+          unit(1, locked: true),
+          unit(2, meaningCorrect: true),
+          unit(3, watch: false),
+          unit(4, meaningCorrect: false),
+          unit(5, meaningCorrect: false),
+          unit(6, meaningCorrect: true),
+          unit(7, meaningCorrect: false),
+          unit(8, meaningCorrect: false),
+        ]);
+        expect(picked.map((u) => u.order).toList(), [4, 5, 7, 8, 2]);
+        expect(pickPracticeSentenceUnits([unit(1, locked: true)]), isEmpty);
+      },
+    );
   });
 }

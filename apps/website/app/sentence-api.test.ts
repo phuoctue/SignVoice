@@ -19,6 +19,7 @@ import {
 	isFirstTryCorrectVerdict,
 	moveArrangedItem,
 	pickInitialSentenceUnitId,
+	pickPracticeSentenceUnits,
 	remainingWordsToUnlock,
 	type SessionRequest,
 	startSentenceExercise,
@@ -449,4 +450,41 @@ test("due batch is bounded, decoded without answer fields and requests the revie
 		called,
 		`/api/v1/learning/sentences/review-due?topicId=${TOPIC_ID}`,
 	);
+});
+
+test("pickPracticeSentenceUnits selects up to 5 unlocked WATCH_AND_PICK_MEANING units prioritizing unmastered ones", () => {
+	const base = decodeTopicSentences(sampleTopicSentencesDto())!;
+	const makeUnit = (idx: number, opts: { locked?: boolean; meaningCorrect?: boolean; watch?: boolean }) => ({
+		...base.units[0],
+		id: `0123456789abcdef0123450${idx}`,
+		order: idx,
+		title: `Câu ${idx}`,
+		locked: opts.locked ?? false,
+		lockReason: opts.locked ? ("WORDS_REQUIRED" as const) : null,
+		availableExerciseTypes: opts.locked
+			? []
+			: opts.watch === false
+				? (["ARRANGE_SIGNS"] as ("WATCH_AND_PICK_MEANING" | "ARRANGE_SIGNS")[])
+				: (["WATCH_AND_PICK_MEANING"] as ("WATCH_AND_PICK_MEANING" | "ARRANGE_SIGNS")[]),
+		progress: opts.meaningCorrect == null ? null : { ...base.units[0].progress!, meaningCorrect: opts.meaningCorrect },
+	});
+
+	const mixed = [
+		makeUnit(1, { locked: true }),
+		makeUnit(2, { meaningCorrect: true }),
+		makeUnit(3, { watch: false }),
+		makeUnit(4, { meaningCorrect: false }),
+		makeUnit(5, { meaningCorrect: false }),
+		makeUnit(6, { meaningCorrect: true }),
+		makeUnit(7, { meaningCorrect: false }),
+		makeUnit(8, { meaningCorrect: false }),
+	];
+	const picked = pickPracticeSentenceUnits(mixed);
+	assert.equal(picked.length, 5);
+	// Unmastered (4, 5, 7, 8) come before mastered (2), capped at 5
+	assert.deepEqual(
+		picked.map((u) => u.order),
+		[4, 5, 7, 8, 2],
+	);
+	assert.deepEqual(pickPracticeSentenceUnits([makeUnit(1, { locked: true })]), []);
 });

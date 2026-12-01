@@ -158,41 +158,35 @@
 	border: 1px solid var(--study-amber-border);
 }
 
-.cam-privacy-banner {
-	display: flex;
+.cam-privacy-caption {
+	display: inline-flex;
 	align-items: center;
-	gap: 8px;
-	padding: 7px 11px;
-	border-radius: 10px;
-	border: 1px solid var(--study-line);
-	background: var(--study-chip);
+	gap: 6px;
+	margin: 0;
 	color: var(--study-muted);
-	font-size: calc(0.75rem * var(--app-font-scale, 1));
+	font-size: calc(0.76rem * var(--app-font-scale, 1));
 	line-height: 1.4;
 }
 
-.cam-privacy-banner > svg {
-	color: var(--study-blue);
+.cam-privacy-caption > svg {
+	color: var(--study-muted);
 	flex-shrink: 0;
-	margin-top: 2px;
 }
 
-.cam-privacy-banner p {
+.cam-skip-line {
+	margin: 0;
+	font-size: calc(0.8125rem * var(--app-font-scale, 1));
 	color: var(--study-muted);
 }
 
-.cam-privacy-banner strong {
-	color: var(--study-ink);
-}
-
 .cam-inline-notice {
-	padding: 9px 12px;
+	padding: 8px 11px;
 	border-radius: 10px;
-	background: var(--study-amber-bg);
-	border: 1px solid var(--study-amber-border);
-	color: var(--study-amber);
-	font-size: calc(0.8rem * var(--app-font-scale, 1));
-	font-weight: 600;
+	background: var(--study-chip);
+	border: 1px solid var(--study-line);
+	color: var(--study-muted);
+	font-size: calc(0.79rem * var(--app-font-scale, 1));
+	font-weight: 500;
 }
 
 /* Big camera stage */
@@ -877,32 +871,22 @@
 	border-color: var(--study-green-border);
 }
 
-.cam-result-card.tone-bypass {
-	border-color: var(--study-amber-border);
-	background: var(--study-amber-bg);
-}
-
-.cam-result-card.tone-bypass .cam-result-icon,
-.cam-result-card.tone-bypass h3 {
-	color: var(--study-amber);
-}
-
 .cam-result-card.tone-unscorable,
 .cam-result-card.tone-retry {
-	border-color: var(--study-amber-border);
-	background: var(--study-amber-bg);
+	border-color: var(--study-line);
+	background: var(--study-card);
 }
 
 .cam-result-card.tone-unscorable .cam-result-icon,
 .cam-result-card.tone-unscorable h3,
 .cam-result-card.tone-retry .cam-result-icon,
 .cam-result-card.tone-retry h3 {
-	color: var(--study-amber);
+	color: var(--study-ink);
 }
 
 .cam-result-card.tone-unscorable .cam-result-icon,
 .cam-result-card.tone-retry .cam-result-icon {
-	border-color: var(--study-amber-border);
+	border-color: var(--study-line);
 }
 
 .cam-metrics-row {

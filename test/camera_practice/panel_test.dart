@@ -15,7 +15,7 @@ void main() {
     'CAMERA_TEMPLATE_MISMATCH',
   ]) {
     testWidgets(
-      '$code offers lesson reload, then NO_TEMPLATE submits a fresh bypass',
+      '$code offers lesson reload, then null template shows calm skip line without alternative lane',
       (tester) async {
         final service = CameraService()
           ..failure = ApiException(message: code, statusCode: 409, code: code);
@@ -69,20 +69,12 @@ void main() {
         await tester.tap(find.text('Tải lại bài học'));
         await tester.pumpAndSettle();
         expect(reloads, 1);
-        expect(find.text('Chưa có mẫu đối chiếu khả dụng.'), findsOneWidget);
-        await tester.ensureVisible(find.text('Học bằng lối thay thế'));
-        await tester.tap(find.text('Học bằng lối thay thế'));
-        await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('Chưa có mẫu đối chiếu'));
-        await tester.tap(find.text('Chưa có mẫu đối chiếu'));
-        await tester.pumpAndSettle();
-        expect(service.bodies, hasLength(2));
-        expect(service.bodies.last['bypassReason'], 'NO_TEMPLATE');
-        expect(service.bodies.last['templateVersion'], 'none');
         expect(
-          service.bodies.last['attemptId'],
-          isNot(service.bodies.first['attemptId']),
+          find.text('Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.'),
+          findsOneWidget,
         );
+        expect(find.text('Học bằng lối thay thế'), findsNothing);
+        expect(find.text('Lối học trợ năng'), findsNothing);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
         await source.events.close();
@@ -127,26 +119,18 @@ void main() {
           expect(service.templateRequests, 0);
           if (exempt) {
             expect(
-              find.text('Từ này không cần luyện bằng camera tay.'),
+              find.text('Từ này không cần thực hành camera.'),
               findsOneWidget,
             );
-            expect(find.text('Học bằng lối thay thế'), findsNothing);
-          } else if (!required) {
-            expect(
-              find.text('Chưa có mẫu đối chiếu, bạn vẫn học bình thường.'),
-              findsOneWidget,
-            );
-            expect(find.text('Học bằng lối thay thế'), findsNothing);
           } else {
-            await tester.ensureVisible(find.text('Học bằng lối thay thế'));
-            await tester.tap(find.text('Học bằng lối thay thế'));
-            await tester.pumpAndSettle();
-            await tester.ensureVisible(find.text('Chưa có mẫu đối chiếu'));
-            await tester.tap(find.text('Chưa có mẫu đối chiếu'));
-            await tester.pumpAndSettle();
-            expect(service.bodies.single['templateVersion'], 'none');
-            expect(service.bodies.single['bypassReason'], 'NO_TEMPLATE');
+            expect(
+              find.text('Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.'),
+              findsOneWidget,
+            );
           }
+          expect(find.text('Học bằng lối thay thế'), findsNothing);
+          expect(find.text('Lối học trợ năng'), findsNothing);
+          expect(find.text('Tùy chọn'), findsNothing);
           expect(tester.takeException(), isNull);
           expect(source.starts, 0);
           expect(service.templateRequests, 0);
@@ -201,7 +185,7 @@ void main() {
   );
 
   testWidgets(
-    'camera is opt in, supports large text and bypass receipt never says remembered',
+    'camera is opt in, supports large text and omits alternative lane UI',
     (tester) async {
       final service = CameraService(), source = FakeLandmarkSource();
       await tester.pumpWidget(
@@ -216,7 +200,15 @@ void main() {
               child: SingleChildScrollView(
                 child: CameraPracticePanel(
                   topicId: 'topic',
-                  word: const {'_id': 'entry', 'word': 'Xin chào'},
+                  word: {
+                    '_id': 'entry',
+                    'word': 'Xin chào',
+                    'signTemplate': {
+                      'status': 'READY',
+                      'url': ref.url,
+                      'version': '1',
+                    },
+                  },
                   service: service,
                   policy: policy,
                   source: source,
@@ -228,14 +220,11 @@ void main() {
       );
       expect(source.starts, 0);
       expect(service.templateRequests, 0);
-      expect(find.textContaining('video chỉ xử lý trên máy'), findsOneWidget);
-      await tester.tap(find.text('Học bằng lối thay thế'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Lối học trợ năng'));
-      await tester.tap(find.text('Lối học trợ năng'));
-      await tester.pumpAndSettle();
-      expect(service.bodies.single['bypassReason'], 'ACCESSIBILITY');
-      expect(find.textContaining('không tính đã nhớ'), findsWidgets);
+      expect(find.text('Video chỉ xử lý trên máy bạn'), findsOneWidget);
+      expect(find.text('Học bằng lối thay thế'), findsNothing);
+      expect(find.text('Lối học trợ năng'), findsNothing);
+      expect(find.text('Đã dùng lối thay thế'), findsNothing);
+      expect(find.text('Tùy chọn'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
