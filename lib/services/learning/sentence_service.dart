@@ -91,18 +91,21 @@ class SentenceProgressInfo {
 class SentenceUnitSummary {
   const SentenceUnitSummary({
     required this.total,
+    this.due = 0,
     required this.unlocked,
     required this.seen,
     required this.meaningCorrect,
   });
 
   final int total;
+  final int due;
   final int unlocked;
   final int seen;
   final int meaningCorrect;
 
   SentenceUnitSummary copyWith({int? seen}) => SentenceUnitSummary(
     total: total,
+    due: due,
     unlocked: unlocked,
     seen: seen ?? this.seen,
     meaningCorrect: meaningCorrect,
@@ -335,10 +338,13 @@ SentenceUnitSummary? decodeSentenceSummary(Object? value) {
   final unlocked = _nonNegativeInt(value['unlocked']);
   final seen = _nonNegativeInt(value['seen']);
   final meaningCorrect = _nonNegativeInt(value['meaningCorrect']);
+  final due = _nonNegativeInt(value['due'] ?? 0);
   if (total == null ||
       unlocked == null ||
       seen == null ||
-      meaningCorrect == null) {
+      meaningCorrect == null ||
+      due == null ||
+      due > total) {
     return null;
   }
   if (unlocked > total || seen > total || meaningCorrect > total) {
@@ -349,6 +355,7 @@ SentenceUnitSummary? decodeSentenceSummary(Object? value) {
     unlocked: unlocked,
     seen: seen,
     meaningCorrect: meaningCorrect,
+    due: due,
   );
 }
 
@@ -632,6 +639,15 @@ SentenceErrorInfo classifySentenceError(
         code: code,
       );
     }
+    if (code == 'SENTENCE_NOT_DUE') {
+      return const SentenceErrorInfo(
+        kind: SentenceErrorKind.contentChanged,
+        message:
+            'Câu này đã được ôn hoặc chưa đến hạn. Đang làm mới danh sách.',
+        retryable: false,
+        reloadUnits: true,
+      );
+    }
     if (status == 409 && code == 'WORDS_REQUIRED') {
       return SentenceErrorInfo(
         kind: SentenceErrorKind.lockedWords,
@@ -830,10 +846,71 @@ bool isCompleteArrangement(
 String topicSentencesRoute(String topicId) =>
     '/learn/topic/${topicId.toLowerCase()}?sentences=1';
 
+String sentenceReviewRoute([String? topicId]) => topicId == null
+    ? '/learn/sentence-review'
+    : '${topicSentencesRoute(topicId)}&review=1';
+TopicSentencesData? decodeSentenceReviewDue(Object? value) {
+  if (value is! Map || value['units'] is! List || value['summary'] is! Map) {
+    return null;
+  }
+  final units = value['units'] as List;
+  final due = _nonNegativeInt((value['summary'] as Map)['due']);
+  if (units.length > 100 || due == null || due < units.length) return null;
+  final decoded = decodeTopicSentences({
+    'units': units,
+    'summary': {
+      'total': units.length,
+      'unlocked': units.length,
+      'due': units.length,
+      'seen': units
+          .where(
+            (u) =>
+                u is Map &&
+                u['progress'] is Map &&
+                u['progress']['seen'] == true,
+          )
+          .length,
+      'meaningCorrect': units
+          .where(
+            (u) =>
+                u is Map &&
+                u['progress'] is Map &&
+                u['progress']['meaningCorrect'] == true,
+          )
+          .length,
+    },
+  });
+  if (decoded == null || decoded.units.any((u) => u.locked)) return null;
+  return decoded;
+}
+
 class SentenceService {
   SentenceService({ApiClient? client}) : _client = client ?? ApiClient.instance;
 
   final ApiClient _client;
+
+  Future<TopicSentencesData> reviewDue({String? topicId}) async {
+    final epoch = _client.sessionEpoch;
+    final response = await _client.get(
+      '/learning/sentences/review-due${topicId == null ? '' : '?topicId=${topicId.toLowerCase()}'}',
+    );
+    _client.checkSession(epoch);
+    final decoded = decodeSentenceReviewDue(
+      response is Map ? response['data'] : null,
+    );
+    if (decoded == null) {
+      throw ApiException(
+        message: 'Dữ liệu ôn tập câu không hợp lệ.',
+        code: 'INVALID_RESPONSE',
+      );
+    }
+    return decoded;
+  }
+
+  Future<SentenceExerciseData> startReviewExercise(
+    String unitId,
+    SentenceExerciseType type,
+  ) => _startExercise(unitId, type, review: true);
 
   Future<TopicSentencesData> listTopicSentences(String topicId) async {
     final epoch = _client.sessionEpoch;
@@ -874,11 +951,17 @@ class SentenceService {
   Future<SentenceExerciseData> startExercise(
     String unitId,
     SentenceExerciseType type,
-  ) async {
+  ) => _startExercise(unitId, type);
+
+  Future<SentenceExerciseData> _startExercise(
+    String unitId,
+    SentenceExerciseType type, {
+    bool review = false,
+  }) async {
     final epoch = _client.sessionEpoch;
     final response = await _client.post(
       '/learning/sentences/${unitId.toLowerCase()}/exercises',
-      body: {'type': type.apiValue},
+      body: {'type': type.apiValue, if (review) 'mode': 'REVIEW'},
     );
     _client.checkSession(epoch);
     final decoded = decodeSentenceExercise(

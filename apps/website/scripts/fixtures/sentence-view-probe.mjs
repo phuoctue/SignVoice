@@ -69,7 +69,7 @@ const jsx = data(
 	"export const Fragment='fragment';export const jsx=(type,props,key)=>({type,props,key});export const jsxs=jsx;",
 );
 const target = new URL(
-	"../../app/(app)/app/tu-dien/chu-de/[id]/cau/page.tsx",
+	"../../app/(app)/app/tu-dien/chu-de/[id]/cau/sentence-unit-screen.tsx",
 	import.meta.url,
 );
 await loadBindings();
@@ -184,15 +184,18 @@ const units = [1, 2].map((n) => ({
 	order: n,
 	title: `Sentence ${n}`,
 }));
-globalThis.__request = async (url, decode) => {
+globalThis.__request = async (url, decode, options) => {
 	let value;
-	if (url.endsWith("/sentences"))
+	if (url.includes("/review-due"))
+		value = { units, summary: { due: 2 }, limit: 30 };
+	else if (url.endsWith("/sentences"))
 		value = {
 			units,
 			summary: { total: 2, unlocked: 2, seen: 0, meaningCorrect: 0 },
 		};
 	else if (url.endsWith("/exercises")) {
 		starts++;
+		if (mode === "review") assert.equal(options.body.mode, "REVIEW");
 		value = {
 			exerciseId: oid(100 + starts),
 			unitId: url.split("/").at(-2),
@@ -225,7 +228,7 @@ globalThis.__request = async (url, decode) => {
 	} else throw new Error("optional topic context fixture unavailable");
 	return decode(value);
 };
-const props = { topicId };
+const props = mode === "review" ? { reviewOnly: true } : { topicId };
 function mount(n, path = "root") {
 	if (n == null || typeof n !== "object") return n;
 	if (Array.isArray(n)) return n.map((v, i) => mount(v, `${path}/${i}`));
@@ -271,6 +274,22 @@ const byId = (id) => nodes(tree).find((n) => n.props?.["data-testid"] === id);
 flush();
 await settle();
 
+if (mode === "review") {
+	assert.equal(starts, 1);
+	byId("sentence-option-0").props.onClick();
+	flush();
+	byId("sentence-submit-btn").props.onClick();
+	await settle();
+	releases.shift()();
+	await settle();
+	assert.ok(byId("sentence-feedback"));
+	assert.equal(byId("sentence-retry-new-btn").props.disabled, true);
+	assert.equal(starts, 1);
+	byId("sentence-next-unit-btn").props.onClick();
+	await settle();
+	assert.equal(starts, 2);
+	process.exit(0);
+}
 if (mode === "keyboard") {
 	const question = () => byId("sentence-watch-question");
 

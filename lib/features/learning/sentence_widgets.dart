@@ -119,6 +119,7 @@ class TopicSentenceCard extends StatelessWidget {
                       header: true,
                       child: const Heading('Câu của chủ đề', size: 17),
                     ),
+                    if (summary.due > 0) SentenceStatusPill(label: '${summary.due} câu cần ôn', color: scheme.primary),
                     SentenceStatusPill(
                       key: const ValueKey('topic-sentence-progress-pill'),
                       label:
@@ -172,7 +173,7 @@ class TopicSentenceCard extends StatelessWidget {
               ),
               onPressed: busy ? null : onStart,
               icon: const Icon(Icons.play_arrow_rounded, size: 20),
-              label: const Text('Học câu'),
+              label: Text(summary.due > 0 ? 'Ôn câu' : 'Học câu'),
             );
 
             final leadingIcon = Container(

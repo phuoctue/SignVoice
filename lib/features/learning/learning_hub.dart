@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../services/admin/admin_workspace_service.dart';
 import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
+import '../../services/learning/sentence_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
@@ -978,6 +979,15 @@ class _LearningHubState extends State<LearningHub> {
         ],
         if (tab == 1) ...[
           LearningSummary(data?.summary ?? {}),
+          if ((data?.summary['sentenceReview'] as num? ?? 0) > 0)
+            TextButton.icon(
+              onPressed: () async {
+                await pushAppRoute(context, sentenceReviewRoute());
+                if (mounted) load();
+              },
+              icon: const Icon(Icons.chat_bubble_outline),
+              label: Text('Ôn ${data!.summary['sentenceReview']} câu đến hạn'),
+            ),
           const SizedBox(height: 12),
           if (!isDesktopLayout(context))
             TextButton.icon(

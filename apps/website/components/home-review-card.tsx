@@ -12,6 +12,7 @@ import {
 	RotateCcw,
 	WifiOff,
 } from "lucide-react";
+import { sentenceReviewHref } from "../lib/sentence-api";
 import { reviewPlaceholderRoute } from "../lib/app-routes";
 import type { HomeReviewViewModel } from "../lib/learning-today";
 import { AppLink } from "./app-link";
@@ -38,7 +39,7 @@ function liveSummaryText({
 	if (!model && error) return "Chưa tải được lịch ôn tập hôm nay.";
 	if (!model) return "";
 	if (model.mode === "due") {
-		return `Ôn tập hôm nay: có ${model.dueTotal} từ đến hạn.`;
+		return `Ôn tập hôm nay: có ${model.dueTotal} từ và ${model.sentenceDue ?? 0} câu đến hạn.`;
 	}
 	if (model.mode === "caught_up") {
 		return "Ôn tập hôm nay: hôm nay bạn đã ôn xong.";
@@ -317,13 +318,30 @@ export function HomeReviewCard({
 									{model.dueTotal}
 								</span>{" "}
 								từ đến hạn ôn hôm nay
+								{(model.sentenceDue ?? 0) > 0
+									? ` · ${model.sentenceDue} câu cần ôn`
+									: ""}
 							</h2>
 							<DueBreakdown model={model} />
+							{(model.sentenceDue ?? 0) > 0 && (
+								<p>
+									<AppLink href={sentenceReviewHref}>
+										Ôn {model.sentenceDue} câu đến hạn
+									</AppLink>
+								</p>
+							)}
 							<div className="home-review-actions">
 								<Button asChild className="home-review-cta">
-									<AppLink href={model.reviewHref} data-testid="home-review-cta">
+									<AppLink
+										href={
+											model.dueTotal > 0 ? model.reviewHref : sentenceReviewHref
+										}
+										data-testid="home-review-cta"
+									>
 										<Play size={16} aria-hidden="true" />
-										Ôn {model.dueTotal} từ
+										{model.dueTotal > 0
+											? `Ôn ${model.dueTotal} từ`
+											: `Ôn ${model.sentenceDue} câu`}
 									</AppLink>
 								</Button>
 							</div>

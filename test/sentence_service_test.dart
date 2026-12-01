@@ -5,6 +5,27 @@ import 'package:sign_voice/services/learning/sentence_service.dart';
 import 'sentence_fixtures.dart';
 
 void main() {
+  test('sentence summary retains due counts', () {
+    final dynamic summary = decodeSentenceSummary({
+      'total': 4,
+      'unlocked': 4,
+      'seen': 2,
+      'meaningCorrect': 1,
+      'due': 2,
+    });
+    expect(summary.due, 2);
+    expect(
+      decodeSentenceSummary({
+        'total': 4,
+        'unlocked': 4,
+        'seen': 2,
+        'meaningCorrect': 1,
+        'due': 5,
+      }),
+      isNull,
+    );
+  });
+
   test('C2-b decodes publication credits on locked units and retains them after progress updates', () {
     final data = decodeTopicSentences({
       'units': [{

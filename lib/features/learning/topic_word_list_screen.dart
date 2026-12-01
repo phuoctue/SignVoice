@@ -142,7 +142,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
 
   Future<void> _openSentences() async {
     if (_busy) return;
-    await pushAppRoute(context, topicSentencesRoute(widget.topicId));
+    await pushAppRoute(context, (_sentenceSummary?.due ?? 0) > 0 ? sentenceReviewRoute(widget.topicId) : topicSentencesRoute(widget.topicId));
     if (mounted) {
       await controller.load(background: true);
       unawaited(_loadSentenceSummary());

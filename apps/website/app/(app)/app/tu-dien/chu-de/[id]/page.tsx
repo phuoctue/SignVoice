@@ -1562,6 +1562,7 @@ function Topic({ id }: { id: string }) {
 								<div className="learn-sentence-card-info">
 									<div className="learn-sentence-card-title-row">
 										<h3 id="learn-sentence-card-heading">Câu của chủ đề</h3>
+										{(sentenceSummary.due ?? 0) > 0 && <AppLink href={`${topicSentencesHref(id)}?review=1`}>{sentenceSummary.due} câu cần ôn</AppLink>}
 										<span className="learn-sentence-card-pill" data-testid="learn-sentence-progress-pill">
 											{sentenceSummary.meaningCorrect}/{sentenceSummary.total} câu đã hiểu
 										</span>

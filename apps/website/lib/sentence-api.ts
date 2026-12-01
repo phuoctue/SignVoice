@@ -27,6 +27,7 @@ export type SentenceProgressInfo = {
 };
 
 export type SentenceUnitSummary = {
+	due?: number;
 	total: number;
 	unlocked: number;
 	seen: number;
@@ -126,7 +127,11 @@ function isPositiveInt(value: unknown): value is number {
 }
 
 function isIsoDate(value: unknown): value is string {
-	return typeof value === "string" && value.length > 0 && Number.isFinite(Date.parse(value));
+	return (
+		typeof value === "string" &&
+		value.length > 0 &&
+		Number.isFinite(Date.parse(value))
+	);
 }
 
 function decodeNonEmptyString(value: unknown): string | undefined {
@@ -159,7 +164,13 @@ export function decodeSentenceSummary(value: unknown): SentenceUnitSummary | und
 	if (raw.unlocked > raw.total || raw.seen > raw.total || raw.meaningCorrect > raw.total) {
 		return undefined;
 	}
+	if (
+		raw.due !== undefined &&
+		(!isNonNegativeInt(raw.due) || raw.due > raw.total)
+	)
+		return undefined;
 	return {
+		...(raw.due === undefined ? {} : { due: raw.due }),
 		total: raw.total,
 		unlocked: raw.unlocked,
 		seen: raw.seen,
@@ -368,6 +379,13 @@ export function decodeSentenceAnswerVerdict(value: unknown): SentenceAnswerVerdi
 
 export function classifySentenceError(error: unknown): SentenceErrorInfo {
 	if (error instanceof ApiError) {
+		if (error.code === "SENTENCE_NOT_DUE")
+			return {
+				kind: "content_changed",
+				message: "Câu này đã được ôn hoặc chưa đến hạn. Hãy làm mới danh sách.",
+				retryable: true,
+				reloadUnits: true,
+			};
 		const code = typeof error.code === "string" ? error.code : undefined;
 		if (error.status === 403 && (code === "GUEST_TRIAL_EXPIRED" || code === "GUEST_DATA_EXPIRED")) {
 			return {
@@ -505,6 +523,45 @@ export function topicSentencesHref(topicId: string): `/app/tu-dien/chu-de/${stri
 	return `/app/tu-dien/chu-de/${topicId.toLowerCase()}/cau`;
 }
 
+export function decodeSentenceReviewDue(
+	value: unknown,
+): TopicSentencesData | undefined {
+	const raw = record(value);
+	const summary = record(raw?.summary);
+	if (
+		!raw ||
+		!Array.isArray(raw.units) ||
+		raw.units.length > 100 ||
+		!isNonNegativeInt(summary?.due) ||
+		summary.due < raw.units.length
+	)
+		return undefined;
+	const units = raw.units.map(decodeSentenceUnit);
+	if (units.some((u) => !u || u.locked)) return undefined;
+	return decodeTopicSentences({
+		units: raw.units,
+		summary: {
+			total: units.length,
+			unlocked: units.length,
+			due: units.length,
+			seen: units.filter((u) => u?.progress?.seen).length,
+			meaningCorrect: units.filter((u) => u?.progress?.meaningCorrect).length,
+		},
+	});
+}
+export function fetchSentenceReviewDue(
+	request: SessionRequest,
+	topicId?: string,
+	signal?: AbortSignal,
+): Promise<TopicSentencesData> {
+	return request(
+		`/api/v1/learning/sentences/review-due${topicId ? `?topicId=${topicId}` : ""}`,
+		decodeSentenceReviewDue,
+		{ signal },
+	);
+}
+export const sentenceReviewHref = "/app/tu-dien/on-tap/cau";
+
 export function fetchTopicSentences(
 	request: SessionRequest,
 	topicId: string,
@@ -526,12 +583,17 @@ export function startSentenceExercise(
 	unitId: string,
 	type: SentenceExerciseType,
 	signal?: AbortSignal,
+	review = false,
 ): Promise<SentenceExerciseData> {
-	return request(`/api/v1/learning/sentences/${unitId}/exercises`, decodeSentenceExercise, {
-		method: "POST",
-		body: { type },
-		signal,
-	});
+	return request(
+		`/api/v1/learning/sentences/${unitId}/exercises`,
+		decodeSentenceExercise,
+		{
+			method: "POST",
+			body: review ? { type, mode: "REVIEW" } : { type },
+			signal,
+		},
+	);
 }
 
 export function submitSentenceAnswer(

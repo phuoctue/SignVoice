@@ -283,3 +283,21 @@ test("fetchLearningHomeData enriches 30-day streak and review topics only when n
 	assert.equal(model.largestDueTopic?.name, "Y tế");
 	assert.equal(model.largestDueTopic?.dueCount, 4);
 });
+
+test("home review remains due when only sentences are due without word enrollment", () => {
+	const model = buildHomeReviewModel({
+		progress: {
+			items: [],
+			summary: {
+				total: 0,
+				learning: 0,
+				remembered: 0,
+				review: 0,
+				sentenceReview: 3,
+			},
+		},
+	});
+	assert.equal(model.mode, "due");
+	assert.equal(model.sentenceDue, 3);
+	assert.equal(model.dueTotal, 0);
+});

@@ -7,6 +7,7 @@ import 'package:sign_voice/features/learning/sentence_unit_screen.dart';
 import 'package:sign_voice/features/learning/topic_word_list_screen.dart';
 import 'package:sign_voice/services/api/api_exception.dart';
 import 'package:sign_voice/services/learning/sentence_service.dart';
+import 'package:sign_voice/services/learning/learning_service.dart';
 
 import 'auth_fixtures.dart';
 import 'sentence_fixtures.dart';
@@ -47,6 +48,82 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets(
+    'sentence review route loads only due units and submits through the reused screen',
+    (tester) async {
+      final service = _ReviewSentenceService();
+      await mountApp(
+        tester,
+        screen: sentenceReviewRoute(),
+        sentenceService: service,
+        size: const Size(1024, 900),
+      );
+      expect(service.reviewCalls, 1);
+      expect(service.reviewStarts, 1);
+      expect(find.text('Ôn tập câu'), findsOneWidget);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('sentence-option-0')),
+      );
+      await tester.tap(find.byKey(const ValueKey('sentence-option-0')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('sentence-submit-btn')),
+      );
+      await tester.tap(find.byKey(const ValueKey('sentence-submit-btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('Chính xác!'), findsOneWidget);
+      expect(service.submittedAnswers.length, 1);
+      expect(
+        service.reviewCalls,
+        1,
+        reason: 'Keep batch and feedback after submitting',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('topic badge links directly to due sentence review', (
+    tester,
+  ) async {
+    final service = _ReviewSentenceService();
+    await mountApp(
+      tester,
+      screen: '/learn/topic/$kSentenceTopicId',
+      sentenceService: service,
+    );
+    final card = find.byKey(const ValueKey('topic-sentence-card'));
+    await tester.ensureVisible(card);
+    expect(find.text('1 câu cần ôn'), findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('topic-sentence-cta')),
+    );
+    await tester.tap(find.byKey(const ValueKey('topic-sentence-cta')));
+    await tester.pumpAndSettle();
+    expect(service.reviewCalls, 1);
+    expect(service.reviewStarts, 1);
+    expect(find.text('Ôn tập câu'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+    'learning hub shows sentence review when no word topics need review',
+    (tester) async {
+      final service = _ReviewSentenceService();
+      await mountApp(
+        tester,
+        screen: '/learn?tab=1',
+        sentenceService: service,
+        learningService: _SentenceDueLearningService(),
+      );
+      final entry = find.text('Ôn 1 câu đến hạn');
+      expect(entry, findsOneWidget);
+      await tester.ensureVisible(entry);
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(service.reviewCalls, 1);
+      expect(service.reviewStarts, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets('C2-b shows honest review label and source footer on a locked unit', (tester) async {
     await mountApp(tester, screen: topicSentencesRoute(kSentenceTopicId),
       sentenceService: _PublicationNoticeService());
@@ -452,4 +529,58 @@ class _PublicationNoticeService extends FakeSentenceService {
     }],
     'summary': {'total': 1, 'unlocked': 0, 'seen': 0, 'meaningCorrect': 0},
   })!;
+}
+
+class _ReviewSentenceService extends FakeSentenceService {
+  _ReviewSentenceService()
+    : super(
+        summaryOverride: const SentenceUnitSummary(
+          total: 1,
+          unlocked: 1,
+          seen: 0,
+          meaningCorrect: 0,
+          due: 1,
+        ),
+      );
+  int reviewCalls = 0, reviewStarts = 0;
+  @override
+  Future<TopicSentencesData> reviewDue({String? topicId}) async {
+    reviewCalls++;
+    final data = await listTopicSentences(kSentenceTopicId);
+    return TopicSentencesData(
+      units: [data.units.first],
+      summary: const SentenceUnitSummary(
+        total: 1,
+        unlocked: 1,
+        seen: 0,
+        meaningCorrect: 0,
+        due: 1,
+      ),
+    );
+  }
+
+  @override
+  Future<SentenceExerciseData> startReviewExercise(
+    String unitId,
+    SentenceExerciseType type,
+  ) {
+    reviewStarts++;
+    return startExercise(unitId, type);
+  }
+}
+
+class _SentenceDueLearningService extends SentenceTopicLearningService {
+  @override
+  Future<LearningPage> progress({int page = 1, String stage = 'ALL'}) async =>
+      LearningPage(
+        items: [],
+        summary: {
+          'total': 0,
+          'learning': 0,
+          'remembered': 0,
+          'review': 0,
+          'sentenceReview': 1,
+        },
+        total: 0,
+      );
 }

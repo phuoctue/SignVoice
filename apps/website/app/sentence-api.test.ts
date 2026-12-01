@@ -4,6 +4,8 @@ import { ApiError } from "../lib/app-session.ts";
 import { sessionExpired } from "../lib/auth-rules.ts";
 import {
 	classifySentenceError,
+	decodeSentenceReviewDue,
+	fetchSentenceReviewDue,
 	sentencePublicationLabels,
 	decodeSentenceAnswerVerdict,
 	decodeSentenceExercise,
@@ -413,4 +415,38 @@ test("pure UI helpers compute unlock deficit, unit selection, expiry, and arrang
 	assert.equal(isCompleteArrangement([ENTRY_B, ENTRY_A], opts), true);
 	assert.equal(isCompleteArrangement([ENTRY_A], opts), false);
 	assert.equal(isCompleteArrangement([ENTRY_A, ENTRY_A], opts), false);
+});
+
+test("sentence summary retains due count and rejects invalid counts", () => {
+	const value = { total: 4, unlocked: 4, seen: 2, meaningCorrect: 1, due: 2 };
+	const summary = decodeSentenceSummary(value);
+	assert.ok(summary);
+	assert.equal(summary.due, 2);
+	assert.equal(decodeSentenceSummary({ ...value, due: 5 }), undefined);
+});
+
+test("due batch is bounded, decoded without answer fields and requests the review endpoint", async () => {
+	const unit = sampleTopicSentencesDto().units[0];
+	const data = decodeSentenceReviewDue({
+		units: [unit],
+		summary: { due: 200 },
+		limit: 30,
+	});
+	assert.equal(data?.units.length, 1);
+	assert.ok(data);
+	assert.equal(Reflect.get(data.units[0], "correctOptionId"), undefined);
+	assert.equal(
+		decodeSentenceReviewDue({ units: [unit], summary: { due: 0 }, limit: 30 }),
+		undefined,
+	);
+	let called = "";
+	const request = (async (url: string) => {
+		called = url;
+		return data;
+	}) as SessionRequest;
+	await fetchSentenceReviewDue(request, TOPIC_ID);
+	assert.equal(
+		called,
+		`/api/v1/learning/sentences/review-due?topicId=${TOPIC_ID}`,
+	);
 });

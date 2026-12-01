@@ -5,6 +5,7 @@ export const SentenceProgress = model('SentenceProgress', new Schema({
   unitId: { type: Schema.Types.ObjectId, ref: 'SentenceUnit', required: true },
   contentVersion: { type: Number, required: true },
   unlockedAt: { type: Date, required: true },
+  stage: { type: String, enum: ['LEARNING', 'REMEMBERED', 'REVIEW'], default: 'LEARNING' },
   seen: { type: Boolean, default: false },
   meaningCorrect: { type: Boolean, default: false },
   orderCorrect: { type: Boolean, default: false },
@@ -17,7 +18,7 @@ export const SentenceProgress = model('SentenceProgress', new Schema({
 
 // Bounded receipts expire after seven days; retries after expiry must start a new exercise.
 interface SentenceExerciseRecord {
-  userId: Types.ObjectId; unitId: Types.ObjectId; contentVersion: number; type: string;
+  userId: Types.ObjectId; unitId: Types.ObjectId; contentVersion: number; type: string; mode: string; progressAttempts: number;
   options: { id: string; text: string }[]; correctOptionId: string; allowedOrderings: string[][];
   expiresAt: Date; purgeAt: Date; submission: string; correct?: boolean; answeredAt?: Date;
 }
@@ -26,6 +27,8 @@ export const SentenceExercise = model('SentenceExercise', new Schema<SentenceExe
   unitId: { type: Schema.Types.ObjectId, required: true },
   contentVersion: { type: Number, required: true },
   type: { type: String, enum: ['WATCH_AND_PICK_MEANING', 'ARRANGE_SIGNS'], required: true },
+  mode: { type: String, enum: ['LEARN', 'REVIEW'], default: 'LEARN' },
+  progressAttempts: { type: Number, default: 0 },
   options: [{ _id: false, id: String, text: String }],
   correctOptionId: { type: String, select: false },
   allowedOrderings: { type: [[String]], select: false },

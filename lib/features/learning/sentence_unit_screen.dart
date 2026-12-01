@@ -23,9 +23,14 @@ class _PendingSubmission {
 }
 
 class SentenceUnitScreen extends StatefulWidget {
-  const SentenceUnitScreen({super.key, required this.topicId});
+  const SentenceUnitScreen({
+    super.key,
+    this.topicId = '',
+    this.reviewOnly = false,
+  });
 
   final String topicId;
+  final bool reviewOnly;
 
   @override
   State<SentenceUnitScreen> createState() => _SentenceUnitScreenState();
@@ -69,8 +74,14 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
   int _exerciseGen = 0;
   int _submitGen = 0;
 
-  bool get _validTopicId => isSentenceObjectId(widget.topicId);
-  String get _normalizedTopicId => widget.topicId.toLowerCase();
+  final _completedReviews = <String, SentenceAnswerVerdict>{};
+
+  bool get _validTopicId =>
+      widget.reviewOnly && widget.topicId.isEmpty ||
+      isSentenceObjectId(widget.topicId);
+  String get _normalizedTopicId => widget.topicId.isNotEmpty
+      ? widget.topicId.toLowerCase()
+      : _activeUnit?.topicId ?? _data?.units.firstOrNull?.topicId ?? '';
 
   SentenceUnitItem? get _activeUnit {
     final units = _data?.units;
@@ -119,13 +130,25 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
   Future<void> _loadUnits({required bool silent}) async {
     final gen = ++_loadGen;
     if (!silent) {
+      _exerciseGen++;
       setState(() {
+        _exerciseCache.clear();
+        _verdict = null;
+        _submitError = null;
+        _exerciseError = null;
+        _showCompletion = false;
         _loading = true;
         _loadError = null;
       });
     }
     try {
-      final result = await _service.listTopicSentences(_normalizedTopicId);
+      if (widget.reviewOnly && silent) return;
+      final result = widget.reviewOnly
+          ? await _service.reviewDue(
+              topicId: widget.topicId.isEmpty ? null : widget.topicId,
+            )
+          : await _service.listTopicSentences(_normalizedTopicId);
+      _completedReviews.clear();
       if (!mounted || gen != _loadGen) return;
       final nextUnitId =
           _activeUnitId != null &&
@@ -168,7 +191,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
 
   Future<void> _loadTopicContext() async {
     final learning = _learningService;
-    if (learning == null) return;
+    if (learning == null || _normalizedTopicId.isEmpty) return;
     try {
       final page = await learning.topic(
         _normalizedTopicId,
@@ -222,7 +245,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
       _arrangedIds = const [];
     });
     try {
-      final created = await _service.startExercise(unit.id, mode);
+      final created = widget.reviewOnly
+          ? await _service.startReviewExercise(unit.id, mode)
+          : await _service.startExercise(unit.id, mode);
       if (!mounted || gen != _exerciseGen) return;
       setState(() {
         _exerciseCache[key] = created;
@@ -260,7 +285,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
         _exerciseBusy = false;
       });
       if (info.reloadUnits) {
-        unawaited(_loadUnits(silent: true));
+        unawaited(_loadUnits(silent: !widget.reviewOnly));
       }
     }
   }
@@ -295,7 +320,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
       _submitting = false;
       _submitError = null;
       _pendingSubmission = null;
-      _verdict = null;
+      _verdict = widget.reviewOnly ? _completedReviews[unitId] : null;
       _selectedChoiceId = '';
       _arrangedIds = const [];
     });
@@ -314,7 +339,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
       _exerciseError = null;
       _submitError = null;
       _pendingSubmission = null;
-      _verdict = null;
+      _verdict = widget.reviewOnly ? _completedReviews[current?.id] : null;
       _selectedChoiceId = '';
       _arrangedIds = const [];
     });
@@ -338,6 +363,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
       if (!mounted || gen != _submitGen) return;
       setState(() {
         _verdict = result;
+        if (widget.reviewOnly && result.correct) {
+          _completedReviews[unit.id] = result;
+        }
         _pendingSubmission = null;
         _submitting = false;
         if (!result.replayed) {
@@ -366,7 +394,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
         }
       });
       if (info.reloadUnits) {
-        unawaited(_loadUnits(silent: true));
+        unawaited(_loadUnits(silent: !widget.reviewOnly));
       }
     }
   }
@@ -455,7 +483,12 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
     if (Navigator.canPop(context)) {
       Navigator.pop(context);
     } else {
-      replaceAppRoute(context, '/learn/topic/$_normalizedTopicId');
+      replaceAppRoute(
+        context,
+        _normalizedTopicId.isEmpty
+            ? '/learn?tab=1'
+            : '/learn/topic/$_normalizedTopicId',
+      );
     }
   }
 
@@ -1236,7 +1269,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(48, 48),
                         ),
-                        onPressed: _exerciseBusy
+                        onPressed:
+                            _exerciseBusy ||
+                                (widget.reviewOnly &&
+                                    _completedReviews.containsKey(unit.id))
                             ? null
                             : () => unawaited(
                                 _startFreshExercise(unit, _activeMode),
@@ -1251,7 +1287,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                         style: FilledButton.styleFrom(
                           minimumSize: const Size(48, 48),
                         ),
-                        onPressed: _exerciseBusy
+                        onPressed:
+                            _exerciseBusy ||
+                                (widget.reviewOnly &&
+                                    _completedReviews.containsKey(unit.id))
                             ? null
                             : () => unawaited(
                                 _startFreshExercise(unit, _activeMode),
@@ -1609,7 +1648,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
   Widget build(BuildContext context) {
     if (!_validTopicId) {
       return AppPage(
-        title: 'Câu của chủ đề',
+        title: widget.reviewOnly ? 'Ôn tập câu' : 'Câu của chủ đề',
         child: EmptyView(
           title: 'Không tìm thấy chủ đề',
           description: 'Đường dẫn bài học câu không hợp lệ.',
@@ -1653,9 +1692,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
         children: [
           EmptyView(
             key: const ValueKey('sentence-empty'),
-            title: 'Chủ đề này chưa có bài học câu đã xuất bản',
-            description:
-                'Các bài học câu chỉ xuất hiện khi đã có video người ký thật và được duyệt đầy đủ. Hãy tiếp tục học và ôn các từ trong chủ đề này trước nhé.',
+            title: widget.reviewOnly
+                ? 'Chưa có câu đến hạn ôn'
+                : 'Chủ đề này chưa có bài học câu đã xuất bản',
+            description: 'Các bài học câu chỉ xuất hiện khi đã có video người ký thật và được duyệt đầy đủ. Hãy tiếp tục học và ôn các từ trong chủ đề này trước nhé.',
             icon: Icons.chat_bubble_outline_rounded,
             action: FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -1679,6 +1719,16 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
               data: data,
               tally: _tally,
               onRestart: () {
+                if (widget.reviewOnly) {
+                  _exerciseCache.clear();
+                  setState(() {
+                    _showCompletion = false;
+                    _verdict = null;
+                    _tally = const SentenceSessionTally();
+                  });
+                  unawaited(_loadUnits(silent: false));
+                  return;
+                }
                 _exerciseCache.clear();
                 setState(() {
                   _showCompletion = false;
@@ -1750,7 +1800,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
     }
 
     return AppPage(
-      title: 'Câu của chủ đề',
+      title: widget.reviewOnly ? 'Ôn tập câu' : 'Câu của chủ đề',
       contentMaxWidth: 1080,
       scroll: false,
       padding: EdgeInsets.zero,

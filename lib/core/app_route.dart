@@ -42,6 +42,7 @@ class AppRoute {
           path == '/learn' ||
           path == '/learn/insights' ||
           path == '/learn/history' ||
+          path == '/learn/sentence-review' ||
           path == '/learn/personal' ||
           (parts.length == 3 &&
               parts[0] == 'learn' &&
