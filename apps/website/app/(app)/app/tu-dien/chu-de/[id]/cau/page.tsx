@@ -609,7 +609,7 @@ function SentenceUnitScreen({ topicId }: { topicId: string }) {
 					void loadUnits(undefined, true);
 				}
 			} finally {
-				if (!controller.signal.aborted) {
+				if (exerciseControllerRef.current === controller) {
 					exerciseControllerRef.current = null;
 					setExerciseBusy(false);
 				}
@@ -651,6 +651,10 @@ function SentenceUnitScreen({ topicId }: { topicId: string }) {
 		(unitId: string) => {
 			exerciseControllerRef.current?.abort();
 			submitControllerRef.current?.abort();
+			exerciseControllerRef.current = null;
+			submitControllerRef.current = null;
+			setExerciseBusy(false);
+			setSubmitting(false);
 			// Drop the consumed exercise for the unit we are leaving so returning later creates a fresh exerciseId.
 			if (verdict && cacheKey) {
 				setExerciseCache((prev) => {
@@ -721,7 +725,7 @@ function SentenceUnitScreen({ topicId }: { topicId: string }) {
 					void loadUnits(undefined, true);
 				}
 			} finally {
-				if (!controller.signal.aborted) {
+				if (submitControllerRef.current === controller) {
 					submitControllerRef.current = null;
 					setSubmitting(false);
 				}
@@ -782,9 +786,16 @@ function SentenceUnitScreen({ topicId }: { topicId: string }) {
 		}
 		const options = activeExercise.options;
 		function onKeyDown(event: KeyboardEvent) {
-			if (event.altKey || event.ctrlKey || event.metaKey) return;
+			if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 			const target = event.target as HTMLElement | null;
-			if (target && ["INPUT", "TEXTAREA", "SELECT", "VIDEO"].includes(target.tagName)) return;
+			if (
+				!target ||
+				["INPUT", "TEXTAREA", "SELECT", "VIDEO", "AUDIO"].includes(target.tagName) ||
+				target.isContentEditable ||
+				target.closest('dialog, [role="dialog"], [role="alertdialog"]') ||
+				document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]') ||
+				!target.closest('[data-testid="sentence-watch-question"]')
+			) return;
 			if (event.key >= "1" && event.key <= "4") {
 				const picked = options[Number(event.key) - 1];
 				if (picked) {

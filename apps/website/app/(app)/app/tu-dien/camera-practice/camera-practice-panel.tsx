@@ -69,7 +69,7 @@ function ScoreThresholdMeter({
 	bestPercent,
 	scoreTestId,
 }: ScoreThresholdMeterProps) {
-	const clampedThreshold = Math.max(5, Math.min(95, thresholdPercent));
+	const clampedThreshold = Math.max(0, Math.min(100, thresholdPercent));
 	const clampedScore = scorePercent !== null ? Math.max(0, Math.min(100, scorePercent)) : null;
 	const fillWidth = liveActive
 		? Math.max(0, Math.min(100, liveProgressPercent))

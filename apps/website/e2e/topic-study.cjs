@@ -454,12 +454,26 @@ async function setTheme(page, theme) {
     assert.equal(await page.getByTestId("sign-video-answer-mask").count(), 0, "lesson view never masks answer");
 
     const frameStrip = page.locator(".study-images");
+    const stepsToggle = page.getByTestId("study-steps-toggle");
+    assert.equal(await stepsToggle.getAttribute("aria-expanded"), "false");
+    assert.equal(await frameStrip.count(), 0, "steps start collapsed");
+    await stepsToggle.click();
+    assert.equal(await stepsToggle.getAttribute("aria-expanded"), "true");
+    await stepsToggle.click();
+    assert.equal(await stepsToggle.getAttribute("aria-expanded"), "false");
+    assert.equal(await frameStrip.count(), 0, "closing unmounts the strip");
+    await stepsToggle.click();
     await frameStrip.getByRole("button", { name: /Bước 3\/5/ }).click();
     await page.getByRole("button", { name: /Phóng to \(Bước 3\/5\)/ }).click();
     await page.getByTestId("image-lightbox").waitFor();
     assert.equal(await page.getByTestId("lightbox-counter").textContent(), "3/5");
     await page.keyboard.press("Escape");
     await page.getByTestId("image-lightbox").waitFor({ state: "hidden" });
+    assert.equal(
+      await page.getByRole("button", { name: /Phóng to \(Bước 3\/5\)/ }).evaluate((el) => el === document.activeElement),
+      true,
+      "closing lightbox restores focus to its trigger",
+    );
 
     await runAxe(page, "lesson-1440-light");
     await shot(page, `${screenshotPrefix}-lesson-1440-light`);
