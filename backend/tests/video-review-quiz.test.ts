@@ -148,7 +148,7 @@ describe('Video-choice quiz',()=>{
   it('falls back to factual feedback when the model fails, with no progress writes',async()=>{
     vi.spyOn(globalThis,'fetch').mockRejectedValue(new Error('private provider error'));
     const result=await reviewQuizAdvice(owner,new Types.ObjectId(id));
-    expect(result.source).toBe('rules'); expect(result.advice).toContain('1/2');
+    expect(result.source).toBe('rules'); expect(result.advice).not.toContain('1/2');
     expect(result.advice).not.toContain('private provider error');
     expect(await LearningEvent.countDocuments({userId:owner,quizId:id})).toBe(2);
     await ReviewQuiz.updateOne({_id:id},{$set:{'result.items.1.score':10}});

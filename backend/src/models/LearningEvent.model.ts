@@ -1,5 +1,5 @@
 import { Schema, model } from 'mongoose';
-import { CAMERA_BYPASS_REASONS, CAMERA_REASONS } from './Learning.model';
+import { CAMERA_REASONS, STORED_CAMERA_BYPASS_REASONS } from './Learning.model';
 
 const cameraSchema = new Schema({
   attemptId: { type: String, required: true, minlength: 8, maxlength: 64 },
@@ -11,7 +11,7 @@ const cameraSchema = new Schema({
   scorerVersion: { type: String, required: true, maxlength: 64 },
   durationMs: { type: Number, required: true, min: 0, max: 120000 },
   outcome: { type: String, required: true, enum: ['PASS', 'FAIL', 'BYPASS'] },
-  bypassReason: { type: String, enum: CAMERA_BYPASS_REASONS },
+  bypassReason: { type: String, enum: STORED_CAMERA_BYPASS_REASONS },
   passed: { type: Boolean, required: true },
   bypass: { type: Boolean, required: true },
   bestScore: { type: Number, default: null, min: 0, max: 1 },

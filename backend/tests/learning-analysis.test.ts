@@ -18,7 +18,7 @@ const reply = (content: unknown, finish_reason = 'stop') => new Response(JSON.st
 
 describe('Personal learning analysis', () => {
   it('analyzes the snapshot with the dedicated model without exposing the account ID', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(reply('Bạn đã ghi nhận nhớ 1 trên 22 từ. Ưu tiên ổn định các chủ đề cần ôn.'));
+    const fetchMock = vi.fn().mockResolvedValue(reply('Ưu tiên củng cố các chủ đề cần ôn.'));
     vi.stubGlobal('fetch', fetchMock);
     const userId = new Types.ObjectId();
     const result = await analyzeLearningProgress(userId);
@@ -40,7 +40,7 @@ describe('Personal learning analysis', () => {
     const result = await analyzeLearningProgress(new Types.ObjectId());
     expect(result.source).toBe('rules');
     expect(result.summary).toMatchObject({ total: 22, learning: 19, remembered: 1, review: 2 });
-    expect(result.analysis).toContain('22');
+    expect(result.analysis).not.toMatch(/22|LM Studio/);
   });
 
   it('keeps deterministic analysis if the AI server is offline', async () => {

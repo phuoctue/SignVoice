@@ -157,14 +157,14 @@ describe('Recall quiz: first recall, hints and self-assessment',()=>{
     const data=JSON.parse(prompt.messages.find((message:any)=>message.role==='user').content);
     expect(data.summary).toBeUndefined();expect(data.correct).toBeUndefined();
     expect(data.practice.every((row:any)=>!('selectedAnswer' in row) && !('matched' in row))).toBe(true);
-    expect(advice.advice).toContain('Bạn tự nhớ 4/8');
+    expect(advice.advice).not.toContain('4/8');
     expect(JSON.stringify(data)).not.toContain(String(owner));expect(JSON.stringify(data)).not.toContain('entryId');
     model.mockResolvedValue(new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content:'Bạn trả lời đúng 8/8 câu.'}}]})));
     const misleading=await reviewQuizAdvice(owner,new Types.ObjectId(id));
-    expect(misleading.source).toBe('rules');expect(misleading.advice).toContain('Bạn tự nhớ 4/8');
+    expect(misleading.source).toBe('rules');expect(misleading.advice).not.toContain('4/8');
     model.mockRejectedValue(new Error('provider private failure'));
     const fallback=await reviewQuizAdvice(owner,new Types.ObjectId(id));
-    expect(fallback.source).toBe('rules');expect(fallback.advice).toContain('tự nhớ 4/8');
+    expect(fallback.source).toBe('rules');expect(fallback.advice).not.toContain('4/8');
     expect((await ReviewQuiz.findById(id))!.result.score).toBe(5);
   });
   it('supports one-word topics and preserves old drafts until usable media exists',async()=>{

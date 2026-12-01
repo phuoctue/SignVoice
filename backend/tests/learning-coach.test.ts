@@ -5,6 +5,7 @@ import { DictionaryEntry } from '../src/models/DictionaryEntry.model';
 import { Category } from '../src/models/Category.model';
 import { enrolledTopics } from '../src/services/learning.service';
 import { learningAdvice } from '../src/services/learning-coach.service';
+import { createServer } from 'node:http';
 
 vi.mock('../src/services/learning.service', () => ({ enrolledTopics: vi.fn() }));
 const userId = new Types.ObjectId();
@@ -16,7 +17,7 @@ function query(result: unknown) {
   for (const key of ['select', 'sort', 'limit'] as const) chain[key].mockReturnValue(chain);
   return chain;
 }
-function response(content: unknown = 'Bạn đã nhớ 1 trong 4 từ. Hãy ôn nhóm còn yếu.', finish_reason = 'stop') {
+function response(content: unknown = 'Hãy ôn nhóm từ cần củng cố.', finish_reason = 'stop') {
   return new Response(JSON.stringify({ choices: [{ finish_reason, message: { content } }] }), { status: 200 });
 }
 
@@ -32,6 +33,26 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe('SignVoice coach connection', () => {
+  it('calls a healthy configured HTTP endpoint and returns its compact advice', async () => {
+    let requestPath = '';
+    const server = createServer((req, res) => {
+      requestPath = `${req.method} ${req.url}`;
+      req.resume();
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: 'Ôn từng nhóm nhỏ rồi tự đối chiếu với mẫu.' } }] }));
+    });
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const address = server.address() as { port: number };
+      vi.stubEnv('SIGNVOICE_LM_STUDIO_URL', `http://127.0.0.1:${address.port}/v1/`);
+      const result = await learningAdvice(userId);
+      expect(result.source).toBe('lm-studio');
+      expect(result.advice).toBe('Ôn từng nhóm nhỏ rồi tự đối chiếu với mẫu.');
+      expect(requestPath).toBe('POST /v1/chat/completions');
+    } finally {
+      await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    }
+  });
   it('uses the dedicated server/model/key without changing another project configuration', async () => {
     vi.stubEnv('SIGNVOICE_LM_STUDIO_URL', 'http://192.168.1.10:1235/v1/');
     vi.stubEnv('SIGNVOICE_LM_STUDIO_MODEL', 'signvoice-qwen');
@@ -51,6 +72,12 @@ describe('SignVoice coach connection', () => {
     expect(process.env.LM_STUDIO_MODEL).toBe('leaf-vision');
   });
 
+  it('returns a normal compact tip without stats or connection jargon', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const result = await learningAdvice(userId);
+    expect(result.advice).not.toMatch(/LM Studio|\d+ từ cần ôn|chưa kết nối/);
+    expect(result.advice.length).toBeLessThan(600);
+  });
   it('defaults to port 1235 and Qwen3 rather than selecting the first listed model', async () => {
     const fetchMock = vi.fn().mockResolvedValue(response());
     vi.stubGlobal('fetch', fetchMock);
@@ -60,7 +87,7 @@ describe('SignVoice coach connection', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe('qwen3-4b-instruct-2507');
   });
 
-  it('allows a real 45 second model response without falling back after 20 seconds', async () => {
+  it('falls back within 8 seconds when the model is slow', async () => {
     vi.stubEnv('SIGNVOICE_LM_STUDIO_MODEL', 'test');
     vi.stubEnv('LM_STUDIO_MODEL', 'test');
     vi.useFakeTimers();
@@ -75,8 +102,8 @@ describe('SignVoice coach connection', () => {
     });
     const result = learningAdvice(userId);
     await vi.advanceTimersByTimeAsync(45000);
-    expect((await result).source).toBe('lm-studio');
-    expect(signalTimeout).toHaveBeenCalled();
+    expect((await result).source).toBe('rules');
+    expect(signalTimeout).toHaveBeenCalledWith(8000);
   });
 
   it.each([[null, 'stop'], [' ', 'stop'], [{ text: 'wrong shape' }, 'stop'], ['Incomplete answer', 'length']])(
