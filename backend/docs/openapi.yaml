@@ -6400,7 +6400,8 @@ paths:
     get:
       tags:
         - Dictionary
-      summary: Đọc media có tham chiếu từ mục đã xuất bản, hỗ trợ byte range
+      summary: Đọc media từ mục từ điển hoặc bài câu đã xuất bản, hỗ trợ byte range
+      description: Dictionary images/videos retain their existing publication checks. A sentence MP4 additionally requires its exact 64-hex mediaId and matching managed video URL on a PUBLISHED unit, reviewStatus OWNER_APPROVED or NEEDS_EXPERT_REVIEW, and license MIT, THIRD_PARTY_UNCLEARED or OWNER_RECORDED. Permission is rechecked on every request; draft/archived/no-media units never authorize a file. Public media access does not grant sentence unlock or answer access. Hash filename validation and byte ranges are unchanged.
       security: []
       parameters:
         - name: file
@@ -6631,7 +6632,7 @@ paths:
       tags: [Learning]
       operationId: listTopicSentences
       summary: List published sentence units and unlock state
-      description: Only OWNER_APPROVED PUBLISHED MIT video units; drafts hidden. Unlock requires ceil(80% unique constituents) in REMEMBERED or REVIEW; empty never unlocks. Sentence learning intentionally does not require TopicEnrollment; sufficient constituent progress permits access before enrollment and retained unlocks remain usable after leaving. Meaning, gloss and keys are withheld.
+      description: Only PUBLISHED units with a nonblank video, reviewStatus OWNER_APPROVED or NEEDS_EXPERT_REVIEW, and license MIT, THIRD_PARTY_UNCLEARED or OWNER_RECORDED under the owner-approved C2-b policy; drafts, archives and missing media stay hidden. All units include reviewStatus, source and attribution (empty strings when unavailable), including locked units. NEEDS_EXPERT_REVIEW is disclosed as provisional meaning awaiting editorial review, never expert approval. Unlock requires ceil(80% unique constituents) in REMEMBERED or REVIEW; empty never unlocks. Sentence learning intentionally does not require TopicEnrollment; sufficient constituent progress permits access before enrollment and retained unlocks remain usable after leaving. Meaning, gloss and keys are withheld.
       security: [{bearerAuth: []}]
       parameters:
         - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
@@ -6671,8 +6672,10 @@ paths:
                               description: Only currently available exercises; no ARRANGE_SIGNS without an approved complete sequence.
                               items: {type: string, enum: [WATCH_AND_PICK_MEANING, ARRANGE_SIGNS]}
                             videoUrl: {type: string, description: Only returned when unlocked}
-                            attribution: {type: string}
-                            license: {type: string}
+                            reviewStatus: {type: string, enum: [OWNER_APPROVED, NEEDS_EXPERT_REVIEW], description: Review disclosure on every visible unit including locked units}
+                            source: {type: string, description: Original source or URL when available; empty string otherwise}
+                            attribution: {type: string, description: Original channel or author credit when available; empty string otherwise}
+                            license: {type: string, enum: [MIT, THIRD_PARTY_UNCLEARED, OWNER_RECORDED]}
                             progress:
                               type: object
                               nullable: true

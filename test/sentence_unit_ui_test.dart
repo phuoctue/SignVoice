@@ -47,6 +47,24 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('C2-b shows honest review label and source footer on a locked unit', (tester) async {
+    await mountApp(tester, screen: topicSentencesRoute(kSentenceTopicId),
+      sentenceService: _PublicationNoticeService());
+    expect(find.text('Nghĩa tham khảo, đang chờ biên tập'), findsOneWidget);
+    final source = find.text('Nguồn: Kênh mẫu · https://example.org/original');
+    await tester.ensureVisible(source);
+    expect(source, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('C2-b owner-approved unit keeps credits without provisional meaning label', (tester) async {
+    await mountApp(tester, screen: topicSentencesRoute(kSentenceTopicId),
+      sentenceService: _PublicationNoticeService('OWNER_APPROVED'));
+    expect(find.text('Nghĩa tham khảo, đang chờ biên tập'), findsNothing);
+    expect(find.text('Nguồn: Kênh mẫu · https://example.org/original'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   group('TopicWordListScreen sentence entry hook', () {
     testWidgets(
       'hides Câu của chủ đề card completely when topic has 0 PUBLISHED sentences (current 25 DRAFT_NO_MEDIA)',
@@ -416,4 +434,22 @@ void main() {
       },
     );
   });
+}
+
+class _PublicationNoticeService extends FakeSentenceService {
+  _PublicationNoticeService([this.reviewStatus = 'NEEDS_EXPERT_REVIEW']);
+  final String reviewStatus;
+  @override
+  Future<TopicSentencesData> listTopicSentences(String topicId) async => decodeTopicSentences({
+    'units': [{
+      'id': kSentenceUnit1Id, 'topicId': kSentenceTopicId, 'order': 1,
+      'title': 'Bài học câu 1', 'type': 'SENTENCE', 'contentVersion': 1,
+      'locked': true, 'lockReason': 'WORDS_REQUIRED',
+      'unlock': {'required': 5, 'remembered': 0, 'threshold': 4},
+      'availableExerciseTypes': [], 'progress': null,
+      'reviewStatus': reviewStatus, 'attribution': 'Kênh mẫu',
+      'source': 'https://example.org/original',
+    }],
+    'summary': {'total': 1, 'unlocked': 0, 'seen': 0, 'meaningCorrect': 0},
+  })!;
 }

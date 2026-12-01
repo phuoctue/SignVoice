@@ -6,9 +6,13 @@ import express from 'express';
 import request from 'supertest';
 import { createSignMediaRouter } from '../src/routes/sign-media.routes';
 import { DictionaryEntry } from '../src/models/DictionaryEntry.model';
+import { SentenceUnit } from '../src/models/SentenceUnit.model';
 
 let folder: string;
-beforeEach(() => { folder = mkdtempSync(path.join(tmpdir(), 'signvoice-media-test-')); });
+beforeEach(() => {
+  folder = mkdtempSync(path.join(tmpdir(), 'signvoice-media-test-'));
+  vi.spyOn(SentenceUnit, 'findOne').mockReturnValue(query(null) as never);
+});
 afterEach(() => { vi.restoreAllMocks(); rmSync(folder, { recursive: true, force: true }); });
 const file = `${'a'.repeat(64)}.mp4`;
 const query = (value: unknown) => ({ select: vi.fn().mockReturnThis(), lean: vi.fn().mockResolvedValue(value) });

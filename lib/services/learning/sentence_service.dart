@@ -124,6 +124,8 @@ class SentenceUnitItem {
     required this.progress,
     this.videoUrl,
     this.attribution,
+    this.source,
+    this.reviewStatus,
     this.license,
   });
 
@@ -140,6 +142,8 @@ class SentenceUnitItem {
   final SentenceProgressInfo? progress;
   final String? videoUrl;
   final String? attribution;
+  final String? source;
+  final String? reviewStatus;
   final String? license;
 
   SentenceUnitItem withProgress(SentenceProgressInfo nextProgress) =>
@@ -157,6 +161,8 @@ class SentenceUnitItem {
         progress: nextProgress,
         videoUrl: videoUrl,
         attribution: attribution,
+        source: source,
+        reviewStatus: reviewStatus,
         license: license,
       );
 }
@@ -446,14 +452,20 @@ SentenceUnitItem? _decodeSentenceUnit(Object? value) {
 
   // Anti-leak: accept managed video only on unlocked units; never read hidden meaning/gloss/answer keys.
   String? videoUrl;
-  String? attribution;
+  final attribution = _nonEmptyTrimmed(value['attribution']);
+  final source = _nonEmptyTrimmed(value['source']);
+  final reviewStatus = value['reviewStatus'];
+  if (reviewStatus != null &&
+      reviewStatus != 'OWNER_APPROVED' &&
+      reviewStatus != 'NEEDS_EXPERT_REVIEW') {
+    return null;
+  }
   String? license;
   if (!locked) {
     if (value.containsKey('videoUrl') && value['videoUrl'] != null) {
       videoUrl = decodeManagedSentenceVideoUrl(value['videoUrl']);
       if (videoUrl == null) return null;
     }
-    attribution = _nonEmptyTrimmed(value['attribution']);
     license = _nonEmptyTrimmed(value['license']);
   }
 
@@ -471,6 +483,8 @@ SentenceUnitItem? _decodeSentenceUnit(Object? value) {
     progress: decodedProgress.value,
     videoUrl: videoUrl,
     attribution: attribution,
+    source: source,
+    reviewStatus: reviewStatus as String?,
     license: license,
   );
 }

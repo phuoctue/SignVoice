@@ -1250,3 +1250,23 @@ class SentenceCompletionView extends StatelessWidget {
     );
   }
 }
+
+/// Credits and review disclosure are available even before the word prerequisite unlocks.
+class SentencePublicationNotice extends StatelessWidget {
+  const SentencePublicationNotice({super.key, required this.unit});
+  final SentenceUnitItem unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final credits = [unit.attribution, unit.source]
+        .whereType<String>().where((part) => part.isNotEmpty).join(' · ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (unit.reviewStatus == 'NEEDS_EXPERT_REVIEW')
+          const Text('Nghĩa tham khảo, đang chờ biên tập'),
+        if (credits.isNotEmpty) Text('Nguồn: $credits'),
+      ],
+    );
+  }
+}

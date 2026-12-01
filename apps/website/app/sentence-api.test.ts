@@ -4,6 +4,7 @@ import { ApiError } from "../lib/app-session.ts";
 import { sessionExpired } from "../lib/auth-rules.ts";
 import {
 	classifySentenceError,
+	sentencePublicationLabels,
 	decodeSentenceAnswerVerdict,
 	decodeSentenceExercise,
 	decodeSentenceSummary,
@@ -36,6 +37,32 @@ const OPT_1 = "00000000-0000-4000-8000-000000000001";
 const OPT_2 = "00000000-0000-4000-8000-000000000002";
 const OPT_3 = "00000000-0000-4000-8000-000000000003";
 const OPT_4 = "00000000-0000-4000-8000-000000000004";
+
+test("C2-b publication labels disclose provisional meaning and original channel without claiming expert approval", () => {
+	const labels = sentencePublicationLabels;
+	assert.deepEqual(labels({reviewStatus: "NEEDS_EXPERT_REVIEW", attribution: "Kênh mẫu", source: "https://example.org/original"}), [
+		"Nghĩa tham khảo, đang chờ biên tập", "Nguồn: Kênh mẫu · https://example.org/original",
+	]);
+	assert.deepEqual(labels({reviewStatus: "OWNER_APPROVED", attribution: "Tác giả"}), ["Nguồn: Tác giả"]);
+	assert.deepEqual(labels({}), []);
+});
+
+test("C2-b keeps review and source metadata even when locked, without leaking media or answer keys", () => {
+	const dto = sampleTopicSentencesDto();
+	for (const unit of dto.units) Object.assign(unit, {
+		reviewStatus: "NEEDS_EXPERT_REVIEW", source: "https://example.org/original", attribution: "Kênh mẫu",
+	});
+	const decoded = decodeTopicSentences(dto);
+	assert.ok(decoded);
+	for (const unit of decoded.units) {
+		assert.equal(Reflect.get(unit, "reviewStatus"), "NEEDS_EXPERT_REVIEW");
+		assert.equal(Reflect.get(unit, "source"), "https://example.org/original");
+		assert.equal(unit.attribution, "Kênh mẫu");
+		assert.equal(Reflect.get(unit, "signGloss"), undefined);
+		if (unit.locked) assert.equal(unit.videoUrl, undefined);
+	}
+	assert.ok(decodeTopicSentences(sampleTopicSentencesDto()), "legacy payload without metadata stays valid");
+});
 
 test("F6 answer decoder accepts blank/null optional gloss but rejects non-string gloss", () => {
 	for (const signGloss of ["", "   ", null]) {

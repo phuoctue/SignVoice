@@ -47,8 +47,18 @@ export type SentenceUnitItem = {
 	progress: SentenceProgressInfo | null;
 	videoUrl?: string;
 	attribution?: string;
+	source?: string;
+	reviewStatus?: "OWNER_APPROVED" | "NEEDS_EXPERT_REVIEW";
 	license?: string;
 };
+
+export function sentencePublicationLabels(unit: Pick<SentenceUnitItem, "reviewStatus" | "attribution" | "source">): string[] {
+	const credits = [unit.attribution, unit.source].filter(Boolean).join(" · ");
+	return [
+		...(unit.reviewStatus === "NEEDS_EXPERT_REVIEW" ? ["Nghĩa tham khảo, đang chờ biên tập"] : []),
+		...(credits ? [`Nguồn: ${credits}`] : []),
+	];
+}
 
 export type TopicSentencesData = {
 	units: SentenceUnitItem[];
@@ -237,15 +247,15 @@ function decodeSentenceUnit(value: unknown): SentenceUnitItem | undefined {
 
 	// Only accept managed video media for unlocked units; never surface hidden meaning/gloss/answer fields.
 	let videoUrl: string | undefined;
-	let attribution: string | undefined;
+	const attribution = decodeNonEmptyString(raw.attribution);
+	const source = decodeNonEmptyString(raw.source);
+	const reviewStatus = raw.reviewStatus;
+	if (reviewStatus !== undefined && reviewStatus !== "OWNER_APPROVED" && reviewStatus !== "NEEDS_EXPERT_REVIEW") return undefined;
 	let license: string | undefined;
 	if (!raw.locked) {
 		if (raw.videoUrl !== undefined) {
 			videoUrl = managedMedia(raw.videoUrl, videoMediaPattern);
 			if (!videoUrl) return undefined;
-		}
-		if (typeof raw.attribution === "string" && raw.attribution.trim()) {
-			attribution = raw.attribution.trim();
 		}
 		if (typeof raw.license === "string" && raw.license.trim()) {
 			license = raw.license.trim();
@@ -266,6 +276,8 @@ function decodeSentenceUnit(value: unknown): SentenceUnitItem | undefined {
 		progress,
 		...(videoUrl ? { videoUrl } : {}),
 		...(attribution ? { attribution } : {}),
+		...(source ? { source } : {}),
+		...(reviewStatus ? { reviewStatus } : {}),
 		...(license ? { license } : {}),
 	};
 }

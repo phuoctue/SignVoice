@@ -44,6 +44,7 @@ import {
 	type SentenceExerciseData,
 	type SentenceExerciseType,
 	type SentenceUnitItem,
+	sentencePublicationLabels,
 	startSentenceExercise,
 	submitSentenceAnswer,
 	type TopicSentencesData,
@@ -1390,6 +1391,11 @@ function SentenceUnitScreen({ topicId }: { topicId: string }) {
 									</section>
 								)}
 							</>
+						)}
+						{sentencePublicationLabels(activeUnit).length > 0 && (
+							<footer className="sentence-media-credit" style={{ overflowWrap: "anywhere" }} data-testid="sentence-publication-notice">
+								{sentencePublicationLabels(activeUnit).map((label) => <p key={label}>{label}</p>)}
+							</footer>
 						)}
 					</div>
 

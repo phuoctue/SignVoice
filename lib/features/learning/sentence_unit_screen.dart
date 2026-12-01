@@ -1593,6 +1593,14 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
             _buildFeedbackCard(unit, data),
           ],
         ],
+        if (unit.reviewStatus == 'NEEDS_EXPERT_REVIEW' ||
+            unit.attribution?.isNotEmpty == true || unit.source?.isNotEmpty == true) ...[
+          const SizedBox(height: 12),
+          DefaultTextStyle.merge(
+            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            child: SentencePublicationNotice(unit: unit),
+          ),
+        ],
       ],
     );
   }

@@ -8,9 +8,9 @@ import { SentenceUnit } from '../models/SentenceUnit.model';
 import { SentenceExercise, SentenceProgress } from '../models/SentenceProgress.model';
 import { userTransaction } from './user-data.service';
 import { FIRST_REMEMBER_STEP, nextReviewAt, stepAfterCorrect, stepAfterWrong } from './learning-schedule.service';
+import {sentencePublicationFilter as visible} from './sentence-publication.service';
 
 const fail = (code: string, status = 409) => new AppError('Bài học câu chưa khả dụng hoặc dữ liệu không hợp lệ.', status, code);
-const visible = { status: 'PUBLISHED', reviewStatus: 'OWNER_APPROVED', videoUrl: { $ne: '' }, license: 'MIT' };
 export function sentenceThreshold(total: number, remembered: number) {
   return total > 0 && remembered >= Math.ceil(total * .8);
 }
@@ -50,6 +50,7 @@ export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.Obje
       const p = state.progress;
       result.push({ id: String(unit._id), topicId: String(unit.topicId), order: unit.order,
         title: `Bài học câu ${unit.order}`, type: unit.type, contentVersion: unit.contentVersion,
+        reviewStatus: unit.reviewStatus, source: unit.source, attribution: unit.attribution, license: unit.license,
         locked: state.locked, lockReason: state.reason,
         unlock: { required: state.required, remembered: state.remembered, threshold: state.threshold },
         availableExerciseTypes: state.locked ? [] : [
@@ -58,7 +59,7 @@ export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.Obje
         ],
         progress: p ? { seen: p.seen, meaningCorrect: p.meaningCorrect, orderCorrect: p.orderCorrect,
           attempts: p.attempts, firstTryCorrect: p.firstTryCorrect, nextReviewAt: p.nextReviewAt } : null,
-        ...(!state.locked ? { videoUrl: unit.videoUrl, attribution: unit.attribution, license: unit.license } : {}) });
+        ...(!state.locked ? { videoUrl: unit.videoUrl } : {}) });
     }
     return { units: result, summary: { total: result.length, unlocked: result.filter(u => !u.locked).length,
       seen: result.filter(u => u.progress?.seen).length, meaningCorrect: result.filter(u => u.progress?.meaningCorrect).length } };

@@ -5,6 +5,32 @@ import 'package:sign_voice/services/learning/sentence_service.dart';
 import 'sentence_fixtures.dart';
 
 void main() {
+  test('C2-b decodes publication credits on locked units and retains them after progress updates', () {
+    final data = decodeTopicSentences({
+      'units': [{
+        'id': kSentenceUnit1Id, 'topicId': kSentenceTopicId, 'order': 1,
+        'title': 'Bài học câu 1', 'type': 'SENTENCE', 'contentVersion': 1,
+        'locked': true, 'lockReason': 'WORDS_REQUIRED',
+        'unlock': {'required': 5, 'remembered': 0, 'threshold': 4},
+        'availableExerciseTypes': [], 'progress': null,
+        'reviewStatus': 'NEEDS_EXPERT_REVIEW', 'attribution': 'Kênh mẫu',
+        'source': 'https://example.org/original', 'videoUrl': kSentenceVideoUrl1,
+      }],
+      'summary': {'total': 1, 'unlocked': 0, 'seen': 0, 'meaningCorrect': 0},
+    });
+    expect(data, isNotNull);
+    final dynamic unit = data!.units.single;
+    expect(unit.reviewStatus, 'NEEDS_EXPERT_REVIEW');
+    expect(unit.attribution, 'Kênh mẫu');
+    expect(unit.source, 'https://example.org/original');
+    expect(unit.videoUrl, isNull);
+    final dynamic updated = unit.withProgress(const SentenceProgressInfo(
+      seen: true, meaningCorrect: false, orderCorrect: false,
+      attempts: 0, firstTryCorrect: 0, nextReviewAt: null));
+    expect(updated.reviewStatus, 'NEEDS_EXPERT_REVIEW');
+    expect(updated.source, 'https://example.org/original');
+  });
+
   test(
     'F6 accepts blank/null optional gloss without weakening type validation',
     () {
