@@ -5,21 +5,39 @@ import { dictionaryId } from "../../../../lib/dictionary-query.ts";
 import { type CategoryTreeNode, decodeCategoryTreeNodes, normalizeViSearch, parseTopicHierarchy } from "./library.ts";
 
 const CATEGORY_TREE_TTL_MS = 60_000;
-let cachedCategoryTree: { nodes: CategoryTreeNode[]; fetchedAt: number } | undefined;
+type CategoryRequest = ReturnType<typeof createAppSession>["request"];
+type CategoryRead = {
+  nodes?: CategoryTreeNode[];
+  fetchedAt: number;
+  pending?: Promise<CategoryTreeNode[] | undefined>;
+};
+// Session request identities keep even public reads from surviving an account switch.
+let categoryReads = new WeakMap<CategoryRequest, CategoryRead>();
 
 export function clearCategoryTreeCache() {
-  cachedCategoryTree = undefined;
+  categoryReads = new WeakMap();
 }
 
 export async function loadCategoryTreeCached(
-  request: ReturnType<typeof createAppSession>["request"],
+  request: CategoryRequest,
   options: { signal?: AbortSignal; force?: boolean } = {},
 ): Promise<CategoryTreeNode[] | undefined> {
-  if (!options.force && cachedCategoryTree && Date.now() - cachedCategoryTree.fetchedAt < CATEGORY_TREE_TTL_MS) {
-    return cachedCategoryTree.nodes;
+  options.signal?.throwIfAborted();
+  let read = categoryReads.get(request);
+  if (options.force || !read) {
+    read = { fetchedAt: 0 };
+    categoryReads.set(request, read);
   }
-  const nodes = await request("/api/v1/categories", decodeCategoryTreeNodes, { signal: options.signal });
-  if (nodes) cachedCategoryTree = { nodes, fetchedAt: Date.now() };
+  if (read.nodes && Date.now() - read.fetchedAt < CATEGORY_TREE_TTL_MS) return read.nodes;
+  const entry = read;
+  // The session owns cancellation; leaving one route must not cancel another route's read.
+  entry.pending ??= request("/api/v1/categories", decodeCategoryTreeNodes).then((nodes) => {
+    entry.nodes = nodes;
+    entry.fetchedAt = Date.now();
+    return nodes;
+  }).finally(() => { entry.pending = undefined; });
+  const nodes = await entry.pending;
+  options.signal?.throwIfAborted();
   return nodes;
 }
 

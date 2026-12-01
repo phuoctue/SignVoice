@@ -1313,6 +1313,8 @@
 		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
 	}
+	/* Keep the mobile lesson list below the viewport while async study content settles. */
+	.study-content { min-height: calc(100dvh - 144px); align-content: start; }
 	/* Keep lesson video and content at the very top; sidebar collapses into a compact bar below or drawer */
 	.study-sidebar {
 		position: static;

@@ -128,7 +128,7 @@ function HeaderLink({ href, label, icon }: { href: string; label: string; icon: 
 
 let loadedMenu: typeof AccountMenu | undefined;
 
-/** Shows the trigger at once and loads the menu library on the first intent to use it, or once the page is idle. */
+/** Shows the trigger at once and loads the menu library on the first pointer or keyboard intent. */
 function LazyAccountMenu({ trigger, ...props }: Omit<AccountMenuProps, "trigger"> & { trigger: ReactElement<ComponentPropsWithRef<"button">> }) {
   const [Menu, setMenu] = useState(() => loadedMenu);
   const [open, setOpen] = useState<"pointer" | "keyboard">();
@@ -143,12 +143,12 @@ function LazyAccountMenu({ trigger, ...props }: Omit<AccountMenuProps, "trigger"
   }), []);
 
   useEffect(() => {
-    if (!Menu) return onIdle(() => { load().catch(() => {}); });
+    if (!Menu) return;
     if (focused.current && open !== "pointer") button.current?.focus();
     focused.current = false;
     // The menu moves focus to its first item only when it sees the key press itself.
     if (open === "keyboard") button.current?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-  }, [Menu, load, open]);
+  }, [Menu, open]);
 
   const prepare = () => { load().catch(() => {}); };
   const show = (by: "pointer" | "keyboard") => {

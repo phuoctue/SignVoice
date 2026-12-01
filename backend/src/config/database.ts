@@ -25,6 +25,8 @@ export async function connectDatabase(): Promise<void> {
       try {
         await mongoose.connect(env.MONGODB_URI, {
           ...(env.isLocalAtlas ? { autoCreate: false, autoIndex: false } : {}),
+          // Production DDL is owner-managed; optional performance indexes must not delay cold startup.
+          ...(env.isProduction ? {autoIndex: false} : {}),
           ...(env.isLocalAtlas && !env.isTest ? { dbName: 'signvoice' } : {}),
           maxPoolSize: 10,
           // Cold DNS/TLS through a tunnel/VPN can exceed five seconds even

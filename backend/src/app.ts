@@ -90,6 +90,7 @@ export async function createApp(): Promise<Application> {
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
   app.use(cookieParser());
+  app.use(dictionaryCompression);
   servePasswordResetLinks(app);
 
   // Request tracking
@@ -101,6 +102,7 @@ export async function createApp(): Promise<Application> {
 
   // Health check endpoints
   app.get('/health/live', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
     res.status(200).json({
       success: true,
       data: {
@@ -112,6 +114,7 @@ export async function createApp(): Promise<Application> {
   });
 
   app.get('/health/ready', async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
     let dbReady = isDatabaseReady();
     if (dbReady) {
       try {await ensureSentenceIndexes();} catch {dbReady = false;}
@@ -145,7 +148,6 @@ export async function createApp(): Promise<Application> {
   });
 
   // API routes
-  app.use('/api/v1', dictionaryCompression);
   servePublicInformation(app);
   app.use('/api/v1/auth', (await import('./routes/auth.routes')).default);
   app.use('/api/v1/guest-trial', (await import('./routes/guest-trial.routes')).default);

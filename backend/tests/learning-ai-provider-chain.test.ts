@@ -17,6 +17,34 @@ beforeEach(async () => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe('learning AI provider chain', () => {
+  it('falls back immediately above four active provider chains and frees slots after completion', async () => {
+    const releases: Array<(response: Response) => void> = [];
+    fetchMock.mockImplementation(() => new Promise<Response>(resolve => releases.push(resolve)));
+    const active = Array.from({length: 4}, () => generate(messages));
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    const overflow = generate(messages);
+    // The overflow must settle without entering the provider or waiting for a slot.
+    expect(await Promise.race([overflow, Promise.resolve('waiting')])).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    for (const release of releases) release(reply());
+    expect(await Promise.all(active)).toEqual(Array(4).fill(tip));
+    fetchMock.mockResolvedValue(reply());
+    expect(await generate(messages)).toBe(tip);
+  });
+  it('enforces deadlines even when an upstream response parser stalls', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+      const controller = new AbortController(); setTimeout(() => controller.abort(), ms); return controller.signal;
+    });
+    fetchMock.mockResolvedValue({ok: true, status: 200, json: () => new Promise(() => {})});
+    let done = false;
+    const pending = generate(messages).then(result => {done = true; return result;});
+    try {
+      await vi.advanceTimersByTimeAsync(11001);
+      expect(done).toBe(true);
+      expect(await pending).toBeNull();
+    } finally {vi.useRealTimers();}
+  });
   it('uses primary first and stops on valid prose', async () => {
     fetchMock.mockResolvedValue(reply());
     expect(await generate(messages)).toBe(tip);

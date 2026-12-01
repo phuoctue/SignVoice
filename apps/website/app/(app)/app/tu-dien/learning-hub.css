@@ -29,7 +29,7 @@
 
 .hub-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .hub-secondary-tabs, .app-learning-hub .hub-page-actions > .hub-mobile-favorites { display: none; }
-:is(.hub-tabs, .hub-secondary-tabs) a {
+:is(.hub-tabs, .hub-secondary-tabs) > :is(a, span) {
   display: inline-flex;
   min-height: 46px;
   align-items: center;
@@ -44,7 +44,7 @@
   text-align: center;
   text-decoration: none;
 }
-:is(.hub-tabs, .hub-secondary-tabs) a[aria-current="page"] {
+:is(.hub-tabs, .hub-secondary-tabs) > :is(a, span)[aria-current="page"] {
   border-color: var(--ui-primary);
   background: var(--ui-primary-container);
   color: var(--ui-on-primary-container);
@@ -129,7 +129,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: var(--touch-min);
   padding: 5px 12px;
   border: 1px solid var(--ui-border);
   border-radius: 999px;
@@ -229,7 +229,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 36px;
+  min-height: var(--touch-min);
   padding: 4px 10px;
   border: 1px solid var(--ui-border);
   border-radius: 999px;
@@ -298,7 +298,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 36px;
+  min-height: var(--touch-min);
   padding: 4px 12px;
   border: 1px solid var(--ui-border);
   border-radius: 999px;
@@ -584,11 +584,11 @@
   .hub-toolbar { display: none; }
   .hub-refresh-mobile { display: inline-grid; place-items: center; }
   .hub-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .hub-tabs a { grid-column: span 2; min-height: 76px; flex-direction: column; padding: 8px 4px; }
-  .hub-tabs a:nth-child(n+4) { display: none; }
+  .hub-tabs > :is(a, span) { grid-column: span 2; min-height: 76px; flex-direction: column; padding: 8px 4px; }
+  .hub-tabs > :is(a, span):nth-child(n+4) { display: none; }
   .hub-tabs svg { width: 24px; height: 24px; }
   .hub-secondary-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
-  .hub-secondary-tabs a { min-height: var(--touch-min); padding: var(--space-2); }
+  .hub-secondary-tabs > :is(a, span) { min-height: var(--touch-min); padding: var(--space-2); }
   .hub-page-heading { align-items: flex-start; flex-direction: column; }
   .app-learning-hub .hub-page-actions > .hub-mobile-favorites { display: inline-flex; }
   .app-ui-scope:has([data-testid="learning-hub"]) [data-testid="app-header"] a[href="/app/tu-dien/yeu-thich"] { display: none; }
@@ -633,7 +633,7 @@
 }
 .app-learning-hub .learn-continue { display: flex; width: fit-content; margin-inline: auto; }
 .learn-actions button, .learn-action {
-  min-height: 36px;
+  min-height: var(--touch-min);
   gap: 8px;
   padding: 6px 16px;
   border: 0;
@@ -768,7 +768,7 @@
 .learn-insight-details summary {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
+  min-height: var(--touch-min);
   font-size: 13px;
   font-weight: 600;
   color: var(--ui-primary-text);
@@ -898,10 +898,14 @@
 }
 .learn-parent-view {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 16px;
 }
 .learn-parent-hero {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 12px;
   padding: 18px 20px;
   border: 1px solid var(--ui-border);
@@ -1424,7 +1428,7 @@
 .learn-subfilter-btn {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
+  min-height: var(--touch-min);
   padding: 4px 12px;
   border: 1px solid var(--ui-border);
   border-radius: 999px;

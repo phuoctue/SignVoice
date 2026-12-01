@@ -2,13 +2,15 @@ import { clsx } from "clsx";
 import { Bell, BookOpen, Hand } from "lucide-react";
 import type { ReactNode } from "react";
 import { appIntros, appTitle, desktopRoutes, isCommunicatePath, mobileRoutes, staffRoute } from "../lib/app-routes";
+import { LearningTabs } from "./learning-tabs";
 import { dictionaryLabel, routeIcons } from "./app-shell";
 
 /** Static introductions without account data, in the markup of their page, so the main text is in the first paint. */
 const intros: Record<string, ReactNode> = {
   "/app": <div className="app-home"><h2 className="home-mobile-prompt">{appIntros.home}</h2></div>,
   "/app/tu-dien": <div className="app-learning-hub">
-    <div className="hub-page-heading"><h1>{appIntros.dictionaryTitle}</h1></div>
+    <LearningTabs selected={0} mobileSecondary pending />
+    <div className="hub-page-heading"><h1>{appIntros.dictionaryTitle}</h1><span className="app-preview-refresh" aria-hidden="true" /></div>
     <p className="hub-intro">{appIntros.dictionary}</p>
   </div>,
 };

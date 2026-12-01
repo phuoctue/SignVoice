@@ -35,6 +35,7 @@ export const LearningEvent = model('LearningEvent', new Schema({
 }, { timestamps: { createdAt: true, updatedAt: false }, collection: 'learning_events' })
   .index({ userId: 1, createdAt: -1, _id: -1 })
   .index({ userId: 1, entryId: 1, createdAt: -1 })
+  .index({ userId: 1, entryId: 1, topicId: 1, kind: 1, createdAt: -1, _id: -1 })
   .index({ userId: 1, 'camera.attemptId': 1 }, { unique: true, partialFilterExpression: { kind: 'CAMERA' } })
   .index({ userId: 1, quizId: 1, entryId: 1 }, { unique: true, partialFilterExpression: { kind: 'QUIZ_REVIEWED' } })
   .index({ userId: 1, practiceId: 1, entryId: 1 }, { unique: true, partialFilterExpression: { practiceId: { $type: 'string' } } }));

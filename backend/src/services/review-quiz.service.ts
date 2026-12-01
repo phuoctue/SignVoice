@@ -8,13 +8,13 @@ import { Category } from '../models/Category.model';
 import { LearningEvent } from '../models/LearningEvent.model';
 import { AppError } from '../common/errors/AppError';
 import { nextReviewAt, stepAfterCorrect, stepAfterWrong } from './learning-schedule.service';
-import { topicWords, topicOrFail, withAvailableMedia } from './learning.service';
+import { topicWords, topicOrFail, withAvailableMedia, withLearningAssets } from './learning.service';
 import { userTransaction } from './user-data.service';
 import { addInlineThumbnails } from './sign-media-preview.service';
 import {SignCollection} from '../models/SignCollection.model';
 import {ownedCollection} from './sign-collection.service';
 import {entryAnswerMask, type AnswerMaskKind} from './answer-mask';
-import { assertCameraProgress } from './camera-practice.service';
+import { assertCameraProgress, withCameraProgressBatch } from './camera-practice.service';
 
 type ContentSource = 'AI_DRAFT' | 'HUMAN' | null;
 type MaskFields = { answerMaskKind?: AnswerMaskKind | null; answerMasked?: boolean };
@@ -90,7 +90,7 @@ async function previewDto(quiz: Attempt) {
   if(quiz.status==='COMPLETED') {
     const entries=await DictionaryEntry.find({_id:{$in:quiz.questions.map(q=>q.entryId)},status:'PUBLISHED'}).select('categoryId videoUrl thumbnailUrl imageUrls notes').lean();
     const active=new Set((await Category.find({_id:{$in:entries.map(row=>row.categoryId)},status:'ACTIVE'}).select('_id').lean()).map(row=>String(row._id)));
-    const media=new Map(entries.filter(row=>active.has(String(row.categoryId))).map(row=>[String(row._id),withAvailableMedia(row as unknown as Record<string,unknown>)]));
+    const media=await withLearningAssets(entries as unknown as Record<string, unknown>[], () => new Map(entries.filter(row=>active.has(String(row.categoryId))).map(row=>[String(row._id),withAvailableMedia(row as unknown as Record<string,unknown>)])));
     const masks=new Map(entries.map(row=>[String(row._id),entryAnswerMask(row.notes || '')]));
     value.questions=value.questions.map(q=>({...q,...masks.get(q.entryId),...(media.get(q.entryId)?{videoUrl:media.get(q.entryId)!.videoUrl,thumbnailUrl:media.get(q.entryId)!.thumbnailUrl,imageUrls:media.get(q.entryId)!.imageUrls}:{videoUrl:'',thumbnailUrl:'',imageUrls:[],mediaUnavailable:true})}));
   }
@@ -114,13 +114,13 @@ export async function startCollectionQuiz(userId:Types.ObjectId,collectionId:Typ
   const states=new Map(progress.map(row=>[String(row.entryId),row]));
   const seen=new Set((last?.questions || []).map((q:Question)=>q.entryId));
   const priority=(id:string)=>{const row=states.get(id);return row?.stage==='REVIEW' || row?.stage==='REMEMBERED' && row.nextReviewAt && row.nextReviewAt<=new Date()?0:row?.stage==='REMEMBERED'?2:1;};
-  const questions:Question[]=entries.sort((a,b)=>priority(String(a._id))-priority(String(b._id)) || Number(seen.has(String(a._id)))-Number(seen.has(String(b._id))) || a.word.localeCompare(b.word,'vi'))
+  const questions:Question[]=await withLearningAssets(entries as unknown as Record<string, unknown>[], () => entries.sort((a,b)=>priority(String(a._id))-priority(String(b._id)) || Number(seen.has(String(a._id)))-Number(seen.has(String(b._id))) || a.word.localeCompare(b.word,'vi'))
     .flatMap(entry=>{
       const media=withAvailableMedia(entry as unknown as Record<string,unknown>);
       return media.mediaUnavailable || !normalizeRecall(entry.word)?[]:[{entryId:String(entry._id),contentSource:entry.contentSource ?? null,word:entry.word.normalize('NFC'),aliases:entry.aliases || [],
         topicId:String(entry.categoryId),topicName:topicNames.get(String(entry.categoryId)),...entryAnswerMask(entry.notes || ''),videoUrl:String(media.videoUrl || ''),
         thumbnailUrl:String(media.thumbnailUrl || ''),imageUrls:media.imageUrls,definition:entry.definition,usageExample:entry.usageExample || ''}];
-    }).slice(0,10);
+    }).slice(0,10));
   if(!questions.length)throw new AppError('Bộ chưa có từ với ảnh hoặc video khả dụng. Hãy thêm từ từ thư viện.',409,'QUIZ_MEDIA_UNAVAILABLE');
   try {
     const created=await userTransaction(userId,async session=>{
@@ -213,34 +213,36 @@ async function startVideoReviewQuiz(userId: Types.ObjectId, topicId: Types.Objec
   const candidates = sameTopic.filter(row => dueIds.has(String(row._id)))
     .sort((a, b) => Number(seen.has(String(a._id))) - Number(seen.has(String(b._id))) || a.word.localeCompare(b.word, 'vi'));
   const questions: Question[] = [];
-  for (const candidate of candidates) {
-    if (questions.length === 10) break;
-    const entry = candidate;
-    const media = withAvailableMedia(entry as unknown as Record<string, unknown>);
-    if (media.mediaUnavailable) continue;
-    if(format==='VIDEO_RECALL') {
-      if(!normalizeRecall(entry.word))continue;
-      questions.push({entryId:String(entry._id),contentSource:entry.contentSource ?? null,word:entry.word.normalize('NFC'),aliases:entry.aliases || [],...entryAnswerMask(entry.notes || ''),
-        videoUrl:String(media.videoUrl || ''),thumbnailUrl:String(media.thumbnailUrl || ''),imageUrls:media.imageUrls,
-        definition:entry.definition,usageExample:entry.usageExample || ''});
-      continue;
+  await withLearningAssets(candidates as unknown as Record<string, unknown>[], () => {
+    for (const candidate of candidates) {
+      if (questions.length === 10) break;
+      const entry = candidate;
+      const media = withAvailableMedia(entry as unknown as Record<string, unknown>);
+      if (media.mediaUnavailable) continue;
+      if(format==='VIDEO_RECALL') {
+        if(!normalizeRecall(entry.word))continue;
+        questions.push({entryId:String(entry._id),contentSource:entry.contentSource ?? null,word:entry.word.normalize('NFC'),aliases:entry.aliases || [],...entryAnswerMask(entry.notes || ''),
+          videoUrl:String(media.videoUrl || ''),thumbnailUrl:String(media.thumbnailUrl || ''),imageUrls:media.imageUrls,
+          definition:entry.definition,usageExample:entry.usageExample || ''});
+        continue;
+      }
+      const labels = new Set([entry.word, ...(entry.aliases || [])].map(normalize));
+      const options = [{ value: randomUUID(), label: entry.word.normalize('NFC'), contentSource:entry.contentSource ?? null, ...entryAnswerMask(entry.notes || '') }];
+      const correctOptionId = options[0].value;
+      for (const distractor of pool) {
+        const names = [distractor.word, ...(distractor.aliases || [])].map(normalize);
+        if (String(distractor._id) === String(entry._id) || names.some(name => labels.has(name)) ||
+          (entry.videoUrl && distractor.videoUrl === entry.videoUrl)) continue;
+        options.push({ value: randomUUID(), label: distractor.word.normalize('NFC'), contentSource:distractor.contentSource ?? null, ...entryAnswerMask(distractor.notes || '') });
+        names.forEach(name => labels.add(name));
+        if (options.length === 4) break;
+      }
+      if (options.length !== 4) continue;
+      questions.push({ entryId: String(entry._id), contentSource:entry.contentSource ?? null, word: entry.word.normalize('NFC'), aliases: entry.aliases || [],...entryAnswerMask(entry.notes || ''),
+        videoUrl: String(media.videoUrl || ''), thumbnailUrl: String(media.thumbnailUrl || ''), imageUrls: media.imageUrls,
+        options: shuffled(options), correctOptionId, definition: entry.definition, usageExample: entry.usageExample || '' });
     }
-    const labels = new Set([entry.word, ...(entry.aliases || [])].map(normalize));
-    const options = [{ value: randomUUID(), label: entry.word.normalize('NFC'), contentSource:entry.contentSource ?? null, ...entryAnswerMask(entry.notes || '') }];
-    const correctOptionId = options[0].value;
-    for (const distractor of pool) {
-      const names = [distractor.word, ...(distractor.aliases || [])].map(normalize);
-      if (String(distractor._id) === String(entry._id) || names.some(name => labels.has(name)) ||
-        (entry.videoUrl && distractor.videoUrl === entry.videoUrl)) continue;
-      options.push({ value: randomUUID(), label: distractor.word.normalize('NFC'), contentSource:distractor.contentSource ?? null, ...entryAnswerMask(distractor.notes || '') });
-      names.forEach(name => labels.add(name));
-      if (options.length === 4) break;
-    }
-    if (options.length !== 4) continue;
-    questions.push({ entryId: String(entry._id), contentSource:entry.contentSource ?? null, word: entry.word.normalize('NFC'), aliases: entry.aliases || [],...entryAnswerMask(entry.notes || ''),
-      videoUrl: String(media.videoUrl || ''), thumbnailUrl: String(media.thumbnailUrl || ''), imageUrls: media.imageUrls,
-      options: shuffled(options), correctOptionId, definition: entry.definition, usageExample: entry.usageExample || '' });
-  }
+  });
   if (!questions.length) throw new AppError(format==='VIDEO_RECALL'?'Chưa có mẫu ký hiệu khả dụng để ôn tập. Bạn có thể học các từ khác trong chủ đề.':'Chưa đủ mẫu ký hiệu và 4 đáp án khác nhau để tạo quiz. Bạn vẫn có thể xem mẫu và học trong chủ đề.', 409, 'QUIZ_MEDIA_UNAVAILABLE');
   try {
     const created = await userTransaction(userId, async session => {
@@ -401,7 +403,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
   });
   if (quiz.status === 'COMPLETED') return previewDto(quiz);
   try {
-    const completed = await userTransaction(userId, async session => {
+    const completed = await userTransaction(userId, session => withCameraProgressBatch(async () => {
       const current = await ReviewQuiz.findOne({ _id: id, userId, status: 'DRAFT', gradingToken: token }).session(session);
       if (!current) throw missingQuiz();
       const output = [];
@@ -480,7 +482,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
       current.gradingUntil = null;
       await current.save({ session });
       return current.toObject() as unknown as Attempt;
-    });
+    }));
     return previewDto(completed);
   } catch (error) {
     await ReviewQuiz.updateOne({ _id: id, userId, gradingToken: token }, { $set: { gradingToken: '', gradingUntil: null } });

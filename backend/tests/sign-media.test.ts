@@ -57,7 +57,7 @@ describe('published reference media', () => {
     const app = express().use('/sign-media', createSignMediaRouter(folder));
     const response = await request(app).get(`/sign-media/${file}`).set('Range', 'bytes=2-5');
     expect(response.status).toBe(206);
-    expect(response.headers['cache-control']).toBe('public, max-age=86400');
+    expect(response.headers['cache-control']).toBe('public, max-age=86400, immutable, must-revalidate');
     expect(response.headers['content-range']).toBe('bytes 2-5/10');
     expect(response.headers['content-type']).toContain('video/mp4');
     expect(Buffer.from(response.body).toString()).toBe('2345');
@@ -80,5 +80,6 @@ describe('published reference media', () => {
     vi.spyOn(DictionaryEntry, 'findOne').mockReturnValue(query({ _id: 'missing-file' }) as never);
     const response = await request(express().use(createSignMediaRouter(folder))).get(`/${file}`);
     expect(response.status).toBe(404);
+    expect(response.headers['cache-control']).toBe('no-store');
   });
 });

@@ -27,7 +27,7 @@ ThemeData makeTheme({required bool dark, required bool highContrast}) {
             ? (dark ? Colors.white : const Color(0xFF334155))
             : (dark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
       );
-  return ThemeData(
+  final theme = ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: dark ? const Color(0xFF0F172A) : AppColors.canvas,
@@ -64,6 +64,13 @@ ThemeData makeTheme({required bool dark, required bool highContrast}) {
       height: 72,
       labelTextStyle: WidgetStateProperty.all(
         const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+      ),
+    ),
+  );
+  return theme.copyWith(
+    appBarTheme: theme.appBarTheme.copyWith(
+      titleTextStyle: theme.textTheme.titleLarge!.merge(
+        theme.appBarTheme.titleTextStyle,
       ),
     ),
   );

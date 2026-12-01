@@ -420,7 +420,8 @@ class AppButton extends StatelessWidget {
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       textStyle: WidgetStateProperty.all(
-        const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        Theme.of(context).textTheme.labelLarge!
+            .copyWith(fontWeight: FontWeight.w700, fontSize: 15),
       ),
       foregroundColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.disabled)
@@ -812,17 +813,26 @@ class _PulseOrbState extends State<PulseOrb>
     vsync: this,
     duration: const Duration(milliseconds: 1700),
   );
+  void _syncAnimation() {
+    if (widget.animate &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        TickerMode.valuesOf(context).enabled) {
+      if (!controller.isAnimating) controller.repeat();
+    } else {
+      controller.stop();
+    }
+  }
+
   @override
-  void initState() {
-    super.initState();
-    if (widget.animate) controller.repeat();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimation();
   }
 
   @override
   void didUpdateWidget(covariant PulseOrb oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.animate && !oldWidget.animate) controller.repeat();
-    if (!widget.animate && oldWidget.animate) controller.stop();
+    _syncAnimation();
   }
 
   @override
@@ -891,7 +901,30 @@ class _WaveformState extends State<Waveform>
   late final AnimationController controller = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 2),
-  )..repeat();
+  );
+
+  void _syncAnimation() {
+    if (widget.active &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        TickerMode.valuesOf(context).enabled) {
+      if (!controller.isAnimating) controller.repeat();
+    } else {
+      controller.stop();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant Waveform oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncAnimation();
+  }
+
   @override
   void dispose() {
     controller.dispose();

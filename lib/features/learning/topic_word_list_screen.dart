@@ -11,6 +11,7 @@ import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_copy.dart';
+import 'learning_card_sliver.dart';
 import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
 import 'topic_hierarchy.dart';
@@ -381,10 +382,9 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
               normalizeViSearch(child.description!).contains(needle));
     }).toList();
 
-    return ListView(
+    return CustomScrollView(
       controller: _scroll,
-      padding: pageInsets(context),
-      children: [
+      slivers: learningSlivers([
         AppCard(
           key: const ValueKey('parent-topic-header'),
           padding: const EdgeInsets.all(18),
@@ -540,17 +540,18 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
             ),
           )
         else
-          AdaptiveCardGrid(
+          LearningCardSliver(
             preferDesktop: true,
-            children: [
-              for (final child in filtered)
-                _buildChildTopicCard(
-                  child,
-                  isNext: nextChild != null && child.id == nextChild.id,
-                ),
-            ],
+            itemCount: filtered.length,
+            itemBuilder: (context, index) {
+              final child = filtered[index];
+              return _buildChildTopicCard(
+                child,
+                isNext: nextChild != null && child.id == nextChild.id,
+              );
+            },
           ),
-      ],
+      ], padding: pageInsets(context)),
     );
   }
 
@@ -585,10 +586,19 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TopicChildOrderBadge(
-                  orderIndex: child.orderIndex,
-                  completed: child.completed,
-                ),
+                if (child.imageUrl != null)
+                  SignPhoto(
+                    child.imageUrl,
+                    word: child.shortTitle,
+                    width: 60,
+                    height: 72,
+                    fit: BoxFit.cover,
+                  )
+                else
+                  TopicChildOrderBadge(
+                    orderIndex: child.orderIndex,
+                    completed: child.completed,
+                  ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -842,7 +852,9 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
         : inProgressOnPage;
     final displayHeading =
         childCtx?.shortTitle ??
-        (parsedHierarchy.group != null ? parsedHierarchy.shortTitle : topicName);
+        (parsedHierarchy.group != null
+            ? parsedHierarchy.shortTitle
+            : topicName);
 
     final nextLesson = data.enrolled ? _nextLesson(data) : null;
     final ctaLabel = !data.enrolled
@@ -886,7 +898,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
               positionLabel: childCtx != null
                   ? 'Chủ đề ${childCtx.index}/${childCtx.total}'
                   : (parsedHierarchy.explicitIndex != null &&
-                          parsedHierarchy.explicitTotal != null)
+                        parsedHierarchy.explicitTotal != null)
                   ? 'Chủ đề ${parsedHierarchy.explicitIndex}/${parsedHierarchy.explicitTotal}'
                   : null,
               prevName: childCtx?.prev?.name,
@@ -1174,18 +1186,19 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
           ),
         )
       else
-        AdaptiveCardGrid(
+        LearningCardSliver(
           preferDesktop: true,
-          children: [
-            for (final (i, word) in indexedWords)
-              _buildWordCard(
-                word,
-                number: offset + i + 1,
-                enrolled: data.enrolled,
-                isNext: nextLesson != null && nextLesson.id == '${word['_id']}',
-                locked: _isRowLocked(data.items, i, data.enrolled),
-              ),
-          ],
+          itemCount: indexedWords.length,
+          itemBuilder: (context, index) {
+            final (i, word) = indexedWords[index];
+            return _buildWordCard(
+              word,
+              number: offset + i + 1,
+              enrolled: data.enrolled,
+              isNext: nextLesson != null && nextLesson.id == '${word['_id']}',
+              locked: _isRowLocked(data.items, i, data.enrolled),
+            );
+          },
         ),
       if (data.pages > 1)
         LearningPager(
@@ -1249,20 +1262,16 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
         children: const [LearningLoadingSkeleton(rows: 3)],
       );
     } else if (data != null) {
-      body = SingleChildScrollView(
+      body = CustomScrollView(
         controller: _scroll,
-        padding: pageInsets(context),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (controller.loading)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: LinearProgressIndicator(),
-              ),
-            ..._buildTopicBody(data),
-          ],
-        ),
+        slivers: learningSlivers([
+          if (controller.loading)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: LinearProgressIndicator(),
+            ),
+          ..._buildTopicBody(data),
+        ], padding: pageInsets(context)),
       );
     } else {
       body = ListView(

@@ -64,14 +64,15 @@ describe('published sign templates', () => {
 
   it('serves JSON with versioned ETag, caching, conditional requests and an old-origin video reference', async () => {
     fixture();
-    const spy = vi.spyOn(DictionaryEntry, 'findOne').mockReturnValue(query({ videoUrl: `https://old.example${url}` }) as never);
+    const spy = vi.spyOn(DictionaryEntry, 'findOne').mockReturnValueOnce(query(null) as never)
+      .mockReturnValue(query({videoUrl: `https://old.example${url}`}) as never);
     const response = await request(app()).get(`/sign-media/tpl/${id}.json`).expect(200);
     expect(response.headers['content-type']).toContain('application/json');
     expect(response.headers['cache-control']).toContain('max-age=86400');
     expect(response.headers.etag).toContain('1-');
     expect(response.body.mediaId).toBe(id);
-    expect(spy.mock.calls[0][0]).toMatchObject({ status: 'PUBLISHED', videoUrl: expect.any(RegExp) });
-    const suffix = (spy.mock.calls[0][0] as { videoUrl: RegExp }).videoUrl;
+    expect(spy.mock.calls[1][0]).toMatchObject({ status: 'PUBLISHED', videoUrl: expect.any(RegExp) });
+    const suffix = (spy.mock.calls[1][0] as { videoUrl: RegExp }).videoUrl;
     expect(suffix.test(`https://old.example${url}`)).toBe(true);
     expect(suffix.test(`${url}.evil`)).toBe(false);
     await request(app()).get(`/sign-media/tpl/${id}.json`).set('If-None-Match', response.headers.etag).expect(304);
@@ -128,6 +129,35 @@ describe('published sign templates', () => {
     expect(compressed.body).toEqual(plain.body);
     expect(compressed.headers.etag).not.toBe(plain.headers.etag);
     expect(plain.headers['content-encoding']).toBeUndefined();
+  });
+  it('serves Brotli templates with a distinct validator and keeps publication checks live', async () => {
+    fixture();
+    const published = vi.spyOn(DictionaryEntry, 'findOne').mockReturnValue(query({videoUrl: url}) as never);
+    const compressed = await request(app()).get(`/sign-media/tpl/${id}.json`).set('Accept-Encoding', 'br')
+      .buffer(true).parse((res, done) => {
+        const chunks: Buffer[] = []; res.on('data', chunk => chunks.push(Buffer.from(chunk)));
+        res.on('end', () => done(null, Buffer.concat(chunks))); res.on('error', done);
+      }).expect(200);
+    const plain = await request(app()).get(`/sign-media/tpl/${id}.json`).set('Accept-Encoding', 'identity').expect(200);
+    expect(compressed.headers['content-encoding']).toBe('br');
+    const {brotliDecompressSync} = await import('node:zlib');
+    expect(JSON.parse(brotliDecompressSync(compressed.body).toString())).toEqual(plain.body);
+    expect(compressed.headers.etag).not.toBe(plain.headers.etag);
+    expect(compressed.headers['cache-control']).toContain('must-revalidate');
+    published.mockReturnValue(query(null) as never);
+    await request(app()).get(`/sign-media/tpl/${id}.json`).set('Accept-Encoding', 'br').set('If-None-Match', compressed.headers.etag).expect(404);
+  });
+  it('resolves old template origins once and then uses indexed URLs while checking publication live', async () => {
+    fixture();
+    const old = `https://old-origin.example/sign-media/${id}.mp4`;
+    const published = vi.spyOn(DictionaryEntry, 'findOne').mockReturnValueOnce(query(null) as never)
+      .mockReturnValueOnce(query({videoUrl: old}) as never).mockReturnValue(query({videoUrl: old}) as never);
+    const server = app();
+    await request(server).get(`/sign-media/tpl/${id}.json`).expect(200);
+    await request(server).get(`/sign-media/tpl/${id}.json`).expect(200);
+    expect(published.mock.calls[2][0]).toMatchObject({status: 'PUBLISHED', videoUrl: {$in: expect.arrayContaining([old])}});
+    published.mockReturnValue(query(null) as never);
+    await request(server).get(`/sign-media/tpl/${id}.json`).expect(404);
   });
   it('adds template DTOs to dictionary and learning words, null when unavailable', () => {
     fixture();

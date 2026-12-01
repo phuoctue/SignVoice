@@ -107,16 +107,22 @@ class ApiClient {
   }
 
   /// Handle HTTP response
-  dynamic _handleResponse(http.Response response) {
+  Future<dynamic> _handleResponse(http.Response response, {int? epoch}) async {
     final statusCode = response.statusCode;
 
     // Try to parse response body
     dynamic body;
     try {
-      body = response.body.isNotEmpty ? jsonDecode(response.body) : null;
+      final payload = response.body;
+      body = payload.isEmpty
+          ? null
+          : payload.length >= 64 * 1024
+          ? await compute(jsonDecode, payload)
+          : jsonDecode(payload);
     } catch (e) {
       body = {'message': response.body};
     }
+    if (epoch != null) checkSession(epoch);
 
     // Handle success
     if (statusCode >= 200 && statusCode < 300) {
@@ -266,7 +272,7 @@ class ApiClient {
             body: jsonEncode({'refreshToken': refresh}),
           )
           .timeout(ApiConfig.receiveTimeout);
-      final data = _handleResponse(response);
+      final data = await _handleResponse(response, epoch: epoch);
       final tokens = data?['data'];
       if (data?['success'] != true ||
           tokens?['accessToken'] is! String ||
@@ -316,7 +322,11 @@ class ApiClient {
             .then(http.Response.fromStream)
             .timeout(timeout ?? ApiConfig.receiveTimeout);
         if (requiresAuth) checkSession(epoch);
-        final result = _handleResponse(response);
+        final result = await _handleResponse(
+          response,
+          epoch: requiresAuth ? epoch : null,
+        );
+        if (requiresAuth) checkSession(epoch);
         if ((endpoint == '${ApiConfig.authEndpoint}/convert-guest' ||
                 endpoint == '/guest-data/discard') &&
             response.statusCode != 200) {

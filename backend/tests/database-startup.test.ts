@@ -10,7 +10,13 @@ const selectionError=()=>Object.assign(new Error('Initial server selection timed
 describe('Database startup recovery',()=>{
   beforeEach(() => {
     vi.resetAllMocks();
-    Object.assign(env, { MONGODB_URI: localUri, isLocalAtlas: false, isTest: true });
+    Object.assign(env, { MONGODB_URI: localUri, isLocalAtlas: false, isTest: true, isProduction: false });
+  });
+  it('leaves production index provisioning to the owner rather than cold startup', async () => {
+    env.isProduction = true;
+    vi.mocked(mongoose.connect).mockResolvedValueOnce(mongoose);
+    await connectDatabase();
+    expect(vi.mocked(mongoose.connect).mock.calls[0][1]?.autoIndex).toBe(false);
   });
   it('keeps the Atlas test database from the URI and disables startup schema writes', async () => {
     env.isLocalAtlas = true;

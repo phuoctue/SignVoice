@@ -66,7 +66,7 @@ const jsx = data(
 	"export const Fragment='fragment';export const jsx=(type,props,key)=>({type,props,key});export const jsxs=jsx;",
 );
 const target = new URL(
-	"../../app/(app)/app/tu-dien/topic-study.tsx",
+	"../../app/(app)/app/tu-dien/video-practice.tsx",
 	import.meta.url,
 );
 await loadBindings();

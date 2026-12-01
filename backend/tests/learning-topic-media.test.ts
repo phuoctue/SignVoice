@@ -75,3 +75,30 @@ it.each([
 it('does not derive cover images from external video URLs', () => {
   expect(availableTopicImage({videoUrl:'https://example.invalid/sign-media/' + 'a'.repeat(64) + '.mp4'})).toBe('');
 });
+
+it('caches only the public catalog briefly and refreshes it after expiry', async () => {
+  const app = await createApp();
+  const find = vi.spyOn(Category, 'find');
+  const first = await request(app).get('/api/v1/categories').expect(200);
+  await request(app).get('/api/v1/categories').expect(200);
+  expect(find.mock.calls.length).toBeLessThanOrEqual(1);
+  const before = find.mock.calls.length;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 16000);
+  try {
+    await request(app).get('/api/v1/categories').expect(200);
+    expect(find.mock.calls.length).toBe(before + 1);
+  } finally {clock.mockRestore(); find.mockRestore();}
+  expect(first.headers['cache-control']).toBe('public, max-age=15');
+});
+
+it('evicts older public slug entries instead of retaining an unbounded catalog cache', async () => {
+  const topics = await Category.create(Array.from({length: 66}, (_, i) => ({name: `Cache bound ${i}`, slug: `v47-cache-bound-${i}`, status: 'ACTIVE'})));
+  const app = await createApp(), find = vi.spyOn(Category, 'findOne');
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+  try {
+    for (const topic of topics) await request(app).get(`/api/v1/categories/${topic.slug}`).expect(200);
+    const before = find.mock.calls.length;
+    await request(app).get(`/api/v1/categories/${topics[0].slug}`).expect(200);
+    expect(find.mock.calls.length).toBe(before + 1);
+  } finally {clock.mockRestore(); find.mockRestore();}
+});

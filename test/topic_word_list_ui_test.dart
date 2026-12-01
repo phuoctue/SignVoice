@@ -352,16 +352,32 @@ void main() {
     expect(find.text('Học tiếp: Bài 4 – dấu chấm hỏi'), findsOneWidget);
 
     // Chưa học vs Đang học separation
-    expect(find.text('Chưa học'), findsWidgets);
-    expect(find.text('Đang học'), findsWidgets);
-    expect(find.text('Đã nhớ'), findsWidgets);
-    expect(find.text('Tiếp theo'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('learning-word-660000000000000000000001')),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Đã nhớ'), findsWidgets);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('learning-word-660000000000000000000005')),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Chưa học'), findsWidgets);
+      expect(find.text('Đang học'), findsWidgets);
+      expect(find.text('Tiếp theo'), findsOneWidget);
 
-    // Stage explanation & expandable legend
+      // Stage explanation & expandable legend
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('stage-explanation-ALL')),
+      -240,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(const ValueKey('stage-explanation-ALL')), findsOneWidget);
     final legendToggle = find.byKey(const ValueKey('topic-stage-legend-toggle'));
     expect(tester.getSize(legendToggle).height, greaterThanOrEqualTo(48));
     await tester.ensureVisible(legendToggle);
+    await tester.pumpAndSettle();
     await tester.tap(legendToggle);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('topic-stage-legend-panel')), findsOneWidget);
@@ -369,6 +385,7 @@ void main() {
     // Vietnamese diacritic-insensitive search within topic
     final searchField = find.byKey(const ValueKey('topic-word-search'));
     await tester.ensureVisible(searchField);
+    await tester.pumpAndSettle();
     await tester.enterText(searchField, 'dep khong');
     await tester.pumpAndSettle();
     expect(find.text('đẹp không?'), findsOneWidget);
@@ -381,17 +398,29 @@ void main() {
     final learningChip = find.widgetWithText(ChoiceChip, 'Đang học');
     expect(tester.getSize(learningChip).height, greaterThanOrEqualTo(48));
     await tester.ensureVisible(learningChip);
+    await tester.pumpAndSettle();
     await tester.tap(learningChip);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('stage-explanation-LEARNING')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Chưa học (2)'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Chưa học (2)'), findsOneWidget);
     expect(find.text('Đã mở (1)'), findsOneWidget);
 
     // Switch to Cần ôn -> friendly empty state
     final reviewChip = find.widgetWithText(ChoiceChip, 'Cần ôn');
     await tester.ensureVisible(reviewChip);
+    await tester.pumpAndSettle();
     await tester.tap(reviewChip);
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('topic-review-empty')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(const ValueKey('topic-review-empty')), findsOneWidget);
     expect(find.text('Không còn từ trong mục này'), findsOneWidget);
     expect(
@@ -406,6 +435,7 @@ void main() {
 
     // Tap 'Xem tất cả từ' switches back to ALL
     await tester.ensureVisible(find.text('Xem tất cả từ'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Xem tất cả từ'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('stage-explanation-ALL')), findsOneWidget);
@@ -427,6 +457,7 @@ void main() {
     // Search child topics without diacritics
     final searchField = find.byKey(const ValueKey('topic-word-search'));
     await tester.ensureVisible(searchField);
+    await tester.pumpAndSettle();
     await tester.enterText(searchField, 'noi chuyen');
     await tester.pumpAndSettle();
     expect(find.text('Trung cấp'), findsWidgets);
@@ -448,6 +479,12 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(groupFinder, findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(ValueKey('hub-tree-child-${_commChildId(1)}')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+
     expect(find.text('Chủ đề 1/19'), findsOneWidget);
 
     // Open parent topic screen via Mở nhóm

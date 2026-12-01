@@ -112,6 +112,8 @@ const CategorySchema = new Schema<ICategory>(
 // ============================================================================
 
 // Primary lookups
+CategorySchema.index({ status: 1, sortOrder: 1, _id: 1 });
+CategorySchema.index({ parentId: 1, status: 1, sortOrder: 1, _id: 1 });
 CategorySchema.index({ status: 1, sortOrder: 1 }); // For listing active categories
 CategorySchema.index({ parentId: 1, sortOrder: 1 }); // For nested categories
 
