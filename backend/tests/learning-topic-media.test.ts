@@ -5,8 +5,10 @@ import {TopicEnrollment} from '../src/models/Learning.model';
 import request from 'supertest';
 import {createApp} from '../src/app';
 import {Types} from 'mongoose';
-import {exploreTopics, topicImages} from '../src/services/learning.service';
-vi.mock('node:fs', async () => ({...await vi.importActual<typeof import('node:fs')>('node:fs'), readdirSync:vi.fn(() => ['a'.repeat(64)+'-1.jpg'])}));
+import {availableTopicImage, exploreTopics, topicImages} from '../src/services/learning.service';
+vi.mock('node:fs', async () => ({...await vi.importActual<typeof import('node:fs')>('node:fs'), readdirSync:vi.fn(() => ['a'.repeat(64)+'-1.jpg', 'a'.repeat(64)+'-2.jpg'])}));
+const firstImage = '/sign-media/' + 'a'.repeat(64) + '-1.jpg';
+const secondImage = '/sign-media/' + 'a'.repeat(64) + '-2.jpg';
 beforeAll(connectDatabase);
 afterAll(disconnectDatabase);
 it('uses the first available image across words, including images and derived thumbnails', async () => {
@@ -14,8 +16,9 @@ it('uses the first available image across words, including images and derived th
   const topics=await Category.create([0,1,2].map(i=>({name:`Media fallback ${i}`,slug:`v44-media-${i}`,status:'ACTIVE'})));
   await DictionaryEntry.create(topics.flatMap((t,i)=>[
     {word:'First',definition:'Missing image',categoryId:t._id,createdBy:owner,status:'PUBLISHED',videoUrl:'https://example.com/test.mp4',thumbnailUrl:'/sign-media/'+ 'b'.repeat(64)+'-1.jpg'},
-    {word:'Second',definition:'Available image',categoryId:t._id,createdBy:owner,status:'PUBLISHED',videoUrl:'https://example.com/test.mp4',...(i===0?{thumbnailUrl:'https://example.com/cover.jpg'}:i===1?{imageUrls:['https://example.com/frame.jpg']}:{videoUrl:'https://example.com/sign-media/'+ 'a'.repeat(64)+'.mp4'})},
+    {word:'Second',definition:'Available image',categoryId:t._id,createdBy:owner,status:'PUBLISHED',videoUrl:'https://example.com/test.mp4',...(i===0?{thumbnailUrl:firstImage}:i===1?{imageUrls:[secondImage]}:{videoUrl:'https://example.com/sign-media/'+ 'a'.repeat(64)+'.mp4'})},
   ]));
+  await DictionaryEntry.updateOne({categoryId:topics[2]._id,word:'Second'},{$set:{videoUrl:'/sign-media/'+'a'.repeat(64)+'.mp4'}});
   const images=await topicImages(topics.map(t=>t._id));
   const page=await exploreTopics(owner,1,'Media fallback');
   expect(page.items.map((item:any)=>item.imageUrl)).toEqual(topics.map(t=>images.get(String(t._id))));
@@ -26,33 +29,49 @@ it('uses the first available image across words, including images and derived th
   expect(response.headers['cache-control']).toBe('public, max-age=15');
   expect(response.headers.etag).toBeTruthy();
   await request(app).get('/api/v1/categories').set('If-None-Match',response.headers.etag).expect(304);
-  expect(response.body.data.find((t:any)=>t._id===String(parent._id))).toMatchObject({imageUrl:'https://example.com/cover.jpg'});
+  expect(response.body.data.find((t:any)=>t._id===String(parent._id))).toMatchObject({imageUrl:firstImage});
   const single=await request(app).get('/api/v1/categories/v44-parent').expect(200);
-  expect(single.body.data.imageUrl).toBe('https://example.com/cover.jpg');
-  expect(topics.map(t=>images.get(String(t._id)))).toEqual(['https://example.com/cover.jpg','https://example.com/frame.jpg','https://example.com/sign-media/'+ 'a'.repeat(64)+'-1.jpg']);
+  expect(single.body.data.imageUrl).toBe(firstImage);
+  expect(topics.map(t=>images.get(String(t._id)))).toEqual([firstImage,secondImage,'/sign-media/'+ 'a'.repeat(64)+'-1.jpg']);
 });
 it('preserves nonempty topic pagination, search and owner enrollment when learners are joined after paging', async () => {
   const owner=new Types.ObjectId(),other=new Types.ObjectId();
   const topics=await Category.create(Array.from({length:24},(_,i)=>({name:`V44 Paging ${i}`,slug:`v44-paging-${i}`,sortOrder:i,status:'ACTIVE'})));
-  await DictionaryEntry.create(topics.slice(0,23).map(t=>({word:'Word',definition:'Test word',categoryId:t._id,createdBy:owner,status:'PUBLISHED',videoUrl:'https://example.com/test.mp4',thumbnailUrl:'https://example.com/image.jpg'})));
+  await DictionaryEntry.create(topics.slice(0,23).map(t=>({word:'Word',definition:'Test word',categoryId:t._id,createdBy:owner,status:'PUBLISHED',videoUrl:'https://example.com/test.mp4',thumbnailUrl:firstImage})));
   await TopicEnrollment.create([{userId:owner,topicId:topics[11]._id},{userId:other,topicId:topics[11]._id}]);
   const result=await exploreTopics(owner,2,'V44 Paging');
   expect(result.pagination).toMatchObject({total:23,pages:3});
   expect(result.items.map((t:any)=>String(t._id))).toEqual(topics.slice(10,20).map(t=>String(t._id)));
-  expect(result.items[1]).toMatchObject({wordCount:1,learnerCount:2,enrolled:true,imageUrl:'https://example.com/image.jpg'});
+  expect(result.items[1]).toMatchObject({wordCount:1,learnerCount:2,enrolled:true,imageUrl:firstImage});
   expect((await exploreTopics(other,3,'V44 Paging')).items.map((t:any)=>String(t._id))).toEqual(topics.slice(20,23).map(t=>String(t._id)));
 });
 
 it('keeps public covers cached briefly and refreshes them after the TTL', async () => {
   const owner=new Types.ObjectId();
   const topic=await Category.create({name:'TTL cover',slug:'v44-ttl',status:'ACTIVE'});
-  const entry=await DictionaryEntry.create({word:'TTL word',definition:'TTL fixture',categoryId:topic._id,createdBy:owner,status:'PUBLISHED',videoUrl:'https://example.com/test.mp4',thumbnailUrl:'https://example.com/old.jpg'});
-  expect((await topicImages([topic._id])).get(String(topic._id))).toBe('https://example.com/old.jpg');
-  await DictionaryEntry.updateOne({_id:entry._id},{$set:{thumbnailUrl:'https://example.com/new.jpg'}});
-  expect((await topicImages([topic._id])).get(String(topic._id))).toBe('https://example.com/old.jpg');
+  const entry=await DictionaryEntry.create({word:'TTL word',definition:'TTL fixture',categoryId:topic._id,createdBy:owner,status:'PUBLISHED',videoUrl:'https://example.com/test.mp4',thumbnailUrl:firstImage});
+  expect((await topicImages([topic._id])).get(String(topic._id))).toBe(firstImage);
+  await DictionaryEntry.updateOne({_id:entry._id},{$set:{thumbnailUrl:secondImage}});
+  expect((await topicImages([topic._id])).get(String(topic._id))).toBe(firstImage);
   const clock=vi.spyOn(Date,'now').mockReturnValue(Date.now()+16000);
-  try {expect((await topicImages([topic._id])).get(String(topic._id))).toBe('https://example.com/new.jpg');}
+  try {expect((await topicImages([topic._id])).get(String(topic._id))).toBe(secondImage);}
   finally {clock.mockRestore();}
   const largeBatch = await topicImages([topic._id,...Array.from({length:1025},()=>new Types.ObjectId())]);
-  expect(largeBatch.get(String(topic._id))).toBe('https://example.com/new.jpg');
+  expect(largeBatch.get(String(topic._id))).toBe(secondImage);
+});
+
+it.each([
+  '/sign-media/../private.png',
+  '/sign-media/%2e%2e/private.png',
+  'https://example.invalid/x.jpg',
+  'https://example.invalid/sign-media/' + 'a'.repeat(64) + '-1.jpg',
+  '/sign-media/' + 'a'.repeat(64) + '.mp4',
+  '/private.png',
+])('skips invalid original cover candidate %s before a usable managed image', candidate => {
+  const image = '/sign-media/' + 'a'.repeat(64) + '-1.jpg';
+  expect(availableTopicImage({thumbnailUrl:candidate,imageUrls:[image]})).toBe(image);
+  expect(availableTopicImage({thumbnailUrl:candidate})).toBe('');
+});
+it('does not derive cover images from external video URLs', () => {
+  expect(availableTopicImage({videoUrl:'https://example.invalid/sign-media/' + 'a'.repeat(64) + '.mp4'})).toBe('');
 });

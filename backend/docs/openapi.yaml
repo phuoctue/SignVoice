@@ -1676,7 +1676,7 @@ paths:
     post:
       tags: [Dictionary]
       summary: Bắt đầu hoặc tiếp tục quiz của bộ
-      description: VIDEO_RECALL tối đa 10 từ, đa chủ đề. collectionId thay topicId ở phạm vi bài; mỗi câu giữ topicId gốc. libraryChanged báo bài dở hết hiệu lực sau cập nhật media.
+      description: VIDEO_RECALL tối đa 10 từ, đa chủ đề. collectionId thay topicId ở phạm vi bài; mỗi câu giữ topicId gốc. libraryChanged báo bài dở hết hiệu lực sau cập nhật media. questions[] and result.items[] expose optional topicId (string, 24 hex characters) for each word in draft and completed previews; use it for camera recovery across topics.
       security: [{bearerAuth: []}]
       parameters:
         - in: path
@@ -4147,7 +4147,7 @@ paths:
               properties:
                 format: { type: string, enum: [CAMERA, VIDEO_CHOICE, VIDEO_RECALL], default: CAMERA }
       responses:
-        '200': { description: 'VIDEO_RECALL returns up to ten media questions and text drafts; no options or answer labels before each check. Each questions[] object, VIDEO_CHOICE questions[].options[] object, VIDEO_RECALL questions[].response object when present, and result.items[] object includes contentSource (AI_DRAFT, HUMAN, or null). Legacy options may have null when their source was not saved. Questions and VIDEO_CHOICE options include answerMaskKind (QIPEDC_TOP_RIGHT, VIESIGN_BOTTOM_RIGHT, or null) and the legacy answerMasked boolean. A null kind with answerMasked true requests both masks for an unknown source. A null kind with answerMasked false requires no mask. Raw notes/source are omitted. Hints and checked responses survive resuming. VIDEO_CHOICE retains opaque option values; empty legacy bodies retain camera behavior.' }
+        '200': { description: 'questions[] and result.items[] expose optional topicId (string, 24 hex characters) for each word in both topic and collection quizzes, including draft and completed previews. Legacy topic quizzes fall back to the quiz topicId. VIDEO_RECALL returns up to ten media questions and text drafts; no options or answer labels before each check. Each questions[] object, VIDEO_CHOICE questions[].options[] object, VIDEO_RECALL questions[].response object when present, and result.items[] object includes contentSource (AI_DRAFT, HUMAN, or null). Legacy options may have null when their source was not saved. Questions and VIDEO_CHOICE options include answerMaskKind (QIPEDC_TOP_RIGHT, VIESIGN_BOTTOM_RIGHT, or null) and the legacy answerMasked boolean. A null kind with answerMasked true requests both masks for an unknown source. A null kind with answerMasked false requires no mask. Raw notes/source are omitted. Hints and checked responses survive resuming. VIDEO_CHOICE retains opaque option values; empty legacy bodies retain camera behavior.' }
         '409': { description: Not enrolled, no due words, or insufficient available media and distinct distractors }
         '429': { description: Quiz request rate exceeded }
   /api/v1/learning/quizzes/{id}:
@@ -4159,7 +4159,7 @@ paths:
       parameters:
         - { in: path, name: id, required: true, schema: { type: string } }
       responses:
-        '200': { description: Quiz kind, questions, media, saved selections and persisted result without draft answer keys. Questions and VIDEO_CHOICE options include answerMaskKind (QIPEDC_TOP_RIGHT, VIESIGN_BOTTOM_RIGHT, or null) and the legacy answerMasked boolean. A null kind with answerMasked true requests both masks for an unknown source. A null kind with answerMasked false requires no mask. Raw notes/source are omitted. }
+        '200': { description: 'Quiz kind, questions, media, saved selections and persisted result without draft answer keys. questions[] and result.items[] expose optional topicId (string, 24 hex characters) for the word in draft and completed previews; collection quizzes can span topics and omit the top-level topicId. Legacy topic quizzes use the quiz topicId. Questions and VIDEO_CHOICE options include answerMaskKind (QIPEDC_TOP_RIGHT, VIESIGN_BOTTOM_RIGHT, or null) and the legacy answerMasked boolean. A null kind with answerMasked true requests both masks for an unknown source. A null kind with answerMasked false requires no mask. Raw notes/source are omitted.' }
         '404': { description: Quiz not found or owned by another account }
   /api/v1/learning/quizzes/{id}/answers:
     patch:
@@ -4225,7 +4225,7 @@ paths:
       parameters:
         - { in: path, name: id, required: true, schema: { type: string } }
       responses:
-        '200': { description: 'Source video-recall has summary independent/assisted/review. Only an exact approved word or alias checked without a hint becomes remembered; assisted and self-confirmed answers remain review. Changed progress is preserved. Legacy sources video-choice and sign-ai-camera remain valid. Camera policy never rejects the whole submission; result.items may include optional cameraRequired (boolean, true) with applied false when camera evidence or the lesson prefix is missing. Such items still receive scores and QUIZ_REVIEWED events without progress writes. Repeated submits never duplicate events; AI never grades.' }
+        '200': { description: 'Each result.items[] and questions[] object exposes optional topicId (string, 24 hex characters) identifying its own topic for camera recovery; collection quizzes may omit the top-level topicId. Source video-recall has summary independent/assisted/review. Only an exact approved word or alias checked without a hint becomes remembered; assisted and self-confirmed answers remain review. Changed progress is preserved. Legacy sources video-choice and sign-ai-camera remain valid. Camera policy never rejects the whole submission; result.items may include optional cameraRequired (boolean, true) with applied false when camera evidence or the lesson prefix is missing. Such items still receive scores and QUIZ_REVIEWED events without progress writes. Repeated submits never duplicate events; AI never grades.' }
         '400': { description: Incomplete answers or unexpected client fields }
         '404': { description: Quiz not found }
         '409': { description: Quiz already being graded }

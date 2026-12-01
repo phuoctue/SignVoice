@@ -53,20 +53,25 @@ function dto(quiz: Attempt) {
     ...(quiz.collectionId?{collectionId:String(quiz.collectionId),collectionName:quiz.collectionName}:{}), status: quiz.status, kind: quiz.kind,
     ...(choice || recall ? { answers: quiz.questions.map((_, i) => quiz.answers?.[i] || '') } : {}),
     questions: quiz.questions.map((q) => {
+      const topicId = q.topicId || (quiz.topicId ? String(quiz.topicId) : undefined);
       if(recall) {
         const response=quiz.recallResponses?.find(row=>row.entryId===q.entryId);
-        return {entryId:q.entryId,contentSource:q.contentSource ?? null,prompt:'Ký hiệu này có nghĩa là gì?',videoUrl:q.videoUrl,thumbnailUrl:q.thumbnailUrl,imageUrls:q.imageUrls,...maskDto(q),
+        return {entryId:q.entryId,...(topicId?{topicId}:{}),contentSource:q.contentSource ?? null,prompt:'Ký hiệu này có nghĩa là gì?',videoUrl:q.videoUrl,thumbnailUrl:q.thumbnailUrl,imageUrls:q.imageUrls,...maskDto(q),
           hint:quiz.hintedEntries?.includes(q.entryId)?hintFor(q.word):null,
           response:response?{...response,contentSource:q.contentSource ?? null,correctAnswer:q.word.normalize('NFC'),definition:q.definition || '',usageExample:q.usageExample || ''}:null};
       }
-      return choice ? ({ entryId: q.entryId, contentSource:q.contentSource ?? null,
+      return choice ? ({ entryId: q.entryId, ...(topicId?{topicId}:{}), contentSource:q.contentSource ?? null,
       prompt: 'Ký hiệu trong video hoặc chuỗi ảnh có nghĩa là gì?', options: q.options?.map(option=>({value:option.value,label:option.label,videoUrl:option.videoUrl,thumbnailUrl:option.thumbnailUrl,...maskDto(option)})),
       videoUrl: q.videoUrl, thumbnailUrl: q.thumbnailUrl, imageUrls: q.imageUrls, ...maskDto(q),
-    }) : ({ entryId: q.entryId, contentSource:q.contentSource ?? null, word: q.word.normalize('NFC'), aliases: (q.aliases || []).map(label => label.normalize('NFC')),
+    }) : ({ entryId: q.entryId, ...(topicId?{topicId}:{}), contentSource:q.contentSource ?? null, word: q.word.normalize('NFC'), aliases: (q.aliases || []).map(label => label.normalize('NFC')),
       prompt: `Hãy thực hiện ký hiệu “${q.word}” trước camera.`, videoUrl: q.videoUrl,
       thumbnailUrl: q.thumbnailUrl, imageUrls: q.imageUrls, ...maskDto(q),
       recognizedLabel: captures.find(c => c.entryId === q.entryId)?.recognizedLabel ?? '' });}),
-    result: quiz.result ? {...quiz.result,items:quiz.result.items.map(item=>({...item,contentSource:quiz.questions.find(q=>q.entryId===item.entryId)?.contentSource ?? null}))} : null,libraryChanged:!!quiz.libraryChanged, grading: !!quiz.gradingUntil && quiz.gradingUntil > new Date(), createdAt: quiz.createdAt };
+    result: quiz.result ? {...quiz.result,items:quiz.result.items.map(item=>{
+      const question = quiz.questions.find(q=>q.entryId===item.entryId);
+      const topicId = question?.topicId || (quiz.topicId ? String(quiz.topicId) : undefined);
+      return {...item,...(topicId?{topicId}:{}),contentSource:question?.contentSource ?? null};
+    })} : null,libraryChanged:!!quiz.libraryChanged, grading: !!quiz.gradingUntil && quiz.gradingUntil > new Date(), createdAt: quiz.createdAt };
 }
 async function owned(userId: Types.ObjectId, id: Types.ObjectId) {
   const quiz = await ReviewQuiz.findOne({ _id: id, userId }).lean() as unknown as Attempt | null;
@@ -451,7 +456,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
         events.push({ userId, topicId, entryId: question.entryId, quizId: id,
           word: question.word, topicName: topic?.name || 'Chủ đề đã được gỡ', kind: 'QUIZ_REVIEWED',
           stage, score, applied });
-        output.push({ entryId: question.entryId, word: question.word,
+        output.push({ entryId: question.entryId, topicId: String(topicId), word: question.word,
           ...(recall ? {selectedAnswer:recalled!.answer,correctAnswer:question.word,matchStatus:recalled!.match,
             usedHint:recalled!.usedHint,selfAssessment:recalled!.assessment,
             definition:question.definition || '',usageExample:question.usageExample || ''} : choice ? { selectedAnswer: selected?.label || '', correctAnswer: question.word,

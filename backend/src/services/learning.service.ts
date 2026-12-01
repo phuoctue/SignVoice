@@ -41,11 +41,12 @@ function availableMedia(value: unknown): string {
 }
 export function availableTopicImage(word: Record<string, unknown>): string {
   const candidates = [word.thumbnailUrl, ...(Array.isArray(word.imageUrls) ? word.imageUrls : [])];
-  if (typeof word.videoUrl === 'string') {
+  if (typeof word.videoUrl === 'string' && /^\/sign-media\/[a-f0-9]{64}\.mp4$/.test(word.videoUrl)) {
     const derived = word.videoUrl.replace(/(\/sign-media\/[a-f0-9]{64})\.mp4(?=[?#]|$)/, '$1-1.jpg');
     if (derived !== word.videoUrl) candidates.push(derived);
   }
-  return candidates.map(availableMedia).find(Boolean) || '';
+  return candidates.filter((value): value is string => typeof value === 'string' && /^\/sign-media\/[a-f0-9]{64}(?:-[1-5])?\.jpg$/.test(value))
+    .map(availableMedia).find(Boolean) || '';
 }
 
 const topicCoverCache = new Map<string, {image:string; expires:number}>();

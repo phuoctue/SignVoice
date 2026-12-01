@@ -53,6 +53,7 @@ describe('Video-choice quiz',()=>{
     await request(app).post(`/api/v1/learning/topics/${topic}/quiz`).set('Authorization',otherAuth).send({format:'VIDEO_CHOICE'}).expect(409);
     const response=await request(app).post(`/api/v1/learning/topics/${topic}/quiz`).set('Authorization',auth).send({format:'VIDEO_CHOICE'}).expect(200);
     const quiz=response.body.data; id=quiz._id;
+    expect(quiz.questions.every((q:any)=>q.topicId===String(topic))).toBe(true);
     expect(quiz.questions.map((q:any)=>q.contentSource).sort()).toEqual(['AI_DRAFT','HUMAN']);
     expect(quiz.questions.every((q:any)=>q.options.every((o:any)=>!('contentSource' in o)))).toBe(true);
     expect(quiz.kind).toBe('VIDEO_CHOICE'); expect(quiz.questions).toHaveLength(2); expect(quiz.answers).toEqual(['','']);

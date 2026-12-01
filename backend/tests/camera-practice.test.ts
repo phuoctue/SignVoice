@@ -23,7 +23,7 @@ import { env } from '../src/config/env';
 import { guestGrantBody } from './guest-fixture';
 import { isCameraExempt } from '../src/services/camera-exemption';
 import { cameraPolicy, isLessonUnlocked, recordCameraAttempt } from '../src/services/camera-practice.service';
-import { startCollectionQuiz, checkReviewRecall, submitReviewQuiz } from '../src/services/review-quiz.service';
+import { startCollectionQuiz, getReviewQuiz, checkReviewRecall, submitReviewQuiz } from '../src/services/review-quiz.service';
 
 vi.mock('node:fs', async () => {
   const actual = await vi.importActual<typeof import('node:fs')>('node:fs');
@@ -502,11 +502,35 @@ describe('camera evidence and server lesson gate', () => {
     const completed = await submitReviewQuiz(user, quiz._id);
     expect(completed.status).toBe('COMPLETED');
     expect(completed.result!.score).toBe(10);
-    expect(completed.result!.items[0]).toMatchObject({applied:false,cameraRequired:true});
+    expect(completed.result!.items[0]).toMatchObject({applied:false,cameraRequired:true,topicId:String(topic)});
+    expect(completed.questions[0]).toMatchObject({topicId:String(topic)});
     expect((await WordProgress.findOne({userId:user,entryId:ids[0]}))!.stage).toBe('REVIEW');
     expect(await LearningEvent.countDocuments({quizId:quiz._id,kind:'QUIZ_REVIEWED',applied:false})).toBe(1);
     expect(await submitReviewQuiz(user, quiz._id)).toMatchObject({status:'COMPLETED'});
     expect(await LearningEvent.countDocuments({quizId:quiz._id})).toBe(1);
+  });
+  it('exposes each collection item topic for camera recovery across topics and restored results', async () => {
+    const secondTopic = await Category.create({name:'Recovery topic',slug:'v46-recovery',status:'ACTIVE'});
+    try {
+      await DictionaryEntry.updateOne({_id:ids[1]},{$set:{categoryId:secondTopic._id}});
+      await WordProgress.create({userId:user,topicId:secondTopic._id,entryId:ids[1],stage:'REVIEW',camera:{passedAt:new Date()}});
+      const collection = await SignCollection.create({userId:user,name:'Cross-topic recovery',entryIds:[ids[0],ids[1]]});
+      const draft = await startCollectionQuiz(user,collection._id), id = new Types.ObjectId(draft._id);
+      expect(draft).not.toHaveProperty('topicId');
+      expect(draft.questions.find(q=>q.entryId===String(ids[0]))).toMatchObject({topicId:String(topic)});
+      expect(draft.questions.find(q=>q.entryId===String(ids[1]))).toMatchObject({topicId:String(secondTopic._id)});
+      await checkReviewRecall(user,id,String(ids[0]),'Camera 00');
+      await checkReviewRecall(user,id,String(ids[1]),'Camera 01');
+      const completed = await submitReviewQuiz(user,id);
+      expect(completed.result!.items.find(q=>q.entryId===String(ids[0]))).toMatchObject({cameraRequired:true,applied:false,topicId:String(topic)});
+      expect(completed.result!.items.find(q=>q.entryId===String(ids[1]))).toMatchObject({applied:true,topicId:String(secondTopic._id)});
+      expect(await getReviewQuiz(user,id)).toEqual(completed);
+      await ReviewQuiz.updateOne({_id:id},{$unset:{'result.items.0.topicId':'','result.items.1.topicId':''}});
+      expect((await getReviewQuiz(user,id)).result!.items).toEqual(completed.result!.items);
+    } finally {
+      await DictionaryEntry.updateOne({_id:ids[1]},{$set:{categoryId:topic}});
+      await Category.deleteOne({_id:secondTopic._id});
+    }
   });
   it('scores a mixed collection quiz while skipping only the locked lesson prefix', async () => {
     await post().expect(200);
