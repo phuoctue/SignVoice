@@ -1,7 +1,5 @@
 "use client";
 
-import { lessonPhase } from "./study-model";
-
 import {
 	AlertCircle,
 	ArrowLeft,
@@ -31,10 +29,13 @@ import { ImageLightbox, type LightboxImage, safeLightboxImageSrc } from "../../.
 import { SignVideo } from "../../../../components/ui/sign-video";
 import { record } from "../../../../lib/auth-session";
 import {
+	buildBypassAttemptPayload,
 	type CameraAttemptVerdict,
 	type CameraPolicy,
 	DEFAULT_CAMERA_POLICY,
+	generateAttemptId,
 	getCameraPolicy,
+	submitCameraAttempt,
 } from "../../../../lib/camera-practice-api";
 import { AI_DRAFT_TRANSPARENCY_LABEL, isAiDraftContent } from "../../../../lib/content-review-api";
 import { splitSource } from "../../../../lib/learning-text";
@@ -59,6 +60,18 @@ import {
 	type CameraSessionQuestion,
 	writePracticeSessionId,
 } from "../../../../lib/practice-session-api";
+import {
+	classifySentenceError,
+	fetchTopicSentences,
+	pickPracticeSentenceUnits,
+	type SentenceAnswerVerdict,
+	type SentenceErrorInfo,
+	type SentenceExerciseData,
+	type SentenceUnitItem,
+	startSentenceExercise,
+	submitSentenceAnswer,
+	topicSentencesHref,
+} from "../../../../lib/sentence-api";
 import { CameraPracticePanel } from "./camera-practice/camera-practice-panel";
 import { LearningError, LearningPager } from "./learn-controls";
 import {
@@ -74,6 +87,7 @@ import {
 import { LearningPhoto } from "./learn-preview";
 import {
 	firstLessonForPolicy,
+	hasCameraPracticeStep,
 	isLessonUnlockedForPolicy,
 	isWordCameraCleared,
 	isWordSeen,
@@ -140,6 +154,8 @@ function TopicStudySession({
 	const [data, setData] = useState<Topic>();
 	const cachedWordsRef = useRef<Map<string, StudyWord>>(new Map());
 	const [selected, setSelected] = useState("");
+	const [lessonStep, setLessonStep] = useState<"WATCH" | "CAMERA">("WATCH");
+	const [advancingNoTemplate, setAdvancingNoTemplate] = useState(false);
 	const [practice, setPractice] = useState(false);
 	const [resumeSessionId, setResumeSessionId] = useState<string | undefined>(undefined);
 	const [unavailablePages, setUnavailablePages] = useState<ReadonlySet<number>>(() => new Set());
@@ -157,11 +173,8 @@ function TopicStudySession({
 	const initialWordPending = useRef(initialWordId);
 	const previousPage = useRef(false);
 	const headingRef = useRef<HTMLHeadingElement>(null);
-	const sampleMediaRef = useRef<HTMLElement>(null);
-	const cameraSectionRef = useRef<HTMLDivElement>(null);
 	const stepsToggleRef = useRef<HTMLButtonElement>(null);
 	const zoomButtonRef = useRef<HTMLButtonElement>(null);
-	const pendingCameraScrollRef = useRef(false);
 	const refreshAbortRef = useRef<AbortController | null>(null);
 	const seenIdsRef = useRef(seenIds);
 	seenIdsRef.current = seenIds;
@@ -247,6 +260,7 @@ function TopicStudySession({
 					savedPosition: savedPos,
 					seenIds: currentSeen,
 					requiredForProgress: gateRequired,
+					cameraPolicy: loadedPolicy,
 				});
 				if (decision.action === "redirect") {
 					setPage(decision.page);
@@ -260,7 +274,7 @@ function TopicStudySession({
 			const pageAllReady =
 				topic.items.length > 0 &&
 				(gateRequired
-					? topic.items.every((item) => isWordCameraCleared(item))
+					? topic.items.every((item) => item.unlocked !== false && isWordCameraCleared(item, loadedPolicy))
 					: topic.items.every((item) => isWordSeen(item, currentSeen)));
 			const storedSessionId =
 				pageAllReady && !requestedWord && !previousPage.current
@@ -268,21 +282,25 @@ function TopicStudySession({
 					: undefined;
 
 			setData(topic);
-			if (previousPage.current && isLessonUnlockedForPolicy(topic.items, topic.items.length - 1, currentSeen, gateRequired)) {
+			if (
+				previousPage.current &&
+				isLessonUnlockedForPolicy(topic.items, topic.items.length - 1, currentSeen, gateRequired, loadedPolicy)
+			) {
 				setSelected(topic.items.at(-1)?.id ?? "");
 			} else if (requestedWord && topic.items.some((item) => item.id === requestedWord)) {
 				const requestedIdx = topic.items.findIndex((item) => item.id === requestedWord);
 				setSelected(
-					isLessonUnlockedForPolicy(topic.items, requestedIdx, currentSeen, gateRequired)
+					isLessonUnlockedForPolicy(topic.items, requestedIdx, currentSeen, gateRequired, loadedPolicy)
 						? requestedWord
-						: firstLessonForPolicy(topic.items, currentSeen, gateRequired),
+						: firstLessonForPolicy(topic.items, currentSeen, gateRequired, loadedPolicy),
 				);
 			} else if (resolvedSelected !== undefined) {
 				setSelected(resolvedSelected);
 			} else {
-				setSelected(firstLessonForPolicy(topic.items, currentSeen, gateRequired));
+				setSelected(firstLessonForPolicy(topic.items, currentSeen, gateRequired, loadedPolicy));
 			}
 			previousPage.current = false;
+			setLessonStep("WATCH");
 			setResumeSessionId(storedSessionId);
 			setPractice(Boolean(storedSessionId));
 			setFinished(false);
@@ -326,17 +344,38 @@ function TopicStudySession({
 	const guidance = word ? splitSource(word.notes).note : "";
 
 	const requiredForProgress = cameraPolicy.requiredForProgress;
+	const scoreThresholdPoints = Math.round(cameraPolicy.thresholds.score * 100);
 	const hasPractice = words.length > 0 && !unavailablePages.has(page);
+	const wordUnlocked = Boolean(
+		word && isLessonUnlockedForPolicy(words, index, seenIds, requiredForProgress, cameraPolicy),
+	);
+	const hasCameraPath = Boolean(word && hasCameraPracticeStep(word, cameraPolicy));
+	const wordCameraCleared = Boolean(word && isWordCameraCleared(word, cameraPolicy));
+	const needsCameraStep = Boolean(hasCameraPath && !wordCameraCleared);
 	const pageSeenComplete = words.length > 0 && words.every((item) => isWordSeen(item, seenIds));
 	const pageReadyForPractice =
-		words.length > 0 && pageSeenComplete && (!requiredForProgress || words.every((item) => isWordCameraCleared(item)));
-	const canAdvanceCurrent = word ? !isWordSeen(word, seenIds) || !requiredForProgress || isWordCameraCleared(word) : false;
+		words.length > 0 &&
+		pageSeenComplete &&
+		(!requiredForProgress ||
+			words.every((item) => item.unlocked !== false && isWordCameraCleared(item, cameraPolicy)));
+	const canAdvanceAfterCamera = Boolean(
+		word && wordUnlocked && (!requiredForProgress || !hasCameraPath || wordCameraCleared),
+	);
+	const canAdvanceCurrent = Boolean(
+		word &&
+			wordUnlocked &&
+			!advancingNoTemplate &&
+			(lessonStep === "WATCH"
+				? needsCameraStep || !hasCameraPath || canAdvanceAfterCamera
+				: canAdvanceAfterCamera),
+	);
 	const canGoPrev = Boolean(
 		word &&
-			!(
-				(index === 0 && page === 1) ||
-				(index > 0 && !isLessonUnlockedForPolicy(words, index - 1, seenIds, requiredForProgress))
-			),
+			(lessonStep === "CAMERA" ||
+				!(
+					(index === 0 && page === 1) ||
+					(index > 0 && !isLessonUnlockedForPolicy(words, index - 1, seenIds, requiredForProgress, cameraPolicy))
+				)),
 	);
 	const complete = data?.summary.remembered ?? 0;
 	const total = data?.summary.total ?? 0;
@@ -378,10 +417,11 @@ function TopicStudySession({
 
 	function choose(wordId: string) {
 		const targetIndex = words.findIndex((item) => item.id === wordId);
-		if (!isLessonUnlockedForPolicy(words, targetIndex, seenIds, requiredForProgress)) return;
+		if (!isLessonUnlockedForPolicy(words, targetIndex, seenIds, requiredForProgress, cameraPolicy)) return;
 		clearPracticeSessionId(practiceSessionStorageKey(accountId, id, page));
 		setResumeSessionId(undefined);
 		setSelected(wordId);
+		setLessonStep("WATCH");
 		setPractice(false);
 		setFinished(false);
 		setError("");
@@ -393,48 +433,53 @@ function TopicStudySession({
 		setFocusTick((tick) => tick + 1);
 	}
 
-	const handleCameraAttemptConfirmed = useCallback((entryId: string, verdict: CameraAttemptVerdict) => {
-		setData((current) => {
-			if (!current) return current;
-			const updated = current.items.map((item) => {
-				if (item.id !== entryId) return item;
-				const nextCameraStatus =
-					item.cameraStatus === "PASSED" || verdict.passed
-						? ("PASSED" as const)
-						: verdict.bypass
-							? ("BYPASSED" as const)
-							: (item.cameraStatus ?? "NONE");
-				return { ...item, cameraStatus: nextCameraStatus };
-			});
-			let prevUnlockedAndCleared = true;
-			const items = updated.map((item, idx) => {
-				if (idx === 0) {
-					const firstUnlocked = item.unlocked !== false;
-					prevUnlockedAndCleared = firstUnlocked && isWordCameraCleared(item);
-					return item;
+	const handleCameraAttemptConfirmed = useCallback(
+		(entryId: string, verdict: CameraAttemptVerdict) => {
+			setData((current) => {
+				if (!current) return current;
+				const updated = current.items.map((item) => {
+					if (item.id !== entryId) return item;
+					const nextCameraStatus =
+						item.cameraStatus === "PASSED" || verdict.passed
+							? ("PASSED" as const)
+							: verdict.bypass && verdict.unlocked && !hasCameraPracticeStep(item, cameraPolicy)
+								? ("BYPASSED" as const)
+								: (item.cameraStatus ?? "NONE");
+					return { ...item, cameraStatus: nextCameraStatus };
+				});
+				const entryIndex = updated.findIndex((item) => item.id === entryId);
+				if (!verdict.unlocked || entryIndex < 0) {
+					for (const item of updated) cachedWordsRef.current.set(item.id, item);
+					return { ...current, items: updated };
 				}
-				const nextUnlocked = item.unlocked === true || prevUnlockedAndCleared;
-				prevUnlockedAndCleared = nextUnlocked && isWordCameraCleared(item);
-				return nextUnlocked && item.unlocked !== true ? { ...item, unlocked: true } : item;
+				let prevUnlockedAndCleared = false;
+				const items = updated.map((item, idx) => {
+					if (idx < entryIndex) return item;
+					if (idx === entryIndex) {
+						const currentUnlocked = item.unlocked !== false;
+						prevUnlockedAndCleared = currentUnlocked && isWordCameraCleared(item, cameraPolicy);
+						return item;
+					}
+					const nextUnlocked = item.unlocked === true || prevUnlockedAndCleared;
+					prevUnlockedAndCleared = nextUnlocked && isWordCameraCleared(item, cameraPolicy);
+					return nextUnlocked && item.unlocked !== true ? { ...item, unlocked: true } : item;
+				});
+				for (const item of items) cachedWordsRef.current.set(item.id, item);
+				return { ...current, items };
 			});
-			for (const item of items) cachedWordsRef.current.set(item.id, item);
-			return { ...current, items };
-		});
-	}, []);
+		},
+		[cameraPolicy],
+	);
 
 	const handleReviewSample = useCallback(() => {
-		const media = sampleMediaRef.current;
-		if (!media) return;
-		media.scrollIntoView({ behavior: "smooth", block: "center" });
-		const video = media.querySelector("video");
-		if (video instanceof HTMLVideoElement) {
-			video.focus();
-		}
+		setLessonStep("WATCH");
+		setFocusTick((tick) => tick + 1);
 	}, []);
 
 	function advanceAfterPractice() {
 		clearPracticeSessionId(practiceSessionStorageKey(accountId, id, page));
 		setResumeSessionId(undefined);
+		setLessonStep("WATCH");
 		if (data && page < data.pages) {
 			setData(undefined);
 			setPractice(false);
@@ -448,24 +493,62 @@ function TopicStudySession({
 
 	function handlePrevLesson() {
 		if (!canGoPrev) return;
+		if (lessonStep === "CAMERA") {
+			setLessonStep("WATCH");
+			setFocusTick((tick) => tick + 1);
+			return;
+		}
 		if (index > 0) choose(words[index - 1].id);
 		else if (page > 1) {
 			previousPage.current = true;
+			setLessonStep("WATCH");
 			setData(undefined);
 			setPage(page - 1);
 		}
 	}
 
-	function handleNextLesson() {
-		if (!word || !isLessonUnlockedForPolicy(words, index, seenIds, requiredForProgress)) return;
-		if (!isWordSeen(word, seenIds)) {
-			pendingCameraScrollRef.current = true;
+	async function handleNextLesson() {
+		if (!word || !isLessonUnlockedForPolicy(words, index, seenIds, requiredForProgress, cameraPolicy)) return;
+		if (lessonStep === "WATCH" && needsCameraStep) {
 			markWordSeen(word);
+			setLessonStep("CAMERA");
+			setFocusTick((tick) => tick + 1);
 			return;
 		}
-		if (requiredForProgress && !isWordCameraCleared(word)) return;
-		const nextSeen = requiredForProgress ? seenIdsRef.current : markWordSeen(word);
+		const nextSeen = markWordSeen(word);
+		let unlockedNext =
+			index + 1 < words.length &&
+			isLessonUnlockedForPolicy(words, index + 1, nextSeen, requiredForProgress, cameraPolicy);
+		if (
+			!hasCameraPath &&
+			!word.cameraExempt &&
+			requiredForProgress &&
+			!isWordCameraCleared(word, cameraPolicy) &&
+			cameraPolicy.bypassReasons.includes("NO_TEMPLATE")
+		) {
+			setAdvancingNoTemplate(true);
+			try {
+				const payload = buildBypassAttemptPayload({
+					attemptId: generateAttemptId(),
+					entryId: word.id,
+					bypassReason: "NO_TEMPLATE",
+					templateVersion: "none",
+					policy: cameraPolicy,
+				});
+				const verdict = await submitCameraAttempt(request, id, payload);
+				handleCameraAttemptConfirmed(word.id, { ...verdict, attemptId: payload.attemptId });
+				if (verdict.unlocked) unlockedNext = true;
+			} catch {
+				// Proceed quietly if the server already auto-exempts no-template entries.
+			} finally {
+				setAdvancingNoTemplate(false);
+			}
+		} else if (hasCameraPath && requiredForProgress && !isWordCameraCleared(word, cameraPolicy)) {
+			return;
+		}
+
 		setError("");
+		setLessonStep("WATCH");
 		setStepsExpanded(false);
 		setTipOpen(false);
 		setActiveFrame(0);
@@ -473,19 +556,20 @@ function TopicStudySession({
 
 		if (index + 1 < words.length) {
 			const nextWord = words[index + 1];
-			setSelected(
-				isLessonUnlockedForPolicy(words, index + 1, nextSeen, requiredForProgress)
-					? nextWord.id
-					: firstLessonForPolicy(words, nextSeen, requiredForProgress),
-			);
-			setPractice(false);
-			setFinished(false);
-			setFocusTick((tick) => tick + 1);
+			if (unlockedNext) {
+				setSelected(nextWord.id);
+				setPractice(false);
+				setFinished(false);
+				setFocusTick((tick) => tick + 1);
+			}
 			return;
 		}
 
 		const remainingPending = words.find((item) =>
-			requiredForProgress ? !isWordCameraCleared(item) : !isWordSeen(item, nextSeen),
+			item.id !== word.id &&
+			(requiredForProgress
+				? hasCameraPracticeStep(item, cameraPolicy) && !isWordCameraCleared(item, cameraPolicy)
+				: !isWordSeen(item, nextSeen)),
 		);
 		if (remainingPending) {
 			setSelected(remainingPending.id);
@@ -581,7 +665,6 @@ function TopicStudySession({
 		hasNextPage: page < (data?.pages ?? 1),
 	});
 
-	const currentLessonPhase = word ? lessonPhase(word, seenIds) : undefined;
 	const lessonPosition = offset + index + 1;
 	const lessonTotal = total || words.length;
 
@@ -589,25 +672,14 @@ function TopicStudySession({
 		canGoPrev,
 		canAdvanceCurrent,
 		prev: handlePrevLesson,
-		next: handleNextLesson,
+		next: () => void handleNextLesson(),
 	});
 	navHandlersRef.current = {
 		canGoPrev,
 		canAdvanceCurrent,
 		prev: handlePrevLesson,
-		next: handleNextLesson,
+		next: () => void handleNextLesson(),
 	};
-
-	useEffect(() => {
-		if (!pendingCameraScrollRef.current) return;
-		if (currentLessonPhase === "WATCH") return;
-		pendingCameraScrollRef.current = false;
-		const target = cameraSectionRef.current;
-		if (!target) return;
-		const prefersReduced =
-			typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-		target.scrollIntoView({ behavior: prefersReduced ? "auto" : "smooth", block: "nearest" });
-	}, [currentLessonPhase]);
 
 	useEffect(() => {
 		if (busy || practice || finished || lightboxOpen || !word) return;
@@ -659,12 +731,14 @@ function TopicStudySession({
 		: undefined;
 
 	const phaseIndicator =
-		word && word.stage === "LEARNING"
-			? currentLessonPhase === "WATCH"
-				? { label: "Bước 1/2 · Xem mẫu", tone: "watch" }
-				: currentLessonPhase === "PRACTICE"
-					? { label: "Bước 2/2 · Thực hành", tone: "practice" }
-					: { label: "Đã thực hành", tone: "cleared" }
+		word && hasCameraPath
+			? lessonStep === "CAMERA"
+				? wordCameraCleared
+					? { label: "Đã đạt camera", tone: "cleared" }
+					: { label: "Bước 2/2 · Thực hành camera", tone: "watch" }
+				: wordCameraCleared
+					? { label: "Đã đạt camera", tone: "cleared" }
+					: { label: "Bước 1/2 · Xem video", tone: "watch" }
 			: undefined;
 
 	return (
@@ -743,290 +817,33 @@ function TopicStudySession({
 							/>
 						) : (
 							word && (
-								<>
-									<section className="study-lesson-bar">
-										<h1 ref={headingRef} tabIndex={-1}>
-											Bài {String(lessonPosition).padStart(2, "0")} – {word.word}
-										</h1>
-										<div className="study-lesson-badges">
-											{phaseIndicator && (
-												<span className={`study-phase-pill tone-${phaseIndicator.tone}`} data-testid="study-phase-badge">
-													{phaseIndicator.label}
-												</span>
-											)}
-											{currentStageBadge && (
-												<span className={`study-stage-badge tone-${currentStageBadge.tone}`}>
-													{currentStageBadge.label}
-												</span>
-											)}
-											{word.cameraStatus === "PASSED" && (
-												<span className="study-stage-badge tone-camera-passed" data-testid="lesson-camera-passed-badge">
-													Đã luyện camera
-												</span>
-											)}
-											{word.cameraStatus === "BYPASSED" && (
-												<span className="study-stage-badge tone-camera-bypass" data-testid="lesson-camera-bypass-badge">
-													Lối thay thế
-												</span>
-											)}
-										</div>
-									</section>
-
-									<section ref={sampleMediaRef} className="study-media" aria-label={`Ký hiệu mẫu: ${word.word}`}>
-										<span className="study-media-tag">Ký hiệu mẫu</span>
-										{word.videoPath ? (
-											<SignVideo
-												key={word.id}
-												src={word.videoPath}
-												poster={word.posterPath}
-												label={`Video mẫu ${word.word}`}
-											/>
-										) : (
-											<>
-												<LearningPhoto src={word.posterPath ?? word.imagePaths[0]} word={word.word} cover />
-												<p className="study-media-missing">
-													Ký hiệu này chưa có video. Bạn có thể xem ảnh và nội dung bên dưới.
-												</p>
-											</>
-										)}
-									</section>
-
-									<section
-										className="study-panel study-action-bar"
-										aria-label="Điều hướng bài học"
-										data-testid="study-action-bar"
-									>
-										<div className="study-action-row">
-											<button
-												className="study-button study-action-prev"
-												type="button"
-												disabled={!canGoPrev}
-												aria-keyshortcuts="ArrowLeft"
-												title="Bài trước (Phím mũi tên trái)"
-												onClick={handlePrevLesson}
-												data-testid="study-prev-lesson-btn"
-											>
-												<ArrowLeft size={17} aria-hidden="true" />
-												<span className="study-action-prev-label">Bài trước</span>
-											</button>
-
-											<div className="study-action-center">
-												<span
-													className="study-position-pill"
-													data-testid="study-position-count"
+								lessonStep === "CAMERA" && hasCameraPath ? (
+									<div className="study-camera-step" data-testid="study-camera-step">
+											<div className="study-camera-step-nav">
+												<button
+													type="button"
+													className="study-back-to-video"
+													onClick={handleReviewSample}
+													data-testid="study-back-to-video-btn"
 												>
-													<span className="sr-only">Bài </span>
-													{lessonPosition}/{lessonTotal}
-												</span>
-												<kbd
-													className="study-kbd-hint"
-													title="Phím tắt: mũi tên trái/phải để chuyển bài"
-												>
-													← →
-												</kbd>
+													<ArrowLeft size={16} aria-hidden="true" />
+													Quay lại xem video
+												</button>
 											</div>
 
-											<button
-												className="study-button primary study-action-next"
-												type="button"
-												disabled={!canAdvanceCurrent}
-												aria-keyshortcuts="ArrowRight"
-												title={
-													!canAdvanceCurrent
-														? "Hoàn thành thực hành camera hoặc chọn lối học thay thế để mở bài tiếp theo"
-														: "Tiếp tục (Phím mũi tên phải)"
-												}
-												onClick={handleNextLesson}
-												data-testid="study-next-lesson-btn"
-											>
-												<span>{!isWordSeen(word, seenIds) ? "Tôi đã xem · Sang thực hành" : primaryButtonText}</span>
-												<ArrowRight size={17} aria-hidden="true" />
-											</button>
-										</div>
-
-										<p className="study-action-note" data-testid="study-next-lesson-note">
-											{!isWordSeen(word, seenIds)
-												? "Xem video và xác nhận để bắt đầu thực hành camera."
-												: requiredForProgress && word.stage === "LEARNING"
-													? canAdvanceCurrent
-														? hasPractice
-															? "Đã qua bước thực hành. Hoàn thành luyện tập cuối trang để xác nhận đã nhớ."
-															: "Đã qua bước thực hành và sẵn sàng chuyển bài."
-														: "Hoàn thành thực hành camera hoặc chọn lối thay thế để mở bài kế."
-													: word.stage === "LEARNING"
-														? hasPractice
-															? "Đã đánh dấu xem. Hoàn thành luyện tập cuối trang để xác nhận đã nhớ."
-															: "Đã đánh dấu xem. Trang này chưa đủ 4 mẫu khác nhau để luyện tập."
-														: "Đang xem lại ký hiệu đã học; không thay đổi tiến độ đã lưu."}
-										</p>
-									</section>
-
-									<article className="study-panel study-details">
-										<div className="study-details-body">
-											{copy?.meaning && (
-												<section className="study-section">
-													<h2>
-														<BookOpen size={16} aria-hidden="true" />
-														Nghĩa
-													</h2>
-													<p className="study-text">{copy.meaning}</p>
-													{!copy.example && isAiDraftContent(word.contentSource) && (
-														<p
-															className="study-note study-ai-note"
-															role="note"
-															data-testid="study-ai-draft-notice"
-														>
-															<Info size={13} aria-hidden="true" />
-															<span>{AI_DRAFT_TRANSPARENCY_LABEL}</span>
-														</p>
+											<section className="study-lesson-bar">
+												<h1 ref={headingRef} tabIndex={-1}>
+													Bài {String(lessonPosition).padStart(2, "0")} – {word.word}
+												</h1>
+												<div className="study-lesson-badges">
+													{phaseIndicator && (
+														<span className={`study-phase-pill tone-${phaseIndicator.tone}`} data-testid="study-phase-badge">
+															{phaseIndicator.label}
+														</span>
 													)}
-												</section>
-											)}
-
-											{copy?.example && (
-												<section className="study-section">
-													<h2>Ví dụ</h2>
-													<blockquote className="study-example">{copy.example}</blockquote>
-													{isAiDraftContent(word.contentSource) && (
-														<p
-															className="study-note study-ai-note"
-															role="note"
-															data-testid="study-ai-draft-notice"
-														>
-															<Info size={13} aria-hidden="true" />
-															<span>{AI_DRAFT_TRANSPARENCY_LABEL}</span>
-														</p>
-													)}
-												</section>
-											)}
-
-											{guidance && (
-												<section className="study-section">
-													<h2>Hướng dẫn</h2>
-													<p className="study-text">{guidance}</p>
-												</section>
-											)}
-										</div>
-
-										<div className="study-utility-row">
-											{copy && copy.frames.length > 0 && (
-												<button
-													ref={stepsToggleRef}
-													type="button"
-													className={`study-disclosure-btn${stepsExpanded ? " is-open" : ""}`}
-													aria-expanded={stepsExpanded}
-													aria-controls="study-steps-strip"
-													onClick={() => setStepsExpanded((open) => !open)}
-													data-testid="study-steps-toggle"
-												>
-													<Eye size={15} aria-hidden="true" />
-													<span>
-														{stepsExpanded
-															? "Ẩn từng bước"
-															: `Xem từng bước (${copy.frames.length})`}
-													</span>
-													<ChevronDown
-														size={15}
-														aria-hidden="true"
-														className={`study-disclosure-chevron${stepsExpanded ? " rotated" : ""}`}
-													/>
-												</button>
-											)}
-
-											<button
-												type="button"
-												className={`study-disclosure-btn study-tip-trigger${tipOpen ? " is-open" : ""}`}
-												aria-expanded={tipOpen}
-												aria-controls="study-tip-body"
-												onClick={() => setTipOpen((open) => !open)}
-												data-testid="study-tip-toggle"
-											>
-												<Lightbulb size={15} aria-hidden="true" />
-												<span>Mẹo học</span>
-												<ChevronDown
-													size={15}
-													aria-hidden="true"
-													className={`study-disclosure-chevron${tipOpen ? " rotated" : ""}`}
-												/>
-											</button>
-										</div>
-
-										{stepsExpanded && copy && copy.frames.length > 0 && (
-											<section
-												id="study-steps-strip"
-												className="study-steps-panel"
-												aria-label="Khung hình theo thứ tự"
-												data-testid="study-steps-strip"
-											>
-												<div className="study-frames-header">
-													<h2>Khung hình theo thứ tự</h2>
-													{lightboxImages.length > 0 && (
-														<button
-															ref={zoomButtonRef}
-															type="button"
-															className="study-zoom-btn"
-															onClick={() => setLightboxOpen(true)}
-															data-testid="study-zoom-btn"
-														>
-															<Maximize2 size={14} aria-hidden="true" />
-															Phóng to (Bước {Math.min(activeFrame, copy.frames.length - 1) + 1}/{copy.frames.length})
-														</button>
-													)}
-												</div>
-												<div className="study-images">
-													{copy.frames.map((src, frameIndex) => {
-														const selectedFrame = activeFrame === frameIndex;
-														const stepLabel = `Bước ${frameIndex + 1}/${copy.frames.length}`;
-														return (
-															<button
-																key={src}
-																type="button"
-																className={`study-frame-btn${selectedFrame ? " active" : ""}`}
-																aria-pressed={selectedFrame}
-																onClick={() => {
-																	if (selectedFrame && lightboxImages.length > 0) {
-																		setLightboxOpen(true);
-																	} else {
-																		setActiveFrame(frameIndex);
-																	}
-																}}
-																onDoubleClick={() => {
-																	setActiveFrame(frameIndex);
-																	if (lightboxImages.length > 0) setLightboxOpen(true);
-																}}
-															>
-																<LearningPhoto src={src} word={`${word.word} ${stepLabel}`} />
-																<span className="study-frame-label">{stepLabel}</span>
-															</button>
-														);
-													})}
 												</div>
 											</section>
-										)}
 
-										{tipOpen && (
-											<aside id="study-tip-body" className="study-tip" data-testid="study-tip-body">
-												<Lightbulb size={18} aria-hidden="true" />
-												<p>
-													Chỉnh tốc độ chậm hơn trong trình phát video để quan sát hướng tay, rồi lặp lại theo từng khung hình.
-												</p>
-											</aside>
-										)}
-
-										{(copy?.source || word.stage === "REVIEW") && (
-											<div className="study-meta-foot">
-												{copy?.source && <p className="study-source">{copy.source}</p>}
-												{word.stage === "REVIEW" && (
-													<p className="study-review-note">
-														Đang ở trạng thái Cần ôn · xem lại không đổi lịch ôn tập.
-													</p>
-												)}
-											</div>
-										)}
-									</article>
-
-									<div ref={cameraSectionRef} className="study-camera-anchor">
-										{currentLessonPhase !== "WATCH" && (
 											<CameraPracticePanel
 												key={`${accountId ?? "anon"}:${id}:${word.id}`}
 												topicId={id}
@@ -1044,21 +861,364 @@ function TopicStudySession({
 												onReviewSample={handleReviewSample}
 												onPolicyStale={() => setPolicyRevision((value) => value + 1)}
 											/>
-										)}
-									</div>
 
-									{lightboxImages.length > 0 && (
-										<ImageLightbox
-											open={lightboxOpen}
-											images={lightboxImages}
-											initialIndex={Math.min(activeFrame, lightboxImages.length - 1)}
-											title={word.word}
-											onIndexChange={setActiveFrame}
-											onClose={() => setLightboxOpen(false)}
-											returnFocusRef={stepsExpanded ? zoomButtonRef : stepsToggleRef}
-										/>
-									)}
-								</>
+											<section
+												className="study-panel study-action-bar"
+												aria-label="Điều hướng bài học"
+												data-testid="study-action-bar"
+											>
+												<div className="study-action-row">
+													<button
+														className="study-button study-action-prev"
+														type="button"
+														onClick={handleReviewSample}
+														data-testid="study-prev-lesson-btn"
+													>
+														<ArrowLeft size={17} aria-hidden="true" />
+														<span className="study-action-prev-label">Xem lại video</span>
+													</button>
+
+													<div className="study-action-center">
+														<span className="study-position-pill" data-testid="study-position-count">
+															<span className="sr-only">Bài </span>
+															{lessonPosition}/{lessonTotal}
+														</span>
+													</div>
+
+													<button
+														className="study-button primary study-action-next"
+														type="button"
+														disabled={!canAdvanceCurrent}
+														aria-keyshortcuts="ArrowRight"
+														title={
+															!canAdvanceCurrent
+																? `Đạt từ ${scoreThresholdPoints}% để mở bài tiếp theo`
+																: "Tiếp tục (Phím mũi tên phải)"
+														}
+														onClick={() => void handleNextLesson()}
+														data-testid="study-next-lesson-btn"
+													>
+														<span>{primaryButtonText}</span>
+														<ArrowRight size={17} aria-hidden="true" />
+													</button>
+												</div>
+
+												<p className="study-action-note" data-testid="study-next-lesson-note">
+													{canAdvanceCurrent
+														? "Đã đạt thực hành camera. Bấm để tiếp tục."
+														: `Đạt từ ${scoreThresholdPoints}% để mở bài tiếp theo.`}
+												</p>
+											</section>
+										</div>
+									) : (
+										<div className="study-watch-step" data-testid="study-watch-step">
+											<section className="study-lesson-bar">
+												<h1 ref={headingRef} tabIndex={-1}>
+													Bài {String(lessonPosition).padStart(2, "0")} – {word.word}
+												</h1>
+												<div className="study-lesson-badges">
+													{phaseIndicator && (
+														<span className={`study-phase-pill tone-${phaseIndicator.tone}`} data-testid="study-phase-badge">
+															{phaseIndicator.label}
+														</span>
+													)}
+													{currentStageBadge && (
+														<span className={`study-stage-badge tone-${currentStageBadge.tone}`}>
+															{currentStageBadge.label}
+														</span>
+													)}
+													{word.cameraStatus === "PASSED" && (
+														<span className="study-stage-badge tone-camera-passed" data-testid="lesson-camera-passed-badge">
+															Đã luyện camera
+														</span>
+													)}
+												</div>
+											</section>
+
+											<section className="study-media" aria-label={`Ký hiệu mẫu: ${word.word}`}>
+												<span className="study-media-tag">Ký hiệu mẫu</span>
+												{word.videoPath ? (
+													<SignVideo
+														key={word.id}
+														src={word.videoPath}
+														poster={word.posterPath}
+														label={`Video mẫu ${word.word}`}
+													/>
+												) : (
+													<>
+														<LearningPhoto src={word.posterPath ?? word.imagePaths[0]} word={word.word} cover />
+														<p className="study-media-missing">
+															Ký hiệu này chưa có video. Bạn có thể xem ảnh và nội dung bên dưới.
+														</p>
+													</>
+												)}
+											</section>
+
+											<section
+												className="study-panel study-action-bar"
+												aria-label="Điều hướng bài học"
+												data-testid="study-action-bar"
+											>
+												<div className="study-action-row">
+													<button
+														className="study-button study-action-prev"
+														type="button"
+														disabled={!canGoPrev}
+														aria-keyshortcuts="ArrowLeft"
+														title="Bài trước (Phím mũi tên trái)"
+														onClick={handlePrevLesson}
+														data-testid="study-prev-lesson-btn"
+													>
+														<ArrowLeft size={17} aria-hidden="true" />
+														<span className="study-action-prev-label">Bài trước</span>
+													</button>
+
+													<div className="study-action-center">
+														<span
+															className="study-position-pill"
+															data-testid="study-position-count"
+														>
+															<span className="sr-only">Bài </span>
+															{lessonPosition}/{lessonTotal}
+														</span>
+														<kbd
+															className="study-kbd-hint"
+															title="Phím tắt: mũi tên trái/phải để chuyển bài"
+														>
+															← →
+														</kbd>
+													</div>
+
+													<button
+														className="study-button primary study-action-next"
+														type="button"
+														disabled={!canAdvanceCurrent}
+														aria-keyshortcuts="ArrowRight"
+														title={
+															needsCameraStep
+																? "Mở bước thực hành camera"
+																: "Tiếp tục (Phím mũi tên phải)"
+														}
+														onClick={() => void handleNextLesson()}
+														data-testid="study-next-lesson-btn"
+													>
+														{needsCameraStep && <Camera size={17} aria-hidden="true" />}
+														<span>{needsCameraStep ? "Thực hành camera" : primaryButtonText}</span>
+														<ArrowRight size={17} aria-hidden="true" />
+													</button>
+												</div>
+
+												{!hasCameraPath ? (
+													<p className="study-action-note study-camera-skip-note" data-testid="camera-skip-note">
+														{word.cameraExempt
+															? "Từ này không cần thực hành camera."
+															: "Chưa có mẫu camera cho từ này — bạn có thể đi tiếp."}
+													</p>
+												) : (
+													<p className="study-action-note" data-testid="study-next-lesson-note">
+														{needsCameraStep
+															? `Xem kỹ ký hiệu rồi thực hành camera (đạt từ ${scoreThresholdPoints}%).`
+															: word.stage === "LEARNING"
+																? hasPractice
+																	? "Đã đạt thực hành camera. Hoàn thành luyện tập cuối trang để ghi nhớ."
+																	: "Đã đạt thực hành camera và sẵn sàng chuyển bài."
+																: "Đang xem lại ký hiệu đã học; không thay đổi tiến độ đã lưu."}
+													</p>
+												)}
+											</section>
+
+											<article className="study-panel study-details">
+												<div className="study-details-body">
+													{copy?.meaning && (
+														<section className="study-section">
+															<h2>
+																<BookOpen size={16} aria-hidden="true" />
+																Nghĩa
+															</h2>
+															<p className="study-text">{copy.meaning}</p>
+															{!copy.example && isAiDraftContent(word.contentSource) && (
+																<p
+																	className="study-note study-ai-note"
+																	role="note"
+																	data-testid="study-ai-draft-notice"
+																>
+																	<Info size={13} aria-hidden="true" />
+																	<span>{AI_DRAFT_TRANSPARENCY_LABEL}</span>
+																</p>
+															)}
+														</section>
+													)}
+
+													{copy?.example && (
+														<section className="study-section">
+															<h2>Ví dụ</h2>
+															<blockquote className="study-example">{copy.example}</blockquote>
+															{isAiDraftContent(word.contentSource) && (
+																<p
+																	className="study-note study-ai-note"
+																	role="note"
+																	data-testid="study-ai-draft-notice"
+																>
+																	<Info size={13} aria-hidden="true" />
+																	<span>{AI_DRAFT_TRANSPARENCY_LABEL}</span>
+																</p>
+															)}
+														</section>
+													)}
+
+													{guidance && (
+														<section className="study-section">
+															<h2>Hướng dẫn</h2>
+															<p className="study-text">{guidance}</p>
+														</section>
+													)}
+												</div>
+
+												<div className="study-utility-row">
+													{copy && copy.frames.length > 0 && (
+														<button
+															ref={stepsToggleRef}
+															type="button"
+															className={`study-disclosure-btn${stepsExpanded ? " is-open" : ""}`}
+															aria-expanded={stepsExpanded}
+															aria-controls="study-steps-strip"
+															onClick={() => setStepsExpanded((open) => !open)}
+															data-testid="study-steps-toggle"
+														>
+															<Eye size={15} aria-hidden="true" />
+															<span>
+																{stepsExpanded
+																	? "Ẩn từng bước"
+																	: `Xem từng bước (${copy.frames.length})`}
+															</span>
+															<ChevronDown
+																size={15}
+																aria-hidden="true"
+																className={`study-disclosure-chevron${stepsExpanded ? " rotated" : ""}`}
+															/>
+														</button>
+													)}
+
+													<button
+														type="button"
+														className={`study-disclosure-btn study-tip-trigger${tipOpen ? " is-open" : ""}`}
+														aria-expanded={tipOpen}
+														aria-controls="study-tip-body"
+														onClick={() => setTipOpen((open) => !open)}
+														data-testid="study-tip-toggle"
+													>
+														<Lightbulb size={15} aria-hidden="true" />
+														<span>Mẹo học</span>
+														<ChevronDown
+															size={15}
+															aria-hidden="true"
+															className={`study-disclosure-chevron${tipOpen ? " rotated" : ""}`}
+														/>
+													</button>
+
+													{hasCameraPath && !needsCameraStep && (
+														<button
+															type="button"
+															className="study-disclosure-btn"
+															onClick={() => {
+																setLessonStep("CAMERA");
+																setFocusTick((tick) => tick + 1);
+															}}
+															data-testid="study-reopen-camera-btn"
+														>
+															<Camera size={15} aria-hidden="true" />
+															<span>Luyện lại camera</span>
+														</button>
+													)}
+												</div>
+
+												{stepsExpanded && copy && copy.frames.length > 0 && (
+													<section
+														id="study-steps-strip"
+														className="study-steps-panel"
+														aria-label="Khung hình theo thứ tự"
+														data-testid="study-steps-strip"
+													>
+														<div className="study-frames-header">
+															<h2>Khung hình theo thứ tự</h2>
+															{lightboxImages.length > 0 && (
+																<button
+																	ref={zoomButtonRef}
+																	type="button"
+																	className="study-zoom-btn"
+																	onClick={() => setLightboxOpen(true)}
+																	data-testid="study-zoom-btn"
+																>
+																	<Maximize2 size={14} aria-hidden="true" />
+																	Phóng to (Bước {Math.min(activeFrame, copy.frames.length - 1) + 1}/{copy.frames.length})
+																</button>
+															)}
+														</div>
+														<div className="study-images">
+															{copy.frames.map((src, frameIndex) => {
+																const selectedFrame = activeFrame === frameIndex;
+																const stepLabel = `Bước ${frameIndex + 1}/${copy.frames.length}`;
+																return (
+																	<button
+																		key={src}
+																		type="button"
+																		className={`study-frame-btn${selectedFrame ? " active" : ""}`}
+																		aria-pressed={selectedFrame}
+																		onClick={() => {
+																			if (selectedFrame && lightboxImages.length > 0) {
+																				setLightboxOpen(true);
+																			} else {
+																				setActiveFrame(frameIndex);
+																			}
+																		}}
+																		onDoubleClick={() => {
+																			setActiveFrame(frameIndex);
+																			if (lightboxImages.length > 0) setLightboxOpen(true);
+																		}}
+																	>
+																		<LearningPhoto src={src} word={`${word.word} ${stepLabel}`} />
+																		<span className="study-frame-label">{stepLabel}</span>
+																	</button>
+																);
+															})}
+														</div>
+													</section>
+												)}
+
+												{tipOpen && (
+													<aside id="study-tip-body" className="study-tip" data-testid="study-tip-body">
+														<Lightbulb size={18} aria-hidden="true" />
+														<p>
+															Chỉnh tốc độ chậm hơn trong trình phát video để quan sát hướng tay, rồi lặp lại theo từng khung hình.
+														</p>
+													</aside>
+												)}
+
+												{(copy?.source || word.stage === "REVIEW") && (
+													<div className="study-meta-foot">
+														{copy?.source && <p className="study-source">{copy.source}</p>}
+														{word.stage === "REVIEW" && (
+															<p className="study-review-note">
+																Đang ở trạng thái Cần ôn · xem lại không đổi lịch ôn tập.
+															</p>
+														)}
+													</div>
+												)}
+											</article>
+
+											{lightboxImages.length > 0 && (
+												<ImageLightbox
+													open={lightboxOpen}
+													images={lightboxImages}
+													initialIndex={Math.min(activeFrame, lightboxImages.length - 1)}
+													title={word.word}
+													onIndexChange={setActiveFrame}
+													onClose={() => setLightboxOpen(false)}
+													returnFocusRef={stepsExpanded ? zoomButtonRef : stepsToggleRef}
+												/>
+											)}
+										</div>
+								)
 							)
 						)}
 					</div>
@@ -1095,7 +1255,7 @@ function TopicStudySession({
 							<progress value={complete} max={total || 1} aria-label="Ký hiệu đã ghi nhớ" />
 							<nav aria-label="Các bài trong chủ đề">
 								{words.map((item, position) => {
-									const unlocked = isLessonUnlockedForPolicy(words, position, seenIds, requiredForProgress);
+									const unlocked = isLessonUnlockedForPolicy(words, position, seenIds, requiredForProgress, cameraPolicy);
 									const seen = !requiredForProgress && item.stage === "LEARNING" && seenIds.has(item.id);
 									const isActive = !practice && !finished && word?.id === item.id;
 									return (
@@ -1175,7 +1335,7 @@ function TopicStudySession({
 								Trang {page}/{data.pages} · {total} ký hiệu
 								<br />
 								{requiredForProgress
-									? "Hoàn thành thực hành camera hoặc lối thay thế để mở bài kế. Hoàn thành luyện tập để ghi nhớ ký hiệu."
+									? `Hoàn thành thực hành camera (đạt từ ${scoreThresholdPoints}%) để mở bài kế. Hoàn thành luyện tập để ghi nhớ ký hiệu.`
 									: "Xem bài trước để mở bài kế. Hoàn thành luyện tập để ghi nhớ ký hiệu."}
 							</p>
 						</div>
@@ -1186,7 +1346,10 @@ function TopicStudySession({
 	);
 }
 
-type PracticeView = "loading" | "unavailable" | "fatal_error" | "quiz" | "exhausted_finish" | "results";
+type PracticeView = "loading" | "unavailable" | "fatal_error" | "quiz" | "exhausted_finish" | "sentences" | "results";
+
+const MAX_STAGE2_SENTENCES = 5;
+const SENTENCE_OPTION_KEYS = ["A", "B", "C", "D"] as const;
 
 type CompleteState =
 	| { status: "idle" }
@@ -1236,6 +1399,26 @@ function VideoPractice({
 	const [completeState, setCompleteState] = useState<CompleteState>({ status: "idle" });
 	const [cooldownSeconds, setCooldownSeconds] = useState(0);
 	const [focusTick, setFocusTick] = useState(0);
+	const [sentenceUnits, setSentenceUnits] = useState<SentenceUnitItem[]>([]);
+	const [sentenceTotalAvailable, setSentenceTotalAvailable] = useState(0);
+	const [sentenceIndex, setSentenceIndex] = useState(0);
+	const [sentenceExercise, setSentenceExercise] = useState<SentenceExerciseData | null>(null);
+	const [sentenceLoading, setSentenceLoading] = useState(false);
+	const [sentenceChoiceId, setSentenceChoiceId] = useState("");
+	const [sentenceSubmitting, setSentenceSubmitting] = useState(false);
+	const [pendingSentenceAnswer, setPendingSentenceAnswer] = useState<{
+		unitId: string;
+		exerciseId: string;
+		choiceId: string;
+	} | null>(null);
+	const [sentenceVerdict, setSentenceVerdict] = useState<SentenceAnswerVerdict | null>(null);
+	const [sentenceError, setSentenceError] = useState<SentenceErrorInfo | null>(null);
+	const [sentenceResults, setSentenceResults] = useState<Readonly<Record<string, boolean>>>({});
+	const sentenceResultValues = Object.values(sentenceResults);
+	const sentenceTally = {
+		answered: sentenceResultValues.length,
+		correct: sentenceResultValues.filter(Boolean).length,
+	};
 
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const feedbackRef = useRef<HTMLParagraphElement>(null);
@@ -1243,6 +1426,7 @@ function VideoPractice({
 	const loadAbortRef = useRef<AbortController | null>(null);
 	const answerAbortRef = useRef<AbortController | null>(null);
 	const completeAbortRef = useRef<AbortController | null>(null);
+	const sentenceAbortRef = useRef<AbortController | null>(null);
 	const cooldownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 	const lastLoadModeRef = useRef<{ kind: "resume"; sessionId: string } | { kind: "start"; seedSalt?: string }>(
 		initialSessionId ? { kind: "resume", sessionId: initialSessionId } : { kind: "start" },
@@ -1274,9 +1458,60 @@ function VideoPractice({
 			loadAbortRef.current?.abort();
 			answerAbortRef.current?.abort();
 			completeAbortRef.current?.abort();
+			sentenceAbortRef.current?.abort();
 			if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
 		};
 	}, []);
+
+	const loadSentenceExercise = useCallback(
+		async (units: readonly SentenceUnitItem[], idx: number) => {
+			const unit = units[idx];
+			if (!unit) {
+				setView("results");
+				setFocusTick((tick) => tick + 1);
+				return;
+			}
+			sentenceAbortRef.current?.abort();
+			const controller = new AbortController();
+			sentenceAbortRef.current = controller;
+			setSentenceLoading(true);
+			setSentenceExercise(null);
+			setSentenceChoiceId("");
+			setPendingSentenceAnswer(null);
+			setSentenceVerdict(null);
+			setSentenceError(null);
+			try {
+				const exercise = await startSentenceExercise(
+					request,
+					unit.id,
+					"WATCH_AND_PICK_MEANING",
+					controller.signal,
+				);
+				if (controller.signal.aborted) return;
+				setSentenceExercise(exercise);
+			} catch (err) {
+				if (controller.signal.aborted) return;
+				const info = classifySentenceError(err);
+				if (!info.retryable) {
+					if (idx + 1 < units.length) {
+						setSentenceIndex(idx + 1);
+						void loadSentenceExercise(units, idx + 1);
+					} else {
+						setView("results");
+						setFocusTick((tick) => tick + 1);
+					}
+					return;
+				}
+				setSentenceError(info);
+			} finally {
+				if (sentenceAbortRef.current === controller) {
+					sentenceAbortRef.current = null;
+					setSentenceLoading(false);
+				}
+			}
+		},
+		[request],
+	);
 
 	const runComplete = useCallback(
 		async (sessionId: string, skipRemaining: boolean) => {
@@ -1292,6 +1527,28 @@ function VideoPractice({
 				clearPracticeSessionId(sessionKey);
 				setCompleteState({ status: "saved", result });
 				onCompletedRef.current(result);
+
+				let picked: SentenceUnitItem[] = [];
+				let totalUnlocked = 0;
+				try {
+					const sentenceData = await fetchTopicSentences(request, topicId, controller.signal);
+					if (controller.signal.aborted) return;
+					picked = pickPracticeSentenceUnits(sentenceData.units, MAX_STAGE2_SENTENCES);
+					totalUnlocked = sentenceData.summary.unlocked;
+				} catch {
+					// Silently skip Stage 2 when no sentence units exist or endpoint is unavailable.
+				}
+				if (controller.signal.aborted) return;
+				if (picked.length > 0) {
+					setSentenceUnits(picked);
+					setSentenceTotalAvailable(totalUnlocked);
+					setSentenceIndex(0);
+					setPendingSentenceAnswer(null);
+					setSentenceResults({});
+					setView("sentences");
+					setFocusTick((tick) => tick + 1);
+					void loadSentenceExercise(picked, 0);
+				}
 			} catch (err) {
 				if (controller.signal.aborted) return;
 				const info = classifyPracticeError(err);
@@ -1304,7 +1561,7 @@ function VideoPractice({
 				if (completeAbortRef.current === controller) completeAbortRef.current = null;
 			}
 		},
-		[request, sessionKey, startCooldown],
+		[loadSentenceExercise, request, sessionKey, startCooldown, topicId],
 	);
 
 	const applyLoadedSession = useCallback(
@@ -1362,6 +1619,8 @@ function VideoPractice({
 			setFatalError(null);
 			setSyncNotice("");
 			setCompleteState({ status: "idle" });
+			setPendingSentenceAnswer(null);
+			setSentenceResults({});
 			try {
 				const loaded =
 					mode.kind === "resume"
@@ -1619,6 +1878,233 @@ function VideoPractice({
 		);
 	}
 
+	async function handleSubmitSentenceAnswer() {
+		if (sentenceSubmitting || sentenceVerdict) return;
+		const payload =
+			pendingSentenceAnswer ??
+			(sentenceUnits[sentenceIndex] && sentenceExercise && sentenceChoiceId
+				? {
+						unitId: sentenceUnits[sentenceIndex].id,
+						exerciseId: sentenceExercise.exerciseId,
+						choiceId: sentenceChoiceId,
+					}
+				: null);
+		if (!payload) return;
+		sentenceAbortRef.current?.abort();
+		const controller = new AbortController();
+		sentenceAbortRef.current = controller;
+		setPendingSentenceAnswer(payload);
+		setSentenceSubmitting(true);
+		setSentenceError(null);
+		try {
+			const res = await submitSentenceAnswer(
+				request,
+				payload.unitId,
+				{ exerciseId: payload.exerciseId, choiceId: payload.choiceId },
+				controller.signal,
+			);
+			if (controller.signal.aborted) return;
+			setPendingSentenceAnswer(null);
+			setSentenceVerdict(res);
+			setSentenceResults((prev) =>
+				Object.hasOwn(prev, payload.exerciseId) ? prev : { ...prev, [payload.exerciseId]: res.correct },
+			);
+		} catch (err) {
+			if (controller.signal.aborted) return;
+			const info = classifySentenceError(err);
+			if (!info.retryable || info.restartExercise) {
+				setPendingSentenceAnswer(null);
+			}
+			setSentenceError(info);
+		} finally {
+			if (sentenceAbortRef.current === controller) {
+				sentenceAbortRef.current = null;
+				setSentenceSubmitting(false);
+			}
+		}
+	}
+
+	function handleNextSentence() {
+		if (sentenceIndex + 1 < sentenceUnits.length) {
+			const nextIdx = sentenceIndex + 1;
+			setSentenceIndex(nextIdx);
+			void loadSentenceExercise(sentenceUnits, nextIdx);
+			setFocusTick((tick) => tick + 1);
+		} else {
+			setView("results");
+			setFocusTick((tick) => tick + 1);
+		}
+	}
+
+	if (view === "sentences") {
+		const activeUnit = sentenceUnits[sentenceIndex];
+		const hasMoreSentences = sentenceIndex + 1 < sentenceUnits.length;
+		return (
+			<>
+				<section className="study-panel" data-testid="practice-sentence-stage">
+					<div className="study-practice-heading">
+						<div className="study-practice-tags">
+							<span className="study-pill">
+								<BookOpen size={15} aria-hidden="true" />
+								Phần 2/2 · Ký hiệu trong câu
+							</span>
+						</div>
+						<span>
+							Câu {sentenceIndex + 1} / {sentenceUnits.length}
+						</span>
+					</div>
+
+					<div className="study-prompt study-prompt-video-mode">
+						<p>Xem video người ký thật và chọn nghĩa đúng của câu:</p>
+						<h1 ref={headingRef} tabIndex={-1}>
+							{activeUnit?.title ?? "Ký hiệu trong câu"}
+						</h1>
+						{sentenceLoading && (
+							<p role="status" className="study-note">
+								Đang tải video câu hỏi…
+							</p>
+						)}
+						{sentenceExercise && (
+							<div className="study-prompt-video">
+								<SignVideo
+									key={`sent-${sentenceExercise.exerciseId}`}
+									src={sentenceExercise.videoUrl}
+									label={`Video ${activeUnit?.title ?? "ký hiệu trong câu"}`}
+								/>
+							</div>
+						)}
+					</div>
+
+					{sentenceVerdict && (
+						<p
+							ref={feedbackRef}
+							tabIndex={-1}
+							className={`study-feedback ${sentenceVerdict.correct ? "correct" : ""}`}
+							role="status"
+							data-testid="practice-sentence-feedback"
+						>
+							{sentenceVerdict.correct ? "Chính xác!" : "Chưa đúng."}
+							{sentenceVerdict.vietnameseMeaning ? ` Nghĩa: “${sentenceVerdict.vietnameseMeaning}”.` : ""}
+						</p>
+					)}
+
+					{sentenceError && (
+						<div ref={errorRef} tabIndex={-1} className="study-inline-alert" role="alert">
+							<AlertCircle size={20} aria-hidden="true" />
+							<div>
+								<p>{sentenceError.message}</p>
+								{pendingSentenceAnswer && sentenceError.retryable ? (
+									<button
+										type="button"
+										className="study-button primary"
+										disabled={sentenceSubmitting}
+										onClick={() => void handleSubmitSentenceAnswer()}
+										data-testid="practice-sentence-retry-btn"
+									>
+										<RefreshCw size={16} aria-hidden="true" />
+										Thử lại
+									</button>
+								) : (
+									(sentenceError.retryable || sentenceError.restartExercise) && (
+										<button
+											type="button"
+											className="study-button primary"
+											disabled={sentenceLoading}
+											onClick={() => void loadSentenceExercise(sentenceUnits, sentenceIndex)}
+											data-testid="practice-sentence-retry-btn"
+										>
+											<RefreshCw size={16} aria-hidden="true" />
+											Thử lại
+										</button>
+									)
+								)}
+							</div>
+						</div>
+					)}
+				</section>
+
+				{sentenceExercise && (
+					<section className="study-panel">
+						<div className="study-practice-heading">
+							<h2>Chọn nghĩa tương ứng với video</h2>
+							<span>{sentenceExercise.options.length} lựa chọn</span>
+						</div>
+
+						<div className="study-text-choices" data-testid="practice-sentence-choices">
+							{sentenceExercise.options.map((opt, pos) => {
+								const letter = SENTENCE_OPTION_KEYS[pos] ?? String(pos + 1);
+								const isSelected = opt.id === (pendingSentenceAnswer?.choiceId ?? sentenceChoiceId);
+								const isCorrectChoice = Boolean(sentenceVerdict?.correct && isSelected);
+								const isWrongChoice = Boolean(sentenceVerdict && !sentenceVerdict.correct && isSelected);
+								const tone = isCorrectChoice ? " is-correct" : isWrongChoice ? " is-wrong" : "";
+								return (
+									<button
+										key={opt.id}
+										type="button"
+										disabled={Boolean(sentenceVerdict) || sentenceSubmitting || Boolean(pendingSentenceAnswer)}
+										aria-pressed={isSelected}
+										className={`study-text-choice${isSelected ? " active" : ""}${tone}`}
+										data-testid={`practice-sentence-option-${pos}`}
+										onClick={() => setSentenceChoiceId(opt.id)}
+									>
+										<span className="study-choice-letter" aria-hidden="true">
+											{letter}
+										</span>
+										<span className="study-choice-copy">
+											<strong>{opt.text}</strong>
+										</span>
+									</button>
+								);
+							})}
+						</div>
+
+						<footer className="study-footer">
+							<div className="study-footer-group">
+								<button
+									type="button"
+									className="study-button study-button-subtle"
+									onClick={() => {
+										setView("results");
+										setFocusTick((tick) => tick + 1);
+									}}
+								>
+									Bỏ qua phần câu
+								</button>
+								<AppLink href={topicSentencesHref(topicId)} className="study-button study-button-subtle">
+									Mở danh sách câu
+								</AppLink>
+							</div>
+							<div className="study-footer-group">
+								{!sentenceVerdict ? (
+									<button
+										type="button"
+										className="study-button primary"
+										disabled={(!sentenceChoiceId && !pendingSentenceAnswer) || sentenceSubmitting}
+										onClick={() => void handleSubmitSentenceAnswer()}
+										data-testid="practice-sentence-submit-btn"
+									>
+										{sentenceSubmitting ? "Đang kiểm tra…" : "Kiểm tra đáp án"}
+										<Check size={18} aria-hidden="true" />
+									</button>
+								) : (
+									<button
+										type="button"
+										className="study-button primary"
+										onClick={handleNextSentence}
+										data-testid="practice-sentence-next-btn"
+									>
+										{hasMoreSentences ? "Câu tiếp theo" : "Xem tổng kết"}
+										<ArrowRight size={18} aria-hidden="true" />
+									</button>
+								)}
+							</div>
+						</footer>
+					</section>
+				)}
+			</>
+		);
+	}
+
 	if (view === "results") {
 		const saved = completeState.status === "saved" ? completeState.result : undefined;
 		const labelFor = (entryId: string) => wordLookup.get(entryId)?.word;
@@ -1652,7 +2138,7 @@ function VideoPractice({
 							{saved.summary.score}/{saved.summary.total}
 						</strong>{" "}
 						từ. {session?.cameraRequired
-                ? "Một từ đạt điều kiện khi mọi quiz đúng lần đầu và camera bắt buộc đã đạt, hoàn tất bằng lối thay thế hoặc được miễn."
+                ? "Một từ đạt điều kiện khi mọi quiz đúng lần đầu và camera bắt buộc đã đạt hoặc được miễn."
                 : "Một từ đạt ngưỡng ghi nhớ khi bạn trả lời đúng ngay lần đầu ở mọi câu về từ đó."}
 					</p>
 				) : (
@@ -1675,7 +2161,7 @@ function VideoPractice({
 						<div>
 							<p>
 								{completeState.error.code === "CAMERA_REQUIRED"
-									? "Cần hoàn thành thực hành camera hoặc chọn lối học thay thế cho các từ đang học trước khi hoàn tất luyện tập."
+									? "Cần hoàn thành thực hành camera cho các từ đang học trước khi hoàn tất luyện tập."
 									: completeState.error.message}
 							</p>
 							{cooldownSeconds > 0 && (
@@ -1749,19 +2235,34 @@ function VideoPractice({
 						{promoted?.total === 0 && needsPractice?.total === 0 && due?.total === 0 && (
 							<p className="study-note">Tất cả các từ trong lượt này đã ở trạng thái Đã nhớ.</p>
 						)}
+						{sentenceTally.answered > 0 && (
+							<div className="study-result-group promoted" data-testid="practice-sentence-summary">
+								<h2>Ký hiệu trong câu</h2>
+								<p>
+									Đúng <strong>{sentenceTally.correct}/{sentenceTally.answered}</strong> câu trong phiên luyện tập.
+								</p>
+							</div>
+						)}
 					</div>
 				)}
 
 				<div className="study-footer">
-					<button
-						type="button"
-						className="study-button"
-						disabled={completeState.status !== "saved"}
-						onClick={startFreshSession}
-					>
-						<RotateCcw size={18} aria-hidden="true" />
-						Làm lại
-					</button>
+					<div className="study-footer-group">
+						<button
+							type="button"
+							className="study-button"
+							disabled={completeState.status !== "saved"}
+							onClick={startFreshSession}
+						>
+							<RotateCcw size={18} aria-hidden="true" />
+							Làm lại
+						</button>
+						{sentenceTotalAvailable > 0 && (
+							<AppLink href={topicSentencesHref(topicId)} className="study-button study-button-subtle">
+								Luyện thêm câu
+							</AppLink>
+						)}
+					</div>
 					<button
 						type="button"
 						className="study-button primary"

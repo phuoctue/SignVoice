@@ -15,13 +15,6 @@ import 'camera_practice_visuals.dart';
 import 'landmark_frame.dart';
 import 'native_landmark_source.dart';
 
-const _bypassLabels = {
-  'NO_CAMERA': 'Không có camera',
-  'PERMISSION_DENIED': 'Không cấp quyền camera',
-  'ACCESSIBILITY': 'Lối học trợ năng',
-  'NO_TEMPLATE': 'Chưa có mẫu đối chiếu',
-  'DEVICE_UNSUPPORTED': 'Thiết bị chưa hỗ trợ',
-};
 const _tips = {
   'NO_HANDS': 'Đưa hai tay vào khung hình.',
   'FROZEN_INPUT': 'Hãy thực hiện ký hiệu tự nhiên theo mẫu.',
@@ -34,7 +27,7 @@ const _tips = {
   'REVERSED_PHASE': 'Xem lại hướng di chuyển ở tốc độ 0,5×.',
   'MISSING_PHASE': 'Làm đủ các nhịp và kết thúc như mẫu.',
   'INSUFFICIENT_MOTION': 'Thể hiện rõ biên độ chuyển động như mẫu.',
-  'TEMPLATE_UNUSABLE': 'Mẫu chưa đủ điều kiện. Bạn có thể chọn lối thay thế.',
+  'TEMPLATE_UNUSABLE': 'Mẫu chưa đủ điều kiện. Hãy tải lại bài học.',
 };
 
 class CameraPracticePanel extends StatefulWidget {
@@ -48,6 +41,7 @@ class CameraPracticePanel extends StatefulWidget {
     this.onConfirmed,
     this.active = true,
     this.onReload,
+    this.onReviewSample,
   });
   final String topicId;
   final LearningRecord word;
@@ -57,6 +51,7 @@ class CameraPracticePanel extends StatefulWidget {
   final void Function(CameraAttemptVerdict)? onConfirmed;
   final bool active;
   final Future<void> Function()? onReload;
+  final VoidCallback? onReviewSample;
   @override
   State<CameraPracticePanel> createState() => _CameraPracticePanelState();
 }
@@ -64,7 +59,6 @@ class CameraPracticePanel extends StatefulWidget {
 class _CameraPracticePanelState extends State<CameraPracticePanel>
     with WidgetsBindingObserver {
   late CameraPracticeController c;
-  bool alternatives = false;
   bool foreground = true;
   double? _bestScore;
 
@@ -123,7 +117,6 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       c.dispose();
       _bestScore = _initialBestScore(widget.word);
       _create();
-      alternatives = false;
     }
     if (!widget.active && old.active) {
       unawaited(c.cancel());
@@ -163,10 +156,8 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     CameraPracticePhase.scoring => 'Đang chấm và chờ xác nhận từ máy chủ…',
     CameraPracticePhase.error => c.error ?? 'Hãy thử lại.',
     CameraPracticePhase.result =>
-      c.verdict?.bypass == true
-          ? 'Đã ghi nhận lối thay thế, không tính đã nhớ.'
-          : c.verdict?.passed == true
-          ? 'Đạt thực hành camera. Chưa tính đã nhớ.'
+      c.verdict?.passed == true
+          ? 'Đạt thực hành camera.'
           : c.match?.quality.usable == true
           ? 'Chưa khớp mẫu. Bạn có thể thử lại.'
           : 'Chưa đủ chất lượng để chấm. Hãy xem gợi ý và thử lại.',
@@ -190,93 +181,16 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     return best;
   }
 
-  Widget _buildExemptCard(BuildContext context, CameraVisualPalette palette) {
+  Widget _buildSkipLine(BuildContext context, {required bool exempt}) {
     final scheme = Theme.of(context).colorScheme;
-    return AppCard(
-      key: const ValueKey('camera-exempt-card'),
-      color: palette.passBg,
-      borderColor: palette.passBorder,
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: palette.passFg.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(Icons.verified_outlined, size: 20, color: palette.passFg),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CameraBadgePill(
-                  text: 'Miễn camera',
-                  color: palette.passFg,
-                  icon: Icons.check_circle_outline,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Từ này không cần luyện bằng camera tay.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildOptionalNoTemplateCard(
-    BuildContext context,
-    CameraVisualPalette palette,
-  ) {
-    final scheme = Theme.of(context).colorScheme;
-    return AppCard(
-      key: const ValueKey('camera-optional-note'),
-      color: palette.infoBg,
-      borderColor: palette.infoBorder,
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: palette.infoFg.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(Icons.info_outline_rounded, size: 20, color: palette.infoFg),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CameraBadgePill(text: 'Tùy chọn', color: palette.infoFg),
-                const SizedBox(height: 6),
-                Text(
-                  'Chưa có mẫu đối chiếu, bạn vẫn học bình thường.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+    return Padding(
+      key: ValueKey(exempt ? 'camera-exempt-card' : 'camera-skip-note'),
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Text(
+        exempt
+            ? 'Từ này không cần thực hành camera.'
+            : 'Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.',
+        style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
       ),
     );
   }
@@ -519,7 +433,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 Text(
                   c.hasTemplate
                       ? 'Đứng cách camera khoảng 1 sải tay, đủ sáng để thấy rõ vai và hai tay.'
-                      : 'Bạn có thể chọn “Học bằng lối thay thế” bên dưới để tiếp tục lộ trình.',
+                      : 'Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 12.5,
@@ -555,61 +469,6 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     final match = c.match;
     final qualityThresholdPct = (widget.policy.qualityThreshold * 100).round();
 
-    if (verdict?.bypass == true) {
-      return Container(
-        key: const ValueKey('camera-result-bypass'),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: palette.infoBg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: palette.infoBorder),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: palette.infoFg.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.accessibility_new_rounded,
-                size: 22,
-                color: palette.infoFg,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Đã ghi nhận lối học thay thế',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: palette.infoFg,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Lối học thay thế đã mở bước tiếp theo, nhưng chưa tính đã nhớ cho tới khi bạn hoàn thành luyện tập.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.45,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
     final passed = verdict?.passed == true;
     final usable = match?.quality.usable == true;
     final score = usable ? match?.score : null;
@@ -618,20 +477,20 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
         qualityScalar == null ? null : (qualityScalar.clamp(0.0, 1.0) * 100).round();
     final bestPct =
         bestScore == null ? null : (bestScore.clamp(0.0, 1.0) * 100).round();
-    final accentFg = passed ? palette.passFg : palette.retryFg;
-    final bg = passed ? palette.passBg : palette.retryBg;
-    final border = passed ? palette.passBorder : palette.retryBorder;
+    final accentFg = passed ? palette.passFg : scheme.onSurface;
+    final bg = passed ? palette.passBg : scheme.surfaceContainerLow;
+    final border = passed ? palette.passBorder : scheme.outlineVariant;
 
     final title = passed
-        ? 'Khớp mẫu — Đạt thực hành camera'
+        ? 'Đạt thực hành camera'
         : usable
-        ? 'Chưa khớp mẫu — Hãy thử lại'
-        : 'Cần điều chỉnh khung hình — Hãy thử lại';
+        ? 'Chưa đạt — Hãy thử lại'
+        : 'Chưa chấm được lượt này';
     final subtitle = passed
-        ? 'Tuyệt vời! Bạn đã mở khóa bước tiếp theo. Hoàn thành luyện tập cuối nhóm để xác nhận đã nhớ từ.'
+        ? 'Động tác khớp mẫu. Bạn có thể chuyển sang bài tiếp theo.'
         : usable
-        ? 'Gần đạt rồi! Bạn có thể thử lại không giới hạn hoặc xem lại mẫu ở tốc độ chậm.'
-        : 'Chưa đủ tín hiệu rõ để chấm. Điều chỉnh ánh sáng và vị trí tay rồi thử lại.';
+        ? 'Cần đạt từ $thresholdPct% để chuyển bài tiếp theo.'
+        : 'Khung hình chưa đủ rõ để chấm. Giữ đủ sáng và hai tay trong khung rồi thử lại.';
 
     final qualityTile = CameraMetricTile(
       title: 'Chất lượng ghi hình',
@@ -770,12 +629,10 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     builder: (context, _) {
       final palette = CameraVisualPalette.of(context);
       if (widget.word['cameraExempt'] == true) {
-        return _buildExemptCard(context, palette);
+        return _buildSkipLine(context, exempt: true);
       }
-      if (!widget.policy.requiredForProgress &&
-          !c.hasTemplate &&
-          !c.templateStale) {
-        return _buildOptionalNoTemplateCard(context, palette);
+      if (!c.hasTemplate && !c.templateStale) {
+        return _buildSkipLine(context, exempt: false);
       }
 
       final scheme = Theme.of(context).colorScheme;
@@ -786,8 +643,6 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       final bestScore = _effectiveBestScore();
       final alreadyPassed =
           c.verdict?.passed == true || widget.word['cameraStatus'] == 'PASSED';
-      final alreadyBypassed =
-          c.verdict?.bypass == true || widget.word['cameraStatus'] == 'BYPASSED';
       final showStage =
           c.phase != CameraPracticePhase.result &&
           c.phase != CameraPracticePhase.error &&
@@ -828,14 +683,14 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                       Semantics(
                         header: true,
                         child: Text(
-                          'Thực hành ký hiệu',
+                          'Thực hành camera',
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.w800),
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${wordName.isNotEmpty ? 'Ký hiệu “$wordName” · ' : ''}Đạt từ $thresholdPct% · Thử lại không giới hạn',
+                        '${wordName.isNotEmpty ? 'Ký hiệu “$wordName” · ' : ''}Đạt từ $thresholdPct%',
                         style: TextStyle(
                           fontSize: 13,
                           color: scheme.onSurfaceVariant,
@@ -844,71 +699,33 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                     ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                CameraBadgePill(
-                  text: widget.policy.requiredForProgress
-                      ? 'Bắt buộc để qua bài'
-                      : 'Tùy chọn',
-                  color: widget.policy.requiredForProgress
-                      ? palette.infoFg
-                      : scheme.onSurfaceVariant,
-                ),
                 if (alreadyPassed)
                   CameraBadgePill(
-                    text: 'Đã luyện camera',
+                    text: 'Đã đạt',
                     color: palette.passFg,
                     icon: Icons.check_circle_outline,
-                  )
-                else if (alreadyBypassed)
-                  CameraBadgePill(
-                    text: 'Đã dùng lối thay thế',
-                    color: palette.infoFg,
-                    icon: Icons.accessibility_new_rounded,
                   ),
               ],
             ),
-            if (!widget.policy.requiredForProgress) ...[
-              const SizedBox(height: 6),
-              Text(
-                'Camera đang tùy chọn theo chính sách máy chủ.',
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-              ),
-            ],
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: palette.infoBg,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: palette.infoBorder),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.verified_user_outlined,
-                    size: 18,
-                    color: palette.infoFg,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Riêng tư: video chỉ xử lý trên máy. Không gửi ảnh, video hay điểm cơ thể lên máy chủ.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.45,
-                        color: scheme.onSurface,
-                      ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  Icons.verified_user_outlined,
+                  size: 14,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Video chỉ xử lý trên máy bạn',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
             if (alreadyPassed && c.phase == CameraPracticePhase.idle) ...[
               const SizedBox(height: 10),
@@ -1089,93 +906,24 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 label: const Text('Hủy và tắt camera'),
               ),
             ],
-            if (widget.word['videoUrl'] is String &&
+            if (widget.onReviewSample != null) ...[
+              const SizedBox(height: 6),
+              TextButton.icon(
+                key: const ValueKey('camera-review-sample-btn'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: widget.onReviewSample,
+                icon: const Icon(Icons.visibility_outlined, size: 18),
+                label: const Text('Xem lại mẫu'),
+              ),
+            ] else if (widget.word['videoUrl'] is String &&
                 '${widget.word['videoUrl']}'.isNotEmpty) ...[
               const SizedBox(height: 6),
               _SlowSample(url: widget.word['videoUrl'], active: active),
-            ],
-            if (!c.templateStale) ...[
-              const SizedBox(height: 4),
-              Semantics(
-                button: true,
-                expanded: alternatives,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: enabled && c.pending == null
-                      ? () => setState(() => alternatives = !alternatives)
-                      : null,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Flexible(
-                        child: Text(
-                          'Học bằng lối thay thế',
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        alternatives
-                            ? Icons.keyboard_arrow_up_rounded
-                            : Icons.keyboard_arrow_down_rounded,
-                        size: 18,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-            if (alternatives && !c.templateStale) ...[
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: scheme.outlineVariant),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Chọn lý do phù hợp. Lối thay thế không tính đã nhớ và vẫn cần máy chủ xác nhận.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.45,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    for (final reason in widget.policy.bypassReasons)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(double.infinity, 48),
-                            alignment: Alignment.centerLeft,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          onPressed: enabled && c.pending == null
-                              ? () => c.bypass(reason)
-                              : null,
-                          child: Text(_bypassLabels[reason] ?? reason),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
             ],
           ],
         ),

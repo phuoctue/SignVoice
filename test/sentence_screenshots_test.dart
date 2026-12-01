@@ -143,24 +143,6 @@ void main() {
   testWidgets('render V28 screenshots for all sentence unit states', (
     tester,
   ) async {
-    // 1 & 2. Topic card (mobile light & dark)
-    for (final (mode, suffix) in [
-      (ThemeMode.light, 'light'),
-      (ThemeMode.dark, 'dark'),
-    ]) {
-      final key = await mountCaptureApp(
-        tester,
-        screen: '/learn/topic/$kSentenceTopicId',
-        sentenceService: FakeSentenceService(),
-        themeMode: mode,
-      );
-      final card = find.byKey(const ValueKey('topic-sentence-card'));
-      await tester.ensureVisible(card);
-      await tester.pumpAndSettle();
-      expect(card, findsOneWidget);
-      await _captureBoundary(tester, key, 'V28-topic-card-mobile-$suffix.png');
-    }
-
     // 3 & 4. Watch & Pick Meaning before submission (mobile light & dark)
     for (final (mode, suffix) in [
       (ThemeMode.light, 'light'),

@@ -171,7 +171,8 @@ export async function answerCameraPracticeSession(userId: Types.ObjectId, id: Ty
     const receipt = await LearningEvent.findOne({ userId, topicId: s.topicId, entryId: q.targetEntryId,
       kind: 'CAMERA', 'camera.attemptId': input.attemptId, createdAt: { $gte: s.createdAt } }).session(session).lean();
     if (!receipt?.camera) throw new AppError('Kết quả camera không thuộc từ hoặc phiên hiện tại.', 400, 'INVALID_CAMERA_RECEIPT');
-    const correct = receipt.camera.passed || receipt.camera.bypass;
+    const currentEntry = await DictionaryEntry.findById(q.targetEntryId).select('videoUrl').session(session).lean();
+    const correct = receipt.camera.passed || (receipt.camera.bypass && receipt.camera.bypassReason === 'NO_TEMPLATE' && !signTemplateForVideo(currentEntry?.videoUrl));
     q.attempts.push({ optionId: input.attemptId, correct, remaining: 0 });
     q.attempts[q.attempts.length - 1].remaining = remaining(s);
     const saved = await PracticeSession.findOneAndUpdate({ _id: id, userId, status: 'OPEN', __v: s.__v, expiresAt: { $gt: new Date() } },
@@ -211,7 +212,7 @@ export async function completePracticeSession(userId: Types.ObjectId, id: Types.
     const events: Record<string, unknown>[] = [];
     for (const [entryId, correct] of passed) {
       const previous = progress.get(entryId), promoted = practicePromotes(previous, correct);
-      if (promoted) assertCameraProgress(previous, entries.find(entry => String(entry._id) === entryId));
+      if (promoted) await assertCameraProgress(userId, s.topicId, new Types.ObjectId(entryId), previous, entries.find(entry => String(entry._id) === entryId), session);
       const stage = promoted ? 'REMEMBERED' : isReviewDue(previous, now) ? 'REVIEW' : previous?.stage ?? 'LEARNING';
       const next = promoted ? nextReviewAt(FIRST_REMEMBER_STEP, now) : previous?.nextReviewAt ?? null;
       result.updated.push({ entryId, stage, nextReviewAt: next, promoted });

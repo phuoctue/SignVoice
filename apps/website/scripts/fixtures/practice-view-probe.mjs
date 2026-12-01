@@ -177,7 +177,12 @@ if (mode === "legacy")
 	session = { ...session, status: "COMPLETED", questions: [quiz] };
 if (mode === "gate-off")
 	session = { ...session, status: "COMPLETED", cameraRequired: false };
-if (mode === "skip-empty")
+if (
+	mode === "skip-empty" ||
+	mode === "sentence-stage2" ||
+	mode === "sentence-stage2-replay" ||
+	mode === "sentence-stage2-all-replayed"
+)
 	session = {
 		...session,
 		remaining: 0,
@@ -259,6 +264,11 @@ if (mode.startsWith("skip-receipt") || mode === "skip-new-session")
 		],
 	};
 const completions = [];
+const sentenceExerciseStarts = [];
+const sentenceAnswerCalls = [];
+const committedSentenceAnswers = new Map();
+let dropFirstSentenceAnswerResponse =
+	mode === "sentence-stage2-replay" || mode === "sentence-stage2-all-replayed";
 let saved;
 const request = async (url, decode, options = {}) => {
 	if (url.endsWith("/complete")) {
@@ -337,6 +347,99 @@ const request = async (url, decode, options = {}) => {
 			requeue: false,
 			correctOptionId: id(11),
 		});
+	}
+	if (url.endsWith("/sentences")) {
+		if (
+			mode === "sentence-stage2" ||
+			mode === "sentence-stage2-replay" ||
+			mode === "sentence-stage2-all-replayed"
+		) {
+			const unit1 = {
+				id: "0123456789abcdef01234581",
+				topicId: "0123456789abcdef01234569",
+				order: 1,
+				title: "Chào hỏi buổi sáng",
+				type: "SENTENCE",
+				contentVersion: 1,
+				locked: false,
+				lockReason: null,
+				unlock: { required: 2, remembered: 2, threshold: 2 },
+				availableExerciseTypes: ["WATCH_AND_PICK_MEANING"],
+				progress: null,
+				videoUrl: media.videoUrl,
+			};
+			const unit2 = {
+				...unit1,
+				id: "0123456789abcdef01234582",
+				order: 2,
+				title: "Cảm ơn bạn nhiều",
+			};
+			const units =
+				mode === "sentence-stage2-replay" ? [unit1, unit2] : [unit1];
+			return decode({
+				units,
+				summary: {
+					total: units.length,
+					unlocked: units.length,
+					seen: 0,
+					meaningCorrect: 0,
+				},
+			});
+		}
+		return decode({
+			units: [],
+			summary: { total: 0, unlocked: 0, seen: 0, meaningCorrect: 0 },
+		});
+	}
+	if (url.endsWith("/exercises")) {
+		const isUnit2 = url.includes("0123456789abcdef01234582");
+		const unitId = isUnit2
+			? "0123456789abcdef01234582"
+			: "0123456789abcdef01234581";
+		const exerciseId = isUnit2
+			? "2123456789abcdef01234582"
+			: "2123456789abcdef01234581";
+		sentenceExerciseStarts.push({ unitId, exerciseId });
+		return decode({
+			exerciseId,
+			unitId,
+			contentVersion: 1,
+			type: "WATCH_AND_PICK_MEANING",
+			videoUrl: media.videoUrl,
+			options: [
+				{ id: id(21), text: "Chào buổi sáng" },
+				{ id: id(22), text: "Tạm biệt bạn" },
+				{ id: id(23), text: "Cảm ơn nhiều" },
+				{ id: id(24), text: "Hẹn gặp lại" },
+			],
+			expiresAt: "2030-01-01T00:00:00Z",
+		});
+	}
+	if (url.endsWith("/answer")) {
+		sentenceAnswerCalls.push({ url, body: options.body });
+		const { exerciseId, choiceId } = options.body;
+		const existing = committedSentenceAnswers.get(exerciseId);
+		if (existing) {
+			if (existing.choiceId !== choiceId) {
+				throw new ApiError(409, "ANSWER_ALREADY_SUBMITTED");
+			}
+			return decode({ ...existing.verdict, replayed: true });
+		}
+		const isUnit2 = url.includes("0123456789abcdef01234582");
+		const correct = isUnit2 ? choiceId === id(23) : choiceId === id(21);
+		const verdict = {
+			correct,
+			firstTry: true,
+			replayed: false,
+			vietnameseMeaning: isUnit2 ? "Cảm ơn nhiều" : "Chào buổi sáng",
+			signGloss: isUnit2 ? "CẢM-ƠN" : "CHÀO · BUỔI-SÁNG",
+		};
+		committedSentenceAnswers.set(exerciseId, { choiceId, verdict });
+		if (dropFirstSentenceAnswerResponse) {
+			dropFirstSentenceAnswerResponse = false;
+			throw new TypeError("Failed to fetch");
+		}
+		return decode(verdict);
 	}
 	if (url.endsWith("camera-policy"))
 		return decode({
@@ -498,6 +601,99 @@ if (mode === "skip-new-session") {
 	await click("Bỏ qua camera tùy chọn");
 	assert.deepEqual(completions, [{}]);
 	assert.ok(saved);
+	assert.ok(
+		nodes(tree).some((n) => n.props?.["data-testid"] === "practice-results"),
+		"no unlocked sentences silently skips Stage 2 straight to results",
+	);
+} else if (mode === "sentence-stage2") {
+	await click("Bỏ qua camera tùy chọn");
+	assert.deepEqual(completions, [{}]);
+	assert.ok(
+		nodes(tree).some((n) => n.props?.["data-testid"] === "practice-sentence-stage"),
+		"unlocked topic sentences enter Stage 2 Ký hiệu trong câu",
+	);
+	assert.match(text(tree), /Ký hiệu trong câu/);
+	const sentenceOpt = nodes(tree).find(
+		(n) => n.props?.["data-testid"] === "practice-sentence-option-0",
+	);
+	assert.ok(sentenceOpt, "missing sentence option 0");
+	sentenceOpt.props.onClick();
+	flush();
+	await click("Kiểm tra");
+	assert.match(text(tree), /Chính xác/);
+	await click("Xem tổng kết");
+	assert.ok(
+		nodes(tree).some((n) => n.props?.["data-testid"] === "practice-results"),
+		"finishes on session summary after Stage 2",
+	);
+	assert.match(text(tree), /Ký hiệu trong câu.*Đúng 1\/1 câu/);
+	assert.match(text(tree), /Luyện thêm câu/);
+} else if (
+	mode === "sentence-stage2-replay" ||
+	mode === "sentence-stage2-all-replayed"
+) {
+	await click("Bỏ qua camera tùy chọn");
+	assert.equal(sentenceExerciseStarts.length, 1);
+	const opt0 = nodes(tree).find(
+		(n) => n.props?.["data-testid"] === "practice-sentence-option-0",
+	);
+	assert.ok(opt0, "missing sentence option 0");
+	opt0.props.onClick();
+	flush();
+	// First submit commits on server then loses response -> error alert with Thử lại.
+	await click("Kiểm tra");
+	assert.equal(sentenceAnswerCalls.length, 1);
+	assert.equal(sentenceExerciseStarts.length, 1);
+	const lockedOpt = nodes(tree).find(
+		(n) => n.props?.["data-testid"] === "practice-sentence-option-1",
+	);
+	assert.equal(
+		lockedOpt?.props?.disabled,
+		true,
+		"options must stay locked while pending sentence receipt awaits retry",
+	);
+	const retryBtn = nodes(tree).find(
+		(n) => n.props?.["data-testid"] === "practice-sentence-retry-btn",
+	);
+	assert.ok(retryBtn, "missing retry button after lost sentence answer response");
+	retryBtn.props.onClick();
+	flush();
+	await settle();
+	// Retry must replay the exact committed exerciseId/choiceId without reloading a fresh exercise.
+	assert.equal(
+		sentenceExerciseStarts.length,
+		1,
+		"retry must preserve committed exercise instead of calling /exercises again",
+	);
+	assert.equal(sentenceAnswerCalls.length, 2);
+	assert.deepEqual(sentenceAnswerCalls[1].body, sentenceAnswerCalls[0].body);
+	assert.match(text(tree), /Chính xác/);
+
+	if (mode === "sentence-stage2-replay") {
+		await click("Câu tiếp theo");
+		assert.equal(sentenceExerciseStarts.length, 2);
+		const wrongOpt = nodes(tree).find(
+			(n) => n.props?.["data-testid"] === "practice-sentence-option-0",
+		);
+		wrongOpt.props.onClick();
+		flush();
+		await click("Kiểm tra");
+		assert.match(text(tree), /Chưa đúng/);
+	}
+
+	await click("Xem tổng kết");
+	assert.ok(
+		nodes(tree).some((n) => n.props?.["data-testid"] === "practice-results"),
+	);
+	assert.ok(
+		nodes(tree).some(
+			(n) => n.props?.["data-testid"] === "practice-sentence-summary",
+		),
+		"replayed sentence receipt must still appear in session summary",
+	);
+	const expected =
+		mode === "sentence-stage2-replay" ? /Đúng 1\/2 câu/ : /Đúng 1\/1 câu/;
+	assert.match(text(tree), expected);
 } else if (mode === "legacy" || mode === "gate-off") {
 	assert.match(text(tree), /Bạn trả lời đúng ngay lần đầu/);
 	assert.doesNotMatch(text(tree), /camera bắt buộc/);

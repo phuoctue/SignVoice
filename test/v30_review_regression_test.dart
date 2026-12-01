@@ -87,18 +87,13 @@ void main() {
 
   for (final leftTopic in [false, true]) {
     testWidgets(
-      'published sentences remain reachable unenrolled, left=$leftTopic',
+      'published sentences remain reachable via sentence route when unenrolled, left=$leftTopic',
       (tester) async {
         final learning = SentenceTopicLearningService(isEnrolled: leftTopic);
         // Leaving a topic retains the server's word progress and sentence unlocks.
         if (leftTopic) learning.enrolled = false;
         final sentences = FakeSentenceService();
-        await mountTopic(tester, sentences, learning);
-        expect(sentences.summaryCalls, greaterThan(0));
-        final cta = find.byKey(const ValueKey('topic-sentence-cta'));
-        await tester.ensureVisible(cta);
-        await tester.tap(cta);
-        await tester.pumpAndSettle();
+        await mountTopic(tester, sentences, learning, sentenceRoute: true);
         expect(
           find.byKey(const ValueKey('sentence-watch-question')),
           findsOneWidget,
@@ -112,7 +107,7 @@ void main() {
     );
   }
 
-  testWidgets('unenrolled topic with no published sentences hides card', (
+  testWidgets('unenrolled topic omits standalone sentence card', (
     tester,
   ) async {
     final sentences = FakeSentenceService(emptyPublished: true);
@@ -121,7 +116,6 @@ void main() {
       sentences,
       SentenceTopicLearningService(isEnrolled: false),
     );
-    expect(sentences.summaryCalls, greaterThan(0));
     expect(find.byKey(const ValueKey('topic-sentence-card')), findsNothing);
     expect(tester.takeException(), isNull);
   });

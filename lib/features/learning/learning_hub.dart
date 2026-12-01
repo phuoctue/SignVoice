@@ -1034,6 +1034,23 @@ class _LearningHubState extends State<LearningHub> {
         ],
         if (tab == 1) ...[
           LearningSummary(data?.summary ?? {}),
+          if ((data?.summary['review'] as num? ?? 0) > 0) ...[
+            const SizedBox(height: 10),
+            _StudyingReviewStrip(
+              dueCount: (data!.summary['review'] as num).toInt(),
+              onReview: () {
+                final dueRow = data!.items.cast<LearningRecord?>().firstWhere(
+                  (row) =>
+                      ((row?['summary'] as Map?)?['review'] as num? ?? 0) > 0,
+                  orElse: () => data!.items.isNotEmpty ? data!.items.first : null,
+                );
+                final topicId = (dueRow?['topic'] as Map?)?['_id'] as String?;
+                if (topicId != null && topicId.isNotEmpty) {
+                  pushAppRoute(context, '/learn/topic/$topicId?stage=REVIEW');
+                }
+              },
+            ),
+          ],
           if ((data?.summary['sentenceReview'] as num? ?? 0) > 0)
             TextButton.icon(
               onPressed: () async {
@@ -1082,29 +1099,10 @@ class _LearningHubState extends State<LearningHub> {
             const SizedBox(height: 12),
             Notice(analysisError!),
           ],
-          if (analysis != null) ...[
+          if (analysis != null || advice != null) ...[
             const SizedBox(height: 12),
-            LearningAnalysisCard(result: analysis!),
+            LearningAnalysisCard(result: analysis, advice: advice),
           ],
-
-          if (advice != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SignVoiceBadge(
-                      advice!['source'] == 'lm-studio'
-                          ? 'Gợi ý từ trợ lý AI'
-                          : 'Lộ trình ôn tập cơ bản',
-                    ),
-                    const SizedBox(height: 12),
-                    BodyText('${advice!['advice']}'),
-                  ],
-                ),
-              ),
-            ),
         ],
         if (!treeMode) ...[
           const SizedBox(height: 20),
@@ -1175,5 +1173,99 @@ class _LearningHubState extends State<LearningHub> {
       ],
     ),
   );
+  }
+}
+
+class _StudyingReviewStrip extends StatelessWidget {
+  const _StudyingReviewStrip({
+    required this.dueCount,
+    required this.onReview,
+  });
+
+  final int dueCount;
+  final VoidCallback onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final button = FilledButton(
+      key: const ValueKey('studying-review-cta'),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      onPressed: onReview,
+      child: Text('Ôn $dueCount từ đến hạn'),
+    );
+    final info = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(
+            Icons.history_rounded,
+            size: 18,
+            color: scheme.onPrimaryContainer,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Bạn có $dueCount từ đến hạn ôn tập',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
+                ),
+              ),
+              Text(
+                'Ôn nhanh để củng cố ký hiệu và cập nhật lịch nhắc.',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    return AppCard(
+      key: const ValueKey('studying-review-callout'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 520) {
+            return Row(
+              children: [
+                Expanded(child: info),
+                const SizedBox(width: 12),
+                button,
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              info,
+              const SizedBox(height: 10),
+              Align(alignment: Alignment.centerRight, child: button),
+            ],
+          );
+        },
+      ),
+    );
   }
 }

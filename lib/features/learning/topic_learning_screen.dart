@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +9,7 @@ import '../../core/navigation.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
+import '../../services/learning/sentence_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_copy.dart';
 import 'learning_page_controller.dart';
@@ -38,29 +40,46 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   late final LearningService service;
   late final String? accountId;
   final scroll = ScrollController();
-  final _cameraSectionKey = GlobalKey();
   final seen = <String>{};
   SharedPreferences? prefs;
   late String stage = widget.study ? 'ALL' : widget.initialStage;
   String? selectedId, practiceError, quizError;
-  bool preparing = true, busy = false, finished = false;
+  bool preparing = true, busy = false, finished = false, _inCameraStep = false;
   bool resumeRecall = false;
   CameraPolicy? cameraPolicy;
   String? cameraPolicyError;
   final cameraReceipts = <String, CameraAttemptVerdict>{};
 
-  bool cameraDone(LearningRecord word) =>
-      cameraCleared(word) || cameraReceipts['${word['_id']}']?.unlocked == true;
+  bool _hasCameraPath(LearningRecord word) =>
+      cameraPolicy != null && requiresCameraPractice(word, cameraPolicy);
+
+  bool cameraDone(LearningRecord word) {
+    final policy = cameraPolicy;
+    if (cameraCleared(word, policy)) return true;
+    final receipt = cameraReceipts['${word['_id']}'];
+    if (receipt == null) return false;
+    return _hasCameraPath(word) ? receipt.passed : receipt.unlocked;
+  }
+
+  bool _needsCameraStep(LearningRecord word) =>
+      _hasCameraPath(word) && !cameraDone(word);
+
   bool canAdvance(LearningRecord word) =>
       cameraPolicy != null &&
       (!cameraPolicy!.requiredForProgress ||
+          !_hasCameraPath(word) ||
           ((word['unlocked'] == true ||
                   cameraReceipts['${word['_id']}']?.unlocked == true) &&
               cameraDone(word)));
   bool canPractice(LearningPage data) =>
       cameraPolicy != null &&
       data.items.every(isSeen) &&
-      (!cameraPolicy!.requiredForProgress || data.items.every(canAdvance));
+      (!cameraPolicy!.requiredForProgress ||
+          List.generate(data.items.length, (i) => i).every(
+            (i) =>
+                unlocked(data.items, i) &&
+                (!_hasCameraPath(data.items[i]) || canAdvance(data.items[i])),
+          ));
 
   Future<void> cameraConfirmed(String id, CameraAttemptVerdict receipt) async {
     setState(() => cameraReceipts[id] = receipt);
@@ -200,9 +219,13 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   bool unlocked(List<LearningRecord> words, int index) {
     if (cameraPolicy == null) return false;
     if (cameraPolicy!.requiredForProgress) {
-      return words[index]['unlocked'] == true ||
-          (index > 0 &&
-              cameraReceipts['${words[index - 1]['_id']}']?.unlocked == true);
+      if (words[index]['unlocked'] == true) return true;
+      if (index == 0) return false;
+      final prev = words[index - 1];
+      final receipt = cameraReceipts['${prev['_id']}'];
+      if (receipt == null || !receipt.unlocked) return false;
+      return prev['unlocked'] == true &&
+          (!_hasCameraPath(prev) || receipt.passed);
     }
     return isSeen(words[index]) || words.take(index).every(isSeen);
   }
@@ -216,6 +239,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     final id = '${word['_id']}';
     setState(() {
       selectedId = id;
+      _inCameraStep = false;
       finished = false;
       practiceError = null;
     });
@@ -234,6 +258,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   Future<void> changePage(int next) async {
     setState(() {
       selectedId = null;
+      _inCameraStep = false;
       practiceError = null;
     });
     scrollToTop();
@@ -243,38 +268,92 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     if (words.isNotEmpty) choose(words[firstUnseen(words)]);
   }
 
-  void scrollToCameraSection() => WidgetsBinding.instance.addPostFrameCallback((
-    _,
-  ) {
-    final target = _cameraSectionKey.currentContext;
-    if (!mounted || target == null) return;
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    unawaited(
-      Scrollable.ensureVisible(
-        target,
-        alignment: 0.08,
-        duration: reduced ? Duration.zero : const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
-      ),
-    );
-  });
+  String _attemptId() => List.generate(
+    16,
+    (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
 
   Future<void> nextLesson(LearningPage data, int index) async {
     final words = data.items;
-    if (!isSeen(words[index])) {
-      setState(() => seen.add('${words[index]['_id']}'));
+    final word = words[index];
+    final wordId = '${word['_id']}';
+    final hasCamera = _hasCameraPath(word);
+    final needsCamera = _needsCameraStep(word);
+
+    if (!_inCameraStep && needsCamera) {
+      if (!isSeen(word)) {
+        setState(() {
+          seen.add(wordId);
+          _inCameraStep = true;
+        });
+        unawaited(
+          localWrite(
+            (store) => store.setStringList('$storageKey:seen', seen.toList()),
+          ),
+        );
+      } else {
+        setState(() => _inCameraStep = true);
+      }
+      scrollToTop();
+      return;
+    }
+
+    if (!isSeen(word)) {
+      setState(() => seen.add(wordId));
       unawaited(
         localWrite(
           (store) => store.setStringList('$storageKey:seen', seen.toList()),
         ),
       );
-      scrollToCameraSection();
-      return;
     }
-    if (!canAdvance(words[index])) return;
-    if (index + 1 < words.length && unlocked(words, index + 1)) {
-      choose(words[index + 1]);
-    } else if (words.any((word) => !isSeen(word))) {
+
+    final policy = cameraPolicy;
+    if (!hasCamera &&
+        word['cameraExempt'] != true &&
+        policy != null &&
+        policy.requiredForProgress &&
+        !cameraDone(word) &&
+        policy.bypassReasons.contains('NO_TEMPLATE')) {
+      setState(() => busy = true);
+      try {
+        final attemptId = _attemptId();
+        final verdict = await service.postCameraAttempt(widget.topicId, {
+          'attemptId': attemptId,
+          'entryId': wordId.toLowerCase(),
+          'score': 0.0,
+          'quality': 0.0,
+          'reasons': <String>[],
+          'templateVersion': 'none',
+          'scorerVersion': policy.scorerVersion,
+          'durationMs': 0,
+          'outcome': 'BYPASS',
+          'bypassReason': 'NO_TEMPLATE',
+        });
+        if (mounted) {
+          cameraReceipts[wordId] = CameraAttemptVerdict(
+            passed: verdict.passed,
+            bypass: verdict.bypass,
+            unlocked: verdict.unlocked,
+            bestScore: verdict.bestScore,
+            attemptId: attemptId,
+          );
+        }
+      } catch (_) {
+        // Proceed quietly if the server already auto-exempts no-template entries.
+      } finally {
+        if (mounted) setState(() => busy = false);
+      }
+      if (!mounted) return;
+    }
+
+    if (hasCamera && !canAdvance(word)) return;
+    setState(() => _inCameraStep = false);
+
+    if (index + 1 < words.length) {
+      if (unlocked(words, index + 1)) {
+        choose(words[index + 1]);
+      }
+    } else if (words.any((w) => !isSeen(w))) {
       choose(words[firstUnseen(words)]);
     } else {
       // Keep the final lesson as the resume position until practice is saved.
@@ -300,10 +379,17 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     });
     try {
       final updates = <String, String>{};
+      SentenceService? sentenceService;
+      try {
+        sentenceService = context.read<SentenceService>();
+      } catch (_) {
+        sentenceService = null;
+      }
       final screen = TopicPracticeScreen(
         topicId: widget.topicId,
         page: page,
         service: service,
+        sentenceService: sentenceService,
         storageKey: practiceStorageKey,
         onCompleted: (reply) {
           if (!mounted ||
@@ -531,10 +617,13 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     final word = words[index];
     final number = (page - 1) * data.pageSize + index + 1;
     final last = index == words.length - 1;
-    final seenWord = isSeen(word);
-    final advanceReady = canAdvance(word);
+    final wordUnlocked = unlocked(words, index);
+    final needsCamera = _needsCameraStep(word);
+    final advanceReady = wordUnlocked && canAdvance(word);
+    final thresholdPct = ((cameraPolicy?.scoreThreshold ?? 0.5) * 100).round();
     final readyForPractice = last && words.take(index).every(isSeen);
-    final hasPrevious = index > 0 && unlocked(words, index - 1);
+    final hasPrevious =
+        _inCameraStep || (index > 0 && unlocked(words, index - 1));
 
     final String primaryLabel;
     final IconData primaryIcon;
@@ -546,25 +635,25 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       primaryIcon = Icons.play_arrow_rounded;
       onPrimary = busy || !canPractice(data) ? null : () => openPractice(data);
       statusHint = 'Bạn có phiên luyện tập chưa hoàn tất.';
-    } else if (!seenWord) {
-      primaryLabel = 'Tôi đã xem · Sang thực hành';
+    } else if (!_inCameraStep && needsCamera) {
+      primaryLabel = 'Thực hành camera';
       primaryIcon = Icons.videocam_outlined;
-      onPrimary = busy ? null : () => nextLesson(data, index);
-      statusHint = 'Xem video và xác nhận để bắt đầu thực hành camera.';
+      onPrimary = busy || !wordUnlocked ? null : () => nextLesson(data, index);
+      statusHint = 'Xem video rồi thực hành camera (đạt từ $thresholdPct%).';
     } else if (readyForPractice) {
       primaryLabel = 'Sang luyện tập';
       primaryIcon = Icons.quiz_outlined;
       onPrimary = busy || !advanceReady ? null : () => nextLesson(data, index);
       statusHint = advanceReady
           ? 'Đã sẵn sàng luyện tập cuối nhóm để ghi nhớ từ.'
-          : 'Hoàn thành thực hành camera hoặc lối thay thế để tiếp tục.';
+          : 'Đạt từ $thresholdPct% để mở luyện tập.';
     } else {
       primaryLabel = 'Bài tiếp theo';
       primaryIcon = Icons.arrow_forward_rounded;
       onPrimary = busy || !advanceReady ? null : () => nextLesson(data, index);
       statusHint = advanceReady
-          ? 'Đã mở bài kế tiếp. Hoàn thành luyện tập để ghi nhớ từ.'
-          : 'Hoàn thành thực hành camera hoặc lối thay thế để mở bài kế.';
+          ? 'Đã sẵn sàng chuyển sang bài tiếp theo.'
+          : 'Đạt từ $thresholdPct% để mở bài tiếp theo.';
     }
 
     return LessonBottomActionBar(
@@ -574,7 +663,16 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       primaryIcon: primaryIcon,
       primaryBusy: busy,
       onPrimary: onPrimary,
-      onPrevious: hasPrevious && !busy ? () => choose(words[index - 1]) : null,
+      onPrevious: hasPrevious && !busy
+          ? () {
+              if (_inCameraStep) {
+                setState(() => _inCameraStep = false);
+                scrollToTop();
+              } else {
+                choose(words[index - 1]);
+              }
+            }
+          : null,
       statusHint: statusHint,
     );
   }
@@ -595,6 +693,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     final allSeen = words.every(isSeen);
     final last = index == words.length - 1;
     final seenWord = isSeen(word);
+    final hasCamera = _hasCameraPath(word);
     final label = learningLabels[word['stage']] ?? 'Đang học';
     final stageText = seenWord && word['stage'] == 'LEARNING'
         ? 'Đã xem'
@@ -604,16 +703,16 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       'REVIEW' => 'review',
       _ => seenWord ? 'seen' : 'info',
     };
-    final stepLabel = !seenWord
-        ? 'Bước 1/2 · Xem mẫu'
-        : cameraDone(word)
-        ? 'Đã thực hành'
-        : 'Bước 2/2 · Thực hành';
-    final stepTone = !seenWord
+    final stepLabel = !hasCamera
+        ? (word['cameraExempt'] == true ? 'Xem mẫu' : 'Xem mẫu')
+        : _inCameraStep
+        ? (cameraDone(word) ? 'Đã đạt camera' : 'Bước 2/2 · Thực hành camera')
+        : (cameraDone(word) ? 'Đã đạt camera' : 'Bước 1/2 · Xem video');
+    final stepTone = !hasCamera
         ? 'info'
         : cameraDone(word)
         ? 'pass'
-        : 'review';
+        : 'info';
     final images = (word['imageUrls'] as List? ?? [])
         .whereType<String>()
         .toList();
@@ -643,7 +742,57 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           liveRegion: true,
           child: const Notice('Bạn đã xem hết các bài trong chủ đề.'),
         )
-      else ...[
+      else if (_inCameraStep && hasCamera && cameraPolicy != null) ...[
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const ValueKey('lesson-back-to-video'),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+            onPressed: busy
+                ? null
+                : () {
+                    setState(() => _inCameraStep = false);
+                    scrollToTop();
+                  },
+            icon: const Icon(Icons.arrow_back_rounded, size: 18),
+            label: const Text('Quay lại xem video'),
+          ),
+        ),
+        const SizedBox(height: 4),
+        LessonHeaderBar(
+          number: number,
+          total: data.total,
+          wordName: '${word['word']}',
+          stepLabel: stepLabel,
+          stepTone: stepTone,
+          stageLabel: stageText,
+          stageTone: stageTone,
+        ),
+        const SizedBox(height: 12),
+        CameraPracticePanel(
+          key: ValueKey('camera-${word['_id']}'),
+          topicId: widget.topicId,
+          word: word,
+          service: service,
+          policy: cameraPolicy!,
+          active:
+              !busy &&
+              unlocked(words, index) &&
+              ModalRoute.isCurrentOf(context) != false &&
+              context.watch<AuthProvider?>()?.user?.id == accountId,
+          onReviewSample: () {
+            setState(() => _inCameraStep = false);
+            scrollToTop();
+          },
+          onConfirmed: (receipt) {
+            if (!mounted ||
+                context.read<AuthProvider?>()?.user?.id != accountId) {
+              return;
+            }
+            unawaited(cameraConfirmed('${word['_id']}', receipt));
+          },
+        ),
+      ] else ...[
         LessonHeaderBar(
           number: number,
           total: data.total,
@@ -672,66 +821,63 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         ],
         const SizedBox(height: 12),
         LessonDetailsCard(word: word, hasStepFrames: images.length > 1),
-        const SizedBox(height: 12),
-        KeyedSubtree(
-          key: _cameraSectionKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (cameraPolicyError case final message?) ...[
-                Semantics(liveRegion: true, child: Notice(message)),
-                TextButton(
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: loadCameraPolicy,
-                  child: const Text('Tải lại chính sách camera'),
-                ),
-              ] else if (seenWord && cameraPolicy != null)
-                CameraPracticePanel(
-                  key: ValueKey('camera-${word['_id']}'),
-                  topicId: widget.topicId,
-                  word: word,
-                  service: service,
-                  policy: cameraPolicy!,
-                  active:
-                      !busy &&
-                      unlocked(words, index) &&
-                      ModalRoute.isCurrentOf(context) != false &&
-                      context.watch<AuthProvider?>()?.user?.id == accountId,
-                  onConfirmed: (receipt) {
-                    if (!mounted ||
-                        context.read<AuthProvider?>()?.user?.id != accountId) {
-                      return;
-                    }
-                    unawaited(cameraConfirmed('${word['_id']}', receipt));
-                  },
-                ),
-              if (cameraPolicy == null && cameraPolicyError == null)
-                const Notice('Đang tải chính sách camera…'),
-              if (!unlocked(words, index) &&
-                  cameraPolicy?.requiredForProgress == true) ...[
-                const SizedBox(height: 8),
-                const Notice('Bài này chưa mở. Hãy hoàn thành các bài trước.'),
-                if (page > 1)
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: () => changePage(page - 1),
-                    child: const Text('Nhóm bài trước'),
-                  ),
-              ],
-              if (practiceError case final message?) ...[
-                const SizedBox(height: 8),
-                Semantics(liveRegion: true, child: Notice(message)),
-              ],
-            ],
+        if (cameraPolicyError case final message?) ...[
+          const SizedBox(height: 10),
+          Semantics(liveRegion: true, child: Notice(message)),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: loadCameraPolicy,
+            child: const Text('Tải lại chính sách camera'),
           ),
-        ),
+        ] else if (cameraPolicy == null) ...[
+          const SizedBox(height: 10),
+          const Notice('Đang tải chính sách camera…'),
+        ] else if (!hasCamera) ...[
+          const SizedBox(height: 10),
+          Text(
+            word['cameraExempt'] == true
+                ? 'Từ này không cần thực hành camera.'
+                : 'Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.',
+            key: const ValueKey('camera-skip-note'),
+            style: TextStyle(
+              fontSize: 13,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (!unlocked(words, index) &&
+            cameraPolicy?.requiredForProgress == true) ...[
+          const SizedBox(height: 8),
+          const Notice('Bài này chưa mở. Hãy hoàn thành các bài trước.'),
+          if (page > 1)
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => changePage(page - 1),
+              child: const Text('Nhóm bài trước'),
+            ),
+        ],
+        if (practiceError case final message?) ...[
+          const SizedBox(height: 8),
+          Semantics(liveRegion: true, child: Notice(message)),
+        ],
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 4,
           children: [
+            if (hasCamera && cameraDone(word))
+              TextButton.icon(
+                key: const ValueKey('lesson-reopen-camera'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: busy
+                    ? null
+                    : () {
+                        setState(() => _inCameraStep = true);
+                        scrollToTop();
+                      },
+                icon: const Icon(Icons.videocam_outlined, size: 18),
+                label: const Text('Luyện lại camera'),
+              ),
             TextButton(
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: busy

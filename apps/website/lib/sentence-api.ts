@@ -644,6 +644,20 @@ export function findNextUnlockedUnitId(
 	return undefined;
 }
 
+/** Selects up to `maxCount` unlocked sentence units supporting WATCH_AND_PICK_MEANING, prioritizing unmastered sentences first. */
+export function pickPracticeSentenceUnits(
+	units: readonly SentenceUnitItem[],
+	maxCount = 5,
+): SentenceUnitItem[] {
+	const eligible = units.filter(
+		(u) => !u.locked && u.availableExerciseTypes.includes("WATCH_AND_PICK_MEANING"),
+	);
+	if (eligible.length === 0 || maxCount <= 0) return [];
+	const unmastered = eligible.filter((u) => !u.progress?.meaningCorrect);
+	const mastered = eligible.filter((u) => u.progress?.meaningCorrect);
+	return [...unmastered, ...mastered].slice(0, maxCount);
+}
+
 export function isExerciseExpired(exercise: Pick<SentenceExerciseData, "expiresAt">, nowMs = Date.now()): boolean {
 	const expiry = Date.parse(exercise.expiresAt);
 	return !Number.isFinite(expiry) || expiry <= nowMs;

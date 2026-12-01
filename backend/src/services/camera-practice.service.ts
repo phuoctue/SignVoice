@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Types } from 'mongoose';
+import { ClientSession, Types } from 'mongoose';
 import { z } from 'zod';
 import { AppError } from '../common/errors/AppError';
 import { Category } from '../models/Category.model';
@@ -28,7 +28,7 @@ function threshold(value: string | undefined, fallback: number) {
 }
 export const CAMERA_PASS_SCORE = 0.5;
 export function cameraPolicy() {
-  const enabled = process.env.CAMERA_GATE_ENABLED === 'true';
+  const enabled = process.env.CAMERA_GATE_ENABLED !== 'false';
   return { enabled, thresholds: { score: threshold(process.env.CAMERA_PASS_SCORE, CAMERA_PASS_SCORE),
     quality: threshold(process.env.CAMERA_QUALITY_THRESHOLD, 0.8) },
   scorerVersion: version.safeParse(process.env.CAMERA_SCORER_VERSION).success ? process.env.CAMERA_SCORER_VERSION! : 'landmark-dtw-v1',
@@ -36,21 +36,33 @@ export function cameraPolicy() {
 }
 interface CameraProgress {
   stage?: string | null;
-  camera?: { passedAt?: Date | null; bypass?: { at?: Date | null } | null } | null;
+  camera?: { passedAt?: Date | null; bypass?: { at?: Date | null; reason?: string | null } | null } | null;
 }
-export function cameraStatus(progress: CameraProgress | null | undefined): 'PASSED' | 'BYPASSED' | 'NONE' {
-  return progress?.camera?.passedAt ? 'PASSED' : progress?.camera?.bypass?.at ? 'BYPASSED' : 'NONE';
+export function cameraStatus(progress: CameraProgress | null | undefined, entry?: { videoUrl?: unknown }): 'PASSED' | 'BYPASSED' | 'NONE' {
+  return progress?.camera?.passedAt ? 'PASSED' : progress?.camera?.bypass?.at && progress.camera.bypass.reason === 'NO_TEMPLATE' && !signTemplateForVideo(entry?.videoUrl) ? 'BYPASSED' : 'NONE';
 }
 interface LessonEntry { stage?: string | null; cameraStatus?: string; videoUrl?: unknown }
 /** The full published topic order is required, before page/stage filtering. */
 export function isLessonUnlocked(entries: readonly LessonEntry[], index: number): boolean {
   return Number.isInteger(index) && index >= 0 && index < entries.length && entries.slice(0, index).every(entry =>
-    isCameraExempt(entry) || entry.cameraStatus === 'PASSED' || entry.cameraStatus === 'BYPASSED' || entry.stage === 'REMEMBERED' || entry.stage === 'REVIEW');
+    isCameraExempt(entry) || !signTemplateForVideo(entry.videoUrl) || entry.cameraStatus === 'PASSED');
 }
 /** Camera only unlocks the step; independent practice still decides whether a word is remembered. */
-export function assertCameraProgress(previous: CameraProgress | null | undefined, entry?: { videoUrl?: unknown }) {
-  if (!isCameraExempt(entry) && cameraPolicy().enabled && (!previous || previous.stage === 'LEARNING') && cameraStatus(previous) === 'NONE') {
-    throw new AppError('Hãy hoàn tất thực hành camera hoặc chọn lối học thay thế trước.', 409, 'CAMERA_REQUIRED');
+export async function assertCameraProgress(userId: Types.ObjectId, topicId: Types.ObjectId, entryId: Types.ObjectId,
+  previous: CameraProgress | null | undefined, entry: { videoUrl?: unknown } | undefined, session: ClientSession) {
+  if (!cameraPolicy().enabled) return;
+  // Existing mastery remains reviewable; only new mastery must satisfy the full topic prefix.
+  if (previous?.stage !== 'REMEMBERED' && previous?.stage !== 'REVIEW') {
+    const entries = await DictionaryEntry.find({ categoryId: topicId, status: 'PUBLISHED' }).select('videoUrl word').sort({ word: 1, _id: 1 }).session(session).lean();
+    const progress = await WordProgress.find({ userId, entryId: { $in: entries.map(e => e._id) } }).session(session).lean();
+    const byId = new Map(progress.map(row => [String(row.entryId), row]));
+    const order = entries.map(e => ({ videoUrl: e.videoUrl, cameraStatus: cameraStatus(byId.get(String(e._id)), e) }));
+    if (!isLessonUnlocked(order, entries.findIndex(e => e._id.equals(entryId)))) {
+      throw new AppError('Hãy hoàn tất thực hành các từ trước để mở bài này.', 409, 'CAMERA_LESSON_LOCKED');
+    }
+  }
+  if (!isCameraExempt(entry) && signTemplateForVideo(entry?.videoUrl) && cameraPolicy().enabled && cameraStatus(previous, entry) !== 'PASSED') {
+    throw new AppError('Hãy thực hành camera đạt điểm yêu cầu trước.', 409, 'CAMERA_REQUIRED');
   }
 }
 const attemptConflict = () => new AppError('Mã lần thử đã được dùng với dữ liệu khác.', 409, 'CAMERA_ATTEMPT_CONFLICT');
@@ -78,10 +90,13 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
     if (body.scorerVersion !== policy.scorerVersion) throw new AppError('Phiên bản chấm camera đã thay đổi. Hãy tải lại bài.', 409, 'CAMERA_SCORER_MISMATCH');
     const progress = await WordProgress.find({ userId, entryId: { $in: entries.map(entry => entry._id) } }).session(session).lean();
     const byId = new Map(progress.map(row => [String(row.entryId), row]));
-    const order = entries.map(entry => ({ videoUrl: entry.videoUrl, stage: byId.get(String(entry._id))?.stage, cameraStatus: cameraStatus(byId.get(String(entry._id))) }));
+    const order = entries.map(entry => ({ videoUrl: entry.videoUrl, stage: byId.get(String(entry._id))?.stage, cameraStatus: cameraStatus(byId.get(String(entry._id)), entry) }));
     if (policy.enabled && !isLessonUnlocked(order, index)) throw new AppError('Hãy hoàn tất thực hành các từ trước để mở bài này.', 409, 'CAMERA_LESSON_LOCKED');
+    const template = signTemplateForVideo(entries[index].videoUrl);
+    if (body.outcome === 'BYPASS' && template && !isCameraExempt(entries[index])) {
+      throw new AppError('Từ này có mẫu đối chiếu. Hãy thực hành camera đạt điểm yêu cầu.', 409, 'CAMERA_REQUIRED');
+    }
     if (body.outcome !== 'BYPASS') {
-      const template = signTemplateForVideo(entries[index].videoUrl);
       if (!template) throw new AppError('Chưa có mẫu đối chiếu khả dụng.', 409, 'CAMERA_TEMPLATE_UNAVAILABLE');
       if (body.templateVersion !== template.version) throw new AppError('Mẫu đối chiếu đã thay đổi. Hãy tải lại bài.', 409, 'CAMERA_TEMPLATE_MISMATCH');
     }
@@ -100,7 +115,7 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
     }, { upsert: !previous, new: true, session, runValidators: true, setDefaultsOnInsert: false });
     if (!saved) throw attemptConflict();
     const result = { passed, bypass, bestScore: saved.camera?.bestScore ?? null,
-      unlocked: !policy.enabled || isCameraExempt(entries[index]) || cameraStatus(saved) !== 'NONE' || saved.stage === 'REMEMBERED' || saved.stage === 'REVIEW' };
+      unlocked: !policy.enabled || isCameraExempt(entries[index]) || !template || cameraStatus(saved, entries[index]) === 'PASSED' };
     await LearningEvent.create([{ userId, topicId, entryId: entries[index]._id, word: entries[index].word, topicName: topic.name,
       kind: 'CAMERA', applied: false, firstLearning: false, camera: { attemptId: body.attemptId, fingerprint,
         matchScore: body.score, quality: body.quality, reasons: body.reasons, templateVersion: body.templateVersion,

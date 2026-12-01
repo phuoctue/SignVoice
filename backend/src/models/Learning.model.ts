@@ -1,6 +1,8 @@
 import { Schema, model } from 'mongoose';
 
-export const CAMERA_BYPASS_REASONS = ['NO_CAMERA', 'PERMISSION_DENIED', 'ACCESSIBILITY', 'NO_TEMPLATE', 'DEVICE_UNSUPPORTED'] as const;
+export const CAMERA_BYPASS_REASONS = ['NO_TEMPLATE'] as const;
+// Storage compatibility only; request validation accepts CAMERA_BYPASS_REASONS.
+export const STORED_CAMERA_BYPASS_REASONS = [...CAMERA_BYPASS_REASONS, 'NO_CAMERA', 'PERMISSION_DENIED', 'ACCESSIBILITY', 'DEVICE_UNSUPPORTED'] as const;
 export const CAMERA_REASONS = ['NO_HANDS', 'NO_POSE', 'OUT_OF_FRAME', 'LOW_LIGHT', 'UNSTABLE_TRACKING',
   'TOO_SHORT', 'TOO_LONG', 'INSUFFICIENT_MOTION', 'WRONG_SIGN', 'SCORE_TOO_LOW', 'QUALITY_TOO_LOW',
   'INVALID_POLICY', 'INVALID_INPUT', 'INVALID_TEMPLATE', 'INVALID_DISTANCE', 'TEMPLATE_UNUSABLE',
@@ -12,7 +14,7 @@ const cameraSchema = new Schema({
   bestScore: { type: Number, min: 0, max: 1 },
   attempts: { type: Number, min: 0 },
   lastQuality: { type: Number, min: 0, max: 1 },
-  bypass: { type: new Schema({ at: Date, reason: { type: String, enum: CAMERA_BYPASS_REASONS } }, { _id: false }) },
+  bypass: { type: new Schema({ at: Date, reason: { type: String, enum: STORED_CAMERA_BYPASS_REASONS } }, { _id: false }) },
   templateVersion: { type: String, maxlength: 64 },
 }, { _id: false });
 

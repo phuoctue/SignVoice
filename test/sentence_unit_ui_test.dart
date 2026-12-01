@@ -83,7 +83,7 @@ void main() {
     },
   );
 
-  testWidgets('topic badge links directly to due sentence review', (
+  testWidgets('topic word list omits standalone Học câu card even when sentences exist', (
     tester,
   ) async {
     final service = _ReviewSentenceService();
@@ -92,17 +92,11 @@ void main() {
       screen: '/learn/topic/$kSentenceTopicId',
       sentenceService: service,
     );
-    final card = find.byKey(const ValueKey('topic-sentence-card'));
-    await tester.ensureVisible(card);
-    expect(find.text('1 câu cần ôn'), findsOneWidget);
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('topic-sentence-cta')),
-    );
-    await tester.tap(find.byKey(const ValueKey('topic-sentence-cta')));
-    await tester.pumpAndSettle();
-    expect(service.reviewCalls, 1);
-    expect(service.reviewStarts, 1);
-    expect(find.text('Ôn tập câu'), findsOneWidget);
+    expect(find.byType(TopicWordListScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('topic-sentence-card')), findsNothing);
+    expect(find.byKey(const ValueKey('topic-sentence-cta')), findsNothing);
+    expect(find.text('Câu của chủ đề'), findsNothing);
+    expect(find.text('Học câu'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -240,9 +234,8 @@ void main() {
       fontScale: 2,
     );
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('topic-sentence-cta')),
-    );
+    expect(find.byType(TopicWordListScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('topic-sentence-card')), findsNothing);
     expect(tester.takeException(), isNull);
   });
   testWidgets(
@@ -283,48 +276,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  group('TopicWordListScreen sentence entry hook', () {
+  group('TopicWordListScreen omits separate Học câu card (sentences integrated in Luyện tập)', () {
     testWidgets(
-      'hides Câu của chủ đề card completely when topic has 0 PUBLISHED sentences (current 25 DRAFT_NO_MEDIA)',
+      'never renders Câu của chủ đề card on TopicWordListScreen regardless of published units',
       (tester) async {
-        final service = FakeSentenceService(emptyPublished: true);
-        await mountApp(
-          tester,
-          screen: '/learn/topic/$kSentenceTopicId',
-          sentenceService: service,
-        );
+        for (final empty in [true, false]) {
+          final service = FakeSentenceService(emptyPublished: empty);
+          await mountApp(
+            tester,
+            screen: '/learn/topic/$kSentenceTopicId',
+            sentenceService: service,
+          );
 
-        expect(find.byType(TopicWordListScreen), findsOneWidget);
-        expect(service.summaryCalls, greaterThanOrEqualTo(1));
-        expect(find.byKey(const ValueKey('topic-sentence-card')), findsNothing);
-        expect(find.text('Câu của chủ đề'), findsNothing);
-        expect(find.text('Học câu'), findsNothing);
-        expect(tester.takeException(), isNull);
+          expect(find.byType(TopicWordListScreen), findsOneWidget);
+          expect(find.byKey(const ValueKey('topic-sentence-card')), findsNothing);
+          expect(find.text('Câu của chủ đề'), findsNothing);
+          expect(find.text('Học câu'), findsNothing);
+          expect(tester.takeException(), isNull);
+        }
       },
     );
 
     testWidgets(
-      'shows Câu của chủ đề card with progress and Học câu CTA when PUBLISHED units exist and navigates to SentenceUnitScreen',
+      'direct topicSentencesRoute still opens SentenceUnitScreen engine cleanly',
       (tester) async {
         final service = FakeSentenceService();
         await mountApp(
           tester,
-          screen: '/learn/topic/$kSentenceTopicId',
+          screen: topicSentencesRoute(kSentenceTopicId),
           sentenceService: service,
         );
-
-        final card = find.byKey(const ValueKey('topic-sentence-card'));
-        await tester.ensureVisible(card);
-        expect(card, findsOneWidget);
-        expect(find.text('Câu của chủ đề'), findsOneWidget);
-        expect(find.text('0/3 câu đã hiểu'), findsOneWidget);
-        expect(find.textContaining('Đã mở khóa 2/3 câu'), findsOneWidget);
-
-        final cta = find.byKey(const ValueKey('topic-sentence-cta'));
-        expect(tester.getSize(cta).height, greaterThanOrEqualTo(48));
-        await tester.ensureVisible(cta);
-        await tester.tap(cta);
-        await tester.pumpAndSettle();
 
         expect(find.byType(SentenceUnitScreen), findsOneWidget);
         expect(find.text('Bài học câu 1'), findsWidgets);

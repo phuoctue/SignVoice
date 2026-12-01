@@ -44,7 +44,7 @@ registerHooks({
 			if (s.endsWith("/use-camera-practice"))
 				return {
 					url: data(
-						"export const MAX_RECORDING_MS=4000; export const useCameraPractice=()=>{};",
+						"export const MAX_RECORDING_MS=4000; export const useCameraPractice=()=>globalThis.__mockPractice;",
 					),
 					shortCircuit: true,
 				};
@@ -88,7 +88,7 @@ registerHooks({
 	},
 });
 
-const { ScoreThresholdMeter } = await import(target.href);
+const { ScoreThresholdMeter, CameraPracticePanel } = await import(target.href);
 function nodes(n) {
 	if (!n || typeof n !== "object") return [];
 	if (Array.isArray(n)) return n.flatMap(nodes);
@@ -124,4 +124,126 @@ for (const [threshold, score, gap] of [
 		`${threshold}%`,
 	);
 	if (gap) assert.ok(text(tree).includes(`${gap}%`));
+}
+
+// Verify CameraPracticePanel removes all alternative-lane UI and renders calm copy
+const FORBIDDEN_ALT_PATTERNS = [
+	/lối học trợ năng/i,
+	/lối thay thế/i,
+	/lối học thay thế/i,
+	/tùy chọn/i,
+	/bắt buộc để qua bài/i,
+];
+const FORBIDDEN_TESTIDS = new Set([
+	"camera-bypass-trigger",
+	"camera-bypass-list",
+	"camera-policy-badge",
+	"camera-bypassed-badge",
+]);
+
+function basePractice(overrides = {}) {
+	return {
+		phase: "idle",
+		videoRef: { current: null },
+		privacyNotice: null,
+		cpuFallbackNotice: false,
+		showSampleSideBySide: false,
+		countdownValue: null,
+		recordingMs: 0,
+		liveHud: null,
+		completed: null,
+		error: null,
+		pendingAttempt: null,
+		statusAnnouncement: "",
+		templateAvailable: true,
+		cameraSupported: true,
+		startCamera: () => {},
+		stopCamera: () => {},
+		beginCapture: () => {},
+		stopCaptureEarly: () => {},
+		retryCapture: () => {},
+		retrySubmit: () => {},
+		toggleSideBySide: () => {},
+		...overrides,
+	};
+}
+
+const policy = {
+	enabled: true,
+	thresholds: { score: 0.5, quality: 0.8 },
+	scorerVersion: "landmark-dtw-v1",
+	requiredForProgress: true,
+	bypassReasons: ["NO_CAMERA", "PERMISSION_DENIED", "ACCESSIBILITY", "NO_TEMPLATE"],
+	allowedTemplateStatuses: ["READY"],
+};
+const template = {
+	status: "READY",
+	url: `/sign-media/tpl/${"a".repeat(64)}.json`,
+	version: "1",
+};
+const commonProps = {
+	topicId: "0123456789abcdef01234569",
+	entryId: "0123456789abcdef01234568",
+	wordLabel: "Xin chào",
+	wordStage: "LEARNING",
+	cameraStatus: "NONE",
+	policy,
+	request: async () => undefined,
+	onAttemptConfirmed: () => {},
+	onReviewSample: () => {},
+};
+
+function expand(n) {
+	if (!n || typeof n !== "object") return n;
+	if (Array.isArray(n)) return n.map(expand);
+	if (typeof n.type === "function") return expand(n.type(n.props ?? {}));
+	return {
+		...n,
+		props: { ...n.props, children: expand(n.props?.children) },
+	};
+}
+for (const [label, practiceOverrides, propOverrides] of [
+	["idle-ready", {}, { signTemplate: template }],
+	[
+		"retry-failed",
+		{
+			phase: "result",
+			completed: {
+				payload: { score: 0.38, quality: 0.85, outcome: "RETRY", reasons: [] },
+				verdict: { passed: false, bypass: false, bestScore: 0.38, unlocked: false },
+				tips: ["Giữ tay rõ trong khung hình."],
+			},
+		},
+		{ signTemplate: template },
+	],
+	["no-template", { templateAvailable: false }, { signTemplate: null }],
+	["exempt", { templateAvailable: false }, { signTemplate: null, cameraExempt: true }],
+]) {
+	globalThis.__mockPractice = basePractice(practiceOverrides);
+	const tree = expand(CameraPracticePanel({ ...commonProps, ...propOverrides }));
+	const fullText = text(tree);
+	const all = nodes(tree);
+	for (const re of FORBIDDEN_ALT_PATTERNS) {
+		assert.doesNotMatch(fullText, re, `${label}: must not render ${re}`);
+	}
+	for (const node of all) {
+		const tid = node.props?.["data-testid"];
+		assert.ok(!FORBIDDEN_TESTIDS.has(tid), `${label}: forbidden testid ${tid}`);
+	}
+	if (label === "idle-ready") {
+		assert.match(fullText, /Video chỉ xử lý trên máy bạn/);
+		assert.match(fullText, /Đạt từ 50%/);
+	}
+	if (label === "no-template") {
+		assert.ok(
+			all.some((n) => n.props?.["data-testid"] === "camera-skip-note"),
+			`${label}: must show single calm skip line`,
+		);
+	}
+	if (label === "exempt") {
+		assert.ok(
+			all.some((n) => n.props?.["data-testid"] === "camera-exempt-card"),
+			`${label}: must show single calm exempt line`,
+		);
+	}
 }

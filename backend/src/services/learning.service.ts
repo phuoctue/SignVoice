@@ -56,7 +56,7 @@ export function progressStages(userId: Types.ObjectId): PipelineStage.FacetPipel
       'REVIEW', { $ifNull: ['$progress.stage', 'LEARNING'] },
     ] } } },
     { $set: { cameraStatus: { $cond: [{ $ne: [{ $ifNull: ['$progress.camera.passedAt', null] }, null] }, 'PASSED',
-      { $cond: [{ $ne: [{ $ifNull: ['$progress.camera.bypass.at', null] }, null] }, 'BYPASSED', 'NONE'] }] } } },
+      { $cond: [{ $and: [{ $ne: [{ $ifNull: ['$progress.camera.bypass.at', null] }, null] }, { $eq: ['$progress.camera.bypass.reason', 'NO_TEMPLATE'] }] }, 'BYPASSED', 'NONE'] }] } } },
   ];
 }
 
@@ -96,12 +96,12 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
       if (row._id === 'UNSEEN') summary.unseen += row.count;
     }
   }
-  const order = data.order as Array<{ _id: Types.ObjectId; stage: string; cameraStatus: ReturnType<typeof cameraStatus> }>;
+  const order = data.order as Array<{ _id: Types.ObjectId; stage: string; videoUrl?: unknown; cameraStatus: ReturnType<typeof cameraStatus> }>;
   const studyPages = new Map(order.map(({ _id }, index) => [String(_id), Math.floor(index / PAGE_SIZE) + 1]));
   const enabled = cameraPolicy().enabled;
   const unlocked = new Map(order.map(({ _id }, index) => [String(_id), !enabled || isLessonUnlocked(order, index)]));
   const items = data.items.map((word: Record<string, unknown>) => ({
-    ...withAvailableMedia(word), studyPage: studyPages.get(String(word._id)), unlocked: unlocked.get(String(word._id)),
+    ...withAvailableMedia(word), cameraStatus: cameraStatus(word.progress as Parameters<typeof cameraStatus>[0], word), studyPage: studyPages.get(String(word._id)), unlocked: unlocked.get(String(word._id)),
   }));
   return { topic: { ...topic, learnerCount: learners }, enrolled: !!enrollment, summary,
     resumePage: resumePageFromStages(order.map(({ stage }) => stage)),

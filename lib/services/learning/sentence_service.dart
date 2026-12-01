@@ -799,6 +799,32 @@ String? pickInitialSentenceUnitId(List<SentenceUnitItem> units) {
   return units.first.id;
 }
 
+/// Selects up to [maxCount] unlocked sentence units supporting WATCH_AND_PICK_MEANING,
+/// prioritizing unmastered sentences first.
+List<SentenceUnitItem> pickPracticeSentenceUnits(
+  List<SentenceUnitItem> units, {
+  int maxCount = 5,
+}) {
+  if (maxCount <= 0) return const [];
+  final eligible = units
+      .where(
+        (u) =>
+            !u.locked &&
+            u.availableExerciseTypes.contains(
+              SentenceExerciseType.watchAndPickMeaning,
+            ),
+      )
+      .toList();
+  if (eligible.isEmpty) return const [];
+  final unmastered = eligible
+      .where((u) => u.progress?.meaningCorrect != true)
+      .toList();
+  final mastered = eligible
+      .where((u) => u.progress?.meaningCorrect == true)
+      .toList();
+  return [...unmastered, ...mastered].take(maxCount).toList();
+}
+
 String? findNextUnlockedUnitId(
   List<SentenceUnitItem> units,
   String currentId,

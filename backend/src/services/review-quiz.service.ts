@@ -433,7 +433,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
         const stage = matched ? 'REMEMBERED' : 'REVIEW';
         const reviewStep=matched?stepAfterCorrect(progress?.reviewStep):stepAfterWrong(progress?.reviewStep);
         if (applied) {
-          assertCameraProgress(previous, entriesMap.get(question.entryId));
+          await assertCameraProgress(userId, topicId, new Types.ObjectId(question.entryId), previous, entriesMap.get(question.entryId), session);
           progressWrites.push({updateOne:{filter:{userId,entryId:new Types.ObjectId(question.entryId)},
             update:{$set:{topicId,stage,reviewedAt:new Date(),reviewStep,nextReviewAt:matched?nextReviewAt(reviewStep):null}},upsert:!!quiz.collectionId}});
           if(quiz.collectionId)enrollments.set(String(topicId),topicId);

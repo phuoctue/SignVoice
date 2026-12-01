@@ -1,0 +1,82 @@
+/** Keep model prose within the same compact format as deterministic tips. */
+export function compactLearningText(value: string): boolean {
+  if (value.length >= 900 || /LM Studio|chưa kết nối|\d+\s*\/\s*\d+|\d+\s*(?:%|từ|câu|chủ đề|điểm)/iu.test(value)) return false;
+  const lines = value.split(/\n+/).map(line => line.trim()).filter(Boolean);
+  const bullets = lines.filter(line => /^(?:[-*•]|\d+[.)])\s/.test(line));
+  const prose = lines.filter(line => !/^(?:[-*•]|\d+[.)])\s/.test(line)).join(' ');
+  const sentences = prose.match(/[^.!?…]+[.!?…]*/gu) || [];
+  return bullets.length <= 5 && bullets.every(line => line.length <= 160) &&
+    sentences.length <= 3 && sentences.every(sentence => sentence.trim().length <= 200);
+}
+
+export type LearningTextMessage = { role: 'system' | 'user'; content: string };
+
+// Public responses retain the legacy lm-studio source for generated prose.
+export const DEFAULT_CF_MODEL = '@cf/qwen/qwen2.5-coder-32b-instruct';
+let primaryRetryAt = 0;
+let primaryProbe = false;
+
+function sanitizedLearningText(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 6000) return null;
+  const text = value
+    .replace(/<(think|script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/giu, '')
+    .replace(/<[^>]*>/gu, '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/gu, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
+    .replace(/^\s*```[^\n]*\n?|```/gmu, '')
+    .replace(/^[ \t]*#{1,6}[ \t]+/gmu, '')
+    .replace(/\*\*|__|~~|`/gu, '')
+    // Strip non-printing controls from untrusted prose.
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu, '')
+    .trim();
+  return text && compactLearningText(text) ? text : null;
+}
+
+async function requestLearningText(base: string, key: string | undefined, model: string,
+  timeout: number, messages: LearningTextMessage[], temperature: number,
+  accept: (text: string) => boolean): Promise<string | null> {
+  try {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (key) headers.Authorization = `Bearer ${key}`;
+    // Share one deadline across the compatibility retry, including response parsing.
+    const signal = AbortSignal.timeout(timeout);
+    const send = (optional: boolean) => fetch(`${base.replace(/\/$/, '')}/chat/completions`, {
+      method: 'POST', headers, signal, redirect: 'error',
+      body: JSON.stringify({ model, messages, ...(optional ? { temperature, max_tokens: 450, stream: false } : {}) }),
+    });
+    let response = await send(true);
+    if (response.status === 400) {
+      await response.body?.cancel();
+      response = await send(false);
+    }
+    if (!response.ok) return null;
+    const body = await response.json() as { choices?: { finish_reason?: string; message?: { content?: unknown } }[] };
+    const choice = body.choices?.[0];
+    if (choice?.finish_reason === 'length') return null;
+    const text = sanitizedLearningText(choice?.message?.content);
+    return text && accept(text) ? text : null;
+  } catch { return null; } // Provider errors can contain credentials; never log or return them.
+}
+
+/** Shared, read-only provider chain. Null tells callers to use their existing static tip. */
+export async function generateLearningText(messages: LearningTextMessage[], temperature = 0.3,
+  accept: (text: string) => boolean = () => true): Promise<string | null> {
+  if (!primaryProbe && Date.now() >= primaryRetryAt) {
+    const recovering = primaryRetryAt !== 0;
+    if (recovering) primaryProbe = true;
+    try {
+      const text = await requestLearningText(
+        process.env.SIGNVOICE_LM_STUDIO_URL || 'http://127.0.0.1:1235/v1',
+        process.env.SIGNVOICE_LM_STUDIO_API_KEY,
+        process.env.SIGNVOICE_LM_STUDIO_MODEL || 'qwen3-4b-instruct-2507', 3000, messages, temperature, accept);
+      if (text) { if (recovering) primaryRetryAt = 0; return text; }
+      primaryRetryAt = Date.now() + 60000;
+    } finally { if (recovering) primaryProbe = false; }
+  }
+  const account = process.env.SIGNVOICE_CF_ACCOUNT_ID;
+  const token = process.env.SIGNVOICE_CF_API_TOKEN;
+  if (!account || !token || !/^[A-Za-z0-9]+$/.test(account)) return null;
+  return requestLearningText(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1`, token,
+    process.env.SIGNVOICE_CF_MODEL || DEFAULT_CF_MODEL, 8000, messages, temperature, accept);
+}

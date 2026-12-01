@@ -392,7 +392,7 @@ export function classifyCameraError(error: unknown): CameraErrorInfo {
 		if (error.status === 409 && code === "CAMERA_LESSON_LOCKED") {
 			return {
 				kind: "lesson_locked",
-				message: "Hãy hoàn thành thực hành camera hoặc lối thay thế ở các bài trước để mở bài này.",
+				message: "Hãy hoàn thành thực hành camera ở các bài trước để mở bài này.",
 				retryable: false,
 				status: error.status,
 				code,
@@ -401,7 +401,7 @@ export function classifyCameraError(error: unknown): CameraErrorInfo {
 		if (error.status === 409 && (code === "CAMERA_TEMPLATE_UNAVAILABLE" || code === "CAMERA_TEMPLATE_MISMATCH")) {
 			return {
 				kind: "template_stale",
-				message: "Mẫu đối chiếu đã thay đổi hoặc không còn khả dụng. Hãy tải lại bài học; nếu chưa có mẫu, bạn có thể chọn lối học thay thế.",
+				message: "Mẫu đối chiếu đã thay đổi hoặc không còn khả dụng. Hãy tải lại bài học.",
 				retryable: false,
 				status: error.status,
 				code,
@@ -419,7 +419,7 @@ export function classifyCameraError(error: unknown): CameraErrorInfo {
 		if (error.status === 409 && code === "CAMERA_REQUIRED") {
 			return {
 				kind: "camera_required",
-				message: "Cần hoàn thành thực hành camera hoặc chọn lối học thay thế cho các từ đang học trước.",
+				message: "Cần hoàn thành thực hành camera cho các từ đang học trước.",
 				retryable: false,
 				status: error.status,
 				code,
@@ -498,11 +498,11 @@ const REASON_MESSAGES: Readonly<Record<string, string>> = {
 	MISSING_PHASE: "Thiếu nhịp hoặc chưa kết thúc trọn động tác. Hãy làm đủ từ đầu đến cuối như mẫu.",
 	DOMINANT_HAND_NOT_ALLOWED: "Từ này cần thực hiện đúng tay như trong video mẫu.",
 	REFERENCE_FRAME_MISMATCH: "Góc máy hoặc hướng tay chưa khớp mẫu chuẩn. Hãy ngồi trực diện camera.",
-	TEMPLATE_UNUSABLE: "Dữ liệu đối chiếu của từ này tạm chưa sử dụng được. Bạn có thể chọn lối học thay thế.",
-	INVALID_TEMPLATE: "Dữ liệu đối chiếu của từ này tạm chưa sử dụng được. Bạn có thể chọn lối học thay thế.",
-	TEMPLATE_MISSING_HANDS: "Dữ liệu đối chiếu của từ này chưa đủ thông tin bàn tay. Bạn có thể chọn lối học thay thế.",
-	TEMPLATE_MOTION: "Dữ liệu đối chiếu của từ này chưa đủ chuyển động chuẩn. Bạn có thể chọn lối học thay thế.",
-	INVALID_POLICY: "Cấu hình đối chiếu tạm gặp lỗi. Hãy tải lại trang hoặc chọn lối học thay thế.",
+	TEMPLATE_UNUSABLE: "Dữ liệu đối chiếu của từ này tạm chưa sử dụng được. Hãy tải lại bài học.",
+	INVALID_TEMPLATE: "Dữ liệu đối chiếu của từ này tạm chưa sử dụng được. Hãy tải lại bài học.",
+	TEMPLATE_MISSING_HANDS: "Dữ liệu đối chiếu của từ này chưa đủ thông tin bàn tay.",
+	TEMPLATE_MOTION: "Dữ liệu đối chiếu của từ này chưa đủ chuyển động chuẩn.",
+	INVALID_POLICY: "Cấu hình đối chiếu tạm gặp lỗi. Hãy tải lại trang rồi thử lại.",
 	INVALID_INPUT: "Dữ liệu khung hình chưa hợp lệ. Hãy thử quay lại một lượt mới.",
 	INVALID_DISTANCE: "Không thể tính mức giống mẫu cho lượt này. Hãy thử quay lại.",
 	CAMERA_ORIENTATION_CHANGED: "Hướng màn hình vừa thay đổi khi đang quay. Hãy giữ cố định thiết bị và thử lại.",

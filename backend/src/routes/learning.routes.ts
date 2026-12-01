@@ -147,7 +147,7 @@ router.patch('/words/:id/progress', rateLimit({ windowMs: 60000, limit: 120, key
   const progress = await userTransaction(req.user!.id, async session => {
     if (!await TopicEnrollment.exists({ userId: req.user!.id, topicId: entry.categoryId }).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
     const previous = await WordProgress.findOne({ userId: req.user!.id, entryId: entry._id }).session(session);
-    if (stage !== 'LEARNING') assertCameraProgress(previous, entry);
+    if (stage !== 'LEARNING') await assertCameraProgress(req.user!.id, entry.categoryId, entry._id, previous, entry, session);
     const reviewing = isReviewDue(previous);
     if (reviewing && stage !== 'REVIEW') throw new AppError('Hãy hoàn tất quiz camera để cập nhật từ ôn tập.', 409, 'QUIZ_REQUIRED');
     // Idempotent: repeating "remembered" on a not-yet-due word must not push the review date or add history.

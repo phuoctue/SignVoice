@@ -15,7 +15,9 @@ import 'camera_practice/controller_test.dart' show policy;
 
 import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_panel.dart';
+import 'package:sign_voice/services/learning/sentence_service.dart';
 
+import 'sentence_fixtures.dart' show FakeSentenceService;
 import 'sign_video_dialog_test.dart' show FakeSignPlayer;
 
 class SessionLearningService extends LearningService {
@@ -298,8 +300,9 @@ Future<void> practiceSelect(WidgetTester tester, int i) async {
 
 Future<void> mountPractice(
   WidgetTester tester,
-  SessionLearningService service,
-) async {
+  SessionLearningService service, {
+  SentenceService? sentenceService,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
       home: MediaQuery(
@@ -312,12 +315,49 @@ Future<void> mountPractice(
           topicId: 'topic',
           page: 2,
           service: service,
+          sentenceService: sentenceService,
           storageKey: 'account:topic:2',
         ),
       ),
     ),
   );
   await tester.pumpAndSettle();
+}
+
+class _CommitThenDropSentenceService extends FakeSentenceService {
+  _CommitThenDropSentenceService({this.singleUnit = false});
+
+  final bool singleUnit;
+  bool _dropFirstResponse = true;
+
+  @override
+  Future<TopicSentencesData> listTopicSentences(String topicId) async {
+    final base = await super.listTopicSentences(topicId);
+    if (!singleUnit) return base;
+    final first = base.units.first;
+    return TopicSentencesData(
+      units: [first],
+      summary: const SentenceUnitSummary(
+        total: 1,
+        unlocked: 1,
+        seen: 0,
+        meaningCorrect: 0,
+      ),
+    );
+  }
+
+  @override
+  Future<SentenceAnswerVerdict> submitAnswer(
+    String unitId,
+    SentenceAnswerPayload payload,
+  ) async {
+    final verdict = await super.submitAnswer(unitId, payload);
+    if (_dropFirstResponse) {
+      _dropFirstResponse = false;
+      throw NetworkException();
+    }
+    return verdict;
+  }
 }
 
 void main() {
@@ -537,15 +577,152 @@ void main() {
     (tester) async {
       final service = CameraSessionLearningService();
       await mountPractice(tester, service);
-      await practiceTap(tester, 'Học bằng lối thay thế');
-      await practiceTap(tester, 'Chưa có mẫu đối chiếu');
-      expect(service.cameraReceipts, hasLength(1));
+      expect(find.text('Học bằng lối thay thế'), findsNothing);
+      const receipt = CameraAttemptVerdict(
+        passed: true,
+        bypass: false,
+        unlocked: true,
+        bestScore: 0.85,
+        attemptId: 'receipt-retry-1',
+      );
+      tester
+          .widget<CameraPracticePanel>(find.byType(CameraPracticePanel))
+          .onConfirmed!(receipt);
+      await tester.pumpAndSettle();
+      expect(service.cameraReceipts, ['receipt-retry-1']);
       await practiceTap(tester, 'Gửi lại kết quả camera');
-      expect(service.cameraReceipts, [
-        service.cameraReceipts.first,
-        service.cameraReceipts.first,
-      ]);
+      expect(service.cameraReceipts, ['receipt-retry-1', 'receipt-retry-1']);
       expect(service.completions, [false]);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'Stage 2 Ký hiệu trong câu runs after word quiz when unlocked sentences exist and skips silently when none',
+    (tester) async {
+      // With unlocked sentences -> Stage 2 runs before summary.
+      final service = SessionLearningService();
+      final sentenceService = FakeSentenceService();
+      await mountPractice(tester, service, sentenceService: sentenceService);
+      await practiceSelect(tester, 0);
+      await practiceTap(tester, 'Câu tiếp theo');
+      await practiceSelect(tester, 2);
+      await practiceTap(tester, 'Xem kết quả');
+
+      expect(
+        find.byKey(const ValueKey('practice-sentence-stage')),
+        findsOneWidget,
+      );
+      expect(find.text('Phần 2/2 · Ký hiệu trong câu'), findsOneWidget);
+
+      // Answer both unlocked sentence units (units 1 and 2).
+      for (var i = 0; i < 2; i++) {
+        final opt = find.byKey(const ValueKey('practice-sentence-option-0'));
+        await tester.ensureVisible(opt);
+        await tester.tap(opt);
+        await tester.pumpAndSettle();
+        await practiceTap(tester, 'Kiểm tra đáp án');
+        await practiceTap(tester, i == 0 ? 'Câu tiếp theo' : 'Xem tổng kết');
+      }
+
+      expect(
+        find.byKey(const ValueKey('practice-sentence-stage')),
+        findsNothing,
+      );
+      expect(find.text('3 / 7 từ đúng ngay lần đầu'), findsOneWidget);
+      expect(find.textContaining('Ký hiệu trong câu'), findsOneWidget);
+      expect(find.text('Luyện thêm câu'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // With 0 unlocked sentences -> silently skips Stage 2 straight to summary.
+      await tester.pumpWidget(const SizedBox.shrink());
+      final service2 = SessionLearningService();
+      final emptySentences = FakeSentenceService(emptyPublished: true);
+      await mountPractice(tester, service2, sentenceService: emptySentences);
+      await practiceSelect(tester, 0);
+      await practiceTap(tester, 'Câu tiếp theo');
+      await practiceSelect(tester, 2);
+      await practiceTap(tester, 'Xem kết quả');
+
+      expect(
+        find.byKey(const ValueKey('practice-sentence-stage')),
+        findsNothing,
+      );
+      expect(find.text('3 / 7 từ đúng ngay lần đầu'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'Stage 2 preserves committed exercise on retry and counts first locally observed replayed receipt once',
+    (tester) async {
+      // Scenario 1: two units; first answer commits then drops response, retry returns replayed:true (correct), second is wrong -> 1/2.
+      final service = SessionLearningService();
+      final sentenceService = _CommitThenDropSentenceService();
+      await mountPractice(tester, service, sentenceService: sentenceService);
+      await practiceSelect(tester, 0);
+      await practiceTap(tester, 'Câu tiếp theo');
+      await practiceSelect(tester, 2);
+      await practiceTap(tester, 'Xem kết quả');
+
+      expect(sentenceService.startedExercises.length, 1);
+      final opt0 = find.byKey(const ValueKey('practice-sentence-option-0'));
+      await tester.ensureVisible(opt0);
+      await tester.tap(opt0);
+      await tester.pumpAndSettle();
+      await practiceTap(tester, 'Kiểm tra đáp án');
+
+      // After dropped response: option buttons locked, retry button replays same exerciseId/choiceId without restarting.
+      expect(sentenceService.submittedAnswers.length, 1);
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.byKey(const ValueKey('practice-sentence-option-1')),
+            )
+            .onPressed,
+        isNull,
+      );
+      await practiceTap(tester, 'Thử lại');
+      expect(sentenceService.startedExercises.length, 1);
+      expect(sentenceService.submittedAnswers.length, 2);
+      expect(
+        sentenceService.submittedAnswers[1].payload,
+        sentenceService.submittedAnswers[0].payload,
+      );
+      expect(find.textContaining('Chính xác!'), findsOneWidget);
+
+      // Advance to unit 2 and submit a wrong choice (replayed:false, correct:false).
+      await practiceTap(tester, 'Câu tiếp theo');
+      expect(sentenceService.startedExercises.length, 2);
+      final wrongOpt = find.byKey(const ValueKey('practice-sentence-option-0'));
+      await tester.ensureVisible(wrongOpt);
+      await tester.tap(wrongOpt);
+      await tester.pumpAndSettle();
+      await practiceTap(tester, 'Kiểm tra đáp án');
+      expect(find.textContaining('Chưa đúng.'), findsOneWidget);
+      await practiceTap(tester, 'Xem tổng kết');
+
+      expect(find.text('Ký hiệu trong câu: đúng 1/2 câu.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Scenario 2: single unit where every observed receipt was replayed -> summary must still show 1/1.
+      await tester.pumpWidget(const SizedBox.shrink());
+      final service2 = SessionLearningService();
+      final singleReplay = _CommitThenDropSentenceService(singleUnit: true);
+      await mountPractice(tester, service2, sentenceService: singleReplay);
+      await practiceSelect(tester, 0);
+      await practiceTap(tester, 'Câu tiếp theo');
+      await practiceSelect(tester, 2);
+      await practiceTap(tester, 'Xem kết quả');
+
+      final singleOpt = find.byKey(const ValueKey('practice-sentence-option-0'));
+      await tester.ensureVisible(singleOpt);
+      await tester.tap(singleOpt);
+      await tester.pumpAndSettle();
+      await practiceTap(tester, 'Kiểm tra đáp án');
+      await practiceTap(tester, 'Thử lại');
+      expect(singleReplay.startedExercises.length, 1);
+      await practiceTap(tester, 'Xem tổng kết');
+
+      expect(find.text('Ký hiệu trong câu: đúng 1/1 câu.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

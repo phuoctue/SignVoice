@@ -124,8 +124,7 @@ class CameraPracticeController extends ChangeNotifier {
     verdict = null;
     reasons = [];
     if (!hasTemplate) {
-      error =
-          'Từ này chưa có mẫu đối chiếu khả dụng. Hãy chọn lối học thay thế.';
+      error = 'Từ này chưa có mẫu camera khả dụng.';
       _phase(CameraPracticePhase.error);
       return;
     }
@@ -247,7 +246,7 @@ class CameraPracticeController extends ChangeNotifier {
         ? e.message
         : e is FormatException && e.message == 'CAMERA_ORIENTATION_CHANGED'
         ? 'Hướng máy vừa thay đổi. Hãy giữ cố định và thử lại.'
-        : 'Chưa xử lý được camera hoặc mẫu đối chiếu. Hãy thử lại hoặc chọn lối học thay thế.';
+        : 'Chưa xử lý được camera hoặc mẫu đối chiếu. Hãy thử lại.';
     _phase(CameraPracticePhase.error);
   }
 
@@ -391,7 +390,7 @@ class CameraPracticeController extends ChangeNotifier {
         pending = null;
         _template = null;
         templateStale = true;
-        error = 'Mẫu đối chiếu đã thay đổi hoặc không còn khả dụng. Hãy tải lại bài học; nếu chưa có mẫu, bạn có thể chọn lối học thay thế.';
+        error = 'Mẫu đối chiếu đã thay đổi hoặc không còn khả dụng. Hãy tải lại bài học.';
       } else if (api?.code == 'CAMERA_ATTEMPT_CONFLICT') {
         pending = null;
         error = 'Lượt này đã có dữ liệu khác trên máy chủ. Hãy tải lại bài trước khi thử lượt mới.';
