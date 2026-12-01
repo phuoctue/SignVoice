@@ -7,7 +7,7 @@ import { Category, DictionaryEntry } from '../src/models';
 import { WordProgress } from '../src/models/Learning.model';
 import { SentenceUnit } from '../src/models/SentenceUnit.model';
 import { SentenceExercise, SentenceProgress } from '../src/models/SentenceProgress.model';
-import { sentenceThreshold } from '../src/services/sentence-learning.service';
+import { sentenceThreshold, sentenceTopics, startSentenceExercise } from '../src/services/sentence-learning.service';
 import { guestGrantBody } from './guest-fixture';
 
 let app: Awaited<ReturnType<typeof createApp>>;
@@ -33,6 +33,32 @@ beforeAll(async () => {
 }, 90000);
 afterAll(async () => { await disconnectDatabase(); });
 describe('sentence learning', () => {
+  it('uses only visible unlocked distractors and rechecks pending options after content becomes locked', async () => {
+    const guest = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+    const poolUser = new Types.ObjectId(guest.body.data.user.id);
+    const isolated = await Category.create({ name: 'Distractor policy', slug: 'distractor-policy', status: 'ACTIVE' });
+    const words = await DictionaryEntry.create([0, 1].map(i => ({ word: `Pool ${i}`, definition: 'Pool meaning', categoryId: isolated._id,
+      createdBy: poolUser, status: 'PUBLISHED', videoUrl: 'https://example.org/pool.mp4' })));
+    const units = await SentenceUnit.create(Array.from({ length: 5 }, (_, i) => ({ topicId: isolated._id, order: i + 1,
+      title: `Pool ${i}`, vietnameseMeaning: `Private pool meaning ${i}`, constituentEntryIds: [words[i === 0 ? 0 : 1]._id],
+      type: 'SENTENCE', reviewStatus: 'OWNER_APPROVED', status: i === 4 ? 'DRAFT_NO_MEDIA' : 'PUBLISHED',
+      videoUrl: 'https://example.org/pool-sentence.mp4', license: 'MIT' })));
+    await WordProgress.create({ userId: poolUser, entryId: words[0]._id, topicId: isolated._id, stage: 'REMEMBERED' });
+    const target = units[0]._id;
+    const topic = await sentenceTopics(poolUser, isolated._id);
+    expect(topic.units[0].locked).toBe(false);
+    expect(topic.units[0].availableExerciseTypes).not.toContain('WATCH_AND_PICK_MEANING');
+    await expect(startSentenceExercise(poolUser, target, 'WATCH_AND_PICK_MEANING')).rejects.toMatchObject({ code: 'INSUFFICIENT_DISTRACTORS' });
+    expect(await SentenceProgress.countDocuments({ userId: poolUser, unitId: units[4]._id })).toBe(0);
+    await WordProgress.create({ userId: poolUser, entryId: words[1]._id, topicId: isolated._id, stage: 'REVIEW' });
+    expect((await sentenceTopics(poolUser, isolated._id)).units[0].availableExerciseTypes).toContain('WATCH_AND_PICK_MEANING');
+    const exercise = await startSentenceExercise(poolUser, target, 'WATCH_AND_PICK_MEANING');
+    expect(new Set(exercise.options.map(o => o.text))).toEqual(new Set(units.slice(0, 4).map(u => u.vietnameseMeaning)));
+    // Withdraw a prerequisite after the exercise was issued: cached options must not leak it either.
+    await DictionaryEntry.updateOne({ _id: words[1]._id }, { $set: { status: 'DRAFT' } });
+    expect((await sentenceTopics(poolUser, isolated._id)).units[0].availableExerciseTypes).not.toContain('WATCH_AND_PICK_MEANING');
+    await expect(startSentenceExercise(poolUser, target, 'WATCH_AND_PICK_MEANING')).rejects.toMatchObject({ code: 'INSUFFICIENT_DISTRACTORS' });
+  });
   it('uses ceil(80%) and never unlocks an empty prerequisite set', () => {
     for (const [total, required] of [[11, 9], [12, 10], [13, 11]]) {
       expect(sentenceThreshold(total, required - 1)).toBe(false);

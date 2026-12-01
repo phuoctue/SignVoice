@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Types } from 'mongoose';
+import { ClientSession, Types } from 'mongoose';
 import { z } from 'zod';
 import { AppError } from '../common/errors/AppError';
 import { Category } from '../models/Category.model';
@@ -48,7 +48,19 @@ export function isLessonUnlocked(entries: readonly LessonEntry[], index: number)
     isCameraExempt(entry) || !signTemplateForVideo(entry.videoUrl) || entry.cameraStatus === 'PASSED');
 }
 /** Camera only unlocks the step; independent practice still decides whether a word is remembered. */
-export function assertCameraProgress(previous: CameraProgress | null | undefined, entry?: { videoUrl?: unknown }) {
+export async function assertCameraProgress(userId: Types.ObjectId, topicId: Types.ObjectId, entryId: Types.ObjectId,
+  previous: CameraProgress | null | undefined, entry: { videoUrl?: unknown } | undefined, session: ClientSession) {
+  if (!cameraPolicy().enabled) return;
+  // Existing mastery remains reviewable; only new mastery must satisfy the full topic prefix.
+  if (previous?.stage !== 'REMEMBERED' && previous?.stage !== 'REVIEW') {
+    const entries = await DictionaryEntry.find({ categoryId: topicId, status: 'PUBLISHED' }).select('videoUrl word').sort({ word: 1, _id: 1 }).session(session).lean();
+    const progress = await WordProgress.find({ userId, entryId: { $in: entries.map(e => e._id) } }).session(session).lean();
+    const byId = new Map(progress.map(row => [String(row.entryId), row]));
+    const order = entries.map(e => ({ videoUrl: e.videoUrl, cameraStatus: cameraStatus(byId.get(String(e._id)), e) }));
+    if (!isLessonUnlocked(order, entries.findIndex(e => e._id.equals(entryId)))) {
+      throw new AppError('Hãy hoàn tất thực hành các từ trước để mở bài này.', 409, 'CAMERA_LESSON_LOCKED');
+    }
+  }
   if (!isCameraExempt(entry) && signTemplateForVideo(entry?.videoUrl) && cameraPolicy().enabled && cameraStatus(previous, entry) !== 'PASSED') {
     throw new AppError('Hãy thực hành camera đạt điểm yêu cầu trước.', 409, 'CAMERA_REQUIRED');
   }

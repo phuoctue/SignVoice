@@ -212,7 +212,7 @@ export async function completePracticeSession(userId: Types.ObjectId, id: Types.
     const events: Record<string, unknown>[] = [];
     for (const [entryId, correct] of passed) {
       const previous = progress.get(entryId), promoted = practicePromotes(previous, correct);
-      if (promoted) assertCameraProgress(previous, entries.find(entry => String(entry._id) === entryId));
+      if (promoted) await assertCameraProgress(userId, s.topicId, new Types.ObjectId(entryId), previous, entries.find(entry => String(entry._id) === entryId), session);
       const stage = promoted ? 'REMEMBERED' : isReviewDue(previous, now) ? 'REVIEW' : previous?.stage ?? 'LEARNING';
       const next = promoted ? nextReviewAt(FIRST_REMEMBER_STEP, now) : previous?.nextReviewAt ?? null;
       result.updated.push({ entryId, stage, nextReviewAt: next, promoted });

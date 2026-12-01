@@ -40,6 +40,12 @@ async function access(userId: Types.ObjectId, unit: InstanceType<typeof Sentence
   return { locked: !available || !progress, reason: !available ? 'CONTENT_UNAVAILABLE' : !progress ? 'WORDS_REQUIRED' : null,
     required: ids.length, remembered, threshold: Math.ceil(ids.length * .8), progress };
 }
+async function topicAccess(userId: Types.ObjectId, topicId: Types.ObjectId, session: ClientSession) {
+  const units = await SentenceUnit.find({ ...visible, topicId }).select('+allowedOrderings').sort({ order: 1, _id: 1 }).session(session);
+  const rows = [];
+  for (const unit of units) rows.push({ unit, state: await access(userId, unit, session) });
+  return rows;
+}
 // Historical successful receipts count as mastery without a data backfill.
 export function isSentenceDue(p: {firstTryCorrect: number; stage?: string; nextReviewAt?: Date | null}, now = new Date()) {
   return p.firstTryCorrect > 0 && (p.stage === 'REVIEW' || !!p.nextReviewAt && p.nextReviewAt <= now);
@@ -100,10 +106,10 @@ export async function sentenceReviewDue(userId: Types.ObjectId, limit = 30, topi
 export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.ObjectId, unitIds?: Set<string>) {
   return userTransaction(userId, async session => {
     await topicAvailable(topicId, session);
-    const units = await SentenceUnit.find({ ...visible, topicId }).select('+allowedOrderings').sort({ order: 1, _id: 1 }).session(session);
+    const rows = await topicAccess(userId, topicId, session);
+    const allowed = rows.filter(row => !row.state.locked).map(row => row.unit);
     const result = [];
-    for (const unit of units.filter(u => !unitIds || unitIds.has(String(u._id)))) {
-      const state = await access(userId, unit, session);
+    for (const { unit, state } of rows.filter(row => !unitIds || unitIds.has(String(row.unit._id)))) {
       const p = state.progress;
       result.push({ id: String(unit._id), topicId: String(unit.topicId), order: unit.order,
         title: `Bài học câu ${unit.order}`, type: unit.type, contentVersion: unit.contentVersion,
@@ -111,7 +117,7 @@ export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.Obje
         locked: state.locked, lockReason: state.reason,
         unlock: { required: state.required, remembered: state.remembered, threshold: state.threshold },
         availableExerciseTypes: state.locked ? [] : [
-          ...(new Set(units.filter(u => u.vietnameseMeaning !== unit.vietnameseMeaning).map(u => u.vietnameseMeaning)).size >= 3 ? ['WATCH_AND_PICK_MEANING'] : []),
+          ...(new Set(allowed.filter(u => u.vietnameseMeaning !== unit.vietnameseMeaning).map(u => u.vietnameseMeaning)).size >= 3 ? ['WATCH_AND_PICK_MEANING'] : []),
           ...(orderingApproved(unit) ? ['ARRANGE_SIGNS'] : []),
         ],
         progress: p ? { seen: p.seen, meaningCorrect: p.meaningCorrect, orderCorrect: p.orderCorrect,
@@ -130,8 +136,17 @@ export async function startSentenceExercise(userId: Types.ObjectId, id: Types.Ob
     if (state.locked) throw fail(state.reason!);
     if (mode === 'REVIEW' && !isSentenceDue(state.progress!)) throw fail('SENTENCE_NOT_DUE');
     if (type === 'ARRANGE_SIGNS' && !orderingApproved(unit)) throw fail('ORDER_NOT_APPROVED');
-    const pending = await SentenceExercise.findOne({userId, unitId: id, contentVersion: unit.contentVersion, type,
+    const allowedMeanings = type === 'WATCH_AND_PICK_MEANING'
+      ? new Set((await topicAccess(userId, unit.topicId, session)).filter(row => !row.state.locked).map(row => row.unit.vietnameseMeaning)) : new Set<string>();
+    const meanings = [...allowedMeanings].filter(text => text !== unit.vietnameseMeaning);
+    if (type === 'WATCH_AND_PICK_MEANING' && meanings.length < 3) throw fail('INSUFFICIENT_DISTRACTORS');
+    let pending = await SentenceExercise.findOne({userId, unitId: id, contentVersion: unit.contentVersion, type,
       answeredAt: {$exists: false}, expiresAt: {$gt: new Date()}}).sort({createdAt: 1, _id: 1}).session(session);
+    // Recheck cached options when publication or prerequisite availability changes.
+    if (pending && type === 'WATCH_AND_PICK_MEANING' && pending.options.some(o => !allowedMeanings.has(o.text))) {
+      await SentenceExercise.deleteOne({ _id: pending._id }).session(session);
+      pending = null;
+    }
     if (pending && mode === 'REVIEW' && (pending.mode !== 'REVIEW' || pending.progressAttempts !== state.progress!.attempts)) {
       pending.mode = 'REVIEW'; pending.progressAttempts = state.progress!.attempts;
       await pending.save({session});
@@ -142,9 +157,7 @@ export async function startSentenceExercise(userId: Types.ObjectId, id: Types.Ob
     let correctOptionId = '';
     let orderings: string[][] = [];
     if (type === 'WATCH_AND_PICK_MEANING') {
-      const others = await SentenceUnit.find({ ...visible, topicId: unit.topicId, _id: { $ne: id } }).session(session);
-      const meanings = shuffle([...new Set(others.map(x => x.vietnameseMeaning))].filter(x => x !== unit.vietnameseMeaning));
-      if (meanings.length < 3) throw fail('INSUFFICIENT_DISTRACTORS');
+      shuffle(meanings);
       for (const text of [unit.vietnameseMeaning, ...meanings.slice(0, 3)]) options.push({ id: randomUUID(), text });
       correctOptionId = options[0].id;
       shuffle(options);

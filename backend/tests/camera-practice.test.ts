@@ -98,6 +98,28 @@ afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 afterAll(async () => { await disconnectDatabase(); rmSync(templateFolder, { recursive: true, force: true }); });
 
 describe('camera evidence and server lesson gate', () => {
+  it.each(['no-template', 'exempt', 'READY'])('enforces the prefix for direct and legacy %s promotions', async kind => {
+    if (kind !== 'READY') await DictionaryEntry.updateOne({ _id: ids[1] }, { $set: { videoUrl: kind === 'exempt'
+      ? 'https://example.org/sign-media/3b64af5e9829ba67da8002cbe381ceac5e95c8315ac15d9ecb927d5bf659b4af.mp4'
+      : 'https://example.org/no-template.mp4' } });
+    // A target's own pass cannot clear an earlier word (including legacy remembered rows).
+    await WordProgress.create({ userId: user, topicId: topic, entryId: ids[0], stage: 'REMEMBERED' });
+    if (kind === 'READY') await WordProgress.create({ userId: user, topicId: topic, entryId: ids[1], camera: { passedAt: new Date() } });
+    const patch = (stage: string) => request(app).patch(`/api/v1/learning/words/${ids[1]}/progress`).set('Authorization', auth).send({ stage });
+    await patch('LEARNING').expect(200);
+    for (const stage of ['REMEMBERED', 'REVIEW']) {
+      const response = await patch(stage).expect(409);
+      expect(response.body.error.code).toBe('CAMERA_LESSON_LOCKED');
+    }
+    const rows = [{ entryId: String(ids[1]), direction: 'WORD_TO_VIDEO' as const, correct: true, attempts: 1 }];
+    await expect(recordPracticeResults(user, topic, 'prefix_legacy', rows)).rejects.toMatchObject({ code: 'CAMERA_LESSON_LOCKED' });
+    expect(await WordProgress.findOne({ userId: user, entryId: ids[1] }).lean()).toMatchObject({ stage: 'LEARNING' });
+    expect(await LearningEvent.countDocuments({ kind: 'PRACTICE' })).toBe(0);
+    expect(await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean()).toMatchObject({ stage: 'REMEMBERED' });
+    await post().expect(200);
+    expect((await recordPracticeResults(user, topic, 'prefix_legacy', rows)).updated[0].promoted).toBe(true);
+    await patch('REMEMBERED').expect(200);
+  });
   it('requires camera by default and rejects removed bypass lanes', async () => {
     vi.stubEnv('CAMERA_GATE_ENABLED', '');
     expect(cameraPolicy().enabled).toBe(true);
