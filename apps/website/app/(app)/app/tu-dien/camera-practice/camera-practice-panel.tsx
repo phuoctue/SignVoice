@@ -341,9 +341,9 @@ function ActiveCameraPracticePanel({
 			</header>
 
 			<div className="cam-privacy-banner" data-testid="camera-privacy-banner">
-				<ShieldCheck size={16} aria-hidden="true" />
+				<ShieldCheck size={15} aria-hidden="true" />
 				<p>
-					<strong>Riêng tư trên thiết bị:</strong> Video của bạn chỉ xử lý trên máy, không gửi đi hay lưu trữ. Chỉ điểm đối chiếu và trạng thái hoàn thành được gửi về máy chủ.
+					<strong>Riêng tư trên thiết bị:</strong> Video của bạn chỉ xử lý trên máy, không gửi đi hay lưu trữ.
 				</p>
 			</div>
 
@@ -477,7 +477,7 @@ function ActiveCameraPracticePanel({
 				<div className="cam-no-template" data-testid="camera-no-template">
 					<p className="cam-no-template-title">Chưa có dữ liệu đối chiếu cho từ này.</p>
 					<p>
-						Từ “{wordLabel}” hiện chưa có mẫu khung xương để đối chiếu bằng camera. Bạn có thể chọn lối thay thế để tiếp tục học bài tiếp theo (không tự đánh dấu đã nhớ từ).
+						Từ “{wordLabel}” hiện chưa có dữ liệu mẫu để chấm bằng camera. Bạn có thể chọn lối thay thế để tiếp tục học bài tiếp theo (không tự đánh dấu đã nhớ từ).
 					</p>
 					{!isAlreadyCleared && canUseBypass("NO_TEMPLATE") && (
 						<div className="cam-actions">

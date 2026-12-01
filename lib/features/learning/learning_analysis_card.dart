@@ -19,7 +19,7 @@ class LearningAnalysisCard extends StatelessWidget {
         children: [
           SignVoiceBadge(
             result['source'] == 'lm-studio'
-                ? 'Phân tích từ LM Studio'
+                ? 'Phân tích từ trợ lý AI'
                 : 'Phân tích từ số liệu',
           ),
           const SizedBox(height: 12),

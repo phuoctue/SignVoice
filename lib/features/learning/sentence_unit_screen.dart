@@ -1380,81 +1380,90 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           ),
           const SizedBox(height: 10),
         ],
-        for (final unit in data.units) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Semantics(
-              button: true,
-              selected: unit.id == activeUnit.id,
-              label:
-                  '${unit.title}${unit.locked ? ', chưa mở khóa' : unit.progress?.meaningCorrect == true ? ', đã hiểu' : ''}',
-              child: Material(
-                color: unit.id == activeUnit.id
-                    ? scheme.primaryContainer
-                    : scheme.surfaceContainerLow,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 460),
+          child: ListView.builder(
+            shrinkWrap: true,
+            primary: false,
+            itemCount: data.units.length,
+            itemBuilder: (context, index) {
+              final unit = data.units[index];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Semantics(
+                  button: true,
+                  selected: unit.id == activeUnit.id,
+                  label:
+                      '${unit.title}${unit.locked ? ', chưa mở khóa' : unit.progress?.meaningCorrect == true ? ', đã hiểu' : ''}',
+                  child: Material(
                     color: unit.id == activeUnit.id
-                        ? scheme.primary
-                        : scheme.outlineVariant,
-                    width: unit.id == activeUnit.id ? 1.5 : 1,
-                  ),
-                ),
-                child: InkWell(
-                  key: ValueKey('sentence-unit-row-${unit.order}'),
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => _selectUnit(unit.id),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
+                        ? scheme.primaryContainer
+                        : scheme.surfaceContainerLow,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: unit.id == activeUnit.id
+                            ? scheme.primary
+                            : scheme.outlineVariant,
+                        width: unit.id == activeUnit.id ? 1.5 : 1,
                       ),
-                      child: Row(
-                        children: [
-                          Text(
-                            unit.order.toString().padLeft(2, '0'),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: unit.id == activeUnit.id
-                                  ? scheme.onPrimaryContainer
-                                  : scheme.onSurfaceVariant,
-                            ),
+                    ),
+                    child: InkWell(
+                      key: ValueKey('sentence-unit-row-${unit.order}'),
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => _selectUnit(unit.id),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              unit.title,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: unit.id == activeUnit.id
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: unit.id == activeUnit.id
-                                    ? scheme.onPrimaryContainer
-                                    : scheme.onSurface,
+                          child: Row(
+                            children: [
+                              Text(
+                                unit.order.toString().padLeft(2, '0'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: unit.id == activeUnit.id
+                                      ? scheme.onPrimaryContainer
+                                      : scheme.onSurfaceVariant,
+                                ),
                               ),
-                            ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  unit.title,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: unit.id == activeUnit.id
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: unit.id == activeUnit.id
+                                        ? scheme.onPrimaryContainer
+                                        : scheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                              if (unit.locked)
+                                SentenceStatusPill(label: 'Khóa', color: warning)
+                              else if (unit.progress?.meaningCorrect == true)
+                                SentenceStatusPill(
+                                  label: 'Đã hiểu',
+                                  color: success,
+                                ),
+                            ],
                           ),
-                          if (unit.locked)
-                            SentenceStatusPill(label: 'Khóa', color: warning)
-                          else if (unit.progress?.meaningCorrect == true)
-                            SentenceStatusPill(
-                              label: 'Đã hiểu',
-                              color: success,
-                            ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
-        ],
+        ),
         if (data.summary.unlocked > 0 &&
             data.summary.meaningCorrect >= data.summary.unlocked) ...[
           const SizedBox(height: 6),
@@ -1648,12 +1657,11 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           ],
         ],
         if (unit.reviewStatus == 'NEEDS_EXPERT_REVIEW' ||
-            unit.attribution?.isNotEmpty == true || unit.source?.isNotEmpty == true) ...[
+            unit.attribution?.isNotEmpty == true ||
+            unit.source?.isNotEmpty == true ||
+            unit.license?.isNotEmpty == true) ...[
           const SizedBox(height: 12),
-          DefaultTextStyle.merge(
-            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
-            child: SentencePublicationNotice(unit: unit),
-          ),
+          SentencePublicationNotice(unit: unit),
         ],
       ],
     );
@@ -1683,20 +1691,28 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
     if (_loading && data == null) {
       body = ListView(
         padding: pageInsets(context),
-        children: const [LinearProgressIndicator()],
+        children: const [LearningLoadingSkeleton(rows: 3)],
       );
     } else if (_loadError != null && data == null) {
       body = ListView(
         padding: pageInsets(context),
         children: [
-          Semantics(liveRegion: true, child: Notice(_loadError!.message)),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: () => unawaited(_loadUnits(silent: false)),
-              child: const Text('Thử lại'),
+          AppCard(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(liveRegion: true, child: Notice(_loadError!.message)),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: () => unawaited(_loadUnits(silent: false)),
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Thử lại'),
+                ),
+              ],
             ),
           ),
         ],

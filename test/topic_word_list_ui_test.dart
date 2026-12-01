@@ -453,6 +453,7 @@ void main() {
     // Open parent topic screen via Mở nhóm
     final openGroup = find.byKey(const ValueKey('hub-open-parent-$_parentCommId'));
     await tester.ensureVisible(openGroup);
+    await tester.pumpAndSettle();
     expect(tester.getSize(openGroup).height, greaterThanOrEqualTo(48));
     await tester.tap(openGroup);
     await tester.pumpAndSettle();

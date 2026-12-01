@@ -97,13 +97,9 @@ function wordPracticeHref(topicId: string, word: StudyWord, enrolled: boolean): 
 function SentenceVideoPlayer({
 	src,
 	title,
-	attribution,
-	license,
 }: {
 	src: string;
 	title: string;
-	attribution?: string;
-	license?: string;
 }) {
 	const videoRef = useRef<HTMLVideoElement>(null);
 	const [rate, setRate] = useState<(typeof PLAYBACK_RATES)[number]>(1);
@@ -191,14 +187,6 @@ function SentenceVideoPlayer({
 			{failed && (
 				<p className="sentence-video-error" role="alert">
 					Không phát được video ký hiệu. Vui lòng kiểm tra kết nối rồi bấm “Xem lại”.
-				</p>
-			)}
-
-			{(attribution || license) && (
-				<p className="sentence-media-credit">
-					{[attribution ? `Nguồn: ${attribution}` : "", license ? `Giấy phép: ${license}` : ""]
-						.filter(Boolean)
-						.join(" · ")}
 				</p>
 			)}
 		</section>
@@ -1067,8 +1055,6 @@ function SentenceUnitScreen({
 										key={videoSrc}
 										src={videoSrc}
 										title={activeUnit.title}
-										attribution={activeUnit.attribution}
-										license={activeUnit.license}
 									/>
 								)}
 
@@ -1470,17 +1456,43 @@ function SentenceUnitScreen({
 								)}
 							</>
 						)}
-						{sentencePublicationLabels(activeUnit).length > 0 && (
-							<footer
-								className="sentence-media-credit"
-								style={{ overflowWrap: "anywhere" }}
-								data-testid="sentence-publication-notice"
-							>
-								{sentencePublicationLabels(activeUnit).map((label) => (
-									<p key={label}>{label}</p>
-								))}
-							</footer>
-						)}
+						{(() => {
+							const labels = sentencePublicationLabels(activeUnit);
+							const reviewNotice = labels.find(
+								(label) => label === "Nghĩa tham khảo, đang chờ biên tập",
+							);
+							const sourceLine = labels.find((label) =>
+								label.startsWith("Nguồn: "),
+							);
+							const rawLicense = activeUnit.license?.trim();
+							const includeLicense =
+								Boolean(rawLicense) &&
+								(!sourceLine ||
+									!sourceLine.toLowerCase().includes(rawLicense!.toLowerCase()));
+							const creditText = [
+								sourceLine ?? "",
+								includeLicense ? `Giấy phép: ${rawLicense}` : "",
+							]
+								.filter(Boolean)
+								.join(" · ");
+							if (!reviewNotice && !creditText) return null;
+							return (
+								<footer
+									className="sentence-publication-footer"
+									data-testid="sentence-publication-notice"
+								>
+									{reviewNotice && (
+										<span className="sentence-publication-chip">
+											<AlertTriangle size={13} aria-hidden="true" />
+											<span>{reviewNotice}</span>
+										</span>
+									)}
+									{creditText && (
+										<p className="sentence-publication-credit">{creditText}</p>
+									)}
+								</footer>
+							);
+						})()}
 					</div>
 
 					<aside

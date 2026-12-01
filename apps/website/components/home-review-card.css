@@ -170,6 +170,40 @@
   filter: brightness(0.94);
 }
 
+.home-review-sentence-sep {
+  font-weight: 600;
+  color: var(--ui-muted-foreground);
+}
+
+.home-review-sentence-sep strong {
+  color: var(--ui-warning-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.app-home .home-review-secondary-cta {
+  display: inline-flex;
+  min-height: var(--touch-min, 44px);
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-card);
+  color: var(--ui-foreground);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  white-space: normal;
+}
+
+.app-home .home-review-secondary-cta:hover {
+  border-color: var(--ui-hover-border);
+  background: var(--ui-chip);
+}
+
 .home-review-aside {
   display: flex;
   min-width: 0;

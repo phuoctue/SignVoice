@@ -52,6 +52,7 @@ class _LearningHubState extends State<LearningHub> {
   List<CategoryTreeNode> _categoryNodes = const [];
   Map<String, TopicProgressEntry> _progressByTopicId = const {};
   final Set<String> _expandedGroups = {};
+  final Set<String> _expandedGroupPreviews = {};
   bool _initializedExpanded = false;
   String? _selectedGroupKey;
   _HubProgressFilter _hubFilter = _HubProgressFilter.all;
@@ -634,27 +635,31 @@ class _LearningHubState extends State<LearningHub> {
         filteredGroups.every((g) => _expandedGroups.contains(g.key));
 
     return [
-      Wrap(
-        spacing: 8,
-        runSpacing: 6,
-        children: [
-          ChoiceChip(
-            materialTapTargetSize: MaterialTapTargetSize.padded,
-            label: Text('Tất cả nhóm ($totalSubTopics)'),
-            selected: _selectedGroupKey == null,
-            onSelected: (_) => setState(() => _selectedGroupKey = null),
-          ),
-          for (final group in allGroups)
+      SingleChildScrollView(
+        key: const ValueKey('hub-parent-chip-rail'),
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
             ChoiceChip(
               materialTapTargetSize: MaterialTapTargetSize.padded,
-              label: Text('${group.label} (${group.items.length})'),
-              selected: _selectedGroupKey == group.key,
-              onSelected: (_) => setState(() {
-                _selectedGroupKey = group.key;
-                _expandedGroups.add(group.key);
-              }),
+              label: Text('Tất cả nhóm ($totalSubTopics)'),
+              selected: _selectedGroupKey == null,
+              onSelected: (_) => setState(() => _selectedGroupKey = null),
             ),
-        ],
+            for (final group in allGroups) ...[
+              const SizedBox(width: 8),
+              ChoiceChip(
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                label: Text('${group.label} (${group.items.length})'),
+                selected: _selectedGroupKey == group.key,
+                onSelected: (_) => setState(() {
+                  _selectedGroupKey = group.key;
+                  _expandedGroups.add(group.key);
+                }),
+              ),
+            ],
+          ],
+        ),
       ),
       const SizedBox(height: 10),
       Wrap(
@@ -830,12 +835,62 @@ class _LearningHubState extends State<LearningHub> {
                       ],
                       if (expanded) ...[
                         const SizedBox(height: 12),
-                        AdaptiveCardGrid(
-                          preferDesktop: true,
-                          children: [
-                            for (final item in group.items)
-                              _treeChildCard(item),
-                          ],
+                        Builder(
+                          builder: (context) {
+                            const previewCap = 6;
+                            final shouldCap =
+                                _selectedGroupKey == null &&
+                                needle.isEmpty &&
+                                _hubFilter == _HubProgressFilter.all &&
+                                !_expandedGroupPreviews.contains(group.key) &&
+                                group.items.length > previewCap;
+                            final visibleItems = shouldCap
+                                ? group.items.take(previewCap).toList()
+                                : group.items;
+                            final hiddenCount =
+                                group.items.length - visibleItems.length;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                AdaptiveCardGrid(
+                                  preferDesktop: true,
+                                  children: [
+                                    for (final item in visibleItems)
+                                      _treeChildCard(item),
+                                  ],
+                                ),
+                                if (hiddenCount > 0) ...[
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    alignment: WrapAlignment.center,
+                                    children: [
+                                      OutlinedButton(
+                                        key: ValueKey(
+                                          'hub-show-more-${group.key}',
+                                        ),
+                                        style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size(48, 48),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                          ),
+                                        ),
+                                        onPressed: () => setState(
+                                          () => _expandedGroupPreviews.add(
+                                            group.key,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Xem thêm $hiddenCount chủ đề con',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            );
+                          },
                         ),
                       ],
                     ],
@@ -1041,7 +1096,7 @@ class _LearningHubState extends State<LearningHub> {
                   children: [
                     SignVoiceBadge(
                       advice!['source'] == 'lm-studio'
-                          ? 'Gợi ý từ LM Studio'
+                          ? 'Gợi ý từ trợ lý AI'
                           : 'Lộ trình ôn tập cơ bản',
                     ),
                     const SizedBox(height: 12),
@@ -1055,8 +1110,8 @@ class _LearningHubState extends State<LearningHub> {
           const SizedBox(height: 20),
           if (loading)
             const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: LinearProgressIndicator(),
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: LearningLoadingSkeleton(rows: 3),
             ),
           if (error != null) ...[
             Notice(error!),

@@ -65,7 +65,7 @@ void main() {
         expect(
           find.text(
             source == 'lm-studio'
-                ? 'Gợi ý từ LM Studio'
+                ? 'Gợi ý từ trợ lý AI'
                 : 'Lộ trình ôn tập cơ bản',
           ),
           findsOneWidget,

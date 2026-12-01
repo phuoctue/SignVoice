@@ -19,14 +19,13 @@ const displayStageLabels = {
 };
 
 const stageExplanations = {
-  'ALL':
-      'Toàn bộ ký hiệu trong chủ đề. Từ chưa mở lần nào gắn nhãn “Chưa học”; từ đã mở nhưng chưa qua luyện tập gắn nhãn “Đang học”.',
+  'ALL': 'Tất cả ký hiệu trong chủ đề, chia theo trạng thái Chưa học và Đang học.',
   'LEARNING':
-      'Các từ chưa đạt “Đã nhớ” — gồm cả từ chưa mở (“Chưa học”) và từ đang luyện tập. Trả lời đúng ngay lần đầu trong phần luyện tập để chuyển sang “Đã nhớ”.',
+      'Các từ chưa đạt “Đã nhớ”. Trả lời đúng ngay lần đầu trong luyện tập để chuyển sang Đã nhớ.',
   'REMEMBERED':
-      'Các từ bạn đã trả lời đúng ngay lần đầu trong phần luyện tập. Sau vài ngày, từ sẽ tự động quay lại mục “Cần ôn” để củng cố trí nhớ.',
+      'Các từ đã ghi nhớ và sẽ tự động nhắc ôn theo lịch giãn cách 3 → 7 → 14 → 30 ngày.',
   'REVIEW':
-      'Các từ đã nhớ nhưng đã đến hạn ôn lại theo lịch lặp lại ngắt quãng (3 → 7 → 14 → 30 ngày).',
+      'Các từ đã đến hạn ôn lại hôm nay theo lịch lặp lại ngắt quãng.',
 };
 
 const stageLegendItems = [

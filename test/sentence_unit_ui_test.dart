@@ -357,7 +357,7 @@ void main() {
         // Video player and attribution credit shown.
         expect(find.byKey(const ValueKey('sentence-video-player')), findsOneWidget);
         expect(find.text('Video người ký thật'), findsOneWidget);
-        expect(find.text('Nguồn: SignConnect (MIT) · Giấy phép: MIT'), findsOneWidget);
+        expect(find.text('Nguồn: SignConnect (MIT)'), findsOneWidget);
 
         // Pick option A (correct) and submit.
         final option0 = find.byKey(const ValueKey('sentence-option-0'));

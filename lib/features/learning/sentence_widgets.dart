@@ -119,14 +119,18 @@ class TopicSentenceCard extends StatelessWidget {
                       header: true,
                       child: const Heading('Câu của chủ đề', size: 17),
                     ),
-                    if (summary.due > 0) SentenceStatusPill(label: '${summary.due} câu cần ôn', color: scheme.primary),
+                    if (summary.due > 0)
+                      SentenceStatusPill(
+                        label: '${summary.due} câu cần ôn',
+                        color: sentenceWarningColor(context),
+                      ),
                     SentenceStatusPill(
                       key: const ValueKey('topic-sentence-progress-pill'),
                       label:
                           '${summary.meaningCorrect}/${summary.total} câu đã hiểu',
                       color: summary.meaningCorrect > 0
                           ? success
-                          : scheme.primary,
+                          : scheme.onSurfaceVariant,
                     ),
                   ],
                 ),
@@ -434,15 +438,8 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final ready = _controller?.value.isInitialized == true;
     final playing = ready && _controller!.value.isPlaying;
-    final creditParts = [
-      if (widget.attribution != null && widget.attribution!.isNotEmpty)
-        'Nguồn: ${widget.attribution}',
-      if (widget.license != null && widget.license!.isNotEmpty)
-        'Giấy phép: ${widget.license}',
-    ];
 
     return Semantics(
       container: true,
@@ -455,120 +452,151 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(14),
-              child: Container(
-                constraints: const BoxConstraints(
-                  minHeight: 200,
-                  maxHeight: 320,
-                ),
-                color: const Color(0xFF090E1A),
-                child: AspectRatio(
-                  aspectRatio: ready ? _controller!.value.aspectRatio : 16 / 9,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (ready)
-                        FittedBox(
-                          fit: BoxFit.contain,
-                          child: SizedBox(
-                            width: _controller!.value.size.width > 0
-                                ? _controller!.value.size.width
-                                : 1280,
-                            height: _controller!.value.size.height > 0
-                                ? _controller!.value.size.height
-                                : 720,
-                            child: SignVideoSurface(_controller!),
-                          ),
-                        )
-                      else
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: SingleChildScrollView(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (_loading)
-                                    Semantics(
-                                      label: 'Đang tải video ký hiệu',
-                                      child: const CircularProgressIndicator(
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  else
-                                    Semantics(
-                                      button: true,
-                                      label: 'Phát video ${widget.title}',
-                                      child: InkWell(
-                                        onTap: _togglePlay,
-                                        borderRadius: BorderRadius.circular(40),
-                                        child: Container(
-                                          width: 64,
-                                          height: 64,
-                                          decoration: BoxDecoration(
-                                            color: Colors.white.withValues(
-                                              alpha: .16,
-                                            ),
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: Colors.white.withValues(
-                                                alpha: .4,
-                                              ),
-                                            ),
-                                          ),
-                                          child: const Icon(
-                                            Icons.play_arrow_rounded,
-                                            color: Colors.white,
-                                            size: 36,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    _loading
-                                        ? 'Đang tải video người ký...'
-                                        : 'Chạm để xem video ký hiệu',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: Color(0xFFE2E8F0),
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+              child: ready
+                  ? Container(
+                      constraints: const BoxConstraints(
+                        minHeight: 200,
+                        maxHeight: 320,
+                      ),
+                      color: const Color(0xFF090E1A),
+                      child: AspectRatio(
+                        aspectRatio: _controller!.value.aspectRatio,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.contain,
+                              child: SizedBox(
+                                width: _controller!.value.size.width > 0
+                                    ? _controller!.value.size.width
+                                    : 1280,
+                                height: _controller!.value.size.height > 0
+                                    ? _controller!.value.size.height
+                                    : 720,
+                                child: SignVideoSurface(_controller!),
+                              ),
+                            ),
+                            Positioned(
+                              top: 10,
+                              left: 10,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: .65),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: .22),
                                   ),
-                                ],
+                                ),
+                                child: const Text(
+                                  'Video người ký thật',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : Container(
+                      constraints: const BoxConstraints(minHeight: 200),
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
+                      color: const Color(0xFF090E1A),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: .65),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: .22),
+                                ),
+                              ),
+                              child: const Text(
+                                'Video người ký thật',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      Positioned(
-                        top: 10,
-                        left: 10,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: .65),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: .22),
+                          const SizedBox(height: 18),
+                          Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_loading)
+                                  Semantics(
+                                    label: 'Đang tải video ký hiệu',
+                                    child: const CircularProgressIndicator(
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                else
+                                  Semantics(
+                                    button: true,
+                                    label: 'Phát video ${widget.title}',
+                                    child: InkWell(
+                                      onTap: _togglePlay,
+                                      borderRadius: BorderRadius.circular(40),
+                                      child: Container(
+                                        width: 64,
+                                        height: 64,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(
+                                            alpha: .16,
+                                          ),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: Colors.white.withValues(
+                                              alpha: .4,
+                                            ),
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons.play_arrow_rounded,
+                                          color: Colors.white,
+                                          size: 36,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  _loading
+                                      ? 'Đang tải video người ký...'
+                                      : 'Chạm để xem video ký hiệu',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Color(0xFFE2E8F0),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          child: const Text(
-                            'Video người ký thật',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
+                          const SizedBox(height: 8),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              ),
+                    ),
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -594,6 +622,35 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                         : 'Phát video',
                   ),
                 ),
+                OutlinedButton.icon(
+                  key: const ValueKey('sentence-replay-btn'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: _loading ? null : _replay,
+                  icon: const Icon(Icons.replay_rounded, size: 18),
+                  label: const Text('Xem lại'),
+                ),
+                FilterChip(
+                  key: const ValueKey('sentence-loop-toggle'),
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
+                  avatar: Icon(
+                    Icons.repeat_rounded,
+                    size: 16,
+                    color: _loop ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                  label: const Text('Lặp lại'),
+                  selected: _loop,
+                  onSelected: _loading ? null : (_) => _toggleLoop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
                 Text(
                   'Tốc độ:',
                   style: TextStyle(
@@ -611,45 +668,11 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                     selected: _rate == rate,
                     onSelected: _loading ? null : (_) => _setRate(rate),
                   ),
-                FilterChip(
-                  key: const ValueKey('sentence-loop-toggle'),
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                  avatar: Icon(
-                    Icons.repeat_rounded,
-                    size: 16,
-                    color: _loop ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
-                  label: const Text('Lặp lại'),
-                  selected: _loop,
-                  onSelected: _loading ? null : (_) => _toggleLoop(),
-                ),
-                OutlinedButton.icon(
-                  key: const ValueKey('sentence-replay-btn'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
-                  onPressed: _loading ? null : _replay,
-                  icon: const Icon(Icons.replay_rounded, size: 18),
-                  label: const Text('Xem lại'),
-                ),
               ],
             ),
             if (_error != null) ...[
               const SizedBox(height: 10),
               Semantics(liveRegion: true, child: Notice(_error!)),
-            ],
-            if (creditParts.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(
-                creditParts.join(' · '),
-                key: const ValueKey('sentence-media-credit'),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: dark
-                      ? const Color(0xFF94A3B8)
-                      : scheme.onSurfaceVariant,
-                ),
-              ),
             ],
           ],
         ),
@@ -1261,15 +1284,54 @@ class SentencePublicationNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final warning = sentenceWarningColor(context);
     final credits = [unit.attribution, unit.source]
-        .whereType<String>().where((part) => part.isNotEmpty).join(' · ');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (unit.reviewStatus == 'NEEDS_EXPERT_REVIEW')
-          const Text('Nghĩa tham khảo, đang chờ biên tập'),
-        if (credits.isNotEmpty) Text('Nguồn: $credits'),
-      ],
+        .whereType<String>()
+        .where((part) => part.isNotEmpty)
+        .join(' · ');
+    final rawLicense = unit.license?.trim();
+    final includeLicense =
+        rawLicense != null &&
+        rawLicense.isNotEmpty &&
+        !credits.toLowerCase().contains(rawLicense.toLowerCase());
+    final creditText = [
+      if (credits.isNotEmpty) 'Nguồn: $credits',
+      if (includeLicense) 'Giấy phép: $rawLicense',
+    ].join(' · ');
+    final needsReview = unit.reviewStatus == 'NEEDS_EXPERT_REVIEW';
+    if (!needsReview && creditText.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (needsReview)
+            SentenceStatusPill(
+              label: 'Nghĩa tham khảo, đang chờ biên tập',
+              color: warning,
+              icon: Icons.info_outline_rounded,
+            ),
+          if (creditText.isNotEmpty)
+            Text(
+              creditText,
+              key: const ValueKey('sentence-media-credit'),
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.4,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

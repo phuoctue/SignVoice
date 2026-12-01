@@ -24,7 +24,7 @@ function AnalysisResult({ result }: { result: Record<string, unknown> }) {
   const percent = Math.min(100, count(counts?.rememberedPercent));
   const topics = Array.isArray(result.topics) ? result.topics.slice(0, 5).map(record).filter((topic) => topic !== undefined) : [];
   return <section className="learn-panel" aria-label="Phân tích tiến độ">
-    <span className="lib-badge">{result.source === "lm-studio" ? "Phân tích từ LM Studio" : "Phân tích từ số liệu"}</span>
+    <span className="lib-badge">{result.source === "lm-studio" ? "Phân tích từ trợ lý AI" : "Phân tích từ số liệu"}</span>
     <h2>Đã nhớ {count(counts?.remembered)} / {count(counts?.total)} từ ({percent}%)</h2>
     <progress className="learn-track" max={100} value={percent} aria-label="Tỉ lệ ghi nhớ" />
     <p>{count(counts?.topicCount)} chủ đề đã bắt đầu</p>
@@ -135,7 +135,7 @@ function StudyingTopics() {
     {error && <p className="hub-error" role="alert">{error}</p>}
     {analysis && <AnalysisResult result={analysis} />}
     {advice && <section className="learn-panel" aria-label="Gợi ý ôn tập">
-      <span className="lib-badge">{advice.source === "lm-studio" ? "Gợi ý từ LM Studio" : "Lộ trình ôn tập cơ bản"}</span>
+      <span className="lib-badge">{advice.source === "lm-studio" ? "Gợi ý từ trợ lý AI" : "Lộ trình ôn tập cơ bản"}</span>
       <p>{text(advice.advice)}</p>
     </section>}
     <section className="hub-results" aria-label="Danh sách chủ đề đang học" aria-busy={busy}>
