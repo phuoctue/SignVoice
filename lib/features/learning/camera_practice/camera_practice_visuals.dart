@@ -142,8 +142,10 @@ class CameraScoreThresholdMeter extends StatelessWidget {
                       color: scheme.onSurface,
                     ),
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
                       if (scorePct != null) ...[
                         Text(
@@ -154,7 +156,6 @@ class CameraScoreThresholdMeter extends StatelessWidget {
                             color: fillColor,
                           ),
                         ),
-                        const SizedBox(width: 6),
                       ],
                       Text(
                         'Đạt từ $thresholdPct%',
