@@ -1,0 +1,31 @@
+{
+  "seedKey": "V31-G3-019",
+  "relativePath": "QIPEDC2/QIPEDC-H2-4.mp4",
+  "originalSha256": "9bb010694d39d42aa6971bdfe31ab7a5307aa0a37094b09cf7f43a1a95dcf579",
+  "start": 84.4,
+  "end": 95.3,
+  "meaning": "Hướng dẫn sử dụng phần mềm bài học môn Toán tiểu học.",
+  "topic": "Học tập: Tin học và truyền thông 1",
+  "labels": [],
+  "type": "PHRASE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://qipedc.moet.gov.vn/videos/",
+  "channel": "QIPEDC / Bộ Giáo dục và Đào tạo",
+  "downloadedAt": "2026-12-01T07:03:52.446479+00:00",
+  "meaningEvidence": "Chép chữ Việt trên hình; mathmore-84.jpg, math-add-edges.jpg; một signer chính, tiêu đề/chủ đề đầy đủ",
+  "boundaryEvidence": "Đã xem dense 1fps và khung sát biên ±0.15s; một người ký chủ động rõ, người đối thoại nếu có giữ vai nghe; không crop/flip/ghép; NEEDS_EXPERT_REVIEW",
+  "upstreamLicenseNotice": "No explicit open media license found; public educational download; copyright/redistribution terms unconfirmed",
+  "cutSha256": "6fc422151110e555e7ee7d005a274b2f267de961dafdb69976e158fa22896084",
+  "mediaId": "0c1acb73299f0960068b97977efdf5e2e4746f75194b9f86b0443460bfcec3f4",
+  "outputSha256": "d1035cc72bd8a9c3f374594d2f61c6d7e97d876b03d803df82c3ef820fc3d57b",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "duration": 10.9,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

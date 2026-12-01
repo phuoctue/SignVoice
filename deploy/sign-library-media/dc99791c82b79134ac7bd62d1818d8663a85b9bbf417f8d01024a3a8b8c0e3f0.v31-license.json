@@ -1,0 +1,31 @@
+{
+  "seedKey": "V31-G3-001",
+  "relativePath": "youtube/ACDC/sSyZfP2cSQI.mp4",
+  "originalSha256": "7e47a2842d0c4fd0e9a1a4e1865f345d39c8fab17d9b9bb89770cc39286835a2",
+  "start": 21.65,
+  "end": 29.25,
+  "meaning": "Khi chúng ta có em bé hoặc khi già yếu, chúng ta cũng phải đến bệnh viện.",
+  "topic": "Sức khỏe: Y tế và phòng dịch 2",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://www.youtube.com/watch?v=sSyZfP2cSQI",
+  "channel": "Viện Nghiên cứu phát triển cộng đồng",
+  "downloadedAt": "2026-11-30T16:34:41.466493+00:00",
+  "meaningEvidence": "Chép chữ Việt trên hình; acdc-16.jpg, acdc-edges.jpg; phần an toàn của unresolved 0",
+  "boundaryEvidence": "Đã xem dense 1fps và khung sát biên ±0.15s; một người ký chủ động rõ, người đối thoại nếu có giữ vai nghe; không crop/flip/ghép; NEEDS_EXPERT_REVIEW",
+  "upstreamLicenseNotice": "Creative Commons Attribution license (reuse allowed)",
+  "cutSha256": "6ca885d92934ac33767dc7e5d093db3b218695842ed5126e0eab4e012e9e3a67",
+  "mediaId": "dc99791c82b79134ac7bd62d1818d8663a85b9bbf417f8d01024a3a8b8c0e3f0",
+  "outputSha256": "fa3a70446fd735bd592102719c71baa24f2ee36a28f76f2f8f5a0f1e8dd3a809",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "duration": 7.666667,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "seedKey": "V31-G3-002",
+  "relativePath": "youtube/ACDC/sSyZfP2cSQI.mp4",
+  "originalSha256": "7e47a2842d0c4fd0e9a1a4e1865f345d39c8fab17d9b9bb89770cc39286835a2",
+  "start": 39,
+  "end": 44.3,
+  "meaning": "Nhưng là người điếc thì làm sao để trao đổi trực tiếp với bác sĩ?",
+  "topic": "Sức khỏe: Y tế và phòng dịch 2",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://www.youtube.com/watch?v=sSyZfP2cSQI",
+  "channel": "Viện Nghiên cứu phát triển cộng đồng",
+  "downloadedAt": "2026-11-30T16:34:41.466493+00:00",
+  "meaningEvidence": "Chép chữ Việt trên hình; acdc-40.jpg, acdc-edges.jpg; unresolved 1",
+  "boundaryEvidence": "Đã xem dense 1fps và khung sát biên ±0.15s; một người ký chủ động rõ, người đối thoại nếu có giữ vai nghe; không crop/flip/ghép; NEEDS_EXPERT_REVIEW",
+  "upstreamLicenseNotice": "Creative Commons Attribution license (reuse allowed)",
+  "cutSha256": "9b8e2380c0e14231c743332dfafcf90a601d9c75b6dec6de0f3bd4ba153700ce",
+  "mediaId": "db48a0aad515d17ce4ec7b28e1694845edd5d0f0ca1cee817e0115e46742b8de",
+  "outputSha256": "cb3a570f304146d372d509d352248f32c00db602c5dd346256272ea3ed60e030",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "duration": 5.366667,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

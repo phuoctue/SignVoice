@@ -1,0 +1,31 @@
+{
+  "seedKey": "V31-G3-012",
+  "relativePath": "youtube3/YYKrfjaGUh4.mp4",
+  "originalSha256": "f8ed12999b4f835d97e04ba5fef23b754d5e6363c4dced0c5943e16bf9f8f057",
+  "start": 235.25,
+  "end": 252.25,
+  "meaning": "Bây giờ em hãy nằm nghỉ và uống nhiều nước. Sau này em nhớ hãy ăn uống đầy đủ, ngủ sớm để giữ sức khỏe tốt nhé.",
+  "topic": "Sinh hoạt: Ngủ nghỉ và thức dậy 2",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://www.youtube.com/watch?v=YYKrfjaGUh4",
+  "channel": "CDS",
+  "downloadedAt": "2026-12-01T07:03:52.889731+00:00",
+  "meaningEvidence": "Chép chữ Việt trên hình; health-237.jpg, health-final.jpg; một lượt người bên trái, giữ cả hai câu để không cắt động tác chuyển tiếp",
+  "boundaryEvidence": "Đã xem dense 1fps và khung sát biên ±0.15s; một người ký chủ động rõ, người đối thoại nếu có giữ vai nghe; không crop/flip/ghép; NEEDS_EXPERT_REVIEW",
+  "upstreamLicenseNotice": "YouTube; quyền tái phân phối chưa xác minh",
+  "cutSha256": "0de1afb7bc8f66851d9da0091a3adb5d1925503d820c76c40c2dc661aacb8720",
+  "mediaId": "132795de8e0763328bacd407575e5165414b6c13a865c6b1b26f5c172de6f8ec",
+  "outputSha256": "ad7542d64c6ac4640d2e6441173140859d6f235aa5559a244e3f6ade446e9e71",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 23.98,
+    "duration": 16.972477,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

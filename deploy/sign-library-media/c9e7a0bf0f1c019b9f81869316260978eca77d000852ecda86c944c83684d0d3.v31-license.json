@@ -1,0 +1,31 @@
+{
+  "seedKey": "V31-G3-020",
+  "relativePath": "QIPEDC2/QIPEDC-H2-4.mp4",
+  "originalSha256": "9bb010694d39d42aa6971bdfe31ab7a5307aa0a37094b09cf7f43a1a95dcf579",
+  "start": 136.3,
+  "end": 150.45,
+  "meaning": "Phần Nội dung phần ôn luyện: được kết cấu theo đơn vị kiến thức, tùy từng đơn vị kiến thức có thể chia làm 3–6 nội dung.",
+  "topic": "Học tập: Học bài và sinh hoạt lớp 1",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://qipedc.moet.gov.vn/videos/",
+  "channel": "QIPEDC / Bộ Giáo dục và Đào tạo",
+  "downloadedAt": "2026-12-01T07:03:52.446479+00:00",
+  "meaningEvidence": "Chép chữ Việt trên hình; mathmore-132.jpg, math-add-edges.jpg; giữ trọn mô tả theo chữ nguồn",
+  "boundaryEvidence": "Đã xem dense 1fps và khung sát biên ±0.15s; một người ký chủ động rõ, người đối thoại nếu có giữ vai nghe; không crop/flip/ghép; NEEDS_EXPERT_REVIEW",
+  "upstreamLicenseNotice": "No explicit open media license found; public educational download; copyright/redistribution terms unconfirmed",
+  "cutSha256": "6cd377b6c6ef652086a47a2ce59beb4a60bc19b51c39dd2fd6323bc64c78f431",
+  "mediaId": "c9e7a0bf0f1c019b9f81869316260978eca77d000852ecda86c944c83684d0d3",
+  "outputSha256": "0f95b899656b36c4df09b2e5bbee9473bd6c83a90ec5d02781eb3fb3d28e8da2",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "duration": 14.166667,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

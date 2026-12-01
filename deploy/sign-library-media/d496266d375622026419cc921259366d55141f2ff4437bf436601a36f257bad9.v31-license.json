@@ -1,0 +1,31 @@
+{
+  "seedKey": "V31-G3-018",
+  "relativePath": "youtube3/X9KxoW6jvT0.mp4",
+  "originalSha256": "123d556501237c166c8b0b652bdecd9d1a7c55f660a5aad21bfa11c090f784d5",
+  "start": 228.3,
+  "end": 235.15,
+  "meaning": "Chỗ cắm trại có sẵn khu vực đốt lửa trại không?",
+  "topic": "Hành động: Vui chơi và trò dân gian 2",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://www.youtube.com/watch?v=X9KxoW6jvT0",
+  "channel": "CDS",
+  "downloadedAt": "2026-12-01T07:09:48.659933+00:00",
+  "meaningEvidence": "Chép chữ Việt trên hình; camp-222.jpg, camp-final.jpg; người bên trái ký",
+  "boundaryEvidence": "Đã xem dense 1fps và khung sát biên ±0.15s; một người ký chủ động rõ, người đối thoại nếu có giữ vai nghe; không crop/flip/ghép; NEEDS_EXPERT_REVIEW",
+  "upstreamLicenseNotice": "YouTube; quyền tái phân phối chưa xác minh",
+  "cutSha256": "f272163b86f7900c0e7ef6c500f127ba66134043ee3d4c6c7e14530bc903f6e1",
+  "mediaId": "d496266d375622026419cc921259366d55141f2ff4437bf436601a36f257bad9",
+  "outputSha256": "1ef7a7fbd732f2920d22a0d8a77131ccb4dd99ca237a0a720fe7f698fc227f60",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 23.98,
+    "duration": 6.880734,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

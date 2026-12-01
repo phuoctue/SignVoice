@@ -1,0 +1,31 @@
+{
+  "seedKey": "V31-G3-009",
+  "relativePath": "youtube3/YYKrfjaGUh4.mp4",
+  "originalSha256": "f8ed12999b4f835d97e04ba5fef23b754d5e6363c4dced0c5943e16bf9f8f057",
+  "start": 196.6,
+  "end": 199.85,
+  "meaning": "Dạ, em cảm thấy không khỏe.",
+  "topic": "Sức khỏe: Triệu chứng và bệnh tật 1",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://www.youtube.com/watch?v=YYKrfjaGUh4",
+  "channel": "CDS",
+  "downloadedAt": "2026-12-01T07:03:52.889731+00:00",
+  "meaningEvidence": "Chép chữ Việt trên hình; health-189.jpg, health-final.jpg; người bên phải ký",
+  "boundaryEvidence": "Đã xem dense 1fps và khung sát biên ±0.15s; một người ký chủ động rõ, người đối thoại nếu có giữ vai nghe; không crop/flip/ghép; NEEDS_EXPERT_REVIEW",
+  "upstreamLicenseNotice": "YouTube; quyền tái phân phối chưa xác minh",
+  "cutSha256": "6cc3c9f78f9a5f443136c35e4843051ba16b28eb8cbf0b7d45375adad44a32a3",
+  "mediaId": "1151cc8d3af4e3e290827d47ae96470a7ad2ac3484d9022d0185b62a8a471751",
+  "outputSha256": "0dec4a758b05c6d87ac36fdd3cfa324f00ad822180a051dbc2060a7c22852d08",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 23.98,
+    "duration": 3.252711,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

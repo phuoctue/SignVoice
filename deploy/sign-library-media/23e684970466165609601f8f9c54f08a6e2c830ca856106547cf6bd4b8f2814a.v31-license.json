@@ -1,0 +1,31 @@
+{
+  "seedKey": "V31-G3-006",
+  "relativePath": "youtube3/gk4EbgfixSA.mp4",
+  "originalSha256": "eadc17f2831325bea477a3a96663c2937a17e3184a976912c7c5475c65877dd7",
+  "start": 148.6,
+  "end": 154.45,
+  "meaning": "Mình hiện là chủ của một tiệm móng tay và cắt tóc.",
+  "topic": "Học tập: Làm việc và kinh doanh 1",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://www.youtube.com/watch?v=gk4EbgfixSA",
+  "channel": "CDS",
+  "downloadedAt": "2026-12-01T07:06:53.147203+00:00",
+  "meaningEvidence": "Chép chữ Việt trên hình; jobs-142.jpg, dialogue-onsets.jpg, jobs-final.jpg; người bên trái ký",
+  "boundaryEvidence": "Đã xem dense 1fps và khung sát biên ±0.15s; một người ký chủ động rõ, người đối thoại nếu có giữ vai nghe; không crop/flip/ghép; NEEDS_EXPERT_REVIEW",
+  "upstreamLicenseNotice": "YouTube; quyền tái phân phối chưa xác minh",
+  "cutSha256": "6c72959f184556454db53dacdcddd00dcb9de174702fe66201a2f9931fa058ec",
+  "mediaId": "23e684970466165609601f8f9c54f08a6e2c830ca856106547cf6bd4b8f2814a",
+  "outputSha256": "30e2a2dba2da5ad5f0c89d9939aad90c128b25001cc4de759b6481e79fb307bf",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 23.98,
+    "duration": 5.8799,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

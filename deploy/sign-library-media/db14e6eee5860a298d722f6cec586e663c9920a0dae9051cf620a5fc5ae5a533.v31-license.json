@@ -1,0 +1,31 @@
+{
+  "seedKey": "V31-G3-008",
+  "relativePath": "youtube3/gk4EbgfixSA.mp4",
+  "originalSha256": "eadc17f2831325bea477a3a96663c2937a17e3184a976912c7c5475c65877dd7",
+  "start": 175.1,
+  "end": 187.4,
+  "meaning": "Ba mình là thợ xây, mẹ mình là công nhân. Ba mình phải làm việc dưới nắng nóng. Rất vất vả.",
+  "topic": "Học tập: Nghề nghiệp quen thuộc 3",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://www.youtube.com/watch?v=gk4EbgfixSA",
+  "channel": "CDS",
+  "downloadedAt": "2026-12-01T07:06:53.147203+00:00",
+  "meaningEvidence": "Chép chữ Việt trên hình; jobs-166.jpg, dialogue-onsets.jpg, jobs-final.jpg; một lượt liên tục người bên trái, giữ cả phần tiếp theo để không cắt ký",
+  "boundaryEvidence": "Đã xem dense 1fps và khung sát biên ±0.15s; một người ký chủ động rõ, người đối thoại nếu có giữ vai nghe; không crop/flip/ghép; NEEDS_EXPERT_REVIEW",
+  "upstreamLicenseNotice": "YouTube; quyền tái phân phối chưa xác minh",
+  "cutSha256": "f921bbff4af149f4f2a169986230bc0086a1c54bcf332de6794d96beeaa11910",
+  "mediaId": "db14e6eee5860a298d722f6cec586e663c9920a0dae9051cf620a5fc5ae5a533",
+  "outputSha256": "faac41d98cf39bf5a59a5dd86ff13718feb2a563a038d457e88f13d5c1698934",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 23.98,
+    "duration": 12.260217,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

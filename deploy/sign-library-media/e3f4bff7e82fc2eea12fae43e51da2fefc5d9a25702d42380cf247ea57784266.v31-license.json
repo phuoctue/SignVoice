@@ -1,0 +1,31 @@
+{
+  "seedKey": "V31-G3-016",
+  "relativePath": "youtube3/X9KxoW6jvT0.mp4",
+  "originalSha256": "123d556501237c166c8b0b652bdecd9d1a7c55f660a5aad21bfa11c090f784d5",
+  "start": 205.15,
+  "end": 214.55,
+  "meaning": "Bạn nhớ mang theo ba lô, mũ, đèn pin và những vật dụng cá nhân khác.",
+  "topic": "Sinh hoạt: Giày mũ và phụ kiện 1",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://www.youtube.com/watch?v=X9KxoW6jvT0",
+  "channel": "CDS",
+  "downloadedAt": "2026-12-01T07:09:48.659933+00:00",
+  "meaningEvidence": "Chép chữ Việt trên hình; camp-198.jpg, camp-final.jpg; người bên phải ký",
+  "boundaryEvidence": "Đã xem dense 1fps và khung sát biên ±0.15s; một người ký chủ động rõ, người đối thoại nếu có giữ vai nghe; không crop/flip/ghép; NEEDS_EXPERT_REVIEW",
+  "upstreamLicenseNotice": "YouTube; quyền tái phân phối chưa xác minh",
+  "cutSha256": "4da67cd285686221015fde6f38cbb15c4624c3742c8d2f119fcb018b4eb9c76e",
+  "mediaId": "e3f4bff7e82fc2eea12fae43e51da2fefc5d9a25702d42380cf247ea57784266",
+  "outputSha256": "2f6931a05693595e807a1baeebeaf60228759c2936cab72931093f8e299503ef",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 23.98,
+    "duration": 9.42452,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

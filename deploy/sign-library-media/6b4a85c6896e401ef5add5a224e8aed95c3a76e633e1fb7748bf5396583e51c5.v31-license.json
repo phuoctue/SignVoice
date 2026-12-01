@@ -1,0 +1,31 @@
+{
+  "seedKey": "V31-G3-004",
+  "relativePath": "youtube/ACDC/sSyZfP2cSQI.mp4",
+  "originalSha256": "7e47a2842d0c4fd0e9a1a4e1865f345d39c8fab17d9b9bb89770cc39286835a2",
+  "start": 96.4,
+  "end": 102.9,
+  "meaning": "Phiên dịch sẽ dịch lời nói của bác sĩ và các nhân viên y tế sang Ngôn ngữ ký hiệu.",
+  "topic": "Sức khỏe: Y tế và phòng dịch 2",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://www.youtube.com/watch?v=sSyZfP2cSQI",
+  "channel": "Viện Nghiên cứu phát triển cộng đồng",
+  "downloadedAt": "2026-11-30T16:34:41.466493+00:00",
+  "meaningEvidence": "Chép chữ Việt trên hình; acdc2-88.jpg, acdc-edges.jpg; unresolved 3",
+  "boundaryEvidence": "Đã xem dense 1fps và khung sát biên ±0.15s; một người ký chủ động rõ, người đối thoại nếu có giữ vai nghe; không crop/flip/ghép; NEEDS_EXPERT_REVIEW",
+  "upstreamLicenseNotice": "Creative Commons Attribution license (reuse allowed)",
+  "cutSha256": "460a201ddbe906ad58f1f06d7cb5b99654cc28cb8ee53528b6885ee4ebd123ec",
+  "mediaId": "6b4a85c6896e401ef5add5a224e8aed95c3a76e633e1fb7748bf5396583e51c5",
+  "outputSha256": "4624ad1f1ca877ae18401f87bfb9b1b8bd16b56353e34b483bd425a02be531e9",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "duration": 6.566667,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

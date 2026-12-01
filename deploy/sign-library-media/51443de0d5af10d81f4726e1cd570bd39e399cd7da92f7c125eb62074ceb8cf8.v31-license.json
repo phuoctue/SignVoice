@@ -1,0 +1,31 @@
+{
+  "seedKey": "V31-G3-007",
+  "relativePath": "youtube3/gk4EbgfixSA.mp4",
+  "originalSha256": "eadc17f2831325bea477a3a96663c2937a17e3184a976912c7c5475c65877dd7",
+  "start": 158.4,
+  "end": 166.8,
+  "meaning": "Ba mình là bác sĩ, còn mẹ mình làm kế toán.",
+  "topic": "Học tập: Làm việc và kinh doanh 2",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://www.youtube.com/watch?v=gk4EbgfixSA",
+  "channel": "CDS",
+  "downloadedAt": "2026-12-01T07:06:53.147203+00:00",
+  "meaningEvidence": "Chép chữ Việt trên hình; jobs-142.jpg, dialogue-onsets.jpg, jobs-final.jpg; người bên phải ký",
+  "boundaryEvidence": "Đã xem dense 1fps và khung sát biên ±0.15s; một người ký chủ động rõ, người đối thoại nếu có giữ vai nghe; không crop/flip/ghép; NEEDS_EXPERT_REVIEW",
+  "upstreamLicenseNotice": "YouTube; quyền tái phân phối chưa xác minh",
+  "cutSha256": "cf969f6a71f3425667e68be9d5cf29397e9cfd6df426909e359e542fe862552c",
+  "mediaId": "51443de0d5af10d81f4726e1cd570bd39e399cd7da92f7c125eb62074ceb8cf8",
+  "outputSha256": "4abbdbe0becfa8ae6fbf57ead408983e3ca8345e8b00a360f5b4c415ebf73a11",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 23.98,
+    "duration": 8.423686,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}

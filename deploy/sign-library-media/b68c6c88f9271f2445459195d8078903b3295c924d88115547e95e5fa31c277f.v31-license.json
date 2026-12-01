@@ -1,0 +1,31 @@
+{
+  "seedKey": "V31-G3-003",
+  "relativePath": "youtube/ACDC/sSyZfP2cSQI.mp4",
+  "originalSha256": "7e47a2842d0c4fd0e9a1a4e1865f345d39c8fab17d9b9bb89770cc39286835a2",
+  "start": 55,
+  "end": 62.4,
+  "meaning": "Làm sao người điếc biết đang được kê uống thuốc loại gì, có tác dụng thế nào tới sức khỏe?",
+  "topic": "Sức khỏe: Khám chữa và thuốc 1",
+  "labels": [],
+  "type": "SENTENCE",
+  "license": "THIRD_PARTY_UNCLEARED",
+  "source": "https://www.youtube.com/watch?v=sSyZfP2cSQI",
+  "channel": "Viện Nghiên cứu phát triển cộng đồng",
+  "downloadedAt": "2026-11-30T16:34:41.466493+00:00",
+  "meaningEvidence": "Chép chữ Việt trên hình; acdc-40.jpg, acdc-edges.jpg; unresolved 2",
+  "boundaryEvidence": "Đã xem dense 1fps và khung sát biên ±0.15s; một người ký chủ động rõ, người đối thoại nếu có giữ vai nghe; không crop/flip/ghép; NEEDS_EXPERT_REVIEW",
+  "upstreamLicenseNotice": "Creative Commons Attribution license (reuse allowed)",
+  "cutSha256": "61ec0fce5dac61a3e05a9b8229d72fd4d1f0c47d6c5ecbe8e80504a65cd7bd6b",
+  "mediaId": "b68c6c88f9271f2445459195d8078903b3295c924d88115547e95e5fa31c277f",
+  "outputSha256": "b4bb7dffc1bcb6ac68eeea70e65c8af5ef71d544f5da3ae4f442c638d17b03b5",
+  "recipe": "rgb-reference-h264-640-crf20-slow-sourcefps30-5frames-v3",
+  "format": {
+    "width": 640,
+    "height": 360,
+    "fps": 30,
+    "duration": 7.466667,
+    "audio": false,
+    "codec": "h264",
+    "sar": "1/1"
+  }
+}
