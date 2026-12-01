@@ -7,7 +7,11 @@ const snapshot = {
   summary: [{ total: 22, learning: 19, remembered: 1, review: 2, topicCount: 11 }],
   topics: [{ name: 'Chào hỏi', total: 2, learning: 0, remembered: 1, review: 1, rememberedPercent: 50 }],
 };
+// Keep the shared circuit cooldown independent between test cases.
+let testClock = Date.now();
 beforeEach(() => {
+  testClock += 60001;
+  vi.spyOn(Date, 'now').mockReturnValue(testClock);
   vi.spyOn(TopicEnrollment, 'aggregate').mockResolvedValue([snapshot]);
   vi.stubEnv('SIGNVOICE_LM_STUDIO_URL', 'http://192.168.1.10:1235/v1/');
   vi.stubEnv('SIGNVOICE_LM_STUDIO_MODEL', 'signvoice-qwen');

@@ -5,7 +5,6 @@ import { DictionaryEntry } from '../src/models/DictionaryEntry.model';
 import { Category } from '../src/models/Category.model';
 import { enrolledTopics } from '../src/services/learning.service';
 import { learningAdvice } from '../src/services/learning-coach.service';
-import { createServer } from 'node:http';
 
 vi.mock('../src/services/learning.service', () => ({ enrolledTopics: vi.fn() }));
 const userId = new Types.ObjectId();
@@ -21,7 +20,11 @@ function response(content: unknown = 'Hãy ôn nhóm từ cần củng cố.', f
   return new Response(JSON.stringify({ choices: [{ finish_reason, message: { content } }] }), { status: 200 });
 }
 
+// Keep the shared circuit cooldown independent between test cases.
+let testClock = Date.now();
 beforeEach(() => {
+  testClock += 60001;
+  vi.spyOn(Date, 'now').mockReturnValue(testClock);
   for (const key of ['SIGNVOICE_LM_STUDIO_URL', 'SIGNVOICE_LM_STUDIO_MODEL', 'SIGNVOICE_LM_STUDIO_API_KEY',
     'LM_STUDIO_URL', 'LM_STUDIO_MODEL', 'LM_STUDIO_API_KEY']) vi.stubEnv(key, '');
   vi.mocked(enrolledTopics).mockResolvedValue({ items: [], summary, pagination: { page: 1, pageSize: 10, total: 1, pages: 1 } });
@@ -33,25 +36,13 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe('SignVoice coach connection', () => {
-  it('calls a healthy configured HTTP endpoint and returns its compact advice', async () => {
-    let requestPath = '';
-    const server = createServer((req, res) => {
-      requestPath = `${req.method} ${req.url}`;
-      req.resume();
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: 'Ôn từng nhóm nhỏ rồi tự đối chiếu với mẫu.' } }] }));
-    });
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-    try {
-      const address = server.address() as { port: number };
-      vi.stubEnv('SIGNVOICE_LM_STUDIO_URL', `http://127.0.0.1:${address.port}/v1/`);
-      const result = await learningAdvice(userId);
-      expect(result.source).toBe('lm-studio');
-      expect(result.advice).toBe('Ôn từng nhóm nhỏ rồi tự đối chiếu với mẫu.');
-      expect(requestPath).toBe('POST /v1/chat/completions');
-    } finally {
-      await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-    }
+  it('falls through to Cloudflare while preserving the coach response shape', async () => {
+    vi.stubEnv('SIGNVOICE_CF_ACCOUNT_ID', 'abc123');
+    vi.stubEnv('SIGNVOICE_CF_API_TOKEN', 'private-cf-token');
+    const fetchMock = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(response());
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await learningAdvice(userId)).toMatchObject({ source: 'lm-studio', summary });
+    expect(fetchMock.mock.calls[1][0]).toContain('/accounts/abc123/ai/v1/chat/completions');
   });
   it('uses the dedicated server/model/key without changing another project configuration', async () => {
     vi.stubEnv('SIGNVOICE_LM_STUDIO_URL', 'http://192.168.1.10:1235/v1/');
@@ -87,7 +78,7 @@ describe('SignVoice coach connection', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe('qwen3-4b-instruct-2507');
   });
 
-  it('falls back within 8 seconds when the model is slow', async () => {
+  it('falls back within 3 seconds when the model is slow', async () => {
     vi.stubEnv('SIGNVOICE_LM_STUDIO_MODEL', 'test');
     vi.stubEnv('LM_STUDIO_MODEL', 'test');
     vi.useFakeTimers();
@@ -103,7 +94,7 @@ describe('SignVoice coach connection', () => {
     const result = learningAdvice(userId);
     await vi.advanceTimersByTimeAsync(45000);
     expect((await result).source).toBe('rules');
-    expect(signalTimeout).toHaveBeenCalledWith(8000);
+    expect(signalTimeout).toHaveBeenCalledWith(3000);
   });
 
   it.each([[null, 'stop'], [' ', 'stop'], [{ text: 'wrong shape' }, 'stop'], ['Incomplete answer', 'length']])(
