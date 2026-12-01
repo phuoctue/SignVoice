@@ -10,7 +10,21 @@ import { userTransaction } from './user-data.service';
 import { FIRST_REMEMBER_STEP, nextReviewAt, stepAfterCorrect, stepAfterWrong } from './learning-schedule.service';
 import {sentencePublicationFilter as visible} from './sentence-publication.service';
 
-const fail = (code: string, status = 409) => new AppError('Bài học câu chưa khả dụng hoặc dữ liệu không hợp lệ.', status, code);
+const sentenceErrors: Record<string, string> = {
+  TOPIC_NOT_FOUND: 'Chủ đề không còn khả dụng. Vui lòng chọn chủ đề khác.',
+  SENTENCE_NOT_FOUND: 'Không tìm thấy bài học câu. Vui lòng tải lại danh sách.',
+  CONTENT_UNAVAILABLE: 'Một số từ trong câu không còn được công bố. Vui lòng chọn bài học khác.',
+  WORDS_REQUIRED: 'Hãy ghi nhớ đủ từ thành phần để mở bài học câu này.',
+  SENTENCE_NOT_DUE: 'Bài học câu này chưa đến hạn ôn tập.',
+  ORDER_NOT_APPROVED: 'Bài học câu chưa được duyệt thứ tự ký hiệu. Hãy chọn dạng bài khác.',
+  INSUFFICIENT_DISTRACTORS: 'Chưa đủ câu đã mở với nghĩa khác nhau để tạo bài tập chọn nghĩa.',
+  EXERCISE_NOT_FOUND: 'Không tìm thấy phiên bài tập. Vui lòng bắt đầu lại bài học.',
+  ANSWER_ALREADY_SUBMITTED: 'Câu trả lời đã được nộp với nội dung khác. Vui lòng tải lại kết quả.',
+  EXERCISE_EXPIRED: 'Phiên bài tập đã hết hạn. Vui lòng bắt đầu lại bài học.',
+  CONTENT_CHANGED: 'Nội dung bài học đã thay đổi. Vui lòng tải lại và bắt đầu phiên mới.',
+  INVALID_SENTENCE_ANSWER: 'Câu trả lời không thuộc bài tập này. Vui lòng chọn lại đáp án.',
+};
+const fail = (code: string, status = 409) => new AppError(sentenceErrors[code] || 'Bài học câu chưa khả dụng hoặc dữ liệu không hợp lệ.', status, code);
 export function sentenceThreshold(total: number, remembered: number) {
   return total > 0 && remembered >= Math.ceil(total * .8);
 }
@@ -40,11 +54,45 @@ async function access(userId: Types.ObjectId, unit: InstanceType<typeof Sentence
   return { locked: !available || !progress, reason: !available ? 'CONTENT_UNAVAILABLE' : !progress ? 'WORDS_REQUIRED' : null,
     required: ids.length, remembered, threshold: Math.ceil(ids.length * .8), progress };
 }
-async function topicAccess(userId: Types.ObjectId, topicId: Types.ObjectId, session: ClientSession) {
-  const units = await SentenceUnit.find({ ...visible, topicId }).select('+allowedOrderings').sort({ order: 1, _id: 1 }).session(session);
-  const rows = [];
-  for (const unit of units) rows.push({ unit, state: await access(userId, unit, session) });
-  return rows;
+async function topicAccess(userId: Types.ObjectId, topicId: Types.ObjectId | Types.ObjectId[], session: ClientSession) {
+  const units = await SentenceUnit.find({ ...visible, topicId: Array.isArray(topicId) ? {$in: topicId} : topicId })
+    .select('topicId order vietnameseMeaning videoUrl type contentVersion reviewStatus source attribution license constituentEntryIds orderable orderReviewStatus +allowedOrderings')
+    .sort({ order: 1, _id: 1 }).session(session);
+  if (!units.length) return [];
+  const ids = [...new Set(units.flatMap(unit => unit.constituentEntryIds.map(String)))];
+  const published = new Set((await DictionaryEntry.find({_id: {$in: ids}, status: 'PUBLISHED'})
+    .select('_id').session(session).lean()).map(row => String(row._id)));
+  const remembered = new Set((await WordProgress.find({userId, entryId: {$in: ids}, stage: {$in: ['REMEMBERED', 'REVIEW']}})
+    .select('entryId -_id').session(session).lean()).map(row => String(row.entryId)));
+  const versions = new Map<number, Types.ObjectId[]>();
+  for (const unit of units) {
+    if (!versions.has(unit.contentVersion)) versions.set(unit.contentVersion, []);
+    versions.get(unit.contentVersion)!.push(unit._id);
+  }
+  const filter = {userId, $or: [...versions].map(([contentVersion, unitIds]) => ({contentVersion, unitId: {$in: unitIds}}))};
+  let progress = await SentenceProgress.find(filter).session(session);
+  const key = (id: unknown, version: number) => `${id}:${version}`;
+  const existing = new Set(progress.map(row => key(row.unitId, row.contentVersion)));
+  const states = units.map(unit => {
+    const constituentIds = [...new Set(unit.constituentEntryIds.map(String))];
+    const available = constituentIds.length > 0 && constituentIds.every(id => published.has(id));
+    return {unit, available, required: constituentIds.length, remembered: constituentIds.filter(id => remembered.has(id)).length};
+  });
+  const unlocks = states.filter(row => row.available && !existing.has(key(row.unit._id, row.unit.contentVersion)) && sentenceThreshold(row.required, row.remembered));
+  if (unlocks.length) {
+    // Keep owner/reset fencing and unique versioned unlocks inside the same transaction.
+    await SentenceProgress.bulkWrite(unlocks.map(({unit}) => ({updateOne: {
+      filter: {userId, unitId: unit._id, contentVersion: unit.contentVersion},
+      update: {$setOnInsert: {userId, unitId: unit._id, contentVersion: unit.contentVersion, unlockedAt: new Date()}}, upsert: true,
+    }})), {session});
+    progress = await SentenceProgress.find(filter).session(session);
+  }
+  const byUnit = new Map(progress.map(row => [key(row.unitId, row.contentVersion), row]));
+  return states.map(({unit, available, required, remembered}) => {
+    const p = byUnit.get(key(unit._id, unit.contentVersion)) ?? null;
+    return {unit, state: {locked: !available || !p, reason: !available ? 'CONTENT_UNAVAILABLE' : !p ? 'WORDS_REQUIRED' : null,
+      required, remembered, threshold: Math.ceil(required * .8), progress: p}};
+  });
 }
 // Historical successful receipts count as mastery without a data backfill.
 export function isSentenceDue(p: {firstTryCorrect: number; stage?: string; nextReviewAt?: Date | null}, now = new Date()) {
@@ -92,40 +140,50 @@ export async function sentenceReviewDue(userId: Types.ObjectId, limit = 30, topi
     count: [{$count: 'total'}], items: [{$sort: {nextReviewAt: 1, _id: 1}}, {$limit: limit},
       {$project: {unitId: 1, topicId: '$unit.topicId'}}],
   }}]);
-  // Reuse the safe learning DTO and its exercise availability policy.
-  const units = [];
   const ids = new Set<string>(result.items.map((r: {unitId: Types.ObjectId}) => String(r.unitId)));
-  for (const tid of [...new Set<string>(result.items.map((r: {topicId: Types.ObjectId}) => String(r.topicId)))]) {
-    const topic = await sentenceTopics(userId, new Types.ObjectId(tid), ids);
-    units.push(...topic.units.filter(u => ids.has(u.id) && !u.locked));
-  }
+  const topicIds = [...new Set<string>(result.items.map((r: {topicId: Types.ObjectId}) => String(r.topicId)))];
+  const units = topicIds.length ? await userTransaction(userId, async session => {
+    const active = await Category.find({_id: {$in: topicIds}, status: 'ACTIVE'}).select('_id').session(session).lean();
+    const rows = await topicAccess(userId, active.map(topic => topic._id), session);
+    return sentenceUnitDtos(rows, ids).filter(unit => !unit.locked);
+  }) : [];
   const order = new Map(result.items.map((r: {unitId: Types.ObjectId}, i: number) => [String(r.unitId), i]));
   units.sort((a, b) => Number(order.get(a.id)) - Number(order.get(b.id)));
   return {units, summary: {due: result.count[0]?.total ?? 0}, limit};
 }
+function sentenceUnitDtos(rows: Awaited<ReturnType<typeof topicAccess>>, unitIds?: Set<string>) {
+  const meanings = new Map<string, Set<string>>();
+  for (const {unit, state} of rows) {
+    if (state.locked) continue;
+    const key = String(unit.topicId);
+    if (!meanings.has(key)) meanings.set(key, new Set());
+    meanings.get(key)!.add(unit.vietnameseMeaning);
+  }
+  const result = [];
+  for (const { unit, state } of rows.filter(row => !unitIds || unitIds.has(String(row.unit._id)))) {
+    const p = state.progress;
+    result.push({ id: String(unit._id), topicId: String(unit.topicId), order: unit.order,
+      title: `Bài học câu ${unit.order}`, type: unit.type, contentVersion: unit.contentVersion,
+      reviewStatus: unit.reviewStatus, source: unit.source, attribution: unit.attribution, license: unit.license,
+      locked: state.locked, lockReason: state.reason,
+      unlock: { required: state.required, remembered: state.remembered, threshold: state.threshold },
+      availableExerciseTypes: state.locked ? [] : [
+        ...((meanings.get(String(unit.topicId))?.size ?? 0) >= 4 ? ['WATCH_AND_PICK_MEANING'] : []),
+        ...(orderingApproved(unit) ? ['ARRANGE_SIGNS'] : []),
+      ],
+      progress: p ? { seen: p.seen, meaningCorrect: p.meaningCorrect, orderCorrect: p.orderCorrect,
+        attempts: p.attempts, firstTryCorrect: p.firstTryCorrect, stage: isSentenceDue(p) ? 'REVIEW' : p.firstTryCorrect > 0 ? 'REMEMBERED' : 'LEARNING', reviewStep: p.reviewStep, nextReviewAt: p.nextReviewAt } : null,
+      ...(!state.locked ? { videoUrl: unit.videoUrl } : {}) });
+  }
+  return result;
+}
 export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.ObjectId, unitIds?: Set<string>) {
   return userTransaction(userId, async session => {
     await topicAvailable(topicId, session);
-    const rows = await topicAccess(userId, topicId, session);
-    const allowed = rows.filter(row => !row.state.locked).map(row => row.unit);
-    const result = [];
-    for (const { unit, state } of rows.filter(row => !unitIds || unitIds.has(String(row.unit._id)))) {
-      const p = state.progress;
-      result.push({ id: String(unit._id), topicId: String(unit.topicId), order: unit.order,
-        title: `Bài học câu ${unit.order}`, type: unit.type, contentVersion: unit.contentVersion,
-        reviewStatus: unit.reviewStatus, source: unit.source, attribution: unit.attribution, license: unit.license,
-        locked: state.locked, lockReason: state.reason,
-        unlock: { required: state.required, remembered: state.remembered, threshold: state.threshold },
-        availableExerciseTypes: state.locked ? [] : [
-          ...(new Set(allowed.filter(u => u.vietnameseMeaning !== unit.vietnameseMeaning).map(u => u.vietnameseMeaning)).size >= 3 ? ['WATCH_AND_PICK_MEANING'] : []),
-          ...(orderingApproved(unit) ? ['ARRANGE_SIGNS'] : []),
-        ],
-        progress: p ? { seen: p.seen, meaningCorrect: p.meaningCorrect, orderCorrect: p.orderCorrect,
-          attempts: p.attempts, firstTryCorrect: p.firstTryCorrect, stage: isSentenceDue(p) ? 'REVIEW' : p.firstTryCorrect > 0 ? 'REMEMBERED' : 'LEARNING', reviewStep: p.reviewStep, nextReviewAt: p.nextReviewAt } : null,
-        ...(!state.locked ? { videoUrl: unit.videoUrl } : {}) });
-    }
+    const result = sentenceUnitDtos(await topicAccess(userId, topicId, session), unitIds);
     return { units: result, summary: { total: result.length, unlocked: result.filter(u => !u.locked).length,
-      seen: result.filter(u => u.progress?.seen).length, meaningCorrect: result.filter(u => u.progress?.meaningCorrect).length, due: result.filter(u => !u.locked && u.progress?.stage === 'REVIEW').length } };
+      seen: result.filter(u => u.progress?.seen).length, meaningCorrect: result.filter(u => u.progress?.meaningCorrect).length,
+      due: result.filter(u => !u.locked && u.progress?.stage === 'REVIEW').length } };
   });
 }
 export async function startSentenceExercise(userId: Types.ObjectId, id: Types.ObjectId, type: 'WATCH_AND_PICK_MEANING' | 'ARRANGE_SIGNS', mode: 'LEARN' | 'REVIEW' = 'LEARN') {

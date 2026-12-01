@@ -12,7 +12,8 @@ const router = Router();
 router.use(['/topics/:id/sentences', '/sentences/:id'], requireAuth, requireActiveTrial,
   (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => { void fn(req, res).catch(next); };
-const limiter = rateLimit({ windowMs: 60000, limit: 30, keyGenerator: req => String(req.user!.id) });
+const limiter = rateLimit({ windowMs: 60000, limit: 30, keyGenerator: req => String(req.user!.id),
+  message: {success: false, error: {code: 'TOO_MANY_REQUESTS', message: 'Bạn thao tác bài học câu quá nhanh. Vui lòng thử lại sau.'}} });
 const oid = z.string().regex(/^[a-f0-9]{24}$/i);
 function parse<S extends z.ZodTypeAny>(schema: S, value: unknown): z.output<S> {
   const result = schema.safeParse(value);

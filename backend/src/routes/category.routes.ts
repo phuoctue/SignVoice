@@ -4,13 +4,41 @@ import { Category } from '../models/Category.model';
 import { requireAuth, requirePermission } from '../common/middlewares/auth.middleware';
 
 const router = Router();
+const publicCatalog = new Map<string, {body: unknown; expires: number; bytes: number}>();
+let retainedBytes = 0;
+/** Public catalog only; never mount on authenticated learning/progress routes. */
+const catalogCache = (req: Request, res: Response, next: NextFunction) => {
+  const key = req.path;
+  const cached = publicCatalog.get(key);
+  if (cached && cached.expires > Date.now()) {
+    res.set({'Cache-Control': 'public, max-age=15', Age: String(Math.floor((Date.now() - cached.expires + 15000) / 1000))}).json(cached.body); return;
+  }
+  if (cached) {retainedBytes -= cached.bytes; publicCatalog.delete(key);}
+  const send = res.json.bind(res);
+  res.json = body => {
+    if (res.statusCode === 200) {
+      const bytes = Buffer.byteLength(JSON.stringify(body));
+      if (bytes <= 1024 * 1024) {
+        const previous = publicCatalog.get(key);
+        if (previous) {retainedBytes -= previous.bytes; publicCatalog.delete(key);}
+        while (publicCatalog.size && (publicCatalog.size >= 64 || retainedBytes + bytes > 2 * 1024 * 1024)) {
+          const oldest = publicCatalog.keys().next().value!;
+          retainedBytes -= publicCatalog.get(oldest)!.bytes; publicCatalog.delete(oldest);
+        }
+        publicCatalog.set(key, {body, bytes, expires: Date.now() + 15000}); retainedBytes += bytes;
+      }
+    }
+    return send(body);
+  };
+  next();
+};
 
 /**
  * @route GET /api/v1/categories
  * @desc Get active categories
  * @access Public
  */
-router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
+router.get('/', catalogCache, async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const categories = await Category.find({ status: 'ACTIVE' })
       .sort({ sortOrder: 1, name: 1 })
@@ -36,7 +64,7 @@ router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
  * @desc Get category by slug
  * @access Public
  */
-router.get('/:slug', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+router.get('/:slug', catalogCache, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const category = await Category.findOne({
       slug: req.params.slug,
@@ -48,7 +76,7 @@ router.get('/:slug', async (req: Request, res: Response, next: NextFunction): Pr
         success: false,
         error: {
           code: 'CATEGORY_NOT_FOUND',
-          message: 'Category not found',
+          message: 'Không tìm thấy danh mục.',
         },
       });
       return;
@@ -78,6 +106,7 @@ router.get('/:slug', async (req: Request, res: Response, next: NextFunction): Pr
 router.post('/', requireAuth, requirePermission('categories:write'), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const category = await Category.create(req.body);
+    publicCatalog.clear(); retainedBytes = 0;
     
     res.status(201).json({
       success: true,

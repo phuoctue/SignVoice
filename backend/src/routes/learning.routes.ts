@@ -139,7 +139,7 @@ router.post('/practice-sessions/:id/complete', sessionRateLimit(20), wrap(async 
   const body = parse(z.object({ skipRemaining: z.boolean().optional() }).strict(), req.body);
   return res.json({ success: true, data: await completePracticeSession(req.user!.id, objectId(req.params.id), body.skipRemaining) });
 }));
-router.patch('/words/:id/progress', rateLimit({ windowMs: 60000, limit: 120, keyGenerator: ownerKey }), wrap(async (req, res) => {
+router.patch('/words/:id/progress', sessionRateLimit(120), wrap(async (req, res) => {
   const { stage } = parse(z.object({ stage: stageSchema }).strict(), req.body);
   const entry = await DictionaryEntry.findOne({ _id: objectId(req.params.id), status: 'PUBLISHED' }).select('categoryId word videoUrl').lean();
   if (!entry) throw new AppError('Từ không còn khả dụng.', 404, 'WORD_NOT_FOUND');
@@ -172,13 +172,14 @@ const practiceSchema = z.object({
     attempts: z.number().int().min(1).max(5),
   }).strict()).min(1).max(20),
 }).strict();
-router.post('/topics/:id/practice-results', rateLimit({ windowMs: 60000, limit: 30, keyGenerator: ownerKey }), wrap(async (req, res) => {
+router.post('/topics/:id/practice-results', sessionRateLimit(30), wrap(async (req, res) => {
   const body = parse(practiceSchema, req.body);
   const { updated, replayed } = await recordPracticeResults(req.user!.id, objectId(req.params.id), body.practiceId, body.results);
   return res.json({ success: true, data: { updated, replayed } });
 }));
 
-const quizLimit = rateLimit({ windowMs: 60000, limit: 15 });
+const quizLimit = sessionRateLimit(15);
+const quizInteractionLimit = sessionRateLimit(120);
 router.post('/topics/:id/quiz', quizLimit, wrap(async (req, res) => {
   const { format } = parse(z.object({ format: z.enum(['CAMERA', 'VIDEO_CHOICE', 'VIDEO_RECALL']).default('CAMERA') }).strict(), req.body);
   return res.json({ success: true, data: await startReviewQuiz(req.user!.id, objectId(req.params.id), format) });
@@ -186,24 +187,24 @@ router.post('/topics/:id/quiz', quizLimit, wrap(async (req, res) => {
 router.get('/quizzes/:id', wrap(async (req, res) => {
   return res.json({ success: true, data: await getReviewQuiz(req.user!.id, objectId(req.params.id)) });
 }));
-router.patch('/quizzes/:id/answers', wrap(async (req, res) => {
+router.patch('/quizzes/:id/answers', quizInteractionLimit, wrap(async (req, res) => {
   const { answers } = parse(z.object({ answers: z.array(z.string().trim().max(1000)).min(1).max(10) }).strict(), req.body);
   return res.json({ success: true, data: await saveReviewAnswers(req.user!.id, objectId(req.params.id), answers) });
 }));
 const recallWordId=z.string().regex(/^[a-f0-9]{24}$/i);
-router.post('/quizzes/:id/hint', wrap(async(req,res)=>{
+router.post('/quizzes/:id/hint', quizInteractionLimit, wrap(async(req,res)=>{
   const {entryId}=parse(z.object({entryId:recallWordId}).strict(),req.body);
   return res.json({success:true,data:await hintReviewRecall(req.user!.id,objectId(req.params.id),entryId)});
 }));
-router.post('/quizzes/:id/check', wrap(async(req,res)=>{
+router.post('/quizzes/:id/check', quizInteractionLimit, wrap(async(req,res)=>{
   const body=parse(z.object({entryId:recallWordId,answer:z.string().trim().max(200),skip:z.boolean().default(false)}).strict(),req.body);
   return res.json({success:true,data:await checkReviewRecall(req.user!.id,objectId(req.params.id),body.entryId,body.answer,body.skip)});
 }));
-router.post('/quizzes/:id/assessment', wrap(async(req,res)=>{
+router.post('/quizzes/:id/assessment', quizInteractionLimit, wrap(async(req,res)=>{
   const body=parse(z.object({entryId:recallWordId,assessment:z.enum(['SAME_MEANING','REVIEW'])}).strict(),req.body);
   return res.json({success:true,data:await assessReviewRecall(req.user!.id,objectId(req.params.id),body.entryId,body.assessment)});
 }));
-router.patch('/quizzes/:id/captures', wrap(async (req, res) => {
+router.patch('/quizzes/:id/captures', quizInteractionLimit, wrap(async (req, res) => {
   const body = parse(z.object({ entryId: z.string().regex(/^[a-f0-9]{24}$/i), recognizedLabel: z.string().trim().max(200) }).strict(), req.body);
   return res.json({ success: true, data: await saveReviewCapture(req.user!.id, objectId(req.params.id), body.entryId, body.recognizedLabel) });
 }));
@@ -214,7 +215,7 @@ router.post('/quizzes/:id/submit', quizLimit, wrap(async (req, res) => {
 
 const aiRequestSchema=z.object({async:z.literal(true).optional(),requestKey:z.string().regex(/^[a-f0-9]{32}$/).optional()}).strict()
   .refine(value=>value.async ? !!value.requestKey : !value.requestKey);
-router.post('/quizzes/:id/advice', rateLimit({ windowMs: 60000, limit: 3, keyGenerator: req => String(req.user!.id) }), wrap(async (req, res) => {
+router.post('/quizzes/:id/advice', sessionRateLimit(3), wrap(async (req, res) => {
   const body = parse(aiRequestSchema, req.body);
   if (!body.async) throw new AppError('Nhận xét quiz cần tác vụ nền.', 400, 'INVALID_AI_REQUEST');
   const id = objectId(req.params.id);
@@ -227,13 +228,13 @@ router.get('/ai-jobs/:id', wrap(async (req,res)=>{
   return res.json({success:true,data:getLearningAiJob(req.user!.id,id)});
 }));
 
-router.post('/coach', rateLimit({ windowMs: 60000, limit: 6, keyGenerator:req=>String(req.user!.id) }), wrap(async (req, res) => {
+router.post('/coach', sessionRateLimit(6), wrap(async (req, res) => {
   const body=parse(aiRequestSchema,req.body);
   if(body.async)return res.status(202).json({success:true,data:startLearningAiJob(req.user!.id,'coach',body.requestKey!)});
   return res.json({ success: true, data: await learningAdvice(req.user!.id) });
 }));
 
-router.post('/analysis', rateLimit({ windowMs: 60000, limit: 3, keyGenerator: req => String(req.user!.id) }), wrap(async (req, res) => {
+router.post('/analysis', sessionRateLimit(3), wrap(async (req, res) => {
   const body=parse(aiRequestSchema,req.body);
   if(body.async)return res.status(202).json({success:true,data:startLearningAiJob(req.user!.id,'analysis',body.requestKey!)});
   return res.json({ success: true, data: await analyzeLearningProgress(req.user!.id) });

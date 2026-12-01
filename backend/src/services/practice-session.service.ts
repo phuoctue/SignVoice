@@ -9,11 +9,11 @@ import { PracticeSession, PracticeMedia, SessionQuestion, StoredPracticeSession,
 import { entryAnswerMask } from './answer-mask';
 import { generatePracticeQuestions } from './practice-generator';
 import { FIRST_REMEMBER_STEP, isReviewDue, nextReviewAt, practicePassedByEntry, practicePromotes } from './learning-schedule.service';
-import { PAGE_SIZE, withAvailableMedia } from './learning.service';
+import { PAGE_SIZE, withAvailableMedia, withLearningAssets } from './learning.service';
 import { userTransaction } from './user-data.service';
 import { isCameraExempt } from './camera-exemption';
-import { signTemplateForVideo } from './sign-template.service';
-import { assertCameraProgress, cameraPolicy } from './camera-practice.service';
+import { signTemplateForVideo, withSignTemplates } from './sign-template.service';
+import { assertCameraProgress, cameraPolicy, withCameraProgressBatch } from './camera-practice.service';
 
 const MAX_ATTEMPTS = 5;
 const expired = () => new AppError('Phiên luyện tập đã hết hạn.', 410, 'PRACTICE_SESSION_EXPIRED');
@@ -32,23 +32,25 @@ function mediaDto(media: PracticeMedia) {
 async function sessionDto(s: StoredPracticeSession & { _id: Types.ObjectId }) {
   const cameraIds = s.questions.filter(q => q.direction === 'CAMERA').map(q => q.targetEntryId);
   const current = cameraIds.length ? await DictionaryEntry.find({ _id: { $in: cameraIds }, categoryId: s.topicId, status: 'PUBLISHED' }).select('videoUrl').lean() : [];
-  const entryFor = (q: SessionQuestion) => current.find(entry => String(entry._id) === String(q.targetEntryId));
-  const cleared = (q: SessionQuestion) => solved(q) || (q.direction === 'CAMERA' && isCameraExempt(entryFor(q)));
-  return { sessionId: String(s._id), status: s.status, page: s.page, expiresAt: s.expiresAt, cameraRequired: s.questions.some(q => q.direction === 'CAMERA' && q.required), remaining: s.questions.filter(q => !cleared(q) && (q.direction !== 'CAMERA' || q.required)).length,
-    questions: s.questions.map(q => {
-      // No target metadata may cross the boundary until every quiz first attempt for this word is immutable.
-      if (q.direction === 'CAMERA' && !cameraUnlocked(s, q)) return { questionId: q.questionId, type: 'camera' as const, direction: 'CAMERA' as const, locked: true as const };
-      return { questionId: q.questionId, direction: q.direction,
-      type: q.direction === 'CAMERA' ? 'camera' as const : 'quiz' as const,
-      ...(q.direction === 'CAMERA' ? { locked: false as const, entryId: String(q.targetEntryId), required: q.required === true, cameraExempt: isCameraExempt(entryFor(q)), sample: { ...mediaDto(q), videoUrl: withAvailableMedia({ videoUrl: entryFor(q)?.videoUrl }).videoUrl }, signTemplate: signTemplateForVideo(entryFor(q)?.videoUrl) } : {}),
-      prompt: q.direction !== 'VIDEO_TO_MEANING' ? { label: q.word } : mediaDto(q),
-      options: q.options.map(o => ({ optionId: o.optionId,
-        ...(q.direction === 'WORD_TO_VIDEO' ? mediaDto(o) : { label: o.label }) })),
-      attempts: q.attempts.length, lastCorrect: q.attempts.at(-1)?.correct ?? null,
-      solved: cleared(q), exhausted: q.direction !== 'CAMERA' && !solved(q) && q.attempts.length >= MAX_ATTEMPTS,
-      ...(canReveal(q) ? { correctOptionId: correctOptionId(q) } : {}),
-    }; }),
-  };
+  return withLearningAssets(current, () => {
+    const entryFor = (q: SessionQuestion) => current.find(entry => String(entry._id) === String(q.targetEntryId));
+    const cleared = (q: SessionQuestion) => solved(q) || (q.direction === 'CAMERA' && isCameraExempt(entryFor(q)));
+    return { sessionId: String(s._id), status: s.status, page: s.page, expiresAt: s.expiresAt, cameraRequired: s.questions.some(q => q.direction === 'CAMERA' && q.required), remaining: s.questions.filter(q => !cleared(q) && (q.direction !== 'CAMERA' || q.required)).length,
+      questions: s.questions.map(q => {
+        // No target metadata may cross the boundary until every quiz first attempt for this word is immutable.
+        if (q.direction === 'CAMERA' && !cameraUnlocked(s, q)) return { questionId: q.questionId, type: 'camera' as const, direction: 'CAMERA' as const, locked: true as const };
+        return { questionId: q.questionId, direction: q.direction,
+        type: q.direction === 'CAMERA' ? 'camera' as const : 'quiz' as const,
+        ...(q.direction === 'CAMERA' ? { locked: false as const, entryId: String(q.targetEntryId), required: q.required === true, cameraExempt: isCameraExempt(entryFor(q)), sample: { ...mediaDto(q), videoUrl: withAvailableMedia({ videoUrl: entryFor(q)?.videoUrl }).videoUrl }, signTemplate: signTemplateForVideo(entryFor(q)?.videoUrl) } : {}),
+        prompt: q.direction !== 'VIDEO_TO_MEANING' ? { label: q.word } : mediaDto(q),
+        options: q.options.map(o => ({ optionId: o.optionId,
+          ...(q.direction === 'WORD_TO_VIDEO' ? mediaDto(o) : { label: o.label }) })),
+        attempts: q.attempts.length, lastCorrect: q.attempts.at(-1)?.correct ?? null,
+        solved: cleared(q), exhausted: q.direction !== 'CAMERA' && !solved(q) && q.attempts.length >= MAX_ATTEMPTS,
+        ...(canReveal(q) ? { correctOptionId: correctOptionId(q) } : {}),
+      }; }),
+    };
+  });
 }
 function assertOpen(s: StoredPracticeSession) {
   if (s.status === 'COMPLETED') throw new AppError('Phiên luyện tập đã hoàn tất.', 409, 'PRACTICE_SESSION_COMPLETED');
@@ -74,49 +76,56 @@ export async function startPracticeSession(userId: Types.ObjectId, topicId: Type
     const open = await PracticeSession.findOne({ userId, topicId, page: input.page, status: 'OPEN' }).session(session);
     if (open) return sessionDto(open);
     const entries = await DictionaryEntry.find({ categoryId: topicId, status: 'PUBLISHED' })
-      .select('word aliases videoUrl thumbnailUrl notes').sort({ word: 1, _id: 1 }).session(session).lean();
-    const pageEntries = entries.slice((input.page - 1) * PAGE_SIZE, input.page * PAGE_SIZE);
-    if (!pageEntries.length) throw new AppError('Trang học không tồn tại.', 404, 'PRACTICE_PAGE_NOT_FOUND');
-    const progress = new Map((await WordProgress.find({ userId, topicId }).session(session).lean()).map(p => [String(p.entryId), p]));
-    const prior = await LearningEvent.find({ userId, topicId, kind: 'PRACTICE' }).sort({ createdAt: -1, _id: -1 })
-      .select('entryId score').session(session).lean();
-    const latest = new Map<string, number | null>();
-    for (const event of prior) if (event.entryId && !latest.has(String(event.entryId))) latest.set(String(event.entryId), event.score ?? null);
-    const missed = input.review === false ? [] : [...latest].filter(([, score]) => score === 0).map(([id]) => id);
-    const now = new Date();
-    const words = entries.map(entry => ({ id: String(entry._id), word: entry.word, aliases: entry.aliases,
-      videoPath: withAvailableMedia({ videoUrl: entry.videoUrl }).videoUrl,
-      stage: isReviewDue(progress.get(String(entry._id)), now) ? 'REVIEW' : progress.get(String(entry._id))?.stage ?? 'LEARNING',
-    }));
-    const pageWords = words.slice((input.page - 1) * PAGE_SIZE, input.page * PAGE_SIZE);
-    const previous = words.slice(0, (input.page - 1) * PAGE_SIZE).map(w => input.review === false ? { ...w, stage: 'LEARNING' } : w);
-    // Random server entropy prevents known page content + client salt from predicting the correct option order.
-    const seed = `${userId}|${topicId}|${input.page}|${input.seedSalt ?? ''}|${randomBytes(32).toString('hex')}`;
-    const generated = generatePracticeQuestions(pageWords, seed, previous, missed);
-    if (pageWords.some(w => !generated.some(q => q.target.id === w.id))) throw new AppError('Chưa đủ video và nghĩa khác nhau để luyện đủ trang.', 409, 'PRACTICE_UNAVAILABLE');
-    const byId = new Map(entries.map(e => [String(e._id), e]));
-    const mediaFor = (id: string): PracticeMedia => {
-      const entry = byId.get(id)!;
-      const available = withAvailableMedia({ videoUrl: entry.videoUrl, thumbnailUrl: entry.thumbnailUrl });
-      return { videoUrl: available.videoUrl, posterUrl: available.thumbnailUrl, ...entryAnswerMask(entry.notes ?? '') };
-    };
-    const questions: SessionQuestion[] = generated.map(q => ({ questionId: randomUUID(), direction: q.direction,
-      targetEntryId: new Types.ObjectId(q.target.id), word: q.target.word, ...mediaFor(q.target.id), attempts: [],
-      options: q.choices.map(o => ({ optionId: randomUUID(), entryId: new Types.ObjectId(o.id), label: o.word, ...mediaFor(o.id) })),
-    }));
-    // Interleave one camera item per selected word; absent/exempt templates retain the quiz-only lane.
-    const selected = new Set<string>();
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i], entryId = String(q.targetEntryId), entry = byId.get(entryId)!;
-      if (q.direction === 'CAMERA' || selected.has(entryId)) continue;
-      selected.add(entryId);
-      if (isCameraExempt(entry) || !signTemplateForVideo(entry.videoUrl)) continue;
-      questions.splice(++i, 0, { ...q, questionId: randomUUID(), direction: 'CAMERA',
-        required: cameraPolicy().requiredForProgress, options: [], attempts: [] });
-    }
-    const [created] = await PracticeSession.create([{ userId, topicId, page: input.page, topicName: topic.name,
-      questions, expiresAt: new Date(now.getTime() + 2 * 3600000) }], { session });
-    return sessionDto(created);
+      .select('word aliases videoUrl thumbnailUrl notes').sort({ word: 1, _id: 1 }).limit(input.page * PAGE_SIZE).session(session).lean();
+    return withLearningAssets(entries as unknown as Record<string, unknown>[], async () => {
+      const pageEntries = entries.slice((input.page - 1) * PAGE_SIZE, input.page * PAGE_SIZE);
+      if (!pageEntries.length) throw new AppError('Trang học không tồn tại.', 404, 'PRACTICE_PAGE_NOT_FOUND');
+      const progress = new Map((await WordProgress.find({ userId, entryId: {$in: entries.map(entry => entry._id)} }).select('entryId stage nextReviewAt').session(session).lean()).map(p => [String(p.entryId), p]));
+      // One indexed latest receipt per relevant word, never materialize the owner's full practice history.
+      const prior = input.review === false ? [] : await DictionaryEntry.aggregate<{_id: Types.ObjectId; score?: number | null}>([
+        {$match: {_id: {$in: entries.map(entry => entry._id)}}},
+        {$lookup: {from: LearningEvent.collection.name, let: {entry: '$_id'}, pipeline: [
+          {$match: {userId, topicId, kind: 'PRACTICE', $expr: {$eq: ['$entryId', '$$entry']}}},
+          {$sort: {createdAt: -1, _id: -1}}, {$limit: 1}, {$project: {score: 1}},
+        ], as: 'latest'}},
+        {$project: {score: {$first: '$latest.score'}}},
+      ]).session(session);
+      const missed = prior.filter(row => row.score === 0).map(row => String(row._id));
+      const now = new Date();
+      const words = entries.map(entry => ({ id: String(entry._id), word: entry.word, aliases: entry.aliases,
+        videoPath: withAvailableMedia({ videoUrl: entry.videoUrl }).videoUrl,
+        stage: isReviewDue(progress.get(String(entry._id)), now) ? 'REVIEW' : progress.get(String(entry._id))?.stage ?? 'LEARNING',
+      }));
+      const pageWords = words.slice((input.page - 1) * PAGE_SIZE, input.page * PAGE_SIZE);
+      const previous = words.slice(0, (input.page - 1) * PAGE_SIZE).map(w => input.review === false ? { ...w, stage: 'LEARNING' } : w);
+      // Random server entropy prevents known page content + client salt from predicting the correct option order.
+      const seed = `${userId}|${topicId}|${input.page}|${input.seedSalt ?? ''}|${randomBytes(32).toString('hex')}`;
+      const generated = generatePracticeQuestions(pageWords, seed, previous, missed);
+      if (pageWords.some(w => !generated.some(q => q.target.id === w.id))) throw new AppError('Chưa đủ video và nghĩa khác nhau để luyện đủ trang.', 409, 'PRACTICE_UNAVAILABLE');
+      const byId = new Map(entries.map(e => [String(e._id), e]));
+      const mediaFor = (id: string): PracticeMedia => {
+        const entry = byId.get(id)!;
+        const available = withAvailableMedia({ videoUrl: entry.videoUrl, thumbnailUrl: entry.thumbnailUrl });
+        return { videoUrl: available.videoUrl, posterUrl: available.thumbnailUrl, ...entryAnswerMask(entry.notes ?? '') };
+      };
+      const questions: SessionQuestion[] = generated.map(q => ({ questionId: randomUUID(), direction: q.direction,
+        targetEntryId: new Types.ObjectId(q.target.id), word: q.target.word, ...mediaFor(q.target.id), attempts: [],
+        options: q.choices.map(o => ({ optionId: randomUUID(), entryId: new Types.ObjectId(o.id), label: o.word, ...mediaFor(o.id) })),
+      }));
+      // Interleave one camera item per selected word; absent/exempt templates retain the quiz-only lane.
+      const selected = new Set<string>();
+      for (let i = 0; i < questions.length; i++) {
+        const q = questions[i], entryId = String(q.targetEntryId), entry = byId.get(entryId)!;
+        if (q.direction === 'CAMERA' || selected.has(entryId)) continue;
+        selected.add(entryId);
+        if (isCameraExempt(entry) || !signTemplateForVideo(entry.videoUrl)) continue;
+        questions.splice(++i, 0, { ...q, questionId: randomUUID(), direction: 'CAMERA',
+          required: cameraPolicy().requiredForProgress, options: [], attempts: [] });
+      }
+      const [created] = await PracticeSession.create([{ userId, topicId, page: input.page, topicName: topic.name,
+        questions, expiresAt: new Date(now.getTime() + 2 * 3600000) }], { session });
+      return sessionDto(created);
+    });
   });
 }
 
@@ -172,7 +181,8 @@ export async function answerCameraPracticeSession(userId: Types.ObjectId, id: Ty
       kind: 'CAMERA', 'camera.attemptId': input.attemptId, createdAt: { $gte: s.createdAt } }).session(session).lean();
     if (!receipt?.camera) throw new AppError('Kết quả camera không thuộc từ hoặc phiên hiện tại.', 400, 'INVALID_CAMERA_RECEIPT');
     const currentEntry = await DictionaryEntry.findById(q.targetEntryId).select('videoUrl').session(session).lean();
-    const correct = receipt.camera.passed || (receipt.camera.bypass && receipt.camera.bypassReason === 'NO_TEMPLATE' && !signTemplateForVideo(currentEntry?.videoUrl));
+    const correct = receipt.camera.passed || (receipt.camera.bypass && receipt.camera.bypassReason === 'NO_TEMPLATE' &&
+      !await withSignTemplates([currentEntry?.videoUrl], () => signTemplateForVideo(currentEntry?.videoUrl)));
     q.attempts.push({ optionId: input.attemptId, correct, remaining: 0 });
     q.attempts[q.attempts.length - 1].remaining = remaining(s);
     const saved = await PracticeSession.findOneAndUpdate({ _id: id, userId, status: 'OPEN', __v: s.__v, expiresAt: { $gt: new Date() } },
@@ -184,7 +194,7 @@ export async function answerCameraPracticeSession(userId: Types.ObjectId, id: Ty
 
 export async function completePracticeSession(userId: Types.ObjectId, id: Types.ObjectId, skipRemaining = false): Promise<PracticeCompletion> {
   await ownedSession(userId, id);
-  return userTransaction(userId, async session => {
+  return userTransaction(userId, session => withCameraProgressBatch(async () => {
     const s = await ownedSession(userId, id, session);
     if (s.status === 'COMPLETED') return { summary: { score: s.completion!.summary.score, total: s.completion!.summary.total },
       updated: s.completion!.updated.map(row => ({ entryId: row.entryId, stage: row.stage, nextReviewAt: row.nextReviewAt, promoted: row.promoted })) };
@@ -229,5 +239,5 @@ export async function completePracticeSession(userId: Types.ObjectId, id: Types.
       { $set: { status: 'COMPLETED', completion: result }, $inc: { __v: 1 } }, { session });
     if (!saved) { if (s.expiresAt <= new Date()) throw expired(); throw conflict(); }
     return result;
-  });
+  }));
 }

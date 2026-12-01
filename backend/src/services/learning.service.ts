@@ -8,8 +8,11 @@ import { AppError } from '../common/errors/AppError';
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import {addInlineThumbnails} from './sign-media-preview.service';
-import { cameraPolicy, cameraStatus, isLessonUnlocked } from './camera-practice.service';
+import { cameraPolicy, cameraStatus, lessonUnlocks } from './camera-practice.service';
 import { signTemplateForVideo } from './sign-template.service';
+import {withSignTemplates} from './sign-template.service';
+import {access} from 'node:fs/promises';
+import {AsyncLocalStorage} from 'node:async_hooks';
 
 export const PAGE_SIZE = 10;
 export function objectId(value: string) {
@@ -22,6 +25,39 @@ export function pagination(page: number, total: number) {
 }
 const projectedEntry = { word: 1, aliases: 1, definition: 1, categoryId: 1, thumbnailUrl: 1, imageUrls: 1, videoUrl: 1, usageExample: 1, notes: 1, contentSource: 1 };
 const mediaRoot = path.resolve(__dirname, '../../../.runtime/sign-library-media');
+const preparedFiles = new AsyncLocalStorage<Map<string, boolean>>();
+let lastMediaWarningAt = 0;
+export async function withLearningAssets<T>(entries: Record<string, unknown>[], operation: () => T | Promise<T>): Promise<T> {
+  const names = new Set<string>();
+  for (const entry of entries) {
+    for (const value of [entry.videoUrl, entry.thumbnailUrl, ...(Array.isArray(entry.imageUrls) ? entry.imageUrls : [])]) {
+      if (typeof value !== 'string') continue;
+      try {
+        const filename = new URL(value, 'http://localhost').pathname.split('/sign-media/')[1] || '';
+        if (/^[a-f0-9]{64}(?:-[1-5])?\.(?:mp4|jpg)$/.test(filename)) {
+          names.add(filename);
+          if (filename.endsWith('.mp4')) names.add(filename.replace('.mp4', '-1.jpg'));
+        }
+      } catch { /* Invalid media is handled by the existing DTO policy. */ }
+    }
+  }
+  const files = [...names], available = new Map<string, boolean>();
+  let cursor = 0;
+  await Promise.all(Array.from({length: Math.min(files.length, 8)}, async () => {
+    while (cursor < files.length) {
+      const name = files[cursor++];
+      try {await access(path.join(mediaRoot, name)); available.set(name, true);}
+      catch {
+        available.set(name, false);
+        if (name.endsWith('.mp4') && Date.now() - lastMediaWarningAt > 15000) {
+          lastMediaWarningAt = Date.now();
+          console.warn('Managed learning media unavailable; learning response degraded.');
+        }
+      }
+    }
+  }));
+  return withSignTemplates(entries.map(entry => entry.videoUrl), () => preparedFiles.run(available, operation));
+}
 // Deployment media is immutable for the lifetime of a backend process.
 let availableImages: Set<string> | undefined;
 function imageFiles() {
@@ -37,7 +73,8 @@ function availableMedia(value: unknown): string {
   try { filename = new URL(value, 'http://localhost').pathname.split('/sign-media/')[1] || ''; }
   catch { return ''; }
   if (!filename) return value;
-  return /^[a-f0-9]{64}(?:-[1-5])?\.(?:mp4|jpg)$/.test(filename) && (filename.endsWith('.jpg') ? imageFiles().has(filename) : existsSync(path.join(mediaRoot, filename))) ? value : '';
+  return /^[a-f0-9]{64}(?:-[1-5])?\.(?:mp4|jpg)$/.test(filename) &&
+    (preparedFiles.getStore()?.get(filename) ?? (filename.endsWith('.jpg') ? imageFiles().has(filename) : existsSync(path.join(mediaRoot, filename)))) ? value : '';
 }
 export function availableTopicImage(word: Record<string, unknown>): string {
   const candidates = [word.thumbnailUrl, ...(Array.isArray(word.imageUrls) ? word.imageUrls : [])];
@@ -145,27 +182,30 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
     ]), TopicEnrollment.countDocuments({ topicId }),
   ]);
   const data = result[0];
-  const summary = { unseen: 0, learning: 0, remembered: 0, review: 0, total: 0 };
-  for (const row of data.summary) {
-    summary.total += row.count;
-    if (row._id === 'REMEMBERED') summary.remembered += row.count;
-    else if (row._id === 'REVIEW') summary.review += row.count;
-    else {
-      summary.learning += row.count;
-      if (row._id === 'UNSEEN') summary.unseen += row.count;
+  return withLearningAssets([...data.order, ...data.items], async () => {
+    const summary = { unseen: 0, learning: 0, remembered: 0, review: 0, total: 0 };
+    for (const row of data.summary) {
+      summary.total += row.count;
+      if (row._id === 'REMEMBERED') summary.remembered += row.count;
+      else if (row._id === 'REVIEW') summary.review += row.count;
+      else {
+        summary.learning += row.count;
+        if (row._id === 'UNSEEN') summary.unseen += row.count;
+      }
     }
-  }
-  const order = data.order as Array<{ _id: Types.ObjectId; stage: string; videoUrl?: unknown; cameraStatus: ReturnType<typeof cameraStatus> }>;
-  const studyPages = new Map(order.map(({ _id }, index) => [String(_id), Math.floor(index / PAGE_SIZE) + 1]));
-  const enabled = cameraPolicy().enabled;
-  const unlocked = new Map(order.map(({ _id }, index) => [String(_id), !enabled || isLessonUnlocked(order, index)]));
-  const items = data.items.map((word: Record<string, unknown>) => ({
-    ...withAvailableMedia(word), cameraStatus: cameraStatus(word.progress as Parameters<typeof cameraStatus>[0], word), studyPage: studyPages.get(String(word._id)), unlocked: unlocked.get(String(word._id)),
-  }));
-  return { topic: { ...topic, learnerCount: learners, imageUrl: imageFromEntries([...data.order].sort((a: {_id:Types.ObjectId}, b: {_id:Types.ObjectId}) => String(a._id).localeCompare(String(b._id)))) }, enrolled: !!enrollment, summary,
-    resumePage: resumePageFromStages(order.map(({ stage }) => stage)),
-    items: options.inlineThumbs === false ? items : await addInlineThumbnails(items),
-    pagination: pagination(page, data.count[0]?.total || 0) };
+    const order = data.order as Array<{ _id: Types.ObjectId; stage: string; videoUrl?: unknown; cameraStatus: ReturnType<typeof cameraStatus> }>;
+    const studyPages = new Map(order.map(({ _id }, index) => [String(_id), Math.floor(index / PAGE_SIZE) + 1]));
+    const enabled = cameraPolicy().enabled;
+    const gates = lessonUnlocks(order, enabled);
+    const unlocked = new Map(order.map(({ _id }, index) => [String(_id), gates[index]]));
+    const items = data.items.map((word: Record<string, unknown>) => ({
+      ...withAvailableMedia(word), cameraStatus: cameraStatus(word.progress as Parameters<typeof cameraStatus>[0], word), studyPage: studyPages.get(String(word._id)), unlocked: unlocked.get(String(word._id)),
+    }));
+    return { topic: { ...topic, learnerCount: learners, imageUrl: imageFromEntries([...data.order].sort((a: {_id:Types.ObjectId}, b: {_id:Types.ObjectId}) => String(a._id).localeCompare(String(b._id)))) }, enrolled: !!enrollment, summary,
+      resumePage: resumePageFromStages(order.map(({ stage }) => stage)),
+      items: options.inlineThumbs === false ? items : await addInlineThumbnails(items),
+      pagination: pagination(page, data.count[0]?.total || 0) };
+  });
 }
 
 export {topicProgressSummary} from './learning-progress-summary.service';

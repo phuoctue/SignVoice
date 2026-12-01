@@ -5,6 +5,7 @@ import type { Application } from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
+import {gzipSync, gunzipSync} from 'node:zlib';
 import { createApp } from '../src/app';
 import { env } from '../src/config/env';
 
@@ -43,9 +44,9 @@ async function close(server: Server): Promise<void> {
   });
 }
 
-function rawRequest(origin: string, url: string, method = 'GET'): Promise<IncomingMessage> {
+function rawRequest(origin: string, url: string, method = 'GET', headers: IncomingHttpHeaders = {}): Promise<IncomingMessage> {
   return new Promise((resolve, reject) => {
-    httpRequest(new URL(origin), { path: url, method }, resolve).once('error', reject).end();
+    httpRequest(new URL(origin), { path: url, method, headers }, resolve).once('error', reject).end();
   });
 }
 
@@ -62,6 +63,11 @@ beforeAll(async () => {
   vi.stubEnv('SUPPORT_EMAIL', 'support@example.test');
   upstream = createServer((req, res) => {
     hits.push({ url: req.url, method: req.method, headers: req.headers });
+    if (req.url === '/_next/static/encoded.js') {
+      res.writeHead(200, {'Content-Type': 'text/javascript', 'Content-Encoding': 'gzip',
+        'Cache-Control': 'public, max-age=31536000, immutable', Vary: 'Accept-Encoding', ETag: '"compressed-asset"'});
+      res.end(gzipSync('window.learning = true;')); return;
+    }
     const location = authRedirects.get(req.url ?? '');
     if (location) {
       res.writeHead(307, { Location: location });
@@ -528,6 +534,23 @@ describe('opt-in Next public routing', () => {
     expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
     await request(enabled).get('/tu-dien').expect('Cache-Control', 'no-store');
     await request(enabled).get('/_next/image').expect('Cache-Control', 'no-store');
+  });
+
+  it('passes compressed static bytes, negotiation and validators through unchanged', async () => {
+    const server = enabled.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+      const incoming = await rawRequest(`http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+        '/_next/static/encoded.js', 'GET', {'Accept-Encoding': 'gzip'});
+      const chunks: Buffer[] = [];
+      for await (const chunk of incoming) chunks.push(Buffer.from(chunk));
+      expect(gunzipSync(Buffer.concat(chunks)).toString()).toBe('window.learning = true;');
+      expect(incoming.headers['content-encoding']).toBe('gzip');
+      expect(incoming.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+      expect(incoming.headers.etag).toBe('"compressed-asset"');
+      expect(incoming.headers.vary).toContain('Accept-Encoding');
+      expect(hits.at(-1)?.headers['accept-encoding']).toBe('gzip');
+    } finally {await close(server);}
   });
 
   it('assigns a request ID and logs one access line without query or headers', async () => {

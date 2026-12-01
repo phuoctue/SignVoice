@@ -123,13 +123,20 @@ describe('sentence learning', () => {
     expect(await WordProgress.countDocuments({ userId, stage: 'LEARNING' })).toBe(10);
   });
   it('rejects expired and changed-version exercises', async () => {
+    await WordProgress.bulkWrite(entries.slice(0, 10).map(entryId => ({updateOne: {
+      filter: {userId, entryId}, update: {$set: {topicId, stage: 'REMEMBERED'}}, upsert: true,
+    }})));
     const start = () => request(app).post(`${base}/sentences/${unitId}/exercises`).set('Authorization', auth).send({ type: 'WATCH_AND_PICK_MEANING' });
     const first = (await start()).body.data;
     await SentenceExercise.updateOne({ _id: first.exerciseId }, { $set: { expiresAt: new Date(0) } });
-    await request(app).post(`${base}/sentences/${unitId}/answer`).set('Authorization', auth).send({ exerciseId: first.exerciseId, choiceId: first.options[0].id }).expect(409);
+    const expired = await request(app).post(`${base}/sentences/${unitId}/answer`).set('Authorization', auth).send({ exerciseId: first.exerciseId, choiceId: first.options[0].id }).expect(409);
+    expect(expired.body.error.code).toBe('EXERCISE_EXPIRED');
+    expect(expired.body.error.message).toContain('bắt đầu lại');
     const second = (await start()).body.data;
     await SentenceUnit.updateOne({ _id: unitId }, { $inc: { contentVersion: 1 } });
-    await request(app).post(`${base}/sentences/${unitId}/answer`).set('Authorization', auth).send({ exerciseId: second.exerciseId, choiceId: second.options[0].id }).expect(409);
+    const changed = await request(app).post(`${base}/sentences/${unitId}/answer`).set('Authorization', auth).send({ exerciseId: second.exerciseId, choiceId: second.options[0].id }).expect(409);
+    expect(changed.body.error.code).toBe('CONTENT_CHANGED');
+    expect(changed.body.error.message).toContain('tải lại');
     await SentenceUnit.updateOne({ _id: unitId }, { $set: { contentVersion: 1 } });
   });
   it('only offers ordering with an approved complete sequence and validates permutations', async () => {

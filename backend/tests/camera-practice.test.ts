@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {access} from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,6 +29,10 @@ import { startCollectionQuiz, getReviewQuiz, checkReviewRecall, submitReviewQuiz
 vi.mock('node:fs', async () => {
   const actual = await vi.importActual<typeof import('node:fs')>('node:fs');
   return { ...actual, existsSync: vi.fn(actual.existsSync) };
+});
+vi.mock('node:fs/promises', async () => {
+  const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+  return {...actual, access: vi.fn(actual.access)};
 });
 const realExistsSync = fs.existsSync;
 const templateFolder = mkdtempSync(path.join(tmpdir(), 'signvoice-camera-'));
@@ -73,7 +78,16 @@ beforeAll(async () => {
     definition: `Meaning ${i}`, videoUrl: videoUrl(i), categoryId: topic, createdBy: user, status: 'PUBLISHED' }))._id);
 });
 beforeEach(async () => {
+  // Each case gets its own production limiter bucket, including reset/race cases.
+  const owner = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  auth = `Bearer ${owner.body.data.tokens.accessToken}`;
+  user = new Types.ObjectId(owner.body.data.user.id);
   vi.stubEnv('CAMERA_GATE_ENABLED', 'true');
+  const {access: realAccess} = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+  vi.mocked(access).mockImplementation(async file => {
+    if (ids.some((_, i) => String(file).endsWith(`${mediaId(i)}.mp4`))) return;
+    return realAccess(file);
+  });
   vi.mocked(existsSync).mockImplementation(file => ids.some((_, i) => String(file).endsWith(`${mediaId(i)}.mp4`)) || realExistsSync(file));
   vi.stubEnv('CAMERA_TEMPLATE_DIR', templateFolder);
   vi.stubEnv('CAMERA_TEMPLATE_STATUSES', 'READY');

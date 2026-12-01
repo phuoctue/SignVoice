@@ -15,6 +15,7 @@ export type LearningTextMessage = { role: 'system' | 'user'; content: string };
 export const DEFAULT_CF_MODEL = '@cf/qwen/qwen2.5-coder-32b-instruct';
 let primaryRetryAt = 0;
 let primaryProbe = false;
+let activeChains = 0;
 
 function sanitizedLearningText(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 6000) return null;
@@ -45,23 +46,42 @@ async function requestLearningText(base: string, key: string | undefined, model:
       method: 'POST', headers, signal, redirect: 'error',
       body: JSON.stringify({ model, messages, ...(optional ? { temperature, max_tokens: 450, stream: false } : {}) }),
     });
-    let response = await send(true);
-    if (response.status === 400) {
-      await response.body?.cancel();
-      response = await send(false);
-    }
-    if (!response.ok) return null;
-    const body = await response.json() as { choices?: { finish_reason?: string; message?: { content?: unknown } }[] };
-    const choice = body.choices?.[0];
-    if (choice?.finish_reason === 'length') return null;
-    const text = sanitizedLearningText(choice?.message?.content);
-    return text && accept(text) ? text : null;
+    // Race the whole operation: an SDK/parser that ignores abort must not retain the HTTP request.
+    let onAbort!: () => void;
+    const expired = new Promise<null>(resolve => {
+      onAbort = () => resolve(null);
+      signal.addEventListener('abort', onAbort, {once: true});
+    });
+    try {
+      return await Promise.race([expired, (async () => {
+        let response = await send(true);
+        if (response.status === 400) {
+          await response.body?.cancel();
+          if (signal.aborted) return null;
+          response = await send(false);
+        }
+        if (!response.ok) {await response.body?.cancel(); return null;}
+        const body = await response.json() as { choices?: { finish_reason?: string; message?: { content?: unknown } }[] };
+        if (signal.aborted) return null;
+        const choice = body.choices?.[0];
+        if (choice?.finish_reason === 'length') return null;
+        const text = sanitizedLearningText(choice?.message?.content);
+        return text && accept(text) ? text : null;
+      })()]);
+    } finally {signal.removeEventListener('abort', onAbort);}
   } catch { return null; } // Provider errors can contain credentials; never log or return them.
 }
 
 /** Shared, read-only provider chain. Null tells callers to use their existing static tip. */
 export async function generateLearningText(messages: LearningTextMessage[], temperature = 0.3,
   accept: (text: string) => boolean = () => true): Promise<string | null> {
+  if (activeChains >= 4) return null;
+  activeChains++;
+  try {return await providerChain(messages, temperature, accept);}
+  finally {activeChains--;}
+}
+
+async function providerChain(messages: LearningTextMessage[], temperature: number, accept: (text: string) => boolean): Promise<string | null> {
   if (!primaryProbe && Date.now() >= primaryRetryAt) {
     const recovering = primaryRetryAt !== 0;
     if (recovering) primaryProbe = true;
