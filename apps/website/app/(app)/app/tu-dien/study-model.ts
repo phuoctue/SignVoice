@@ -116,13 +116,14 @@ export function hasCameraPracticeStep(
  * - Non-exempt words without an available template are cleared by PASSED or NO_TEMPLATE BYPASSED.
  */
 export function isWordCameraCleared(
-	word: Pick<StudyWord, "cameraStatus" | "cameraExempt" | "signTemplate">,
+	word: Pick<StudyWord, "cameraStatus" | "cameraExempt" | "signTemplate"> & Partial<Pick<StudyWord, "stage">>,
 	policy: Pick<CameraPolicy, "allowedTemplateStatuses"> = DEFAULT_CAMERA_POLICY,
 ): boolean {
 	if (word.cameraExempt === true) return true;
 	if (word.cameraStatus === "PASSED") return true;
 	if (hasCameraPracticeStep(word, policy)) return false;
-	return word.cameraStatus === "BYPASSED";
+	// No camera path: existing remembered/review progress stays valid (backend needs no camera receipt).
+	return word.cameraStatus === "BYPASSED" || word.stage === "REMEMBERED" || word.stage === "REVIEW";
 }
 
 export function isLessonUnlocked(words: readonly StudyWord[], index: number, seenIds: ReadonlySet<string>) {

@@ -356,6 +356,9 @@ test("policy-aware unlocking enforces sequential camera gate and never unlocks p
 	assert.equal(isWordCameraCleared(words[0], GATE_ON_POLICY), false);
 	assert.equal(isWordCameraCleared(words[2], GATE_ON_POLICY), false);
 	assert.equal(isWordCameraCleared(words[3], GATE_ON_POLICY), false);
+	// Existing remembered/review words with no camera path stay valid (backend needs no receipt).
+	assert.equal(isWordCameraCleared({ stage: "REMEMBERED", cameraStatus: "NONE", cameraExempt: false, signTemplate: null }, GATE_ON_POLICY), true);
+	assert.equal(isWordCameraCleared({ stage: "LEARNING", cameraStatus: "NONE", cameraExempt: false, signTemplate: null }, GATE_ON_POLICY), false);
 	assert.equal(lessonPhase(words[2], new Set(), GATE_ON_POLICY), "PRACTICE");
 	assert.equal(lessonPhase(words[3], new Set(), GATE_ON_POLICY), "PRACTICE");
 	assert.equal(isLessonUnlockedForPolicy(words, 0, seen, true, GATE_ON_POLICY), true);

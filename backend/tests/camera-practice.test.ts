@@ -541,12 +541,17 @@ describe('camera evidence and server lesson gate', () => {
     } finally { env.LOG_LEVEL = previous; }
   });
   it('denies expired guest writes including direct service transactions', async () => {
-    await post().expect(200);
-    await User.collection.updateOne({ _id: user }, { $set: { guestGrantedAt: new Date(Date.now() - 601000) } });
-    const response = await post({ attemptId: 'expired_0001' }).expect(403);
+    // Own guest: the shared owner may already have spent its per-minute camera quota in this file.
+    const created = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+    const guest = new Types.ObjectId(created.body.data.user.id);
+    const guestAuth = `Bearer ${created.body.data.tokens.accessToken}`;
+    await TopicEnrollment.create({ userId: guest, topicId: topic });
+    await post({}, guestAuth).expect(200);
+    await User.collection.updateOne({ _id: guest }, { $set: { guestGrantedAt: new Date(Date.now() - 601000) } });
+    const response = await post({ attemptId: 'expired_0001' }, guestAuth).expect(403);
     expect(response.body.error.code).toBe('GUEST_TRIAL_EXPIRED');
-    await expect(recordCameraAttempt(user, topic, body({ attemptId: 'expired_0002' }))).rejects.toMatchObject({ code: 'GUEST_TRIAL_EXPIRED' });
-    expect(await LearningEvent.countDocuments({ userId: user, kind: 'CAMERA' })).toBe(1);
+    await expect(recordCameraAttempt(guest, topic, body({ attemptId: 'expired_0002' }))).rejects.toMatchObject({ code: 'GUEST_TRIAL_EXPIRED' });
+    expect(await LearningEvent.countDocuments({ userId: guest, kind: 'CAMERA' })).toBe(1);
   });
   it('limits submissions to sixty per minute per owner including replay', async () => {
     const created = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
