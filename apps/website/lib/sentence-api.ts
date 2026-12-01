@@ -344,7 +344,7 @@ export function decodeSentenceAnswerVerdict(value: unknown): SentenceAnswerVerdi
 	const vietnameseMeaning = decodeNonEmptyString(raw.vietnameseMeaning);
 	const signGloss = decodeNonEmptyString(raw.signGloss);
 	if (raw.vietnameseMeaning !== undefined && !vietnameseMeaning) return undefined;
-	if (raw.signGloss !== undefined && !signGloss) return undefined;
+	if (raw.signGloss != null && typeof raw.signGloss !== "string") return undefined;
 	return {
 		correct: raw.correct,
 		firstTry: raw.firstTry,

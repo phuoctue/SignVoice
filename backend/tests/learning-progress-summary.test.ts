@@ -34,9 +34,10 @@ beforeAll(async () => {
   ]);
   await TopicEnrollment.create([{ userId, topicId: children[0] }, { userId, topicId: children[104] }]);
   await WordProgress.create([
-    { userId, topicId: children[0], entryId: words[0], stage: 'LEARNING' },
+    { userId, topicId: children[1], entryId: words[0], stage: 'LEARNING' },
     { userId, topicId: children[0], entryId: words[1], stage: 'REMEMBERED', nextReviewAt: new Date(Date.now() + 86400000) },
     { userId, topicId: children[0], entryId: words[2], stage: 'REMEMBERED', nextReviewAt: new Date(0) },
+    { userId, topicId: children[0], entryId: words[14], stage: 'REMEMBERED', nextReviewAt: new Date(Date.now() + 86400000) },
   ]);
 });
 afterAll(async () => { await disconnectDatabase(); });
@@ -60,12 +61,12 @@ it('counts never-opened words across pages and filters them without changing leg
 it('summarizes every active child including unenrolled children past 80, with bounded stable pagination', async () => {
   const url = `/api/v1/learning/progress/summary?parentId=${parentId}`;
   const first = await request(app).get(url).set('Authorization', auth).expect(200);
-  expect(first.body.data.pagination).toMatchObject({ total: 105, pageSize: 100, pages: 2 });
-  expect(first.body.data.items).toHaveLength(100);
+  expect(first.body.data.pagination).toMatchObject({ total: 105, pageSize: 25, pages: 5 });
+  expect(first.body.data.items).toHaveLength(25);
   expect(first.body.data.items[0]).toMatchObject({ topic: { _id: String(children[0]) }, enrolled: true, completed: false,
     summary: { total: 14, unseen: 11, learning: 1, remembered: 1, review: 1 } });
   expect(first.body.data.items[1]).toMatchObject({ enrolled: false, completed: false, summary: { total: 1, unseen: 1, learning: 0, remembered: 0, review: 0 } });
-  const last = await request(app).get(`${url}&page=2`).set('Authorization', auth).expect(200);
+  const last = await request(app).get(`${url}&page=5`).set('Authorization', auth).expect(200);
   expect(last.body.data.items).toHaveLength(5);
   expect(last.body.data.items[4]).toMatchObject({ topic: { _id: String(children[104]) }, enrolled: true });
   const other = await request(app).get(url).set('Authorization', otherAuth).expect(200);
@@ -86,7 +87,7 @@ it('guards summary access and validates bounds, parents and input', async () => 
 it('counts completed only for enrolled nonempty topics and stops completion when review is due', async () => {
   const word = await DictionaryEntry.findOne({ categoryId: children[104] });
   await WordProgress.create({ userId, topicId: children[104], entryId: word!._id, stage: 'REMEMBERED', nextReviewAt: new Date(Date.now() + 86400000) });
-  const url = `/api/v1/learning/progress/summary?parentId=${parentId}&page=2`;
+  const url = `/api/v1/learning/progress/summary?parentId=${parentId}&page=5`;
   const completed = await request(app).get(url).set('Authorization', auth).expect(200);
   expect(completed.body.data.items[4]).toMatchObject({ completed: true, summary: { total: 1, unseen: 0, learning: 0, remembered: 1, review: 0 } });
   await WordProgress.updateOne({ userId, entryId: word!._id }, { $set: { nextReviewAt: new Date(0) } });
@@ -95,6 +96,13 @@ it('counts completed only for enrolled nonempty topics and stops completion when
   const empty = await request(app).get(`/api/v1/learning/progress/summary?parentId=${children[0]}`).set('Authorization', auth).expect(200);
   expect(empty.body.data.items).toEqual([]);
   expect(empty.body.data.pagination.total).toBe(0);
+});
+
+it('F7 throttles summary GET traffic by authenticated user with a friendly 429', async () => {
+  const responses = await Promise.all(Array.from({length: 61}, () => request(app).get('/api/v1/learning/progress/summary?page=0').set('Authorization', otherAuth)));
+  expect(responses.some(r => r.status === 429 && r.body.error.code === 'PROGRESS_SUMMARY_RATE_LIMITED')).toBe(true);
+  expect(responses.every(r => [400, 429].includes(r.status))).toBe(true);
+  await request(app).get(`/api/v1/learning/progress/summary?parentId=${parentId}`).set('Authorization', auth).expect(200);
 });
 
 it('does not allow expired guests to read private summaries or UNSEEN filters', async () => {

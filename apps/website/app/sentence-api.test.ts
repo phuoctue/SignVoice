@@ -37,6 +37,18 @@ const OPT_2 = "00000000-0000-4000-8000-000000000002";
 const OPT_3 = "00000000-0000-4000-8000-000000000003";
 const OPT_4 = "00000000-0000-4000-8000-000000000004";
 
+test("F6 answer decoder accepts blank/null optional gloss but rejects non-string gloss", () => {
+	for (const signGloss of ["", "   ", null]) {
+		const decoded = decodeSentenceAnswerVerdict({ correct: true, firstTry: true, replayed: false, signGloss });
+		assert.ok(decoded);
+		assert.equal(decoded.correct, true);
+		assert.equal(decoded.signGloss, undefined);
+	}
+	for (const signGloss of [42, {}, []]) {
+		assert.equal(decodeSentenceAnswerVerdict({ correct: true, firstTry: true, replayed: false, signGloss }), undefined);
+	}
+});
+
 function sampleTopicSentencesDto() {
 	return {
 		units: [

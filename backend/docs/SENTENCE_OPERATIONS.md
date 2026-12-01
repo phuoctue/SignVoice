@@ -2,6 +2,8 @@
 
 Giữ nguyên tất cả field, URL, status HTTP và mã lỗi trong sentence API hiện tại; client web `apps/website/lib/sentence-api.ts` và Flutter không cần đổi decoder.
 
+Round-2-fix F6: server luôn trả signGloss không rỗng ở feedback đầu tiên, fallback `Chưa có mô tả ký hiệu.` nếu annotation rỗng/null/whitespace; replay vẫn có thể bỏ field tùy chọn như cũ. Hai decoder được bổ sung khả năng đọc gloss rỗng/null của server cũ và chuẩn hóa thành absent/null, nhưng vẫn từ chối số/object/array và không đổi validation bool/media/answer. Không đổi tên field hay mã lỗi hiện có.
+
 - POST exercises vẫn trả HTTP 201 và `{exerciseId,unitId,contentVersion,type,videoUrl,options,expiresAt}`. Cùng user/unit/version/type đang có bài chưa nộp, chưa hết hạn thì trả lại đúng receipt, UUID, thứ tự và tập options cũ. Nộp xong hoặc hết 30 phút mới tạo receipt mới. Không thêm cờ buộc client xử lý.
 - ARRANGE_SIGNS chỉ hỗ trợ constituentEntryIds duy nhất. Chuỗi có lặp ký hiệu không được quảng bá; gọi trực tiếp trả mã cũ `409 ORDER_NOT_APPROVED`. Unlock vẫn đếm tập từ duy nhất, không đếm số lần xuất hiện.
 - firstTryCorrect là lịch sử tích lũy; meaningCorrect/orderCorrect là kết quả gần nhất. Lịch sử quyết định lần đầu nhớ: bước 4 → sai → đúng đi 4 → 2 → 3, không trở về 1 vì cờ kết quả vừa bị sai.

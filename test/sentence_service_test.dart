@@ -5,6 +5,33 @@ import 'package:sign_voice/services/learning/sentence_service.dart';
 import 'sentence_fixtures.dart';
 
 void main() {
+  test(
+    'F6 accepts blank/null optional gloss without weakening type validation',
+    () {
+      for (final gloss in <Object?>['', '   ', null]) {
+        final value = decodeSentenceAnswerVerdict({
+          'correct': true,
+          'firstTry': true,
+          'replayed': false,
+          'signGloss': gloss,
+        });
+        expect(value, isNotNull);
+        expect(value!.correct, isTrue);
+        expect(value.signGloss, isNull);
+      }
+      for (final gloss in <Object>[42, <String, Object>{}, <Object>[]]) {
+        expect(
+          decodeSentenceAnswerVerdict({
+            'correct': true,
+            'firstTry': true,
+            'replayed': false,
+            'signGloss': gloss,
+          }),
+          isNull,
+        );
+      }
+    },
+  );
   group('Sentence decoders & anti-leak', () {
     test('decodeSentenceSummary validates counts and bounds', () {
       final ok = decodeSentenceSummary({

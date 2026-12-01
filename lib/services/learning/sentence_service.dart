@@ -570,8 +570,8 @@ SentenceAnswerVerdict? decodeSentenceAnswerVerdict(Object? value) {
   }
   String? signGloss;
   if (value.containsKey('signGloss') && value['signGloss'] != null) {
+    if (value['signGloss'] is! String) return null;
     signGloss = _nonEmptyTrimmed(value['signGloss']);
-    if (signGloss == null) return null;
   }
   return SentenceAnswerVerdict(
     correct: correct,

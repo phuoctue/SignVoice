@@ -41,6 +41,20 @@ test("summary loader falls back on missing endpoint, but propagates forbidden ac
   await assert.rejects(loadTopicProgress(denied), (error: unknown) => error instanceof ApiError && error.status === 403);
 });
 
+test("summary loader merges all 200 children when the server defaults to 25 rows per page", async () => {
+  let calls = 0;
+  const request = (async (path: string, decode: (value: unknown) => unknown) => {
+    calls++;
+    const page = Number(new URL(path, "https://example.test").searchParams.get("page"));
+    return decode({ items: Array.from({ length: 25 }, (_, i) => ({
+      topic: { _id: ((page - 1) * 25 + i + 1).toString(16).padStart(24, "0") }, enrolled: false,
+      summary: { total: 100, unseen: 100, learning: 0, remembered: 0, review: 0 },
+    })), pagination: { page, pageSize: 25, maxPageSize: 50, total: 200, pages: 8 } });
+  }) as ReturnType<typeof createAppSession>["request"];
+  assert.equal((await loadTopicProgress(request, { parentId: id })).size, 200);
+  assert.equal(calls, 8);
+});
+
 test("summary rows retain enrollment instead of treating every row as enrolled", () => {
   const progress = decodeTopicProgress({ items: [{ topic: { _id: id }, enrolled: false, completed: false,
     summary: { total: 12, unseen: 12, learning: 0, remembered: 0, review: 0 } }] });

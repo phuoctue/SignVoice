@@ -132,6 +132,7 @@ export async function answerSentence(userId: Types.ObjectId, id: Types.ObjectId,
         reviewStep, nextReviewAt: nextReviewAt(reviewStep) } }, { session });
     await SentenceExercise.updateOne({ _id: exercise._id }, { $set: { submission, correct, answeredAt: new Date() } }, { session });
     // Constituent SRS hook: intentionally never promote/demote every word from a sentence result.
-    return { correct, firstTry: true, replayed: false, vietnameseMeaning: unit.vietnameseMeaning, signGloss: unit.signGloss };
+    return { correct, firstTry: true, replayed: false, vietnameseMeaning: unit.vietnameseMeaning,
+      signGloss: unit.signGloss?.trim() || 'Chưa có mô tả ký hiệu.' };
   });
 }

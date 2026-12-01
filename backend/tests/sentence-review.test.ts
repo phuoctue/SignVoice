@@ -29,6 +29,15 @@ beforeEach(async () => {
   await SentenceUnit.updateOne({_id: unitId}, {$set: {constituentEntryIds: ids, orderable: true, orderReviewStatus: 'OWNER_APPROVED', allowedOrderings: [ids.map(String)]}});
 });
 afterAll(async () => {await disconnectDatabase();});
+it.each(['', '   ', null])('F6 emits a safe nonempty gloss for optional gloss %s', async signGloss => {
+  await SentenceUnit.updateOne({_id: unitId}, {$set: {signGloss}});
+  const start = await startSentenceExercise(userId, unitId, 'WATCH_AND_PICK_MEANING');
+  const stored = await SentenceExercise.findById(start.exerciseId).select('+correctOptionId');
+  const result = await answerSentence(userId, unitId, {exerciseId: start.exerciseId, choiceId: stored!.correctOptionId});
+  expect(result.correct).toBe(true);
+  expect(result.signGloss).toBeTypeOf('string');
+  expect(result.signGloss!.trim().length).toBeGreaterThan(0);
+});
 it('F1 reuses the identical pending receipt/options even with nine meanings and concurrent starts', async () => {
   const starts = await Promise.all(Array.from({length: 6}, () => startSentenceExercise(userId, unitId, 'WATCH_AND_PICK_MEANING')));
   expect(new Set(starts.map(e => e.exerciseId)).size).toBe(1);

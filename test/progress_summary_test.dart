@@ -123,6 +123,26 @@ void main() {
       true,
     );
   });
+  test('summary merges 200 children with server default 25 and additive cap metadata', () async {
+    var calls = 0;
+    final api = ApiClient(
+      tokenStorage: MemoryTokenStore(),
+      client: MockClient((request) async {
+        calls++;
+        final page = int.parse(request.url.queryParameters['page']!);
+        return http.Response(jsonEncode({'data': {
+          'items': List.generate(25, (i) => {
+            'topic': {'_id': ((page - 1) * 25 + i + 1).toRadixString(16).padLeft(24, '0')},
+            'enrolled': false, 'summary': {'total': 100, 'unseen': 100},
+          }),
+          'pagination': {'page': page, 'pageSize': 25, 'maxPageSize': 50, 'total': 200, 'pages': 8},
+        }}), 200);
+      }),
+    );
+    addTearDown(api.dispose);
+    expect((await LearningService(client: api).progressSummary(parentId: 'parent')).length, 200);
+    expect(calls, 8);
+  });
   test('old backend fallback reads more than eight pages; forbidden is not retried', () async {
     var calls = 0;
     final api = ApiClient(

@@ -20,6 +20,7 @@ import { UserSettings } from '../models/UserSettings.model';
 import { userTransaction } from '../services/user-data.service';
 import { startReviewQuiz, getReviewQuiz, saveReviewAnswers, saveReviewCapture, submitReviewQuiz, hintReviewRecall, checkReviewRecall, assessReviewRecall } from '../services/review-quiz.service';
 import { assertCameraProgress, cameraPolicy, recordCameraAttempt } from '../services/camera-practice.service';
+import {SUMMARY_DEFAULT_PAGE_SIZE} from '../services/learning-progress-summary.service';
 
 const router = Router();
 router.use(requireAuth);
@@ -80,10 +81,13 @@ router.get('/progress', wrap(async (req, res) => {
   const stage = parse(optionalStage, req.query.stage);
   return res.json({ success: true, data: await enrolledTopics(req.user!.id, page, stage === 'ALL' ? undefined : stage.toLowerCase()) });
 }));
-router.get('/progress/summary', wrap(async (req, res) => {
+const summaryRateLimit = rateLimit({windowMs: 60000, limit: 60, keyGenerator: req => String(req.user!.id),
+  standardHeaders: true, legacyHeaders: false,
+  handler: (_req, _res, next) => next(new AppError('Bạn tải tiến độ quá nhanh. Vui lòng thử lại sau.', 429, 'PROGRESS_SUMMARY_RATE_LIMITED'))});
+router.get('/progress/summary', summaryRateLimit, wrap(async (req, res) => {
   const query = parse(z.object({
     page: pageSchema,
-    pageSize: z.coerce.number().int().min(1).max(200).default(100),
+    pageSize: z.coerce.number().int().min(1).max(200).default(SUMMARY_DEFAULT_PAGE_SIZE),
     parentId: z.string().regex(/^[a-f0-9]{24}$/i).optional(),
   }).strict(), req.query);
   return res.json({ success: true, data: await topicProgressSummary(req.user!.id, query.page, query.pageSize,

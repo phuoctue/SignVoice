@@ -3803,13 +3803,13 @@ paths:
     get:
       tags: [Dictionary]
       summary: Bounded personal summaries for all active topics or direct children of a parent
-      description: Requires authentication and an active guest trial or permanent account, as for learning progress. Includes unenrolled and empty active children; only published words are counted. Counts and enrollment belong only to the caller. No enrollments or progress are created. Unlike the legacy topic endpoint, learning excludes unseen here; total = unseen + learning + remembered + review. Due remembered words count as review. Completed requires enrollment, a positive total and every word currently remembered. Omitting parentId lists all active categories for the topic hub, including empty parents. Sorting is sortOrder then ObjectId; all pages must be read when pagination.pages exceeds one.
+      description: Requires authentication and an active guest trial or permanent account, as for learning progress. Includes unenrolled and empty active children; only published words are counted. Counts and enrollment belong only to the caller. No enrollments or progress are created. Unlike the legacy topic endpoint, learning excludes unseen here; total = unseen + learning + remembered + review. Due remembered words count as review. Completed requires enrollment, a positive total and every word currently remembered. Omitting parentId lists all active categories for the topic hub, including empty parents. Sorting is sortOrder then ObjectId; all pages must be read when pagination.pages exceeds one. Fixed batch reads replace per-word correlated lookups; no cache is used. Each request shares a 1500ms execution/client budget across reads, with at most 20000 published words processed per page and no partial counts on overflow. Limits are process-local; multi-instance deployments need an edge/shared budget.
       operationId: getLearningProgressSummary
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: query, name: parentId, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
         - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
-        - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+        - { in: query, name: pageSize, description: Legacy requests up to 200 remain accepted; effective size is capped at 50 and returned in pagination.pageSize. Follow pagination.pages for all results., schema: { type: integer, minimum: 1, maximum: 200, default: 25 } }
       responses:
         '200':
           description: Summaries and bounded pagination, including unenrolled topics
@@ -3824,7 +3824,7 @@ paths:
                     properties:
                       items:
                         type: array
-                        maxItems: 200
+                        maxItems: 50
                         items:
                           type: object
                           required: [topic, enrolled, completed, summary]
@@ -3851,13 +3851,16 @@ paths:
                         type: object
                         properties:
                           page: { type: integer, minimum: 1 }
-                          pageSize: { type: integer, minimum: 1, maximum: 200 }
+                          pageSize: { type: integer, minimum: 1, maximum: 50 }
+                          maxPageSize: { type: integer, enum: [50], description: Additive server cap; old decoders may ignore it. }
                           total: { type: integer, minimum: 0 }
                           pages: { type: integer, minimum: 1 }
         '400': { description: Invalid ObjectId, page, pageSize or unknown query parameter }
         '401': { description: Authentication required }
         '403': { description: Guest trial not active or data no longer available }
         '404': { description: Parent missing or archived (TOPIC_NOT_FOUND) }
+        '429': { description: PROGRESS_SUMMARY_RATE_LIMITED (60/minute/user) or PROGRESS_SUMMARY_BUSY (one in-flight/user and four/process); Vietnamese retry message. }
+        '503': { description: PROGRESS_SUMMARY_TIMEOUT (1500ms shared execution/client budget) or PROGRESS_SUMMARY_TOO_LARGE (more than 20000 published words in one page); Vietnamese retry/select-smaller-group message. }
   /api/v1/learning/words/{id}/progress:
     patch:
       tags: [Dictionary]
@@ -6760,7 +6763,7 @@ paths:
       tags: [Learning]
       operationId: answerSentenceExercise
       summary: Validate a sentence answer idempotently
-      description: Validate owner, unit, version, expiry and option or permutation. Exact retry returns replayed=true; changed retry returns 409. Receipt retention uses a mandatory seven-day purgeAt TTL (asynchronous deletion); sentence startup/readiness requires verified indexes. Word progress is unchanged. Sentence SRS uses retained firstTryCorrect history, so step 4 then wrong then correct yields 4 then 2 then 3. TopicEnrollment is intentionally optional.
+      description: Validate owner, unit, version, expiry and option or permutation. Exact retry returns replayed=true; changed retry returns 409. Initial feedback always has a nonempty signGloss (safe Vietnamese fallback if annotation is absent); tolerant clients may normalize legacy blank/null gloss to absent while still rejecting non-string values. Receipt retention uses a mandatory seven-day purgeAt TTL (asynchronous deletion); sentence startup/readiness requires verified indexes. Word progress is unchanged. Sentence SRS uses retained firstTryCorrect history, so step 4 then wrong then correct yields 4 then 2 then 3. TopicEnrollment is intentionally optional.
       security: [{bearerAuth: []}]
       parameters:
         - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}

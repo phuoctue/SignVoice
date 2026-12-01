@@ -108,43 +108,7 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
     pagination: pagination(page, data.count[0]?.total || 0) };
 }
 
-/** Bounded catalog summaries; personal counts and enrollment always belong to the caller. */
-export async function topicProgressSummary(userId: Types.ObjectId, page: number, pageSize: number, parentId?: Types.ObjectId) {
-  if (parentId) await topicOrFail(parentId);
-  const result = await Category.aggregate([
-    { $match: { status: 'ACTIVE', ...(parentId ? { parentId } : {}) } },
-    { $sort: { sortOrder: 1, _id: 1 } },
-    { $facet: {
-      count: [{ $count: 'total' }],
-      items: [
-        { $skip: (page - 1) * pageSize }, { $limit: pageSize },
-        { $project: { name: 1, parentId: 1, sortOrder: 1 } },
-        { $lookup: { from: DictionaryEntry.collection.name, let: { topic: '$_id' }, pipeline: [
-          { $match: { status: 'PUBLISHED', $expr: { $eq: ['$categoryId', '$$topic'] } } },
-          { $project: { _id: 1 } }, ...progressStages(userId),
-          { $group: { _id: null, total: { $sum: 1 },
-            unseen: { $sum: { $cond: [{ $eq: [{ $ifNull: ['$progress', null] }, null] }, 1, 0] } },
-            learning: { $sum: { $cond: [{ $and: [{ $ne: [{ $ifNull: ['$progress', null] }, null] }, { $eq: ['$stage', 'LEARNING'] }] }, 1, 0] } },
-            remembered: { $sum: { $cond: [{ $eq: ['$stage', 'REMEMBERED'] }, 1, 0] } },
-            review: { $sum: { $cond: [{ $eq: ['$stage', 'REVIEW'] }, 1, 0] } },
-          } },
-        ], as: 'counts' } },
-        { $lookup: { from: TopicEnrollment.collection.name, let: { topic: '$_id' }, pipeline: [
-          { $match: { userId, $expr: { $eq: ['$topicId', '$$topic'] } } },
-          { $project: { _id: 1 } }, { $limit: 1 },
-        ], as: 'enrollment' } },
-        { $project: { _id: 0, topic: { _id: '$_id', name: '$name', parentId: '$parentId', sortOrder: '$sortOrder' },
-          enrolled: { $gt: [{ $size: '$enrollment' }, 0] },
-          summary: { $ifNull: [{ $first: '$counts' }, { total: 0, unseen: 0, learning: 0, remembered: 0, review: 0 }] },
-        } },
-        { $unset: 'summary._id' },
-        { $set: { completed: { $and: ['$enrolled', { $gt: ['$summary.total', 0] }, { $eq: ['$summary.remembered', '$summary.total'] }] } } },
-      ],
-    } },
-  ]);
-  const total = result[0].count[0]?.total || 0;
-  return { items: result[0].items, pagination: { page, pageSize, total, pages: Math.max(1, Math.ceil(total / pageSize)) } };
-}
+export {topicProgressSummary} from './learning-progress-summary.service';
 
 export async function exploreTopics(userId: Types.ObjectId, page: number, search = '') {
   const result = await Category.aggregate([
