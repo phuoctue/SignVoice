@@ -1004,7 +1004,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                       label: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(topicStageLabels[key]!),
+                          Flexible(child: Text(topicStageLabels[key]!)),
                           const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(

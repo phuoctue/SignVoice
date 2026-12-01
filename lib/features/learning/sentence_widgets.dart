@@ -483,58 +483,60 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                         Center(
                           child: Padding(
                             padding: const EdgeInsets.all(16),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (_loading)
-                                  Semantics(
-                                    label: 'Đang tải video ký hiệu',
-                                    child: const CircularProgressIndicator(
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                else
-                                  Semantics(
-                                    button: true,
-                                    label: 'Phát video ${widget.title}',
-                                    child: InkWell(
-                                      onTap: _togglePlay,
-                                      borderRadius: BorderRadius.circular(40),
-                                      child: Container(
-                                        width: 64,
-                                        height: 64,
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withValues(
-                                            alpha: .16,
-                                          ),
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
+                            child: SingleChildScrollView(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (_loading)
+                                    Semantics(
+                                      label: 'Đang tải video ký hiệu',
+                                      child: const CircularProgressIndicator(
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  else
+                                    Semantics(
+                                      button: true,
+                                      label: 'Phát video ${widget.title}',
+                                      child: InkWell(
+                                        onTap: _togglePlay,
+                                        borderRadius: BorderRadius.circular(40),
+                                        child: Container(
+                                          width: 64,
+                                          height: 64,
+                                          decoration: BoxDecoration(
                                             color: Colors.white.withValues(
-                                              alpha: .4,
+                                              alpha: .16,
+                                            ),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: Colors.white.withValues(
+                                                alpha: .4,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        child: const Icon(
-                                          Icons.play_arrow_rounded,
-                                          color: Colors.white,
-                                          size: 36,
+                                          child: const Icon(
+                                            Icons.play_arrow_rounded,
+                                            color: Colors.white,
+                                            size: 36,
+                                          ),
                                         ),
                                       ),
                                     ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    _loading
+                                        ? 'Đang tải video người ký...'
+                                        : 'Chạm để xem video ký hiệu',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Color(0xFFE2E8F0),
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  _loading
-                                      ? 'Đang tải video người ký...'
-                                      : 'Chạm để xem video ký hiệu',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: Color(0xFFE2E8F0),
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),

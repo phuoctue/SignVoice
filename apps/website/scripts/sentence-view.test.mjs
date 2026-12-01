@@ -9,6 +9,7 @@ for (const mode of [
 	"same-submit",
 	"keyboard",
 	"review",
+	"review-context",
 ])
 	test(`sentence production view: ${mode}`, () => {
 		const result = spawnSync(

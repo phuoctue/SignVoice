@@ -474,7 +474,6 @@ function SentenceUnitScreen({
 	const { request } = useAppAccount();
 
 	const [data, setData] = useState<TopicSentencesData>();
-	const topicId = requestedTopicId || data?.units[0]?.topicId || "";
 	const completedReviews = useRef(new Map<string, SentenceAnswerVerdict>());
 	const [topicContext, setTopicContext] = useState<TopicWordsContext>();
 	const [loading, setLoading] = useState(true);
@@ -482,6 +481,7 @@ function SentenceUnitScreen({
 	const [reloadSeq, setReloadSeq] = useState(0);
 
 	const [activeUnitId, setActiveUnitId] = useState<string>();
+	const topicId = requestedTopicId || data?.units.find((unit) => unit.id === activeUnitId)?.topicId || data?.units[0]?.topicId || "";
 	const [activeMode, setActiveMode] = useState<SentenceExerciseType>("WATCH_AND_PICK_MEANING");
 	const [showCompletion, setShowCompletion] = useState(false);
 	const [mobileListOpen, setMobileListOpen] = useState(false);
@@ -551,6 +551,7 @@ function SentenceUnitScreen({
 	// Non-blocking topic read: gives us the topic title and unremembered words list for locked units.
 	useEffect(() => {
 		const controller = new AbortController();
+		setTopicContext(undefined);
 		if (!topicId) return;
 		void request(topicPageUrl(topicId, 1, "LEARNING"), decodeTopic, {
 			signal: controller.signal,

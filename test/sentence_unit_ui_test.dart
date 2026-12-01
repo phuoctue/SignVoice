@@ -8,6 +8,7 @@ import 'package:sign_voice/features/learning/topic_word_list_screen.dart';
 import 'package:sign_voice/services/api/api_exception.dart';
 import 'package:sign_voice/services/learning/sentence_service.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
+import 'package:sign_voice/widgets/ui.dart';
 
 import 'auth_fixtures.dart';
 import 'sentence_fixtures.dart';
@@ -102,6 +103,146 @@ void main() {
     expect(service.reviewCalls, 1);
     expect(service.reviewStarts, 1);
     expect(find.text('Ôn tập câu'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final review in [false, true]) {
+    testWidgets(
+      'F4 refresh offline preserves exercise and retries (review=$review)',
+      (tester) async {
+        final service = _OfflineSentenceService();
+        await mountApp(
+          tester,
+          screen: review
+              ? sentenceReviewRoute()
+              : topicSentencesRoute(kSentenceTopicId),
+          sentenceService: service,
+          size: const Size(1024, 900),
+        );
+        final question = find.byKey(const ValueKey('sentence-watch-question'));
+        expect(question, findsOneWidget);
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('sentence-option-0')),
+        );
+        await tester.tap(find.byKey(const ValueKey('sentence-option-0')));
+        await tester.pumpAndSettle();
+        final receipt = service.startedExercises.last.exerciseId;
+        service.offline = true;
+        await tester.tap(find.widgetWithIcon(IconButton, Icons.refresh));
+        await tester.pumpAndSettle();
+        expect(find.byType(Notice), findsWidgets);
+        expect(question, findsOneWidget);
+        expect(service.startedExercises.last.exerciseId, receipt);
+        service.offline = false;
+        final retry = find.byKey(const ValueKey('sentence-load-retry'));
+        await tester.ensureVisible(retry);
+        await tester.tap(retry);
+        await tester.pumpAndSettle();
+        expect(find.byType(Notice), findsNothing);
+        expect(question, findsOneWidget);
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-option-0')));
+        await tester.tap(find.byKey(const ValueKey('sentence-option-0')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const ValueKey('sentence-submit-btn')));
+        await tester.tap(find.byKey(const ValueKey('sentence-submit-btn')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('sentence-feedback')), findsOneWidget);
+        service.offline = true;
+        await tester.tap(find.widgetWithIcon(IconButton, Icons.refresh));
+        await tester.pumpAndSettle();
+        expect(find.byType(Notice), findsWidgets);
+        expect(find.byKey(const ValueKey('sentence-feedback')), findsOneWidget);
+        expect(find.text('Chính xác!'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'F4 conflict then offline discards stale receipt and offers reload',
+    (tester) async {
+      final service = _OfflineSentenceService();
+      await mountApp(
+        tester,
+        screen: sentenceReviewRoute(),
+        sentenceService: service,
+        size: const Size(1024, 900),
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('sentence-option-0')),
+      );
+      await tester.tap(find.byKey(const ValueKey('sentence-option-0')));
+      await tester.pumpAndSettle();
+      service.offline = true;
+      service.failNextSubmitWith = ApiException(
+        message: 'Changed',
+        statusCode: 409,
+        code: 'CONTENT_CHANGED',
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('sentence-submit-btn')),
+      );
+      await tester.tap(find.byKey(const ValueKey('sentence-submit-btn')));
+      await tester.pumpAndSettle();
+      expect(find.byType(Notice), findsWidgets);
+      expect(
+        find.byKey(const ValueKey('sentence-watch-question')),
+        findsNothing,
+      );
+      service.offline = false;
+      final retry = find.byKey(const ValueKey('sentence-load-retry'));
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('sentence-watch-question')),
+        findsOneWidget,
+      );
+      expect(find.byType(Notice), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'F4 review at 360px and 200 percent text fits video and feedback',
+    (tester) async {
+      await mountApp(
+        tester,
+        screen: sentenceReviewRoute(),
+        sentenceService: _ReviewSentenceService(),
+        size: const Size(360, 800),
+        fontScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('sentence-option-0')),
+      );
+      await tester.tap(find.byKey(const ValueKey('sentence-option-0')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('sentence-submit-btn')),
+      );
+      await tester.tap(find.byKey(const ValueKey('sentence-submit-btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('Chính xác!'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('F4 parent topic at 360px and 200 percent text has no overflow', (
+    tester,
+  ) async {
+    await mountApp(
+      tester,
+      screen: '/learn/topic/$kSentenceTopicId',
+      sentenceService: _ReviewSentenceService(),
+      size: const Size(360, 800),
+      fontScale: 2,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('topic-sentence-cta')),
+    );
     expect(tester.takeException(), isNull);
   });
   testWidgets(
@@ -566,6 +707,15 @@ class _ReviewSentenceService extends FakeSentenceService {
   ) {
     reviewStarts++;
     return startExercise(unitId, type);
+  }
+}
+
+class _OfflineSentenceService extends _ReviewSentenceService {
+  bool offline = false;
+  @override
+  Future<TopicSentencesData> listTopicSentences(String topicId) {
+    if (offline) throw NetworkException();
+    return super.listTopicSentences(topicId);
   }
 }
 

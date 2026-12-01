@@ -53,18 +53,36 @@ function dueStages(userId: Types.ObjectId, topicId?: Types.ObjectId): PipelineSt
       ...(topicId ? {'unit.topicId': topicId} : {}), $expr: {$eq: ['$contentVersion', '$unit.contentVersion']}}},
     {$lookup: {from: Category.collection.name, localField: 'unit.topicId', foreignField: '_id', as: 'topic'}},
     {$match: {'topic.status': 'ACTIVE'}},
-    {$lookup: {from: DictionaryEntry.collection.name, let: {ids: '$unit.constituentEntryIds'}, pipeline: [
-      {$match: {status: 'PUBLISHED', $expr: {$in: ['$_id', '$$ids']}}}, {$project: {_id: 1}},
+    {$lookup: {from: DictionaryEntry.collection.name, localField: 'unit.constituentEntryIds', foreignField: '_id', pipeline: [
+      {$match: {status: 'PUBLISHED'}}, {$project: {_id: 1}},
     ], as: 'words'}},
     {$match: {$expr: {$and: [{$gt: [{$size: '$words'}, 0]}, {$setEquals: ['$words._id', '$unit.constituentEntryIds']}]}}},
   ];
 }
+const reviewUsers = new Set<string>();
+let reviewInFlight = 0;
+async function reviewAggregate(userId: Types.ObjectId, pipeline: PipelineStage[]) {
+  const owner = String(userId);
+  if (reviewUsers.has(owner) || reviewInFlight >= 4) {
+    throw new AppError('Đang tải ôn tập câu. Vui lòng thử lại sau.', 429, 'SENTENCE_REVIEW_BUSY');
+  }
+  reviewUsers.add(owner); reviewInFlight++;
+  try {
+    return await SentenceProgress.aggregate(pipeline).option({maxTimeMS: 1500, timeoutMS: 1500});
+  } catch (error) {
+    const failure = error as {code?: unknown; name?: string};
+    if (failure.code === 50 || failure.name === 'MongoOperationTimeoutError' || failure.name === 'MongoNetworkTimeoutError') {
+      throw new AppError('Tải ôn tập câu quá thời gian cho phép. Vui lòng thử lại.', 503, 'SENTENCE_REVIEW_TIMEOUT');
+    }
+    throw error;
+  } finally {reviewUsers.delete(owner); reviewInFlight--;}
+}
 export async function sentenceReviewCount(userId: Types.ObjectId, topicId?: Types.ObjectId) {
-  const rows = await SentenceProgress.aggregate([...dueStages(userId, topicId), {$count: 'count'}]);
+  const rows = await reviewAggregate(userId, [...dueStages(userId, topicId), {$count: 'count'}]);
   return rows[0]?.count ?? 0;
 }
 export async function sentenceReviewDue(userId: Types.ObjectId, limit = 30, topicId?: Types.ObjectId) {
-  const [result] = await SentenceProgress.aggregate([...dueStages(userId, topicId), {$facet: {
+  const [result] = await reviewAggregate(userId, [...dueStages(userId, topicId), {$facet: {
     count: [{$count: 'total'}], items: [{$sort: {nextReviewAt: 1, _id: 1}}, {$limit: limit},
       {$project: {unitId: 1, topicId: '$unit.topicId'}}],
   }}]);

@@ -127,16 +127,19 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
     super.dispose();
   }
 
-  Future<void> _loadUnits({required bool silent}) async {
+  Future<void> _loadUnits({
+    required bool silent,
+    bool invalidateExercise = false,
+  }) async {
     final gen = ++_loadGen;
     if (!silent) {
       _exerciseGen++;
       setState(() {
-        _exerciseCache.clear();
-        _verdict = null;
-        _submitError = null;
-        _exerciseError = null;
-        _showCompletion = false;
+        if (invalidateExercise) {
+          _exerciseCache.clear();
+          _verdict = null;
+          _pendingSubmission = null;
+        }
         _loading = true;
         _loadError = null;
       });
@@ -172,6 +175,16 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
         nextMode = nextUnit.availableExerciseTypes.first;
       }
       setState(() {
+        if (!silent) {
+          _exerciseCache.clear();
+          _verdict = null;
+          _submitError = null;
+          _exerciseError = null;
+          _pendingSubmission = null;
+          _selectedChoiceId = '';
+          _arrangedIds = const [];
+          _showCompletion = false;
+        }
         _data = result;
         _activeUnitId = nextUnitId;
         _activeMode = nextMode;
@@ -285,7 +298,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
         _exerciseBusy = false;
       });
       if (info.reloadUnits) {
-        unawaited(_loadUnits(silent: !widget.reviewOnly));
+        unawaited(_loadUnits(silent: false, invalidateExercise: true));
       }
     }
   }
@@ -394,7 +407,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
         }
       });
       if (info.reloadUnits) {
-        unawaited(_loadUnits(silent: !widget.reviewOnly));
+        unawaited(_loadUnits(silent: false, invalidateExercise: true));
       }
     }
   }
@@ -1134,12 +1147,14 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      verdict.correct ? 'Chính xác!' : 'Chưa đúng',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: tone,
+                    Flexible(
+                      child: Text(
+                        verdict.correct ? 'Chính xác!' : 'Chưa đúng',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: tone,
+                        ),
                       ),
                     ),
                   ],
@@ -1799,6 +1814,25 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
       );
     }
 
+    if (_loadError != null && data != null) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(liveRegion: true, child: Notice(_loadError!.message)),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton(
+              key: const ValueKey('sentence-load-retry'),
+              onPressed: _loading
+                  ? null
+                  : () => unawaited(_loadUnits(silent: false)),
+              child: const Text('Thử lại'),
+            ),
+          ),
+          Expanded(child: body),
+        ],
+      );
+    }
     return AppPage(
       title: widget.reviewOnly ? 'Ôn tập câu' : 'Câu của chủ đề',
       contentMaxWidth: 1080,
