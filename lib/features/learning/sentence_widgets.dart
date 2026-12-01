@@ -1294,7 +1294,9 @@ class SentencePublicationNotice extends StatelessWidget {
     final includeLicense =
         rawLicense != null &&
         rawLicense.isNotEmpty &&
-        !credits.toLowerCase().contains(rawLicense.toLowerCase());
+        !' ${credits.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ')} '.contains(
+          ' ${rawLicense.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim()} ',
+        );
     final creditText = [
       if (credits.isNotEmpty) 'Nguồn: $credits',
       if (includeLicense) 'Giấy phép: $rawLicense',

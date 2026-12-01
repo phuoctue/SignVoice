@@ -1580,7 +1580,7 @@ function Topic({ id }: { id: string }) {
 									</div>
 									<p className="learn-sentence-card-desc">
 										{sentenceSummary.unlocked === 0
-											? "Chưa mở khóa · Ghi nhớ ít nhất 80% số từ trong chủ đề để mở bài học câu."
+											? "Chưa mở khóa · Ghi nhớ ít nhất 80% từ thành phần của một câu để mở câu đó."
 											: sentenceSummary.meaningCorrect >= sentenceSummary.total
 												? `Bạn đã hiểu toàn bộ ${sentenceSummary.total} câu trong chủ đề này.`
 												: `Đã mở khóa ${sentenceSummary.unlocked}/${sentenceSummary.total} câu · Xem video người ký thật và chọn nghĩa đúng.`}
