@@ -1468,7 +1468,9 @@ function SentenceUnitScreen({
 							const includeLicense =
 								Boolean(rawLicense) &&
 								(!sourceLine ||
-									!sourceLine.toLowerCase().includes(rawLicense!.toLowerCase()));
+									!` ${sourceLine.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `.includes(
+										` ${rawLicense!.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `,
+									));
 							const creditText = [
 								sourceLine ?? "",
 								includeLicense ? `Giấy phép: ${rawLicense}` : "",
