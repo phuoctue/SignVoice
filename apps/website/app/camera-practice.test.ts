@@ -33,6 +33,7 @@ import {
 	hasCameraPracticeStep,
 	isLessonUnlockedForPolicy,
 	isWordCameraCleared,
+	lessonPhase,
 	type StudyWord,
 } from "./(app)/app/tu-dien/study-model.ts";
 
@@ -341,56 +342,73 @@ test("every backend CAMERA_REASON and bypass reason maps to clear Vietnamese cop
 	assert.equal(qualityLevelLabel(0.9, false).tone, "bad");
 });
 
-test("policy-aware unlocking enforces sequential camera gate when enabled and preserves legacy flow when disabled", () => {
+test("policy-aware unlocking enforces sequential camera gate and never unlocks past server unlocked=false", () => {
+	const readyTpl = { status: "READY" as const, url: `/sign-media/tpl/${HASH}.json`, version: "1" };
 	const words: StudyWord[] = [
-		makeWord("w1", { stage: "LEARNING", cameraStatus: "NONE", unlocked: true }),
-		makeWord("w2", { stage: "LEARNING", cameraStatus: "NONE", unlocked: false }),
-		makeWord("w3", { stage: "REMEMBERED", cameraStatus: "NONE", unlocked: false }),
-		makeWord("w4", { stage: "REVIEW", cameraStatus: "NONE", unlocked: false }),
+		makeWord("w1", { stage: "LEARNING", cameraStatus: "NONE", signTemplate: readyTpl, unlocked: true }),
+		makeWord("w2", { stage: "LEARNING", cameraStatus: "NONE", signTemplate: null, unlocked: false }),
+		makeWord("w3", { stage: "REMEMBERED", cameraStatus: "NONE", signTemplate: readyTpl, unlocked: false }),
+		makeWord("w4", { stage: "REVIEW", cameraStatus: "NONE", signTemplate: readyTpl, unlocked: false }),
 	];
 	const seen = new Set<string>(["w1"]);
 
-	// Gate ON: local seen alone does NOT unlock w2!
-	assert.equal(isWordCameraCleared(words[0]), false);
-	assert.equal(isWordCameraCleared(words[2]), true);
-	assert.equal(isWordCameraCleared(words[3]), true);
-	assert.equal(isLessonUnlockedForPolicy(words, 0, seen, true), true);
-	assert.equal(isLessonUnlockedForPolicy(words, 1, seen, true), false);
-	assert.equal(isLessonUnlockedForPolicy(words, 2, seen, true), false);
-	assert.equal(firstLessonForPolicy(words, seen, true), "w1");
+	// Gate ON: local seen and REMEMBERED/REVIEW stages alone are NOT camera passes!
+	assert.equal(isWordCameraCleared(words[0], GATE_ON_POLICY), false);
+	assert.equal(isWordCameraCleared(words[2], GATE_ON_POLICY), false);
+	assert.equal(isWordCameraCleared(words[3], GATE_ON_POLICY), false);
+	assert.equal(lessonPhase(words[2], new Set(), GATE_ON_POLICY), "PRACTICE");
+	assert.equal(lessonPhase(words[3], new Set(), GATE_ON_POLICY), "PRACTICE");
+	assert.equal(isLessonUnlockedForPolicy(words, 0, seen, true, GATE_ON_POLICY), true);
+	assert.equal(isLessonUnlockedForPolicy(words, 1, seen, true, GATE_ON_POLICY), false);
+	assert.equal(isLessonUnlockedForPolicy(words, 2, seen, true, GATE_ON_POLICY), false);
+	assert.equal(firstLessonForPolicy(words, seen, true, GATE_ON_POLICY), "w1");
 
 	// Gate OFF: legacy local seen unlocks w2 immediately.
-	assert.equal(isLessonUnlockedForPolicy(words, 1, seen, false), true);
-	assert.equal(firstLessonForPolicy(words, seen, false), "w2");
+	assert.equal(isLessonUnlockedForPolicy(words, 1, seen, false, GATE_ON_POLICY), true);
+	assert.equal(firstLessonForPolicy(words, seen, false, GATE_ON_POLICY), "w2");
 
-	// After w1 passes camera (or bypasses), w2 unlocks under Gate ON while w3 waits on w2.
-	const afterW1Pass = [
+	// Server unlocked:false is authoritative even if prior word appears cleared locally.
+	const staleLockedNext = [
 		{ ...words[0], cameraStatus: "PASSED" as const },
 		words[1],
-		words[2],
-		words[3],
 	];
-	assert.equal(isLessonUnlockedForPolicy(afterW1Pass, 1, new Set(), true), true);
-	assert.equal(isLessonUnlockedForPolicy(afterW1Pass, 2, new Set(), true), false);
-	assert.equal(firstLessonForPolicy(afterW1Pass, new Set(), true), "w2");
+	assert.equal(isLessonUnlockedForPolicy(staleLockedNext, 1, new Set(), true, GATE_ON_POLICY), false);
 
-	// After w2 bypasses, w3 (REMEMBERED) and w4 (REVIEW) both unlock sequentially.
-	const afterW2Bypass = [
-		afterW1Pass[0],
-		{ ...words[1], cameraStatus: "BYPASSED" as const, unlocked: true },
+	// After server unlocks w2 (or in prefix mode without server unlocked flag), w2 unlocks while w3 waits.
+	const afterW1Pass = [
+		{ ...words[0], cameraStatus: "PASSED" as const, unlocked: true },
+		{ ...words[1], unlocked: true },
 		words[2],
 		words[3],
 	];
-	assert.equal(isLessonUnlockedForPolicy(afterW2Bypass, 2, new Set(), true), true);
-	assert.equal(isLessonUnlockedForPolicy(afterW2Bypass, 3, new Set(), true), true);
+	assert.equal(isLessonUnlockedForPolicy(afterW1Pass, 1, new Set(), true, GATE_ON_POLICY), true);
+	assert.equal(isLessonUnlockedForPolicy(afterW1Pass, 2, new Set(), true, GATE_ON_POLICY), false);
+	assert.equal(firstLessonForPolicy(afterW1Pass, new Set(), true, GATE_ON_POLICY), "w2");
+
+	// Legacy REMEMBERED word with READY template and legacy BYPASSED/NONE stays uncleared and locks w4.
+	const legacyRememberedWords = [
+		makeWord("r1", { stage: "REMEMBERED", cameraStatus: "NONE", signTemplate: readyTpl, unlocked: true }),
+		makeWord("r2", { stage: "LEARNING", cameraStatus: "NONE", signTemplate: readyTpl, unlocked: false }),
+	];
+	assert.equal(isWordCameraCleared(legacyRememberedWords[0], GATE_ON_POLICY), false);
+	assert.equal(
+		isWordCameraCleared({ ...legacyRememberedWords[0], cameraStatus: "BYPASSED" }, GATE_ON_POLICY),
+		false,
+	);
+	assert.equal(
+		isWordCameraCleared({ ...legacyRememberedWords[0], cameraStatus: "PASSED" }, GATE_ON_POLICY),
+		true,
+	);
+	assert.equal(isLessonUnlockedForPolicy(legacyRememberedWords, 1, new Set(["r1"]), true, GATE_ON_POLICY), false);
+	assert.equal(firstLessonForPolicy(legacyRememberedWords, new Set(["r1"]), true, GATE_ON_POLICY), "r1");
 
 	// Locked page 2 (first item unlocked: false from server) stays locked.
 	const lockedPage2 = [
 		makeWord("w11", { unlocked: false }),
 		makeWord("w12", { unlocked: false }),
 	];
-	assert.equal(isLessonUnlockedForPolicy(lockedPage2, 0, new Set(), true), false);
-	assert.equal(isLessonUnlockedForPolicy(lockedPage2, 1, new Set(), true), false);
+	assert.equal(isLessonUnlockedForPolicy(lockedPage2, 0, new Set(), true, GATE_ON_POLICY), false);
+	assert.equal(isLessonUnlockedForPolicy(lockedPage2, 1, new Set(), true, GATE_ON_POLICY), false);
 
 	// resolveResumeTarget respects requiredForProgress=true
 	assert.deepEqual(
@@ -402,6 +420,7 @@ test("policy-aware unlocking enforces sequential camera gate when enabled and pr
 			savedPosition: { accountId: "u1", page: 1, wordId: "w2" },
 			seenIds: seen,
 			requiredForProgress: true,
+			cameraPolicy: GATE_ON_POLICY,
 		}),
 		{ action: "select", wordId: "w1" },
 	);

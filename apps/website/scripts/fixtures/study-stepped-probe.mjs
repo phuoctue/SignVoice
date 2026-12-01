@@ -92,6 +92,7 @@ const stubs = {
 	"learn-preview": "LearningPhoto",
 };
 
+const mode = process.argv[2] ?? "stepped";
 const TOPIC_ID = "0123456789abcdef01234569";
 const WORD_1 = "0123456789abcdef01234561";
 const WORD_2 = "0123456789abcdef01234562";
@@ -114,15 +115,21 @@ const request = async (url, decode, options = {}) => {
 		postedAttempts.push(options.body);
 		return decode({ passed: false, bypass: true, bestScore: null, unlocked: true });
 	}
+	const isLegacyRemembered = mode === "legacy-remembered";
 	return decode({
 		topic: { _id: TOPIC_ID, name: "Giao tiếp", learnerCount: 5 },
 		enrolled: true,
-		summary: { total: 2, learning: 2, remembered: 0, review: 0 },
+		summary: {
+			total: 2,
+			learning: isLegacyRemembered ? 1 : 2,
+			remembered: isLegacyRemembered ? 1 : 0,
+			review: 0,
+		},
 		items: [
 			{
 				_id: WORD_1,
 				word: "Xin chào",
-				stage: "LEARNING",
+				stage: isLegacyRemembered ? "REMEMBERED" : "LEARNING",
 				cameraStatus: word1Passed ? "PASSED" : "NONE",
 				cameraExempt: false,
 				unlocked: true,
@@ -138,7 +145,7 @@ const request = async (url, decode, options = {}) => {
 			{
 				_id: WORD_2,
 				word: "Tạm biệt",
-				stage: "LEARNING",
+				stage: isLegacyRemembered ? "REMEMBERED" : "LEARNING",
 				cameraStatus: "NONE",
 				cameraExempt: true,
 				unlocked: word1Passed,
@@ -277,6 +284,23 @@ assert.ok(
 	!nodes(tree).some((n) => n.type === "CameraPracticePanel"),
 	"camera panel must NOT appear on Step 1 watch screen",
 );
+const initialPhaseBadge = nodes(tree).find(
+	(n) => n.props?.["data-testid"] === "study-phase-badge",
+);
+assert.ok(initialPhaseBadge, "missing phase badge on Step 1");
+assert.match(text(initialPhaseBadge), /Bước 1\/2/);
+assert.doesNotMatch(text(initialPhaseBadge), /Đã đạt camera/);
+const sidebarWord2 = nodes(tree).find(
+	(n) => n.type === "button" && text(n).includes("Tạm biệt"),
+);
+assert.ok(sidebarWord2?.props?.disabled, "word 2 must stay locked matching server unlocked=false");
+const sidebarPractice = nodes(tree).find(
+	(n) =>
+		n.type === "button" &&
+		typeof n.props?.className === "string" &&
+		n.props.className.includes("study-practice-link"),
+);
+assert.ok(sidebarPractice?.props?.disabled, "practice must stay disabled until camera passes");
 const goCamBtn = nodes(tree).find(
 	(n) => n.props?.["data-testid"] === "study-next-lesson-btn",
 );
@@ -342,6 +366,14 @@ const unlockedNextBtn = nodes(tree).find(
 );
 assert.ok(unlockedNextBtn && !unlockedNextBtn.props.disabled, "next button must unlock after >= 50% pass");
 assert.match(text(unlockedNextBtn), /Bài tiếp theo/);
+const passedPhaseBadge = nodes(tree).find(
+	(n) => n.props?.["data-testid"] === "study-phase-badge",
+);
+assert.match(text(passedPhaseBadge), /Đã đạt camera/);
+const unlockedWord2 = nodes(tree).find(
+	(n) => n.type === "button" && text(n).includes("Tạm biệt"),
+);
+assert.equal(unlockedWord2?.props?.disabled, false, "word 2 must unlock after word 1 passes camera");
 
 // Advance to Word 2 (cameraExempt: true, no template) -> skips camera step with calm note
 unlockedNextBtn.props.onClick();

@@ -15,6 +15,9 @@ class GatedService extends DemoLearningService {
   bool cleared = false, policyOffline = false;
   bool receiptUnlocks = true, required = true, exempt = false;
   bool withTemplate = false;
+  String word1Stage = 'LEARNING';
+  String word1CameraStatus = 'NONE';
+  bool word2Exempt = false;
   final cameraBodies = <LearningRecord>[];
   @override
   Future<CameraPolicy> getCameraPolicy() async {
@@ -41,19 +44,19 @@ class GatedService extends DemoLearningService {
       {
         '_id': 'word-1',
         'word': 'Từ 1',
-        'stage': 'LEARNING',
+        'stage': word1Stage,
         'cameraExempt': exempt,
         'signTemplate': withTemplate
             ? {'status': 'READY', 'url': ref.url, 'version': '1'}
             : null,
-        'cameraStatus': cleared ? 'PASSED' : 'NONE',
+        'cameraStatus': cleared ? 'PASSED' : word1CameraStatus,
         'unlocked': true,
       },
       {
         '_id': 'word-2',
         'word': 'Từ 2',
         'stage': 'LEARNING',
-        'cameraExempt': exempt,
+        'cameraExempt': exempt || word2Exempt,
         'signTemplate': null,
         'cameraStatus': 'NONE',
         'unlocked': cleared || exempt || !required,
@@ -234,4 +237,117 @@ void main() {
     );
     expect(reloadPolicy, findsOneWidget);
   });
+
+  test('cameraCleared requires PASSED for READY non-exempt words regardless of stage or legacy bypass', () {
+    final readyTpl = {'status': 'READY', 'url': ref.url, 'version': '1'};
+    for (final stage in ['LEARNING', 'REMEMBERED', 'REVIEW']) {
+      for (final status in ['NONE', 'BYPASSED']) {
+        expect(
+          cameraCleared({
+            'stage': stage,
+            'cameraStatus': status,
+            'cameraExempt': false,
+            'signTemplate': readyTpl,
+          }, policy),
+          isFalse,
+        );
+      }
+      expect(
+        cameraCleared({
+          'stage': stage,
+          'cameraStatus': 'PASSED',
+          'cameraExempt': false,
+          'signTemplate': readyTpl,
+        }, policy),
+        isTrue,
+      );
+    }
+    expect(
+      cameraCleared({
+        'stage': 'LEARNING',
+        'cameraStatus': 'NONE',
+        'cameraExempt': true,
+        'signTemplate': readyTpl,
+      }, policy),
+      isTrue,
+    );
+    expect(
+      cameraCleared({
+        'stage': 'REMEMBERED',
+        'cameraStatus': 'NONE',
+        'cameraExempt': false,
+        'signTemplate': null,
+      }, policy),
+      isFalse,
+    );
+    expect(
+      cameraCleared({
+        'stage': 'LEARNING',
+        'cameraStatus': 'BYPASSED',
+        'cameraExempt': false,
+        'signTemplate': null,
+      }, policy),
+      isTrue,
+    );
+  });
+
+  for (final legacyStage in ['REMEMBERED', 'REVIEW']) {
+    testWidgets(
+      'READY word in $legacyStage without camera pass still requires camera step, omits passed badge and locks next/practice',
+      (tester) async {
+        final service = GatedService()
+          ..withTemplate = true
+          ..word1Stage = legacyStage
+          ..word1CameraStatus = 'NONE'
+          ..word2Exempt = true;
+        await mount(tester, service, preSeen: true);
+
+        // Must NOT show "Đã đạt camera" badge; must route to camera step first.
+        expect(find.text('Đã đạt camera'), findsNothing);
+        expect(find.text('Bước 1/2 · Xem video'), findsOneWidget);
+        expect(find.text('Thực hành camera'), findsOneWidget);
+        expect(find.byKey(const ValueKey('lesson-reopen-camera')), findsNothing);
+
+        // Next word in list must stay locked matching server unlocked=false.
+        final word2Btn = find.byKey(const ValueKey('lesson-word-2'));
+        await tester.scrollUntilVisible(
+          word2Btn,
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(tester.widget<TextButton>(word2Btn).onPressed, isNull);
+
+        // Practice action must remain disabled until camera passes.
+        final practiceBtn = find.widgetWithText(TextButton, 'Luyện tập');
+        expect(tester.widget<TextButton>(practiceBtn).onPressed, isNull);
+
+        // Enter camera step -> Next stays disabled until server confirms PASSED.
+        await tap(tester, find.text('Thực hành camera'));
+        expect(find.byType(CameraPracticePanel), findsOneWidget);
+        expect(find.text('Đã đạt camera'), findsNothing);
+        final next = find.widgetWithText(AppButton, 'Bài tiếp theo');
+        expect(tester.widget<AppButton>(next).onPressed, isNull);
+
+        // Confirm server PASSED receipt -> shows passed badge, enables Next and unlocks word 2.
+        final panel = tester.widget<CameraPracticePanel>(
+          find.byType(CameraPracticePanel),
+        );
+        service.cleared = true;
+        panel.onConfirmed!(
+          const CameraAttemptVerdict(
+            passed: true,
+            bypass: false,
+            unlocked: true,
+            bestScore: 0.82,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Đã đạt camera'), findsOneWidget);
+        expect(tester.widget<AppButton>(next).onPressed, isNotNull);
+        await tap(tester, next);
+        expect(find.text('Bài 2 / 2 · Từ 2'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

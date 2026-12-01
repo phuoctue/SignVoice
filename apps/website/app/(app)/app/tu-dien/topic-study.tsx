@@ -260,6 +260,7 @@ function TopicStudySession({
 					savedPosition: savedPos,
 					seenIds: currentSeen,
 					requiredForProgress: gateRequired,
+					cameraPolicy: loadedPolicy,
 				});
 				if (decision.action === "redirect") {
 					setPage(decision.page);
@@ -273,7 +274,7 @@ function TopicStudySession({
 			const pageAllReady =
 				topic.items.length > 0 &&
 				(gateRequired
-					? topic.items.every((item) => isWordCameraCleared(item))
+					? topic.items.every((item) => item.unlocked !== false && isWordCameraCleared(item, loadedPolicy))
 					: topic.items.every((item) => isWordSeen(item, currentSeen)));
 			const storedSessionId =
 				pageAllReady && !requestedWord && !previousPage.current
@@ -281,19 +282,22 @@ function TopicStudySession({
 					: undefined;
 
 			setData(topic);
-			if (previousPage.current && isLessonUnlockedForPolicy(topic.items, topic.items.length - 1, currentSeen, gateRequired)) {
+			if (
+				previousPage.current &&
+				isLessonUnlockedForPolicy(topic.items, topic.items.length - 1, currentSeen, gateRequired, loadedPolicy)
+			) {
 				setSelected(topic.items.at(-1)?.id ?? "");
 			} else if (requestedWord && topic.items.some((item) => item.id === requestedWord)) {
 				const requestedIdx = topic.items.findIndex((item) => item.id === requestedWord);
 				setSelected(
-					isLessonUnlockedForPolicy(topic.items, requestedIdx, currentSeen, gateRequired)
+					isLessonUnlockedForPolicy(topic.items, requestedIdx, currentSeen, gateRequired, loadedPolicy)
 						? requestedWord
-						: firstLessonForPolicy(topic.items, currentSeen, gateRequired),
+						: firstLessonForPolicy(topic.items, currentSeen, gateRequired, loadedPolicy),
 				);
 			} else if (resolvedSelected !== undefined) {
 				setSelected(resolvedSelected);
 			} else {
-				setSelected(firstLessonForPolicy(topic.items, currentSeen, gateRequired));
+				setSelected(firstLessonForPolicy(topic.items, currentSeen, gateRequired, loadedPolicy));
 			}
 			previousPage.current = false;
 			setLessonStep("WATCH");
@@ -342,19 +346,24 @@ function TopicStudySession({
 	const requiredForProgress = cameraPolicy.requiredForProgress;
 	const scoreThresholdPoints = Math.round(cameraPolicy.thresholds.score * 100);
 	const hasPractice = words.length > 0 && !unavailablePages.has(page);
-	const hasCameraPath = Boolean(word && hasCameraPracticeStep(word, cameraPolicy));
-	const wordCameraPassed = Boolean(
-		word && (word.cameraStatus === "PASSED" || word.stage === "REMEMBERED" || word.stage === "REVIEW"),
+	const wordUnlocked = Boolean(
+		word && isLessonUnlockedForPolicy(words, index, seenIds, requiredForProgress, cameraPolicy),
 	);
-	const needsCameraStep = Boolean(hasCameraPath && word?.stage === "LEARNING" && !wordCameraPassed);
+	const hasCameraPath = Boolean(word && hasCameraPracticeStep(word, cameraPolicy));
+	const wordCameraCleared = Boolean(word && isWordCameraCleared(word, cameraPolicy));
+	const needsCameraStep = Boolean(hasCameraPath && !wordCameraCleared);
 	const pageSeenComplete = words.length > 0 && words.every((item) => isWordSeen(item, seenIds));
 	const pageReadyForPractice =
-		words.length > 0 && pageSeenComplete && (!requiredForProgress || words.every((item) => isWordCameraCleared(item)));
+		words.length > 0 &&
+		pageSeenComplete &&
+		(!requiredForProgress ||
+			words.every((item) => item.unlocked !== false && isWordCameraCleared(item, cameraPolicy)));
 	const canAdvanceAfterCamera = Boolean(
-		word && (!requiredForProgress || isWordCameraCleared(word)),
+		word && wordUnlocked && (!requiredForProgress || !hasCameraPath || wordCameraCleared),
 	);
 	const canAdvanceCurrent = Boolean(
 		word &&
+			wordUnlocked &&
 			!advancingNoTemplate &&
 			(lessonStep === "WATCH"
 				? needsCameraStep || !hasCameraPath || canAdvanceAfterCamera
@@ -365,7 +374,7 @@ function TopicStudySession({
 			(lessonStep === "CAMERA" ||
 				!(
 					(index === 0 && page === 1) ||
-					(index > 0 && !isLessonUnlockedForPolicy(words, index - 1, seenIds, requiredForProgress))
+					(index > 0 && !isLessonUnlockedForPolicy(words, index - 1, seenIds, requiredForProgress, cameraPolicy))
 				)),
 	);
 	const complete = data?.summary.remembered ?? 0;
@@ -408,7 +417,7 @@ function TopicStudySession({
 
 	function choose(wordId: string) {
 		const targetIndex = words.findIndex((item) => item.id === wordId);
-		if (!isLessonUnlockedForPolicy(words, targetIndex, seenIds, requiredForProgress)) return;
+		if (!isLessonUnlockedForPolicy(words, targetIndex, seenIds, requiredForProgress, cameraPolicy)) return;
 		clearPracticeSessionId(practiceSessionStorageKey(accountId, id, page));
 		setResumeSessionId(undefined);
 		setSelected(wordId);
@@ -424,34 +433,43 @@ function TopicStudySession({
 		setFocusTick((tick) => tick + 1);
 	}
 
-	const handleCameraAttemptConfirmed = useCallback((entryId: string, verdict: CameraAttemptVerdict) => {
-		setData((current) => {
-			if (!current) return current;
-			const updated = current.items.map((item) => {
-				if (item.id !== entryId) return item;
-				const nextCameraStatus =
-					item.cameraStatus === "PASSED" || verdict.passed
-						? ("PASSED" as const)
-						: verdict.bypass
-							? ("BYPASSED" as const)
-							: (item.cameraStatus ?? "NONE");
-				return { ...item, cameraStatus: nextCameraStatus };
-			});
-			let prevUnlockedAndCleared = true;
-			const items = updated.map((item, idx) => {
-				if (idx === 0) {
-					const firstUnlocked = item.unlocked !== false;
-					prevUnlockedAndCleared = firstUnlocked && isWordCameraCleared(item);
-					return item;
+	const handleCameraAttemptConfirmed = useCallback(
+		(entryId: string, verdict: CameraAttemptVerdict) => {
+			setData((current) => {
+				if (!current) return current;
+				const updated = current.items.map((item) => {
+					if (item.id !== entryId) return item;
+					const nextCameraStatus =
+						item.cameraStatus === "PASSED" || verdict.passed
+							? ("PASSED" as const)
+							: verdict.bypass && verdict.unlocked && !hasCameraPracticeStep(item, cameraPolicy)
+								? ("BYPASSED" as const)
+								: (item.cameraStatus ?? "NONE");
+					return { ...item, cameraStatus: nextCameraStatus };
+				});
+				const entryIndex = updated.findIndex((item) => item.id === entryId);
+				if (!verdict.unlocked || entryIndex < 0) {
+					for (const item of updated) cachedWordsRef.current.set(item.id, item);
+					return { ...current, items: updated };
 				}
-				const nextUnlocked = item.unlocked === true || prevUnlockedAndCleared;
-				prevUnlockedAndCleared = nextUnlocked && isWordCameraCleared(item);
-				return nextUnlocked && item.unlocked !== true ? { ...item, unlocked: true } : item;
+				let prevUnlockedAndCleared = false;
+				const items = updated.map((item, idx) => {
+					if (idx < entryIndex) return item;
+					if (idx === entryIndex) {
+						const currentUnlocked = item.unlocked !== false;
+						prevUnlockedAndCleared = currentUnlocked && isWordCameraCleared(item, cameraPolicy);
+						return item;
+					}
+					const nextUnlocked = item.unlocked === true || prevUnlockedAndCleared;
+					prevUnlockedAndCleared = nextUnlocked && isWordCameraCleared(item, cameraPolicy);
+					return nextUnlocked && item.unlocked !== true ? { ...item, unlocked: true } : item;
+				});
+				for (const item of items) cachedWordsRef.current.set(item.id, item);
+				return { ...current, items };
 			});
-			for (const item of items) cachedWordsRef.current.set(item.id, item);
-			return { ...current, items };
-		});
-	}, []);
+		},
+		[cameraPolicy],
+	);
 
 	const handleReviewSample = useCallback(() => {
 		setLessonStep("WATCH");
@@ -490,7 +508,7 @@ function TopicStudySession({
 	}
 
 	async function handleNextLesson() {
-		if (!word || !isLessonUnlockedForPolicy(words, index, seenIds, requiredForProgress)) return;
+		if (!word || !isLessonUnlockedForPolicy(words, index, seenIds, requiredForProgress, cameraPolicy)) return;
 		if (lessonStep === "WATCH" && needsCameraStep) {
 			markWordSeen(word);
 			setLessonStep("CAMERA");
@@ -498,11 +516,14 @@ function TopicStudySession({
 			return;
 		}
 		const nextSeen = markWordSeen(word);
+		let unlockedNext =
+			index + 1 < words.length &&
+			isLessonUnlockedForPolicy(words, index + 1, nextSeen, requiredForProgress, cameraPolicy);
 		if (
 			!hasCameraPath &&
 			!word.cameraExempt &&
 			requiredForProgress &&
-			!isWordCameraCleared(word) &&
+			!isWordCameraCleared(word, cameraPolicy) &&
 			cameraPolicy.bypassReasons.includes("NO_TEMPLATE")
 		) {
 			setAdvancingNoTemplate(true);
@@ -516,12 +537,13 @@ function TopicStudySession({
 				});
 				const verdict = await submitCameraAttempt(request, id, payload);
 				handleCameraAttemptConfirmed(word.id, { ...verdict, attemptId: payload.attemptId });
+				if (verdict.unlocked) unlockedNext = true;
 			} catch {
 				// Proceed quietly if the server already auto-exempts no-template entries.
 			} finally {
 				setAdvancingNoTemplate(false);
 			}
-		} else if (hasCameraPath && requiredForProgress && !isWordCameraCleared(word)) {
+		} else if (hasCameraPath && requiredForProgress && !isWordCameraCleared(word, cameraPolicy)) {
 			return;
 		}
 
@@ -534,20 +556,20 @@ function TopicStudySession({
 
 		if (index + 1 < words.length) {
 			const nextWord = words[index + 1];
-			setSelected(
-				isLessonUnlockedForPolicy(words, index + 1, nextSeen, requiredForProgress) || !hasCameraPath
-					? nextWord.id
-					: firstLessonForPolicy(words, nextSeen, requiredForProgress),
-			);
-			setPractice(false);
-			setFinished(false);
-			setFocusTick((tick) => tick + 1);
+			if (unlockedNext) {
+				setSelected(nextWord.id);
+				setPractice(false);
+				setFinished(false);
+				setFocusTick((tick) => tick + 1);
+			}
 			return;
 		}
 
 		const remainingPending = words.find((item) =>
 			item.id !== word.id &&
-			(requiredForProgress ? hasCameraPracticeStep(item, cameraPolicy) && !isWordCameraCleared(item) : !isWordSeen(item, nextSeen)),
+			(requiredForProgress
+				? hasCameraPracticeStep(item, cameraPolicy) && !isWordCameraCleared(item, cameraPolicy)
+				: !isWordSeen(item, nextSeen)),
 		);
 		if (remainingPending) {
 			setSelected(remainingPending.id);
@@ -711,10 +733,10 @@ function TopicStudySession({
 	const phaseIndicator =
 		word && hasCameraPath
 			? lessonStep === "CAMERA"
-				? wordCameraPassed
+				? wordCameraCleared
 					? { label: "Đã đạt camera", tone: "cleared" }
 					: { label: "Bước 2/2 · Thực hành camera", tone: "watch" }
-				: wordCameraPassed
+				: wordCameraCleared
 					? { label: "Đã đạt camera", tone: "cleared" }
 					: { label: "Bước 1/2 · Xem video", tone: "watch" }
 			: undefined;
@@ -1233,7 +1255,7 @@ function TopicStudySession({
 							<progress value={complete} max={total || 1} aria-label="Ký hiệu đã ghi nhớ" />
 							<nav aria-label="Các bài trong chủ đề">
 								{words.map((item, position) => {
-									const unlocked = isLessonUnlockedForPolicy(words, position, seenIds, requiredForProgress);
+									const unlocked = isLessonUnlockedForPolicy(words, position, seenIds, requiredForProgress, cameraPolicy);
 									const seen = !requiredForProgress && item.stage === "LEARNING" && seenIds.has(item.id);
 									const isActive = !practice && !finished && word?.id === item.id;
 									return (
@@ -1384,9 +1406,19 @@ function VideoPractice({
 	const [sentenceLoading, setSentenceLoading] = useState(false);
 	const [sentenceChoiceId, setSentenceChoiceId] = useState("");
 	const [sentenceSubmitting, setSentenceSubmitting] = useState(false);
+	const [pendingSentenceAnswer, setPendingSentenceAnswer] = useState<{
+		unitId: string;
+		exerciseId: string;
+		choiceId: string;
+	} | null>(null);
 	const [sentenceVerdict, setSentenceVerdict] = useState<SentenceAnswerVerdict | null>(null);
 	const [sentenceError, setSentenceError] = useState<SentenceErrorInfo | null>(null);
-	const [sentenceTally, setSentenceTally] = useState({ answered: 0, correct: 0 });
+	const [sentenceResults, setSentenceResults] = useState<Readonly<Record<string, boolean>>>({});
+	const sentenceResultValues = Object.values(sentenceResults);
+	const sentenceTally = {
+		answered: sentenceResultValues.length,
+		correct: sentenceResultValues.filter(Boolean).length,
+	};
 
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const feedbackRef = useRef<HTMLParagraphElement>(null);
@@ -1445,6 +1477,7 @@ function VideoPractice({
 			setSentenceLoading(true);
 			setSentenceExercise(null);
 			setSentenceChoiceId("");
+			setPendingSentenceAnswer(null);
 			setSentenceVerdict(null);
 			setSentenceError(null);
 			try {
@@ -1510,7 +1543,8 @@ function VideoPractice({
 					setSentenceUnits(picked);
 					setSentenceTotalAvailable(totalUnlocked);
 					setSentenceIndex(0);
-					setSentenceTally({ answered: 0, correct: 0 });
+					setPendingSentenceAnswer(null);
+					setSentenceResults({});
 					setView("sentences");
 					setFocusTick((tick) => tick + 1);
 					void loadSentenceExercise(picked, 0);
@@ -1585,6 +1619,8 @@ function VideoPractice({
 			setFatalError(null);
 			setSyncNotice("");
 			setCompleteState({ status: "idle" });
+			setPendingSentenceAnswer(null);
+			setSentenceResults({});
 			try {
 				const loaded =
 					mode.kind === "resume"
@@ -1843,31 +1879,43 @@ function VideoPractice({
 	}
 
 	async function handleSubmitSentenceAnswer() {
-		const unit = sentenceUnits[sentenceIndex];
-		if (!unit || !sentenceExercise || !sentenceChoiceId || sentenceSubmitting || sentenceVerdict) return;
+		if (sentenceSubmitting || sentenceVerdict) return;
+		const payload =
+			pendingSentenceAnswer ??
+			(sentenceUnits[sentenceIndex] && sentenceExercise && sentenceChoiceId
+				? {
+						unitId: sentenceUnits[sentenceIndex].id,
+						exerciseId: sentenceExercise.exerciseId,
+						choiceId: sentenceChoiceId,
+					}
+				: null);
+		if (!payload) return;
 		sentenceAbortRef.current?.abort();
 		const controller = new AbortController();
 		sentenceAbortRef.current = controller;
+		setPendingSentenceAnswer(payload);
 		setSentenceSubmitting(true);
 		setSentenceError(null);
 		try {
 			const res = await submitSentenceAnswer(
 				request,
-				unit.id,
-				{ exerciseId: sentenceExercise.exerciseId, choiceId: sentenceChoiceId },
+				payload.unitId,
+				{ exerciseId: payload.exerciseId, choiceId: payload.choiceId },
 				controller.signal,
 			);
 			if (controller.signal.aborted) return;
+			setPendingSentenceAnswer(null);
 			setSentenceVerdict(res);
-			if (!res.replayed) {
-				setSentenceTally((prev) => ({
-					answered: prev.answered + 1,
-					correct: prev.correct + (res.correct ? 1 : 0),
-				}));
-			}
+			setSentenceResults((prev) =>
+				Object.hasOwn(prev, payload.exerciseId) ? prev : { ...prev, [payload.exerciseId]: res.correct },
+			);
 		} catch (err) {
 			if (controller.signal.aborted) return;
-			setSentenceError(classifySentenceError(err));
+			const info = classifySentenceError(err);
+			if (!info.retryable || info.restartExercise) {
+				setPendingSentenceAnswer(null);
+			}
+			setSentenceError(info);
 		} finally {
 			if (sentenceAbortRef.current === controller) {
 				sentenceAbortRef.current = null;
@@ -1945,15 +1993,30 @@ function VideoPractice({
 							<AlertCircle size={20} aria-hidden="true" />
 							<div>
 								<p>{sentenceError.message}</p>
-								{sentenceError.retryable && (
+								{pendingSentenceAnswer && sentenceError.retryable ? (
 									<button
 										type="button"
 										className="study-button primary"
-										onClick={() => void loadSentenceExercise(sentenceUnits, sentenceIndex)}
+										disabled={sentenceSubmitting}
+										onClick={() => void handleSubmitSentenceAnswer()}
+										data-testid="practice-sentence-retry-btn"
 									>
 										<RefreshCw size={16} aria-hidden="true" />
 										Thử lại
 									</button>
+								) : (
+									(sentenceError.retryable || sentenceError.restartExercise) && (
+										<button
+											type="button"
+											className="study-button primary"
+											disabled={sentenceLoading}
+											onClick={() => void loadSentenceExercise(sentenceUnits, sentenceIndex)}
+											data-testid="practice-sentence-retry-btn"
+										>
+											<RefreshCw size={16} aria-hidden="true" />
+											Thử lại
+										</button>
+									)
 								)}
 							</div>
 						</div>
@@ -1970,7 +2033,7 @@ function VideoPractice({
 						<div className="study-text-choices" data-testid="practice-sentence-choices">
 							{sentenceExercise.options.map((opt, pos) => {
 								const letter = SENTENCE_OPTION_KEYS[pos] ?? String(pos + 1);
-								const isSelected = opt.id === sentenceChoiceId;
+								const isSelected = opt.id === (pendingSentenceAnswer?.choiceId ?? sentenceChoiceId);
 								const isCorrectChoice = Boolean(sentenceVerdict?.correct && isSelected);
 								const isWrongChoice = Boolean(sentenceVerdict && !sentenceVerdict.correct && isSelected);
 								const tone = isCorrectChoice ? " is-correct" : isWrongChoice ? " is-wrong" : "";
@@ -1978,7 +2041,7 @@ function VideoPractice({
 									<button
 										key={opt.id}
 										type="button"
-										disabled={Boolean(sentenceVerdict) || sentenceSubmitting}
+										disabled={Boolean(sentenceVerdict) || sentenceSubmitting || Boolean(pendingSentenceAnswer)}
 										aria-pressed={isSelected}
 										className={`study-text-choice${isSelected ? " active" : ""}${tone}`}
 										data-testid={`practice-sentence-option-${pos}`}
@@ -2016,7 +2079,7 @@ function VideoPractice({
 									<button
 										type="button"
 										className="study-button primary"
-										disabled={!sentenceChoiceId || sentenceSubmitting}
+										disabled={(!sentenceChoiceId && !pendingSentenceAnswer) || sentenceSubmitting}
 										onClick={() => void handleSubmitSentenceAnswer()}
 										data-testid="practice-sentence-submit-btn"
 									>

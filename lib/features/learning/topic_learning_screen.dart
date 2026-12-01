@@ -50,15 +50,20 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   String? cameraPolicyError;
   final cameraReceipts = <String, CameraAttemptVerdict>{};
 
-  bool _hasCameraPath(LearningRecord word) {
+  bool _hasCameraPath(LearningRecord word) =>
+      cameraPolicy != null && requiresCameraPractice(word, cameraPolicy);
+
+  bool cameraDone(LearningRecord word) {
     final policy = cameraPolicy;
-    if (policy == null || word['cameraExempt'] == true) return false;
-    final ref = SignTemplateRef.decode(word['signTemplate']);
-    return ref != null && ref.available(policy);
+    if (cameraCleared(word, policy)) return true;
+    final receipt = cameraReceipts['${word['_id']}'];
+    if (receipt == null) return false;
+    return _hasCameraPath(word) ? receipt.passed : receipt.unlocked;
   }
 
-  bool cameraDone(LearningRecord word) =>
-      cameraCleared(word) || cameraReceipts['${word['_id']}']?.unlocked == true;
+  bool _needsCameraStep(LearningRecord word) =>
+      _hasCameraPath(word) && !cameraDone(word);
+
   bool canAdvance(LearningRecord word) =>
       cameraPolicy != null &&
       (!cameraPolicy!.requiredForProgress ||
@@ -70,7 +75,11 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       cameraPolicy != null &&
       data.items.every(isSeen) &&
       (!cameraPolicy!.requiredForProgress ||
-          data.items.every((w) => !_hasCameraPath(w) || canAdvance(w)));
+          List.generate(data.items.length, (i) => i).every(
+            (i) =>
+                unlocked(data.items, i) &&
+                (!_hasCameraPath(data.items[i]) || canAdvance(data.items[i])),
+          ));
 
   Future<void> cameraConfirmed(String id, CameraAttemptVerdict receipt) async {
     setState(() => cameraReceipts[id] = receipt);
@@ -210,9 +219,13 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   bool unlocked(List<LearningRecord> words, int index) {
     if (cameraPolicy == null) return false;
     if (cameraPolicy!.requiredForProgress) {
-      return words[index]['unlocked'] == true ||
-          (index > 0 &&
-              cameraReceipts['${words[index - 1]['_id']}']?.unlocked == true);
+      if (words[index]['unlocked'] == true) return true;
+      if (index == 0) return false;
+      final prev = words[index - 1];
+      final receipt = cameraReceipts['${prev['_id']}'];
+      if (receipt == null || !receipt.unlocked) return false;
+      return prev['unlocked'] == true &&
+          (!_hasCameraPath(prev) || receipt.passed);
     }
     return isSeen(words[index]) || words.take(index).every(isSeen);
   }
@@ -265,7 +278,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     final word = words[index];
     final wordId = '${word['_id']}';
     final hasCamera = _hasCameraPath(word);
-    final needsCamera = hasCamera && word['stage'] == 'LEARNING' && !cameraDone(word);
+    final needsCamera = _needsCameraStep(word);
 
     if (!_inCameraStep && needsCamera) {
       if (!isSeen(word)) {
@@ -336,9 +349,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     if (hasCamera && !canAdvance(word)) return;
     setState(() => _inCameraStep = false);
 
-    if (index + 1 < words.length &&
-        (unlocked(words, index + 1) || !hasCamera)) {
-      choose(words[index + 1]);
+    if (index + 1 < words.length) {
+      if (unlocked(words, index + 1)) {
+        choose(words[index + 1]);
+      }
     } else if (words.any((w) => !isSeen(w))) {
       choose(words[firstUnseen(words)]);
     } else {
@@ -603,10 +617,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     final word = words[index];
     final number = (page - 1) * data.pageSize + index + 1;
     final last = index == words.length - 1;
-    final hasCamera = _hasCameraPath(word);
-    final needsCamera =
-        hasCamera && word['stage'] == 'LEARNING' && !cameraDone(word);
-    final advanceReady = canAdvance(word);
+    final wordUnlocked = unlocked(words, index);
+    final needsCamera = _needsCameraStep(word);
+    final advanceReady = wordUnlocked && canAdvance(word);
     final thresholdPct = ((cameraPolicy?.scoreThreshold ?? 0.5) * 100).round();
     final readyForPractice = last && words.take(index).every(isSeen);
     final hasPrevious =
@@ -625,7 +638,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     } else if (!_inCameraStep && needsCamera) {
       primaryLabel = 'Thực hành camera';
       primaryIcon = Icons.videocam_outlined;
-      onPrimary = busy ? null : () => nextLesson(data, index);
+      onPrimary = busy || !wordUnlocked ? null : () => nextLesson(data, index);
       statusHint = 'Xem video rồi thực hành camera (đạt từ $thresholdPct%).';
     } else if (readyForPractice) {
       primaryLabel = 'Sang luyện tập';

@@ -324,6 +324,42 @@ Future<void> mountPractice(
   await tester.pumpAndSettle();
 }
 
+class _CommitThenDropSentenceService extends FakeSentenceService {
+  _CommitThenDropSentenceService({this.singleUnit = false});
+
+  final bool singleUnit;
+  bool _dropFirstResponse = true;
+
+  @override
+  Future<TopicSentencesData> listTopicSentences(String topicId) async {
+    final base = await super.listTopicSentences(topicId);
+    if (!singleUnit) return base;
+    final first = base.units.first;
+    return TopicSentencesData(
+      units: [first],
+      summary: const SentenceUnitSummary(
+        total: 1,
+        unlocked: 1,
+        seen: 0,
+        meaningCorrect: 0,
+      ),
+    );
+  }
+
+  @override
+  Future<SentenceAnswerVerdict> submitAnswer(
+    String unitId,
+    SentenceAnswerPayload payload,
+  ) async {
+    final verdict = await super.submitAnswer(unitId, payload);
+    if (_dropFirstResponse) {
+      _dropFirstResponse = false;
+      throw NetworkException();
+    }
+    return verdict;
+  }
+}
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets(
@@ -612,6 +648,81 @@ void main() {
         findsNothing,
       );
       expect(find.text('3 / 7 từ đúng ngay lần đầu'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'Stage 2 preserves committed exercise on retry and counts first locally observed replayed receipt once',
+    (tester) async {
+      // Scenario 1: two units; first answer commits then drops response, retry returns replayed:true (correct), second is wrong -> 1/2.
+      final service = SessionLearningService();
+      final sentenceService = _CommitThenDropSentenceService();
+      await mountPractice(tester, service, sentenceService: sentenceService);
+      await practiceSelect(tester, 0);
+      await practiceTap(tester, 'Câu tiếp theo');
+      await practiceSelect(tester, 2);
+      await practiceTap(tester, 'Xem kết quả');
+
+      expect(sentenceService.startedExercises.length, 1);
+      final opt0 = find.byKey(const ValueKey('practice-sentence-option-0'));
+      await tester.ensureVisible(opt0);
+      await tester.tap(opt0);
+      await tester.pumpAndSettle();
+      await practiceTap(tester, 'Kiểm tra đáp án');
+
+      // After dropped response: option buttons locked, retry button replays same exerciseId/choiceId without restarting.
+      expect(sentenceService.submittedAnswers.length, 1);
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.byKey(const ValueKey('practice-sentence-option-1')),
+            )
+            .onPressed,
+        isNull,
+      );
+      await practiceTap(tester, 'Thử lại');
+      expect(sentenceService.startedExercises.length, 1);
+      expect(sentenceService.submittedAnswers.length, 2);
+      expect(
+        sentenceService.submittedAnswers[1].payload,
+        sentenceService.submittedAnswers[0].payload,
+      );
+      expect(find.textContaining('Chính xác!'), findsOneWidget);
+
+      // Advance to unit 2 and submit a wrong choice (replayed:false, correct:false).
+      await practiceTap(tester, 'Câu tiếp theo');
+      expect(sentenceService.startedExercises.length, 2);
+      final wrongOpt = find.byKey(const ValueKey('practice-sentence-option-0'));
+      await tester.ensureVisible(wrongOpt);
+      await tester.tap(wrongOpt);
+      await tester.pumpAndSettle();
+      await practiceTap(tester, 'Kiểm tra đáp án');
+      expect(find.textContaining('Chưa đúng.'), findsOneWidget);
+      await practiceTap(tester, 'Xem tổng kết');
+
+      expect(find.text('Ký hiệu trong câu: đúng 1/2 câu.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Scenario 2: single unit where every observed receipt was replayed -> summary must still show 1/1.
+      await tester.pumpWidget(const SizedBox.shrink());
+      final service2 = SessionLearningService();
+      final singleReplay = _CommitThenDropSentenceService(singleUnit: true);
+      await mountPractice(tester, service2, sentenceService: singleReplay);
+      await practiceSelect(tester, 0);
+      await practiceTap(tester, 'Câu tiếp theo');
+      await practiceSelect(tester, 2);
+      await practiceTap(tester, 'Xem kết quả');
+
+      final singleOpt = find.byKey(const ValueKey('practice-sentence-option-0'));
+      await tester.ensureVisible(singleOpt);
+      await tester.tap(singleOpt);
+      await tester.pumpAndSettle();
+      await practiceTap(tester, 'Kiểm tra đáp án');
+      await practiceTap(tester, 'Thử lại');
+      expect(singleReplay.startedExercises.length, 1);
+      await practiceTap(tester, 'Xem tổng kết');
+
+      expect(find.text('Ký hiệu trong câu: đúng 1/1 câu.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

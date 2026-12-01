@@ -2,6 +2,7 @@ import type { LibraryEntry } from "./library.ts";
 import {
 	type CameraPolicy,
 	type CameraStatus,
+	DEFAULT_CAMERA_POLICY,
 	isSignTemplateAvailable,
 	type SignTemplateRef,
 } from "../../../../lib/camera-practice-api.ts";
@@ -89,29 +90,39 @@ export function isWordSeen(word: Pick<StudyWord, "id" | "stage">, seenIds: Reado
 }
 
 /** Watching is confirmed before entering camera practice; camera never marks a word remembered. */
-export function lessonPhase(word: Pick<StudyWord, "id" | "stage" | "cameraStatus" | "cameraExempt">, seenIds: ReadonlySet<string>): "WATCH" | "PRACTICE" | "CLEARED" {
-  if (!isWordSeen(word, seenIds)) return "WATCH";
-  return isWordCameraCleared(word) ? "CLEARED" : "PRACTICE";
+export function lessonPhase(
+	word: Pick<StudyWord, "id" | "stage" | "cameraStatus" | "cameraExempt" | "signTemplate">,
+	seenIds: ReadonlySet<string>,
+	policy: Pick<CameraPolicy, "allowedTemplateStatuses"> = DEFAULT_CAMERA_POLICY,
+): "WATCH" | "PRACTICE" | "CLEARED" {
+	if (!isWordSeen(word, seenIds)) return "WATCH";
+	return isWordCameraCleared(word, policy) ? "CLEARED" : "PRACTICE";
 }
 
 /** Whether a word has a real camera practice step (has available template and is not exempt). */
 export function hasCameraPracticeStep(
 	word: Pick<StudyWord, "signTemplate" | "cameraExempt">,
-	policy: Pick<CameraPolicy, "allowedTemplateStatuses">,
+	policy: Pick<CameraPolicy, "allowedTemplateStatuses"> = DEFAULT_CAMERA_POLICY,
 ): boolean {
 	if (word.cameraExempt === true) return false;
 	return isSignTemplateAvailable(word.signTemplate, policy.allowedTemplateStatuses);
 }
 
-/** Whether a word satisfies the camera gate prerequisite (camera passed/bypassed or grandfathered stage). */
-export function isWordCameraCleared(word: Pick<StudyWord, "stage" | "cameraStatus" | "cameraExempt">): boolean {
-	return (
-		word.cameraExempt === true ||
-		word.stage === "REMEMBERED" ||
-		word.stage === "REVIEW" ||
-		word.cameraStatus === "PASSED" ||
-		word.cameraStatus === "BYPASSED"
-	);
+/**
+ * Single policy-aware camera-clear rule:
+ * - Exempt words are cleared.
+ * - Words requiring camera (available template, not exempt) are cleared ONLY when server cameraStatus is PASSED.
+ * - Stage REMEMBERED/REVIEW alone and legacy ACCESSIBILITY rows are never camera passes.
+ * - Non-exempt words without an available template are cleared by PASSED or NO_TEMPLATE BYPASSED.
+ */
+export function isWordCameraCleared(
+	word: Pick<StudyWord, "cameraStatus" | "cameraExempt" | "signTemplate">,
+	policy: Pick<CameraPolicy, "allowedTemplateStatuses"> = DEFAULT_CAMERA_POLICY,
+): boolean {
+	if (word.cameraExempt === true) return true;
+	if (word.cameraStatus === "PASSED") return true;
+	if (hasCameraPracticeStep(word, policy)) return false;
+	return word.cameraStatus === "BYPASSED";
 }
 
 export function isLessonUnlocked(words: readonly StudyWord[], index: number, seenIds: ReadonlySet<string>) {
@@ -125,20 +136,25 @@ export function isLessonUnlocked(words: readonly StudyWord[], index: number, see
 /**
  * Policy-aware sequential unlock check.
  * - When requiredForProgress is false, preserves legacy local seen-based flow.
- * - When requiredForProgress is true, honors server `unlocked` and live `cameraStatus` updates on the page.
+ * - When requiredForProgress is true, honors the server `unlocked` flag and never unlocks past `unlocked === false`.
  */
 export function isLessonUnlockedForPolicy(
 	words: readonly StudyWord[],
 	index: number,
 	seenIds: ReadonlySet<string>,
 	requiredForProgress: boolean,
+	policy: Pick<CameraPolicy, "allowedTemplateStatuses"> = DEFAULT_CAMERA_POLICY,
 ): boolean {
 	if (index < 0 || index >= words.length) return false;
 	if (!requiredForProgress) return isLessonUnlocked(words, index, seenIds);
 	const target = words[index];
 	if (target.unlocked === true) return true;
-	if (index === 0) return target.unlocked !== false;
-	return isLessonUnlockedForPolicy(words, index - 1, seenIds, true) && isWordCameraCleared(words[index - 1]);
+	if (target.unlocked === false) return false;
+	if (index === 0) return true;
+	return (
+		isLessonUnlockedForPolicy(words, index - 1, seenIds, true, policy) &&
+		isWordCameraCleared(words[index - 1], policy)
+	);
 }
 
 export function firstUnseenWord(words: readonly StudyWord[], seenIds: ReadonlySet<string>) {
@@ -149,10 +165,13 @@ export function firstLessonForPolicy(
 	words: readonly StudyWord[],
 	seenIds: ReadonlySet<string>,
 	requiredForProgress: boolean,
+	policy: Pick<CameraPolicy, "allowedTemplateStatuses"> = DEFAULT_CAMERA_POLICY,
 ): string {
 	if (!requiredForProgress) return firstUnseenWord(words, seenIds);
 	const nextActive = words.find(
-		(word, idx) => isLessonUnlockedForPolicy(words, idx, seenIds, true) && !isWordCameraCleared(word),
+		(word, idx) =>
+			isLessonUnlockedForPolicy(words, idx, seenIds, true, policy) &&
+			!isWordCameraCleared(word, policy),
 	);
 	return nextActive?.id ?? words[0]?.id ?? "";
 }

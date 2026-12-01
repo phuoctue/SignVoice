@@ -1,5 +1,5 @@
 import { record } from "../../../../lib/auth-session.ts";
-import { type CameraStatus, decodeSignTemplate } from "../../../../lib/camera-practice-api.ts";
+import { type CameraPolicy, type CameraStatus, decodeSignTemplate } from "../../../../lib/camera-practice-api.ts";
 import { decodeLibraryEntry, isObjectId } from "./library.ts";
 import {
 	firstLessonForPolicy,
@@ -166,6 +166,7 @@ export function resolveResumeTarget({
 	savedPosition,
 	seenIds,
 	requiredForProgress = false,
+	cameraPolicy,
 }: {
 	items: readonly StudyWord[];
 	page: number;
@@ -174,6 +175,7 @@ export function resolveResumeTarget({
 	savedPosition?: StudyPosition;
 	seenIds: ReadonlySet<string>;
 	requiredForProgress?: boolean;
+	cameraPolicy?: Pick<CameraPolicy, "allowedTemplateStatuses">;
 }): ResumeDecision {
 	const fallbackPage =
 		typeof resumePage === "number" && Number.isSafeInteger(resumePage) && resumePage >= 1 && resumePage <= pages
@@ -182,18 +184,18 @@ export function resolveResumeTarget({
 
 	if (savedPosition && savedPosition.page === page) {
 		const savedIndex = items.findIndex((item) => item.id === savedPosition.wordId);
-		if (savedIndex >= 0 && isLessonUnlockedForPolicy(items, savedIndex, seenIds, requiredForProgress)) {
+		if (savedIndex >= 0 && isLessonUnlockedForPolicy(items, savedIndex, seenIds, requiredForProgress, cameraPolicy)) {
 			return { action: "select", wordId: savedPosition.wordId };
 		}
 		if (fallbackPage !== page) {
 			return { action: "redirect", page: fallbackPage };
 		}
-		return { action: "select", wordId: firstLessonForPolicy(items, seenIds, requiredForProgress) };
+		return { action: "select", wordId: firstLessonForPolicy(items, seenIds, requiredForProgress, cameraPolicy) };
 	}
 
 	if (typeof resumePage === "number" && Number.isSafeInteger(resumePage) && resumePage >= 1 && resumePage <= pages && resumePage !== page) {
 		return { action: "redirect", page: resumePage };
 	}
 
-	return { action: "select", wordId: firstLessonForPolicy(items, seenIds, requiredForProgress) };
+	return { action: "select", wordId: firstLessonForPolicy(items, seenIds, requiredForProgress, cameraPolicy) };
 }

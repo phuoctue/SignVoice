@@ -105,7 +105,19 @@ class CameraAttemptVerdict {
   final double? bestScore;
 }
 
-bool cameraCleared(Map<String, dynamic> word) =>
-    word['cameraExempt'] == true ||
-    ['PASSED', 'BYPASSED'].contains(word['cameraStatus']) ||
-    ['REMEMBERED', 'REVIEW'].contains(word['stage']);
+bool requiresCameraPractice(
+  Map<String, dynamic> word, [
+  CameraPolicy? policy,
+]) {
+  if (word['cameraExempt'] == true) return false;
+  final ref = SignTemplateRef.decode(word['signTemplate']);
+  if (ref == null) return false;
+  return policy != null ? ref.available(policy) : ref.status == 'READY';
+}
+
+bool cameraCleared(Map<String, dynamic> word, [CameraPolicy? policy]) {
+  if (word['cameraExempt'] == true) return true;
+  if (word['cameraStatus'] == 'PASSED') return true;
+  if (requiresCameraPractice(word, policy)) return false;
+  return word['cameraStatus'] == 'BYPASSED';
+}

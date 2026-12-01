@@ -65,10 +65,15 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
   bool _sentenceSubmitting = false;
   SentenceExerciseData? _sentenceExercise;
   String? _sentenceChoiceId;
+  ({String unitId, String exerciseId, String choiceId})? _pendingSentenceAnswer;
   SentenceAnswerVerdict? _sentenceVerdict;
   String? _sentenceError;
-  int _sentenceAnswered = 0;
-  int _sentenceCorrect = 0;
+  bool _sentenceErrorRetryable = false;
+  bool _sentenceErrorRestart = false;
+  final _countedSentenceResults = <String, bool>{};
+  int get _sentenceAnswered => _countedSentenceResults.length;
+  int get _sentenceCorrect =>
+      _countedSentenceResults.values.where((v) => v).length;
 
   SentenceService? get _effectiveSentenceService {
     if (widget.sentenceService != null) return widget.sentenceService;
@@ -265,6 +270,8 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
     pendingAnswer = null;
     verdict = null;
     selection = null;
+    _pendingSentenceAnswer = null;
+    _countedSentenceResults.clear();
     await remember(null);
     await create();
   }
@@ -355,8 +362,10 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
       if (picked.isEmpty) return;
       _sentenceUnits = picked;
       _sentenceIndex = 0;
-      _sentenceAnswered = 0;
-      _sentenceCorrect = 0;
+      _pendingSentenceAnswer = null;
+      _sentenceErrorRetryable = false;
+      _sentenceErrorRestart = false;
+      _countedSentenceResults.clear();
       _inSentenceStage = true;
       unawaited(_loadSentenceExercise(0));
     } catch (_) {
@@ -375,8 +384,11 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
         _sentenceLoading = true;
         _sentenceExercise = null;
         _sentenceChoiceId = null;
+        _pendingSentenceAnswer = null;
         _sentenceVerdict = null;
         _sentenceError = null;
+        _sentenceErrorRetryable = false;
+        _sentenceErrorRestart = false;
       });
     }
     try {
@@ -406,6 +418,8 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
       }
       setState(() {
         _sentenceError = info.message;
+        _sentenceErrorRetryable = info.retryable;
+        _sentenceErrorRestart = true;
         _sentenceLoading = false;
       });
     }
@@ -413,40 +427,54 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
 
   Future<void> _submitSentenceChoice() async {
     final svc = _effectiveSentenceService;
-    final ex = _sentenceExercise;
-    final choiceId = _sentenceChoiceId;
-    if (svc == null ||
-        ex == null ||
-        choiceId == null ||
-        _sentenceSubmitting ||
-        _sentenceVerdict != null) {
+    if (svc == null || _sentenceSubmitting || _sentenceVerdict != null) {
       return;
     }
+    final payload =
+        _pendingSentenceAnswer ??
+        (_sentenceExercise != null && _sentenceChoiceId != null
+            ? (
+                unitId: _sentenceUnits[_sentenceIndex].id,
+                exerciseId: _sentenceExercise!.exerciseId,
+                choiceId: _sentenceChoiceId!,
+              )
+            : null);
+    if (payload == null) return;
     setState(() {
+      _pendingSentenceAnswer = payload;
       _sentenceSubmitting = true;
       _sentenceError = null;
+      _sentenceErrorRetryable = false;
+      _sentenceErrorRestart = false;
     });
     try {
       final result = await svc.submitAnswer(
-        _sentenceUnits[_sentenceIndex].id,
-        WatchSentenceAnswer(exerciseId: ex.exerciseId, choiceId: choiceId),
+        payload.unitId,
+        WatchSentenceAnswer(
+          exerciseId: payload.exerciseId,
+          choiceId: payload.choiceId,
+        ),
       );
       if (!mounted) return;
       setState(() {
+        _pendingSentenceAnswer = null;
         _sentenceVerdict = result;
-        if (!result.replayed) {
-          _sentenceAnswered++;
-          if (result.correct) _sentenceCorrect++;
-        }
+        _countedSentenceResults.putIfAbsent(
+          payload.exerciseId,
+          () => result.correct,
+        );
       });
     } catch (e) {
       if (!mounted) return;
-      setState(
-        () => _sentenceError = classifySentenceError(
-          e,
-          exerciseContext: true,
-        ).message,
-      );
+      final info = classifySentenceError(e, exerciseContext: true);
+      setState(() {
+        if (!info.retryable || info.restartExercise) {
+          _pendingSentenceAnswer = null;
+        }
+        _sentenceError = info.message;
+        _sentenceErrorRetryable = info.retryable;
+        _sentenceErrorRestart = info.restartExercise;
+      });
     } finally {
       if (mounted) setState(() => _sentenceSubmitting = false);
     }
@@ -777,7 +805,10 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Semantics(
-                    selected: _sentenceChoiceId == ex.options[i].id,
+                    selected:
+                        (_pendingSentenceAnswer?.choiceId ??
+                            _sentenceChoiceId) ==
+                        ex.options[i].id,
                     child: OutlinedButton(
                       key: ValueKey('practice-sentence-option-$i'),
                       style: OutlinedButton.styleFrom(
@@ -787,14 +818,23 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
                           horizontal: 14,
                           vertical: 12,
                         ),
-                        backgroundColor: _sentenceChoiceId == ex.options[i].id
+                        backgroundColor:
+                            (_pendingSentenceAnswer?.choiceId ??
+                                    _sentenceChoiceId) ==
+                                ex.options[i].id
                             ? scheme.primaryContainer
                             : null,
-                        foregroundColor: _sentenceChoiceId == ex.options[i].id
+                        foregroundColor:
+                            (_pendingSentenceAnswer?.choiceId ??
+                                    _sentenceChoiceId) ==
+                                ex.options[i].id
                             ? scheme.onPrimaryContainer
                             : null,
                       ),
-                      onPressed: _sentenceVerdict != null || _sentenceSubmitting
+                      onPressed:
+                          _sentenceVerdict != null ||
+                              _sentenceSubmitting ||
+                              _pendingSentenceAnswer != null
                           ? null
                           : () => setState(
                               () => _sentenceChoiceId = ex.options[i].id,
@@ -811,7 +851,10 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
                   'Kiểm tra đáp án',
                   key: const ValueKey('practice-sentence-submit-btn'),
                   busy: _sentenceSubmitting,
-                  onPressed: _sentenceChoiceId == null || _sentenceSubmitting
+                  onPressed:
+                      (_sentenceChoiceId == null &&
+                              _pendingSentenceAnswer == null) ||
+                          _sentenceSubmitting
                       ? null
                       : _submitSentenceChoice,
                 )
@@ -834,10 +877,20 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
             if (_sentenceError case final err?) ...[
               const SizedBox(height: 10),
               Semantics(liveRegion: true, child: Notice(err)),
-              TextButton(
-                onPressed: () => unawaited(_loadSentenceExercise(_sentenceIndex)),
-                child: const Text('Thử lại'),
-              ),
+              if (_pendingSentenceAnswer != null && _sentenceErrorRetryable)
+                TextButton(
+                  key: const ValueKey('practice-sentence-retry-btn'),
+                  onPressed: _sentenceSubmitting ? null : _submitSentenceChoice,
+                  child: const Text('Thử lại'),
+                )
+              else if (_sentenceErrorRetryable || _sentenceErrorRestart)
+                TextButton(
+                  key: const ValueKey('practice-sentence-retry-btn'),
+                  onPressed: _sentenceLoading
+                      ? null
+                      : () => unawaited(_loadSentenceExercise(_sentenceIndex)),
+                  child: const Text('Thử lại'),
+                ),
             ],
             const SizedBox(height: 8),
             Wrap(
