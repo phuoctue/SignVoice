@@ -554,8 +554,11 @@ export function useCameraPractice({
 					}
 				},
 				onRecordingStart: () => {
-					if (!mountedRef.current || lifetimeAbortRef.current?.signal.aborted)
-						return;
+					if (
+						!mountedRef.current || lifetimeAbortRef.current?.signal.aborted ||
+						captureRef.current !== capture || userCancelledRef.current ||
+						!attemptAbortRef.current || attemptAbortRef.current.signal.aborted
+					) return;
 					const startedAt = Date.now();
 					clearRecordingTimer();
 					recordingTimerRef.current = setInterval(() => {

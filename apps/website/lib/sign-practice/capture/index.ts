@@ -276,7 +276,8 @@ export function createPracticeCapture(options: CaptureOptions) {
 					attempt.previewSession ??
 					new CameraSession({ ...options, signal: controller.signal });
 				if (!attempt.previewSession) await camera.open();
-				const cameraSignal = camera.signal;
+				const session = camera;
+				const cameraSignal = session.signal;
 				if (!cameraSignal || cameraSignal.aborted) throw abortError();
 				cameraSignal.addEventListener("abort", cancelAttempt, { once: true });
 				worker = retainDetector(options.onProgress).worker;
@@ -295,12 +296,12 @@ export function createPracticeCapture(options: CaptureOptions) {
 					aspect = 0;
 				const stopAtDeadline = () => {
 					timedOut = true;
-					camera?.stop();
+					session.stop();
 				};
 				timer = setTimeout(stopAtDeadline, 8000);
 				try {
 					options.onState?.("recording");
-					await camera.record(async (bitmap, timestamp) => {
+					await session.record(async (bitmap, timestamp) => {
 						const ratio = bitmap.width / bitmap.height;
 						if (aspect && Math.abs(ratio - aspect) > 0.001)
 							throw new Error("CAMERA_ORIENTATION_CHANGED");
@@ -311,7 +312,10 @@ export function createPracticeCapture(options: CaptureOptions) {
 								clearPracticeModelCache();
 								throw error;
 							});
-						if (timedOut) return true;
+						if (
+							timedOut || closed || controller.signal.aborted ||
+							cameraSignal.aborted || current !== controller
+						) return true;
 						if (!started && frame.hands.some((hand) => hand?.length === 21)) {
 							started = true;
 							clearTimeout(timer);

@@ -877,3 +877,53 @@ test("V51 inference bounds landscape and portrait pixels without cropping", asyn
 		[360, 640],
 	]);
 });
+
+for (const cancellation of ["cancel", "dispose", "external abort"] as const) {
+	test(`V53 late first-hand inference after ${cancellation} cannot re-arm recording`, async (t) => {
+		let release!: () => void;
+		const pendingInference = Promise.withResolvers<void>();
+		class WorkerMock {
+			onmessage?: (event: { data: unknown }) => void;
+			postMessage(request: { id: number; type: string }) {
+				if (request.type === "init") queueMicrotask(() => this.onmessage?.({
+					data: { id: request.id, type: "ready", ready: { delegate: "CPU" } },
+				}));
+				else {
+					release = () => this.onmessage?.({ data: { id: request.id, type: "result", frame: frames()[0] } });
+					pendingInference.resolve();
+				}
+			}
+			terminate() {}
+		}
+		installWorker(t, WorkerMock);
+		const mock = mockCamera();
+		let deliver!: VideoFrameRequestCallback;
+		mock.video.requestVideoFrameCallback = (callback) => { deliver = callback; return 1; };
+		mock.video.cancelVideoFrameCallback = () => {};
+		const lifetime = new AbortController();
+		const preview = new CameraSession({ ...mock, getUserMedia: async () => mock.stream,
+			createBitmap: async () => ({ width: 640, height: 480, close() {} }) as ImageBitmap });
+		await preview.open();
+		let starts = 0;
+		const capture = createPracticeCapture({ ...mock, signal: lifetime.signal, onRecordingStart() { starts++; } });
+		t.after(() => capture.dispose());
+		const packed = JSON.parse(readFileSync(new URL("../lib/sign-practice/__fixtures__/d1-packed.json", import.meta.url), "utf8"));
+		const template = await adaptD1Template(packed, { dominantHand: "right", motion: "dynamic", reviewed: true });
+		const prepared = await capture.prepare(template);
+		const attempt = capture.startAttempt(prepared, { previewSession: preview });
+		const rejected = assert.rejects(attempt, { name: "AbortError" });
+		await new Promise<void>((resolve) => setImmediate(resolve));
+		deliver(0, {} as VideoFrameCallbackMetadata);
+		await pendingInference.promise;
+		if (cancellation === "cancel") capture.cancel();
+		else if (cancellation === "dispose") capture.dispose();
+		else { lifetime.abort(); preview.stop(); }
+		await rejected;
+		const deadlines = t.mock.method(globalThis, "setTimeout");
+		release();
+		await new Promise<void>((resolve) => setImmediate(resolve));
+		assert.equal(starts, 0, "cancelled inference must not notify recording start");
+		assert.equal(deadlines.mock.callCount(), 0, "cancelled inference must not install a deadline");
+		assert.equal(mock.video.srcObject, null);
+	});
+}

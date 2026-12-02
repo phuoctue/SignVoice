@@ -46,3 +46,13 @@ test('camera hook attaches and cleans up Permissions API change listener on unmo
   assert.equal(receipt.initialPermissionState, 'prompt');
   assert.equal(receipt.phase, 'result');
 });
+
+for (const code of ['LATE_CANCEL', 'LATE_UNMOUNT']) {
+  test(`V53 camera hook ignores recording start after ${code}`, () => {
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL('./fixtures/camera-hook-probe.mjs', import.meta.url)), code], {
+      encoding: 'utf8', timeout: 15000,
+    });
+    assert.equal(result.status, 0, result.stderr || result.stdout || String(result.error));
+    assert.equal(JSON.parse(result.stdout.trim()).intervals, 0);
+  });
+}
