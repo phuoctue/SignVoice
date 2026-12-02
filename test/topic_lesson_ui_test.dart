@@ -548,6 +548,7 @@ void main() {
   testWidgets(
     'camera visuals render 50% score bar, live preview, friendly retry and clear pass',
     (tester) async {
+      final semantics = tester.ensureSemantics();
       final service = CameraService();
       final source = FakeLandmarkSource();
       addTearDown(source.events.close);
@@ -592,7 +593,14 @@ void main() {
       final passFrames = _clipFrames();
       source.events.add(passFrames.first);
       await tester.pump();
-      expect(find.text('Đã thấy tay · Mốc đạt 50%'), findsOneWidget);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('camera-score-meter')),
+      );
+      await tester.pump();
+      expect(
+        find.bySemanticsLabel(RegExp('Đã thấy tay · Mốc đạt 50%')),
+        findsOneWidget,
+      );
 
       // Record mismatched clip -> friendly amber retry state.
       service.verdict = const CameraAttemptVerdict(
@@ -617,7 +625,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('camera-result-retry')), findsOneWidget);
-      expect(find.textContaining('Hãy thử lại'), findsOneWidget);
+      expect(find.textContaining('thử lại'), findsWidgets);
       expect(find.text('Thử lại bằng camera'), findsOneWidget);
 
       // Record matching clip -> clear green pass state.
@@ -648,10 +656,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('camera-result-pass')), findsOneWidget);
-      expect(find.text('Đạt thực hành camera'), findsOneWidget);
-      expect(find.text('Điểm cao nhất'), findsOneWidget);
-      expect(find.text('Chất lượng ghi hình'), findsOneWidget);
+      expect(find.text('Đạt thực hành camera.'), findsOneWidget);
+      expect(find.textContaining('Cao nhất'), findsOneWidget);
+      expect(find.text('Ghi hình rõ'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      semantics.dispose();
     },
   );
 

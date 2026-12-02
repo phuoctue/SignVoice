@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_panel.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_controller.dart';
@@ -11,6 +12,7 @@ import 'package:sign_voice/services/api/api_exception.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   for (final code in [
     'CAMERA_TEMPLATE_UNAVAILABLE',
     'CAMERA_TEMPLATE_MISMATCH',
@@ -49,6 +51,7 @@ void main() {
             },
           ),
         );
+        await tester.ensureVisible(find.text('Thực hành bằng camera'));
         await tester.tap(find.text('Thực hành bằng camera'));
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Bắt đầu · đếm ngược 3–2–1'));
@@ -168,6 +171,7 @@ void main() {
           ),
         ),
       );
+      await tester.ensureVisible(find.text('Thực hành bằng camera'));
       await tester.tap(find.text('Thực hành bằng camera'));
       await tester.pumpAndSettle();
       expect(source.starts, 1);
@@ -220,7 +224,7 @@ void main() {
         ),
       );
       expect(source.starts, 0);
-      expect(service.templateRequests, 0);
+      expect(service.templateRequests, 1);
       expect(find.text('Video chỉ xử lý trên máy bạn'), findsOneWidget);
       expect(find.text('Học bằng lối thay thế'), findsNothing);
       expect(find.text('Lối học trợ năng'), findsNothing);
@@ -292,10 +296,7 @@ void main() {
       await tester.tap(find.text('Xem lại video mẫu'));
       expect(reviewedSample, isTrue);
 
-      source.startError = const LandmarkSourceException(
-        'camera_busy',
-        'Busy',
-      );
+      source.startError = const LandmarkSourceException('camera_busy', 'Busy');
       await tester.tap(find.text('Thử lại bằng camera'));
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();

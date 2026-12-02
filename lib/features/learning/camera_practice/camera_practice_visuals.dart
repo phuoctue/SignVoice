@@ -34,7 +34,9 @@ class CameraVisualPalette {
       infoBg: dark ? const Color(0xFF11203B) : const Color(0xFFEFF6FF),
       infoBorder: dark ? const Color(0xFF284372) : const Color(0xFFBFDBFE),
       viewfinderBg: const Color(0xFF0B1325),
-      viewfinderBorder: dark ? const Color(0xFF334155) : const Color(0xFF1E293B),
+      viewfinderBorder: dark
+          ? const Color(0xFF334155)
+          : const Color(0xFF1E293B),
       bracketColor: const Color(0xFF60A5FA),
       handColor: const Color(0xFF38BDF8),
       poseColor: const Color(0xFF94A3B8),
@@ -58,6 +60,7 @@ class CameraScoreThresholdMeter extends StatelessWidget {
     this.passed = false,
     this.isRetry = false,
     this.liveHint,
+    this.compact = false,
   });
 
   final double threshold;
@@ -66,6 +69,7 @@ class CameraScoreThresholdMeter extends StatelessWidget {
   final bool passed;
   final bool isRetry;
   final String? liveHint;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -75,9 +79,12 @@ class CameraScoreThresholdMeter extends StatelessWidget {
 
     final clampedThreshold = threshold.clamp(0.0, 1.0);
     final thresholdPct = (clampedThreshold * 100).round();
-    final scorePct = score == null ? null : (score!.clamp(0.0, 1.0) * 100).round();
-    final bestPct =
-        bestScore == null ? null : (bestScore!.clamp(0.0, 1.0) * 100).round();
+    final scorePct = score == null
+        ? null
+        : (score!.clamp(0.0, 1.0) * 100).round();
+    final bestPct = bestScore == null
+        ? null
+        : (bestScore!.clamp(0.0, 1.0) * 100).round();
     final fillRatio = score == null ? 0.0 : score!.clamp(0.0, 1.0);
 
     final Color fillColor;
@@ -104,13 +111,13 @@ class CameraScoreThresholdMeter extends StatelessWidget {
     final rightCaption = bestPct != null ? 'Cao nhất $bestPct%' : '100%';
     final semanticsLabel = scorePct != null
         ? 'Mức giống mẫu $scorePct trên 100, mốc đạt $thresholdPct phần trăm. $centerCaption.'
-        : 'Thanh điểm đối chiếu, mốc đạt $thresholdPct phần trăm.';
+        : 'Thanh điểm đối chiếu, mốc đạt $thresholdPct phần trăm. $centerCaption.';
 
     return Semantics(
       key: const ValueKey('camera-score-meter'),
       label: semanticsLabel,
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.all(compact ? 4 : 12),
         decoration: BoxDecoration(
           color: dark
               ? const Color(0xFF0F172A).withValues(alpha: 0.72)
@@ -235,45 +242,47 @@ class CameraScoreThresholdMeter extends StatelessWidget {
                   );
                 },
               ),
-              const SizedBox(height: 6),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '0%',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      centerCaption,
-                      textAlign: TextAlign.center,
+              if (!compact) ...[
+                const SizedBox(height: 6),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '0%',
                       style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: isRetry
-                            ? palette.retryFg
-                            : passed
-                            ? palette.passFg
-                            : scheme.onSurface,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    rightCaption,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        centerCaption,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: isRetry
+                              ? palette.retryFg
+                              : passed
+                              ? palette.passFg
+                              : scheme.onSurface,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 8),
+                    Text(
+                      rightCaption,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

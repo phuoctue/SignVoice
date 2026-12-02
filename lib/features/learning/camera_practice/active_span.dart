@@ -4,8 +4,9 @@ import 'template.dart';
 
 /// Pilot movement trimming; two context frames preserve onset and ending.
 class ActiveSpan {
-  ActiveSpan({this.motion = 'dynamic'});
+  ActiveSpan({this.motion = 'dynamic', this.stopOnPause = true});
   final String motion;
+  final bool stopOnPause;
   final _buffer = <LandmarkSample>[];
   LandmarkSample? _previous;
   int _first = -1, _last = -1;
@@ -48,7 +49,9 @@ class ActiveSpan {
       }
     } else if (frame.timestampMs - _buffer[_first].timestampMs >= 8000 ||
         _buffer.length >= 160 ||
-        (_last >= 0 && frame.timestampMs - _buffer[_last].timestampMs >= 600)) {
+        (stopOnPause &&
+            _last >= 0 &&
+            frame.timestampMs - _buffer[_last].timestampMs >= 600)) {
       _complete = true;
     }
     return _complete;
@@ -70,7 +73,7 @@ class ActiveSpan {
       durationMs: duration,
       reasons: [
         if (_first < 0) _sawHands ? 'FROZEN_INPUT' : 'NO_HANDS',
-        if (duration < 1000 || frames.length < 6) 'TOO_SHORT',
+        if (duration < 500 || frames.length < 6) 'TOO_SHORT',
       ],
     );
   }

@@ -122,10 +122,21 @@ double motionEnergy(NormalizedClip c) {
       q.capture.durationMs < policy.minDurationMs) {
     reasons.add('TOO_SHORT');
   }
-  if (q.capture.fps < policy.minFps) {
+  // Sparse reference observations cannot justify stricter capture requirements.
+  final minFps = math.min(policy.minFps, math.max(5, template.fps * .8));
+  if (q.capture.fps < minFps) {
     reasons.add('LOW_FPS');
   }
-  if (q.capture.poseCoverage < policy.minPoseCoverage) {
+  final referencePoseCoverage =
+      List.generate(
+        r.frames,
+        (t) => r.mask[t * 134 + 126] == 1 || r.mask[t * 134 + 128] == 1,
+      ).where((present) => present).length /
+      r.frames;
+  final poseCoverage = referencePoseCoverage > 0
+      ? (q.capture.poseCoverage / referencePoseCoverage).clamp(0.0, 1.0)
+      : 0.0;
+  if (poseCoverage < policy.minPoseCoverage) {
     reasons.add('POSE_COVERAGE');
   }
   var coverage = 1.0, requiredHands = 0;
@@ -238,7 +249,7 @@ double motionEnergy(NormalizedClip c) {
     quality: MatchQuality(
       usable: unique.isEmpty,
       coverage: coverage,
-      poseCoverage: q.capture.poseCoverage,
+      poseCoverage: poseCoverage,
       fps: q.capture.fps,
       durationMs: q.capture.durationMs,
       motion: motion,
