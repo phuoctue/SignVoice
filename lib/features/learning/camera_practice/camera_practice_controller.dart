@@ -92,17 +92,17 @@ class CameraPracticeController extends ChangeNotifier {
   Future<SignTemplate>? _warming;
   RecordingDurationMode durationMode = RecordingDurationMode.auto;
   double recordingProgress = 0;
+  bool _recordingStarted = false;
 
   Duration get recordingDuration {
-    if (durationMode == RecordingDurationMode.short) {
-      return const Duration(milliseconds: 2500);
-    }
-    if (durationMode == RecordingDurationMode.long) {
-      return const Duration(seconds: 6);
-    }
     final t = _template;
-    final active = t == null ? 1500.0 : templateActiveDurationMs(t);
-    return Duration(milliseconds: (active + 1000).round().clamp(2500, 6000));
+    final active = t == null ? 3000.0 : templateActiveDurationMs(t);
+    final padding = switch (durationMode) {
+      RecordingDurationMode.short => 0,
+      RecordingDurationMode.auto => 1000,
+      RecordingDurationMode.long => 2000,
+    };
+    return Duration(milliseconds: (active + padding).round().clamp(2500, 6000));
   }
 
   /// Prepare assets without requesting camera permission or collecting frames.
@@ -221,18 +221,10 @@ class CameraPracticeController extends ChangeNotifier {
       _span = ActiveSpan(motion: _template!.motion, stopOnPause: false);
       _aspect = null;
       recordingProgress = 0;
+      _recordingStarted = false;
       _phase(CameraPracticePhase.recording);
-      final duration = recordingDuration.inMilliseconds;
-      var elapsed = 0;
-      _timer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
-        if (!current(token)) {
-          timer.cancel();
-          return;
-        }
-        elapsed += 100;
-        recordingProgress = (elapsed / duration).clamp(0, 1);
-        notifyListeners();
-        if (elapsed >= duration) unawaited(finish());
+      _timer = Timer(const Duration(seconds: 8), () {
+        if (current(token)) unawaited(finish());
       });
     });
   }
@@ -258,6 +250,22 @@ class CameraPracticeController extends ChangeNotifier {
         pose: frame.pose,
       );
       _span!.push(sample, frame.aspect);
+      if (!_recordingStarted && frame.hands.any((hand) => hand?.length == 21)) {
+        _recordingStarted = true;
+        _timer?.cancel();
+        final duration = recordingDuration.inMilliseconds;
+        var elapsed = 0;
+        _timer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
+          if (!current(token)) {
+            timer.cancel();
+            return;
+          }
+          elapsed += 100;
+          recordingProgress = (elapsed / duration).clamp(0, 1);
+          notifyListeners();
+          if (elapsed >= duration) unawaited(finish());
+        });
+      }
     } catch (e) {
       unawaited(_captureError(e));
     }

@@ -28,7 +28,11 @@ class NativeLandmarkSource implements LandmarkSource {
 
   Future<void> warmUp() async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      await _methods.invokeMethod<void>('warmUp');
+      try {
+        await _methods.invokeMethod<void>('warmUp');
+      } catch (error) {
+        throw _exception(error);
+      }
     }
   }
 

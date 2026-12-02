@@ -122,7 +122,7 @@ void main() {
       expect(c.phase, CameraPracticePhase.recording);
       expect(c.recordingProgress, 0);
       await capture('recording');
-      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(seconds: 8));
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
       expect(c.phase, CameraPracticePhase.result);

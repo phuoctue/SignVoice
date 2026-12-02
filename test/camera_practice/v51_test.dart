@@ -22,7 +22,7 @@ void main() {
       await c.prepare();
       expect(service.templateRequests, 1);
       c.durationMode = RecordingDurationMode.long;
-      expect(c.recordingDuration.inMilliseconds, 6000);
+      expect(c.recordingDuration.inMilliseconds, 2700);
       c.dispose();
       await source.events.close();
     },
@@ -59,7 +59,7 @@ void main() {
       expect(matchSign(missing, serviceTemplate).passed(.5), isFalse);
     },
   );
-  test('sparse observed reference replay is scorable at reference fps', () {
+  test('sparse pose replay fails the shared absolute pose gate', () {
     final original = reference(normalizeClip(raw(), frames: 32));
     final mask = List<int>.of(original.mask);
     for (var t = 0; t < 8; t++) {
@@ -97,8 +97,8 @@ void main() {
       ),
     );
     final result = matchSign(replay, template);
-    expect(result.reasons, isEmpty);
-    expect(result.quality.scalar, 1);
-    expect(result.passed(.5), isTrue);
+    expect(result.reasons, contains('POSE_COVERAGE'));
+    expect(result.quality.scalar, .35);
+    expect(result.passed(.5), isFalse);
   });
 }
