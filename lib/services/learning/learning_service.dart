@@ -1,4 +1,10 @@
 import 'dart:convert';
+import 'dart:async';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'offline_topic_store.dart';
+
 import 'dart:math';
 
 import 'package:http/http.dart' as http;
@@ -42,7 +48,12 @@ class LearningPage {
         final ref = SignTemplateRef.decode(word['signTemplate']);
         word['signTemplate'] = ref == null
             ? null
-            : {'status': ref.status, 'url': ref.url, 'version': ref.version};
+            : {
+                'status': ref.status,
+                'url': ref.url,
+                'version': ref.version,
+                if (ref.hash != null) 'hash': ref.hash,
+              };
       }
       return word;
     }).toList();
@@ -67,8 +78,13 @@ class LearningPage {
 }
 
 class LearningService {
-  LearningService({ApiClient? client}) : _client = client ?? ApiClient.instance;
+  LearningService({ApiClient? client, OfflineTopicStore? offlineStore})
+    : _client = client ?? ApiClient.instance,
+      _offlineStore = offlineStore ?? OfflineTopicStore.instance {
+    _client.registerOfflineStore(_offlineStore, _retainedOfflineOwner);
+  }
   final ApiClient _client;
+  final OfflineTopicStore _offlineStore;
   final _pages = <String, ({LearningPage page, DateTime saved})>{};
   final _pending = <String, Future<LearningPage>>{};
   final _pendingAi = <String, Future<LearningRecord>>{};
@@ -142,10 +158,18 @@ class LearningService {
     String key,
     bool cacheable,
   ) async {
-    final response = await _client.get(
-      '/learning/$path',
-      queryParameters: query,
-    );
+    dynamic response;
+    try {
+      response = await _client.get('/learning/$path', queryParameters: query);
+      _offlineStore.setOffline(false);
+      unawaited(syncOfflineProgress());
+    } on NetworkException {
+      _client.checkSession(epoch);
+      final offline = await offlinePage(path, query);
+      _client.checkSession(epoch);
+      if (offline != null) return offline;
+      rethrow;
+    }
     if (epoch != _client.sessionEpoch) {
       throw ApiException(
         message: 'Tài khoản đã thay đổi. Vui lòng mở lại danh sách.',
@@ -164,6 +188,81 @@ class LearningService {
       _pages[key] = (page: page, saved: DateTime.now());
     }
     return page;
+  }
+
+  Future<String?> _retainedOfflineOwner() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final id = prefs.getString(ApiConfig.userIdKey);
+      return id == null ? null : '${ApiConfig.baseUrl}:$id';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> _offlineOwner() => _client.authenticatedOfflineOwner();
+
+  Future<void> syncOfflineProgress() async {
+    final epoch = _client.sessionEpoch;
+    final owner = await _offlineOwner();
+    if (owner == null) return;
+    final store = _offlineStore;
+    try {
+      await store.sync(owner, (path, body) async {
+        _client.checkSession(epoch);
+        await _client.post(path, body: body);
+        _client.checkSession(epoch);
+      });
+      store.syncError = null;
+    } catch (_) {
+      store.syncError = 'Kết quả vẫn được giữ trên máy. Kết nối lại để đồng bộ; nếu chính sách đã đổi, hãy tải lại chủ đề.';
+    }
+  }
+
+  Future<LearningPage?> offlinePage(
+    String path,
+    Map<String, String> query,
+  ) async {
+    final owner = await _offlineOwner();
+    if (owner == null) return null;
+    final store = _offlineStore;
+    await store.initialize();
+    if (path == 'topics') {
+      final downloaded = store.topics(owner);
+      if (downloaded.isEmpty) return null;
+      store.setOffline(true);
+      final search = (query['search'] ?? '').toLowerCase();
+      return LearningPage(
+        items: downloaded
+            .map(
+              (t) => <String, dynamic>{
+                ...Map<String, dynamic>.from(t['metadata'] as Map),
+                '_id': t['id'],
+              },
+            )
+            .where((t) => '${t['name']}'.toLowerCase().contains(search))
+            .toList(),
+      );
+    }
+    if (!path.startsWith('topics/')) return null;
+    final topic = await store.topic(owner, path.substring(7));
+    if (topic == null) return null;
+    final stage = query['stage'] ?? 'ALL';
+    final words = (topic['words'] as List)
+        .map((w) => Map<String, dynamic>.from(w as Map))
+        .where((w) => stage == 'ALL' || w['stage'] == stage)
+        .toList();
+    final page = int.tryParse(query['page'] ?? '1') ?? 1;
+    final start = (page - 1) * 10;
+    store.setOffline(true);
+    return LearningPage(
+      items: words.skip(start < 0 ? 0 : start).take(10).toList(),
+      topic: Map<String, dynamic>.from(topic['metadata'] as Map),
+      page: page,
+      pages: max(1, (words.length / 10).ceil()),
+      total: words.length,
+      enrolled: true,
+    );
   }
 
   Future<LearningPage> topics({int page = 1, String search = ''}) =>
@@ -270,8 +369,34 @@ class LearningService {
   Listenable get cameraSessionSignals =>
       Listenable.merge([_client.sessionInvalidated, _client.guestTrialExpired]);
 
-  Future<CameraPolicy> getCameraPolicy() async =>
-      CameraPolicy.fromJson(await _practiceRequest('/learning/camera-policy'));
+  Future<CameraPolicy> getCameraPolicy() async {
+    try {
+      return CameraPolicy.fromJson(
+        await _practiceRequest('/learning/camera-policy'),
+      );
+    } on NetworkException {
+      final owner = await _offlineOwner();
+      if (owner != null) {
+        final store = _offlineStore;
+        await store.initialize();
+        final downloaded = store.topics(owner);
+        if (downloaded.isNotEmpty && downloaded.first['policy'] is Map) {
+          store.setOffline(true);
+          return CameraPolicy.fromJson(
+            Map<String, dynamic>.from(downloaded.first['policy'] as Map),
+          );
+        }
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> reportScoringAttempt(LearningRecord body) async {
+    final result = await _practiceRequest('/scoring-reports', body: body);
+    if (result['received'] != true) {
+      throw const FormatException('Invalid report receipt');
+    }
+  }
 
   Future<CameraAttemptVerdict> postCameraAttempt(
     String topicId,
@@ -300,6 +425,28 @@ class LearningService {
     final client = http.Client();
     try {
       final uri = Uri.base.resolve(ApiConfig.baseUrl).resolve(ref.url);
+      List<int>? cached;
+      try {
+        if (_offlineStore.containsAsset(offlineAssetUrl(ref.url))) {
+          cached = await _offlineStore.readAsset(
+            offlineAssetUrl(ref.url),
+            revision: jsonEncode([ref.version, ref.hash]),
+            expectedHash: ref.hash,
+          );
+        }
+      } catch (_) {
+        /* Preserve the network path if local storage is unavailable. */
+      }
+      if (cached != null) {
+        return adaptD1Template(
+          LearningRecord.from(jsonDecode(utf8.decode(cached)) as Map),
+          const TemplateReview(
+            dominantHand: 'right',
+            motion: 'dynamic',
+            reviewed: true,
+          ),
+        );
+      }
       final request = http.Request('GET', uri)..followRedirects = false;
       final response = await client
           .send(request)
@@ -315,6 +462,9 @@ class LearningService {
           throw const FormatException('Template too large');
         }
         bytes.addAll(chunk);
+      }
+      if (!OfflineTopicStore.matchesHash(bytes, ref.hash)) {
+        throw const FormatException('Template checksum mismatch');
       }
       final packed = LearningRecord.from(jsonDecode(utf8.decode(bytes)) as Map);
       // D1 has no linguistic metadata: same pilot review convention as web.
@@ -435,6 +585,29 @@ class LearningService {
       return null;
     }
     return LearningRecord.from(jsonDecode(jsonEncode(entry.value)) as Map);
+  }
+
+  Future<LearningRecord> collectionDiscovery({
+    String search = '',
+    String sort = 'newest',
+    String topic = '',
+    String cursor = '',
+  }) async {
+    if (sort == 'newest' && topic.isEmpty && cursor.isEmpty) {
+      return collectionRead('/shared-collections', search: search);
+    }
+    final response = await _client.get(
+      '/shared-collections',
+      queryParameters: {
+        'search': search,
+        'sort': sort,
+        'limit': '10',
+        if (topic.isNotEmpty) 'topic': topic,
+        if (cursor.isNotEmpty) 'cursor': cursor,
+      },
+      requiresAuth: false,
+    );
+    return LearningRecord.from(response['data'] as Map);
   }
 
   Future<LearningRecord> collectionRead(

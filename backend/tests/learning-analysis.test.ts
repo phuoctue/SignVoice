@@ -33,7 +33,7 @@ describe('Personal learning analysis', () => {
     expect(options.headers.Authorization).toBe('Bearer test-analysis-key');
     const body = JSON.parse(options.body);
     expect(body.model).toBe('signvoice-qwen');
-    const data = JSON.parse(body.messages[1].content);
+    const data = JSON.parse(body.messages.find((message: {role: string; content: string}) => message.role === 'user').content);
     expect(data.summary.total).toBe(22);
     expect(data.topics[0].name).toBe('Chào hỏi');
     expect(options.body).not.toContain(String(userId));

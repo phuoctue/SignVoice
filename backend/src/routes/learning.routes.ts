@@ -21,6 +21,7 @@ import { userTransaction } from '../services/user-data.service';
 import { startReviewQuiz, getReviewQuiz, saveReviewAnswers, saveReviewCapture, submitReviewQuiz, hintReviewRecall, checkReviewRecall, assessReviewRecall } from '../services/review-quiz.service';
 import { assertCameraProgress, cameraPolicy, recordCameraAttempt } from '../services/camera-practice.service';
 import {SUMMARY_DEFAULT_PAGE_SIZE} from '../services/learning-progress-summary.service';
+import {learningRetention} from '../services/learning-retention.service';
 
 const router = Router();
 router.use(requireAuth);
@@ -55,6 +56,15 @@ router.get('/insights', wrap(async (req, res) => {
 router.get('/today', wrap(async (req, res) => {
   parse(z.object({}).strict(), req.query);
   return res.json({ success: true, data: await learningToday(req.user!.id) });
+}));
+router.get('/retention', wrap(async (req, res) => {
+  parse(z.object({}).strict(), req.query);
+  return res.json({success: true, data: await learningRetention(req.user!.id)});
+}));
+router.patch('/weekly-goal', wrap(async (req, res) => {
+  const goal = parse(z.object({unit: z.enum(['words', 'minutes']), target: z.number().int().min(1).max(2000)}).strict(), req.body);
+  await userTransaction(req.user!.id, session => UserSettings.updateOne({userId: req.user!.id}, {$set: {weeklyGoal: goal}}, {upsert: true, runValidators: true, session}));
+  return res.json({success: true, data: goal});
 }));
 router.get('/activity', wrap(async (req, res) => {
   const query = parse(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), kind: z.enum(['learned', 'reviewed']).default('learned'), page: pageSchema }).strict(), req.query);

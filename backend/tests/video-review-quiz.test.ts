@@ -138,7 +138,7 @@ describe('Video-choice quiz',()=>{
     for(let i=0;i<30 && !mocked.mock.calls.length;i++) await new Promise(done=>setTimeout(done,10));
     const body=JSON.parse(mocked.mock.calls[0][1]!.body as string);
     expect(JSON.stringify(body)).not.toContain(String(owner)); expect(JSON.stringify(body)).not.toContain(String(other));
-    expect(body.messages[1].content).toContain('Định nghĩa đã lưu');
+    expect(body.messages.find((message: {role: string; content: string}) => message.role === 'user').content).toContain('Định nghĩa đã lưu');
     resolve(new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content:'Hãy xem lại video từ trả lời sai và ôn trong 5 phút.'}}]})));
     let result:any;
     for(let i=0;i<30;i++) {result=(await request(app).get(job).set('Authorization',auth)).body.data; if(result.state==='completed')break; await new Promise(done=>setTimeout(done,10));}

@@ -88,10 +88,16 @@ export function decodePublicCollections(value: unknown) {
       avatar: collectionAvatar(item.avatarImage),
       thumbnail: managedMedia(item.thumbnailUrl, picture),
       total: count(item.wordCount),
+      saves: count(item.saveCount), imports: count(item.importCount),
     }];
   });
   if (data.items.length && !items.length) return;
-  return { items, ...pagination(data.pagination) };
+  const topics = Array.isArray(data.topics) ? data.topics.flatMap((value: unknown) => {
+    const row = record(value);
+    return isObjectId(row?._id) && typeof row?.name === "string" ? [{ id: row._id, name: row.name }] : [];
+  }) : [];
+  const nextCursor = typeof data.nextCursor === "string" && data.nextCursor.length <= 2048 ? data.nextCursor : undefined;
+  return { items, topics, nextCursor, ...pagination(data.pagination) };
 }
 
 export function decodeCollectionMetadata(value: unknown) {

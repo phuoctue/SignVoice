@@ -77,7 +77,7 @@ function makeWords() {
       cameraStatus: "NONE",
       bestScore: null,
       signTemplate: item.hasTemplate
-        ? { status: process.env.V49_TEMPLATE ? "NEEDS_REVIEW" : "READY", url: `/sign-media/tpl/${hash}.json`, version: "1" }
+        ? { status: process.env.V49_TEMPLATE ? "NEEDS_REVIEW" : "READY", url: `/sign-media/tpl/${hash}.json`, version: "1", hash:require('node:crypto').createHash('sha256').update(JSON.stringify(d1PackedFixture)).digest('hex') }
         : null,
     };
   });
@@ -111,7 +111,7 @@ async function runAxe(page, label) {
 async function shot(page, name) {
   if (!screenshotDir) return;
   fs.mkdirSync(screenshotDir, { recursive: true });
-  await page.screenshot({ path: path.join(screenshotDir, `${name.replace("V7-CAM-", "V51-")}.png`), fullPage: true });
+  await page.screenshot({ path: path.join(screenshotDir, `${name.replace("V7-CAM-", "V68A-")}.png`), fullPage: true });
 }
 
 async function setTheme(page, theme) {
@@ -325,6 +325,8 @@ async function runAttemptAndWait(page, targetLocator) {
     let words = makeWords();
     const receipts = new Map();
     const attemptPosts = [];
+    const reportPosts = [];
+    let failReport = false, adminView = false, reportResolved = false;
     let failNextAttemptStatus = null;
 
     const jpgFixture = fs.readFileSync(path.join(__dirname, "fixtures/sign.jpg"));
@@ -340,12 +342,32 @@ async function runAttemptAndWait(page, targetLocator) {
       const endpoint = url.pathname;
       const method = route.request().method();
 
+      if (endpoint.endsWith('/scoring-reports') && method === 'POST') {
+        const body = route.request().postDataJSON();
+        reportPosts.push(body);
+        assert.deepEqual(Object.keys(body).sort(), ['entryId','templateId','templateHash','templateVersion','verdict','score','quality','reasons','client','appVersion'].sort());
+        assert.equal(body.client, 'web');
+        assert.match(body.templateHash, /^[a-f0-9]{64}$/);
+        assert.equal(body.templateHash, require('node:crypto').createHash('sha256').update(JSON.stringify(d1PackedFixture)).digest('hex'));
+        if (failReport) { failReport = false; return route.fulfill({status:503,json:{success:false,error:{code:'UNAVAILABLE',message:'Retry'}}}); }
+        return route.fulfill({status:201,json:{success:true,data:{received:true,duplicate:false}}});
+      }
+      if (endpoint.endsWith('/scoring-reports/admin')) return route.fulfill({json:{success:true,data:{
+        items:reportResolved?[]:[{entryId:words[0]._id,word:words[0].word,count:12,avgScore:.42,lastSeen:'2026-12-01T10:00:00.000Z',priority:'NEEDS_RE_RECORD'}], total:reportResolved?0:1}}});
+      if (endpoint.endsWith('/resolve') && endpoint.includes('/scoring-reports/admin/')) {
+        assert.deepEqual(route.request().postDataJSON(), {through:'2026-12-01T10:00:00.000Z'});
+        reportResolved = true;
+        return route.fulfill({json:{success:true,data:{resolved:12}}});
+      }
+      if (endpoint.endsWith('/admin/stats')) return route.fulfill({json:{success:true,data:{totalUsers:15,totalSigns:100}}});
+      if (endpoint.endsWith('/admin/collections')) return route.fulfill({json:{success:true,data:{items:[],pagination:{total:0,page:1,pages:1}}}});
+
       if (endpoint.endsWith("/auth/refresh")) {
         return route.fulfill({ json: { success: true, data: { accessToken: "fixture-only" } } });
       }
       if (endpoint.endsWith("/auth/me")) {
         return route.fulfill({
-          json: { success: true, data: { id: userId, displayName: "Người học", isGuest: false, role: "USER" } },
+          json: { success: true, data: { id: userId, displayName: "Người học", isGuest: false, role: adminView ? 'ADMIN' : 'USER' } },
         });
       }
       if (endpoint.endsWith("/notifications")) {
@@ -588,6 +610,9 @@ async function runAttemptAndWait(page, targetLocator) {
     await runAttemptAndWait(page, page.getByTestId("camera-result-card"));
     await page.getByTestId("camera-result-card").filter({ hasText: "Chưa chấm được lượt này" }).waitFor();
     await page.getByTestId("camera-result-tips").filter({ hasText: /quá ngắn|tay trong khung hình/ }).waitFor();
+    await page.getByRole('button', {name:'Báo chấm sai',exact:true}).click();
+    await page.getByRole('button', {name:'Đã báo chấm sai',exact:true}).waitFor();
+    assert.equal(reportPosts.at(-1).verdict, 'FAIL');
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "unscorable attempt keeps next locked");
     assert.equal(await page.locator('.cam-result-card .cam-metric').count(), 2);
     assert.ok(await page.locator('.cam-tips-box > ul > li').count() <= 2);
@@ -610,6 +635,11 @@ async function runAttemptAndWait(page, targetLocator) {
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "failed score keeps next locked");
     await runAxe(page, "cam-fail-1440-light");
     await shot(page, "V7-CAM-fail-1440-light");
+    failReport = true;
+    await page.getByRole('button', {name:'Báo chấm sai',exact:true}).click();
+    await page.getByRole('status').filter({hasText:'Chưa gửi được báo cáo'}).waitFor();
+    await page.getByRole('button', {name:'Báo chấm sai',exact:true}).click();
+    await page.getByRole('button', {name:'Đã báo chấm sai',exact:true}).waitFor();
 
     // 6. Matching attempt + network 503 + 429 rate-limit + idempotent retry -> PASS & UNLOCK
     await page.evaluate(() => {
@@ -648,6 +678,9 @@ async function runAttemptAndWait(page, targetLocator) {
 
     await runAxe(page, "cam-pass-1440-light");
     await shot(page, "V7-CAM-pass-1440-light");
+    await page.getByRole('button', {name:'Báo chấm sai',exact:true}).click();
+    await page.getByRole('button', {name:'Đã báo chấm sai',exact:true}).waitFor();
+    assert.equal(reportPosts.at(-1).verdict, 'PASS');
     await setTheme(page, "dark");
     await runAxe(page, "cam-pass-1440-dark");
     await shot(page, "V7-CAM-pass-1440-dark");
@@ -727,6 +760,19 @@ async function runAttemptAndWait(page, targetLocator) {
     await page.getByTestId("study-next-lesson-btn").click();
     await page.getByRole("heading", { name: "Bài 03 – Xin lỗi", exact: true }).waitFor();
 
+    adminView = true;
+    await page.goto(`${site}/app/quan-tri`);
+    const reports = page.getByRole('region', {name:'Báo chấm sai · Ưu tiên thu lại mẫu'});
+    await reports.getByText(/12 báo cáo/).waitFor();
+    await runAxe(page, 'V68A-admin-1440-light');
+    await shot(page, 'V7-CAM-admin-1440-light');
+    await page.setViewportSize({width:375,height:812});
+    await setTheme(page, 'dark');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    await runAxe(page, 'V68A-admin-375-dark');
+    await shot(page, 'V7-CAM-admin-375-dark');
+    await reports.getByRole('button', {name:/Đánh dấu đã xử lý/}).click();
+    await reports.getByText('Chưa có báo cáo.', {exact:true}).waitFor();
     assert.deepEqual(pageErrors, [], "zero uncaught page errors");
     console.log("camera-practice E2E passed (gate ON/OFF, privacy, denied, preview+slow, warm model reuse, duration preference, unscorable, fail, 503+429 idempotent retry, pass+unlock, NO_TEMPLATE bypass, remembered-word camera step, 1440/390 light/dark, axe 0 violations).");
   } catch (error) {

@@ -130,6 +130,12 @@ button.collection-picker-clear:hover:not(:disabled) { background: var(--ui-accen
 .collection-personal-photo > button { min-height: 44px; border-radius: 12px; }
 .collection-personal-photo > button[data-variant="outline"] { color: var(--ui-primary); }
 .collection-picker-def { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--ui-muted-foreground); font-size: 13px; }
+.collection-discover-sort { display: grid; gap: 8px; max-width: 20rem; font-weight: 600; }
+.collection-discover-sort select { min-height: 44px; padding: 8px 12px; border: 1px solid var(--ui-input); border-radius: 10px; background: var(--ui-card); color: var(--ui-foreground); font: inherit; }
+.collection-discover-topics { display: flex; gap: 8px; overflow-x: auto; border: 0; padding: 16px 0; min-width: 0; }
+.collection-discover-topics button { flex-shrink: 0; white-space: nowrap; }
+.collection-discover fieldset button { border: 1px solid var(--ui-input); border-radius: 999px; padding-inline: 14px; }
+.collection-discover fieldset button[aria-pressed="true"] { background: var(--ui-primary); color: var(--ui-primary-foreground); }
 @media (max-width: 899px) {
   .collection-discover-refresh, .collection-shared-report-desktop { display: none; }
 }

@@ -22,10 +22,11 @@ export const SignCollection=model('SignCollection',new Schema({
   moderatedAt:{type:Date},
   moderationSnapshot:{type:publicSnapshot},
   reviewRequestedAt:{type:Date},
-},{timestamps:true,collection:'learning_sign_collections'})
+},{timestamps:true,collection:'learning_sign_collections',autoIndex:process.env.NODE_ENV==='test'})
   .index({userId:1,updatedAt:-1,_id:1})
   .index({shareToken:1},{unique:true,sparse:true})
   .index({discoverable:1,publishedAt:-1,_id:1})
+  .index({discoverable:1,moderationState:1,publishedAt:-1,_id:1},{name:'discovery_visibility_time'})
   .index({moderationState:1,updatedAt:-1,_id:1})
   .index({updatedAt:-1,_id:1},{name:'moderation_submitted_time',partialFilterExpression:{'moderationSnapshot.capturedAt':{$exists:true}}})
   .index({reviewRequestedAt:1,updatedAt:-1,_id:1})

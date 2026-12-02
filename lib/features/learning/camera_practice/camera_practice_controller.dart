@@ -74,6 +74,7 @@ class CameraPracticeController extends ChangeNotifier {
   CameraAttemptVerdict? verdict;
   MatchResult? match;
   LearningRecord? pending;
+  LearningRecord? reportAttempt;
   String? error;
   String? errorCode;
   List<String> reasons = [];
@@ -431,6 +432,7 @@ class CameraPracticeController extends ChangeNotifier {
       return;
     }
     final token = _generation, body = Map<String, dynamic>.of(pending!);
+    reportAttempt = body;
     _sendingToken = token;
     error = null;
     errorCode = null;
@@ -441,6 +443,14 @@ class CameraPracticeController extends ChangeNotifier {
       if (!current(token)) {
         return;
       }
+      reportAttempt = {
+        ...body,
+        'outcome': reply.bypass
+            ? 'BYPASS'
+            : reply.passed
+            ? 'PASS'
+            : 'FAIL',
+      };
       pending = null;
       verdict = reply;
       _phase(CameraPracticePhase.result);
@@ -505,6 +515,7 @@ class CameraPracticeController extends ChangeNotifier {
     }
     _cooldown?.cancel();
     waiting = false;
+    reportAttempt = null;
     pending = null;
     error = null;
     errorCode = null;

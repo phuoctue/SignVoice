@@ -49,6 +49,11 @@ class ModerationFixture extends AdminWorkspaceService {
     'sessions': {'active': 1},
   };
   @override
+  Future<AdminRecord> scoringReports({
+    int page = 1,
+    String status = 'OPEN',
+  }) async => {'items': <AdminRecord>[], 'total': 0};
+  @override
   Future<AdminRecord> collectionModerationRead(
     String suffix, {
     int page = 1,
@@ -228,6 +233,10 @@ void main() {
     ) async {
       final service = ModerationFixture();
       await mount(tester, role: role, route: 'admin', service: service);
+      expect(
+        find.text('Chưa có báo cáo.'),
+        role == UserRole.admin ? findsOneWidget : findsNothing,
+      );
       if (role == UserRole.staff) {
         expect(find.text('Role & phân quyền'), findsNothing);
         expect(find.text('Phiên đăng nhập'), findsNothing);

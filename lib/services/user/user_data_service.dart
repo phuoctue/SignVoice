@@ -160,9 +160,11 @@ class UserDataService {
   }
 
   Future<void> deleteAccount({String? password}) async {
+    final epoch = api.sessionEpoch;
     await api.delete(
       '/users/account',
       body: {'confirm': true, 'currentPassword': ?password},
     );
+    await api.clearSession(expectedEpoch: epoch);
   }
 }

@@ -10,6 +10,7 @@ import { AppLink } from "../../../components/app-link";
 import { useAppAccount } from "../../../components/app-session-guard";
 import { useDesktopLayout } from "../../../components/app-shell";
 import { HomeReviewCard } from "../../../components/home-review-card";
+import {RetentionSummary} from '../../../components/learning-retention';
 import { Button } from "../../../components/ui-app/button";
 import {
 	MaterialIcon,
@@ -465,6 +466,7 @@ function DashboardHeading({
 					staleFromCache={learning.staleFromCache}
 					onRetry={retryLearning}
 				/>
+				<RetentionSummary value={learning.data?.insights.retention} />
 				{learning.busy && !learning.data && (
 					<div
 						className="home-learning-grid home-skeletons"
@@ -609,6 +611,7 @@ function MobileGreeting({
 						staleFromCache={learning.staleFromCache}
 						onRetry={() => void learning.load({ force: true })}
 					/>
+					<div className="home-retention-slot"><RetentionSummary value={learning.data?.insights.retention} /></div>
 				</div>
 			)}
 			<h2 className="home-mobile-prompt">

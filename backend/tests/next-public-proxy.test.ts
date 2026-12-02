@@ -141,6 +141,28 @@ describe('opt-in Next public routing', () => {
     expect(hits).toHaveLength(0);
   });
 
+  it('serves the self-hosted reconciler on every Express public document without changing CSP', async () => {
+    for (const app of [disabled, enabled]) {
+      const baseline = await request(app).get('/health/live');
+      for (const url of ['/privacy', '/data-deletion', '/auth/reset-password']) {
+        const page = await request(app).get(url).expect(200);
+        expect(page.text).toContain('<script src="/public-assets/learning-session.js" defer></script>');
+        expect(page.headers['content-security-policy']).toBe(baseline.headers['content-security-policy']);
+        expect(page.headers['content-security-policy']).toContain("script-src 'self' 'unsafe-inline'");
+      }
+      const script = await request(app).get('/public-assets/learning-session.js').expect(200);
+      expect(script.headers['content-type']).toMatch(/javascript/);
+      expect(script.headers['cache-control']).toBe('no-store');
+      expect(script.text).toContain('watchLearningSession();');
+      expect(script.headers['content-security-policy']).toBe(baseline.headers['content-security-policy']);
+    }
+    const fallback = await request(enabled).get('/tu-dien/missing').expect(404);
+    expect(fallback.text).toContain('<script src="/public-assets/learning-session.js" defer></script>');
+    const policy = fallback.headers['content-security-policy'];
+    expect(policy).toMatch(/script-src 'self' 'nonce-[^']+'/);
+    expect(policy.split(';').find((rule: string) => rule.trim().startsWith('script-src'))).not.toContain('unsafe-inline');
+  });
+
   it('forwards only approved public GET and HEAD paths and preserves upstream status', async () => {
     for (const url of ['/', '/tu-dien', '/tu-dien/entry?search=hello', '/_next/static/main.js', '/robots.txt', '/sitemap.xml']) {
       await request(enabled).get(url).expect(200, /Next shell/);

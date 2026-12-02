@@ -1539,6 +1539,88 @@ class PublicSignCollectionsScreen extends StatefulWidget {
 
 class _PublicSignCollectionsScreenState
     extends _CollectionPageState<PublicSignCollectionsScreen> {
+  String sort = 'newest', topic = '';
+  List<LearningRecord> topics = [];
+  String? nextCursor;
+  @override
+  Future<void> load({int? nextPage, bool force = false}) async {
+    if (force) service.invalidatePages();
+    final append = nextPage == 2 && nextCursor != null;
+    final current = ++request;
+    setState(() {
+      loading = true;
+      error = null;
+      if (!append) {
+        data = null;
+        nextCursor = null;
+      }
+    });
+    try {
+      final value = await service.collectionDiscovery(
+        search: query,
+        sort: sort,
+        topic: topic,
+        cursor: append ? nextCursor! : '',
+      );
+      if (!mounted || current != request) return;
+      setState(() {
+        final previous = append ? items : <LearningRecord>[];
+        final incoming = (value['items'] as List? ?? []).map(
+          (row) => LearningRecord.from(row as Map),
+        );
+        data = {
+          ...value,
+          'items': [
+            ...previous,
+            ...incoming.where(
+              (row) => !previous.any((old) => old['_id'] == row['_id']),
+            ),
+          ],
+        };
+        topics = (value['topics'] as List? ?? [])
+            .map((row) => LearningRecord.from(row as Map))
+            .toList();
+        nextCursor = value['nextCursor'] as String?;
+      });
+    } catch (e) {
+      if (mounted && current == request) {
+        setState(() => error = collectionError(e));
+      }
+    } finally {
+      if (mounted && current == request) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget status({required String empty, required String explanation}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (loading) const LinearProgressIndicator(),
+      if (error != null) ...[
+        Notice(error!),
+        TextButton(
+          onPressed: () => load(force: true),
+          child: const Text('Thử lại'),
+        ),
+      ],
+      if (!loading && error == null && items.isEmpty)
+        EmptyView(
+          title: empty,
+          description: explanation,
+          icon: Icons.collections_bookmark_outlined,
+        ),
+      if (items.isNotEmpty)
+        Semantics(
+          liveRegion: true,
+          child: Text('Đã tải ${items.length} bộ', textAlign: TextAlign.center),
+        ),
+      if (nextCursor != null)
+        TextButton(
+          onPressed: loading || error != null ? null : () => load(nextPage: 2),
+          child: const Text('Tải thêm'),
+        ),
+    ],
+  );
   @override
   String get path => '/shared-collections';
   Future<void> preview(LearningRecord row) async {
@@ -1574,10 +1656,52 @@ class _PublicSignCollectionsScreenState
           ),
           const SizedBox(height: 8),
           const BodyText(
-            'Tìm bộ được mọi người chủ động chia sẻ, mới đăng trước. Xem trước và lưu một bản riêng để học theo cách của bạn.',
+            'Tìm bộ được mọi người chủ động chia sẻ. Phổ biến dựa trên lượt lưu trong 30 ngày qua. Xem trước và lưu một bản riêng để học theo cách của bạn.',
           ),
           const SizedBox(height: 20),
           searchField('Tìm bộ công khai'),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            initialValue: sort,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Sắp xếp'),
+            items: const [
+              DropdownMenuItem(value: 'newest', child: Text('Mới nhất')),
+              DropdownMenuItem(value: 'popular', child: Text('Phổ biến')),
+            ],
+            onChanged: (value) {
+              if (value != null) {
+                sort = value;
+                load(nextPage: 1);
+              }
+            },
+          ),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  label: const Text('Tất cả chủ đề'),
+                  selected: topic.isEmpty,
+                  onSelected: (_) {
+                    topic = '';
+                    load(nextPage: 1);
+                  },
+                ),
+                for (final row in topics)
+                  ChoiceChip(
+                    label: Text('${row['name']}'),
+                    selected: topic == row['_id'],
+                    onSelected: (_) {
+                      topic = '${row['_id']}';
+                      load(nextPage: 1);
+                    },
+                  ),
+              ],
+            ),
+          ),
           const SizedBox(height: 20),
         ],
       ),
@@ -1606,7 +1730,9 @@ class _PublicSignCollectionsScreenState
                     children: [
                       Heading('${row['name']}', size: 19),
                       const SizedBox(height: 6),
-                      Text('${row['wordCount'] ?? 0} ký hiệu'),
+                      Text(
+                        '${row['wordCount'] ?? 0} ký hiệu · ${row['saveCount'] ?? 0} lượt lưu',
+                      ),
                       if ('${row['description'] ?? ''}'.isNotEmpty) ...[
                         const SizedBox(height: 6),
                         Text(

@@ -59,7 +59,7 @@ describe('SignVoice coach connection', () => {
     expect(options.headers.Authorization).toBe('Bearer private-test-key');
     const payload = JSON.parse(options.body);
     expect(payload.model).toBe('signvoice-qwen');
-    expect(JSON.parse(payload.messages[1].content)).toEqual({ summary, words });
+    expect(JSON.parse(payload.messages.find((message: {role: string; content: string}) => message.role === 'user').content)).toEqual({ summary, words });
     expect(process.env.LM_STUDIO_MODEL).toBe('leaf-vision');
   });
 

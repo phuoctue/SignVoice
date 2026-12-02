@@ -4,6 +4,7 @@ import '../../core/navigation.dart';
 import '../../services/learning/learning_service.dart';
 import '../../services/learning/sentence_service.dart';
 import '../../widgets/ui.dart';
+import '../learning/learning_retention.dart';
 
 /// The last successful reads stay in this account-keyed widget's memory only.
 class TodayReviewCard extends StatefulWidget {
@@ -169,17 +170,8 @@ class _TodayReviewCardState extends State<TodayReviewCard>
     final data = insights!;
     final today = data['today'] as Map? ?? {};
     final goals = data['goals'] as Map? ?? {};
-    final activity = data['activity'] as List? ?? [];
-    var streak = 0;
-    // Today's empty day does not erase the streak held through yesterday.
-    for (var i = activity.length - 1; i >= 0; i--) {
-      final day = activity[i] as Map;
-      if (count(day, 'learned') + count(day, 'reviewed') == 0) {
-        if (i == activity.length - 1) continue;
-        break;
-      }
-      streak++;
-    }
+    final retention = data['retention'] as Map?;
+    final streak = count(retention?['streak'] as Map? ?? {}, 'days');
     return Container(
       margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.all(14),
@@ -207,7 +199,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                 child: Text(
                   streak == 0
                       ? 'Mỗi lần học đều là một bước tiến.'
-                      : 'Chuỗi ngày học: $streak ngày${streak >= 30 ? ' gần nhất' : ''}',
+                      : 'Chuỗi ngày học: $streak ngày',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -217,6 +209,10 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             ],
           ),
           const SizedBox(height: 6),
+          if (retention != null) ...[
+            RetentionSummary(data: retention),
+            const SizedBox(height: 12),
+          ],
           Text(
             'Mục tiêu hôm nay: ${count(today, 'newWords')}/${count(goals, 'newWords')} từ mới · '
             '${count(today, 'reviewed')}/${count(goals, 'reviewWords')} từ ôn',

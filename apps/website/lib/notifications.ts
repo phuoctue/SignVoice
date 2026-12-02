@@ -8,7 +8,7 @@ export function decodeInbox(value: unknown) {
   return rows.flatMap((raw: unknown) => {
     const row = record(raw);
     if (typeof row?._id !== "string" || !objectId.test(row._id) || typeof row.title !== "string" || typeof row.body !== "string") return [];
-    return [{ id: row._id, title: row.title, body: row.body, read: row.read === true,
+    return [{ id: row._id, title: row.title, body: row.body, read: row.read === true, ...(row.kind === 'STUDY_REMINDER' && row.browserReminder === true ? {reminder: true} : {}),
       review: row.kind === "REVIEW", learning: row.route === "/learn" || row.route === "/learn?tab=1" }];
   });
 }

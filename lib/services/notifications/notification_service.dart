@@ -14,6 +14,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../core/app_state.dart';
 import 'notification_background.dart';
 import 'push_notice.dart';
+import 'deferred_study_reminder.dart';
 
 /// Coordinates one device with the current account. Operations are serialized so
 /// a late save or login cannot leave the previous account's alarms installed.
@@ -53,8 +54,23 @@ class NotificationService extends ChangeNotifier {
   String? _signature, _owner;
   int _generation = 0;
   bool _disposed = false;
+  Timer? _reminderTimer;
+  ValueNotifier<int>? _learningChanges;
+  void _refreshLearning() {
+    if (state.studyReminder.enabled) {
+      _signature = null;
+      refresh();
+    }
+  }
+
   void start() {
     state.addListener(refresh);
+    _learningChanges = state.service?.api.learningChanged;
+    _learningChanges?.addListener(_refreshLearning);
+    _reminderTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _refreshLearning(),
+    );
     refresh();
   }
 
@@ -344,7 +360,12 @@ class NotificationService extends ChangeNotifier {
             !state.notificationsEnabled) {
           return;
         }
-        timezone = (await FlutterTimezone.getLocalTimezone()).identifier;
+        timezone = state.studyReminder.timezone;
+        try {
+          tz.getLocation(timezone);
+        } catch (_) {
+          timezone = 'Asia/Ho_Chi_Minh';
+        }
         tz.setLocalLocation(tz.getLocation(timezone));
         final android = _local
             .resolvePlatformSpecificImplementation<
@@ -366,14 +387,39 @@ class NotificationService extends ChangeNotifier {
           /* Older Android host; permission UI still works. */
         }
         final reminder = state.studyReminder;
-        final days = reminder.enabled ? reminder.weekdays.toSet() : <int>{};
+        final days = reminder.enabled && !reminder.inQuietHours
+            ? reminder.weekdays.toSet()
+            : <int>{};
+        final preferences = await SharedPreferences.getInstance();
+        final completionKey = 'signvoice_goal_completed:${state.accountId}';
+        var completedDate = preferences.getString(completionKey);
+        if (reminder.enabled) {
+          try {
+            final response = await state.service!.api.get(
+              '/learning/retention',
+            );
+            if (generation != _generation || _disposed) return;
+            final data = response['data'] as Map;
+            if (data['dailyGoalCompleted'] == true) {
+              completedDate = '${data['date']}';
+              await preferences.setString(completionKey, completedDate);
+            } else {
+              completedDate = null;
+              await preferences.remove(completionKey);
+            }
+          } catch (_) {
+            /* Keep the last acknowledged completion offline. */
+          }
+        }
+        if (generation != _generation || _disposed) return;
         final plan = jsonEncode([
+          'V68B-weekly',
           state.accountId,
           reminder.toJson(),
           timezone,
           exact,
+          completedDate,
         ]);
-        final preferences = await SharedPreferences.getInstance();
         final pending = await _local.pendingNotificationRequests();
         final installed = pending
             .where((item) => item.id >= 7101 && item.id <= 7107)
@@ -389,14 +435,25 @@ class NotificationService extends ChangeNotifier {
           // Follow the current device timezone when the user travels.
           for (final weekday in days) {
             if (generation != _generation || _disposed) return;
+            final now = tz.TZDateTime.now(tz.local);
+            final date = reminder.nextForDay(
+              weekday,
+              now,
+              completedDate: completedDate,
+            );
+            final today =
+                '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+            if (completedDate == today && weekday == now.weekday) {
+              await _local.cancel(id: 7100 + weekday);
+              if (generation != _generation || _disposed) return;
+              await scheduleDeferredStudyReminder(7100 + weekday, date, exact);
+              continue;
+            }
             await _local.zonedSchedule(
               id: 7100 + weekday,
               title: 'Đến giờ học ký hiệu',
               body: 'Dành vài phút học và ôn lại ký hiệu cùng SignVoice nhé.',
-              scheduledDate: reminder.nextForDay(
-                weekday,
-                tz.TZDateTime.now(tz.local),
-              ),
+              scheduledDate: date,
               notificationDetails: const NotificationDetails(
                 android: AndroidNotificationDetails(
                   'signvoice_study',
@@ -431,8 +488,11 @@ class NotificationService extends ChangeNotifier {
         final upcoming =
             days
                 .map(
-                  (day) =>
-                      reminder.nextForDay(day, tz.TZDateTime.now(tz.local)),
+                  (day) => reminder.nextForDay(
+                    day,
+                    tz.TZDateTime.now(tz.local),
+                    completedDate: completedDate,
+                  ),
                 )
                 .toList()
               ..sort();
@@ -518,6 +578,8 @@ class NotificationService extends ChangeNotifier {
     _inboxGeneration++;
     _generation++;
     state.removeListener(refresh);
+    _learningChanges?.removeListener(_refreshLearning);
+    _reminderTimer?.cancel();
     _tokens?.cancel();
     _messages?.cancel();
     _opened?.cancel();

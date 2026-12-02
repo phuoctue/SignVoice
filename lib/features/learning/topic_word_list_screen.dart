@@ -11,6 +11,7 @@ import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_copy.dart';
+import 'offline_topic_screen.dart';
 import 'learning_card_sliver.dart';
 import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
@@ -1289,6 +1290,10 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
       title: title,
       contentMaxWidth: 960,
       actions: [
+        TopicOfflineButton(
+          topicId: widget.topicId,
+          wordCount: controller.data?.total ?? 0,
+        ),
         IconButton(
           tooltip: 'Làm mới',
           onPressed: controller.loading || _busy ? null : _refresh,

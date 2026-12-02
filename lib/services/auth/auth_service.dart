@@ -111,7 +111,10 @@ class AuthService {
 
   Future<UserModel?> restoreSession() async {
     if (!await _tokenStorage.isAuthenticated()) {
-      if (await _tokenStorage.getRefreshToken() == null) return null;
+      if (await _tokenStorage.getRefreshToken() == null) {
+        await _apiClient.clearSession();
+        return null;
+      }
       await _apiClient.refreshToken();
     }
     return getCurrentUser();
@@ -132,6 +135,8 @@ class AuthService {
     final user = UserModel.fromJson(Map<String, dynamic>.from(data['user']));
     final tokens = data['tokens'];
     await _apiClient.writeSession(epoch, () async {
+      await _apiClient.prepareOfflineAccount(user.id);
+      _apiClient.checkSession(epoch);
       await _tokenStorage.saveTokens(
         accessToken: tokens['accessToken'],
         refreshToken: tokens['refreshToken'],
@@ -180,7 +185,20 @@ class AuthService {
       throw StateError('Registration requires an updated server.');
     }
     final user = UserModel.fromJson(Map<String, dynamic>.from(data['user']));
-    await _apiClient.writeSession(epoch, _tokenStorage.clearAll);
+    await _apiClient.writeSession(epoch, () async {
+      var purged = false;
+      try {
+        await _apiClient.prepareOfflineAccount(null);
+        purged = true;
+      } finally {
+        final tokens = _tokenStorage;
+        if (!purged && tokens is SecureTokenStorage) {
+          await tokens.clearTokens();
+        } else {
+          await tokens.clearAll();
+        }
+      }
+    });
     return user;
   }
 
@@ -221,8 +239,7 @@ class AuthService {
       body: {'token': token, 'newPassword': newPassword},
       requiresAuth: false,
     );
-    await _tokenStorage.clearAll();
-    _apiClient.sessionInvalidated.value++;
+    await _apiClient.clearSession();
   }
 
   /// Login as guest

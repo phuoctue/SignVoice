@@ -302,6 +302,43 @@ class CollectionsFixture extends LearningService {
       privateWords.firstWhere((row) => row['_id'] == wordId);
 }
 
+class DiscoveryFixture extends CollectionsFixture {
+  final calls = <Map<String, String>>[];
+  @override
+  Future<LearningRecord> collectionDiscovery({
+    String search = '',
+    String sort = 'newest',
+    String topic = '',
+    String cursor = '',
+  }) async {
+    calls.add({
+      'search': search,
+      'sort': sort,
+      'topic': topic,
+      'cursor': cursor,
+    });
+    if (failRead) throw ApiException(message: 'Mạng đang gián đoạn');
+    return {
+      'items': [
+        {
+          '_id': cursor.isEmpty
+              ? CollectionsFixture.id
+              : 'cccccccccccccccccccccccc',
+          'name': cursor.isEmpty ? 'Bộ đầu tiên' : 'Bộ tiếp theo',
+          'shareCode': CollectionsFixture.code,
+          'wordCount': 1,
+          'saveCount': 2,
+        },
+      ],
+      'topics': [
+        {'_id': CollectionsFixture.entry, 'name': 'Gia đình'},
+      ],
+      'nextCursor': cursor.isEmpty ? 'signed.cursor' : null,
+      'pagination': {'page': 1, 'pages': 1, 'total': 2},
+    };
+  }
+}
+
 void main() {
   tearDown(() => toastification.dismissAll(delayForAnimation: false));
   Future<void> mount(
@@ -358,6 +395,38 @@ void main() {
     await tester.tap(target);
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'public discovery exposes sorting and accessible topic controls',
+    (tester) async {
+      await mount(tester, CollectionsFixture(), route: '/collections/discover');
+      expect(find.text('Mới nhất'), findsOneWidget);
+      expect(find.text('Tất cả chủ đề'), findsOneWidget);
+      expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+      await tap(tester, find.text('Mới nhất'));
+      expect(find.text('Phổ biến').last, findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'discovery filters and appends cursor pages without losing previous cards',
+    (tester) async {
+      final service = DiscoveryFixture();
+      await mount(tester, service, route: '/collections/discover');
+      expect(find.text('Bộ đầu tiên'), findsOneWidget);
+      await tap(tester, find.text('Mới nhất'));
+      await tap(tester, find.text('Phổ biến').last);
+      expect(service.calls.last['sort'], 'popular');
+      await tap(tester, find.text('Gia đình'));
+      expect(service.calls.last['topic'], CollectionsFixture.entry);
+      await tap(tester, find.text('Tải thêm'));
+      expect(service.calls.last['cursor'], 'signed.cursor');
+      expect(find.text('Bộ đầu tiên'), findsOneWidget);
+      expect(find.text('Bộ tiếp theo'), findsOneWidget);
+      expect(find.text('Tải thêm'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'creates a collection with inline validation and opens its detail',

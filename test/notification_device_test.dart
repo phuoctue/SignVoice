@@ -2,12 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/services/notifications/notification_service.dart';
 import 'package:sign_voice/services/user/user_data_service.dart';
 
 import 'auth_fixtures.dart';
-import 'user_data_integration_test.dart' show UserDataFixture;
+import 'user_data_integration_test.dart' show UserDataFixture, ok;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -149,6 +150,55 @@ void main() {
     await service.retry();
     expect(calls.where((call) => call.method == 'zonedSchedule'), isEmpty);
   });
+  test('V68B acknowledged daily goal replaces the recurring plan, quiet hours install nothing', () async {
+    final fixture = _RetentionFixture();
+    final now = DateTime.now().toUtc().add(const Duration(hours: 7));
+    fixture.settings['studyReminder'] = {
+      'enabled': true,
+      'hour': 19,
+      'minute': 0,
+      'weekdays': [now.weekday],
+      'timezone': 'Asia/Ho_Chi_Minh',
+    };
+    final state = AppState(service: fixture.service)
+      ..bindAccount(testUser().id, asGuest: false);
+    final service = NotificationService(state, onOpen: (_) {});
+    addTearDown(() {
+      service.dispose();
+      state.dispose();
+    });
+    await state.synchronize();
+    await service.retry();
+    calls.clear();
+    fixture.completed = true;
+    await service.retry();
+    expect(calls.where((call) => call.method == 'zonedSchedule'), hasLength(1));
+    final replacement =
+        calls.singleWhere((call) => call.method == 'zonedSchedule').arguments
+            as Map;
+    expect(replacement['matchDateTimeComponents'], isNull);
+    expect(replacement['scheduledNotificationRepeatFrequency'], 1);
+    expect(
+      calls.where(
+        (call) =>
+            call.method == 'cancel' &&
+            call.arguments['id'] == 7100 + now.weekday,
+      ),
+      hasLength(1),
+    );
+    final preferences = await SharedPreferences.getInstance();
+    expect(
+      preferences.getString('signvoice_goal_completed:${testUser().id}'),
+      fixture.date,
+    );
+    fixture.settings['studyReminder'] = {
+      ...fixture.settings['studyReminder'] as Map,
+      'hour': 23,
+    };
+    await state.synchronize();
+    await service.retry();
+    expect(installed, isEmpty);
+  });
   test('resuming preserves a pending inexact alarm instead of pushing it to next week', () async {
     exact = false;
     final fixture = UserDataFixture();
@@ -207,6 +257,22 @@ void main() {
       expect(installed.containsKey(7098), isTrue);
     },
   );
+}
+
+class _RetentionFixture extends UserDataFixture {
+  bool completed = false;
+  String get date => DateTime.now()
+      .toUtc()
+      .add(const Duration(hours: 7))
+      .toIso8601String()
+      .substring(0, 10);
+  @override
+  Future<http.Response> handle(http.Request request) async {
+    if (request.url.path.endsWith('/learning/retention')) {
+      return ok({'date': date, 'dailyGoalCompleted': completed});
+    }
+    return super.handle(request);
+  }
 }
 
 class _UnavailableUserData extends UserDataService {

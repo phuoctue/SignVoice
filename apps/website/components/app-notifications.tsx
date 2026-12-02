@@ -7,6 +7,7 @@ import { notificationsRoute, studyingRoute } from "../lib/app-routes";
 import { record } from "../lib/auth-session";
 import { decodeInbox, type Notice } from "../lib/notifications";
 import { notify } from "../lib/notify";
+import {showBrowserReminders} from '../lib/browser-reminders';
 import { AppLink } from "./app-link";
 import { useAppAccount } from "./app-session-guard";
 import { useDismiss } from "./ui-app/use-dismiss";
@@ -41,7 +42,7 @@ type Inbox = { unread: number; items?: Notice[]; failed?: boolean };
 export const NotificationContext = createContext<Inbox | null>(null);
 
 export function useNotifications(): Inbox | null {
-  const { request, isGuest } = useAppAccount();
+  const { request, isGuest, id: accountId } = useAppAccount();
   const [inbox, setInbox] = useState<Inbox>({ unread: 0 });
   useEffect(() => {
     if (isGuest) return;
@@ -69,7 +70,7 @@ export function useNotifications(): Inbox | null {
           const unread = record(value)?.unread;
           if (typeof unread === "number" && Number.isSafeInteger(unread) && unread >= 0) return { unread, items: decodeInbox(value) ?? [] };
         }, { signal: controller.signal });
-        if (!controller.signal.aborted) setInbox(next);
+        if (!controller.signal.aborted) {setInbox(next); showBrowserReminders(accountId, next.items);}
         delay = NOTIFICATION_INTERVAL;
       } catch {
         // Keep the last known badge and list when the inbox cannot be refreshed.
@@ -108,7 +109,7 @@ export function useNotifications(): Inbox | null {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("signvoice:notifications-read", onRead);
     };
-  }, [request, isGuest]);
+  }, [request, isGuest, accountId]);
   return isGuest ? null : inbox;
 }
 

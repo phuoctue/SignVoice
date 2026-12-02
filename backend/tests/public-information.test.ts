@@ -10,6 +10,7 @@ describe('Public privacy information', () => {
     vi.stubEnv('PRIVACY_OPERATOR_NAME', ''); vi.stubEnv('SUPPORT_EMAIL', '');
     const app = express(); servePublicInformation(app);
     const response = await request(app).get('/privacy').expect(503);
+    expect(response.text).toContain('<script src="/public-assets/learning-session.js" defer></script>');
     expect(response.text).toContain('BẢN NHÁP');
   });
   it('serves public readable HTML without login and escapes operator information', async () => {
@@ -19,6 +20,7 @@ describe('Public privacy information', () => {
     for (const path of ['/privacy', '/data-deletion']) {
       const response = await request(app).get(path).expect(200);
       expect(response.headers['content-type']).toContain('text/html');
+      expect(response.text).toContain('<script src="/public-assets/learning-session.js" defer></script>');
       expect(response.text).not.toContain('<script>');
       expect(response.text).toContain('&lt;script&gt;');
       expect(response.text).toContain('support@example.com');

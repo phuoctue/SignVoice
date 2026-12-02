@@ -160,8 +160,8 @@ describe('published sign templates', () => {
     await request(server).get(`/sign-media/tpl/${id}.json`).expect(404);
   });
   it('adds template DTOs to dictionary and learning words, null when unavailable', () => {
-    fixture();
-    const expected = { status: 'READY', url: `/sign-media/tpl/${id}.json`, version: '1' };
+    const bytes = fixture();
+    const expected = { status: 'READY', url: `/sign-media/tpl/${id}.json`, version: '1', hash:createHash('sha256').update(bytes).digest('hex') };
     expect(publicDictionaryEntry({ toJSON: () => ({ videoUrl: url }) } as never)).toHaveProperty('signTemplate', expected);
     expect(withAvailableMedia({ videoUrl: url })).toHaveProperty('signTemplate', expected);
     fixture('NEEDS_REVIEW');

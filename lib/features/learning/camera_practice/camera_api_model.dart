@@ -55,6 +55,7 @@ class SignTemplateRef {
     required this.status,
     required this.url,
     required this.version,
+    this.hash,
   });
   static SignTemplateRef? decode(dynamic value) {
     if (value is! Map ||
@@ -70,10 +71,16 @@ class SignTemplateRef {
       status: value['status'],
       url: value['url'],
       version: value['version'],
+      hash:
+          value['hash'] is String &&
+              RegExp(r'^[a-f0-9]{64}$').hasMatch(value['hash'])
+          ? value['hash'] as String
+          : null,
     );
   }
 
   final String status, url, version;
+  final String? hash;
   bool available(CameraPolicy policy) =>
       policy.allowedTemplateStatuses.contains(status);
 }

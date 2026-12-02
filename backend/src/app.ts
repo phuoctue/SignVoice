@@ -11,6 +11,7 @@ import { attachAiPublicProxy } from './ai-public-proxy';
 import { createNextPublicProxy } from './next-public-proxy';
 import { servePublicInformation } from './public-information';
 import {createAvatarMediaRouter} from './services/avatar-media.service';
+import {scoringReportBody} from './common/middlewares/scoring-report-body.middleware';
 import {dictionaryCompression} from './common/middlewares/dictionary-compression';
 import {servePasswordResetLinks} from './password-reset-links';
 import {ensureSentenceIndexes} from './services/sentence-indexes.service';
@@ -87,6 +88,7 @@ export async function createApp(): Promise<Application> {
   }
 
   // Body parsing middleware (allow up to 50mb for high-res camera pictures)
+  app.use('/api/v1/scoring-reports', scoringReportBody);
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
   app.use(cookieParser());
@@ -152,10 +154,12 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/auth', (await import('./routes/auth.routes')).default);
   app.use('/api/v1/guest-trial', (await import('./routes/guest-trial.routes')).default);
   app.use('/api/v1/guest-data', (await import('./routes/guest-data.routes')).default);
+  app.use('/api/v1/scoring-reports', (await import('./routes/scoring-reports.routes')).default);
   app.use('/api/v1/dictionary', (await import('./routes/dictionary.routes')).default);
   app.use('/api/v1/learning', (await import('./routes/sentence-learning.routes')).default);
   app.use('/api/v1/learning', (await import('./routes/learning.routes')).default);
   app.use('/api/v1/sign-collections', (await import('./routes/sign-collection.routes')).default);
+  app.use('/api/v1/shared-collections', (await import('./routes/collection-discovery.routes')).default);
   app.use('/api/v1/shared-collections', (await import('./routes/sign-collection.routes')).sharedCollectionRouter);
   app.use('/api/v1/sign-notes', (await import('./routes/sign-collection.routes')).signNoteRouter);
   app.use('/api/v1/library', (await import('./routes/library-version.routes')).default);

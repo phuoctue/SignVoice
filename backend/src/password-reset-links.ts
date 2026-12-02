@@ -1,3 +1,4 @@
+import { publicLearningSessionTag } from './public-learning-session';
 import {Express} from 'express';
 import {env} from './config/env';
 
@@ -29,6 +30,6 @@ a.href='intent://reset-password?token='+token+'#Intent;scheme=signvoice;package=
 w.href=web;a.hidden=false;w.hidden=false;
 if(!/Android/i.test(navigator.userAgent))location.replace(web);
 }else{document.getElementById('message').textContent='Liên kết không hợp lệ. Vui lòng yêu cầu email mới.';}
-</script></html>`);
+</script>${publicLearningSessionTag}</html>`);
   });
 }

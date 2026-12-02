@@ -54,6 +54,7 @@ export type CameraStatus = "PASSED" | "BYPASSED" | "NONE";
 export type CameraOutcome = "PASS" | "FAIL" | "BYPASS";
 
 export type SignTemplateRef = {
+	hash?: string;
 	status: CameraTemplateStatus;
 	url: string;
 	version: string;
@@ -152,6 +153,7 @@ export function decodeSignTemplate(value: unknown): SignTemplateRef | null {
 		status: raw.status as CameraTemplateStatus,
 		url: raw.url,
 		version: raw.version,
+		...(typeof raw.hash === 'string' && /^[a-f0-9]{64}$/.test(raw.hash) ? {hash:raw.hash} : {}),
 	};
 }
 

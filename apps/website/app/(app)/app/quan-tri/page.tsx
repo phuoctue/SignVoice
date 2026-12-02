@@ -24,6 +24,7 @@ import {
 	decodeAdminStats,
 	decodeDashboardReportedCollections,
 } from "./quan-tri-data";
+import { ScoringReportsSection } from "./scoring-reports-section";
 import "./quan-tri.css";
 
 function StatIcon({ id }: { id: DashboardStatCard["id"] }) {
@@ -144,6 +145,7 @@ export default function AdminDashboardPage() {
 				</div>
 			</div>
 
+            {auth?.isAdmin && <ScoringReportsSection />}
 			{busy && (
 				<div className="qt-progress-slot">
 					<div
