@@ -2,14 +2,20 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
 import { ActiveSpan } from "../lib/sign-practice/capture/active-span.ts";
-import { CameraSession } from "../lib/sign-practice/capture/camera-session.ts";
+import {
+	CameraSession,
+	createInferenceBitmap,
+} from "../lib/sign-practice/capture/camera-session.ts";
 import {
 	extractClip,
 	toLandmarkFrame,
 } from "../lib/sign-practice/capture/extractor.ts";
 import { adaptD1Template } from "../lib/sign-practice/matcher.ts";
 import { LandmarkWorker } from "../lib/sign-practice/capture/camera-session.ts";
-import { createPracticeCapture } from "../lib/sign-practice/capture/index.ts";
+import {
+	createPracticeCapture,
+	clearPracticeModelCache,
+} from "../lib/sign-practice/capture/index.ts";
 import type { LandmarkFrame } from "../lib/sign-practice/types.ts";
 
 const golden = JSON.parse(
@@ -243,6 +249,7 @@ test("worker abort terminates inference and rejects every pending operation", as
 	} as unknown as Worker;
 	const signal = new AbortController();
 	const detector = new LandmarkWorker({ worker, signal: signal.signal });
+	assert.equal(typeof detector.whenIdle, "function");
 	const pending = detector.detect(
 		{
 			close: () => {
@@ -251,6 +258,10 @@ test("worker abort terminates inference and rejects every pending operation", as
 		} as ImageBitmap,
 		100,
 	);
+	let idle = false;
+	const readyForNextPreview = detector.whenIdle().then(() => { idle = true; });
+	await Promise.resolve();
+	assert.equal(idle, false);
 	await assert.rejects(
 		detector.detect(
 			{
@@ -264,6 +275,8 @@ test("worker abort terminates inference and rejects every pending operation", as
 	);
 	signal.abort();
 	await assert.rejects(pending, { name: "AbortError" });
+	await readyForNextPreview;
+	assert.equal(idle, true);
 	assert.equal(posted, 1);
 	assert.equal(terminated, 1);
 	assert.equal(closed, 2);
@@ -346,6 +359,9 @@ function simulatedCapture(noPose = false) {
 	const mock = mockCamera();
 	let time = 0,
 		terminated = 0;
+	mock.video.play = async () => {
+		time = 0;
+	};
 	mock.video.requestVideoFrameCallback = (callback) =>
 		Number(
 			setTimeout(() => {
@@ -409,6 +425,7 @@ function simulatedCapture(noPose = false) {
 }
 
 function installWorker(t: TestContext, worker: unknown) {
+	t.after(clearPracticeModelCache);
 	const previous = Object.getOwnPropertyDescriptor(globalThis, "Worker");
 	Object.defineProperty(globalThis, "Worker", {
 		value: worker,
@@ -445,7 +462,11 @@ test("startAttempt captures, scores with D2, releases resources, and supports re
 		assert.ok(result.durationMs >= 1000 && result.durationMs <= 8000);
 		assert.equal(mock.video.srcObject, null);
 		assert.equal(mock.stops(), i + 1);
-		assert.equal(mock.terminated(), i + 1);
+		assert.equal(
+			mock.terminated(),
+			0,
+			"model worker stays warm between attempts",
+		);
 	}
 	capture.dispose();
 });
@@ -711,4 +732,90 @@ test("capture duration cap returns an honest unscorable result without treating 
 	assert.equal(result.quality.usable, false);
 	assert.ok(result.reasons.includes("NO_HANDS"));
 	capture.dispose();
+});
+
+test("V51 prepares without camera permission, then records from the existing preview", async (t) => {
+	const mock = simulatedCapture();
+	installWorker(t, mock.WorkerMock);
+	const packed = JSON.parse(
+		readFileSync(
+			new URL(
+				"../lib/sign-practice/__fixtures__/d1-packed.json",
+				import.meta.url,
+			),
+			"utf8",
+		),
+	);
+	let opens = 0,
+		ready = 0;
+	const getUserMedia = async () => {
+		opens++;
+		return mock.stream;
+	};
+	const capture = createPracticeCapture({
+		...mock,
+		getUserMedia,
+		onDetectorReady: () => {
+			ready++;
+		},
+	});
+	await capture.prepare(packed, {
+		review: { dominantHand: "right", motion: "dynamic", reviewed: true },
+	});
+	assert.equal(opens, 0, "preloading must not request camera permission");
+	assert.equal(ready, 1);
+	const preview = new CameraSession({ ...mock, getUserMedia });
+	await preview.open();
+	await capture.warmPreview();
+	await capture.warmPreview();
+	await capture.startAttempt(packed, { previewSession: preview });
+	assert.equal(opens, 1, "recording must reuse the preview stream");
+	assert.equal(mock.terminated(), 0, "worker remains warm for the next word");
+	capture.dispose();
+});
+
+test("V51 a pause between phases does not end a long reference sign early", () => {
+	const span = new ActiveSpan("dynamic", 1800);
+	for (let i = 0; i <= 28; i++) {
+		const frame = structuredClone(frames()[0]);
+		frame.timestampMs = i * 100;
+		const offset =
+			Math.min(i, 6) * 0.01 + Math.max(0, Math.min(i - 15, 7)) * 0.01;
+		for (const hand of frame.hands)
+			if (hand) for (const point of hand) point[0] += offset;
+		assert.equal(span.push(frame, 1), i === 28, `frame ${i}`);
+	}
+	assert.ok(span.finish().durationMs >= 2200);
+});
+
+test("V51 inference bounds landscape and portrait pixels without cropping", async (t) => {
+	const previous = Object.getOwnPropertyDescriptor(
+		globalThis,
+		"createImageBitmap",
+	);
+	const sizes: number[][] = [];
+	Object.defineProperty(globalThis, "createImageBitmap", {
+		configurable: true,
+		value: async (_video: HTMLVideoElement, options: ImageBitmapOptions) => {
+			sizes.push([Number(options.resizeWidth), Number(options.resizeHeight)]);
+			return { close() {} };
+		},
+	});
+	t.after(() => {
+		if (previous)
+			Object.defineProperty(globalThis, "createImageBitmap", previous);
+		else Reflect.deleteProperty(globalThis, "createImageBitmap");
+	});
+	await createInferenceBitmap({
+		videoWidth: 1280,
+		videoHeight: 720,
+	} as HTMLVideoElement);
+	await createInferenceBitmap({
+		videoWidth: 720,
+		videoHeight: 1280,
+	} as HTMLVideoElement);
+	assert.deepEqual(sizes, [
+		[640, 360],
+		[360, 640],
+	]);
 });

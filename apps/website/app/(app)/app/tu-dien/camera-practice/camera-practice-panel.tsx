@@ -26,7 +26,7 @@ import {
 	type SessionRequest,
 	type SignTemplateRef,
 } from "../../../../../lib/camera-practice-api";
-import { MAX_RECORDING_MS, useCameraPractice } from "./use-camera-practice";
+import { useCameraPractice } from "./use-camera-practice";
 import "./camera-practice.css";
 
 export type CameraPracticePanelProps = {
@@ -93,7 +93,7 @@ const ScoreThresholdMeter = memo(function ScoreThresholdMeter({
 		<div className="cam-score-meter" data-testid="camera-score-meter">
 			<div className="cam-meter-head">
 				<span className="cam-meter-label">
-					{liveActive ? "Tiến độ ghi hình & đối chiếu" : "Mức giống mẫu"}
+					{liveActive ? "Tiến độ ghi hình" : "Mức giống mẫu"}
 				</span>
 				<span className="cam-meter-readout">
 					{clampedScore !== null && !unscorable ? (
@@ -126,7 +126,10 @@ const ScoreThresholdMeter = memo(function ScoreThresholdMeter({
 			>
 				<div
 					className="cam-meter-pass-zone"
-					style={{ left: `${clampedThreshold}%`, width: `${100 - clampedThreshold}%` }}
+					style={{
+						left: `${clampedThreshold}%`,
+						width: `${100 - clampedThreshold}%`,
+					}}
 					aria-hidden="true"
 				/>
 				<div className={`cam-meter-fill ${fillTone}`} style={{ width: `${fillWidth}%` }} />
@@ -157,18 +160,24 @@ function CameraPermissionSteps() {
 	return (
 		<ul className="cam-guide-list">
 			<li>
-				<strong>Trình duyệt:</strong> bấm biểu tượng ổ khóa trên thanh địa chỉ → <strong>Camera</strong> →{" "}
-				<strong>Cho phép</strong>, rồi tải lại trang.
+				<strong>Trình duyệt:</strong> bấm biểu tượng ổ khóa trên thanh địa chỉ →{" "}
+				<strong>Camera</strong> → <strong>Cho phép</strong>, rồi tải lại trang.
 			</li>
 			<li>
-				<strong>Windows:</strong> mở <strong>Settings &gt; Privacy &gt; Camera</strong> và bật quyền cho trình duyệt.
+				<strong>Windows:</strong> mở{" "}
+				<strong>Settings &gt; Privacy &gt; Camera</strong> và bật quyền cho
+				trình duyệt.
 			</li>
 		</ul>
 	);
 }
 
 export function CameraPracticePanel(props: CameraPracticePanelProps) {
-	const mode = cameraPracticeMode(props.signTemplate, props.policy, props.cameraExempt);
+	const mode = cameraPracticeMode(
+		props.signTemplate,
+		props.policy,
+		props.cameraExempt,
+	);
 	if (mode === "exempt") {
 		return (
 			<p className="cam-skip-line" data-testid="camera-exempt-card">
@@ -183,7 +192,7 @@ export function CameraPracticePanel(props: CameraPracticePanelProps) {
 			</p>
 		);
 	}
-	return <ActiveCameraPracticePanel {...props} />;
+	return <ActiveCameraPracticePanel key={props.entryId} {...props} />;
 }
 
 function ActiveCameraPracticePanel({
@@ -246,8 +255,10 @@ function ActiveCameraPracticePanel({
 		practice.phase === "loading_model" ||
 		practice.phase === "recording";
 
-	const recordingPercent = Math.min(100, Math.round((practice.recordingMs / MAX_RECORDING_MS) * 100));
-	const recordingSeconds = (practice.recordingMs / 1000).toFixed(1);
+	const recordingPercent = Math.min(
+		100,
+		Math.round((practice.recordingMs / practice.recordingCapMs) * 100),
+	);
 	const scoreThresholdPoints = Math.round(policy.thresholds.score * 100);
 	const qualityThresholdPoints = Math.round(policy.thresholds.quality * 100);
 
@@ -284,7 +295,8 @@ function ActiveCameraPracticePanel({
 					<div className="cam-practice-title-copy">
 						<h2 id={`cam-practice-heading-${entryId}`}>Thực hành bằng camera</h2>
 						<p className="cam-practice-sub">
-							Ký hiệu <strong>“{wordLabel}”</strong> · Đạt từ <strong>{scoreThresholdPoints}%</strong>
+							Ký hiệu <strong>“{wordLabel}”</strong> · Đạt từ{" "}
+							<strong>{scoreThresholdPoints}%</strong>
 						</p>
 					</div>
 				</div>
@@ -363,35 +375,30 @@ function ActiveCameraPracticePanel({
 						</div>
 					)}
 
-					{practice.phase === "loading_model" && (
-						<div className="cam-overlay-scrim cam-loading-overlay" data-testid="camera-model-loading">
-							<Loader2 size={28} className="cam-spin" aria-hidden="true" />
-							<p>{practice.modelProgress?.assetLabel ?? "Đang tải mô hình nhận diện…"}</p>
+					{!practice.modelReady &&
+						(practice.phase === "preview" ||
+							practice.phase === "requesting") && (
 							<div
-								className="cam-progress-track"
-								role="progressbar"
-								aria-label="Tiến độ tải mô hình nhận diện"
-								aria-valuemin={0}
-								aria-valuemax={100}
-								aria-valuenow={practice.modelProgress?.percent ?? 0}
+								className="cam-preparing-chip"
+								role="status"
+								data-testid="camera-model-loading"
 							>
-								<div
-									className="cam-progress-fill"
-									style={{ width: `${practice.modelProgress?.percent ?? 35}%` }}
-								/>
+								<Loader2 size={14} className="cam-spin" aria-hidden="true" />{" "}
+								Đang chuẩn bị…
 							</div>
-							<span className="cam-progress-meta">
-								{practice.modelProgress?.percent !== null && practice.modelProgress?.percent !== undefined
-									? `${practice.modelProgress.percent}%`
-									: "Đang tải…"}
-							</span>
-						</div>
-					)}
+						)}
 
 					{practice.phase === "recording" && (
 						<div className="cam-recording-hud" data-testid="camera-recording-hud">
 							<span className="cam-rec-dot" aria-hidden="true" />
-							<span>Đang quay · {recordingSeconds}s / 8.0s</span>
+							<span>
+								Đang quay ·{" "}
+								{Math.max(
+									0,
+									(practice.recordingCapMs - practice.recordingMs) / 1000,
+								).toFixed(1)}
+								s còn lại
+							</span>
 						</div>
 					)}
 				</div>
@@ -538,13 +545,37 @@ function ActiveCameraPracticePanel({
 			)}
 
 			{practice.phase === "preview" && (
-				<div className="cam-preview-controls" data-testid="camera-preview-controls">
-					<ScoreThresholdMeter scorePercent={null} thresholdPercent={scoreThresholdPoints} />
+				<div
+					className="cam-preview-controls"
+					data-testid="camera-preview-controls"
+				>
+					<label className="cam-duration-setting">
+						Thời gian quay:
+						<select
+							value={practice.durationPreference}
+							onChange={(event) =>
+								practice.changeDurationPreference(
+									event.target.value as "auto" | "short" | "long",
+								)
+							}
+							data-testid="camera-duration-setting"
+						>
+							<option value="auto">Tự động</option>
+							<option value="short">Ngắn</option>
+							<option value="long">Dài</option>
+						</select>
+						<span>{(practice.recordingCapMs / 1000).toFixed(1)} giây</span>
+					</label>
+					<ScoreThresholdMeter
+						scorePercent={null}
+						thresholdPercent={scoreThresholdPoints}
+					/>
 					<div className="cam-actions">
 						<button
 							type="button"
 							className="study-button primary"
 							onClick={practice.startCountdownAndRecord}
+							disabled={!practice.modelReady}
 							data-testid="camera-start-record"
 						>
 							<Video size={18} aria-hidden="true" />
@@ -573,7 +604,8 @@ function ActiveCameraPracticePanel({
 						</button>
 					</div>
 					<p className="cam-hint-note">
-						Đứng cách camera khoảng một sải tay, đủ sáng phía trước. Hệ thống tự cắt đoạn đang ký (tối đa 8 giây).
+						Đứng cách camera khoảng một sải tay, đủ sáng phía trước. Hệ thống tự
+						nhận đoạn có tay và dừng sau động tác.
 					</p>
 				</div>
 			)}
@@ -735,10 +767,18 @@ function ActiveCameraPracticePanel({
 								<div className="cam-preserved-wrap">
 									<p className="cam-preserved-score">
 										Kết quả đo được vẫn đang giữ nguyên: Mức giống mẫu{" "}
-										<strong>{Math.round(practice.pendingSubmission.payload.score * 100)}/100</strong>.
+										<strong>
+											{Math.round(
+												practice.pendingSubmission.payload.score * 100,
+											)}
+											/100
+										</strong>
+										.
 									</p>
 									<ScoreThresholdMeter
-										scorePercent={Math.round(practice.pendingSubmission.payload.score * 100)}
+										scorePercent={Math.round(
+											practice.pendingSubmission.payload.score * 100,
+										)}
 										thresholdPercent={scoreThresholdPoints}
 										passed={
 											practice.pendingSubmission.payload.score >= policy.thresholds.score &&
@@ -813,10 +853,10 @@ function ActiveCameraPracticePanel({
 							<p className="cam-result-lead">
 								{practice.completed.verdict.passed
 									? wordStage === "LEARNING"
-										? "Động tác khớp mẫu. Bạn có thể chuyển sang bài tiếp theo."
+										? "Động tác khớp mẫu, bạn có thể chuyển sang bài tiếp theo."
 										: "Động tác khớp mẫu rõ ràng."
 									: practice.completed.unscorable
-										? "Khung hình chưa đủ rõ để chấm điểm. Giữ đủ sáng và hai tay trong khung rồi thử lại."
+										? "Chưa đủ dữ liệu rõ để chấm; hãy giữ hai tay trong khung rồi thử lại."
 										: completedScorePercent !== null &&
 											  completedScorePercent >= scoreThresholdPoints &&
 											  completedQualityPercent !== null &&
@@ -848,14 +888,12 @@ function ActiveCameraPracticePanel({
 									? ` (${completedQualityPercent}%)`
 									: ""}
 							</strong>
-							<span className="cam-metric-sub">Tối thiểu {qualityThresholdPoints}%</span>
 						</div>
 						<div className="cam-metric">
 							<span className="cam-metric-label">Điểm cao nhất</span>
 							<strong className="cam-metric-value">
 								{completedBestPercent !== null ? `${completedBestPercent}/100` : "Chưa đạt"}
 							</strong>
-							<span className="cam-metric-sub">Thử lại không giới hạn</span>
 						</div>
 					</div>
 
@@ -863,10 +901,20 @@ function ActiveCameraPracticePanel({
 						<div className="cam-tips-box" data-testid="camera-result-tips">
 							<p className="cam-tips-title">Gợi ý cải thiện:</p>
 							<ul>
-								{practice.completed.tips.map((tip) => (
+								{practice.completed.tips.slice(0, 2).map((tip) => (
 									<li key={tip}>{tip}</li>
 								))}
 							</ul>
+							{practice.completed.tips.length > 2 && (
+								<details>
+									<summary>Xem thêm gợi ý</summary>
+									<ul>
+										{practice.completed.tips.slice(2).map((tip) => (
+											<li key={tip}>{tip}</li>
+										))}
+									</ul>
+								</details>
+							)}
 						</div>
 					)}
 

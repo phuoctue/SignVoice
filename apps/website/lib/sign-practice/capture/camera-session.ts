@@ -30,6 +30,15 @@ export function abortError() {
 	return new DOMException("Camera attempt cancelled", "AbortError");
 }
 
+export function createInferenceBitmap(video: HTMLVideoElement): Promise<ImageBitmap> {
+	const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+	return createImageBitmap(video, {
+		resizeWidth: Math.round(video.videoWidth * scale),
+		resizeHeight: Math.round(video.videoHeight * scale),
+		resizeQuality: "low",
+	});
+}
+
 function cancellable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 	return new Promise((resolve, reject) => {
 		const cancel = () => reject(abortError());
@@ -171,7 +180,7 @@ export class CameraSession {
 				schedule();
 				if (
 					busy ||
-					now - last < 100 ||
+					now - last < 60 ||
 					video.readyState < 2 ||
 					!video.videoWidth ||
 					(!nativeFrames && mediaTime === video.currentTime)
@@ -180,7 +189,7 @@ export class CameraSession {
 				last = now;
 				mediaTime = video.currentTime;
 				busy = true;
-				const bitmap = this.options.createBitmap ?? createImageBitmap;
+				const bitmap = this.options.createBitmap ?? createInferenceBitmap;
 				void (async () => {
 					let frame: ImageBitmap | undefined;
 					try {
@@ -241,6 +250,8 @@ export class LandmarkWorker {
 		}
 	>();
 	private busy = false;
+	private idle = Promise.resolve();
+	private resolveIdle?: () => void;
 	private closed = false;
 	private signal?: AbortSignal;
 	private progress?: (progress: LoadProgress) => void;
@@ -296,6 +307,10 @@ export class LandmarkWorker {
 			}
 		});
 	}
+	whenIdle(): Promise<void> { return this.idle; }
+	setProgress(onProgress?: (progress: LoadProgress) => void) {
+		this.progress = onProgress;
+	}
 	async initialize(): Promise<DetectorReady> {
 		const reply = await this.request({ id: ++this.id, type: "init" });
 		if (reply.type !== "ready") throw new Error("DETECTOR_NOT_READY");
@@ -310,6 +325,7 @@ export class LandmarkWorker {
 			throw new Error(this.closed ? "DETECTOR_CLOSED" : "DETECTOR_BUSY");
 		}
 		this.busy = true;
+		this.idle = new Promise((resolve) => { this.resolveIdle = resolve; });
 		try {
 			const reply = await this.request(
 				{ id: ++this.id, type: "frame", frame, timestampMs },
@@ -320,6 +336,8 @@ export class LandmarkWorker {
 			return reply.frame;
 		} finally {
 			this.busy = false;
+			this.resolveIdle?.();
+			this.resolveIdle = undefined;
 			frame.close();
 		}
 	}

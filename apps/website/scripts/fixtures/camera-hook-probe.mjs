@@ -49,7 +49,7 @@ globalThis.__cameraCaptureTest = {
   CameraSession: class { async open() {} dispose() {} },
   createPracticeCapture: () => {
     captureCalls++;
-    return { dispose() {}, async startAttempt(_template, options) {
+    return { dispose() {}, async warmPreview() {}, async prepare() { return {frames:2,timestampsMs:[0,2200]}; }, async startAttempt(_template, options) {
       assert.equal(options.review.reviewed, false, 'policy authorization must not claim manual review');
       assert.equal(options.review.policyAllowed, true);
       return { score: .94, durationMs: 3200, reasons: [], quality: {

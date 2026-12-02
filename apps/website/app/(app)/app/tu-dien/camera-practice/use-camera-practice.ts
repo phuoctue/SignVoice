@@ -68,7 +68,11 @@ export type PendingSubmission = {
 	unscorable: boolean;
 };
 
-export const MAX_RECORDING_MS = 8_000;
+export const MAX_RECORDING_MS = 6_000;
+import {
+	recordingDurationMs,
+	type RecordingPreference,
+} from "../../../../../lib/sign-practice/capture/duration";
 const COUNTDOWN_SECONDS = 3;
 const COUNTDOWN_TICK_MS = 1_000;
 const RATE_LIMIT_COOLDOWN_MS = 2_000;
@@ -90,7 +94,9 @@ async function queryCameraPermissionStatus(): Promise<PermissionStatus | null> {
 		if (typeof navigator === "undefined" || typeof navigator.permissions?.query !== "function") {
 			return null;
 		}
-		return await navigator.permissions.query({ name: "camera" as PermissionName });
+		return await navigator.permissions.query({
+			name: "camera" as PermissionName,
+		});
 	} catch {
 		return null;
 	}
@@ -212,13 +218,45 @@ export function useCameraPractice({
 	onAttemptConfirmed,
 	onPolicyStale,
 }: UseCameraPracticeArgs) {
-	const hasTemplate = isSignTemplateAvailable(signTemplate, policy.allowedTemplateStatuses);
-	const initialPhase: CameraPracticePhase = hasTemplate ? "idle" : "no_template";
+	const hasTemplate = isSignTemplateAvailable(
+		signTemplate,
+		policy.allowedTemplateStatuses,
+	);
+	const initialPhase: CameraPracticePhase = hasTemplate
+		? "idle"
+		: "no_template";
 
+	const [modelReady, setModelReady] = useState(false);
+	const [previewWarmed, setPreviewWarmed] = useState(false);
+	const [activeSpanMs, setActiveSpanMs] = useState(3000);
+	const [durationPreference, setDurationPreference] =
+		useState<RecordingPreference>("auto");
+	const recordingCapMs = recordingDurationMs(activeSpanMs, durationPreference);
+	const capRef = useRef(recordingCapMs);
+	capRef.current = recordingCapMs;
+	useEffect(() => {
+		try {
+			const stored = localStorage.getItem("signvoice.recording-duration");
+			if (stored === "auto" || stored === "short" || stored === "long")
+				setDurationPreference(stored);
+		} catch {
+			/* Storage may be disabled by the browser. */
+		}
+	}, []);
+	const changeDurationPreference = (value: RecordingPreference) => {
+		setDurationPreference(value);
+		try {
+			localStorage.setItem("signvoice.recording-duration", value);
+		} catch {
+			/* Keep the in-memory choice. */
+		}
+	};
 	const [phase, setPhase] = useState<CameraPracticePhase>(initialPhase);
 	const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
 	const [recordingMs, setRecordingMs] = useState(0);
-	const [modelProgress, setModelProgress] = useState<ModelProgressView | null>(null);
+	const [modelProgress, setModelProgress] = useState<ModelProgressView | null>(
+		null,
+	);
 	const [cpuFallbackNotice, setCpuFallbackNotice] = useState(false);
 	const [captureError, setCaptureError] = useState("");
 	const [statusAnnouncement, setStatusAnnouncement] = useState("");
@@ -233,7 +271,10 @@ export function useCameraPractice({
 
 	const videoRef = useRef<HTMLVideoElement | null>(null);
 	const previewSessionRef = useRef<CameraSession | null>(null);
-	const captureRef = useRef<ReturnType<typeof createPracticeCapture> | null>(null);
+	const captureRef = useRef<ReturnType<typeof createPracticeCapture> | null>(
+		null,
+	);
+	const preparationRef = useRef<Promise<void> | null>(null);
 	const attemptAbortRef = useRef<AbortController | null>(null);
 	const submitAbortRef = useRef<AbortController | null>(null);
 	const lifetimeAbortRef = useRef<AbortController | null>(null);
@@ -289,6 +330,9 @@ export function useCameraPractice({
 			captureRef.current.dispose();
 			captureRef.current = null;
 		}
+		preparationRef.current = null;
+		setModelReady(false);
+		setPreviewWarmed(false);
 		stopPreview();
 		busyRef.current = false;
 	}, [clearCountdownTimer, clearRecordingTimer, stopPreview]);
@@ -313,7 +357,10 @@ export function useCameraPractice({
 
 	// A fresh DTO/policy releases terminal template errors into the current availability lane.
 	useEffect(() => {
-		const available = isSignTemplateAvailable(signTemplate, policy.allowedTemplateStatuses);
+		const available = isSignTemplateAvailable(
+			signTemplate,
+			policy.allowedTemplateStatuses,
+		);
 		if (lessonStaleRef.current) {
 			lessonStaleRef.current = false;
 			setSubmitError(null);
@@ -390,7 +437,12 @@ export function useCameraPractice({
 			setPhase("submitting");
 			setStatusAnnouncement("Đang gửi kết quả thực hành lên máy chủ…");
 			try {
-				const verdict = await submitCameraAttempt(request, topicId, pending.payload, controller.signal);
+				const verdict = await submitCameraAttempt(
+					request,
+					topicId,
+					pending.payload,
+					controller.signal,
+				);
 				if (controller.signal.aborted || !mountedRef.current) return;
 				setPendingSubmission(null);
 				setSubmitError(null);
@@ -408,7 +460,10 @@ export function useCameraPractice({
 						? "Chưa chấm được lượt thực hành này do chất lượng hình ảnh. Hãy xem gợi ý và thử lại."
 						: `Chưa khớp mẫu. Mức giống mẫu ${Math.round(pending.payload.score * 100)} trên 100. Hãy thử lại.`;
 				setStatusAnnouncement(announce);
-				onAttemptConfirmedRef.current(entryId, { ...verdict, attemptId: pending.payload.attemptId });
+				onAttemptConfirmedRef.current(entryId, {
+					...verdict,
+					attemptId: pending.payload.attemptId,
+				});
 			} catch (err) {
 				if (controller.signal.aborted || !mountedRef.current) return;
 				const recovery = recoverCameraSubmission(err, pending, () => {
@@ -435,7 +490,11 @@ export function useCameraPractice({
 		let permStatus: PermissionStatus | null = null;
 		const syncState = (next: PermissionState) => {
 			if (cancelled || !mountedRef.current) return;
-			setPermissionState(next === "granted" || next === "denied" || next === "prompt" ? next : "unknown");
+			setPermissionState(
+				next === "granted" || next === "denied" || next === "prompt"
+					? next
+					: "unknown",
+			);
 		};
 		const onChange = () => {
 			if (permStatus) syncState(permStatus.state);
@@ -464,6 +523,90 @@ export function useCameraPractice({
 		};
 	}, [hasTemplate]);
 
+	const prepareCapture = useCallback((): Promise<void> => {
+		if (preparationRef.current) return preparationRef.current;
+		if (!signTemplate || !hasTemplate) return Promise.resolve();
+		const pending = (async () => {
+			const { createPracticeCapture: createCapture } = await import(
+				"../../../../../lib/sign-practice/capture"
+			);
+			const video = videoRef.current;
+			if (
+				!video ||
+				!mountedRef.current ||
+				lifetimeAbortRef.current?.signal.aborted
+			) {
+				preparationRef.current = null;
+				return;
+			}
+			const capture = createCapture({
+				video,
+				signal: lifetimeAbortRef.current?.signal,
+				onState: (state) => {
+					if (!mountedRef.current || lifetimeAbortRef.current?.signal.aborted)
+						return;
+					if (state === "recording") {
+						setModelProgress(null);
+						setPhase("recording");
+						setStatusAnnouncement(
+							"Đang quay ký hiệu. Hãy thực hiện động tác theo mẫu.",
+						);
+						const startedAt = Date.now();
+						clearRecordingTimer();
+						recordingTimerRef.current = setInterval(() => {
+							const elapsed = Date.now() - startedAt;
+							setRecordingMs(Math.min(elapsed, capRef.current));
+						}, 100);
+					}
+				},
+				onProgress: (progress: LoadProgress) => {
+					if (!mountedRef.current || lifetimeAbortRef.current?.signal.aborted)
+						return;
+					const percent =
+						progress.total && progress.total > 0
+							? Math.min(
+									100,
+									Math.round((progress.loaded / progress.total) * 100),
+								)
+							: null;
+					setModelProgress({
+						assetLabel: labelForModelAsset(progress.asset),
+						percent,
+						loadedBytes: progress.loaded,
+						totalBytes: progress.total,
+					});
+				},
+				onDetectorReady: (ready: DetectorReady) => {
+					if (!mountedRef.current) return;
+					setCpuFallbackNotice(
+						ready.warning === "GPU_UNAVAILABLE_CPU_FALLBACK",
+					);
+				},
+			});
+			captureRef.current = capture;
+			const template = await capture.prepare(signTemplate.url, {
+				review: { ...DEFAULT_TEMPLATE_REVIEW, policyAllowed: hasTemplate },
+			});
+			if (!mountedRef.current || captureRef.current !== capture) return;
+			setActiveSpanMs(
+				template.timestampsMs[template.frames - 1] - template.timestampsMs[0],
+			);
+			setModelProgress(null);
+			setModelReady(true);
+		})();
+		preparationRef.current = pending;
+		return pending;
+	}, [clearRecordingTimer, hasTemplate, signTemplate]);
+
+	useEffect(() => {
+		if (!hasTemplate) return;
+		void prepareCapture().catch((error) => {
+			if (!mountedRef.current || isAbortLike(error)) return;
+			setModelReady(false);
+			setCaptureError(classifyCaptureFailure(error).message);
+		});
+	}, [hasTemplate, prepareCapture]);
+
 	const openCamera = useCallback(async () => {
 		if (busyRef.current || !hasTemplate || lessonStaleRef.current) return;
 		const video = videoRef.current;
@@ -476,6 +619,7 @@ export function useCameraPractice({
 		setPendingSubmission(null);
 		setSubmitError(null);
 		setModelProgress(null);
+		setPreviewWarmed(false);
 		setPhase("requesting");
 		setStatusAnnouncement("Đang xin quyền truy cập camera…");
 
@@ -491,6 +635,14 @@ export function useCameraPractice({
 				signal: lifetimeAbortRef.current?.signal,
 			});
 			previewSessionRef.current = session;
+			// Preparation runs alongside the permission prompt and preview, never covers the video.
+			void prepareCapture().catch((error) => {
+				if (mountedRef.current && !isAbortLike(error)) {
+					setCaptureError(classifyCaptureFailure(error).message);
+					setPhase("error");
+					stopCapture();
+				}
+			});
 			await session.open();
 			if (!mountedRef.current || previewSessionRef.current !== session) {
 				session.dispose();
@@ -499,7 +651,14 @@ export function useCameraPractice({
 			busyRef.current = false;
 			setPermissionState("granted");
 			setPhase("preview");
-			setStatusAnnouncement("Camera đã sẵn sàng. Đặt vai và hai tay trong khung rồi bấm bắt đầu quay.");
+			await prepareCapture();
+			await captureRef.current?.warmPreview();
+			await captureRef.current?.warmPreview();
+			if (!mountedRef.current || previewSessionRef.current !== session) return;
+			setPreviewWarmed(true);
+			setStatusAnnouncement(
+				"Camera đã sẵn sàng. Đặt vai và hai tay trong khung rồi bấm bắt đầu quay.",
+			);
 		} catch (error) {
 			session?.dispose();
 			if (session && previewSessionRef.current === session) previewSessionRef.current = null;
@@ -516,79 +675,37 @@ export function useCameraPractice({
 			setPhase(failure.phase);
 			setStatusAnnouncement(failure.message);
 		}
-	}, [hasTemplate]);
+	}, [hasTemplate, prepareCapture, stopCapture]);
 
 	const runCaptureAttempt = useCallback(async () => {
 		if (!signTemplate || !isSignTemplateAvailable(signTemplate, policy.allowedTemplateStatuses)) return;
 		const video = videoRef.current;
 		if (!video || !mountedRef.current) return;
 
-		// Release preview camera so createPracticeCapture can take exclusive ownership of the device.
-		stopPreview();
 		busyRef.current = true;
 		userCancelledRef.current = false;
-		setModelProgress({
-			assetLabel: "Đang tải mô hình nhận diện…",
-			percent: 0,
-			loadedBytes: 0,
-			totalBytes: null,
-		});
 		setRecordingMs(0);
-		setPhase("loading_model");
-		setStatusAnnouncement("Đang tải mô hình nhận diện trên thiết bị…");
 
 		const controller = new AbortController();
 		attemptAbortRef.current = controller;
 
 		let capture: ReturnType<typeof createPracticeCapture> | null = null;
 		try {
-			const { createPracticeCapture: createCapture } = await import("../../../../../lib/sign-practice/capture");
-			if (!mountedRef.current || controller.signal.aborted || userCancelledRef.current) {
-				busyRef.current = false;
-				return;
-			}
-			capture = createCapture({
-				video,
-				signal: lifetimeAbortRef.current?.signal,
-				onState: (state) => {
-					if (!mountedRef.current || controller.signal.aborted) return;
-					if (state === "recording") {
-						setModelProgress(null);
-						setPhase("recording");
-						setStatusAnnouncement("Đang quay ký hiệu. Hãy thực hiện động tác theo mẫu.");
-						const startedAt = Date.now();
-						clearRecordingTimer();
-						recordingTimerRef.current = setInterval(() => {
-							const elapsed = Date.now() - startedAt;
-							setRecordingMs(Math.min(elapsed, MAX_RECORDING_MS));
-						}, 100);
-					}
-				},
-				onProgress: (progress: LoadProgress) => {
-					if (!mountedRef.current || controller.signal.aborted) return;
-					const percent =
-						progress.total && progress.total > 0
-							? Math.min(100, Math.round((progress.loaded / progress.total) * 100))
-							: null;
-					setModelProgress({
-						assetLabel: labelForModelAsset(progress.asset),
-						percent,
-						loadedBytes: progress.loaded,
-						totalBytes: progress.total,
-					});
-				},
-				onDetectorReady: (ready: DetectorReady) => {
-					if (!mountedRef.current) return;
-					setCpuFallbackNotice(ready.warning === "GPU_UNAVAILABLE_CPU_FALLBACK");
-				},
-			});
-			captureRef.current = capture;
+			await prepareCapture();
+			capture = captureRef.current;
+			if (!capture || controller.signal.aborted) return;
+			const preview = previewSessionRef.current;
+			previewSessionRef.current = null;
 			const result = await capture.startAttempt(signTemplate.url, {
 				review: { ...DEFAULT_TEMPLATE_REVIEW, policyAllowed: hasTemplate },
 				signal: controller.signal,
+				previewSession: preview ?? undefined,
+				durationPreference,
 			});
 			clearRecordingTimer();
 			capture.dispose();
+			preparationRef.current = null;
+			setModelReady(false);
 			if (captureRef.current === capture) captureRef.current = null;
 			if (attemptAbortRef.current === controller) attemptAbortRef.current = null;
 			busyRef.current = false;
@@ -615,6 +732,8 @@ export function useCameraPractice({
 		} catch (error) {
 			clearRecordingTimer();
 			capture?.dispose();
+			preparationRef.current = null;
+			setModelReady(false);
 			if (capture && captureRef.current === capture) captureRef.current = null;
 			if (attemptAbortRef.current === controller) attemptAbortRef.current = null;
 			busyRef.current = false;
@@ -635,11 +754,27 @@ export function useCameraPractice({
 			setPhase(failure.phase);
 			setStatusAnnouncement(failure.message);
 		}
-	}, [clearRecordingTimer, entryId, hasTemplate, policy, sendAttemptPayload, signTemplate, stopPreview]);
+	}, [
+		clearRecordingTimer,
+		entryId,
+		hasTemplate,
+		policy,
+		sendAttemptPayload,
+		signTemplate,
+		prepareCapture,
+		durationPreference,
+	]);
 
 	const startCountdownAndRecord = useCallback(() => {
-		if (busyRef.current || phaseRef.current !== "preview") return;
+		if (busyRef.current || phaseRef.current !== "preview" || !modelReady || !previewWarmed)
+			return;
 		userCancelledRef.current = false;
+		void captureRef.current?.warmPreview().catch((error) => {
+			if (!mountedRef.current || userCancelledRef.current || isAbortLike(error)) return;
+			stopCapture();
+			setCaptureError(classifyCaptureFailure(error).message);
+			setPhase("error");
+		});
 		setCountdown(COUNTDOWN_SECONDS);
 		setPhase("countdown");
 		setStatusAnnouncement(`Chuẩn bị thực hiện ký hiệu: ${COUNTDOWN_SECONDS}`);
@@ -655,7 +790,7 @@ export function useCameraPractice({
 				void runCaptureAttempt();
 			}
 		}, COUNTDOWN_TICK_MS);
-	}, [clearCountdownTimer, runCaptureAttempt]);
+	}, [clearCountdownTimer, runCaptureAttempt, modelReady, previewWarmed, stopCapture]);
 
 	const cancelActive = useCallback(() => {
 		const previousPhase = phaseRef.current;
@@ -663,7 +798,9 @@ export function useCameraPractice({
 		if (previousPhase === "countdown") {
 			clearCountdownTimer();
 			setPhase("preview");
-			setStatusAnnouncement("Đã hủy đếm ngược. Camera vẫn đang bật để bạn chuẩn bị lại.");
+			setStatusAnnouncement(
+				"Đã hủy đếm ngược. Camera vẫn đang bật để bạn chuẩn bị lại.",
+			);
 			return;
 		}
 		stopCapture();
@@ -720,6 +857,10 @@ export function useCameraPractice({
 
 	return {
 		phase,
+		modelReady: modelReady && previewWarmed,
+		recordingCapMs,
+		durationPreference,
+		changeDurationPreference,
 		hasTemplate,
 		countdown,
 		recordingMs,

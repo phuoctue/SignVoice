@@ -50,3 +50,20 @@ No landmark-only check proves camera liveness or defeats replay.
 
 Verification: website `npx tsc --noEmit`, `npx biome lint lib/sign-practice
 app/sign-practice.test.ts`, `npm test`. No Next build is required.
+
+
+## V51 real pixel replay
+
+`reference-pixel-replay.json` contains anatomical landmarks obtained with the
+shipped MediaPipe 0.10.32 GPU models from continuous playback of the same public
+reference video as `ban-khoe-khong.json` (media ID in the fixture). Inference was
+warmed with two real preview frames before playback; bitmaps used a 640-pixel
+longest edge. Coordinates are rounded to six decimals. No learner recording is
+included and no missing observations were invented.
+
+The recording has detector misses at different indices from the CPU reference.
+It reproduces a 75.6% similarity incorrectly rejected by exact-index quality
+coverage (58.8%). Coverage now compares each required hand's observed amount
+with the reference's observable amount (82.4% for this capture), while DTW still
+penalizes missing evidence and motion/phase, FPS and long-gap gates remain active.
+The test also removes every hand to verify that absent hands cannot be scored.

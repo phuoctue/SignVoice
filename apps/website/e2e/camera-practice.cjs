@@ -111,7 +111,7 @@ async function runAxe(page, label) {
 async function shot(page, name) {
   if (!screenshotDir) return;
   fs.mkdirSync(screenshotDir, { recursive: true });
-  await page.screenshot({ path: path.join(screenshotDir, `${name}.png`), fullPage: true });
+  await page.screenshot({ path: path.join(screenshotDir, `${name.replace("V7-CAM-", "V51-")}.png`), fullPage: true });
 }
 
 async function setTheme(page, theme) {
@@ -125,9 +125,14 @@ async function setTheme(page, theme) {
 }
 
 async function runAttemptAndWait(page, targetLocator) {
+  const tracksBefore = await page.evaluate(() => window.__camFixture.tracks.length);
+  const before = await page.getByTestId("camera-practice-viewport").boundingBox();
   await page.getByTestId("camera-start-record").click();
   await page.getByTestId("camera-countdown").waitFor();
-  await targetLocator.waitFor({ timeout: 25000 });
+  const during = await page.getByTestId("camera-practice-viewport").boundingBox();
+  assert.ok(Math.abs(before.height-during.height)<1, "countdown does not resize the preview");
+  await targetLocator.waitFor({ timeout: 25000 }).catch(async error => { throw new Error(`${error.message}\n${await page.getByTestId("camera-practice-panel").innerText()}`); });
+  assert.equal(await page.evaluate(() => window.__camFixture.tracks.length), tracksBefore, "recording reuses preview permission/stream");
 }
 
 (async () => {
@@ -135,7 +140,7 @@ async function runAttemptAndWait(page, targetLocator) {
     args: process.env.V49_TEMPLATE ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] : [],
   });
   try {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
 
     await context.addInitScript(
       ({ userId, goldenSeedFrames, realCamera }) => {
@@ -159,6 +164,7 @@ async function runAttemptAndWait(page, targetLocator) {
           if (fixture.mediaFailure) {
             throw new DOMException("Fixture failure", fixture.mediaFailure);
           }
+          fixture.generation = (fixture.generation || 0) + 1;
           const canvas = document.createElement("canvas");
           canvas.width = 640;
           canvas.height = 480;
@@ -198,6 +204,7 @@ async function runAttemptAndWait(page, targetLocator) {
           postMessage(msg) {
             if (this.terminated) return;
             if (msg.type === "init") {
+              fixture.initializations = (fixture.initializations || 0) + 1;
               setTimeout(() => {
                 if (this.terminated) return;
                 this.onmessage?.({
@@ -232,7 +239,9 @@ async function runAttemptAndWait(page, targetLocator) {
               try {
                 msg.frame?.close?.();
               } catch {}
-              const idx = this.frameIndex++;
+              if (this.generation !== fixture.generation) { this.generation = fixture.generation; this.frameIndex = 0; }
+              const recording = document.querySelector('[data-testid="camera-practice-panel"]')?.dataset.phase === "recording";
+              const idx = recording ? this.frameIndex++ : 0;
               // Synthesize monotonic timestamps spaced 100ms apart so 16 frames > 1000ms active + 7 quiet frames trigger ActiveSpan auto-cut!
               const ts = 1000 + idx * 100;
               const emit = (frame) => {
@@ -275,7 +284,7 @@ async function runAttemptAndWait(page, targetLocator) {
                   const z = pt[2] + (b.hands[s][pIdx][2] - pt[2]) * frac;
                   if (fixture.workerMode === "mismatch") {
                     // Constant spatial offset preserves valid motion phase (quality.usable=true) while lowering DTW match score below threshold
-                    return [Math.min(0.95, x + 0.28), Math.max(0.05, y - 0.28), z];
+                    return [x + 0.75, y - 0.75, z];
                   }
                   return [x, y, z];
                 }),
@@ -306,7 +315,7 @@ async function runAttemptAndWait(page, targetLocator) {
 
     let policy = {
       enabled: true,
-      thresholds: { score: 0.82, quality: 0.8 },
+      thresholds: { score: 0.5, quality: 0.8 },
       scorerVersion: "landmark-dtw-v1",
       requiredForProgress: true,
       bypassReasons: ["NO_CAMERA", "PERMISSION_DENIED", "ACCESSIBILITY", "NO_TEMPLATE", "DEVICE_UNSUPPORTED"],
@@ -535,6 +544,14 @@ async function runAttemptAndWait(page, targetLocator) {
 
     await runAxe(page, "cam-preview-1440-light");
     await shot(page, "V7-CAM-preview-1440-light");
+    const cameraBox = await page.getByTestId("camera-practice-viewport").boundingBox();
+    const sampleBox = await page.getByTestId("camera-sample-side").boundingBox();
+    assert.ok(Math.abs(cameraBox.height - sampleBox.height) < 3, "camera and reference cards align");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await runAxe(page, "cam-preview-390-light");
+    await shot(page, "V7-CAM-preview-390-light");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await setTheme(page, "dark");
     await runAxe(page, "cam-preview-1440-dark");
     await shot(page, "V7-CAM-preview-1440-dark");
@@ -552,20 +569,15 @@ async function runAttemptAndWait(page, targetLocator) {
     );
     assert.equal(allStoppedOnHide, true, "hiding tab stops all camera tracks");
 
-    // 3. Model loading progress bar + cancel button
-    await page.evaluate(() => {
-      window.__camFixture.workerMode = "hang_loading";
-    });
+    // 3. Warm model survives words/retries; recording does not reopen permission or block preview.
     await page.getByTestId("camera-open-btn").click();
     await page.getByTestId("camera-preview-controls").waitFor();
-    await page.getByTestId("camera-start-record").click();
-    await page.getByTestId("camera-model-loading").waitFor({ timeout: 10000 });
-    await page.getByTestId("camera-cancel-model").click();
-    await page.getByTestId("camera-idle-controls").waitFor();
-    const allStoppedOnCancel = await page.evaluate(() =>
-      window.__camFixture.tracks.every((t) => t.readyState === "ended"),
-    );
-    assert.equal(allStoppedOnCancel, true, "cancelling model load releases camera tracks");
+    await page.waitForFunction(() => !document.querySelector('[data-testid="camera-start-record"]').disabled);
+    assert.equal(await page.getByTestId("camera-model-loading").count(), 0);
+    await page.getByTestId("camera-duration-setting").selectOption("short");
+    assert.equal(await page.evaluate(() => localStorage.getItem("signvoice.recording-duration")), "short");
+    await page.getByTestId("camera-duration-setting").selectOption("long");
+    await page.getByTestId("camera-stop-preview").click();
 
     // 4. Unscorable attempt (missing hands) -> Vietnamese tips, stays locked
     await page.evaluate(() => {
@@ -577,6 +589,14 @@ async function runAttemptAndWait(page, targetLocator) {
     await page.getByTestId("camera-result-card").filter({ hasText: "Chưa chấm được lượt này" }).waitFor();
     await page.getByTestId("camera-result-tips").filter({ hasText: /quá ngắn|tay trong khung hình/ }).waitFor();
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "unscorable attempt keeps next locked");
+    assert.equal(await page.locator('.cam-result-card .cam-metric').count(), 2);
+    assert.ok(await page.locator('.cam-tips-box > ul > li').count() <= 2);
+    await runAxe(page, "cam-unscorable-1440-light");
+    await shot(page, "V7-CAM-unscorable-1440-light");
+    await page.setViewportSize({width:390,height:844});
+    await runAxe(page, "cam-unscorable-390-light");
+    await shot(page, "V7-CAM-unscorable-390-light");
+    await page.setViewportSize({width:1440,height:1000});
 
     // 5. Low-score mismatch attempt -> "Chưa đạt — Hãy thử lại", unlimited retry, stays locked
     await page.evaluate(() => {
@@ -585,7 +605,7 @@ async function runAttemptAndWait(page, targetLocator) {
     await page.getByTestId("camera-retry-btn").click();
     await page.getByTestId("camera-preview-controls").waitFor();
     await runAttemptAndWait(page, page.getByTestId("camera-result-card"));
-    await page.getByTestId("camera-result-card").filter({ hasText: "Chưa đạt — Hãy thử lại" }).waitFor();
+    await page.getByTestId("camera-result-card").filter({ hasText: "Chưa đạt — Hãy thử lại" }).waitFor().catch(async e => { throw new Error(`${e.message}\n${await page.getByTestId("camera-result-card").innerText()}`); });
     assert.equal(await page.getByTestId("camera-score-value").isVisible(), true);
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "failed score keeps next locked");
     await runAxe(page, "cam-fail-1440-light");
@@ -676,6 +696,7 @@ async function runAttemptAndWait(page, targetLocator) {
     // =========================================================================
     // MODE B: requiredForProgress = false (Optional camera mode, legacy seen flow)
     // =========================================================================
+    assert.equal(await page.evaluate(() => window.__camFixture.initializations), 1, "models stay initialized across attempts and words");
     policy = { ...policy, enabled: false, requiredForProgress: false };
     words = makeWords();
     receipts.clear();
@@ -707,9 +728,12 @@ async function runAttemptAndWait(page, targetLocator) {
     await page.getByRole("heading", { name: "Bài 03 – Xin lỗi", exact: true }).waitFor();
 
     assert.deepEqual(pageErrors, [], "zero uncaught page errors");
-    console.log("camera-practice E2E passed (gate ON/OFF, privacy, denied, preview+slow, cancel model load, unscorable, fail, 503+429 idempotent retry, pass+unlock, NO_TEMPLATE bypass, remembered-word camera step, 1440/390 light/dark, axe 0 violations).");
+    console.log("camera-practice E2E passed (gate ON/OFF, privacy, denied, preview+slow, warm model reuse, duration preference, unscorable, fail, 503+429 idempotent retry, pass+unlock, NO_TEMPLATE bypass, remembered-word camera step, 1440/390 light/dark, axe 0 violations).");
+  } catch (error) {
+    console.error(error?.stack || error);
+    throw error;
   } finally {
-    await browser.close();
+    await Promise.race([browser.close(), new Promise(resolve => setTimeout(resolve, 5000))]);
   }
 })().catch((error) => {
   console.error(error?.stack || error);

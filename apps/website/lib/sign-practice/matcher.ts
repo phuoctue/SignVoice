@@ -402,5 +402,10 @@ export function matchSign(
 		reasons.push("INVALID_DISTANCE");
 		quality.usable = false;
 	}
-	return result(distance, quality, reasons, scale);
+	return result(
+		quality.coverage === 0 ? Infinity : distance,
+		quality,
+		reasons,
+		scale,
+	);
 }
