@@ -1,6 +1,7 @@
 import {randomBytes} from 'node:crypto';
 import {Types,PipelineStage} from 'mongoose';
 import {SignCollection,SignNote,CollectionReport} from '../models/SignCollection.model';
+import {CollectionImport} from '../models/CollectionImport.model';
 import {DictionaryEntry} from '../models/DictionaryEntry.model';
 import {Category} from '../models/Category.model';
 import {User} from '../models/User.model';
@@ -95,6 +96,7 @@ export async function deleteCollection(userId:Types.ObjectId,id:Types.ObjectId) 
     await ReviewQuiz.updateMany({userId,collectionId:id,status:'DRAFT'},{$set:{status:'ABANDONED'}},{session});
     await PersonalWord.updateMany({userId,collectionId:id},{$unset:{collectionId:1}},{session});
     await CollectionReport.deleteMany({collectionId:id},{session});
+    await CollectionImport.deleteMany({collectionId:id},{session});
     await SignCollection.deleteOne({_id:id,userId},{session});
     return {deleted:true};
   });
@@ -305,6 +307,7 @@ export async function importCollection(userId:Types.ObjectId,code:string) {
     const entries=await DictionaryEntry.find({_id:{$in:source.entryIds},status:'PUBLISHED',categoryId:{$in:active}}).select('_id').session(session).lean();
     if(!entries.length)throw new AppError('Bộ chưa có ký hiệu khả dụng để lưu. Hãy quay lại sau.',409,'COLLECTION_EMPTY');
     const [created]=await SignCollection.create([{userId,name:source.name,description:source.description,avatarImage:source.avatarImage || '',entryIds:entries.map(row=>row._id),importedFrom:source._id}],{session});
+    await CollectionImport.updateOne({collectionId:source._id,userId},{$setOnInsert:{saveCount:1,importCount:1,createdAt:new Date()}},{upsert:true,session});
     return {...collectionDto(created.toObject() as unknown as CollectionRow),alreadySaved:false};
   });
 }

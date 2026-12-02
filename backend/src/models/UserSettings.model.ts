@@ -46,6 +46,7 @@ export interface IUserSettings extends Document {
   // Privacy
   shareUsageData: boolean;
   learningGoals: { newWords: number; reviewWords: number };
+  weeklyGoal: {unit: 'words' | 'minutes'; target: number};
   
   // Timestamps
   createdAt: Date;
@@ -123,6 +124,10 @@ const UserSettingsSchema = new Schema<IUserSettings>(
     learningGoals: {
       newWords: { type: Number, default: 5, min: 1, max: 100, validate: Number.isInteger },
       reviewWords: { type: Number, default: 10, min: 1, max: 200, validate: Number.isInteger },
+    },
+    weeklyGoal: {
+      unit: {type: String, enum: ['words', 'minutes'], default: 'words'},
+      target: {type: Number, default: 35, min: 1, max: 2000, validate: Number.isInteger},
     },
   },
   {

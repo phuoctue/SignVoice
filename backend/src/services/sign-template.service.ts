@@ -120,7 +120,7 @@ export function readSignTemplate(mediaId: string, root = signTemplateRoot()): Te
 export function signTemplateForVideo(videoUrl: unknown) {
   const mediaId = typeof videoUrl === 'string' ? /\/sign-media\/([a-f0-9]{64})\.mp4$/.exec(videoUrl)?.[1] : undefined;
   const template = mediaId ? readSignTemplate(mediaId) : null;
-  return template ? { status: template.status, url: `/sign-media/tpl/${mediaId}.json`, version: template.version } : null;
+  return template ? { status: template.status, url: `/sign-media/tpl/${mediaId}.json`, version: template.version, hash: template.hash } : null;
 }
 
 export async function gzipSignTemplate(template: NonNullable<ReturnType<typeof readSignTemplate>>) {

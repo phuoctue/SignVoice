@@ -3,12 +3,17 @@ import 'dart:typed_data';
 
 import '../api/api_config.dart';
 import 'video_byte_cache.dart';
+import '../learning/offline_topic_store.dart';
 import 'media_file_store_io.dart' as storage;
 
 final managedMediaBytes = VideoByteCache(
   maxBytes: 16 * 1024 * 1024,
   maxFileBytes: 4 * 1024 * 1024,
-  readDisk: storage.readMediaFile,
+  readDisk: (uri) async =>
+      (OfflineTopicStore.instance.containsAsset(uri.toString())
+          ? await OfflineTopicStore.instance.readAsset(uri.toString())
+          : null) ??
+      await storage.readMediaFile(uri),
   writeDisk: storage.writeMediaFile,
 );
 

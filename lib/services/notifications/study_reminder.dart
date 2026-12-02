@@ -26,7 +26,12 @@ class StudyReminder {
     'weekdays': weekdays,
     'timezone': timezone,
   };
-  tz.TZDateTime nextForDay(int weekday, tz.TZDateTime now) {
+  bool get inQuietHours => hour < 8 || hour >= 22;
+  tz.TZDateTime nextForDay(
+    int weekday,
+    tz.TZDateTime now, {
+    String? completedDate,
+  }) {
     var date = tz.TZDateTime(
       now.location,
       now.year,
@@ -44,7 +49,9 @@ class StudyReminder {
       hour,
       minute,
     );
-    if (!date.isAfter(now)) {
+    final today =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    if (!date.isAfter(now) || (offset == 0 && completedDate == today)) {
       date = tz.TZDateTime(
         now.location,
         date.year,

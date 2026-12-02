@@ -11,6 +11,7 @@ import '../../../services/media/video_source.dart';
 import '../../../widgets/sign_video_surface.dart';
 import '../../../widgets/ui.dart';
 import 'camera_api_model.dart';
+import 'scoring_report_button.dart';
 import 'camera_practice_controller.dart';
 import 'camera_practice_visuals.dart';
 import 'landmark_frame.dart';
@@ -1019,6 +1020,15 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 liveHint: 'Kết quả lượt vừa rồi đang chờ gửi lên máy chủ',
               ),
             ],
+            if ((c.phase == CameraPracticePhase.result ||
+                    c.phase == CameraPracticePhase.error) &&
+                c.reportAttempt != null)
+              ScoringReportButton(
+                key: ValueKey(c.reportAttempt!['attemptId']),
+                service: widget.service,
+                attempt: c.reportAttempt!,
+                template: c.templateRef,
+              ),
             const SizedBox(height: 8),
             DropdownButtonFormField<RecordingDurationMode>(
               key: ValueKey(_durationMode),

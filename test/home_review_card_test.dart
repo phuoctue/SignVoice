@@ -38,6 +38,11 @@ class HomeLearningService extends LearningService {
     return {
       'today': {'newWords': 2, 'reviewed': 1},
       'goals': {'newWords': 5, 'reviewWords': 10},
+      'retention': {
+        'streak': {'days': emptyToday ? 2 : 3},
+        'weekly': {'unit': 'words', 'target': 35, 'done': 8},
+        'timeZone': 'Asia/Ho_Chi_Minh',
+      },
       'activity': [
         {'learned': 0, 'reviewed': 0},
         {'learned': 1, 'reviewed': 0},

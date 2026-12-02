@@ -9,6 +9,7 @@ import {ReviewQuiz} from '../models/ReviewQuiz.model';
 import {LearningEvent} from '../models/LearningEvent.model';
 import {NotificationDevice, UserNotification} from '../models/Notification.model';
 import {SignCollection, SignNote, CollectionReport} from '../models/SignCollection.model';
+import {ScoringReport} from '../models/ScoringReport.model';
 import {AuditLog} from '../models/AuditLog.model';
 import {AuthSession} from '../models/AuthSession.model';
 import {SessionChain} from '../models/SessionChain.model';
@@ -38,7 +39,7 @@ export async function guestCleanupDryRun(now: Date, registryFile = process.env.G
       const owned = {userId: {$in: ids}}, documents: Record<string, number> = {};
       documents[User.collection.name] = ids.length;
       for (const model of [UserSettings, Favorite, Conversation, SearchHistory, TopicEnrollment, WordProgress, PersonalWord,
-        ReviewQuiz, LearningEvent, NotificationDevice, UserNotification, SignCollection, SignNote]) {
+        ReviewQuiz, LearningEvent, NotificationDevice, UserNotification, SignCollection, SignNote, ScoringReport]) {
         documents[model.collection.name] = await model.collection.countDocuments(owned, {session});
       }
       const collections = await SignCollection.find(owned).select('_id').session(session).lean();

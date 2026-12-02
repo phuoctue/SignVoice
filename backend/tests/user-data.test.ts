@@ -1,11 +1,12 @@
 import {guestGrantBody} from './guest-fixture';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import request from 'supertest';
+import {Types} from 'mongoose';
 import { createApp } from '../src/app';
 import { connectDatabase, disconnectDatabase } from '../src/config/database';
 import { User, UserSettings, Favorite, Conversation, SearchHistory, Category, DictionaryEntry, AuthSession } from '../src/models';
 import {NotificationDevice, UserNotification} from '../src/models/Notification.model';
-import {deliverNotificationBatch} from '../src/services/notification.service';
+import {deliverNotificationBatch, refreshNotifications} from '../src/services/notification.service';
 
 let app: Awaited<ReturnType<typeof createApp>>;
 const password = 'Verification2026!';
@@ -42,9 +43,11 @@ describe('study reminder inbox', () => {
     const a = await account(), b = await account();
     const x = client(a), y = client(b);
     const nowLocal = new Date(Date.now() + 7 * 3600000);
-    await x.patch('/users/settings', {studyReminder: {enabled: true, hour: 0,
+    const dueAt = new Date(`${nowLocal.toISOString().slice(0, 10)}T12:30:00Z`);
+    await x.patch('/users/settings', {studyReminder: {enabled: true, hour: 19,
       minute: 0, weekdays: [nowLocal.getUTCDay() || 7], timezone: 'Asia/Ho_Chi_Minh'}}).expect(200);
-    await UserSettings.updateOne({userId: a.user.id}, {$set: {studyReminderConfiguredAt: new Date(Date.now() - 86400000), notificationsEnabled: false}});
+    await UserSettings.updateOne({userId: a.user.id}, {$set: {studyReminderConfiguredAt: new Date(Date.now() - 86400000), notificationsEnabled: true}});
+    await refreshNotifications(new Types.ObjectId(a.user.id), dueAt);
     const savedAt = (await UserSettings.findOne({userId: a.user.id}))!.studyReminderConfiguredAt;
     await x.get('/users/settings').expect(200);
     await x.patch('/users/settings', {theme: 'DARK'}).expect(200);

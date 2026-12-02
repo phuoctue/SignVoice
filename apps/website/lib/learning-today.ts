@@ -2,6 +2,7 @@ import { insightsRead, progressRead } from "./app-reads.ts";
 import { reviewPlaceholderRoute, topicHref } from "./app-routes.ts";
 import type { createAppSession } from "./app-session.ts";
 import { record } from "./auth-session.ts";
+import {decodeRetention} from './learning-retention.ts';
 
 export type SessionRequest = ReturnType<typeof createAppSession>["request"];
 
@@ -391,7 +392,9 @@ export function buildHomeReviewModel({
 			? insights.activity
 			: [];
 	const activityDays = decodeActivityDays(rawActivity);
-	const streak = computeStudyStreak(activityDays, goals.date);
+	const server = decodeRetention(insights?.retention ?? today?.retention);
+	const fallback = computeStudyStreak(activityDays, goals.date);
+	const streak = server ? {...fallback, ...server.streak, capped: false} : fallback;
 
 	const allProgress = decodeEnrolledTopics(progress);
 	const dueOnlyProgress = reviewProgress ? decodeEnrolledTopics(reviewProgress) : undefined;

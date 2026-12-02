@@ -16,6 +16,7 @@ import '../../widgets/ui.dart';
 import '../../widgets/user_avatar.dart';
 import '../auth/auth_screens.dart';
 import 'account_data_actions.dart';
+import '../learning/offline_topic_screen.dart';
 import 'legal_info_screens.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -113,6 +114,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             'S30',
           ),
         ]),
+        IconTile(icon: Icons.download_outlined, title: 'Học ngoại tuyến', subtitle: 'Bản tải xuống, dung lượng và kết quả chờ đồng bộ', onTap: () => openOfflineLibrary(context)),
+        const SizedBox(height: 8),
         group('Ứng dụng', [
           (
             'Cài đặt giọng nói',
@@ -315,6 +318,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           const SizedBox(height: 12),
+          IconTile(
+            icon: Icons.download_outlined,
+            title: 'Học ngoại tuyến',
+            subtitle: 'Bản tải xuống, dung lượng và kết quả chờ đồng bộ',
+            onTap: () => openOfflineLibrary(context),
+          ),
+          const SizedBox(height: 8),
           for (var i = 0; i < items.length; i++) ...[
             if (i > 0) const SizedBox(height: 8),
             IconTile(

@@ -26,6 +26,7 @@ import {
 	type SessionRequest,
 	type SignTemplateRef,
 } from "../../../../../lib/camera-practice-api";
+import { ScoringReportButton } from "../../../../../components/scoring-report-button";
 import { useCameraPractice } from "./use-camera-practice";
 import { cameraPerformanceGuidance } from "./performance-guidance";
 import "./camera-practice.css";
@@ -221,6 +222,9 @@ function ActiveCameraPracticePanel({
 		onPolicyStale,
 	});
 
+	const reportAttempt = practice.completed
+		? {...practice.completed.payload, outcome: practice.completed.verdict.bypass ? 'BYPASS' as const : practice.completed.verdict.passed ? 'PASS' as const : 'FAIL' as const}
+		: practice.pendingSubmission?.payload;
 	const sampleVideoRef = useRef<HTMLVideoElement | null>(null);
 	const resultHeadingRef = useRef<HTMLHeadingElement | null>(null);
 	const performanceMessage = cameraPerformanceGuidance({
@@ -852,6 +856,13 @@ function ActiveCameraPracticePanel({
 				</div>
 			)}
 
+            {reportAttempt && (
+              <ScoringReportButton
+                key={reportAttempt.attemptId}
+                request={request} template={signTemplate}
+                attempt={reportAttempt}
+              />
+            )}
 			{practice.phase === "result" && practice.completed && (
 				<div
 					className={`cam-result-card ${

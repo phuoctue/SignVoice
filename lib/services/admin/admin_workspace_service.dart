@@ -14,6 +14,24 @@ class AdminWorkspaceService {
     : _api = apiClient ?? ApiClient.instance;
   final ApiClient _api;
 
+  Future<AdminRecord> scoringReports({
+    int page = 1,
+    String status = 'OPEN',
+  }) async => AdminRecord.from(
+    (await _api.get(
+          '/scoring-reports/admin',
+          queryParameters: {'page': '$page', 'status': status},
+        ))['data']
+        as Map,
+  );
+
+  Future<void> resolveScoringReports(String entryId, String through) async {
+    await _api.patch(
+      '/scoring-reports/admin/$entryId/resolve',
+      body: {'through': through},
+    );
+  }
+
   Future<AdminRecord> collectionModerationRead(
     String suffix, {
     int page = 1,

@@ -1,3 +1,4 @@
+import { publicLearningSessionTag, servePublicLearningSession } from './public-learning-session';
 import { Application } from 'express';
 
 const escape = (value: string) => value.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
@@ -11,6 +12,7 @@ export function safePublicReturn(raw: unknown): string {
 
 /** Public HTML works without Flutter, a login, or cookies (including review crawlers). */
 export function servePublicInformation(app: Application): void {
+  servePublicLearningSession(app);
   const operator = process.env.PRIVACY_OPERATOR_NAME?.trim() || '';
   const email = process.env.SUPPORT_EMAIL?.trim() || '';
   const configured = !!operator && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -48,7 +50,7 @@ export function servePublicInformation(app: Application): void {
       const back = backHref ? `<a class="back" href="${escape(backHref)}">← Quay lại Cài đặt</a>` : '';
       const keep = from ? `?from=${encodeURIComponent(from)}` : '';
       res.setHeader('Cache-Control', 'no-store');
-      res.status(configured ? 200 : 503).type('html').send(`<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · SignVoice</title><style>body{font:18px/1.65 system-ui,sans-serif;color:#162337;background:#f4f7fb;margin:0}main{max-width:820px;margin:32px auto;padding:32px;background:white;border-radius:16px}a{color:#145ac4}a:focus-visible{outline:3px solid currentColor;outline-offset:2px;border-radius:4px}h1{line-height:1.2}h2{font-size:1.25em;margin-top:28px}[role=alert]{padding:16px;background:#fff0cd}nav{display:flex;gap:20px;flex-wrap:wrap;align-items:center}nav a{display:inline-flex;align-items:center;min-height:44px}.back{font-weight:600}@media(prefers-color-scheme:dark){body{color:#e6edf7;background:#0d1424}main{background:#141e33}a{color:#8ab4ff}[role=alert]{background:#4a3810;color:#fff4d6}}@media(max-width:600px){main{margin:0;padding:22px;border-radius:0}}</style><main><nav aria-label="Điều hướng">${back}<a href="/">SignVoice</a><a href="/privacy${keep}">Quyền riêng tư</a><a href="/data-deletion${keep}">Xóa dữ liệu</a></nav><h1>${title}</h1>${renderContent(keep)}</main></html>`);
+      res.status(configured ? 200 : 503).type('html').send(`<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · SignVoice</title><style>body{font:18px/1.65 system-ui,sans-serif;color:#162337;background:#f4f7fb;margin:0}main{max-width:820px;margin:32px auto;padding:32px;background:white;border-radius:16px}a{color:#145ac4}a:focus-visible{outline:3px solid currentColor;outline-offset:2px;border-radius:4px}h1{line-height:1.2}h2{font-size:1.25em;margin-top:28px}[role=alert]{padding:16px;background:#fff0cd}nav{display:flex;gap:20px;flex-wrap:wrap;align-items:center}nav a{display:inline-flex;align-items:center;min-height:44px}.back{font-weight:600}@media(prefers-color-scheme:dark){body{color:#e6edf7;background:#0d1424}main{background:#141e33}a{color:#8ab4ff}[role=alert]{background:#4a3810;color:#fff4d6}}@media(max-width:600px){main{margin:0;padding:22px;border-radius:0}}</style><main><nav aria-label="Điều hướng">${back}<a href="/">SignVoice</a><a href="/privacy${keep}">Quyền riêng tư</a><a href="/data-deletion${keep}">Xóa dữ liệu</a></nav><h1>${title}</h1>${renderContent(keep)}</main>${publicLearningSessionTag}</html>`);
     });
   }
 }

@@ -6,32 +6,66 @@ import { AppLink } from "../../../../../components/app-link";
 import { AppHeaderContent } from "../../../../../components/app-shell";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { collectionSharedHref } from "../../../../../lib/app-routes";
-import { LearningError, LearningPager } from "../learn-controls";
+import { LearningError } from "../learn-controls";
 import { topicColumns } from "../learning-hub";
-import { useLearningPage } from "../use-learning-page";
+import { useAppAccount } from "../../../../../components/app-session-guard";
 import { decodePublicCollections } from "./collection-data";
 import { CollectionSearch } from "./collection-detail";
 import { CollectionPhoto } from "./collection-editor";
 import "./collection-detail.css";
 
 export function CollectionDiscover() {
+  const { request } = useAppAccount();
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const params = new URLSearchParams({ page: String(page), search });
-  const { data, busy, failed, reload } = useLearningPage(
-    `/api/v1/shared-collections?${params}`,
-    decodePublicCollections,
-  );
-
+  const [sort, setSort] = useState("newest");
+  const [topic, setTopic] = useState("");
+  const [cursor, setCursor] = useState("");
+  const [ready, setReady] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [data, setData] = useState<ReturnType<typeof decodePublicCollections>>();
+  const [topics, setTopics] = useState<NonNullable<ReturnType<typeof decodePublicCollections>>["topics"]>([]);
+  const [busy, setBusy] = useState(true);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (data && page > data.pages) setPage(data.pages);
-  }, [data, page]);
-
-  function find(value: string) {
-    if (value === search && page === 1) reload();
-    setPage(1);
-    setSearch(value);
-  }
+    function restore() {
+      const params = new URLSearchParams(window.location.search);
+      setSearch((params.get("search") || "").slice(0, 80));
+      setSort(params.get("sort") === "popular" ? "popular" : "newest");
+      setTopic(/^[a-f\d]{24}$/i.test(params.get("topic") || "") ? params.get("topic") || "" : "");
+      setCursor(""); setData(undefined); setReady(true); setRevision((value) => value + 1);
+    }
+    restore();
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    void revision; // A refresh repeats the current query.
+    const params = new URLSearchParams({ search, sort, limit: "10" });
+    if (topic) params.set("topic", topic);
+    if (cursor) params.set("cursor", cursor);
+    const url = new URL(window.location.href);
+    for (const key of ["search", "sort", "topic"]) {
+      const value = params.get(key);
+      if (value) url.searchParams.set(key, value); else url.searchParams.delete(key);
+    }
+    url.searchParams.delete("page"); url.searchParams.delete("cursor");
+    window.history.replaceState(window.history.state, "", url);
+    const controller = new AbortController();
+    setBusy(true); setFailed(false);
+    void request(`/api/v1/shared-collections?${params}`, decodePublicCollections, { signal: controller.signal })
+      .then((value) => {
+        if (controller.signal.aborted) return;
+        setTopics(value.topics);
+        setData((previous) => cursor && previous ? { ...value, items: [...previous.items, ...value.items.filter((row) => !previous.items.some((item) => item.id === row.id))] } : value);
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); })
+      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
+    return () => controller.abort();
+  }, [search, sort, topic, cursor, ready, revision, request]);
+  function reset() { setCursor(""); setData(undefined); setRevision((value) => value + 1); }
+  function reload() { reset(); }
+  function find(value: string) { reset(); setSearch(value); }
 
   return (
     <div className="app-learning-hub collection-discover" data-testid="collection-discover" aria-busy={busy}>
@@ -66,12 +100,21 @@ export function CollectionDiscover() {
           </button>
         </div>
         <p>
-          Tìm bộ được mọi người chủ động chia sẻ, mới đăng trước. Xem trước và lưu một bản riêng để học theo cách của bạn.
+          Tìm bộ được mọi người chủ động chia sẻ. Phổ biến dựa trên lượt lưu trong 30 ngày qua. Xem trước và lưu một bản riêng để học theo cách của bạn.
         </p>
       </header>
 
       <CollectionSearch label="Tìm bộ công khai" search={search} change={find} />
 
+      <label className="collection-discover-sort">Sắp xếp
+        <select aria-label="Sắp xếp" value={sort} onChange={(event) => { reset(); setSort(event.target.value); }}>
+          <option value="newest">Mới nhất</option><option value="popular">Phổ biến</option>
+        </select>
+      </label>
+      <fieldset className="collection-discover-topics" aria-label="Chủ đề">
+        <button type="button" className="hub-text-button min-h-11" aria-pressed={!topic} onClick={() => { reset(); setTopic(""); }}>Tất cả chủ đề</button>
+        {topics.map((row) => <button key={row.id} type="button" className="hub-text-button min-h-11" aria-pressed={topic === row.id} onClick={() => { reset(); setTopic(row.id); }}>{row.name}</button>)}
+      </fieldset>
       <section aria-label="Danh sách bộ sưu tập công khai" aria-busy={busy}>
         {busy && <div className="lib-progress" role="progressbar" aria-label="Đang tải bộ sưu tập công khai" />}
         {failed && <LearningError message="Chưa tải được bộ sưu tập công khai. Hãy thử lại." retry={reload} />}
@@ -86,7 +129,7 @@ export function CollectionDiscover() {
             </p>
           </div>
         )}
-        {!busy && data && data.items.length > 0 && (
+        {data && data.items.length > 0 && (
           <>
             <div
               className="hub-grid collection-grid"
@@ -99,7 +142,7 @@ export function CollectionDiscover() {
                     <CollectionPhoto key={row.thumbnail} avatar={row.avatar} thumbnail={row.thumbnail} />
                     <span className="collection-info">
                       <strong>{row.name}</strong>
-                      <span>{row.total} ký hiệu</span>
+                      <span>{row.total} ký hiệu · {row.saves} lượt lưu</span>
                       {row.description && <span className="collection-discover-desc">{row.description}</span>}
                       <span className="collection-discover-cta">
                         {row.total > 0 ? "Xem trước bộ" : "Đang chờ cập nhật ký hiệu"}
@@ -110,11 +153,9 @@ export function CollectionDiscover() {
                 </article>
               ))}
             </div>
-            <LearningPager page={data.page} pages={data.pages} busy={busy} change={setPage}>
-              <p className="hub-pagination-total">
-                {data.total} mục · Trang {data.page}/{data.pages}
-              </p>
-            </LearningPager>
+            <p className="hub-pagination-total" role="status" aria-live="polite">Đã tải {data.items.length} bộ</p>
+            {data.nextCursor && <button type="button" className="hub-text-button min-h-11" disabled={busy || failed} onClick={() => setCursor(data.nextCursor || "")}>Tải thêm</button>}
+
           </>
         )}
       </section>

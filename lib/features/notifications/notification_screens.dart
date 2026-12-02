@@ -8,6 +8,7 @@ import '../../services/notifications/notification_service.dart';
 import '../../services/notifications/study_reminder.dart';
 import '../../widgets/ui.dart';
 import '../../widgets/notification_updates_switch.dart';
+import '../learning/learning_retention.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -278,6 +279,10 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
 
   Future<void> save() async {
     if (saving) return;
+    if (enabled && (time.hour < 8 || time.hour >= 22)) {
+      setState(() => error = 'Chọn giờ học trong khoảng 08:00–21:59.');
+      return;
+    }
     if (enabled && days.isEmpty) {
       setState(() => error = 'Chọn ít nhất một ngày học.');
       return;
@@ -290,7 +295,8 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
       error = null;
     });
     try {
-      if (state.notificationsEnabled &&
+      if (enabled &&
+          state.notificationsEnabled &&
           device.supported &&
           !await device.requestPermission(exactAlarm: enabled)) {
         throw StateError(
@@ -501,6 +507,10 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
                 padding: const EdgeInsets.only(top: 16),
                 child: saveAction,
               ),
+            const SizedBox(height: 16),
+            const Text(quietHoursCopy),
+            const SizedBox(height: 16),
+            const RetentionSettings(),
           ],
         ),
       ),

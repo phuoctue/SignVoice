@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/admin/admin_workspace_service.dart';
 import '../../widgets/ui.dart';
+import 'scoring_reports_section.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -76,6 +77,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   : 'Quản lý từ điển, danh mục và duyệt nội dung',
             ),
             const SizedBox(height: 14),
+            if (auth.isAdmin)
+              ScoringReportsSection(
+                service: context.read<AdminWorkspaceService>(),
+              ),
             if (_loading) const LinearProgressIndicator(),
             if (_error != null)
               Text(

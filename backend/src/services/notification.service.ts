@@ -13,22 +13,26 @@ import {loadSessionUser, sessionEpoch} from './session-fence.service';
 import {assertSessionChain, loadChainTransition} from './session-chain.service';
 import {AppError} from '../common/errors/AppError';
 import {authClock} from './auth-clock';
+import {learningRetention} from './learning-retention.service';
 
 const day = 86400000;
 export const pushConfigured = () => !!process.env.GOOGLE_APPLICATION_CREDENTIALS && !!process.env.FIREBASE_PROJECT_ID;
-export async function refreshNotifications(userId: Types.ObjectId) {
+export async function refreshNotifications(userId: Types.ObjectId, now = new Date()) {
   const [user, settings] = await Promise.all([User.findById(userId).lean(), UserSettings.findOne({userId}).lean()]);
   if (!user || user.status !== 'ACTIVE' || user.isGuest) return;
-  const due = dueStudyReminder(settings?.studyReminder, new Date(), settings?.studyReminderConfiguredAt);
+  const progress = settings?.studyReminder?.enabled ? await learningRetention(userId, now) : null;
+  const completed = progress?.dailyGoalCompleted;
+  const due = settings?.notificationsEnabled !== false && !completed ? dueStudyReminder(settings?.studyReminder, now, settings?.studyReminderConfiguredAt) : null;
+  if (completed) await UserNotification.deleteMany({userId, kind: 'STUDY_REMINDER', read: false, key: {$regex: `^STUDY_REMINDER:${progress.date}`}});
   if (due) {
     await userTransaction(userId, async session => UserNotification.updateOne({userId, key: due.key}, {$setOnInsert: {
-      userId, key: due.key, kind: 'STUDY_REMINDER', title: 'Đến giờ học rồi!',
-      body: `Đã đến lịch học ${due.time}. Cùng học thêm ký hiệu và ôn lại các từ đã nhớ nhé.`,
+      userId, key: due.key, kind: 'STUDY_REMINDER', title: 'Đến giờ học ký hiệu',
+      body: 'Dành vài phút học và ôn lại ký hiệu cùng SignVoice nhé.',
       route: '/learn?tab=1', read: false, expiresAt: new Date(Date.now() + 30 * day),
     }}, {upsert: true, session}).exec());
   }
   if (settings?.notificationsEnabled === false) return;
-  const now = new Date(), date = now.toISOString().slice(0, 10);
+  const date = now.toISOString().slice(0, 10);
   const categories = await Category.find({status: 'ACTIVE'}).select('_id').lean();
   const categoryIds = categories.map(item => item._id);
   const write = async (kind: string, title: string, body: string, route: string) => {
@@ -49,6 +53,7 @@ export async function refreshNotifications(userId: Types.ObjectId) {
     const count = due.length ? await DictionaryEntry.countDocuments({_id: {$in: due.map(item => item.entryId)}, status: 'PUBLISHED'}) : 0;
     if (count) await write('REVIEW', 'Đến lúc ôn lại', `Bạn có ${count} từ cần ôn tập. Cùng củng cố ký hiệu đã học nhé.`, '/learn?tab=1');
   }
+  return due?.key;
 }
 
 type PushDeliveryError = {code?: unknown; response?: {data?: {error?: {details?: {errorCode?: unknown}[]}}}} | null | undefined;

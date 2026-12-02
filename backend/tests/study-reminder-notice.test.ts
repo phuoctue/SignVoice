@@ -6,8 +6,13 @@ describe('study reminder due occurrence', () => {
   it('rolls the occurrence date at midnight in the saved timezone', () => {
     const midnight = {...plan, hour: 0, minute: 0, weekdays: [6]};
     expect(dueStudyReminder(midnight, new Date('2026-10-30T16:59:59Z'))).toBeNull();
-    expect(dueStudyReminder(midnight, new Date('2026-10-30T17:00:00Z'))?.key).toContain('2026-10-31');
+    expect(dueStudyReminder(midnight, new Date('2026-10-30T17:00:00Z'))).toBeNull();
     expect(dueStudyReminder(midnight, new Date('2026-10-31T17:00:00Z'))).toBeNull();
+  });
+  it('respects quiet hours and deduplicates time changes within a day', () => {
+    expect(dueStudyReminder(plan, new Date('2026-10-30T15:00:00Z'))).toBeNull();
+    expect(dueStudyReminder({...plan, hour: 23}, new Date('2026-10-30T16:00:00Z'))).toBeNull();
+    expect(dueStudyReminder(plan, new Date('2026-10-30T14:00:00Z'))?.key).toBe(dueStudyReminder({...plan, hour: 20}, new Date('2026-10-30T14:00:00Z'))?.key);
   });
   it('uses the saved timezone and fires only on selected days after the due minute', () => {
     expect(dueStudyReminder(plan, new Date('2026-10-30T12:29:59Z'))).toBeNull();

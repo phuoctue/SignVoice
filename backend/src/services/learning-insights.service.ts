@@ -7,6 +7,7 @@ import { DictionaryEntry } from '../models/DictionaryEntry.model';
 import { Category } from '../models/Category.model';
 import { TopicEnrollment } from '../models/Learning.model';
 import { pagination, PAGE_SIZE, withAvailableMedia } from './learning.service';
+import {learningRetention} from './learning-retention.service';
 
 const DAY = 86400000, VN_OFFSET = 7 * 3600000;
 /** Self ratings, plus practice runs that actually promoted a word. */
@@ -47,7 +48,7 @@ export async function learningToday(userId: Types.ObjectId, now = new Date()) {
     ReviewQuiz.aggregate(reviewStages(userId, period.start, now)),
     UserSettings.findOne({ userId }).select('learningGoals').lean(),
   ]);
-  return { timeZone: 'Asia/Ho_Chi_Minh', today: fillLearningDays(period, studies, reviews)[0], goals: savedGoals(settings), lastQuizAt: reviews[0]?.lastQuizAt || null };
+  return { retention: await learningRetention(userId, now), timeZone: 'Asia/Ho_Chi_Minh', today: fillLearningDays(period, studies, reviews)[0], goals: savedGoals(settings), lastQuizAt: reviews[0]?.lastQuizAt || null };
 }
 
 interface DayWord extends Record<string, unknown> { _id: Types.ObjectId | string; isNew?: number }
@@ -132,7 +133,7 @@ export async function learningInsights(userId: Types.ObjectId, days: 7 | 30, pag
   const activity = fillLearningDays(period, studies, reviews);
   const goals = savedGoals(settings);
   const weakData = weak[0];
-  return { timeZone: 'Asia/Ho_Chi_Minh', days, startDate: period.startDate, endDate: period.endDate,
+  return { retention: await learningRetention(userId, now), timeZone: 'Asia/Ho_Chi_Minh', days, startDate: period.startDate, endDate: period.endDate,
     activity, today: activity[activity.length - 1], goals, lastQuizAt: reviews.find(row => row._id === period.endDate)?.lastQuizAt || null,
     weakWords: { items: (weakData?.items || []).map(item => ({ ...withAvailableMedia(item), entryId: String(item._id), missRate: Math.round(item.missRate) })),
       pagination: pagination(page, weakData?.count[0]?.total || 0) } };

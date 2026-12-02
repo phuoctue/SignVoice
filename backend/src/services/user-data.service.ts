@@ -1,3 +1,4 @@
+import {ScoringReport} from '../models/ScoringReport.model';
 import mongoose, { ClientSession, Types } from 'mongoose';
 import { User, IUser, AccountStatus, AccountType } from '../models/User.model';
 import { UserSettings } from '../models/UserSettings.model';
@@ -15,6 +16,7 @@ import { PracticeSession } from '../models/PracticeSession.model';
 import {SentenceProgress, SentenceExercise} from '../models/SentenceProgress.model';
 import {NotificationDevice, UserNotification} from '../models/Notification.model';
 import {SignCollection,SignNote,CollectionReport} from '../models/SignCollection.model';
+import {CollectionImport} from '../models/CollectionImport.model';
 import {assertTrialActive} from './guest-trial.service';
 
 export const missing = () => new AppError('Không tìm thấy dữ liệu.', 404, 'NOT_FOUND');
@@ -47,6 +49,7 @@ export async function userTransaction<T>(userId: Types.ObjectId, operation: (ses
 export async function clearOwnedData(userId: Types.ObjectId, session: ClientSession) {
   const collections=await SignCollection.find({userId}).select('_id').session(session).lean();
   await CollectionReport.deleteMany({$or:[{userId},{collectionId:{$in:collections.map(row=>row._id)}}]},{session});
+  await CollectionImport.deleteMany({$or:[{userId},{collectionId:{$in:collections.map(row=>row._id)}}]},{session});
   const favorites = await Favorite.find({userId}).session(session);
   const removedFavorites = await Favorite.deleteMany({userId}, {session});
   for (const item of favorites) {
@@ -56,7 +59,7 @@ export async function clearOwnedData(userId: Types.ObjectId, session: ClientSess
   const conversations = await Conversation.deleteMany({userId}, {session});
   const history = await SearchHistory.deleteMany({userId}, {session});
   await UserSettings.deleteOne({userId}, {session});
-  for (const model of [TopicEnrollment, WordProgress, PersonalWord, ReviewQuiz, LearningEvent, PracticeSession, SentenceProgress, SentenceExercise, NotificationDevice, UserNotification,SignCollection,SignNote,CollectionReport]) {
+  for (const model of [ScoringReport, TopicEnrollment, WordProgress, PersonalWord, ReviewQuiz, LearningEvent, PracticeSession, SentenceProgress, SentenceExercise, NotificationDevice, UserNotification,SignCollection,SignNote,CollectionReport]) {
     await model.collection.deleteMany({userId}, {session});
   }
   return {favorites: removedFavorites.deletedCount, conversations: conversations.deletedCount, searchHistory: history.deletedCount};

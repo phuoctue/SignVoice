@@ -16,12 +16,14 @@ export function dueStudyReminder(plan: ReminderPlan | undefined, now: Date, save
   try {
     const local = localParts(now, plan.timezone);
     const scheduled = plan.hour * 60 + plan.minute;
+    // Quiet hours are 22:00–08:00 in the saved timezone; no catch-up alerts at night.
+    if (scheduled < 480 || scheduled >= 1320 || local.minute < 480 || local.minute >= 1320) return null;
     if (!plan.weekdays.includes(local.weekday) || local.minute < scheduled) return null;
     if (savedAt) {
       const saved = localParts(savedAt, plan.timezone);
       if (saved.date === local.date && saved.minute > scheduled) return null;
     }
     const time = `${String(plan.hour).padStart(2, '0')}:${String(plan.minute).padStart(2, '0')}`;
-    return {key: `STUDY_REMINDER:${local.date}:${time}:${plan.timezone}`, time};
+    return {key: `STUDY_REMINDER:${local.date}`, time};
   } catch { return null; }
 }

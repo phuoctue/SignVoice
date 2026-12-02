@@ -10,6 +10,9 @@ import { LearningError } from "../../tu-dien/learn-controls";
 import { useLearningPage } from "../../tu-dien/use-learning-page";
 import { AccountLoading } from "../account-ui";
 import { Switch } from "../preferences";
+import {RetentionSettings} from '../../../../../components/learning-retention';
+import {QUIET_HOURS_COPY} from '../../../../../lib/learning-retention';
+import {BrowserReminderPermission} from '../../../../../components/browser-reminder-permission';
 
 type Reminder = { enabled: boolean; time: string; days: number[]; timezone: string };
 const allDays = [1, 2, 3, 4, 5, 6, 7];
@@ -43,6 +46,7 @@ export function ReminderPanel() {
     if (draft.enabled && draft.days.length === 0) { setError("Chọn ít nhất một ngày học."); return; }
     const [hour, minute] = draft.time.split(":").map(Number);
     if (!Number.isInteger(hour) || !Number.isInteger(minute)) { setError("Chọn giờ học hợp lệ."); return; }
+    if (draft.enabled && (hour < 8 || hour >= 22)) {setError('Chọn giờ học trong khoảng 08:00–21:59.'); return;}
     setSaving(true);
     setError("");
     try {
@@ -60,6 +64,9 @@ export function ReminderPanel() {
 
   const toggle = (day: number) => setDraft((current) => current && { ...current, days: current.days.includes(day) ? current.days.filter((item) => item !== day) : [...current.days, day].sort() });
   return <div className="account-reminder">
+    <RetentionSettings />
+    <p>{QUIET_HOURS_COPY}</p>
+    <BrowserReminderPermission />
     {page.busy && <AccountLoading />}
     {page.failed && <LearningError message="Chưa tải được lịch học. Hãy thử lại." retry={page.reload} />}
     {draft && <div className="account-prefs">

@@ -18,6 +18,7 @@ class ApiClient {
   final ValueNotifier<int> sessionInvalidated = ValueNotifier(0);
   final ValueNotifier<int> guestTrialExpired = ValueNotifier(0);
   final ValueNotifier<int> libraryChanged = ValueNotifier(0);
+  final ValueNotifier<int> learningChanged = ValueNotifier(0);
   String? _libraryRevision;
   Future<void> refreshLibraryRevision() async {
     final response = await get('/library/version', requiresAuth: false);
@@ -416,13 +417,15 @@ class ApiClient {
   }) async {
     _invalidateReads();
     try {
-      return await _request(
+      final result = await _request(
         method,
         endpoint,
         body: body,
         requiresAuth: requiresAuth,
         timeout: timeout,
       );
+      if (endpoint.startsWith('/learning/')) learningChanged.value++;
+      return result;
     } finally {
       // Reads started during a write must not be joined by its refresh.
       _invalidateReads();
@@ -463,5 +466,6 @@ class ApiClient {
     sessionInvalidated.dispose();
     guestTrialExpired.dispose();
     libraryChanged.dispose();
+    learningChanged.dispose();
   }
 }

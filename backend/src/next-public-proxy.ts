@@ -1,3 +1,4 @@
+import { publicLearningSessionTag } from './public-learning-session';
 import { randomBytes } from 'node:crypto';
 import { IncomingHttpHeaders, request } from 'node:http';
 import type { Request, RequestHandler, Response } from 'express';
@@ -64,7 +65,7 @@ function dictionaryError(res: Response, status: 404 | 503, detail: boolean): voi
     <style>body{margin:0;padding:clamp(20px,5vw,64px);font:1rem/1.55 system-ui;color:#0f172a}
     a{display:inline-flex;align-items:center;min-height:44px;color:#1e40af}
     :focus-visible{outline:3px solid #1e40af;outline-offset:3px}</style></head>
-    <body><main><h1>${title}</h1>${message ? `<p>${message}</p>` : ''}<p>${action}</p></main></body></html>`);
+    <body><main><h1>${title}</h1>${message ? `<p>${message}</p>` : ''}<p>${action}</p></main></body>${publicLearningSessionTag}</html>`);
 }
 
 export function createNextPublicProxy(target: URL, origins: string[], development = false): RequestHandler {

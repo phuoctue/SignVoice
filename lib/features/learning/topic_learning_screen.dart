@@ -12,6 +12,7 @@ import '../../services/learning/learning_service.dart';
 import '../../services/learning/sentence_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_copy.dart';
+import 'offline_topic_screen.dart';
 import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
 import 'topic_lesson_widgets.dart';
@@ -970,6 +971,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       title: '${data?.topic['name'] ?? 'Chủ đề ký hiệu'}',
       contentMaxWidth: 720,
       actions: [
+        TopicOfflineButton(
+          topicId: widget.topicId,
+          wordCount: controller.data?.total ?? 0,
+        ),
         IconButton(
           tooltip: 'Làm mới',
           onPressed: preparing || controller.loading || busy

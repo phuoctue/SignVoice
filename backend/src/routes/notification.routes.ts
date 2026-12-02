@@ -15,9 +15,9 @@ const router = Router();
 router.use(requireAuth, (_req, res, next) => {res.setHeader('Cache-Control', 'no-store'); next();});
 router.get('/notifications', async (req, res, next) => {
   try {
-    await refreshNotifications(req.user!.id);
+    const reminderKey = await refreshNotifications(req.user!.id);
     const items = await UserNotification.find({userId: req.user!.id, expiresAt: {$gt: new Date()}}).sort({createdAt: -1, _id: -1}).limit(50).lean();
-    res.json({success: true, data: {items, unread: items.filter(item => !item.read).length, pushConfigured: pushConfigured()}});
+    res.json({success: true, data: {items: items.map(item => ({...item, ...(reminderKey && item.key === reminderKey ? {browserReminder: true} : {})})), unread: items.filter(item => !item.read).length, pushConfigured: pushConfigured()}});
   } catch (error) {next(error);}
 });
 router.post('/notifications/test', validate(z.object({body: z.object({}).strict()})), async (req, res, next) => {
