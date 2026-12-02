@@ -124,7 +124,8 @@ async function resetFlow(browser) {
   await page.getByRole("button", { name: "Lưu mật khẩu mới" }).click();
   await page.getByTestId("reset-done").waitFor();
   await page.getByRole("link", { name: "Quay lại đăng nhập" }).click();
-  await page.waitForURL("**/dang-nhap");
+  // The hinted fixture session redirects through sign-in to the app.
+  await page.waitForURL("**/app");
   assert.ok(!(await stored()).includes(token), "token absent after leaving the page");
   assert.deepEqual(wire.filter((line) => line.includes(token)), [], "token never in a request URL or header (it is only in the POST body)");
   assert.ok(!logs.join(" ").includes(token), "token never logged to the console");

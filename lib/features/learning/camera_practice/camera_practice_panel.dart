@@ -65,6 +65,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   bool _showAllHints = false;
   Timer? _loadingGuidanceTimer;
   bool _loadingSlow = false;
+  bool _retryingPerformance = false;
   RecordingDurationMode _durationMode = RecordingDurationMode.auto;
   static const _durationKey = 'camera_practice_duration';
 
@@ -287,9 +288,25 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                     ),
                     onPressed: active
                         ? () async {
-                            await c.cancel();
-                            if (mounted && widget.active && foreground) {
-                              await c.prepare();
+                            if (_retryingPerformance ||
+                                (c.phase == CameraPracticePhase.loading &&
+                                    !_loadingSlow) ||
+                                c.pending != null ||
+                                c.phase == CameraPracticePhase.scoring) {
+                              return;
+                            }
+                            _retryingPerformance = true;
+                            final controller = c;
+                            try {
+                              await controller.cancel();
+                              if (mounted &&
+                                  c == controller &&
+                                  widget.active &&
+                                  foreground) {
+                                unawaited(controller.prepare());
+                              }
+                            } finally {
+                              _retryingPerformance = false;
                             }
                           }
                         : null,

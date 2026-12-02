@@ -129,6 +129,42 @@ async function privacy(browser) {
     results.push({ scenario: "restored account switch", passed: true });
   } finally { await context.close(); }
 }
+// The public tab has no AppSessionGuard; only the root reconciler can purge it.
+async function publicTabPrivacy(browser) {
+  for (const [route, operation] of [["/privacy", "logout"], ["/privacy", "switch"], ["/privacy", "delete"], ["/", "logout"], ["/dat-lai-mat-khau", "logout"]]) {
+    const { context, page, state, errors } = await fixture(browser, 1280);
+    try {
+      await snapshotReady(page);
+      await page.goto(site + route);
+      await page.waitForLoadState("networkidle");
+      assert.equal(new URL(page.url()).pathname, route);
+      const second = await context.newPage();
+      await second.goto(site + "/app");
+      await second.getByTestId("app-account-menu").waitFor();
+      assert.notEqual(await page.evaluate(key => sessionStorage.getItem(key), prefix + uid), null, "snapshot survives opening the same account in another tab");
+      if (operation === "switch") {
+        state.id = other;
+        await second.evaluate(other => localStorage.setItem("flutter.user_id", JSON.stringify(other)), other);
+      } else if (operation === "delete") {
+        await second.goto(site + "/app/ho-so?muc=quyen-rieng-tu");
+        await second.getByRole("button", { name: "X\u00f3a t\u00e0i kho\u1ea3n", exact: true }).click();
+        await second.getByLabel("M\u1eadt kh\u1ea9u hi\u1ec7n t\u1ea1i").fill("fixture-password");
+        await second.getByRole("dialog").getByRole("button", { name: "X\u00f3a v\u0129nh vi\u1ec5n", exact: true }).click();
+        await second.waitForURL(url => ["/", "/dang-nhap"].includes(url.pathname));
+      } else {
+        await second.getByTestId("app-account-menu").click();
+        await second.getByTestId("app-logout").click();
+        await second.waitForURL(site + "/");
+      }
+      await page.waitForFunction(prefix => !Object.keys(sessionStorage).some(key => key.startsWith(prefix)), prefix);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("unrelated")), "keep");
+      assert.equal(new URL(page.url()).pathname, route, "public tab stays on its page");
+      assert.deepEqual(errors, []);
+      results.push({ scenario: `public ${route} other-tab ${operation}`, passed: true });
+      console.log("PASS", `public ${route} other-tab ${operation}`);
+    } finally { await context.close(); }
+  }
+}
 async function layout(browser) {
   for (const width of [320, 360, 390, 768]) for (const theme of ["light", "dark"]) {
     const { context, page, errors } = await fixture(browser, width, theme);
@@ -165,7 +201,10 @@ async function layout(browser) {
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.W3_CHROME });
   try {
-    if (!process.argv.includes("--layout-only")) await privacy(browser);
+    if (!process.argv.includes("--layout-only")) {
+      await publicTabPrivacy(browser);
+      await privacy(browser);
+    }
     await layout(browser);
     console.log("PASS V61 privacy and progress regressions", JSON.stringify(results));
   } finally { await browser.close(); }

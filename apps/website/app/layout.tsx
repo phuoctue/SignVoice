@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { SessionLearningReconciler } from "../components/session-learning-reconciler";
 
 // The Express ingress supplies a different script nonce for each HTML response.
 export const dynamic = "force-dynamic";
@@ -36,6 +37,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <link rel="preload" href={bodyFont.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
       <link rel="preload" href={headingFont.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
     </head>
-    <body>{children}</body>
+    <body><SessionLearningReconciler />{children}</body>
   </html>;
 }
