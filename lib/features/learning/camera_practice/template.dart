@@ -100,22 +100,10 @@ class SignTemplate {
   final bool mirrored, allowMirror, usable;
 }
 
-double templateActiveDurationMs(SignTemplate template) {
-  final active = <int>[];
-  for (var t = 0; t < template.frames; t++) {
-    if ([0, 1].any(
-      (hand) =>
-          template.mask[t * 134 + hand * 63 + 27] == 1 &&
-          template.mask[t * 134 + 126 + hand * 2] == 1,
-    )) {
-      active.add(t);
-    }
-  }
-  return active.length < 2
-      ? template.timestampsMs.last - template.timestampsMs.first
-      : template.timestampsMs[active.last] -
-            template.timestampsMs[active.first];
-}
+/// Same span the web capture passes to recordingDurationMs: first-to-last
+/// template timestamp (kept identical for duration parity).
+double templateActiveDurationMs(SignTemplate template) =>
+    template.timestampsMs.last - template.timestampsMs.first;
 
 /// D1 stores only mask-valid int16s. Observed mask excludes filled gaps.
 SignTemplate adaptD1Template(
