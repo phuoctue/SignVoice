@@ -75,7 +75,7 @@ const RATE_LIMIT_COOLDOWN_MS = 2_000;
 const DEFAULT_TEMPLATE_REVIEW: TemplateReview = {
 	dominantHand: "right",
 	motion: "dynamic",
-	reviewed: true,
+	reviewed: false,
 };
 
 function labelForModelAsset(asset: string): string {
@@ -146,10 +146,32 @@ export function classifyCaptureFailure(error: unknown): {
 			message: "Chưa tải được mô hình nhận diện về thiết bị. Hãy kiểm tra mạng và thử lại.",
 		};
 	}
-	if (msg.includes("TEMPLATE_UNAVAILABLE") || msg.includes("TEMPLATE_UNUSABLE") || msg.includes("TEMPLATE_")) {
+	if (
+		msg.includes("TEMPLATE_UNAVAILABLE") ||
+		msg.includes("TEMPLATE_UNUSABLE") ||
+		msg.includes("TEMPLATE_")
+	) {
+		const reasons: Record<string, string> = {
+			TEMPLATE_UNAVAILABLE:
+				"Chưa tải được dữ liệu đối chiếu. Hãy tải lại bài học và thử lại.",
+			TEMPLATE_FETCH_FAILED:
+				"Kết nối tải dữ liệu đối chiếu bị gián đoạn. Hãy kiểm tra mạng và thử lại.",
+			TEMPLATE_UNUSABLE:
+				"Dữ liệu đối chiếu của từ này chưa đủ điều kiện sử dụng. Bạn có thể xem lại video mẫu.",
+			TEMPLATE_REVIEW_REQUIRED:
+				"Dữ liệu đối chiếu của từ này cần được duyệt trước khi thực hành.",
+			TEMPLATE_PARSE_FAILED:
+				"Dữ liệu đối chiếu của từ này không đúng định dạng. Hãy tải lại bài học.",
+			TEMPLATE_TOO_LARGE:
+				"Dữ liệu đối chiếu vượt giới hạn tải. Hãy thử lại sau.",
+			TEMPLATE_SAME_ORIGIN_REQUIRED:
+				"Đường dẫn dữ liệu đối chiếu không hợp lệ. Hãy tải lại bài học.",
+		};
 		return {
 			phase: "error",
-			message: "Không tải được dữ liệu đối chiếu của từ này. Hãy tải lại bài học và thử lại.",
+			message:
+				reasons[msg] ??
+				"Dữ liệu đối chiếu của từ này tạm chưa sử dụng được. Hãy thử lại sau.",
 		};
 	}
 	if (msg.includes("CAMERA_ORIENTATION_CHANGED")) {
@@ -562,7 +584,7 @@ export function useCameraPractice({
 			});
 			captureRef.current = capture;
 			const result = await capture.startAttempt(signTemplate.url, {
-				review: DEFAULT_TEMPLATE_REVIEW,
+				review: { ...DEFAULT_TEMPLATE_REVIEW, policyAllowed: hasTemplate },
 				signal: controller.signal,
 			});
 			clearRecordingTimer();
@@ -613,7 +635,7 @@ export function useCameraPractice({
 			setPhase(failure.phase);
 			setStatusAnnouncement(failure.message);
 		}
-	}, [clearRecordingTimer, entryId, policy, sendAttemptPayload, signTemplate, stopPreview]);
+	}, [clearRecordingTimer, entryId, hasTemplate, policy, sendAttemptPayload, signTemplate, stopPreview]);
 
 	const startCountdownAndRecord = useCallback(() => {
 		if (busyRef.current || phaseRef.current !== "preview") return;

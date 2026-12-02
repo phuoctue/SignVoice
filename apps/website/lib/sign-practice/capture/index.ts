@@ -58,7 +58,7 @@ function unscorable(reasons: string[], durationMs: number): AttemptResult {
 	};
 }
 
-async function loadTemplate(
+export async function loadTemplate(
 	input: AttemptTemplate,
 	options: AttemptOptions,
 	signal: AbortSignal,
@@ -68,12 +68,18 @@ async function loadTemplate(
 		const url = new URL(input, window.location.origin);
 		if (url.origin !== window.location.origin || url.username || url.password)
 			throw new Error("TEMPLATE_SAME_ORIGIN_REQUIRED");
-		const response = await fetch(url, {
-			signal,
-			credentials: "same-origin",
-			redirect: "error",
-			cache: "force-cache",
-		});
+		let response: Response;
+		try {
+			response = await fetch(url, {
+				signal,
+				credentials: "same-origin",
+				redirect: "error",
+				cache: "force-cache",
+			});
+		} catch (cause) {
+			signal.throwIfAborted();
+			throw new Error("TEMPLATE_FETCH_FAILED", { cause });
+		}
 		if (!response.ok || !response.body) throw new Error("TEMPLATE_UNAVAILABLE");
 		const reader = response.body.getReader();
 		let length = 0;
@@ -86,8 +92,13 @@ async function loadTemplate(
 				if (length > 256 * 1024) throw new Error("TEMPLATE_TOO_LARGE");
 				chunks.push(chunk.value);
 			}
+		} catch (cause) {
+			signal.throwIfAborted();
+			if (cause instanceof Error && cause.message === "TEMPLATE_TOO_LARGE")
+				throw cause;
+			throw new Error("TEMPLATE_FETCH_FAILED", { cause });
 		} finally {
-			await reader.cancel();
+			await reader.cancel().catch(() => {});
 			reader.releaseLock();
 		}
 		const bytes = new Uint8Array(length);
@@ -96,22 +107,36 @@ async function loadTemplate(
 			bytes.set(chunk, offset);
 			offset += chunk.length;
 		}
-		value = JSON.parse(new TextDecoder().decode(bytes));
+		try {
+			value = JSON.parse(new TextDecoder().decode(bytes));
+		} catch (cause) {
+			throw new Error("TEMPLATE_PARSE_FAILED", { cause });
+		}
 	} else value = input;
-	if (
-		value &&
-		typeof value.features === "object" &&
-		value.features !== null &&
-		"encoding" in value.features
-	) {
-		if (!options.review) throw new Error("TEMPLATE_REVIEW_REQUIRED");
-		const template = await adaptD1Template(value as D1Template, options.review);
+	try {
+		if (
+			value &&
+			typeof value.features === "object" &&
+			value.features !== null &&
+			"encoding" in value.features
+		) {
+			if (!options.review) throw new Error("TEMPLATE_REVIEW_REQUIRED");
+			const template = await adaptD1Template(
+				value as D1Template,
+				options.review,
+			);
+			signal.throwIfAborted();
+			return template;
+		}
+		decodeTemplate(value as SignTemplate);
 		signal.throwIfAborted();
-		return template;
+		return value as SignTemplate;
+	} catch (cause) {
+		signal.throwIfAborted();
+		if (cause instanceof Error && cause.message === "TEMPLATE_REVIEW_REQUIRED")
+			throw cause;
+		throw new Error("TEMPLATE_PARSE_FAILED", { cause });
 	}
-	decodeTemplate(value as SignTemplate);
-	signal.throwIfAborted();
-	return value as SignTemplate;
 }
 
 /** UI owns countdown and server persistence. Bind account lifetime signal and call dispose on unmount. */

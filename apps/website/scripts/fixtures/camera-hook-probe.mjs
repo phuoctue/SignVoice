@@ -49,7 +49,9 @@ globalThis.__cameraCaptureTest = {
   CameraSession: class { async open() {} dispose() {} },
   createPracticeCapture: () => {
     captureCalls++;
-    return { dispose() {}, async startAttempt() {
+    return { dispose() {}, async startAttempt(_template, options) {
+      assert.equal(options.review.reviewed, false, 'policy authorization must not claim manual review');
+      assert.equal(options.review.policyAllowed, true);
       return { score: .94, durationMs: 3200, reasons: [], quality: {
         usable: true, coverage: .95, poseCoverage: .96, fps: 12, durationMs: 3200, motion: .05, referenceMotion: .06,
       } };
@@ -75,6 +77,13 @@ assert.equal(classifyCaptureFailure(Object.assign(new Error("denied"), { name: "
 assert.equal(classifyCaptureFailure(Object.assign(new Error("missing"), { name: "NotFoundError" })).phase, "no_camera");
 assert.equal(classifyCaptureFailure(Object.assign(new Error("busy"), { name: "NotReadableError" })).phase, "camera_busy");
 assert.equal(classifyCaptureFailure(new Error("MODEL_OFFLINE")).phase, "error");
+const unusable = classifyCaptureFailure(new Error('TEMPLATE_UNUSABLE')).message;
+const parse = classifyCaptureFailure(new Error('TEMPLATE_PARSE_FAILED')).message;
+const fetchFailed = classifyCaptureFailure(new Error('TEMPLATE_FETCH_FAILED')).message;
+assert.match(unusable, /chưa đủ điều kiện/);
+assert.match(parse, /không đúng định dạng/);
+assert.match(fetchFailed, /Kết nối/);
+assert.equal(new Set([unusable, parse, fetchFailed]).size, 3);
 const { ApiError } = await import('../../lib/app-session.ts');
 const { getCameraPolicy } = await import('../../lib/camera-practice-api.ts');
 const { decodeTopic } = await import('../../app/(app)/app/tu-dien/learn-data.ts');

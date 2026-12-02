@@ -594,3 +594,121 @@ test("hidden tab, page exit and lifetime abort release camera tracks", async () 
 		assert.equal(mock.stops(), 1);
 	}
 });
+
+test("real deployed template loads after fetch under backend policy authorization", async (t) => {
+	const { loadTemplate } = await import(
+		"../lib/sign-practice/capture/index.ts"
+	);
+	const body = readFileSync(
+		new URL(
+			"../lib/sign-practice/__fixtures__/ban-khoe-khong.json",
+			import.meta.url,
+		),
+		"utf8",
+	);
+	const review = {
+		dominantHand: "right" as const,
+		motion: "dynamic" as const,
+		reviewed: false,
+		policyAllowed: true,
+	};
+	t.mock.method(globalThis, "fetch", async () => new Response(body));
+	const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+	Object.defineProperty(globalThis, "window", {
+		configurable: true,
+		value: { location: { origin: "http://localhost" } },
+	});
+	t.after(() => {
+		if (previous) Object.defineProperty(globalThis, "window", previous);
+		else Reflect.deleteProperty(globalThis, "window");
+	});
+	const signal = new AbortController().signal;
+	assert.equal(
+		(await loadTemplate("/sign-media/tpl/fixture.json", { review }, signal))
+			.quality.usable,
+		true,
+	);
+	await assert.rejects(
+		loadTemplate("/sign-media/tpl/fixture.json", {}, signal),
+		/TEMPLATE_REVIEW_REQUIRED/,
+	);
+	for (const bad of [
+		"{",
+		"{}",
+		body.replace("gzip-base64-int16-le", "invalid-encoding"),
+	]) {
+		t.mock.method(globalThis, "fetch", async () => new Response(bad));
+		await assert.rejects(
+			loadTemplate("/sign-media/tpl/fixture.json", { review }, signal),
+			/TEMPLATE_PARSE_FAILED/,
+		);
+	}
+	t.mock.method(
+		globalThis,
+		"fetch",
+		async () => new Response("", { status: 404 }),
+	);
+	await assert.rejects(
+		loadTemplate("/sign-media/tpl/fixture.json", { review }, signal),
+		/TEMPLATE_UNAVAILABLE/,
+	);
+	t.mock.method(globalThis, "fetch", async () => {
+		throw new TypeError("Failed to fetch");
+	});
+	await assert.rejects(
+		loadTemplate("/sign-media/tpl/fixture.json", { review }, signal),
+		/TEMPLATE_FETCH_FAILED/,
+	);
+	t.mock.method(
+		globalThis,
+		"fetch",
+		async () =>
+			new Response(
+				new ReadableStream({
+					start(controller) {
+						controller.error(new TypeError("body interrupted"));
+					},
+				}),
+			),
+	);
+	await assert.rejects(
+		loadTemplate("/sign-media/tpl/fixture.json", { review }, signal),
+		/TEMPLATE_FETCH_FAILED/,
+	);
+});
+
+test("capture duration cap returns an honest unscorable result without treating timeout as user cancellation", async (t) => {
+	const mock = simulatedCapture();
+	mock.video.requestVideoFrameCallback = () => 1;
+	installWorker(t, mock.WorkerMock);
+	const original = globalThis.setTimeout;
+	t.mock.method(globalThis, "setTimeout", ((
+		callback: () => void,
+		delay?: number,
+	) => original(callback, delay === 12000 ? 10 : delay)) as typeof setTimeout);
+	const packed = JSON.parse(
+		readFileSync(
+			new URL(
+				"../lib/sign-practice/__fixtures__/ban-khoe-khong.json",
+				import.meta.url,
+			),
+			"utf8",
+		),
+	);
+	const capture = createPracticeCapture({
+		...mock,
+		getUserMedia: async () => mock.stream,
+	});
+	const result = await capture.startAttempt(packed, {
+		review: {
+			dominantHand: "right",
+			motion: "dynamic",
+			reviewed: false,
+			policyAllowed: true,
+		},
+	});
+	assert.equal(result.score, 0);
+	assert.equal(result.quality.usable, false);
+	assert.ok(result.reasons.includes("NO_HANDS"));
+	capture.dispose();
+});

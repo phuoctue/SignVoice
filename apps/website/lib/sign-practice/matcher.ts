@@ -111,11 +111,22 @@ export async function adaptD1Template(
 		allowMirror: packed.allowMirror,
 		quality: {
 			usable:
-				review.reviewed === true &&
+				(review.reviewed === true || review.policyAllowed === true) &&
 				packed.quality.quantizationClippedValues === 0 &&
 				packed.quality.qcFlags.every(
 					(flag) =>
-						flag === "MANUAL_QC_REQUIRED" || flag === "UNCALIBRATED_POLICY",
+						flag === "MANUAL_QC_REQUIRED" ||
+						flag === "UNCALIBRATED_POLICY" ||
+						// Extraction diagnostics are not calibrated learner thresholds.
+						(review.policyAllowed === true &&
+							[
+								"LOW_HAND_COVERAGE",
+								"LOW_POSE_COVERAGE",
+								"MISSING_ACTIVE_HAND_SAMPLES",
+								"MISSING_ACTIVE_POSE_SAMPLES",
+								"HAND_NEAR_FRAME_EDGE",
+								"INCOMPLETE_VIDEO_DECODE",
+							].includes(flag)),
 				),
 		},
 	};

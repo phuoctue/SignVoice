@@ -334,3 +334,57 @@ test("static signs can hold with natural jitter but exactly frozen frames are re
 	});
 	assert.equal(matchSign(normalized(clip), ref).passed(threshold), true);
 });
+
+test("policy-authorized deployed D1 template keeps QC warnings and observed evidence", async () => {
+	const packed = JSON.parse(
+		readFileSync(
+			new URL(
+				"../lib/sign-practice/__fixtures__/ban-khoe-khong.json",
+				import.meta.url,
+			),
+			"utf8",
+		),
+	);
+	const review = {
+		dominantHand: "right" as const,
+		motion: "dynamic" as const,
+		reviewed: false,
+		policyAllowed: true,
+	};
+	const ref = await adaptD1Template(packed, review);
+	assert.equal(ref.quality.usable, true);
+	const decoded = decodeTemplate(ref);
+	assert.ok(
+		Math.abs(
+			decoded.mask.reduce((a, b) => a + b, 0) / decoded.mask.length -
+				packed.quality.observedFeatureCoverage,
+		) < 1e-10,
+	);
+	const denied = { ...review, policyAllowed: false };
+	assert.equal((await adaptD1Template(packed, denied)).quality.usable, false);
+	for (const flag of ["FEATURE_INT16_SATURATION", "UNKNOWN_QC_FAILURE"]) {
+		const invalid = structuredClone(packed);
+		invalid.quality.qcFlags.push(flag);
+		assert.equal(
+			(await adaptD1Template(invalid, review)).quality.usable,
+			false,
+		);
+	}
+	const clipped = structuredClone(packed);
+	clipped.quality.quantizationClippedValues = 1;
+	assert.equal((await adaptD1Template(clipped, review)).quality.usable, false);
+	const result = matchSign(normalized(), ref);
+	assert.equal(
+		result.passed(0.8),
+		false,
+		"unrelated golden sign must not pass the real reference",
+	);
+	const missing = normalized();
+	missing.mask.fill(0);
+	assert.equal(matchSign(missing, ref).quality.usable, false);
+	assert.equal(
+		matchSign(missing, ref).passed(0),
+		false,
+		"missing observations cannot pass even at zero threshold",
+	);
+});

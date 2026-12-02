@@ -29,7 +29,7 @@ const topicId = "1123456789abcdef01234567";
 const userId = "2123456789abcdef01234567";
 
 const d1PackedFixture = JSON.parse(
-  fs.readFileSync(path.join(__dirname, "../lib/sign-practice/__fixtures__/d1-packed.json"), "utf8"),
+  fs.readFileSync(process.env.V49_TEMPLATE || path.join(__dirname, "../lib/sign-practice/__fixtures__/d1-packed.json"), "utf8"),
 );
 const pythonGoldenFixture = JSON.parse(
   fs.readFileSync(path.join(__dirname, "../lib/sign-practice/__fixtures__/python-golden.json"), "utf8"),
@@ -63,7 +63,7 @@ function makeWords() {
     { word: "Tạm biệt", stage: "REVIEW", hasTemplate: true },
   ];
   return defs.map((item, idx) => {
-    const hash = (idx + 1).toString(16).padStart(64, "0");
+    const hash = process.env.V49_TEMPLATE && idx === 0 ? d1PackedFixture.mediaId : (idx + 1).toString(16).padStart(64, "0");
     return {
       _id: (idx + 1).toString(16).padStart(24, "0"),
       word: item.word,
@@ -77,7 +77,7 @@ function makeWords() {
       cameraStatus: "NONE",
       bestScore: null,
       signTemplate: item.hasTemplate
-        ? { status: "READY", url: `/sign-media/tpl/${hash}.json`, version: "1" }
+        ? { status: process.env.V49_TEMPLATE ? "NEEDS_REVIEW" : "READY", url: `/sign-media/tpl/${hash}.json`, version: "1" }
         : null,
     };
   });
@@ -131,15 +131,18 @@ async function runAttemptAndWait(page, targetLocator) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ headless: true, executablePath: chromePath });
+  const browser = await chromium.launch({ headless: true, executablePath: chromePath,
+    args: process.env.V49_TEMPLATE ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] : [],
+  });
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 
     await context.addInitScript(
-      ({ userId, goldenSeedFrames }) => {
+      ({ userId, goldenSeedFrames, realCamera }) => {
         localStorage.setItem("flutter.user_id", JSON.stringify(userId));
         localStorage.setItem("flutter.user_role", JSON.stringify("USER"));
         localStorage.setItem("signvoice.member", JSON.stringify(userId));
+        if (realCamera) return;
 
         const fixture = (window.__camFixture = {
           mediaFailure: null,
@@ -293,7 +296,7 @@ async function runAttemptAndWait(page, targetLocator) {
         }
         window.Worker = FixtureWorker;
       },
-      { userId, goldenSeedFrames },
+      { userId, goldenSeedFrames, realCamera: Boolean(process.env.V49_TEMPLATE) },
     );
 
     const page = await context.newPage();
@@ -307,7 +310,7 @@ async function runAttemptAndWait(page, targetLocator) {
       scorerVersion: "landmark-dtw-v1",
       requiredForProgress: true,
       bypassReasons: ["NO_CAMERA", "PERMISSION_DENIED", "ACCESSIBILITY", "NO_TEMPLATE", "DEVICE_UNSUPPORTED"],
-      allowedTemplateStatuses: ["READY"],
+      allowedTemplateStatuses: process.env.V49_TEMPLATE ? ["READY", "NEEDS_REVIEW"] : ["READY"],
     };
 
     let words = makeWords();
@@ -443,6 +446,52 @@ async function runAttemptAndWait(page, targetLocator) {
     await page.getByRole("heading", { name: "Bài 01 – Xin chào", exact: true }).waitFor();
     await page.getByTestId("study-next-lesson-btn").click();
     await page.getByTestId("camera-practice-panel").waitFor();
+
+    if (process.env.V49_TEMPLATE) {
+      const requests = [], failures = [], consoleErrors = [];
+      page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+      page.on('response', response => {
+        if (/sign-media\/tpl|sign-practice|worker/.test(response.url())) requests.push({ url: response.url(), status: response.status() });
+      });
+      page.on('requestfailed', request => failures.push({ url: request.url(), error: request.failure()?.errorText }));
+      await page.getByTestId('camera-open-btn').click();
+      await page.getByTestId('camera-preview-controls').waitFor();
+      await page.getByTestId('camera-start-record').click();
+      if (process.env.V49_EXPECT_FAILURE) {
+        await page.getByTestId('camera-capture-error').waitFor({ timeout: 60000 });
+        console.log(JSON.stringify({ error: await page.getByTestId('camera-capture-error').innerText(), requests, failures }));
+        assert.ok(requests.some(r => r.url.includes('/sign-media/tpl/') && r.status === 200));
+      } else {
+        // Native fake-device inference is timing-sensitive; verify startup separately from scoring.
+        if (!process.env.V49_COMPLETE_ATTEMPT) {
+          await page.getByTestId('camera-recording-controls').waitFor({ timeout: 60000 });
+          assert.ok(requests.some(r => r.url.includes('hand_landmarker') && r.status === 200));
+          assert.ok(requests.some(r => r.url.endsWith('.wasm') && r.status === 200));
+          assert.equal(await page.getByTestId('camera-capture-error').count(), 0);
+          await page.getByTestId('camera-stop-recording').click();
+          await page.getByTestId('camera-idle-controls').waitFor();
+          assert.equal(attemptPosts.length, 0, 'cancel never submits or fabricates a score');
+          assert.deepEqual(failures, []);
+          assert.deepEqual(pageErrors, []);
+          console.log(JSON.stringify({ reachedRecording: true, cancelled: true, requests, failures, consoleErrors }));
+          return;
+        }
+        await Promise.race([
+          page.getByTestId('camera-result-card').waitFor({ timeout: 120000 }),
+          page.getByTestId('camera-capture-error').waitFor({ timeout: 120000 }).then(async () => {
+            throw new Error(JSON.stringify({ error: await page.getByTestId('camera-capture-error').innerText(), requests, failures, pageErrors }));
+          }),
+        ]).catch(async error => {
+          throw new Error(JSON.stringify({ error: error.message, ui: await page.getByTestId('camera-practice-panel').innerText(), requests, failures, consoleErrors, pageErrors }));
+        });
+        assert.equal(attemptPosts.length, 1);
+        assert.equal(attemptPosts[0].score, 0, 'fake camera pattern must not earn a score');
+        assert.ok(requests.some(r => r.url.includes('hand_landmarker') && r.status === 200), 'real model assets load');
+        assert.deepEqual(pageErrors, []);
+        console.log(JSON.stringify({ result: await page.getByTestId('camera-result-card').innerText(), requests, failures, payload: attemptPosts[0] }));
+      }
+      return;
+    }
 
     // Verify privacy text and the locked next button/sidebar lesson 02
     await page.getByTestId("camera-privacy-banner").filter({ hasText: "Video chỉ xử lý trên máy bạn" }).waitFor();
