@@ -183,14 +183,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     },
             ),
           const SizedBox(height: 12),
-          if (loading) const LinearProgressIndicator(),
+          if (loading)
+            const LinearProgressIndicator(semanticsLabel: 'Đang tải thông báo'),
           if (error != null) ...[
             Notice(error!),
             AppButton('Thử lại', outlined: true, onPressed: load),
           ] else if (!loading && items.isEmpty)
-            const EmptyView(
+            EmptyView(
               title: 'Chưa có thông báo',
               description: 'Từ mới và lời nhắc ôn tập sẽ xuất hiện tại đây.',
+              action: AppButton(
+                'Khám phá bài học',
+                onPressed: () => pushAppRoute(context, '/learn'),
+              ),
             ),
           for (final item in items)
             Padding(

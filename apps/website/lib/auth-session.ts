@@ -1,4 +1,6 @@
-﻿type BrowserPreferences = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+import { clearLearningCache, reconcileLearningSnapshotOwner } from "./learning-today.ts";
+
+type BrowserPreferences = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const userIdKey = "flutter.user_id";
 const userRoleKey = "flutter.user_role";
 // Same value as userIdKey once the server has said that this id is not a guest.
@@ -21,7 +23,41 @@ export function readSessionHints(store: BrowserPreferences) {
   return { role: store.getItem(userRoleKey), id: store.getItem(userIdKey) };
 }
 
+/** Keeps tab-local learning data private even while this tab is on a public page. */
+export function watchLearningSession() {
+  let previous: ReturnType<typeof readSessionHints> | undefined;
+  const reconcile = (changed = false) => {
+    try {
+      const current = readSessionHints(window.localStorage);
+      if (changed || !current.id || !current.role ||
+          previous && (current.id !== previous.id || current.role !== previous.role)) clearLearningCache();
+      if (!previous) {
+        const id: unknown = current.id === null ? null : JSON.parse(current.id);
+        if (typeof id === "string" && /^[a-f0-9]{24}$/.test(id) && current.role) reconcileLearningSnapshotOwner(id);
+        else clearLearningCache();
+      }
+      previous = current;
+    } catch { clearLearningCache(); }
+  };
+  const storage = (event: StorageEvent) => {
+    if ((event.storageArea === null || event.storageArea === window.localStorage) &&
+        (event.key === null || event.key === userIdKey || event.key === userRoleKey)) reconcile(true);
+  };
+  const focus = () => reconcile();
+  const visible = () => { if (window.document.visibilityState === "visible") reconcile(); };
+  reconcile();
+  window.addEventListener("storage", storage);
+  window.addEventListener("focus", focus);
+  window.document.addEventListener("visibilitychange", visible);
+  return () => {
+    window.removeEventListener("storage", storage);
+    window.removeEventListener("focus", focus);
+    window.document.removeEventListener("visibilitychange", visible);
+  };
+}
+
 export function clearSessionHint(store: BrowserPreferences) {
+  clearLearningCache();
   store.removeItem(userRoleKey);
   store.removeItem(userIdKey);
   store.removeItem(memberKey);

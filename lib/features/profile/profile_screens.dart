@@ -282,9 +282,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                             ),
                             if (state.ready && state.error == null)
-                              const SignVoiceBadge(
+                              SignVoiceBadge(
                                 'Đã đồng bộ',
-                                color: AppColors.green,
+                                color: Theme.of(context).brightness == Brightness.dark
+                                    ? const Color(0xFF4ADE80)
+                                    : const Color(0xFF166534),
                               ),
                           ],
                         ),
@@ -762,8 +764,8 @@ class _AvatarColorSwatch extends StatelessWidget {
           customBorder: const CircleBorder(),
           onTap: enabled ? onTap : null,
           child: SizedBox(
-            width: 44,
-            height: 44,
+            width: 48,
+            height: 48,
             child: Center(
               child: Container(
                 width: 32,
@@ -1023,12 +1025,18 @@ class AppearanceScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: scheme.outlineVariant),
               ),
-              child: Row(
+              child: Flex(
                 key: const ValueKey('appearance-theme-row'),
+                direction: MediaQuery.textScalerOf(context).scale(1) >= 1.5
+                    ? Axis.vertical
+                    : Axis.horizontal,
                 children: [
                   for (var i = 0; i < ThemeMode.values.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 4),
-                    Expanded(
+                    if (i > 0) const SizedBox(width: 4, height: 4),
+                    Flexible(
+                      flex: MediaQuery.textScalerOf(context).scale(1) >= 1.5
+                          ? 0
+                          : 1,
                       child: _ThemeSegmentButton(
                         label: switch (ThemeMode.values[i]) {
                           ThemeMode.system => 'Hệ thống',
@@ -1072,12 +1080,20 @@ class AppearanceScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Row(
+            Wrap(
               key: const ValueKey('appearance-font-size-row'),
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                for (var i = 0; i < _fontSizes.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  Expanded(
+                for (var i = 0; i < _fontSizes.length; i++)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: 48,
+                      maxWidth: math.max(
+                        48,
+                        MediaQuery.textScalerOf(context).scale(32) + 8,
+                      ),
+                    ),
                     child: _FontSizeButton(
                       size: _fontSizes[i],
                       selected: currentPx == _fontSizes[i],
@@ -1087,7 +1103,6 @@ class AppearanceScreen extends StatelessWidget {
                       }),
                     ),
                   ),
-                ],
               ],
             ),
             const Divider(height: 24),
@@ -1143,22 +1158,17 @@ class _ThemeSegmentButton extends StatelessWidget {
         child: InkWell(
           onTap: enabled ? onTap : null,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
+            constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
               child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: selected
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant,
-                    ),
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -1202,21 +1212,17 @@ class _FontSizeButton extends StatelessWidget {
         child: InkWell(
           onTap: enabled ? onTap : null,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
+            constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
               child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '$size',
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: selected ? scheme.onPrimary : scheme.onSurface,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                child: Text(
+                  '$size',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? scheme.onPrimary : scheme.onSurface,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),

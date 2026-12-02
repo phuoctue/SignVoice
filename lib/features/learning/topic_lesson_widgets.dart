@@ -11,7 +11,7 @@ Color lessonToneColor(BuildContext context, String tone) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   return switch (tone) {
     'remembered' || 'pass' =>
-      dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D),
+      dark ? const Color(0xFF4ADE80) : const Color(0xFF166534),
     'review' || 'retry' =>
       dark ? const Color(0xFFFBBF24) : const Color(0xFF92400E),
     'seen' || 'info' =>

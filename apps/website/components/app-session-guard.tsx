@@ -10,6 +10,7 @@ import { type AuthNotice, authUrl, safeReturn } from "../lib/auth-rules";
 import { clearSessionHint, isMemberHint, publishSession, readSessionHints, rememberMember } from "../lib/auth-session";
 import { readCommunicateDraft, writeCommunicateDraft } from "../lib/communicate-draft";
 import { clearDisplayPrefs } from "../lib/display-prefs";
+import { clearLearningCache } from "../lib/learning-today";
 import { guestDeniedEvent } from "../lib/guest";
 import { SessionPreview } from "./app-session-preview";
 import { AppShell, desktopQuery } from "./app-shell";
@@ -80,6 +81,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       cover();
       writeCommunicateDraft(null, "");
       clearDisplayPrefs();
+      clearLearningCache();
       clearHints();
       purgeAppHistory(authUrl("login", currentReturnPath(), notice));
     }, undefined, () => window.dispatchEvent(new Event(guestDeniedEvent)));
@@ -90,6 +92,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       hide();
       writeCommunicateDraft(null, "");
       clearDisplayPrefs();
+      clearLearningCache();
       clearHints();
       purgeAppHistory(destination);
     }
@@ -100,6 +103,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       hide();
       writeCommunicateDraft(null, "");
       clearDisplayPrefs();
+      clearLearningCache();
       // Another tab may have signed in meanwhile; never overwrite its identity.
       if (!sessionChanged()) publishSession(window.localStorage, user);
       purgeAppHistory("/app");
@@ -115,6 +119,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       cover();
       writeCommunicateDraft(null, "");
       clearDisplayPrefs();
+      clearLearningCache();
       clearHints();
       await session.logout();
       purgeAppHistory(destination);
@@ -141,6 +146,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       hide();
       writeCommunicateDraft(null, "");
       clearDisplayPrefs();
+      clearLearningCache();
       purgeAppHistory("/");
       return true;
     }
@@ -165,6 +171,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       if (!active || leaving || checkHints()) return;
       if (result.status === "ready") {
         const { id, email, isGuest, sessionCutoffAt } = result;
+        if (hints.id !== JSON.stringify(id)) clearLearningCache();
         if (isGuest) notice = "guest-expired";
         else if (id) {
           try {
@@ -183,6 +190,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       } else if (result.status !== "expired") {
         writeCommunicateDraft(null, "");
         clearDisplayPrefs();
+        clearLearningCache();
         window.location.replace(authUrl("login", currentReturnPath()));
       }
     }

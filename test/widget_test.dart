@@ -311,6 +311,7 @@ void main() {
     await tester.tap(find.text('Để sau'));
     await tester.pumpAndSettle();
     expect(auth.isAuthenticated, isFalse);
+    await tester.ensureVisible(guest);
     await tester.tap(guest);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Vào dùng thử'));

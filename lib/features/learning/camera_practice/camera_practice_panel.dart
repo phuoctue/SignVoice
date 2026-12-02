@@ -63,6 +63,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   bool foreground = true;
   double? _bestScore;
   bool _showAllHints = false;
+  Timer? _loadingGuidanceTimer;
+  bool _loadingSlow = false;
+  bool _retryingPerformance = false;
   RecordingDurationMode _durationMode = RecordingDurationMode.auto;
   static const _durationKey = 'camera_practice_duration';
 
@@ -134,10 +137,25 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
         widget.onConfirmed?.call(v);
       },
     );
+    c.addListener(_updateLoadingGuidance);
     c.durationMode = _durationMode;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _preload();
     });
+  }
+
+  void _updateLoadingGuidance() {
+    if (c.phase == CameraPracticePhase.loading) {
+      _loadingGuidanceTimer ??= Timer(const Duration(seconds: 10), () {
+        if (mounted && c.phase == CameraPracticePhase.loading) {
+          setState(() => _loadingSlow = true);
+        }
+      });
+    } else {
+      _loadingGuidanceTimer?.cancel();
+      _loadingGuidanceTimer = null;
+      _loadingSlow = false;
+    }
   }
 
   @override
@@ -153,6 +171,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
         oldRef?.status != newRef?.status ||
         old.policy != widget.policy ||
         old.source != widget.source) {
+      _loadingGuidanceTimer?.cancel();
+      _loadingGuidanceTimer = null;
+      _loadingSlow = false;
       c.dispose();
       _bestScore = _initialBestScore(widget.word);
       _create();
@@ -176,6 +197,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _loadingGuidanceTimer?.cancel();
     c.dispose();
     super.dispose();
   }
@@ -198,10 +220,105 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     CameraPracticePhase.result =>
       c.verdict?.passed == true
           ? 'Đạt thực hành camera.'
+          : c.reasons.contains('LOW_FPS')
+          ? 'Lượt này chưa phản ánh chính xác động tác của bạn.'
           : c.match?.quality.usable == true
           ? 'Chưa khớp mẫu. Bạn có thể thử lại.'
           : 'Chưa đủ dữ liệu để chấm.',
   };
+
+  Widget _buildPerformanceGuidance(bool active) =>
+      ValueListenableBuilder<LandmarkFrame?>(
+        valueListenable: c.preview,
+        builder: (context, frame, _) {
+          final live =
+              c.phase == CameraPracticePhase.ready ||
+              c.phase == CameraPracticePhase.countdown ||
+              c.phase == CameraPracticePhase.recording;
+          final lowFps =
+              (c.phase == CameraPracticePhase.result &&
+                  c.verdict?.passed != true &&
+                  c.reasons.contains('LOW_FPS')) ||
+              (live &&
+                  frame != null &&
+                  frame.fps.isFinite &&
+                  frame.fps > 0 &&
+                  frame.fps < 8);
+          if ((!lowFps && !_loadingSlow) ||
+              c.phase == CameraPracticePhase.scoring ||
+              c.pending != null) {
+            return const SizedBox.shrink();
+          }
+          final scheme = Theme.of(context).colorScheme;
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: AppCard(
+              key: const ValueKey('camera-performance-guide'),
+              color: scheme.surfaceContainerLow,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      lowFps
+                          ? 'Thiết bị đang xử lý khung hình chậm. Lượt này chưa phản ánh chính xác động tác của bạn.'
+                          : 'Mô hình đang cần thêm thời gian để chuẩn bị. Bạn có thể chờ thêm hoặc thử lại.',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('• Đóng bớt tab và ứng dụng đang dùng camera.'),
+                  const Text(
+                    '• Chọn nơi đủ sáng để camera thấy rõ vai và hai tay.',
+                  ),
+                  const Text(
+                    '• Nếu vẫn chậm, khởi động lại ứng dụng rồi thử lại.',
+                  ),
+                  if (widget.policy.requiredForProgress) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Bài này vẫn cần đạt thực hành camera để chuyển tiếp. Bạn có thể xem lại mẫu trong lúc chuẩn bị.',
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const ValueKey('camera-performance-retry'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: active
+                        ? () async {
+                            if (_retryingPerformance ||
+                                (c.phase == CameraPracticePhase.loading &&
+                                    !_loadingSlow) ||
+                                c.pending != null ||
+                                c.phase == CameraPracticePhase.scoring) {
+                              return;
+                            }
+                            _retryingPerformance = true;
+                            final controller = c;
+                            try {
+                              await controller.cancel();
+                              if (mounted &&
+                                  c == controller &&
+                                  widget.active &&
+                                  foreground) {
+                                unawaited(controller.prepare());
+                              }
+                            } finally {
+                              _retryingPerformance = false;
+                            }
+                          }
+                        : null,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Thử lại'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
 
   double? _effectiveBestScore() {
     var best = _bestScore;
@@ -855,6 +972,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                   ),
                 ),
               ),
+            _buildPerformanceGuidance(active),
             if (showStage) ...[
               const SizedBox(height: 12),
               _buildStageArea(context, palette, thresholdPct, wordName),

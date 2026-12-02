@@ -90,6 +90,7 @@ class CameraPracticeController extends ChangeNotifier {
   double _captureAspect = 1;
   bool _mirrored = false;
   Future<SignTemplate>? _warming;
+  int _warmUpGeneration = 0;
   RecordingDurationMode durationMode = RecordingDurationMode.auto;
   double recordingProgress = 0;
   bool _recordingStarted = false;
@@ -108,6 +109,7 @@ class CameraPracticeController extends ChangeNotifier {
   /// Prepare assets without requesting camera permission or collecting frames.
   Future<void> warmUp() async {
     if (_disposed || !hasTemplate) return;
+    final token = _warmUpGeneration;
     final future = _warming ??= service.getSignTemplate(templateRef!);
     try {
       final results = await Future.wait([
@@ -115,9 +117,11 @@ class CameraPracticeController extends ChangeNotifier {
         if (source is NativeLandmarkSource)
           (source as NativeLandmarkSource).warmUp(),
       ]);
-      if (!_disposed) _template = results.first as SignTemplate;
+      if (!_disposed && token == _warmUpGeneration) {
+        _template = results.first as SignTemplate;
+      }
     } catch (_) {
-      _warming = null;
+      if (token == _warmUpGeneration) _warming = null;
       rethrow;
     }
   }
@@ -150,7 +154,7 @@ class CameraPracticeController extends ChangeNotifier {
       return;
     }
     _phase(CameraPracticePhase.loading);
-    await cancel();
+    await cancel(preserveWarmUp: true);
     if (_disposed) {
       return;
     }
@@ -169,6 +173,7 @@ class CameraPracticeController extends ChangeNotifier {
     try {
       service.checkCameraSession(_sessionEpoch);
       await warmUp();
+      if (!current(token)) return;
       final template = _template!;
       service.checkCameraSession(_sessionEpoch);
       if (!current(token)) {
@@ -492,8 +497,12 @@ class CameraPracticeController extends ChangeNotifier {
   }
 
   int? _sendingToken;
-  Future<void> cancel() async {
+  Future<void> cancel({bool preserveWarmUp = false}) async {
     ++_generation;
+    if (!preserveWarmUp && _template == null) {
+      ++_warmUpGeneration;
+      _warming = null;
+    }
     _cooldown?.cancel();
     waiting = false;
     pending = null;

@@ -301,3 +301,46 @@ test("home review remains due when only sentences are due without word enrollmen
 	assert.equal(model.sentenceDue, 3);
 	assert.equal(model.dueTotal, 0);
 });
+
+
+test("ending learning state purges snapshots for all accounts without clearing other storage", () => {
+	const map = new Map<string, string>();
+	const storage = {
+		get length() { return map.size; },
+		key: (index: number) => [...map.keys()][index] ?? null,
+		getItem: (key: string) => map.get(key) ?? null,
+		setItem: (key: string, value: string) => { map.set(key, value); },
+		removeItem: (key: string) => { map.delete(key); },
+	};
+	const entry = writeLearningCache("user-a", { insights: {}, progress: {} }, 1_000);
+	writeOfflineLearningSnapshot("user-a", entry, storage);
+	writeOfflineLearningSnapshot("user-b", entry, storage);
+	storage.setItem("signvoice.home.learning.v1:anon", "legacy snapshot");
+	storage.setItem("unrelated", "keep");
+	clearLearningCache("user-a", storage);
+	assert.equal(readLearningCache("user-a"), undefined);
+	assert.equal(readOfflineLearningSnapshot("user-a", storage), undefined);
+	assert.equal(readOfflineLearningSnapshot("user-b", storage)?.loadedAt, 1_000);
+	clearLearningCache(undefined, storage);
+	assert.deepEqual([...map], [["unrelated", "keep"]]);
+});
+
+test("offline snapshots require an account id and tolerate unavailable storage", () => {
+	const map = new Map<string, string>();
+	const storage = {
+		getItem: (key: string) => map.get(key) ?? null,
+		setItem: (key: string, value: string) => { map.set(key, value); },
+	};
+	const entry = { data: { insights: {}, progress: {} }, loadedAt: 1_000 };
+	writeOfflineLearningSnapshot(null, entry, storage);
+	writeOfflineLearningSnapshot(undefined, entry, storage);
+	assert.equal(map.size, 0);
+	storage.setItem("signvoice.home.learning.v1:anon", JSON.stringify(entry));
+	assert.equal(readOfflineLearningSnapshot(null, storage), undefined);
+	assert.equal(readOfflineLearningSnapshot("user-b", storage), undefined);
+	assert.doesNotThrow(() => clearLearningCache(undefined, {
+		get length(): number { throw new Error("blocked"); },
+		key: () => { throw new Error("blocked"); },
+		removeItem: () => { throw new Error("blocked"); },
+	}));
+});
