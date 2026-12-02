@@ -19,3 +19,19 @@ test('discovery decodes bounded topics, cursor and counters; keeps legacy respon
   assert.equal(decoded?.items[0].saves,3);
   assert.equal(decodePublicCollections({items:[],pagination:{}})?.nextCursor,undefined);
 });
+
+test('pending discovery search merges with the latest URL filters and clears pagination', () => {
+  const current = new URLSearchParams({search:'old', sort:'popular', topic:'c'.repeat(24), cursor:`payload.${'a'.repeat(43)}`});
+  // These selections happen after the search draft, before its timer fires.
+  current.set('sort', 'newest');
+  current.set('topic', 'd'.repeat(24));
+  assert.deepEqual(discoveryQuery(current, {search:'pending query', cursor:''}), {
+    search:'pending query', sort:'newest', topic:'d'.repeat(24), cursor:'',
+  });
+});
+
+test('discovery navigation preserves a restored query when changing only one filter', () => {
+  assert.deepEqual(discoveryQuery(new URLSearchParams('search=restored&sort=popular'), {topic:'c'.repeat(24), cursor:''}), {
+    search:'restored', sort:'popular', topic:'c'.repeat(24), cursor:'',
+  });
+});

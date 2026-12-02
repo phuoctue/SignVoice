@@ -73,7 +73,8 @@ export function CollectionDiscover() {
   function reset() { setCursor(""); setData(undefined); setRevision((value) => value + 1); }
   function reload() { reset(); }
   function navigate(changes: Partial<{search: string; sort: string; topic: string; cursor: string}>) {
-    const next = {search, sort, topic, cursor: "", ...changes};
+    // A pending search must merge with filters selected since its timer started.
+    const next = discoveryQuery(new URLSearchParams(window.location.search), {cursor: "", ...changes});
     const url = new URL(window.location.href);
     for (const [key, value] of Object.entries(next)) {
       if (value) url.searchParams.set(key, value); else url.searchParams.delete(key);
@@ -83,7 +84,7 @@ export function CollectionDiscover() {
     if (!next.cursor) reset();
     setSearch(next.search); setSort(next.sort); setTopic(next.topic); setCursor(next.cursor);
   }
-  function find(value: string) { if (value !== search) navigate({search: value}); }
+  function find(value: string) { if (value !== discoveryQuery(new URLSearchParams(window.location.search)).search) navigate({search: value}); }
 
   return (
     <div className="app-learning-hub collection-discover" data-testid="collection-discover" aria-busy={busy}>

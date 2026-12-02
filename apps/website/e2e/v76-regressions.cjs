@@ -30,7 +30,7 @@ async function discovery(browser, width, theme) {
     const q = Object.fromEntries(new URL(route.request().url()).searchParams); calls.push(q);
     if(q.cursor?.startsWith('expired.')) return route.fulfill({status:400,json:{success:false,error:{code:'INVALID_DISCOVERY_CURSOR',message:'Expired'}}});
     const start = q.cursor ? 11 : 1;
-    return route.fulfill({json:{success:true,data:{items:Array.from({length:q.cursor?2:10},(_,i)=>({_id:(i+start).toString(16).padStart(24,'0'),shareCode:(i+start).toString(16).padStart(32,'0'),name:`Collection ${i+start}`,wordCount:4})),topics:[{_id:topic,name:'Gia đình'}],nextCursor:q.cursor?null:cursor,pagination:{page:1,pages:2,total:12}}}});
+    return route.fulfill({json:{success:true,data:{items:Array.from({length:q.cursor?2:10},(_,i)=>({_id:(i+start).toString(16).padStart(24,'0'),shareCode:(i+start).toString(16).padStart(32,'0'),name:`Collection ${i+start} ${q.sort} ${q.topic || "all"} ${q.search || ""}`,wordCount:4})),topics:[{_id:topic,name:'Gia đình'}],nextCursor:q.cursor?null:cursor,pagination:{page:1,pages:2,total:12}}}});
   });
   const page = await context.newPage();
   const url = `${origin}/app/tu-dien/bo-suu-tap/kham-pha?search=Gia%20dinh&sort=popular&topic=${topic}`;
@@ -72,6 +72,38 @@ async function discovery(browser, width, theme) {
   assert.equal(calls.at(-1).cursor,undefined); assert.equal(new URL(page.url()).searchParams.has('cursor'),false);
   await page.goto(`${origin}/app/tu-dien/bo-suu-tap/kham-pha?sort=bad&topic=no&cursor=bad&search=${'x'.repeat(100)}`); await loaded();
   assert.equal(calls.at(-1).sort,'newest'); assert.equal(calls.at(-1).topic,undefined); assert.equal(calls.at(-1).cursor,undefined); assert.equal(calls.at(-1).search.length,80);
+  // V80: freeze timers so both filter selections precede the pending search.
+  await page.goto(`${origin}/app/tu-dien/bo-suu-tap/kham-pha?sort=popular`); await loaded();
+  const errors=[]; page.on('pageerror', error=>errors.push(error.message));
+  await page.clock.install(); await page.clock.pauseAt(new Date(Date.now()+100));
+  await input.fill('pending');
+  await page.getByRole('combobox').selectOption('newest');
+  await page.getByRole('button',{name:'Gia đình',exact:true}).click();
+  await page.clock.runFor(500); await loaded();
+  assert.equal(new URL(page.url()).searchParams.get('topic'),topic);
+  assert.equal(new URL(page.url()).searchParams.get('sort'),'newest');
+  assert.equal(new URL(page.url()).searchParams.get('search'),'pending');
+  assert.equal(calls.at(-1).topic,topic); assert.equal(calls.at(-1).sort,'newest');
+  assert.equal(await page.getByRole('button',{name:'Gia đình',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.equal(await page.getByRole('combobox').inputValue(),'newest');
+  await page.getByText(`Collection 1 newest ${topic} pending`,{exact:true}).waitFor();
+  const beforeRapid=calls.length;
+  await input.fill('r'); await page.clock.runFor(100);
+  await input.fill('ra'); await page.clock.runFor(100);
+  await input.fill('rapid final'); await page.clock.runFor(500); await loaded();
+  assert.equal(calls.length,beforeRapid+1); assert.equal(calls.at(-1).search,'rapid final');
+  assert.equal(calls.at(-1).topic,topic); assert.equal(calls.at(-1).sort,'newest');
+  const settled=page.url();
+  await input.fill('cancel on back'); await page.goBack();
+  await page.clock.runFor(500); await loaded();
+  assert.equal(await input.inputValue(),'pending'); assert.equal(calls.at(-1).search,'pending');
+  assert.equal(new URL(page.url()).searchParams.get('topic'),topic);
+  await input.fill('cancel on forward'); await page.goForward();
+  await page.clock.runFor(500); await loaded();
+  assert.equal(page.url(),settled); assert.equal(await input.inputValue(),'rapid final');
+  assert.equal(calls.at(-1).search,'rapid final'); assert.equal(calls.at(-1).topic,topic);
+  assert.deepEqual(errors,[]);
+  await page.clock.resume();
   results.push({name:'discovery',width,theme,passed:true}); await context.close();
 }
 async function permission(browser) {
@@ -130,7 +162,7 @@ async function performance(browser) {
       if(!process.argv.includes('--permission-only')) {
         for(const width of [1440,390]) for(const theme of ['light','dark']) await discovery(browser,width,theme);
       }
-      await permission(browser);
+      if(!process.argv.includes('--discovery-only')) await permission(browser);
     }
     if(!process.argv.includes('--functional-only')) await performance(browser);
   } finally {await browser?.close();server?.kill();fs.closeSync(log);fs.writeFileSync(path.join(output,'results.json'),JSON.stringify(results,null,2));console.log(JSON.stringify(results,null,2));}
