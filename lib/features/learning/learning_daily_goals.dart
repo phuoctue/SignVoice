@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../widgets/ui.dart';
+import 'topic_lesson_widgets.dart';
 
 class LearningDailyGoals extends StatelessWidget {
   const LearningDailyGoals({
@@ -85,13 +86,13 @@ class LearningDailyGoals extends StatelessWidget {
                     key: const ValueKey('goals-complete'),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF15803D).withAlpha(22),
+                      color: lessonToneColor(context, 'pass').withAlpha(22),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Bạn đã hoàn thành cả hai mục tiêu hôm nay!',
                       style: TextStyle(
-                        color: Color(0xFF15803D),
+                        color: lessonToneColor(context, 'pass'),
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -110,7 +111,7 @@ class LearningDailyGoals extends StatelessWidget {
                 size: 16,
                 color: syncError == null
                     ? Theme.of(context).colorScheme.primary
-                    : const Color(0xFFB45309),
+                    : lessonToneColor(context, 'retry'),
               ),
               Text(
                 syncError == null
@@ -163,7 +164,7 @@ class _GoalTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final complete = target > 0 && done >= target;
     final color = complete
-        ? const Color(0xFF15803D)
+        ? lessonToneColor(context, 'pass')
         : Theme.of(context).colorScheme.primary;
     final ratio = target > 0 ? (done / target).clamp(0.0, 1.0) : 0.0;
     final duration = MediaQuery.disableAnimationsOf(context)

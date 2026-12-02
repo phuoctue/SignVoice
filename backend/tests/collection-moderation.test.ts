@@ -42,6 +42,28 @@ async function make(name:string,publish=true){
   return {id,code:shared.shareCode};
 }
 async function metadata(id:string,token=staff){return (await request(app).get(manage+'/'+id).set(headers(token)).expect(200)).body.data.collection;}
+it('revokes shared viewing, import and reporting for inactive, missing or guest authors',async()=>{
+  const {id,code}=await make('Bộ trạng thái chủ bộ');
+  const publicPath='/api/v1/shared-collections/'+code;
+  try {
+    for(const change of [{status:'SUSPENDED'},{status:'DELETED'},{status:'ACTIVE',isGuest:true}]) {
+      await User.updateOne({_id:ownerId},{$set:change});
+      await request(app).get(publicPath).expect(404);
+      await request(app).post(base+'/import').set(headers(reporter)).send({code}).expect(404);
+      await request(app).post(publicPath+'/reports').set(headers(reporter)).send({category:'SPAM'}).expect(404);
+    }
+    await SignCollection.updateOne({_id:id},{$set:{userId:new Types.ObjectId()}});
+    await request(app).get(publicPath).expect(404);
+    await request(app).post(base+'/import').set(headers(reporter)).send({code}).expect(404);
+    await request(app).post(publicPath+'/reports').set(headers(reporter)).send({category:'SPAM'}).expect(404);
+    expect(await CollectionReport.countDocuments({collectionId:id})).toBe(0);
+    expect(await SignCollection.countDocuments({userId:reporterId,importedFrom:id})).toBe(0);
+  } finally {
+    await User.updateOne({_id:ownerId},{$set:{status:'ACTIVE',isGuest:false}});
+    await SignCollection.updateOne({_id:id},{$set:{userId:ownerId}});
+  }
+  await request(app).get(publicPath).expect(200);
+});
 async function moderate(id:string,state:string,token=staff){
   const row=await metadata(id,token);
   return request(app).post(manage+'/'+id+'/moderation').set(headers(token)).send({state,reason:'Lý do kiểm tra rõ ràng',version:row.moderationVersion}).expect(200);

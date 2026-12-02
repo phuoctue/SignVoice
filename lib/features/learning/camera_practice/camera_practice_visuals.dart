@@ -317,27 +317,17 @@ class CameraStageFrame extends StatelessWidget {
       key: const ValueKey('camera-stage-frame'),
       borderRadius: BorderRadius.circular(18),
       child: Container(
-        height: height,
         decoration: BoxDecoration(
           color: palette.viewfinderBg,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: palette.viewfinderBorder, width: 1.5),
         ),
-        child: Stack(
-          fit: StackFit.expand,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _CornerBracketsPainter(
-                  palette.bracketColor.withValues(alpha: 0.7),
-                ),
-              ),
-            ),
-            Positioned.fill(child: child),
-            Positioned(
-              top: 10,
-              left: 12,
-              right: 12,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -352,13 +342,29 @@ class CameraStageFrame extends StatelessWidget {
                 ],
               ),
             ),
-            if (bottomOverlay != null)
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 10,
-                child: bottomOverlay!,
+            SizedBox(
+              height: height,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _CornerBracketsPainter(
+                        palette.bracketColor.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ),
+                  Positioned.fill(child: child),
+                  if (bottomOverlay != null)
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom: 10,
+                      child: bottomOverlay!,
+                    ),
+                ],
               ),
+            ),
           ],
         ),
       ),

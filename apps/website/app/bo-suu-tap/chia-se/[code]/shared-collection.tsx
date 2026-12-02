@@ -99,10 +99,10 @@ export function SharedCollection({ code, login }: { code: string; login: string 
         <h1>{data?.collection.name ?? "Bộ sưu tập được chia sẻ"}</h1>
         {data?.collection.description && <p className="shared-description">{data.collection.description}</p>}
         <p role="status" className="shared-count">{busy ? "Đang tải bộ sưu tập…" : data ? `${data.total} ký hiệu công khai` : ""}</p>
-        <div className="shared-actions">
-          <a className="button primary" href={login} data-testid="shared-public-login">Đăng nhập để lưu bản sao</a>
+        {data && <div className="shared-actions">
+          {data.total > 0 && <a className="button primary" href={login} data-testid="shared-public-login">Đăng nhập để lưu bản sao</a>}
           <a className="shared-report" href={login}>Đăng nhập để báo cáo bộ này</a>
-        </div>
+        </div>}
         <p className="shared-note">Bản sao gồm các từ thư viện. Từ riêng, ghi chú và tiến độ của người chia sẻ không được hiển thị hay sao chép.</p>
       </div>
     </section>

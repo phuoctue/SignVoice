@@ -18,6 +18,19 @@ export function isShareCode(value: unknown): value is string {
   return typeof value === "string" && value.length === 32 && codePattern.test(value);
 }
 
+export function publicCollectionHref(code: string) {
+  return `/bo-suu-tap/chia-se/${code}`;
+}
+
+/** Sharing returns settings only; it does not return collection metadata. */
+export function decodeCollectionSharing(value: unknown) {
+  const row = record(value);
+  if (!row || typeof row.shareCode !== "string" || (row.shareCode !== "" && !isShareCode(row.shareCode))) return;
+  const discovery = row.discoveryRequested ?? row.discoverable;
+  if (typeof discovery !== "boolean") return;
+  return { shareCode: row.shareCode || undefined, discovery };
+}
+
 export function safeHttpsUrl(value: string) {
   const trimmed = value.trim();
   if (!trimmed) return true;
@@ -254,6 +267,6 @@ export function sharedCode(input: string) {
   const path = url.hash.startsWith("#/") ? url.hash.slice(1).split("?")[0] : url.pathname;
   const legacy = /^\/collections\/shared\/([a-f\d]{32})$/.exec(path);
   if (legacy?.[0] === path) return legacy[1];
-  const next = /^\/app\/tu-dien\/bo-suu-tap\/chia-se\/([a-f\d]{32})$/.exec(path);
+  const next = /^(?:\/app\/tu-dien)?\/bo-suu-tap\/chia-se\/([a-f\d]{32})$/.exec(path);
   if (next?.[0] === path) return next[1];
 }

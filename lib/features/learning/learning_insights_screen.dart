@@ -10,6 +10,7 @@ import '../../widgets/ui.dart';
 import 'collection_widgets.dart';
 import 'learning_activity_chart.dart';
 import 'learning_widgets.dart';
+import 'topic_lesson_widgets.dart';
 import 'learning_daily_goals.dart';
 import 'learning_day_sheet.dart';
 
@@ -249,10 +250,15 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
             ),
             const SizedBox(height: 12),
             if (weak.items.isEmpty)
-              const EmptyView(
+              EmptyView(
                 title: 'Chưa có từ cần củng cố',
                 description: 'Chưa có quiz camera đã nộp hoặc chưa có từ nhận diện chưa khớp trong 30 ngày. Hãy vào Đang học → chủ đề → Cần ôn để bắt đầu.',
                 icon: Icons.task_alt,
+                action: AppButton(
+                  'Mở chủ đề đang học',
+                  icon: Icons.school_outlined,
+                  onPressed: () => open('/learn?tab=1'),
+                ),
               ),
             for (final word in weak.items)
               Padding(
@@ -278,8 +284,8 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
                             ? 'Đã khớp gần nhất'
                             : 'Nên luyện thêm',
                         color: word['latestMatched'] == true
-                            ? const Color(0xFF15803D)
-                            : const Color(0xFFB45309),
+                            ? lessonToneColor(context, 'pass')
+                            : lessonToneColor(context, 'retry'),
                       ),
                       Wrap(
                         spacing: 6,

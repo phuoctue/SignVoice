@@ -5,7 +5,7 @@ import {User} from '../models/User.model';
 import {DictionaryEntry} from '../models/DictionaryEntry.model';
 import {AppError} from '../common/errors/AppError';
 import {pagination,regexLiteral} from './learning.service';
-import {CollectionRow,collectionContents,snapshotOf,ownedCollection,activeCategoryIds} from './sign-collection.service';
+import {CollectionRow,collectionContents,snapshotOf,ownedCollection,activeCategoryIds,sharedCollection} from './sign-collection.service';
 import {userTransaction} from './user-data.service';
 
 const missing=()=>new AppError('Không tìm thấy bản công khai của bộ.',404,'COLLECTION_PUBLIC_NOT_FOUND');
@@ -78,8 +78,7 @@ export async function moderateCollection(actorId:Types.ObjectId,actorRole:string
 }
 export async function reportCollection(userId:Types.ObjectId,code:string,category:string,details:string) {
   return userTransaction(userId,async session=>{
-    const row=await SignCollection.findOne({shareToken:code,moderationState:{$ne:'BLOCKED'}}).session(session).lean() as unknown as CollectionRow|null;
-    if(!row)throw missing();
+    const row=await sharedCollection(code,session);
     if(row.userId.equals(userId))throw new AppError('Bạn có thể chỉnh sửa hoặc ngừng chia sẻ bộ của mình.',400,'COLLECTION_REPORT_OWN');
     const existing=await CollectionReport.findOne({collectionId:row._id,userId,status:'OPEN'}).session(session).lean();
     if(existing)return {received:true,alreadyReported:true};

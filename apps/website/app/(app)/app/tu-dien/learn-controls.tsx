@@ -60,7 +60,7 @@ export function LearningError({ message, retry }: { message: string; retry: () =
     </span>
     <div className="hub-error-copy">
       <p role="alert">{message}</p>
-      <span className="hub-error-hint">Dữ liệu học tập đã lưu của bạn vẫn an toàn.</span>
+      <span className="hub-error-hint">Kiểm tra kết nối mạng rồi bấm “Thử lại”.</span>
     </div>
     <Button variant="outline" className="hub-error-retry" onClick={retry}>
       <RefreshCw size={15} aria-hidden="true" />

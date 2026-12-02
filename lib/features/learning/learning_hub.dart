@@ -13,6 +13,7 @@ import '../../widgets/ui.dart';
 import 'learning_page_controller.dart';
 import 'learning_card_sliver.dart';
 import 'learning_widgets.dart';
+import 'topic_lesson_widgets.dart';
 import 'personal_word_form.dart';
 import 'learning_analysis_card.dart';
 import 'collection_widgets.dart';
@@ -486,10 +487,13 @@ class _LearningHubState extends State<LearningHub> {
               spacing: 8,
               runSpacing: 6,
               children: [
-                SignVoiceBadge('${counts['learning'] ?? 0} đang học'),
+                SignVoiceBadge(
+                  '${counts['learning'] ?? 0} đang học',
+                  color: lessonToneColor(context, 'info'),
+                ),
                 SignVoiceBadge(
                   '${counts['review'] ?? 0} ôn tập',
-                  color: learningColors['REVIEW']!,
+                  color: lessonToneColor(context, 'review'),
                 ),
               ],
             ),
@@ -1218,13 +1222,34 @@ class _LearningHubState extends State<LearningHub> {
                 icon: tab == 2
                     ? Icons.bookmark_add_outlined
                     : Icons.auto_stories_outlined,
-                action: tab == 1
+                action: query.isNotEmpty
+                    ? AppButton(
+                        'Xóa tìm kiếm',
+                        icon: Icons.search_off,
+                        onPressed: () {
+                          _searchDebounce?.cancel();
+                          search.clear();
+                          query = '';
+                          load(page: 1);
+                        },
+                      )
+                    : tab == 1
                     ? TextButton(
                         onPressed: () =>
                             replaceAppRoute(context, '/learn?tab=0'),
                         child: const Text('Khám phá chủ đề'),
                       )
-                    : null,
+                    : tab == 2
+                    ? AppButton(
+                        'Tạo từ mới',
+                        icon: Icons.add,
+                        onPressed: () => edit(),
+                      )
+                    : AppButton(
+                        'Tải lại chủ đề',
+                        icon: Icons.refresh,
+                        onPressed: () => load(force: true),
+                      ),
               ),
             if (!loading && error == null && data != null) ...[
               LearningCardSliver(

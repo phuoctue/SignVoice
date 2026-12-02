@@ -13,7 +13,7 @@ Color lessonToneColor(BuildContext context, String tone) {
     'remembered' || 'pass' =>
       dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D),
     'review' || 'retry' =>
-      dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+      dark ? const Color(0xFFFBBF24) : const Color(0xFF92400E),
     'seen' || 'info' =>
       dark ? const Color(0xFF93C5FD) : AppColors.blue,
     'muted' =>
