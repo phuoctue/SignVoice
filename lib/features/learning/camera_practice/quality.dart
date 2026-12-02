@@ -6,15 +6,20 @@ class QualityPolicy {
   const QualityPolicy({
     this.minCoverage = .8,
     this.minPoseCoverage = .8,
-    this.minFps = 8,
+    double? minFps,
     this.minDurationMs = 500,
     this.minSourceFrames = 6,
-    this.maxGapMs = 250,
+    double? maxGapMs,
     this.minMotion = .001,
     this.minMotionRatio = .2,
     this.minDirectionCosine = -.2,
     this.minPhaseCoverage = .6,
-  });
+  }) : minFps = minFps ?? 8,
+       maxGapMs = maxGapMs ?? 250,
+       _fpsOverridden = minFps != null,
+       _gapOverridden = maxGapMs != null;
+  // Explicit limits bypass reference-relative defaults, matching the web policy.
+  final bool _fpsOverridden, _gapOverridden;
   final double minCoverage,
       minPoseCoverage,
       minFps,
@@ -122,56 +127,78 @@ double motionEnergy(NormalizedClip c) {
       q.capture.durationMs < policy.minDurationMs) {
     reasons.add('TOO_SHORT');
   }
-  if (q.capture.fps < policy.minFps) {
+  final minFps = policy._fpsOverridden
+      ? policy.minFps
+      : math.max(4, math.min(policy.minFps, template.fps) * .8);
+  if (q.capture.fps < minFps) {
     reasons.add('LOW_FPS');
   }
-  if (q.capture.poseCoverage < policy.minPoseCoverage) {
+  final poseCoverage = q.capture.poseCoverage;
+  if (poseCoverage < policy.minPoseCoverage) {
     reasons.add('POSE_COVERAGE');
   }
   var coverage = 1.0, requiredHands = 0;
   for (var hand = 0; hand < 2; hand++) {
-    var required = 0, present = 0, requiredFeatures = 0, presentFeatures = 0;
-    double? gapStart;
+    var required = 0, present = 0;
+    final requiredFeatures = List<int>.filled(63, 0),
+        presentFeatures = List<int>.filled(63, 0);
+    var previousReference = r.timestampsMs.first, referenceGap = 0.0;
     for (var t = 0; t < r.frames; t++) {
       final i = t * 134, wrist = i + 126 + hand * 2;
       final needed =
           r.mask[wrist] == 1 &&
           r.mask[i + hand * 63 + 27] == 1 &&
           r.features[i + 132 + hand] > .2;
+      final observed = q.mask[wrist] == 1 && q.mask[i + hand * 63 + 27] == 1;
       if (needed) {
         required++;
-        for (var d = hand * 63; d < (hand + 1) * 63; d++) {
-          if (r.mask[i + d] == 1) {
-            requiredFeatures++;
-            if (q.mask[i + d] == 1) {
-              presentFeatures++;
-            }
+        referenceGap = math.max(
+          referenceGap,
+          r.timestampsMs[t] - previousReference,
+        );
+        previousReference = r.timestampsMs[t];
+      }
+      if (observed) present++;
+      for (var d = hand * 63; d < (hand + 1) * 63; d++) {
+        if (needed && r.mask[i + d] == 1) {
+          requiredFeatures[d - hand * 63]++;
+          if (observed && q.mask[i + d] == 1) {
+            presentFeatures[d - hand * 63]++;
           }
         }
-        if (q.mask[wrist] == 1 && q.mask[i + hand * 63 + 27] == 1) {
-          present++;
-          gapStart = null;
-        } else {
-          gapStart ??= q.timestampsMs[math.max(0, t - 1)];
-          if (q.timestampsMs[t] - gapStart > policy.maxGapMs) {
-            reasons.add('HAND_GAP');
-          }
-        }
-      } else {
-        gapStart = null;
       }
     }
     if (required > 0) {
       requiredHands++;
-      coverage = math.min(
-        coverage,
-        math.min(
-          present / required,
-          requiredFeatures > 0 ? presentFeatures / requiredFeatures : 0,
-        ),
+      coverage = math.min(coverage, present / required);
+      for (var d = 0; d < 63; d++) {
+        if (requiredFeatures[d] == 0) continue;
+        // Tolerate timing drift, never permanently missing anatomy.
+        final featureFloor = math.max(
+          .5,
+          policy.minCoverage * requiredFeatures[d] / r.frames,
+        );
+        if (presentFeatures[d] / requiredFeatures[d] < featureFloor) {
+          reasons.add('HAND_COVERAGE');
+        }
+      }
+      // Detector misses can occur at different indices; DTW still penalizes them.
+      referenceGap = math.max(
+        referenceGap,
+        r.timestampsMs.last - previousReference,
       );
-      if (required == r.frames &&
-          q.capture.maxHandGapMs[hand] > policy.maxGapMs) {
+      final timeRatio =
+          q.capture.durationMs / (r.timestampsMs.last - r.timestampsMs.first);
+      final gapLimit = policy._gapOverridden
+          ? policy.maxGapMs
+          : math.max(
+              policy.maxGapMs,
+              math.max(
+                2000 / q.capture.fps,
+                referenceGap * timeRatio + 1000 / q.capture.fps,
+              ),
+            );
+      if (q.capture.maxHandGapMs[hand] > gapLimit) {
         reasons.add('HAND_GAP');
       }
     }
@@ -238,7 +265,7 @@ double motionEnergy(NormalizedClip c) {
     quality: MatchQuality(
       usable: unique.isEmpty,
       coverage: coverage,
-      poseCoverage: q.capture.poseCoverage,
+      poseCoverage: poseCoverage,
       fps: q.capture.fps,
       durationMs: q.capture.durationMs,
       motion: motion,

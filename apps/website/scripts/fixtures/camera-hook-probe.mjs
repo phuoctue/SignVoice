@@ -44,14 +44,24 @@ async function settle() {
 }
 globalThis.__cameraHookTest = hooks;
 const reactShim = `data:text/javascript,${encodeURIComponent('export const {useState,useRef,useCallback,useEffect}=globalThis.__cameraHookTest;')}`;
-let captureCalls = 0;
+let captureCalls = 0, lateRecordingStart;
 globalThis.__cameraCaptureTest = {
   CameraSession: class { async open() {} dispose() {} },
-  createPracticeCapture: () => {
+  createPracticeCapture: captureOptions => {
     captureCalls++;
-    return { dispose() {}, async startAttempt(_template, options) {
+    return { dispose() {}, async warmPreview() {}, async prepare() { return {frames:2,timestampsMs:[0,2200]}; }, async startAttempt(_template, options) {
       assert.equal(options.review.reviewed, false, 'policy authorization must not claim manual review');
       assert.equal(options.review.policyAllowed, true);
+      captureOptions.onState('recording'); flush();
+      if (process.argv[2].startsWith('LATE_')) {
+        lateRecordingStart = captureOptions.onRecordingStart;
+        await new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(new DOMException('cancelled', 'AbortError')), { once: true }));
+      }
+      tick(2000);
+      assert.equal(view.recordingMs, 0, 'HUD must wait for hands before spending recording budget');
+      captureOptions.onRecordingStart();
+      tick(300);
+      assert.equal(view.recordingMs, 300, 'HUD clock must start with hand evidence');
       return { score: .94, durationMs: 3200, reasons: [], quality: {
         usable: true, coverage: .95, poseCoverage: .96, fps: 12, durationMs: 3200, motion: .05, referenceMotion: .06,
       } };
@@ -147,6 +157,18 @@ try {
   view.videoRef.current = {};
   await view.openCamera(); await settle(); assert.equal(view.phase, 'preview');
   view.startCountdownAndRecord(); flush(); tick(3000); await settle();
+  if (code.startsWith('LATE_')) {
+    assert.equal(view.phase, 'recording');
+    if (code === 'LATE_UNMOUNT') for (const cell of cells) cell?.cleanup?.();
+    else view.cancelActive();
+    await settle();
+    assert.equal(timers.size, 0);
+    lateRecordingStart(); tick(300); await settle();
+    assert.equal(timers.size, 0, 'late callback must not restart the HUD interval');
+    assert.equal(view.recordingMs, 0, 'cancelled capture must keep HUD at zero');
+    assert.equal(requests.filter(row => row.method === 'POST').length, 0);
+    console.log(JSON.stringify({ code, phase: view.phase, intervals: timers.size }));
+  } else {
   let posts = requests.filter(row => row.method === 'POST');
   assert.equal(posts.length, 1); const scored = posts[0].body;
   assert.equal(scored.outcome, 'PASS'); assert.equal(scored.templateVersion, '1');
@@ -182,6 +204,7 @@ try {
     assert.equal(posts.length, 2); assert.deepEqual(posts[1].body, scored); assert.equal(view.phase, 'result');
   }
   console.log(JSON.stringify({ code, posts: posts.map(row => row.body.outcome), phase: view.phase, refreshes, initialPermissionState }));
+  }
 } finally {
   for (const cell of cells) cell?.cleanup?.();
   globalThis.__onCameraHookCleanup?.();

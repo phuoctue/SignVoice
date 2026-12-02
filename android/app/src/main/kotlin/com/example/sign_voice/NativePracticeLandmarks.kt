@@ -97,15 +97,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
         startResult = result
         owner.execute {
             try {
-                closeDetectors()
-                verifyModel("hand_landmarker.task", HAND_SHA)
-                verifyModel("pose_landmarker_lite.task", POSE_SHA)
-                try { createDetectors(Delegate.GPU) }
-                catch (error: Throwable) {
-                    if (error !is RuntimeException && error !is LinkageError) throw error
-                    closeDetectors(); createDetectors(Delegate.CPU)
-                }
-                lastStamp = -1L
+                ensureDetectors()
                 times.clear()
                 main.post { if (token == generation) bindCamera(token) }
             } catch (error: Throwable) {
@@ -123,6 +115,35 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
             while (true) { val read = input.read(buffer); if (read < 0) break; digest.update(buffer, 0, read) }
         }
         check(digest.digest().joinToString("") { "%02x".format(it) } == expected) { "Model checksum mismatch" }
+    }
+
+    // Same executor owns warming and inference; keep VIDEO timestamps monotonic.
+    private fun ensureDetectors() {
+        if (hands != null && pose != null) return
+        verifyModel("hand_landmarker.task", HAND_SHA)
+        verifyModel("pose_landmarker_lite.task", POSE_SHA)
+        try { createDetectors(Delegate.GPU) }
+        catch (error: Throwable) {
+            if (error !is RuntimeException && error !is LinkageError) throw error
+            closeDetectors(); createDetectors(Delegate.CPU)
+        }
+    }
+
+    fun warmUp(result: MethodChannel.Result) {
+        if (closed) { result.error("unsupported", "Bộ trích camera đã đóng.", null); return }
+        if (PracticeRuntime.translatedArm(Build.SUPPORTED_ABIS.firstOrNull() ?: "", activity.applicationInfo.nativeLibraryDir)) {
+            result.error("unsupported", "Thiết bị chưa hỗ trợ bộ trích camera.", null); return
+        }
+        owner.execute {
+            try {
+                ensureDetectors()
+                main.post { result.success(null) }
+            } catch (error: Throwable) {
+                if (error !is Exception && error !is LinkageError) throw error
+                closeDetectors()
+                main.post { result.error("unavailable", "Chưa chuẩn bị được bộ xử lý.", null) }
+            }
+        }
     }
 
     private fun createDetectors(value: Delegate) {
@@ -265,7 +286,6 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
         startResult?.error("cancelled", "Đã hủy mở camera.", null); startResult = null
         if (closed) { result?.success(null); return }
         owner.execute {
-            closeDetectors()
             pixels = null
             times.clear()
             main.post { result?.success(null) }
@@ -285,6 +305,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
         if (closed) return
         stop()
         closed = true
+        owner.execute { closeDetectors() }
         sink = null
         activity.lifecycle.removeObserver(this)
         owner.shutdown()

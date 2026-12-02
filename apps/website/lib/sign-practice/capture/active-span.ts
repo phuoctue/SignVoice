@@ -15,8 +15,10 @@ export class ActiveSpan {
 	private sawHands = false;
 	private complete = false;
 	private motion: "static" | "dynamic";
-	constructor(motion: "static" | "dynamic" = "dynamic") {
+	private minActiveMs: number;
+	constructor(motion: "static" | "dynamic" = "dynamic", minActiveMs = 0) {
 		this.motion = motion;
+		this.minActiveMs = minActiveMs;
 	}
 
 	push(frame: LandmarkFrame, aspect: number): boolean {
@@ -58,6 +60,7 @@ export class ActiveSpan {
 			frame.timestampMs - this.buffer[this.first].timestampMs >= 8000 ||
 			this.buffer.length >= 160 ||
 			(this.last >= 0 &&
+				frame.timestampMs - this.buffer[this.first].timestampMs >= this.minActiveMs &&
 				frame.timestampMs - this.buffer[this.last].timestampMs >= 600)
 		)
 			this.complete = true;

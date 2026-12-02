@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/navigation.dart';
 import '../../../services/learning/learning_service.dart';
@@ -61,6 +62,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   late CameraPracticeController c;
   bool foreground = true;
   double? _bestScore;
+  bool _showAllHints = false;
+  RecordingDurationMode _durationMode = RecordingDurationMode.auto;
+  static const _durationKey = 'camera_practice_duration';
 
   @override
   void initState() {
@@ -68,6 +72,37 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     WidgetsBinding.instance.addObserver(this);
     _bestScore = _initialBestScore(widget.word);
     _create();
+    unawaited(_loadDuration());
+  }
+
+  Future<void> _loadDuration() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_durationKey);
+    if (!mounted) return;
+    setState(() {
+      _durationMode = RecordingDurationMode.values.firstWhere(
+        (mode) => mode.name == saved,
+        orElse: () => RecordingDurationMode.auto,
+      );
+      c.durationMode = _durationMode;
+    });
+  }
+
+  Future<void> _setDuration(RecordingDurationMode mode) async {
+    setState(() {
+      _durationMode = mode;
+      c.durationMode = mode;
+    });
+    await (await SharedPreferences.getInstance()).setString(
+      _durationKey,
+      mode.name,
+    );
+  }
+
+  void _preload() {
+    if (widget.active && widget.word['cameraExempt'] != true && c.hasTemplate) {
+      unawaited(c.warmUp().catchError((Object _) {}));
+    }
   }
 
   double? _initialBestScore(LearningRecord word) {
@@ -99,6 +134,10 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
         widget.onConfirmed?.call(v);
       },
     );
+    c.durationMode = _durationMode;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _preload();
+    });
   }
 
   @override
@@ -118,6 +157,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       _bestScore = _initialBestScore(widget.word);
       _create();
     }
+    if (widget.active && !old.active) _preload();
     if (!widget.active && old.active) {
       unawaited(c.cancel());
     }
@@ -160,7 +200,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
           ? 'Đạt thực hành camera.'
           : c.match?.quality.usable == true
           ? 'Chưa khớp mẫu. Bạn có thể thử lại.'
-          : 'Chưa đủ chất lượng để chấm. Hãy xem gợi ý và thử lại.',
+          : 'Chưa đủ dữ liệu để chấm.',
   };
 
   double? _effectiveBestScore() {
@@ -288,22 +328,18 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     int thresholdPct,
     String wordName,
   ) {
-    final size = MediaQuery.sizeOf(context);
-    final disableAnim = MediaQuery.disableAnimationsOf(context);
     final liveCamera = [
       CameraPracticePhase.ready,
       CameraPracticePhase.countdown,
       CameraPracticePhase.recording,
     ].contains(c.phase);
-    final stageHeight = liveCamera
-        ? (size.height < 460
-              ? 200.0
-              : (size.width * 0.68).clamp(250.0, 320.0))
-        : (size.height < 460 ? 148.0 : (size.height * 0.25).clamp(156.0, 210.0));
 
     final (phaseBadge, badgeColor) = switch (c.phase) {
       CameraPracticePhase.ready => ('Sẵn sàng', palette.passFg),
-      CameraPracticePhase.countdown => ('Chuẩn bị ${c.countdown}', palette.retryFg),
+      CameraPracticePhase.countdown => (
+        'Chuẩn bị ${c.countdown}',
+        palette.retryFg,
+      ),
       CameraPracticePhase.recording => ('Đang quay', const Color(0xFFF87171)),
       CameraPracticePhase.permission => ('Xin quyền camera', palette.infoFg),
       CameraPracticePhase.loading => ('Đang chuẩn bị…', palette.infoFg),
@@ -315,122 +351,86 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     };
 
     Widget stageBody;
-    Widget? bottomOverlay;
 
     if (liveCamera) {
-      stageBody = RepaintBoundary(child: Semantics(
-        image: true,
-        label: 'Xem trước điểm tay và tư thế trực tiếp, không lưu hình ảnh',
-        child: ExcludeSemantics(
-          child: ValueListenableBuilder<LandmarkFrame?>(
-            valueListenable: c.preview,
-            builder: (context, frame, _) => Stack(
-              fit: StackFit.expand,
-              children: [
-                CustomPaint(
-                  painter: _LandmarkPreview(
-                    frame,
-                    palette.handColor,
-                    palette.poseColor,
-                  ),
-                  child: frame == null
-                      ? const Center(
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 24),
-                            child: Text(
-                              'Đang chờ điểm tay và tư thế…',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Color(0xFFCBD5E1),
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
+      stageBody = RepaintBoundary(
+        child: Semantics(
+          image: true,
+          label: 'Xem trước điểm tay và tư thế trực tiếp, không lưu hình ảnh',
+          child: ExcludeSemantics(
+            child: ValueListenableBuilder<LandmarkFrame?>(
+              valueListenable: c.preview,
+              builder: (context, frame, _) => Stack(
+                fit: StackFit.expand,
+                children: [
+                  CustomPaint(
+                    painter: _LandmarkPreview(
+                      frame,
+                      palette.handColor,
+                      palette.poseColor,
+                    ),
+                    child: frame == null
+                        ? const Center(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 24),
+                              child: Text(
+                                'Đang chờ điểm tay và tư thế…',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Color(0xFFCBD5E1),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
-                          ),
-                        )
-                      : null,
-                ),
-                if (c.phase == CameraPracticePhase.countdown)
-                  Center(
-                    child: Container(
-                      width: 88,
-                      height: 88,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0F172A).withValues(alpha: 0.84),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: palette.retryFg, width: 3),
-                      ),
-                      child: Text(
-                        '${c.countdown}',
-                        style: const TextStyle(
-                          fontSize: 40,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                          )
+                        : null,
+                  ),
+                  if (c.phase == CameraPracticePhase.recording)
+                    Positioned(
+                      right: 16,
+                      bottom: 16,
+                      child: SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: CircularProgressIndicator(
+                          value: c.recordingProgress,
+                          strokeWidth: 4,
+                          semanticsLabel: 'Tiến độ ghi hình',
+                          backgroundColor: Colors.white24,
+                          color: palette.infoFg,
                         ),
                       ),
                     ),
-                  ),
-              ],
+                  if (c.phase == CameraPracticePhase.countdown)
+                    Center(
+                      child: Container(
+                        width: 88,
+                        height: 88,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F172A)
+                              .withValues(alpha: 0.84),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: palette.retryFg, width: 3),
+                        ),
+                        child: Text(
+                          '${c.countdown}',
+                          style: const TextStyle(
+                            fontSize: 40,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
-      ));
-      bottomOverlay = ValueListenableBuilder<LandmarkFrame?>(
-        valueListenable: c.preview,
-        builder: (context, frame, _) {
-          final hasHands =
-              frame != null && frame.hands.any((hand) => hand != null);
-          final label = c.phase == CameraPracticePhase.recording
-              ? 'Đang thu ký hiệu · Làm đủ động tác rồi hạ tay'
-              : hasHands
-              ? 'Đã thấy tay trong khung · Nhấn bắt đầu khi sẵn sàng'
-              : 'Giữ mặt, vai và hai tay trong khung hình';
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0F172A).withValues(alpha: 0.84),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  c.phase == CameraPracticePhase.recording
-                      ? Icons.fiber_manual_record_rounded
-                      : hasHands
-                      ? Icons.check_circle_outline_rounded
-                      : Icons.pan_tool_outlined,
-                  size: 16,
-                  color: c.phase == CameraPracticePhase.recording
-                      ? const Color(0xFFF87171)
-                      : hasHands
-                      ? palette.passFg
-                      : const Color(0xFF93C5FD),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFFF8FAFC),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
       );
-    } else if ([
-      CameraPracticePhase.permission,
-      CameraPracticePhase.loading,
-      CameraPracticePhase.scoring,
-    ].contains(c.phase)) {
+    } else if ([CameraPracticePhase.scoring].contains(c.phase)) {
       stageBody = Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 38, 20, 14),
@@ -462,7 +462,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                   color: Color(0xFFF8FAFC),
                 ),
               ),
-              if (!disableAnim) ...[
+              if (!MediaQuery.disableAnimationsOf(context)) ...[
                 const SizedBox(height: 10),
                 const SizedBox(
                   width: 160,
@@ -535,13 +535,14 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       );
     }
 
-    return CameraStageFrame(
-      height: stageHeight,
-      targetLabel: 'Ký hiệu · Đạt ≥ $thresholdPct%',
-      phaseBadge: phaseBadge,
-      phaseBadgeColor: badgeColor,
-      bottomOverlay: bottomOverlay,
-      child: stageBody,
+    return LayoutBuilder(
+      builder: (context, constraints) => CameraStageFrame(
+        height: constraints.maxWidth * 3 / 4,
+        targetLabel: 'Ký hiệu · Đạt ≥ $thresholdPct%',
+        phaseBadge: phaseBadge,
+        phaseBadgeColor: badgeColor,
+        child: stageBody,
+      ),
     );
   }
 
@@ -551,162 +552,152 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     int thresholdPct,
     double? bestScore,
   ) {
-    final scheme = Theme.of(context).colorScheme;
-    final verdict = c.verdict;
-    final match = c.match;
-    final qualityThresholdPct = (widget.policy.qualityThreshold * 100).round();
-
-    final passed = verdict?.passed == true;
-    final usable = match?.quality.usable == true;
-    final score = usable ? match?.score : null;
-    final qualityScalar = match?.quality.scalar;
-    final qualityPct =
-        qualityScalar == null ? null : (qualityScalar.clamp(0.0, 1.0) * 100).round();
-    final bestPct =
-        bestScore == null ? null : (bestScore.clamp(0.0, 1.0) * 100).round();
-    final accentFg = passed ? palette.passFg : scheme.onSurface;
-    final bg = passed ? palette.passBg : scheme.surfaceContainerLow;
-    final border = passed ? palette.passBorder : scheme.outlineVariant;
-
-    final title = passed
-        ? 'Đạt thực hành camera'
-        : usable
-        ? 'Chưa đạt — Hãy thử lại'
-        : 'Chưa chấm được lượt này';
-    final subtitle = passed
-        ? 'Động tác khớp mẫu. Bạn có thể chuyển sang bài tiếp theo.'
-        : usable
-        ? 'Cần đạt từ $thresholdPct% để chuyển bài tiếp theo.'
-        : 'Khung hình chưa đủ rõ để chấm. Giữ đủ sáng và hai tay trong khung rồi thử lại.';
-
-    final qualityTile = CameraMetricTile(
-      title: 'Chất lượng ghi hình',
-      value: usable
-          ? (qualityPct != null ? 'Tốt ($qualityPct%)' : 'Đủ điều kiện')
-          : 'Chưa đủ điều kiện chấm',
-      subtitle: 'Ngưỡng chất lượng riêng: $qualityThresholdPct%',
-      valueColor: usable ? palette.passFg : palette.retryFg,
-    );
-
-    final bestTile = CameraMetricTile(
-      title: 'Điểm cao nhất',
-      value: bestPct != null ? '$bestPct/100' : '--/100',
-      subtitle: 'Thử lại không giới hạn',
-    );
-
+    final passed = c.verdict?.passed == true;
+    final usable = c.match?.quality.usable == true;
     final tips = c.reasons
-        .map(
-          (r) => _tips[r] ?? 'Giữ tay, vai trong khung và xem lại mẫu chậm.',
-        )
+        .map((r) => _tips[r] ?? 'Giữ tay, vai trong khung và xem lại mẫu chậm.')
         .toSet()
-        .take(2)
         .toList();
-
     return Container(
       key: ValueKey(passed ? 'camera-result-pass' : 'camera-result-retry'),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: border),
+        color: passed ? palette.passBg : palette.retryBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: passed ? palette.passBorder : palette.retryBorder,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          CameraScoreThresholdMeter(
+            threshold: widget.policy.scoreThreshold,
+            score: usable ? c.match?.score : null,
+            bestScore: bestScore,
+            passed: passed,
+            isRetry: !passed,
+            compact: true,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: accentFg.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: accentFg.withValues(alpha: 0.4)),
-                ),
-                child: Icon(
-                  passed ? Icons.auto_awesome_rounded : Icons.refresh_rounded,
-                  size: 22,
-                  color: accentFg,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: accentFg,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.45,
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                  ],
+              Chip(label: Text(usable ? 'Ghi hình rõ' : 'Chưa đủ dữ liệu')),
+              Chip(
+                label: Text(
+                  bestScore == null
+                      ? 'Chưa có điểm'
+                      : 'Cao nhất ${(bestScore * 100).round()}%',
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          CameraScoreThresholdMeter(
-            threshold: widget.policy.scoreThreshold,
-            score: score,
-            bestScore: bestScore,
-            passed: passed,
-            isRetry: !passed,
-          ),
-          const SizedBox(height: 10),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final textScale = MediaQuery.textScalerOf(context).scale(1);
-              final twoCols = constraints.maxWidth >= 340 && textScale < 1.4;
-              if (twoCols) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: qualityTile),
-                    const SizedBox(width: 10),
-                    Expanded(child: bestTile),
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  qualityTile,
-                  const SizedBox(height: 8),
-                  bestTile,
-                ],
-              );
-            },
-          ),
-          if (!passed && tips.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            for (final tip in tips)
+          if (!passed) ...[
+            for (final tip in tips.take(_showAllHints ? tips.length : 2))
               Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Text(
-                  '• $tip',
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.45,
-                    color: scheme.onSurface,
-                  ),
-                ),
+                padding: const EdgeInsets.only(top: 4),
+                child: Text('• $tip'),
+              ),
+            if (tips.length > 2)
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => setState(() => _showAllHints = !_showAllHints),
+                child: Text(_showAllHints ? 'Thu gọn' : 'Xem thêm'),
               ),
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildActions(bool active, bool enabled) {
+    VoidCallback? action;
+    String? label;
+    if (c.templateStale) {
+      label = 'Tải lại bài học';
+      action = active
+          ? () {
+              if (widget.onReload != null) {
+                unawaited(widget.onReload!());
+              } else {
+                replaceAppRoute(
+                  context,
+                  '/learn/topic/${widget.topicId}?study=1',
+                );
+              }
+            }
+          : null;
+    } else if (c.phase == CameraPracticePhase.ready) {
+      label = 'Bắt đầu · đếm ngược 3–2–1';
+      action = active ? c.record : null;
+    } else if (c.pending != null) {
+      label = c.waiting ? 'Vui lòng chờ…' : 'Gửi lại kết quả cùng lượt';
+      action = enabled && !c.waiting ? c.retrySubmission : null;
+    } else if (!c.busy) {
+      label = c.phase == CameraPracticePhase.idle
+          ? 'Thực hành bằng camera'
+          : 'Thử lại bằng camera';
+      action = enabled && c.hasTemplate ? c.prepare : null;
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (label != null)
+          Expanded(
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 12,
+                ),
+              ),
+              onPressed: action,
+              child: Text(label, textAlign: TextAlign.center),
+            ),
+          ),
+        if (c.busy || c.phase == CameraPracticePhase.ready) ...[
+          if (label != null) const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 12,
+                ),
+              ),
+              onPressed: () => c.cancel(),
+              child: const Text(
+                'Hủy và tắt camera',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ],
+        if (widget.onReviewSample != null) ...[
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextButton(
+              key: const ValueKey('camera-review-sample-btn'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 12,
+                ),
+              ),
+              onPressed: widget.onReviewSample,
+              child: const Text(
+                'Xem lại video mẫu',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -873,11 +864,13 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                   ValueListenableBuilder<LandmarkFrame?>(
                     valueListenable: c.preview,
                     builder: (context, frame, _) {
-                      final hasHands = frame != null &&
+                      final hasHands =
+                          frame != null &&
                           frame.hands.any((hand) => hand != null);
                       return CameraScoreThresholdMeter(
                         threshold: widget.policy.scoreThreshold,
                         bestScore: bestScore,
+                        compact: true,
                         liveHint: c.phase == CameraPracticePhase.recording
                             ? 'Đang chấm động tác theo mốc $thresholdPct%'
                             : hasHands
@@ -908,107 +901,37 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 liveHint: 'Kết quả lượt vừa rồi đang chờ gửi lên máy chủ',
               ),
             ],
+            const SizedBox(height: 8),
+            DropdownButtonFormField<RecordingDurationMode>(
+              key: ValueKey(_durationMode),
+              initialValue: _durationMode,
+              decoration: const InputDecoration(
+                labelText: 'Thời lượng ghi hình',
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: RecordingDurationMode.auto,
+                  child: Text('Tự động'),
+                ),
+                DropdownMenuItem(
+                  value: RecordingDurationMode.short,
+                  child: Text('Ngắn'),
+                ),
+                DropdownMenuItem(
+                  value: RecordingDurationMode.long,
+                  child: Text('Dài'),
+                ),
+              ],
+              onChanged: enabled
+                  ? (mode) {
+                      if (mode != null) unawaited(_setDuration(mode));
+                    }
+                  : null,
+            ),
             const SizedBox(height: 14),
-            if (c.templateStale)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: active
-                    ? () {
-                        final reload = widget.onReload;
-                        if (reload != null) {
-                          unawaited(reload());
-                        } else {
-                          replaceAppRoute(
-                            context,
-                            '/learn/topic/${widget.topicId}?study=1',
-                          );
-                        }
-                      }
-                    : null,
-                icon: const Icon(Icons.refresh_rounded, size: 19),
-                label: const Text('Tải lại bài học'),
-              )
-            else if (c.phase == CameraPracticePhase.ready)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: active ? c.record : null,
-                icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                label: const Text('Bắt đầu · đếm ngược 3–2–1'),
-              )
-            else if (c.pending != null)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: enabled && !c.waiting ? c.retrySubmission : null,
-                icon: const Icon(Icons.cloud_upload_outlined, size: 19),
-                label: Text(
-                  c.waiting ? 'Vui lòng chờ…' : 'Gửi lại kết quả cùng lượt',
-                ),
-              )
-            else if (!c.busy)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: enabled && c.hasTemplate ? c.prepare : null,
-                icon: Icon(
-                  c.phase == CameraPracticePhase.idle
-                      ? Icons.videocam_outlined
-                      : Icons.refresh_rounded,
-                  size: 19,
-                ),
-                label: Text(
-                  c.phase == CameraPracticePhase.idle
-                      ? 'Thực hành bằng camera'
-                      : 'Thử lại bằng camera',
-                ),
-              ),
-            if (c.busy || c.phase == CameraPracticePhase.ready) ...[
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: () => c.cancel(),
-                icon: const Icon(Icons.close_rounded, size: 18),
-                label: const Text('Hủy và tắt camera'),
-              ),
-            ],
-            if (widget.onReviewSample != null) ...[
-              const SizedBox(height: 6),
-              TextButton.icon(
-                key: const ValueKey('camera-review-sample-btn'),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: widget.onReviewSample,
-                icon: const Icon(Icons.visibility_outlined, size: 18),
-                label: const Text('Xem lại video mẫu'),
-              ),
-            ] else if (widget.word['videoUrl'] is String &&
+            _buildActions(active, enabled),
+            if (widget.onReviewSample == null &&
+                widget.word['videoUrl'] is String &&
                 '${widget.word['videoUrl']}'.isNotEmpty) ...[
               const SizedBox(height: 6),
               _SlowSample(url: widget.word['videoUrl'], active: active),
@@ -1081,7 +1004,11 @@ class _LandmarkPreview extends CustomPainter {
         [5, 9, 13, 17],
       ]) {
         for (var i = 1; i < chain.length; i++) {
-          canvas.drawLine(xy(hand[chain[i - 1]]), xy(hand[chain[i]]), handPaint);
+          canvas.drawLine(
+            xy(hand[chain[i - 1]]),
+            xy(hand[chain[i]]),
+            handPaint,
+          );
         }
       }
       for (final p in hand) {
@@ -1183,8 +1110,13 @@ class _SlowSampleState extends State<_SlowSample> {
         ClipRRect(
           borderRadius: BorderRadius.circular(14),
           child: AspectRatio(
-            aspectRatio: video!.value.aspectRatio,
-            child: SignVideoSurface(video!),
+            aspectRatio: 4 / 3,
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: video!.value.aspectRatio,
+                child: SignVideoSurface(video!),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 8),

@@ -5,6 +5,7 @@ import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_panel.dart';
+import 'package:sign_voice/features/learning/learning_widgets.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
 import 'package:sign_voice/widgets/ui.dart';
 
@@ -126,6 +127,11 @@ void main() {
     (tester) async {
       final service = GatedService()..withTemplate = true;
       await mount(tester, service, preSeen: false);
+      final sample = find.byType(LearningWordContent);
+      expect(
+        tester.widget<LearningWordContent>(sample).previewHeight,
+        closeTo(tester.getSize(sample).width * 3 / 4, .01),
+      );
       // Step 1: video view only, primary CTA opens camera step, no alternative lane UI.
       expect(find.byType(CameraPracticePanel), findsNothing);
       expect(find.text('Học bằng lối thay thế'), findsNothing);
@@ -135,7 +141,10 @@ void main() {
       await tap(tester, find.text('Thực hành camera'));
       // Step 2: separate camera step replaces video view, with back-to-video button.
       expect(find.byType(CameraPracticePanel), findsOneWidget);
-      expect(find.byKey(const ValueKey('lesson-back-to-video')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('lesson-back-to-video')),
+        findsOneWidget,
+      );
       expect(find.text('Học bằng lối thay thế'), findsNothing);
       expect(find.text('Lối học trợ năng'), findsNothing);
 
@@ -306,7 +315,10 @@ void main() {
         expect(find.text('Đã đạt camera'), findsNothing);
         expect(find.text('Bước 1/2 · Xem video'), findsOneWidget);
         expect(find.text('Thực hành camera'), findsOneWidget);
-        expect(find.byKey(const ValueKey('lesson-reopen-camera')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('lesson-reopen-camera')),
+          findsNothing,
+        );
 
         // Next word in list must stay locked matching server unlocked=false.
         final word2Btn = find.byKey(const ValueKey('lesson-word-2'));

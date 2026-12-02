@@ -26,6 +26,16 @@ class NativeLandmarkSource implements LandmarkSource {
   LandmarkSourceStatus get status => _status;
   LandmarkSourceStatus _status = LandmarkSourceStatus.stopped;
 
+  Future<void> warmUp() async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await _methods.invokeMethod<void>('warmUp');
+      } catch (error) {
+        throw _exception(error);
+      }
+    }
+  }
+
   @override
   Future<void> start() {
     if (_starting case final pending?) return pending;

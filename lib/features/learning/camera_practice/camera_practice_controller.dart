@@ -10,7 +10,10 @@ import 'camera_api_model.dart';
 import 'landmark_frame.dart';
 import 'matcher.dart';
 import 'normalize.dart';
+import 'native_landmark_source.dart';
 import 'template.dart';
+
+enum RecordingDurationMode { auto, short, long }
 
 enum CameraPracticePhase {
   idle,
@@ -86,6 +89,38 @@ class CameraPracticeController extends ChangeNotifier {
   double? _aspect;
   double _captureAspect = 1;
   bool _mirrored = false;
+  Future<SignTemplate>? _warming;
+  RecordingDurationMode durationMode = RecordingDurationMode.auto;
+  double recordingProgress = 0;
+  bool _recordingStarted = false;
+
+  Duration get recordingDuration {
+    final t = _template;
+    final active = t == null ? 3000.0 : templateActiveDurationMs(t);
+    final padding = switch (durationMode) {
+      RecordingDurationMode.short => 0,
+      RecordingDurationMode.auto => 1000,
+      RecordingDurationMode.long => 2000,
+    };
+    return Duration(milliseconds: (active + padding).round().clamp(2500, 6000));
+  }
+
+  /// Prepare assets without requesting camera permission or collecting frames.
+  Future<void> warmUp() async {
+    if (_disposed || !hasTemplate) return;
+    final future = _warming ??= service.getSignTemplate(templateRef!);
+    try {
+      final results = await Future.wait([
+        future,
+        if (source is NativeLandmarkSource)
+          (source as NativeLandmarkSource).warmUp(),
+      ]);
+      if (!_disposed) _template = results.first as SignTemplate;
+    } catch (_) {
+      _warming = null;
+      rethrow;
+    }
+  }
 
   bool get hasTemplate =>
       !templateStale && templateRef?.available(policy) == true;
@@ -133,7 +168,8 @@ class CameraPracticeController extends ChangeNotifier {
     _phase(CameraPracticePhase.loading);
     try {
       service.checkCameraSession(_sessionEpoch);
-      final template = await service.getSignTemplate(templateRef!);
+      await warmUp();
+      final template = _template!;
       service.checkCameraSession(_sessionEpoch);
       if (!current(token)) {
         return;
@@ -182,13 +218,13 @@ class CameraPracticeController extends ChangeNotifier {
         return;
       }
       timer.cancel();
-      _span = ActiveSpan(motion: _template!.motion);
+      _span = ActiveSpan(motion: _template!.motion, stopOnPause: false);
       _aspect = null;
+      recordingProgress = 0;
+      _recordingStarted = false;
       _phase(CameraPracticePhase.recording);
-      _timer = Timer(const Duration(seconds: 12), () {
-        if (current(token)) {
-          unawaited(finish());
-        }
+      _timer = Timer(const Duration(seconds: 8), () {
+        if (current(token)) unawaited(finish());
       });
     });
   }
@@ -213,8 +249,22 @@ class CameraPracticeController extends ChangeNotifier {
         hands: frame.hands,
         pose: frame.pose,
       );
-      if (_span!.push(sample, frame.aspect)) {
-        unawaited(finish());
+      _span!.push(sample, frame.aspect);
+      if (!_recordingStarted && frame.hands.any((hand) => hand?.length == 21)) {
+        _recordingStarted = true;
+        _timer?.cancel();
+        final duration = recordingDuration.inMilliseconds;
+        var elapsed = 0;
+        _timer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
+          if (!current(token)) {
+            timer.cancel();
+            return;
+          }
+          elapsed += 100;
+          recordingProgress = (elapsed / duration).clamp(0, 1);
+          notifyListeners();
+          if (elapsed >= duration) unawaited(finish());
+        });
       }
     } catch (e) {
       unawaited(_captureError(e));
@@ -250,18 +300,15 @@ class CameraPracticeController extends ChangeNotifier {
           normalized == 'not_allowed' ||
           source.status == LandmarkSourceStatus.permissionDenied) {
         errorCode = 'permission_denied';
-        error =
-            'Mở Cài đặt ứng dụng → Quyền → Camera → Cho phép, rồi quay lại bấm Thử lại.';
+        error = 'Mở Cài đặt ứng dụng → Quyền → Camera → Cho phép, rồi quay lại bấm Thử lại.';
       } else if (normalized == 'no_camera' || normalized == 'not_found') {
         errorCode = 'no_camera';
-        error =
-            'Không tìm thấy camera trên thiết bị này. Hãy kiểm tra thiết bị rồi thử lại.';
+        error = 'Không tìm thấy camera trên thiết bị này. Hãy kiểm tra thiết bị rồi thử lại.';
       } else if (normalized == 'camera_busy' ||
           normalized == 'not_readable' ||
           normalized == 'in_use') {
         errorCode = 'camera_busy';
-        error =
-            'Camera đang được ứng dụng khác sử dụng. Hãy đóng ứng dụng đó rồi thử lại.';
+        error = 'Camera đang được ứng dụng khác sử dụng. Hãy đóng ứng dụng đó rồi thử lại.';
       } else if (normalized == 'unsupported') {
         errorCode = 'unsupported';
         error = e.message;
@@ -454,7 +501,6 @@ class CameraPracticeController extends ChangeNotifier {
     errorCode = null;
     _span?.clear();
     _span = null;
-    _template = null;
     await _stopCapture();
     if (!_disposed) {
       _phase(CameraPracticePhase.idle);

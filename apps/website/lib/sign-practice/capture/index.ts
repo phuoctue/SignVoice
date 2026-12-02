@@ -6,9 +6,11 @@ import type {
 	SignTemplate,
 	TemplateReview,
 } from "../types.ts";
+import { recordingDurationMs, type RecordingPreference } from "./duration.ts";
 import { ActiveSpan } from "./active-span.ts";
 import {
 	abortError,
+	createInferenceBitmap,
 	CameraSession,
 	LandmarkWorker,
 	type CameraSessionOptions,
@@ -31,11 +33,14 @@ export interface AttemptResult {
 }
 export interface AttemptOptions {
 	signal?: AbortSignal;
+	previewSession?: CameraSession;
+	durationPreference?: RecordingPreference;
 	/** Required for packed D1 assets: extraction does not imply linguistic review. */
 	review?: TemplateReview;
 	match?: MatchOptions;
 }
 export interface CaptureOptions extends CameraSessionOptions {
+	onRecordingStart?: () => void;
 	onProgress?: (progress: LoadProgress) => void;
 	onDetectorReady?: (ready: DetectorReady) => void;
 }
@@ -139,20 +144,99 @@ export async function loadTemplate(
 	}
 }
 
+// Keep one warmed detector for this document across words; sessions release camera streams after each attempt.
+let sharedDetector:
+	| { worker: LandmarkWorker; ready: Promise<DetectorReady> }
+	| undefined;
+function retainDetector(onProgress?: (progress: LoadProgress) => void) {
+	if (!sharedDetector) {
+		const worker = new LandmarkWorker({ onProgress });
+		const ready = worker.initialize().catch((error) => {
+			worker.dispose();
+			if (sharedDetector?.worker === worker) sharedDetector = undefined;
+			throw error;
+		});
+		sharedDetector = { worker, ready };
+	}
+	sharedDetector.worker.setProgress(onProgress);
+	return sharedDetector;
+}
+export function clearPracticeModelCache() {
+	sharedDetector?.worker.dispose();
+	sharedDetector = undefined;
+}
 /** UI owns countdown and server persistence. Bind account lifetime signal and call dispose on unmount. */
 export function createPracticeCapture(options: CaptureOptions) {
 	let running = false;
 	let current: AbortController | undefined;
 	let camera: CameraSession | undefined;
 	let closed = false;
+	const preparationAbort = new AbortController();
+	let warming: Promise<void> | undefined;
+	let prepared:
+		| { input: AttemptTemplate; promise: Promise<SignTemplate> }
+		| undefined;
+	const prepare = (input: AttemptTemplate, attempt: AttemptOptions = {}) => {
+		if (closed || options.signal?.aborted) return Promise.reject(abortError());
+		if (prepared?.input === input) return prepared.promise;
+		const promise = loadTemplate(
+			input,
+			attempt,
+			AbortSignal.any([
+				preparationAbort.signal,
+				...(attempt.signal ? [attempt.signal] : []),
+				...(options.signal ? [options.signal] : []),
+			]),
+		).then(async (template) => {
+			if (!template.quality.usable) throw new Error("TEMPLATE_UNUSABLE");
+			if (closed || options.signal?.aborted) throw abortError();
+			const detector = retainDetector(options.onProgress);
+			const ready = await detector.ready;
+			if (closed || options.signal?.aborted) throw abortError();
+			options.onDetectorReady?.(ready);
+			return template;
+		});
+		prepared = { input, promise };
+		return promise;
+	};
+	const warmPreview = () => {
+		if (warming) return warming;
+		warming = (async () => {
+			if (closed || options.signal?.aborted) throw abortError();
+			const detector = retainDetector(options.onProgress);
+			await detector.ready;
+			await detector.worker.whenIdle();
+			if (closed || options.signal?.aborted) throw abortError();
+			const bitmap = await (options.createBitmap ?? createInferenceBitmap)(
+				options.video,
+			);
+			try {
+				await detector.worker
+					.detect(bitmap, performance.now())
+					.catch((error) => {
+						clearPracticeModelCache();
+						throw error;
+					});
+			} finally {
+				bitmap.close();
+			}
+		})().finally(() => {
+			warming = undefined;
+		});
+		return warming;
+	};
 	const cancel = () => {
 		current?.abort();
 		camera?.stop();
 	};
 	return {
 		cancel,
+		prepare,
+		warmPreview,
 		dispose() {
 			closed = true;
+			preparationAbort.abort();
+			sharedDetector?.worker.setProgress(undefined);
 			cancel();
 			camera?.dispose();
 		},
@@ -176,41 +260,71 @@ export function createPracticeCapture(options: CaptureOptions) {
 			window?.addEventListener("pagehide", cancelAttempt);
 			options.signal?.addEventListener("abort", cancelAttempt, { once: true });
 			attempt.signal?.addEventListener("abort", cancelAttempt, { once: true });
-			const span = new ActiveSpan();
+			let span: ActiveSpan | undefined;
 			let worker: LandmarkWorker | undefined;
 			let timer: ReturnType<typeof setTimeout> | undefined;
 			try {
 				if (document?.hidden) throw abortError();
-				const template = await loadTemplate(input, attempt, controller.signal);
+				const template = await prepare(input, {
+					...attempt,
+					signal: controller.signal,
+				});
+				await warming;
+				controller.signal.throwIfAborted();
 				if (!template.quality.usable) throw new Error("TEMPLATE_UNUSABLE");
-				camera = new CameraSession({ ...options, signal: controller.signal });
-				await camera.open();
-				const cameraSignal = camera.signal;
+				camera =
+					attempt.previewSession ??
+					new CameraSession({ ...options, signal: controller.signal });
+				if (!attempt.previewSession) await camera.open();
+				const session = camera;
+				const cameraSignal = session.signal;
 				if (!cameraSignal || cameraSignal.aborted) throw abortError();
 				cameraSignal.addEventListener("abort", cancelAttempt, { once: true });
-				worker = new LandmarkWorker({
-					signal: controller.signal,
-					onProgress: options.onProgress,
-				});
+				worker = retainDetector(options.onProgress).worker;
 				const detector = worker;
-				const ready = await detector.initialize();
-				options.onDetectorReady?.(ready);
+				await sharedDetector?.ready;
 				controller.signal.throwIfAborted();
-				const active =
-					template.motion === "static" ? new ActiveSpan("static") : span;
-				let timedOut = false,
+				const templateDuration =
+					template.timestampsMs[template.frames - 1] - template.timestampsMs[0];
+				const active = new ActiveSpan(
+					template.motion,
+					Math.min(3500, templateDuration * 0.6),
+				);
+				span = active;
+				let started = false,
+					timedOut = false,
 					aspect = 0;
-				timer = setTimeout(() => {
+				const stopAtDeadline = () => {
 					timedOut = true;
-					camera?.stop();
-				}, 12_000);
+					session.stop();
+				};
+				timer = setTimeout(stopAtDeadline, 8000);
 				try {
-					await camera.record(async (bitmap, timestamp) => {
+					options.onState?.("recording");
+					await session.record(async (bitmap, timestamp) => {
 						const ratio = bitmap.width / bitmap.height;
 						if (aspect && Math.abs(ratio - aspect) > 0.001)
 							throw new Error("CAMERA_ORIENTATION_CHANGED");
 						aspect = ratio;
-						const frame = await detector.detect(bitmap, timestamp);
+						const frame = await detector
+							.detect(bitmap, timestamp)
+							.catch((error) => {
+								clearPracticeModelCache();
+								throw error;
+							});
+						if (
+							timedOut || closed || controller.signal.aborted ||
+							cameraSignal.aborted || current !== controller
+						) return true;
+						if (!started && frame.hands.some((hand) => hand?.length === 21)) {
+							started = true;
+							clearTimeout(timer);
+							timer = setTimeout(
+								stopAtDeadline,
+								recordingDurationMs(templateDuration, attempt.durationPreference),
+							);
+							options.onRecordingStart?.();
+						}
 						return active.push(frame, aspect);
 					});
 				} catch (error) {
@@ -254,11 +368,10 @@ export function createPracticeCapture(options: CaptureOptions) {
 				};
 			} finally {
 				if (timer) clearTimeout(timer);
-				worker?.dispose();
 				camera?.dispose();
 				camera = undefined;
 				controller.abort();
-				span.clear();
+				span?.clear();
 				document?.removeEventListener("visibilitychange", visibility);
 				window?.removeEventListener("pagehide", cancelAttempt);
 				options.signal?.removeEventListener("abort", cancelAttempt);

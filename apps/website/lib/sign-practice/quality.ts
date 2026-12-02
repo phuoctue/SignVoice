@@ -83,17 +83,22 @@ export function assessQuality(
 		query.capture.durationMs < policy.minDurationMs
 	)
 		reasons.push("TOO_SHORT");
-	if (query.capture.fps < policy.minFps) reasons.push("LOW_FPS");
+	// Packed templates resample to 32 observations; do not demand more temporal evidence than the reference.
+	const fpsFloor =
+		overrides.minFps ??
+		Math.max(4, Math.min(policy.minFps, template.fps) * 0.8);
+	if (query.capture.fps < fpsFloor) reasons.push("LOW_FPS");
 	if (query.capture.poseCoverage < policy.minPoseCoverage)
 		reasons.push("POSE_COVERAGE");
 	let coverage = 1,
 		requiredHands = 0;
 	for (let hand = 0; hand < 2; hand++) {
 		let required = 0,
-			present = 0,
-			requiredFeatures = 0,
-			presentFeatures = 0,
-			gapStart: number | undefined;
+			present = 0;
+		const requiredFeatures = new Uint32Array(63),
+			presentFeatures = new Uint32Array(63);
+		let previousReference = reference.timestampsMs[0],
+			referenceGap = 0;
 		for (let t = 0; t < reference.frames; t++) {
 			const i = t * reference.dimensions,
 				wrist = i + 126 + hand * 2;
@@ -101,35 +106,54 @@ export function assessQuality(
 				reference.mask[wrist] === 1 &&
 				reference.mask[i + hand * 63 + 27] === 1 &&
 				reference.features[i + 132 + hand] > 0.2;
+			const observed =
+				query.mask[wrist] === 1 && query.mask[i + hand * 63 + 27] === 1;
 			if (needed) {
 				required++;
-				for (let d = hand * 63; d < (hand + 1) * 63; d++)
-					if (reference.mask[i + d]) {
-						requiredFeatures++;
-						if (query.mask[i + d]) presentFeatures++;
-					}
-				if (query.mask[wrist] && query.mask[i + hand * 63 + 27]) {
-					present++;
-					gapStart = undefined;
-				} else {
-					gapStart ??= query.timestampsMs[Math.max(0, t - 1)];
-					if (query.timestampsMs[t] - gapStart > policy.maxGapMs)
-						reasons.push("HAND_GAP");
+				referenceGap = Math.max(
+					referenceGap,
+					reference.timestampsMs[t] - previousReference,
+				);
+				previousReference = reference.timestampsMs[t];
+			}
+			if (observed) present++;
+			for (let d = hand * 63; d < (hand + 1) * 63; d++) {
+				if (needed && reference.mask[i + d]) {
+					requiredFeatures[d - hand * 63]++;
+					if (observed && query.mask[i + d]) presentFeatures[d - hand * 63]++;
 				}
-			} else gapStart = undefined;
+			}
 		}
 		if (required) {
 			requiredHands++;
-			coverage = Math.min(
-				coverage,
-				present / required,
-				requiredFeatures ? presentFeatures / requiredFeatures : 0,
+			// Independent detector misses need not land on identical resampling indices; DTW still penalizes them.
+			coverage = Math.min(coverage, present / required);
+			for (let d = 0; d < 63; d++) {
+				if (!requiredFeatures[d]) continue;
+				// Sparse independent detections tolerate timing drift, never permanently missing anatomy.
+				const featureFloor = Math.max(
+					0.5,
+					policy.minCoverage * requiredFeatures[d] / reference.frames,
+				);
+				if (presentFeatures[d] / requiredFeatures[d] < featureFloor)
+					reasons.push("HAND_COVERAGE");
+			}
+			referenceGap = Math.max(
+				referenceGap,
+				reference.timestampsMs[reference.frames - 1] - previousReference,
 			);
-			if (
-				required === reference.frames &&
-				query.capture.maxHandGapMs[hand] > policy.maxGapMs
-			)
-				reasons.push("HAND_GAP");
+			const referenceDuration =
+				reference.timestampsMs[reference.frames - 1] -
+				reference.timestampsMs[0];
+			const timeRatio = query.capture.durationMs / referenceDuration;
+			const gapLimit =
+				overrides.maxGapMs ??
+				Math.max(
+					policy.maxGapMs,
+					2000 / query.capture.fps,
+					referenceGap * timeRatio + 1000 / query.capture.fps,
+				);
+			if (query.capture.maxHandGapMs[hand] > gapLimit) reasons.push("HAND_GAP");
 		}
 	}
 	if (!requiredHands) reasons.push("TEMPLATE_MISSING_HANDS");

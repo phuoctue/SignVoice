@@ -109,6 +109,7 @@ class MainActivity : FlutterActivity() {
             .also { channel -> channel.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "start" -> practice.start(call.argument<Boolean>("front") != false, result)
+                    "warmUp" -> practice.warmUp(result)
                     "stop" -> practice.stop(result)
                     else -> result.notImplemented()
                 }

@@ -803,13 +803,17 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           stageTone: stageTone,
         ),
         const SizedBox(height: 12),
-        LearningWordContent(
-          word,
-          key: ValueKey('lesson-media-${word['_id']}'),
-          showMeaning: false,
-          showFrames: false,
-          previewHeight: previewHeight,
-          pauseVideo: busy || ModalRoute.isCurrentOf(context) == false,
+        LayoutBuilder(
+          builder: (context, constraints) => LearningWordContent(
+            word,
+            key: ValueKey('lesson-media-${word['_id']}'),
+            showMeaning: false,
+            showFrames: false,
+            previewHeight: hasCamera
+                ? constraints.maxWidth * 3 / 4
+                : previewHeight,
+            pauseVideo: busy || ModalRoute.isCurrentOf(context) == false,
+          ),
         ),
         if (images.length > 1) ...[
           const SizedBox(height: 10),
