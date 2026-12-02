@@ -45,6 +45,10 @@ export function CollectionSearch({ label, search, change }: { label: string; sea
   const [value, setValue] = useState(search);
   const timer = useRef<number>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => {
+    window.clearTimeout(timer.current);
+    setValue(search);
+  }, [search]);
   return <search><form className="hub-search" onSubmit={(event) => {
     event.preventDefault();
     window.clearTimeout(timer.current);

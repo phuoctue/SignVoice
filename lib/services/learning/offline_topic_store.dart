@@ -3,6 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../storage/secure_token_storage.dart';
+
 // crypto is already locked in the installed dependency tree; no package change.
 // ignore: depend_on_referenced_packages
 import 'package:crypto/crypto.dart' as crypto;
@@ -40,6 +44,101 @@ class OfflineTopicStore extends ChangeNotifier {
   final _enqueuing = <String, ({String payload, Future<void> saved})>{};
   final _ownerEpochs = <String, int>{};
   final _revokedOwners = <String>{};
+  Future<String?> Function()? _sessionOwner;
+  bool Function()? _sessionCurrent;
+  String? _readOwner;
+  int _authorizationEpoch = 0;
+  int _sessionGeneration = -1;
+  SharedPreferences? _preferences;
+  bool _quarantined = false;
+  String get quarantineKey =>
+      'offline_quarantine_${crypto.sha256.convert(utf8.encode(directory.absolute.path))}';
+
+  void bindSession(Future<String?> Function() owner, bool Function() current) {
+    _sessionOwner = owner;
+    _sessionCurrent = current;
+    revokeSession();
+  }
+
+  void revokeSession() {
+    _authorizationEpoch++;
+    _readOwner = null;
+  }
+
+  bool _canRead(String owner) =>
+      _initialized &&
+      _readOwner == owner &&
+      _sessionGeneration == SecureTokenStorage.offlineSessionGeneration &&
+      (_sessionCurrent?.call() ?? true) &&
+      !_quarantined &&
+      !(_preferences?.containsKey(quarantineKey) ?? true) &&
+      !hasPendingPurge &&
+      !_revokedOwners.contains(owner);
+
+  Future<String?> _defaultSessionOwner() async {
+    final tokens = SecureTokenStorage();
+    if (!await tokens.isAuthenticated() ||
+        (await tokens.getRefreshToken())?.isNotEmpty != true) {
+      return null;
+    }
+    final id = await tokens.getUserId();
+    return id == null || id.isEmpty ? null : '${ApiConfig.baseUrl}:$id';
+  }
+
+  Future<void> _quarantine() async {
+    _quarantined = true;
+    _readOwner = null;
+    try {
+      _preferences ??= await SharedPreferences.getInstance();
+      // Separate platform channel from the filesystem purge journal.
+      await _preferences!.setString(quarantineKey, 'all');
+    } catch (_) {
+      // Absent credentials still deny restart reads if both writes fail.
+    }
+  }
+
+  Future<void> _authorizeReads({bool startup = false}) async {
+    _readOwner = null;
+    _preferences ??= await SharedPreferences.getInstance();
+    final authorizationEpoch = _authorizationEpoch;
+    final generation = SecureTokenStorage.offlineSessionGeneration;
+    final owner = await (_sessionOwner?.call() ?? _defaultSessionOwner());
+    if (authorizationEpoch != _authorizationEpoch ||
+        generation != SecureTokenStorage.offlineSessionGeneration) {
+      return;
+    }
+    if (_quarantined ||
+        _preferences!.containsKey(quarantineKey) ||
+        (owner == null && startup)) {
+      try {
+        if (_topics.isNotEmpty ||
+            _queue.isNotEmpty ||
+            _assets.isNotEmpty ||
+            _quarantined ||
+            _preferences!.containsKey(quarantineKey)) {
+          await _persist((data) {
+            (data['topics'] as Map).clear();
+            (data['queue'] as List).clear();
+            (data['assets'] as Map).clear();
+          });
+        }
+        if (!await _preferences!.remove(quarantineKey)) {
+          throw StateError('Offline quarantine could not be cleared.');
+        }
+        _quarantined = false;
+      } catch (_) {
+        await _quarantine();
+        rethrow;
+      }
+    }
+    if (authorizationEpoch == _authorizationEpoch &&
+        generation == SecureTokenStorage.offlineSessionGeneration &&
+        (_sessionCurrent?.call() ?? true)) {
+      _sessionGeneration = generation;
+      _readOwner = owner;
+    }
+  }
+
   int ownerEpoch(String owner) => _ownerEpochs[owner] ?? 0;
   void checkOwner(String owner, int epoch) {
     if (_revokedOwners.contains(owner) || ownerEpoch(owner) != epoch) {
@@ -73,11 +172,16 @@ class OfflineTopicStore extends ChangeNotifier {
     _ownerEpochs[owner] = ownerEpoch(owner) + 1;
     _revokedOwners.add(owner);
     notifyListeners();
-    // Flush the tombstone before touching the manifest or clearing credentials.
-    directory.createSync(recursive: true);
-    _purgeFile(owner).writeAsStringSync(owner, flush: true);
-    await initialize();
-    await recoverPurges();
+    try {
+      // Flush the tombstone before touching the manifest or clearing credentials.
+      directory.createSync(recursive: true);
+      _purgeFile(owner).writeAsStringSync(owner, flush: true);
+      await initialize();
+      await recoverPurges();
+    } catch (_) {
+      await _quarantine();
+      rethrow;
+    }
   }
 
   Future<void>? _recovering;
@@ -111,13 +215,17 @@ class OfflineTopicStore extends ChangeNotifier {
         }
       }
       if (owner != null) _revokedOwners.add(owner);
-      await _persist((data) {
+      await _persist((data) async {
         // A torn marker can outlive a purge that already removed all its data.
         if (owner == null) {
           return;
         }
         (data['topics'] as Map).removeWhere((_, t) => t['owner'] == owner);
         (data['queue'] as List).removeWhere((e) => e['owner'] == owner);
+        for (final asset in (data['assets'] as Map).values) {
+          if (asset['owner'] == owner) asset.remove('owner');
+        }
+        await _removeUnused(data);
       });
       await marker.delete();
     }
@@ -149,10 +257,14 @@ class OfflineTopicStore extends ChangeNotifier {
   File _legacyFile(String key) => File(
     '${directory.path}/${_checksum(utf8.encode(key)).toRadixString(16)}-${_encode(key).substring(_encode(key).length > 120 ? _encode(key).length - 120 : 0)}.asset',
   );
-  Future<void> initialize() => _ready ??= _initialize().catchError((Object e) {
-    _ready = null;
-    throw e;
-  });
+  Future<void> initialize({bool purgeWithoutSession = false}) async {
+    await (_ready ??= _initialize().catchError((Object e) {
+      _ready = null;
+      throw e;
+    }));
+    await _authorizeReads(startup: purgeWithoutSession);
+  }
+
   Future<void> _initialize() async {
     await directory.create(recursive: true);
     final index = File('${directory.path}/index.json');
@@ -168,6 +280,7 @@ class OfflineTopicStore extends ChangeNotifier {
       }
       _data = candidate;
     }
+    await _authorizeReads(startup: true);
     await recoverPurges();
     final known = _assets.keys
         .map((key) => assetFile(key).absolute.uri.normalizePath())
@@ -219,8 +332,16 @@ class OfflineTopicStore extends ChangeNotifier {
   }) async {
     await initialize();
     await recoverPurges();
+    final owner = _readOwner;
+    if (owner == null || !_canRead(owner)) return null;
     final metadata = _assets[key];
     if (metadata == null) return null;
+    if (metadata['owner'] != owner &&
+        !_topics.values.any(
+          (t) => t['owner'] == owner && (t['assets'] as List).contains(key),
+        )) {
+      return null;
+    }
     if (revision != null && metadata['revision'] != revision) return null;
     try {
       final bytes = await assetFile(key).readAsBytes();
@@ -229,7 +350,7 @@ class OfflineTopicStore extends ChangeNotifier {
           !matchesHash(bytes, expectedHash)) {
         return null;
       }
-      if (hasPendingPurge) return null;
+      if (!_canRead(owner)) return null;
       return bytes;
     } on FileSystemException {
       return null;
@@ -267,6 +388,7 @@ class OfflineTopicStore extends ChangeNotifier {
       }
       final metadata = <String, dynamic>{
         'file': name,
+        'owner': _readOwner,
         'size': bytes.length,
         'hash': _checksum(bytes),
         'revision': ?revision,
@@ -341,13 +463,7 @@ class OfflineTopicStore extends ChangeNotifier {
   }
 
   List<Map<String, dynamic>> topics(String owner) => _topics.entries
-      .where(
-        (e) =>
-            _initialized &&
-            !hasPendingPurge &&
-            !_revokedOwners.contains(owner) &&
-            e.value['owner'] == owner,
-      )
+      .where((e) => _canRead(owner) && e.value['owner'] == owner)
       .map((e) => Map<String, dynamic>.from(e.value as Map))
       .toList();
   Future<void> saveTopic(
@@ -383,7 +499,7 @@ class OfflineTopicStore extends ChangeNotifier {
     final epoch = ownerEpoch(owner);
     await initialize();
     await recoverPurges();
-    if (_revokedOwners.contains(owner)) return null;
+    if (!_canRead(owner)) return null;
     final value = _topics[_topicKey(owner, id)];
     if (value == null) return null;
     for (final asset in value['assets'] as List) {
@@ -399,6 +515,7 @@ class OfflineTopicStore extends ChangeNotifier {
       // LRU bookkeeping must not prevent reading intact downloaded lessons.
     }
     checkOwner(owner, epoch);
+    if (!_canRead(owner)) return null;
     return Map<String, dynamic>.from(jsonDecode(jsonEncode(value)) as Map);
   }
 
@@ -457,13 +574,7 @@ class OfflineTopicStore extends ChangeNotifier {
   }
 
   List<Map<String, dynamic>> pending(String owner) => _queue
-      .where(
-        (e) =>
-            _initialized &&
-            !hasPendingPurge &&
-            !_revokedOwners.contains(owner) &&
-            e['owner'] == owner,
-      )
+      .where((e) => _canRead(owner) && e['owner'] == owner)
       .map((e) => Map<String, dynamic>.from(e as Map))
       .toList();
   Future<void> enqueue(

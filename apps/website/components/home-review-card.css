@@ -468,6 +468,9 @@
   margin-bottom: 8px;
 }
 
+/* Reserve the mobile card, including its milestone, while insights load. */
+.home-retention-slot { min-height: 224px; }
+
 @container (min-width: 48rem) {
   .home-review-card {
     padding: 22px 24px;

@@ -1,3 +1,7 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:sign_voice/services/api/api_config.dart';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -11,11 +15,16 @@ void main() {
   late Directory root;
   late OfflineTopicStore store;
   setUp(() async {
+    SharedPreferences.setMockInitialValues({'user_id': 'owner'});
+    FlutterSecureStorage.setMockInitialValues({
+      ApiConfig.accessTokenKey: 'synthetic',
+      ApiConfig.refreshTokenKey: 'synthetic',
+    });
     root = await Directory.systemTemp.createTemp('sv-offline-ui-');
     store = OfflineTopicStore(directory: root);
     await store.initialize();
     await store.saveTopic(
-      'owner',
+      offlineOwner('owner'),
       'topic',
       {'name': 'Giao tiếp'},
       [
@@ -48,7 +57,7 @@ void main() {
         home: MediaQuery(
           data: const MediaQueryData(textScaler: TextScaler.linear(2)),
           child: OfflineLibraryScreen(
-            owner: 'owner',
+            owner: offlineOwner('owner'),
             service: LearningService(),
             store: store,
             download: OfflineTopicDownload(store: store),
@@ -72,12 +81,12 @@ void main() {
     'offline lesson reveals meaning and durably queues one practice result',
     (tester) async {
       final topic = (await tester.runAsync(
-        () => store.topic('owner', 'topic'),
+        () => store.topic(offlineOwner('owner'), 'topic'),
       ))!;
       await tester.pumpWidget(
         MaterialApp(
           home: OfflineLessonScreen(
-            owner: 'owner',
+            owner: offlineOwner('owner'),
             topic: topic,
             store: store,
             service: LearningService(),
@@ -100,12 +109,12 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       });
       await tester.pumpAndSettle();
-      expect(store.pending('owner'), hasLength(1));
-      final body = store.pending('owner').single['body'] as Map;
+      expect(store.pending(offlineOwner('owner')), hasLength(1));
+      final body = store.pending(offlineOwner('owner')).single['body'] as Map;
       expect(body['practiceId'], matches(RegExp(r'^[a-f0-9]{32}$')));
       expect((body['results'] as List).single['entryId'], 'a' * 24);
       await tester.runAsync(
-        () => store.sync('owner', (_, body) async {
+        () => store.sync(offlineOwner('owner'), (_, body) async {
           expect(body['practiceId'], isNotEmpty);
         }),
       );

@@ -1,3 +1,6 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:sign_voice/services/api/api_config.dart';
+
 import 'dart:io';
 import 'dart:convert';
 
@@ -24,6 +27,10 @@ void main() {
   late Directory root;
   late OfflineTopicStore store;
   setUp(() async {
+    FlutterSecureStorage.setMockInitialValues({
+      ApiConfig.accessTokenKey: 'synthetic',
+      ApiConfig.refreshTokenKey: 'synthetic',
+    });
     SharedPreferences.setMockInitialValues({'user_id': 'account'});
     root = await Directory.systemTemp.createTemp('sv-offline-test');
     store = OfflineTopicStore(directory: root, maxBytes: 10);
@@ -46,7 +53,7 @@ void main() {
       );
       final base = FixtureLearning();
       final service = OfflinePracticeService(
-        owner: 'owner',
+        owner: offlineOwner('account'),
         store: store,
         base: base,
         policy: await base.getCameraPolicy(),
@@ -65,26 +72,30 @@ void main() {
       });
       expect(verdict.passed, isTrue);
       expect(verdict.unlocked, isFalse);
-      expect(store.pending('owner'), hasLength(1));
+      expect(store.pending(offlineOwner('account')), hasLength(1));
     },
   );
   test('camera gates sync in lesson order before practice and conflicts retain the queue', () async {
-    await store.saveTopic('owner', 'topic', {}, [
+    await store.saveTopic(offlineOwner('account'), 'topic', {}, [
       {'_id': 'first'},
       {'_id': 'second'},
     ], []);
     const path = '/learning/topics/topic/camera-attempts';
     await store.enqueue(
-      'owner',
+      offlineOwner('account'),
       'practice_1',
       '/learning/topics/topic/practice-results',
       {},
     );
-    await store.enqueue('owner', 'attempt_2', path, {'entryId': 'second'});
-    await store.enqueue('owner', 'attempt_1', path, {'entryId': 'first'});
+    await store.enqueue(offlineOwner('account'), 'attempt_2', path, {
+      'entryId': 'second',
+    });
+    await store.enqueue(offlineOwner('account'), 'attempt_1', path, {
+      'entryId': 'first',
+    });
     final sent = <String>[];
     await expectLater(
-      store.sync('owner', (path, body) async {
+      store.sync(offlineOwner('account'), (path, body) async {
         sent.add(body['entryId'] as String? ?? 'practice');
         if (sent.length == 2) {
           throw ApiException(message: 'revision conflict', statusCode: 409);
@@ -93,20 +104,24 @@ void main() {
       throwsA(isA<ApiException>()),
     );
     expect(sent, ['first', 'second']);
-    expect(store.pending('owner'), hasLength(2));
+    expect(store.pending(offlineOwner('account')), hasLength(2));
     expect(
-      store.pending('owner').where((e) => e['conflict'] == true),
+      store
+          .pending(offlineOwner('account'))
+          .where((e) => e['conflict'] == true),
       hasLength(1),
     );
     await expectLater(
-      store.enqueue('owner', 'attempt_2', path, {'entryId': 'different'}),
+      store.enqueue(offlineOwner('account'), 'attempt_2', path, {
+        'entryId': 'different',
+      }),
       throwsStateError,
     );
     await store.discardConflict('other-owner', 'attempt_2');
-    expect(store.pending('owner'), hasLength(2));
-    await store.discardConflict('owner', 'attempt_2');
-    await store.sync('owner', (_, _) async {});
-    expect(store.pending('owner'), isEmpty);
+    expect(store.pending(offlineOwner('account')), hasLength(2));
+    await store.discardConflict(offlineOwner('account'), 'attempt_2');
+    await store.sync(offlineOwner('account'), (_, _) async {});
+    expect(store.pending(offlineOwner('account')), isEmpty);
   });
   test('download cancel resumes at file boundaries and revision reuses immutable assets', () async {
     final calls = <String>[];
@@ -133,24 +148,50 @@ void main() {
     }
 
     download.addListener(cancel);
-    await download.download(source, 'owner', 'topic', wifiOnly: false);
+    await download.download(
+      source,
+      offlineOwner('account'),
+      'topic',
+      wifiOnly: false,
+    );
     expect(download.cancelled, isTrue);
-    expect(store.topics('owner'), isEmpty);
+    expect(store.topics(offlineOwner('account')), isEmpty);
     download.removeListener(cancel);
-    await download.download(source, 'owner', 'topic', wifiOnly: false);
+    await download.download(
+      source,
+      offlineOwner('account'),
+      'topic',
+      wifiOnly: false,
+    );
     expect(download.error, isNull);
     expect(calls.where((p) => p.endsWith('.mp4')), hasLength(1));
     expect(calls.any((p) => p.endsWith('-1.jpg')), isTrue);
     expect(calls.any((p) => p.contains('/tpl/')), isTrue);
-    final before = (await store.topic('owner', 'topic'))!['revision'];
+    final before = (await store.topic(
+      offlineOwner('account'),
+      'topic',
+    ))!['revision'];
     source.revision++;
-    await download.download(source, 'owner', 'topic', wifiOnly: false);
-    expect((await store.topic('owner', 'topic'))!['revision'], isNot(before));
+    await download.download(
+      source,
+      offlineOwner('account'),
+      'topic',
+      wifiOnly: false,
+    );
+    expect(
+      (await store.topic(offlineOwner('account'), 'topic'))!['revision'],
+      isNot(before),
+    );
     expect(calls, hasLength(3));
     await store
         .assetFile(offlineAssetUrl('/sign-media/${'a' * 64}.mp4'))
         .writeAsBytes([3, 2, 1]);
-    await download.download(source, 'owner', 'topic', wifiOnly: false);
+    await download.download(
+      source,
+      offlineOwner('account'),
+      'topic',
+      wifiOnly: false,
+    );
     expect(download.error, isNull);
     expect(calls, hasLength(4));
   });
@@ -176,7 +217,9 @@ void main() {
         },
       );
       final api = ApiClient(
-        tokenStorage: MemoryTokenStore(),
+        tokenStorage: MemoryTokenStore()
+          ..accessToken = 'synthetic'
+          ..refreshToken = 'synthetic',
         client: MockClient((_) async {
           throw http.ClientException('offline');
         }),
@@ -198,9 +241,13 @@ void main() {
       store: store,
       client: MockClient((_) async => throw StateError('Must not download')),
     );
-    await download.download(FixtureLearning(), 'owner', 'topic');
+    await download.download(
+      FixtureLearning(),
+      offlineOwner('account'),
+      'topic',
+    );
     expect(download.error, contains('Wi-Fi'));
-    expect(store.topics('owner'), isEmpty);
+    expect(store.topics(offlineOwner('account')), isEmpty);
   });
   test('truncated transport never publishes an offline topic', () async {
     final download = OfflineTopicDownload(
@@ -209,12 +256,12 @@ void main() {
     );
     await download.download(
       FixtureLearning(),
-      'owner',
+      offlineOwner('account'),
       'topic',
       wifiOnly: false,
     );
     expect(download.error, isNotNull);
-    expect(store.topics('owner'), isEmpty);
+    expect(store.topics(offlineOwner('account')), isEmpty);
   });
 
   test('completed assets survive restart and corruption is rejected', () async {
@@ -227,11 +274,19 @@ void main() {
   });
   test('LRU evicts complete topics without deleting queued attempts', () async {
     await store.saveAsset('a', Uint8List(6));
-    await store.saveTopic('owner', 'one', {'name': 'One'}, [], ['a']);
-    await store.enqueue('owner', 'attempt_1', '/camera', {'score': .8});
+    await store.saveTopic(
+      offlineOwner('account'),
+      'one',
+      {'name': 'One'},
+      [],
+      ['a'],
+    );
+    await store.enqueue(offlineOwner('account'), 'attempt_1', '/camera', {
+      'score': .8,
+    });
     await store.makeRoom(6);
-    expect(store.topics('owner'), isEmpty);
-    expect(store.pending('owner'), hasLength(1));
+    expect(store.topics(offlineOwner('account')), isEmpty);
+    expect(store.pending(offlineOwner('account')), hasLength(1));
   });
   test('resume reuses downloaded assets and enforces byte limit', () async {
     await store.saveAsset('a', Uint8List(6));
@@ -241,10 +296,10 @@ void main() {
   test(
     'queue replays stable keys after lost acknowledgement and serializes sync',
     () async {
-      await store.enqueue('owner', 'attempt_1', '/camera', {
+      await store.enqueue(offlineOwner('account'), 'attempt_1', '/camera', {
         'attemptId': 'attempt_1',
       });
-      await store.enqueue('owner', 'attempt_1', '/camera', {
+      await store.enqueue(offlineOwner('account'), 'attempt_1', '/camera', {
         'attemptId': 'attempt_1',
       });
       var calls = 0;
@@ -257,14 +312,17 @@ void main() {
       }
 
       await expectLater(
-        store.sync('owner', send),
+        store.sync(offlineOwner('account'), send),
         throwsA(isA<SocketException>()),
       );
-      expect(store.pending('owner'), hasLength(1));
-      await Future.wait([store.sync('owner', send), store.sync('owner', send)]);
+      expect(store.pending(offlineOwner('account')), hasLength(1));
+      await Future.wait([
+        store.sync(offlineOwner('account'), send),
+        store.sync(offlineOwner('account'), send),
+      ]);
       expect(calls, 2);
       expect(remoteLedger, hasLength(1));
-      expect(store.pending('owner'), isEmpty);
+      expect(store.pending(offlineOwner('account')), isEmpty);
     },
   );
   test(
@@ -272,7 +330,7 @@ void main() {
     () async {
       await store.saveAsset('a', Uint8List(3));
       await store.saveTopic(
-        'owner',
+        offlineOwner('account'),
         'one',
         {'name': 'One'},
         [
@@ -280,10 +338,13 @@ void main() {
         ],
         ['a'],
       );
-      expect((await store.topic('owner', 'one'))?['words'], hasLength(1));
+      expect(
+        (await store.topic(offlineOwner('account'), 'one'))?['words'],
+        hasLength(1),
+      );
       expect(await store.topic('other', 'one'), isNull);
       await store.assetFile('a').delete();
-      expect(await store.topic('owner', 'one'), isNull);
+      expect(await store.topic(offlineOwner('account'), 'one'), isNull);
     },
   );
 }

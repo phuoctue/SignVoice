@@ -25,6 +25,7 @@ const suites = {
   "topic-word-list": { kind: "next" },
   "review-quiz": { kind: "next" },
   "home-review-card": { kind: "next" },
+  "v76-regressions": { kind: "next" },
   "v61-regressions": { kind: "next" },
   "dictionary-metadata": { kind: "next" },
   "next-port-3": { kind: "next" },

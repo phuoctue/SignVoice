@@ -13,6 +13,7 @@ class SecureTokenStorage implements TokenStore {
             aOptions: AndroidOptions(encryptedSharedPreferences: true),
           );
   static final instance = SecureTokenStorage();
+  static int offlineSessionGeneration = 0;
   final FlutterSecureStorage _secureStorage;
   SharedPreferences? _prefs;
   String? _nativeAccessToken;
@@ -34,6 +35,7 @@ class SecureTokenStorage implements TokenStore {
   }
 
   Future<bool> saveAccessToken(String token) async {
+    offlineSessionGeneration++;
     await _secureStorage.write(key: ApiConfig.accessTokenKey, value: token);
     _generation++;
     _nativeAccessToken = token;
@@ -66,6 +68,7 @@ class SecureTokenStorage implements TokenStore {
   }
 
   Future<bool> saveRefreshToken(String token) async {
+    offlineSessionGeneration++;
     await _secureStorage.write(key: ApiConfig.refreshTokenKey, value: token);
     return true;
   }
@@ -92,6 +95,7 @@ class SecureTokenStorage implements TokenStore {
     required String role,
   }) async {
     await init();
+    offlineSessionGeneration++;
     await _prefs!.setString(ApiConfig.userIdKey, userId);
     await _prefs!.setString(ApiConfig.userRoleKey, role);
   }
@@ -112,6 +116,7 @@ class SecureTokenStorage implements TokenStore {
       (await getAccessToken())?.isNotEmpty == true;
 
   Future<void> clearTokens() async {
+    offlineSessionGeneration++;
     _generation++;
     _nativeAccessToken = null;
     _accessLoaded = true;

@@ -1,3 +1,5 @@
+import 'package:sign_voice/services/api/api_config.dart';
+
 import 'dart:io';
 import 'dart:convert';
 
@@ -18,7 +20,13 @@ import 'v68c_offline_test.dart' as fixtures;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'user_id': 'owner'});
+    FlutterSecureStorage.setMockInitialValues({
+      ApiConfig.accessTokenKey: 'synthetic',
+      ApiConfig.refreshTokenKey: 'synthetic',
+    });
+  });
   test(
     'interrupted template update preserves prior downloaded revision',
     () async {
@@ -37,7 +45,12 @@ void main() {
               : http.Response.bytes([1], 200);
         }),
       );
-      await download.download(source, 'owner', 'topic', wifiOnly: false);
+      await download.download(
+        source,
+        offlineOwner('owner'),
+        'topic',
+        wifiOnly: false,
+      );
       expect(download.error, isNull);
       final url = offlineAssetUrl('/sign-media/tpl/${'c' * 64}.json');
       expect(
@@ -45,9 +58,17 @@ void main() {
         isNotNull,
       );
       source.revision = 2;
-      await download.download(source, 'owner', 'topic', wifiOnly: false);
+      await download.download(
+        source,
+        offlineOwner('owner'),
+        'topic',
+        wifiOnly: false,
+      );
       expect(download.error, isNotNull);
-      expect(store.topics('owner').single['metadata']['revision'], 1);
+      expect(
+        store.topics(offlineOwner('owner')).single['metadata']['revision'],
+        1,
+      );
       expect(
         await store.readAsset(url, revision: jsonEncode(['v2', null])),
         isNull,
@@ -141,8 +162,10 @@ void main() {
       final store = OfflineTopicStore(directory: root);
       final bytes = utf8.encode('{"generation":1}');
       await store.saveAsset('template', bytes, revision: 'v1');
-      await store.saveTopic('owner', 'topic', {}, [], ['template']);
-      expect(await store.topic('owner', 'topic'), isNotNull);
+      await store.saveTopic(offlineOwner('owner'), 'topic', {}, [], [
+        'template',
+      ]);
+      expect(await store.topic(offlineOwner('owner'), 'topic'), isNotNull);
       // Fault begins after makeRoom commits but before saveAsset commits metadata.
       var armed = true;
       store.addListener(() {
@@ -160,7 +183,7 @@ void main() {
         throwsA(isA<FileSystemException>()),
       );
       expect(
-        await store.topic('owner', 'topic'),
+        await store.topic(offlineOwner('owner'), 'topic'),
         isNotNull,
         reason: 'Failed update corrupted the prior committed download',
       );
@@ -226,12 +249,16 @@ void main() {
       expect(restarted.topics(alice), isEmpty);
       expect(restarted.pending(alice), isEmpty);
       expect(await restarted.topic(bob, 'private'), isNull);
-      expect(restarted.topics(bob).single['metadata']['private'], 'Bob');
+      expect(
+        restarted.topics(bob),
+        isEmpty,
+        reason: 'Failed purge quarantines and wipes all accounts',
+      );
       final disk = OfflineTopicStore(directory: root);
       await disk.initialize();
       expect(disk.topics(alice), isEmpty);
       expect(disk.pending(alice), isEmpty);
-      expect(disk.topics(bob), hasLength(1));
+      expect(disk.topics(bob), isEmpty);
     },
   );
 
@@ -239,18 +266,21 @@ void main() {
     final root = await Directory.systemTemp.createTemp('v75-torn-');
     addTearDown(() => root.delete(recursive: true));
     final store = OfflineTopicStore(directory: root);
-    await store.saveTopic('owner', 'private', {}, [], []);
+    await store.saveTopic(offlineOwner('owner'), 'private', {}, [], []);
     await File('${root.path}/torn.purge').writeAsString('');
     final restarted = OfflineTopicStore(directory: root);
     await expectLater(restarted.initialize(), throwsFormatException);
-    expect(restarted.topics('owner'), isEmpty);
-    expect(restarted.pending('owner'), isEmpty);
+    expect(restarted.topics(offlineOwner('owner')), isEmpty);
+    expect(restarted.pending(offlineOwner('owner')), isEmpty);
     await expectLater(
-      restarted.topic('owner', 'private'),
+      restarted.topic(offlineOwner('owner'), 'private'),
       throwsFormatException,
     );
     await expectLater(restarted.readAsset('template'), throwsFormatException);
-    await expectLater(restarted.activateOwner('owner'), throwsFormatException);
+    await expectLater(
+      restarted.activateOwner(offlineOwner('owner')),
+      throwsFormatException,
+    );
   });
 
   test(
@@ -268,12 +298,28 @@ void main() {
               : http.Response.bytes([1], 200),
         ),
       );
-      await download.download(source, 'owner', 'topic', wifiOnly: false);
+      await download.download(
+        source,
+        offlineOwner('owner'),
+        'topic',
+        wifiOnly: false,
+      );
       expect(download.error, isNull);
       source.revision = 2;
-      await download.download(source, 'owner', 'topic', wifiOnly: false);
+      await download.download(
+        source,
+        offlineOwner('owner'),
+        'topic',
+        wifiOnly: false,
+      );
       expect(download.error, isNotNull);
-      expect((await store.topic('owner', 'topic'))!['metadata']['revision'], 1);
+      expect(
+        (await store.topic(
+          offlineOwner('owner'),
+          'topic',
+        ))!['metadata']['revision'],
+        1,
+      );
       expect(
         await store.readAsset(
           offlineAssetUrl('/sign-media/tpl/${'c' * 64}.json'),
@@ -339,7 +385,12 @@ void main() {
               : http.Response.bytes([1], 200),
         ),
       );
-      await download.download(source, 'owner', 'topic', wifiOnly: false);
+      await download.download(
+        source,
+        offlineOwner('owner'),
+        'topic',
+        wifiOnly: false,
+      );
       expect(download.error, isNull);
       source.revision = 2;
       final fault = Directory('${root.path}/index.next');
@@ -351,9 +402,20 @@ void main() {
           fault.createSync();
         }
       });
-      await download.download(source, 'owner', 'topic', wifiOnly: false);
+      await download.download(
+        source,
+        offlineOwner('owner'),
+        'topic',
+        wifiOnly: false,
+      );
       expect(download.error, isNotNull);
-      expect((await store.topic('owner', 'topic'))!['metadata']['revision'], 1);
+      expect(
+        (await store.topic(
+          offlineOwner('owner'),
+          'topic',
+        ))!['metadata']['revision'],
+        1,
+      );
       final url = offlineAssetUrl('/sign-media/tpl/${'c' * 64}.json');
       expect(
         jsonDecode(
@@ -365,7 +427,10 @@ void main() {
       final restarted = OfflineTopicStore(directory: root);
       await restarted.initialize();
       expect(
-        (await restarted.topic('owner', 'topic'))!['metadata']['revision'],
+        (await restarted.topic(
+          offlineOwner('owner'),
+          'topic',
+        ))!['metadata']['revision'],
         1,
       );
       expect(
@@ -398,7 +463,11 @@ void main() {
       await restarted.initialize();
       expect(restarted.topics('alice'), isEmpty);
       expect(restarted.pending('alice'), isEmpty);
-      expect(restarted.topics('bob'), hasLength(1));
+      expect(
+        restarted.topics('bob'),
+        isEmpty,
+        reason: 'Quarantine all survives a torn owner journal',
+      );
       expect(await marker.exists(), isFalse);
     },
   );

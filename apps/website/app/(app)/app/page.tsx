@@ -611,7 +611,7 @@ function MobileGreeting({
 						staleFromCache={learning.staleFromCache}
 						onRetry={() => void learning.load({ force: true })}
 					/>
-					<RetentionSummary value={learning.data?.insights.retention} />
+					<div className="home-retention-slot"><RetentionSummary value={learning.data?.insights.retention} /></div>
 				</div>
 			)}
 			<h2 className="home-mobile-prompt">

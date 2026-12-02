@@ -225,10 +225,15 @@ async function run() {
 				for (const day of ["T2", "T4", "CN"]) await page.getByRole("button", { name: new RegExp(`${day}$`) }).click();
 				await page.getByText("Bạn có thay đổi chưa lưu").waitFor();
 				await page.getByRole("button", { name: /Lưu cài đặt/ }).click();
+				await page.getByRole("alert").filter({ hasText: "Chọn giờ học trong khoảng 08:00–21:59." }).waitFor();
+				assert.equal(patches.length, 0);
+				await page.getByText("Bạn có thay đổi chưa lưu").waitFor();
+				await page.locator("#reminder-time").fill("08:30");
+				await page.getByRole("button", { name: /Lưu cài đặt/ }).click();
 				await page.getByText("Bạn có thay đổi chưa lưu").waitFor({ state: "detached" });
 				assert.equal(patches.length, 1);
 				const sent = patches[0].studyReminder;
-				assert.deepEqual([sent.enabled, sent.hour, sent.minute, sent.weekdays], [true, 7, 30, [1, 3, 7]]);
+				assert.deepEqual([sent.enabled, sent.hour, sent.minute, sent.weekdays], [true, 8, 30, [1, 3, 7]]);
 				await page.screenshot({ path: path.join(imageDir, `NEXT-PORT-9B-lich-hoc-${name}-${colorScheme}-saved.png`), fullPage: false });
 				await context.close();
 

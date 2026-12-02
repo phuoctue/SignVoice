@@ -81,7 +81,7 @@ class LearningService {
   LearningService({ApiClient? client, OfflineTopicStore? offlineStore})
     : _client = client ?? ApiClient.instance,
       _offlineStore = offlineStore ?? OfflineTopicStore.instance {
-    _client.registerOfflineStore(_offlineStore, _offlineOwner);
+    _client.registerOfflineStore(_offlineStore, _retainedOfflineOwner);
   }
   final ApiClient _client;
   final OfflineTopicStore _offlineStore;
@@ -190,7 +190,7 @@ class LearningService {
     return page;
   }
 
-  Future<String?> _offlineOwner() async {
+  Future<String?> _retainedOfflineOwner() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final id = prefs.getString(ApiConfig.userIdKey);
@@ -199,6 +199,8 @@ class LearningService {
       return null;
     }
   }
+
+  Future<String?> _offlineOwner() => _client.authenticatedOfflineOwner();
 
   Future<void> syncOfflineProgress() async {
     final epoch = _client.sessionEpoch;

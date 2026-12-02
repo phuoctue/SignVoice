@@ -1,3 +1,6 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:sign_voice/services/api/api_config.dart';
+
 import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -23,6 +26,10 @@ void main() {
   late Directory root;
   late OfflineTopicStore store;
   setUp(() async {
+    FlutterSecureStorage.setMockInitialValues({
+      ApiConfig.accessTokenKey: 'synthetic',
+      ApiConfig.refreshTokenKey: 'synthetic',
+    });
     SharedPreferences.setMockInitialValues({'user_id': 'alice'});
     root = await Directory.systemTemp.createTemp('v70-probe-');
     store = OfflineTopicStore(directory: root, maxBytes: 100);
@@ -123,7 +130,11 @@ void main() {
       await reopened.initialize();
       expect(reopened.topics(owner), isEmpty);
       expect(reopened.pending(owner), isEmpty);
-      expect(reopened.topics('other-owner'), hasLength(1));
+      expect(
+        reopened.topics('other-owner'),
+        isEmpty,
+        reason: 'Another owner is never authorized by the current session',
+      );
       expect(
         await File('${root.path}/index.json').readAsString(),
         isNot(contains('alice')),
@@ -156,43 +167,43 @@ void main() {
       );
       final downloading = download.download(
         fixtures.FixtureLearning(),
-        'owner',
+        offlineOwner('alice'),
         'topic',
         wifiOnly: false,
       );
       await entered.future;
-      await store.purgeOwner('owner');
+      await store.purgeOwner(offlineOwner('alice'));
       release.complete();
       await downloading;
       expect(download.cancelled, isTrue);
       expect(download.error, isNotNull);
       final reopened = OfflineTopicStore(directory: root);
       await reopened.initialize();
-      expect(reopened.topics('owner'), isEmpty);
+      expect(reopened.topics(offlineOwner('alice')), isEmpty);
     },
   );
 
   test(
     'purging an owner stops remaining sync requests and retains no results',
     () async {
-      await store.enqueue('owner', 'one', '/practice', {});
-      await store.enqueue('owner', 'two', '/practice', {});
+      await store.enqueue(offlineOwner('alice'), 'one', '/practice', {});
+      await store.enqueue(offlineOwner('alice'), 'two', '/practice', {});
       final entered = Completer<void>(), release = Completer<void>();
       var sent = 0;
-      final syncing = store.sync('owner', (_, _) async {
+      final syncing = store.sync(offlineOwner('alice'), (_, _) async {
         sent++;
         entered.complete();
         await release.future;
       });
       final stopped = expectLater(syncing, throwsStateError);
       await entered.future;
-      await store.purgeOwner('owner');
+      await store.purgeOwner(offlineOwner('alice'));
       release.complete();
       await stopped;
       expect(sent, 1);
       final reopened = OfflineTopicStore(directory: root);
       await reopened.initialize();
-      expect(reopened.pending('owner'), isEmpty);
+      expect(reopened.pending(offlineOwner('alice')), isEmpty);
     },
   );
 
@@ -206,9 +217,19 @@ void main() {
             : http.Response.bytes([1], 200),
       ),
     );
-    await download.download(source, 'owner', 'topic', wifiOnly: false);
+    await download.download(
+      source,
+      offlineOwner('alice'),
+      'topic',
+      wifiOnly: false,
+    );
     source.revision = 2;
-    await download.download(source, 'owner', 'topic', wifiOnly: false);
+    await download.download(
+      source,
+      offlineOwner('alice'),
+      'topic',
+      wifiOnly: false,
+    );
     expect(download.error, isNull);
     final bytes = await store.readAsset(
       offlineAssetUrl('/sign-media/tpl/${'c' * 64}.json'),
@@ -228,11 +249,24 @@ void main() {
               : http.Response.bytes([1], 200),
         ),
       );
-      await download.download(source, 'owner', 'topic', wifiOnly: false);
+      await download.download(
+        source,
+        offlineOwner('alice'),
+        'topic',
+        wifiOnly: false,
+      );
       source.revision = 2;
-      await download.download(source, 'owner', 'topic', wifiOnly: false);
+      await download.download(
+        source,
+        offlineOwner('alice'),
+        'topic',
+        wifiOnly: false,
+      );
       expect(download.error, isNotNull);
-      expect(store.topics('owner').single['metadata']['revision'], 1);
+      expect(
+        store.topics(offlineOwner('alice')).single['metadata']['revision'],
+        1,
+      );
     },
   );
 
@@ -313,21 +347,36 @@ void main() {
 
   test('P2 inability to persist LRU timestamp must not prevent reading intact topic', () async {
     await store.saveAsset('asset', Uint8List.fromList([1, 2]));
-    await store.saveTopic('owner', 'topic', {}, [], ['asset']);
+    await store.saveTopic(offlineOwner('alice'), 'topic', {}, [], ['asset']);
     await Directory('${root.path}/index.next').create();
-    expect(await store.topic('owner', 'topic'), isNotNull);
+    expect(await store.topic(offlineOwner('alice'), 'topic'), isNotNull);
   });
 
   test(
     'P2 failed manifest write must not publish replacement snapshot',
     () async {
-      await store.saveTopic('owner', 'topic', {'revision': 1}, [], []);
+      await store.saveTopic(
+        offlineOwner('alice'),
+        'topic',
+        {'revision': 1},
+        [],
+        [],
+      );
       await Directory('${root.path}/index.next').create();
       await expectLater(
-        store.saveTopic('owner', 'topic', {'revision': 2}, [], []),
+        store.saveTopic(
+          offlineOwner('alice'),
+          'topic',
+          {'revision': 2},
+          [],
+          [],
+        ),
         throwsA(isA<FileSystemException>()),
       );
-      expect(store.topics('owner').single['metadata']['revision'], 1);
+      expect(
+        store.topics(offlineOwner('alice')).single['metadata']['revision'],
+        1,
+      );
     },
   );
 
@@ -336,9 +385,12 @@ void main() {
     var acknowledged = 0;
     Future<void> enqueue() async {
       try {
-        await store.enqueue('owner', 'practice_123', '/practice', {
-          'practiceId': 'practice_123',
-        });
+        await store.enqueue(
+          offlineOwner('alice'),
+          'practice_123',
+          '/practice',
+          {'practiceId': 'practice_123'},
+        );
         acknowledged++;
       } on FileSystemException {
         /* intentionally injected disk fault */
@@ -350,7 +402,7 @@ void main() {
       acknowledged,
       0,
       reason:
-          'At least one caller got success but queue is ${store.pending('owner')}',
+          'At least one caller got success but queue is ${store.pending(offlineOwner('alice'))}',
     );
   });
 
@@ -367,12 +419,22 @@ void main() {
         return http.Response.bytes([1, 2], 200);
       }),
     );
-    await download.download(source, 'owner', 'topic', wifiOnly: false);
+    await download.download(
+      source,
+      offlineOwner('alice'),
+      'topic',
+      wifiOnly: false,
+    );
     expect(download.error, isNull);
     source.revision = 2;
-    await download.download(source, 'owner', 'topic', wifiOnly: false);
+    await download.download(
+      source,
+      offlineOwner('alice'),
+      'topic',
+      wifiOnly: false,
+    );
     expect(download.error, isNull);
-    final topic = (await store.topic('owner', 'topic'))!;
+    final topic = (await store.topic(offlineOwner('alice'), 'topic'))!;
     expect(
       topic['words'][0]['signTemplate']['hash'],
       '1a8b638ae979fac2184d4fbab8d647828af012c6bba062efa6cf5a215c6187c5',
@@ -417,13 +479,13 @@ void main() {
         );
         await download.download(
           UnsafeFixture(url),
-          'owner',
+          offlineOwner('alice'),
           'topic',
           wifiOnly: false,
         );
         expect(download.error, isNotNull);
         expect(calls, 0);
-        expect(store.topics('owner'), isEmpty);
+        expect(store.topics(offlineOwner('alice')), isEmpty);
       }
     },
   );
@@ -431,13 +493,18 @@ void main() {
   test(
     'partial files are cleaned on restart without erasing queued work',
     () async {
-      await store.enqueue('owner', 'practice_123', '/practice', {});
+      await store.enqueue(
+        offlineOwner('alice'),
+        'practice_123',
+        '/practice',
+        {},
+      );
       final part = File('${root.path}/orphan.asset.part');
       await part.writeAsBytes([1, 2]);
       final reopened = OfflineTopicStore(directory: root);
       await reopened.initialize();
       expect(await part.exists(), isFalse);
-      expect(reopened.pending('owner'), hasLength(1));
+      expect(reopened.pending(offlineOwner('alice')), hasLength(1));
     },
   );
 }

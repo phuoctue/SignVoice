@@ -22,6 +22,6 @@ export function BrowserReminderPermission() {
     } catch {setMessage('Chưa bật được. Bạn vẫn nhận lời nhắc trong hộp thông báo.');}
   }
   return <div><p>Lời nhắc luôn có trong hộp thông báo khi bạn mở ứng dụng. Bạn có thể cho phép thông báo trình duyệt; chỉ hoạt động khi trang đang mở.</p>
-    <Button type="button" variant="ghost" aria-pressed={enabled} onClick={() => void toggle()}>{enabled ? 'Tắt thông báo trình duyệt' : 'Cho phép thông báo trình duyệt'}</Button>
+    <Button type="button" variant="ghost" style={{whiteSpace: 'normal', maxWidth: '100%', overflowWrap: 'anywhere'}} aria-pressed={enabled} onClick={() => void toggle()}>{enabled ? 'Tắt thông báo trình duyệt' : 'Cho phép thông báo trình duyệt'}</Button>
     <p role="status">{message}</p></div>;
 }

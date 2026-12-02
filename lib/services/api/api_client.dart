@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api_config.dart';
 import 'api_exception.dart';
@@ -16,14 +17,36 @@ class ApiClient {
   static ApiClient? _instance;
   final http.Client _client;
   final TokenStore _tokenStorage;
-  final _offlineStores = <OfflineTopicStore>{OfflineTopicStore.instance};
+  final _offlineStores = <OfflineTopicStore>{};
   Future<String?> Function()? _offlineOwner;
   void registerOfflineStore(
     OfflineTopicStore store,
     Future<String?> Function() owner,
   ) {
     _offlineStores.add(store);
+    store.bindSession(authenticatedOfflineOwner, () => !_offlineSessionEnded);
     _offlineOwner = owner;
+  }
+
+  bool _offlineSessionEnded = false;
+  Future<String?> authenticatedOfflineOwner() async {
+    final epoch = _sessionEpoch;
+    if (_offlineSessionEnded ||
+        (await _tokenStorage.getAccessToken())?.isNotEmpty != true ||
+        (await _tokenStorage.getRefreshToken())?.isNotEmpty != true) {
+      return null;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final id = prefs.getString(ApiConfig.userIdKey);
+    if (_offlineSessionEnded || epoch != _sessionEpoch) return null;
+    return id == null || id.isEmpty ? null : '${ApiConfig.baseUrl}:$id';
+  }
+
+  void _revokeOfflineSession() {
+    _offlineSessionEnded = true;
+    for (final store in _offlineStores) {
+      store.revokeSession();
+    }
   }
 
   Future<void> _purgeOfflineOwner({String? nextUserId}) async {
@@ -44,10 +67,11 @@ class ApiClient {
       );
     }
     for (final store in _offlineStores) {
-      if (store.hasPendingPurge) {
-        await store.initialize();
-        await store.recoverPurges();
-      }
+      await store.initialize(
+        purgeWithoutSession:
+            previous == null || !await tokens.isAuthenticated(),
+      );
+      await store.recoverPurges();
     }
     if (nextUserId != null) {
       for (final store in _offlineStores) {
@@ -97,6 +121,7 @@ class ApiClient {
   }
 
   int beginAuthentication() {
+    _revokeOfflineSession();
     _invalidateReads();
     _refreshing = null;
     _loggingOut = false;
@@ -120,7 +145,11 @@ class ApiClient {
 
   ApiClient({http.Client? client, TokenStore? tokenStorage})
     : _client = client ?? createHttpClient(),
-      _tokenStorage = tokenStorage ?? SecureTokenStorage.instance;
+      _tokenStorage = tokenStorage ?? SecureTokenStorage.instance {
+    if (_tokenStorage is SecureTokenStorage) {
+      _offlineStores.add(OfflineTopicStore.instance);
+    }
+  }
 
   static ApiClient get instance {
     _instance ??= ApiClient();
@@ -241,6 +270,7 @@ class ApiClient {
 
   Future<void> _invalidateSession({int? expectedEpoch}) async {
     if (expectedEpoch != null && expectedEpoch != _sessionEpoch) return;
+    _revokeOfflineSession();
     final epoch = ++_sessionEpoch;
     _invalidateReads();
     _refreshing = null;
@@ -292,6 +322,7 @@ class ApiClient {
     } else {
       _sessionEpoch++;
     }
+    _offlineSessionEnded = false;
     _loggingOut = false;
     _invalidateReads();
   }
