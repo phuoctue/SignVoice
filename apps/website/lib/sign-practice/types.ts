@@ -87,6 +87,8 @@ export interface TemplateReview {
 	dominantHand: Hand;
 	motion: "static" | "dynamic";
 	reviewed: boolean;
+	/** Backend published this template under an allowed status; does not imply manual QC. */
+	policyAllowed?: boolean;
 }
 export interface QualityPolicy {
 	minCoverage: number;
