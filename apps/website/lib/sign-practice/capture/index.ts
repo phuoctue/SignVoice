@@ -40,6 +40,7 @@ export interface AttemptOptions {
 	match?: MatchOptions;
 }
 export interface CaptureOptions extends CameraSessionOptions {
+	onRecordingStart?: () => void;
 	onProgress?: (progress: LoadProgress) => void;
 	onDetectorReady?: (ready: DetectorReady) => void;
 }
@@ -289,19 +290,14 @@ export function createPracticeCapture(options: CaptureOptions) {
 					Math.min(3500, templateDuration * 0.6),
 				);
 				span = active;
-				let timedOut = false,
+				let started = false,
+					timedOut = false,
 					aspect = 0;
-				timer = setTimeout(
-					() => {
-						timedOut = true;
-						camera?.stop();
-					},
-					recordingDurationMs(
-						template.timestampsMs[template.frames - 1] -
-							template.timestampsMs[0],
-						attempt.durationPreference,
-					),
-				);
+				const stopAtDeadline = () => {
+					timedOut = true;
+					camera?.stop();
+				};
+				timer = setTimeout(stopAtDeadline, 8000);
 				try {
 					options.onState?.("recording");
 					await camera.record(async (bitmap, timestamp) => {
@@ -315,6 +311,16 @@ export function createPracticeCapture(options: CaptureOptions) {
 								clearPracticeModelCache();
 								throw error;
 							});
+						if (timedOut) return true;
+						if (!started && frame.hands.some((hand) => hand?.length === 21)) {
+							started = true;
+							clearTimeout(timer);
+							timer = setTimeout(
+								stopAtDeadline,
+								recordingDurationMs(templateDuration, attempt.durationPreference),
+							);
+							options.onRecordingStart?.();
+						}
 						return active.push(frame, aspect);
 					});
 				} catch (error) {

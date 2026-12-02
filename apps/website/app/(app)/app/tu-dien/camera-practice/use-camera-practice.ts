@@ -551,13 +551,17 @@ export function useCameraPractice({
 						setStatusAnnouncement(
 							"Đang quay ký hiệu. Hãy thực hiện động tác theo mẫu.",
 						);
-						const startedAt = Date.now();
-						clearRecordingTimer();
-						recordingTimerRef.current = setInterval(() => {
-							const elapsed = Date.now() - startedAt;
-							setRecordingMs(Math.min(elapsed, capRef.current));
-						}, 100);
 					}
+				},
+				onRecordingStart: () => {
+					if (!mountedRef.current || lifetimeAbortRef.current?.signal.aborted)
+						return;
+					const startedAt = Date.now();
+					clearRecordingTimer();
+					recordingTimerRef.current = setInterval(() => {
+						const elapsed = Date.now() - startedAt;
+						setRecordingMs(Math.min(elapsed, capRef.current));
+					}, 100);
 				},
 				onProgress: (progress: LoadProgress) => {
 					if (!mountedRef.current || lifetimeAbortRef.current?.signal.aborted)

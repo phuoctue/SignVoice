@@ -47,11 +47,17 @@ const reactShim = `data:text/javascript,${encodeURIComponent('export const {useS
 let captureCalls = 0;
 globalThis.__cameraCaptureTest = {
   CameraSession: class { async open() {} dispose() {} },
-  createPracticeCapture: () => {
+  createPracticeCapture: captureOptions => {
     captureCalls++;
     return { dispose() {}, async warmPreview() {}, async prepare() { return {frames:2,timestampsMs:[0,2200]}; }, async startAttempt(_template, options) {
       assert.equal(options.review.reviewed, false, 'policy authorization must not claim manual review');
       assert.equal(options.review.policyAllowed, true);
+      captureOptions.onState('recording'); flush();
+      tick(2000);
+      assert.equal(view.recordingMs, 0, 'HUD must wait for hands before spending recording budget');
+      captureOptions.onRecordingStart();
+      tick(300);
+      assert.equal(view.recordingMs, 300, 'HUD clock must start with hand evidence');
       return { score: .94, durationMs: 3200, reasons: [], quality: {
         usable: true, coverage: .95, poseCoverage: .96, fps: 12, durationMs: 3200, motion: .05, referenceMotion: .06,
       } };

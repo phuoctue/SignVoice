@@ -438,6 +438,64 @@ function installWorker(t: TestContext, worker: unknown) {
 	});
 }
 
+for (const noHands of [false, true]) {
+	test(`V52 capture ${noHands ? "bounds the no-hands wait" : "gives hands the full budget after 2000 ms idle"}`, async (t) => {
+		t.mock.timers.enable({ apis: ["setTimeout"] });
+		let frame: LandmarkFrame;
+		class WorkerMock {
+			onmessage?: (event: { data: unknown }) => void;
+			postMessage(request: { id: number; type: string }) {
+				queueMicrotask(() => this.onmessage?.({ data: request.type === "init"
+					? { id: request.id, type: "ready", ready: { delegate: "CPU" } }
+					: { id: request.id, type: "result", frame } }));
+			}
+			terminate() {}
+		}
+		installWorker(t, WorkerMock);
+		const controller = new AbortController();
+		let now = 0;
+		const recordingStarts: number[] = [];
+		const preview = {
+			signal: controller.signal,
+			stop() { controller.abort(); },
+			dispose() { controller.abort(); },
+			async record(process: (bitmap: ImageBitmap, timestamp: number) => Promise<boolean>) {
+				for (; now <= 10000; now += 100) {
+					frame = structuredClone(frames()[Math.min(7, Math.max(0, Math.floor((now - 2000) / 200)))]);
+					frame.timestampMs = now;
+					if (noHands || now < 2000) frame.hands = [null, null];
+					if (await process({ width: 640, height: 640, close() {} } as ImageBitmap, now)) return;
+					t.mock.timers.tick(100);
+					if (controller.signal.aborted) throw new DOMException("cap", "AbortError");
+				}
+				assert.fail("capture did not terminate within its bound");
+			},
+		} as unknown as CameraSession;
+		const mock = mockCamera();
+		const capture = createPracticeCapture({ ...mock, onRecordingStart() {
+			recordingStarts.push(now);
+		} });
+		t.after(() => capture.dispose());
+		const packed = JSON.parse(readFileSync(new URL("../lib/sign-practice/__fixtures__/d1-packed.json", import.meta.url), "utf8"));
+		const result = await capture.startAttempt(packed, {
+			previewSession: preview,
+			review: { dominantHand: "right", motion: "dynamic", reviewed: true },
+		});
+		if (noHands) {
+			assert.equal(result.score, 0);
+			assert.equal(result.quality.usable, false);
+			assert.ok(result.reasons.includes("NO_HANDS"));
+			assert.deepEqual(recordingStarts, []);
+			assert.equal(now + 100, 8000);
+		} else {
+			assert.deepEqual(recordingStarts, [2000]);
+			assert.equal(result.quality.usable, true, JSON.stringify(result));
+			assert.ok(result.score >= 0.5, JSON.stringify(result));
+			assert.ok(result.durationMs >= 1400);
+		}
+	});
+}
+
 test("startAttempt captures, scores with D2, releases resources, and supports retry", async (t) => {
 	const mock = simulatedCapture();
 	installWorker(t, mock.WorkerMock);
@@ -706,7 +764,7 @@ test("capture duration cap returns an honest unscorable result without treating 
 	t.mock.method(globalThis, "setTimeout", ((
 		callback: () => void,
 		delay?: number,
-	) => original(callback, delay === 12000 ? 10 : delay)) as typeof setTimeout);
+	) => original(callback, delay === 8000 ? 10 : delay)) as typeof setTimeout);
 	const packed = JSON.parse(
 		readFileSync(
 			new URL(

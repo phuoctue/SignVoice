@@ -76,6 +76,36 @@ test("V51 automatic duration follows template and clamps preferences", () => {
 	assert.equal(recordingDurationMs(3000, "long"), 5000);
 });
 
+test("V52 extra observations cannot hide permanently missing finger dimensions", async () => {
+	const template = await adaptD1Template(packed, {
+		dominantHand: "right", motion: "dynamic", reviewed: false, policyAllowed: true,
+	});
+	const reference = decodeTemplate(template);
+	const query = { ...reference, mask: Uint8Array.from(reference.mask), features: Float64Array.from(reference.features), capture: { ...reference.capture, maxHandGapMs: [0, 0] as [number, number] } };
+	for (let hand = 0; hand < 2; hand++)
+		for (let t = 0; t < reference.frames; t++) {
+			for (const d of [...Array.from({ length: 63 }, (_, d) => hand * 63 + d), 126 + hand * 2, 127 + hand * 2]) {
+				const i = t * 134 + d;
+				if (query.mask[i]) continue;
+				const nearest = Array.from({ length: reference.frames }, (_, j) => j)
+					.filter((j) => reference.mask[j * 134 + d])
+					.sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
+				if (nearest !== undefined) {
+					query.mask[i] = 1;
+					query.features[i] = reference.features[nearest * 134 + d];
+				}
+			}
+			query.features[t * 134 + 132 + hand] = 0.4;
+		}
+	assert.equal(matchSign(query, template).passed(0.5), true);
+	for (let t = 0; t < reference.frames; t++)
+		for (let d = 3; d <= 17; d++) query.mask[t * 134 + d] = 0;
+	const result = matchSign(query, template);
+	assert.equal(result.quality.usable, false);
+	assert.ok(result.reasons.includes("HAND_COVERAGE"));
+	assert.equal(result.passed(0.5), false);
+});
+
 test("V51 real reference pixels tolerate independently missed hand observations", async () => {
 	const replay = JSON.parse(
 		readFileSync(

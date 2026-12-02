@@ -94,9 +94,9 @@ export function assessQuality(
 		requiredHands = 0;
 	for (let hand = 0; hand < 2; hand++) {
 		let required = 0,
-			present = 0,
-			requiredFeatures = 0,
-			presentFeatures = 0;
+			present = 0;
+		const requiredFeatures = new Uint32Array(63),
+			presentFeatures = new Uint32Array(63);
 		let previousReference = reference.timestampsMs[0],
 			referenceGap = 0;
 		for (let t = 0; t < reference.frames; t++) {
@@ -118,18 +118,26 @@ export function assessQuality(
 			}
 			if (observed) present++;
 			for (let d = hand * 63; d < (hand + 1) * 63; d++) {
-				if (needed && reference.mask[i + d]) requiredFeatures++;
-				if (observed && query.mask[i + d]) presentFeatures++;
+				if (needed && reference.mask[i + d]) {
+					requiredFeatures[d - hand * 63]++;
+					if (observed && query.mask[i + d]) presentFeatures[d - hand * 63]++;
+				}
 			}
 		}
 		if (required) {
 			requiredHands++;
 			// Independent detector misses need not land on identical resampling indices; DTW still penalizes them.
-			coverage = Math.min(
-				coverage,
-				present / required,
-				requiredFeatures ? presentFeatures / requiredFeatures : 0,
-			);
+			coverage = Math.min(coverage, present / required);
+			for (let d = 0; d < 63; d++) {
+				if (!requiredFeatures[d]) continue;
+				// Sparse independent detections tolerate timing drift, never permanently missing anatomy.
+				const featureFloor = Math.max(
+					0.5,
+					policy.minCoverage * requiredFeatures[d] / reference.frames,
+				);
+				if (presentFeatures[d] / requiredFeatures[d] < featureFloor)
+					reasons.push("HAND_COVERAGE");
+			}
 			referenceGap = Math.max(
 				referenceGap,
 				reference.timestampsMs[reference.frames - 1] - previousReference,
