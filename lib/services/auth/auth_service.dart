@@ -186,10 +186,17 @@ class AuthService {
     }
     final user = UserModel.fromJson(Map<String, dynamic>.from(data['user']));
     await _apiClient.writeSession(epoch, () async {
+      var purged = false;
       try {
         await _apiClient.prepareOfflineAccount(null);
+        purged = true;
       } finally {
-        await _tokenStorage.clearAll();
+        final tokens = _tokenStorage;
+        if (!purged && tokens is SecureTokenStorage) {
+          await tokens.clearTokens();
+        } else {
+          await tokens.clearAll();
+        }
       }
     });
     return user;

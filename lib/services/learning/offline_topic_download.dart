@@ -48,6 +48,7 @@ class OfflineTopicDownload extends ChangeNotifier {
     error = null;
     topicId = id;
     notifyListeners();
+    final staged = <String, Map<String, dynamic>>{};
     final epoch = service.cameraSessionEpoch;
     final ownerEpoch = store.ownerEpoch(owner);
     void check() {
@@ -124,6 +125,11 @@ class OfflineTopicDownload extends ChangeNotifier {
         }
       }
       store.protectedAssets.addAll(urls);
+      for (final previous in store.topics(owner).where((t) => t['id'] == id)) {
+        store.protectedAssets.addAll(
+          (previous['assets'] as List).cast<String>(),
+        );
+      }
       total = urls.length;
       estimatedBytes = urls.fold(
         0,
@@ -209,7 +215,13 @@ class OfflineTopicDownload extends ChangeNotifier {
         if (!OfflineTopicStore.matchesHash(downloaded, hash)) {
           throw StateError('Template đã thay đổi. Hãy cập nhật lại chủ đề.');
         }
-        await store.saveAsset(url, downloaded, revision: revision);
+        staged[url] = await store.stageAsset(
+          url,
+          downloaded,
+          revision: revision,
+          checkpoint: true,
+          stagedAssets: staged,
+        );
         completed++;
         notifyListeners();
       }
@@ -221,6 +233,7 @@ class OfflineTopicDownload extends ChangeNotifier {
         first!.topic,
         words,
         urls.toList(),
+        stagedAssets: staged,
         policy: {
           'enabled': policy.enabled,
           'requiredForProgress': policy.requiredForProgress,
@@ -241,6 +254,7 @@ class OfflineTopicDownload extends ChangeNotifier {
           ? e.message.toString()
           : 'Chưa tải xong. Các tệp đã tải được giữ lại; hãy thử tiếp tục.';
     } finally {
+      await store.releaseStagedAssets(staged.values);
       store.removeListener(ownerChanged);
       if (client == null) _activeClient?.close();
       store.protectedAssets.clear();

@@ -37,14 +37,21 @@ class ApiClient {
     final nextOwner = nextUserId == null
         ? null
         : '${ApiConfig.baseUrl}:$nextUserId';
-    if (previous != null && previous != nextOwner) {
+    if (previous != null &&
+        (previous != nextOwner || !await tokens.isAuthenticated())) {
       await Future.wait(
         _offlineStores.map((store) => store.purgeOwner(previous)),
       );
     }
+    for (final store in _offlineStores) {
+      if (store.hasPendingPurge) {
+        await store.initialize();
+        await store.recoverPurges();
+      }
+    }
     if (nextUserId != null) {
       for (final store in _offlineStores) {
-        store.activateOwner('${ApiConfig.baseUrl}:$nextUserId');
+        await store.activateOwner('${ApiConfig.baseUrl}:$nextUserId');
       }
     }
   }
@@ -239,10 +246,18 @@ class ApiClient {
     _refreshing = null;
     try {
       await writeSession(epoch, () async {
+        var purged = false;
         try {
           await _purgeOfflineOwner();
+          purged = true;
         } finally {
-          await _tokenStorage.clearAll();
+          final tokens = _tokenStorage;
+          if (!purged && tokens is SecureTokenStorage) {
+            // Keep the previous identity as a fallback if journaling itself failed.
+            await tokens.clearTokens();
+          } else {
+            await tokens.clearAll();
+          }
         }
       });
     } on ApiException {

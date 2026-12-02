@@ -47,24 +47,86 @@ class OfflineTopicStore extends ChangeNotifier {
     }
   }
 
-  void activateOwner(String owner) => _revokedOwners.remove(owner);
+  bool _initialized = false;
+  File _purgeFile(String owner) => File(
+    '${directory.path}/${crypto.sha256.convert(utf8.encode(owner))}.purge',
+  );
+  bool get hasPendingPurge =>
+      directory.existsSync() &&
+      directory
+          .listSync(followLinks: false)
+          .any((f) => f.path.endsWith('.purge'));
+
+  Future<void> activateOwner(String owner) async {
+    final epoch = ownerEpoch(owner);
+    if (hasPendingPurge) {
+      await initialize();
+      await recoverPurges();
+    }
+    if (ownerEpoch(owner) != epoch || hasPendingPurge) {
+      throw StateError('Offline cleanup is still pending.');
+    }
+    _revokedOwners.remove(owner);
+  }
 
   Future<void> purgeOwner(String owner) async {
     _ownerEpochs[owner] = ownerEpoch(owner) + 1;
     _revokedOwners.add(owner);
     notifyListeners();
+    // Flush the tombstone before touching the manifest or clearing credentials.
+    directory.createSync(recursive: true);
+    _purgeFile(owner).writeAsStringSync(owner, flush: true);
     await initialize();
-    await _persist((data) {
-      (data['topics'] as Map).removeWhere(
-        (_, topic) => topic['owner'] == owner,
-      );
-      (data['queue'] as List).removeWhere((event) => event['owner'] == owner);
+    await recoverPurges();
+  }
+
+  Future<void>? _recovering;
+  Future<void> recoverPurges() {
+    if (!hasPendingPurge) return Future.value();
+    return _recovering ??= _recoverPurges().whenComplete(() {
+      _recovering = null;
     });
+  }
+
+  Future<void> _recoverPurges() async {
+    await for (final marker in directory.list(followLinks: false)) {
+      if (!marker.path.endsWith('.purge')) continue;
+      if (marker is! File) {
+        throw const FormatException('Offline purge journal unavailable');
+      }
+      bool matches(String owner) =>
+          _purgeFile(owner).absolute.uri.normalizePath() ==
+          marker.absolute.uri.normalizePath();
+      String? owner = await marker.readAsString();
+      if (owner.isEmpty || !matches(owner)) {
+        // The filename still identifies the owner if a crash tore the contents.
+        owner = {
+          ..._topics.values.map((t) => t['owner']).whereType<String>(),
+          ..._queue.map((e) => e['owner']).whereType<String>(),
+        }.where(matches).firstOrNull;
+        if (owner == null &&
+            !RegExp(r'^[a-f0-9]{64}\.purge$')
+                .hasMatch(marker.uri.pathSegments.last)) {
+          throw const FormatException('Offline purge journal unavailable');
+        }
+      }
+      if (owner != null) _revokedOwners.add(owner);
+      await _persist((data) {
+        // A torn marker can outlive a purge that already removed all its data.
+        if (owner == null) {
+          return;
+        }
+        (data['topics'] as Map).removeWhere((_, t) => t['owner'] == owner);
+        (data['queue'] as List).removeWhere((e) => e['owner'] == owner);
+      });
+      await marker.delete();
+    }
   }
 
   bool offline = false;
   bool? online;
   final protectedAssets = <String>{};
+  final _stagedFiles = <String, int>{};
   String? syncError;
   Map<String, dynamic> get _assets => _data['assets'] as Map<String, dynamic>;
   Map<String, dynamic> get _topics => _data['topics'] as Map<String, dynamic>;
@@ -74,10 +136,23 @@ class OfflineTopicStore extends ChangeNotifier {
   String _encode(String key) =>
       base64Url.encode(utf8.encode(key)).replaceAll('=', '');
   String _topicKey(String owner, String id) => '$owner:$id';
-  File assetFile(String key) => File(
+  File assetFile(String key) => _assetFile(key, _assets[key]);
+  File _assetFile(String key, dynamic metadata) {
+    final name = metadata?['file'];
+    if (name == null) return _legacyFile(key);
+    if (name is! String || !RegExp(r'^[a-f0-9]{64}\.asset$').hasMatch(name)) {
+      throw const FormatException('Invalid offline asset file');
+    }
+    return File('${directory.path}/$name');
+  }
+
+  File _legacyFile(String key) => File(
     '${directory.path}/${_checksum(utf8.encode(key)).toRadixString(16)}-${_encode(key).substring(_encode(key).length > 120 ? _encode(key).length - 120 : 0)}.asset',
   );
-  Future<void> initialize() => _ready ??= _initialize();
+  Future<void> initialize() => _ready ??= _initialize().catchError((Object e) {
+    _ready = null;
+    throw e;
+  });
   Future<void> _initialize() async {
     await directory.create(recursive: true);
     final index = File('${directory.path}/index.json');
@@ -93,6 +168,7 @@ class OfflineTopicStore extends ChangeNotifier {
       }
       _data = candidate;
     }
+    await recoverPurges();
     final known = _assets.keys
         .map((key) => assetFile(key).absolute.uri.normalizePath())
         .toSet();
@@ -104,6 +180,7 @@ class OfflineTopicStore extends ChangeNotifier {
         await file.delete();
       }
     }
+    _initialized = true;
   }
 
   Future<void> _persist([
@@ -118,6 +195,7 @@ class OfflineTopicStore extends ChangeNotifier {
       await temporary.writeAsString(jsonEncode(candidate), flush: true);
       await temporary.rename('${directory.path}/index.json');
       if (update != null) _data = candidate;
+      await _collectUnusedAssets();
       notifyListeners();
     });
     _writes = result.catchError((Object _) {});
@@ -140,6 +218,7 @@ class OfflineTopicStore extends ChangeNotifier {
     String? expectedHash,
   }) async {
     await initialize();
+    await recoverPurges();
     final metadata = _assets[key];
     if (metadata == null) return null;
     if (revision != null && metadata['revision'] != revision) return null;
@@ -150,6 +229,7 @@ class OfflineTopicStore extends ChangeNotifier {
           !matchesHash(bytes, expectedHash)) {
         return null;
       }
+      if (hasPendingPurge) return null;
       return bytes;
     } on FileSystemException {
       return null;
@@ -159,31 +239,114 @@ class OfflineTopicStore extends ChangeNotifier {
   static bool matchesHash(List<int> bytes, String? expected) =>
       expected == null || crypto.sha256.convert(bytes).toString() == expected;
 
-  Future<void> saveAsset(
+  Future<Map<String, dynamic>> stageAsset(
     String key,
     Uint8List bytes, {
     String? revision,
+    Map<String, Map<String, dynamic>> stagedAssets = const {},
+    bool checkpoint = false,
   }) async {
     await initialize();
     if (bytes.isEmpty || bytes.length > maxBytes) {
       throw StateError('Tệp vượt giới hạn lưu trữ.');
     }
-    await makeRoom(bytes.length - ((_assets[key]?['size'] as int?) ?? 0));
-    final temporary = File('${assetFile(key).path}.part');
-    await temporary.writeAsBytes(bytes, flush: true);
-    await temporary.rename(assetFile(key).path);
-    await _persist((data) {
-      (data['assets'] as Map)[key] = {
+    // Immutable bytes: a failed manifest swap cannot damage the published file.
+    final name = '${crypto.sha256.convert(bytes)}.asset';
+    _stagedFiles[name] = (_stagedFiles[name] ?? 0) + 1;
+    try {
+      final reservedBytes = stagedAssets.entries
+          .where((e) => _assets[e.key]?['file'] != e.value['file'])
+          .fold<int>(0, (n, e) => n + (e.value['size'] as int));
+      await makeRoom(reservedBytes + bytes.length);
+      final file = File('${directory.path}/$name');
+      if (!await file.exists() ||
+          !listEquals(await file.readAsBytes(), bytes)) {
+        final temporary = File('${file.path}.part');
+        await temporary.writeAsBytes(bytes, flush: true);
+        await temporary.rename(file.path);
+      }
+      final metadata = <String, dynamic>{
+        'file': name,
         'size': bytes.length,
         'hash': _checksum(bytes),
         'revision': ?revision,
       };
-    });
+      if (checkpoint &&
+          !_topics.values.any((t) => (t['assets'] as List).contains(key))) {
+        await _persist((data) => (data['assets'] as Map)[key] = metadata);
+      }
+      return metadata;
+    } catch (_) {
+      await releaseStagedAssets([
+        {'file': name},
+      ]);
+      rethrow;
+    }
+  }
+
+  Future<void> _collectUnusedAssets() async {
+    try {
+      final retained = {
+        ..._assets.keys.map(
+          (key) => assetFile(key).absolute.uri.normalizePath(),
+        ),
+        ..._stagedFiles.keys.map(
+          (name) =>
+              File('${directory.path}/$name').absolute.uri.normalizePath(),
+        ),
+      };
+      await for (final file in directory.list(followLinks: false)) {
+        if (file is File &&
+            file.path.endsWith('.asset') &&
+            !_stagedFiles.containsKey(file.uri.pathSegments.last) &&
+            !retained.contains(file.absolute.uri.normalizePath())) {
+          await file.delete();
+        }
+      }
+    } on FileSystemException {
+      // A committed lesson stays usable even if garbage collection must retry.
+    }
+  }
+
+  Future<void> releaseStagedAssets(Iterable<Map<String, dynamic>> assets) {
+    for (final asset in assets) {
+      final name = asset['file'] as String;
+      final count = (_stagedFiles[name] ?? 1) - 1;
+      if (count == 0) {
+        _stagedFiles.remove(name);
+      } else {
+        _stagedFiles[name] = count;
+      }
+    }
+    final result = _writes.then((_) => _collectUnusedAssets());
+    _writes = result.catchError((Object _) {});
+    return result;
+  }
+
+  Future<void> saveAsset(
+    String key,
+    Uint8List bytes, {
+    String? revision,
+  }) async {
+    final alreadyProtected = protectedAssets.contains(key);
+    protectedAssets.add(key);
+    Map<String, dynamic>? staged;
+    try {
+      staged = await stageAsset(key, bytes, revision: revision);
+      await _persist((data) => (data['assets'] as Map)[key] = staged);
+    } finally {
+      if (!alreadyProtected) protectedAssets.remove(key);
+      if (staged != null) await releaseStagedAssets([staged]);
+    }
   }
 
   List<Map<String, dynamic>> topics(String owner) => _topics.entries
       .where(
-        (e) => !_revokedOwners.contains(owner) && e.value['owner'] == owner,
+        (e) =>
+            _initialized &&
+            !hasPendingPurge &&
+            !_revokedOwners.contains(owner) &&
+            e.value['owner'] == owner,
       )
       .map((e) => Map<String, dynamic>.from(e.value as Map))
       .toList();
@@ -194,6 +357,7 @@ class OfflineTopicStore extends ChangeNotifier {
     List<Map<String, dynamic>> words,
     List<String> assets, {
     Map<String, dynamic>? policy,
+    Map<String, Map<String, dynamic>> stagedAssets = const {},
   }) async {
     final epoch = ownerEpoch(owner);
     await initialize();
@@ -210,6 +374,7 @@ class OfflineTopicStore extends ChangeNotifier {
     };
     await _persist((data) {
       checkOwner(owner, epoch);
+      (data['assets'] as Map).addAll(stagedAssets);
       (data['topics'] as Map)[_topicKey(owner, id)] = topic;
     });
   }
@@ -217,6 +382,7 @@ class OfflineTopicStore extends ChangeNotifier {
   Future<Map<String, dynamic>?> topic(String owner, String id) async {
     final epoch = ownerEpoch(owner);
     await initialize();
+    await recoverPurges();
     if (_revokedOwners.contains(owner)) return null;
     final value = _topics[_topicKey(owner, id)];
     if (value == null) return null;
@@ -253,8 +419,6 @@ class OfflineTopicStore extends ChangeNotifier {
     };
     for (final key in assets.keys.toList()) {
       if (retained.contains(key)) continue;
-      final file = assetFile(key);
-      if (await file.exists()) await file.delete();
       assets.remove(key);
     }
   }
@@ -293,7 +457,13 @@ class OfflineTopicStore extends ChangeNotifier {
   }
 
   List<Map<String, dynamic>> pending(String owner) => _queue
-      .where((e) => !_revokedOwners.contains(owner) && e['owner'] == owner)
+      .where(
+        (e) =>
+            _initialized &&
+            !hasPendingPurge &&
+            !_revokedOwners.contains(owner) &&
+            e['owner'] == owner,
+      )
       .map((e) => Map<String, dynamic>.from(e as Map))
       .toList();
   Future<void> enqueue(
