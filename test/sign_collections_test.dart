@@ -9,6 +9,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/features/learning/collection_screens.dart';
+import 'package:sign_voice/features/learning/collection_links.dart';
 import 'package:sign_voice/features/learning/collection_widgets.dart';
 import 'package:sign_voice/services/api/api_client.dart';
 import 'package:sign_voice/services/api/api_exception.dart';
@@ -632,7 +633,7 @@ void main() {
       await tap(tester, find.text('Dán từ bộ nhớ'));
       expect(find.textContaining('Dùng liên kết bộ sưu tập'), findsOneWidget);
       copied =
-          'https://example.com/#/collections/shared/${CollectionsFixture.code}';
+          'https://example.com/bo-suu-tap/chia-se/${CollectionsFixture.code}';
       await tap(tester, find.text('Dán từ bộ nhớ'));
       expect(clipboardReads, 3);
       await tap(tester, action);
@@ -719,7 +720,7 @@ void main() {
       expect(request?.method, 'share');
       expect(
         (request!.arguments as Map)['text'],
-        contains('/#/collections/shared/${CollectionsFixture.code}'),
+        contains('/bo-suu-tap/chia-se/${CollectionsFixture.code}'),
       );
       expect(service.publishes, 0);
     },
@@ -755,10 +756,7 @@ void main() {
     await tap(tester, find.text('Bật chia sẻ'));
     expect(service.shares, 1);
     await tap(tester, find.text('Sao chép liên kết'));
-    expect(
-      copied,
-      endsWith('/#/collections/shared/${CollectionsFixture.code}'),
-    );
+    expect(copied, endsWith('/bo-suu-tap/chia-se/${CollectionsFixture.code}'));
     expect(find.text('Đã sao chép liên kết.'), findsOneWidget);
     toastification.dismissAll(delayForAnimation: false);
     await tester.pumpAndSettle();
@@ -791,6 +789,79 @@ void main() {
     await tap(tester, find.text('Thử lại'));
     expect(find.text('Đi khám bệnh'), findsOneWidget);
   });
+  testWidgets(
+    'failed shared refresh removes old words and save/report controls',
+    (tester) async {
+      final service = CollectionsFixture();
+      await mount(
+        tester,
+        service,
+        route: '/collections/shared/${CollectionsFixture.code}',
+      );
+      expect(find.text('Lưu vào bộ sưu tập của tôi'), findsOneWidget);
+      service.failRead = true;
+      ApiClient.instance.libraryChanged.value++;
+      await tester.pumpAndSettle();
+      expect(find.text('Mạng đang gián đoạn'), findsOneWidget);
+      expect(find.text('Lưu vào bộ sưu tập của tôi'), findsNothing);
+      expect(find.byTooltip('Báo cáo bộ sưu tập'), findsNothing);
+      expect(find.text('xin chào'), findsNothing);
+    },
+  );
+  testWidgets(
+    'collection search matches the API length cap and has a visible label',
+    (tester) async {
+      await mount(tester, CollectionsFixture());
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.maxLength, 80);
+      expect(field.decoration?.labelText, isNotEmpty);
+    },
+  );
+  testWidgets(
+    'shared pagination returns to the last remaining page after removals',
+    (tester) async {
+      final service = CollectionsFixture();
+      service.members[CollectionsFixture.id] = service.dictionary
+          .map((row) => '${row['_id']}')
+          .toSet();
+      await mount(
+        tester,
+        service,
+        route: '/collections/shared/${CollectionsFixture.code}',
+      );
+      await tap(tester, find.byTooltip('Trang sau'));
+      expect(find.text('Ký hiệu 11'), findsOneWidget);
+      service.members[CollectionsFixture.id] = {CollectionsFixture.entry};
+      ApiClient.instance.libraryChanged.value++;
+      await tester.pumpAndSettle();
+      expect(find.text('xin chào'), findsOneWidget);
+      expect(find.byTooltip('Trang sau'), findsNothing);
+    },
+  );
+  test(
+    'current and legacy collection links extract only a bounded share code',
+    () {
+      for (final prefix in [
+        '/bo-suu-tap/chia-se/',
+        '/app/tu-dien/bo-suu-tap/chia-se/',
+        '/#/collections/shared/',
+      ]) {
+        expect(
+          parseCollectionLink(
+            'https://example.com$prefix${CollectionsFixture.code}',
+          ),
+          CollectionsFixture.code,
+        );
+      }
+      for (final value in [
+        'javascript:/collections/shared/${CollectionsFixture.code}',
+        '/bo-suu-tap/chia-se/${CollectionsFixture.code}/extra',
+        'a' * 4097,
+      ]) {
+        expect(parseCollectionLink(value), isNull);
+      }
+    },
+  );
   testWidgets('late search replies cannot replace the newer search result', (
     tester,
   ) async {

@@ -310,7 +310,9 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	min-height: 36px;
+	min-width: var(--touch-min);
+	min-height: var(--touch-min);
+	justify-content: center;
 	padding: 4px 10px;
 	border-radius: 9px;
 	border: 1px solid var(--sent-control-line);

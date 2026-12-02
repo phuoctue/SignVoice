@@ -66,7 +66,7 @@ export function CollectionDiscover() {
           </button>
         </div>
         <p>
-          Tìm bộ được mọi người chủ động chia sẻ. Xem trước và lưu một bản riêng để học theo cách của bạn.
+          Tìm bộ được mọi người chủ động chia sẻ, mới đăng trước. Xem trước và lưu một bản riêng để học theo cách của bạn.
         </p>
       </header>
 

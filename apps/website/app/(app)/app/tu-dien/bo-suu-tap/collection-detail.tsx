@@ -51,7 +51,7 @@ export function CollectionSearch({ label, search, change }: { label: string; sea
     change(topicSearch(value));
   }}>
     <MaterialIcon name="search" className="size-6" />
-    <input type="search" aria-label={label} placeholder={label} value={value} maxLength={120}
+    <input type="search" aria-label={label} placeholder={label} value={value} maxLength={80}
       onChange={(event) => {
         const next = event.currentTarget.value;
         setValue(next);

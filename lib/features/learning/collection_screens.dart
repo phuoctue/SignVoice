@@ -17,6 +17,7 @@ import '../../widgets/ui.dart';
 import '../../widgets/public_catalog_page.dart';
 import '../auth/auth_screens.dart';
 import 'collection_widgets.dart';
+import 'collection_links.dart';
 import 'learning_widgets.dart';
 import 'personal_word_form.dart';
 
@@ -72,10 +73,22 @@ abstract class _CollectionPageState<T extends StatefulWidget> extends State<T> {
         page: page,
         search: query,
       );
-      if (mounted && current == request) setState(() => data = value);
+      if (mounted && current == request) {
+        final lastPage = (value['pagination']?['pages'] as num? ?? 1)
+            .toInt()
+            .clamp(1, 10000);
+        if (page > lastPage) {
+          await load(nextPage: lastPage);
+          return;
+        }
+        setState(() => data = value);
+      }
     } catch (e) {
       if (mounted && current == request) {
-        setState(() => error = collectionError(e));
+        setState(() {
+          data = null;
+          error = collectionError(e);
+        });
       }
     } finally {
       if (mounted && current == request) setState(() => loading = false);
@@ -96,9 +109,11 @@ abstract class _CollectionPageState<T extends StatefulWidget> extends State<T> {
 
   Widget searchField(String label) => TextField(
     controller: search,
+    maxLength: 80,
     textInputAction: TextInputAction.search,
     decoration: InputDecoration(
-      hintText: label,
+      labelText: label,
+      counterText: '',
       prefixIcon: const Icon(Icons.search),
       suffixIcon: IconButton(
         tooltip: 'Tìm kiếm',
@@ -146,7 +161,7 @@ abstract class _CollectionPageState<T extends StatefulWidget> extends State<T> {
           description: explanation,
           icon: Icons.collections_bookmark_outlined,
         ),
-      if (pages > 1)
+      if (!loading && error == null && pages > 1)
         LearningPager(
           page: page,
           pages: pages,
@@ -425,7 +440,7 @@ class _ShareCodeDialogState extends State<_ShareCodeDialog> {
 
   void open() {
     if (form.currentState!.validate()) {
-      Navigator.pop(context, collectionShareCode(text.text));
+      Navigator.pop(context, parseCollectionLink(text.text));
     }
   }
 
@@ -525,7 +540,7 @@ class _ShareCodeDialogState extends State<_ShareCodeDialog> {
                       onChanged: (_) => setState(() => pasteError = null),
                       onFieldSubmitted: (_) => open(),
                       validator: (value) =>
-                          collectionShareCode(value ?? '') == null
+                          parseCollectionLink(value ?? '') == null
                           ? 'Dùng liên kết bộ sưu tập hoặc mã chia sẻ gồm 32 ký tự.'
                           : null,
                     ),
@@ -1251,7 +1266,7 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
           0) >
       0;
   String get link =>
-      '${Uri.base.resolve(ApiConfig.baseUrl).origin}/#/collections/shared/$code';
+      '${Uri.base.resolve(ApiConfig.baseUrl).origin}/bo-suu-tap/chia-se/$code';
   bool get canShare => hasLibraryWords && !blocked;
   Future<void> change(bool enabled) async {
     if (busy) return;
@@ -1559,7 +1574,7 @@ class _PublicSignCollectionsScreenState
           ),
           const SizedBox(height: 8),
           const BodyText(
-            'Tìm bộ được mọi người chủ động chia sẻ. Xem trước và lưu một bản riêng để học theo cách của bạn.',
+            'Tìm bộ được mọi người chủ động chia sẻ, mới đăng trước. Xem trước và lưu một bản riêng để học theo cách của bạn.',
           ),
           const SizedBox(height: 20),
           searchField('Tìm bộ công khai'),

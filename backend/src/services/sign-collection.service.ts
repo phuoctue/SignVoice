@@ -150,7 +150,7 @@ export async function collectionContents(row:CollectionRow,page:number,search:st
   const summary={learning:0,remembered:0,review:0,personal:0,total:0};
   if(userId)for(const item of rows[0].summary || []) {summary.total+=item.count;if(item._id==='PRIVATE')summary.personal+=item.count;else if(item._id==='REMEMBERED')summary.remembered+=item.count;else if(item._id==='REVIEW')summary.review+=item.count;else summary.learning+=item.count;}
   return {collection:{...collectionDto(row,!!userId),wordCount:userId?summary.total:(rows[0].summary[0]?.total || 0),...(userId?{personalWordCount:summary.personal,libraryWordCount:summary.total-summary.personal}:{})},...(userId?{summary}:{}),
-    items:await addInlineThumbnails(rows[0].items.map(withAvailableMedia)),pagination:pagination(page,rows[0].count[0]?.total || 0)};
+    items:await addInlineThumbnails(rows[0].items.map((entry:Record<string,unknown>)=>entry.isPersonal?entry:withAvailableMedia(entry))),pagination:pagination(page,rows[0].count[0]?.total || 0)};
 }
 export async function getCollection(userId:Types.ObjectId,id:Types.ObjectId,page:number,search:string) {
   return collectionContents(await ownedCollection(userId,id),page,search,userId);
@@ -285,14 +285,16 @@ export async function discoverCollections(page:number,search:string) {
   });
   return {items:await addInlineThumbnails(items),pagination:pagination(page,rows[0]?.count[0]?.total || 0)};
 }
-export async function sharedCollection(code:string) {
-  const row=await SignCollection.findOne({shareToken:code,moderationState:{$ne:'BLOCKED'}}).lean() as unknown as CollectionRow|null;
-  if(!row)throw new AppError('Mã chia sẻ không còn hiệu lực.',404,'COLLECTION_SHARE_NOT_FOUND');return row;
+export async function sharedCollection(code:string,session?:import('mongoose').ClientSession) {
+  const row=await SignCollection.findOne({shareToken:code,moderationState:{$ne:'BLOCKED'}}).session(session || null).lean() as unknown as CollectionRow|null;
+  if(!row || !await User.exists({_id:row.userId,status:'ACTIVE',isGuest:false}).session(session || null)) {
+    throw new AppError('Mã chia sẻ không còn hiệu lực.',404,'COLLECTION_SHARE_NOT_FOUND');
+  }
+  return row;
 }
 export async function importCollection(userId:Types.ObjectId,code:string) {
   return userTransaction(userId,async session=>{
-    const source=await SignCollection.findOne({shareToken:code,moderationState:{$ne:'BLOCKED'}}).session(session).lean() as unknown as CollectionRow|null;
-    if(!source)throw new AppError('Mã chia sẻ không còn hiệu lực.',404,'COLLECTION_SHARE_NOT_FOUND');
+    const source=await sharedCollection(code,session);
     // Conflict with a concurrent moderation/delete so an import cannot commit using a newly blocked source.
     await SignCollection.updateOne({_id:source._id},{$inc:{__v:1}},{session,timestamps:false});
     if(source.userId.equals(userId))return {...collectionDto(source),alreadySaved:true};

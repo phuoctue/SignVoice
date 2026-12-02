@@ -7,7 +7,7 @@ import { Button } from "../../../../../components/ui-app/button";
 import { record } from "../../../../../lib/auth-session";
 import { notify } from "../../../../../lib/notify";
 import { ModalDialog } from "../library-controls";
-import { decodeCollectionMetadata } from "./collection-data";
+import { type decodeCollectionMetadata, decodeCollectionSharing, publicCollectionHref } from "./collection-data";
 
 type Collection = NonNullable<ReturnType<typeof decodeCollectionMetadata>>;
 
@@ -31,11 +31,11 @@ export function CollectionShare({ collection, close }: { collection: Collection;
     setPending(true);
     setError("");
     try {
-      const next = await request(`/api/v1/sign-collections/${collection.id}/${target}`, decodeCollectionMetadata, {
+      const next = await request(`/api/v1/sign-collections/${collection.id}/${target}`, decodeCollectionSharing, {
         method: "POST", body: { enabled }, signal: controller.signal,
       });
       if (!controller.signal.aborted) {
-        setSettings(next);
+        setSettings((previous) => ({ ...previous, ...next }));
         setConfirm(false);
       }
     } catch (failure) {
@@ -50,7 +50,7 @@ export function CollectionShare({ collection, close }: { collection: Collection;
   }
 
   function shareUrl() {
-    return `${window.location.origin}/#/collections/shared/${code}`;
+    return `${window.location.origin}${publicCollectionHref(code ?? "")}`;
   }
 
   async function copy(link: boolean) {
