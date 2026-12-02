@@ -17,12 +17,12 @@ function fixture() {
     sessionStorage: { get length() { return entries.size; }, key: (i: number) => [...entries.keys()][i] ?? null,
       removeItem: (key: string) => { entries.delete(key); } },
   });
-  localStorage.setItem("flutter.user_id", '"account-a"');
+  localStorage.setItem("flutter.user_id", '"2123456789abcdef01234567"');
   localStorage.setItem("flutter.user_role", '"USER"');
   const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
   Object.defineProperty(globalThis, "window", { configurable: true, value: target });
   const seed = () => {
-    entries.set("signvoice.home.learning.v1:account-a", "private");
+    entries.set("signvoice.home.learning.v1:2123456789abcdef01234567", "private");
     entries.set("signvoice.home.learning.v1:anon", "legacy");
     entries.set("unrelated", "keep");
   };
@@ -38,7 +38,8 @@ test("session reconciler clears all snapshots on cross-tab hint events, includin
   try {
     assert.equal(typeof auth.watchLearningSession, "function");
     const stop = auth.watchLearningSession();
-    assert.equal(f.entries.size, 3, "same session preserves snapshots");
+    assert.equal(f.entries.get("signvoice.home.learning.v1:2123456789abcdef01234567"), "private", "same session preserves its snapshot");
+    f.seed();
     for (const key of ["flutter.user_id", "flutter.user_role", null]) {
       f.seed();
       f.target.dispatchEvent(Object.assign(new Event("storage"), { key, storageArea: f.localStorage }));
@@ -62,9 +63,10 @@ test("focus and visible resume reconcile missed logout, deletion and account/rol
   try {
     assert.equal(typeof auth.watchLearningSession, "function");
     const stop = auth.watchLearningSession();
+    f.seed();
     f.target.dispatchEvent(new Event("focus"));
     assert.equal(f.entries.size, 3);
-    f.localStorage.setItem("flutter.user_id", '"account-b"');
+    f.localStorage.setItem("flutter.user_id", '"3123456789abcdef01234567"');
     f.target.dispatchEvent(new Event("focus"));
     assert.deepEqual([...f.entries], [["unrelated", "keep"]]);
     f.seed();
@@ -100,3 +102,28 @@ test("restricted hint storage fails closed without crashing", () => {
     stop();
   } finally { f.restore(); }
 });
+
+for (const [name, hint, kept] of [
+  ["owner mismatch before mount", '"3123456789abcdef01234567"', false],
+  ["no hint", null, false],
+  ["malformed hint", '"invalid"', false],
+  ["non-string hint", "123", false],
+  ["unparseable hint", "{", false],
+  ["same account refresh", '"2123456789abcdef01234567"', true],
+] as const) {
+  test(`initial session reconciliation: ${name}`, () => {
+    const f = fixture();
+    try {
+      if (hint === null) f.localStorage.removeItem("flutter.user_id");
+      else f.localStorage.setItem("flutter.user_id", hint);
+      f.entries.set("signvoice.home.learning.v1:4123456789abcdef01234567", "another owner");
+      f.entries.set("signvoice.home.learning.v1", "unscoped legacy");
+      const stop = auth.watchLearningSession();
+      try {
+        assert.deepEqual([...f.entries], kept ? [
+          ["signvoice.home.learning.v1:2123456789abcdef01234567", "private"], ["unrelated", "keep"],
+        ] : [["unrelated", "keep"]]);
+      } finally { stop(); }
+    } finally { f.restore(); }
+  });
+}

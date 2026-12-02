@@ -534,9 +534,24 @@ export function clearLearningCache(
 			store.removeItem(`${OFFLINE_STORAGE_PREFIX}${cacheKey(accountId)}`);
 			return;
 		}
+		reconcileLearningSnapshotOwner(null, store);
+	} catch {
+		// Best-effort cleanup when browser storage is restricted.
+	}
+}
+
+/** Discard snapshots without the current owner before accepting the session baseline. */
+export function reconcileLearningSnapshotOwner(
+	accountId: string | null,
+	storage?: Pick<Storage, "length" | "key" | "removeItem">,
+): void {
+	try {
+		const store = storage ?? (typeof window !== "undefined" ? window.sessionStorage : undefined);
+		if (!store) return;
 		for (let index = store.length - 1; index >= 0; index--) {
 			const key = store.key(index);
-			if (key?.startsWith(OFFLINE_STORAGE_PREFIX)) store.removeItem(key);
+			if ((key === "signvoice.home.learning.v1" || key?.startsWith(OFFLINE_STORAGE_PREFIX)) &&
+				(!accountId || key !== `${OFFLINE_STORAGE_PREFIX}${accountId}`)) store.removeItem(key);
 		}
 	} catch {
 		// Best-effort cleanup when browser storage is restricted.

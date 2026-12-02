@@ -165,6 +165,60 @@ async function publicTabPrivacy(browser) {
     } finally { await context.close(); }
   }
 }
+// V65-WEB-01: the switch events arrive before the public root effect can subscribe.
+async function prehydrationSwitch(browser) {
+  const { context, page, state, errors } = await fixture(browser, 1280);
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  try {
+    await snapshotReady(page);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    assert.notEqual(await page.evaluate(key => sessionStorage.getItem(key), prefix + uid), null, "protected refresh keeps own snapshot");
+    const snapshot = await page.evaluate(key => sessionStorage.getItem(key), prefix + uid);
+    await page.goto(site + "/");
+    await page.waitForLoadState("networkidle");
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    assert.equal(await page.evaluate(key => sessionStorage.getItem(key), prefix + uid), snapshot, "public refresh keeps own snapshot");
+    const second = await context.newPage();
+    await second.goto(site + "/app");
+    await second.getByTestId("app-account-menu").waitFor();
+    await page.addInitScript(() => {
+      window.v66StorageEvents = 0;
+      window.addEventListener("storage", () => { window.v66StorageEvents++; });
+    });
+    let held = 0;
+    await page.route("**/_next/static/chunks/*.js", async route => { held++; await gate; await route.continue(); });
+    await page.goto(site + "/", { waitUntil: "commit" });
+    await page.waitForFunction(() => window.v66StorageEvents === 0);
+    const deadline = Date.now() + 10000;
+    while (!held && Date.now() < deadline) await page.waitForTimeout(20);
+    assert.ok(held > 0, "client scripts are held before hydration");
+    state.id = other;
+    await second.evaluate(other => {
+      localStorage.removeItem("flutter.user_role");
+      localStorage.removeItem("flutter.user_id");
+      localStorage.removeItem("signvoice.member");
+      localStorage.setItem("flutter.user_id", JSON.stringify(other));
+      localStorage.setItem("flutter.user_role", JSON.stringify("USER"));
+    }, other);
+    await page.waitForFunction(() => window.v66StorageEvents === 5);
+    assert.notEqual(await page.evaluate(key => sessionStorage.getItem(key), prefix + uid), null, "old snapshot exists before hydration");
+    release();
+    await page.waitForLoadState("networkidle");
+    await page.waitForFunction(prefix => !Object.keys(sessionStorage).some(key => key.startsWith(prefix)), prefix);
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    assert.deepEqual(await page.evaluate(prefix => Object.keys(sessionStorage).filter(key => key.startsWith(prefix)), prefix), []);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("unrelated")), "keep");
+    assert.deepEqual(errors, []);
+    results.push({ scenario: "pre-hydration account switch", heldScripts: held, storageEventsBeforeHydration: 5, passed: true });
+    console.log("PASS pre-hydration account switch", { heldScripts: held, storageEventsBeforeHydration: 5 });
+  } finally { release(); await context.close(); }
+}
 async function layout(browser) {
   for (const width of [320, 360, 390, 768]) for (const theme of ["light", "dark"]) {
     const { context, page, errors } = await fixture(browser, width, theme);
@@ -202,6 +256,7 @@ async function layout(browser) {
   const browser = await chromium.launch({ executablePath: process.env.W3_CHROME });
   try {
     if (!process.argv.includes("--layout-only")) {
+      await prehydrationSwitch(browser);
       await publicTabPrivacy(browser);
       await privacy(browser);
     }

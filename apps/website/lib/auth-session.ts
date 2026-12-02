@@ -1,4 +1,4 @@
-import { clearLearningCache } from "./learning-today.ts";
+import { clearLearningCache, reconcileLearningSnapshotOwner } from "./learning-today.ts";
 
 type BrowserPreferences = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const userIdKey = "flutter.user_id";
@@ -31,6 +31,11 @@ export function watchLearningSession() {
       const current = readSessionHints(window.localStorage);
       if (changed || !current.id || !current.role ||
           previous && (current.id !== previous.id || current.role !== previous.role)) clearLearningCache();
+      if (!previous) {
+        const id: unknown = current.id === null ? null : JSON.parse(current.id);
+        if (typeof id === "string" && /^[a-f0-9]{24}$/.test(id) && current.role) reconcileLearningSnapshotOwner(id);
+        else clearLearningCache();
+      }
       previous = current;
     } catch { clearLearningCache(); }
   };
