@@ -18,6 +18,7 @@ import '../auth/auth_screens.dart';
 import 'account_data_actions.dart';
 import '../learning/offline_topic_screen.dart';
 import 'legal_info_screens.dart';
+import '../onboarding/first_run.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -100,6 +101,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final settings = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (!state.guest)
+          IconTile(
+            icon: Icons.school_outlined,
+            title: 'Xem lại hướng dẫn bắt đầu',
+            subtitle: 'Mục tiêu, camera và lộ trình học',
+            onTap: () => openFirstRun(context),
+          ),
         group('Tài khoản', [
           (
             'Chỉnh sửa hồ sơ',
@@ -325,6 +333,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onTap: () => openOfflineLibrary(context),
           ),
           const SizedBox(height: 8),
+          if (!state.guest)
+            IconTile(
+              icon: Icons.school_outlined,
+              title: 'Xem lại hướng dẫn bắt đầu',
+              subtitle: 'Mục tiêu, camera và lộ trình học',
+              onTap: () => openFirstRun(context),
+            ),
           for (var i = 0; i < items.length; i++) ...[
             if (i > 0) const SizedBox(height: 8),
             IconTile(

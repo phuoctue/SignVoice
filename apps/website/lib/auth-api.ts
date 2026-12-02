@@ -1,5 +1,6 @@
 ﻿import { authMessage, type AuthMode } from "./auth-rules.ts";
 import { record } from "./auth-session.ts";
+import { markNewAccount } from "./first-run.ts";
 
 type Operation = AuthMode | "guest" | "oauth";
 const endpoints: Record<Operation, string> = {
@@ -33,7 +34,12 @@ export async function requestAuth(operation: Operation, body: object) {
   });
   const payload = record(await response.json().catch(() => null));
   const data = record(payload?.data);
-  if (response.ok && payload?.success === true && data) return data;
+  if (response.ok && payload?.success === true && data) {
+    if (operation === "register" && data.loginRequired === true && typeof window !== "undefined") {
+      try { markNewAccount(window.localStorage, data.user); } catch { /* Optional onboarding never blocks registration. */ }
+    }
+    return data;
+  }
   const code = record(payload?.error)?.code;
   throw new AuthRequestError(
     authMessage(operation, response.status, typeof code === "string" ? code : undefined, response.headers.get("Retry-After")),

@@ -6,6 +6,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { ApiError } from "../lib/app-session";
 import { dictionaryBrowseRoute, guestConvertPath, signToSpeechPath } from "../lib/app-routes";
 import { requestAuth } from "../lib/auth-api";
+import { markNewAccount } from "../lib/first-run";
 import { type AuthNotice, authMessage, authUrl, type FieldErrors, safeReturn } from "../lib/auth-rules";
 import { allowGuestLogin, finishGuestOperation, guestReplacement, observeGuestGrant, record } from "../lib/auth-session";
 import { readCommunicateDraft } from "../lib/communicate-draft";
@@ -246,6 +247,7 @@ export function GuestArea({ children }: { children: ReactNode }) {
         await request("/api/v1/auth/convert-guest", (value) => record(value)?.loginRequired === true ? true : undefined, {
           method: "POST", body: { ...body, requireLogin: true },
         });
+        try { markNewAccount(window.localStorage, { id: account.id }); } catch { /* Optional onboarding never blocks conversion. */ }
       } catch (error) {
         const code = error instanceof ApiError && typeof error.code === "string" ? error.code : "";
         if (error instanceof ApiError && ([400, 403, 409, 422, 429].includes(error.status))) {

@@ -63,6 +63,15 @@ class OfflineTopicStore extends ChangeNotifier {
   void revokeSession() {
     _authorizationEpoch++;
     _readOwner = null;
+    notifyListeners();
+  }
+
+  void confirmSession(String? owner) {
+    if (_readOwner != owner) {
+      revokeSession();
+    } else {
+      notifyListeners();
+    }
   }
 
   bool _canRead(String owner) =>

@@ -66,6 +66,10 @@ async function run() {
       { _id: communication, name: "Giao tiếp", slug: "giao-tiep" }, { _id: school, name: "Trường học", slug: "truong-hoc" },
     ]);
     const defaults = { createdBy: "2123456789abcdef01234567", difficulty: "BEGINNER", videoUrl: "https://fixture.invalid/none.mp4", status: "PUBLISHED" };
+    // Public sharing requires an active, non-guest owner.
+    const { User } = backend("./dist/models/User.model.js");
+    await User.create({ _id: defaults.createdBy, displayName: "Shared fixture owner", email: "shared-owner@example.invalid",
+      passwordHash: "fixture-owner-cannot-sign-in", status: "ACTIVE", isGuest: false });
     await DictionaryEntry.insertMany([
       { ...defaults, _id: "0123456789abcdef01234567", categoryId: communication, word: "Xin chào", definition: "Lời chào khi gặp mặt.",
         usageExample: "Xin chào bạn.", notes: "Giữ lòng bàn tay hướng ra ngoài.", publishedAt: new Date(), viewCount: 100 },

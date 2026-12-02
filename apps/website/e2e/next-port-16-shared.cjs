@@ -205,7 +205,10 @@ const tests = {
     const plain = await open(browser, { javaScriptEnabled: false });
     await plain.page.goto(site + shared);
     await plain.page.getByText("Trang này cần JavaScript để tải bộ sưu tập.").waitFor();
-    assert.equal(await plain.page.getByTestId("shared-public-login").isVisible(), true);
+    const fallback = plain.page.getByRole("link", { name: "Mở từ điển ký hiệu", exact: true });
+    assert.equal(await fallback.isVisible(), true);
+    assert.equal(await fallback.getAttribute("href"), "/tu-dien");
+    assert.equal(await words(plain.page).count(), 0);
     await plain.context.close();
   },
 

@@ -264,6 +264,10 @@ async function createAuthedContext(
 
 	const requests = [];
 	const errors = [];
+	// Fixture video hosts do not exist; serve real media without hiding browser errors.
+	await context.route(/^https:\/\/(?:example\.invalid|signvoice\.test)\/.*\.mp4$/, (route) =>
+		route.fulfill({ path: path.join(__dirname, "fixtures/sign.mp4"), contentType: "video/mp4" }),
+	);
 
 	await context.route("**/api/v1/**", async (route) => {
 		const req = route.request();

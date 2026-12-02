@@ -24,7 +24,10 @@ class ApiClient {
     Future<String?> Function() owner,
   ) {
     _offlineStores.add(store);
-    store.bindSession(authenticatedOfflineOwner, () => !_offlineSessionEnded);
+    store.bindSession(
+      authenticatedOfflineOwner,
+      () => !_offlineSessionEnded && !_loggingOut,
+    );
     _offlineOwner = owner;
   }
 
@@ -42,7 +45,10 @@ class ApiClient {
     return id == null || id.isEmpty ? null : '${ApiConfig.baseUrl}:$id';
   }
 
+  Timer? _offlineRefreshDeadline;
+
   void _revokeOfflineSession() {
+    _offlineRefreshDeadline?.cancel();
     _offlineSessionEnded = true;
     for (final store in _offlineStores) {
       store.revokeSession();
@@ -331,6 +337,7 @@ class ApiClient {
   Future<void> logout({bool allDevices = false}) async {
     final epoch = _sessionEpoch;
     _loggingOut = true;
+    _revokeOfflineSession();
     try {
       final pending = _refreshing;
       if (pending != null) {
@@ -350,7 +357,18 @@ class ApiClient {
   }
 
   Future<void> _performRefresh(int epoch) async {
+    final generation = SecureTokenStorage.offlineSessionGeneration;
     try {
+      _offlineRefreshDeadline = Timer(
+        ApiConfig.receiveTimeout,
+        _revokeOfflineSession,
+      );
+      final previousOwner = _offlineStores.isEmpty
+          ? null
+          : await authenticatedOfflineOwner();
+      // Retained identity may reject an account change, but cannot grant a lease.
+      final expectedOwner = previousOwner ?? await _offlineOwner?.call();
+      checkSession(epoch);
       final refresh = await _tokenStorage.getRefreshToken();
       if (refresh == null) {
         throw UnauthorizedException(message: 'Vui lòng đăng nhập lại.');
@@ -366,18 +384,67 @@ class ApiClient {
       final tokens = data?['data'];
       if (data?['success'] != true ||
           tokens?['accessToken'] is! String ||
-          tokens?['refreshToken'] is! String) {
+          tokens?['refreshToken'] is! String ||
+          (tokens['accessToken'] as String).isEmpty ||
+          (tokens['refreshToken'] as String).isEmpty) {
         throw UnauthorizedException(message: 'Vui lòng đăng nhập lại.');
       }
+      final access = tokens['accessToken'] as String;
+      final parts = access.split('.');
+      final claims = parts.length == 3
+          ? jsonDecode(
+              utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+            ) as Map
+          : null;
+      final returnedUser =
+          claims?['userId'] ?? claims?['sub'] ?? tokens['user']?['id'];
+      if (expectedOwner != null &&
+          returnedUser != null &&
+          expectedOwner != '${ApiConfig.baseUrl}:$returnedUser') {
+        throw UnauthorizedException(message: 'Refresh changed account.');
+      }
       checkSession(epoch);
-      await writeSession(
-        epoch,
-        () => _tokenStorage.saveTokens(
-          accessToken: tokens['accessToken'],
-          refreshToken: tokens['refreshToken'],
-        ),
-      );
+      if (generation != SecureTokenStorage.offlineSessionGeneration ||
+          (previousOwner != null && _offlineSessionEnded && !_loggingOut)) {
+        throw UnauthorizedException(message: 'Refresh session ended.');
+      }
+      final preserveOfflineSession =
+          previousOwner != null && !_offlineSessionEnded && !_loggingOut;
+      await writeSession(epoch, () async {
+        if (generation != SecureTokenStorage.offlineSessionGeneration) {
+          throw UnauthorizedException(message: 'Refresh session ended.');
+        }
+        final storage = _tokenStorage;
+        if (storage is SecureTokenStorage) {
+          await storage.saveTokens(
+            accessToken: access,
+            refreshToken: tokens['refreshToken'],
+            rotatingSession: preserveOfflineSession,
+          );
+        } else {
+          await storage.saveTokens(
+            accessToken: access,
+            refreshToken: tokens['refreshToken'],
+          );
+        }
+      });
+      if (preserveOfflineSession &&
+          generation != SecureTokenStorage.offlineSessionGeneration) {
+        throw UnauthorizedException(message: 'Refresh session ended.');
+      }
+      // One owner check for the whole refresh, shared by every registered store.
+      final owner = _offlineStores.isEmpty
+          ? null
+          : await authenticatedOfflineOwner();
+      checkSession(epoch);
+      if (previousOwner != null && owner != previousOwner && !_loggingOut) {
+        throw UnauthorizedException(message: 'Refresh session ended.');
+      }
+      for (final store in _offlineStores) {
+        store.confirmSession(owner);
+      }
     } on ApiException catch (error) {
+      if (epoch == _sessionEpoch) _revokeOfflineSession();
       if (error.statusCode == 400 ||
           error.statusCode == 401 ||
           error.statusCode == 403) {
@@ -385,7 +452,10 @@ class ApiClient {
       }
       rethrow;
     } catch (error) {
+      if (epoch == _sessionEpoch) _revokeOfflineSession();
       _handleError(error);
+    } finally {
+      if (epoch == _sessionEpoch) _offlineRefreshDeadline?.cancel();
     }
   }
 
@@ -550,6 +620,7 @@ class ApiClient {
   }) => _mutation('DELETE', endpoint, body: body, requiresAuth: requiresAuth);
 
   void dispose() {
+    _offlineRefreshDeadline?.cancel();
     _invalidateReads();
     _client.close();
     sessionInvalidated.dispose();

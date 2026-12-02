@@ -8,6 +8,7 @@ import 'guest_device_identity.dart';
 import 'guest_trial_access.dart';
 import 'guest_grant_operation.dart';
 import 'google_sign_in_native.dart';
+import '../learning/first_run_store.dart';
 
 import 'package:flutter/foundation.dart';
 
@@ -199,6 +200,11 @@ class AuthService {
         }
       }
     });
+    try {
+      await markFirstRun(user.id);
+    } catch (_) {
+      /* Optional onboarding never blocks a confirmed registration. */
+    }
     return user;
   }
 

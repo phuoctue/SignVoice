@@ -14,6 +14,7 @@ import { clearLearningCache } from "../lib/learning-today";
 import { guestDeniedEvent } from "../lib/guest";
 import { SessionPreview } from "./app-session-preview";
 import { AppShell, desktopQuery } from "./app-shell";
+import { FirstRunGate } from "./first-run-gate";
 
 // Guest code loads only for guest sessions; children wait for it, so the gate cannot be skipped.
 const GuestArea = dynamic(() => import("./guest-area").then((module) => module.GuestArea), { ssr: false });
@@ -207,7 +208,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
 
   if (view.status === "ready") {
     return <AccountContext.Provider value={view.account}>
-      {view.account.isGuest ? <GuestArea>{children}</GuestArea> : <AppShell onLogout={view.logout}>{children}</AppShell>}
+      {view.account.isGuest ? <GuestArea>{children}</GuestArea> : <AppShell onLogout={view.logout}>{children}<FirstRunGate /></AppShell>}
     </AccountContext.Provider>;
   }
   if (view.status === "unavailable") {

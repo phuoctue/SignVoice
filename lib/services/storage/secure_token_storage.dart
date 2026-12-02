@@ -34,8 +34,14 @@ class SecureTokenStorage implements TokenStore {
     await _prefs!.remove(ApiConfig.refreshTokenKey);
   }
 
-  Future<bool> saveAccessToken(String token) async {
-    offlineSessionGeneration++;
+  Future<bool> saveAccessToken(String token) =>
+      _saveAccessToken(token, invalidateOfflineSession: true);
+
+  Future<bool> _saveAccessToken(
+    String token, {
+    required bool invalidateOfflineSession,
+  }) async {
+    if (invalidateOfflineSession) offlineSessionGeneration++;
     await _secureStorage.write(key: ApiConfig.accessTokenKey, value: token);
     _generation++;
     _nativeAccessToken = token;
@@ -67,8 +73,14 @@ class SecureTokenStorage implements TokenStore {
     return _nativeAccessToken;
   }
 
-  Future<bool> saveRefreshToken(String token) async {
-    offlineSessionGeneration++;
+  Future<bool> saveRefreshToken(String token) =>
+      _saveRefreshToken(token, invalidateOfflineSession: true);
+
+  Future<bool> _saveRefreshToken(
+    String token, {
+    required bool invalidateOfflineSession,
+  }) async {
+    if (invalidateOfflineSession) offlineSessionGeneration++;
     await _secureStorage.write(key: ApiConfig.refreshTokenKey, value: token);
     return true;
   }
@@ -83,10 +95,18 @@ class SecureTokenStorage implements TokenStore {
   Future<void> saveTokens({
     required String accessToken,
     required String refreshToken,
+    // ApiClient bounds this lease and revokes it on failure or account changes.
+    bool rotatingSession = false,
   }) async {
     await init();
-    await saveRefreshToken(refreshToken);
-    await saveAccessToken(accessToken);
+    await _saveRefreshToken(
+      refreshToken,
+      invalidateOfflineSession: !rotatingSession,
+    );
+    await _saveAccessToken(
+      accessToken,
+      invalidateOfflineSession: !rotatingSession,
+    );
   }
 
   @override
