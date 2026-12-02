@@ -521,12 +521,26 @@ export function writeLearningCache(
 	return entry;
 }
 
-export function clearLearningCache(accountId?: string | null): void {
-	if (accountId === undefined) {
-		sessionCache.clear();
-		return;
+export function clearLearningCache(
+	accountId?: string | null,
+	storage?: Pick<Storage, "length" | "key" | "removeItem">,
+): void {
+	if (accountId === undefined) sessionCache.clear();
+	else sessionCache.delete(cacheKey(accountId));
+	try {
+		const store = storage ?? (typeof window !== "undefined" ? window.sessionStorage : undefined);
+		if (!store) return;
+		if (accountId !== undefined) {
+			store.removeItem(`${OFFLINE_STORAGE_PREFIX}${cacheKey(accountId)}`);
+			return;
+		}
+		for (let index = store.length - 1; index >= 0; index--) {
+			const key = store.key(index);
+			if (key?.startsWith(OFFLINE_STORAGE_PREFIX)) store.removeItem(key);
+		}
+	} catch {
+		// Best-effort cleanup when browser storage is restricted.
 	}
-	sessionCache.delete(cacheKey(accountId));
 }
 
 export function writeOfflineLearningSnapshot(
@@ -534,9 +548,10 @@ export function writeOfflineLearningSnapshot(
 	entry: LearningHomeCacheEntry,
 	storage?: Pick<Storage, "setItem">,
 ): void {
-	const store = storage ?? (typeof window !== "undefined" ? window.sessionStorage : undefined);
-	if (!store) return;
+	if (!accountId) return;
 	try {
+		const store = storage ?? (typeof window !== "undefined" ? window.sessionStorage : undefined);
+		if (!store) return;
 		store.setItem(`${OFFLINE_STORAGE_PREFIX}${cacheKey(accountId)}`, JSON.stringify(entry));
 	} catch {
 		// Session storage may be unavailable in private browsing or restricted contexts.
@@ -547,9 +562,10 @@ export function readOfflineLearningSnapshot(
 	accountId: string | null | undefined,
 	storage?: Pick<Storage, "getItem">,
 ): LearningHomeCacheEntry | undefined {
-	const store = storage ?? (typeof window !== "undefined" ? window.sessionStorage : undefined);
-	if (!store) return undefined;
+	if (!accountId) return undefined;
 	try {
+		const store = storage ?? (typeof window !== "undefined" ? window.sessionStorage : undefined);
+		if (!store) return undefined;
 		const raw = store.getItem(`${OFFLINE_STORAGE_PREFIX}${cacheKey(accountId)}`);
 		if (!raw) return undefined;
 		const parsed = record(JSON.parse(raw));

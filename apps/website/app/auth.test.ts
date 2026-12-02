@@ -229,3 +229,28 @@ test("reuses the Flutter grant operation and records a confirmed conflict observ
   store.setItem("flutter.signvoice_guest_grant_pending", JSON.stringify(JSON.stringify({ confirmDiscard: true })));
   assert.throws(() => guestOperation(store));
 });
+
+
+test("session hint removal and account publication purge previous learning snapshots", () => {
+  const local = memory();
+  const tab = memory();
+  const sessionStorage = {
+    ...tab,
+    get length() { return tab.entries.size; },
+    key: (index: number) => [...tab.entries.keys()][index] ?? null,
+  };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { sessionStorage } });
+  try {
+    for (const operation of [() => clearSessionHint(local), () => publishSession(local, { id: "b".repeat(24), role: "USER" })]) {
+      local.setItem("flutter.user_id", JSON.stringify("a".repeat(24)));
+      tab.setItem(`signvoice.home.learning.v1:${"a".repeat(24)}`, "private progress");
+      tab.setItem("unrelated", "keep");
+      operation();
+      assert.deepEqual([...tab.entries], [["unrelated", "keep"]]);
+    }
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});

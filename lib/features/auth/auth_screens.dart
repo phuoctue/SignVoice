@@ -304,8 +304,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => oauthError =
-              'Không tải được trạng thái Google/Facebook. Đăng nhập email vẫn khả dụng.',
+          () => oauthError = 'Không tải được trạng thái Google/Facebook. Đăng nhập email vẫn khả dụng.',
         );
       }
     }
@@ -709,6 +708,15 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
           if (!registering) ...[
             const SizedBox(height: 20),
+            if (oauthError != null) ...[
+              Semantics(liveRegion: true, child: Notice(oauthError!)),
+              TextButton.icon(
+                onPressed: busy ? null : loadOAuth,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Thử tải lại phương thức đăng nhập'),
+              ),
+              const SizedBox(height: 12),
+            ],
             Row(
               children: [
                 const Expanded(child: Divider()),

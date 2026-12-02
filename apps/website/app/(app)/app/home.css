@@ -225,7 +225,7 @@ a.home-card:hover { background: color-mix(in srgb, var(--ui-primary) 6%, var(--u
 .home-chart-legend span:last-child { color: var(--home-teal); }
 .home-chart-legend span::before { width: 8px; height: 8px; border-radius: 50%; background: currentColor; content: ""; }
 .home-chart-columns { display: flex; padding: 4px; margin: 8px -4px; overflow-x: auto; }
-.home-chart-columns button { display: grid; align-content: end; flex: 1 0 60px; height: 182px; padding: 0 3px; gap: 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 12px; }
+.home-chart-columns button { position: relative; display: grid; align-content: end; flex: 1 0 60px; height: 182px; padding: 0 3px; gap: 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 12px; }
 .home-chart-columns button[aria-pressed="true"] { background: color-mix(in srgb, var(--ui-primary) 9%, transparent); font-weight: 700; }
 .home-chart-values, .home-chart-bars { display: grid; grid-template-columns: 1fr 1fr; color: var(--ui-primary); font-size: 11px; }
 .home-chart-values span:last-child, .home-chart-bars span:last-child { color: var(--home-teal); }

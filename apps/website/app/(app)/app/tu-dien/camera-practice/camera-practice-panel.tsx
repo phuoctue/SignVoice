@@ -27,6 +27,7 @@ import {
 	type SignTemplateRef,
 } from "../../../../../lib/camera-practice-api";
 import { useCameraPractice } from "./use-camera-practice";
+import { cameraPerformanceGuidance } from "./performance-guidance";
 import "./camera-practice.css";
 
 export type CameraPracticePanelProps = {
@@ -222,6 +223,12 @@ function ActiveCameraPracticePanel({
 
 	const sampleVideoRef = useRef<HTMLVideoElement | null>(null);
 	const resultHeadingRef = useRef<HTMLHeadingElement | null>(null);
+	const performanceMessage = cameraPerformanceGuidance({
+		fps: practice.completed?.rawAttempt?.quality.fps,
+		reasons: practice.completed?.rawAttempt?.reasons,
+		cpuFallback: practice.cpuFallbackNotice,
+		modelLoadSlow: practice.modelLoadSlow,
+	});
 
 	useEffect(() => {
 		const video = sampleVideoRef.current;
@@ -321,10 +328,33 @@ function ActiveCameraPracticePanel({
 				</p>
 			)}
 
-			{practice.cpuFallbackNotice && stageVisible && (
-				<p className="cam-inline-notice" role="status">
-					Thiết bị đang dùng chế độ xử lý CPU nên nhận diện có thể chậm hơn một chút.
-				</p>
+			{performanceMessage && practice.phase !== "submitting" && (
+				<div className="cam-performance-guide cam-info-panel" data-testid="camera-performance-guide">
+					<div className="cam-alert-body">
+						<p role="status">{performanceMessage}</p>
+						<ul className="cam-guide-list">
+							<li>Đóng bớt tab và ứng dụng đang dùng camera.</li>
+							<li>Chọn nơi đủ sáng để camera thấy rõ vai và hai tay.</li>
+							<li>Thử Chrome hoặc Edge hỗ trợ GPU, bật tăng tốc đồ họa trong cài đặt trình duyệt.</li>
+						</ul>
+						<button type="button" className="study-button" data-testid="camera-performance-retry"
+							onClick={() => {
+								if (practice.modelLoadSlow) {
+									const retryUrl = new URL(window.location.href);
+									retryUrl.searchParams.set("topic", topicId);
+									retryUrl.searchParams.set("word", entryId);
+									retryUrl.searchParams.set("step", "camera");
+									window.location.assign(retryUrl.href);
+									return;
+								}
+								practice.cancelActive(); practice.retryPractice();
+							}}>
+							<RefreshCw size={16} aria-hidden="true" />Thử lại
+						</button>
+						{practice.modelLoadSlow && <p>Thử lại sẽ tải lại trang để chuẩn bị camera.</p>}
+						{policy.requiredForProgress && <p className="cam-privacy-caption">Bài này vẫn cần đạt thực hành camera để chuyển tiếp. Bạn có thể xem lại mẫu trong lúc chuẩn bị.</p>}
+					</div>
+				</div>
 			)}
 
 			{/* Keep <video> mounted whenever template exists so CameraSession/createPracticeCapture always receives a valid element */}

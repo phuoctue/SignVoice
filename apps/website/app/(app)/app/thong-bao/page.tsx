@@ -56,7 +56,7 @@ export default function NotificationsPage() {
 
   const reload = () => { settings.reload(); inbox.reload(); };
   const enabled = settings.data?.notifications;
-  return <div className="account-page account-inbox">
+  return <div className="account-page account-inbox" aria-busy={pending}>
     <LearningRefresh title="Thông báo" refresh={reload} busy={inbox.busy || settings.busy || pending} toolbar={false} />
     <div className="account-switch-row">
       <label htmlFor="inbox-updates">Nhận cập nhật <small id="inbox-updates-help">Ký hiệu mới và gợi ý ôn tập. Lịch học được đặt riêng.</small></label>
@@ -83,7 +83,8 @@ export default function NotificationsPage() {
     </section>
     {(inbox.busy || settings.busy) && <AccountLoading />}
     {inbox.busy && !inbox.data && <ListSkeleton variant="rows" count={3} />}
-    {(inbox.failed || settings.failed) && <LearningError message="Chưa tải được thông báo. Hãy thử lại." retry={reload} />}
+    {inbox.failed && <LearningError message="Chưa tải được hộp thư. Hãy thử lại." retry={inbox.reload} />}
+    {settings.failed && <LearningError message="Chưa tải được cài đặt thông báo. Hộp thư vẫn có thể xem được." retry={settings.reload} />}
     {error && <p className="hub-error" role="alert">{error}</p>}
     {!inbox.busy && !inbox.failed && inbox.data?.length === 0 && <div className="lib-empty" role="status">
       <Bell size={52} strokeWidth={1.6} aria-hidden="true" />

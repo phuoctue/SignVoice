@@ -97,7 +97,7 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
   }
 
   return <>
-    <form className="account-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+    <form className="account-form" aria-busy={busy || picking} onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <div className="account-avatar-tools">
         <button type="button" className="account-avatar-pick" aria-label={picking ? "Đang chọn ảnh…" : "Đổi ảnh đại diện"} disabled={busy || picking} onClick={() => fileInput.current?.click()}>
           <ProfileAvatar name={name} color={color} image={avatar} preview={preview} />
@@ -112,6 +112,7 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
         {(preview || avatar) && <Button variant="ghost" type="button" disabled={busy || picking} onClick={() => {
           setPreview(undefined); setAvatar(""); setRemoveAvatar(Boolean(saved.avatar));
         }}>Bỏ ảnh đại diện</Button>}
+        {picking && <p role="status">Đang chuẩn bị ảnh đại diện…</p>}
         <fieldset className="account-avatars"><legend className="sr-only">Màu ảnh đại diện</legend>
           {avatarColors.map((value, index) => <button key={value} type="button" aria-label={`Màu đại diện ${index + 1}`}
             aria-pressed={color === index} disabled={busy} onClick={() => setColor(index)}>
@@ -121,7 +122,8 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
       </div>
       <div className="account-fields">
         <label><span>Họ và tên</span><input autoComplete="name" required minLength={2} maxLength={50} value={name} readOnly={busy} onChange={(event) => setName(event.currentTarget.value)} /></label>
-        <label><span>Email</span><input type="email" autoComplete="email" required={local} maxLength={254} value={email} readOnly={busy || !local} onChange={(event) => setEmail(event.currentTarget.value)} /></label>
+        <label><span>Email</span><input type="email" autoComplete="email" required={local} maxLength={254} value={email} readOnly={busy || !local} aria-describedby={!local ? "profile-email-help" : undefined} onChange={(event) => setEmail(event.currentTarget.value)} /></label>
+        {!local && <p id="profile-email-help" className="account-note-inline">Email do nhà cung cấp đăng nhập quản lý.</p>}
         {emailChanged && <label><span>Mật khẩu hiện tại để đổi email</span><input type="password" autoComplete="current-password" required maxLength={128}
           value={password} readOnly={busy} onChange={(event) => setPassword(event.currentTarget.value)} /></label>}
       </div>

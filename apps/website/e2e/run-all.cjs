@@ -25,6 +25,7 @@ const suites = {
   "topic-word-list": { kind: "next" },
   "review-quiz": { kind: "next" },
   "home-review-card": { kind: "next" },
+  "v61-regressions": { kind: "next" },
   "dictionary-metadata": { kind: "next" },
   "next-port-3": { kind: "next" },
   "next-port-8": { kind: "next" },
@@ -212,7 +213,7 @@ async function runSuite(name, shared) {
     env: {
       ...safeEnv, ...env, W3_PLAYWRIGHT: playwright, W3_CHROME: chrome, ...(mongo && { MONGOMS_SYSTEM_BINARY: mongo }),
       // Every suite with a capture default outside the repository writes into the disposable copy instead.
-      PORT4_IMAGE_DIR: images, PORT5_IMAGE_DIR: images, PORT7_IMAGE_DIR: images, PORT9_IMAGE_DIR: images, PORT10_IMAGE_DIR: images, PORT16_IMAGE_DIR: images,
+      PORT4_IMAGE_DIR: images, PORT5_IMAGE_DIR: images, PORT7_IMAGE_DIR: images, PORT9_IMAGE_DIR: images, PORT10_IMAGE_DIR: images, PORT16_IMAGE_DIR: images, V61_SCREENSHOTS: images,
       ...(kind !== "own" && { [originKey]: origin }),
       ...Object.fromEntries(await Promise.all(ports.map(async (key) => [key, String(await freePort())]))),
     },

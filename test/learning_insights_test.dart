@@ -171,7 +171,7 @@ void main() {
       expect(find.text('Hoàn thành mục tiêu ôn'), findsOneWidget);
       expect(
         tester.widget<Text>(find.text('Đã ôn 10/10 từ')).style!.color,
-        const Color(0xFF15803D),
+        const Color(0xFF166534),
       );
       expect(
         find.text('Bạn đã hoàn thành cả hai mục tiêu hôm nay!'),

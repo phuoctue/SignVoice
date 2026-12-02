@@ -1,4 +1,6 @@
-﻿type BrowserPreferences = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+import { clearLearningCache } from "./learning-today.ts";
+
+type BrowserPreferences = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const userIdKey = "flutter.user_id";
 const userRoleKey = "flutter.user_role";
 // Same value as userIdKey once the server has said that this id is not a guest.
@@ -22,6 +24,7 @@ export function readSessionHints(store: BrowserPreferences) {
 }
 
 export function clearSessionHint(store: BrowserPreferences) {
+  clearLearningCache();
   store.removeItem(userRoleKey);
   store.removeItem(userIdKey);
   store.removeItem(memberKey);

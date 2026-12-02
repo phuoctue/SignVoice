@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MODEL_LOAD_GUIDANCE_MS } from "./performance-guidance";
 import {
 	buildBypassAttemptPayload,
 	buildScoredAttemptPayload,
@@ -252,6 +253,15 @@ export function useCameraPractice({
 		}
 	};
 	const [phase, setPhase] = useState<CameraPracticePhase>(initialPhase);
+	const [modelLoadSlow, setModelLoadSlow] = useState(false);
+	const preparingModel = !modelReady &&
+		["requesting", "preview", "loading_model"].includes(phase);
+	useEffect(() => {
+		setModelLoadSlow(false);
+		if (!preparingModel) return;
+		const timer = setTimeout(() => setModelLoadSlow(true), MODEL_LOAD_GUIDANCE_MS);
+		return () => clearTimeout(timer);
+	}, [preparingModel]);
 	const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
 	const [recordingMs, setRecordingMs] = useState(0);
 	const [modelProgress, setModelProgress] = useState<ModelProgressView | null>(
@@ -864,6 +874,7 @@ export function useCameraPractice({
 
 	return {
 		phase,
+		modelLoadSlow,
 		modelReady: modelReady && previewWarmed,
 		recordingCapMs,
 		durationPreference,
