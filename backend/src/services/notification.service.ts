@@ -25,11 +25,16 @@ export async function refreshNotifications(userId: Types.ObjectId, now = new Dat
   const due = settings?.notificationsEnabled !== false && !completed ? dueStudyReminder(settings?.studyReminder, now, settings?.studyReminderConfiguredAt) : null;
   if (completed) await UserNotification.deleteMany({userId, kind: 'STUDY_REMINDER', read: false, key: {$regex: `^STUDY_REMINDER:${progress.date}`}});
   if (due) {
-    await userTransaction(userId, async session => UserNotification.updateOne({userId, key: due.key}, {$setOnInsert: {
-      userId, key: due.key, kind: 'STUDY_REMINDER', title: 'Đến giờ học ký hiệu',
-      body: 'Dành vài phút học và ôn lại ký hiệu cùng SignVoice nhé.',
-      route: '/learn?tab=1', read: false, expiresAt: new Date(Date.now() + 30 * day),
-    }}, {upsert: true, session}).exec());
+    await userTransaction(userId, async session => {
+      // Adopt legacy time/timezone keys without resetting the occurrence's read state.
+      const existing = await UserNotification.findOne({userId, kind: 'STUDY_REMINDER',
+        key: {$regex: `^${due.key}(:|$)`}}).sort({key: 1}).session(session).lean();
+      return UserNotification.updateOne(existing ? {_id: existing._id} : {userId, key: due.key}, {$set: {key: due.key}, $setOnInsert: {
+        userId, kind: 'STUDY_REMINDER', title: 'Đến giờ học ký hiệu',
+        body: 'Dành vài phút học và ôn lại ký hiệu cùng SignVoice nhé.',
+        route: '/learn?tab=1', read: false, expiresAt: new Date(Date.now() + 30 * day),
+      }}, {upsert: true, session}).exec();
+    });
   }
   if (settings?.notificationsEnabled === false) return;
   const date = now.toISOString().slice(0, 10);

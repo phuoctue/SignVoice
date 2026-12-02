@@ -9,12 +9,48 @@ import 'api_exception.dart';
 import '../storage/secure_token_storage.dart';
 import '../storage/token_store.dart';
 import 'http_client_factory.dart';
+import '../learning/offline_topic_store.dart';
 
 /// HTTP client with authentication and error handling
 class ApiClient {
   static ApiClient? _instance;
   final http.Client _client;
   final TokenStore _tokenStorage;
+  final _offlineStores = <OfflineTopicStore>{OfflineTopicStore.instance};
+  Future<String?> Function()? _offlineOwner;
+  void registerOfflineStore(
+    OfflineTopicStore store,
+    Future<String?> Function() owner,
+  ) {
+    _offlineStores.add(store);
+    _offlineOwner = owner;
+  }
+
+  Future<void> _purgeOfflineOwner({String? nextUserId}) async {
+    final tokens = _tokenStorage;
+    final userId = tokens is SecureTokenStorage
+        ? await tokens.getUserId()
+        : null;
+    final previous = userId == null
+        ? await _offlineOwner?.call()
+        : '${ApiConfig.baseUrl}:$userId';
+    final nextOwner = nextUserId == null
+        ? null
+        : '${ApiConfig.baseUrl}:$nextUserId';
+    if (previous != null && previous != nextOwner) {
+      await Future.wait(
+        _offlineStores.map((store) => store.purgeOwner(previous)),
+      );
+    }
+    if (nextUserId != null) {
+      for (final store in _offlineStores) {
+        store.activateOwner('${ApiConfig.baseUrl}:$nextUserId');
+      }
+    }
+  }
+
+  Future<void> prepareOfflineAccount(String? userId) =>
+      _purgeOfflineOwner(nextUserId: userId);
   final ValueNotifier<int> sessionInvalidated = ValueNotifier(0);
   final ValueNotifier<int> guestTrialExpired = ValueNotifier(0);
   final ValueNotifier<int> libraryChanged = ValueNotifier(0);
@@ -202,11 +238,18 @@ class ApiClient {
     _invalidateReads();
     _refreshing = null;
     try {
-      await writeSession(epoch, _tokenStorage.clearAll);
+      await writeSession(epoch, () async {
+        try {
+          await _purgeOfflineOwner();
+        } finally {
+          await _tokenStorage.clearAll();
+        }
+      });
     } on ApiException {
       return;
+    } finally {
+      if (epoch == _sessionEpoch) sessionInvalidated.value++;
     }
-    if (epoch == _sessionEpoch) sessionInvalidated.value++;
   }
 
   Future<void> clearSession({int? expectedEpoch}) =>

@@ -49,10 +49,18 @@ class OfflineTopicDownload extends ChangeNotifier {
     topicId = id;
     notifyListeners();
     final epoch = service.cameraSessionEpoch;
+    final ownerEpoch = store.ownerEpoch(owner);
     void check() {
       service.checkCameraSession(epoch);
+      store.checkOwner(owner, ownerEpoch);
       if (cancelled) throw StateError('Đã tạm dừng. Có thể tiếp tục tải sau.');
     }
+
+    void ownerChanged() {
+      if (store.ownerEpoch(owner) != ownerEpoch) cancel();
+    }
+
+    store.addListener(ownerChanged);
 
     try {
       await store.initialize();
@@ -83,6 +91,7 @@ class OfflineTopicDownload extends ChangeNotifier {
       final policy = await service.getCameraPolicy();
       check();
       final urls = <String>{};
+      final templates = <String, Map>{};
       for (final word in words) {
         for (final key in ['videoUrl', 'imageUrl', 'thumbnailUrl']) {
           final raw = word[key];
@@ -92,7 +101,9 @@ class OfflineTopicDownload extends ChangeNotifier {
         }
         final template = word['signTemplate'];
         if (template is Map && template['url'] is String) {
-          urls.add(offlineAssetUrl(template['url'] as String));
+          final url = offlineAssetUrl(template['url'] as String);
+          urls.add(url);
+          templates[url] = template;
         }
       }
       for (final word in words) {
@@ -147,7 +158,16 @@ class OfflineTopicDownload extends ChangeNotifier {
         if (wifiOnly && !await hasWifi()) {
           throw StateError('Đã mất Wi-Fi. Bản tải được giữ để tiếp tục.');
         }
-        final existing = await store.readAsset(url);
+        final template = templates[url];
+        final revision = template == null
+            ? null
+            : jsonEncode([template['version'], template['hash']]);
+        final hash = template?['hash'] as String?;
+        final existing = await store.readAsset(
+          url,
+          revision: revision,
+          expectedHash: hash,
+        );
         if (existing != null) {
           completed++;
           received += existing.length;
@@ -183,8 +203,13 @@ class OfflineTopicDownload extends ChangeNotifier {
                 bytes.length != response.contentLength) {
           throw StateError('Tệp tải chưa đầy đủ. Hãy tiếp tục tải.');
         }
-        if (url.endsWith('.json')) jsonDecode(utf8.decode(bytes.toBytes()));
-        await store.saveAsset(url, bytes.takeBytes());
+        check();
+        final downloaded = bytes.takeBytes();
+        if (url.endsWith('.json')) jsonDecode(utf8.decode(downloaded));
+        if (!OfflineTopicStore.matchesHash(downloaded, hash)) {
+          throw StateError('Template đã thay đổi. Hãy cập nhật lại chủ đề.');
+        }
+        await store.saveAsset(url, downloaded, revision: revision);
         completed++;
         notifyListeners();
       }
@@ -216,6 +241,7 @@ class OfflineTopicDownload extends ChangeNotifier {
           ? e.message.toString()
           : 'Chưa tải xong. Các tệp đã tải được giữ lại; hãy thử tiếp tục.';
     } finally {
+      store.removeListener(ownerChanged);
       if (client == null) _activeClient?.close();
       store.protectedAssets.clear();
       _activeClient = null;

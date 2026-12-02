@@ -28,7 +28,8 @@ it('resolves managed media and verified templates asynchronously, and degrades c
     vi.mocked(fs[method]).mockImplementation(() => {throw new Error('synchronous hot path');});
   }
   const ready = await withLearningAssets([word], () => withAvailableMedia(word));
-  expect(ready.signTemplate).toEqual({status: 'READY', url: `/sign-media/tpl/${id}.json`, version: '1'});
+  expect(ready.signTemplate).toEqual({status: 'READY', url: `/sign-media/tpl/${id}.json`, version: '1',
+    hash: createHash('sha256').update(JSON.stringify({version: 1, mediaId: id})).digest('hex')});
   expect(ready).toMatchObject({videoUrl: '', thumbnailUrl: '', mediaUnavailable: true});
   await writeFile(path.join(folder, `${id}.json`), 'corrupt template');
   const degraded = await withLearningAssets([word], () => withAvailableMedia(word));

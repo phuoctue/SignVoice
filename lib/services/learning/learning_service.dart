@@ -80,7 +80,9 @@ class LearningPage {
 class LearningService {
   LearningService({ApiClient? client, OfflineTopicStore? offlineStore})
     : _client = client ?? ApiClient.instance,
-      _offlineStore = offlineStore ?? OfflineTopicStore.instance;
+      _offlineStore = offlineStore ?? OfflineTopicStore.instance {
+    _client.registerOfflineStore(_offlineStore, _offlineOwner);
+  }
   final ApiClient _client;
   final OfflineTopicStore _offlineStore;
   final _pages = <String, ({LearningPage page, DateTime saved})>{};
@@ -424,7 +426,11 @@ class LearningService {
       List<int>? cached;
       try {
         if (_offlineStore.containsAsset(offlineAssetUrl(ref.url))) {
-          cached = await _offlineStore.readAsset(offlineAssetUrl(ref.url));
+          cached = await _offlineStore.readAsset(
+            offlineAssetUrl(ref.url),
+            revision: jsonEncode([ref.version, ref.hash]),
+            expectedHash: ref.hash,
+          );
         }
       } catch (_) {
         /* Preserve the network path if local storage is unavailable. */
@@ -454,6 +460,9 @@ class LearningService {
           throw const FormatException('Template too large');
         }
         bytes.addAll(chunk);
+      }
+      if (!OfflineTopicStore.matchesHash(bytes, ref.hash)) {
+        throw const FormatException('Template checksum mismatch');
       }
       final packed = LearningRecord.from(jsonDecode(utf8.decode(bytes)) as Map);
       // D1 has no linguistic metadata: same pilot review convention as web.

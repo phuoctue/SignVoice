@@ -77,7 +77,7 @@ describe('Personal progress analysis API', () => {
     } });
     expect(response.body.data.topics).toHaveLength(11);
     const payload = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
-    const sent = JSON.parse(payload.messages[1].content);
+    const sent = JSON.parse(payload.messages.find((message: {role: string; content: string}) => message.role === 'user').content);
     expect(sent.topics.some((topic: { name: string }) => topic.name === 'Analysis topic 11' || topic.name === 'Analysis topic 12')).toBe(false);
     expect(JSON.stringify(sent)).not.toContain(String(userA));
     expect(JSON.stringify(await WordProgress.find().sort({ _id: 1 }).lean())).toBe(before);

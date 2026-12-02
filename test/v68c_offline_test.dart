@@ -39,7 +39,11 @@ void main() {
       final packed = await File(
         'apps/website/lib/sign-practice/__fixtures__/d1-packed.json',
       ).readAsBytes();
-      await store.saveAsset(offlineAssetUrl(url), packed);
+      await store.saveAsset(
+        offlineAssetUrl(url),
+        packed,
+        revision: jsonEncode(['v1', null]),
+      );
       final base = FixtureLearning();
       final service = OfflinePracticeService(
         owner: 'owner',
