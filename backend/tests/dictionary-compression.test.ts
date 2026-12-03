@@ -2,7 +2,7 @@ import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import express from 'express';
 import {get} from 'node:http';
 import {AddressInfo} from 'node:net';
-import {gunzipSync} from 'node:zlib';
+import {brotliDecompressSync, gunzipSync} from 'node:zlib';
 import {dictionaryCompression} from '../src/common/middlewares/dictionary-compression';
 
 const app = express();
@@ -39,7 +39,16 @@ describe('dictionary JSON transport compression', () => {
     expect(JSON.parse(gunzipSync(response.bytes).toString('utf8'))).toEqual(body);
     expect(response.bytes.length).toBeLessThan(Buffer.byteLength(JSON.stringify(body)));
   });
-  it.each([undefined, 'gzip;q=0, identity', 'br'])('keeps plain JSON when gzip is not accepted: %s', async encoding => {
+  it('reduces Brotli wire bytes without changing Vietnamese JSON or private caching headers', async () => {
+    const response = await read('/large', 'br');
+    expect(response.headers['content-encoding']).toBe('br');
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.headers.vary).toContain('Accept-Encoding');
+    expect(response.headers['content-type']).toContain('application/json');
+    expect(JSON.parse(brotliDecompressSync(response.bytes).toString('utf8'))).toEqual(body);
+    expect(response.bytes.length).toBeLessThan(Buffer.byteLength(JSON.stringify(body)));
+  });
+  it.each([undefined, 'gzip;q=0, identity', 'br;q=0, gzip;q=0, identity'])('keeps plain JSON when compression is not accepted: %s', async encoding => {
     const response = await read('/large', encoding);
     expect(response.headers['content-encoding']).toBeUndefined();
     expect(JSON.parse(response.bytes.toString('utf8'))).toEqual(body);

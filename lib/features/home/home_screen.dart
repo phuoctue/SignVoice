@@ -14,6 +14,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/learning/learning_service.dart';
 import 'featured_dictionary.dart';
 import 'today_review_card.dart';
+import '../onboarding/first_run.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -33,6 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
         AppScope.of(context).loadHistory(search: '');
       }
       if (!mounted) return;
+      unawaited(openFirstRun(context, automatic: true));
       _dictionaryWarmup = Timer(const Duration(seconds: 1), () async {
         if (!mounted) return;
         final auth = context.read<AuthProvider>();
@@ -75,15 +77,17 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         Padding(
           padding: const EdgeInsets.only(right: 14),
-          child: InkWell(
-            onTap: () => openRoot(context, 'S25'),
-            borderRadius: BorderRadius.circular(30),
-            child: UserAvatar(
-              accountId: state.accountId,
-              radius: 18,
-              name: name,
-              url: state.avatarUrl,
-              color: AppColors.blue,
+          child: IconButton(
+            tooltip: 'Mở trang cá nhân',
+            onPressed: () => openRoot(context, 'S25'),
+            icon: ExcludeSemantics(
+              child: UserAvatar(
+                accountId: state.accountId,
+                radius: 18,
+                name: name,
+                url: state.avatarUrl,
+                color: AppColors.blue,
+              ),
             ),
           ),
         ),

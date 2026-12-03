@@ -7,6 +7,7 @@
 
 * { box-sizing: border-box; }
 html { scroll-padding-top: calc(var(--mast-size) + 16px); background: var(--page); }
+html:has(.app-ui-scope) { scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
 body { margin: 0; font: 400 16px/1.6 var(--font); color: var(--ink); background: var(--page); }
 img { display: block; max-width: 100%; height: auto; }
 .arrow { vertical-align: -.125em; }
@@ -24,7 +25,7 @@ main { overflow-wrap: anywhere; }
 .wrap { width: min(var(--content-width), calc(100% - 2 * var(--gutter))); margin-inline: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 .skip {
-  position: fixed; z-index: 10; inset: 10px auto auto 10px; padding: 10px 16px;
+  position: fixed; z-index: 1000; inset: 10px auto auto 10px; padding: 10px 16px;
   transform: translateY(-170%); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xs);
 }
 .skip:focus { transform: none; }
@@ -407,6 +408,7 @@ main { overflow-wrap: anywhere; }
   [hidden]:has(> .dictionary-loaded) { display: contents; }
 }
 .sign-video { display: block; width: 100%; aspect-ratio: 16 / 9; margin-top: var(--video-gap, 14px); border-radius: var(--radius-control); background: #05071a; }
+.sign-video:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
 .video-player { position: relative; }
 .sign-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .sign-gallery img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% 18%; border-radius: var(--radius-control); background: var(--canvas); }

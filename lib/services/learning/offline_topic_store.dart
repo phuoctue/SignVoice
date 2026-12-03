@@ -63,6 +63,15 @@ class OfflineTopicStore extends ChangeNotifier {
   void revokeSession() {
     _authorizationEpoch++;
     _readOwner = null;
+    notifyListeners();
+  }
+
+  void confirmSession(String? owner) {
+    if (_readOwner != owner) {
+      revokeSession();
+    } else {
+      notifyListeners();
+    }
   }
 
   bool _canRead(String owner) =>
@@ -98,7 +107,7 @@ class OfflineTopicStore extends ChangeNotifier {
   }
 
   Future<void> _authorizeReads({bool startup = false}) async {
-    _readOwner = null;
+    // Keep the verified session readable while its replacement is checked.
     _preferences ??= await SharedPreferences.getInstance();
     final authorizationEpoch = _authorizationEpoch;
     final generation = SecureTokenStorage.offlineSessionGeneration;
@@ -139,9 +148,12 @@ class OfflineTopicStore extends ChangeNotifier {
     }
   }
 
-  int ownerEpoch(String owner) => _ownerEpochs[owner] ?? 0;
+  // Include in-flight owners that have not written their first manifest entry.
+  int ownerEpoch(String owner) => _ownerEpochs.putIfAbsent(owner, () => 0);
   void checkOwner(String owner, int epoch) {
-    if (_revokedOwners.contains(owner) || ownerEpoch(owner) != epoch) {
+    if (_logoutFile.existsSync() ||
+        _revokedOwners.contains(owner) ||
+        ownerEpoch(owner) != epoch) {
       throw StateError('Phiên tải ngoại tuyến đã kết thúc.');
     }
   }
@@ -150,6 +162,22 @@ class OfflineTopicStore extends ChangeNotifier {
   File _purgeFile(String owner) => File(
     '${directory.path}/${crypto.sha256.convert(utf8.encode(owner))}.purge',
   );
+  File get _logoutFile => _purgeFile('');
+
+  void recordLogout() {
+    // Identity lookup is async; journal all private data before yielding at all.
+    directory.createSync(recursive: true);
+    _logoutFile.writeAsStringSync('', flush: true);
+    for (final owner in {
+      ..._ownerEpochs.keys,
+      ..._topics.values.map((t) => t['owner']).whereType<String>(),
+      ..._queue.map((e) => e['owner']).whereType<String>(),
+    }) {
+      _ownerEpochs[owner] = ownerEpoch(owner) + 1;
+      _revokedOwners.add(owner);
+    }
+  }
+
   bool get hasPendingPurge =>
       directory.existsSync() &&
       directory
@@ -201,6 +229,15 @@ class OfflineTopicStore extends ChangeNotifier {
       bool matches(String owner) =>
           _purgeFile(owner).absolute.uri.normalizePath() ==
           marker.absolute.uri.normalizePath();
+      if (matches('')) {
+        await _persist((data) {
+          (data['topics'] as Map).clear();
+          (data['queue'] as List).clear();
+          (data['assets'] as Map).clear();
+        });
+        await marker.delete();
+        continue;
+      }
       String? owner = await marker.readAsString();
       if (owner.isEmpty || !matches(owner)) {
         // The filename still identifies the owner if a crash tore the contents.

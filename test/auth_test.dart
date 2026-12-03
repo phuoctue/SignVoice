@@ -230,7 +230,7 @@ void main() {
     },
   );
 
-  test('network errors during refresh keep tokens for retry', () async {
+  test('network errors during refresh sign out the session', () async {
     final store = MemoryTokenStore()
       ..accessToken = 'access'
       ..refreshToken = 'refresh';
@@ -239,7 +239,9 @@ void main() {
       client: MockClient((_) async => throw http.ClientException('offline')),
     );
     await expectLater(api.refreshToken(), throwsA(isA<NetworkException>()));
-    expect(store.refreshToken, 'refresh');
+    expect(store.refreshToken, isNull);
+    expect(store.accessToken, isNull);
+    expect(api.sessionInvalidated.value, 1);
     api.dispose();
   });
 

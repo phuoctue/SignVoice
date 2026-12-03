@@ -93,4 +93,3 @@ it('rolls back the copy if its atomic counter write fails',async()=>{
   expect(await SignCollection.countDocuments({userId:readerId,importedFrom:source._id})).toBe(0);
   expect(await CollectionImport.countDocuments({collectionId:source._id})).toBe(0);
 });
-

@@ -285,9 +285,9 @@ export default function LearningHub() {
 	}, [request, revision]);
 
 	// Flutter loads progress separately so a failed background read never blocks topic browsing.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly refreshes progress while retaining the last data.
 	useEffect(() => {
 		const controller = new AbortController();
-		if (revision > 0) setProgress(undefined);
 		void (async () => {
 			try {
 				const merged = await loadTopicProgress(request, { signal: controller.signal });
@@ -472,7 +472,7 @@ export default function LearningHub() {
 			{showResultsReady && (hasNamedGroups || hasStatusMix) && (
 				<div className="hub-filter-bar" data-testid="hub-filter-bar">
 					{hasNamedGroups && (
-						<fieldset className="hub-group-chips">
+						<fieldset className="hub-group-chips" onFocus={(event) => event.target.scrollIntoView({ block: "nearest", inline: "nearest" })}>
 							<legend className="sr-only">Lọc theo nhóm chủ đề</legend>
 							<button
 								type="button"

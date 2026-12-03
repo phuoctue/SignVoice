@@ -7,6 +7,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { AppHeaderContent, useDesktopLayout } from "../../../../components/app-shell";
 import { Button } from "../../../../components/ui-app/button";
+import { FirstRunReset } from "../../../../components/first-run-gate";
 import { profileRead, settingsRead } from "../../../../lib/app-reads";
 import { LearningError } from "../tu-dien/learn-controls";
 import { useLearningPage } from "../tu-dien/use-learning-page";
@@ -89,6 +90,7 @@ function HubView({ guest, name, color, image, line, synced, top, renderProfile }
       <h2>Cá nhân &amp; Cài đặt</h2>
       <p>Quản lý tài khoản, giọng đọc tiếng Việt, giao diện trợ năng và quyền riêng tư.</p>
     </header>
+    {!guest && <FirstRunReset />}
     <section className="account-hub-identity" aria-label="Tài khoản">
       <ProfileAvatar name={name} color={color} image={image} />
       <div className="account-hub-who">

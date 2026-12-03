@@ -24,23 +24,30 @@ class ApiClient {
     Future<String?> Function() owner,
   ) {
     _offlineStores.add(store);
-    store.bindSession(authenticatedOfflineOwner, () => !_offlineSessionEnded);
+    store.bindSession(authenticatedOfflineOwner, _offlineSessionCurrent);
     _offlineOwner = owner;
   }
 
   bool _offlineSessionEnded = false;
   Future<String?> authenticatedOfflineOwner() async {
     final epoch = _sessionEpoch;
-    if (_offlineSessionEnded ||
+    final generation = SecureTokenStorage.offlineSessionGeneration;
+    if (!_offlineSessionCurrent() ||
         (await _tokenStorage.getAccessToken())?.isNotEmpty != true ||
         (await _tokenStorage.getRefreshToken())?.isNotEmpty != true) {
       return null;
     }
     final prefs = await SharedPreferences.getInstance();
     final id = prefs.getString(ApiConfig.userIdKey);
-    if (_offlineSessionEnded || epoch != _sessionEpoch) return null;
+    if (!_offlineSessionCurrent() ||
+        epoch != _sessionEpoch ||
+        generation != SecureTokenStorage.offlineSessionGeneration) {
+      return null;
+    }
     return id == null || id.isEmpty ? null : '${ApiConfig.baseUrl}:$id';
   }
+
+  bool _offlineSessionCurrent() => !_offlineSessionEnded && !_loggingOut;
 
   void _revokeOfflineSession() {
     _offlineSessionEnded = true;
@@ -148,6 +155,10 @@ class ApiClient {
       _tokenStorage = tokenStorage ?? SecureTokenStorage.instance {
     if (_tokenStorage is SecureTokenStorage) {
       _offlineStores.add(OfflineTopicStore.instance);
+      OfflineTopicStore.instance.bindSession(
+        authenticatedOfflineOwner,
+        _offlineSessionCurrent,
+      );
     }
   }
 
@@ -330,8 +341,12 @@ class ApiClient {
   /// Finish any token rotation before revoking the current device session.
   Future<void> logout({bool allDevices = false}) async {
     final epoch = _sessionEpoch;
-    _loggingOut = true;
     try {
+      for (final store in _offlineStores) {
+        store.recordLogout();
+      }
+      _loggingOut = true;
+      _revokeOfflineSession();
       final pending = _refreshing;
       if (pending != null) {
         try {
@@ -350,9 +365,16 @@ class ApiClient {
   }
 
   Future<void> _performRefresh(int epoch) async {
+    final generation = SecureTokenStorage.offlineSessionGeneration;
     try {
+      final previousOwner = _offlineStores.isEmpty
+          ? null
+          : await authenticatedOfflineOwner();
+      // Retained identity may reject an account change, but cannot grant access.
+      final expectedOwner = previousOwner ?? await _offlineOwner?.call();
+      checkSession(epoch);
       final refresh = await _tokenStorage.getRefreshToken();
-      if (refresh == null) {
+      if (refresh == null || refresh.isEmpty) {
         throw UnauthorizedException(message: 'Vui lòng đăng nhập lại.');
       }
       final response = await _client
@@ -366,25 +388,71 @@ class ApiClient {
       final tokens = data?['data'];
       if (data?['success'] != true ||
           tokens?['accessToken'] is! String ||
-          tokens?['refreshToken'] is! String) {
+          tokens?['refreshToken'] is! String ||
+          (tokens['accessToken'] as String).isEmpty ||
+          (tokens['refreshToken'] as String).isEmpty) {
         throw UnauthorizedException(message: 'Vui lòng đăng nhập lại.');
       }
-      checkSession(epoch);
-      await writeSession(
-        epoch,
-        () => _tokenStorage.saveTokens(
-          accessToken: tokens['accessToken'],
-          refreshToken: tokens['refreshToken'],
-        ),
-      );
-    } on ApiException catch (error) {
-      if (error.statusCode == 400 ||
-          error.statusCode == 401 ||
-          error.statusCode == 403) {
-        await _invalidateSession(expectedEpoch: epoch);
+      final access = tokens['accessToken'] as String;
+      final parts = access.split('.');
+      final claims = parts.length == 3
+          ? jsonDecode(
+              utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+            ) as Map
+          : null;
+      final returnedUser =
+          claims?['userId'] ?? claims?['sub'] ?? tokens['user']?['id'];
+      if (expectedOwner != null &&
+          expectedOwner != '${ApiConfig.baseUrl}:$returnedUser') {
+        throw UnauthorizedException(message: 'Refresh changed account.');
       }
+      checkSession(epoch);
+      if (generation != SecureTokenStorage.offlineSessionGeneration ||
+          (previousOwner != null && _offlineSessionEnded && !_loggingOut)) {
+        throw UnauthorizedException(message: 'Refresh session ended.');
+      }
+      final preserveOfflineSession =
+          previousOwner != null && !_offlineSessionEnded && !_loggingOut;
+      await writeSession(epoch, () async {
+        checkSession(epoch);
+        if (generation != SecureTokenStorage.offlineSessionGeneration) {
+          throw UnauthorizedException(message: 'Refresh session ended.');
+        }
+        final storage = _tokenStorage;
+        if (storage is SecureTokenStorage) {
+          await storage.saveTokens(
+            accessToken: access,
+            refreshToken: tokens['refreshToken'],
+            rotatingSession: preserveOfflineSession,
+          );
+        } else {
+          await storage.saveTokens(
+            accessToken: access,
+            refreshToken: tokens['refreshToken'],
+          );
+        }
+      });
+      if (preserveOfflineSession &&
+          generation != SecureTokenStorage.offlineSessionGeneration) {
+        throw UnauthorizedException(message: 'Refresh session ended.');
+      }
+      // One owner check for the whole refresh, shared by every registered store.
+      final owner = _offlineStores.isEmpty
+          ? null
+          : await authenticatedOfflineOwner();
+      checkSession(epoch);
+      if (previousOwner != null && owner != previousOwner && !_loggingOut) {
+        throw UnauthorizedException(message: 'Refresh session ended.');
+      }
+      for (final store in _offlineStores) {
+        store.confirmSession(owner);
+      }
+      checkSession(epoch);
+    } on ApiException {
+      await _invalidateSession(expectedEpoch: epoch);
       rethrow;
     } catch (error) {
+      await _invalidateSession(expectedEpoch: epoch);
       _handleError(error);
     }
   }

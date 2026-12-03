@@ -2,13 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 class SignVideoSurface extends StatelessWidget {
-  const SignVideoSurface(this.controller, {super.key});
+  const SignVideoSurface(
+    this.controller, {
+    super.key,
+    this.label = 'Video ký hiệu',
+  });
   final VideoPlayerController controller;
+  final String label;
   @override
   Widget build(BuildContext context) => Stack(
     alignment: Alignment.center,
     children: [
-      VideoPlayer(controller),
+      Semantics(label: label, image: true, child: VideoPlayer(controller)),
       ValueListenableBuilder<VideoPlayerValue>(
         valueListenable: controller,
         builder: (_, value, _) {

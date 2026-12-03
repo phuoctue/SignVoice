@@ -97,8 +97,12 @@ const tests = {
   async "the API answer holds no owner data"() {
     const body = await (await fetch(`${site}/api/v1/shared-collections/${code}`)).json();
     assert.deepEqual(Object.keys(body.data.collection).sort(), ["_id", "avatarImage", "description", "name", "wordCount"]);
-    const allowed = ["_id", "categoryId", "definition", "imageUrls", "isPersonal", "mediaUnavailable", "thumbnailUrl", "usageExample", "videoUrl", "word", "thumbnailDataUrl"];
-    for (const item of body.data.items) for (const key of Object.keys(item)) assert.ok(allowed.includes(key), key);
+    const allowed = ["_id", "categoryId", "definition", "imageUrls", "isPersonal", "mediaUnavailable", "thumbnailUrl", "usageExample", "videoUrl", "word", "thumbnailDataUrl", "signTemplate", "cameraExempt"];
+    for (const item of body.data.items) {
+      for (const key of Object.keys(item)) assert.ok(allowed.includes(key), key);
+      assert.equal(item.signTemplate, null, "the external fixture video has no managed camera template");
+      assert.equal(typeof item.cameraExempt, "boolean");
+    }
   },
 
   async "saving a copy signs in and returns to the same collection in the app"(browser) {
@@ -205,7 +209,10 @@ const tests = {
     const plain = await open(browser, { javaScriptEnabled: false });
     await plain.page.goto(site + shared);
     await plain.page.getByText("Trang này cần JavaScript để tải bộ sưu tập.").waitFor();
-    assert.equal(await plain.page.getByTestId("shared-public-login").isVisible(), true);
+    const fallback = plain.page.getByRole("link", { name: "Mở từ điển ký hiệu", exact: true });
+    assert.equal(await fallback.isVisible(), true);
+    assert.equal(await fallback.getAttribute("href"), "/tu-dien");
+    assert.equal(await words(plain.page).count(), 0);
     await plain.context.close();
   },
 

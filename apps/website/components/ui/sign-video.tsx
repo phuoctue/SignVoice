@@ -12,10 +12,11 @@ import {
 export type { AnswerMaskBox, VideoMaskRect };
 export { computeVideoMaskRect };
 
-export function SignVideo({ src, poster, label, maskAnswer = false, answerMask }: {
+export function SignVideo({ src, poster, label, describedBy, maskAnswer = false, answerMask }: {
   src: string;
   poster?: string;
   label: string;
+  describedBy?: string;
   maskAnswer?: AnswerMask;
   answerMask?: AnswerMaskBox;
 }) {
@@ -95,6 +96,7 @@ export function SignVideo({ src, poster, label, maskAnswer = false, answerMask }
         src={src}
         poster={poster}
         aria-label={label}
+        aria-describedby={describedBy}
         controls={!hasBottomMask}
         playsInline
         preload={maskAnswer && !poster ? "metadata" : "none"}

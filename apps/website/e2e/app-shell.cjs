@@ -137,9 +137,12 @@ async function checkHome(page) {
     }
     await page.getByTestId("home-goals").waitFor();
 
+    step = "Home mobile dictionary loading and recovery";
     await page.emulateMedia({ colorScheme: "dark" });
     mode = "dictionary-loading";
     await page.setViewportSize({ width: 390, height: 844 });
+    // Resizing preserves the dictionary; a new document starts a fresh mobile read.
+    await page.reload();
     await page.getByTestId("home-features").waitFor();
     await page.getByTestId("home-dictionary-loading").waitFor();
     await capture("mobile-loading-dark");
@@ -310,6 +313,7 @@ async function run() {
     await page.getByTestId("home-goals").waitFor();
     page.off("request", countRead);
     assert.equal(homeReads.length, 4, `Each first read is sent once: ${homeReads}`);
+    await page.getByRole("button", { name: "Bỏ qua hướng dẫn", exact: true }).click();
     await checkHome(page);
 
     step = "desktop sidebar brand, labels, daily goal and padding";
