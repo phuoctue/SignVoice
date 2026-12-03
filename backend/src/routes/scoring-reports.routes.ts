@@ -40,7 +40,8 @@ router.post('/', rateLimit({windowMs: 60000, limit: 60, keyGenerator: req => Str
   }
   const userId = req.user!.id, day = new Date().toISOString().slice(0, 10);
   const duplicate = await userTransaction(userId, async session => {
-    const key = {userId, entryId: body.entryId, templateHash: body.templateHash, templateVersion: body.templateVersion, day};
+    // One report per user, word and day: the revision fields are client-supplied diagnostics and must not widen the key.
+    const key = {userId, entryId: body.entryId, day};
     if (await ScoringReport.exists(key).session(session)) return true;
     if (await ScoringReport.countDocuments({userId, day}).session(session) >= 20) {
       throw new AppError('Bạn đã gửi đủ 20 báo cáo hôm nay. Cảm ơn bạn!', 429, 'SCORING_REPORT_DAILY_LIMIT');
@@ -56,7 +57,8 @@ router.get('/admin', wrap(async (req, res) => {
     status: z.enum(['OPEN', 'RESOLVED']).default('OPEN')}).strict(), req.query);
   const result = await ScoringReport.aggregate([
     {$match: {resolvedAt: query.status === 'OPEN' ? null : {$ne: null}}},
-    {$group: {_id: '$entryId', count: {$sum: 1}, lastSeen: {$max: '$createdAt'}, avgScore: {$avg: '$score'}}},
+    {$group: {_id: '$entryId', reporters: {$addToSet: '$userId'}, lastSeen: {$max: '$createdAt'}, avgScore: {$avg: '$score'}}},
+    {$set: {count: {$size: '$reporters'}}},
     {$sort: {count: -1, avgScore: 1, lastSeen: -1, _id: 1}},
     {$facet: {items: [{$skip: (query.page - 1) * 20}, {$limit: 20},
       {$lookup: {from: DictionaryEntry.collection.name, localField: '_id', foreignField: '_id', as: 'entry'}},

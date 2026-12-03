@@ -46,6 +46,8 @@ it('keeps keyset order under inserts and excludes private, hidden and missing ow
   await make('Missing owner',{userId:'000000000000000000000001'});
   const first=(await request(app).get(endpoint).query({limit:1,topic}).expect(200)).body.data;
   expect(first.items.map((r:{name:string})=>r.name)).toEqual(['A']);expect(first.nextCursor).toBeTruthy();
+  // Joins run only on a bounded newest-first window; the bound is advertised so clients can explain totals.
+  expect(first.candidateCap).toBe(1000);
   await make('New',{publishedAt:new Date()});
   const second=(await request(app).get(endpoint).query({limit:2,topic,cursor:first.nextCursor}).expect(200)).body.data;
   expect(second.items.map((r:{_id:string})=>r._id)).toEqual([String(b._id),String(c._id)]);

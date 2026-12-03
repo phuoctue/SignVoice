@@ -53,6 +53,20 @@ describe('scoring reports', () => {
     expect(empty.body.data.items).toEqual([]);
     await request(app).post(endpoint).set('Authorization',auth).send(payload()).expect(200);
   });
+  it('does not let client-chosen revision fields multiply the weight of a single reporter for a word', async () => {
+    const reporter = await account();
+    await request(app).post(endpoint).set('Authorization',reporter).send(payload()).expect(201);
+    for (const templateVersion of ['2', '3', 'audit-4']) {
+      const again = await request(app).post(endpoint).set('Authorization',reporter).send({...payload(), templateVersion}).expect(200);
+      expect(again.body.data.duplicate).toBe(true);
+    }
+    const listed = await request(app).get(endpoint+'/admin').set('Authorization',admin).expect(200);
+    expect(listed.body.data.items.find((row: {entryId: string}) => row.entryId === entryId).count).toBe(1);
+    const second = await account();
+    await request(app).post(endpoint).set('Authorization',second).send({...payload(), templateVersion: '9'}).expect(201);
+    const two = await request(app).get(endpoint+'/admin').set('Authorization',admin).expect(200);
+    expect(two.body.data.items.find((row: {entryId: string}) => row.entryId === entryId).count).toBe(2);
+  });
   it('rejects nonexistent entries and foreign templates', async () => {
     await request(app).post(endpoint).set('Authorization',auth).send({...payload(),entryId:'b'.repeat(24)}).expect(404);
     await request(app).post(endpoint).set('Authorization',auth).send({...payload(),templateHash:'b'.repeat(64)}).expect(400);

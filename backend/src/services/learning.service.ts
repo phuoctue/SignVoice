@@ -93,8 +93,9 @@ export async function topicImages(topicIds: Types.ObjectId[]) {
   const now = Date.now();
   const missing = topicIds.filter(id => (topicCoverCache.get(String(id))?.expires || 0) <= now);
   if (missing.length) {
+    // Batch projected covers together so cache refreshes avoid sequential Mongo round trips.
     const entries = await DictionaryEntry.find({categoryId: {$in: missing}, status: 'PUBLISHED'})
-      .select('categoryId thumbnailUrl imageUrls videoUrl').sort({_id:1}).lean();
+      .select('categoryId thumbnailUrl imageUrls videoUrl').sort({_id:1}).batchSize(4_000).lean();
     const images = new Map<string,string>();
     for (const entry of entries) {
       const key = String(entry.categoryId);
