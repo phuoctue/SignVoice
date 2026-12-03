@@ -43,6 +43,8 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   final scroll = ScrollController();
   final seen = <String>{};
   SharedPreferences? prefs;
+  List<String>? pendingPosition;
+  bool restoringPosition = true;
   late String stage = widget.study ? 'ALL' : widget.initialStage;
   String? selectedId, practiceError, quizError;
   bool preparing = true, busy = false, finished = false, _inCameraStep = false;
@@ -178,6 +180,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       }
     }
     if (!mounted) return;
+    pendingPosition = position;
     final storedPage = int.tryParse(position?.firstOrNull ?? '');
     await controller.load(
       page: storedPage != null && storedPage >= 1 && storedPage <= 10000
@@ -193,6 +196,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         data != null &&
         data.enrolled &&
         data.items.isNotEmpty) {
+      restoringPosition = false;
       choose(data.items[selectedIndex(data.items)]);
     }
   }
@@ -314,6 +318,14 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     scrollToTop();
     await controller.load(page: next);
     if (!mounted || !widget.study || controller.error != null) return;
+    if (restoringPosition) {
+      await restorePosition(pendingPosition);
+      if (!mounted || controller.error != null) return;
+      restoringPosition = false;
+      final words = controller.data?.items ?? [];
+      if (words.isNotEmpty) choose(words[selectedIndex(words)]);
+      return;
+    }
     final words = controller.data?.items ?? [];
     if (words.isNotEmpty) choose(words[firstUnseen(words)]);
   }

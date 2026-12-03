@@ -39,6 +39,7 @@ const suites = {
   "port5-quan-tri": { kind: "own" },
   // Includes learning-hub.cjs.
   library: { kind: "own", env: { LIB_SKIP_APP_SHELL: "1" } },
+  "learning-hub": { kind: "own", file: "library", env: { LIB_SKIP_APP_SHELL: "1", LIB_LEARNING_HUB_ONLY: "1" } },
   "app-shell": { kind: "stack", env: { WEB_AUTH_DISPOSABLE_DATABASE: "1" } },
   auth: { kind: "stack", env: { WEB_AUTH_DISPOSABLE_DATABASE: "1" } },
   "next-port-16-shared": { kind: "stack", env: { WEB_AUTH_DISPOSABLE_DATABASE: "1" } },

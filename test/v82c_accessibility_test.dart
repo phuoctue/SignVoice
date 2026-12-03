@@ -14,6 +14,8 @@ import 'package:sign_voice/features/learning/topic_practice_screen.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_panel.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_controller.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
+import 'package:sign_voice/features/learning/camera_practice/matcher.dart';
+import 'package:sign_voice/features/learning/camera_practice/quality.dart';
 import 'package:sign_voice/widgets/sign_video_surface.dart';
 import 'package:sign_voice/widgets/ui.dart' show toast;
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -291,7 +293,7 @@ void main() {
           score: .62,
           reasons: ['NO_HANDS', 'HAND_COVERAGE'],
           text:
-              'Chưa đủ dữ liệu để chấm. Điểm cao nhất 62 trên 100. '
+              'Chưa đủ dữ liệu để chấm. '
               'Đưa hai tay vào khung hình.',
         ),
         (
@@ -299,10 +301,16 @@ void main() {
           score: null,
           reasons: <String>[],
           text:
-              'Chưa đủ dữ liệu để chấm. Chưa có điểm xác nhận. '
+              'Chưa đủ dữ liệu để chấm. '
               'Giữ tay, vai trong khung và xem lại mẫu chậm.',
         ),
       ]) {
+        controller.match = MatchResult(
+          distance: 0,
+          score: result.score ?? 0,
+          quality: MatchQuality(usable: result.passed),
+          reasons: result.reasons,
+        );
         controller.verdict = CameraAttemptVerdict(
           passed: result.passed,
           bypass: false,
@@ -360,7 +368,11 @@ void main() {
           (node) => node.label == 'Video chỉ xử lý trên máy bạn',
         );
         final meter = nodes.singleWhere(
-          (node) => node.label.startsWith('Thanh điểm đối chiếu'),
+          (node) => node.label.startsWith(
+            result.passed
+                ? 'Mức giống mẫu 92 trên 100'
+                : 'Thanh điểm đối chiếu',
+          ),
         );
         final selector = nodes.singleWhere(
           (node) => node.label.contains('Thời lượng ghi hình'),
@@ -376,17 +388,15 @@ void main() {
         );
         expect(selector.label.length, lessThan(60));
         expect('${selector.label} ${selector.value}', contains('Tự động'));
-        final retry = nodes.singleWhere(
-          (node) => node.label == 'Thử lại bằng camera',
-        );
+        final retry = nodes.singleWhere((node) => node.label == 'Thử lại');
         expect(retry.flagsCollection.isButton, true);
         final readingOrder = [
           heading,
           privacy,
           announcement,
           meter,
-          selector,
           retry,
+          selector,
         ].map(nodes.indexOf).toList();
         expect(readingOrder, orderedEquals([...readingOrder]..sort()));
 

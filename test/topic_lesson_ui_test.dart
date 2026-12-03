@@ -580,11 +580,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Idle launchpad + 50% pass bar.
+      // Idle launchpad shows the target without an idle score meter.
       expect(find.byKey(const ValueKey('camera-stage-frame')), findsOneWidget);
-      expect(find.byKey(const ValueKey('camera-score-meter')), findsOneWidget);
+      expect(find.byKey(const ValueKey('camera-score-meter')), findsNothing);
       expect(find.textContaining('Đạt từ 50%'), findsWidgets);
-      expect(find.text('Mốc đạt 50%'), findsOneWidget);
+      expect(find.text('Mốc đạt 50%'), findsNothing);
 
       // Open camera -> ready stage with live hand skeleton.
       await tester.ensureVisible(find.text('Thực hành bằng camera'));
@@ -594,11 +594,13 @@ void main() {
       source.events.add(passFrames.first);
       await tester.pump();
       await tester.ensureVisible(
-        find.byKey(const ValueKey('camera-score-meter')),
+        find.byKey(const ValueKey('camera-stage-frame')),
       );
       await tester.pump();
       expect(
-        find.bySemanticsLabel(RegExp('Đã thấy tay · Mốc đạt 50%')),
+        find.bySemanticsLabel(
+          'Xem trước điểm tay và tư thế trực tiếp, không lưu hình ảnh',
+        ),
         findsOneWidget,
       );
 
@@ -626,7 +628,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('camera-result-retry')), findsOneWidget);
       expect(find.textContaining('thử lại'), findsWidgets);
-      expect(find.text('Thử lại bằng camera'), findsOneWidget);
+      expect(find.text('Thử lại'), findsOneWidget);
 
       // Record matching clip -> clear green pass state.
       service.verdict = const CameraAttemptVerdict(
@@ -635,9 +637,9 @@ void main() {
         unlocked: true,
         bestScore: 0.91,
       );
-      await tester.ensureVisible(find.text('Thử lại bằng camera'));
+      await tester.ensureVisible(find.text('Thử lại'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thử lại bằng camera'));
+      await tester.tap(find.text('Thử lại'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Bắt đầu · đếm ngược 3–2–1'));
       await tester.pumpAndSettle();

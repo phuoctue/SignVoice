@@ -138,16 +138,13 @@ void main() {
         expect(controller.reasons, contains('LOW_FPS'));
         expect(service.bodies.single['outcome'], 'FAIL');
         expect(controller.verdict!.unlocked, isFalse);
+        expect(find.text('Chưa chấm được lượt này'), findsOneWidget);
         expect(
-          find.textContaining('Thiết bị đang xử lý khung hình chậm.'),
-          findsOneWidget,
-        );
-        expect(
-          find.textContaining('Bài này vẫn cần đạt thực hành camera'),
-          findsOneWidget,
+          find.byKey(const ValueKey('camera-performance-guide')),
+          findsNothing,
         );
         await tester.ensureVisible(
-          find.byKey(const ValueKey('camera-performance-guide')),
+          find.byKey(const ValueKey('camera-result-retry')),
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -156,7 +153,7 @@ void main() {
           key,
           'camera-low-fps-2x-${dark ? 'dark' : 'light'}',
         );
-        final retry = find.byKey(const ValueKey('camera-performance-retry'));
+        final retry = find.widgetWithText(FilledButton, 'Thử lại');
         await tester.ensureVisible(retry);
         await tester.pumpAndSettle();
         expect(tester.getSize(retry).height, greaterThanOrEqualTo(48));

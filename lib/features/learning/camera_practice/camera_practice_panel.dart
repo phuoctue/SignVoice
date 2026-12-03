@@ -231,14 +231,16 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   String get announcement {
     if (c.phase != CameraPracticePhase.result) return status;
     final bestScore = c.verdict?.bestScore;
-    final score = bestScore == null
+    final score = c.match?.quality.usable != true
+        ? ''
+        : bestScore == null
         ? 'Chưa có điểm xác nhận.'
         : 'Điểm cao nhất ${(bestScore * 100).round()} trên 100.';
     final tip = c.verdict?.passed == true
         ? 'Bạn có thể luyện thêm bất cứ lúc nào.'
         : (c.reasons.isEmpty ? null : _tips[c.reasons.first]) ??
               'Giữ tay, vai trong khung và xem lại mẫu chậm.';
-    return '$status $score $tip';
+    return [status, if (score.isNotEmpty) score, tip].join(' ');
   }
 
   Widget _buildPerformanceGuidance(bool active) =>
@@ -689,6 +691,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   ) {
     final passed = c.verdict?.passed == true;
     final usable = c.match?.quality.usable == true;
+    if (!usable) bestScore = null;
     final lowFps = c.reasons.contains('LOW_FPS');
     final delegate = c.source is NativeLandmarkSource
         ? (c.source as NativeLandmarkSource).delegate

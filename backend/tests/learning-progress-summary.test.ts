@@ -42,20 +42,38 @@ beforeAll(async () => {
 });
 afterAll(async () => { await disconnectDatabase(); });
 
-it('counts never-opened words across pages and filters them without changing legacy LEARNING totals', async () => {
+it('fits eleven never-opened words on one topic page without changing legacy LEARNING totals', async () => {
   const url = `/api/v1/learning/topics/${children[0]}`;
   const all = await request(app).get(url).set('Authorization', auth).expect(200);
   expect(all.body.data.summary).toEqual({ total: 14, learning: 12, unseen: 11, remembered: 1, review: 1 });
   expect(all.body.data.items.slice(0, 4).map((word: { displayStage: string }) => word.displayStage)).toEqual(['LEARNING', 'REMEMBERED', 'REVIEW', 'UNSEEN']);
   const unseen = await request(app).get(`${url}?stage=UNSEEN`).set('Authorization', auth).expect(200);
-  expect(unseen.body.data.pagination).toMatchObject({ total: 11, pages: 2 });
+  expect(unseen.body.data.pagination).toMatchObject({ total: 11, pageSize: 20, pages: 1 });
+  expect(unseen.body.data.items.map((word: { _id: string }) => word._id)).toEqual(words.slice(3, 14).map(String));
   expect(unseen.body.data.summary).toEqual(all.body.data.summary);
-  const last = await request(app).get(`${url}?stage=UNSEEN&page=2`).set('Authorization', auth).expect(200);
-  expect(last.body.data.items).toHaveLength(1);
-  expect(last.body.data.items[0]._id).toBe(String(words[13]));
   const other = await request(app).get(`${url}?stage=UNSEEN`).set('Authorization', otherAuth).expect(200);
   expect(other.body.data.summary.unseen).toBe(14);
   expect(other.body.data.pagination.total).toBe(14);
+});
+
+it('paginates a twenty-three-word topic in stable twenty-word pages', async () => {
+  const topicId = new Types.ObjectId();
+  const entryIds = Array.from({ length: 23 }, () => new Types.ObjectId());
+  await Category.create({ _id: topicId, name: 'Topic pagination', slug: `pagination-${topicId}` });
+  await DictionaryEntry.create(entryIds.map((_id, i) => ({
+    _id, categoryId: topicId, word: `Pagination ${String(i).padStart(2, '0')}`,
+    definition: 'Pagination fixture', createdBy: userId, videoUrl: 'https://example.test/sign.mp4', status: 'PUBLISHED',
+  })));
+  const url = `/api/v1/learning/topics/${topicId}?stage=UNSEEN`;
+  const first = await request(app).get(url).set('Authorization', auth).expect(200);
+  const last = await request(app).get(`${url}&page=2`).set('Authorization', auth).expect(200);
+  expect(first.body.data.pagination).toMatchObject({ page: 1, pageSize: 20, total: 23, pages: 2 });
+  expect(last.body.data.pagination).toMatchObject({ page: 2, pageSize: 20, total: 23, pages: 2 });
+  expect(first.body.data.items.map((word: { _id: string }) => word._id)).toEqual(entryIds.slice(0, 20).map(String));
+  expect(last.body.data.items.map((word: { _id: string }) => word._id)).toEqual(entryIds.slice(20).map(String));
+  expect(first.body.data.items.every((word: { studyPage: number }) => word.studyPage === 1)).toBe(true);
+  expect(last.body.data.items.every((word: { studyPage: number }) => word.studyPage === 2)).toBe(true);
+  expect(last.body.data.summary).toEqual(first.body.data.summary);
 });
 
 it('summarizes every active child including unenrolled children past 80, with bounded stable pagination', async () => {
