@@ -87,7 +87,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
 
   Future<void> cameraConfirmed(String id, CameraAttemptVerdict receipt) async {
     setState(() => cameraReceipts[id] = receipt);
-    await controller.load(background: true);
+    await reloadPage(background: true);
     if (mounted && controller.error == null) {
       setState(() => cameraReceipts.remove(id));
     }
@@ -160,7 +160,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     }
     if (!widget.study) {
       setState(() => preparing = false);
-      await controller.load();
+      await reloadPage();
       return;
     }
     setState(() => preparing = true);
@@ -182,22 +182,31 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     if (!mounted) return;
     pendingPosition = position;
     final storedPage = int.tryParse(position?.firstOrNull ?? '');
-    await controller.load(
+    await reloadPage(
       page: storedPage != null && storedPage >= 1 && storedPage <= 10000
           ? storedPage
           : 1,
     );
-    if (!mounted) return;
-    await restorePosition(position);
-    if (!mounted) return;
-    setState(() => preparing = false);
-    final data = controller.data;
-    if (controller.error == null &&
-        data != null &&
-        data.enrolled &&
-        data.items.isNotEmpty) {
-      restoringPosition = false;
-      choose(data.items[selectedIndex(data.items)]);
+  }
+
+  Future<void> reloadPage({int? page, bool background = false}) async {
+    final restore = widget.study && restoringPosition;
+    if (restore) setState(() => preparing = true);
+    try {
+      await controller.load(page: page, background: background);
+      if (!mounted || !restore || controller.error != null) return;
+      await restorePosition(pendingPosition);
+      if (!mounted || controller.error != null) return;
+      final data = controller.data;
+      if (data != null &&
+          data.enrolled &&
+          data.items.isNotEmpty &&
+          cameraPolicy != null) {
+        restoringPosition = false;
+        choose(data.items[selectedIndex(data.items)]);
+      }
+    } finally {
+      if (mounted && restore) setState(() => preparing = false);
     }
   }
 
@@ -290,6 +299,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   }
 
   void choose(LearningRecord word) {
+    if (widget.study && restoringPosition) return;
     final id = '${word['_id']}';
     setState(() {
       selectedId = id;
@@ -316,14 +326,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       practiceError = null;
     });
     scrollToTop();
-    await controller.load(page: next);
-    if (!mounted || !widget.study || controller.error != null) return;
-    if (restoringPosition) {
-      await restorePosition(pendingPosition);
-      if (!mounted || controller.error != null) return;
-      restoringPosition = false;
-      final words = controller.data?.items ?? [];
-      if (words.isNotEmpty) choose(words[selectedIndex(words)]);
+    final restore = restoringPosition;
+    await reloadPage(page: next);
+    if (!mounted || !widget.study || controller.error != null || restore) {
       return;
     }
     final words = controller.data?.items ?? [];
@@ -481,7 +486,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       );
       if (!mounted) return;
       if (updates.isNotEmpty) {
-        await controller.load();
+        await reloadPage();
         if (!mounted) return;
         controller.applyPracticeStages(updates);
       }
@@ -507,7 +512,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       }
       if (!mounted) return;
       await pushAppRoute(context, '$topicPath?study=1');
-      if (mounted) await controller.load();
+      if (mounted) await reloadPage();
     } catch (e) {
       if (mounted) {
         toast(
@@ -534,7 +539,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       if (!mounted) return;
       final format = quiz['kind'] == 'VIDEO_CHOICE' ? '?format=choice' : '';
       await pushAppRoute(context, '/learn/quiz/${quiz['_id']}$format');
-      if (mounted) await controller.load();
+      if (mounted) await reloadPage();
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -897,7 +902,12 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           Semantics(liveRegion: true, child: Notice(message)),
           TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: loadCameraPolicy,
+            onPressed: () async {
+              await loadCameraPolicy();
+              if (mounted && cameraPolicy != null && restoringPosition) {
+                await reloadPage();
+              }
+            },
             child: const Text('Tải lại chính sách camera'),
           ),
         ] else if (cameraPolicy == null) ...[
@@ -1045,15 +1055,16 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           tooltip: 'Làm mới',
           onPressed: preparing || controller.loading || busy
               ? null
-              : () {
+              : () async {
                   service.invalidatePages();
-                  if (widget.study) {
-                    unawaited(loadCameraPolicy());
-                  }
                   if (data == null) {
-                    initialize();
+                    await initialize();
                   } else {
-                    controller.load();
+                    setState(() => preparing = true);
+                    if (widget.study) await loadCameraPolicy();
+                    if (!mounted) return;
+                    await reloadPage();
+                    if (mounted) setState(() => preparing = false);
                   }
                 },
           icon: const Icon(Icons.refresh),

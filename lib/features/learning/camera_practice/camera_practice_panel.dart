@@ -1040,10 +1040,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 const SizedBox(height: 10),
                 CameraScoreThresholdMeter(
                   threshold: widget.policy.scoreThreshold,
-                  score: (c.pending!['score'] as num?)?.toDouble(),
-                  bestScore: bestScore,
-                  passed: c.pending!['outcome'] == 'PASS',
-                  isRetry: c.pending!['outcome'] != 'PASS',
+                  isRetry: true,
                   liveHint: 'Kết quả lượt vừa rồi đang chờ gửi lên máy chủ',
                 ),
               ],
