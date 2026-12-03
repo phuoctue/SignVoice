@@ -143,6 +143,8 @@ interface DtwOptions {
 	missingPenalty?: number;
 	queryMask?: ArrayLike<number>;
 	referenceMask?: ArrayLike<number>;
+	/** Reference resample indices; applied only to missing query face observations in each DTW pair. */
+	referenceFaceOptional?: readonly boolean[];
 }
 
 /** Weighted features are already normalized. This kernel has no DOM or Node dependencies. */
@@ -172,6 +174,7 @@ export function dtwDistance(
 			(!Number.isInteger(run) || run < 1 || run > MAX_FRAMES))
 	)
 		return Infinity;
+	if (options.referenceFaceOptional && options.referenceFaceOptional.length !== n) return Infinity;
 	const qm = options.queryMask,
 		rm = options.referenceMask;
 	for (const [data, mask] of [
@@ -211,6 +214,7 @@ export function dtwDistance(
 					b = j * dims + d;
 				// Only the template's required observations contribute; absence on both sides is not evidence.
 				if (rm && !rm[b]) continue;
+				if ((d === 130 || d === 131) && options.referenceFaceOptional?.[j] && qm && !qm[a]) continue;
 				const delta =
 					qm && !qm[a]
 						? penalty
@@ -383,13 +387,6 @@ export function matchSign(
 		query.capture.maxHandGapMs.some((v) => !Number.isFinite(v))
 	)
 		return result(Infinity, unusable, ["INVALID_INPUT"], scale);
-	// Ignore missing face evidence only where the reference hand can physically occlude it.
-	const distanceMask = reference.mask.slice();
-	for (let t = 0; t < reference.frames; t++) if (referenceHandNearFace(reference, t))
-		for (const d of [130, 131]) {
-			const i = t * reference.dimensions + d;
-			if (!query.mask[i]) distanceMask[i] = 0;
-		}
 	const distance = dtwDistance(query.features, reference.features, {
 		frames: query.frames,
 		dimensions: query.dimensions,
@@ -397,7 +394,8 @@ export function matchSign(
 		maxRun: run,
 		missingPenalty: options.missingPenalty,
 		queryMask: query.mask,
-		referenceMask: distanceMask,
+		referenceMask: reference.mask,
+		referenceFaceOptional: Array.from({ length: reference.frames }, (_, t) => referenceHandNearFace(reference, t)),
 	});
 	const { quality, reasons } = assessQuality(
 		query,

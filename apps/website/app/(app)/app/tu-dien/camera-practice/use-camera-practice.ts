@@ -743,7 +743,11 @@ export function useCameraPractice({
 			});
 			const tips = mapCameraReasonsToVi(result.reasons.filter(reason => reason !== "LOW_FPS"));
 			if (result.reasons.includes("LOW_FPS") || (result.quality.fps > 0 && result.quality.fps < 8)) {
-				tips.unshift(`Máy xử lý ~${result.quality.fps.toFixed(1)} khung/giây · chế độ ${delegateRef.current ?? "chưa xác định"}. Đóng ứng dụng nặng, bật tăng tốc đồ họa của trình duyệt rồi thử lại.`);
+				tips.splice(0, tips.length,
+					`Máy xử lý ~${result.quality.fps.toFixed(1)} khung/giây · chế độ ${delegateRef.current ?? "chưa xác định"}.`,
+					"Đóng bớt tab và ứng dụng nặng.",
+					"Bật tăng tốc đồ họa trong trình duyệt.",
+					"Giữ vai và hai tay trong vùng đủ sáng.");
 			}
 			// Unusable captures are feedback, not scored attempts; never pollute the server's best score.
 			if (!result.quality.usable) {

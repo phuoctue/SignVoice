@@ -1,12 +1,29 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_panel.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_visuals.dart';
+import 'package:sign_voice/features/learning/camera_practice/camera_practice_controller.dart';
+import 'package:sign_voice/features/learning/camera_practice/matcher.dart';
+import 'package:sign_voice/features/learning/camera_practice/quality.dart';
 
 import 'controller_test.dart';
 
 void main() {
+  setUpAll(() async {
+    final artifacts = File(Platform.resolvedExecutable).parent.parent.parent;
+    final font = FontLoader('Roboto');
+    final bytes = await File.fromUri(
+      artifacts.uri.resolve('material_fonts/roboto-regular.ttf'),
+    ).readAsBytes();
+    font.addFont(Future.value(ByteData.sublistView(bytes)));
+    await font.load();
+  });
   for (final size in [
     const Size(1366, 768),
     const Size(1920, 1080),
@@ -20,28 +37,32 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         final source = FakeLandmarkSource();
+        final boundaryKey = GlobalKey();
         await tester.pumpWidget(
           MaterialApp(
             theme: ThemeData(
               brightness: dark ? Brightness.dark : Brightness.light,
             ),
             home: Scaffold(
-              body: SingleChildScrollView(
-                child: CameraPracticePanel(
-                  topicId: 'topic',
-                  word: {
-                    '_id': 'entry',
-                    'word': 'Xin chào',
-                    'signTemplate': {
-                      'status': 'READY',
-                      'url': ref.url,
-                      'version': '1',
+              body: RepaintBoundary(
+                key: boundaryKey,
+                child: SingleChildScrollView(
+                  child: CameraPracticePanel(
+                    topicId: 'topic',
+                    word: {
+                      '_id': 'entry',
+                      'word': 'Xin chào',
+                      'signTemplate': {
+                        'status': 'READY',
+                        'url': ref.url,
+                        'version': '1',
+                      },
                     },
-                  },
-                  service: CameraService(),
-                  policy: policy,
-                  source: source,
-                  onReviewSample: () {},
+                    service: CameraService(),
+                    policy: policy,
+                    source: source,
+                    onReviewSample: () {},
+                  ),
                 ),
               ),
             ),
@@ -72,6 +93,60 @@ void main() {
         expect(recordingProgress, findsOneWidget);
         expect(find.byType(CameraScoreThresholdMeter), findsNothing);
         expect(tester.getRect(find.byType(CameraStageFrame)), stage);
+        final dynamic state = tester.state(find.byType(CameraPracticePanel));
+        final c = state.c as CameraPracticeController;
+        await tester.runAsync(() => c.cancel());
+        c.phase = CameraPracticePhase.result;
+        c.reasons = ['LOW_FPS'];
+        c.reportAttempt = {
+          'attemptId': 'v104-unscored',
+          'outcome': 'FAIL',
+          'score': 0,
+          'quality': 0,
+        };
+        c.match = const MatchResult(
+          distance: 0,
+          score: 1,
+          quality: MatchQuality(usable: false, fps: 2),
+          reasons: ['LOW_FPS'],
+        );
+        c.notifyListeners();
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('camera-performance-guide')),
+          findsNothing,
+        );
+        expect(find.text('Chưa chấm được lượt này'), findsOneWidget);
+        expect(find.textContaining('~2.0 khung/giây'), findsOneWidget);
+        expect(find.text('Thử lại'), findsOneWidget);
+        expect(find.text('Xem lại mẫu'), findsOneWidget);
+        expect(find.text('Báo chấm sai'), findsNothing);
+        final screenshotDir = Platform.environment['V104_SCREENSHOTS'];
+        if (screenshotDir != null) {
+          final boundary =
+              boundaryKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          await tester.runAsync(() async {
+            Directory(screenshotDir).createSync(recursive: true);
+            final image = await boundary.toImage();
+            final data = await image.toByteData(format: ui.ImageByteFormat.png);
+            await File(
+              '$screenshotDir/V104-flutter-low-fps-${size.width.toInt()}-${dark ? 'dark' : 'light'}.png',
+            ).writeAsBytes(data!.buffer.asUint8List());
+            image.dispose();
+          });
+        }
+        c.reasons = [];
+        c.match = const MatchResult(
+          distance: .1,
+          score: .6,
+          quality: MatchQuality(usable: true, fps: 12),
+          reasons: [],
+        );
+        c.notifyListeners();
+        await tester.pumpAndSettle();
+        expect(find.text('Báo chấm sai'), findsOneWidget);
+        expect(find.text('Thử lại'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
         await source.events.close();

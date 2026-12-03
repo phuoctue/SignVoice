@@ -166,7 +166,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     if (accountId != null) {
       try {
         prefs = await SharedPreferences.getInstance();
-        position = prefs?.getStringList('$storageKey:position');
+        final stored = prefs?.get('$storageKey:position');
+        if (stored is List && stored.every((value) => value is String)) {
+          position = stored.cast<String>();
+        }
         seen.addAll(prefs?.getStringList('$storageKey:seen') ?? []);
         await prefs?.remove('$storageKey:missed');
         await prefs?.remove('$storageKey:pending');
@@ -176,14 +179,14 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     }
     if (!mounted) return;
     final storedPage = int.tryParse(position?.firstOrNull ?? '');
-    await controller.load(page: storedPage ?? 1);
+    await controller.load(
+      page: storedPage != null && storedPage >= 1 && storedPage <= 10000
+          ? storedPage
+          : 1,
+    );
     if (!mounted) return;
-    final resume = controller.data?.resumePage ?? 1;
-    if (storedPage == null && resume > 1) {
-      await controller.load(page: resume);
-    }
+    await restorePosition(position);
     if (!mounted) return;
-    if (storedPage == page && position?.length == 2) selectedId = position![1];
     setState(() => preparing = false);
     final data = controller.data;
     if (controller.error == null &&
@@ -191,6 +194,51 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         data.enrolled &&
         data.items.isNotEmpty) {
       choose(data.items[selectedIndex(data.items)]);
+    }
+  }
+
+  Future<void> restorePosition(List<String>? position) async {
+    final initialData = controller.data;
+    if (controller.error != null || initialData == null) return;
+    final id = position?.length == 2 ? position![1] : '';
+    if (id.isNotEmpty) {
+      // Word identity survives page-size changes, topic growth and reordering.
+      if (initialData.items.any((word) => word['_id'] == id)) {
+        selectedId = id;
+        return;
+      }
+      final initialPage = page;
+      for (var candidate = 1; candidate <= initialData.pages; candidate++) {
+        if (candidate == initialPage) continue;
+        await controller.load(page: candidate);
+        if (!mounted || controller.error != null) return;
+        if (controller.data!.items.any((word) => word['_id'] == id)) {
+          selectedId = id;
+          return;
+        }
+      }
+      // A deleted word must not move the learner to a later page.
+      if (page != 1) await controller.load(page: 1);
+      return;
+    }
+    final legacyPage = int.tryParse(position?.firstOrNull ?? '');
+    if (legacyPage != null && legacyPage >= 1 && legacyPage <= 10000) {
+      final ordinal = (legacyPage - 1) * 10;
+      if (ordinal < initialData.total && initialData.pageSize > 0) {
+        final targetPage = ordinal ~/ initialData.pageSize + 1;
+        if (targetPage != page) await controller.load(page: targetPage);
+        if (!mounted || controller.error != null) return;
+        final words = controller.data!.items;
+        final index = ordinal % initialData.pageSize;
+        if (index < words.length) selectedId = '${words[index]['_id']}';
+      } else if (page != 1) {
+        await controller.load(page: 1);
+      }
+      return;
+    }
+    final resume = initialData.resumePage ?? 1;
+    if (resume > 1 && resume <= initialData.pages) {
+      await controller.load(page: resume);
     }
   }
 

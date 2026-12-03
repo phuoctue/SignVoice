@@ -25,6 +25,7 @@ const { chromium } = require(playwrightPath);
 
 const site = process.env.W3_LOCAL_ORIGIN || "http://127.0.0.1:3198";
 const screenshotDir = process.env.V7_CAM_SCREENSHOTS || "";
+const lowFpsHarness = process.env.V104_LOW_FPS === "1";
 const topicId = "1123456789abcdef01234567";
 const userId = "2123456789abcdef01234567";
 
@@ -111,7 +112,7 @@ async function runAxe(page, label) {
 async function shot(page, name) {
   if (!screenshotDir) return;
   fs.mkdirSync(screenshotDir, { recursive: true });
-  await page.screenshot({ path: path.join(screenshotDir, `${name.replace("V7-CAM-", "V68A-")}.png`), fullPage: true });
+  await page.screenshot({ path: path.join(screenshotDir, `${name.replace("V7-CAM-", "V104-")}.png`), fullPage: true });
 }
 
 async function setTheme(page, theme) {
@@ -149,7 +150,7 @@ async function runAttemptAndWait(page, targetLocator) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
 
     await context.addInitScript(
-      ({ userId, goldenSeedFrames, realCamera }) => {
+      ({ userId, goldenSeedFrames, realCamera, lowFpsHarness }) => {
         localStorage.setItem("flutter.user_id", JSON.stringify(userId));
         localStorage.setItem("flutter.user_role", JSON.stringify("USER"));
         localStorage.setItem("signvoice.member", JSON.stringify(userId));
@@ -249,7 +250,7 @@ async function runAttemptAndWait(page, targetLocator) {
               const recording = document.querySelector('[data-testid="camera-practice-panel"]')?.dataset.phase === "recording";
               const idx = recording ? this.frameIndex++ : 0;
               // Synthesize monotonic timestamps spaced 100ms apart so 16 frames > 1000ms active + 7 quiet frames trigger ActiveSpan auto-cut!
-              const ts = 1000 + idx * 100;
+              const ts = 1000 + idx * (lowFpsHarness && fixture.workerMode === "unscorable" ? 500 : 100);
               const emit = (frame) => {
                 setTimeout(() => {
                   if (this.terminated) return;
@@ -257,7 +258,7 @@ async function runAttemptAndWait(page, targetLocator) {
                 }, 8);
               };
 
-              if (fixture.workerMode === "unscorable") {
+              if (fixture.workerMode === "unscorable" && !lowFpsHarness) {
                 const emptyPose = Array.from({ length: 33 }, () => [0.5, 0.5, 0, 1]);
                 if (idx >= 12) {
                   // No hands at all -> ActiveSpan finishes with NO_HANDS + TOO_SHORT after timeout/stop, wait: force quick auto-cut via 1 moving hand frame then 7 empty frames -> TOO_SHORT
@@ -311,7 +312,7 @@ async function runAttemptAndWait(page, targetLocator) {
         }
         window.Worker = FixtureWorker;
       },
-      { userId, goldenSeedFrames, realCamera: Boolean(process.env.V49_TEMPLATE) },
+      { userId, goldenSeedFrames, realCamera: Boolean(process.env.V49_TEMPLATE), lowFpsHarness },
     );
 
     const page = await context.newPage();
@@ -568,7 +569,7 @@ async function runAttemptAndWait(page, targetLocator) {
         if (process.env.V100_SCREENSHOTS) {
           fs.mkdirSync(process.env.V100_SCREENSHOTS, { recursive: true });
           await page.screenshot({ path: path.join(process.env.V100_SCREENSHOTS,
-            `V100-after-preview-${width}-${theme}.png`), fullPage: true });
+            `V104-after-preview-${width}-${theme}.png`), fullPage: true });
         }
           assert.equal(await page.getByTestId("camera-score-meter").count(), 0, "no similarity score before recording");
           assert.equal(await page.getByTestId("camera-practice-panel").getByRole("progressbar").count(), 0, "no recording progress before recording");
@@ -648,13 +649,19 @@ async function runAttemptAndWait(page, targetLocator) {
     await page.getByTestId("camera-preview-controls").waitFor();
     await runAttemptAndWait(page, page.getByTestId("camera-result-card"));
     await page.getByTestId("camera-result-card").filter({ hasText: "Chưa chấm được lượt này" }).waitFor();
-    await page.getByTestId("camera-result-tips").filter({ hasText: /quá ngắn|tay trong khung hình/ }).waitFor();
-    await page.getByRole('button', {name:'Báo chấm sai',exact:true}).click();
-    await page.getByRole('button', {name:'Đã báo chấm sai',exact:true}).waitFor();
-    assert.equal(reportPosts.at(-1).verdict, 'FAIL');
+    await page.getByTestId("camera-result-tips").filter({ hasText: lowFpsHarness ? /Đóng bớt tab/ : /quá ngắn|tay trong khung hình/ }).waitFor();
+    assert.equal(await page.getByRole('button', {name:'Báo chấm sai',exact:true}).count(), 0, 'unscored attempts cannot be reported');
+    assert.equal(await page.getByTestId('camera-performance-guide').count(), 0, 'result has only one guidance card');
+    assert.equal(await page.getByRole('button', {name:'Thử lại',exact:true}).count(), 1);
+    assert.equal(await page.getByRole('button', {name:'Xem lại mẫu',exact:true}).count(), 1);
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "unscorable attempt keeps next locked");
-    assert.equal(await page.locator('.cam-result-card .cam-metric').count(), 2);
-    assert.ok(await page.locator('.cam-tips-box > ul > li').count() <= 2);
+    assert.equal(await page.locator('.cam-result-card .cam-metric').count(), lowFpsHarness ? 0 : 2);
+    assert.ok(await page.locator('.cam-tips-box > ul > li').count() <= (lowFpsHarness ? 3 : 2));
+    assert.equal(await page.getByTestId('camera-score-value').count(), 0);
+    if (lowFpsHarness) {
+      assert.match(await page.getByTestId('camera-result-card').innerText(), /2[.,]0 khung\/giây.*CPU/);
+      assert.equal(await page.getByTestId('camera-result-card').locator('details').count(), 0);
+    }
     await runAxe(page, "cam-unscorable-1440-light");
     await shot(page, "V7-CAM-unscorable-1440-light");
     await page.setViewportSize({width:390,height:844});

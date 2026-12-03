@@ -158,6 +158,37 @@ export type ResumeDecision =
 	| { action: "select"; wordId: string }
 	| { action: "redirect"; page: number };
 
+type StudyPage = { items: readonly StudyWord[]; pages: number; pageSize: number; total: number };
+
+export async function locateStudyPosition<T extends StudyPage>(
+	position: { wordId?: string; legacyPage?: number },
+	page: number,
+	topic: T,
+	loadPage: (page: number) => Promise<T>,
+): Promise<{ page: number; topic: T; wordId: string } | undefined> {
+	if (position.wordId) {
+		const local = topic.items.find((item) => item.id === position.wordId);
+		if (local) return { page, topic, wordId: local.id };
+		for (let candidatePage = 1; candidatePage <= topic.pages; candidatePage++) {
+			if (candidatePage === page) continue;
+			const candidate = await loadPage(candidatePage);
+			if (candidate.items.some((item) => item.id === position.wordId)) {
+				return { page: candidatePage, topic: candidate, wordId: position.wordId };
+			}
+		}
+		return;
+	}
+	const legacyPage = position.legacyPage;
+	if (!Number.isSafeInteger(legacyPage) || !legacyPage || legacyPage < 1 || legacyPage > 10000) return;
+	// Page-only legacy links refer to ten-word pages; word-ID links take priority.
+	const ordinal = (legacyPage - 1) * 10;
+	if (ordinal >= topic.total || topic.pageSize < 1) return;
+	const targetPage = Math.floor(ordinal / topic.pageSize) + 1;
+	const target = targetPage === page ? topic : await loadPage(targetPage);
+	const word = target.items[ordinal % topic.pageSize];
+	return word ? { page: targetPage, topic: target, wordId: word.id } : undefined;
+}
+
 export function resolveResumeTarget({
 	items,
 	page,
@@ -182,7 +213,7 @@ export function resolveResumeTarget({
 			? resumePage
 			: 1;
 
-	if (savedPosition && savedPosition.page === page) {
+	if (savedPosition) {
 		const savedIndex = items.findIndex((item) => item.id === savedPosition.wordId);
 		if (savedIndex >= 0 && isLessonUnlockedForPolicy(items, savedIndex, seenIds, requiredForProgress, cameraPolicy)) {
 			return { action: "select", wordId: savedPosition.wordId };

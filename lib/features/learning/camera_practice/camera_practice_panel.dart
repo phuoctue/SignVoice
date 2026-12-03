@@ -259,6 +259,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                   frame.fps > 0 &&
                   frame.fps < 8);
           if ((!lowFps && !_loadingSlow) ||
+              c.phase == CameraPracticePhase.result ||
               c.phase == CameraPracticePhase.scoring ||
               c.pending != null) {
             return const SizedBox.shrink();
@@ -688,6 +689,10 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   ) {
     final passed = c.verdict?.passed == true;
     final usable = c.match?.quality.usable == true;
+    final lowFps = c.reasons.contains('LOW_FPS');
+    final delegate = c.source is NativeLandmarkSource
+        ? (c.source as NativeLandmarkSource).delegate
+        : 'chưa xác định';
     final tips = c.reasons
         .map((r) => _tips[r] ?? 'Giữ tay, vai trong khung và xem lại mẫu chậm.')
         .toSet()
@@ -705,30 +710,48 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CameraScoreThresholdMeter(
-            threshold: widget.policy.scoreThreshold,
-            score: usable ? c.match?.score : null,
-            bestScore: bestScore,
-            passed: passed,
-            isRetry: !passed,
-            compact: true,
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Chip(label: Text(usable ? 'Ghi hình rõ' : 'Chưa đủ dữ liệu')),
-              Chip(
-                label: Text(
-                  bestScore == null
-                      ? 'Chưa có điểm'
-                      : 'Cao nhất ${(bestScore * 100).round()}%',
-                ),
+          if (lowFps) ...[
+            Text(
+              'Chưa chấm được lượt này',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'Máy xử lý ~${(c.match?.quality.fps ?? 0).toStringAsFixed(1)} khung/giây · chế độ $delegate.',
               ),
-            ],
-          ),
-          if (!passed) ...[
+            ),
+            const Text('• Đóng bớt ứng dụng nặng.'),
+            const Text('• Giữ vai và hai tay trong vùng đủ sáng.'),
+            const Text('• Nếu vẫn chậm, khởi động lại ứng dụng.'),
+          ],
+          if (!lowFps)
+            CameraScoreThresholdMeter(
+              threshold: widget.policy.scoreThreshold,
+              score: usable ? c.match?.score : null,
+              bestScore: bestScore,
+              passed: passed,
+              isRetry: !passed,
+              compact: true,
+            ),
+          const SizedBox(height: 8),
+          if (!lowFps)
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Chip(label: Text(usable ? 'Ghi hình rõ' : 'Chưa đủ dữ liệu')),
+                Chip(
+                  label: Text(
+                    bestScore == null
+                        ? 'Chưa có điểm'
+                        : 'Cao nhất ${(bestScore * 100).round()}%',
+                  ),
+                ),
+              ],
+            ),
+          if (!passed && !lowFps) ...[
             for (final tip in tips.take(_showAllHints ? tips.length : 2))
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -741,6 +764,11 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 child: Text(_showAllHints ? 'Thu gọn' : 'Xem thêm'),
               ),
           ],
+          const SizedBox(height: 8),
+          _buildActions(
+            widget.active && foreground,
+            widget.active && foreground,
+          ),
         ],
       ),
     );
@@ -772,6 +800,8 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     } else if (!c.busy) {
       label = c.phase == CameraPracticePhase.idle
           ? 'Thực hành bằng camera'
+          : c.phase == CameraPracticePhase.result
+          ? 'Thử lại'
           : 'Thử lại bằng camera';
       action = enabled && c.hasTemplate ? c.prepare : null;
     }
@@ -824,8 +854,10 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 ),
               ),
               onPressed: widget.onReviewSample,
-              child: const Text(
-                'Xem lại video mẫu',
+              child: Text(
+                c.phase == CameraPracticePhase.result
+                    ? 'Xem lại mẫu'
+                    : 'Xem lại video mẫu',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -1015,14 +1047,16 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               if ((c.phase == CameraPracticePhase.result ||
                       c.phase == CameraPracticePhase.error) &&
                   c.reportAttempt != null)
-                ScoringReportButton(
-                  key: ValueKey(c.reportAttempt!['attemptId']),
-                  service: widget.service,
-                  attempt: c.reportAttempt!,
-                  template: c.templateRef,
-                ),
+                if (c.match?.quality.usable == true)
+                  ScoringReportButton(
+                    key: ValueKey(c.reportAttempt!['attemptId']),
+                    service: widget.service,
+                    attempt: c.reportAttempt!,
+                    template: c.templateRef,
+                  ),
               const SizedBox(height: 8),
-              _buildActions(active, enabled),
+              if (c.phase != CameraPracticePhase.result)
+                _buildActions(active, enabled),
               const SizedBox(height: 8),
               DropdownButtonFormField<RecordingDurationMode>(
                 key: ValueKey(_durationMode),

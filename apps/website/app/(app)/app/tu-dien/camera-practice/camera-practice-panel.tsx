@@ -233,6 +233,7 @@ function ActiveCameraPracticePanel({
 		cpuFallback: practice.cpuFallbackNotice,
 		modelLoadSlow: practice.modelLoadSlow,
 	});
+	const lowFpsResult = practice.completed?.rawAttempt?.reasons.includes("LOW_FPS") === true;
 
 	useEffect(() => {
 		const video = sampleVideoRef.current;
@@ -663,7 +664,7 @@ function ActiveCameraPracticePanel({
 				</div>
 			)}
 
-			{performanceMessage && practice.phase !== "submitting" && (
+			{performanceMessage && practice.phase !== "submitting" && practice.phase !== "result" && (
 				<div className="cam-performance-guide cam-info-panel" data-testid="camera-performance-guide">
 					<div className="cam-alert-body">
 						<p role="status">{performanceMessage}</p>
@@ -844,13 +845,6 @@ function ActiveCameraPracticePanel({
 				</div>
 			)}
 
-            {reportAttempt && (
-              <ScoringReportButton
-                key={reportAttempt.attemptId}
-                request={request} template={signTemplate}
-                attempt={reportAttempt}
-              />
-            )}
 			{practice.phase === "result" && practice.completed && (
 				<div
 					className={`cam-result-card ${
@@ -879,8 +873,9 @@ function ActiveCameraPracticePanel({
 										? "Chưa chấm được lượt này"
 										: "Chưa đạt — Hãy thử lại"}
 							</h3>
-							<p className="cam-result-lead">
-								{practice.completed.verdict.passed
+							<p className="cam-result-lead" role={lowFpsResult ? "status" : undefined}>
+								{lowFpsResult ? practice.completed.tips[0] :
+								practice.completed.verdict.passed
 									? wordStage === "LEARNING"
 										? "Động tác khớp mẫu, bạn có thể chuyển sang bài tiếp theo."
 										: "Động tác khớp mẫu rõ ràng."
@@ -896,16 +891,16 @@ function ActiveCameraPracticePanel({
 						</div>
 					</div>
 
-					<ScoreThresholdMeter
+					{!lowFpsResult && <ScoreThresholdMeter
 						scorePercent={completedScorePercent}
 						thresholdPercent={scoreThresholdPoints}
 						passed={practice.completed.verdict.passed}
 						unscorable={practice.completed.unscorable}
 						bestPercent={completedBestPercent}
 						scoreTestId={!practice.completed.unscorable ? "camera-score-value" : undefined}
-					/>
+					/>}
 
-					<div className="cam-metrics-row">
+					{!lowFpsResult && <div className="cam-metrics-row">
 						<div className="cam-metric">
 							<span className="cam-metric-label">Chất lượng ghi hình</span>
 							<strong className="cam-metric-value" data-testid="camera-quality-value">
@@ -924,17 +919,17 @@ function ActiveCameraPracticePanel({
 								{completedBestPercent !== null ? `${completedBestPercent}/100` : "Chưa đạt"}
 							</strong>
 						</div>
-					</div>
+					</div>}
 
 					{practice.completed.tips.length > 0 && (
 						<div className="cam-tips-box" data-testid="camera-result-tips">
 							<p className="cam-tips-title">Gợi ý cải thiện:</p>
 							<ul>
-								{practice.completed.tips.slice(0, 2).map((tip) => (
+								{(lowFpsResult ? practice.completed.tips.slice(1, 4) : practice.completed.tips.slice(0, 2)).map((tip) => (
 									<li key={tip}>{tip}</li>
 								))}
 							</ul>
-							{practice.completed.tips.length > 2 && (
+							{!lowFpsResult && practice.completed.tips.length > 2 && (
 								<details>
 									<summary>Xem thêm gợi ý</summary>
 									<ul>
@@ -969,6 +964,9 @@ function ActiveCameraPracticePanel({
 							Xem lại mẫu
 						</button>
 					</div>
+					{reportAttempt && !practice.completed.unscorable && !practice.completed.verdict.bypass && (
+						<ScoringReportButton key={reportAttempt.attemptId} request={request} template={signTemplate} attempt={reportAttempt} />
+					)}
 				</div>
 			)}
 		</section>

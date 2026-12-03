@@ -122,6 +122,19 @@ const request = async (url, decode, options = {}) => {
 	const pageMatch = /[?&]page=(\d+)/.exec(url);
 	const reqPage = pageMatch ? Number(pageMatch[1]) : 1;
 	requestedTopicPages.push(reqPage);
+	if (mode.startsWith("v105-")) {
+		const items = Array.from({ length: 23 }, (_, index) => ({
+			_id: (index + 1).toString(16).padStart(24, "0"),
+			word: `V105 word ${index + 1}`, stage: "REVIEW", cameraExempt: true, unlocked: true,
+			videoUrl: `/sign-media/${HASH}.mp4`, imageUrls: [], definition: "V105 fixture",
+		}));
+		return decode({
+			topic: { _id: TOPIC_ID, name: "V105 topic" }, enrolled: true,
+			summary: { total: 23, review: 23, learning: 0, remembered: 0 },
+			items: items.slice((reqPage - 1) * 20, reqPage * 20),
+			pagination: { pageSize: 20, page: reqPage, pages: 2, total: 23 }, resumePage: 1,
+		});
+	}
 	if (isDeeplinkMode) {
 		const reviewWord = (id, word, unlocked = true) => ({
 			_id: id,
@@ -251,6 +264,12 @@ registerHooks({
 });
 
 const memStore = new Map();
+if (mode === "v105-saved" || mode === "v105-saved-later") {
+	memStore.set(`signvoice.study.position.v1:user-1:${TOPIC_ID}`, JSON.stringify({
+		accountId: "user-1", page: mode === "v105-saved" ? 2 : 9,
+		wordId: mode === "v105-saved" ? "00000000000000000000000b" : "000000000000000000000015",
+	}));
+}
 const fakeStorage = {
 	getItem: (k) => memStore.get(k) ?? null,
 	setItem: (k, v) => {
@@ -294,7 +313,7 @@ const mountProps =
 		? { id: TOPIC_ID, initialWordId: WORD_PAGE2, initialStep: "CAMERA" }
 		: mode === "deeplink-unresolved"
 			? { id: TOPIC_ID, initialWordId: WORD_MISSING, initialStep: "CAMERA" }
-			: { id: TOPIC_ID };
+			: mode === "v105-page2" ? { id: TOPIC_ID, initialPage: 2 } : { id: TOPIC_ID };
 function flush() {
 	for (let i = 0; i < 30; i++) {
 		dirty = false;
@@ -326,6 +345,16 @@ function text(n) {
 
 flush();
 await settle();
+
+if (mode.startsWith("v105-")) {
+	const expectedWord = mode === "v105-saved-later" ? "000000000000000000000015" : "00000000000000000000000b";
+	const saved = JSON.parse(memStore.get(`signvoice.study.position.v1:user-1:${TOPIC_ID}`));
+	assert.equal(saved.wordId, expectedWord, "migration must persist the original word, never the first word of the obsolete page");
+	assert.equal(saved.page, mode === "v105-saved-later" ? 2 : 1);
+	assert.ok(nodes(tree).some((n) => n.type === "h1" && text(n).includes(mode === "v105-saved-later" ? "Bài 21" : "Bài 11")));
+	process.stdout.write(JSON.stringify({ ok: true, saved, pages: requestedTopicPages }));
+	process.exit(0);
+}
 
 if (mode === "deeplink-page2") {
 	assert.deepEqual(requestedTopicPages, [1, 2], "must scan page 1 then page 2 once without duplicate fetches");
