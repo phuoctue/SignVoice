@@ -176,9 +176,11 @@ MatchResult matchSign(
     template,
     policy: qualityPolicy,
   );
+  // V115 ROC: preserve close replays; discount ambiguous geometry like web.
+  final calibrated = distance + 3 * math.max(0, distance - .06);
   return MatchResult(
     distance: distance,
-    score: distance.isFinite ? math.exp(-distance / scoreScale) : 0,
+    score: distance.isFinite ? math.exp(-calibrated / scoreScale) : 0,
     quality: distance.isFinite
         ? assessment.quality
         : const MatchQuality(usable: false),

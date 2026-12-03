@@ -84,7 +84,8 @@ export class ActiveSpan {
 				: 0;
 		const reasons =
 			this.first < 0 ? [this.sawHands ? "FROZEN_INPUT" : "NO_HANDS"] : [];
-		if (durationMs < 1000 || frames.length < 6) reasons.push("TOO_SHORT");
+		// Six observed samples plus 250ms reject flashes without imposing a signing tempo.
+		if (durationMs < 250 || frames.length < 6) reasons.push("TOO_SHORT");
 		return { frames, durationMs, reasons };
 	}
 	clear() {

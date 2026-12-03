@@ -7,7 +7,7 @@ class QualityPolicy {
     this.minCoverage = .8,
     this.minPoseCoverage = .8,
     double? minFps,
-    this.minDurationMs = 500,
+    this.minDurationMs = 250,
     this.minSourceFrames = 6,
     double? maxGapMs,
     this.minMotion = .001,

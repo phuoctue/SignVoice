@@ -10,7 +10,7 @@ export const DEFAULT_QUALITY_POLICY: Readonly<QualityPolicy> = Object.freeze({
 	minCoverage: 0.8,
 	minPoseCoverage: 0.8,
 	minFps: 8,
-	minDurationMs: 500,
+	minDurationMs: 250,
 	minSourceFrames: 6,
 	maxGapMs: 250,
 	minMotion: 0.001,

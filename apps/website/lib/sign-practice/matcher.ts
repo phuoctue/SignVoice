@@ -317,7 +317,9 @@ function result(
 	reasons: string[],
 	scale: number,
 ): MatchResult {
-	const score = Number.isFinite(distance) ? Math.exp(-distance / scale) : 0;
+	// V115 ROC: preserve close replays (<=.06); discount ambiguous geometry before admitting short spans.
+	const calibrated = distance + 3 * Math.max(0, distance - 0.06);
+	const score = Number.isFinite(distance) ? Math.exp(-calibrated / scale) : 0;
 	return {
 		score,
 		distance,
