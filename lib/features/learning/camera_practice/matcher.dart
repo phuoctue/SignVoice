@@ -189,12 +189,16 @@ MatchResult matchSign(
     template,
     policy: qualityPolicy,
   );
-  // V115 ROC: preserve close replays; discount ambiguous geometry like web.
+  // Fast subsecond spans need stronger geometry evidence, like web.
   final effectiveDistance = assessment.quality.coverage == 0
       ? double.infinity
       : distance;
+  final shortSpan =
+      c.durationMs < 1000 && c.durationMs < .75 * reference.capture.durationMs;
   final calibrated =
-      effectiveDistance + 3 * math.max(0, effectiveDistance - .06);
+      effectiveDistance +
+      (shortSpan ? 7 : 3) *
+          math.max(0, effectiveDistance - (shortSpan ? .04 : .06));
   return MatchResult(
     distance: effectiveDistance,
     score: effectiveDistance.isFinite ? math.exp(-calibrated / scoreScale) : 0,

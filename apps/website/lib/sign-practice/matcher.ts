@@ -316,9 +316,11 @@ function result(
 	quality: MatchQuality,
 	reasons: string[],
 	scale: number,
+	fastShortSpan = false,
 ): MatchResult {
-	// V115 ROC: preserve close replays (<=.06); discount ambiguous geometry before admitting short spans.
-	const calibrated = distance + 3 * Math.max(0, distance - 0.06);
+	// Fast subsecond spans need stronger geometry evidence; normal-tempo scores stay stable.
+	const shortSpan = fastShortSpan;
+	const calibrated = distance + (shortSpan ? 7 : 3) * Math.max(0, distance - (shortSpan ? 0.04 : 0.06));
 	const score = Number.isFinite(distance) ? Math.exp(-calibrated / scale) : 0;
 	return {
 		score,
@@ -414,5 +416,6 @@ export function matchSign(
 		quality,
 		reasons,
 		scale,
+		query.capture.durationMs < 1000 && query.capture.durationMs < 0.75 * reference.capture.durationMs,
 	);
 }
