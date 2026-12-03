@@ -345,3 +345,19 @@ Already downloaded/cached templates may remain usable for the one-day freshness
 window after withdrawal; server requests return 404 immediately after withdrawal.
 Docker packaging belongs on `deploy/render-test`, where the deployment Dockerfile
 and deployment guide live; the D3 handoff report contains the asset COPY instructions.
+
+## Runbook owner V68–V95 (bổ sung V97, 03/12/2026)
+
+Hướng dẫn vận hành tiếng Việt, inventory tên env, Atlas indexes/rollback, LM Studio + Workers AI,
+eval model thật, reviewer/promote, Render test/main, APK và smoke 10 phút nằm tại
+[OWNER_RUNBOOK_V68.md](active/OWNER_RUNBOOK_V68.md). V97 chỉ cập nhật docs; các bước live chưa chạy.
+
+**Đính chính cấu hình camera cho HEAD 3a503768:** phần “Camera lesson gate” phía trên là lịch sử.
+Source hiện tại bật gate trừ literal `CAMERA_GATE_ENABLED=false`; ngưỡng đọc từ
+`CAMERA_PASS_SCORE` (mặc định 0.5), quality mặc định 0.8; không còn đọc tên
+`CAMERA_SCORE_THRESHOLD`. Sau deploy xác minh `/api/v1/learning/camera-policy` bằng tài khoản QA.
+Không coi mặc định/ngưỡng là kết quả hiệu chuẩn thực tế.
+
+Deployment Docker/launcher trên `deploy/render-test` chỉ nhận Atlas test; không đổi URI của image
+này sang DB main. `/sign-ai/health` 503 là dự kiến khi Python proxy test bị tắt và không kiểm tra
+chuỗi AI learning text. APK release hiện vẫn ký debug; cần task production signing riêng trước public release.
