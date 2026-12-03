@@ -12,7 +12,7 @@ export type RecallMatch = "EXACT" | "CLOSE" | "DIFFERENT" | "SKIPPED";
 export type RecallAssessment = "SAME_MEANING" | "REVIEW";
 
 export const REVIEW_LADDER_DAYS = [1, 3, 7, 14, 30] as const;
-export const MAX_QUIZ_QUESTIONS = 10;
+export const MAX_QUIZ_QUESTIONS = 20;
 
 export type QuizOption = {
 	value: string;

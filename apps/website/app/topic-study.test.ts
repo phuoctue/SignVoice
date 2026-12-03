@@ -207,7 +207,7 @@ test("seen-based progression unlocks next lesson without promoting stage to REME
 
 test("lesson button label matches the exact next step", () => {
 	assert.equal(nextLessonButtonLabel({ isLastOnPage: false, hasPractice: true, hasNextPage: true }), "Bài tiếp theo");
-	assert.equal(nextLessonButtonLabel({ isLastOnPage: true, hasPractice: true, hasNextPage: true }), "Sang luyện tập");
+	assert.equal(nextLessonButtonLabel({ isLastOnPage: true, hasPractice: true, hasNextPage: true }), "Sang trang kế");
 	assert.equal(nextLessonButtonLabel({ isLastOnPage: true, hasPractice: false, hasNextPage: true }), "Sang trang kế");
 	assert.equal(nextLessonButtonLabel({ isLastOnPage: true, hasPractice: false, hasNextPage: false }), "Hoàn thành");
 });
@@ -518,4 +518,9 @@ test("practice sessionId storage scopes by account/topic/page and rejects invali
 
 	clearPracticeSessionId(key, storage);
 	assert.equal(storage.getItem(key), null);
+});
+
+test("V102 retains the topic page size for lesson numbering", () => {
+  const data = decodeTopic({topic: {_id: "1123456789abcdef01234567", name: "13 words"}, items: [], pagination: {page: 1, pageSize: 20, total: 13, pages: 1}});
+  assert.equal(data?.pageSize, 20);
 });

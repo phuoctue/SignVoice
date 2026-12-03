@@ -1,4 +1,4 @@
-import { assessQuality } from "./quality.ts";
+import { assessQuality, referenceHandNearFace } from "./quality.ts";
 import type {
 	D1Template,
 	MatchOptions,
@@ -383,6 +383,13 @@ export function matchSign(
 		query.capture.maxHandGapMs.some((v) => !Number.isFinite(v))
 	)
 		return result(Infinity, unusable, ["INVALID_INPUT"], scale);
+	// Ignore missing face evidence only where the reference hand can physically occlude it.
+	const distanceMask = reference.mask.slice();
+	for (let t = 0; t < reference.frames; t++) if (referenceHandNearFace(reference, t))
+		for (const d of [130, 131]) {
+			const i = t * reference.dimensions + d;
+			if (!query.mask[i]) distanceMask[i] = 0;
+		}
 	const distance = dtwDistance(query.features, reference.features, {
 		frames: query.frames,
 		dimensions: query.dimensions,
@@ -390,7 +397,7 @@ export function matchSign(
 		maxRun: run,
 		missingPenalty: options.missingPenalty,
 		queryMask: query.mask,
-		referenceMask: reference.mask,
+		referenceMask: distanceMask,
 	});
 	const { quality, reasons } = assessQuality(
 		query,

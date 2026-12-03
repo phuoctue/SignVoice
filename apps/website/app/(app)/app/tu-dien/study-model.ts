@@ -187,8 +187,8 @@ export function nextLessonButtonLabel({
 	hasNextPage: boolean;
 }) {
 	if (!isLastOnPage) return "Bài tiếp theo";
-	if (hasPractice) return "Sang luyện tập";
 	if (hasNextPage) return "Sang trang kế";
+	if (hasPractice) return "Sang luyện tập";
 	return "Hoàn thành";
 }
 

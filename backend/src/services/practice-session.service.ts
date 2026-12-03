@@ -9,7 +9,7 @@ import { PracticeSession, PracticeMedia, SessionQuestion, StoredPracticeSession,
 import { entryAnswerMask } from './answer-mask';
 import { generatePracticeQuestions } from './practice-generator';
 import { FIRST_REMEMBER_STEP, isReviewDue, nextReviewAt, practicePassedByEntry, practicePromotes } from './learning-schedule.service';
-import { PAGE_SIZE, withAvailableMedia, withLearningAssets } from './learning.service';
+import { TOPIC_PAGE_SIZE, withAvailableMedia, withLearningAssets } from './learning.service';
 import { userTransaction } from './user-data.service';
 import { isCameraExempt } from './camera-exemption';
 import { signTemplateForVideo, withSignTemplates } from './sign-template.service';
@@ -74,11 +74,15 @@ export async function startPracticeSession(userId: Types.ObjectId, topicId: Type
     if (!await TopicEnrollment.exists({ userId, topicId }).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
     await PracticeSession.updateMany({ userId, topicId, page: input.page, status: 'OPEN', expiresAt: { $lte: new Date() } }, { $set: { status: 'EXPIRED' } }, { session });
     const open = await PracticeSession.findOne({ userId, topicId, page: input.page, status: 'OPEN' }).session(session);
-    if (open) return sessionDto(open);
     const entries = await DictionaryEntry.find({ categoryId: topicId, status: 'PUBLISHED' })
-      .select('word aliases videoUrl thumbnailUrl notes').sort({ word: 1, _id: 1 }).limit(input.page * PAGE_SIZE).session(session).lean();
+      .select('word aliases videoUrl thumbnailUrl notes').sort({ word: 1, _id: 1 }).limit(input.page * TOPIC_PAGE_SIZE).session(session).lean();
+    if (open) {
+      const targets = new Set(open.questions.map(q => String(q.targetEntryId)));
+      if (entries.every(entry => targets.has(String(entry._id)))) return sessionDto(open);
+      await PracticeSession.updateOne({_id: open._id, userId}, {$set: {status: 'EXPIRED'}}, {session});
+    }
     return withLearningAssets(entries as unknown as Record<string, unknown>[], async () => {
-      const pageEntries = entries.slice((input.page - 1) * PAGE_SIZE, input.page * PAGE_SIZE);
+      const pageEntries = entries.slice((input.page - 1) * TOPIC_PAGE_SIZE, input.page * TOPIC_PAGE_SIZE);
       if (!pageEntries.length) throw new AppError('Trang học không tồn tại.', 404, 'PRACTICE_PAGE_NOT_FOUND');
       const progress = new Map((await WordProgress.find({ userId, entryId: {$in: entries.map(entry => entry._id)} }).select('entryId stage nextReviewAt').session(session).lean()).map(p => [String(p.entryId), p]));
       // One indexed latest receipt per relevant word, never materialize the owner's full practice history.
@@ -96,8 +100,9 @@ export async function startPracticeSession(userId: Types.ObjectId, topicId: Type
         videoPath: withAvailableMedia({ videoUrl: entry.videoUrl }).videoUrl,
         stage: isReviewDue(progress.get(String(entry._id)), now) ? 'REVIEW' : progress.get(String(entry._id))?.stage ?? 'LEARNING',
       }));
-      const pageWords = words.slice((input.page - 1) * PAGE_SIZE, input.page * PAGE_SIZE);
-      const previous = words.slice(0, (input.page - 1) * PAGE_SIZE).map(w => input.review === false ? { ...w, stage: 'LEARNING' } : w);
+      // The round covers every completed study page, including earlier pages.
+      const pageWords = words;
+      const previous: typeof words = [];
       // Random server entropy prevents known page content + client salt from predicting the correct option order.
       const seed = `${userId}|${topicId}|${input.page}|${input.seedSalt ?? ''}|${randomBytes(32).toString('hex')}`;
       const generated = generatePracticeQuestions(pageWords, seed, previous, missed);
@@ -130,7 +135,17 @@ export async function startPracticeSession(userId: Types.ObjectId, topicId: Type
 }
 
 export async function getPracticeSession(userId: Types.ObjectId, id: Types.ObjectId) {
-  return sessionDto(await ownedSession(userId, id));
+  const stored = await ownedSession(userId, id);
+  if (stored.status === 'OPEN') {
+    const entries = await DictionaryEntry.find({categoryId: stored.topicId, status: 'PUBLISHED'})
+      .select('_id').sort({word: 1, _id: 1}).limit(stored.page * TOPIC_PAGE_SIZE).lean();
+    const targets = new Set(stored.questions.map(q => String(q.targetEntryId)));
+    if (entries.some(entry => !targets.has(String(entry._id)))) {
+      await PracticeSession.updateOne({_id: stored._id, userId, status: 'OPEN'}, {$set: {status: 'EXPIRED'}});
+      throw expired();
+    }
+  }
+  return sessionDto(stored);
 }
 function answerDto(q: SessionQuestion, attempt: number) {
   const a = q.attempts[attempt - 1];

@@ -668,7 +668,10 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
 
     return LayoutBuilder(
       builder: (context, constraints) => CameraStageFrame(
-        height: constraints.maxWidth * 3 / 4,
+        height: (constraints.maxWidth * 3 / 4).clamp(
+          160.0,
+          (MediaQuery.sizeOf(context).height - 360).clamp(160.0, 480.0),
+        ),
         targetLabel: 'Ký hiệu · Đạt ≥ $thresholdPct%',
         phaseBadge: phaseBadge,
         phaseBadgeColor: badgeColor,
@@ -856,11 +859,6 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
           c.phase != CameraPracticePhase.result &&
           c.phase != CameraPracticePhase.error &&
           (c.hasTemplate || c.phase != CameraPracticePhase.idle);
-      final liveCamera = [
-        CameraPracticePhase.ready,
-        CameraPracticePhase.countdown,
-        CameraPracticePhase.recording,
-      ].contains(c.phase);
 
       return AppCard(
         key: const ValueKey('camera-practice-card'),
@@ -997,33 +995,6 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               if (showStage) ...[
                 const SizedBox(height: 12),
                 _buildStageArea(context, palette, thresholdPct, wordName),
-                if (c.hasTemplate || liveCamera) ...[
-                  const SizedBox(height: 10),
-                  if (liveCamera)
-                    ValueListenableBuilder<LandmarkFrame?>(
-                      valueListenable: c.preview,
-                      builder: (context, frame, _) {
-                        final hasHands =
-                            frame != null &&
-                            frame.hands.any((hand) => hand != null);
-                        return CameraScoreThresholdMeter(
-                          threshold: widget.policy.scoreThreshold,
-                          bestScore: bestScore,
-                          compact: true,
-                          liveHint: c.phase == CameraPracticePhase.recording
-                              ? 'Đang chấm động tác theo mốc $thresholdPct%'
-                              : hasHands
-                              ? 'Đã thấy tay · Mốc đạt $thresholdPct%'
-                              : 'Đưa tay vào khung · Mốc đạt $thresholdPct%',
-                        );
-                      },
-                    )
-                  else
-                    CameraScoreThresholdMeter(
-                      threshold: widget.policy.scoreThreshold,
-                      bestScore: bestScore,
-                    ),
-                ],
               ],
               if (c.phase == CameraPracticePhase.result) ...[
                 const SizedBox(height: 12),
@@ -1051,11 +1022,18 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                   template: c.templateRef,
                 ),
               const SizedBox(height: 8),
+              _buildActions(active, enabled),
+              const SizedBox(height: 8),
               DropdownButtonFormField<RecordingDurationMode>(
                 key: ValueKey(_durationMode),
                 initialValue: _durationMode,
                 decoration: const InputDecoration(
                   labelText: 'Thời lượng ghi hình',
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                 ),
                 items: const [
                   DropdownMenuItem(
@@ -1077,8 +1055,6 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                       }
                     : null,
               ),
-              const SizedBox(height: 14),
-              _buildActions(active, enabled),
               if (widget.onReviewSample == null &&
                   widget.word['videoUrl'] is String &&
                   '${widget.word['videoUrl']}'.isNotEmpty) ...[

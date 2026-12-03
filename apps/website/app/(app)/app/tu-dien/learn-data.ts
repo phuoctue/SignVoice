@@ -17,7 +17,7 @@ export function text(value: unknown) {
 
 export function pagination(value: unknown) {
 	const page = record(value);
-	return { page: count(page?.page) || 1, pages: count(page?.pages) || 1, total: count(page?.total) };
+	return { page: count(page?.page) || 1, pageSize: count(page?.pageSize) || 20, pages: count(page?.pages) || 1, total: count(page?.total) };
 }
 
 export function summary(value: unknown) {

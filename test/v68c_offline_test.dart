@@ -37,6 +37,35 @@ void main() {
     await store.initialize();
   });
   tearDown(() async => root.delete(recursive: true));
+  test('V102 offline topic uses the same twenty-word pages for thirteen and twenty-three words', () async {
+    final api = ApiClient(
+      tokenStorage: MemoryTokenStore()
+        ..accessToken = 'synthetic'
+        ..refreshToken = 'synthetic',
+      client: MockClient((_) async => throw http.ClientException('offline')),
+    );
+    addTearDown(api.dispose);
+    final service = LearningService(client: api, offlineStore: store);
+    for (final count in [13, 23]) {
+      await store.saveTopic(
+        offlineOwner('account'),
+        'v102-$count',
+        {'name': 'V102'},
+        List.generate(
+          count,
+          (i) => {'_id': 'w-$i', 'word': 'Word $i', 'stage': 'LEARNING'},
+        ),
+        [],
+      );
+      final first = await service.topic('v102-$count');
+      expect(first.items.length, count > 20 ? 20 : count);
+      expect(first.pageSize, 20);
+      expect(first.pages, (count / 20).ceil());
+      if (count > 20) {
+        expect((await service.topic('v102-$count', page: 2)).items.length, 3);
+      }
+    }
+  });
   test(
     'camera template loads from disk and its result stays provisional',
     () async {

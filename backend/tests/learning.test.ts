@@ -51,14 +51,16 @@ describe('Dictionary learning', () => {
     await request(app).get('/api/v1/learning/topics?page=-1').set('Authorization', a).expect(400);
     await request(app).get('/api/v1/learning/topics/bad-id').set('Authorization', a).expect(400);
   });
-  it('uses published words, actual learners, and ten items per page', async () => {
+  it('keeps topic discovery at ten and all thirteen topic words on one page', async () => {
     const list = await request(app).get(`/api/v1/learning/topics?search=${stamp}`).set('Authorization', a).expect(200);
     expect(list.body.data.items).toHaveLength(10);
     expect(list.body.data.pagination).toMatchObject({ total: 12, pages: 2, pageSize: 10 });
     expect(list.body.data.items[0]).toMatchObject({ wordCount: 13, learnerCount: 0 });
     const page1 = await request(app).get(`/api/v1/learning/topics/${topics[0]}`).set('Authorization', a).expect(200);
     const page2 = await request(app).get(`/api/v1/learning/topics/${topics[0]}?page=2`).set('Authorization', a).expect(200);
-    expect(page1.body.data.items).toHaveLength(10); expect(page2.body.data.items).toHaveLength(3);
+    expect(page1.body.data.items).toHaveLength(13); expect(page2.body.data.items).toHaveLength(0);
+    expect(page1.body.data.pagination).toMatchObject({pageSize: 20, total: 13, pages: 1});
+    expect(page1.body.data.items[12].studyPage).toBe(1);
     expect(page1.body.data.items[0]).toHaveProperty('thumbnailUrl');
     expect(page1.body.data.items[0]).toHaveProperty('usageExample');
     expect(page1.body.data.enrolled).toBe(false);
@@ -74,7 +76,7 @@ describe('Dictionary learning', () => {
     await DictionaryEntry.updateOne({ _id: entries[12] }, { $set: {
       thumbnailUrl: `${missing}-3.jpg`, imageUrls: [`${missing}-1.jpg`], videoUrl: `${missing}.mp4`,
     } });
-    const result = await request(app).get(`/api/v1/learning/topics/${topics[0]}?page=2`).set('Authorization', a).expect(200);
+    const result = await request(app).get(`/api/v1/learning/topics/${topics[0]}?page=1`).set('Authorization', a).expect(200);
     const word = result.body.data.items.find((item: { _id: string }) => item._id === String(entries[12]));
     expect(word).toMatchObject({ mediaUnavailable: true, videoUrl: '', thumbnailUrl: '', imageUrls: [] });
   });

@@ -131,6 +131,12 @@ async function runAttemptAndWait(page, targetLocator) {
   await page.getByTestId("camera-countdown").waitFor();
   const during = await page.getByTestId("camera-practice-viewport").boundingBox();
   assert.ok(Math.abs(before.height-during.height)<1, "countdown does not resize the preview");
+  await page.getByTestId("camera-recording-hud").waitFor();
+  assert.equal(await page.getByTestId("camera-score-meter").count(), 0, "recording shows time progress, not a similarity score");
+  const progress = page.getByRole("progressbar", { name: "Tiến độ ghi hình", exact: true });
+  assert.equal(await progress.count(), 1, "recording has one labelled time progress bar");
+  const recording = await page.getByTestId("camera-practice-viewport").boundingBox();
+  assert.ok(Math.abs(before.height - recording.height) < 1, "recording progress does not resize preview");
   await targetLocator.waitFor({ timeout: 25000 }).catch(async error => { throw new Error(`${error.message}\n${await page.getByTestId("camera-practice-panel").innerText()}`); });
   assert.equal(await page.evaluate(() => window.__camFixture.tracks.length), tracksBefore, "recording reuses preview permission/stream");
 }
@@ -553,6 +559,39 @@ async function runAttemptAndWait(page, targetLocator) {
     });
     await page.getByTestId("camera-retry-open").click();
     await page.getByTestId("camera-preview-controls").waitFor();
+    // V100: capture the same camera state before/after and guard the visible start action.
+    for (const [width, height] of [[1366, 768], [1920, 1080], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      for (const theme of ["light", "dark"]) {
+        await setTheme(page, theme);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        if (process.env.V100_SCREENSHOTS) {
+          fs.mkdirSync(process.env.V100_SCREENSHOTS, { recursive: true });
+          await page.screenshot({ path: path.join(process.env.V100_SCREENSHOTS,
+            `V100-after-preview-${width}-${theme}.png`), fullPage: true });
+        }
+          assert.equal(await page.getByTestId("camera-score-meter").count(), 0, "no similarity score before recording");
+          assert.equal(await page.getByTestId("camera-practice-panel").getByRole("progressbar").count(), 0, "no recording progress before recording");
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+          if (width >= 1000) {
+            const preview = await page.getByTestId("camera-practice-viewport").boundingBox();
+            const start = await page.getByTestId("camera-start-record").boundingBox();
+            assert.ok(preview.y >= 0 && preview.y + preview.height <= height, `preview fits ${width}x${height}: ${JSON.stringify(preview)}`);
+            assert.ok(start.y >= 0 && start.y + start.height <= height, `start fits ${width}x${height}: ${JSON.stringify(start)}`);
+            await page.getByTestId("camera-toggle-sample").click();
+            const splitPreview = await page.getByTestId("camera-practice-viewport").boundingBox();
+            const sample = await page.getByTestId("camera-sample-side").boundingBox();
+            const splitStart = await page.getByTestId("camera-start-record").boundingBox();
+            assert.ok(Math.abs(splitPreview.height - sample.height) < 3, "split preview and sample align");
+            assert.ok(splitPreview.y >= 0 && splitPreview.y + splitPreview.height <= height, "split preview fits viewport");
+            assert.ok(splitStart.y >= 0 && splitStart.y + splitStart.height <= height, "split start fits viewport");
+            await page.getByTestId("camera-toggle-sample").click();
+          }
+          await runAxe(page, `V100-preview-${width}-${theme}`);
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await setTheme(page, "light");
     const mirroredTransform = await page
       .locator("[data-testid='camera-practice-viewport'] video")
       .evaluate((el) => getComputedStyle(el).transform);
@@ -740,7 +779,7 @@ async function runAttemptAndWait(page, targetLocator) {
       window.__camFixture.workerMode = "match";
     });
     await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topicId}`, { timeout: 45000 });
-    await page.getByRole("heading", { name: "Bài 01 – Xin chào", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Bài 01 – Xin chào", exact: true }).waitFor().catch(async error => { throw new Error(`${error.message}\n${await page.locator("main").innerText()}`); });
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), false, "Next button enabled immediately when optional");
 
     await page.getByTestId("study-next-lesson-btn").click();

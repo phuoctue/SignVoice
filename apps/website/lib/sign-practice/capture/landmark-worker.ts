@@ -140,7 +140,9 @@ if (!scope.document && typeof scope.importScripts === "function") {
 							: {}),
 					};
 					return ready;
-				} catch {
+				} catch (error) {
+					console.warn(`[SignVoice] ${delegate} detector initialization failed:`,
+						error instanceof Error ? error.message : String(error));
 					hands?.close();
 					pose?.close();
 					hands = undefined;

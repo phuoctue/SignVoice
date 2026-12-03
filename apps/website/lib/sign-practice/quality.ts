@@ -20,6 +20,18 @@ export const DEFAULT_QUALITY_POLICY: Readonly<QualityPolicy> = Object.freeze({
 });
 const FROZEN_EPSILON = 1e-10;
 
+/** D1 wrist and nose coordinates use different weights; compare in shoulder-width units. */
+export function referenceHandNearFace(reference: NormalizedClip, t: number): boolean {
+	const i = t * reference.dimensions;
+	if (!reference.mask[i + 130] || !reference.mask[i + 131]) return false;
+	for (const wrist of [126, 128]) {
+		if (reference.mask[i + wrist] && reference.mask[i + wrist + 1] &&
+			Math.hypot(reference.features[i + wrist] / .65 - reference.features[i + 130] / .2,
+				reference.features[i + wrist + 1] / .65 - reference.features[i + 131] / .2) <= .75) return true;
+	}
+	return false;
+}
+
 export function motionEnergy(clip: NormalizedClip): number {
 	let sum = 0,
 		count = 0;
@@ -163,7 +175,7 @@ export function assessQuality(
 	for (let t = 0; t < reference.frames; t++)
 		for (const d of [130, 131]) {
 			const i = t * reference.dimensions + d;
-			if (reference.mask[i]) {
+			if (reference.mask[i] && !referenceHandNearFace(reference, t)) {
 				faceRequired++;
 				if (query.mask[i]) facePresent++;
 			}

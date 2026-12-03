@@ -253,14 +253,15 @@ class LearningService {
         .where((w) => stage == 'ALL' || w['stage'] == stage)
         .toList();
     final page = int.tryParse(query['page'] ?? '1') ?? 1;
-    final start = (page - 1) * 10;
+    final start = (page - 1) * 20;
     store.setOffline(true);
     return LearningPage(
-      items: words.skip(start < 0 ? 0 : start).take(10).toList(),
+      items: words.skip(start < 0 ? 0 : start).take(20).toList(),
       topic: Map<String, dynamic>.from(topic['metadata'] as Map),
       page: page,
-      pages: max(1, (words.length / 10).ceil()),
+      pages: max(1, (words.length / 20).ceil()),
       total: words.length,
+      pageSize: 20,
       enrolled: true,
     );
   }

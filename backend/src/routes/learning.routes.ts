@@ -9,7 +9,7 @@ import { PersonalWord, TopicEnrollment, WordProgress } from '../models/Learning.
 import { recordPracticeResults } from '../services/learning-practice.service';
 import { startPracticeSession, getPracticeSession, answerPracticeSession, answerCameraPracticeSession, completePracticeSession } from '../services/practice-session.service';
 import { FIRST_REMEMBER_STEP, isReviewDue, nextReviewAt } from '../services/learning-schedule.service';
-import { exploreTopics, enrolledTopics, objectId, pagination, regexLiteral, topicOrFail, topicWords, topicProgressSummary, PAGE_SIZE } from '../services/learning.service';
+import { exploreTopics, enrolledTopics, objectId, pagination, regexLiteral, topicOrFail, topicWords, topicProgressSummary, PAGE_SIZE, TOPIC_PAGE_SIZE } from '../services/learning.service';
 import { learningAdvice } from '../services/learning-coach.service';
 import { analyzeLearningProgress } from '../services/learning-analysis.service';
 import {startLearningAiJob,getLearningAiJob} from '../services/learning-ai-jobs.service';
@@ -198,7 +198,7 @@ router.get('/quizzes/:id', wrap(async (req, res) => {
   return res.json({ success: true, data: await getReviewQuiz(req.user!.id, objectId(req.params.id)) });
 }));
 router.patch('/quizzes/:id/answers', quizInteractionLimit, wrap(async (req, res) => {
-  const { answers } = parse(z.object({ answers: z.array(z.string().trim().max(1000)).min(1).max(10) }).strict(), req.body);
+  const { answers } = parse(z.object({ answers: z.array(z.string().trim().max(1000)).min(1).max(TOPIC_PAGE_SIZE) }).strict(), req.body);
   return res.json({ success: true, data: await saveReviewAnswers(req.user!.id, objectId(req.params.id), answers) });
 }));
 const recallWordId=z.string().regex(/^[a-f0-9]{24}$/i);

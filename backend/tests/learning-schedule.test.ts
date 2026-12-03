@@ -68,7 +68,7 @@ describe('resume page', () => {
     expect(resumePageFromStages(done(12))).toBeNull();
     expect(resumePageFromStages(['LEARNING', ...done(11)])).toBe(1);
     expect(resumePageFromStages([...done(9), 'LEARNING', ...done(5)])).toBe(1);
-    expect(resumePageFromStages([...done(10), 'LEARNING'])).toBe(2);
-    expect(resumePageFromStages([...done(10), 'REVIEW', ...done(9), 'LEARNING'])).toBe(3);
+    expect(resumePageFromStages([...done(10), 'LEARNING'])).toBe(1);
+    expect(resumePageFromStages([...done(10), 'REVIEW', ...done(9), 'LEARNING'])).toBe(2);
   });
 });

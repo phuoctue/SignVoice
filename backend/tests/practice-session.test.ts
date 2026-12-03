@@ -32,7 +32,7 @@ beforeAll(async () => {
   auth = `Bearer ${first.body.data.tokens.accessToken}`;
   user = new Types.ObjectId(first.body.data.user.id); other = new Types.ObjectId(second.body.data.user.id);
   topic = (await Category.create({ name: 'Server practice', slug: 'server-practice', status: 'ACTIVE' }))._id;
-  for (let index = 0; index < 12; index++) ids.push((await DictionaryEntry.create({
+  for (let index = 0; index < 13; index++) ids.push((await DictionaryEntry.create({
     word: `Word ${String(index).padStart(2, '0')}`, definition: 'Fixture definition', categoryId: topic,
     createdBy: user, status: 'PUBLISHED', videoUrl: `https://example.com/${index}.mp4`,
     thumbnailUrl: `https://example.com/${index}.jpg`, notes: index % 2 ? 'VieSign-10K private notes' : 'QIPEDC private notes',
@@ -50,7 +50,7 @@ describe('server issued practice sessions', () => {
     const [a, b] = await Promise.all([start(), start()]);
     expect(a.sessionId).toBe(b.sessionId);
     expect(await PracticeSession.countDocuments({ status: 'OPEN' })).toBe(1);
-    expect(a.questions).toHaveLength(10);
+    expect(a.questions).toHaveLength(13);
     const serialized = JSON.stringify(a);
     for (const field of ['targetEntryId', 'entryId', 'correctIndex', 'private notes', 'correctOptionId']) expect(serialized).not.toContain(field);
     for (const q of a.questions) {
@@ -74,7 +74,7 @@ describe('server issued practice sessions', () => {
     const wrong = q.options.find(o => o.optionId !== correct.optionId)!;
     const body = { questionId: q.questionId, optionId: wrong.optionId, attempt: 1 };
     const [a, b] = await Promise.all([answerPracticeSession(user, id, body), answerPracticeSession(user, id, body)]);
-    expect(a).toEqual(b); expect(a).toMatchObject({ correct: false, attempts: 1, requeue: true, remaining: 10 });
+    expect(a).toEqual(b); expect(a).toMatchObject({ correct: false, attempts: 1, requeue: true, remaining: 13 });
     expect(a).not.toHaveProperty('correctOptionId');
     await expect(answerPracticeSession(user, id, { ...body, optionId: correct.optionId })).rejects.toMatchObject({ code: 'PRACTICE_ATTEMPT_CONFLICT' });
     await expect(answerPracticeSession(user, id, { ...body, optionId: 'outside' })).rejects.toMatchObject({ code: 'INVALID_PRACTICE_OPTION' });
@@ -118,9 +118,9 @@ describe('server issued practice sessions', () => {
     ]);
     const s = await start(), id = new Types.ObjectId(s.sessionId); await answerAll(s.sessionId);
     const [a, b] = await Promise.all([completePracticeSession(user, id), completePracticeSession(user, id)]);
-    expect(a).toEqual(b); expect(a.summary).toEqual({ score: 10, total: 10 });
-    expect(a.updated.filter(u => u.promoted)).toHaveLength(7);
-    expect(await LearningEvent.countDocuments({ userId: user, practiceId: `session:${id}` })).toBe(10);
+    expect(a).toEqual(b); expect(a.summary).toEqual({ score: 13, total: 13 });
+    expect(a.updated.filter(u => u.promoted)).toHaveLength(10);
+    expect(await LearningEvent.countDocuments({ userId: user, practiceId: `session:${id}` })).toBe(13);
     const records = await WordProgress.find({ userId: user }).sort({ entryId: 1 }).lean();
     expect(records.find(p => String(p.entryId) === String(ids[0]))).toMatchObject({ stage: 'REVIEW', reviewStep: 2 });
     expect(records.find(p => String(p.entryId) === String(ids[1]))).toMatchObject({ stage: 'REMEMBERED', nextReviewAt: due, reviewStep: 3 });
@@ -143,17 +143,25 @@ describe('server issued practice sessions', () => {
     expect((await stored(s.sessionId)).status).toBe('OPEN'); expect(await WordProgress.countDocuments({})).toBe(0);
     vi.mocked(LearningEvent.insertMany).mockRestore(); expect(LearningEvent.insertMany).toBe(original);
     const done = await completePracticeSession(user, id, true);
-    expect(done.summary).toEqual({ score: 0, total: 10 }); expect(done.updated.every(u => !u.promoted)).toBe(true);
+    expect(done.summary).toEqual({ score: 0, total: 13 }); expect(done.updated.every(u => !u.promoted)).toBe(true);
   });
-  it('supports the sparse last page, optional review, and fails closed on unplayable page words', async () => {
-    await WordProgress.insertMany(ids.slice(0, 10).map(entryId => ({ userId: user, topicId: topic, entryId, stage: 'REMEMBERED' })));
-    expect((await start(2)).questions).toHaveLength(5);
+  it('V102 expires an old ten-word snapshot on resume and recreates full coverage', async () => {
+    const id = (await start()).sessionId;
+    const saved = await stored(id);
+    await PracticeSession.updateOne({_id: saved._id}, {$set: {questions: saved.questions.slice(0, 10)}});
+    await expect(getPracticeSession(user, saved._id)).rejects.toMatchObject({statusCode: 410});
+    const fresh = await start();
+    expect(fresh.sessionId).not.toBe(id); expect(fresh.questions).toHaveLength(13);
+    await PracticeSession.updateOne({_id: fresh.sessionId}, {$set: {questions: saved.questions.slice(0, 10)}});
+    expect((await start()).questions).toHaveLength(13);
+  });
+  it('V102 covers all thirteen words and fails closed if even the thirteenth has no video', async () => {
+    const saved = await stored((await start()).sessionId);
+    expect(new Set(saved.questions.map(q => String(q.targetEntryId)))).toEqual(new Set(ids.map(String)));
+    await DictionaryEntry.updateOne({ _id: ids[12] }, { $set: { videoUrl: '' } });
     await PracticeSession.deleteMany({});
-    expect((await start(2, false)).questions).toHaveLength(2);
-    await DictionaryEntry.updateOne({ _id: ids[11] }, { $set: { videoUrl: '' } });
-    await PracticeSession.deleteMany({});
-    await expect(start(2)).rejects.toMatchObject({ code: 'PRACTICE_UNAVAILABLE' });
-    await DictionaryEntry.updateOne({ _id: ids[11] }, { $set: { videoUrl: 'https://example.com/11.mp4' } });
+    await expect(start()).rejects.toMatchObject({ code: 'PRACTICE_UNAVAILABLE' });
+    await DictionaryEntry.updateOne({ _id: ids[12] }, { $set: { videoUrl: 'https://example.com/12.mp4' } });
   });
   it('requires all directions of a word to pass on first attempt', async () => {
     const s = await start(), id = new Types.ObjectId(s.sessionId), saved = await stored(s.sessionId);
@@ -162,14 +170,28 @@ describe('server issued practice sessions', () => {
     await PracticeSession.updateOne({ _id: id }, { $push: { questions: { ...q, questionId: randomUUID(), direction: q.direction === 'WORD_TO_VIDEO' ? 'VIDEO_TO_MEANING' : 'WORD_TO_VIDEO' } } });
     await answerPracticeSession(user, id, { questionId: q.questionId, optionId: q.options.find(o => String(o.entryId) === String(q.targetEntryId))!.optionId, attempt: 1 });
     const result = await completePracticeSession(user, id, true);
-    expect(result.summary).toEqual({ score: 0, total: 10 });
+    expect(result.summary).toEqual({ score: 0, total: 13 });
     expect(result.updated.find(u => u.entryId === String(q.targetEntryId))!.promoted).toBe(false);
   });
-  it('uses latest missed results for previous-page review before other remembered words', async () => {
-    await WordProgress.insertMany(ids.slice(0, 10).map(entryId => ({ userId: user, topicId: topic, entryId, stage: 'REMEMBERED' })));
-    await LearningEvent.create({ userId: user, topicId: topic, topicName: 'Server practice', entryId: ids[7], kind: 'PRACTICE', score: 0 });
-    const s = await start(2), saved = await stored(s.sessionId);
-    expect(String(saved.questions[1].targetEntryId)).toBe(String(ids[7]));
+  it('V102 final-page practice covers all 23 words across completed pages, even without optional review', async () => {
+    const extra = await DictionaryEntry.create(Array.from({length: 10}, (_, i) => ({
+      word: `Word ${i + 13}`, definition: 'Fixture definition', categoryId: topic,
+      createdBy: user, status: 'PUBLISHED', videoUrl: `https://example.com/${i + 13}.mp4`,
+    })));
+    try {
+      const {topicWords} = await import('../src/services/learning.service');
+      const first = await topicWords(user, topic, 1, undefined, {inlineThumbs: false});
+      const last = await topicWords(user, topic, 2, undefined, {inlineThumbs: false});
+      expect(first.pagination).toMatchObject({pageSize: 20, pages: 2, total: 23});
+      expect(first.items).toHaveLength(20); expect(last.items).toHaveLength(3);
+      expect(last.items.every(w => w.studyPage === 2)).toBe(true);
+      const saved = await stored((await start(2, false)).sessionId);
+      expect(new Set(saved.questions.map(q => String(q.targetEntryId)))).toEqual(new Set([...ids, ...extra.map(e => e._id)].map(String)));
+      await answerAll(String(saved._id));
+      expect((await completePracticeSession(user, saved._id)).summary).toEqual({score: 23, total: 23});
+    } finally {
+      await DictionaryEntry.deleteMany({_id: {$in: extra.map(e => e._id)}});
+    }
   });
   it('invalidates owned sessions on data reset so old completion cannot restore cleared progress', async () => {
     const s = await start();

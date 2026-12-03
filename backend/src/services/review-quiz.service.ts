@@ -8,7 +8,7 @@ import { Category } from '../models/Category.model';
 import { LearningEvent } from '../models/LearningEvent.model';
 import { AppError } from '../common/errors/AppError';
 import { nextReviewAt, stepAfterCorrect, stepAfterWrong } from './learning-schedule.service';
-import { topicWords, topicOrFail, withAvailableMedia, withLearningAssets } from './learning.service';
+import { TOPIC_PAGE_SIZE, topicWords, topicOrFail, withAvailableMedia, withLearningAssets } from './learning.service';
 import { userTransaction } from './user-data.service';
 import { addInlineThumbnails } from './sign-media-preview.service';
 import {SignCollection} from '../models/SignCollection.model';
@@ -152,9 +152,9 @@ export async function startReviewQuiz(userId: Types.ObjectId, topicId: Types.Obj
     .sort({ completedAt: -1 }).select('questions').lean() as unknown as { questions?: Question[] } | null;
   const seen = new Set((lastCompleted?.questions || []).map(q => q.entryId));
   const selected: Record<string, unknown>[] = [];
-  for (let page = 1; page <= review.pagination.pages && selected.length < 10; page++) {
+  for (let page = 1; page <= review.pagination.pages && selected.length < TOPIC_PAGE_SIZE; page++) {
     const data = page === 1 ? review : await topicWords(userId, topicId, page, 'REVIEW');
-    selected.push(...data.items.filter(w => !seen.has(String(w._id))).slice(0, 10 - selected.length));
+    selected.push(...data.items.filter(w => !seen.has(String(w._id))).slice(0, TOPIC_PAGE_SIZE - selected.length));
   }
   if (!selected.length) selected.push(...review.items);
   const ids = selected.map(w => new Types.ObjectId(String(w._id)));
@@ -215,7 +215,7 @@ async function startVideoReviewQuiz(userId: Types.ObjectId, topicId: Types.Objec
   const questions: Question[] = [];
   await withLearningAssets(candidates as unknown as Record<string, unknown>[], () => {
     for (const candidate of candidates) {
-      if (questions.length === 10) break;
+      if (questions.length === TOPIC_PAGE_SIZE) break;
       const entry = candidate;
       const media = withAvailableMedia(entry as unknown as Record<string, unknown>);
       if (media.mediaUnavailable) continue;

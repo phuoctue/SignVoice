@@ -73,6 +73,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                   cameraReceipts['${word['_id']}']?.unlocked == true) &&
               cameraDone(word)));
   bool canPractice(LearningPage data) =>
+      page == data.pages &&
       cameraPolicy != null &&
       data.items.every(isSeen) &&
       (!cameraPolicy!.requiredForProgress ||
@@ -359,7 +360,11 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     } else {
       // Keep the final lesson as the resume position until practice is saved.
       choose(words[index]);
-      await openPractice(data);
+      if (page < data.pages) {
+        await changePage(page + 1);
+      } else {
+        await openPractice(data);
+      }
     }
   }
 
@@ -622,7 +627,8 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     final needsCamera = _needsCameraStep(word);
     final advanceReady = wordUnlocked && canAdvance(word);
     final thresholdPct = ((cameraPolicy?.scoreThreshold ?? 0.5) * 100).round();
-    final readyForPractice = last && words.take(index).every(isSeen);
+    final readyForPractice =
+        last && page == data.pages && words.take(index).every(isSeen);
     final hasPrevious =
         _inCameraStep || (index > 0 && unlocked(words, index - 1));
 

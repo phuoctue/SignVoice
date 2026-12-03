@@ -151,7 +151,7 @@ const request = async (url, decode, options = {}) => {
 			enrolled: true,
 			summary: { total: 12, learning: 0, remembered: 0, review: 12 },
 			items: reqPage === 2 ? page2Items : page1Items,
-			pagination: { page: reqPage, pages: 2, total: 12 },
+			pagination: { pageSize: 10, page: reqPage, pages: 2, total: 12 },
 			resumePage: null,
 		});
 	}
@@ -195,7 +195,7 @@ const request = async (url, decode, options = {}) => {
 				definition: "Lời chào khi chia tay.",
 			},
 		],
-		pagination: { page: 1, pages: 1, total: 2 },
+		pagination: { pageSize: 10, page: 1, pages: 1, total: 2 },
 		resumePage: 1,
 	});
 };

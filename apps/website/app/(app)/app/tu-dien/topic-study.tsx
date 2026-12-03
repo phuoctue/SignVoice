@@ -416,7 +416,7 @@ function TopicStudySession({
 
 	const requiredForProgress = cameraPolicy.requiredForProgress;
 	const scoreThresholdPoints = Math.round(cameraPolicy.thresholds.score * 100);
-	const hasPractice = words.length > 0 && !unavailablePages.has(page);
+	const hasPractice = words.length > 0 && page === data?.pages && !unavailablePages.has(page);
 	const wordUnlocked = Boolean(
 		word && isLessonUnlockedForPolicy(words, index, seenIds, requiredForProgress, cameraPolicy),
 	);
@@ -451,7 +451,7 @@ function TopicStudySession({
 	const complete = data?.summary.remembered ?? 0;
 	const total = data?.summary.total ?? 0;
 	const percent = total ? Math.round((complete / total) * 100) : 0;
-	const offset = (page - 1) * 10;
+	const offset = (page - 1) * (data?.pageSize ?? 20);
 
 	const wordLookup = useMemo(() => {
 		const map = new Map<string, StudyWord>(cachedWordsRef.current);

@@ -332,34 +332,7 @@ function ActiveCameraPracticePanel({
 				</p>
 			)}
 
-			{performanceMessage && practice.phase !== "submitting" && (
-				<div className="cam-performance-guide cam-info-panel" data-testid="camera-performance-guide">
-					<div className="cam-alert-body">
-						<p role="status">{performanceMessage}</p>
-						<ul className="cam-guide-list">
-							<li>Đóng bớt tab và ứng dụng đang dùng camera.</li>
-							<li>Chọn nơi đủ sáng để camera thấy rõ vai và hai tay.</li>
-							<li>Thử Chrome hoặc Edge hỗ trợ GPU, bật tăng tốc đồ họa trong cài đặt trình duyệt.</li>
-						</ul>
-						<button type="button" className="study-button" data-testid="camera-performance-retry"
-							onClick={() => {
-								if (practice.modelLoadSlow) {
-									const retryUrl = new URL(window.location.href);
-									retryUrl.searchParams.set("topic", topicId);
-									retryUrl.searchParams.set("word", entryId);
-									retryUrl.searchParams.set("step", "camera");
-									window.location.assign(retryUrl.href);
-									return;
-								}
-								practice.cancelActive(); practice.retryPractice();
-							}}>
-							<RefreshCw size={16} aria-hidden="true" />Thử lại
-						</button>
-						{practice.modelLoadSlow && <p>Thử lại sẽ tải lại trang để chuẩn bị camera.</p>}
-						{policy.requiredForProgress && <p className="cam-privacy-caption">Bài này vẫn cần đạt thực hành camera để chuyển tiếp. Bạn có thể xem lại mẫu trong lúc chuẩn bị.</p>}
-					</div>
-				</div>
-			)}
+
 
 			{/* Keep <video> mounted whenever template exists so CameraSession/createPracticeCapture always receives a valid element */}
 			<div
@@ -433,6 +406,11 @@ function ActiveCameraPracticePanel({
 								).toFixed(1)}
 								s còn lại
 							</span>
+							<div className="cam-progress-track" role="progressbar"
+								aria-label="Tiến độ ghi hình" aria-valuemin={0}
+								aria-valuemax={100} aria-valuenow={recordingPercent}>
+								<div className="cam-progress-fill tone-rec" style={{ width: `${recordingPercent}%` }} />
+							</div>
 						</div>
 					)}
 				</div>
@@ -583,27 +561,7 @@ function ActiveCameraPracticePanel({
 					className="cam-preview-controls"
 					data-testid="camera-preview-controls"
 				>
-					<label className="cam-duration-setting">
-						Thời gian quay:
-						<select
-							value={practice.durationPreference}
-							onChange={(event) =>
-								practice.changeDurationPreference(
-									event.target.value as "auto" | "short" | "long",
-								)
-							}
-							data-testid="camera-duration-setting"
-						>
-							<option value="auto">Tự động</option>
-							<option value="short">Ngắn</option>
-							<option value="long">Dài</option>
-						</select>
-						<span>{(practice.recordingCapMs / 1000).toFixed(1)} giây</span>
-					</label>
-					<ScoreThresholdMeter
-						scorePercent={null}
-						thresholdPercent={scoreThresholdPoints}
-					/>
+
 					<div className="cam-actions">
 						<button
 							type="button"
@@ -637,6 +595,23 @@ function ActiveCameraPracticePanel({
 							Tắt camera
 						</button>
 					</div>
+					<label className="cam-duration-setting">
+						Thời gian quay:
+						<select
+							value={practice.durationPreference}
+							onChange={(event) =>
+								practice.changeDurationPreference(
+									event.target.value as "auto" | "short" | "long",
+								)
+							}
+							data-testid="camera-duration-setting"
+						>
+							<option value="auto">Tự động</option>
+							<option value="short">Ngắn</option>
+							<option value="long">Dài</option>
+						</select>
+						<span>{(practice.recordingCapMs / 1000).toFixed(1)} giây</span>
+					</label>
 					<p className="cam-hint-note">
 						Đứng cách camera khoảng một sải tay, đủ sáng phía trước. Hệ thống tự
 						nhận đoạn có tay và dừng sau động tác.
@@ -674,22 +649,6 @@ function ActiveCameraPracticePanel({
 
 			{practice.phase === "recording" && (
 				<div className="cam-recording-controls" data-testid="camera-recording-controls">
-					<ScoreThresholdMeter
-						scorePercent={null}
-						thresholdPercent={scoreThresholdPoints}
-						liveActive
-						liveProgressPercent={recordingPercent}
-					/>
-					<div
-						className="cam-progress-track"
-						role="progressbar"
-						aria-label="Thời gian quay ký hiệu"
-						aria-valuemin={0}
-						aria-valuemax={100}
-						aria-valuenow={recordingPercent}
-					>
-						<div className="cam-progress-fill tone-rec" style={{ width: `${recordingPercent}%` }} />
-					</div>
 					<div className="cam-actions">
 						<button
 							type="button"
@@ -700,6 +659,35 @@ function ActiveCameraPracticePanel({
 							<Square size={16} aria-hidden="true" />
 							Dừng quay
 						</button>
+					</div>
+				</div>
+			)}
+
+			{performanceMessage && practice.phase !== "submitting" && (
+				<div className="cam-performance-guide cam-info-panel" data-testid="camera-performance-guide">
+					<div className="cam-alert-body">
+						<p role="status">{performanceMessage}</p>
+						<ul className="cam-guide-list">
+							<li>Đóng bớt tab và ứng dụng đang dùng camera.</li>
+							<li>Chọn nơi đủ sáng để camera thấy rõ vai và hai tay.</li>
+							<li>Thử Chrome hoặc Edge hỗ trợ GPU, bật tăng tốc đồ họa trong cài đặt trình duyệt.</li>
+						</ul>
+						<button type="button" className="study-button" data-testid="camera-performance-retry"
+							onClick={() => {
+								if (practice.modelLoadSlow) {
+									const retryUrl = new URL(window.location.href);
+									retryUrl.searchParams.set("topic", topicId);
+									retryUrl.searchParams.set("word", entryId);
+									retryUrl.searchParams.set("step", "camera");
+									window.location.assign(retryUrl.href);
+									return;
+								}
+								practice.cancelActive(); practice.retryPractice();
+							}}>
+							<RefreshCw size={16} aria-hidden="true" />Thử lại
+						</button>
+						{practice.modelLoadSlow && <p>Thử lại sẽ tải lại trang để chuẩn bị camera.</p>}
+						{policy.requiredForProgress && <p className="cam-privacy-caption">Bài này vẫn cần đạt thực hành camera để chuyển tiếp. Bạn có thể xem lại mẫu trong lúc chuẩn bị.</p>}
 					</div>
 				</div>
 			)}

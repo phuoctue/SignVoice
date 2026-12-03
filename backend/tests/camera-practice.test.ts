@@ -311,7 +311,7 @@ describe('camera evidence and server lesson gate', () => {
       const saved = (await PracticeSession.findById(started!.sessionId))!;
       for (const q of saved.questions.filter(q => q.direction !== 'CAMERA')) await answerPracticeSession(user, saved._id, { questionId: q.questionId,
         optionId: q.options.find(o => String(o.entryId) === String(q.targetEntryId))!.optionId, attempt: 1 });
-      await WordProgress.insertMany(ids.slice(1, 10).map(entryId => ({ userId: user, topicId: topic, entryId, camera: { passedAt: new Date() } })));
+      await WordProgress.insertMany(ids.slice(1).map(entryId => ({ userId: user, topicId: topic, entryId, camera: { passedAt: new Date() } })));
       await finishCameras(saved._id);
       expect((await completePracticeSession(user, saved._id)).updated.find(row => row.entryId === String(ids[0]))?.promoted).toBe(true);
     } else {
@@ -433,20 +433,20 @@ describe('camera evidence and server lesson gate', () => {
     expect(await recordCameraAttempt(user, topic, body({ reasons: ['HAND_GAP', 'LOW_FPS'], score: 0.1 }))).toEqual(original);
     expect(await LearningEvent.countDocuments({ kind: 'CAMERA' })).toBe(1);
   });
-  it('computes unlocks across unfiltered pages and preserves old remembered/review words', async () => {
+  it('computes unlocks across all twelve words on the whole topic page and preserves old remembered/review words', async () => {
     await WordProgress.insertMany(ids.slice(0, 10).map((entryId, i) => ({ userId: user, topicId: topic, entryId, stage: i % 2 ? 'REVIEW' : 'REMEMBERED', camera: { passedAt: new Date() } })));
-    const page2 = (await topicRead('&page=2').expect(200)).body.data;
-    expect(page2.items.map((w: any) => [w.cameraStatus, w.unlocked])).toEqual([['NONE', true], ['NONE', false]]);
+    const page2 = (await topicRead().expect(200)).body.data;
+    expect(page2.items.slice(10).map((w: any) => [w.cameraStatus, w.unlocked])).toEqual([['NONE', true], ['NONE', false]]);
     expect((await topicRead('&stage=LEARNING')).body.data.items.map((w: any) => w.unlocked)).toEqual([true, false]);
     await post({ entryId: String(ids[10]) }).expect(200);
-    expect((await topicRead('&page=2')).body.data.items[1].unlocked).toBe(true);
+    expect((await topicRead()).body.data.items[11].unlocked).toBe(true);
     await WordProgress.deleteOne({ userId: user, entryId: ids[0] });
-    expect((await topicRead('&page=2')).body.data.items.every((w: any) => !w.unlocked)).toBe(true);
+    expect((await topicRead()).body.data.items.slice(10).every((w: any) => !w.unlocked)).toBe(true);
     expect((await topicRead('&stage=LEARNING')).body.data.items.filter((w: any) => w._id !== String(ids[0])).every((w: any) => !w.unlocked)).toBe(true);
   });
   it('keeps gate-off topic, camera and legacy behavior compatible', async () => {
     vi.stubEnv('CAMERA_GATE_ENABLED', 'false');
-    expect((await topicRead('&page=2')).body.data.items.every((w: any) => w.unlocked)).toBe(true);
+    expect((await topicRead()).body.data.items.every((w: any) => w.unlocked)).toBe(true);
     await post({ entryId: String(ids[11]) }).expect(200);
     const result = await recordPracticeResults(user, topic, 'legacy_off', [{ entryId: String(ids[0]), direction: 'WORD_TO_VIDEO', correct: true, attempts: 1 }]);
     expect(result.updated[0].promoted).toBe(true);
@@ -470,7 +470,7 @@ describe('camera evidence and server lesson gate', () => {
       optionId: q.options.find(o => String(o.entryId) === String(q.targetEntryId))!.optionId, attempt: 1 });
     await expect(completePracticeSession(user, saved._id)).rejects.toMatchObject({ code: 'PRACTICE_INCOMPLETE' });
     expect((await PracticeSession.findById(saved._id))!.status).toBe('OPEN');
-    await WordProgress.insertMany(ids.slice(0, 10).map(entryId => ({ userId: user, topicId: topic, entryId, camera: { passedAt: new Date() } })));
+    await WordProgress.insertMany(ids.map(entryId => ({ userId: user, topicId: topic, entryId, camera: { passedAt: new Date() } })));
     await finishCameras(saved._id);
     const result = await completePracticeSession(user, saved._id);
     expect(result.updated.every(w => w.promoted)).toBe(true);

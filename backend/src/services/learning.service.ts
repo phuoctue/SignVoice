@@ -15,13 +15,14 @@ import {access} from 'node:fs/promises';
 import {AsyncLocalStorage} from 'node:async_hooks';
 
 export const PAGE_SIZE = 10;
+export const TOPIC_PAGE_SIZE = 20;
 export function objectId(value: string) {
   if (!/^[a-f0-9]{24}$/i.test(value)) throw new AppError('Mã không hợp lệ.', 400, 'INVALID_ID');
   return new Types.ObjectId(value);
 }
 export function regexLiteral(value: string) { return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
-export function pagination(page: number, total: number) {
-  return { page, pageSize: PAGE_SIZE, total, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+export function pagination(page: number, total: number, pageSize = PAGE_SIZE) {
+  return { page, pageSize, total, pages: Math.max(1, Math.ceil(total / pageSize)) };
 }
 const projectedEntry = { word: 1, aliases: 1, definition: 1, categoryId: 1, thumbnailUrl: 1, imageUrls: 1, videoUrl: 1, usageExample: 1, notes: 1, contentSource: 1 };
 const mediaRoot = path.resolve(__dirname, '../../../.runtime/sign-library-media');
@@ -159,7 +160,7 @@ export function progressStages(userId: Types.ObjectId): PipelineStage.FacetPipel
 /** First page (1-based, topic order) that still holds a LEARNING word; null when none is left. */
 export function resumePageFromStages(stages: readonly string[]): number | null {
   const index = stages.indexOf('LEARNING');
-  return index < 0 ? null : Math.floor(index / PAGE_SIZE) + 1;
+  return index < 0 ? null : Math.floor(index / TOPIC_PAGE_SIZE) + 1;
 }
 
 export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId, page: number, stage?: string, options: { inlineThumbs?: boolean } = {}): Promise<{
@@ -177,7 +178,7 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
         summary: [{ $group: { _id: '$displayStage', count: { $sum: 1 } } }],
         order: [{ $sort: { word: 1, _id: 1 } }, { $project: { stage: 1, cameraStatus: 1, videoUrl: 1, thumbnailUrl: 1, imageUrls: 1 } }],
         count: [...(stage ? [{ $match: stage === 'UNSEEN' ? { displayStage: stage } : { stage } }] : []), { $count: 'total' }],
-        items: [...(stage ? [{ $match: stage === 'UNSEEN' ? { displayStage: stage } : { stage } }] : []), { $sort: { word: 1, _id: 1 } }, { $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }],
+        items: [...(stage ? [{ $match: stage === 'UNSEEN' ? { displayStage: stage } : { stage } }] : []), { $sort: { word: 1, _id: 1 } }, { $skip: (page - 1) * TOPIC_PAGE_SIZE }, { $limit: TOPIC_PAGE_SIZE }],
       } },
     ]), TopicEnrollment.countDocuments({ topicId }),
   ]);
@@ -194,7 +195,7 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
       }
     }
     const order = data.order as Array<{ _id: Types.ObjectId; stage: string; videoUrl?: unknown; cameraStatus: ReturnType<typeof cameraStatus> }>;
-    const studyPages = new Map(order.map(({ _id }, index) => [String(_id), Math.floor(index / PAGE_SIZE) + 1]));
+    const studyPages = new Map(order.map(({ _id }, index) => [String(_id), Math.floor(index / TOPIC_PAGE_SIZE) + 1]));
     const enabled = cameraPolicy().enabled;
     const gates = lessonUnlocks(order, enabled);
     const unlocked = new Map(order.map(({ _id }, index) => [String(_id), gates[index]]));
@@ -204,7 +205,7 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
     return { topic: { ...topic, learnerCount: learners, imageUrl: imageFromEntries([...data.order].sort((a: {_id:Types.ObjectId}, b: {_id:Types.ObjectId}) => String(a._id).localeCompare(String(b._id)))) }, enrolled: !!enrollment, summary,
       resumePage: resumePageFromStages(order.map(({ stage }) => stage)),
       items: options.inlineThumbs === false ? items : await addInlineThumbnails(items),
-      pagination: pagination(page, data.count[0]?.total || 0) };
+      pagination: pagination(page, data.count[0]?.total || 0, TOPIC_PAGE_SIZE) };
   });
 }
 
