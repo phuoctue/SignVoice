@@ -89,6 +89,7 @@ async function run() {
     assert.equal((await refresh).status(), 200);
     await page.waitForURL(site + "/app/ho-so");
     await page.getByRole("heading", { name }).waitFor();
+    await page.getByRole("button", { name: "Bỏ qua hướng dẫn", exact: true }).click();
     assert.equal(await page.evaluate(() => {
       return typeof JSON.parse(localStorage.getItem("flutter.user_id")) === "string" &&
         JSON.parse(localStorage.getItem("flutter.user_role")) === "USER" &&

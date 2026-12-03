@@ -132,7 +132,8 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
       viewport.width >= 900);
       await page.waitForFunction(() => {
         const main = document.querySelector("main");
-        return main?.textContent.trim() && !main.querySelector('[aria-busy=true], [role=progressbar]');
+        // Determinate goal meters remain visible after loading completes.
+        return main?.textContent.trim() && !main.querySelector('[aria-busy=true], [role=progressbar]:not([aria-valuenow])');
       });
       await ready();
     };
@@ -295,7 +296,7 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     for (const [path, heading] of [[insightsPath, "Thống kê & mục tiêu"], [historyPath, "Lịch sử học tập"]]) {
       await page.goto(site + path);
       await page.getByRole("heading", { level: 1, name: heading, exact: true }).waitFor();
-      await page.waitForFunction(() => !document.querySelector("main [role=progressbar]"));
+      await page.waitForFunction(() => !document.querySelector("main [role=progressbar]:not([aria-valuenow])"));
       assert.equal(await page.getByRole("main").getByRole("alert").count(), 0);
       assert.equal(await page.getByRole("heading", { name: "Đang thiết kế lại" }).count(), 0);
       if (path !== insightsPath) continue;

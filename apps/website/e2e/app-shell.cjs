@@ -313,6 +313,7 @@ async function run() {
     await page.getByTestId("home-goals").waitFor();
     page.off("request", countRead);
     assert.equal(homeReads.length, 4, `Each first read is sent once: ${homeReads}`);
+    await page.getByRole("button", { name: "Bỏ qua hướng dẫn", exact: true }).click();
     await checkHome(page);
 
     step = "desktop sidebar brand, labels, daily goal and padding";

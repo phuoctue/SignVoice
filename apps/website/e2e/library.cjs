@@ -348,6 +348,7 @@ async function runLibraryChecks(browser, site, seed) {
       page.getByTestId("auth-submit").click(),
     ]);
     await page.waitForURL(`${site}/app/tu-dien/kham-pha`);
+    await page.getByRole("button", { name: "Bỏ qua hướng dẫn", exact: true }).click();
     await page.getByTestId("library-grid").waitFor();
     await page.waitForLoadState("networkidle");
     await checkAppNavigation(page, site, seed);
