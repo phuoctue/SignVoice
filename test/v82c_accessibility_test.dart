@@ -1,4 +1,7 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/core/theme.dart';
@@ -242,58 +245,172 @@ void main() {
       },
     );
   }
-  testWidgets('V82C camera result announces confirmed score and verdict once', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    final semantics = tester.ensureSemantics();
-    final source = FakeLandmarkSource();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: CameraPracticePanel(
-              topicId: 'topic',
-              word: {
-                '_id': 'entry',
-                'word': 'Xin chào',
-                'signTemplate': {
-                  'status': 'READY',
-                  'url': ref.url,
-                  'version': '1',
+  testWidgets(
+    'V82C camera result has an isolated live status and duration button',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final semantics = tester.ensureSemantics();
+      final source = FakeLandmarkSource();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: CameraPracticePanel(
+                topicId: 'topic',
+                word: {
+                  '_id': 'entry',
+                  'word': 'Xin chào',
+                  'signTemplate': {
+                    'status': 'READY',
+                    'url': ref.url,
+                    'version': '1',
+                  },
                 },
-              },
-              service: CameraService(),
-              policy: policy,
-              source: source,
+                service: CameraService(),
+                policy: policy,
+                source: source,
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final dynamic state = tester.state(find.byType(CameraPracticePanel));
-    final controller = state.c as CameraPracticeController;
-    controller.verdict = const CameraAttemptVerdict(
-      passed: true,
-      bypass: false,
-      unlocked: true,
-      bestScore: .92,
-    );
-    controller.phase = CameraPracticePhase.result;
-    controller.notifyListeners();
-    await tester.pump();
-    final announcement = find.bySemanticsLabel(
-      RegExp('Đạt thực hành camera.*92'),
-    );
-    expect(announcement, findsOneWidget);
-    expect(
-      tester.getSemantics(announcement).flagsCollection.isLiveRegion,
-      true,
-    );
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    await source.events.close();
-    semantics.dispose();
-  });
+      );
+      await tester.pumpAndSettle();
+      final dynamic state = tester.state(find.byType(CameraPracticePanel));
+      final controller = state.c as CameraPracticeController;
+      for (final result in [
+        (
+          passed: true,
+          score: .92,
+          reasons: <String>[],
+          text:
+              'Đạt thực hành camera. Điểm cao nhất 92 trên 100. '
+              'Bạn có thể luyện thêm bất cứ lúc nào.',
+        ),
+        (
+          passed: false,
+          score: .62,
+          reasons: ['NO_HANDS', 'HAND_COVERAGE'],
+          text:
+              'Chưa đủ dữ liệu để chấm. Điểm cao nhất 62 trên 100. '
+              'Đưa hai tay vào khung hình.',
+        ),
+        (
+          passed: false,
+          score: null,
+          reasons: <String>[],
+          text:
+              'Chưa đủ dữ liệu để chấm. Chưa có điểm xác nhận. '
+              'Giữ tay, vai trong khung và xem lại mẫu chậm.',
+        ),
+      ]) {
+        controller.verdict = CameraAttemptVerdict(
+          passed: result.passed,
+          bypass: false,
+          unlocked: result.passed,
+          bestScore: result.score,
+        );
+        controller.reasons = result.reasons;
+        controller.phase = CameraPracticePhase.result;
+        controller.notifyListeners();
+        await tester.pump();
+
+        final nodes = <SemanticsNode>[];
+        void collect(SemanticsNode node) {
+          nodes.add(node);
+          for (final child in node.debugListChildrenInOrder(
+            DebugSemanticsDumpOrder.traversalOrder,
+          )) {
+            collect(child);
+          }
+        }
+
+        collect(
+          tester
+              .binding
+              .renderViews
+              .first
+              .owner!
+              .semanticsOwner!
+              .rootSemanticsNode!,
+        );
+        final live = nodes.where((node) => node.flagsCollection.isLiveRegion);
+        expect(live, hasLength(1));
+        final announcement = live.single;
+        // V91's isolated-role probe: a status must not be the duration button.
+        expect(announcement.flagsCollection.isButton, false);
+        expect(announcement.flagsCollection.isHeader, false);
+        expect(announcement.flagsCollection.isExpanded, Tristate.none);
+        expect(
+          announcement.getSemanticsData().hasAction(SemanticsAction.tap),
+          false,
+        );
+        expect(announcement.label, result.text);
+        expect(announcement.label.length, lessThanOrEqualTo(220));
+        expect(announcement.childrenCount, 0);
+        expect(
+          nodes.where((node) => node.label.contains(result.text)),
+          hasLength(1),
+        );
+
+        final heading = nodes.singleWhere(
+          (node) => node.flagsCollection.isHeader,
+        );
+        expect(heading.label, 'Thực hành camera');
+        final privacy = nodes.singleWhere(
+          (node) => node.label == 'Video chỉ xử lý trên máy bạn',
+        );
+        final meter = nodes.singleWhere(
+          (node) => node.label.startsWith('Thanh điểm đối chiếu'),
+        );
+        final selector = nodes.singleWhere(
+          (node) => node.label.contains('Thời lượng ghi hình'),
+        );
+        expect(selector.id, isNot(announcement.id));
+        expect(selector.flagsCollection.isButton, true);
+        expect(selector.flagsCollection.isFocused, isNot(Tristate.none));
+        expect(selector.flagsCollection.isLiveRegion, false);
+        expect(selector.flagsCollection.isHeader, false);
+        expect(
+          selector.getSemanticsData().hasAction(SemanticsAction.tap),
+          true,
+        );
+        expect(selector.label.length, lessThan(60));
+        expect('${selector.label} ${selector.value}', contains('Tự động'));
+        final retry = nodes.singleWhere(
+          (node) => node.label == 'Thử lại bằng camera',
+        );
+        expect(retry.flagsCollection.isButton, true);
+        final readingOrder = [
+          heading,
+          privacy,
+          announcement,
+          meter,
+          selector,
+          retry,
+        ].map(nodes.indexOf).toList();
+        expect(readingOrder, orderedEquals([...readingOrder]..sort()));
+
+        tester.binding.renderViews.first.owner!.semanticsOwner!.performAction(
+          selector.id,
+          SemanticsAction.tap,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Ngắn').hitTestable(), findsOneWidget);
+        await tester.tap(find.text('Ngắn').hitTestable());
+        await tester.pumpAndSettle();
+        expect(controller.durationMode, RecordingDurationMode.short);
+        // Restore the fixture using the same independently reachable control.
+        await tester.tap(
+          find.byType(DropdownButtonFormField<RecordingDurationMode>),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Tự động').hitTestable().last);
+        await tester.pumpAndSettle();
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await source.events.close();
+      semantics.dispose();
+    },
+  );
 }
