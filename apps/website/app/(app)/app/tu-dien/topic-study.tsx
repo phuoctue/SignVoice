@@ -1043,6 +1043,7 @@ function TopicStudySession({
 														src={word.videoPath}
 														poster={word.posterPath}
 														label={`Video mẫu ${word.word}`}
+														describedBy={[copy?.meaning && 'study-sign-meaning', guidance && 'study-sign-guidance'].filter(Boolean).join(' ') || undefined}
 													/>
 												) : (
 													<>
@@ -1135,7 +1136,7 @@ function TopicStudySession({
 																<BookOpen size={16} aria-hidden="true" />
 																Nghĩa
 															</h2>
-															<p className="study-text">{copy.meaning}</p>
+															<p id="study-sign-meaning" className="study-text">{copy.meaning}</p>
 															{!copy.example && isAiDraftContent(word.contentSource) && (
 																<p
 																	className="study-note study-ai-note"
@@ -1169,7 +1170,7 @@ function TopicStudySession({
 													{guidance && (
 														<section className="study-section">
 															<h2>Hướng dẫn</h2>
-															<p className="study-text">{guidance}</p>
+															<p id="study-sign-guidance" className="study-text">{guidance}</p>
 														</section>
 													)}
 												</div>

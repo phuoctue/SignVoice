@@ -77,15 +77,17 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         Padding(
           padding: const EdgeInsets.only(right: 14),
-          child: InkWell(
-            onTap: () => openRoot(context, 'S25'),
-            borderRadius: BorderRadius.circular(30),
-            child: UserAvatar(
-              accountId: state.accountId,
-              radius: 18,
-              name: name,
-              url: state.avatarUrl,
-              color: AppColors.blue,
+          child: IconButton(
+            tooltip: 'Mở trang cá nhân',
+            onPressed: () => openRoot(context, 'S25'),
+            icon: ExcludeSemantics(
+              child: UserAvatar(
+                accountId: state.accountId,
+                radius: 18,
+                name: name,
+                url: state.avatarUrl,
+                color: AppColors.blue,
+              ),
             ),
           ),
         ),

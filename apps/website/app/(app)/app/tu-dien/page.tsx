@@ -472,7 +472,7 @@ export default function LearningHub() {
 			{showResultsReady && (hasNamedGroups || hasStatusMix) && (
 				<div className="hub-filter-bar" data-testid="hub-filter-bar">
 					{hasNamedGroups && (
-						<fieldset className="hub-group-chips">
+						<fieldset className="hub-group-chips" onFocus={(event) => event.target.scrollIntoView({ block: "nearest", inline: "nearest" })}>
 							<legend className="sr-only">Lọc theo nhóm chủ đề</legend>
 							<button
 								type="button"

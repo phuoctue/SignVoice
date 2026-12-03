@@ -964,6 +964,13 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
             else
               Semantics(
                 liveRegion: true,
+                // Announce the confirmed result together, without live frame/score chatter.
+                label:
+                    c.phase == CameraPracticePhase.result &&
+                        c.verdict?.bestScore != null
+                    ? '$status Điểm cao nhất ${(c.verdict!.bestScore! * 100).round()} trên 100.'
+                    : status,
+                excludeSemantics: true,
                 child: Text(
                   status,
                   style: TextStyle(

@@ -963,7 +963,7 @@ void toast(BuildContext context, String message) {
   toastification.dismissAll();
   toastification.show(
     context: context,
-    title: Text(message),
+    title: Semantics(liveRegion: true, child: Text(message)),
     type: ToastificationType.info,
     style: ToastificationStyle.flat,
     alignment: Alignment.topRight,

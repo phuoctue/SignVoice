@@ -341,9 +341,12 @@ class ApiClient {
   /// Finish any token rotation before revoking the current device session.
   Future<void> logout({bool allDevices = false}) async {
     final epoch = _sessionEpoch;
-    _loggingOut = true;
-    _revokeOfflineSession();
     try {
+      for (final store in _offlineStores) {
+        store.recordLogout();
+      }
+      _loggingOut = true;
+      _revokeOfflineSession();
       final pending = _refreshing;
       if (pending != null) {
         try {

@@ -650,7 +650,14 @@ class _LearningWordContentState extends State<LearningWordContent>
               child: Center(
                 child: AspectRatio(
                   aspectRatio: _video!.value.aspectRatio,
-                  child: _quizMedia(SignVideoSurface(_video!)),
+                  child: _quizMedia(
+                    SignVideoSurface(
+                      _video!,
+                      label: widget.showMeaning
+                          ? 'Video ký hiệu $name'
+                          : 'Video ký hiệu câu hỏi',
+                    ),
+                  ),
                 ),
               ),
             ),

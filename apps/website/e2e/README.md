@@ -64,3 +64,12 @@ node apps/website/e2e/web-performance.cjs candidate --matrix
 The matrix covers 390px/1440px, light/dark, reduced motion, horizontal overflow, CLS below 0.1 (0.02 for explore), WCAG 2.1 AA axe checks, and bounded topic-search rendering with incremental reveal. All API/media requests use local fixtures; the origin is restricted to loopback. It never contacts a database. Use the same production builds, Chrome version, machine load and fixture settings for comparisons.
 
 Results default to `output/playwright/performance/`. Set `PERF_OUTPUT_DIR`, `PERF_SCREENSHOT_DIR`, and `PERF_PREFIX` to choose artifact destinations; `PERF_ROUTES=explore,parent` selects states. `W3_PLAYWRIGHT`, `W3_AXE`, and `W3_CHROME` reuse installed tools without downloads. Each state gets a fresh context, 4x CPU throttle, and a four-second idle window after its ready marker. LCP and CLS come from browser observers; `tbt` is lab long-task blocking time over that window, **not Lighthouse TBT or field INP**. JS KB comes from CDP transferred script bytes, and requests count CDP responses. Matrix failures set a nonzero exit code and retain diagnostics/screenshots.
+
+For the fixture-only V82-C accessibility regression against a loopback Next listener:
+
+```powershell
+$env:W3_LOCAL_ORIGIN = 'http://127.0.0.1:3483'
+node apps/website/e2e/v82c-accessibility.cjs
+```
+
+This scans 22 learner states at 1440/390px in light/dark using installed axe WCAG 2.2 AA rules, walks the tab sequence (including visible/unobscured focus, skip controls and onboarding Escape/focus return), checks effective 24px targets, reduced motion, 200% root text and the 720px viewport equivalent of 200% desktop zoom. It checks available lesson text descriptions without revealing quiz answers. `V82C_ROUTES=lesson,review-quiz` selects states; `V82C_OUTPUT` selects screenshots and `results.json` (default: system temp `v82c-browser`). No database or real camera is contacted. Pair it with `topic-study`, `camera-practice`, `review-quiz`, and `v82b-onboarding` for interactive state changes; real screen-reader/device checks remain manual.

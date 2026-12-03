@@ -223,7 +223,10 @@ class _PublicSignPreviewState extends State<PublicSignPreview>
                     child: Center(
                       child: AspectRatio(
                         aspectRatio: _video!.value.aspectRatio,
-                        child: SignVideoSurface(_video!),
+                        child: SignVideoSurface(
+                          _video!,
+                          label: 'Video ký hiệu $name',
+                        ),
                       ),
                     ),
                   ),
