@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sign_voice/services/api/api_config.dart';
@@ -13,7 +15,7 @@ import 'package:sign_voice/services/learning/offline_topic_store.dart';
 
 void main() {
   late Directory root;
-  late OfflineTopicStore store;
+  late _ObservedStore store;
   setUp(() async {
     SharedPreferences.setMockInitialValues({'user_id': 'owner'});
     FlutterSecureStorage.setMockInitialValues({
@@ -21,7 +23,7 @@ void main() {
       ApiConfig.refreshTokenKey: 'synthetic',
     });
     root = await Directory.systemTemp.createTemp('sv-offline-ui-');
-    store = OfflineTopicStore(directory: root);
+    store = _ObservedStore(directory: root);
     await store.initialize();
     await store.saveTopic(
       offlineOwner('owner'),
@@ -44,7 +46,12 @@ void main() {
       },
     );
   });
-  tearDown(() async => root.delete(recursive: true));
+  tearDown(() async {
+    store.releaseEnqueue();
+    await store.enqueued;
+    store.dispose();
+    await root.delete(recursive: true);
+  });
   testWidgets('storage controls remain usable at small width and large text', (
     tester,
   ) async {
@@ -67,9 +74,7 @@ void main() {
         ),
       ),
     );
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
+    await tester.runAsync(() => store.initialize());
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byType(SwitchListTile), 240);
     expect(find.text('Chỉ tải qua Wi-Fi'), findsOneWidget);
@@ -104,9 +109,22 @@ void main() {
       await tester.tap(find.text('Hiện nghĩa để tự kiểm tra'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Đã nhớ'));
+      store.holdEnqueue = true;
       await tester.runAsync(() async {
         await tester.tap(find.text('Đã nhớ'));
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await store.enqueueStarted.future;
+      });
+      await tester.pump();
+      expect(store.pending(offlineOwner('owner')), isEmpty);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Đã nhớ'))
+            .onPressed,
+        isNull,
+      );
+      await tester.runAsync(() async {
+        store.releaseEnqueue();
+        await store.enqueued;
       });
       await tester.pumpAndSettle();
       expect(store.pending(offlineOwner('owner')), hasLength(1));
@@ -122,4 +140,28 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+}
+
+// Observe the real disk operations; widget pumps do not drain platform file I/O.
+class _ObservedStore extends OfflineTopicStore {
+  _ObservedStore({required super.directory});
+  Future<void> enqueued = Future.value();
+  bool holdEnqueue = false;
+  final enqueueStarted = Completer<void>();
+  final _release = Completer<void>();
+  void releaseEnqueue() {
+    if (!_release.isCompleted) _release.complete();
+  }
+
+  @override
+  Future<void> enqueue(
+    String owner,
+    String id,
+    String path,
+    Map<String, dynamic> body,
+  ) => enqueued = () async {
+    enqueueStarted.complete();
+    if (holdEnqueue) await _release.future;
+    await super.enqueue(owner, id, path, body);
+  }();
 }

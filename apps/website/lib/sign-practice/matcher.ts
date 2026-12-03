@@ -316,8 +316,12 @@ function result(
 	quality: MatchQuality,
 	reasons: string[],
 	scale: number,
+	fastShortSpan = false,
 ): MatchResult {
-	const score = Number.isFinite(distance) ? Math.exp(-distance / scale) : 0;
+	// Fast subsecond spans need stronger geometry evidence; normal-tempo scores stay stable.
+	const shortSpan = fastShortSpan;
+	const calibrated = distance + (shortSpan ? 7 : 3) * Math.max(0, distance - (shortSpan ? 0.04 : 0.06));
+	const score = Number.isFinite(distance) ? Math.exp(-calibrated / scale) : 0;
 	return {
 		score,
 		distance,
@@ -412,5 +416,6 @@ export function matchSign(
 		quality,
 		reasons,
 		scale,
+		query.capture.durationMs < 1000 && query.capture.durationMs < 0.75 * reference.capture.durationMs,
 	);
 }

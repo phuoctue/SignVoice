@@ -7,7 +7,7 @@ class QualityPolicy {
     this.minCoverage = .8,
     this.minPoseCoverage = .8,
     double? minFps,
-    this.minDurationMs = 500,
+    this.minDurationMs = 250,
     this.minSourceFrames = 6,
     double? maxGapMs,
     this.minMotion = .001,
@@ -98,6 +98,26 @@ double motionEnergy(NormalizedClip c) {
     }
   }
   return count > 0 ? math.sqrt(sum / count) : 0;
+}
+
+/// D1 wrist and nose weights differ; compare in shoulder-width units.
+bool referenceHandNearFace(NormalizedClip reference, int t) {
+  final i = t * 134;
+  if (reference.mask[i + 130] == 0 || reference.mask[i + 131] == 0) {
+    return false;
+  }
+  for (final wrist in [126, 128]) {
+    if (reference.mask[i + wrist] == 1 && reference.mask[i + wrist + 1] == 1) {
+      final x =
+          reference.features[i + wrist] / .65 -
+          reference.features[i + 130] / .2;
+      final y =
+          reference.features[i + wrist + 1] / .65 -
+          reference.features[i + 131] / .2;
+      if (math.sqrt(x * x + y * y) <= .75) return true;
+    }
+  }
+  return false;
 }
 
 ({MatchQuality quality, List<String> reasons}) assessQuality(
@@ -213,7 +233,7 @@ double motionEnergy(NormalizedClip c) {
   for (var t = 0; t < r.frames; t++) {
     for (final d in [130, 131]) {
       final i = t * 134 + d;
-      if (r.mask[i] == 1) {
+      if (r.mask[i] == 1 && !referenceHandNearFace(r, t)) {
         faceRequired++;
         if (q.mask[i] == 1) {
           facePresent++;

@@ -13,6 +13,7 @@ double dtwDistance(
   double missingPenalty = .5,
   List<int>? queryMask,
   List<int>? referenceMask,
+  List<bool>? referenceFaceOptional,
 }) {
   if (frames < 2 ||
       frames > 128 ||
@@ -23,7 +24,9 @@ double dtwDistance(
       band > 128 ||
       !missingPenalty.isFinite ||
       missingPenalty <= 0 ||
-      (maxRun != null && (maxRun < 1 || maxRun > 128))) {
+      (maxRun != null && (maxRun < 1 || maxRun > 128)) ||
+      (referenceFaceOptional != null &&
+          referenceFaceOptional.length != frames)) {
     return double.infinity;
   }
   for (final pair in [(query, queryMask), (reference, referenceMask)]) {
@@ -61,6 +64,12 @@ double dtwDistance(
       for (var d = 0; d < dimensions; d++) {
         final a = i * dimensions + d, b = j * dimensions + d;
         if (referenceMask != null && referenceMask[b] == 0) {
+          continue;
+        }
+        if ((d == 130 || d == 131) &&
+            referenceFaceOptional?[j] == true &&
+            queryMask != null &&
+            queryMask[a] == 0) {
           continue;
         }
         final delta = queryMask != null && queryMask[a] == 0
@@ -169,6 +178,10 @@ MatchResult matchSign(
     missingPenalty: missingPenalty,
     queryMask: query.mask,
     referenceMask: reference.mask,
+    referenceFaceOptional: [
+      for (var t = 0; t < reference.frames; t++)
+        referenceHandNearFace(reference, t),
+    ],
   );
   final assessment = assessQuality(
     query,
@@ -176,9 +189,19 @@ MatchResult matchSign(
     template,
     policy: qualityPolicy,
   );
+  // Fast subsecond spans need stronger geometry evidence, like web.
+  final effectiveDistance = assessment.quality.coverage == 0
+      ? double.infinity
+      : distance;
+  final shortSpan =
+      c.durationMs < 1000 && c.durationMs < .75 * reference.capture.durationMs;
+  final calibrated =
+      effectiveDistance +
+      (shortSpan ? 7 : 3) *
+          math.max(0, effectiveDistance - (shortSpan ? .04 : .06));
   return MatchResult(
-    distance: distance,
-    score: distance.isFinite ? math.exp(-distance / scoreScale) : 0,
+    distance: effectiveDistance,
+    score: effectiveDistance.isFinite ? math.exp(-calibrated / scoreScale) : 0,
     quality: distance.isFinite
         ? assessment.quality
         : const MatchQuality(usable: false),
