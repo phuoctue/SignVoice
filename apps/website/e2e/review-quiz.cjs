@@ -66,6 +66,26 @@ async function runAxe(page, label) {
   if (!axePath || !fs.existsSync(axePath)) {
     throw new Error(`axe-core not found at ${axePath}`);
   }
+  // Flush paints and await finite transitions without disabling motion or excluding axe rules.
+  await page.evaluate(async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    let timeout;
+    try {
+      await Promise.race([
+        (async () => {
+          while (true) {
+            await frame();
+            await frame();
+            const animations = document.getAnimations().filter((animation) =>
+              animation.playState !== "finished" && Number.isFinite(animation.effect.getComputedTiming().endTime));
+            if (animations.length === 0) return;
+            await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+          }
+        })(),
+        new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error("Animations did not settle before axe")), 5000); }),
+      ]);
+    } finally { clearTimeout(timeout); }
+  });
   await page.evaluate(fs.readFileSync(axePath, "utf8"));
   const results = await page.evaluate(async () => {
     return window.axe.run(document, {
@@ -73,6 +93,7 @@ async function runAxe(page, label) {
     });
   });
   if (results.violations.length > 0) {
+    console.error("Axe violation details:", JSON.stringify(results.violations));
     const summary = results.violations
       .map((v) => `${v.id} (${v.impact}): ${v.help} -> ${v.nodes.map((n) => n.target.join(" ")).join("; ")}`)
       .join("\n");
@@ -450,6 +471,8 @@ async function assertMaskMatchesVideoFrame(container, label, expected = ANSWER_M
         const stage = url.searchParams.get("stage") || "ALL";
         if (stage === "REVIEW") reviewMetaLookupCalls += 1;
         const sum = summaryCounts();
+        // Let the initial result paint before the remaining-due response changes the action variant.
+        if (quizzes.get(choiceQuizId)?.status === "COMPLETED") await new Promise((resolve) => setTimeout(resolve, 250));
         const filtered = stage === "ALL" ? words : words.filter((w) => w.stage === stage);
         return route.fulfill({
           json: {
@@ -709,6 +732,37 @@ async function assertMaskMatchesVideoFrame(container, label, expected = ANSWER_M
     await page.getByText("Đã lưu đáp án", { exact: true }).waitFor();
 
     // Submit VIDEO_CHOICE quiz
+    // Check actual rendered colours during the async primary-to-outline change, before axe waits for settling.
+    await page.evaluate(() => {
+      window.resultContrast = new Promise((resolve, reject) => {
+        const samples = [];
+        const deadline = setTimeout(() => reject(new Error("Result actions did not settle")), 5000);
+        const luminance = (color) => {
+          const rgb = color.match(/[\d.]+/g).slice(0, 3).map(Number).map((v) => {
+            const c = v / 255;
+            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          });
+          return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+        };
+        let stableFrames = 0;
+        const sample = () => {
+          const links = [...document.querySelectorAll('.review-result-actions > a[data-slot="button"]')];
+          for (const el of links) {
+            const style = getComputedStyle(el);
+            const fg = luminance(style.color);
+            const bg = luminance(style.backgroundColor);
+            samples.push({ text: el.textContent, variant: el.dataset.variant, color: style.color, background: style.backgroundColor,
+              ratio: (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05) });
+          }
+          const settled = document.querySelector('[data-testid="review-continue-btn"]') && links.length &&
+            links.every((el) => el.getAnimations().length === 0);
+          stableFrames = settled ? stableFrames + 1 : 0;
+          if (stableFrames === 2) { clearTimeout(deadline); resolve(samples); }
+          else requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      });
+    });
     await page.getByTestId("review-submit-btn").click();
     await page.getByTestId("review-quiz-result").waitFor();
     await page.getByText("5 / 10").waitFor();
@@ -718,6 +772,11 @@ async function assertMaskMatchesVideoFrame(container, label, expected = ANSWER_M
     // "Ôn tiếp" button must appear because 2 due words still remain ("Cảm ơn" wrong + "Xin lỗi" untouched)
     await page.getByTestId("review-continue-btn").filter({ hasText: /Ôn tiếp \(2 từ đến hạn\)/ }).waitFor();
 
+    const resultContrast = await page.evaluate(() => window.resultContrast);
+    assert.ok(resultContrast.some((sample) => sample.variant === "default"), "initial primary result action was sampled");
+    assert.ok(resultContrast.some((sample) => sample.variant === "outline"), "outline result actions were sampled");
+    assert.deepEqual(resultContrast.filter((sample) => sample.ratio < 4.5), [], "result actions retain AA contrast throughout the variant change");
+    console.log("Result action minimum contrast:", Math.min(...resultContrast.map((sample) => sample.ratio)));
     await runAxe(page, "choice-result-1440-light");
     await shot(page, "LEARN-L-04-result-1440-light");
 

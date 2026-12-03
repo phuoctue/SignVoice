@@ -780,6 +780,11 @@
   gap: 10px;
 }
 
+/* Async remaining-due updates swap primary/outline colours; interpolating them loses AA contrast. */
+.review-quiz-page .review-result-actions > a[data-slot="button"] {
+  transition: none;
+}
+
 .review-result-actions > button,
 .review-result-actions > a {
   min-height: 44px;
