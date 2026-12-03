@@ -5,7 +5,7 @@ import {createApp} from '../src/app';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {LearningEvent} from '../src/models/LearningEvent.model';
 import {UserSettings} from '../src/models/UserSettings.model';
-import {learningRetention, RETENTION_WINDOW_DAYS} from '../src/services/learning-retention.service';
+import {learningRetention, retentionSummary, RETENTION_WINDOW_DAYS} from '../src/services/learning-retention.service';
 import {refreshNotifications} from '../src/services/notification.service';
 import {UserNotification} from '../src/models/Notification.model';
 import {ReviewQuiz} from '../src/models/ReviewQuiz.model';
@@ -70,4 +70,18 @@ it('bounds the history window (streak capped past 400 days) and shares one in-fl
   const third = learningRetention(owner);
   expect(third).not.toBe(first);
   await third;
+});
+it('marks a streak capped only when activity continues beyond the window (exact boundary is not capped)', () => {
+  const day = (offset: number) => new Date(Date.parse('2026-12-02T00:00:00Z') - offset * 86400000).toISOString().slice(0, 10);
+  const rows = (from: number, to: number) => Array.from({length: to - from + 1}, (_, i) => ({date: day(from + i), words: 1, minutes: 1}));
+  const goal = {unit: 'words' as const, target: 35}, at = new Date('2026-12-02T05:00:00Z');
+  const exact = retentionSummary(rows(0, RETENTION_WINDOW_DAYS - 1), at, 'UTC', goal);
+  expect(exact.streak).toMatchObject({days: RETENTION_WINDOW_DAYS, capped: false});
+  const beyond = retentionSummary(rows(0, RETENTION_WINDOW_DAYS), at, 'UTC', goal);
+  expect(beyond.streak).toMatchObject({days: RETENTION_WINDOW_DAYS, capped: true});
+  const throughYesterday = retentionSummary(rows(1, RETENTION_WINDOW_DAYS - 1), at, 'UTC', goal);
+  expect(throughYesterday.streak).toMatchObject({days: RETENTION_WINDOW_DAYS - 1, capped: false});
+  const longYesterday = retentionSummary(rows(1, RETENTION_WINDOW_DAYS + 5), at, 'UTC', goal);
+  expect(longYesterday.streak).toMatchObject({days: RETENTION_WINDOW_DAYS - 1, capped: true});
+  expect(retentionSummary(rows(0, 38), at, 'UTC', goal).streak).toMatchObject({days: 39, capped: false});
 });

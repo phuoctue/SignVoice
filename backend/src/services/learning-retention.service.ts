@@ -23,16 +23,19 @@ const shift = (date: string, days: number) => new Date(Date.parse(`${date}T00:00
 export function retentionSummary(rows: Activity[], now: Date, timeZone: string, goal: WeeklyGoal) {
   const date = retentionDay(now, timeZone);
   const windowStart = shift(date, -(RETENTION_WINDOW_DAYS - 1));
-  const byDate = new Map(rows.filter(row => row.date <= date && row.date >= windowStart).map(row => [row.date, row]));
+  // One day before the window is kept only to tell a streak that truly starts at the window edge from one that is truncated.
+  const beforeWindow = shift(windowStart, -1);
+  const byDate = new Map(rows.filter(row => row.date <= date && row.date >= beforeWindow).map(row => [row.date, row]));
   const active = (day: string) => (byDate.get(day)?.words || 0) > 0;
+  const windowDays = [...byDate.keys()].filter(day => day >= windowStart).length;
   const studiedToday = active(date);
   let cursor = studiedToday ? date : shift(date, -1), days = 0;
   while (cursor >= windowStart && active(cursor)) { days++; cursor = shift(cursor, -1); }
-  const capped = cursor < windowStart;
+  const capped = cursor < windowStart && active(cursor);
   const startDate = shift(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
   const done = [...byDate.values()].filter(row => row.date >= startDate).reduce((sum, row) => sum + row[goal.unit], 0);
   return {timeZone, date, streak: {days, studiedToday, canExtendToday: !studiedToday && days > 0,
-    activeDaysInWindow: byDate.size, windowDays: byDate.size, capped,
+    activeDaysInWindow: windowDays, windowDays, capped,
     recentDays: Array.from({length: 7}, (_, i) => ({date: shift(date, i - 6), active: active(shift(date, i - 6)), isToday: i === 6})),
     milestone: studiedToday && [3, 7, 14, 30, 60, 100, 365].includes(days) ? days : null},
   weekly: {...goal, startDate, endDate: shift(startDate, 6), done, ratio: Math.min(1, done / goal.target)},
