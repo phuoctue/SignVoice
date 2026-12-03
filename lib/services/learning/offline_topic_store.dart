@@ -107,7 +107,7 @@ class OfflineTopicStore extends ChangeNotifier {
   }
 
   Future<void> _authorizeReads({bool startup = false}) async {
-    _readOwner = null;
+    // Keep the verified session readable while its replacement is checked.
     _preferences ??= await SharedPreferences.getInstance();
     final authorizationEpoch = _authorizationEpoch;
     final generation = SecureTokenStorage.offlineSessionGeneration;

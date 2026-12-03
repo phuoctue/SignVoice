@@ -65,6 +65,7 @@ export function createAppSession(
   let verified = false;
   const early = new Map<string, { startedAt: number; token: string | undefined; data: Promise<unknown> }>();
   const lifetime = new AbortController();
+  const summaryLifetime = new AbortController();
   const summaries = new Map<string, Promise<unknown>>();
   let summaryTail: Promise<unknown> = Promise.resolve();
   let summaryRetryAt = 0;
@@ -80,6 +81,7 @@ export function createAppSession(
   function close() {
     access = undefined;
     early.clear();
+    summaryLifetime.abort();
     lifetime.abort();
     coordination.channel?.close();
   }
@@ -125,9 +127,11 @@ export function createAppSession(
         const err = record(payload?.error);
         const serverMessage = typeof err?.message === "string" && err.message.trim() ? err.message.trim() : undefined;
         const retryAfter = response.headers.get("Retry-After");
-        const seconds = retryAfter === null ? NaN : Number(retryAfter);
-        const retryAfterMs = Number.isFinite(seconds) ? Math.max(0, seconds * 1000)
-          : retryAfter && Number.isFinite(Date.parse(retryAfter)) ? Math.max(0, Date.parse(retryAfter) - Date.now()) : 1000;
+        const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : NaN;
+        // Clamp before multiplying so even huge finite delta-seconds cannot overflow.
+        const delay = Number.isFinite(seconds) ? Math.min(seconds, 30) * 1000
+          : retryAfter && /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(retryAfter) ? Date.parse(retryAfter) - Date.now() : NaN;
+        const retryAfterMs = Number.isFinite(delay) && delay >= 0 ? Math.min(30_000, Math.max(1000, delay)) : 1000;
         throw new ApiError(response.status, err?.code, record(payload?.data), serverMessage, retryAfterMs);
       }
       return payload.data;
@@ -140,9 +144,9 @@ export function createAppSession(
   function summaryDelay(ms: number) {
     return new Promise<void>((resolve, reject) => {
       const abort = () => { clearTimeout(timer); reject(new DOMException("Aborted", "AbortError")); };
-      const timer = setTimeout(() => { lifetime.signal.removeEventListener("abort", abort); resolve(); }, ms);
-      if (lifetime.signal.aborted) abort();
-      else lifetime.signal.addEventListener("abort", abort, { once: true });
+      const timer = setTimeout(() => { summaryLifetime.signal.removeEventListener("abort", abort); resolve(); }, Math.min(30_000, Math.max(1000, ms)));
+      if (summaryLifetime.signal.aborted) abort();
+      else summaryLifetime.signal.addEventListener("abort", abort, { once: true });
     });
   }
 
@@ -156,10 +160,13 @@ export function createAppSession(
     // A page abort cannot cancel server computation. Keep its read alive for re-entry and serialize other summary pages.
     const pending = summaryTail.then(async () => {
       for (let attempt = 0; ; attempt++) {
+        if (summaryLifetime.signal.aborted) throw new DOMException("Aborted", "AbortError");
         if (summaryRetryAt > Date.now()) await summaryDelay(summaryRetryAt - Date.now());
         try {
-          return await sendOnce(path, { ...options, signal: undefined }, bearer);
+          if (summaryLifetime.signal.aborted) throw new DOMException("Aborted", "AbortError");
+          return await sendOnce(path, { ...options, signal: summaryLifetime.signal }, bearer);
         } catch (error) {
+          if (summaryLifetime.signal.aborted) throw new DOMException("Aborted", "AbortError");
           if (!(error instanceof ApiError) || error.status !== 429) throw error;
           summaryRetryAt = Date.now() + Math.max(1000, error.retryAfterMs);
           if (attempt >= 2) throw error;
@@ -296,6 +303,7 @@ export function createAppSession(
   async function logout() {
     if (signingOut) return;
     signingOut = true;
+    summaryLifetime.abort();
     try {
       await refreshing;
       if (access) await authorized("/api/v1/auth/logout", { method: "POST" }, true);

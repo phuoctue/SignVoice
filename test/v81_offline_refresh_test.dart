@@ -38,22 +38,6 @@ class PausedRotationStorage extends SecureTokenStorage {
   }
 }
 
-class PausedOwnerCheckStorage extends SecureTokenStorage {
-  bool paused = false;
-  final entered = Completer<void>();
-  final release = Completer<void>();
-
-  @override
-  Future<String?> getRefreshToken() async {
-    if (paused) {
-      entered.complete();
-      await release.future;
-      paused = false;
-    }
-    return super.getRefreshToken();
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
@@ -76,7 +60,11 @@ void main() {
             (_) async => http.Response(
               jsonEncode({
                 'success': true,
-                'data': {'accessToken': 'new', 'refreshToken': 'new-r'},
+                'data': {
+                  'accessToken': 'new',
+                  'refreshToken': 'new-r',
+                  'user': {'id': 'alice'},
+                },
               }),
               200,
             ),
@@ -168,7 +156,7 @@ void main() {
   for (final scenario in [
     'success',
     'same-user',
-    'storage-timeout',
+    'storage-delay',
     'failure',
     'network',
     'logout',
@@ -180,10 +168,14 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       FlutterSecureStorage.setMockInitialValues({});
       final root = await Directory.systemTemp.createTemp('v81-refresh-');
-      final tokens = scenario == 'storage-timeout'
+      final tokens = scenario == 'storage-delay'
           ? PausedRotationStorage()
           : SecureTokenStorage();
-      final succeeds = scenario == 'success' || scenario == 'same-user';
+      final succeeds = [
+        'success',
+        'same-user',
+        'storage-delay',
+      ].contains(scenario);
       await tokens.saveTokens(accessToken: 'old', refreshToken: 'old-r');
       await tokens.saveUserInfo(userId: 'alice', role: 'USER');
       final entered = Completer<void>();
@@ -192,12 +184,6 @@ void main() {
         tokenStorage: tokens,
         client: MockClient((request) async {
           if (request.url.path.endsWith('/refresh')) {
-            if (scenario == 'network' && entered.isCompleted) {
-              return http.Response(
-                '{"success":true,"data":{"accessToken":"retry","refreshToken":"retry-r"}}',
-                200,
-              );
-            }
             entered.complete();
             return reply.future;
           }
@@ -245,7 +231,11 @@ void main() {
           http.Response(
             jsonEncode({
               'success': true,
-              'data': {'accessToken': access, 'refreshToken': 'new-r'},
+              'data': {
+                'accessToken': access,
+                'refreshToken': 'new-r',
+                'user': {'id': 'alice'},
+              },
             }),
             scenario == 'failure' ? 401 : 200,
           ),
@@ -256,8 +246,8 @@ void main() {
         await Future<void>.delayed(const Duration(seconds: 31));
         expect(
           store.topics(owner),
-          isEmpty,
-          reason: 'The lease must expire even after the HTTP request finished',
+          hasLength(1),
+          reason: 'A pending same-owner write must retain the verified session',
         );
         tokens.release.complete();
       }
@@ -265,16 +255,13 @@ void main() {
       await logout;
       expect(store.topics(owner), succeeds ? hasLength(1) : isEmpty);
       expect(store.pending(owner), succeeds ? hasLength(1) : isEmpty);
-      if (scenario == 'network') {
-        await api.refreshToken();
-        expect(await tokens.getAccessToken(), 'retry');
-        expect(
-          store.topics(owner),
-          isEmpty,
-          reason: 'A retry must not revive the failed offline lease',
-        );
-      }
-      if (['failure', 'logout', 'different-user', 'clear'].contains(scenario)) {
+      if ([
+        'failure',
+        'network',
+        'logout',
+        'different-user',
+        'clear',
+      ].contains(scenario)) {
         final manifest = jsonDecode(
           await File('${root.path}/index.json').readAsString(),
         );
@@ -284,117 +271,4 @@ void main() {
       }
     }, timeout: const Timeout(Duration(seconds: 60)));
   }
-
-  test(
-    'refresh lease expires during its initial secure-storage owner check',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      FlutterSecureStorage.setMockInitialValues({});
-      final root = await Directory.systemTemp.createTemp('v81-owner-check-');
-      final tokens = PausedOwnerCheckStorage();
-      await tokens.saveTokens(accessToken: 'old', refreshToken: 'old-r');
-      await tokens.saveUserInfo(userId: 'alice', role: 'USER');
-      final api = ApiClient(
-        tokenStorage: tokens,
-        client: MockClient(
-          (_) async => http.Response(
-            '{"success":true,"data":{"accessToken":"new","refreshToken":"new-r"}}',
-            200,
-          ),
-        ),
-      );
-      final store = OfflineTopicStore(directory: root);
-      LearningService(client: api, offlineStore: store);
-      final owner = offlineOwner('alice');
-      await store.saveTopic(owner, 'private', {'name': 'Alice'}, [], []);
-      addTearDown(() async {
-        api.dispose();
-        store.dispose();
-        await root.delete(recursive: true);
-      });
-      tokens.paused = true;
-      final refreshing = api.refreshToken();
-      final result = expectLater(refreshing, throwsA(isA<ApiException>()));
-      await tokens.entered.future;
-      await Future<void>.delayed(const Duration(seconds: 31));
-      final visibleAfterDeadline = store.topics(owner).length;
-      tokens.release.complete();
-      await result;
-      expect(
-        visibleAfterDeadline,
-        0,
-        reason: 'Native storage must not extend the refresh lease',
-      );
-      expect(store.topics(owner), isEmpty);
-    },
-    timeout: const Timeout(Duration(seconds: 60)),
-  );
-  testWidgets('refresh lease expires while the network is stalled', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    FlutterSecureStorage.setMockInitialValues({});
-    late Directory root;
-    late ApiClient api;
-    late OfflineTopicStore store;
-    final entered = Completer<void>();
-    final reply = Completer<http.Response>();
-    await tester.runAsync(() async {
-      root = await Directory.systemTemp.createTemp('v81-deadline-');
-      final tokens = SecureTokenStorage();
-      await tokens.saveTokens(accessToken: 'old', refreshToken: 'old-r');
-      await tokens.saveUserInfo(userId: 'alice', role: 'USER');
-      api = ApiClient(
-        tokenStorage: tokens,
-        client: MockClient((_) {
-          entered.complete();
-          return reply.future;
-        }),
-      );
-      store = OfflineTopicStore(directory: root);
-      LearningService(client: api, offlineStore: store);
-      await store.saveTopic(
-        offlineOwner('alice'),
-        'private',
-        {'name': 'Alice'},
-        [],
-        [],
-      );
-    });
-    final refreshing = api.refreshToken();
-    var completed = false;
-    final result = expectLater(
-      refreshing,
-      throwsA(isA<ApiException>()),
-    ).then((_) => completed = true);
-    for (var attempt = 0; attempt < 20 && !entered.isCompleted; attempt++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 1)),
-      );
-      await tester.pump();
-    }
-    expect(entered.isCompleted, isTrue);
-    expect(store.topics(offlineOwner('alice')), hasLength(1));
-    await tester.pump(const Duration(seconds: 31));
-    expect(store.topics(offlineOwner('alice')), isEmpty);
-    reply.complete(
-      http.Response(
-        '{"success":true,"data":{"accessToken":"new","refreshToken":"new-r"}}',
-        200,
-      ),
-    );
-    // Expiry now awaits native purge I/O as well as the fake-zone timeout.
-    for (var attempt = 0; attempt < 100 && !completed; attempt++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump();
-    }
-    expect(completed, isTrue);
-    await result;
-    expect(store.topics(offlineOwner('alice')), isEmpty);
-    api.dispose();
-    store.dispose();
-    await tester.runAsync(() => root.delete(recursive: true));
-  });
 }

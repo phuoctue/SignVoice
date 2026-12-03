@@ -31,6 +31,7 @@ class ApiClient {
   bool _offlineSessionEnded = false;
   Future<String?> authenticatedOfflineOwner() async {
     final epoch = _sessionEpoch;
+    final generation = SecureTokenStorage.offlineSessionGeneration;
     if (!_offlineSessionCurrent() ||
         (await _tokenStorage.getAccessToken())?.isNotEmpty != true ||
         (await _tokenStorage.getRefreshToken())?.isNotEmpty != true) {
@@ -38,38 +39,17 @@ class ApiClient {
     }
     final prefs = await SharedPreferences.getInstance();
     final id = prefs.getString(ApiConfig.userIdKey);
-    if (!_offlineSessionCurrent() || epoch != _sessionEpoch) return null;
+    if (!_offlineSessionCurrent() ||
+        epoch != _sessionEpoch ||
+        generation != SecureTokenStorage.offlineSessionGeneration) {
+      return null;
+    }
     return id == null || id.isEmpty ? null : '${ApiConfig.baseUrl}:$id';
   }
 
-  Timer? _offlineRefreshDeadline;
-  final Stopwatch _offlineClock;
-  Duration? _offlineRefreshExpiresAt;
-  Future<void>? _offlineExpiryCleanup;
-
-  bool _offlineSessionCurrent() {
-    final deadline = _offlineRefreshExpiresAt;
-    if (deadline != null && _offlineClock.elapsed >= deadline) {
-      _expireOfflineRefresh();
-      return false;
-    }
-    return !_offlineSessionEnded && !_loggingOut;
-  }
-
-  void _expireOfflineRefresh() {
-    if (_offlineRefreshExpiresAt == null) return;
-    final epoch = _sessionEpoch;
-    _revokeOfflineSession();
-    // Deny synchronously; durable purge uses the existing serialized policy.
-    _offlineExpiryCleanup = _invalidateSession(expectedEpoch: epoch)
-        .catchError((Object _) {
-          // Purge failures already quarantine the store and clear credentials.
-        });
-  }
+  bool _offlineSessionCurrent() => !_offlineSessionEnded && !_loggingOut;
 
   void _revokeOfflineSession() {
-    _offlineRefreshDeadline?.cancel();
-    _offlineRefreshExpiresAt = null;
     _offlineSessionEnded = true;
     for (final store in _offlineStores) {
       store.revokeSession();
@@ -138,7 +118,6 @@ class ApiClient {
 
   int get sessionEpoch => _sessionEpoch;
   void checkSession(int epoch) {
-    _offlineSessionCurrent();
     if (epoch != _sessionEpoch) {
       throw ApiException(
         message: 'Tài khoản đã thay đổi. Vui lòng thực hiện lại.',
@@ -171,14 +150,9 @@ class ApiClient {
     return result.future;
   }
 
-  ApiClient({
-    http.Client? client,
-    TokenStore? tokenStorage,
-    @visibleForTesting Stopwatch? offlineClock,
-  }) : _client = client ?? createHttpClient(),
-       _tokenStorage = tokenStorage ?? SecureTokenStorage.instance,
-       _offlineClock = offlineClock ?? Stopwatch() {
-    _offlineClock.start();
+  ApiClient({http.Client? client, TokenStore? tokenStorage})
+    : _client = client ?? createHttpClient(),
+      _tokenStorage = tokenStorage ?? SecureTokenStorage.instance {
     if (_tokenStorage is SecureTokenStorage) {
       _offlineStores.add(OfflineTopicStore.instance);
       OfflineTopicStore.instance.bindSession(
@@ -359,8 +333,6 @@ class ApiClient {
     } else {
       _sessionEpoch++;
     }
-    _offlineRefreshDeadline?.cancel();
-    _offlineRefreshExpiresAt = null;
     _offlineSessionEnded = false;
     _loggingOut = false;
     _invalidateReads();
@@ -392,20 +364,14 @@ class ApiClient {
   Future<void> _performRefresh(int epoch) async {
     final generation = SecureTokenStorage.offlineSessionGeneration;
     try {
-      _offlineRefreshExpiresAt =
-          _offlineClock.elapsed + ApiConfig.receiveTimeout;
-      _offlineRefreshDeadline = Timer(
-        ApiConfig.receiveTimeout,
-        _expireOfflineRefresh,
-      );
       final previousOwner = _offlineStores.isEmpty
           ? null
           : await authenticatedOfflineOwner();
-      // Retained identity may reject an account change, but cannot grant a lease.
+      // Retained identity may reject an account change, but cannot grant access.
       final expectedOwner = previousOwner ?? await _offlineOwner?.call();
       checkSession(epoch);
       final refresh = await _tokenStorage.getRefreshToken();
-      if (refresh == null) {
+      if (refresh == null || refresh.isEmpty) {
         throw UnauthorizedException(message: 'Vui lòng đăng nhập lại.');
       }
       final response = await _client
@@ -434,7 +400,6 @@ class ApiClient {
       final returnedUser =
           claims?['userId'] ?? claims?['sub'] ?? tokens['user']?['id'];
       if (expectedOwner != null &&
-          returnedUser != null &&
           expectedOwner != '${ApiConfig.baseUrl}:$returnedUser') {
         throw UnauthorizedException(message: 'Refresh changed account.');
       }
@@ -480,32 +445,12 @@ class ApiClient {
         store.confirmSession(owner);
       }
       checkSession(epoch);
-    } on ApiException catch (error) {
-      if (epoch == _sessionEpoch) _revokeOfflineSession();
-      if (error.statusCode == 400 ||
-          error.statusCode == 401 ||
-          error.statusCode == 403) {
-        await _invalidateSession(expectedEpoch: epoch);
-      }
+    } on ApiException {
+      await _invalidateSession(expectedEpoch: epoch);
       rethrow;
     } catch (error) {
-      if (epoch == _sessionEpoch) _revokeOfflineSession();
+      await _invalidateSession(expectedEpoch: epoch);
       _handleError(error);
-    } finally {
-      // Check before canceling: microtasks can beat an overdue Timer callback.
-      var expired = false;
-      if (epoch == _sessionEpoch) {
-        expired =
-            _offlineRefreshExpiresAt != null &&
-            _offlineClock.elapsed >= _offlineRefreshExpiresAt!;
-        _offlineSessionCurrent();
-        _offlineRefreshDeadline?.cancel();
-        _offlineRefreshExpiresAt = null;
-      }
-      await _offlineExpiryCleanup;
-      if (expired) {
-        throw UnauthorizedException(message: 'Refresh session ended.');
-      }
     }
   }
 
@@ -670,7 +615,6 @@ class ApiClient {
   }) => _mutation('DELETE', endpoint, body: body, requiresAuth: requiresAuth);
 
   void dispose() {
-    _offlineRefreshDeadline?.cancel();
     _invalidateReads();
     _client.close();
     sessionInvalidated.dispose();

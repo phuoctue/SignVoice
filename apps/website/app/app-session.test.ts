@@ -130,6 +130,145 @@ test("persistent summary throttling is bounded and session close cancels its coo
   assert.equal(reads, 3);
 });
 
+// These exercise the transport boundary: bad headers must never reach native timers unchecked.
+for (const [header, delay] of [
+  [null, 1000], ["", 1000], ["NaN", 1000], ["Infinity", 1000], ["-Infinity", 1000],
+  ["-1", 1000], ["-2000", 1000], ["nonsense", 1000], ["2seconds", 1000],
+  ["1e3", 1000], ["1.5", 1000], ["0", 1000], ["1", 1000], ["30", 30000],
+  ["86400", 30000], ["2147484", 30000], ["999999999999999999999", 30000],
+  ["9".repeat(400), 1000], ["Thu, 01 Jan 1970 00:00:00 GMT", 1000],
+  ["Thu, 01 Jan 1970 00:00:10 GMT", 10000], ["Thu, 01 Jan 2099 00:00:00 GMT", 30000],
+  ["Thu, 99 Jan 2099 00:00:00 GMT", 1000],
+] as const) {
+  test(`summary Retry-After ${JSON.stringify(header)} stays bounded and exhausts retries`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+    const scheduled = t.mock.method(globalThis, "setTimeout");
+    let reads = 0;
+    const session = createAppSession(() => assert.fail(), request((path) => {
+      if (path.endsWith("/refresh")) return tokens("fixture");
+      if (path.endsWith("/me")) return success(user);
+      reads++;
+      return Response.json({ success: false, error: { code: "PROGRESS_SUMMARY_BUSY" } }, {
+        status: 429, headers: header === null ? {} : { "Retry-After": header },
+      });
+    }));
+    t.after(() => session.close());
+    await session.restore(true);
+    const failed = assert.rejects(session.request(progressSummaryRead, readObject), { status: 429 });
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      for (let i = 0; i < 30; i++) await Promise.resolve();
+      assert.equal(reads, attempt);
+      if (attempt === 3) break;
+      const wait = header === "Thu, 01 Jan 1970 00:00:10 GMT" && attempt === 2 ? 1000 : delay;
+      t.mock.timers.tick(wait - 1);
+      for (let i = 0; i < 30; i++) await Promise.resolve();
+      assert.equal(reads, attempt, "must respect cooldown");
+      t.mock.timers.tick(1);
+    }
+    await failed;
+    t.mock.timers.tick(120000);
+    assert.equal(reads, 3, "no fourth attempt");
+    assert.ok(scheduled.mock.calls.every(({ arguments: args }) =>
+      typeof args[1] === "number" && args[1] >= 1000 && args[1] <= 30000));
+  });
+}
+
+for (const end of ["logout", "account switch", "unmount"] as const) {
+  test(`summary timers and queued reads stop immediately on ${end}`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+    const scheduled = t.mock.method(globalThis, "setTimeout");
+    const cleared = t.mock.method(globalThis, "clearTimeout");
+    let reads = 0;
+    let completeLogout!: (response: Response) => void;
+    const session = createAppSession(() => assert.fail(), request((path) => {
+      if (path.endsWith("/refresh")) return tokens("fixture");
+      if (path.endsWith("/me")) return success(user);
+      if (path.endsWith("/logout")) return new Promise<Response>((resolve) => { completeLogout = resolve; });
+      reads++;
+      return Response.json({ success: false, error: { code: "PROGRESS_SUMMARY_BUSY" } }, {
+        status: 429, headers: { "Retry-After": "30" },
+      });
+    }));
+    t.after(() => session.close());
+    await session.restore(true);
+    const stopped = assert.rejects(session.request(progressSummaryRead, readObject));
+    const queued = assert.rejects(session.request("/api/v1/learning/progress/summary?parentId=abc", readObject));
+    for (let i = 0; i < 30; i++) await Promise.resolve();
+    assert.equal(reads, 1);
+    const cooldown = scheduled.mock.calls.find(({ arguments: args }) => args[1] === 30000)?.result;
+    assert.ok(cooldown !== undefined);
+    const logout = end === "logout" ? session.logout() : undefined;
+    if (!logout) session.close(); // Guard cleanup uses close for account switch and unmount.
+    for (let i = 0; i < 30; i++) await Promise.resolve();
+    assert.ok(cleared.mock.calls.some(({ arguments: args }) => args[0] === cooldown), "clear pending cooldown immediately");
+    await Promise.all([stopped, queued]);
+    t.mock.timers.tick(120000);
+    assert.equal(reads, 1, "no old-session requests after cleanup");
+    if (logout) {
+      completeLogout(success({}));
+      await logout;
+    }
+    if (end === "account switch") {
+      const fresh = createAppSession(() => assert.fail(), request((path) =>
+        path.endsWith("/refresh") ? tokens("fixture-b") : path.endsWith("/me") ? success({ ...user, id: "b".repeat(24) }) : success({ total: 7 })));
+      t.after(() => fresh.close());
+      await fresh.restore(true);
+      assert.deepEqual(await fresh.request(progressSummaryRead, readObject), { total: 7 });
+    }
+  });
+}
+
+test("logout aborts in-flight summary transport and ignores a late busy response", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const scheduled = t.mock.method(globalThis, "setTimeout");
+  let complete!: (response: Response) => void;
+  let completeLogout!: (response: Response) => void;
+  let signal: AbortSignal | null | undefined;
+  let reads = 0;
+  const session = createAppSession(() => assert.fail(), request((path, init) => {
+    if (path.endsWith("/refresh")) return tokens("fixture");
+    if (path.endsWith("/me")) return success(user);
+    if (path.endsWith("/logout")) return new Promise<Response>((resolve) => { completeLogout = resolve; });
+    reads++;
+    signal = init?.signal;
+    return new Promise<Response>((resolve) => { complete = resolve; });
+  }));
+  t.after(() => session.close());
+  await session.restore(true);
+  const stopped = assert.rejects(session.request(progressSummaryRead, readObject));
+  for (let i = 0; i < 30; i++) await Promise.resolve();
+  const logout = session.logout();
+  assert.equal(signal?.aborted, true);
+  for (let i = 0; i < 30; i++) await Promise.resolve();
+  const timersBeforeResponse = scheduled.mock.calls.length;
+  complete(rejected(429, "PROGRESS_SUMMARY_BUSY"));
+  await stopped;
+  assert.equal(scheduled.mock.calls.length, timersBeforeResponse, "late response must not schedule retries");
+  t.mock.timers.tick(120000);
+  assert.equal(reads, 1);
+  completeLogout(success({}));
+  await logout;
+});
+
+test("closing after a summary cooldown fires prevents the resumed request", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  let reads = 0;
+  const session = createAppSession(() => assert.fail(), request((path) => {
+    if (path.endsWith("/refresh")) return tokens("fixture");
+    if (path.endsWith("/me")) return success(user);
+    reads++;
+    return rejected(429, "PROGRESS_SUMMARY_BUSY");
+  }));
+  t.after(() => session.close());
+  await session.restore(true);
+  const stopped = assert.rejects(session.request(progressSummaryRead, readObject));
+  for (let i = 0; i < 30; i++) await Promise.resolve();
+  t.mock.timers.tick(1000);
+  session.close();
+  await stopped;
+  assert.equal(reads, 1);
+});
+
 function displayFixture(t: TestContext) {
   const entries = new Map<string, string>();
   const store = {

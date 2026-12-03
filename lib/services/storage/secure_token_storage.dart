@@ -95,7 +95,7 @@ class SecureTokenStorage implements TokenStore {
   Future<void> saveTokens({
     required String accessToken,
     required String refreshToken,
-    // ApiClient bounds this lease and revokes it on failure or account changes.
+    // Same-owner rotation keeps the verified session until both writes finish.
     bool rotatingSession = false,
   }) async {
     await init();
