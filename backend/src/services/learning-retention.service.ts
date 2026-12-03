@@ -4,6 +4,8 @@ import {ReviewQuiz} from '../models/ReviewQuiz.model';
 import {UserSettings} from '../models/UserSettings.model';
 
 const DAY = 86400000;
+/** History read per request. Streaks longer than this are reported with capped:true instead of scanning all history. */
+export const RETENTION_WINDOW_DAYS = 400;
 export const DEFAULT_RETENTION_TIMEZONE = 'Asia/Ho_Chi_Minh';
 export type WeeklyGoal = {unit: 'words' | 'minutes'; target: number};
 type Activity = {date: string; words: number; minutes: number; newWords?: number; reviewed?: number};
@@ -20,15 +22,17 @@ const shift = (date: string, days: number) => new Date(Date.parse(`${date}T00:00
 /** Calendar days, no freezes: yesterday survives until today's end; a full missed day resets. */
 export function retentionSummary(rows: Activity[], now: Date, timeZone: string, goal: WeeklyGoal) {
   const date = retentionDay(now, timeZone);
-  const byDate = new Map(rows.filter(row => row.date <= date).map(row => [row.date, row]));
+  const windowStart = shift(date, -(RETENTION_WINDOW_DAYS - 1));
+  const byDate = new Map(rows.filter(row => row.date <= date && row.date >= windowStart).map(row => [row.date, row]));
   const active = (day: string) => (byDate.get(day)?.words || 0) > 0;
   const studiedToday = active(date);
   let cursor = studiedToday ? date : shift(date, -1), days = 0;
-  while (active(cursor)) { days++; cursor = shift(cursor, -1); }
+  while (cursor >= windowStart && active(cursor)) { days++; cursor = shift(cursor, -1); }
+  const capped = cursor < windowStart;
   const startDate = shift(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
   const done = [...byDate.values()].filter(row => row.date >= startDate).reduce((sum, row) => sum + row[goal.unit], 0);
   return {timeZone, date, streak: {days, studiedToday, canExtendToday: !studiedToday && days > 0,
-    activeDaysInWindow: byDate.size, windowDays: byDate.size, capped: false,
+    activeDaysInWindow: byDate.size, windowDays: byDate.size, capped,
     recentDays: Array.from({length: 7}, (_, i) => ({date: shift(date, i - 6), active: active(shift(date, i - 6)), isToday: i === 6})),
     milestone: studiedToday && [3, 7, 14, 30, 60, 100, 365].includes(days) ? days : null},
   weekly: {...goal, startDate, endDate: shift(startDate, 6), done, ratio: Math.min(1, done / goal.target)},
@@ -37,17 +41,28 @@ export function retentionSummary(rows: Activity[], now: Date, timeZone: string, 
 }
 
 /** Read immutable server timestamps afresh: historical imports and timezone changes are reflected immediately. */
-export async function learningRetention(userId: Types.ObjectId, now = new Date()) {
+const inFlight = new Map<string, ReturnType<typeof computeRetention>>();
+/** Concurrent callers (retention, today, insights, reminders) share one calculation per owner; explicit `now` bypasses sharing. */
+export function learningRetention(userId: Types.ObjectId, now?: Date) {
+  if (now) return computeRetention(userId, now);
+  const key = String(userId), running = inFlight.get(key);
+  if (running) return running;
+  const started = computeRetention(userId, new Date()).finally(() => { if (inFlight.get(key) === started) inFlight.delete(key); });
+  inFlight.set(key, started);
+  return started;
+}
+async function computeRetention(userId: Types.ObjectId, now: Date) {
   const settings = await UserSettings.findOne({userId}).select('studyReminder.timezone weeklyGoal learningGoals').lean();
   const timeZone = retentionTimezone(settings?.studyReminder?.timezone);
   const day = (field: string) => ({$dateToString: {date: field, format: '%Y-%m-%d', timezone: timeZone}});
   const minute = (field: string) => ({$dateToString: {date: field, format: '%Y-%m-%dT%H:%M', timezone: 'UTC'}});
+  const since = new Date(now.getTime() - (RETENTION_WINDOW_DAYS + 1) * DAY);
   const rows = await LearningEvent.aggregate<Activity>([
-    {$match: {userId, entryId: {$ne: null}, createdAt: {$lte: now}, $or: [{kind: 'SELF_RATED'}, {kind: 'PRACTICE', applied: true}]}},
+    {$match: {userId, entryId: {$ne: null}, createdAt: {$gte: since, $lte: now}, $or: [{kind: 'SELF_RATED'}, {kind: 'PRACTICE', applied: true}]}},
     {$project: {date: day('$createdAt'), entry: {$toString: '$entryId'}, minute: minute('$createdAt'),
       newEntry: {$cond: [{$eq: ['$firstLearning', true]}, {$toString: '$entryId'}, null]}, reviewEntry: {$literal: null}}},
     {$unionWith: {coll: ReviewQuiz.collection.name, pipeline: [
-      {$match: {userId, status: 'COMPLETED', 'result.source': {$in: ['sign-ai-camera', 'video-choice', 'video-recall']}, completedAt: {$lte: now}}},
+      {$match: {userId, status: 'COMPLETED', 'result.source': {$in: ['sign-ai-camera', 'video-choice', 'video-recall']}, completedAt: {$gte: since, $lte: now}}},
       {$unwind: '$result.items'},
       {$match: {'result.items.entryId': {$type: 'string'}, 'result.items.score': {$in: [0, 10]}}},
       {$project: {date: day('$completedAt'), entry: '$result.items.entryId', minute: minute('$completedAt'),

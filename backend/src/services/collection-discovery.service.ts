@@ -39,6 +39,8 @@ function decode(value:string,input:Query):Cursor {
     return parsed;
   } catch {throw badCursor();}
 }
+/** Upper bound on collections examined per request (newest first): joins (author, entries, counters) run only on this window; total/pages are computed within it. */
+export const DISCOVERY_CANDIDATE_CAP=1000;
 type Row=CollectionRow & {saveCount:number;importCount:number;score:number;available:{_id:Types.ObjectId;thumbnailUrl?:string}[]};
 export async function publicCollectionDiscovery(input:Query) {
   const cursor=input.cursor?decode(input.cursor,input):undefined;
@@ -46,8 +48,14 @@ export async function publicCollectionDiscovery(input:Query) {
   const topics=await Category.find({status:'ACTIVE'}).select('name').sort({name:1,_id:1}).lean();
   const active=topics.map(row=>row._id);
   const topic=input.topic?new Types.ObjectId(input.topic):undefined;
+  const after=cursor?{$or:[
+    ...(input.sort==='popular'?[{score:{$lt:cursor.score}}]:[]),
+    {...(input.sort==='popular'?{score:cursor.score}:{}),publishedAt:{$lt:new Date(cursor.published)}},
+    {...(input.sort==='popular'?{score:cursor.score}:{}),publishedAt:new Date(cursor.published),_id:{$gt:new Types.ObjectId(cursor.id)}},
+  ]}:{};
   const stages:PipelineStage[]=[
     {$match:{discoverable:true,moderationState:{$nin:['HIDDEN','BLOCKED']},shareToken:{$type:'string'},'entryIds.0':{$exists:true},publishedAt:{$lte:until},createdAt:{$lte:until},...(input.search?{name:{$regex:regexLiteral(input.search),$options:'i'}}:{})}},
+    {$sort:{publishedAt:-1,_id:1}},{$limit:DISCOVERY_CANDIDATE_CAP},
     {$lookup:{from:User.collection.name,localField:'userId',foreignField:'_id',pipeline:[{$match:{status:'ACTIVE',isGuest:false}},{$project:{_id:1}}],as:'author'}},
     {$match:{'author.0':{$exists:true}}},
     {$lookup:{from:DictionaryEntry.collection.name,localField:'entryIds',foreignField:'_id',pipeline:[{$match:{status:'PUBLISHED',categoryId:{$in:active},...(topic?{categoryId:active.some(id=>id.equals(topic))?topic:{$in:[]}}:{})}},{$project:{thumbnailUrl:1}}],as:'available'}},
@@ -55,11 +63,6 @@ export async function publicCollectionDiscovery(input:Query) {
     {$lookup:{from:CollectionImport.collection.name,localField:'_id',foreignField:'collectionId',pipeline:[{$match:{createdAt:{$lte:until}}},{$group:{_id:null,saveCount:{$sum:'$saveCount'},importCount:{$sum:'$importCount'},score:{$sum:{$cond:[{$gte:['$createdAt',since]},'$importCount',0]}}}}],as:'counts'}},
     {$set:{saveCount:{$ifNull:[{$first:'$counts.saveCount'},0]},importCount:{$ifNull:[{$first:'$counts.importCount'},0]},score:{$ifNull:[{$first:'$counts.score'},0]}}},
   ];
-  const after=cursor?{$or:[
-    ...(input.sort==='popular'?[{score:{$lt:cursor.score}}]:[]),
-    {...(input.sort==='popular'?{score:cursor.score}:{}),publishedAt:{$lt:new Date(cursor.published)}},
-    {...(input.sort==='popular'?{score:cursor.score}:{}),publishedAt:new Date(cursor.published),_id:{$gt:new Types.ObjectId(cursor.id)}},
-  ]}:{};
   const order:Record<string,1|-1>=input.sort==='popular'?{score:-1,publishedAt:-1,_id:1}:{publishedAt:-1,_id:1};
   const [result]=await SignCollection.aggregate<{items:Row[];count:{total:number}[]}>([...stages,{$facet:{
     items:[{$match:after},{$sort:order},...(!cursor?[{$skip:(input.page-1)*input.limit}]:[]),{$limit:input.limit+1},{$unset:['author','counts']}],
@@ -73,7 +76,7 @@ export async function publicCollectionDiscovery(input:Query) {
     return {...collectionDto(row,false),shareCode:row.shareToken,wordCount:available.length,thumbnailUrl:String(available[0]?.thumbnailUrl || ''),saveCount:row.saveCount,importCount:row.importCount};
   });
   const total=result.count[0]?.total || 0;
-  return {items:await addInlineThumbnails(items),topics:topics.map(row=>({_id:String(row._id),name:row.name})),windowDays:30,
+  return {items:await addInlineThumbnails(items),topics:topics.map(row=>({_id:String(row._id),name:row.name})),windowDays:30,candidateCap:DISCOVERY_CANDIDATE_CAP,
     nextCursor:hasMore && last?encode({v:1,at,sort:input.sort,search:input.search,topic:input.topic || '',id:String(last._id),published:new Date(last.publishedAt!).getTime(),score:last.score}):null,
     pagination:{page:input.page,pages:Math.max(1,Math.ceil(total/input.limit)),total,limit:input.limit}};
 }

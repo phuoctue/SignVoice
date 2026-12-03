@@ -5,7 +5,7 @@ import {createApp} from '../src/app';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {LearningEvent} from '../src/models/LearningEvent.model';
 import {UserSettings} from '../src/models/UserSettings.model';
-import {learningRetention} from '../src/services/learning-retention.service';
+import {learningRetention, RETENTION_WINDOW_DAYS} from '../src/services/learning-retention.service';
 import {refreshNotifications} from '../src/services/notification.service';
 import {UserNotification} from '../src/models/Notification.model';
 import {ReviewQuiz} from '../src/models/ReviewQuiz.model';
@@ -55,4 +55,19 @@ it('reads all history, deduplicates minute activity and recalculates timezone/ba
   expect((await learningRetention(userId, now)).streak.days).toBe(1);
   await LearningEvent.create(event(new Date(+now - 86400000)));
   expect((await learningRetention(userId, now)).streak.days).toBe(40);
+});
+it('bounds the history window (streak capped past 400 days) and shares one in-flight calculation per owner', async () => {
+  const owner = new Types.ObjectId(), entryId = new Types.ObjectId(), topicId = new Types.ObjectId();
+  const event = (createdAt: Date) => ({userId: owner, entryId, topicId, topicName: 'Retention', kind: 'SELF_RATED', createdAt});
+  await LearningEvent.create(Array.from({length: 450}, (_, i) => event(new Date(+now - i * 86400000))));
+  const summary = await learningRetention(owner, now);
+  expect(summary.streak.days).toBe(RETENTION_WINDOW_DAYS);
+  expect(summary.streak.capped).toBe(true);
+  expect(summary.streak.activeDaysInWindow).toBeLessThanOrEqual(RETENTION_WINDOW_DAYS);
+  const first = learningRetention(owner), second = learningRetention(owner);
+  expect(second).toBe(first);
+  await Promise.all([first, second]);
+  const third = learningRetention(owner);
+  expect(third).not.toBe(first);
+  await third;
 });
