@@ -244,15 +244,35 @@ async function checkContrast(page, selectors, { reportOnly = false } = {}) {
 async function checkAppNavigation(page, site, seed) {
   let refresh = 0;
   let me = 0;
+  const reads = new Map();
+  const trackRead = (request) => {
+    if (request.method() !== "GET" || !new URL(request.url()).pathname.startsWith("/api/v1/")) return;
+    let finish;
+    const done = new Promise((resolve) => { finish = resolve; });
+    reads.set(request, { done, finish });
+  };
+  const finishRead = (request) => { reads.get(request)?.finish(); reads.delete(request); };
+  const settleReads = async () => {
+    await page.waitForFunction(() => {
+      const main = document.querySelector("main");
+      return main?.textContent.trim() && !main.querySelector('[aria-busy=true], [role=progressbar]:not([aria-valuenow])');
+    });
+    // A visible shell is not completion: background progress and notification reads can still be active.
+    while (reads.size) await Promise.all([...reads.values()].map((read) => read.done));
+  };
   const count = (request) => {
     const { pathname } = new URL(request.url());
     if (pathname === "/api/v1/auth/refresh" && request.method() === "POST") refresh++;
     if (pathname === "/api/v1/auth/me" && request.method() === "GET") me++;
   };
   page.on("request", count);
+  page.on("request", trackRead);
+  page.on("requestfinished", finishRead);
+  page.on("requestfailed", finishRead);
   try {
     await page.goto(site + "/app");
     await page.getByTestId("home-goals").waitFor();
+    await settleReads();
     assert.deepEqual({ refresh, me }, { refresh: 1, me: 1 });
     await page.evaluate(() => {
       document.documentElement.dataset.appNavigation = "ready";
@@ -265,6 +285,7 @@ async function checkAppNavigation(page, site, seed) {
     const check = async (path) => {
       await page.waitForURL(site + path);
       await page.getByTestId("app-shell").waitFor();
+      await settleReads();
       assert.deepEqual({ refresh, me }, { refresh: 1, me: 1 }, path);
       assert.equal(await page.locator("html").getAttribute("data-app-navigation"), "ready", path);
     };
@@ -295,6 +316,9 @@ async function checkAppNavigation(page, site, seed) {
     console.log("PASS app navigation, Back/Forward and mobile tabs share one refresh and /me check");
   } finally {
     page.off("request", count);
+    page.off("request", trackRead);
+    page.off("requestfinished", finishRead);
+    page.off("requestfailed", finishRead);
   }
 }
 

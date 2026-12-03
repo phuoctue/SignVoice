@@ -285,9 +285,9 @@ export default function LearningHub() {
 	}, [request, revision]);
 
 	// Flutter loads progress separately so a failed background read never blocks topic browsing.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly refreshes progress while retaining the last data.
 	useEffect(() => {
 		const controller = new AbortController();
-		if (revision > 0) setProgress(undefined);
 		void (async () => {
 			try {
 				const merged = await loadTopicProgress(request, { signal: controller.signal });

@@ -314,11 +314,12 @@ void main() {
       });
       tokens.paused = true;
       final refreshing = api.refreshToken();
+      final result = expectLater(refreshing, throwsA(isA<ApiException>()));
       await tokens.entered.future;
       await Future<void>.delayed(const Duration(seconds: 31));
       final visibleAfterDeadline = store.topics(owner).length;
       tokens.release.complete();
-      await refreshing;
+      await result;
       expect(
         visibleAfterDeadline,
         0,
@@ -361,7 +362,11 @@ void main() {
       );
     });
     final refreshing = api.refreshToken();
-    final result = expectLater(refreshing, throwsA(isA<ApiException>()));
+    var completed = false;
+    final result = expectLater(
+      refreshing,
+      throwsA(isA<ApiException>()),
+    ).then((_) => completed = true);
     for (var attempt = 0; attempt < 20 && !entered.isCompleted; attempt++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 1)),
@@ -378,6 +383,14 @@ void main() {
         200,
       ),
     );
+    // Expiry now awaits native purge I/O as well as the fake-zone timeout.
+    for (var attempt = 0; attempt < 100 && !completed; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    expect(completed, isTrue);
     await result;
     expect(store.topics(offlineOwner('alice')), isEmpty);
     api.dispose();

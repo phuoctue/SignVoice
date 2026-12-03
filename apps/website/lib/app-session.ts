@@ -24,13 +24,15 @@ export class ApiError extends Error {
   readonly code: unknown;
   readonly data?: Record<string, unknown>;
   readonly serverMessage?: string;
+  readonly retryAfterMs: number;
 
-  constructor(status: number, code: unknown, data?: Record<string, unknown>, serverMessage?: string) {
+  constructor(status: number, code: unknown, data?: Record<string, unknown>, serverMessage?: string, retryAfterMs = 1000) {
     super("Không thể tải dữ liệu. Vui lòng thử lại.");
     this.status = status;
     this.code = code;
     this.data = data;
     this.serverMessage = serverMessage;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -63,6 +65,9 @@ export function createAppSession(
   let verified = false;
   const early = new Map<string, { startedAt: number; token: string | undefined; data: Promise<unknown> }>();
   const lifetime = new AbortController();
+  const summaries = new Map<string, Promise<unknown>>();
+  let summaryTail: Promise<unknown> = Promise.resolve();
+  let summaryRetryAt = 0;
 
   // Another tab refreshed: take its access token (same account only) instead of rotating the cookie again.
   coordination.channel?.addEventListener("message", (event) => {
@@ -88,7 +93,7 @@ export function createAppSession(
   }
 
   /** `detached` keeps the request alive when the page goes away, so a server-side rotation is never left unanswered. */
-  async function send(path: ApiPath, options: ApiOptions = {}, bearer?: string, detached = false) {
+  async function sendOnce(path: ApiPath, options: ApiOptions = {}, bearer?: string, detached = false) {
     const origin = "https://signvoice.invalid";
     const url = new URL(path, origin);
     if (url.origin !== origin || url.hash || !url.pathname.startsWith("/api/v1/") ||
@@ -119,13 +124,51 @@ export function createAppSession(
       if (!response.ok || payload?.success !== true) {
         const err = record(payload?.error);
         const serverMessage = typeof err?.message === "string" && err.message.trim() ? err.message.trim() : undefined;
-        throw new ApiError(response.status, err?.code, record(payload?.data), serverMessage);
+        const retryAfter = response.headers.get("Retry-After");
+        const seconds = retryAfter === null ? NaN : Number(retryAfter);
+        const retryAfterMs = Number.isFinite(seconds) ? Math.max(0, seconds * 1000)
+          : retryAfter && Number.isFinite(Date.parse(retryAfter)) ? Math.max(0, Date.parse(retryAfter) - Date.now()) : 1000;
+        throw new ApiError(response.status, err?.code, record(payload?.data), serverMessage, retryAfterMs);
       }
       return payload.data;
     } finally {
       clearTimeout(timeout);
       for (const signal of signals) signal.removeEventListener("abort", abort);
     }
+  }
+
+  function summaryDelay(ms: number) {
+    return new Promise<void>((resolve, reject) => {
+      const abort = () => { clearTimeout(timer); reject(new DOMException("Aborted", "AbortError")); };
+      const timer = setTimeout(() => { lifetime.signal.removeEventListener("abort", abort); resolve(); }, ms);
+      if (lifetime.signal.aborted) abort();
+      else lifetime.signal.addEventListener("abort", abort, { once: true });
+    });
+  }
+
+  function send(path: ApiPath, options: ApiOptions = {}, bearer?: string, detached = false): Promise<unknown> {
+    if (path.split("?")[0] !== "/api/v1/learning/progress/summary" || (options.method ?? "GET") !== "GET") {
+      return sendOnce(path, options, bearer, detached);
+    }
+    const key = `${bearer}:${path}`;
+    const existing = summaries.get(key);
+    if (existing) return existing;
+    // A page abort cannot cancel server computation. Keep its read alive for re-entry and serialize other summary pages.
+    const pending = summaryTail.then(async () => {
+      for (let attempt = 0; ; attempt++) {
+        if (summaryRetryAt > Date.now()) await summaryDelay(summaryRetryAt - Date.now());
+        try {
+          return await sendOnce(path, { ...options, signal: undefined }, bearer);
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.status !== 429) throw error;
+          summaryRetryAt = Date.now() + Math.max(1000, error.retryAfterMs);
+          if (attempt >= 2) throw error;
+        }
+      }
+    }).finally(() => { summaries.delete(key); });
+    summaries.set(key, pending);
+    summaryTail = pending.catch(() => {});
+    return pending;
   }
 
   /** One network failure is retried; the server hands back the same pair if the first attempt had already rotated. */
@@ -198,7 +241,9 @@ export function createAppSession(
   }
 
   async function request<T>(path: ApiPath, decode: (value: unknown) => T | undefined, options?: ApiOptions): Promise<T> {
-    const data = decode(await takeEarly(path, options));
+    const value = await takeEarly(path, options);
+    if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const data = decode(value);
     if (data === undefined) throw new Error("Phản hồi máy chủ không hợp lệ.");
     return data;
   }

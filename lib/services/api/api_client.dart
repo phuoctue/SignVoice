@@ -24,31 +24,52 @@ class ApiClient {
     Future<String?> Function() owner,
   ) {
     _offlineStores.add(store);
-    store.bindSession(
-      authenticatedOfflineOwner,
-      () => !_offlineSessionEnded && !_loggingOut,
-    );
+    store.bindSession(authenticatedOfflineOwner, _offlineSessionCurrent);
     _offlineOwner = owner;
   }
 
   bool _offlineSessionEnded = false;
   Future<String?> authenticatedOfflineOwner() async {
     final epoch = _sessionEpoch;
-    if (_offlineSessionEnded ||
+    if (!_offlineSessionCurrent() ||
         (await _tokenStorage.getAccessToken())?.isNotEmpty != true ||
         (await _tokenStorage.getRefreshToken())?.isNotEmpty != true) {
       return null;
     }
     final prefs = await SharedPreferences.getInstance();
     final id = prefs.getString(ApiConfig.userIdKey);
-    if (_offlineSessionEnded || epoch != _sessionEpoch) return null;
+    if (!_offlineSessionCurrent() || epoch != _sessionEpoch) return null;
     return id == null || id.isEmpty ? null : '${ApiConfig.baseUrl}:$id';
   }
 
   Timer? _offlineRefreshDeadline;
+  final Stopwatch _offlineClock;
+  Duration? _offlineRefreshExpiresAt;
+  Future<void>? _offlineExpiryCleanup;
+
+  bool _offlineSessionCurrent() {
+    final deadline = _offlineRefreshExpiresAt;
+    if (deadline != null && _offlineClock.elapsed >= deadline) {
+      _expireOfflineRefresh();
+      return false;
+    }
+    return !_offlineSessionEnded && !_loggingOut;
+  }
+
+  void _expireOfflineRefresh() {
+    if (_offlineRefreshExpiresAt == null) return;
+    final epoch = _sessionEpoch;
+    _revokeOfflineSession();
+    // Deny synchronously; durable purge uses the existing serialized policy.
+    _offlineExpiryCleanup = _invalidateSession(expectedEpoch: epoch)
+        .catchError((Object _) {
+          // Purge failures already quarantine the store and clear credentials.
+        });
+  }
 
   void _revokeOfflineSession() {
     _offlineRefreshDeadline?.cancel();
+    _offlineRefreshExpiresAt = null;
     _offlineSessionEnded = true;
     for (final store in _offlineStores) {
       store.revokeSession();
@@ -117,6 +138,7 @@ class ApiClient {
 
   int get sessionEpoch => _sessionEpoch;
   void checkSession(int epoch) {
+    _offlineSessionCurrent();
     if (epoch != _sessionEpoch) {
       throw ApiException(
         message: 'Tài khoản đã thay đổi. Vui lòng thực hiện lại.',
@@ -149,11 +171,20 @@ class ApiClient {
     return result.future;
   }
 
-  ApiClient({http.Client? client, TokenStore? tokenStorage})
-    : _client = client ?? createHttpClient(),
-      _tokenStorage = tokenStorage ?? SecureTokenStorage.instance {
+  ApiClient({
+    http.Client? client,
+    TokenStore? tokenStorage,
+    @visibleForTesting Stopwatch? offlineClock,
+  }) : _client = client ?? createHttpClient(),
+       _tokenStorage = tokenStorage ?? SecureTokenStorage.instance,
+       _offlineClock = offlineClock ?? Stopwatch() {
+    _offlineClock.start();
     if (_tokenStorage is SecureTokenStorage) {
       _offlineStores.add(OfflineTopicStore.instance);
+      OfflineTopicStore.instance.bindSession(
+        authenticatedOfflineOwner,
+        _offlineSessionCurrent,
+      );
     }
   }
 
@@ -328,6 +359,8 @@ class ApiClient {
     } else {
       _sessionEpoch++;
     }
+    _offlineRefreshDeadline?.cancel();
+    _offlineRefreshExpiresAt = null;
     _offlineSessionEnded = false;
     _loggingOut = false;
     _invalidateReads();
@@ -359,9 +392,11 @@ class ApiClient {
   Future<void> _performRefresh(int epoch) async {
     final generation = SecureTokenStorage.offlineSessionGeneration;
     try {
+      _offlineRefreshExpiresAt =
+          _offlineClock.elapsed + ApiConfig.receiveTimeout;
       _offlineRefreshDeadline = Timer(
         ApiConfig.receiveTimeout,
-        _revokeOfflineSession,
+        _expireOfflineRefresh,
       );
       final previousOwner = _offlineStores.isEmpty
           ? null
@@ -411,6 +446,7 @@ class ApiClient {
       final preserveOfflineSession =
           previousOwner != null && !_offlineSessionEnded && !_loggingOut;
       await writeSession(epoch, () async {
+        checkSession(epoch);
         if (generation != SecureTokenStorage.offlineSessionGeneration) {
           throw UnauthorizedException(message: 'Refresh session ended.');
         }
@@ -443,6 +479,7 @@ class ApiClient {
       for (final store in _offlineStores) {
         store.confirmSession(owner);
       }
+      checkSession(epoch);
     } on ApiException catch (error) {
       if (epoch == _sessionEpoch) _revokeOfflineSession();
       if (error.statusCode == 400 ||
@@ -455,7 +492,20 @@ class ApiClient {
       if (epoch == _sessionEpoch) _revokeOfflineSession();
       _handleError(error);
     } finally {
-      if (epoch == _sessionEpoch) _offlineRefreshDeadline?.cancel();
+      // Check before canceling: microtasks can beat an overdue Timer callback.
+      var expired = false;
+      if (epoch == _sessionEpoch) {
+        expired =
+            _offlineRefreshExpiresAt != null &&
+            _offlineClock.elapsed >= _offlineRefreshExpiresAt!;
+        _offlineSessionCurrent();
+        _offlineRefreshDeadline?.cancel();
+        _offlineRefreshExpiresAt = null;
+      }
+      await _offlineExpiryCleanup;
+      if (expired) {
+        throw UnauthorizedException(message: 'Refresh session ended.');
+      }
     }
   }
 
