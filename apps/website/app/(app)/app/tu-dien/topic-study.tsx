@@ -59,6 +59,7 @@ const CameraPracticePanel = dynamic(
 );
 import {
 	decodeTopic,
+	locateStudyPosition,
 	readStudyPosition,
 	resolveResumeTarget,
 	stageLabels,
@@ -132,8 +133,8 @@ function TopicStudySession({
 		!initialPage && !initialWordId ? readStudyPosition(positionKey, accountId) : undefined,
 	);
 	const [page, setPage] = useState(() => {
-		if (initialPage && initialPage >= 1) return initialPage;
-		return savedPositionPending.current?.page ?? 1;
+		if (initialWordId && initialPage && initialPage >= 1 && initialPage <= 10000) return initialPage;
+		return 1;
 	});
 	const [revision, setRevision] = useState(0);
 	const [policyRevision, setPolicyRevision] = useState(0);
@@ -159,6 +160,7 @@ function TopicStudySession({
 
 	const resume = useRef(!initialPage && !initialWordId);
 	const initialWordPending = useRef(initialWordId);
+	const legacyPagePending = useRef(!initialWordId ? initialPage : undefined);
 	const initialStepPending = useRef(initialStep);
 	const prefetchedTopicRef = useRef<{ page: number; topic: Topic; policy: CameraPolicy } | null>(null);
 	const previousPage = useRef(false);
@@ -227,6 +229,33 @@ function TopicStudySession({
 
 			for (const item of topic.items) {
 				cachedWordsRef.current.set(item.id, item);
+			}
+
+			const saved = resume.current ? savedPositionPending.current : undefined;
+			const legacyPage = legacyPagePending.current;
+			if (saved || legacyPage !== undefined) {
+				const located = await locateStudyPosition(
+					saved ? { wordId: saved.wordId } : { legacyPage }, page, topic,
+					(candidatePage) => request(topicPageUrl(id, candidatePage, "ALL"), decodeTopic, { signal: controller.signal }),
+				);
+				if (controller.signal.aborted) return;
+				legacyPagePending.current = undefined;
+				if (located) {
+					if (!saved) initialWordPending.current = located.wordId;
+					if (located.page !== page) {
+						prefetchedTopicRef.current = { page: located.page, topic: located.topic, policy: loadedPolicy };
+						setPage(located.page);
+						return;
+					}
+				} else {
+					// Missing/deleted positions return safely to the beginning.
+					savedPositionPending.current = undefined;
+					resume.current = false;
+					if (page !== 1) {
+						setPage(1);
+						return;
+					}
+				}
 			}
 
 			if (page > topic.pages) {
@@ -416,7 +445,7 @@ function TopicStudySession({
 
 	const requiredForProgress = cameraPolicy.requiredForProgress;
 	const scoreThresholdPoints = Math.round(cameraPolicy.thresholds.score * 100);
-	const hasPractice = words.length > 0 && !unavailablePages.has(page);
+	const hasPractice = words.length > 0 && page === data?.pages && !unavailablePages.has(page);
 	const wordUnlocked = Boolean(
 		word && isLessonUnlockedForPolicy(words, index, seenIds, requiredForProgress, cameraPolicy),
 	);
@@ -451,7 +480,7 @@ function TopicStudySession({
 	const complete = data?.summary.remembered ?? 0;
 	const total = data?.summary.total ?? 0;
 	const percent = total ? Math.round((complete / total) * 100) : 0;
-	const offset = (page - 1) * 10;
+	const offset = (page - 1) * (data?.pageSize ?? 20);
 
 	const wordLookup = useMemo(() => {
 		const map = new Map<string, StudyWord>(cachedWordsRef.current);

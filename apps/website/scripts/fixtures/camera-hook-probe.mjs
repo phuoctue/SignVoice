@@ -49,7 +49,7 @@ globalThis.__cameraCaptureTest = {
   CameraSession: class { async open() {} dispose() {} },
   createPracticeCapture: captureOptions => {
     captureCalls++;
-    return { dispose() {}, async warmPreview() {}, async prepare() { return {frames:2,timestampsMs:[0,2200]}; }, async startAttempt(_template, options) {
+    return { dispose() {}, async warmPreview() {}, async prepare() { captureOptions.onDetectorReady({delegate:'CPU'}); return {frames:2,timestampsMs:[0,2200]}; }, async startAttempt(_template, options) {
       assert.equal(options.review.reviewed, false, 'policy authorization must not claim manual review');
       assert.equal(options.review.policyAllowed, true);
       captureOptions.onState('recording'); flush();
@@ -62,6 +62,7 @@ globalThis.__cameraCaptureTest = {
       captureOptions.onRecordingStart();
       tick(300);
       assert.equal(view.recordingMs, 300, 'HUD clock must start with hand evidence');
+      if (process.argv[2] === 'UNSCORABLE') return {score:.1,durationMs:3200,reasons:['HAND_COVERAGE','HAND_GAP','LOW_FPS'],quality:{usable:false,coverage:.9,poseCoverage:1,fps:3.2,durationMs:3200,motion:.05,referenceMotion:.06}};
       return { score: .94, durationMs: 3200, reasons: [], quality: {
         usable: true, coverage: .95, poseCoverage: .96, fps: 12, durationMs: 3200, motion: .05, referenceMotion: .06,
       } };
@@ -168,6 +169,14 @@ try {
     assert.equal(view.recordingMs, 0, 'cancelled capture must keep HUD at zero');
     assert.equal(requests.filter(row => row.method === 'POST').length, 0);
     console.log(JSON.stringify({ code, phase: view.phase, intervals: timers.size }));
+  } else if (code === 'UNSCORABLE') {
+    assert.equal(view.phase, 'result');
+    assert.equal(view.completed.unscorable, true);
+    assert.equal(view.completed.verdict.bestScore, null);
+    assert.equal(requests.filter(row => row.method === 'POST').length, 0, 'unscorable must not contaminate persisted best score');
+    assert.equal(receipts.length, 0, 'unscorable must not unlock or update parent score');
+    assert.match(view.completed.tips[0], /3[.,]2 khung\/giây.*CPU/, 'diagnostics must remain visible before collapsed hints');
+    console.log(JSON.stringify({code,phase:view.phase}));
   } else {
   let posts = requests.filter(row => row.method === 'POST');
   assert.equal(posts.length, 1); const scored = posts[0].body;

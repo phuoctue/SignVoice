@@ -43,13 +43,13 @@ afterAll(async () => {
 });
 
 describe('Camera review quiz access and account cleanup', () => {
-  it('requires auth and enrollment; snapshots only ten review words without reference answers', async () => {
+  it('requires auth and enrollment; snapshots all twelve due review words without reference answers', async () => {
     await request(app).post(`/api/v1/learning/topics/${topicId}/quiz`).send({}).expect(401);
     await request(app).post(`/api/v1/learning/topics/${topicId}/quiz`).set('Authorization', b).send({}).expect(409);
     const created = await request(app).post(`/api/v1/learning/topics/${topicId}/quiz`).set('Authorization', a).send({}).expect(200);
     const attemptId = created.body.data._id;
     const questions = created.body.data.questions as { entryId: string; word: string }[];
-    expect(questions).toHaveLength(10);
+    expect(questions).toHaveLength(12);
     expect(questions.every(q => (q as {topicId?:string}).topicId === String(topicId))).toBe(true);
     expect(questions.some(q => [String(ids[12]), String(ids[13])].includes(q.entryId))).toBe(false);
     expect(JSON.stringify(created.body)).not.toContain('Ví dụ tham khảo riêng');

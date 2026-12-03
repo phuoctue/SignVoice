@@ -1,4 +1,4 @@
-import { assessQuality } from "./quality.ts";
+import { assessQuality, referenceHandNearFace } from "./quality.ts";
 import type {
 	D1Template,
 	MatchOptions,
@@ -143,6 +143,8 @@ interface DtwOptions {
 	missingPenalty?: number;
 	queryMask?: ArrayLike<number>;
 	referenceMask?: ArrayLike<number>;
+	/** Reference resample indices; applied only to missing query face observations in each DTW pair. */
+	referenceFaceOptional?: readonly boolean[];
 }
 
 /** Weighted features are already normalized. This kernel has no DOM or Node dependencies. */
@@ -172,6 +174,7 @@ export function dtwDistance(
 			(!Number.isInteger(run) || run < 1 || run > MAX_FRAMES))
 	)
 		return Infinity;
+	if (options.referenceFaceOptional && options.referenceFaceOptional.length !== n) return Infinity;
 	const qm = options.queryMask,
 		rm = options.referenceMask;
 	for (const [data, mask] of [
@@ -211,6 +214,7 @@ export function dtwDistance(
 					b = j * dims + d;
 				// Only the template's required observations contribute; absence on both sides is not evidence.
 				if (rm && !rm[b]) continue;
+				if ((d === 130 || d === 131) && options.referenceFaceOptional?.[j] && qm && !qm[a]) continue;
 				const delta =
 					qm && !qm[a]
 						? penalty
@@ -391,6 +395,7 @@ export function matchSign(
 		missingPenalty: options.missingPenalty,
 		queryMask: query.mask,
 		referenceMask: reference.mask,
+		referenceFaceOptional: Array.from({ length: reference.frames }, (_, t) => referenceHandNearFace(reference, t)),
 	});
 	const { quality, reasons } = assessQuality(
 		query,

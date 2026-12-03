@@ -26,6 +26,7 @@ const { chromium } = require(playwrightPath);
 const site = process.env.W3_LOCAL_ORIGIN || "http://127.0.0.1:3199";
 const screenshotDir = process.env.LEARN_M_SCREENSHOTS || process.env.LEARN_A_SCREENSHOTS || "";
 const shotPrefix = process.env.LEARN_M_SCREENSHOTS ? "LEARN-M" : "LEARN-A";
+const topicPageSize = 20;
 const topicId = "1123456789abcdef01234567";
 const userId = "2123456789abcdef01234567";
 const sha = "a".repeat(64);
@@ -241,10 +242,10 @@ async function shot(page, name, fullPage = false) {
               topic: { _id: topicId, name: "Giao tiếp & Chào hỏi", learnerCount: 18 },
               enrolled,
               summary,
-              items: filtered.slice((currentPage - 1) * 10, currentPage * 10).map((word) => ({
-                ...word, studyPage: Math.floor(fixtureWords.indexOf(word) / 10) + 1,
+              items: filtered.slice((currentPage - 1) * topicPageSize, currentPage * topicPageSize).map((word) => ({
+                ...word, studyPage: Math.floor(fixtureWords.indexOf(word) / topicPageSize) + 1,
               })),
-              pagination: { page: currentPage, pages: Math.max(1, Math.ceil(filtered.length / 10)), total: filtered.length },
+              pagination: { page: currentPage, pages: Math.max(1, Math.ceil(filtered.length / topicPageSize)), pageSize: topicPageSize, total: filtered.length },
             },
           },
         });
@@ -441,12 +442,15 @@ async function shot(page, name, fullPage = false) {
     await page.waitForURL((u) => u.pathname === "/app/tu-dien/dang-hoc" && u.searchParams.get("topic") === topicId && u.searchParams.get("word") === "000000000000000000000004");
 
     const lateWord = { ...fixtureWords[0], _id: "000000000000000000000011", word: "Từ cần ôn trang hai", stage: "REVIEW" };
-    fixtureWords.push(lateWord);
+    fixtureWords.push(...Array.from({ length: 10 }, (_, index) => ({
+      ...fixtureWords[0], _id: (index + 32).toString(16).padStart(24, "0"),
+      word: `Từ đã nhớ ${index + 1}`, stage: "REMEMBERED",
+    })), lateWord);
     await page.goto(`${site}/app/tu-dien/chu-de/${topicId}`);
     await segmented.getByRole("button", { name: /^Cần ôn\s*2$/ }).click();
     await page.getByRole("button", { name: /^(?!Tùy chọn cho ).*Từ cần ôn trang hai/ }).click();
     await page.waitForURL((u) => u.searchParams.get("word") === lateWord._id && u.searchParams.get("page") === "2");
-    await page.getByRole("heading", { name: "Bài 11 – Từ cần ôn trang hai", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Bài 21 – Từ cần ôn trang hai", exact: true }).waitFor();
 
     assert.deepEqual(pageErrors, [], `unexpected page errors: ${pageErrors.join("; ")}`);
     assert.deepEqual(consoleErrors, [], `unexpected console errors: ${consoleErrors.join("; ")}`);

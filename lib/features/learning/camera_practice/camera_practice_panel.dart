@@ -231,14 +231,16 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   String get announcement {
     if (c.phase != CameraPracticePhase.result) return status;
     final bestScore = c.verdict?.bestScore;
-    final score = bestScore == null
+    final score = c.match?.quality.usable != true
+        ? ''
+        : bestScore == null
         ? 'Chưa có điểm xác nhận.'
         : 'Điểm cao nhất ${(bestScore * 100).round()} trên 100.';
     final tip = c.verdict?.passed == true
         ? 'Bạn có thể luyện thêm bất cứ lúc nào.'
         : (c.reasons.isEmpty ? null : _tips[c.reasons.first]) ??
               'Giữ tay, vai trong khung và xem lại mẫu chậm.';
-    return '$status $score $tip';
+    return [status, if (score.isNotEmpty) score, tip].join(' ');
   }
 
   Widget _buildPerformanceGuidance(bool active) =>
@@ -259,6 +261,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                   frame.fps > 0 &&
                   frame.fps < 8);
           if ((!lowFps && !_loadingSlow) ||
+              c.phase == CameraPracticePhase.result ||
               c.phase == CameraPracticePhase.scoring ||
               c.pending != null) {
             return const SizedBox.shrink();
@@ -668,7 +671,10 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
 
     return LayoutBuilder(
       builder: (context, constraints) => CameraStageFrame(
-        height: constraints.maxWidth * 3 / 4,
+        height: (constraints.maxWidth * 3 / 4).clamp(
+          160.0,
+          (MediaQuery.sizeOf(context).height - 360).clamp(160.0, 480.0),
+        ),
         targetLabel: 'Ký hiệu · Đạt ≥ $thresholdPct%',
         phaseBadge: phaseBadge,
         phaseBadgeColor: badgeColor,
@@ -685,6 +691,11 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   ) {
     final passed = c.verdict?.passed == true;
     final usable = c.match?.quality.usable == true;
+    if (!usable) bestScore = null;
+    final lowFps = c.reasons.contains('LOW_FPS');
+    final delegate = c.source is NativeLandmarkSource
+        ? (c.source as NativeLandmarkSource).delegate
+        : 'chưa xác định';
     final tips = c.reasons
         .map((r) => _tips[r] ?? 'Giữ tay, vai trong khung và xem lại mẫu chậm.')
         .toSet()
@@ -702,30 +713,48 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CameraScoreThresholdMeter(
-            threshold: widget.policy.scoreThreshold,
-            score: usable ? c.match?.score : null,
-            bestScore: bestScore,
-            passed: passed,
-            isRetry: !passed,
-            compact: true,
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Chip(label: Text(usable ? 'Ghi hình rõ' : 'Chưa đủ dữ liệu')),
-              Chip(
-                label: Text(
-                  bestScore == null
-                      ? 'Chưa có điểm'
-                      : 'Cao nhất ${(bestScore * 100).round()}%',
-                ),
+          if (lowFps) ...[
+            Text(
+              'Chưa chấm được lượt này',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'Máy xử lý ~${(c.match?.quality.fps ?? 0).toStringAsFixed(1)} khung/giây · chế độ $delegate.',
               ),
-            ],
-          ),
-          if (!passed) ...[
+            ),
+            const Text('• Đóng bớt ứng dụng nặng.'),
+            const Text('• Giữ vai và hai tay trong vùng đủ sáng.'),
+            const Text('• Nếu vẫn chậm, khởi động lại ứng dụng.'),
+          ],
+          if (!lowFps)
+            CameraScoreThresholdMeter(
+              threshold: widget.policy.scoreThreshold,
+              score: usable ? c.match?.score : null,
+              bestScore: bestScore,
+              passed: passed,
+              isRetry: !passed,
+              compact: true,
+            ),
+          const SizedBox(height: 8),
+          if (!lowFps)
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Chip(label: Text(usable ? 'Ghi hình rõ' : 'Chưa đủ dữ liệu')),
+                Chip(
+                  label: Text(
+                    bestScore == null
+                        ? 'Chưa có điểm'
+                        : 'Cao nhất ${(bestScore * 100).round()}%',
+                  ),
+                ),
+              ],
+            ),
+          if (!passed && !lowFps) ...[
             for (final tip in tips.take(_showAllHints ? tips.length : 2))
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -738,6 +767,11 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 child: Text(_showAllHints ? 'Thu gọn' : 'Xem thêm'),
               ),
           ],
+          const SizedBox(height: 8),
+          _buildActions(
+            widget.active && foreground,
+            widget.active && foreground,
+          ),
         ],
       ),
     );
@@ -769,6 +803,8 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     } else if (!c.busy) {
       label = c.phase == CameraPracticePhase.idle
           ? 'Thực hành bằng camera'
+          : c.phase == CameraPracticePhase.result
+          ? 'Thử lại'
           : 'Thử lại bằng camera';
       action = enabled && c.hasTemplate ? c.prepare : null;
     }
@@ -821,8 +857,10 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 ),
               ),
               onPressed: widget.onReviewSample,
-              child: const Text(
-                'Xem lại video mẫu',
+              child: Text(
+                c.phase == CameraPracticePhase.result
+                    ? 'Xem lại mẫu'
+                    : 'Xem lại video mẫu',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -856,11 +894,6 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
           c.phase != CameraPracticePhase.result &&
           c.phase != CameraPracticePhase.error &&
           (c.hasTemplate || c.phase != CameraPracticePhase.idle);
-      final liveCamera = [
-        CameraPracticePhase.ready,
-        CameraPracticePhase.countdown,
-        CameraPracticePhase.recording,
-      ].contains(c.phase);
 
       return AppCard(
         key: const ValueKey('camera-practice-card'),
@@ -997,33 +1030,6 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               if (showStage) ...[
                 const SizedBox(height: 12),
                 _buildStageArea(context, palette, thresholdPct, wordName),
-                if (c.hasTemplate || liveCamera) ...[
-                  const SizedBox(height: 10),
-                  if (liveCamera)
-                    ValueListenableBuilder<LandmarkFrame?>(
-                      valueListenable: c.preview,
-                      builder: (context, frame, _) {
-                        final hasHands =
-                            frame != null &&
-                            frame.hands.any((hand) => hand != null);
-                        return CameraScoreThresholdMeter(
-                          threshold: widget.policy.scoreThreshold,
-                          bestScore: bestScore,
-                          compact: true,
-                          liveHint: c.phase == CameraPracticePhase.recording
-                              ? 'Đang chấm động tác theo mốc $thresholdPct%'
-                              : hasHands
-                              ? 'Đã thấy tay · Mốc đạt $thresholdPct%'
-                              : 'Đưa tay vào khung · Mốc đạt $thresholdPct%',
-                        );
-                      },
-                    )
-                  else
-                    CameraScoreThresholdMeter(
-                      threshold: widget.policy.scoreThreshold,
-                      bestScore: bestScore,
-                    ),
-                ],
               ],
               if (c.phase == CameraPracticePhase.result) ...[
                 const SizedBox(height: 12),
@@ -1044,18 +1050,27 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               if ((c.phase == CameraPracticePhase.result ||
                       c.phase == CameraPracticePhase.error) &&
                   c.reportAttempt != null)
-                ScoringReportButton(
-                  key: ValueKey(c.reportAttempt!['attemptId']),
-                  service: widget.service,
-                  attempt: c.reportAttempt!,
-                  template: c.templateRef,
-                ),
+                if (c.match?.quality.usable == true)
+                  ScoringReportButton(
+                    key: ValueKey(c.reportAttempt!['attemptId']),
+                    service: widget.service,
+                    attempt: c.reportAttempt!,
+                    template: c.templateRef,
+                  ),
+              const SizedBox(height: 8),
+              if (c.phase != CameraPracticePhase.result)
+                _buildActions(active, enabled),
               const SizedBox(height: 8),
               DropdownButtonFormField<RecordingDurationMode>(
                 key: ValueKey(_durationMode),
                 initialValue: _durationMode,
                 decoration: const InputDecoration(
                   labelText: 'Thời lượng ghi hình',
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                 ),
                 items: const [
                   DropdownMenuItem(
@@ -1077,8 +1092,6 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                       }
                     : null,
               ),
-              const SizedBox(height: 14),
-              _buildActions(active, enabled),
               if (widget.onReviewSample == null &&
                   widget.word['videoUrl'] is String &&
                   '${widget.word['videoUrl']}'.isNotEmpty) ...[

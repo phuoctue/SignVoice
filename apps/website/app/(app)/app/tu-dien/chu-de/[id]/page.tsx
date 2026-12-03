@@ -89,7 +89,6 @@ type TopicData = BaseTopicData & { meta: TopicProgressMeta };
 type NextLesson = { id: string; number: number; word: string; page: number };
 type LearningSubFilter = "ALL" | "UNSEEN" | "IN_PROGRESS";
 
-const PAGE_SIZE = 10;
 const UNENROLLED_PREVIEW_COUNT = 4;
 const MAX_SIBLING_LOOKUP_PAGES = 3;
 // Flip to true once /app/tu-dien/on-tap serves a real web review quiz instead of learning-redesign.tsx.
@@ -993,7 +992,7 @@ function Topic({ id }: { id: string }) {
 			const idx = data.items.findIndex((item) => !isWordSeen(item, seenIds));
 			if (idx >= 0) {
 				const found = data.items[idx];
-				const number = (data.page - 1) * PAGE_SIZE + idx + 1;
+				const number = (data.page - 1) * data.pageSize + idx + 1;
 				setNextLesson((prev) =>
 					!prev || data.page === 1 || number <= prev.number
 						? { id: found.id, number, word: found.word, page: data.page }
@@ -1075,7 +1074,7 @@ function Topic({ id }: { id: string }) {
 		return "Xem lại bài học";
 	})();
 
-	const offset = ((data?.page ?? page) - 1) * PAGE_SIZE;
+	const offset = ((data?.page ?? page) - 1) * (data?.pageSize ?? 20);
 
 	const decoratedItems = useMemo(() => {
 		if (!data) return [];

@@ -25,8 +25,8 @@ const chromePath =
 const { chromium } = require(playwrightPath);
 
 const site = process.env.W3_LOCAL_ORIGIN || "http://127.0.0.1:3198";
-const screenshotDir = process.env.V5_WEB_SCREENSHOTS || process.env.LEARN_M_SCREENSHOTS || process.env.LEARN_L_SCREENSHOTS || "";
-const screenshotPrefix = process.env.V5_WEB_SCREENSHOTS
+const screenshotDir = process.env.V102_SCREENSHOTS || process.env.V5_WEB_SCREENSHOTS || process.env.LEARN_M_SCREENSHOTS || process.env.LEARN_L_SCREENSHOTS || "";
+const screenshotPrefix = process.env.V102_SCREENSHOTS ? "V102" : process.env.V5_WEB_SCREENSHOTS
   ? "V5-WEB"
   : process.env.LEARN_M_SCREENSHOTS
     ? "LEARN-M"
@@ -48,6 +48,8 @@ const names = [
   "Hẹn gặp lại",
   "Tạm biệt",
 ];
+
+names.push("V102 extra word");
 
 const words = names.map((word, index) => {
   const hash = (index + 1).toString(16).padStart(64, "0");
@@ -77,7 +79,7 @@ const words = names.map((word, index) => {
 
 function createServerSession(sessionNumber, pageNum) {
   const sessionId = (0x507f1f7700000000n + BigInt(sessionNumber)).toString(16).padStart(24, "0");
-  const pageWords = words.slice((pageNum - 1) * 10, pageNum * 10);
+  const pageWords = words.slice(0, pageNum * 20);
   const pool = words;
   const questions = pageWords.map((target, idx) => {
     const direction = idx % 2 === 0 ? "WORD_TO_VIDEO" : "VIDEO_TO_MEANING";
@@ -422,16 +424,16 @@ async function setTheme(page, theme) {
         });
         const current = Number(url.searchParams.get("page") || 1);
         const learningIndex = words.findIndex((w) => w.stage === "LEARNING");
-        const resumePage = simulateThreePages ? 3 : learningIndex >= 0 ? Math.floor(learningIndex / 10) + 1 : null;
+        const resumePage = simulateThreePages ? 3 : learningIndex >= 0 ? Math.floor(learningIndex / 20) + 1 : null;
         const remembered = words.filter((w) => w.stage === "REMEMBERED").length;
         const review = words.filter((w) => w.stage === "REVIEW").length;
-        const items = simulateThreePages && current === 3 ? words.slice(10, 12) : words.slice((current - 1) * 10, current * 10);
+        const items = simulateThreePages && current === 3 ? words.slice(10, 12) : words.slice((current - 1) * 20, current * 20);
         data = {
           topic: { _id: topic, name: "Giao tiếp & Câu hỏi", learnerCount: 4 },
           enrolled,
           summary: { total: words.length, learning: words.length - remembered - review, remembered, review },
           items,
-          pagination: { page: current, pages: simulateThreePages ? 3 : 2, total: words.length },
+          pagination: { page: current, pageSize: simulateThreePages ? 10 : 20, pages: simulateThreePages ? 3 : Math.ceil(words.length / 20), total: words.length },
           resumePage,
         };
       } else if (/\/words\/\w+\/progress$/.test(endpoint)) {
@@ -445,6 +447,8 @@ async function setTheme(page, theme) {
     // 1. Enter from topic page -> enrolls and opens lesson 01 with inlineThumbs=0
     await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topic}`, { timeout: 45000 });
     await page.getByRole("heading", { name: "Bài 01 – Xin chào", exact: true }).waitFor();
+    assert.equal(await page.locator(".study-sidebar .study-lesson-word").count(), 13);
+    assert.equal(await page.locator(".study-sidebar .hub-pagination").count(), 0);
     assert.equal(starts, 1, "auto-enrolls unenrolled topic once");
     assert.ok(topicRequests.every((req) => req.inlineThumbs === "0"), "requests inlineThumbs=0");
 
@@ -506,7 +510,7 @@ async function setTheme(page, theme) {
     await page.reload();
     await page.getByRole("heading", { name: "Bài 02 – Cảm ơn", exact: true }).waitFor();
 
-    for (let idx = 1; idx < 9; idx++) {
+    for (let idx = 1; idx < 12; idx++) {
       await page.getByRole("button", { name: "Bài tiếp theo", exact: true }).click();
       await page.getByRole("heading", { name: `Bài ${String(idx + 2).padStart(2, "0")} – ${names[idx + 1]}`, exact: true }).waitFor();
     }
@@ -731,7 +735,7 @@ async function setTheme(page, theme) {
     await resultsPanel.getByRole("alert").waitFor();
     assert.equal(completeCalls.length, 1);
     assert.deepEqual(completeCalls[0].body, {}, "normal finish sends strict {}");
-    assert.equal(await page.locator(".study-sidebar").getByText("0 / 12 ký hiệu đã nhớ").count(), 1);
+    assert.equal(await page.locator(".study-sidebar").getByText("0 / 13 ký hiệu đã nhớ").count(), 1);
 
     // Simulate response drop after server commit, then idempotent retry
     dropCompleteAfterCommit = true;
@@ -740,12 +744,12 @@ async function setTheme(page, theme) {
     assert.equal(completeCalls.length, 2);
 
     await resultsPanel.getByRole("button", { name: "Thử lưu lại", exact: true }).click();
-    await resultsPanel.getByText(/8\/10/).waitFor();
+    await resultsPanel.getByText(/11\/13/).waitFor();
     assert.equal(completeCalls.length, 3);
     assert.equal(completeCalls[2].sessionId, completeCalls[0].sessionId, "idempotent complete reuses same sessionId");
     assert.equal(await resultsPanel.getByTestId("practice-promoted").count(), 1);
     assert.equal(await resultsPanel.getByTestId("practice-needs-review").count(), 1);
-    assert.equal(await page.locator(".study-sidebar").getByText("8 / 12 ký hiệu đã nhớ").count(), 1);
+    assert.equal(await page.locator(".study-sidebar").getByText("11 / 13 ký hiệu đã nhớ").count(), 1);
 
     const storedAfterComplete = await page.evaluate(
       ({ u, t }) => sessionStorage.getItem(`signvoice.study.practice.session.v1:${u}:${t}:1`),
@@ -811,45 +815,34 @@ async function setTheme(page, theme) {
     await shot(page, `${screenshotPrefix}-practice-390-dark`);
     await setTheme(page, "light");
 
-    // "Để sau" advances to page 2 and clears stored sessionId
+    // V102 all thirteen lessons were studied before the first practice set.
+    assert.equal(sessions.values().next().value.questions.length, 13);
+    assert.equal(new Set(sessions.values().next().value.questions.map(q => q.targetEntryId)).size, 13);
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.getByRole("button", { name: "Để sau", exact: true }).click();
-    await page.getByRole("heading", { name: "Bài 11 – Hẹn gặp lại", exact: true }).waitFor();
-    const storedAfterSkip = await page.evaluate(
-      ({ u, t }) => sessionStorage.getItem(`signvoice.study.practice.session.v1:${u}:${t}:1`),
-      { u: user, t: topic },
-    );
-    assert.equal(storedAfterSkip, null, "sessionId cleared when skipping practice");
+    await page.getByRole("button", { name: "\u0110\u1ec3 sau", exact: true }).click();
+    await page.getByRole("heading", { name: /B\u1ea1n \u0111\u00e3 xem h\u1ebft ch\u1ee7 \u0111\u1ec1/ }).waitFor();
 
-    // 7. Study position persistence & fallbacks
-    await page.getByRole("button", { name: "Bài tiếp theo", exact: true }).click();
-    await page.getByRole("heading", { name: "Bài 12 – Tạm biệt", exact: true }).waitFor();
-    topicRequests.length = 0;
-    await page.reload();
-    await page.getByRole("heading", { name: "Bài 12 – Tạm biệt", exact: true }).waitFor();
-    assert.ok(topicRequests.some((r) => r.page === 2));
-
+    // Study position persistence and corrupted-storage fallback.
     await page.evaluate(
       ({ u, t }) => localStorage.setItem(`signvoice.study.position.v1:${u}:${t}`, "{corrupted-json"),
       { u: user, t: topic },
     );
-    simulateThreePages = true;
     topicRequests.length = 0;
     await page.reload();
-    await page.getByRole("heading", { name: "Bài 22 – Tạm biệt", exact: true }).waitFor();
-    assert.deepEqual([...new Set(topicRequests.map((r) => r.page))], [1, 3]);
-    simulateThreePages = false;
+    await page.getByRole("heading", { name: /B\u00e0i 01/ }).waitFor();
+    assert.deepEqual([...new Set(topicRequests.map((r) => r.page))], [1]);
 
     // 8. Mobile 390 lesson view + REVIEW label "Cần ôn" + zero legacy requests
-    for (const word of words.slice(0, 10)) word.stage = "REMEMBERED";
+    for (const word of words.slice(0, 12)) word.stage = "REMEMBERED";
     words[10].stage = "REVIEW";
+    words[12].stage = "LEARNING";
     await page.evaluate(
-      ({ u, t }) => localStorage.removeItem(`signvoice.study.position.v1:${u}:${t}`),
+      ({ u, t }) => { localStorage.removeItem(`signvoice.study.position.v1:${u}:${t}`); localStorage.removeItem(`signvoice.study.seen.v1:${u}:${t}`); },
       { u: user, t: topic },
     );
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    await page.getByRole("heading", { name: "Bài 12 – Tạm biệt", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Bài 13 – V102 extra word", exact: true }).waitFor();
     const mobileMetrics = await page.evaluate(() => {
       const content = document.querySelector(".study-content")?.getBoundingClientRect();
       const sidebarBody = document.getElementById("study-sidebar-body");
@@ -873,6 +866,30 @@ async function setTheme(page, theme) {
     await page.getByRole("button", { name: /11 Hẹn gặp lại/ }).click();
     await page.getByRole("heading", { name: "Bài 11 – Hẹn gặp lại", exact: true }).waitFor();
     assert.equal((await page.getByText("Cần ôn", { exact: true }).count()) >= 1, true);
+
+    // V102 complete both study pages before practicing all 23 targets.
+    while (words.length < 23) {
+      const index = words.length;
+      words.push({...words[0], _id: (index + 1).toString(16).padStart(24, "0"), word: `V102 word ${index + 1}`,
+        videoUrl: `/sign-media/${(index + 1).toString(16).padStart(64, "0")}.mp4`, stage: "LEARNING"});
+    }
+    for (const word of words) word.stage = "LEARNING";
+    sessions.clear();
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await page.setViewportSize({width: 1440, height: 1000});
+    await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topic}`);
+    await page.getByRole("heading", {name: /B\u00e0i 01/}).waitFor();
+    const startsBeforeLargeTopic = startCalls.length;
+    for (let index = 0; index < 23; index++) {
+      assert.equal(startCalls.length, startsBeforeLargeTopic, "practice waits for the whole topic");
+      const label = index === 22 ? "Sang luy\u1ec7n t\u1eadp" : index === 19 ? "Sang trang k\u1ebf" : "B\u00e0i ti\u1ebfp theo";
+      await page.getByRole("button", {name: label, exact: true}).click();
+      if (index < 22) await page.getByRole("heading", {name: new RegExp(`B\u00e0i ${String(index + 2).padStart(2, "0")}`)}).waitFor();
+    }
+    await page.getByTestId("practice-question").waitFor();
+    assert.equal(startCalls.at(-1).page, 2);
+    assert.equal(new Set([...sessions.values()].at(-1).questions.map(q => q.targetEntryId)).size, 23);
+    await shot(page, `${screenshotPrefix}-23-word-practice`);
 
     assert.equal(legacyPracticeResultsPosts, 0, "never calls legacy POST /practice-results");
     assert.equal(progressPatches, 0, "zero PATCH /progress calls across entire session");

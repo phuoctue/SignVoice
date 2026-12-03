@@ -790,7 +790,7 @@ async function run() {
       ignoreDefaultArgs: ["--disable-back-forward-cache"],
     });
     try {
-      await runLibraryChecks(browser, site, seed);
+      if (process.env.LIB_LEARNING_HUB_ONLY !== "1") await runLibraryChecks(browser, site, seed);
       // Each suite gets its own production proxy limiter on the disposable origin.
       app = await createApp();
       await runLearningHubChecks({ browser, site, seed, backend, checkContrast });

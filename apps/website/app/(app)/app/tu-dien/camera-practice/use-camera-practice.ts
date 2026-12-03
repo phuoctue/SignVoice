@@ -268,6 +268,7 @@ export function useCameraPractice({
 		null,
 	);
 	const [cpuFallbackNotice, setCpuFallbackNotice] = useState(false);
+	const delegateRef = useRef<DetectorReady["delegate"] | undefined>(undefined);
 	const [captureError, setCaptureError] = useState("");
 	const [statusAnnouncement, setStatusAnnouncement] = useState("");
 	const [privacyNotice, setPrivacyNotice] = useState("");
@@ -595,6 +596,7 @@ export function useCameraPractice({
 				},
 				onDetectorReady: (ready: DetectorReady) => {
 					if (!mountedRef.current) return;
+					delegateRef.current = ready.delegate;
 					setCpuFallbackNotice(
 						ready.warning === "GPU_UNAVAILABLE_CPU_FALLBACK",
 					);
@@ -739,7 +741,23 @@ export function useCameraPractice({
 				templateVersion: signTemplate.version,
 				policy,
 			});
-			const tips = mapCameraReasonsToVi(result.reasons);
+			const tips = mapCameraReasonsToVi(result.reasons.filter(reason => reason !== "LOW_FPS"));
+			if (result.reasons.includes("LOW_FPS") || (result.quality.fps > 0 && result.quality.fps < 8)) {
+				tips.splice(0, tips.length,
+					`Máy xử lý ~${result.quality.fps.toFixed(1)} khung/giây · chế độ ${delegateRef.current ?? "chưa xác định"}.`,
+					"Đóng bớt tab và ứng dụng nặng.",
+					"Bật tăng tốc đồ họa trong trình duyệt.",
+					"Giữ vai và hai tay trong vùng đủ sáng.");
+			}
+			// Unusable captures are feedback, not scored attempts; never pollute the server's best score.
+			if (!result.quality.usable) {
+				setPendingSubmission(null);
+				setCompleted({payload, rawAttempt: result, tips, unscorable: true,
+					verdict: {passed: false, bypass: false, bestScore: null, unlocked: false}});
+				setPhase("result");
+				setStatusAnnouncement("Chưa chấm được lượt thực hành này. Hãy xem gợi ý và thử lại.");
+				return;
+			}
 			await sendAttemptPayload({
 				payload,
 				rawAttempt: result,

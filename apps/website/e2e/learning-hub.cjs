@@ -441,12 +441,26 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     await page.goto(site + signDetail);
     await page.getByRole("link", { name: "Thêm vào bộ sưu tập" }).click();
     await page.waitForURL(site + pickerPath);
+    // This success fixture resolves immediately; wait for the lazy toast host first.
+    await page.getByRole("region", { name: "Thông báo", exact: true }).waitFor({ state: "attached" });
     await page.evaluate(() => { window.history.back = () => {}; });
-    await page.route("**/api/v1/sign-collections/*/entries", (route) =>
-      route.fulfill({ json: { success: true, data: {} } }), { times: 1 });
+    let saveRequests = 0;
+    await page.route("**/api/v1/sign-collections/*/entries", (route) => {
+      saveRequests++;
+      assert.equal(route.request().method(), "POST");
+      assert.deepEqual(route.request().postDataJSON(), { entryIds: [seed.greetingId] });
+      return route.fulfill({ json: { success: true, data: {} } });
+    }, { times: 1 });
     const existingCollection = picker.getByRole("button", { name: /Bộ học mẫu/ });
-    await existingCollection.click();
-    await page.getByText("Đã thêm ký hiệu vào bộ sưu tập.", { exact: true }).waitFor();
+    const [saved] = await Promise.all([
+      page.waitForResponse((response) => response.request().method() === "POST" &&
+        new URL(response.url()).pathname.endsWith("/entries")),
+      page.locator('[data-sonner-toast][data-type="success"]')
+        .getByText("Đã thêm ký hiệu vào bộ sưu tập.", { exact: true }).waitFor(),
+      existingCollection.click(),
+    ]);
+    assert.equal(saved.status(), 200);
+    assert.equal(saveRequests, 1);
     assert.equal(await existingCollection.isEnabled(), true, "A blocked navigation must release the save lock");
     assert.equal(page.url(), site + pickerPath);
     assert.deepEqual(errors, []);

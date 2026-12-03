@@ -161,9 +161,9 @@ describe('topic reading', () => {
     const resume = async () => (await request(app).get(`/api/v1/learning/topics/${topic}?page=2&stage=REMEMBERED`).set('Authorization', a).expect(200)).body.data.resumePage;
     expect(await resume()).toBe(1);
     await WordProgress.insertMany(words.slice(0, 10).map(entryId => ({ userId: userA, topicId: topic, entryId, stage: 'REMEMBERED', nextReviewAt: new Date(Date.now() + DAY) })));
-    expect(await resume()).toBe(2);
+    expect(await resume()).toBe(1);
     const filtered = await request(app).get(`/api/v1/learning/topics/${topic}?stage=LEARNING`).set('Authorization', a).expect(200);
-    expect(filtered.body.data.items.map((item: {studyPage: number}) => item.studyPage)).toEqual([2, 2]);
+    expect(filtered.body.data.items.map((item: {studyPage: number}) => item.studyPage)).toEqual([1, 1]);
     await WordProgress.insertMany(words.slice(10).map(entryId => ({ userId: userA, topicId: topic, entryId, stage: 'REMEMBERED', nextReviewAt: new Date(Date.now() + DAY) })));
     expect(await resume()).toBeNull();
   });
@@ -171,7 +171,7 @@ describe('topic reading', () => {
     const inline = vi.spyOn(preview, 'addInlineThumbnails');
     const lean = await request(app).get(`/api/v1/learning/topics/${topic}?inlineThumbs=0`).set('Authorization', a).expect(200);
     expect(inline).not.toHaveBeenCalled();
-    expect(lean.body.data.items).toHaveLength(10);
+    expect(lean.body.data.items).toHaveLength(12);
     for (const query of ['', '?inlineThumbs=1']) {
       await request(app).get(`/api/v1/learning/topics/${topic}${query}`).set('Authorization', a).expect(200);
     }

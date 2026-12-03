@@ -1139,3 +1139,26 @@
 	min-width: 0;
 	flex: 1;
 }
+
+/* Keep the complete camera frame and its controls together on desktop. */
+.cam-practice-panel {
+	gap: 8px;
+}
+.cam-preview-controls,
+.cam-recording-controls {
+	gap: 8px;
+}
+.cam-recording-hud .cam-progress-track {
+	width: 80px;
+	background: #fff;
+}
+@media (min-width: 1000px) {
+	.cam-viewport,
+	.cam-sample-video {
+		aspect-ratio: auto;
+		height: clamp(180px, calc(100dvh - 540px), 480px);
+	}
+	.cam-video-mirrored {
+		object-fit: contain;
+	}
+}
