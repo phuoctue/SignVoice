@@ -112,7 +112,7 @@ async function runAxe(page, label) {
 async function shot(page, name) {
   if (!screenshotDir) return;
   fs.mkdirSync(screenshotDir, { recursive: true });
-  await page.screenshot({ path: path.join(screenshotDir, `${name.replace("V7-CAM-", "V104-")}.png`), fullPage: true });
+  await page.screenshot({ path: path.join(screenshotDir, `${name.replace("V7-CAM-", process.env.V135_CHECK ? "V135-" : "V104-")}.png`), fullPage: true });
 }
 
 async function setTheme(page, theme) {
@@ -133,6 +133,13 @@ async function runAttemptAndWait(page, targetLocator) {
   const during = await page.getByTestId("camera-practice-viewport").boundingBox();
   assert.ok(Math.abs(before.height-during.height)<1, "countdown does not resize the preview");
   await page.getByTestId("camera-recording-hud").waitFor();
+  if (process.env.V135_CHECK) {
+    const text = await page.getByTestId("camera-recording-hud").innerText();
+    const seconds = Number(text.match(/([\d.]+)s/)?.[1]);
+    const cap = Number(await page.evaluate(() => localStorage.getItem("signvoice.recording-custom-ms"))) / 1000;
+    assert.ok(seconds > cap - 0.6 && seconds <= cap, `HUD starts from chosen ${cap}s: ${text}`);
+    console.log(JSON.stringify({chosenSeconds: cap, hud: text}));
+  }
   assert.equal(await page.getByTestId("camera-score-meter").count(), 0, "recording shows time progress, not a similarity score");
   const progress = page.getByRole("progressbar", { name: "Tiến độ ghi hình", exact: true });
   assert.equal(await progress.count(), 1, "recording has one labelled time progress bar");
@@ -150,7 +157,7 @@ async function runAttemptAndWait(page, targetLocator) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
 
     await context.addInitScript(
-      ({ userId, goldenSeedFrames, realCamera, lowFpsHarness }) => {
+      ({ userId, goldenSeedFrames, realCamera, lowFpsHarness, v135Check }) => {
         localStorage.setItem("flutter.user_id", JSON.stringify(userId));
         localStorage.setItem("flutter.user_role", JSON.stringify("USER"));
         localStorage.setItem("signvoice.member", JSON.stringify(userId));
@@ -158,7 +165,7 @@ async function runAttemptAndWait(page, targetLocator) {
 
         const fixture = (window.__camFixture = {
           mediaFailure: null,
-          workerMode: "match", // "match" | "mismatch" | "unscorable" | "hang_loading"
+          workerMode: "match",
           tracks: [],
           stopCount: 0,
           workerTerminated: 0,
@@ -236,7 +243,7 @@ async function runAttemptAndWait(page, targetLocator) {
                   data: {
                     id: msg.id,
                     type: "ready",
-                    ready: { delegate: "CPU", warning: "GPU_UNAVAILABLE_CPU_FALLBACK" },
+                    ready: v135Check ? { delegate: "GPU" } : { delegate: "CPU", warning: "GPU_UNAVAILABLE_CPU_FALLBACK" },
                   },
                 });
               }, 110);
@@ -250,7 +257,8 @@ async function runAttemptAndWait(page, targetLocator) {
               const recording = document.querySelector('[data-testid="camera-practice-panel"]')?.dataset.phase === "recording";
               const idx = recording ? this.frameIndex++ : 0;
               // Synthesize monotonic timestamps spaced 100ms apart so 16 frames > 1000ms active + 7 quiet frames trigger ActiveSpan auto-cut!
-              const ts = 1000 + idx * (lowFpsHarness && fixture.workerMode === "unscorable" ? 500 : 100);
+              // 7.99 rounds to the owner's "8.0" display and must not hide the hand gate.
+              const ts = 1000 + idx * (fixture.workerMode === "coverage" ? 1000 / 7.99 : lowFpsHarness && fixture.workerMode === "unscorable" ? 500 : 100);
               const emit = (frame) => {
                 setTimeout(() => {
                   if (this.terminated) return;
@@ -275,7 +283,7 @@ async function runAttemptAndWait(page, targetLocator) {
               }
 
               // Produce 16 active frames interpolating across goldenSeedFrames[0..7], then 8 stationary frames to trigger ActiveSpan 600ms stillness cut!
-              const clampedIdx = Math.min(idx, 15);
+              const clampedIdx = fixture.workerMode === "continuous" ? idx % 16 : Math.min(idx, 15);
               const tNorm = clampedIdx / 15;
               const gPos = tNorm * (goldenSeedFrames.length - 1);
               const lo = Math.floor(gPos);
@@ -289,7 +297,7 @@ async function runAttemptAndWait(page, targetLocator) {
                   const x = pt[0] + (b.hands[s][pIdx][0] - pt[0]) * frac;
                   const y = pt[1] + (b.hands[s][pIdx][1] - pt[1]) * frac;
                   const z = pt[2] + (b.hands[s][pIdx][2] - pt[2]) * frac;
-                  if (fixture.workerMode === "mismatch") {
+                  if (fixture.workerMode === "mismatch" || fixture.workerMode === "continuous") {
                     // Constant spatial offset preserves valid motion phase (quality.usable=true) while lowering DTW match score below threshold
                     return [x + 0.75, y - 0.75, z];
                   }
@@ -302,6 +310,7 @@ async function runAttemptAndWait(page, targetLocator) {
                 pt[2] + (b.pose[pIdx][2] - pt[2]) * frac,
                 pt[3],
               ]);
+              if (fixture.workerMode === "coverage") hands[1] = null;
               emit({ timestampMs: ts, hands, pose });
             }
           }
@@ -312,7 +321,7 @@ async function runAttemptAndWait(page, targetLocator) {
         }
         window.Worker = FixtureWorker;
       },
-      { userId, goldenSeedFrames, realCamera: Boolean(process.env.V49_TEMPLATE), lowFpsHarness },
+      { userId, goldenSeedFrames, realCamera: Boolean(process.env.V49_TEMPLATE), lowFpsHarness, v135Check: Boolean(process.env.V135_CHECK) },
     );
 
     const page = await context.newPage();
@@ -531,6 +540,10 @@ async function runAttemptAndWait(page, targetLocator) {
       return;
     }
 
+    if (process.env.V135_CHECK) {
+      await page.evaluate(() => window.__camFixture.workerMode = "coverage");
+    }
+
     // Verify privacy text and the locked next button/sidebar lesson 02
     await page.getByTestId("camera-privacy-banner").filter({ hasText: "Video chỉ xử lý trên máy bạn" }).waitFor();
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "Next button locked until camera pass");
@@ -639,6 +652,42 @@ async function runAttemptAndWait(page, targetLocator) {
     await page.getByTestId("camera-duration-setting").selectOption("short");
     assert.equal(await page.evaluate(() => localStorage.getItem("signvoice.recording-duration")), "short");
     await page.getByTestId("camera-duration-setting").selectOption("long");
+    if (process.env.V135_CHECK) {
+      await page.getByTestId("camera-duration-setting").selectOption("custom");
+      await page.getByTestId("camera-custom-duration").fill("2000");
+      assert.match(await page.locator(".cam-duration-setting").first().innerText(), /2.0/);
+      await page.evaluate(() => window.__camFixture.workerMode = "continuous");
+      await page.getByTestId("camera-start-record").click();
+      await page.getByTestId("camera-recording-hud").waitFor();
+      const began = Date.now();
+      assert.match(await page.getByTestId("camera-recording-hud").innerText(), /[12][.,][0-9]s/);
+      await page.getByTestId("camera-result-card").waitFor();
+      const elapsed = Date.now() - began;
+      assert.ok(elapsed >= 1700 && elapsed < 4000, `chosen 2s deadline: ${elapsed}ms`);
+      console.log(JSON.stringify({deadlineMs:elapsed, chosenMs:2000}));
+      await page.evaluate(() => window.__camFixture.workerMode = "coverage");
+      await page.getByTestId("camera-retry-btn").click();
+      await page.getByTestId("camera-preview-controls").waitFor();
+      await page.getByTestId("camera-custom-duration").fill("7500");
+      assert.equal(await page.evaluate(() => localStorage.getItem("signvoice.recording-custom-ms")), "7500");
+      await setTheme(page,"dark");
+      for (const [width,height] of [[1440,900],[390,844]]) {
+        await page.setViewportSize({width,height});
+        await shot(page, `V7-CAM-custom-${width}-dark`);
+      }
+      await runAttemptAndWait(page,page.getByTestId("camera-result-card"));
+      const feedback = await page.getByTestId("camera-result-tips").innerText();
+      assert.match(feedback, /Mẫu cần tay/);
+      assert.doesNotMatch(feedback, /Đóng bớt tab/);
+      assert.ok(await page.locator('.cam-tips-box > ul > li').count() <= 2);
+      console.log(JSON.stringify({fake8fpsGPUFeedback: feedback}));
+      for (const [width,height] of [[1440,900],[390,844]]) {
+        await page.setViewportSize({width,height});
+        await shot(page, `V7-CAM-gates-${width}-dark`);
+      }
+      await page.getByTestId("camera-retry-btn").click();
+      await page.getByTestId("camera-preview-controls").waitFor();
+    }
     await page.getByTestId("camera-stop-preview").click();
 
     // 4. Unscorable attempt (missing hands) -> Vietnamese tips, stays locked

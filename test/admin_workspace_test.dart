@@ -100,6 +100,27 @@ Future<void> pumpApp(
 }
 
 void main() {
+  testWidgets(
+    'V136 overview stats precede scoring reports in a 2-column phone grid',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await pumpApp(tester, screen: 'admin');
+      final accounts = tester.getTopLeft(find.text('Tài khoản').first);
+      final dictionary = tester.getTopLeft(find.text('Mục từ điển'));
+      final published = tester.getTopLeft(find.text('Đã xuất bản'));
+      final sessions = tester.getTopLeft(find.text('Phiên hoạt động'));
+      expect(accounts.dy, dictionary.dy);
+      expect(published.dy, sessions.dy);
+      expect(published.dy, greaterThan(accounts.dy));
+      expect(dictionary.dx, greaterThan(accounts.dx));
+      expect(
+        tester.getTopLeft(find.text('Báo chấm sai')).dy,
+        greaterThan(sessions.dy),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
   for (final role in [UserRole.admin, UserRole.staff]) {
     testWidgets('$role personal page stays compact on desktop', (tester) async {
       await pumpApp(tester, user: testUser(role: role));

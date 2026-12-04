@@ -602,7 +602,7 @@ function ActiveCameraPracticePanel({
 							value={practice.durationPreference}
 							onChange={(event) =>
 								practice.changeDurationPreference(
-									event.target.value as "auto" | "short" | "long",
+									event.target.value as "auto" | "short" | "long" | "custom",
 								)
 							}
 							data-testid="camera-duration-setting"
@@ -610,9 +610,20 @@ function ActiveCameraPracticePanel({
 							<option value="auto">Tự động</option>
 							<option value="short">Ngắn</option>
 							<option value="long">Dài</option>
+							<option value="custom">Tùy chỉnh</option>
 						</select>
 						<span>{(practice.recordingCapMs / 1000).toFixed(1)} giây</span>
 					</label>
+					{practice.durationPreference === "custom" && (
+						<label className="cam-duration-setting">
+							Tùy chỉnh (2–8 giây):
+							<input type="range" min="2000" max="8000" step="500"
+								value={practice.customDurationMs}
+								onChange={event => practice.changeCustomDuration(Number(event.target.value))}
+								aria-valuetext={`${(practice.customDurationMs / 1000).toFixed(1)} giây`}
+								data-testid="camera-custom-duration" />
+						</label>
+					)}
 					<p className="cam-hint-note">
 						Đứng cách camera khoảng một sải tay, đủ sáng phía trước. Hệ thống tự
 						nhận đoạn có tay và dừng sau động tác.
@@ -880,7 +891,7 @@ function ActiveCameraPracticePanel({
 										? "Động tác khớp mẫu, bạn có thể chuyển sang bài tiếp theo."
 										: "Động tác khớp mẫu rõ ràng."
 									: practice.completed.unscorable
-										? "Chưa đủ dữ liệu rõ để chấm; hãy giữ hai tay trong khung rồi thử lại."
+										? "Hãy điều chỉnh theo gợi ý bên dưới rồi thử lại."
 										: completedScorePercent !== null &&
 											  completedScorePercent >= scoreThresholdPoints &&
 											  completedQualityPercent !== null &&
@@ -929,7 +940,7 @@ function ActiveCameraPracticePanel({
 									<li key={tip}>{tip}</li>
 								))}
 							</ul>
-							{!lowFpsResult && practice.completed.tips.length > 2 && (
+							{!lowFpsResult && !practice.completed.unscorable && practice.completed.tips.length > 2 && (
 								<details>
 									<summary>Xem thêm gợi ý</summary>
 									<ul>
