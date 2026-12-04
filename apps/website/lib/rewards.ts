@@ -1,0 +1,22 @@
+import {record} from './auth-session.ts';
+
+export type EarnedReward = {id: string; name: string; description: string; icon: string; kind: string; status: string; seen: boolean};
+export type Rewards = {enabled: boolean; streakDays: number; next: {id: string; name: string; icon: string; threshold: number} | null; grants: EarnedReward[]};
+export function decodeRewards(value: unknown): Rewards | undefined {
+  const row = record(value);
+  if (typeof row?.enabled !== 'boolean' || typeof row.streakDays !== 'number' || !Number.isSafeInteger(row.streakDays) || row.streakDays < 0 || !Array.isArray(row.grants)) return;
+  const next = record(row.next);
+  if (next && (typeof next.id !== 'string' || typeof next.name !== 'string' || typeof next.threshold !== 'number' || !Number.isSafeInteger(next.threshold) || next.threshold <= 0)) return;
+  return {enabled: row.enabled, streakDays: row.streakDays,
+    next: next ? {id: next.id as string, name: next.name as string, icon: typeof next.icon === 'string' ? next.icon : '🏅', threshold: next.threshold as number} : null,
+    grants: row.grants.flatMap(raw => {
+      const item = record(raw);
+      if (typeof item?._id !== 'string' || typeof item.name !== 'string' || typeof item.kind !== 'string' || !['GRANTED', 'CLAIMED'].includes(String(item.status))) return [];
+      return [{id: item._id, name: item.name, description: typeof item.description === 'string' ? item.description : '',
+        icon: typeof item.icon === 'string' ? item.icon : '🏅', kind: item.kind, status: String(item.status), seen: item.seenAt != null}];
+    })};
+}
+export function milestoneProgress(data: Rewards) {
+  return {remaining: Math.max(0, (data.next?.threshold ?? data.streakDays) - data.streakDays),
+    ratio: data.next ? Math.min(1, data.streakDays / data.next.threshold) : 0};
+}

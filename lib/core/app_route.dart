@@ -23,6 +23,7 @@ class AppRoute {
             'staff',
             'catalog',
             '/notifications',
+            '/rewards',
             '/study-reminder',
             '/communicate',
           }.contains(path)) {

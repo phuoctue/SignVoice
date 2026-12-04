@@ -65,8 +65,10 @@ export function ReminderPanel() {
   const toggle = (day: number) => setDraft((current) => current && { ...current, days: current.days.includes(day) ? current.days.filter((item) => item !== day) : [...current.days, day].sort() });
   return <div className="account-reminder">
     <RetentionSettings />
-    <p>{QUIET_HOURS_COPY}</p>
-    <BrowserReminderPermission />
+    <section className="account-prefs retention-settings" aria-label="Cài đặt nhắc học">
+    <h3>Nhắc học theo lịch</h3>
+    <p className="account-muted">Chọn giờ và ngày học phù hợp với bạn.</p>
+    <details className="settings-details"><summary>Chi tiết</summary><p>{QUIET_HOURS_COPY}</p><BrowserReminderPermission /></details>
     {page.busy && <AccountLoading />}
     {page.failed && <LearningError message="Chưa tải được lịch học. Hãy thử lại." retry={page.reload} />}
     {draft && <div className="account-prefs">
@@ -88,5 +90,6 @@ export function ReminderPanel() {
       {changed && <p className="account-notice" role="status">Bạn có thay đổi chưa lưu. Bấm “Lưu cài đặt” để áp dụng lịch mới.</p>}
       <Button type="button" className="account-full-btn" onClick={() => void save()} disabled={saving}><Check aria-hidden="true" />{saving ? "Đang lưu…" : "Lưu cài đặt"}</Button>
     </div>}
+    </section>
   </div>;
 }

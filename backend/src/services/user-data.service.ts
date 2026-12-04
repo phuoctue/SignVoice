@@ -17,6 +17,7 @@ import {SentenceProgress, SentenceExercise} from '../models/SentenceProgress.mod
 import {NotificationDevice, UserNotification} from '../models/Notification.model';
 import {SignCollection,SignNote,CollectionReport} from '../models/SignCollection.model';
 import {CollectionImport} from '../models/CollectionImport.model';
+import {RewardGrant, RewardEvaluation, RewardVoucher} from '../models/Reward.model';
 import {assertTrialActive} from './guest-trial.service';
 
 export const missing = () => new AppError('Không tìm thấy dữ liệu.', 404, 'NOT_FOUND');
@@ -59,6 +60,10 @@ export async function clearOwnedData(userId: Types.ObjectId, session: ClientSess
   const conversations = await Conversation.deleteMany({userId}, {session});
   const history = await SearchHistory.deleteMany({userId}, {session});
   await UserSettings.deleteOne({userId}, {session});
+  await RewardGrant.deleteMany({userId}, {session});
+  await RewardEvaluation.deleteOne({userId}, {session});
+  // Keep spent codes unavailable while removing the deleted account's identifier.
+  await RewardVoucher.updateMany({allocatedTo: userId}, {$set: {allocatedTo: new Types.ObjectId('000000000000000000000000')}}, {session});
   for (const model of [ScoringReport, TopicEnrollment, WordProgress, PersonalWord, ReviewQuiz, LearningEvent, PracticeSession, SentenceProgress, SentenceExercise, NotificationDevice, UserNotification,SignCollection,SignNote,CollectionReport]) {
     await model.collection.deleteMany({userId}, {session});
   }

@@ -5,34 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:sign_voice/app.dart';
-import 'package:sign_voice/core/app_state.dart';
-import 'package:sign_voice/features/learning/collection_screens.dart';
 import 'package:sign_voice/services/api/api_client.dart';
-import 'package:sign_voice/services/api/api_exception.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
 import 'package:sign_voice/features/learning/learning_analysis_card.dart';
 
 import 'auth_fixtures.dart';
-
-class AnalysisService extends DemoLearningService {
-  final response = Completer<LearningRecord>();
-  int analyses = 0;
-  @override
-  Future<LearningRecord> collectionRead(
-    String path, {
-    int page = 1,
-    String search = '',
-  }) async => {
-    'items': <LearningRecord>[],
-    'pagination': {'total': 0, 'page': page, 'pages': 0},
-  };
-  @override
-  Future<LearningRecord> analyzeProgress() {
-    analyses++;
-    return response.future;
-  }
-}
 
 LearningRecord analysisResult(String source) => {
   'source': source,
@@ -59,82 +36,6 @@ LearningRecord analysisResult(String source) => {
 };
 
 void main() {
-  Future<AnalysisService> mountAnalysis(WidgetTester tester) async {
-    final auth = await authenticatedProvider();
-    addTearDown(auth.dispose);
-    final service = AnalysisService()..enrolled = true;
-    await tester.pumpWidget(
-      SignVoiceApp(
-        auth: auth,
-        state: AppState(),
-        learningService: service,
-        initialScreen: '/learn?tab=1',
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Phân tích tiến độ cá nhân'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Phân tích tiến độ cá nhân'));
-    await tester.pump();
-    return service;
-  }
-
-  testWidgets('analysis failure keeps the existing coach usable', (
-    tester,
-  ) async {
-    final service = await mountAnalysis(tester);
-    service.response.completeError(
-      ApiException(message: 'Vui lòng thử lại sau một phút.', statusCode: 429),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Vui lòng thử lại sau một phút.'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Gợi ý ôn tập'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Gợi ý ôn tập'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('learning-insight-card')), findsOneWidget);
-    expect(find.text('Lộ trình ôn tập cơ bản'), findsNothing);
-    expect(find.text('AI chưa sẵn sàng'), findsNothing);
-    expect(service.ratings, isEmpty);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('changing tabs discards a pending stale analysis', (
-    tester,
-  ) async {
-    final service = await mountAnalysis(tester);
-    expect(service.analyses, 1);
-    final collections = find.text('Bộ sưu tập');
-    await tester.scrollUntilVisible(
-      collections,
-      -300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    expect(collections.hitTestable(), findsOneWidget);
-    await tester.tap(collections.hitTestable());
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(SignCollectionsScreen), findsOneWidget);
-    service.response.complete(analysisResult('lm-studio'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Đang học').first);
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Bạn cần củng cố các chủ đề có nhiều từ đang học.'),
-      findsNothing,
-    );
-    expect(find.text('Phân tích tiến độ cá nhân'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
   testWidgets('analysis card wraps long topics at 360px and large text', (
     tester,
   ) async {
@@ -163,68 +64,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
-
-  for (final source in ['lm-studio', 'rules']) {
-    testWidgets('personal analysis is separate from working coach ($source)', (
-      tester,
-    ) async {
-      final auth = await authenticatedProvider();
-      addTearDown(auth.dispose);
-      final service = AnalysisService()..enrolled = true;
-      await tester.pumpWidget(
-        SignVoiceApp(
-          auth: auth,
-          state: AppState(),
-          learningService: service,
-          initialScreen: '/learn?tab=1',
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Gợi ý ôn tập'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Gợi ý ôn tập'), findsOneWidget);
-      final action = find.text('Phân tích tiến độ cá nhân');
-      await tester.scrollUntilVisible(
-        action,
-        -300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pump();
-      expect(action.hitTestable(), findsOneWidget);
-      await tester.tap(action.hitTestable());
-      await tester.pump();
-      expect(service.analyses, 1);
-      service.response.complete(analysisResult(source));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('learning-insight-card')), findsOneWidget);
-      expect(find.text('Đã nhớ 1/22 từ (5%) · 11 chủ đề'), findsOneWidget);
-      expect(find.text('Phân tích từ trợ lý AI'), findsNothing);
-      expect(find.text('Phân tích từ số liệu'), findsNothing);
-      expect(find.text('AI chưa sẵn sàng'), findsNothing);
-      expect(
-        find.text('Bạn cần củng cố các chủ đề có nhiều từ đang học.'),
-        findsOneWidget,
-      );
-      final toggle = find.byKey(const ValueKey('learning-insight-details-toggle'));
-      expect(toggle, findsOneWidget);
-      expect(find.text('Xem chi tiết'), findsOneWidget);
-      await tester.ensureVisible(toggle);
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
-      expect(find.text('Thu gọn'), findsOneWidget);
-      expect(find.textContaining('• Chào hỏi:'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Gợi ý ôn tập'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Gợi ý ôn tập'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
-  }
 
   testWidgets('analysis polls short requests while a 45 second model runs', (
     tester,

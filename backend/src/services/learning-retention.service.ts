@@ -54,12 +54,25 @@ export function learningRetention(userId: Types.ObjectId, now?: Date) {
   inFlight.set(key, started);
   return started;
 }
-async function computeRetention(userId: Types.ObjectId, now: Date) {
+export function rewardStreaks(rows: Activity[]) {
+  const dates = [...new Set(rows.filter(row => row.words > 0).map(row => row.date))].sort();
+  const streaks: {days: number; startDate: string; endDate: string}[] = [];
+  let previous = '';
+  for (const date of dates) {
+    if (previous && shift(previous, 1) === date) {streaks[streaks.length - 1].days++; streaks[streaks.length - 1].endDate = date;}
+    else streaks.push({days: 1, startDate: date, endDate: date});
+    previous = date;
+  }
+  return streaks;
+}
+/** Full server history for retroactive rewards, including milestones outside the summary window. */
+export function learningRewardRetention(userId: Types.ObjectId, now: Date) {return computeRetention(userId, now, true);}
+async function computeRetention(userId: Types.ObjectId, now: Date, rewardsOnly = false) {
   const settings = await UserSettings.findOne({userId}).select('studyReminder.timezone weeklyGoal learningGoals').lean();
   const timeZone = retentionTimezone(settings?.studyReminder?.timezone);
   const day = (field: string) => ({$dateToString: {date: field, format: '%Y-%m-%d', timezone: timeZone}});
   const minute = (field: string) => ({$dateToString: {date: field, format: '%Y-%m-%dT%H:%M', timezone: 'UTC'}});
-  const since = new Date(now.getTime() - (RETENTION_WINDOW_DAYS + 1) * DAY);
+  const since = rewardsOnly ? new Date(0) : new Date(now.getTime() - (RETENTION_WINDOW_DAYS + 1) * DAY);
   const rows = await LearningEvent.aggregate<Activity>([
     {$match: {userId, entryId: {$ne: null}, createdAt: {$gte: since, $lte: now}, $or: [{kind: 'SELF_RATED'}, {kind: 'PRACTICE', applied: true}]}},
     {$project: {date: day('$createdAt'), entry: {$toString: '$entryId'}, minute: minute('$createdAt'),
@@ -77,5 +90,15 @@ async function computeRetention(userId: Types.ObjectId, now: Date) {
   ]);
   const result = retentionSummary(rows, now, timeZone, settings?.weeklyGoal || {unit: 'words', target: 35});
   const goals = settings?.learningGoals || {newWords: 5, reviewWords: 10};
-  return {...result, dailyGoalCompleted: result.today.newWords >= goals.newWords && result.today.reviewed >= goals.reviewWords};
+  const metrics = {...result, rewardStreaks: rewardStreaks(rows), dailyGoalCompleted: result.today.newWords >= goals.newWords && result.today.reviewed >= goals.reviewWords};
+  if (rewardsOnly) {
+    const latest = metrics.rewardStreaks.at(-1);
+    metrics.streak.days = latest && latest.endDate >= shift(result.date, -1) ? latest.days : 0;
+  }
+  if (!rewardsOnly) {
+    // A capped window cannot provide a stable per-streak idempotency key.
+    try {await (await import('./rewards.service')).evaluateRewards(userId, now);}
+    catch {console.warn('Rewards evaluation deferred to daily batch.');}
+  }
+  return metrics;
 }

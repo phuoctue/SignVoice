@@ -1,5 +1,5 @@
 import {GoogleAuth} from 'google-auth-library';
-import {Types} from 'mongoose';
+import {ClientSession, Types} from 'mongoose';
 import {User} from '../models/User.model';
 import {UserSettings} from '../models/UserSettings.model';
 import {Category} from '../models/Category.model';
@@ -16,6 +16,13 @@ import {authClock} from './auth-clock';
 import {learningRetention} from './learning-retention.service';
 
 const day = 86400000;
+export async function createRewardNotification(userId: Types.ObjectId, grantId: Types.ObjectId, streakDays: number, name: string, now: Date, session: ClientSession) {
+  await UserNotification.updateOne({userId, key: `REWARD:${grantId}`}, {$setOnInsert: {
+    userId, key: `REWARD:${grantId}`, kind: 'REWARD', title: 'Bạn có phần thưởng mới',
+    body: `Bạn đạt chuỗi ${streakDays} ngày - nhận ${name}.`, route: '/rewards', read: false,
+    expiresAt: new Date(+now + 90 * day),
+  }}, {upsert: true, session});
+}
 export const pushConfigured = () => !!process.env.GOOGLE_APPLICATION_CREDENTIALS && !!process.env.FIREBASE_PROJECT_ID;
 export async function refreshNotifications(userId: Types.ObjectId, now = new Date()) {
   const [user, settings] = await Promise.all([User.findById(userId).lean(), UserSettings.findOne({userId}).lean()]);
@@ -99,7 +106,7 @@ export async function deliverNotificationBatch(send = sendPush, onlyUser?: Types
       const notices = await UserNotification.find({userId: device.userId, createdAt: {$gt: device.deliveredAt}, expiresAt: {$gt: now}}).sort({createdAt: 1}).limit(10);
       for (const notice of notices) {
         // Android already schedules this reminder locally, including while offline.
-        const enabled = notice.kind !== 'STUDY_REMINDER' && (notice.kind === 'TEST' || (notice.kind === 'NEW_WORDS' ? settings?.notificationPreferences?.newWords !== false : settings?.notificationPreferences?.favorites !== false));
+        const enabled = notice.kind !== 'STUDY_REMINDER' && (notice.kind === 'TEST' || notice.kind === 'REWARD' || (notice.kind === 'NEW_WORDS' ? settings?.notificationPreferences?.newWords !== false : settings?.notificationPreferences?.favorites !== false));
         // Re-check ownership immediately before delivery after a token transfer/logout.
         if (!await NotificationDevice.exists({_id: device._id, userId: device.userId})) break;
         if (enabled && !notice.read) {

@@ -223,4 +223,6 @@ const adminPermissionLabels = {
   'sessions:write': 'Thu hồi phiên đăng nhập',
   'collections:read': 'Xem bộ công khai, báo cáo và lịch sử kiểm duyệt',
   'collections:moderate': 'Ẩn, chặn, khôi phục bộ và xử lý báo cáo',
+  'rewards:read': 'Xem phần thưởng, lượt cấp và thống kê',
+  'rewards:write': 'Quản lý phần thưởng, kho mã và cấp/thu hồi',
 };

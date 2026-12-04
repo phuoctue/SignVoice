@@ -11,8 +11,9 @@ const quietHoursCopy =
     'Giờ yên tĩnh: 22:00–08:00. Không nhắc khi đã hoàn thành mục tiêu hôm nay.';
 
 class RetentionSummary extends StatelessWidget {
-  const RetentionSummary({super.key, required this.data});
+  const RetentionSummary({super.key, required this.data, this.onEdit});
   final Map data;
+  final VoidCallback? onEdit;
   @override
   Widget build(BuildContext context) {
     final weekly = data['weekly'] as Map? ?? {};
@@ -27,8 +28,8 @@ class RetentionSummary extends StatelessWidget {
         Row(
           children: [
             SizedBox(
-              width: 64,
-              height: 64,
+              width: 48,
+              height: 48,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -49,7 +50,7 @@ class RetentionSummary extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -61,10 +62,15 @@ class RetentionSummary extends StatelessWidget {
                   Text(
                     '$done/$target $unit · Chuỗi ${streak['days'] ?? 0} ngày',
                   ),
-                  Text('${data['timeZone'] ?? 'Asia/Ho_Chi_Minh'}'),
                 ],
               ),
             ),
+            if (onEdit != null)
+              TextButton(
+                onPressed: onEdit,
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                child: const Text('Sửa'),
+              ),
           ],
         ),
         if (streak['milestone'] != null)
@@ -197,9 +203,17 @@ class _RetentionSettingsState extends State<RetentionSettings> {
           TextButton(onPressed: load, child: const Text('Tải mục tiêu tuần')),
         if (message != null) Semantics(liveRegion: true, child: Text(message!)),
         const SizedBox(height: 12),
-        const Text(weeklyMinutesCopy),
-        const SizedBox(height: 8),
-        const Text(retentionRules),
+        const Text('Chọn số từ hoặc phút học mỗi tuần.'),
+        const ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text('Chi tiết'),
+          leading: Icon(Icons.info_outline),
+          children: [
+            Text(weeklyMinutesCopy),
+            SizedBox(height: 8),
+            Text(retentionRules),
+          ],
+        ),
       ],
     ),
   );

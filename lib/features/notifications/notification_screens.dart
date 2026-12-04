@@ -68,7 +68,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (!mounted || (state.persisted && !state.isCurrent(epoch))) return;
       setState(() => item['read'] = true);
       final route = item['route'];
-      if (route == '/learn' || route == '/learn?tab=1') {
+      if (route == '/learn' || route == '/learn?tab=1' || route == '/rewards') {
         await pushAppRoute(context, route as String);
       }
     } catch (_) {
@@ -371,6 +371,13 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const Text('Chọn giờ và ngày học phù hợp với bạn.'),
+                  const ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    leading: Icon(Icons.info_outline),
+                    title: Text('Chi tiết'),
+                    children: [Text(quietHoursCopy)],
+                  ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text(
@@ -508,8 +515,7 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
                 child: saveAction,
               ),
             const SizedBox(height: 16),
-            const Text(quietHoursCopy),
-            const SizedBox(height: 16),
+
             const RetentionSettings(),
           ],
         ),

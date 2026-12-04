@@ -210,7 +210,7 @@ describe('opt-in Next public routing', () => {
     await request(app).post('/sign-practice/model.task').expect(405);
   });
 
-  it('allows camera for the two study documents only', async () => {
+  it('V126 allows camera on app HTML documents used for client navigation', async () => {
     const app = await createApp();
     const topic = '/app/tu-dien/chu-de/abcdef123456abcdef123456';
     for (const path of ['/app/tu-dien/dang-hoc', `${topic}?study=1`]) {
@@ -219,8 +219,8 @@ describe('opt-in Next public routing', () => {
         await request(app)[method](path).set('RSC', '1').expect(200).expect('Permissions-Policy', 'camera=(), microphone=(self)');
       }
     }
-    for (const path of ['/app/tu-dien', '/app/tu-dien/kham-pha', '/app/tu-dien/on-tap']) {
-      await request(app).get(path).expect(200).expect('Permissions-Policy', 'camera=(), microphone=(self)');
+    for (const path of ['/app', '/app/tu-dien', '/app/tu-dien/kham-pha', '/app/tu-dien/on-tap']) {
+      await request(app).get(path).expect(200).expect('Permissions-Policy', 'camera=(self), microphone=(self)');
     }
   });
 
@@ -235,14 +235,14 @@ describe('opt-in Next public routing', () => {
 
   it('allows the microphone only for signed-in app documents', async () => {
     for (const path of ['/app/giao-tiep/giong-noi-thanh-ky-hieu']) {
-      await request(enabled).get(path).expect(200).expect('Permissions-Policy', 'camera=(), microphone=(self)');
+      await request(enabled).get(path).expect(200).expect('Permissions-Policy', 'camera=(self), microphone=(self)');
     }
     for (const path of ['/tu-dien']) {
       await request(enabled).get(path).expect(200).expect('Permissions-Policy', 'camera=(), microphone=()');
     }
   });
 
-  it('allows camera only on the exact HTML camera document', async () => {
+  it('V126 grants same-origin camera on HTML app documents, never RSC or mutations', async () => {
     const cameraApp = await createApp();
     const camera = '/app/giao-tiep/ky-hieu-thanh-giong-noi';
     for (const method of ['get', 'head'] as const) {
@@ -254,7 +254,7 @@ describe('opt-in Next public routing', () => {
         .expect('Permissions-Policy', 'camera=(), microphone=(self)');
     }
     await request(cameraApp).get('/app/giao-tiep').expect(200)
-      .expect('Permissions-Policy', 'camera=(), microphone=(self)');
+      .expect('Permissions-Policy', 'camera=(self), microphone=(self)');
     await request(cameraApp).post(camera).expect(405)
       .expect('Permissions-Policy', 'camera=(), microphone=(self)');
     const count = hits.length;

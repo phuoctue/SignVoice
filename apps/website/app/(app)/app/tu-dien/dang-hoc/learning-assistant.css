@@ -1,0 +1,12 @@
+.learning-assistant { margin-block: 16px; }
+.assistant-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.learning-assistant h2 { margin: 0; font-size: 1.125rem; }
+.learning-assistant h3 { margin-block: 12px 8px; font-size: 1rem; }
+.assistant-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding-inline-start: 24px; }
+.assistant-actions li { padding-inline: 4px; }
+.assistant-actions p { margin-block: 0 10px; line-height: 1.5; }
+.assistant-actions a { min-height: 44px; max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; }
+.assistant-week { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 4px; }
+.assistant-week p { line-height: 1.6; margin-block: 6px; }
+.assistant-week small { color: var(--muted); }
+@media (max-width: 700px) { .assistant-actions { grid-template-columns: 1fr; gap: 16px; } }

@@ -7,6 +7,7 @@ import { warmNextDocuments } from '../src/next-document-warmup';
 import { ensureLearningIndexes } from '../src/services/learning-indexes.service';
 import {ensureSentenceIndexes} from '../src/services/sentence-indexes.service';
 import { startNotificationDelivery } from '../src/services/notification.service';
+import {initializeRewards, startRewardsJob} from '../src/services/rewards.service';
 import { startGuestLedgerExporter } from '../src/services/guest-ledger.service';
 import { startGuestCleanup } from '../src/services/guest-cleanup.service';
 
@@ -27,6 +28,7 @@ vi.mock('../src/services/session-chain.service', () => ({ loadChainTransition: v
 vi.mock('../src/services/learning-indexes.service', () => ({ ensureLearningIndexes: vi.fn() }));
 vi.mock('../src/services/sentence-indexes.service', () => ({ensureSentenceIndexes: vi.fn()}));
 vi.mock('../src/services/notification.service', () => ({ startNotificationDelivery: vi.fn() }));
+vi.mock('../src/services/rewards.service', () => ({initializeRewards: vi.fn(), startRewardsJob: vi.fn()}));
 vi.mock('../src/services/guest-ledger.service', () => ({ startGuestLedgerExporter: vi.fn() }));
 vi.mock('../src/services/guest-cleanup.service', () => ({ startGuestCleanup: vi.fn() }));
 
@@ -49,8 +51,10 @@ describe('server background jobs', () => {
     expect(createApp).toHaveBeenCalledOnce();
     expect(ensureLearningIndexes).toHaveBeenCalledTimes(Number(!isLocalAtlas));
     expect(ensureSentenceIndexes).toHaveBeenCalledWith({provision: !isLocalAtlas});
+    expect(initializeRewards).toHaveBeenCalledOnce();
     const expectedStarts = Number(isProduction);
     expect(startNotificationDelivery).toHaveBeenCalledTimes(expectedStarts);
+    expect(startRewardsJob).toHaveBeenCalledTimes(expectedStarts);
     expect(startGuestLedgerExporter).toHaveBeenCalledTimes(expectedStarts);
     expect(startGuestCleanup).toHaveBeenCalledTimes(expectedStarts);
     // The Next listener is read in production only, and nothing is warmed while the proxy is off.

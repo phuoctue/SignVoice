@@ -138,6 +138,7 @@ class NotificationService extends ChangeNotifier {
   void _open(String? route) {
     // Remote payloads can only open existing learning destinations.
     if (route == '/learn' ||
+        route == '/rewards' ||
         route == '/learn?tab=1' ||
         route == '/notifications') {
       onOpen(route!);

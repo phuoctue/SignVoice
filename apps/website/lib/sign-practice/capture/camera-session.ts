@@ -1,3 +1,4 @@
+import { acquireCamera, releaseCamera } from "../../camera-access.ts";
 import type { LandmarkFrame } from "../types.ts";
 import type {
 	DetectorReady,
@@ -95,7 +96,7 @@ export class CameraSession {
 		this.current = controller;
 		this.setState("requesting");
 		try {
-			const permission = getMedia({
+			const permission = acquireCamera(getMedia, {
 				audio: false,
 				video: {
 					width: { ideal: 640 },
@@ -103,16 +104,16 @@ export class CameraSession {
 					facingMode: { ideal: "user" },
 					frameRate: { ideal: 30, max: 30 },
 				},
-			}).then((stream) => {
+			}, controller.signal).then((stream) => {
 				if (controller.signal.aborted) {
-					for (const track of stream.getTracks()) track.stop();
+					releaseCamera(stream);
 					throw abortError();
 				}
 				return stream;
 			});
 			const stream = await cancellable(permission, controller.signal);
 			if (controller.signal.aborted || this.document?.hidden) {
-				for (const track of stream.getTracks()) track.stop();
+				releaseCamera(stream);
 				throw abortError();
 			}
 			this.stream = stream;
@@ -135,7 +136,7 @@ export class CameraSession {
 			this.stop();
 			this.setState(
 				error instanceof Error &&
-					(error.name === "NotAllowedError" || error.name === "SecurityError")
+					error.name === "NotAllowedError"
 					? "denied"
 					: "error",
 				error instanceof Error ? error.message : "CAMERA_ERROR",
@@ -222,10 +223,8 @@ export class CameraSession {
 	stop() {
 		this.current?.abort();
 		this.current = undefined;
-		for (const track of this.stream?.getTracks() ?? []) track.stop();
+		releaseCamera(this.stream, this.options.video);
 		this.stream = undefined;
-		this.options.video.pause();
-		this.options.video.srcObject = null;
 		if (this.state !== "idle") this.setState("idle");
 	}
 	dispose() {

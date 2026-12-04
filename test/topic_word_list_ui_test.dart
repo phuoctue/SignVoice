@@ -349,7 +349,8 @@ void main() {
     expect(find.text('Câu hỏi thường ngày 1'), findsOneWidget);
     expect(find.text('Chủ đề 3/19'), findsOneWidget);
     expect(find.text('23%'), findsOneWidget);
-    expect(find.text('Học tiếp: Bài 4 – dấu chấm hỏi'), findsOneWidget);
+    expect(find.text('Học tiếp'), findsOneWidget);
+    expect(find.byTooltip('Bài 4 – dấu chấm hỏi'), findsOneWidget);
 
     // Chưa học vs Đang học separation
       await tester.scrollUntilVisible(

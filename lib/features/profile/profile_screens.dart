@@ -19,6 +19,7 @@ import 'account_data_actions.dart';
 import '../learning/offline_topic_screen.dart';
 import 'legal_info_screens.dart';
 import '../onboarding/first_run.dart';
+import '../rewards/rewards_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -101,6 +102,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final settings = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (!state.guest) IconTile(icon: Icons.emoji_events_outlined, title: 'Phần thưởng', subtitle: 'Huy hiệu và mốc học liên tục',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RewardsScreen()))),
         if (!state.guest)
           IconTile(
             icon: Icons.school_outlined,
@@ -332,6 +335,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             subtitle: 'Bản tải xuống, dung lượng và kết quả chờ đồng bộ',
             onTap: () => openOfflineLibrary(context),
           ),
+          if (!state.guest) IconTile(icon: Icons.emoji_events_outlined, title: 'Phần thưởng', subtitle: 'Huy hiệu và mốc học liên tục',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RewardsScreen()))),
           const SizedBox(height: 8),
           if (!state.guest)
             IconTile(

@@ -100,6 +100,20 @@ Future<void> showCard(
 }
 
 void main() {
+  testWidgets('weekly goal precedes review and edit opens reminder settings', (
+    tester,
+  ) async {
+    final routes = <String>[];
+    await showCard(tester, HomeLearningService(), routes: routes);
+    expect(
+      tester.getTopLeft(find.text('Mục tiêu tuần')).dy,
+      lessThan(tester.getTopLeft(find.text('Ôn tập hôm nay')).dy),
+    );
+    expect(find.text('Asia/Ho_Chi_Minh'), findsNothing);
+    await tester.tap(find.text('Sửa'));
+    await tester.pumpAndSettle();
+    expect(routes, contains('/study-reminder'));
+  });
   testWidgets('slow insights do not disable ready review', (tester) async {
     final service = HomeLearningService()..pendingInsights = Completer<void>();
     await showCard(tester, service);

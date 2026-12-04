@@ -3,6 +3,7 @@
  */
 
 export * from './User.model';
+export * from './Reward.model';
 export * from './AuthSession.model';
 export * from './UserSettings.model';
 export * from './Category.model';

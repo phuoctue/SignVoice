@@ -869,6 +869,14 @@ class LearningService {
 
   Future<LearningRecord> coach() => _advice('coach');
 
+  Future<LearningRecord> assistant() async {
+    _checkCacheOwner();
+    final epoch = _client.sessionEpoch;
+    final response = await _client.get('/learning/assistant');
+    _client.checkSession(epoch);
+    return LearningRecord.from(response['data'] as Map);
+  }
+
   Future<LearningRecord> quizAdvice(String id) =>
       _advice('quizzes/${Uri.encodeComponent(id)}/advice');
 

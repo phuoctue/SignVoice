@@ -1,0 +1,19 @@
+.scoring-reports { margin-top: 24px; }
+.scoring-helper { margin: 4px 0 0; color: var(--ui-muted-foreground); font-size: .875rem; }
+.scoring-helper summary { cursor: pointer; min-height: 44px; align-content: center; }
+.scoring-status { margin: 0; min-width: 0; border: 1px solid var(--ui-border); display: flex; flex-wrap: wrap; gap: 8px; padding: 4px; width: fit-content; border-radius: 14px; background: var(--qt-surface-muted); }
+.scoring-status button { min-height: 44px; }
+.scoring-table-wrap { min-width: 0; }
+.scoring-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.scoring-table :is(th, td) { padding: 12px; text-align: left; border-bottom: 1px solid var(--ui-border); overflow-wrap: anywhere; }
+.scoring-table th { color: var(--ui-muted-foreground); font-weight: 600; }
+.scoring-table .qt-btn { white-space: normal; }
+.scoring-footer, .scoring-footer > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.scoring-footer { border-top: 1px solid var(--ui-border); padding-top: 14px; font-size: .875rem; color: var(--ui-muted-foreground); }
+@media(max-width: 640px) {
+ .scoring-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+ .scoring-table :is(tbody,tr,td) { display: block; }
+ .scoring-table tr { border: 1px solid var(--ui-border); border-radius: 12px; padding: 8px; margin-bottom: 8px; }
+ .scoring-table td { border: 0; padding: 6px; }
+ .scoring-table td[data-label]::before { content: attr(data-label) ': '; color: var(--ui-muted-foreground); }
+}

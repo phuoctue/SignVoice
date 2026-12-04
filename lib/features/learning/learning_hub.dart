@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/admin/admin_workspace_service.dart';
-import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
 import '../../services/learning/sentence_service.dart';
 import '../../widgets/ui.dart';
@@ -15,7 +14,7 @@ import 'learning_card_sliver.dart';
 import 'learning_widgets.dart';
 import 'topic_lesson_widgets.dart';
 import 'personal_word_form.dart';
-import 'learning_analysis_card.dart';
+import 'learning_assistant_card.dart';
 import 'collection_widgets.dart';
 import 'topic_hierarchy.dart';
 import 'topic_word_list_widgets.dart';
@@ -37,17 +36,12 @@ class LearningHub extends StatefulWidget {
 class _LearningHubState extends State<LearningHub> {
   late int tab = widget.initialTab;
   String query = '';
-  bool coaching = false;
-  bool analyzing = false;
-  int analysisRequest = 0;
-  String? analysisError;
-  LearningRecord? analysis;
+  int assistantRevision = 0;
   late final LearningPageController controller;
   int get page => controller.page;
   String? get error => controller.error;
   bool get loading => controller.loading;
   LearningPage? get data => controller.data;
-  LearningRecord? advice;
   final search = TextEditingController();
   Timer? _warmup;
   Timer? _searchDebounce;
@@ -75,7 +69,6 @@ class _LearningHubState extends State<LearningHub> {
       _selectedGroupKey = null;
       _hubFilter = _HubProgressFilter.all;
       search.clear();
-      advice = null;
       load(page: 1);
     }
   }
@@ -136,7 +129,6 @@ class _LearningHubState extends State<LearningHub> {
   void dispose() {
     _warmup?.cancel();
     _searchDebounce?.cancel();
-    analysisRequest++;
     controller.dispose();
     search.dispose();
     super.dispose();
@@ -167,12 +159,9 @@ class _LearningHubState extends State<LearningHub> {
       service.invalidatePages();
       unawaited(_loadCategoryTree());
     }
-    analysisRequest++;
-    setState(() {
-      analysis = null;
-      analysisError = null;
-      analyzing = false;
-    });
+    if (force || background) {
+      setState(() => assistantRevision++);
+    }
     return controller.load(page: page, background: background);
   }
 
@@ -184,44 +173,17 @@ class _LearningHubState extends State<LearningHub> {
     }
   }
 
-  Future<void> coach() async {
-    setState(() => coaching = true);
-    try {
-      final result = await service.coach();
-      if (mounted) setState(() => advice = result);
-    } catch (_) {
-      if (mounted) {
-        toast(context, 'Chưa lấy được gợi ý. Tiến độ của bạn vẫn được lưu.');
-      }
-    } finally {
-      if (mounted) setState(() => coaching = false);
-    }
-  }
-
-  Future<void> analyze() async {
-    final current = ++analysisRequest;
-    setState(() {
-      analyzing = true;
-      analysisError = null;
-    });
-    try {
-      final result = await service.analyzeProgress();
-      if (mounted && current == analysisRequest) {
-        setState(() => analysis = result);
-      }
-    } catch (e) {
-      if (mounted && current == analysisRequest) {
-        setState(
-          () => analysisError = e is ApiException
-              ? e.message
-              : 'Chưa phân tích được tiến độ. Dữ liệu học tập vẫn được lưu.',
-        );
-      }
-    } finally {
-      if (mounted && current == analysisRequest) {
-        setState(() => analyzing = false);
-      }
-    }
+  Future<void> assistantAction(LearningRecord action) async {
+    final topicId = action['topicId'];
+    final kind = action['kind'];
+    final route = switch (kind) {
+      'review' => '/learn/topic/$topicId?stage=REVIEW',
+      'practice' || 'lesson' => '/learn/topic/$topicId?study=1&page=${action['page']}&word=${action['entryId']}${kind == 'practice' ? '&step=camera' : ''}',
+      'explore' => '/learn',
+      _ => '/learn/insights',
+    };
+    await pushAppRoute(context, route);
+    if (mounted) load(background: true);
   }
 
   Future<void> edit([LearningRecord? word]) async {
@@ -1162,35 +1124,11 @@ class _LearningHubState extends State<LearningHub> {
                 label: const Text('Thống kê & mục tiêu'),
               ),
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                AppButton(
-                  'Phân tích tiến độ cá nhân',
-                  compact: isDesktopLayout(context),
-                  icon: Icons.analytics_outlined,
-                  busy: analyzing,
-                  onPressed: analyzing || coaching || loading ? null : analyze,
-                ),
-                AppButton(
-                  'Gợi ý ôn tập',
-                  compact: isDesktopLayout(context),
-                  icon: Icons.auto_awesome_outlined,
-                  secondary: true,
-                  busy: coaching,
-                  onPressed: coaching || analyzing ? null : coach,
-                ),
-              ],
+            LearningAssistantCard(
+              key: ValueKey('assistant-$assistantRevision'),
+              load: service.assistant,
+              onAction: assistantAction,
             ),
-            if (analysisError != null) ...[
-              const SizedBox(height: 12),
-              Notice(analysisError!),
-            ],
-            if (analysis != null || advice != null) ...[
-              const SizedBox(height: 12),
-              LearningAnalysisCard(result: analysis, advice: advice),
-            ],
           ],
           if (!treeMode) ...[
             const SizedBox(height: 20),

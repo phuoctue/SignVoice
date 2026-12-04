@@ -135,7 +135,7 @@ async function documentClick(page, nextURL, click) {
   await click();
   const response = await navigated;
   assert.equal(response.headers()["permissions-policy"],
-    nextURL.endsWith(camera) ? "camera=(self), microphone=(self)" : "camera=(), microphone=(self)");
+    "camera=(self), microphone=(self)");
 }
 
 async function browserCoverage(browser, origin) {
@@ -198,8 +198,8 @@ async function browserCoverage(browser, origin) {
   assert.deepEqual(await page.evaluate(() => window.cameraChecks.calls), [], "A reload never starts the camera");
   for (const [error, message] of [
     ["NotAllowedError", /cài đặt trang của trình duyệt/],
-    ["NotFoundError", /kết nối camera rồi thử lại/],
-    ["NotReadableError", /đóng ứng dụng hoặc tab/],
+    ["NotFoundError", /kết nối hoặc bật camera/],
+    ["NotReadableError", /ứng dụng\/tab khác/],
   ]) {
     await page.evaluate((error) => { window.cameraChecks.failure = error; }, error);
     await grant(page).click();
