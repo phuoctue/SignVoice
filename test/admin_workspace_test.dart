@@ -305,7 +305,14 @@ void main() {
       );
       expect(find.text('Role & phân quyền'), findsNothing);
       expect(find.text('Tài khoản'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.widgetWithText(ListTile, 'Từ điển'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.widgetWithText(ListTile, 'Từ điển'), findsOneWidget);
+      expect(find.text('Role & phân quyền'), findsNothing);
+      expect(find.text('Tài khoản'), findsNothing);
       Navigator.pushNamed(
         tester.element(find.byType(NavigationBar)),
         '/admin/users',

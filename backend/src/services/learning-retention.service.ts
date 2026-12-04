@@ -65,14 +65,16 @@ export function rewardStreaks(rows: Activity[]) {
   }
   return streaks;
 }
-/** Full server history for retroactive rewards, including milestones outside the summary window. */
-export function learningRewardRetention(userId: Types.ObjectId, now: Date) {return computeRetention(userId, now, true);}
-async function computeRetention(userId: Types.ObjectId, now: Date, rewardsOnly = false) {
+/** Bounded historical page with checkpoint continuity, including milestones beyond 400 days. */
+export async function learningRewardRetention(userId: Types.ObjectId, now: Date) {
+  return (await import('./reward-history.service')).rewardHistoryPage(userId, now);
+}
+async function computeRetention(userId: Types.ObjectId, now: Date) {
   const settings = await UserSettings.findOne({userId}).select('studyReminder.timezone weeklyGoal learningGoals').lean();
   const timeZone = retentionTimezone(settings?.studyReminder?.timezone);
   const day = (field: string) => ({$dateToString: {date: field, format: '%Y-%m-%d', timezone: timeZone}});
   const minute = (field: string) => ({$dateToString: {date: field, format: '%Y-%m-%dT%H:%M', timezone: 'UTC'}});
-  const since = rewardsOnly ? new Date(0) : new Date(now.getTime() - (RETENTION_WINDOW_DAYS + 1) * DAY);
+  const since = new Date(now.getTime() - (RETENTION_WINDOW_DAYS + 1) * DAY);
   const rows = await LearningEvent.aggregate<Activity>([
     {$match: {userId, entryId: {$ne: null}, createdAt: {$gte: since, $lte: now}, $or: [{kind: 'SELF_RATED'}, {kind: 'PRACTICE', applied: true}]}},
     {$project: {date: day('$createdAt'), entry: {$toString: '$entryId'}, minute: minute('$createdAt'),
@@ -91,14 +93,7 @@ async function computeRetention(userId: Types.ObjectId, now: Date, rewardsOnly =
   const result = retentionSummary(rows, now, timeZone, settings?.weeklyGoal || {unit: 'words', target: 35});
   const goals = settings?.learningGoals || {newWords: 5, reviewWords: 10};
   const metrics = {...result, rewardStreaks: rewardStreaks(rows), dailyGoalCompleted: result.today.newWords >= goals.newWords && result.today.reviewed >= goals.reviewWords};
-  if (rewardsOnly) {
-    const latest = metrics.rewardStreaks.at(-1);
-    metrics.streak.days = latest && latest.endDate >= shift(result.date, -1) ? latest.days : 0;
-  }
-  if (!rewardsOnly) {
-    // A capped window cannot provide a stable per-streak idempotency key.
-    try {await (await import('./rewards.service')).evaluateRewards(userId, now);}
-    catch {console.warn('Rewards evaluation deferred to daily batch.');}
-  }
+  try {await (await import('./rewards.service')).evaluateRewards(userId, now);}
+  catch {console.warn('Rewards evaluation deferred to daily batch.');}
   return metrics;
 }

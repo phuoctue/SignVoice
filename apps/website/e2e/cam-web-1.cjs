@@ -47,6 +47,7 @@ async function setUp(context, { switchSources = false } = {}) {
       if (checks.delay) await new Promise((resolve) => { checks.resolve = resolve; });
       const alternate = constraints.video?.deviceId?.exact === "second-fixture";
       if (alternate && checks.missingCamera) throw new DOMException("Camera disconnected", checks.missingCamera);
+      if (checks.frontUnavailable && constraints.video?.facingMode) throw new DOMException("Front unavailable", "OverconstrainedError");
       let stream;
       let paintTimer;
       if (switchSources) {
@@ -59,7 +60,7 @@ async function setUp(context, { switchSources = false } = {}) {
         const track = stream.getVideoTracks()[0];
         const settings = track.getSettings.bind(track);
         track.getSettings = () => ({ ...settings(), deviceId: alternate ? "second-fixture" : "front-fixture",
-          facingMode: alternate ? "environment" : "user" });
+          ...(checks.omitFacingMode ? {} : {facingMode: alternate ? "environment" : "user"}) });
         let frame = 0;
         function paint() {
           pixels.fillStyle = alternate ? "#164e63" : "#14532d";
@@ -309,6 +310,7 @@ async function browserCoverage(browser, origin) {
     await grant(page).waitFor();
     const beforeFallback = await page.evaluate((failure) => {
       window.cameraChecks.missingCamera = failure;
+      window.cameraChecks.omitFacingMode = true;
       return window.cameraChecks.calls.length;
     }, failure);
     await grant(page).click();
@@ -319,7 +321,22 @@ async function browserCoverage(browser, origin) {
     assert.equal(attempts[1].audio, false);
     assert.deepEqual(attempts[1].video.facingMode, { ideal: "user" });
     assert.equal(attempts[1].video.deviceId, undefined);
+    assert.equal(await page.locator('video').evaluate(video => video.classList.contains('camera-mirrored')), true,
+      "Front recovery remains mirrored when track settings omit facingMode");
   }
+
+  await page.getByRole("button", { name: "Đổi camera" }).click();
+  const beforeAny = await page.evaluate(() => {
+    window.cameraChecks.frontUnavailable = true;
+    return window.cameraChecks.calls.length;
+  });
+  await grant(page).click();
+  await page.getByTestId("camera-result").waitFor();
+  const anyAttempts = await page.evaluate(before => window.cameraChecks.calls.slice(before), beforeAny);
+  assert.equal(anyAttempts.length, 4, "Selected device, front, relaxed front, then any camera");
+  assert.deepEqual(anyAttempts[2].video, {facingMode:{ideal:"user"}});
+  assert.equal(anyAttempts[3].video, true);
+  await page.evaluate(() => { window.cameraChecks.frontUnavailable = false; });
 
   await page.getByRole("button", { name: "Thêm vào câu" }).click();
   await page.getByRole("button", { name: "Dừng camera" }).click();

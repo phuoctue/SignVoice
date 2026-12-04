@@ -1,5 +1,7 @@
 import {Schema, model} from 'mongoose';
 
+const indexOptions = {autoCreate: process.env.NODE_ENV === 'test', autoIndex: process.env.NODE_ENV === 'test'};
+
 export const rewardKinds = ['BADGE', 'TITLE', 'VOUCHER_CODE', 'CUSTOM_TEXT'] as const;
 export const RewardDefinition = model('RewardDefinition', new Schema({
   seedKey: {type: String},
@@ -13,7 +15,7 @@ export const RewardDefinition = model('RewardDefinition', new Schema({
   maxGrants: {type: Number, default: null, min: 0},
   grantedCount: {type: Number, default: 0, min: 0},
   oncePerUser: {type: Boolean, default: true},
-}, {timestamps: true, collection: 'reward_definitions'})
+}, {...indexOptions, timestamps: true, collection: 'reward_definitions'})
   .index({seedKey: 1}, {unique: true, sparse: true}).index({active: 1, 'criteria.threshold': 1}));
 
 export const RewardGrant = model('RewardGrant', new Schema({
@@ -23,13 +25,14 @@ export const RewardGrant = model('RewardGrant', new Schema({
   grantedAt: {type: Date, default: Date.now},
   streakDays: {type: Number, required: true},
   streakStart: String, streakEnd: String,
+  sourceStart: Date, sourceEnd: Date,
   status: {type: String, enum: ['GRANTED', 'CLAIMED', 'REVOKED'], default: 'GRANTED'},
   name: {type: String, required: true}, description: String, icon: String,
   kind: {type: String, enum: rewardKinds, required: true},
   voucherCode: {type: String, select: false},
   seenAt: {type: Date, default: null}, claimedAt: Date, revokedAt: Date,
   reason: {type: String, maxlength: 500},
-}, {collection: 'reward_grants'})
+}, {...indexOptions, collection: 'reward_grants'})
   .index({userId: 1, definitionId: 1, period: 1}, {unique: true})
   .index({definitionId: 1, grantedAt: -1}).index({userId: 1, grantedAt: -1}).index({grantedAt: -1}));
 
@@ -38,11 +41,17 @@ export const RewardVoucher = model('RewardVoucher', new Schema({
   codeHash: {type: String, required: true, select: false},
   code: {type: String, required: true, select: false},
   allocatedTo: {type: Schema.Types.ObjectId, default: null},
-}, {collection: 'reward_vouchers'})
+}, {...indexOptions, collection: 'reward_vouchers'})
   .index({definitionId: 1, codeHash: 1}, {unique: true}).index({definitionId: 1, allocatedTo: 1}));
 
 export const RewardEvaluation = model('RewardEvaluation', new Schema({
   userId: {type: Schema.Types.ObjectId, required: true, unique: true},
   currentStreak: {type: Number, default: 0},
   evaluatedAt: {type: Date, required: true},
-}, {collection: 'reward_evaluations'}).index({evaluatedAt: 1}));
+  // Reward calendar is pinned once; changing reminders cannot repartition rewarded activity.
+  timezone: String,
+  scanFrom: Date,
+  definitionAfter: Schema.Types.ObjectId,
+  carry: {type: new Schema({days: Number, startDate: String, endDate: String, sourceStart: Date, sourceEnd: Date}, {_id: false})},
+  workOffset: {type: Number, default: 0},
+}, {...indexOptions, collection: 'reward_evaluations'}).index({evaluatedAt: 1}));

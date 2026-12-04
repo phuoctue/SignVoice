@@ -26,7 +26,7 @@ test("V126 retries a freshly released busy camera twice, then exposes the origin
   busy.dispose();
 });
 
-test("V126 constraint failure retries once with relaxed video constraints",async()=>{
+test("V126 constraint failure relaxes dimensions while retaining front preference",async()=>{
   const mock=fixture();
   const seen:MediaStreamConstraints[]=[];
   const session=new CameraSession({...mock,getUserMedia:async constraints=>{
@@ -35,7 +35,7 @@ test("V126 constraint failure retries once with relaxed video constraints",async
     return mock.stream;
   }});
   await session.open();
-  assert.deepEqual(seen[1],{audio:false,video:true});
+  assert.deepEqual(seen[1],{audio:false,video:{facingMode:{ideal:"user"}}});
   session.dispose();
 });
 
@@ -75,4 +75,32 @@ test("V126 shared release stops audio and video and detaches preview",()=>{
  const mock=fixture();let stopped=0;
  releaseCamera({getTracks:()=>[{stop(){stopped++;}},{stop(){stopped++;}}]} as unknown as MediaStream,mock.video);
  assert.equal(stopped,2);assert.equal(mock.video.srcObject,null);
+});
+
+const {acquireCamera} = await import("../lib/camera-access.ts");
+test("V131 selected-device constraints let the consumer recover to front", async () => {
+ const seen: MediaStreamConstraints[] = [];
+ await assert.rejects(acquireCamera(async constraints => {
+  seen.push(constraints); throw new DOMException("missing device", "OverconstrainedError");
+ }, {audio:false,video:{deviceId:{exact:"missing"}}}), {name:"OverconstrainedError"});
+ assert.equal(seen.length, 1);
+});
+test("V131 relaxes dimensions while preserving front preference, then permits any camera", async () => {
+ const mock = fixture(), seen: MediaStreamConstraints[] = [];
+ const stream = await acquireCamera(async constraints => {
+  seen.push(constraints);
+  if (seen.length < 3) throw new DOMException("constraints", "OverconstrainedError");
+  return mock.stream;
+ }, {audio:false,video:{width:{ideal:640},facingMode:{ideal:"user"}}});
+ assert.deepEqual(seen.slice(1), [{audio:false,video:{facingMode:{ideal:"user"}}},{audio:false,video:true}]);
+ assert.equal(stream, mock.stream);
+ releaseCamera(stream);
+});
+
+test("V131 constraint fallback stops after exhausting front and any camera", async () => {
+ let calls = 0;
+ await assert.rejects(acquireCamera(async () => {
+  calls++; throw new DOMException("unsupported", "OverconstrainedError");
+ }, {audio:false,video:{facingMode:{ideal:"user"}}}), {name:"OverconstrainedError"});
+ assert.equal(calls, 3);
 });

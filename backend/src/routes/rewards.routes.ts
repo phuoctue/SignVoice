@@ -38,17 +38,18 @@ const router = Router(); setup(router); router.use(limit(60));
 router.get('/', wrap(async (req, res) => {
   parse(empty, req.query);
   if (!rewardsEnabled()) return res.json({success: true, data: {enabled: false, streakDays: 0, next: null, grants: []}});
-  const now = new Date(), metrics = await learningRewardRetention(req.user!.id, now);
-  await evaluateRewards(req.user!.id, now, metrics);
+  const now = new Date(), metrics = await evaluateRewards(req.user!.id, now) || await learningRewardRetention(req.user!.id, now);
   const grants = await RewardGrant.find({userId: req.user!.id, status: {$ne: 'REVOKED'}})
     .select('_id definitionId grantedAt streakDays status name description icon kind seenAt claimedAt').sort({grantedAt: -1, _id: -1}).limit(200).lean();
-  const definitions = await RewardDefinition.find({...rewardValidity(now), 'criteria.threshold': {$gt: metrics.streak.days}}).sort({'criteria.threshold': 1}).lean();
+  const definitions = await RewardDefinition.find({...rewardValidity(now), 'criteria.threshold': {$gt: metrics.streak.days}}).sort({'criteria.threshold': 1}).limit(50).maxTimeMS(1000).lean();
+  const deadline = Date.now() + 2000;
   const currentPeriod = metrics.rewardStreaks.at(-1)?.startDate;
   let next: typeof definitions[number] | undefined;
   for (const item of definitions) {
+    if (Date.now() >= deadline) break;
     if (item.maxGrants != null && item.grantedCount >= item.maxGrants) continue;
-    if (await RewardGrant.exists({userId: req.user!.id, definitionId: item._id, period: item.oncePerUser ? 'once' : currentPeriod})) continue;
-    if (item.kind === 'VOUCHER_CODE' && !await RewardVoucher.exists({definitionId: item._id, allocatedTo: null})) continue;
+    if (await RewardGrant.exists({userId: req.user!.id, definitionId: item._id, period: item.oncePerUser ? 'once' : currentPeriod}).maxTimeMS(1000)) continue;
+    if (item.kind === 'VOUCHER_CODE' && !await RewardVoucher.exists({definitionId: item._id, allocatedTo: null}).maxTimeMS(1000)) continue;
     next = item; break;
   }
   return res.json({success: true, data: {enabled: true, streakDays: metrics.streak.days,
@@ -67,6 +68,10 @@ router.post('/:id/reveal', wrap(async (req, res) => {
   const code = await userTransaction(req.user!.id, async session => {
     const grant = await RewardGrant.findOne({_id: grantId, userId: req.user!.id, kind: 'VOUCHER_CODE', status: {$ne: 'REVOKED'}}).select('+voucherCode').session(session);
     if (!grant) throw new AppError('Không tìm thấy phần thưởng.', 404, 'REWARD_NOT_FOUND');
+    const now = new Date();
+    // Read and fence definition edits in the same recipient transaction before disclosure.
+    const valid = await RewardDefinition.updateOne({_id: grant.definitionId, ...rewardValidity(now)}, {$inc: {__v: 1}}, {session});
+    if (!valid.matchedCount) throw new AppError('Phần thưởng không còn hiệu lực.', 409, 'REWARD_UNAVAILABLE');
     if (grant.status === 'GRANTED') {
       grant.status = 'CLAIMED'; grant.claimedAt = new Date(); await grant.save({session});
       await rewardAudit(AuditAction.REWARD_CLAIM, grant.definitionId, req.user!.id, {grantId: String(grantId)}, session);
@@ -150,29 +155,42 @@ adminRewardsRouter.get('/:id/vouchers', requirePermission('rewards:read'), wrap(
   return res.json({success: true, data: {available, items: items.map(item => ({id: item._id, code: '••••••••', allocated: item.allocatedTo != null}))}});
 }));
 adminRewardsRouter.post('/:id/preview', requirePermission('rewards:read'), limit(3), wrap(async (req, res) => {
-  parse(empty, req.body); const definitionId = objectId(req.params.id), definition = await RewardDefinition.findById(definitionId).lean();
+  const {cursor} = parse(z.object({cursor: id.optional()}).strict(), req.body);
+  const definitionId = objectId(req.params.id), definition = await RewardDefinition.findById(definitionId).maxTimeMS(1000).lean();
   if (!definition) throw new AppError('Không tìm thấy phần thưởng.', 404, 'REWARD_NOT_FOUND');
-  const now = new Date(); let eligible = 0, wouldReceive = 0;
+  const now = new Date(), deadline = Date.now() + 8000; let eligible = 0, wouldReceive = 0, sampled = 0, partial = false;
+  let nextCursor: string | null = null;
+  const users = await User.find({status: 'ACTIVE', isGuest: {$ne: true}, ...(cursor ? {_id: {$gt: objectId(cursor)}} : {})})
+    .select('_id').sort({_id: 1}).limit(51).maxTimeMS(1000).lean();
   let capacity = definition.maxGrants == null ? Infinity : Math.max(0, definition.maxGrants - definition.grantedCount);
-  if (definition.kind === 'VOUCHER_CODE') capacity = Math.min(capacity, await RewardVoucher.countDocuments({definitionId, allocatedTo: null}));
+  if (definition.kind === 'VOUCHER_CODE') capacity = Math.min(capacity, await RewardVoucher.countDocuments({definitionId, allocatedTo: null}).maxTimeMS(1000));
   if ((!definition.validFrom || definition.validFrom <= now) && (!definition.validTo || definition.validTo >= now)) {
-    for await (const user of User.find({status: 'ACTIVE', isGuest: {$ne: true}}).select('_id').sort({_id: 1}).cursor()) {
+    for (const user of users.slice(0, 50)) {
+      if (Date.now() >= deadline) {partial = true; break;}
       const metrics = await learningRewardRetention(user._id, now);
+      sampled++; nextCursor = String(user._id); partial ||= !metrics.historyComplete;
       let pending = 0;
-      for (const streak of metrics.rewardStreaks.filter(item => item.days >= definition.criteria!.threshold!)) {
-        if (await RewardGrant.exists({userId: user._id, definitionId, period: definition.oncePerUser ? 'once' : streak.startDate})) continue;
+      const streaks = metrics.rewardStreaks.filter(item => item.days >= definition.criteria!.threshold!);
+      for (const streak of streaks.slice(0, 50)) {
+        if (Date.now() >= deadline) {partial = true; break;}
+        if (await RewardGrant.exists({userId: user._id, definitionId, period: definition.oncePerUser ? 'once' : streak.sourceStart?.toISOString() || streak.startDate}).maxTimeMS(1000)) continue;
         if (!definition.oncePerUser && await RewardGrant.exists({userId: user._id, definitionId,
-          streakStart: {$lte: streak.endDate}, streakEnd: {$gte: streak.startDate}})) continue;
+          $or: [{streakStart: {$lte: streak.endDate}, streakEnd: {$gte: streak.startDate}},
+            {sourceStart: {$lte: streak.sourceEnd}, sourceEnd: {$gte: streak.sourceStart}}]}).maxTimeMS(1000)) continue;
         pending++; if (definition.oncePerUser) break;
       }
+      partial ||= streaks.length > 50;
       if (pending) {eligible++; if (capacity > 0) {wouldReceive++; capacity = Math.max(0, capacity - pending);}}
     }
   }
-  return res.json({success: true, data: {eligible, wouldReceive}});
+  const more = sampled < users.length;
+  return res.json({success: true, data: {eligible, wouldReceive, sampled, partial: partial || more, nextCursor: more ? nextCursor : null}});
 }));
 adminRewardsRouter.post('/:id/grant', requirePermission('rewards:write'), limit(20), wrap(async (req, res) => {
   const definitionId = objectId(req.params.id), body = parse(z.object({userId: id, reason}).strict(), req.body), now = new Date();
-  const userId = objectId(body.userId), metrics = await learningRewardRetention(userId, now);
+  const userId = objectId(body.userId);
+  if (userId.equals(req.user!.id)) throw new AppError('Không thể tự cấp phần thưởng.', 403, 'REWARD_SELF_ACTION');
+  const metrics = await learningRewardRetention(userId, now);
   const grant = await grantReward(userId, definitionId, metrics.rewardStreaks.at(-1) || {days: 0, startDate: now.toISOString().slice(0, 10)}, now, {actor: req.user!.id, reason: body.reason});
   if (!grant) throw new AppError('Đã cấp, đã hết hoặc ngoài thời hạn.', 409, 'REWARD_UNAVAILABLE');
   return res.status(201).json({success: true, data: {id: grant._id}});
@@ -182,6 +200,7 @@ adminRewardsRouter.post('/grants/:id/revoke', requirePermission('rewards:write')
   // Fence against claims and account deletion using the recipient's existing transaction lock.
   const found = await RewardGrant.findById(grantId).select('userId').lean();
   if (!found) throw new AppError('Không tìm thấy lượt cấp.', 404, 'REWARD_NOT_FOUND');
+  if (found.userId.equals(req.user!.id)) throw new AppError('Không thể tự thu hồi phần thưởng.', 403, 'REWARD_SELF_ACTION');
   await userTransaction(found.userId, async session => {
     const grant = await RewardGrant.findOneAndUpdate({_id: grantId, status: {$ne: 'REVOKED'}}, {$set: {status: 'REVOKED', revokedAt: new Date(), reason: body.reason}}, {new: true, session});
     if (grant) {

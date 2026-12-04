@@ -66,7 +66,7 @@ export async function deleteGuestOwnedData(user: Pick<import('../models/User.mod
     await GuestTrial.collection.updateOne({_id: user.guestTrialId, lastGrantRequestHash: {$exists: false},
       legacyFallbackDisabledAt: {$exists: false}}, {$set: {legacyFallbackDisabledAt: authClock.now()}}, {session});
   }
-  await clearOwnedData(userId, session);
+  await clearOwnedData(userId, session, true);
   await AuditLog.deleteMany({$or: [{userId}, {resourceType: 'User', resourceId: userId}]}, {session});
   await GuestMediaCleanup.create([{_id: String(userId), paths: [ownedAvatarPath(String(userId))], createdAt: authClock.now()}], {session});
   const roots = await SessionChain.find({userId}).session(session);

@@ -196,7 +196,7 @@ async function lesson(page, origin) {
       console.log('RELAXED DEVICE',await page.evaluate(()=>({calls:window.v126.calls,constraints:window.v126.constraints,tracks:window.v126.tracks.map(track=>track.readyState)})));
       throw error;
     });
-    assert.deepEqual(await page.evaluate(() => window.v126.constraints[1]),{audio:false,video:true});
+    assert.deepEqual(await page.evaluate(() => window.v126.constraints[1]),{audio:false,video:{facingMode:{ideal:'user'}}});
     const insecure = await browser.newContext();
     await insecure.route('http://camera-v126.invalid/**',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>V126 insecure context</title>'}));
     const insecurePage=await insecure.newPage();

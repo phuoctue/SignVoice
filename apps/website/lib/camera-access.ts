@@ -49,19 +49,27 @@ export async function acquireCamera(
 	constraints: MediaStreamConstraints,
 	signal?: AbortSignal,
 ) {
-	let retries = 0, relaxed = false;
+	let retries = 0;
+	let video = constraints.video;
+	const selectedDevice = typeof video === "object" && !!video.deviceId;
+	let relaxed = false;
 	for (;;) {
 		if (signal?.aborted) throw cancelled();
 		try {
-			const stream = await getMedia(relaxed ? {audio:false,video:true} : constraints);
+			const stream = await getMedia({...constraints, video});
 			if (signal?.aborted) { releaseCamera(stream); throw cancelled(); }
 			return stream;
 		} catch (error) {
 			if (signal?.aborted) throw cancelled();
 			const name = error instanceof Error ? error.name : "";
-			if ((name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError") && !relaxed) {
-				relaxed = true;
-				continue;
+			if ((name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError") && !selectedDevice) {
+				if (!relaxed) {
+					// Keep the preferred lens when relaxing dimensions/frame rate.
+					video = typeof video === "object" && video.facingMode ? {facingMode: video.facingMode} : true;
+					relaxed = true;
+					continue;
+				}
+				if (video !== true) { video = true; continue; }
 			}
 			if ((name !== "NotReadableError" && name !== "TrackStartError") || retries === 2) throw error;
 			await new Promise<void>((resolve, reject) => {

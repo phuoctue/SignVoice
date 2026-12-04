@@ -11,7 +11,7 @@ type CameraPhase = "permission" | "requesting" | "preview";
 const defaultCamera = { facing: "user" } satisfies CameraTarget;
 
 function isMissingCamera(name: string) {
-  return name === "NotFoundError" || name === "OverconstrainedError";
+  return name === "NotFoundError" || name === "DevicesNotFoundError" || name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError";
 }
 
 function openCamera(target: CameraTarget, signal: AbortSignal) {

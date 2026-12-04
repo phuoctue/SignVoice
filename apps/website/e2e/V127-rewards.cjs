@@ -30,11 +30,13 @@ const voucherDefinition = {...definition, _id: poolId, name: 'Ưu đãi tuần',
       const context = await browser.newContext({viewport: {width, height: 1000}, colorScheme: theme, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write']});
       await fixtures(context);
       await context.addInitScript(mode => localStorage.setItem('signvoice.theme', mode), theme);
-      let role = 'ADMIN', seen = false, saved = false, imported = false, claimed = false, revoked = false, manual = false, feature = true;
+      let role = 'ADMIN', seen = false, saved = false, imported = false, claimed = false, revoked = false, manual = false, feature = true, failAdmin = false, emptyAdmin = false;
       const calls = [];
       await context.route('**/api/v1/**', async route => {
         const url = new URL(route.request().url()), p = url.pathname, method = route.request().method();
         let data; calls.push([p, method]);
+        if (p.startsWith('/api/v1/admin/rewards') && failAdmin) return route.fulfill({status:500, json:{success:false,error:{code:'INTERNAL_ERROR',message:'Fixture failure'}}});
+        if (p.startsWith('/api/v1/admin/rewards') && emptyAdmin) return route.fulfill({json:{success:true,data:p.endsWith('/stats') ? {byReward:[],distribution:[],evaluated:0} : p.endsWith('/grants') ? {items:[],total:0} : {enabled:true,items:[]}}});
         if (p.endsWith('/auth/me')) data = {id: userId, displayName: 'Minh Anh', email: 'fixture@example.invalid', isGuest: false, role};
         else if (p === '/api/v1/rewards') data = {enabled: feature, streakDays: 11, next: {id: 'next', name: 'Huy hiệu Tuần 2', icon: '🏅', threshold: 14},
           grants: [{...definition, status: 'GRANTED', seenAt: seen ? 'seen' : null}, {_id: voucherId, name: 'Mã ưu đãi', icon: '🎁', description: '', kind: 'VOUCHER_CODE', status: 'GRANTED', seenAt: null}]};
@@ -89,6 +91,21 @@ const voucherDefinition = {...definition, _id: poolId, name: 'Ưu đãi tuần',
       await page.getByLabel('ID lượt cấp cần thu hồi').fill(voucherId); await page.getByRole('button', {name: 'Thu hồi lượt cấp'}).click();
       await page.getByText('Đã thu hồi phần thưởng.', {exact: true}).waitFor(); assert.equal(revoked, true);
       const download = page.waitForEvent('download'); await page.getByRole('button', {name: 'Xuất CSV'}).click(); assert.equal((await download).suggestedFilename(), 'phan-thuong.csv');
+      // Failed totals must never masquerade as a completed zero or an endless load.
+      failAdmin = true; await page.reload();
+      const loadError = page.getByRole('alert').filter({hasText:'Chưa tải đủ dữ liệu.'});
+      await loadError.waitFor();
+      assert.equal(await page.getByText('Đang tải…', {exact:true}).count(), 0);
+      assert.equal(await page.getByText('0 lượt cấp', {exact:true}).count(), 0);
+      assert.equal(await page.getByText(/Chuỗi gần nhất của 0 học viên/).count(), 0);
+      assert.equal(await page.getByText('Chưa có phần thưởng.', {exact:true}).count(), 0);
+      failAdmin = false; emptyAdmin = true;
+      await loadError.getByRole('button', {name:'Thử lại'}).click();
+      await page.getByText('0 lượt cấp', {exact:true}).waitFor();
+      await page.getByText(/Chuỗi gần nhất của 0 học viên/).waitFor();
+      await page.getByText('Chưa có phần thưởng.', {exact:true}).waitFor();
+      assert.equal(await loadError.count(), 0);
+      assert.equal(await page.getByText('Đang tải…', {exact:true}).count(), 0);
       role = 'USER'; await page.reload(); await page.getByTestId('rewards-access-denied').waitFor();
       feature = false; await page.goto(`${origin}/app/phan-thuong`); await page.getByText('Phần thưởng đang tạm tắt.').waitFor();
       assert.deepEqual(errors, []); await context.close(); console.log(`PASS V127 ${width} ${theme}: reveal/copy/seen, admin save/preview/manual/revoke/export, permission/flag, axe`);

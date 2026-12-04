@@ -72,7 +72,7 @@ function RewardsWorkspace({canWrite}: {canWrite: boolean}) {
     <p role="status" aria-live="polite">{message}</p>
     {(definitions.failed || grants.failed || stats.failed) && <p role="alert">Chưa tải đủ dữ liệu. <Button onClick={reload}>Thử lại</Button></p>}
     <AdminSection title="Các phần thưởng" icon={<Award size={22} aria-hidden="true" />}>
-      {!definitions.data ? <p role="status">Đang tải…</p> : <ul className="rewards-admin-list">{definitions.data.items.map(item => <li key={item._id}>
+      {definitions.busy ? <p role="status">Đang tải…</p> : definitions.failed ? <p>Chưa tải được danh sách phần thưởng.</p> : definitions.data?.items.length === 0 ? <p>Chưa có phần thưởng.</p> : <ul className="rewards-admin-list">{definitions.data?.items.map(item => <li key={item._id}>
         <div><strong>{item.name}</strong><p>{item.criteria.threshold} ngày · {kinds.find(kind => kind.value === item.kind)?.label} · {item.grantedCount}/{item.maxGrants ?? '∞'} lượt</p><small>{item.active ? 'Đang bật' : 'Đã tắt'}</small></div>
         <Button variant="outline" onClick={() => {setDraft(item); setPool(undefined); setPreview(undefined); setCodes('');}}>{canWrite ? 'Chỉnh sửa' : 'Xem'}</Button>
       </li>)}</ul>}
@@ -131,8 +131,10 @@ function RewardsWorkspace({canWrite}: {canWrite: boolean}) {
         <label>Từ ngày<input type="date" value={filter.from} onChange={e => setFilter({...filter, from: e.target.value})} /></label>
         <label>Đến ngày<input type="date" value={filter.to} onChange={e => setFilter({...filter, to: e.target.value})} /></label><Button type="submit">Lọc</Button>
       </form>
-      <p>{grants.data?.total ?? 0} lượt cấp</p>
-      <ul className="rewards-admin-list">{grants.data?.items.map(item => <li key={item._id}><div><strong>{item.name}</strong><p>{new Date(item.grantedAt).toLocaleString('vi-VN')} · {item.streakDays} ngày · {statusLabels[item.status] ?? item.status}</p><small>Học viên: {item.userId}<br />Lượt cấp: {item._id}</small></div></li>)}</ul>
+      {grants.busy ? <p role="status">Đang tải…</p> : grants.failed ? <p>Chưa tải được lịch sử cấp thưởng.</p> : <>
+        <p>{grants.data?.total} lượt cấp</p>
+        <ul className="rewards-admin-list">{grants.data?.items.map(item => <li key={item._id}><div><strong>{item.name}</strong><p>{new Date(item.grantedAt).toLocaleString('vi-VN')} · {item.streakDays} ngày · {statusLabels[item.status] ?? item.status}</p><small>Học viên: {item.userId}<br />Lượt cấp: {item._id}</small></div></li>)}</ul>
+      </>}
       <div className="reward-admin-actions"><Button variant="outline" disabled={page <= 1 || grants.busy} onClick={() => setPage(page - 1)}>Trước</Button><span>Trang {page}</span><Button variant="outline" disabled={page * 50 >= (grants.data?.total ?? 0) || grants.busy} onClick={() => setPage(page + 1)}>Sau</Button>
         <Button variant="outline" disabled={busy} onClick={() => void act(async () => {
           const result = await request(`/api/v1/admin/rewards/grants?export=csv${query}`, value => record(value));
@@ -142,9 +144,9 @@ function RewardsWorkspace({canWrite}: {canWrite: boolean}) {
           setMessage(result.truncated ? 'Đã xuất 5.000 dòng đầu. Lọc ngày để xuất phần còn lại.' : 'Đã xuất CSV.');
         })}>Xuất CSV</Button></div>
     </AdminSection>
-    <AdminSection title="Thống kê" description={`Chuỗi gần nhất của ${stats.data?.evaluated ?? 0} học viên đã được kiểm tra; cập nhật khi học và qua tác vụ mỗi ngày.`}>
-      <div className="reward-stats"><div><h3>Lượt cấp theo phần thưởng</h3><ul>{stats.data?.byReward.map(item => <li key={`${item._id.definitionId}:${item._id.status}`}>{names.get(item._id.definitionId) || 'Phần thưởng'} · {statusLabels[item._id.status] ?? item._id.status}: <strong>{item.count}</strong></li>)}</ul></div>
-        <div><h3>Phân bố chuỗi hiện tại</h3><ul>{stats.data?.distribution.map(item => <li key={String(item._id)}>{({0: '0', 1: '1–6', 7: '7–13', 14: '14–20', 21: '21–29', '30+': '30+'} as Record<string, string>)[String(item._id)]} ngày: <strong>{item.count}</strong></li>)}</ul></div></div>
+    <AdminSection title="Thống kê" description={!stats.busy && !stats.failed && stats.data ? `Chuỗi gần nhất của ${stats.data.evaluated} học viên đã được kiểm tra; cập nhật khi học và qua tác vụ mỗi ngày.` : undefined}>
+      {stats.busy ? <p role="status">Đang tải…</p> : stats.failed ? <p>Chưa tải được thống kê phần thưởng.</p> : <div className="reward-stats"><div><h3>Lượt cấp theo phần thưởng</h3><ul>{stats.data?.byReward.map(item => <li key={`${item._id.definitionId}:${item._id.status}`}>{names.get(item._id.definitionId) || 'Phần thưởng'} · {statusLabels[item._id.status] ?? item._id.status}: <strong>{item.count}</strong></li>)}</ul></div>
+        <div><h3>Phân bố chuỗi hiện tại</h3><ul>{stats.data?.distribution.map(item => <li key={String(item._id)}>{({0: '0', 1: '1–6', 7: '7–13', 14: '14–20', 21: '21–29', '30+': '30+'} as Record<string, string>)[String(item._id)]} ngày: <strong>{item.count}</strong></li>)}</ul></div></div>}
     </AdminSection>
   </div>;
 }
