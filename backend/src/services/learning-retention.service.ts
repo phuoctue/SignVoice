@@ -54,6 +54,21 @@ export function learningRetention(userId: Types.ObjectId, now?: Date) {
   inFlight.set(key, started);
   return started;
 }
+export function rewardStreaks(rows: Activity[]) {
+  const dates = [...new Set(rows.filter(row => row.words > 0).map(row => row.date))].sort();
+  const streaks: {days: number; startDate: string; endDate: string}[] = [];
+  let previous = '';
+  for (const date of dates) {
+    if (previous && shift(previous, 1) === date) {streaks[streaks.length - 1].days++; streaks[streaks.length - 1].endDate = date;}
+    else streaks.push({days: 1, startDate: date, endDate: date});
+    previous = date;
+  }
+  return streaks;
+}
+/** Bounded historical page with checkpoint continuity, including milestones beyond 400 days. */
+export async function learningRewardRetention(userId: Types.ObjectId, now: Date) {
+  return (await import('./reward-history.service')).rewardHistoryPage(userId, now);
+}
 async function computeRetention(userId: Types.ObjectId, now: Date) {
   const settings = await UserSettings.findOne({userId}).select('studyReminder.timezone weeklyGoal learningGoals').lean();
   const timeZone = retentionTimezone(settings?.studyReminder?.timezone);
@@ -77,5 +92,8 @@ async function computeRetention(userId: Types.ObjectId, now: Date) {
   ]);
   const result = retentionSummary(rows, now, timeZone, settings?.weeklyGoal || {unit: 'words', target: 35});
   const goals = settings?.learningGoals || {newWords: 5, reviewWords: 10};
-  return {...result, dailyGoalCompleted: result.today.newWords >= goals.newWords && result.today.reviewed >= goals.reviewWords};
+  const metrics = {...result, rewardStreaks: rewardStreaks(rows), dailyGoalCompleted: result.today.newWords >= goals.newWords && result.today.reviewed >= goals.reviewWords};
+  try {await (await import('./rewards.service')).evaluateRewards(userId, now);}
+  catch {console.warn('Rewards evaluation deferred to daily batch.');}
+  return metrics;
 }

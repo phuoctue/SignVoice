@@ -518,6 +518,7 @@ const adminPermissionGroups = {
   ],
   'Danh mục': ['categories:read', 'categories:write'],
   'Bộ sưu tập công khai': ['collections:read', 'collections:moderate'],
+  'Phần thưởng': ['rewards:read', 'rewards:write'],
 };
 
 class AdminPermissionPicker extends StatelessWidget {

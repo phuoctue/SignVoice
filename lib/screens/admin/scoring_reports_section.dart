@@ -76,29 +76,38 @@ class _ScoringReportsSectionState extends State<ScoringReportsSection> {
         Semantics(
           header: true,
           child: Text(
-            'Báo chấm sai · Ưu tiên thu lại mẫu',
+            'Báo chấm sai',
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
-        const Text(
-          'Ưu tiên từ có nhiều báo cáo; cùng số lượng thì điểm trung bình thấp trước.',
-        ),
-        DropdownButtonFormField<String>(
-          isExpanded: true,
-          initialValue: _status,
-          decoration: const InputDecoration(labelText: 'Trạng thái báo cáo'),
-          items: const [
-            DropdownMenuItem(value: 'OPEN', child: Text('Chưa xử lý')),
-            DropdownMenuItem(value: 'RESOLVED', child: Text('Đã xử lý')),
+        const SizedBox(height: 4),
+        const Text('Ưu tiên thu lại mẫu từ phản hồi của người học.'),
+        const ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text('Cách ưu tiên báo cáo'),
+          children: [
+            Text(
+              'Ưu tiên từ có nhiều báo cáo; cùng số lượng thì điểm trung bình thấp trước.',
+            ),
           ],
-          onChanged: _busy
+        ),
+        const SizedBox(height: 12),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'OPEN', label: Text('Chưa xử lý')),
+            ButtonSegment(value: 'RESOLVED', label: Text('Đã xử lý')),
+          ],
+          selected: {_status},
+          showSelectedIcon: false,
+          style: const ButtonStyle(
+            minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+          ),
+          onSelectionChanged: _busy
               ? null
-              : (value) {
-                  if (value != null) {
-                    _status = value;
-                    _page = 1;
-                    _load();
-                  }
+              : (values) {
+                  _status = values.single;
+                  _page = 1;
+                  _load();
                 },
         ),
         TextButton(
@@ -109,10 +118,41 @@ class _ScoringReportsSectionState extends State<ScoringReportsSection> {
           const LinearProgressIndicator(semanticsLabel: 'Đang tải báo cáo'),
         if (_error != null) Semantics(liveRegion: true, child: Text(_error!)),
         if (!_busy && _error == null && _items.isEmpty)
-          const Text('Chưa có báo cáo.'),
-        for (final item in _items)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.fact_check_outlined,
+                  size: 32,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Chưa có báo cáo.',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _status == 'OPEN'
+                      ? 'Các từ cần thu lại mẫu sẽ xuất hiện khi có phản hồi mới.'
+                      : 'Các từ đã xử lý sẽ xuất hiện tại đây.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        for (final item in _items)
+          Container(
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -124,7 +164,7 @@ class _ScoringReportsSectionState extends State<ScoringReportsSection> {
                   '${item['count']} báo cáo · Điểm TB ${((item['avgScore'] as num) * 100).round()}%',
                 ),
                 Text(
-                  'Gần nhất ${DateTime.parse(item['lastSeen'] as String).toLocal()}',
+                  'Gần nhất ${MaterialLocalizations.of(context).formatShortDate(DateTime.parse(item['lastSeen'] as String).toLocal())} · ${TimeOfDay.fromDateTime(DateTime.parse(item['lastSeen'] as String).toLocal()).format(context)}',
                 ),
                 if (_status == 'OPEN')
                   TextButton(
@@ -132,11 +172,12 @@ class _ScoringReportsSectionState extends State<ScoringReportsSection> {
                       minimumSize: const Size(48, 48),
                     ),
                     onPressed: _busy ? null : () => _resolve(item),
-                    child: Text('Đã xử lý: ${item['word']}'),
+                    child: const Text('Đánh dấu đã thu lại'),
                   ),
               ],
             ),
           ),
+        const Divider(),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -150,7 +191,9 @@ class _ScoringReportsSectionState extends State<ScoringReportsSection> {
                     },
               child: const Text('Trước'),
             ),
-            Text('Trang $_page'),
+            Text(
+              'Trang $_page/${_total == 0 ? 1 : (_total / 20).ceil()} · $_total từ',
+            ),
             TextButton(
               onPressed: _busy || _page * 20 >= _total
                   ? null

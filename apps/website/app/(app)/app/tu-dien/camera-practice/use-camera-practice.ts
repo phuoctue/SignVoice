@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { cameraFailure } from "../../../../../lib/camera-access";
 import { MODEL_LOAD_GUIDANCE_MS } from "./performance-guidance";
 import {
 	buildBypassAttemptPayload,
@@ -115,27 +116,9 @@ export function classifyCaptureFailure(error: unknown): {
 	phase: "denied" | "no_camera" | "camera_busy" | "unsupported" | "error";
 	message: string;
 } {
-	const name = error instanceof Error ? error.name : "";
+	const failure = cameraFailure(error);
+	if (failure) return failure;
 	const msg = error instanceof Error ? error.message : "";
-	if (name === "NotAllowedError" || name === "SecurityError") {
-		return {
-			phase: "denied",
-			message:
-				"Trình duyệt hoặc thiết bị đang chặn quyền camera. Bạn chỉ cần bật lại quyền camera rồi thử lại.",
-		};
-	}
-	if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-		return {
-			phase: "no_camera",
-			message: "Không tìm thấy camera trên thiết bị này. Hãy kết nối hoặc bật camera rồi thử lại.",
-		};
-	}
-	if (name === "NotReadableError" || name === "TrackStartError") {
-		return {
-			phase: "camera_busy",
-			message: "Camera đang được ứng dụng hoặc tab khác sử dụng (Zoom, Teams, Meet…). Hãy đóng ứng dụng đó rồi thử lại.",
-		};
-	}
 	if (
 		msg.includes("UNSUPPORTED") ||
 		msg.includes("GPU_AND_WASM_DETECTOR_UNAVAILABLE") ||
@@ -195,8 +178,8 @@ export function classifyCaptureFailure(error: unknown): {
 
 function isAbortLike(error: unknown): boolean {
 	return (
-		(error instanceof DOMException && error.name === "AbortError") ||
-		(error instanceof Error && error.name === "AbortError")
+		error instanceof Error && error.name === "AbortError" &&
+		error.message === "Camera attempt cancelled"
 	);
 }
 

@@ -225,6 +225,8 @@ async function run() {
   const errors = [];
   let rejectedRequests = 0;
   const track = (page) => {
+    page.setDefaultTimeout(30000);
+    page.setDefaultNavigationTimeout(30000);
     page.on("pageerror", () => errors.push("uncaught page error"));
     page.on("console", (event) => {
       if (event.type() !== "error") return;
@@ -508,6 +510,7 @@ async function run() {
     await archived.getByTestId("app-account-menu").click();
     await archived.goto(site + "/");
     // The archived tab rotated the shared cookie, so reverify the active document.
+    await page.bringToFront();
     await page.reload();
     await page.getByTestId("app-display-name").waitFor();
 
@@ -530,6 +533,7 @@ async function run() {
     assert.equal(await page.getByText(email, { exact: true }).count(), 0);
 
     step = "Back into the archived tab forces a fresh guard before account data";
+    await archived.bringToFront();
     await archived.goBack({ waitUntil: "commit" });
     await archived.waitForURL(login);
     await archived.getByTestId("auth-form").waitFor();
@@ -539,6 +543,7 @@ async function run() {
     console.log(`Persisted lifecycle concealed and rechecked; Chromium Back ${cachedCover === null ? "loaded a fresh document" : "restored a concealed document"}`);
 
     step = "invalid shared hint without a refresh cookie displays the expiry notice";
+    await page.bringToFront();
     await page.evaluate(() => localStorage.setItem("flutter.user_role", JSON.stringify("USER")));
     const [refresh] = await Promise.all([responseFor(page, "refresh"), page.goto(app, { waitUntil: "commit" })]);
     assert.equal(refresh.status(), 400);
@@ -563,7 +568,11 @@ async function run() {
     step = "browser diagnostics";
     assert.deepEqual(errors, []);
     console.log(`PASS app guard, login, logout, Back, rejected session and guest; 0 uncaught/console errors, ${rejectedRequests} expected HTTP rejection diagnostics`);
+  } catch (error) {
+    console.error(`FAIL ${step}`, error);
+    throw error;
   } finally {
+    for (const context of browser.contexts()) await context.close();
     await browser.close();
   }
 }

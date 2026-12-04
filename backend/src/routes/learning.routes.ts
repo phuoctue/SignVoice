@@ -12,6 +12,7 @@ import { FIRST_REMEMBER_STEP, isReviewDue, nextReviewAt } from '../services/lear
 import { exploreTopics, enrolledTopics, objectId, pagination, regexLiteral, topicOrFail, topicWords, topicProgressSummary, PAGE_SIZE, TOPIC_PAGE_SIZE } from '../services/learning.service';
 import { learningAdvice } from '../services/learning-coach.service';
 import { analyzeLearningProgress } from '../services/learning-analysis.service';
+import { learningAssistant } from '../services/learning-assistant.service';
 import {startLearningAiJob,getLearningAiJob} from '../services/learning-ai-jobs.service';
 import { learningHistory } from '../services/learning-history.service';
 import { LearningEvent } from '../models/LearningEvent.model';
@@ -25,6 +26,13 @@ import {learningRetention} from '../services/learning-retention.service';
 
 const router = Router();
 router.use(requireAuth);
+router.use((req, res, next) => {
+  if (req.method !== 'GET') res.once('finish', () => {
+    if (res.statusCode < 400 && !req.user!.isGuest) void import('../services/rewards.service')
+      .then(service => service.evaluateRewards(req.user!.id)).catch(() => console.warn('Rewards evaluation deferred.'));
+  });
+  next();
+});
 router.use((req, res, next) => {
   const publicPreview = req.method === 'GET' && (req.path === '/topics' ||
     /^\/topics\/[a-f0-9]{24}$/i.test(req.path) && (!req.query.stage || req.query.stage === 'ALL'));
@@ -236,6 +244,11 @@ router.post('/quizzes/:id/advice', sessionRateLimit(3), wrap(async (req, res) =>
 router.get('/ai-jobs/:id', wrap(async (req,res)=>{
   const id=parse(z.string().uuid(),req.params.id);
   return res.json({success:true,data:getLearningAiJob(req.user!.id,id)});
+}));
+
+router.get('/assistant', sessionRateLimit(12), wrap(async (req, res) => {
+  parse(z.object({}).strict(), req.query);
+  return res.json({success:true,data:await learningAssistant(req.user!.id)});
 }));
 
 router.post('/coach', sessionRateLimit(6), wrap(async (req, res) => {

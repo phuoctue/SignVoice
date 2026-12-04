@@ -1,5 +1,6 @@
 "use client";
 
+import {AppLink} from './app-link';
 import {useState} from 'react';
 import {useAppAccount} from './app-session-guard';
 import {Button} from './ui-app/button';
@@ -7,7 +8,7 @@ import {decodeRetention, RETENTION_RULES, WEEKLY_MINUTES_COPY} from '../lib/lear
 import {useLearningPage} from '../app/(app)/app/tu-dien/use-learning-page';
 import './learning-retention.css';
 
-export function RetentionSummary({value}: {value: unknown}) {
+export function RetentionSummary({value, editHref}: {value: unknown; editHref?: string}) {
   const data = decodeRetention(value);
   if (!data) return null;
   const {weekly, streak} = data;
@@ -19,8 +20,8 @@ export function RetentionSummary({value}: {value: unknown}) {
       <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" /><circle cx="22" cy="22" r="18" pathLength="100" strokeDasharray={`${ratio * 100} 100`} /></svg>
       <strong>{Math.round(ratio * 100)}%</strong>
     </div>
-    <div><h3>Mục tiêu tuần</h3><p>{weekly.done}/{weekly.target} {unit} · Chuỗi {streak.days} ngày</p>
-      <p className="account-muted">{data.timeZone}</p></div>
+    <div className="retention-copy"><h3>Mục tiêu tuần</h3><p>{weekly.done}/{weekly.target} {unit} · Chuỗi {streak.days} ngày</p></div>
+    {editHref && <AppLink href={editHref} className="retention-edit" aria-label="Sửa mục tiêu tuần">Sửa</AppLink>}
     {streak.milestone && <p role="status" className="retention-milestone">Bạn đã học liên tiếp {streak.milestone} ngày. Mỗi lần học đều là một bước tiến!</p>}
     {ratio === 1 && <p role="status">Bạn đã hoàn thành mục tiêu tuần!</p>}
   </section>;
@@ -44,7 +45,10 @@ export function RetentionSettings() {
     } catch {setMessage('Chưa lưu được. Hãy thử lại.');}
     finally {setBusy(false);}
   }
-  return <section className="account-prefs" aria-label="Cài đặt mục tiêu tuần">
+  return <section className="account-prefs retention-settings" aria-label="Cài đặt mục tiêu tuần">
+    <h3>Mục tiêu tuần</h3>
+    <p className="account-muted">Chọn số từ hoặc phút học mỗi tuần.</p>
+    <details className="settings-details"><summary>Chi tiết</summary><p>{WEEKLY_MINUTES_COPY}</p><p>{RETENTION_RULES}</p></details>
     <RetentionSummary value={page.data} />
     {page.failed && <p role="alert">Chưa tải được mục tiêu tuần. <button type="button" onClick={page.reload}>Thử lại</button></p>}
     {page.data && <>
@@ -52,6 +56,6 @@ export function RetentionSettings() {
       <label className="retention-field"><span>Mục tiêu tuần</span><input type="number" min={1} max={2000} step={1} value={target || page.data.weekly.target} disabled={busy} onChange={event => setTarget(event.target.value)} /></label>
       <Button disabled={busy} onClick={() => void save()}>{busy ? 'Đang lưu…' : 'Lưu mục tiêu tuần'}</Button>
     </>}
-    <p role="status">{message}</p><p>{WEEKLY_MINUTES_COPY}</p><p>{RETENTION_RULES}</p>
+    <p role="status">{message}</p>
   </section>;
 }

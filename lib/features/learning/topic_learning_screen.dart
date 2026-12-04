@@ -26,11 +26,17 @@ class TopicLearningScreen extends StatefulWidget {
     required this.topicId,
     this.study = false,
     this.initialStage = 'ALL',
+    this.initialPage,
+    this.initialWordId,
+    this.initialCameraStep = false,
   });
 
   final String topicId;
   final bool study;
   final String initialStage;
+  final int? initialPage;
+  final String? initialWordId;
+  final bool initialCameraStep;
 
   @override
   State<TopicLearningScreen> createState() => _TopicLearningScreenState();
@@ -180,6 +186,11 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       }
     }
     if (!mounted) return;
+    final requestedPage = widget.initialPage;
+    if (requestedPage != null && requestedPage >= 1 && requestedPage <= 10000 &&
+        RegExp(r'^[a-fA-F0-9]{24}$').hasMatch(widget.initialWordId ?? '')) {
+      position = ['$requestedPage', widget.initialWordId!];
+    }
     pendingPosition = position;
     final storedPage = int.tryParse(position?.firstOrNull ?? '');
     await reloadPage(
@@ -203,7 +214,12 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           data.items.isNotEmpty &&
           cameraPolicy != null) {
         restoringPosition = false;
-        choose(data.items[selectedIndex(data.items)]);
+        final word = data.items[selectedIndex(data.items)];
+        choose(word);
+        if (widget.initialCameraStep && word['_id'] == widget.initialWordId &&
+            _hasCameraPath(word)) {
+          setState(() => _inCameraStep = true);
+        }
       }
     } finally {
       if (mounted && restore) setState(() => preparing = false);

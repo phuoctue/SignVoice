@@ -64,6 +64,7 @@ void main() {
           find.textContaining('Bạn đã học liên tiếp 7 ngày.'),
           findsOneWidget,
         );
+        expect(find.text('Asia/Ho_Chi_Minh'), findsNothing);
         expect(tester.takeException(), isNull);
         if (const bool.fromEnvironment('V68B_CAPTURE')) {
           await tester.runAsync(() async {

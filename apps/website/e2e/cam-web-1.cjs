@@ -47,6 +47,7 @@ async function setUp(context, { switchSources = false } = {}) {
       if (checks.delay) await new Promise((resolve) => { checks.resolve = resolve; });
       const alternate = constraints.video?.deviceId?.exact === "second-fixture";
       if (alternate && checks.missingCamera) throw new DOMException("Camera disconnected", checks.missingCamera);
+      if (checks.frontUnavailable && constraints.video?.facingMode) throw new DOMException("Front unavailable", "OverconstrainedError");
       let stream;
       let paintTimer;
       if (switchSources) {
@@ -59,7 +60,7 @@ async function setUp(context, { switchSources = false } = {}) {
         const track = stream.getVideoTracks()[0];
         const settings = track.getSettings.bind(track);
         track.getSettings = () => ({ ...settings(), deviceId: alternate ? "second-fixture" : "front-fixture",
-          facingMode: alternate ? "environment" : "user" });
+          ...(checks.omitFacingMode ? {} : {facingMode: alternate ? "environment" : "user"}) });
         let frame = 0;
         function paint() {
           pixels.fillStyle = alternate ? "#164e63" : "#14532d";
@@ -135,7 +136,7 @@ async function documentClick(page, nextURL, click) {
   await click();
   const response = await navigated;
   assert.equal(response.headers()["permissions-policy"],
-    nextURL.endsWith(camera) ? "camera=(self), microphone=(self)" : "camera=(), microphone=(self)");
+    "camera=(self), microphone=(self)");
 }
 
 async function browserCoverage(browser, origin) {
@@ -157,9 +158,13 @@ async function browserCoverage(browser, origin) {
     const opened = context.waitForEvent("page");
     await cameraLink.click(options);
     const tab = await opened;
+    // Modified clicks open background tabs; Chrome can defer their subresource load.
+    await tab.bringToFront();
     await tab.waitForURL(origin + camera);
+    await grant(tab).waitFor();
     assert.equal(page.url(), origin + speech);
     await tab.close();
+    await page.bringToFront();
   }
   await documentClick(page, origin + camera, () => cameraLink.press("Enter"));
   await grant(page).waitFor();
@@ -198,8 +203,8 @@ async function browserCoverage(browser, origin) {
   assert.deepEqual(await page.evaluate(() => window.cameraChecks.calls), [], "A reload never starts the camera");
   for (const [error, message] of [
     ["NotAllowedError", /cài đặt trang của trình duyệt/],
-    ["NotFoundError", /kết nối camera rồi thử lại/],
-    ["NotReadableError", /đóng ứng dụng hoặc tab/],
+    ["NotFoundError", /kết nối hoặc bật camera/],
+    ["NotReadableError", /ứng dụng\/tab khác/],
   ]) {
     await page.evaluate((error) => { window.cameraChecks.failure = error; }, error);
     await grant(page).click();
@@ -309,6 +314,7 @@ async function browserCoverage(browser, origin) {
     await grant(page).waitFor();
     const beforeFallback = await page.evaluate((failure) => {
       window.cameraChecks.missingCamera = failure;
+      window.cameraChecks.omitFacingMode = true;
       return window.cameraChecks.calls.length;
     }, failure);
     await grant(page).click();
@@ -319,7 +325,22 @@ async function browserCoverage(browser, origin) {
     assert.equal(attempts[1].audio, false);
     assert.deepEqual(attempts[1].video.facingMode, { ideal: "user" });
     assert.equal(attempts[1].video.deviceId, undefined);
+    assert.equal(await page.locator('video').evaluate(video => video.classList.contains('camera-mirrored')), true,
+      "Front recovery remains mirrored when track settings omit facingMode");
   }
+
+  await page.getByRole("button", { name: "Đổi camera" }).click();
+  const beforeAny = await page.evaluate(() => {
+    window.cameraChecks.frontUnavailable = true;
+    return window.cameraChecks.calls.length;
+  });
+  await grant(page).click();
+  await page.getByTestId("camera-result").waitFor();
+  const anyAttempts = await page.evaluate(before => window.cameraChecks.calls.slice(before), beforeAny);
+  assert.equal(anyAttempts.length, 4, "Selected device, front, relaxed front, then any camera");
+  assert.deepEqual(anyAttempts[2].video, {facingMode:{ideal:"user"}});
+  assert.equal(anyAttempts[3].video, true);
+  await page.evaluate(() => { window.cameraChecks.frontUnavailable = false; });
 
   await page.getByRole("button", { name: "Thêm vào câu" }).click();
   await page.getByRole("button", { name: "Dừng camera" }).click();
@@ -421,7 +442,11 @@ async function run() {
     const origin = `http://127.0.0.1:${server.address().port}`;
     await screenshots(browser, origin);
     await browserCoverage(browser, origin);
+  } catch (error) {
+    console.error(error);
+    throw error;
   } finally {
+    for (const context of browser.contexts()) await context.close();
     await browser.close();
     server.closeAllConnections();
     server.close();

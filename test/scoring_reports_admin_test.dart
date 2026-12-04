@@ -84,6 +84,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.textContaining('12 báo cáo'), findsOneWidget);
+      expect(find.byType(SegmentedButton<String>), findsOneWidget);
+      expect(find.text('Trang 1/1 · 1 từ'), findsOneWidget);
       if (const bool.fromEnvironment('V68A_CAPTURE')) {
         await tester.runAsync(() async {
           final boundary =
@@ -99,8 +101,8 @@ void main() {
           await file.writeAsBytes(bytes!.buffer.asUint8List());
         });
       }
-      await tester.ensureVisible(find.text('Đã xử lý: Xin chào'));
-      await tester.tap(find.text('Đã xử lý: Xin chào'));
+      await tester.ensureVisible(find.text('Đánh dấu đã thu lại'));
+      await tester.tap(find.text('Đánh dấu đã thu lại'));
       await tester.pumpAndSettle();
       expect(resolved, true);
       expect(find.text('Chưa có báo cáo.'), findsOneWidget);

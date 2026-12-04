@@ -1,5 +1,11 @@
 # Runbook chủ dự án — V68 đến V95
 
+## V130 — rewards index provisioning
+
+Runtime không cần quyền DDL cho rewards: model tắt autoCreate/autoIndex ngoài test cô lập. Trước khi bật rewards trên DB mới, owner dùng môi trường đích đã xác minh, từ `backend/` chạy `npm run db:reward-indexes` (chỉ kiểm tra); sau review/backup chạy `npm run db:reward-indexes -- --apply` nếu thiếu. Apply chỉ tạo collection/index khai báo, không drop/sửa dữ liệu. Chạy lại kiểm tra trước startup. Thiếu index sẽ fail closed `REWARD_INDEXES_NOT_READY:<collection>`; không cấp quyền DDL cho tài khoản runtime. Có thể giữ `STREAK_REWARDS_ENABLED=false` trong lúc chuẩn bị.
+
+Index bắt buộc ngoài `_id`: `reward_definitions`: unique sparse `seedKey`, `active+criteria.threshold`; `reward_grants`: unique `userId+definitionId+period`, `definitionId+grantedAt(desc)`, `userId+grantedAt(desc)`, `grantedAt(desc)`; `reward_vouchers`: unique `definitionId+codeHash`, `definitionId+allocatedTo`; `reward_evaluations`: unique `userId`, `evaluatedAt`. Xem [REWARDS.md](REWARDS.md) cho chính sách reset/expiry/checkpoint. Worker V130 chỉ thử provisioning trong Mongo cô lập.
+
 Đối chiếu ngày 03/12/2026, `feature/learning` HEAD `3a503768`. Đây là hướng dẫn thao tác tương lai; V97 chỉ sửa docs, không deploy, chạy DB, gọi model hay phát hành. Các tên biến dưới đây không kèm giá trị bí mật. Test phải xong trước main; ghi SHA phát hành, cấu hình hiệu lực, kết quả smoke và người duyệt.
 
 ## 1. Biến môi trường: đặt ở đâu

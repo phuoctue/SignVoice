@@ -158,6 +158,7 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/dictionary', (await import('./routes/dictionary.routes')).default);
   app.use('/api/v1/learning', (await import('./routes/sentence-learning.routes')).default);
   app.use('/api/v1/learning', (await import('./routes/learning.routes')).default);
+  app.use('/api/v1/rewards', (await import('./routes/rewards.routes')).default);
   app.use('/api/v1/sign-collections', (await import('./routes/sign-collection.routes')).default);
   app.use('/api/v1/shared-collections', (await import('./routes/collection-discovery.routes')).default);
   app.use('/api/v1/shared-collections', (await import('./routes/sign-collection.routes')).sharedCollectionRouter);
@@ -174,6 +175,7 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/users', (await import('./routes/notification.routes')).default);
   app.use('/api/v1/staff', (await import('./routes/staff.routes')).default);
   app.use('/api/v1/admin/collections', (await import('./routes/collection-moderation.routes')).default);
+  app.use('/api/v1/admin/rewards', (await import('./routes/rewards.routes')).adminRewardsRouter);
   app.use('/api/v1/admin', (await import('./routes/admin.routes')).default);
 
   // Browsers with an old registration need an update that unregisters it.

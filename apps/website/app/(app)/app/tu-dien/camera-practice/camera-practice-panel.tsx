@@ -475,8 +475,8 @@ function ActiveCameraPracticePanel({
 								<Info size={20} />
 							</span>
 							<div className="cam-alert-body">
-								<h3>Camera đang bị chặn trên trình duyệt hoặc thiết bị</h3>
-								<p>Hãy bật lại quyền camera theo hướng dẫn ngắn bên dưới rồi thử lại.</p>
+								<h3>Kiểm tra quyền camera</h3>
+								<p>Trình duyệt chưa xác nhận quyền camera cho trang này. Bấm Thử lại để kiểm tra; nếu bị từ chối, làm theo hướng dẫn bên dưới.</p>
 								<CameraPermissionSteps />
 								<div className="cam-actions">
 									<button

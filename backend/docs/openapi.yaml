@@ -4071,6 +4071,54 @@ paths:
         '200': {description: No-store pending, completed with result DTO, or failed with a sanitized message}
         '401': {description: Current valid account session required}
         '404': {description: Job expired, server restarted, or job belongs to another account}
+  /api/v1/learning/assistant:
+    get:
+      tags: [Dictionary]
+      summary: Three deterministic daily actions and a weekly learning summary
+      description: No input. Authenticated owner, active trial, 12 requests per minute. Vietnamese weekly prose uses only aggregate statistics with provider guards, timeouts and owner/week/activity caching. Rules fallback when no provider or invalid prose. See docs/active/LEARNING_ASSISTANT.md.
+      operationId: getLearningAssistant
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Daily actions and weekly prose
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: {type: boolean}
+                  data:
+                    type: object
+                    required: [actions, weekly, generatedAt]
+                    properties:
+                      actions:
+                        type: array
+                        minItems: 3
+                        maxItems: 3
+                        items:
+                          type: object
+                          required: [kind, label, detail]
+                          properties:
+                            kind: {type: string, enum: [review, practice, lesson, explore, goal, progress]}
+                            label: {type: string}
+                            detail: {type: string}
+                            topicId: {type: string, pattern: '^[a-f0-9]{24}$'}
+                            entryId: {type: string, pattern: '^[a-f0-9]{24}$'}
+                            page: {type: integer, minimum: 1}
+                            lesson: {type: integer, minimum: 1}
+                            count: {type: integer, minimum: 1}
+                      weekly:
+                        type: object
+                        required: [text, source]
+                        properties:
+                          text: {type: string, maxLength: 599}
+                          source: {type: string, enum: [ai, rules]}
+                      generatedAt: {type: string, format: date-time}
+        '400': {description: Unexpected input}
+        '401': {description: Authentication required}
+        '403': {description: Active trial required}
+        '429': {description: Owner rate limit reached}
   /api/v1/learning/analysis:
     post:
       tags: [Dictionary]

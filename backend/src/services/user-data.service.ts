@@ -17,6 +17,7 @@ import {SentenceProgress, SentenceExercise} from '../models/SentenceProgress.mod
 import {NotificationDevice, UserNotification} from '../models/Notification.model';
 import {SignCollection,SignNote,CollectionReport} from '../models/SignCollection.model';
 import {CollectionImport} from '../models/CollectionImport.model';
+import {RewardGrant, RewardEvaluation, RewardVoucher} from '../models/Reward.model';
 import {assertTrialActive} from './guest-trial.service';
 
 export const missing = () => new AppError('Không tìm thấy dữ liệu.', 404, 'NOT_FOUND');
@@ -35,18 +36,21 @@ export async function provePassword(user: IUser, password?: string) {
   }
 }
 /** The account write makes concurrent save/reset/deletion conflict instead of leaving orphan data. */
-export async function userTransaction<T>(userId: Types.ObjectId, operation: (session: ClientSession) => Promise<T>): Promise<T> {
+export async function userTransaction<T>(userId: Types.ObjectId, operation: (session: ClientSession) => Promise<T>, deadline?: number): Promise<T> {
   return mongoose.connection.transaction(async session => {
-    const lock = await User.updateOne({_id: userId, status: AccountStatus.ACTIVE}, {$inc: {dataVersion: 1}}, {session});
+    const checkDeadline = () => {if (deadline && Date.now() >= deadline) throw new AppError('Phần thưởng sẽ được kiểm tra lại sau.', 503, 'REWARD_DEADLINE');};
+    checkDeadline();
+    const lock = await User.updateOne({_id: userId, status: AccountStatus.ACTIVE}, {$inc: {dataVersion: 1}}, {session}).maxTimeMS(deadline ? 1000 : 0);
     if (!lock.matchedCount) throw missing();
-    const user = await User.findById(userId).select('isGuest').session(session);
+    const user = await User.findById(userId).select('isGuest').session(session).maxTimeMS(deadline ? 1000 : 0);
     if (user?.isGuest) await assertTrialActive(userId, session);
     const result = await operation(session);
     if (user?.isGuest) await assertTrialActive(userId, session);
+    checkDeadline();
     return result;
-  });
+  }, deadline ? {maxCommitTimeMS: 1000} : undefined);
 }
-export async function clearOwnedData(userId: Types.ObjectId, session: ClientSession) {
+export async function clearOwnedData(userId: Types.ObjectId, session: ClientSession, deletingAccount = false) {
   const collections=await SignCollection.find({userId}).select('_id').session(session).lean();
   await CollectionReport.deleteMany({$or:[{userId},{collectionId:{$in:collections.map(row=>row._id)}}]},{session});
   await CollectionImport.deleteMany({$or:[{userId},{collectionId:{$in:collections.map(row=>row._id)}}]},{session});
@@ -59,6 +63,15 @@ export async function clearOwnedData(userId: Types.ObjectId, session: ClientSess
   const conversations = await Conversation.deleteMany({userId}, {session});
   const history = await SearchHistory.deleteMany({userId}, {session});
   await UserSettings.deleteOne({userId}, {session});
+  if (deletingAccount) {
+    await RewardGrant.deleteMany({userId}, {session});
+    await RewardEvaluation.deleteOne({userId}, {session});
+    // Spent codes are never returned to the pool, even after account deletion.
+    await RewardVoucher.updateMany({allocatedTo: userId}, {$set: {allocatedTo: new Types.ObjectId('000000000000000000000000')}}, {session});
+  } else {
+    // Lifetime grants (including revoked ones) survive a learning reset.
+    await RewardEvaluation.updateOne({userId}, {$unset: {scanFrom: 1, carry: 1, workOffset: 1, definitionAfter: 1}, $set: {currentStreak: 0}}, {session});
+  }
   for (const model of [ScoringReport, TopicEnrollment, WordProgress, PersonalWord, ReviewQuiz, LearningEvent, PracticeSession, SentenceProgress, SentenceExercise, NotificationDevice, UserNotification,SignCollection,SignNote,CollectionReport]) {
     await model.collection.deleteMany({userId}, {session});
   }

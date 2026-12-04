@@ -1,5 +1,7 @@
 "use client";
 
+import "./topic-polish.css";
+
 import {
 	BookOpen,
 	CalendarClock,
@@ -1069,7 +1071,7 @@ function Topic({ id }: { id: string }) {
 		if (saving === "start") return "Đang mở…";
 		if (!enrolled) return "Bắt đầu học";
 		if (showQuizCta && summary) return `Ôn ${summary.review} từ đến hạn`;
-		if (nextLesson) return `Học tiếp: Bài ${nextLesson.number} – ${nextLesson.word}`;
+		if (nextLesson) return "Học tiếp";
 		if ((summary?.learning ?? 0) > 0) return "Tiếp tục học";
 		return "Xem lại bài học";
 	})();
@@ -1334,7 +1336,8 @@ function Topic({ id }: { id: string }) {
 								<Button
 									className="learn-action learn-topic-cta"
 									disabled={disabled || summary.total === 0}
-									title={primaryCtaLabel}
+									title={nextLesson ? `Bài ${nextLesson.number} – ${nextLesson.word}` : primaryCtaLabel}
+									aria-description={nextLesson ? `Bài ${nextLesson.number} – ${nextLesson.word}` : undefined}
 									onClick={start}
 								>
 									<Play size={16} aria-hidden="true" />

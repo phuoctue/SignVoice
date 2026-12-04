@@ -48,6 +48,7 @@ import 'services/learning/sentence_service.dart';
 import 'services/api/api_client.dart';
 import 'services/notifications/notification_service.dart';
 import 'features/notifications/notification_screens.dart';
+import 'features/rewards/rewards_screen.dart';
 
 class SignVoiceApp extends StatefulWidget {
   const SignVoiceApp({
@@ -499,6 +500,7 @@ class AccessGate extends StatelessWidget {
               'S31',
               '/study-reminder',
               '/notifications',
+              '/rewards',
               '/learn/personal',
             }.contains(screenId) ||
             screenId.startsWith('/collections/') ||
@@ -574,8 +576,8 @@ class AccessGate extends StatelessWidget {
     if (screenId == 'staff') {
       return const AdminDashboardScreen();
     }
-    if (screenId == '/notifications' || screenId == '/study-reminder') {
-      final page = screenId == '/notifications'
+    if (screenId == '/notifications' || screenId == '/study-reminder' || screenId == '/rewards') {
+      final page = screenId == '/rewards' ? const RewardsScreen() : screenId == '/notifications'
           ? const NotificationsScreen()
           : const StudyReminderScreen();
       return auth.user?.isGuest == true
@@ -605,7 +607,12 @@ class AccessGate extends StatelessWidget {
       if (uri.pathSegments.length == 3 && uri.pathSegments[1] == 'topic') {
         final topicId = uri.pathSegments[2];
         if (uri.queryParameters['study'] == '1') {
-          return TopicLearningScreen(topicId: topicId, study: true);
+          return TopicLearningScreen(
+            topicId: topicId, study: true,
+            initialPage: int.tryParse(uri.queryParameters['page'] ?? ''),
+            initialWordId: uri.queryParameters['word'],
+            initialCameraStep: uri.queryParameters['step'] == 'camera',
+          );
         }
         if (uri.queryParameters['sentences'] == '1') {
           return SentenceUnitScreen(topicId: topicId, reviewOnly: uri.queryParameters['review'] == '1');

@@ -808,8 +808,8 @@ async function runAttemptAndWait(page, targetLocator) {
 
     adminView = true;
     await page.goto(`${site}/app/quan-tri`);
-    const reports = page.getByRole('region', {name:'Báo chấm sai · Ưu tiên thu lại mẫu'});
-    await reports.getByText(/12 báo cáo/).waitFor();
+    const reports = page.getByRole('region', {name:'Báo chấm sai', exact:true});
+    await reports.getByRole('table', {name:'Các từ được báo chấm sai'}).getByRole('cell', {name:'12', exact:true}).waitFor();
     await runAxe(page, 'V68A-admin-1440-light');
     await shot(page, 'V7-CAM-admin-1440-light');
     await page.setViewportSize({width:375,height:812});
@@ -817,7 +817,7 @@ async function runAttemptAndWait(page, targetLocator) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await runAxe(page, 'V68A-admin-375-dark');
     await shot(page, 'V7-CAM-admin-375-dark');
-    await reports.getByRole('button', {name:/Đánh dấu đã xử lý/}).click();
+    await reports.getByRole('button', {name:/Đánh dấu đã thu lại mẫu cho/}).click();
     await reports.getByText('Chưa có báo cáo.', {exact:true}).waitFor();
     assert.deepEqual(pageErrors, [], "zero uncaught page errors");
     console.log("camera-practice E2E passed (gate ON/OFF, privacy, denied, preview+slow, warm model reuse, duration preference, unscorable, fail, 503+429 idempotent retry, pass+unlock, NO_TEMPLATE bypass, remembered-word camera step, 1440/390 light/dark, axe 0 violations).");

@@ -31,7 +31,9 @@ async function findFreePort() {
 async function waitFor(url) {
   for (let attempt = 0; attempt < 40; attempt++) {
     try {
-      if ((await fetch(url)).ok) return;
+      const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+      await response.arrayBuffer();
+      if (response.ok) return;
     } catch {
       /* starting */
     }
@@ -784,6 +786,7 @@ async function run() {
       },
     );
     await waitFor(`${nextOrigin}/health`);
+    for (const route of ['/', '/app', '/app/tu-dien', `/app/tu-dien/chu-de/${seed.catCommId}`]) await waitFor(nextOrigin + route);
 
     const browser = await chromium.launch({
       executablePath: chrome,
@@ -794,7 +797,11 @@ async function run() {
       // Each suite gets its own production proxy limiter on the disposable origin.
       app = await createApp();
       await runLearningHubChecks({ browser, site, seed, backend, checkContrast });
+    } catch (error) {
+      console.error(error);
+      throw error;
     } finally {
+      for (const context of browser.contexts()) await context.close();
       await browser.close();
     }
 

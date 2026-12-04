@@ -858,11 +858,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
             : topicName);
 
     final nextLesson = data.enrolled ? _nextLesson(data) : null;
-    final ctaLabel = !data.enrolled
-        ? 'Bắt đầu học'
-        : nextLesson != null
-        ? 'Học tiếp: Bài ${nextLesson.number} – ${nextLesson.word}'
-        : 'Học tiếp';
+    final ctaLabel = !data.enrolled ? 'Bắt đầu học' : 'Học tiếp';
 
     final offset = (_page - 1) * data.pageSize;
     final indexedWords = <(int, LearningRecord)>[];
@@ -960,15 +956,20 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                     ),
                   ],
                 );
-                final startCta = AppButton(
-                  ctaLabel,
-                  key: const ValueKey('learn-start'),
-                  icon: Icons.play_arrow_rounded,
-                  compact: wideHeader,
-                  busy: _busy,
-                  onPressed: _busy || total == 0
-                      ? null
-                      : () => _startOrContinue(enrolled: data.enrolled),
+                final startCta = Tooltip(
+                  message: nextLesson == null
+                      ? ctaLabel
+                      : 'Bài ${nextLesson.number} – ${nextLesson.word}',
+                  child: AppButton(
+                    ctaLabel,
+                    key: const ValueKey('learn-start'),
+                    icon: Icons.play_arrow_rounded,
+                    compact: true,
+                    busy: _busy,
+                    onPressed: _busy || total == 0
+                        ? null
+                        : () => _startOrContinue(enrolled: data.enrolled),
+                  ),
                 );
                 if (wideHeader) {
                   return Row(
@@ -994,7 +995,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                       ),
                     ],
                     const SizedBox(height: 14),
-                    startCta,
+                    Align(alignment: Alignment.centerRight, child: startCta),
                   ],
                 );
               },

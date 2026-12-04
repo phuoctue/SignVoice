@@ -1,6 +1,6 @@
-.retention-card { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: 1rem; border: 1px solid var(--border); border-radius: 1rem; }
+.retention-card { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 1rem; border: 1px solid var(--ui-border); border-radius: 1rem; }
 .retention-card h3, .retention-card p { margin: 0; }
-.retention-ring { width: 76px; height: 76px; position: relative; flex-shrink: 0; display: grid; place-items: center; }
+.retention-ring { width: 48px; height: 48px; position: relative; flex-shrink: 0; display: grid; place-items: center; }
 .retention-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .retention-ring circle { fill: none; stroke: currentColor; stroke-width: 3; opacity: .18; }
 .retention-ring circle + circle { opacity: 1; stroke: var(--ui-primary); }
@@ -9,3 +9,16 @@
 .retention-card .retention-milestone { width: 100%; font-weight: 700; animation: retention-appear .4s ease-out; }
 @keyframes retention-appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .retention-card .retention-milestone { animation: none; } }
+
+.retention-card { background: var(--ui-card); color: var(--ui-card-foreground); }
+.retention-copy { flex: 1; min-width: 0; }
+.retention-copy h3 { font-size: .875rem; font-weight: 700; }
+.retention-copy p { font-size: .875rem; color: var(--ui-muted-foreground); }
+.retention-ring strong { font-size: .75rem; }
+.retention-edit { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: var(--ui-primary); font-size: .875rem; border-radius: 8px; }
+.retention-settings { padding: 20px; border: 1px solid var(--ui-border); border-radius: 16px; background: var(--ui-card); gap: 12px; }
+.retention-settings > h3, .retention-settings p { margin: 0; }
+.retention-settings > button { justify-self: start; min-height: 44px; }
+.settings-details { font-size: .875rem; color: var(--ui-muted-foreground); }
+.settings-details summary { cursor: pointer; min-height: 44px; display: list-item; align-content: center; color: var(--ui-primary); width: fit-content; }
+.settings-details p + p { margin-top: 8px; }

@@ -1,17 +1,15 @@
 "use client";
 
-import { ChartNoAxesCombined, ChartNoAxesColumn, History, Play, RotateCcw, Sparkles } from "lucide-react";
+import { ChartNoAxesColumn, History, Play, RotateCcw } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AppLink } from "../../../../../components/app-link";
-import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { learningHistoryRoute, learningInsightsRoute, reviewPlaceholderRoute } from "../../../../../lib/app-routes";
-import { record } from "../../../../../lib/auth-session";
 import { LearningError, LearningPager, LearningRefresh, LearningTabs, ProgressSummary } from "../learn-controls";
-import { count, decodeStudying, text } from "../learn-data";
+import { decodeStudying } from "../learn-data";
 import { topicColumns } from "../learning-hub";
 import { useLearningPage } from "../use-learning-page";
 import { isObjectId } from "../library";
@@ -29,87 +27,7 @@ const TopicStudy = dynamic(() => import("../topic-study"), {
   ),
 });
 
-const jobId = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
-type Feature = "analysis" | "coach";
-
-function InsightSummaryCard({
-  analysis,
-  advice,
-}: {
-  analysis?: Record<string, unknown>;
-  advice?: Record<string, unknown>;
-}) {
-  const counts = analysis ? record(analysis.summary) : undefined;
-  const percent = Math.min(100, count(counts?.rememberedPercent));
-  const allTopics = analysis && Array.isArray(analysis.topics)
-    ? analysis.topics.slice(0, 5).map(record).filter((topic) => topic !== undefined)
-    : [];
-  const focusTopics = allTopics.slice(0, 3);
-  const analysisText = analysis ? text(analysis.analysis).trim() : "";
-  const adviceText = advice ? text(advice.advice).trim() : "";
-  const primaryTip = adviceText || analysisText;
-  const secondaryTip = adviceText && analysisText && adviceText !== analysisText ? analysisText : "";
-  const hasDetails = allTopics.length > 0 || Boolean(secondaryTip);
-
-  return (
-    <section
-      className="learn-panel learn-insight-card"
-      aria-label={analysis ? "Phân tích tiến độ" : "Gợi ý ôn tập"}
-      data-testid="learning-insight-card"
-    >
-      <div className="learn-insight-head">
-        {analysis ? (
-          <p className="learn-insight-summary">
-            Đã nhớ <strong>{count(counts?.remembered)}/{count(counts?.total)}</strong> từ ({percent}%)
-            {count(counts?.topicCount) > 0 ? ` · ${count(counts?.topicCount)} chủ đề` : ""}
-          </p>
-        ) : (
-          <p className="learn-insight-summary">
-            <strong>Gợi ý ôn tập</strong>
-          </p>
-        )}
-      </div>
-
-      {focusTopics.length > 0 && (
-        <ul className="learn-insight-chips" aria-label="Chủ đề cần tập trung">
-          {focusTopics.map((topic) => {
-            const name = text(topic.name);
-            const reviewCount = count(topic.review);
-            const remembered = count(topic.remembered);
-            const total = count(topic.total);
-            return (
-              <li key={text(topic.id) || name} className="learn-insight-chip">
-                <span>{name}</span>
-                <small>{reviewCount > 0 ? `${reviewCount} cần ôn` : `${remembered}/${total}`}</small>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      {primaryTip && <p className="learn-insight-tip">{primaryTip}</p>}
-
-      {hasDetails && (
-        <details className="learn-insight-details" data-testid="learning-insight-details">
-          <summary>Xem chi tiết</summary>
-          <div className="learn-insight-details-body">
-            {secondaryTip && <p>{secondaryTip}</p>}
-            {allTopics.length > 0 && (
-              <ul>
-                {allTopics.map((topic) => (
-                  <li key={text(topic.id) || text(topic.name)}>
-                    <strong>{text(topic.name)}</strong>: đã nhớ {count(topic.remembered)}/{count(topic.total)} từ ({count(topic.rememberedPercent)}%)
-                    {count(topic.review) > 0 ? `, cần ôn ${count(topic.review)} từ` : ""}.
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </details>
-      )}
-    </section>
-  );
-}
+import { LearningAssistant } from "./learning-assistant";
 
 export default function Studying() {
   const params = useSearchParams();
@@ -127,50 +45,8 @@ export default function Studying() {
 }
 
 function StudyingTopics() {
-  const { request } = useAppAccount();
   const [page, setPage] = useState(1);
   const { data, failed, busy, reload } = useLearningPage(`/api/v1/learning/progress?page=${page}&stage=ALL`, decodeStudying);
-  const [running, setRunning] = useState<Feature>();
-  const [error, setError] = useState("");
-  const [analysis, setAnalysis] = useState<Record<string, unknown>>();
-  const [advice, setAdvice] = useState<Record<string, unknown>>();
-  const active = useRef<AbortController>(null);
-  useEffect(() => () => active.current?.abort(), []);
-
-  async function run(feature: Feature) {
-    if (active.current) return;
-    const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]);
-    active.current = controller;
-    setRunning(feature);
-    setError("");
-    try {
-      const requestKey = crypto.randomUUID().replaceAll("-", "");
-      let result = await request(`/api/v1/learning/${feature}`, record, {
-        method: "POST", body: { async: true, requestKey }, signal,
-      });
-      while (result.state === "pending") {
-        const id = result.id;
-        if (typeof id !== "string" || id.length !== 36 || !jobId.test(id)) throw new Error("Mã tác vụ không hợp lệ.");
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 3000));
-        signal.throwIfAborted();
-        result = await request(`/api/v1/learning/ai-jobs/${id}`, record, { signal });
-      }
-      const value = result.state === "completed" ? record(result.result) : result.state === undefined ? result : undefined;
-      if (!value) throw new Error("Tác vụ chưa hoàn tất.");
-      if (!controller.signal.aborted) (feature === "analysis" ? setAnalysis : setAdvice)(value);
-    } catch {
-      if (!controller.signal.aborted) setError(feature === "analysis"
-        ? "Chưa phân tích được tiến độ. Hãy thử lại."
-        : "Chưa tải được gợi ý ôn tập. Hãy thử lại.");
-    } finally {
-      if (!controller.signal.aborted) {
-        active.current = null;
-        setRunning(undefined);
-      }
-    }
-  }
-
   return <div className="app-learning-hub learn-studying" data-testid="learn-studying">
     <LearningRefresh refresh={reload} busy={busy} title="Đang học" />
     <LearningTabs selected={1} />
@@ -197,16 +73,7 @@ function StudyingTopics() {
       <AppLink className="hub-text-button" href={learningHistoryRoute.next}><History aria-hidden="true" />Lịch sử học tập</AppLink>
       <AppLink className="hub-text-button" href={learningInsightsRoute.next}><ChartNoAxesColumn aria-hidden="true" />Thống kê &amp; mục tiêu</AppLink>
     </div>
-    <div className="learn-actions">
-      <Button className="learn-action" disabled={!!running || busy} onClick={() => void run("analysis")}>
-        <ChartNoAxesCombined aria-hidden="true" />{running === "analysis" ? "Đang phân tích…" : "Phân tích tiến độ cá nhân"}
-      </Button>
-      <Button variant="secondary" className="learn-action learn-secondary" disabled={!!running} onClick={() => void run("coach")}>
-        <Sparkles aria-hidden="true" />{running === "coach" ? "Đang tải gợi ý…" : "Gợi ý ôn tập"}
-      </Button>
-    </div>
-    {error && <p className="hub-error" role="alert">{error}</p>}
-    {(analysis || advice) && <InsightSummaryCard analysis={analysis} advice={advice} />}
+    <LearningAssistant />
     <section className="hub-results" aria-label="Danh sách chủ đề đang học" aria-busy={busy}>
       {busy && data && <div className="lib-progress" role="progressbar" aria-label="Đang tải tiến độ" />}
       {busy && !data && <ListSkeleton variant="topics" label="Đang tải chủ đề đang học…" />}

@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, ChevronRight, Info, type LucideIcon, LogOut, Palette, RefreshCw, Shield, User, Volume2 } from "lucide-react";
+import { Award, BellRing, ChevronRight, Info, type LucideIcon, LogOut, Palette, RefreshCw, Shield, User, Volume2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
@@ -19,12 +19,14 @@ import { ProfilePanel } from "./panels/profile-panel";
 import { ReminderPanel } from "./panels/reminder-panel";
 import { SyncPanel } from "./panels/sync-panel";
 import { VoicePanel } from "./panels/voice-panel";
+import { RewardsPanel } from "../../../../components/rewards";
 
 const GuestPanel = dynamic(() => import("../../../../components/guest-area").then((module) => module.GuestPanel));
 
-type Section = "ho-so" | "giong-doc" | "giao-dien" | "lich-hoc" | "dong-bo" | "quyen-rieng-tu" | "thong-tin";
+type Section = "ho-so" | "phan-thuong" | "giong-doc" | "giao-dien" | "lich-hoc" | "dong-bo" | "quyen-rieng-tu" | "thong-tin";
 const sections: readonly { id: Section; title: string; hint: string; icon: LucideIcon; guest?: true }[] = [
   { id: "ho-so", title: "Hồ sơ", hint: "Thông tin tài khoản và vai trò sử dụng", icon: User },
+  { id: "phan-thuong", title: "Phần thưởng", hint: "Huy hiệu, danh hiệu và mốc học liên tục", icon: Award },
   { id: "giong-doc", title: "Giọng đọc", hint: "Tốc độ, cao độ và tự động phát âm thanh", icon: Volume2, guest: true },
   { id: "giao-dien", title: "Giao diện & Trợ năng", hint: "Chế độ tối, cỡ chữ và độ tương phản cao", icon: Palette, guest: true },
   { id: "lich-hoc", title: "Lịch nhắc học", hint: "Giờ và ngày nhắc học", icon: BellRing },
@@ -73,6 +75,7 @@ function HubView({ guest, name, color, image, line, synced, top, renderProfile }
   function panel(id: Section): ReactNode {
     switch (id) {
       case "ho-so": return renderProfile(password);
+      case "phan-thuong": return <RewardsPanel />;
       case "giong-doc": return <VoicePanel />;
       case "giao-dien": return <AppearancePanel />;
       case "lich-hoc": return <ReminderPanel />;

@@ -209,10 +209,6 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             ],
           ),
           const SizedBox(height: 6),
-          if (retention != null) ...[
-            RetentionSummary(data: retention),
-            const SizedBox(height: 12),
-          ],
           Text(
             'Mục tiêu hôm nay: ${count(today, 'newWords')}/${count(goals, 'newWords')} từ mới · '
             '${count(today, 'reviewed')}/${count(goals, 'reviewWords')} từ ôn',
@@ -273,7 +269,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     );
 
-    return AppCard(
+    final reviewCard = AppCard(
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -485,6 +481,22 @@ class _TodayReviewCardState extends State<TodayReviewCard>
           ],
         ],
       ),
+    );
+    final retention = insights?['retention'] as Map?;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (retention != null) ...[
+          AppCard(
+            child: RetentionSummary(
+              data: retention,
+              onEdit: () => navigate('/study-reminder'),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        reviewCard,
+      ],
     );
   }
 }

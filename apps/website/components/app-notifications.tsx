@@ -181,7 +181,9 @@ export function NotificationBell() {
                 </>;
                 return (
                   <li key={item.id}>
-                    {item.learning
+                    {item.reward
+                      ? <AppLink href="/app/phan-thuong" className="app-notice" onClick={() => { markRead(item); close(false); }}>{content}</AppLink>
+                      : item.learning
                       ? <AppLink href={studyingRoute.next} className="app-notice" onClick={() => { markRead(item); close(false); }}>{content}</AppLink>
                       : item.read
                         ? <div className="app-notice">{content}</div>

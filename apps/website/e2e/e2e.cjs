@@ -180,7 +180,11 @@ async function checkDictionaryLatency(mongoCommands, delayNextApi) {
 
 async function waitFor(url) {
   for (let attempt = 0; attempt < 30; attempt++) {
-    try { if ((await fetch(url)).ok) return; } catch { /* listener is starting */ }
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+      await response.arrayBuffer();
+      if (response.ok) return;
+    } catch { /* listener is starting */ }
     await new Promise(resolve => setTimeout(resolve, 250));
   }
   throw new Error("Listener did not become ready: " + url);
@@ -944,8 +948,14 @@ async function run() {
     fs.mkdirSync(mediaRoot, { recursive: true });
     for (const [name, source] of [[hash + ".mp4", videoFixture], [poster, path.join(__dirname, "fixtures/sign.jpg")]]) {
       const file = path.join(mediaRoot, name);
-      fs.copyFileSync(source, file, fs.constants.COPYFILE_EXCL);
-      copied.push(file);
+      try {
+        fs.copyFileSync(source, file, fs.constants.COPYFILE_EXCL);
+        copied.push(file);
+      } catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+        // A previous interrupted suite may leave the identical content-addressed fixture behind.
+        assert.deepEqual(fs.readFileSync(file), fs.readFileSync(source), 'Existing fixture media differs');
+      }
     }
 
     const { createApp } = backend("./dist/app.js");
@@ -979,6 +989,8 @@ async function run() {
       env: { ...safeEnv, NODE_ENV: "production", API_INTERNAL_ORIGIN: site, WEBSITE_CANONICAL_ORIGIN: site, WEBSITE_INDEXABLE: "true" },
     });
     await waitFor(nextOrigin + "/health");
+    // Warm cold documents directly before testing the real ingress's two-second deadline.
+    for (const route of ["/", "/app", "/tu-dien", detail]) await waitFor(nextOrigin + route);
     browser = await chromium.launch({ executablePath: chrome, headless: true });
     await checkSite(browser);
     await checkThemes(browser);

@@ -116,6 +116,7 @@ async function checkGuestLogoutHistory(page, site, fromDictionary = false) {
   if (archived) {
     const readArchived = await historyOf(archived);
     const size = (await readArchived()).entries.length;
+    await archived.bringToFront();
     await archived.goBack({ waitUntil: "commit" });
     await archived.waitForURL(url => url.pathname === "/dang-nhap" && url.searchParams.get("returnTo") === "/app/ho-so",
       { timeout: 30000, waitUntil: "commit" });

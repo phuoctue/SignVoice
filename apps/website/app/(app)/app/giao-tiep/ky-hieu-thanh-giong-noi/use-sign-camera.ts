@@ -1,3 +1,4 @@
+import { acquireCamera, cameraFailure, releaseCamera } from "../../../../../lib/camera-access";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { sessionExpired } from "../../../../../lib/auth-rules";
@@ -10,34 +11,21 @@ type CameraPhase = "permission" | "requesting" | "preview";
 const defaultCamera = { facing: "user" } satisfies CameraTarget;
 
 function isMissingCamera(name: string) {
-  return name === "NotFoundError" || name === "OverconstrainedError";
+  return name === "NotFoundError" || name === "DevicesNotFoundError" || name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError";
 }
 
-function openCamera(target: CameraTarget) {
-  return navigator.mediaDevices.getUserMedia({
+function openCamera(target: CameraTarget, signal: AbortSignal) {
+  return acquireCamera(navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices), {
     audio: false,
     video: {
       width: { ideal: 640 }, height: { ideal: 480 },
       ...(target.deviceId ? { deviceId: { exact: target.deviceId } } : { facingMode: { ideal: target.facing } }),
     },
-  });
+  }, signal);
 }
 
 function cameraError(error: unknown) {
-  const name = error instanceof Error ? error.name : "";
-  if (name === "NotAllowedError") {
-    const policy = (document as Document & { featurePolicy?: { allowsFeature: (feature: string) => boolean } }).featurePolicy;
-    return policy?.allowsFeature("camera") === false
-      ? "Trang đang bị chặn camera. Hãy mở lại màn này trực tiếp từ mục Giao tiếp."
-      : "Hãy cho phép camera trong cài đặt trang của trình duyệt và kiểm tra quyền camera trong cài đặt thiết bị.";
-  }
-  if (isMissingCamera(name)) {
-    return "Không tìm thấy camera đã chọn. Hãy kết nối camera rồi thử lại.";
-  }
-  if (name === "NotReadableError") {
-    return "Hãy đóng ứng dụng hoặc tab đang dùng camera, rồi thử lại.";
-  }
-  return "Hãy kiểm tra kết nối với camera rồi thử lại.";
+  return cameraFailure(error)?.message ?? "Hãy kiểm tra kết nối với camera rồi thử lại.";
 }
 
 export function useSignCamera(showHands: boolean) {
@@ -71,9 +59,8 @@ export function useSignCamera(showHands: boolean) {
     camera.current = null;
     ai.current?.abort();
     ai.current = null;
-    for (const track of stream.current?.getTracks() ?? []) track.stop();
+    releaseCamera(stream.current, video.current);
     stream.current = null;
-    if (video.current) video.current.srcObject = null;
   }, []);
 
   const endRest = useCallback(() => {
@@ -184,12 +171,12 @@ export function useSignCamera(showHands: boolean) {
     let selected = target;
     let source: MediaStream;
     try {
-      source = await openCamera(selected).catch((error: unknown) => {
+      source = await openCamera(selected, controller.signal).catch((error: unknown) => {
         if (!selected.deviceId || controller.signal.aborted || document.hidden ||
             !(error instanceof Error) || !isMissingCamera(error.name)) throw error;
         selected = defaultCamera;
         setTarget(selected);
-        return openCamera(selected);
+        return openCamera(selected, controller.signal);
       });
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -200,13 +187,13 @@ export function useSignCamera(showHands: boolean) {
       return;
     }
     if (controller.signal.aborted || document.hidden) {
-      for (const track of source.getTracks()) track.stop();
+      releaseCamera(source);
       if (!controller.signal.aborted) stop();
       return;
     }
     const track = source.getVideoTracks()[0];
     if (!track || track.readyState === "ended") {
-      for (const track of source.getTracks()) track.stop();
+      releaseCamera(source);
       stop();
       setProblem("Camera đã ngắt kết nối. Hãy kết nối lại camera rồi thử lại.");
       return;

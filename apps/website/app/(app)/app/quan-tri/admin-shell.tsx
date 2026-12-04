@@ -2,6 +2,7 @@
 
 import {
 	ArrowLeft,
+  Award,
 	BookOpen,
 	ChevronRight,
 	FileCheck2,
@@ -39,6 +40,7 @@ import "./quan-tri.css";
 type NavKey = AdminModuleCard["key"];
 
 const navIcons: Record<NavKey, LucideIcon> = {
+  rewards: Award,
 	content: FileCheck2,
 	contentReview: FileCheck2,
 	dictionary: BookOpen,
@@ -54,7 +56,7 @@ const navGroups: { title: string; keys: NavKey[] }[] = [
 		title: "Quản trị nội dung",
 		keys: ["contentReview", "content", "dictionary", "categories", "collections"],
 	},
-	{ title: "Quản trị hệ thống", keys: ["users", "roles", "sessions"] },
+	{ title: "Quản trị hệ thống", keys: ["users", "roles", "sessions", "rewards"] },
 ];
 
 function resolveRoleBadge(auth: AdminAuth | null): {
@@ -101,6 +103,7 @@ function resolveRouteCrumb(path: string): {
 	if (path === "/app/quan-tri") {
 		return { currentLabel: "Tổng quan" };
 	}
+  if (path === "/app/quan-tri/phan-thuong") return { currentLabel: "Phần thưởng" };
 	if (path === "/app/quan-tri/duyet-noi-dung") {
 		return { currentLabel: "Duyệt nội dung" };
 	}

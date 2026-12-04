@@ -4,6 +4,7 @@ import { createApp } from './app';
 import { env, validateEnv, validateNextProxyConfig } from './config/env';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import {startNotificationDelivery} from './services/notification.service';
+import {initializeRewards, startRewardsJob} from './services/rewards.service';
 import {ensureLearningIndexes} from './services/learning-indexes.service';
 import {ensureSentenceIndexes} from './services/sentence-indexes.service';
 import {loadChainTransition} from './services/session-chain.service';
@@ -32,6 +33,7 @@ async function startServer(): Promise<void> {
     await loadChainTransition();
     if (!env.isLocalAtlas) await ensureLearningIndexes();
     await ensureSentenceIndexes({provision: !env.isLocalAtlas});
+    await initializeRewards();
 
     // Create Express app
     const app = await createApp();
@@ -54,6 +56,7 @@ async function startServer(): Promise<void> {
     app.locals.attachAiUpgrade?.(server);
     const jobs = env.isProduction ? {
       stopNotifications: startNotificationDelivery(),
+      stopRewards: startRewardsJob(),
       guestLedger: await startGuestLedgerExporter(),
       guestCleanup: startGuestCleanup(),
     } : undefined;
@@ -61,6 +64,7 @@ async function startServer(): Promise<void> {
     // Graceful shutdown
     const shutdown = async (signal: string) => {
       jobs?.stopNotifications();
+      jobs?.stopRewards();
       console.log(`\n⚠️  ${signal} received, shutting down gracefully...`);
       
       server.close(async () => {

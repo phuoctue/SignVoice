@@ -117,6 +117,8 @@ async function permission(browser) {
     },{theme,permission});
     await context.route('**/api/v1/users/settings',route=>route.fulfill({json:{success:true,data:{fontSize:24,studyReminder:{enabled:false,hour:19,minute:0,weekdays:[1],timezone:'Asia/Ho_Chi_Minh'}}}}));
     const page=await context.newPage(); await page.goto(origin+'/app/ho-so?muc=lich-hoc');
+    const reminder=page.getByRole('region',{name:'Cài đặt nhắc học',exact:true});
+    await reminder.locator('summary').click();
     const button=page.getByRole('button',{name:'Cho phép thông báo trình duyệt',exact:true});
     await button.click();
     if(permission==='granted') await page.getByRole('button',{name:'Tắt thông báo trình duyệt',exact:true}).click();

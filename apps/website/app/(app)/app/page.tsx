@@ -458,6 +458,7 @@ function DashboardHeading({
 						<Retry onRetry={retryLearning} />
 					</div>
 				)}
+				<RetentionSummary value={learning.data?.insights.retention} editHref="/app/ho-so?muc=lich-hoc" />
 				<HomeReviewCard
 					model={learning.reviewModel}
 					busy={learning.busy}
@@ -466,7 +467,6 @@ function DashboardHeading({
 					staleFromCache={learning.staleFromCache}
 					onRetry={retryLearning}
 				/>
-				<RetentionSummary value={learning.data?.insights.retention} />
 				{learning.busy && !learning.data && (
 					<div
 						className="home-learning-grid home-skeletons"
@@ -603,6 +603,7 @@ function MobileGreeting({
 			</h1>
 			{showReviewCard && (
 				<div className="home-review-mobile-slot">
+					<RetentionSummary value={learning.data?.insights.retention} editHref="/app/ho-so?muc=lich-hoc" />
 					<HomeReviewCard
 						model={learning.reviewModel}
 						busy={learning.busy}
@@ -611,7 +612,6 @@ function MobileGreeting({
 						staleFromCache={learning.staleFromCache}
 						onRetry={() => void learning.load({ force: true })}
 					/>
-					<div className="home-retention-slot"><RetentionSummary value={learning.data?.insights.retention} /></div>
 				</div>
 			)}
 			<h2 className="home-mobile-prompt">

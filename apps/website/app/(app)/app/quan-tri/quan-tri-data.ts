@@ -294,6 +294,8 @@ export const adminStatusLabels: Record<string, string> = {
 };
 
 export const adminPermissionLabels: Record<string, string> = {
+  "rewards:read": "Xem phần thưởng, lượt cấp và thống kê",
+  "rewards:write": "Quản lý phần thưởng, kho mã và cấp/thu hồi",
 	"admin:access": "Quản trị tài khoản, vai trò và phiên đăng nhập (ADMIN)",
 	"staff:access": "Truy cập tab Quản trị nội dung (STAFF)",
 	"users:read": "Xem tài khoản",
@@ -315,6 +317,7 @@ export const adminPermissionGroups: ReadonlyArray<{
 	title: string;
 	permissions: readonly string[];
 }> = [
+  {title: "Phần thưởng", permissions: ["rewards:read", "rewards:write"]},
 	{
 		title: "Khu vực truy cập",
 		permissions: ["admin:access", "staff:access"],
@@ -396,6 +399,7 @@ export type AdminModuleCard = {
 		| "contentReview"
 		| "categories"
 		| "collections"
+    | "rewards"
 		| "sessions"
 		| "content";
 	title: string;
@@ -404,6 +408,7 @@ export type AdminModuleCard = {
 
 export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
 	const modules: AdminModuleCard[] = [];
+  if (auth.can("rewards:read")) modules.push({key: "rewards", title: "Phần thưởng", href: "/app/quan-tri/phan-thuong"});
 	if (auth.isAdmin && auth.can("users:read")) {
 		modules.push({
 			key: "users",

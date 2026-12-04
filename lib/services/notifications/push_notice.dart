@@ -25,7 +25,7 @@ PushNotice? pushNoticeFor(
       title.length > 160 ||
       body is! String ||
       body.length > 1024 ||
-      !const {'/notifications', '/learn', '/learn?tab=1'}.contains(route)) {
+      !const {'/notifications', '/learn', '/learn?tab=1', '/rewards'}.contains(route)) {
     return null;
   }
   return PushNotice(id, title, body, route as String);

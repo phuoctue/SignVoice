@@ -17,7 +17,6 @@ const sharedCollectionPath = /^\/bo-suu-tap\/chia-se\/[a-f0-9]{32}$/;
 const isNextPath = (path: string) => allowedPath.test(path) || practiceAsset.test(path) || isAppDocument(path) || sharedCollectionPath.test(path);
 const isAppPath = (path: string) => path === '/app' || path.startsWith('/app/');
 const isDictionaryPath = (path: string) => path === '/tu-dien' || path.startsWith('/tu-dien/');
-const cameraPath = /^\/app\/(?:giao-tiep\/ky-hieu-thanh-giong-noi|tu-dien\/(?:dang-hoc|chu-de\/[a-fA-F\d]{24}))$/;
 const legacyDictionaryPath = /^\/dictionary(?:\/(browse|[a-fA-F\d]{24}))?\/?$/;
 const legacySharedPath = /^\/collections\/shared\/([a-f0-9]{32})\/?$/;
 const requestHeaders = [
@@ -168,7 +167,8 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       }
       if (headers.vary) res.vary(headers.vary);
       delete headers.vary;
-      if (cameraPath.test(path) && req.get('RSC') !== '1' &&
+      // Client navigation retains the initial document policy, including on the lesson camera step.
+      if (isAppPath(path) && req.get('RSC') !== '1' &&
           incoming.statusCode === 200 && /^text\/html(?:;|$)/i.test(incoming.headers['content-type'] ?? '')) {
         res.set('Permissions-Policy', 'camera=(self), microphone=(self)');
       }
