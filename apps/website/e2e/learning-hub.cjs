@@ -18,8 +18,9 @@ async function expectBadge(page) {
 async function checkNotificationPolling(context, site) {
   const page = await context.newPage();
   const now = new Date();
-  await page.clock.install({ time: now });
-  await page.clock.pauseAt(new Date(+now + 1_000));
+  // Install in the past so setup latency cannot overtake the pause point before navigation.
+  await page.clock.install({ time: new Date(+now - 86_400_000) });
+  await page.clock.pauseAt(now);
   await page.addInitScript(() => {
     Object.defineProperty(document, "hidden", { configurable: true, value: true });
   });
@@ -468,6 +469,9 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     // Last, so one contrast defect cannot hide the functional checks above.
     assert.deepEqual(failures, [], `AA contrast failed: ${JSON.stringify(failures)}`);
     console.log("PASS learning hub E2E (navigation, topic study, studying & review quiz hub, collections, create/save retry, avatar, focus, AA and escaped text)");
+  } catch (error) {
+    console.error(error);
+    throw error;
   } finally {
     await context.close();
   }

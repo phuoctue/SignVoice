@@ -11,6 +11,21 @@ import {ensureRewardIndexes} from './reward-indexes.service';
 export const rewardsEnabled = () => process.env.STREAK_REWARDS_ENABLED !== 'false';
 export type RewardStreak = {days: number; startDate: string; endDate?: string; sourceStart?: Date; sourceEnd?: Date};
 export type RewardMetrics = {streak: {days: number}; rewardStreaks: RewardStreak[]};
+export function rewardedStreak(streak: RewardStreak, oncePerUser: boolean) {
+  const alternatives: Record<string, unknown>[] = [{period: oncePerUser ? 'once' : streak.sourceStart?.toISOString() || streak.startDate}];
+  if (!oncePerUser) {
+    alternatives.push({streakStart: {$lte: streak.endDate || streak.startDate}, streakEnd: {$gte: streak.startDate}});
+    if (streak.sourceStart) {
+      alternatives.push({sourceStart: {$lte: streak.sourceEnd || streak.sourceStart}, sourceEnd: {$gte: streak.sourceStart}});
+      // Legacy grants lost their calendar. Cover all legal UTC offsets, but never activity earned after the grant.
+      const earliest = new Date(+streak.sourceStart - 12 * 3600000).toISOString().slice(0, 10);
+      const latest = new Date(+(streak.sourceEnd || streak.sourceStart) + 14 * 3600000).toISOString().slice(0, 10);
+      alternatives.push({$or: [{sourceStart: {$exists: false}, period: /^\d{4}-\d{2}-\d{2}$/}, {legacyPeriod: /^\d{4}-\d{2}-\d{2}$/}],
+        streakStart: {$lte: latest}, streakEnd: {$gte: earliest}, grantedAt: {$gte: streak.sourceStart}});
+    }
+  }
+  return {$or: alternatives};
+}
 export function rewardValidity(now: Date) {
   return {active: true, $and: [{$or: [{validFrom: null}, {validFrom: {$lte: now}}]}, {$or: [{validTo: null}, {validTo: {$gte: now}}]}]};
 }
@@ -46,11 +61,15 @@ export async function grantReward(userId: Types.ObjectId, definitionId: Types.Ob
     const period = definition.oncePerUser ? 'once' : streak.sourceStart?.toISOString() || streak.startDate;
     const key = {userId, definitionId, period};
     if (await RewardGrant.exists(key).session(session).maxTimeMS(1000)) return null;
-    // Backfills or timezone edits can move the start date of an already rewarded streak.
-    if (!definition.oncePerUser && await RewardGrant.exists({userId, definitionId,
-      streakStart: {$lte: streak.endDate || streak.startDate}, streakEnd: {$gte: streak.startDate}}).session(session).maxTimeMS(1000)) return null;
-    if (!definition.oncePerUser && streak.sourceStart && await RewardGrant.exists({userId, definitionId,
-      sourceStart: {$lte: streak.sourceEnd || streak.sourceStart}, sourceEnd: {$gte: streak.sourceStart}}).session(session).maxTimeMS(1000)) return null;
+    const existing = await RewardGrant.findOne({userId, definitionId, ...rewardedStreak(streak, definition.oncePerUser)})
+      .session(session).maxTimeMS(1000).lean();
+    if (existing) {
+      if (!definition.oncePerUser && !existing.sourceStart && streak.sourceStart) {
+        await RewardGrant.updateOne({_id: existing._id}, {$set: {period, legacyPeriod: existing.period, sourceStart: streak.sourceStart,
+          sourceEnd: streak.sourceEnd || streak.sourceStart}}, {session, maxTimeMS: 1000});
+      }
+      return null;
+    }
     const stock = await RewardDefinition.updateOne({_id: definitionId,
       $expr: {$or: [{$eq: ['$maxGrants', null]}, {$lt: ['$grantedCount', '$maxGrants']}]}}, {$inc: {grantedCount: 1}}, {session, maxTimeMS: 1000});
     if (!stock.modifiedCount) return null;

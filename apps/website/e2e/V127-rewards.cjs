@@ -30,7 +30,7 @@ const voucherDefinition = {...definition, _id: poolId, name: 'Ưu đãi tuần',
       const context = await browser.newContext({viewport: {width, height: 1000}, colorScheme: theme, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write']});
       await fixtures(context);
       await context.addInitScript(mode => localStorage.setItem('signvoice.theme', mode), theme);
-      let role = 'ADMIN', seen = false, saved = false, imported = false, claimed = false, revoked = false, manual = false, feature = true, failAdmin = false, emptyAdmin = false;
+      let role = 'ADMIN', seen = false, saved = false, imported = false, claimed = false, revoked = false, manual = false, feature = true, failAdmin = false, emptyAdmin = false, partialPreview = false;
       const calls = [];
       await context.route('**/api/v1/**', async route => {
         const url = new URL(route.request().url()), p = url.pathname, method = route.request().method();
@@ -45,7 +45,7 @@ const voucherDefinition = {...definition, _id: poolId, name: 'Ưu đãi tuần',
         else if (p === '/api/v1/admin/rewards/stats') data = {byReward: [{_id: {definitionId: rewardId, status: 'GRANTED'}, count: 1}], distribution: [{_id: 7, count: 1}], evaluated: 1};
         else if (p === '/api/v1/admin/rewards/grants') data = url.searchParams.has('export') ? {csv: 'grantId,reward\r\n1,Tuần 1', truncated: false} :
           {items: [{_id: voucherId, definitionId: rewardId, userId, name: 'Huy hiệu Tuần 1', status: 'GRANTED', streakDays: 7, grantedAt: '2026-12-04T00:00:00Z'}], total: 1};
-        else if (p.endsWith('/preview')) data = {eligible: 3, wouldReceive: 3};
+        else if (p.endsWith('/preview')) data = {eligible: 3, wouldReceive: 3, sampled: 50, partial: partialPreview, totalIsExact: !partialPreview, nextCursor: partialPreview ? userId : null};
         else if (p.endsWith('/vouchers')) {
           if (method === 'POST') {assert.deepEqual(route.request().postDataJSON(), {codes: ['CODE-A', 'CODE-A', 'CODE-B']}); imported = true; data = {added: 2, duplicates: 1};}
           else data = {available: 2, items: [{id: voucherId, code: '••••••••', allocated: false}]};
@@ -80,6 +80,12 @@ const voucherDefinition = {...definition, _id: poolId, name: 'Ưu đãi tuần',
       await page.goto(`${origin}/app/quan-tri/phan-thuong`); await page.getByRole('button', {name: 'Chỉnh sửa', exact: true}).first().click();
       await page.getByRole('button', {name: 'Lưu phần thưởng', exact: true}).click(); await page.getByText('Đã lưu phần thưởng.').waitFor(); assert.equal(saved, true);
       await page.getByRole('button', {name: 'Xem trước khi bật'}).click(); await page.getByText('Nếu bật, 3 người', {exact: false}).waitFor();
+      partialPreview = true;
+      await page.getByRole('button', {name: 'Xem trước khi bật'}).click();
+      await page.getByRole('status').filter({hasText: 'ít nhất 3 người'}).waitFor();
+      await page.getByText(/Đã kiểm tra 50 tài khoản.*chưa phải tổng toàn hệ thống/).waitFor();
+      assert.equal(await page.getByText('Nếu bật, 3 người sẽ nhận ngay khi được kiểm tra.', {exact: true}).count(), 0);
+      partialPreview = false;
       await page.locator('.rewards-admin-list').first().getByRole('listitem').filter({hasText: 'Ưu đãi tuần'}).getByRole('button').click();
       await page.getByRole('button', {name: 'Kiểm tra kho mã'}).click(); await page.getByText('Còn 2 mã chưa cấp', {exact: false}).waitFor();
       await page.getByLabel('Mã ưu đãi (mỗi dòng một mã)').fill('CODE-A\nCODE-A\nCODE-B'); await page.getByRole('button', {name: 'Nhập mã', exact: true}).click();

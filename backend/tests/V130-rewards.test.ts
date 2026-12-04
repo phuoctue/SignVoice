@@ -164,5 +164,3 @@ it.each(['ADMIN', 'CUSTOM'])('F6 denies manual self-grant and self-revoke for %s
   await request(app).post(`/api/v1/admin/rewards/grants/${grant._id}/revoke`).set('Authorization', authorization).send({reason: 'V130 self revoke'}).expect(403);
   expect((await RewardGrant.findById(grant._id))?.status).toBe('GRANTED');
 });
-
-

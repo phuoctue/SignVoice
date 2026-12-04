@@ -22,6 +22,7 @@ export const RewardGrant = model('RewardGrant', new Schema({
   userId: {type: Schema.Types.ObjectId, required: true, ref: 'User'},
   definitionId: {type: Schema.Types.ObjectId, required: true, ref: 'RewardDefinition'},
   period: {type: String, required: true},
+  legacyPeriod: String,
   grantedAt: {type: Date, default: Date.now},
   streakDays: {type: Number, required: true},
   streakStart: String, streakEnd: String,

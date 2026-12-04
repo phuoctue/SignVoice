@@ -10,7 +10,7 @@ import {AuditAction} from '../models/AuditLog.model';
 import {User} from '../models/User.model';
 import {UserNotification} from '../models/Notification.model';
 import {userTransaction} from '../services/user-data.service';
-import {evaluateRewards, grantReward, rewardAudit, rewardsEnabled, rewardValidity} from '../services/rewards.service';
+import {evaluateRewards, grantReward, rewardAudit, rewardedStreak, rewardsEnabled, rewardValidity} from '../services/rewards.service';
 import {learningRewardRetention} from '../services/learning-retention.service';
 
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => {void fn(req, res).catch(next);};
@@ -173,10 +173,7 @@ adminRewardsRouter.post('/:id/preview', requirePermission('rewards:read'), limit
       const streaks = metrics.rewardStreaks.filter(item => item.days >= definition.criteria!.threshold!);
       for (const streak of streaks.slice(0, 50)) {
         if (Date.now() >= deadline) {partial = true; break;}
-        if (await RewardGrant.exists({userId: user._id, definitionId, period: definition.oncePerUser ? 'once' : streak.sourceStart?.toISOString() || streak.startDate}).maxTimeMS(1000)) continue;
-        if (!definition.oncePerUser && await RewardGrant.exists({userId: user._id, definitionId,
-          $or: [{streakStart: {$lte: streak.endDate}, streakEnd: {$gte: streak.startDate}},
-            {sourceStart: {$lte: streak.sourceEnd}, sourceEnd: {$gte: streak.sourceStart}}]}).maxTimeMS(1000)) continue;
+        if (await RewardGrant.exists({userId: user._id, definitionId, ...rewardedStreak(streak, definition.oncePerUser)}).maxTimeMS(1000)) continue;
         pending++; if (definition.oncePerUser) break;
       }
       partial ||= streaks.length > 50;
@@ -184,7 +181,8 @@ adminRewardsRouter.post('/:id/preview', requirePermission('rewards:read'), limit
     }
   }
   const more = sampled < users.length;
-  return res.json({success: true, data: {eligible, wouldReceive, sampled, partial: partial || more, nextCursor: more ? nextCursor : null}});
+  return res.json({success: true, data: {eligible, wouldReceive, sampled, partial: partial || more,
+    totalIsExact: !partial && !more && !cursor, nextCursor: more ? nextCursor : null}});
 }));
 adminRewardsRouter.post('/:id/grant', requirePermission('rewards:write'), limit(20), wrap(async (req, res) => {
   const definitionId = objectId(req.params.id), body = parse(z.object({userId: id, reason}).strict(), req.body), now = new Date();

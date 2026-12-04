@@ -140,9 +140,12 @@ function prepare() {
 }
 
 async function waitFor(url) {
-  for (let attempt = 0; attempt < 80; attempt++) {
+  const deadline = Date.now() + 120_000;
+  while (Date.now() < deadline) {
     try {
-      if ((await fetch(url)).ok) return;
+      const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      await response.arrayBuffer();
+      if (response.ok) return;
     } catch { /* starting */ }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
@@ -188,7 +191,13 @@ async function startNext() {
     cwd: website, stdio: ["ignore", fs.openSync(path.join(logs, "next.log"), "w"), "inherit"],
     env: { ...safeEnv, NODE_ENV: "production", API_INTERNAL_ORIGIN: `http://127.0.0.1:${api.address().port}`, WEBSITE_CANONICAL_ORIGIN: origin, WEBSITE_INDEXABLE: "false" },
   });
-  await waitFor(`${origin}/health`);
+  try { await waitFor(`${origin}/health`); }
+  catch (error) {
+    child.kill();
+    api.closeAllConnections();
+    api.close();
+    throw error;
+  }
   return { origin, close: () => { child.kill(); api.close(); } };
 }
 

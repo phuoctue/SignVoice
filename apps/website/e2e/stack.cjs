@@ -98,9 +98,17 @@ async function run() {
       env: { ...base, NODE_ENV: "production", API_INTERNAL_ORIGIN: site, WEBSITE_CANONICAL_ORIGIN: site, WEBSITE_INDEXABLE: "true" },
     });
     for (let attempt = 0; attempt < 80; attempt++) {
-      const ready = (url) => fetch(url).then((response) => response.ok, () => false);
+      const ready = async (url) => {
+        try {
+          const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+          await response.arrayBuffer();
+          return response.ok;
+        } catch { return false; }
+      };
       // The proxy gives Next two seconds; the first render of a route can exceed that on a busy machine, so it is warmed before any suite.
-      if (await ready(`http://127.0.0.1:${nextPort}/health`) && await ready(`${site}/`) && await ready(`${site}/app`) && await ready(`${site}/tu-dien`)) {
+      const upstream = `http://127.0.0.1:${nextPort}`;
+      if (await ready(`${upstream}/health`) && await ready(`${upstream}/`) && await ready(`${upstream}/app`) && await ready(`${upstream}/tu-dien`) &&
+          await ready(`${site}/`) && await ready(`${site}/app`) && await ready(`${site}/tu-dien`)) {
         process.send(site);
         return;
       }

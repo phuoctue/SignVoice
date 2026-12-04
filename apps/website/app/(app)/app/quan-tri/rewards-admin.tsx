@@ -35,7 +35,8 @@ function RewardsWorkspace({canWrite}: {canWrite: boolean}) {
   const {request} = useAppAccount();
   const definitions = useLearningPage('/api/v1/admin/rewards', decodeDefinitions), stats = useLearningPage('/api/v1/admin/rewards/stats', decodeStats);
   const [draft, setDraft] = useState<Definition>(newReward), [busy, setBusy] = useState(false), [message, setMessage] = useState('');
-  const [codes, setCodes] = useState(''), [pool, setPool] = useState<number>(), [preview, setPreview] = useState<number>();
+  const [codes, setCodes] = useState(''), [pool, setPool] = useState<number>();
+  const [preview, setPreview] = useState<{count: number; sampled: number; exact: boolean}>();
   const [user, setUser] = useState(''), [reason, setReason] = useState(''), [revokeId, setRevokeId] = useState('');
   const [filter, setFilter] = useState({reward: '', user: '', from: '', to: ''}), [query, setQuery] = useState(''), [page, setPage] = useState(1);
   const grants = useLearningPage(`/api/v1/admin/rewards/grants?page=${page}${query}`, decodeGrants);
@@ -95,9 +96,11 @@ function RewardsWorkspace({canWrite}: {canWrite: boolean}) {
       {draft._id && <div className="reward-admin-actions">
         <Button variant="outline" disabled={busy} onClick={() => void act(async () => {
           const result = await request(`/api/v1/admin/rewards/${draft._id}/preview`, value => record(value), {method: 'POST', body: {}});
-          setPreview(Number(result.wouldReceive));
+          setPreview({count: Number(result.wouldReceive), sampled: Number(result.sampled),
+            exact: result.totalIsExact === true && result.partial !== true && !result.nextCursor});
         })}>Xem trước khi bật</Button>
-        {preview !== undefined && <p role="status">Nếu bật, {preview} người sẽ nhận ngay khi được kiểm tra.</p>}
+        {preview !== undefined && <p role="status" aria-atomic="true">Nếu bật, {preview.exact ? '' : 'ít nhất '}{preview.count} người sẽ nhận ngay khi được kiểm tra.
+          {!preview.exact && <> Đã kiểm tra {preview.sampled} tài khoản; kết quả một phần, chưa phải tổng toàn hệ thống.</>}</p>}
         <p>Lưu cấu hình trước khi xem trước. Không tạo lượt cấp khi xem trước.</p>
         {draft.kind === 'VOUCHER_CODE' && <>
           <Button variant="outline" disabled={busy} onClick={() => void act(async () => {

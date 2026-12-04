@@ -158,9 +158,13 @@ async function browserCoverage(browser, origin) {
     const opened = context.waitForEvent("page");
     await cameraLink.click(options);
     const tab = await opened;
+    // Modified clicks open background tabs; Chrome can defer their subresource load.
+    await tab.bringToFront();
     await tab.waitForURL(origin + camera);
+    await grant(tab).waitFor();
     assert.equal(page.url(), origin + speech);
     await tab.close();
+    await page.bringToFront();
   }
   await documentClick(page, origin + camera, () => cameraLink.press("Enter"));
   await grant(page).waitFor();
@@ -438,7 +442,11 @@ async function run() {
     const origin = `http://127.0.0.1:${server.address().port}`;
     await screenshots(browser, origin);
     await browserCoverage(browser, origin);
+  } catch (error) {
+    console.error(error);
+    throw error;
   } finally {
+    for (const context of browser.contexts()) await context.close();
     await browser.close();
     server.closeAllConnections();
     server.close();
