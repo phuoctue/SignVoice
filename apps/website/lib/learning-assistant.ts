@@ -26,3 +26,12 @@ export function assistantHref(action:AssistantAction):string {
   if (action.kind === 'explore') return '/app/tu-dien';
   return '/app/tu-dien/tien-do';
 }
+
+// The API supplies prose; show numeric chips only when values are explicit.
+export function assistantSummary(text:string):{text:string;stats:string[]} {
+  const goal = text.match(/\b\d+\/\d+\s+(?:từ|phút)/u)?.[0];
+  const due = text.match(/\b\d+ từ đến hạn/u)?.[0];
+  const trend = text.match(/(?:tăng|giảm) \d+ (?:từ|phút)/u)?.[0];
+  const sentence = text.match(/^[^.!?…]+[.!?…]?/u)?.[0].trim() ?? '';
+  return {text:goal && trend && sentence.includes(',') ? `${sentence.split(',')[0]}.` : sentence, stats:[goal,trend,due].filter((value):value is string => Boolean(value))};
+}

@@ -20,14 +20,19 @@ import 'native_landmark_source.dart';
 const _tips = {
   'NO_HANDS': 'Đưa hai tay vào khung hình.',
   'FROZEN_INPUT': 'Hãy thực hiện ký hiệu tự nhiên theo mẫu.',
-  'TOO_SHORT': 'Thực hiện chậm rãi, đủ từ đầu đến cuối.',
+  'TOO_SHORT': 'Chuyển động quá ngắn - làm đủ động tác; thử Tùy chỉnh thời gian dài hơn.',
   'LOW_FPS': 'Đóng bớt ứng dụng và tăng ánh sáng phía trước.',
   'POSE_COVERAGE': 'Giữ vai và thân trên trong khung.',
-  'HAND_COVERAGE': 'Giữ tay trong khung suốt động tác.',
-  'HAND_GAP': 'Tránh che khuất tay giữa các nhịp.',
+  'HAND_COVERAGE': 'Mẫu cần tay chưa được nhận diện đủ - giữ các tay như mẫu trong khung suốt động tác.',
+  'HAND_GAP':
+      'Tay rời khung hoặc bị che giữa động tác - giữ tay liên tục trong khung.',
   'FACE_COVERAGE': 'Đặt camera ngang mắt để thấy rõ mặt.',
   'REVERSED_PHASE': 'Xem lại hướng di chuyển ở tốc độ 0,5×.',
-  'MISSING_PHASE': 'Làm đủ các nhịp và kết thúc như mẫu.',
+  'MISSING_PHASE': 'Thiếu nhịp đầu hoặc cuối - xem lại mẫu và thử Tùy chỉnh thời gian dài hơn.',
+  'NO_USABLE_POSE':
+      'Chưa thấy rõ vai và thân trên - lùi máy và tăng ánh sáng phía trước.',
+  'NO_USABLE_HANDS':
+      'Chưa thấy rõ bàn tay - đưa tay vào vùng sáng và tránh che khuất.',
   'INSUFFICIENT_MOTION': 'Thể hiện rõ biên độ chuyển động như mẫu.',
   'TEMPLATE_UNUSABLE': 'Mẫu chưa đủ điều kiện. Hãy tải lại bài học.',
 };
@@ -68,7 +73,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   bool _loadingSlow = false;
   bool _retryingPerformance = false;
   RecordingDurationMode _durationMode = RecordingDurationMode.auto;
+  int _customDurationMs = 4000;
   static const _durationKey = 'camera_practice_duration';
+  static const _customDurationKey = 'camera_practice_custom_ms';
 
   @override
   void initState() {
@@ -82,13 +89,18 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   Future<void> _loadDuration() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_durationKey);
+    final custom = customRecordingDurationMs(
+      prefs.getInt(_customDurationKey) ?? 4000,
+    );
     if (!mounted) return;
     setState(() {
+      _customDurationMs = custom;
       _durationMode = RecordingDurationMode.values.firstWhere(
         (mode) => mode.name == saved,
         orElse: () => RecordingDurationMode.auto,
       );
       c.durationMode = _durationMode;
+      c.customDurationMs = _customDurationMs;
     });
   }
 
@@ -100,6 +112,17 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     await (await SharedPreferences.getInstance()).setString(
       _durationKey,
       mode.name,
+    );
+  }
+
+  Future<void> _setCustomDuration(double value) async {
+    setState(() {
+      _customDurationMs = customRecordingDurationMs(value);
+      c.customDurationMs = _customDurationMs;
+    });
+    await (await SharedPreferences.getInstance()).setInt(
+      _customDurationKey,
+      _customDurationMs,
     );
   }
 
@@ -140,6 +163,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     );
     c.addListener(_updateLoadingGuidance);
     c.durationMode = _durationMode;
+    c.customDurationMs = _customDurationMs;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _preload();
     });
@@ -727,7 +751,6 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
             ),
             const Text('• Đóng bớt ứng dụng nặng.'),
             const Text('• Giữ vai và hai tay trong vùng đủ sáng.'),
-            const Text('• Nếu vẫn chậm, khởi động lại ứng dụng.'),
           ],
           if (!lowFps)
             CameraScoreThresholdMeter(
@@ -755,12 +778,14 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               ],
             ),
           if (!passed && !lowFps) ...[
-            for (final tip in tips.take(_showAllHints ? tips.length : 2))
+            for (final tip in tips.take(
+              usable && _showAllHints ? tips.length : 2,
+            ))
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text('• $tip'),
               ),
-            if (tips.length > 2)
+            if (usable && tips.length > 2)
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => setState(() => _showAllHints = !_showAllHints),
@@ -1082,13 +1107,36 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                     value: RecordingDurationMode.long,
                     child: Text('Dài'),
                   ),
+                  DropdownMenuItem(
+                    value: RecordingDurationMode.custom,
+                    child: Text('Tùy chỉnh'),
+                  ),
                 ],
-                onChanged: enabled
+                onChanged: enabled && !c.busy
                     ? (mode) {
                         if (mode != null) unawaited(_setDuration(mode));
                       }
                     : null,
               ),
+              Text(
+                '${(c.recordingDuration.inMilliseconds / 1000).toStringAsFixed(1)} giây',
+                key: const ValueKey('camera-duration-seconds'),
+              ),
+              if (_durationMode == RecordingDurationMode.custom)
+                Slider(
+                  key: const ValueKey('camera-custom-duration'),
+                  value: _customDurationMs.toDouble(),
+                  min: 2000,
+                  max: 8000,
+                  divisions: 12,
+                  label:
+                      '${(_customDurationMs / 1000).toStringAsFixed(1)} giây',
+                  semanticFormatterCallback: (value) =>
+                      '${(value / 1000).toStringAsFixed(1)} giây',
+                  onChanged: enabled && !c.busy
+                      ? (value) => unawaited(_setCustomDuration(value))
+                      : null,
+                ),
               if (widget.onReviewSample == null &&
                   widget.word['videoUrl'] is String &&
                   '${widget.word['videoUrl']}'.isNotEmpty) ...[

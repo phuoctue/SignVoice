@@ -35,6 +35,7 @@ export interface AttemptOptions {
 	signal?: AbortSignal;
 	previewSession?: CameraSession;
 	durationPreference?: RecordingPreference;
+	customDurationMs?: number;
 	/** Required for packed D1 assets: extraction does not imply linguistic review. */
 	review?: TemplateReview;
 	match?: MatchOptions;
@@ -321,7 +322,7 @@ export function createPracticeCapture(options: CaptureOptions) {
 							clearTimeout(timer);
 							timer = setTimeout(
 								stopAtDeadline,
-								recordingDurationMs(templateDuration, attempt.durationPreference),
+								recordingDurationMs(templateDuration, attempt.durationPreference, attempt.customDurationMs),
 							);
 							options.onRecordingStart?.();
 						}

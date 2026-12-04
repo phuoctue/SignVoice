@@ -190,6 +190,68 @@ void main() {
       }
     },
   );
+  testWidgets(
+    'assistant actions reflow at 390 with large text and 48dp targets',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final boundary = GlobalKey();
+      String? selected;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.6)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: RepaintBoundary(
+                key: boundary,
+                child: LearningAssistantCard(
+                  load: AssistantService().assistant,
+                  onAction: (action) async {
+                    selected = action['kind'] as String;
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final label in [
+        'Ôn 3 từ',
+        'Xem mục tiêu tuần',
+        'Chọn chủ đề để học',
+      ]) {
+        final button = find.widgetWithText(TextButton, label);
+        await tester.ensureVisible(button);
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      }
+      await tester.ensureVisible(find.text('Ôn 3 từ'));
+      await tester.tap(find.text('Ôn 3 từ'));
+      await tester.pumpAndSettle();
+      expect(selected, 'review');
+      expect(tester.takeException(), isNull);
+      if (const bool.fromEnvironment('V134_CAPTURE')) {
+        await tester.runAsync(() async {
+          final render =
+              boundary.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          final image = await render.toImage();
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          image.dispose();
+          await File(
+            'E:/WorkSpace/SignVoice/Image/V134-after-flutter-390-large-dark.png',
+          ).writeAsBytes(bytes!.buffer.asUint8List());
+        });
+      }
+    },
+  );
   testWidgets('assistant error can be retried at narrow width and large text', (
     tester,
   ) async {
@@ -232,6 +294,7 @@ void main() {
     await tester.tap(find.text('Thử lại'));
     await tester.pumpAndSettle();
     expect(find.text('Nhận xét có AI hỗ trợ'), findsOneWidget);
+    expect(find.text('Hôm nay bạn đã hoàn thành mục tiêu!'), findsOneWidget);
     expect(calls, 2);
     expect(tester.takeException(), isNull);
   });

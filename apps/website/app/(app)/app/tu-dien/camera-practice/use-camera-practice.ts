@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cameraFailure } from "../../../../../lib/camera-access";
 import { MODEL_LOAD_GUIDANCE_MS } from "./performance-guidance";
+import { cameraQualityTips } from "./quality-feedback";
 import {
 	buildBypassAttemptPayload,
 	buildScoredAttemptPayload,
@@ -70,9 +71,10 @@ export type PendingSubmission = {
 	unscorable: boolean;
 };
 
-export const MAX_RECORDING_MS = 6_000;
+export const MAX_RECORDING_MS = 8_000;
 import {
 	recordingDurationMs,
+	customRecordingDurationMs,
 	type RecordingPreference,
 } from "../../../../../lib/sign-practice/capture/duration";
 const COUNTDOWN_SECONDS = 3;
@@ -215,14 +217,17 @@ export function useCameraPractice({
 	const [activeSpanMs, setActiveSpanMs] = useState(3000);
 	const [durationPreference, setDurationPreference] =
 		useState<RecordingPreference>("auto");
-	const recordingCapMs = recordingDurationMs(activeSpanMs, durationPreference);
+	const [customDurationMs, setCustomDurationMs] = useState(4000);
+	const recordingCapMs = recordingDurationMs(activeSpanMs, durationPreference, customDurationMs);
 	const capRef = useRef(recordingCapMs);
 	capRef.current = recordingCapMs;
 	useEffect(() => {
 		try {
 			const stored = localStorage.getItem("signvoice.recording-duration");
-			if (stored === "auto" || stored === "short" || stored === "long")
+			if (stored === "auto" || stored === "short" || stored === "long" || stored === "custom")
 				setDurationPreference(stored);
+			const custom = localStorage.getItem("signvoice.recording-custom-ms");
+			if (custom !== null) setCustomDurationMs(customRecordingDurationMs(Number(custom)));
 		} catch {
 			/* Storage may be disabled by the browser. */
 		}
@@ -231,6 +236,15 @@ export function useCameraPractice({
 		setDurationPreference(value);
 		try {
 			localStorage.setItem("signvoice.recording-duration", value);
+		} catch {
+			/* Keep the in-memory choice. */
+		}
+	};
+	const changeCustomDuration = (value: number) => {
+		const cap = customRecordingDurationMs(value);
+		setCustomDurationMs(cap);
+		try {
+			localStorage.setItem("signvoice.recording-custom-ms", String(cap));
 		} catch {
 			/* Keep the in-memory choice. */
 		}
@@ -703,6 +717,7 @@ export function useCameraPractice({
 				signal: controller.signal,
 				previewSession: preview ?? undefined,
 				durationPreference,
+				customDurationMs,
 			});
 			clearRecordingTimer();
 			capture.dispose();
@@ -724,13 +739,12 @@ export function useCameraPractice({
 				templateVersion: signTemplate.version,
 				policy,
 			});
-			const tips = mapCameraReasonsToVi(result.reasons.filter(reason => reason !== "LOW_FPS"));
-			if (result.reasons.includes("LOW_FPS") || (result.quality.fps > 0 && result.quality.fps < 8)) {
+			const tips = result.quality.usable ? mapCameraReasonsToVi(result.reasons) : cameraQualityTips(result.reasons);
+			if (result.reasons.includes("LOW_FPS")) {
 				tips.splice(0, tips.length,
 					`Máy xử lý ~${result.quality.fps.toFixed(1)} khung/giây · chế độ ${delegateRef.current ?? "chưa xác định"}.`,
 					"Đóng bớt tab và ứng dụng nặng.",
-					"Bật tăng tốc đồ họa trong trình duyệt.",
-					"Giữ vai và hai tay trong vùng đủ sáng.");
+						"Bật tăng tốc đồ họa và giữ vai, hai tay trong vùng đủ sáng.");
 			}
 			// Unusable captures are feedback, not scored attempts; never pollute the server's best score.
 			if (!result.quality.usable) {
@@ -781,6 +795,7 @@ export function useCameraPractice({
 		signTemplate,
 		prepareCapture,
 		durationPreference,
+		customDurationMs,
 	]);
 
 	const startCountdownAndRecord = useCallback(() => {
@@ -880,6 +895,8 @@ export function useCameraPractice({
 		recordingCapMs,
 		durationPreference,
 		changeDurationPreference,
+		customDurationMs,
+		changeCustomDuration,
 		hasTemplate,
 		countdown,
 		recordingMs,

@@ -77,10 +77,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   : 'Quản lý từ điển, danh mục và duyệt nội dung',
             ),
             const SizedBox(height: 14),
-            if (auth.isAdmin)
-              ScoringReportsSection(
-                service: context.read<AdminWorkspaceService>(),
-              ),
             if (_loading) const LinearProgressIndicator(),
             if (_error != null)
               Text(
@@ -123,13 +119,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           Icons.check_circle_outline,
                           statWidth,
                         ),
-                        if ((_stats!['content']['pending'] ?? 0) != 0)
-                          _stat(
-                            'Bản nháp',
-                            _stats!['content']['pending'],
-                            Icons.edit_note,
-                            statWidth,
-                          ),
                       ],
                       if (auth.isAdmin && auth.can('sessions:read'))
                         _stat(
@@ -138,11 +127,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           Icons.devices,
                           statWidth,
                         ),
+                      if (auth.can('dictionary:read') &&
+                          (_stats!['content']['pending'] ?? 0) != 0)
+                        _stat(
+                          'Bản nháp',
+                          _stats!['content']['pending'],
+                          Icons.edit_note,
+                          statWidth,
+                        ),
                     ],
                   );
                 },
               ),
             const SizedBox(height: 18),
+            if (auth.isAdmin)
+              ScoringReportsSection(
+                service: context.read<AdminWorkspaceService>(),
+              ),
+
             Text('Quản lý', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             for (final module in adminModules.entries)

@@ -736,9 +736,9 @@
 .qt-kpi-card {
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
-	padding: 18px;
-	border-radius: 20px;
+	gap: 10px;
+	padding: 14px;
+	border-radius: 16px;
 	border: 1px solid var(--ui-border);
 	background: var(--ui-card);
 	color: var(--ui-card-foreground);

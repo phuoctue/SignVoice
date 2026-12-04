@@ -145,7 +145,39 @@ export default function AdminDashboardPage() {
 				</div>
 			</div>
 
-            {auth?.isAdmin && <ScoringReportsSection />}
+			{statCards.length > 0 && (
+				<section
+					className="qt-stats-grid"
+					aria-label="Số liệu tổng quan"
+					data-testid="quan-tri-stats"
+				>
+					{statCards.map((card) => (
+						<AppLink
+							key={card.id}
+							href={card.href}
+							className="qt-kpi-card"
+							data-testid={`quan-tri-stat-${card.id}`}
+						>
+							<div className="qt-kpi-top">
+								<span className={`qt-kpi-icon qt-kpi-icon-${card.id}`}>
+									<StatIcon id={card.id} />
+								</span>
+								<ArrowRight
+									size={16}
+									className="qt-kpi-arrow"
+									aria-hidden="true"
+								/>
+							</div>
+							<div>
+								<span className="qt-kpi-value">{card.value}</span>
+								<span className="qt-kpi-label">{card.label}</span>
+								<span className="qt-kpi-hint">{card.hint}</span>
+							</div>
+						</AppLink>
+					))}
+				</section>
+			)}
+
 			{busy && (
 				<div className="qt-progress-slot">
 					<div
@@ -180,38 +212,7 @@ export default function AdminDashboardPage() {
 				</div>
 			)}
 
-			{statCards.length > 0 && (
-				<section
-					className="qt-stats-grid"
-					aria-label="Số liệu tổng quan"
-					data-testid="quan-tri-stats"
-				>
-					{statCards.map((card) => (
-						<AppLink
-							key={card.id}
-							href={card.href}
-							className="qt-kpi-card"
-							data-testid={`quan-tri-stat-${card.id}`}
-						>
-							<div className="qt-kpi-top">
-								<span className={`qt-kpi-icon qt-kpi-icon-${card.id}`}>
-									<StatIcon id={card.id} />
-								</span>
-								<ArrowRight
-									size={16}
-									className="qt-kpi-arrow"
-									aria-hidden="true"
-								/>
-							</div>
-							<div>
-								<span className="qt-kpi-value">{card.value}</span>
-								<span className="qt-kpi-label">{card.label}</span>
-								<span className="qt-kpi-hint">{card.hint}</span>
-							</div>
-						</AppLink>
-					))}
-				</section>
-			)}
+			{auth?.isAdmin && <ScoringReportsSection />}
 
 			{stats && canReadCollections && (
 				<div className="qt-overview-panels">

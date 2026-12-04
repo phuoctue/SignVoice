@@ -13,7 +13,10 @@ import 'normalize.dart';
 import 'native_landmark_source.dart';
 import 'template.dart';
 
-enum RecordingDurationMode { auto, short, long }
+enum RecordingDurationMode { auto, short, long, custom }
+
+int customRecordingDurationMs(num value) =>
+    value.isFinite ? ((value / 500).round() * 500).clamp(2000, 8000) : 4000;
 
 enum CameraPracticePhase {
   idle,
@@ -93,16 +96,23 @@ class CameraPracticeController extends ChangeNotifier {
   Future<SignTemplate>? _warming;
   int _warmUpGeneration = 0;
   RecordingDurationMode durationMode = RecordingDurationMode.auto;
+  int customDurationMs = 4000;
   double recordingProgress = 0;
   bool _recordingStarted = false;
 
   Duration get recordingDuration {
+    if (durationMode == RecordingDurationMode.custom) {
+      return Duration(
+        milliseconds: customRecordingDurationMs(customDurationMs),
+      );
+    }
     final t = _template;
     final active = t == null ? 3000.0 : templateActiveDurationMs(t);
     final padding = switch (durationMode) {
       RecordingDurationMode.short => 0,
       RecordingDurationMode.auto => 1000,
       RecordingDurationMode.long => 2000,
+      RecordingDurationMode.custom => 0,
     };
     return Duration(milliseconds: (active + padding).round().clamp(2500, 6000));
   }
