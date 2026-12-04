@@ -65,6 +65,12 @@ async function run() {
       assert.ok(attempt < 60, 'Next dev startup exceeded budget');
       await new Promise(resolve => setTimeout(resolve, 500));
     }
+    // Compile both dev routes before Chrome connects to HMR and starts hydration.
+    for (const route of ['/app/quan-tri', '/app/quan-tri/phan-thuong']) {
+      const response = await fetch(nextOrigin + route, { signal: AbortSignal.timeout(60000) });
+      assert.equal(response.status, 200);
+      await response.arrayBuffer();
+    }
     browser = await chromium.launch({ headless: true, executablePath: process.env.W3_CHROME });
     fs.mkdirSync(images, { recursive: true });
     for (const width of [1440, 390]) {
@@ -115,12 +121,14 @@ async function run() {
     }
     console.log('PASS V136 admin ingress/rewards direct navigation, stat order/links, 1440 + 390 dark 2x2');
   } finally {
-    await browser?.close();
+    // Close dev websocket pairs before waiting for Chrome's own shutdown.
+    for (const socket of sockets) socket.destroy();
+    await Promise.race([browser?.close(), new Promise(resolve => setTimeout(resolve, 5000))]);
     if (next && process.platform === 'win32') spawnSync('taskkill', ['/PID', String(next.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
     else next?.kill();
     ingress.closeAllConnections();
     for (const socket of sockets) socket.destroy();
-    await new Promise(resolve => ingress.close(resolve));
+    await Promise.race([new Promise(resolve => ingress.close(resolve)), new Promise(resolve => setTimeout(resolve, 5000))]);
   }
 }
 // HMR's development-only agent can keep an idle socket alive after all fixture servers close.
