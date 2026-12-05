@@ -13,6 +13,7 @@ import { backLabelForPath, safeFromPath } from "../lib/back-target";
 import { syncDisplayPrefsFromStorage } from "../lib/display-prefs";
 import { notify } from "../lib/notify";
 import { onIdle } from "../lib/on-idle";
+import {RewardAppearance} from "./reward-cosmetics";
 import type { AccountMenu, AccountMenuProps } from "./app-account-menu";
 import { AppLink } from "./app-link";
 import { NotificationBell, NotificationContext, useNotifications } from "./app-notifications";
@@ -183,9 +184,9 @@ export function AppAccountMenu() {
       full
       trigger={
         <button type="button" data-testid="app-account-menu" title="Menu tài khoản" className="app-header-action app-account-trigger">
-          <span aria-hidden="true" className="app-avatar flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold">
+          <RewardAppearance><span aria-hidden="true" className="app-avatar flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold">
             {menu.avatarInitial}
-          </span>
+          </span></RewardAppearance>
           <span className="app-account-label">Cá nhân</span>
         </button>
       }

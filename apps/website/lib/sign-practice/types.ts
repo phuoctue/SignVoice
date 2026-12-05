@@ -103,6 +103,7 @@ export interface QualityPolicy {
 	minDirectionCosine: number;
 }
 export interface MatchQuality {
+	scoreCap?: number;
 	usable: boolean;
 	coverage: number;
 	poseCoverage: number;

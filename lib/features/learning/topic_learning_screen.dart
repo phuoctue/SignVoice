@@ -16,6 +16,7 @@ import 'offline_topic_screen.dart';
 import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
 import 'topic_lesson_widgets.dart';
+import 'learning_support_widgets.dart';
 import 'topic_practice_screen.dart';
 import 'camera_practice/camera_api_model.dart';
 import 'camera_practice/camera_practice_panel.dart';
@@ -913,6 +914,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         ],
         const SizedBox(height: 12),
         LessonDetailsCard(word: word, hasStepFrames: images.length > 1),
+        SignTutorButton(key: ValueKey('tutor-${word['_id']}'), entryId: '${word['_id']}', word: '${word['word']}', definition: '${word['definition'] ?? ''}', example: '${word['usageExample'] ?? ''}'),
         if (cameraPolicyError case final message?) ...[
           const SizedBox(height: 10),
           Semantics(liveRegion: true, child: Notice(message)),

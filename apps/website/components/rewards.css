@@ -16,3 +16,17 @@
 .reward-celebration p { margin: 8px 0 12px; }
 @keyframes reward-arrive { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .reward-celebration { animation: none; } }
+.reward-roadmap {display:grid;gap:10px;}
+.reward-roadmap > p {color:var(--muted-foreground);font-size:14px;}
+.reward-roadmap ol {list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:4px 0 0;padding:0;}
+.reward-roadmap li {border:1px solid var(--ui-border);border-radius:16px;padding:16px;background:var(--ui-card);}
+.reward-roadmap .is-next {border:2px solid var(--ui-primary);background:color-mix(in srgb,var(--ui-primary) 8%,var(--ui-card));}
+.reward-roadmap .is-earned {border-color:var(--ui-primary);}
+.reward-milestone-heading {display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;}
+.reward-milestone-heading > span {font-size:12px;}
+.reward-milestone-items {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px;}
+.reward-milestone-items > span {display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;}
+.reward-milestone-items .reward-frame-preview > span {width:30px;height:30px;font-size:20px;}
+.rewards button {min-height:44px;}
+.rewards .reward-celebration p {max-width:65ch;max-height:80px;overflow:auto;}
+.rewards .reward-earned {background:var(--ui-card);}

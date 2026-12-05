@@ -47,7 +47,7 @@ function sanitizedLearningText(value: unknown): string | null {
 
 async function requestLearningText(base: string, key: string | undefined, model: string,
   timeout: number, messages: LearningTextMessage[], temperature: number,
-  accept: (text: string) => boolean): Promise<string | null> {
+  accept: (text: string) => boolean, maxTokens = 450, strictOutput = false): Promise<string | null> {
   try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (key) headers.Authorization = `Bearer ${key}`;
@@ -55,7 +55,7 @@ async function requestLearningText(base: string, key: string | undefined, model:
     const signal = AbortSignal.timeout(timeout);
     const send = (optional: boolean) => fetch(`${base.replace(/\/$/, '')}/chat/completions`, {
       method: 'POST', headers, signal, redirect: 'error',
-      body: JSON.stringify({ model, messages, ...(optional ? { temperature, max_tokens: 450, stream: false } : {}) }),
+      body: JSON.stringify({ model, messages, ...(optional ? { temperature, max_tokens: maxTokens, stream: false } : {}) }),
     });
     // Race the whole operation: an SDK/parser that ignores abort must not retain the HTTP request.
     let onAbort!: () => void;
@@ -66,7 +66,7 @@ async function requestLearningText(base: string, key: string | undefined, model:
     try {
       return await Promise.race([expired, (async () => {
         let response = await send(true);
-        if (response.status === 400) {
+        if (response.status === 400 && maxTokens === 450) {
           await response.body?.cancel();
           if (signal.aborted) return null;
           response = await send(false);
@@ -76,7 +76,9 @@ async function requestLearningText(base: string, key: string | undefined, model:
         if (signal.aborted) return null;
         const choice = body.choices?.[0];
         if (choice?.finish_reason === 'length') return null;
-        const text = sanitizedLearningText(choice?.message?.content);
+        const raw = choice?.message?.content;
+        if (strictOutput && (typeof raw !== 'string' || !accept(raw.trim()))) return null;
+        const text = sanitizedLearningText(raw);
         return text && accept(text) ? text : null;
       })()]);
     } finally {signal.removeEventListener('abort', onAbort);}
@@ -85,15 +87,17 @@ async function requestLearningText(base: string, key: string | undefined, model:
 
 /** Shared, read-only provider chain. Null tells callers to use their existing static tip. */
 export async function generateLearningText(messages: LearningTextMessage[], temperature = 0.3,
-  accept: (text: string) => boolean = () => true): Promise<string | null> {
+  accept: (text: string) => boolean = () => true, options: {timeoutMs?: number; maxTokens?: number; strictOutput?: boolean} = {}): Promise<string | null> {
   if (activeChains >= 4) return null;
   activeChains++;
   try {return await providerChain([safetyInstruction, ...messages.map(message => ({...message,
-    content: message.content.replace(contactDetails, '[đã ẩn liên hệ]')}))], temperature, accept);}
+    content: message.content.replace(contactDetails, '[đã ẩn liên hệ]')}))], temperature, accept, options);}
   finally {activeChains--;}
 }
 
-async function providerChain(messages: LearningTextMessage[], temperature: number, accept: (text: string) => boolean): Promise<string | null> {
+async function providerChain(messages: LearningTextMessage[], temperature: number, accept: (text: string) => boolean, options: {timeoutMs?: number; maxTokens?: number; strictOutput?: boolean} = {}): Promise<string | null> {
+  const deadline = Date.now() + (options.timeoutMs ?? 12000);
+  const remaining = (limit: number) => Math.max(1, Math.min(limit, deadline - Date.now()));
   if (!primaryProbe && Date.now() >= primaryRetryAt) {
     const recovering = primaryRetryAt !== 0;
     if (recovering) primaryProbe = true;
@@ -101,14 +105,14 @@ async function providerChain(messages: LearningTextMessage[], temperature: numbe
       const text = await requestLearningText(
         process.env.SIGNVOICE_LM_STUDIO_URL || 'http://127.0.0.1:1235/v1',
         process.env.SIGNVOICE_LM_STUDIO_API_KEY,
-        process.env.SIGNVOICE_LM_STUDIO_MODEL || 'qwen3-4b-instruct-2507', 3000, messages, temperature, accept);
+        process.env.SIGNVOICE_LM_STUDIO_MODEL || 'qwen3-4b-instruct-2507', remaining(3000), messages, temperature, accept, options.maxTokens, options.strictOutput);
       if (text) { if (recovering) primaryRetryAt = 0; return text; }
       primaryRetryAt = Date.now() + 60000;
     } finally { if (recovering) primaryProbe = false; }
   }
   const account = process.env.SIGNVOICE_CF_ACCOUNT_ID;
   const token = process.env.SIGNVOICE_CF_API_TOKEN;
-  if (!account || !token || !/^[A-Za-z0-9]+$/.test(account)) return null;
+  if (Date.now() >= deadline || !account || !token || !/^[A-Za-z0-9]+$/.test(account)) return null;
   return requestLearningText(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1`, token,
-    process.env.SIGNVOICE_CF_MODEL || DEFAULT_CF_MODEL, 8000, messages, temperature, accept);
+    process.env.SIGNVOICE_CF_MODEL || DEFAULT_CF_MODEL, remaining(8000), messages, temperature, accept, options.maxTokens, options.strictOutput);
 }

@@ -112,7 +112,7 @@ async function runAxe(page, label) {
 async function shot(page, name) {
   if (!screenshotDir) return;
   fs.mkdirSync(screenshotDir, { recursive: true });
-  await page.screenshot({ path: path.join(screenshotDir, `${name.replace("V7-CAM-", process.env.V135_CHECK ? "V135-" : "V104-")}.png`), fullPage: true });
+  await page.screenshot({ path: path.join(screenshotDir, `${name.replace("V7-CAM-", process.env.V139_CHECK ? "V139-" : process.env.V135_CHECK ? "V135-" : "V104-")}.png`), fullPage: true });
 }
 
 async function setTheme(page, theme) {
@@ -154,7 +154,7 @@ async function runAttemptAndWait(page, targetLocator) {
     args: process.env.V49_TEMPLATE ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] : [],
   });
   try {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
+    const context = await browser.newContext({ viewport: { width: 1440, height: process.env.V139_CHECK ? 900 : 1000 }, reducedMotion: "reduce" });
 
     await context.addInitScript(
       ({ userId, goldenSeedFrames, realCamera, lowFpsHarness, v135Check }) => {
@@ -698,7 +698,11 @@ async function runAttemptAndWait(page, targetLocator) {
     await page.getByTestId("camera-preview-controls").waitFor();
     await runAttemptAndWait(page, page.getByTestId("camera-result-card"));
     await page.getByTestId("camera-result-card").filter({ hasText: "Chưa chấm được lượt này" }).waitFor();
-    await page.getByTestId("camera-result-tips").filter({ hasText: lowFpsHarness ? /Đóng bớt tab/ : /quá ngắn|tay trong khung hình/ }).waitFor();
+    if (process.env.V139_CHECK) {
+      assert.equal(await page.locator(".cam-tips-box > ul > li").count(), 1);
+    } else {
+    await page.getByTestId("camera-result-tips").filter({ hasText: lowFpsHarness ? /Đóng bớt tab/ : /quá ngắn|tay trong khung/ }).waitFor();
+    }
     assert.equal(await page.getByRole('button', {name:'Báo chấm sai',exact:true}).count(), 0, 'unscored attempts cannot be reported');
     assert.equal(await page.getByTestId('camera-performance-guide').count(), 0, 'result has only one guidance card');
     assert.equal(await page.getByRole('button', {name:'Thử lại',exact:true}).count(), 1);
@@ -717,6 +721,23 @@ async function runAttemptAndWait(page, targetLocator) {
     await runAxe(page, "cam-unscorable-390-light");
     await shot(page, "V7-CAM-unscorable-390-light");
     await page.setViewportSize({width:1440,height:1000});
+
+    if (process.env.V139_CHECK) {
+      await page.getByTestId("camera-retry-btn").click();
+      await page.getByTestId("camera-preview-controls").waitFor();
+      await runAttemptAndWait(page, page.getByTestId("camera-result-card"));
+      await page.getByText("Đứng cách camera ~1 m, đủ sáng, hai tay trong khung", {exact:true}).waitFor();
+      await page.getByRole("button", {name:"Xem mẫu rồi thử lại",exact:true}).waitFor();
+      assert.equal(await page.locator('.cam-tips-box > ul > li').count(), 1);
+      await setTheme(page,"dark");
+      for (const [width,height] of [[1440,900],[390,844]]) {
+        await page.setViewportSize({width,height});
+        await shot(page,`V7-CAM-retry-${width}-dark`);
+      }
+      assert.deepEqual(pageErrors, []);
+      console.log("V139 camera retry UX passed");
+      return;
+    }
 
     // 5. Low-score mismatch attempt -> "Chưa đạt — Hãy thử lại", unlimited retry, stays locked
     await page.evaluate(() => {

@@ -140,7 +140,7 @@ test("active span removes resting ends and rejects a frozen or too short attempt
 		frozen.push({ ...seed, timestampMs: i * 100 }, 1);
 	assert.ok(frozen.finish().reasons.includes("FROZEN_INPUT"));
 	const short = new ActiveSpan();
-	for (const frame of frames().slice(0, 4)) short.push(frame, 1);
+	for (const frame of frames().slice(0, 3)) short.push(frame, 1);
 	assert.ok(short.finish().reasons.includes("TOO_SHORT"));
 });
 
@@ -834,14 +834,14 @@ test("V51 prepares without camera permission, then records from the existing pre
 
 test("V51 a pause between phases does not end a long reference sign early", () => {
 	const span = new ActiveSpan("dynamic", 1800);
-	for (let i = 0; i <= 28; i++) {
+	for (let i = 0; i <= 31; i++) {
 		const frame = structuredClone(frames()[0]);
 		frame.timestampMs = i * 100;
 		const offset =
 			Math.min(i, 6) * 0.01 + Math.max(0, Math.min(i - 15, 7)) * 0.01;
 		for (const hand of frame.hands)
 			if (hand) for (const point of hand) point[0] += offset;
-		assert.equal(span.push(frame, 1), i === 28, `frame ${i}`);
+		assert.equal(span.push(frame, 1), i === 31, `frame ${i}`);
 	}
 	assert.ok(span.finish().durationMs >= 2200);
 });

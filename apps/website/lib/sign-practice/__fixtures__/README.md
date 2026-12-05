@@ -67,3 +67,23 @@ coverage (58.8%). Coverage now compares each required hand's observed amount
 with the reference's observable amount (82.4% for this capture), while DTW still
 penalizes missing evidence and motion/phase, FPS and long-gap gates remain active.
 The test also removes every hand to verify that absent hands cannot be scored.
+
+
+## V139 forgiving camera feedback (web / Flutter parity)
+
+| Setting | Before | V139 | Why |
+| --- | --- | --- | --- |
+| Hand evidence for numeric feedback | 80%, both required hands, exact-index feature checks | >=50% of reference-observable evidence on at least one required hand | Independent detector misses should not suppress all feedback; an unrelated hand cannot satisfy it. |
+| Short-gap repair | Missing observation penalty only | Linear interpolation / edge hold up to max(600 ms, 25% active duration); score remaining visible coordinates | Brief occlusion is recoverable; original masks still decide quality. |
+| HAND_GAP diagnostic limit | 250 ms, FPS/reference-relative | Same diagnostic limit; soft confidence cap instead of veto | Preserve evidence for pass safety while giving a numeric score. |
+| Missing phase / reversed endpoints | Hard reject at phase projection <0.6 / direction cosine <-0.2 | Same diagnostics; numeric feedback capped at 49/100 | Endpoint tests reject valid clipped / cyclic signs; retain conservative progression. |
+| Missing second hand / incomplete feature evidence | UNSCORABLE | Score visible geometry, max 49/100 | No automatic pass on an unverified second hand. |
+| Original-geometry confidence certificate | None | Original-mask calibrated similarity >=0.70 required for uncapped score; otherwise max49 | Initial soft-only candidates raised wrong-sign acceptance; this conservative certificate removed the extra false passes. Product pass bar remains unchanged. |
+| Coverage confidence factor | None | 0.95 + 0.05 * coverage | At most 5% penalty; observed evidence is separate from filled coordinates. |
+| Minimum samples | 6 | 4 (250 ms minimum unchanged) | Short natural signs / 8 FPS can have four useful observations; <6 remains capped at49. |
+| End pause timeout | 600 ms | 900 ms | Avoid ending during a 0.6s tracking gap. |
+| Effective window auto / short / long padding | 1000 / 0 / 2000 ms | 1500 / 500 / 2500 ms | Extra onset/ending margin. |
+| Effective noncustom window maximum | 6000 ms | 7000 ms | Preserve longer signs; custom remains 2–8s. |
+| DTW band / maxRun / score scale / speed calibration / FPS floor / motion floor | Existing V120 values | Unchanged | Preserve tempo tolerance and empty/idle protection. |
+
+The numeric score is similarity, not recognition accuracy. Conservative caps can keep an incomplete attempt below the pass bar even though it now receives feedback. Use `node scripts/V139-evaluate.mjs <output.json>` and `V139-vectors.mjs` for the deterministic fixture replay. V139-additional-templates.json snapshots three deployed READY templates, so tests require no external manifest.

@@ -23,6 +23,9 @@ class WebAccountMenu extends StatelessWidget {
     final url = state.ready ? state.avatarUrl : auth.user?.avatarUrl ?? '';
     final scheme = Theme.of(context).colorScheme;
     Widget avatar(double radius) => UserAvatar(
+      frameStyle: state.rewardFrame,
+      emoji: state.rewardEmoji,
+      title: state.rewardTitle,
       accountId: state.accountId,
       name: name,
       url: url,

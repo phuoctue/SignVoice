@@ -269,6 +269,8 @@ export function useCameraPractice({
 	const [captureError, setCaptureError] = useState("");
 	const [statusAnnouncement, setStatusAnnouncement] = useState("");
 	const [privacyNotice, setPrivacyNotice] = useState("");
+	const [unscorableStreak, setUnscorableStreak] = useState(0);
+	const [bestLocalScore, setBestLocalScore] = useState<number | null>(null);
 	const [completed, setCompleted] = useState<CompletedAttemptView | null>(null);
 	const [pendingSubmission, setPendingSubmission] = useState<PendingSubmission | null>(null);
 	const [submitError, setSubmitError] = useState<CameraErrorInfo | null>(null);
@@ -454,6 +456,8 @@ export function useCameraPractice({
 				if (controller.signal.aborted || !mountedRef.current) return;
 				setPendingSubmission(null);
 				setSubmitError(null);
+				setUnscorableStreak(0);
+				setBestLocalScore(previous => Math.max(previous ?? 0, pending.payload.score, verdict.bestScore ?? 0));
 				setCompleted({
 					payload: pending.payload,
 					rawAttempt: pending.rawAttempt,
@@ -749,7 +753,8 @@ export function useCameraPractice({
 			// Unusable captures are feedback, not scored attempts; never pollute the server's best score.
 			if (!result.quality.usable) {
 				setPendingSubmission(null);
-				setCompleted({payload, rawAttempt: result, tips, unscorable: true,
+				setUnscorableStreak(previous => previous + 1);
+				setCompleted({payload, rawAttempt: result, tips: tips.slice(0, 1), unscorable: true,
 					verdict: {passed: false, bypass: false, bestScore: null, unlocked: false}});
 				setPhase("result");
 				setStatusAnnouncement("Chưa chấm được lượt thực hành này. Hãy xem gợi ý và thử lại.");
@@ -889,6 +894,8 @@ export function useCameraPractice({
 	}, [hasTemplate, openCamera]);
 
 	return {
+		unscorableStreak,
+		bestLocalScore,
 		phase,
 		modelLoadSlow,
 		modelReady: modelReady && previewWarmed,

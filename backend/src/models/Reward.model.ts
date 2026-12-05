@@ -2,13 +2,15 @@ import {Schema, model} from 'mongoose';
 
 const indexOptions = {autoCreate: process.env.NODE_ENV === 'test', autoIndex: process.env.NODE_ENV === 'test'};
 
-export const rewardKinds = ['BADGE', 'TITLE', 'VOUCHER_CODE', 'CUSTOM_TEXT'] as const;
+export const rewardKinds = ['BADGE', 'TITLE', 'VOUCHER_CODE', 'CUSTOM_TEXT', 'AVATAR_FRAME', 'EMOJI'] as const;
+export const frameStyles = ['bronze', 'silver', 'gold', 'emerald', 'sapphire', 'ruby', 'rainbow', 'legend'] as const;
 export const RewardDefinition = model('RewardDefinition', new Schema({
   seedKey: {type: String},
   name: {type: String, required: true, trim: true, maxlength: 100},
   description: {type: String, default: '', maxlength: 500},
   icon: {type: String, default: '🏅', maxlength: 100},
   kind: {type: String, enum: rewardKinds, required: true},
+  frameStyle: {type: String, enum: frameStyles},
   criteria: {type: {type: String, enum: ['STREAK_DAYS'], default: 'STREAK_DAYS'}, threshold: {type: Number, required: true, min: 1}},
   active: {type: Boolean, default: true},
   validFrom: {type: Date, default: null}, validTo: {type: Date, default: null},
@@ -30,6 +32,8 @@ export const RewardGrant = model('RewardGrant', new Schema({
   status: {type: String, enum: ['GRANTED', 'CLAIMED', 'REVOKED'], default: 'GRANTED'},
   name: {type: String, required: true}, description: String, icon: String,
   kind: {type: String, enum: rewardKinds, required: true},
+  frameStyle: {type: String, enum: frameStyles},
+  equipped: {type: Boolean, default: false},
   voucherCode: {type: String, select: false},
   seenAt: {type: Date, default: null}, claimedAt: Date, revokedAt: Date,
   reason: {type: String, maxlength: 500},

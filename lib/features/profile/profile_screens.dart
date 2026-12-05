@@ -77,6 +77,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         children: [
           UserAvatar(
+            frameStyle: state.rewardFrame, emoji: state.rewardEmoji, title: state.rewardTitle,
             accountId: state.accountId,
             name: state.name,
             url: state.avatarUrl,
@@ -267,6 +268,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   UserAvatar(
+            frameStyle: state.rewardFrame, emoji: state.rewardEmoji, title: state.rewardTitle,
                     accountId: state.accountId,
                     name: state.name,
                     url: state.avatarUrl,
@@ -596,6 +598,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             clipBehavior: Clip.none,
                             children: [
                               UserAvatar(
+            frameStyle: state.rewardFrame, emoji: state.rewardEmoji, title: state.rewardTitle,
                                 accountId: state.accountId,
                                 name: name.text,
                                 url: avatar.text,

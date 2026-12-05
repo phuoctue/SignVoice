@@ -1,4 +1,5 @@
 "use client";
+import { AttemptAdvice } from "../../../../../components/learning-support";
 
 import {
 	AlertCircle,
@@ -284,8 +285,8 @@ function ActiveCameraPracticePanel({
 			: null;
 	const completedBestPercent =
 		practice.completed && practice.completed.verdict.bestScore !== null
-			? Math.round(practice.completed.verdict.bestScore * 100)
-			: null;
+			? Math.round(Math.max(practice.completed.verdict.bestScore, practice.bestLocalScore ?? 0) * 100)
+			: practice.bestLocalScore === null ? null : Math.round(practice.bestLocalScore * 100);
 
 	return (
 		<section
@@ -927,7 +928,7 @@ function ActiveCameraPracticePanel({
 						<div className="cam-metric">
 							<span className="cam-metric-label">Điểm cao nhất</span>
 							<strong className="cam-metric-value">
-								{completedBestPercent !== null ? `${completedBestPercent}/100` : "Chưa đạt"}
+								{completedBestPercent !== null ? `${completedBestPercent}/100` : "Chưa có điểm"}
 							</strong>
 						</div>
 					</div>}
@@ -936,7 +937,7 @@ function ActiveCameraPracticePanel({
 						<div className="cam-tips-box" data-testid="camera-result-tips">
 							<p className="cam-tips-title">Gợi ý cải thiện:</p>
 							<ul>
-								{(lowFpsResult ? practice.completed.tips.slice(1, 4) : practice.completed.tips.slice(0, 2)).map((tip) => (
+								{(lowFpsResult ? practice.completed.tips.slice(1, 4) : practice.completed.tips.slice(0, practice.completed.unscorable ? 1 : 2)).map((tip) => (
 									<li key={tip}>{tip}</li>
 								))}
 							</ul>
@@ -953,6 +954,8 @@ function ActiveCameraPracticePanel({
 						</div>
 					)}
 
+					<AttemptAdvice key={practice.completed.payload.attemptId} request={request} word={wordLabel} reasons={practice.completed.payload.reasons} bestScore={practice.completed.verdict.bestScore} />
+{practice.completed.unscorable && practice.unscorableStreak >= 2 && <p role="status">Đứng cách camera ~1 m, đủ sáng, hai tay trong khung</p>}
 					<div className="cam-actions">
 						{practice.hasTemplate && (
 							<button
@@ -972,7 +975,7 @@ function ActiveCameraPracticePanel({
 							data-testid="camera-review-sample-btn"
 						>
 							<Eye size={16} aria-hidden="true" />
-							Xem lại mẫu
+							{practice.completed.unscorable && practice.unscorableStreak >= 2 ? "Xem mẫu rồi thử lại" : "Xem lại mẫu"}
 						</button>
 					</div>
 					{reportAttempt && !practice.completed.unscorable && !practice.completed.verdict.bypass && (

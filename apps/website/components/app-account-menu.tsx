@@ -1,5 +1,6 @@
 "use client";
 
+import {RewardAppearance} from "./reward-cosmetics";
 import type { ReactElement } from "react";
 import type { accountMenuLinks } from "../lib/app-account-menu";
 import { AppLink } from "./app-link";
@@ -39,12 +40,12 @@ export function AccountMenu({
         {full && (
           <>
             <div className="flex items-center gap-3 px-3 py-2">
-              <span
+              <RewardAppearance showTitle><span
                 aria-hidden="true"
                 className="flex size-11 shrink-0 items-center justify-center rounded-full app-avatar text-[15px] font-bold"
               >
                 {avatarInitial}
-              </span>
+              </span></RewardAppearance>
               <div className="min-w-0">
                 <div className="truncate text-sm font-bold text-foreground">{displayName}</div>
                 {email && <div className="mt-1 truncate text-xs text-muted-foreground">{email}</div>}

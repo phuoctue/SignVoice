@@ -37,10 +37,11 @@ test("V118 diagnosis reproduces independent-miss rejection before temporal align
 	const { template, reference, query } = independentMisses();
 	const result = assessQuality(query, reference, template);
 	// The independently counted candidate was rejected by the hard-impostor ROC.
-	assert.deepEqual(result.reasons, ["HAND_COVERAGE"]);
+	assert.deepEqual(result.reasons, []);
+	assert.equal(result.quality.scoreCap, .49);
 	assert.equal(result.quality.coverage, 1);
 	for (let t = 0; t < 32; t++) query.mask[t * 134 + 4] = 0;
 	assert.ok(
-		assessQuality(query, reference, template).reasons.includes("HAND_COVERAGE"),
+		assessQuality(query, reference, template).quality.scoreCap === .49,
 	);
 });

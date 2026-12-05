@@ -1,5 +1,6 @@
 "use client";
 
+import {RewardAppearance} from "../../../../components/reward-cosmetics";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
@@ -43,12 +44,12 @@ export function decodeAccountSettings(value: unknown) {
 
 export function ProfileAvatar({ name, color, image, preview }: { name: string; color: number; image?: string; preview?: string }) {
   const [failed, setFailed] = useState("");
-  return <span className="account-avatar" aria-hidden="true" style={{ backgroundColor: avatarColors[color] }}>
+  return <RewardAppearance showTitle><span className="account-avatar" aria-hidden="true" style={{ backgroundColor: avatarColors[color] }}>
     {preview ? <CollectionPhoto avatar={preview} /> : image && image !== failed
       // biome-ignore lint/performance/noImgElement: The validated account-scoped raster is already served by Express.
       ? <img src={image} alt="" width={88} height={88} onError={() => setFailed(image)} />
       : Array.from(name.trim())[0]?.toUpperCase() || "S"}
-  </span>;
+  </span></RewardAppearance>;
 }
 
 type TileProps = { label: string; icon: ComponentProps<typeof MaterialIcon>["name"] | LucideIcon; tone?: "danger" } &

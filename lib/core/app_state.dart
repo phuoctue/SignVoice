@@ -141,6 +141,39 @@ class AppState extends ChangeNotifier {
       historySearch.isEmpty &&
       historyDirection == null &&
       historyFavorite == null;
+  List<Map> rewardEquipment = [];
+  String? get rewardFrame =>
+      rewardEquipment
+              .where((item) => item['kind'] == 'AVATAR_FRAME')
+              .firstOrNull?['frameStyle']
+          as String?;
+  String? get rewardEmoji =>
+      rewardEquipment
+              .where((item) => item['kind'] == 'EMOJI')
+              .firstOrNull?['icon']
+          as String?;
+  String? get rewardTitle =>
+      rewardEquipment
+              .where((item) => item['kind'] == 'TITLE')
+              .firstOrNull?['name']
+          as String?;
+  Future<void> loadRewardEquipment() async {
+    final owner = accountEpoch;
+    if (guest || service == null) return;
+    try {
+      final result = await service!.api.get('/rewards/equipment');
+      if (!isCurrent(owner)) return;
+      update(
+        () => rewardEquipment =
+            (((result['data'] as Map?)?['items'] as List?) ?? [])
+                .whereType<Map>()
+                .toList(),
+      );
+    } catch (_) {
+      /* Cosmetics can retry on the rewards page. */
+    }
+  }
+
   int avatarColor = 0, historyPage = 1, historyPages = 1;
   int historyPageSize = 20, historyTotal = 0;
   String historySearch = '';
@@ -172,6 +205,7 @@ class AppState extends ChangeNotifier {
     transcript = '';
     transcriptDirection = ConversationDirection.text;
     avatarUrl = '';
+    rewardEquipment = [];
     themeMode = ThemeMode.system;
     fontScale = 1;
     speechSpeed = 1;
@@ -226,7 +260,10 @@ class AppState extends ChangeNotifier {
     if (userEmail != null) email = userEmail;
     if (changed && userAvatarUrl != null) avatarUrl = userAvatarUrl;
     if (!_disposed) notifyListeners();
-    if (changed && persisted) unawaited(synchronize());
+    if (changed && persisted) {
+      unawaited(synchronize());
+      unawaited(loadRewardEquipment());
+    }
   }
 
   ({
