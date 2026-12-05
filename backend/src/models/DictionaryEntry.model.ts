@@ -54,6 +54,9 @@ export interface IDictionaryEntry extends Document {
   
   // Metadata
   usageExample?: string; // Example sentence
+  instructionText?: string;
+  learningGoal?: string;
+  socialUse?: string;
   notes?: string; // Additional notes for learners
   relatedWords?: IRelatedWord[]; // References to other entries
   
@@ -84,6 +87,9 @@ export interface IDictionaryEntry extends Document {
  */
 const DictionaryEntrySchema = new Schema<IDictionaryEntry>(
   {
+    instructionText: { type: String, trim: true, maxlength: 2000 },
+    learningGoal: { type: String, trim: true, maxlength: 2000 },
+    socialUse: { type: String, trim: true, maxlength: 2000 },
     moderationDecision: {type: String, enum: ['APPROVED', 'REJECTED']},
     referenceMissing:{type:Boolean,default:false},
     contentSource: { type: String, enum: ['AI_DRAFT', 'HUMAN', null], default: null },

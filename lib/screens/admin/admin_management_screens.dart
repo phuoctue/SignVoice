@@ -14,7 +14,9 @@ import 'admin_ui.dart';
 import 'dictionary_import_screen.dart';
 
 String adminError(Object error) => error is ApiException
-    ? error.message
+    ? error.code == 'CONTENT_DECISION_CONFLICT'
+          ? 'Nội dung đã được xử lý bởi người khác, tải lại'
+          : error.message
     : 'Không thể kết nối máy chủ. Hãy thử lại.';
 String recordId(dynamic value) =>
     value is Map ? '${value['_id']}' : '${value ?? ''}';
@@ -46,7 +48,8 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
   final _search = TextEditingController();
   AdminPageData? _data;
   List<AdminRecord> _roles = [];
-  String? _error, _status;
+  String? _error, _status, _roleFilter;
+  Timer? _searchTimer;
   bool _loading = true, _mutating = false;
   int _page = 1;
   int _loadEpoch = 0;
@@ -63,6 +66,7 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
 
   @override
   void dispose() {
+    _searchTimer?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -84,6 +88,7 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
         page: _page,
         search: _search.text.trim(),
         status: _status,
+        role: _roleFilter,
       );
       if (mounted && epoch == _loadEpoch && auth.accountEpoch == account) {
         setState(() => _data = result);
@@ -332,6 +337,18 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
                     controller: _search,
                     maxLength: 100,
                     textInputAction: TextInputAction.search,
+                    onChanged: (_) {
+                      _searchTimer?.cancel();
+                      _searchTimer = Timer(
+                        const Duration(milliseconds: 300),
+                        () {
+                          if (mounted && !_mutating) {
+                            _page = 1;
+                            _load();
+                          }
+                        },
+                      );
+                    },
                     decoration: InputDecoration(
                       labelText: resource == 'users'
                           ? 'Tìm tên hoặc email'
@@ -406,6 +423,32 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
                   );
                 },
               ),
+            if (resource == 'users') ...[
+              AdminSelectField(
+                label: 'Vai trò',
+                value: _roleFilter ?? '',
+                options: {
+                  '': 'Tất cả vai trò',
+                  'USER': 'USER',
+                  'STAFF': 'STAFF',
+                  'ADMIN': 'ADMIN',
+                  for (final role in _roles.where(
+                    (row) => row['system'] != true,
+                  ))
+                    'custom:${recordId(role['_id'])}': '${role['name']}',
+                },
+                onChanged: _mutating
+                    ? null
+                    : (value) {
+                        setState(
+                          () => _roleFilter = value.isEmpty ? null : value,
+                        );
+                        _page = 1;
+                        _load();
+                      },
+              ),
+              const SizedBox(height: 12),
+            ],
             if (_loading || _mutating)
               const Padding(
                 padding: EdgeInsets.only(bottom: 16),
@@ -646,6 +689,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
       'videoUrl',
       'thumbnailUrl',
       'usageExample',
+      'instructionText',
+      'learningGoal',
+      'socialUse',
       'slug',
       'sortOrder',
     ]) {
@@ -919,6 +965,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
               .where((tag) => tag.isNotEmpty)
               .toList(),
           'usageExample': text('usageExample'),
+          'instructionText': text('instructionText'),
+          'learningGoal': text('learningGoal'),
+          'socialUse': text('socialUse'),
         };
       case 'categories':
         body = {
@@ -959,6 +1008,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
           'videoUrl',
           'thumbnailUrl',
           'usageExample',
+          'instructionText',
+          'learningGoal',
+          'socialUse',
           'tags',
         ]) {
           _fields[key]!.clear();
@@ -1304,7 +1356,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     Text(
                       auth.can('content:publish')
                           ? 'Mục Đã xuất bản hiển thị ngay trong từ điển công khai.'
-                          : 'Vai trò hiện tại lưu mục mới ở trạng thái chưa xuất bản.',
+                          : 'Bạn chỉ có quyền lưu bản nháp. Nội dung cần người có quyền kiểm duyệt duyệt trước khi xuất bản.',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -1314,6 +1366,24 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                   title: 'Ví dụ & từ khóa',
                   icon: Icons.notes_outlined,
                   children: [
+                    field(
+                      'instructionText',
+                      'Hướng dẫn thực hiện',
+                      max: 2000,
+                      lines: 3,
+                    ),
+                    field(
+                      'learningGoal',
+                      'Mục tiêu học tập',
+                      max: 2000,
+                      lines: 3,
+                    ),
+                    field(
+                      'socialUse',
+                      'Tình huống sử dụng xã hội',
+                      max: 2000,
+                      lines: 3,
+                    ),
                     field('usageExample', 'Ví dụ sử dụng', max: 1000, lines: 2),
                     field(
                       'tags',

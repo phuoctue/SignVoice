@@ -442,7 +442,7 @@ function TopicStudySession({
 	const index = Math.max(0, rawIndex);
 	const word = rawIndex >= 0 ? words[rawIndex] : undefined;
 	const copy = word ? lessonCopy(word) : undefined;
-	const guidance = word ? splitSource(word.notes).note : "";
+	const guidance = word ? word.instructionText?.trim() || splitSource(word.notes).note : "";
 
 	const requiredForProgress = cameraPolicy.requiredForProgress;
 	const scoreThresholdPoints = Math.round(cameraPolicy.thresholds.score * 100);
@@ -1162,6 +1162,8 @@ function TopicStudySession({
 
 											<article className="study-panel study-details">
 												<div className="study-details-body">
+													{word.learningGoal && <section className="study-section"><h2>Mục tiêu</h2><p className="study-text">{word.learningGoal}</p></section>}
+													{word.socialUse && <section className="study-section"><h2>Ứng dụng trong xã hội</h2><p className="study-text">{word.socialUse}</p></section>}
 													{copy?.meaning && (
 														<section className="study-section">
 															<h2>

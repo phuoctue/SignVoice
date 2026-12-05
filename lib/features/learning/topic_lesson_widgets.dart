@@ -663,6 +663,17 @@ class _LessonDetailsCardState extends State<LessonDetailsCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          for (final section in [
+            ('learningGoal', 'Mục tiêu'),
+            ('socialUse', 'Ứng dụng trong xã hội'),
+            ('instructionText', 'Hướng dẫn'),
+          ])
+            if ('${widget.word[section.$1] ?? ''}'.trim().isNotEmpty) ...[
+              Semantics(header: true, child: Heading(section.$2, size: 15)),
+              const SizedBox(height: 4),
+              BodyText('${widget.word[section.$1]}'.trim(), color: scheme.onSurface),
+              const SizedBox(height: 12),
+            ],
           if (showDefinition) ...[
             const Heading('Ý nghĩa', size: 15),
             const SizedBox(height: 4),

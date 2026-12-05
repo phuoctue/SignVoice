@@ -94,6 +94,7 @@ export async function getContentById(
     const item = await DictionaryEntry.findById(id)
       .populate('categoryId', 'name slug')
       .populate('createdBy', 'displayName email')
+      .populate('contentReview.reviewedBy', 'displayName')
       .populate('lastModifiedBy', 'displayName email');
 
     if (!item) {
@@ -156,11 +157,11 @@ export async function approveContent(req: Request, res: Response, next: NextFunc
 /** Reject content and keep the category count consistent. */
 export async function rejectContent(req: Request, res: Response, next: NextFunction): Promise<void> {
   const reason=req.body.reason;
-  if(typeof reason!=='string' || !reason.trim() || reason.length>1000) {
-    next(new AppError('Cần nhập lý do từ chối, tối đa 1000 ký tự.',400,ErrorCodes.VALIDATION_ERROR));
+  if(typeof reason!=='string' || !reason.trim() || reason.trim().length>500) {
+    next(new AppError('Cần nhập lý do từ chối, tối đa 500 ký tự.',400,ErrorCodes.VALIDATION_ERROR));
     return;
   }
-  try { res.json({success: true, data: await writeContent(req.user!, {status: 'DRAFT', notes: reason.trim()}, req.params.id, true)}); }
+  try { res.json({success: true, data: await writeContent(req.user!, {status: 'DRAFT', notes: reason.trim(), rejectionReason: reason.trim()}, req.params.id, true)}); }
   catch (error) { next(error); }
 }
 

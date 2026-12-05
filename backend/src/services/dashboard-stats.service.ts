@@ -1,5 +1,7 @@
 import {User} from '../models/User.model';
 import {DictionaryEntry} from '../models/DictionaryEntry.model';
+import {LearningEvent} from '../models/LearningEvent.model';
+import {WordProgress} from '../models/Learning.model';
 
 /** Fresh request-scoped counts: one database round-trip per collection. */
 export async function accountStats(now: Date) {
@@ -22,6 +24,22 @@ export async function contentStats() {
     _id: null, total: {$sum: 1},
     published: {$sum: {$cond: [{$eq: ['$status', 'PUBLISHED']}, 1, 0]}},
     pending: {$sum: {$cond: [{$eq: ['$status', 'DRAFT']}, 1, 0]}},
+    pendingReview: {$sum: {$cond: [{$and: [{$eq: ['$status', 'DRAFT']}, {$ne: ['$moderationDecision', 'REJECTED']}]}, 1, 0]}},
   }}, {$project: {_id: 0}}]);
-  return stats ?? {total: 0, published: 0, pending: 0};
+  return stats ?? {total: 0, published: 0, pending: 0, pendingReview: 0};
+}
+
+/** Seven rolling days; unique learners, current remembered progress rows, and persisted camera attempts. */
+export async function learningStats(now: Date) {
+  const since = new Date(now.getTime() - 7 * 86400000);
+  const [activity, rememberedWords] = await Promise.all([
+    LearningEvent.aggregate([
+      {$match: {createdAt: {$gte: since, $lte: now}}},
+      {$group: {_id: '$userId', camera: {$sum: {$cond: [{$eq: ['$kind', 'CAMERA']}, 1, 0]}}}},
+      {$group: {_id: null, activeLearners7Days: {$sum: 1}, cameraAttempts7Days: {$sum: '$camera'}}},
+    ]),
+    WordProgress.countDocuments({stage: 'REMEMBERED'}),
+  ]);
+  return {activeLearners7Days: activity[0]?.activeLearners7Days ?? 0, rememberedWords,
+    cameraAttempts7Days: activity[0]?.cameraAttempts7Days ?? 0};
 }

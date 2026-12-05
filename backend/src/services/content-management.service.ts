@@ -48,6 +48,7 @@ export async function writeContent(actor: Actor, body: Record<string, unknown>, 
     if (existing && decision) {
       result = await DictionaryEntry.findOneAndUpdate({_id: existing._id, status: EntryStatus.DRAFT,
         moderationDecision: {$ne: 'REJECTED'}}, {$set: {...body, lastModifiedBy: actor.id,
+        contentReview: {...existing.contentReview, needsReview: status !== EntryStatus.PUBLISHED, reviewedAt: new Date(), reviewedBy: actor.id},
         moderationDecision: status === EntryStatus.PUBLISHED ? 'APPROVED' : 'REJECTED',
         ...(status === EntryStatus.PUBLISHED ? {publishedAt: new Date()} : {})}}, {new: true, runValidators: true, session});
       if (!result) throw new AppError('Mục từ đã được xử lý. Hãy tải lại trạng thái mới.', 409, 'CONTENT_DECISION_CONFLICT');

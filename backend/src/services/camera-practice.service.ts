@@ -44,34 +44,34 @@ export function cameraStatus(progress: CameraProgress | null | undefined, entry?
 }
 interface LessonEntry { stage?: string | null; cameraStatus?: string; videoUrl?: unknown }
 const WORDS_PER_PAGE = 20;
-/** A completed page needs camera passes, or saved mastery/a no-template receipt on the quiz-only lane. */
-export function lessonPageUnlocks(entries: readonly LessonEntry[], enabled = true): boolean[] {
-  let previousComplete = true, pageComplete = true;
+/** Shared gate for list DTOs, camera receipts and progress/practice writes. */
+function lessonGates(entries: readonly LessonEntry[], enabled = true) {
+  let previousComplete = true, pageComplete = true, prefixComplete = true;
   return entries.map((entry, index) => {
     if (index > 0 && index % WORDS_PER_PAGE === 0) {
       previousComplete = previousComplete && pageComplete;
       pageComplete = true;
     }
-    const hasCamera = enabled && !isCameraExempt(entry) && !!signTemplateForVideo(entry.videoUrl);
-    pageComplete = pageComplete && (hasCamera ? entry.cameraStatus === 'PASSED' :
-      entry.cameraStatus === 'PASSED' || entry.cameraStatus === 'BYPASSED' || entry.stage === 'REMEMBERED' || entry.stage === 'REVIEW');
-    return previousComplete;
+    const gate = {pageUnlocked: previousComplete, unlocked: previousComplete && (!enabled || prefixComplete)};
+    const exempt = isCameraExempt(entry);
+    const hasCamera = enabled && !exempt && !!signTemplateForVideo(entry.videoUrl);
+    const cleared = exempt || entry.cameraStatus === 'PASSED';
+    pageComplete = pageComplete && (cleared || (!hasCamera &&
+      (entry.cameraStatus === 'BYPASSED' || entry.stage === 'REMEMBERED' || entry.stage === 'REVIEW')));
+    prefixComplete = prefixComplete && (cleared || !hasCamera);
+    return gate;
   });
+}
+export function lessonPageUnlocks(entries: readonly LessonEntry[], enabled = true): boolean[] {
+  return lessonGates(entries, enabled).map(gate => gate.pageUnlocked);
 }
 /** The full published topic order is required, before page/stage filtering. */
 export function isLessonUnlocked(entries: readonly LessonEntry[], index: number): boolean {
-  return Number.isInteger(index) && index >= 0 && index < entries.length && entries.slice(0, index).every(entry =>
-    isCameraExempt(entry) || !signTemplateForVideo(entry.videoUrl) || entry.cameraStatus === 'PASSED');
+  return Number.isInteger(index) && index >= 0 && index < entries.length && lessonGates(entries)[index].unlocked;
 }
 /** One prefix pass for list DTOs; never re-scan every previous word for every row. */
 export function lessonUnlocks(entries: readonly LessonEntry[], enabled = true): boolean[] {
-  let unlocked = true;
-  const pages = lessonPageUnlocks(entries, enabled);
-  return entries.map((entry, index) => {
-    const current = pages[index] && (!enabled || unlocked);
-    if (enabled && unlocked) unlocked = isCameraExempt(entry) || entry.cameraStatus === 'PASSED' || !signTemplateForVideo(entry.videoUrl);
-    return current;
-  });
+  return lessonGates(entries, enabled).map(gate => gate.unlocked);
 }
 type UnlockMap = Map<string, {unlocked: boolean; pageUnlocked: boolean}>;
 const progressBatches = new AsyncLocalStorage<Map<string, Promise<UnlockMap>>>();
@@ -90,8 +90,8 @@ async function topicUnlocks(userId: Types.ObjectId, topicId: Types.ObjectId, ses
     return withSignTemplates(entries.map(e => e.videoUrl), () => {
       const order = entries.map(e => ({videoUrl: e.videoUrl, stage: byId.get(String(e._id))?.stage, cameraStatus: cameraStatus(byId.get(String(e._id)), e)}));
       const enabled = cameraPolicy().enabled;
-      const gates = lessonUnlocks(order, enabled), pages = lessonPageUnlocks(order, enabled);
-      return new Map(entries.map((e, i) => [String(e._id), {unlocked: gates[i], pageUnlocked: pages[i]}]));
+      const gates = lessonGates(order, enabled);
+      return new Map(entries.map((e, i) => [String(e._id), gates[i]]));
     });
   })();
   batch?.set(key, pending);
@@ -140,8 +140,9 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
       const progress = await WordProgress.find({ userId, entryId: { $in: entries.map(entry => entry._id) } }).select('entryId stage camera updatedAt').session(session).lean();
       const byId = new Map(progress.map(row => [String(row.entryId), row]));
       const order = entries.map(entry => ({ videoUrl: entry.videoUrl, stage: byId.get(String(entry._id))?.stage, cameraStatus: cameraStatus(byId.get(String(entry._id)), entry) }));
-      if (!lessonPageUnlocks(order, policy.enabled)[index]) throw new AppError('Hãy hoàn thành trang học trước để mở trang này.', 409, 'LESSON_PAGE_LOCKED');
-      if (policy.enabled && !isLessonUnlocked(order, index)) throw new AppError('Hãy hoàn tất thực hành các từ trước để mở bài này.', 409, 'CAMERA_LESSON_LOCKED');
+      const gate = lessonGates(order, policy.enabled)[index];
+      if (!gate.pageUnlocked) throw new AppError('Hãy hoàn thành trang học trước để mở trang này.', 409, 'LESSON_PAGE_LOCKED');
+      if (!gate.unlocked) throw new AppError('Hãy hoàn tất thực hành các từ trước để mở bài này.', 409, 'CAMERA_LESSON_LOCKED');
       const template = signTemplateForVideo(entries[index].videoUrl);
       if (body.outcome === 'BYPASS' && template && !isCameraExempt(entries[index])) {
         throw new AppError('Từ này có mẫu đối chiếu. Hãy thực hành camera đạt điểm yêu cầu.', 409, 'CAMERA_REQUIRED');

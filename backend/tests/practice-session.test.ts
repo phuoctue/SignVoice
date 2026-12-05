@@ -10,6 +10,7 @@ import { PracticeSession } from '../src/models/PracticeSession.model';
 import { answerPracticeSession, completePracticeSession, getPracticeSession, startPracticeSession } from '../src/services/practice-session.service';
 import { guestGrantBody } from './guest-fixture';
 import { clearOwnedData, userTransaction } from '../src/services/user-data.service';
+import {recordCameraAttempt} from '../src/services/camera-practice.service';
 
 let app: Awaited<ReturnType<typeof createApp>>;
 let user: Types.ObjectId, other: Types.ObjectId, topic: Types.ObjectId, auth: string;
@@ -185,6 +186,16 @@ describe('server issued practice sessions', () => {
       expect(first.pagination).toMatchObject({pageSize: 20, pages: 2, total: 23});
       expect(first.items).toHaveLength(20); expect(last.items).toHaveLength(3);
       expect(last.items.every(w => w.studyPage === 2)).toBe(true);
+      expect(last.items.every(w => w.unlocked === false)).toBe(true);
+      // The UI records NO_TEMPLATE receipts when finishing these quiz-only lessons, before final-page practice.
+      for (const [index, word] of [...first.items, ...last.items].entries()) {
+        await recordCameraAttempt(user, topic, {attemptId: `v102_no_template_${index}`, entryId: String(word._id),
+          score: 0, quality: 0, reasons: [], templateVersion: 'none', scorerVersion: 'landmark-dtw-v1', durationMs: 0,
+          outcome: 'BYPASS', bypassReason: 'NO_TEMPLATE'});
+      }
+      expect(await WordProgress.countDocuments({userId: user, stage: 'REMEMBERED'})).toBe(0);
+      const unlocked = await topicWords(user, topic, 2, undefined, {inlineThumbs: false});
+      expect(unlocked.items.every(w => w.unlocked === true)).toBe(true);
       const saved = await stored((await start(2, false)).sessionId);
       expect(new Set(saved.questions.map(q => String(q.targetEntryId)))).toEqual(new Set([...ids, ...extra.map(e => e._id)].map(String)));
       await answerAll(String(saved._id));

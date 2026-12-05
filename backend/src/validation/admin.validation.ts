@@ -13,6 +13,7 @@ export const adminListSchema = z.object({ query: z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   search: z.string().trim().max(100).optional(),
   role: z.nativeEnum(UserRole).optional(),
+  customRoleId: objectId.optional(),
   status: z.string().max(20).optional(),
 }).passthrough() });
 export const adminCreateUserSchema = z.object({body:z.object({
@@ -49,7 +50,11 @@ const dictionaryFields = z.object({
   difficulty:z.nativeEnum(DifficultyLevel).optional(),
   tags:z.array(z.string().trim().min(1).max(50)).max(20).optional(),
   usageExample:z.string().trim().max(1000).optional(),
+  instructionText:z.string().trim().max(2000).optional(),
+  learningGoal:z.string().trim().max(2000).optional(),
+  socialUse:z.string().trim().max(2000).optional(),
   notes:z.string().trim().max(1000).optional(),
+  rejectionReason:z.string().trim().max(500).optional(),
   status:z.nativeEnum(EntryStatus).optional(),
 });
 export const adminCreateDictionarySchema = z.object({body:dictionaryFields.strict()});

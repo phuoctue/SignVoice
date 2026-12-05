@@ -88,6 +88,8 @@ export function decodeAdminAuth(value: unknown): AdminAuth {
 }
 
 export type AdminStats = {
+  contentPendingReview?: number;
+  learning?: {activeLearners7Days: number; rememberedWords: number; cameraAttempts7Days: number};
   reports?: {open:number;inReview:number;resolved:number;rejected:number};
 	usersTotal: number;
 	contentTotal: number;
@@ -103,6 +105,7 @@ function safeCount(value: unknown): number {
 }
 
 export function decodeAdminStats(value: unknown): AdminStats {
+  const learning = record(record(value)?.learning);
 	const root = record(value) ?? {};
 	const users = record(root.users);
 	const content = record(root.content);
@@ -114,6 +117,8 @@ export function decodeAdminStats(value: unknown): AdminStats {
 		contentTotal: safeCount(content?.total ?? root.totalSigns),
 		contentPublished: safeCount(content?.published),
 		contentPending: safeCount(content?.pending ?? root.pendingSigns),
+    contentPendingReview: safeCount(content?.pendingReview ?? content?.pending),
+    ...(learning ? {learning: {activeLearners7Days: safeCount(learning.activeLearners7Days), rememberedWords: safeCount(learning.rememberedWords), cameraAttempts7Days: safeCount(learning.cameraAttempts7Days)}} : {}),
 		sessionsActive: safeCount(sessions?.active),
 	};
 }
@@ -631,7 +636,7 @@ export function decodeStaffContentDetail(value: unknown): StaffContentDetail {
 		examples = nonEmptyString(item.examples) ?? "Chưa có";
 	}
 	const instructions =
-		nonEmptyString(item.notes) ?? nonEmptyString(item.instructions) ?? "Chưa có";
+		nonEmptyString(item.instructionText) ?? nonEmptyString(item.notes) ?? nonEmptyString(item.instructions) ?? "Chưa có";
 	const videoUrl = nonEmptyString(item.videoUrl) ?? "Chưa có";
 	const creator = item.createdBy;
 	const creatorRecord = record(creator);
@@ -702,7 +707,7 @@ export function decodeStaffUserDetail(value: unknown): StaffUserDetail {
 export function validateRejectReason(reason: string): string | null {
 	const trimmed = reason.trim();
 	if (trimmed.length === 0) return "Vui lòng nhập lý do.";
-	if (trimmed.length > 1000) return "Lý do tối đa 1000 ký tự.";
+	if (trimmed.length > 500) return "Lý do tối đa 500 ký tự.";
 	return null;
 }
 
@@ -730,11 +735,13 @@ export function buildAdminListUrl(
 		limit = 20,
 		search = "",
 		status = "",
+		role = "",
 	}: {
 		page?: number;
 		limit?: number;
 		search?: string;
 		status?: string;
+		role?: string;
 	} = {},
 ): `/api/v1/${string}` {
 	const params = new URLSearchParams();
@@ -745,6 +752,7 @@ export function buildAdminListUrl(
 		params.set("search", trimmedSearch);
 	}
 	const trimmedStatus = status.trim();
+	if (resource === "users" && role) params.set(role.startsWith("custom:") ? "customRoleId" : "role", role.replace(/^custom:/, ""));
 	if (trimmedStatus.length > 0) {
 		params.set("status", trimmedStatus);
 	}
@@ -959,6 +967,9 @@ export function validateAdminNewPassword(
 }
 
 export type AdminEditorFields = {
+  instructionText?: string;
+  learningGoal?: string;
+  socialUse?: string;
   parentId?: string;
 	name: string;
 	key: string;
@@ -1130,6 +1141,9 @@ export function validateAdminEditorForm(
 			});
 			check("tags", { min: 0, max: 1000 });
 			check("usageExample", { min: 0, max: 1000 });
+      for (const key of ["instructionText", "learningGoal", "socialUse"] as const) {
+        if ((fields[key]?.trim().length ?? 0) > 2000) errors[key] = "Tối đa 2000 ký tự.";
+      }
 			const parsedTags = fields.tags
 				.trim()
 				.split(",")
@@ -1158,6 +1172,7 @@ export function validateAdminEditorForm(
 					status: fields.status,
 					tags: parsedTags,
 					usageExample: fields.usageExample.trim(),
+          ...Object.fromEntries((["instructionText", "learningGoal", "socialUse"] as const).filter(key => fields[key] !== undefined).map(key => [key, fields[key]!.trim()])),
 				},
 			};
 		}
@@ -1311,6 +1326,7 @@ export function mapAdminApiError(
 	const code =
 		typeof err?.code === "string" ? err.code.trim().toUpperCase() : "";
 	const status = typeof err?.status === "number" ? err.status : 0;
+  if (context === "staff" && (status === 409 || code === "CONTENT_DECISION_CONFLICT")) return "Nội dung đã được xử lý bởi người khác, tải lại";
 
 	switch (code) {
 		case "AUTH_EMAIL_ALREADY_EXISTS":

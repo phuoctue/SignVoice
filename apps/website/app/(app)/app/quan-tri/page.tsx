@@ -179,7 +179,15 @@ export default function AdminDashboardPage() {
 				</section>
 			)}
 
-			{busy && (
+			{stats && auth?.can("dictionary:read") && <section aria-label="Kiểm duyệt và hoạt động học tập" className="qt-stats-grid">
+        {[{label:"Nội dung chờ kiểm duyệt",value:stats.contentPendingReview ?? 0},
+          ...(stats.learning ? [
+            {label:"Người học hoạt động · 7 ngày",value:stats.learning.activeLearners7Days},
+            {label:"Từ ở mức đã nhớ",value:stats.learning.rememberedWords},
+            {label:"Lượt camera · 7 ngày",value:stats.learning.cameraAttempts7Days},
+          ] : [])].map(card=><div key={card.label} className="qt-kpi-card"><span className="qt-kpi-value">{card.value}</span><span className="qt-kpi-label">{card.label}</span></div>)}
+      </section>}
+      {busy && (
 				<div className="qt-progress-slot">
 					<div
 						className="qt-progress"

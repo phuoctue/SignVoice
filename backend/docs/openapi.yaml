@@ -474,6 +474,9 @@ components:
     DictionaryEntry:
       type: object
       properties:
+        instructionText: {type: string, maxLength: 2000}
+        learningGoal: {type: string, maxLength: 2000}
+        socialUse: {type: string, maxLength: 2000}
         _id:
           type: string
           example: "507f1f77bcf86cd799439011"
@@ -553,6 +556,9 @@ components:
       description: Trường dữ liệu công khai của một mục từ đã xuất bản.
       required: [_id, word, definition, videoUrl, categoryId]
       properties:
+        instructionText: {type: string, maxLength: 2000}
+        learningGoal: {type: string, maxLength: 2000}
+        socialUse: {type: string, maxLength: 2000}
         _id:
           type: string
           pattern: '^[a-fA-F0-9]{24}$'
@@ -982,6 +988,9 @@ components:
         - videoUrl
         - categoryId
       properties:
+        instructionText: {type: string, maxLength: 2000}
+        learningGoal: {type: string, maxLength: 2000}
+        socialUse: {type: string, maxLength: 2000}
         word:
           type: string
           minLength: 1
@@ -1034,6 +1043,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        instructionText: {type: string, maxLength: 2000}
+        learningGoal: {type: string, maxLength: 2000}
+        socialUse: {type: string, maxLength: 2000}
         word:
           type: string
           minLength: 1
@@ -2558,6 +2570,9 @@ paths:
                   enum: [ BEGINNER, INTERMEDIATE, ADVANCED ]
                 usageExample:
                   type: string
+                instructionText: {type: string, maxLength: 2000}
+                learningGoal: {type: string, maxLength: 2000}
+                socialUse: {type: string, maxLength: 2000}
                 notes:
                   type: string
       responses:
@@ -2710,6 +2725,9 @@ paths:
                   type: string
                 usageExample:
                   type: string
+                instructionText: {type: string, maxLength: 2000}
+                learningGoal: {type: string, maxLength: 2000}
+                socialUse: {type: string, maxLength: 2000}
                 notes:
                   type: string
       responses:

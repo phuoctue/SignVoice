@@ -34,6 +34,7 @@ import {
 	Video,
 } from "lucide-react";
 import dynamic from "next/dynamic";
+import { AppLink } from "../../../../components/app-link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { useDesktopLayout } from "../../../../components/app-shell";
@@ -175,6 +176,7 @@ export function AdminResourceWorkspace({
 	const [input, setInput] = useState("");
 	const [search, setSearch] = useState("");
 	const [status, setStatus] = useState<string>(defaultStatus);
+  const [roleFilter, setRoleFilter] = useState("");
 	const [page, setPage] = useState(1);
 	const [loading, setLoading] = useState(true);
 	const [mutating, setMutating] = useState(false);
@@ -252,6 +254,7 @@ export function AdminResourceWorkspace({
 					limit: 20,
 					search: targetSearch,
 					status: targetStatus,
+          role: roleFilter,
 				});
 				const pageResult = await request(
 					url,
@@ -275,7 +278,7 @@ export function AdminResourceWorkspace({
 				}
 			}
 		},
-		[request, isAuthorized, resource, defaultStatus],
+		[request, isAuthorized, resource, defaultStatus, roleFilter],
 	);
 
 	useEffect(() => {
@@ -284,6 +287,11 @@ export function AdminResourceWorkspace({
 			abortRef.current?.abort();
 		};
 	}, [load, page, search, status]);
+  useEffect(() => {
+    if (resource !== "dictionary" && resource !== "users") return;
+    const timer = setTimeout(() => {setSearch(input.trim()); setPage(1);}, 300);
+    return () => clearTimeout(timer);
+  }, [input, resource]);
 
 	async function handleDeleteConfirm() {
 		if (!deleteTarget || mutating) return;
@@ -372,7 +380,7 @@ export function AdminResourceWorkspace({
 	const canWrite = Boolean(auth?.can(`${resource}:write`));
 	const filters =
 		resource === "dictionary"
-			? ["PUBLISHED", "ARCHIVED"]
+			? ["DRAFT", "PUBLISHED", "ARCHIVED"]
 			: resource === "users"
 				? ["ACTIVE", "SUSPENDED", "DELETED"]
 				: [];
@@ -634,6 +642,7 @@ export function AdminResourceWorkspace({
 										{catName} • {hasVideo ? "Có video" : "Chưa có video"}
 									</p>
 									{def && <p className="qt-resource-desc">{def}</p>}
+                  <AppLink href={`/app/quan-tri/noi-dung/${id}`} className="qt-btn qt-btn-outline qt-btn-sm">Xem chi tiết & kiểm duyệt</AppLink>
 								</div>
 								{renderRowActions(row, id, title)}
 							</article>
@@ -874,6 +883,9 @@ export function AdminResourceWorkspace({
 
 			{(hasSearch || filters.length > 0) && (
 				<div className="qt-controls-bar">
+          {resource === "users" && <AdminSelectField label="Vai trò" value={roleFilter} disabled={mutating} testId="admin-resource-role-filter"
+            options={[{value:"",label:"Tất cả vai trò"}, ...["USER","STAFF","ADMIN"].map(value=>({value,label:value})), ...roles.filter(row=>!row.system).map(row=>({value:`custom:${recordId(row._id)}`,label:String(row.name)}))]}
+            onChange={value=>{setRoleFilter(value);setPage(1);}} />}
 					{hasSearch && (
 						<search className="qt-controls-search">
 							<form
@@ -1187,6 +1199,9 @@ export function AdminResourceEditor({
 		videoUrl: String(existing.videoUrl ?? ""),
 		thumbnailUrl: String(existing.thumbnailUrl ?? ""),
 		usageExample: String(existing.usageExample ?? ""),
+    instructionText: String(existing.instructionText ?? ""),
+    learningGoal: String(existing.learningGoal ?? ""),
+    socialUse: String(existing.socialUse ?? ""),
 		tags: Array.isArray(existing.tags)
 			? (existing.tags as string[]).join(", ")
 			: "",
@@ -1415,7 +1430,7 @@ export function AdminResourceEditor({
 					definition: "",
 					videoUrl: "",
 					thumbnailUrl: "",
-					usageExample: "",
+					usageExample: "", instructionText: "", learningGoal: "", socialUse: "",
 					tags: "",
 				}));
 				setFieldErrors({});
@@ -1810,7 +1825,10 @@ export function AdminResourceEditor({
 								title="Ví dụ & Từ khóa"
 								icon={<AlignLeft size={19} aria-hidden="true" />}
 							>
-								{renderField("usageExample", "Ví dụ", {
+								{renderField("instructionText", "Hướng dẫn thực hiện", {lines: 4, max: 2000, hint: "Không bắt buộc"})}
+                {renderField("learningGoal", "Mục tiêu học tập", {lines: 3, max: 2000, hint: "Không bắt buộc"})}
+                {renderField("socialUse", "Tình huống sử dụng xã hội", {lines: 3, max: 2000, hint: "Không bắt buộc"})}
+                {renderField("usageExample", "Ví dụ", {
 									lines: 3,
 									max: 1000,
 									hint: "VD: Xin chào, rất vui được gặp bạn.",
@@ -1936,7 +1954,7 @@ export function AdminResourceEditor({
 								<p className="m-0 text-xs text-muted-foreground">
 									{auth.can("content:publish")
 										? "Mục Đã xuất bản sẽ hiển thị ngay trong từ điển công khai."
-										: "Vai trò hiện tại lưu mục mới ở trạng thái chưa xuất bản."}
+										: "Bạn chỉ có quyền lưu bản nháp. Nội dung cần người có quyền kiểm duyệt duyệt trước khi xuất bản."}
 								</p>
 							</AdminSection>
 						</div>

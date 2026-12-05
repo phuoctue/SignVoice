@@ -68,6 +68,15 @@ class _TreeAdminService extends AdminWorkspaceService {
   ];
 }
 
+class _FailingTopicsService extends _TreeLearningService {
+  bool failed = true;
+  @override
+  Future<LearningPage> topics({int page = 1, String search = ''}) {
+    if (failed) return Future.error(Exception('503'));
+    return super.topics(page: page, search: search);
+  }
+}
+
 class _TreeLearningService extends DemoLearningService {
   _TreeLearningService() {
     enrolled = true;
@@ -464,6 +473,25 @@ void main() {
     expect(find.text('Trung cấp'), findsWidgets);
     expect(find.text('Nói chuyện và giọng nói 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('topics failure shows retry with category hierarchy and retains it after retry', (tester) async {
+    final service = _FailingTopicsService();
+    await mountApp(tester, screen: 'S22', learningService: service);
+    final retry = find.text('Thử lại');
+    expect(retry, findsOneWidget);
+    await tester.ensureVisible(retry);
+    service.failed = false;
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(retry, findsNothing);
+    expect(find.byKey(const ValueKey('hub-tree-group-$_parentCommId')), findsOneWidget);
+    service.failed = true;
+    await tester.tap(find.byTooltip('Làm mới'));
+    await tester.pumpAndSettle();
+    expect(retry, findsOneWidget);
+    expect(find.byKey(const ValueKey('hub-tree-group-$_parentCommId')), findsOneWidget);
+    expect(find.byType(LearningHub), findsOneWidget);
   });
 
   testWidgets('LearningHub renders collapsible parent/child tree and opens parent topic via Mở nhóm', (

@@ -307,6 +307,7 @@ export default function LearningHub() {
 	function submit(value: string, page = 1, forceTopics = false) {
 		window.clearTimeout(debounce.current);
 		if (hasParentChildTree && !forceTopics) return;
+		if (topicSearch(value) !== query.search || page !== query.page) setTopics(undefined);
 		setQuery({ search: topicSearch(value), page });
 	}
 
@@ -316,7 +317,7 @@ export default function LearningHub() {
 		submit(search, topicSearch(search) === query.search ? query.page : 1, true);
 	}
 
-	const results = !busy && !failed ? topics : undefined;
+	const results = topics;
 
 	const topicMetaById = useMemo(() => {
 		const map = new Map<string, { imagePath: string | undefined; learnerCount: number; enrolled: boolean }>();
@@ -404,8 +405,8 @@ export default function LearningHub() {
 		setExpandedMap(next);
 	}
 
-	const showResultsReady = categoriesSettled && (hasParentChildTree ? !failed && !!categoryNodes : !!results);
-	const showLoading = !categoriesSettled || (busy && !hasParentChildTree);
+	const showResultsReady = categoriesSettled && (hasParentChildTree ? !!categoryNodes : !!results);
+	const showLoading = !categoriesSettled || (busy && !hasParentChildTree && !results);
 	const pageNumbers = !hasParentChildTree && results && results.pages > 1 ? paginationNumbers(results.page, results.pages) : [];
 
 	return (
@@ -537,10 +538,10 @@ export default function LearningHub() {
 			</p>
 			<section className="hub-results" aria-label="Chủ đề" aria-busy={showLoading}>
 				{showLoading && <ListSkeleton variant="topics" />}
-				{failed && !hasParentChildTree && (
+				{failed && (
 					<div className="hub-error">
-						<p role="alert">Chưa tải được nội dung. Hãy thử lại.</p>
-						<Button variant="ghost" className="hub-text-button" onClick={refresh}>
+						<p role="alert">{topics ? "Chưa làm mới được chủ đề. Đang hiển thị danh sách đã tải." : "Chưa tải được chủ đề. Hãy thử lại."}</p>
+						<Button variant="ghost" className="hub-text-button" onClick={refresh} disabled={busy}>
 							Thử lại
 						</Button>
 					</div>

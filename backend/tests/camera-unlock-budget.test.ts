@@ -1,11 +1,23 @@
 import {it, expect, vi, beforeEach} from 'vitest';
-import {lessonUnlocks, lessonPageUnlocks} from '../src/services/camera-practice.service';
+import {isLessonUnlocked, lessonUnlocks, lessonPageUnlocks} from '../src/services/camera-practice.service';
+import {CAMERA_EXEMPT_ENTRIES} from '../src/services/camera-exemption';
 import {signTemplateForVideo} from '../src/services/sign-template.service';
 vi.mock('../src/services/sign-template.service', () => ({
   allowedTemplateStatuses: () => ['READY'],
   signTemplateForVideo: vi.fn((url: unknown) => url === 'ready' ? {status: 'READY', version: '1', url: '/template'} : null),
 }));
 beforeEach(() => vi.clearAllMocks());
+it('uses the same page gate for a camera attempt and a learning DTO', () => {
+  const rows = Array.from({length: 21}, () => ({videoUrl: 'missing', stage: 'LEARNING'}));
+  expect(lessonUnlocks(rows)[20]).toBe(false);
+  expect(isLessonUnlocked(rows, 20)).toBe(false);
+});
+it('keeps owner-approved camera exemptions complete before remembered practice, as the UI does', () => {
+  const videoUrl = `/sign-media/${CAMERA_EXEMPT_ENTRIES[0].mediaId}.mp4`;
+  const rows = Array.from({length: 21}, () => ({videoUrl, stage: 'LEARNING'}));
+  expect(lessonPageUnlocks(rows)[20]).toBe(true);
+  expect(lessonUnlocks(rows)[20]).toBe(true);
+});
 it('requires every preceding page and preserves camera, quiz-only, exemption-policy and review completion', () => {
   const rows = Array.from({length: 41}, () => ({videoUrl: 'ready', cameraStatus: 'NONE', stage: 'LEARNING'}));
   expect(lessonPageUnlocks(rows)[20]).toBe(false);

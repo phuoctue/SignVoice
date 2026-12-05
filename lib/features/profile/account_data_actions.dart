@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'dart:convert';
+
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
@@ -7,6 +10,8 @@ import '../../core/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/ui.dart';
 import 'session_format.dart';
+import 'account_data_reset_dialog.dart';
+import '../../services/user/data_export.dart';
 
 class AccountDataActions extends StatefulWidget {
   const AccountDataActions({super.key});
@@ -94,6 +99,55 @@ class _AccountDataActionsState extends State<AccountDataActions> {
           expanded: sessionsOpen,
           enabled: !busy,
           onTap: _toggleSessions,
+        ),
+        IconTile(
+          icon: Icons.download_outlined,
+          title: 'Xuất dữ liệu cá nhân',
+          onTap: busy
+              ? null
+              : () => _run((state, epoch) async {
+                  final data = await state.service!.exportData();
+                  if (!mounted || !state.isCurrent(epoch)) return;
+                  final result = await exportUserData(
+                    const JsonEncoder.withIndent('  ').convert(data),
+                  );
+                  if (mounted && state.isCurrent(epoch)) {
+                    setState(() => message = result);
+                  }
+                }),
+        ),
+        const SizedBox(height: 8),
+        IconTile(
+          icon: Icons.delete_outline,
+          title: 'Xóa dữ liệu học tập và cá nhân',
+          color: AppColors.red,
+          onTap: busy
+              ? null
+              : () async {
+                  final epoch = state.accountEpoch;
+                  final deleted = await showDialog<bool>(
+                    context: context,
+                    barrierDismissible: false,
+                    builder: (_) => AccountDataResetDialog(
+                      submit: () async {
+                        if (!state.isCurrent(epoch)) {
+                          throw StateError('Tài khoản đã thay đổi.');
+                        }
+                        if (!await state.clearPersistedData()) {
+                          throw StateError(
+                            state.error ?? 'Không xóa được dữ liệu.',
+                          );
+                        }
+                      },
+                    ),
+                  );
+                  if (mounted && state.isCurrent(epoch) && deleted == true) {
+                    setState(
+                      () =>
+                          message = 'Đã xóa dữ liệu. Tài khoản vẫn đăng nhập.',
+                    );
+                  }
+                },
         ),
         if (sessionsOpen) ...[
           const SizedBox(height: 8),
@@ -257,6 +311,7 @@ class _SessionCard extends StatelessWidget {
     final isCurrent = session['current'] == true;
     final deviceLabel = formatDeviceLabel(session['deviceInfo']?.toString());
     final timeLabel = formatSessionTime(session['lastUsedAt']?.toString());
+    final maskedIp = maskSessionIp(session['ipAddress']?.toString());
     final subtitleText = timeLabel.isNotEmpty
         ? timeLabel
         : (isCurrent ? 'Thiết bị hiện tại' : 'Thiết bị khác');
@@ -292,7 +347,7 @@ class _SessionCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  subtitleText,
+                  'Hoạt động gần nhất: $subtitleText${maskedIp.isEmpty ? '' : ' · IP: $maskedIp'}',
                   style: TextStyle(
                     fontSize: 12,
                     color: scheme.onSurfaceVariant,

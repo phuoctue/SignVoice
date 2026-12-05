@@ -8,7 +8,7 @@ import { AppError } from '../common/errors/AppError';
 import { ErrorCodes } from '../common/errors/errorCodes';
 import { Role } from '../models/Role.model';
 import { roleForPermissions, authorizationFor, assertCanGrant, builtInPermissions } from '../services/authorization.service';
-import {accountStats, contentStats} from '../services/dashboard-stats.service';
+import {accountStats, contentStats, learningStats} from '../services/dashboard-stats.service';
 import {reportStats} from '../services/content-reports.service';
 
 /**
@@ -44,6 +44,7 @@ export async function getUsers(
     if (role) {
       query.role = role;
     }
+    if (req.query.customRoleId) query.customRoleId = req.query.customRoleId;
 
     if (status) {
       query.status = status;
@@ -350,11 +351,12 @@ export async function getSystemStats(
     const accountAccess = granted.includes('admin:access') && granted.includes('users:read');
     const sessionAccess = granted.includes('admin:access') && granted.includes('sessions:read');
     const contentAccess = granted.includes('dictionary:read');
-    const [users, content, activeSessions, reports] = await Promise.all([
+    const [users, content, activeSessions, reports, learning] = await Promise.all([
       accountAccess ? accountStats(now) : null,
       contentAccess ? contentStats() : null,
       sessionAccess ? effectiveSessions().then(rows => rows.length) : 0,
       granted.includes('content:publish') ? reportStats() : null,
+      accountAccess ? learningStats(now) : null,
     ]);
 
     res.status(200).json({
@@ -367,6 +369,7 @@ export async function getSystemStats(
         }} : {}),
         timestamp: now.toISOString(),
         ...(reports ? {reports} : {}),
+        ...(learning ? {learning} : {}),
       },
     });
   } catch (error) {
