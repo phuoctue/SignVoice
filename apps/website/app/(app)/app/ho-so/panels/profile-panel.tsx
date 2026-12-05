@@ -7,7 +7,7 @@ import { Button } from "../../../../../components/ui-app/button";
 import { record } from "../../../../../lib/auth-session";
 import { notify } from "../../../../../lib/notify";
 import { resizeAvatar } from "../../tu-dien/bo-suu-tap/collection-editor";
-import { avatarColors, decodeAccountSettings, decodeProfile, ProfileAvatar } from "../account-ui";
+import { EarnedAvatarPicker, avatarColors, decodeAccountSettings, decodeProfile, ProfileAvatar } from "../account-ui";
 import { PasswordForm } from "./password-form";
 
 type Profile = NonNullable<ReturnType<typeof decodeProfile>>;
@@ -115,7 +115,7 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
         {picking && <p role="status">Đang chuẩn bị ảnh đại diện…</p>}
         <fieldset className="account-avatars"><legend className="sr-only">Màu ảnh đại diện</legend>
           {avatarColors.map((value, index) => <button key={value} type="button" aria-label={`Màu đại diện ${index + 1}`}
-            aria-pressed={color === index} disabled={busy} onClick={() => setColor(index)}>
+            aria-pressed={color === index} disabled={busy} onClick={() => {setColor(index);void request("/api/v1/users/settings",record,{method:"PATCH",body:{avatarPicture:""}}).then(()=>window.dispatchEvent(new Event("signvoice:rewards-equipped"))).catch(()=>notify.error("Chưa đổi được ảnh đại diện. Hãy thử lại."));}}>
             <span style={{ backgroundColor: value }}>{color === index ? "✓" : ""}</span>
           </button>)}
         </fieldset>
@@ -130,6 +130,7 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
       {error && <p className="hub-error" role="alert">{error}</p>}
       <Button type="submit" disabled={busy || picking}>{busy ? "Đang lưu…" : "Lưu thay đổi"}</Button>
     </form>
+    <EarnedAvatarPicker />
     {(local || saved.accountType === "GOOGLE") && <div className="account-security">
       <h3>Đăng nhập &amp; bảo mật</h3>
       <Button type="button" variant="outline" className="account-security-toggle" aria-expanded={passwordOpen} aria-controls={passwordOpen ? "account-password-form" : undefined}

@@ -1,5 +1,6 @@
 "use client";
 
+import {RewardAchievements} from './reward-achievements';
 import { clsx } from "clsx";
 import { Bell } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
@@ -144,7 +145,7 @@ export function NotificationBell() {
   }
 
   return (
-    <div ref={root} className="app-notifications">
+    <div ref={root} className="app-notifications"><RewardAchievements />
       <button
         ref={trigger}
         type="button"

@@ -775,6 +775,45 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 ),
               ],
             ),
+          if (c.match?.components.isNotEmpty == true) ...[
+            const SizedBox(height: 8),
+            for (final item in [
+              ('handShape', 'Dạng tay'),
+              ('pathShape', 'Đường chuyển động'),
+              ('tempo', 'Nhịp độ'),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.$2,
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                        ),
+                        Text(
+                          '${((c.match!.components[item.$1] as num) * 100).round()}%',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    LinearProgressIndicator(
+                      value: (c.match!.components[item.$1] as num)
+                          .toDouble()
+                          .clamp(0, 1),
+                      semanticsLabel: item.$2,
+                      semanticsValue:
+                          '${((c.match!.components[item.$1] as num) * 100).round()} ph?n tr?m',
+                      minHeight: 6,
+                    ),
+                  ],
+                ),
+              ),
+          ],
           if (!passed && !lowFps) ...[
             for (final tip in tips.take(
               usable ? (_showAllHints ? tips.length : 2) : 1,
@@ -1064,6 +1103,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 LearningAttemptAdvice(
                   key: ValueKey(c.reportAttempt),
                   word: wordName,
+                  components: c.match?.components,
+                  previousComponents: c.previousComponents,
+                  adviceVariant: c.adviceVariant,
                   reasons: c.reasons,
                   bestScore: bestScore,
                 ),

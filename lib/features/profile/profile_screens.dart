@@ -20,6 +20,7 @@ import '../learning/offline_topic_screen.dart';
 import 'legal_info_screens.dart';
 import '../onboarding/first_run.dart';
 import '../rewards/rewards_screen.dart';
+import '../rewards/avatar_reward_picker.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -464,7 +465,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       'displayName': name.text.trim(),
       if (selectedAvatar != null)
         'avatarImage': selectedAvatar!.dataUrl
-      else
+      else if (avatar.text.trim() != state.avatarUrl)
         'avatarUrl': avatar.text.trim(),
       if (state.accountType == 'LOCAL' && email.text.trim() != state.email)
         'email': email.text.trim(),
@@ -478,6 +479,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       });
       return;
     }
+    await state.loadRewardEquipment();
+    if (!mounted || (state.persisted && !state.isCurrent(epoch))) return;
     final preferencesSaved =
         color == state.avatarColor ||
         await state.saveSettings({'avatarColor': color});
@@ -676,6 +679,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 16),
+                  const AvatarRewardPicker(),
                   const Divider(height: 24),
                   TextFormField(
                     controller: name,

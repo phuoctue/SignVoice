@@ -27,10 +27,11 @@ it('returns deterministic coach response and no-store',async()=>{
 });
 it('builds tutor context from published dictionary and active topic only',async()=>{
  vi.mocked(DictionaryEntry.findOne).mockReturnValue({select:()=>({lean:async()=>({_id:'0123456789abcdef01234567',word:'Chào',definition:'Lời chào khi gặp nhau.',categoryId:'topic',usageExample:'Em chào cô.'})})} as any);
- vi.mocked(DictionaryEntry.find).mockReturnValue({sort:()=>({limit:()=>({select:()=>({lean:async()=>[{word:'Tạm biệt'}]})})})} as any);
+ vi.mocked(DictionaryEntry.find).mockReturnValue({sort:()=>({limit:()=>({select:()=>({lean:async()=>[{word:'Tạm biệt',definition:'Lời chào khi chia tay.'},{word:'Cảm ơn',definition:'Bày tỏ lòng biết ơn.'}]})})})} as any);
  vi.mocked(Category.findOne).mockReturnValue({select:()=>({lean:async()=>({name:'Giao tiếp'})})} as any);
  const res=await request(app).post(base+'/entries/0123456789abcdef01234567/tutor').set('x-test-user','u').send({suggested:'example'});
- expect(res.status).toBe(200);expect(res.body.data.text).toBe('Em chào cô.');expect(DictionaryEntry.findOne).toHaveBeenCalledWith({_id:'0123456789abcdef01234567',status:'PUBLISHED'});
+ expect(res.status).toBe(200);expect(res.body.data.text).toBe('Em chào cô.');
+ const comparison=await request(app).post(base+'/entries/0123456789abcdef01234567/tutor').set('x-test-user','u').send({suggested:'difference'});expect(comparison.body.data.text).toContain('Lời chào khi chia tay');expect(comparison.body.data.text).toContain('Bày tỏ lòng biết ơn');expect(DictionaryEntry.findOne).toHaveBeenCalledWith({_id:'0123456789abcdef01234567',status:'PUBLISHED'});
 });
 it('limits requests per user',async()=>{
  let limited=false;for(let i=0;i<32;i++){const res=await request(app).post(base+'/coach').set('x-test-user','u').send({word:'Chào',reasons:[]});if(res.status===429)limited=true;}

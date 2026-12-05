@@ -5,12 +5,14 @@ import {Types} from 'mongoose';
 import {z} from 'zod';
 import {requireAuth, requireManagement, requirePermission, requirePermanentAccount} from '../common/middlewares/auth.middleware';
 import {AppError} from '../common/errors/AppError';
-import {RewardDefinition, RewardEvaluation, RewardGrant, RewardVoucher, rewardKinds, frameStyles} from '../models/Reward.model';
+import {RewardDefinition, RewardEvaluation, RewardGrant, RewardVoucher, rewardKinds, frameStyles, conditionKeys, avatarKeys} from '../models/Reward.model';
 import {AuditAction} from '../models/AuditLog.model';
+import {UserSettings} from '../models/UserSettings.model';
+import {literalSearch} from '../validation/user-data.validation';
 import {User} from '../models/User.model';
 import {UserNotification} from '../models/Notification.model';
 import {userTransaction} from '../services/user-data.service';
-import {evaluateRewards, grantReward, rewardAudit, rewardedStreak, rewardsEnabled, rewardValidity} from '../services/rewards.service';
+import {evaluateRewards, grantReward, rewardAudit, rewardGoalValues, rewardedStreak, rewardsEnabled, rewardValidity} from '../services/rewards.service';
 import {learningRewardRetention} from '../services/learning-retention.service';
 
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => {void fn(req, res).catch(next);};
@@ -25,11 +27,12 @@ const empty = z.object({}).strict();
 const reason = z.string().trim().min(3).max(500);
 const instant = z.string().datetime({offset: true}).transform(value => new Date(value)).nullable().default(null);
 const definitionSchema = z.object({name: z.string().trim().min(1).max(100), description: z.string().trim().max(500).default(''),
+  message: z.string().trim().max(160).default(''), avatarKey: z.string().refine(v=>avatarKeys.includes(v)).optional(),
   icon: z.string().trim().max(100).default('🏅'), kind: z.enum(rewardKinds), frameStyle: z.enum(frameStyles).optional(),
-  criteria: z.object({type: z.literal('STREAK_DAYS'), threshold: z.number().int().positive().max(Number.MAX_SAFE_INTEGER)}).strict(),
+  criteria: z.object({type: z.enum(conditionKeys), threshold: z.number().int().positive().max(Number.MAX_SAFE_INTEGER)}).strict(),
   active: z.boolean().default(true), validFrom: instant, validTo: instant,
   maxGrants: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable().default(null), oncePerUser: z.boolean().default(true),
-}).strict().refine(value => value.kind !== 'AVATAR_FRAME' || !!value.frameStyle).refine(value => !value.validFrom || !value.validTo || value.validFrom <= value.validTo);
+}).strict().refine(value => value.kind !== 'EMOJI').refine(value=>value.kind !== 'AVATAR_PICTURE' || !!value.avatarKey).refine(value=>value.criteria.type === 'STREAK_DAYS' || value.oncePerUser).refine(value => value.kind !== 'AVATAR_FRAME' || !!value.frameStyle).refine(value => !value.validFrom || !value.validTo || value.validFrom <= value.validTo);
 const limit = (max: number) => rateLimit({windowMs: 60000, limit: max, keyGenerator: req => String(req.user!.id), standardHeaders: 'draft-8', legacyHeaders: false});
 function setup(router: Router) {
   router.use(requireAuth, requirePermanentAccount, (_req, res, next) => {res.setHeader('Cache-Control', 'no-store'); next();});
@@ -40,8 +43,8 @@ router.get('/', wrap(async (req, res) => {
   if (!rewardsEnabled()) return res.json({success: true, data: {enabled: false, streakDays: 0, next: null, grants: []}});
   const now = new Date(), metrics = await evaluateRewards(req.user!.id, now) || await learningRewardRetention(req.user!.id, now);
   const grants = await RewardGrant.find({userId: req.user!.id, status: {$ne: 'REVOKED'}})
-    .select('_id definitionId grantedAt streakDays status name description icon kind frameStyle equipped seenAt claimedAt').sort({grantedAt: -1, _id: -1}).limit(200).lean();
-  const definitions = await RewardDefinition.find({...rewardValidity(now), 'criteria.threshold': {$gt: metrics.streak.days}}).sort({'criteria.threshold': 1}).limit(50).maxTimeMS(1000).lean();
+    .select('_id definitionId grantedAt streakDays status name description icon kind frameStyle message avatarKey equipped seenAt claimedAt').sort({grantedAt: -1, _id: -1}).limit(200).lean();
+  const definitions = await RewardDefinition.find({...rewardValidity(now), 'criteria.type':'STREAK_DAYS', 'criteria.threshold': {$gt: metrics.streak.days}}).sort({'criteria.threshold': 1}).limit(50).maxTimeMS(1000).lean();
   const deadline = Date.now() + 2000;
   const currentPeriod = metrics.rewardStreaks.at(-1)?.startDate;
   let next: typeof definitions[number] | undefined;
@@ -52,14 +55,14 @@ router.get('/', wrap(async (req, res) => {
     if (item.kind === 'VOUCHER_CODE' && !await RewardVoucher.exists({definitionId: item._id, allocatedTo: null}).maxTimeMS(1000)) continue;
     next = item; break;
   }
-  const catalog = await RewardDefinition.find(rewardValidity(now)).select('name icon kind frameStyle criteria').sort({'criteria.threshold': 1}).limit(500).lean();
+  const catalog = await RewardDefinition.find(rewardValidity(now)).select('name description icon kind frameStyle criteria message avatarKey').sort({'criteria.threshold': 1}).limit(500).lean();
   return res.json({success: true, data: {enabled: true, streakDays: metrics.streak.days, catalog,
     next: next ? {id: next._id, name: next.name, icon: next.icon, threshold: next.criteria!.threshold} : null, grants}});
 }));
 router.get('/equipment', wrap(async (req, res) => {
   parse(empty, req.query);
   const items = rewardsEnabled() ? await RewardGrant.find({userId: req.user!.id, equipped: true, status: {$ne: 'REVOKED'}})
-    .select('_id name icon kind frameStyle').limit(3).lean() : [];
+    .select('_id name icon kind frameStyle avatarKey').limit(4).lean() : [];
   return res.json({success: true, data: {items}});
 }));
 router.post('/:id/equip', wrap(async (req, res) => {
@@ -68,9 +71,10 @@ router.post('/:id/equip', wrap(async (req, res) => {
   await userTransaction(req.user!.id, async session => {
     const grant = await RewardGrant.findOne({_id: grantId, userId: req.user!.id, status: {$ne: 'REVOKED'}}).session(session);
     if (!grant) throw new AppError('Không tìm thấy phần thưởng.', 404, 'REWARD_NOT_FOUND');
-    if (!['AVATAR_FRAME', 'EMOJI', 'TITLE'].includes(grant.kind)) throw new AppError('Phần thưởng này không thể trang bị.', 400, 'REWARD_NOT_EQUIPPABLE');
+    if (!['AVATAR_FRAME', 'AVATAR_PICTURE', 'TITLE'].includes(grant.kind)) throw new AppError('Phần thưởng này không thể trang bị.', 400, 'REWARD_NOT_EQUIPPABLE');
     if (equipped) await RewardGrant.updateMany({userId: req.user!.id, kind: grant.kind, equipped: true}, {$set: {equipped: false}}, {session});
     await RewardGrant.updateOne({_id: grantId}, {$set: {equipped}}, {session});
+    if(grant.kind === 'AVATAR_PICTURE') await UserSettings.updateOne({userId:req.user!.id},{$set:{avatarPicture:equipped ? grant.avatarKey : ''}},{session,upsert:true});
   });
   return res.json({success: true, data: {equipped}});
 }));
@@ -105,7 +109,13 @@ export const adminRewardsRouter = Router(); setup(adminRewardsRouter);
 adminRewardsRouter.use(requireManagement, limit(120));
 adminRewardsRouter.get('/', requirePermission('rewards:read'), wrap(async (req, res) => {
   parse(empty, req.query);
-  return res.json({success: true, data: {enabled: rewardsEnabled(), items: await RewardDefinition.find().sort({'criteria.threshold': 1}).limit(500).lean()}});
+  return res.json({success: true, data: {enabled: rewardsEnabled(), items: await RewardDefinition.find({kind:{$nin:['EMOJI','CUSTOM_TEXT']}}).sort({'criteria.threshold': 1}).limit(500).lean()}});
+}));
+adminRewardsRouter.get('/students', requirePermission('rewards:read'), wrap(async(req,res)=>{
+  const {q}=parse(z.object({q:z.string().trim().min(2).max(80)}).strict(),req.query);
+  const pattern=new RegExp(literalSearch(q),'i');
+  const items=await User.find({status:'ACTIVE',isGuest:{$ne:true},role:'USER',_id:{$ne:req.user!.id},$or:[{displayName:pattern},{email:pattern}]}).select('_id displayName email avatarUrl').sort({displayName:1,_id:1}).limit(8).maxTimeMS(1000).lean();
+  return res.json({success:true,data:{items}});
 }));
 adminRewardsRouter.post('/', requirePermission('rewards:write'), wrap(async (req, res) => {
   const values = parse(definitionSchema, req.body);
@@ -190,7 +200,9 @@ adminRewardsRouter.post('/:id/preview', requirePermission('rewards:read'), limit
       const metrics = await learningRewardRetention(user._id, now);
       sampled++; nextCursor = String(user._id); partial ||= !metrics.historyComplete;
       let pending = 0;
-      const streaks = metrics.rewardStreaks.filter(item => item.days >= definition.criteria!.threshold!);
+      const condition=definition.criteria!.type || 'STREAK_DAYS';
+      const goals=condition==='STREAK_DAYS'?{}:await rewardGoalValues(user._id,now);
+      const streaks = condition==='STREAK_DAYS' ? metrics.rewardStreaks.filter(item => item.days >= definition.criteria!.threshold!) : goals[condition]>=definition.criteria!.threshold! ? [{days:goals[condition],startDate:now.toISOString().slice(0,10)}] : [];
       for (const streak of streaks.slice(0, 50)) {
         if (Date.now() >= deadline) {partial = true; break;}
         if (await RewardGrant.exists({userId: user._id, definitionId, ...rewardedStreak(streak, definition.oncePerUser)}).maxTimeMS(1000)) continue;
@@ -224,6 +236,7 @@ adminRewardsRouter.post('/grants/:id/revoke', requirePermission('rewards:write')
     if (grant) {
       await rewardAudit(AuditAction.REWARD_REVOKE, grant.definitionId, req.user!.id, {grantId: String(grantId), reason: body.reason}, session);
       await UserNotification.deleteOne({userId: found.userId, key: `REWARD:${grantId}`}, {session});
+      if(grant.kind==='AVATAR_PICTURE' && grant.avatarKey) await UserSettings.updateOne({userId:found.userId,avatarPicture:grant.avatarKey},{$set:{avatarPicture:''}},{session});
     }
   });
   return res.json({success: true, data: {revoked: true}});

@@ -119,7 +119,15 @@ export interface MatchOptions {
 	missingPenalty?: number;
 	quality?: Partial<QualityPolicy>;
 }
+export interface AttemptComponents {
+ handShape: number; pathShape: number; tempo: number;
+ /** Duration of attempt / duration of template; below one means faster. */
+ speedRatio: number; visibility: number; missingHand?: Hand;
+ start: number; end: number; heightOffset?: number; sizeOffset?: number;
+ lighting?: number;
+}
 export interface MatchResult {
+ components?: AttemptComponents;
 	score: number;
 	distance: number;
 	quality: MatchQuality;

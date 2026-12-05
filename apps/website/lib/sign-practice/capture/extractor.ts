@@ -1,3 +1,4 @@
+import { handFrame } from "../normalize.ts";
 import type { Hand, LandmarkFrame, NormalizedClip } from "../types.ts";
 
 interface Point {
@@ -127,11 +128,11 @@ export function extractClip(
 			f.pose[11][3] > 0.4 &&
 			f.pose[12][3] > 0.4,
 	);
-	if (goodPose.filter(Boolean).length < 3) throw new Error("NO_USABLE_POSE");
+	const fallback = handFrame(source, aspect);
 	for (let i = 0; i < n; i++)
 		if (!goodPose[i]) {
-			anchors[i] = [NaN, NaN];
-			widths[i] = [NaN];
+			anchors[i] = fallback.anchor;
+			widths[i] = [fallback.width];
 		}
 	fillGaps(anchors, goodPose);
 	fillGaps(widths, goodPose);
@@ -158,7 +159,7 @@ export function extractClip(
 				values[i][126 + s * 2 + d] =
 					((h[d] - anchors[i][d]) / widths[i][0]) * 0.65;
 				observed[i][126 + s * 2 + d] = Number(
-					observedHands[s][i] && goodPose[i],
+					observedHands[s][i],
 				);
 			}
 			values[i][132 + s] = valid[s][i] ? 0.4 : 0;

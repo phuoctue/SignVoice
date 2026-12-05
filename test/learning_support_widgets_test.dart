@@ -1,10 +1,47 @@
 import 'dart:async';
 
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sign_voice/features/learning/learning_assistant_card.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/features/learning/learning_support_widgets.dart';
 
 void main() {
+  testWidgets('V142 card opens once and remembers collapse', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    Widget app() => MaterialApp(
+      home: Scaffold(
+        body: LearningAssistantCard(
+          load: () async => {
+            'actions': <Map<String, dynamic>>[],
+            'weekly': {'text': 'Tuần này đã học 3/35 từ.', 'source': 'rules'},
+          },
+          onAction: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.text('Tuần này'), findsOneWidget);
+    await tester.tap(find.text('Trợ lý học tập'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tuần này'), findsNothing);
+    expect(
+      (await SharedPreferences.getInstance()).getBool(
+        'signvoice.assistant.expanded',
+      ),
+      false,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.text('Tuần này'), findsNothing);
+    await tester.tap(find.text('Trợ lý học tập'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tuần này'), findsOneWidget);
+  });
+
   testWidgets(
     'advice loads without blocking and falls back from measured reason',
     (tester) async {

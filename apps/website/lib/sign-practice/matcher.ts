@@ -365,6 +365,54 @@ function repairHandGaps(query: NormalizedClip): NormalizedClip {
  return { ...query, features, mask };
 }
 
+/** Compare legacy D1 and live features in the same frame, without rewriting stored templates. */
+export function comparisonFrame(query: NormalizedClip, reference: NormalizedClip) {
+ const canonical = (clip: NormalizedClip) => {
+  const features = clip.features.slice(), mask = clip.mask.slice();
+  const center = [0,0], counts = [0,0];
+  for(let t=0;t<clip.frames;t++) for(const h of [0,1]) for(const d of [0,1]) {
+   const i=t*134+126+h*2+d;if(mask[i]){center[d]+=features[i];counts[d]++;}
+  }
+  for(const d of [0,1])center[d]/=Math.max(1,counts[d]);
+  let energy=0,count=0;
+  for(let t=0;t<clip.frames;t++)for(let d=126;d<130;d++){const i=t*134+d;if(mask[i]){features[i]-=center[d%2];energy+=features[i]**2;count++;}}
+  const extent=Math.max(.02,Math.sqrt(energy/Math.max(1,count)));
+  for(let t=0;t<clip.frames;t++){
+   for(const h of [0,1]) features[t*134+132+h] = mask[t*134+h*63+27] ? .4 : 0;
+   for(let d=126;d<130;d++)features[t*134+d]=features[t*134+d]/extent*.15;
+   mask[t*134+130]=mask[t*134+131]=0;
+  }
+  return {...clip,features,mask};
+ };
+ const q=canonical(query),r=canonical(reference);
+ let dot=0,cross=0;
+ for(let t=0;t<q.frames;t++)for(const h of [0,1])for(let j=1;j<21;j++){
+  const i=t*134+h*63+j*3;
+  if(q.mask[i]&&q.mask[i+1]&&r.mask[i]&&r.mask[i+1]){dot+=q.features[i]*r.features[i]+q.features[i+1]*r.features[i+1];cross+=q.features[i]*r.features[i+1]-q.features[i+1]*r.features[i];}
+ }
+ const angle=Math.max(-Math.PI/12,Math.min(Math.PI/12,Math.atan2(cross,dot))),c=Math.cos(angle),sn=Math.sin(angle);
+ for(let t=0;t<q.frames;t++)for(const i of [...Array.from({length:42},(_,j)=>t*134+Math.floor(j/21)*63+(j%21)*3),t*134+126,t*134+128]){
+  const x=q.features[i],y=q.features[i+1];q.features[i]=x*c-y*sn;q.features[i+1]=x*sn+y*c;
+ }
+ return {query:q,reference:r};
+}
+
+export function measureComponents(query: NormalizedClip, reference: NormalizedClip) {
+ const pair=comparisonFrame(query,reference),q=pair.query,r=pair.reference;
+ const distance=(start:number,end:number)=>{
+  const mask=r.mask.map((v,i)=>i%134>=start&&i%134<end?v:Number(i%134>=132));
+  return dtwDistance(q.features,r.features,{frames:q.frames,maxRun:DEFAULT_MAX_RUN,queryMask:q.mask,referenceMask:mask});
+ };
+ const handShape=Math.exp(-distance(0,126)/.2), pathShape=Math.exp(-distance(126,130)/.3);
+ const speedRatio=query.capture.durationMs/reference.capture.durationMs;
+ const tempo=Math.exp(-Math.abs(Math.log(speedRatio))*.35);
+ const visibility=[0,1].map(h=>{let present=0,required=0;for(let t=0;t<q.frames;t++){if(r.mask[t*134+h*63+27]){required++;if(q.mask[t*134+h*63+27])present++;}}return required?present/required:1;});
+ const edge=(t:number)=>{let sum=0,n=0;for(let d=0;d<130;d++){const i=t*134+d;if(q.mask[i]&&r.mask[i]){sum+=(q.features[i]-r.features[i])**2;n++;}}return n?Math.exp(-Math.sqrt(sum/n)/.2):0;};
+ let height=0,size=0,n=0;
+ for(let t=0;t<query.frames;t++)for(const h of [0,1]){const i=t*134+126+h*2;if(query.mask[i]&&reference.mask[i]){height+=query.features[i+1]-reference.features[i+1];size+=Math.hypot(query.features[i],query.features[i+1])-Math.hypot(reference.features[i],reference.features[i+1]);n++;}}
+ return {handShape:Number.isFinite(handShape)?handShape:0,pathShape:Number.isFinite(pathShape)?pathShape:0,tempo,speedRatio,visibility:Math.min(...visibility),missingHand:visibility[0]<.5?"left" as const:visibility[1]<.5?"right" as const:undefined,start:edge(0),end:edge(q.frames-1),heightOffset:n&&query.capture.poseCoverage>=.8?height/n/.65:undefined,sizeOffset:n&&query.capture.poseCoverage>=.8?size/n/.65:undefined};
+}
+
 export function matchSign(
 	query: NormalizedClip,
 	template: SignTemplate,
@@ -417,9 +465,11 @@ export function matchSign(
 		query.capture.maxHandGapMs.some((v) => !Number.isFinite(v))
 	)
 		return result(Infinity, unusable, ["INVALID_INPUT"], scale);
-	const repaired = repairHandGaps(query);
-	const rawDistance = dtwDistance(query.features, reference.features, {frames: query.frames, band: options.band, maxRun: run, missingPenalty: options.missingPenalty, queryMask: query.mask, referenceMask: reference.mask, referenceFaceOptional: Array.from({length: reference.frames}, (_, t) => referenceHandNearFace(reference, t))});
-	const distance = dtwDistance(repaired.features, reference.features, {
+	const pair = comparisonFrame(query, reference);
+	const scoringQuery = pair.query, scoringReference = pair.reference;
+	const repaired = repairHandGaps(scoringQuery);
+	const rawDistance = dtwDistance(scoringQuery.features, scoringReference.features, {frames: query.frames, band: options.band, maxRun: run, missingPenalty: options.missingPenalty, queryMask: scoringQuery.mask, referenceMask: scoringReference.mask, referenceFaceOptional: Array.from({length: reference.frames}, (_, t) => referenceHandNearFace(reference, t))});
+	const distance = dtwDistance(repaired.features, scoringReference.features, {
 		visibleHandsOnly: true,
 		frames: query.frames,
 		dimensions: query.dimensions,
@@ -427,7 +477,7 @@ export function matchSign(
 		maxRun: run,
 		missingPenalty: options.missingPenalty,
 		queryMask: repaired.mask,
-		referenceMask: reference.mask,
+		referenceMask: scoringReference.mask,
 		referenceFaceOptional: Array.from({ length: reference.frames }, (_, t) => referenceHandNearFace(reference, t)),
 	});
 	const { quality, reasons } = assessQuality(
@@ -437,17 +487,20 @@ export function matchSign(
 		options.quality,
 	);
 	// Repair may restore feedback, but cannot turn weak original geometry into a pass.
+	const components = measureComponents(query, reference);
+	// Preserve start/end evidence after removing framing offsets: similar fingers alone are insufficient.
+	if (Math.min(components.start, components.end) < .75) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .69);
 	const raw = result(rawDistance, quality, [], scale, query.capture.durationMs < 1000 && query.capture.durationMs < 0.75 * reference.capture.durationMs);
 	if (raw.score < 0.7) quality.scoreCap = Math.min(quality.scoreCap ?? 1, 0.49);
 	if (!Number.isFinite(distance)) {
 		reasons.push("INVALID_DISTANCE");
 		quality.usable = false;
 	}
-	return result(
+	return { ...result(
 		quality.coverage === 0 ? Infinity : distance,
 		quality,
 		reasons,
 		scale,
 		query.capture.durationMs < 1000 && query.capture.durationMs < 0.75 * reference.capture.durationMs,
-	);
+	), components };
 }

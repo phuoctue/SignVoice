@@ -271,6 +271,7 @@ export function useCameraPractice({
 	const [privacyNotice, setPrivacyNotice] = useState("");
 	const [unscorableStreak, setUnscorableStreak] = useState(0);
 	const [bestLocalScore, setBestLocalScore] = useState<number | null>(null);
+	const coachHistory = useRef(new Map<string, {components?: AttemptResult["components"]; count:number}>());
 	const [completed, setCompleted] = useState<CompletedAttemptView | null>(null);
 	const [pendingSubmission, setPendingSubmission] = useState<PendingSubmission | null>(null);
 	const [submitError, setSubmitError] = useState<CameraErrorInfo | null>(null);
@@ -732,6 +733,10 @@ export function useCameraPractice({
 			busyRef.current = false;
 			if (!mountedRef.current) return;
 
+			const previous = coachHistory.current.get(entryId);
+			result.previousComponents = previous?.components;
+			result.adviceVariant = (previous?.count ?? 0) % 2;
+			coachHistory.current.set(entryId, {components:result.components ?? previous?.components,count:(previous?.count ?? 0)+1});
 			const attemptId = generateAttemptId();
 			const payload = buildScoredAttemptPayload({
 				attemptId,

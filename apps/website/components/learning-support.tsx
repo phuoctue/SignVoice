@@ -1,5 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { Sparkles, Send, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import type { CoachMeasurements } from "../lib/sign-practice/coach";
+import { useEffect, useId, useRef, useState } from "react";
 import type { SessionRequest } from "../lib/camera-practice-api";
 import {
 	requestSupport,
@@ -9,11 +12,11 @@ import {
 	type SupportAnswer,
 } from "../lib/learning-support";
 import "./learning-support.css";
-function Answer({ answer }: { answer: SupportAnswer }) {
+function Answer({ answer, dictionary = false }: { answer: SupportAnswer; dictionary?: boolean }) {
 	return (
 		<>
 			<span className="support-chip">
-				{answer.source === "ai" ? "AI" : "Gợi ý theo dữ liệu"}
+				{dictionary ? (answer.source === "ai" ? "Nguồn: AI" : "Nguồn: từ điển") : (answer.source === "ai" ? "AI" : "Gợi ý theo dữ liệu")}
 			</span>
 			<p>{answer.text}</p>
 		</>
@@ -24,22 +27,26 @@ export function AttemptAdvice({
 	word,
 	reasons,
 	bestScore,
+	measurements,
 }: {
 	request: SessionRequest;
 	word: string;
 	reasons: readonly string[];
 	bestScore?: number | null;
+	measurements?: CoachMeasurements;
 }) {
 	const [answer, setAnswer] = useState<SupportAnswer>();
 	const reasonsKey = JSON.stringify(reasons.slice(0, 12));
+	const measurementsKey = JSON.stringify(measurements ?? {});
 	useEffect(() => {
 		const abort = new AbortController();
 		let active = true;
 		setAnswer(undefined);
 		const codes = JSON.parse(reasonsKey) as string[];
+		const measured = JSON.parse(measurementsKey) as CoachMeasurements;
 		const timer = setTimeout(() => {
 			if (active) {
-				setAnswer(supportFallback(codes));
+				setAnswer(supportFallback(codes, measured));
 				abort.abort();
 			}
 		}, 6500);
@@ -47,6 +54,7 @@ export function AttemptAdvice({
 			request,
 			"coach",
 			{
+				...measured,
 				word: word.slice(0, 100),
 				reasons: codes,
 				...(typeof bestScore === "number" ? { bestScore } : {}),
@@ -57,7 +65,7 @@ export function AttemptAdvice({
 				if (active) setAnswer(v);
 			})
 			.catch(() => {
-				if (active) setAnswer(supportFallback(codes));
+				if (active) setAnswer(supportFallback(codes, measured));
 			})
 			.finally(() => clearTimeout(timer));
 		return () => {
@@ -65,7 +73,7 @@ export function AttemptAdvice({
 			clearTimeout(timer);
 			abort.abort();
 		};
-	}, [request, word, reasonsKey, bestScore]);
+	}, [request, word, reasonsKey, bestScore, measurementsKey]);
 	return (
 		<section
 			className="learning-support support-advice"
@@ -90,14 +98,18 @@ export function SignTutor({
 	word,
 	definition = "",
 	example = "",
+ topic = "", siblings = [],
 }: {
 	request: SessionRequest;
 	entryId: string;
 	word: string;
 	definition?: string;
 	example?: string;
+ topic?: string; siblings?: readonly {word:string;definition:string}[];
 }) {
-	const [open, setOpen] = useState(false),
+	const panelId=useId();
+ const wasOpen=useRef(false);
+ const [open, setOpen] = useState(false),
 		[question, setQuestion] = useState(""),
 		[answer, setAnswer] = useState<SupportAnswer>(),
 		[busy, setBusy] = useState(false);
@@ -107,15 +119,28 @@ export function SignTutor({
 	useEffect(() => () => pending.current?.abort(), []);
 	useEffect(() => {
 		if (open) closeButton.current?.focus();
+    else if (wasOpen.current) trigger.current?.focus();
+    wasOpen.current=open;
 	}, [open]);
 	const close = () => {
 		pending.current?.abort();
 		pending.current = null;
 		setBusy(false);
 		setOpen(false);
-		trigger.current?.focus();
 	};
-	const ask = async (body: Record<string, unknown>) => {
+	useEffect(() => {
+    if (!open) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      pending.current?.abort();
+      pending.current = null;
+      setBusy(false);
+      setOpen(false);
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [open]);
+  const ask = async (body: Record<string, unknown>) => {
 		pending.current?.abort();
 		const controller = new AbortController();
 		pending.current = controller;
@@ -132,7 +157,7 @@ export function SignTutor({
 			if (pending.current === controller) setAnswer(result);
 		} catch {
 			if (pending.current === controller)
-				setAnswer(tutorFallback(body.suggested, definition, example));
+				setAnswer(tutorFallback(body.suggested, definition, example, {word,topic,siblings}, String(body.question||"")));
 		} finally {
 			clearTimeout(timer);
 			if (pending.current === controller) setBusy(false);
@@ -143,15 +168,17 @@ export function SignTutor({
 			<button
 				ref={trigger}
 				type="button"
-				className="study-button"
+				className="support-trigger"
 				aria-expanded={open}
+ aria-controls={panelId}
 				onClick={() => (open ? close() : setOpen(true))}
 			>
-				Hỏi trợ lý
+				<Sparkles size={18} aria-hidden="true"/> Hỏi trợ lý <span className="support-ai-dot">AI</span>
 			</button>
-			{open && (
+			{open && createPortal(
 				<section
-					className="support-tutor"
+					id={panelId}
+ className="learning-support support-tutor"
 					aria-label={`Hỏi trợ lý về ${word}`}
 					onKeyDown={(e) => {
 						if (e.key === "Escape") close();
@@ -165,7 +192,7 @@ export function SignTutor({
 							onClick={close}
 							aria-label="Đóng trợ lý"
 						>
-							Đóng
+							<X size={18} aria-hidden="true"/>
 						</button>
 					</div>
 					<p>
@@ -201,19 +228,19 @@ export function SignTutor({
 							onChange={(e) => setQuestion(e.target.value)}
 						/>
 						<button type="submit" disabled={busy || !question.trim()}>
-							Gửi câu hỏi
+							<Send size={18} aria-hidden="true"/><span className="sr-only">Gửi câu hỏi</span>
 						</button>
 					</form>
-					<div aria-live="polite" aria-busy={busy}>
+					<div className="support-answer" aria-live="polite" aria-busy={busy}>
 						{busy ? (
 							<p className="support-skeleton" role="status">
-								Đang tìm câu trả lời…
+								<span className="support-loading-dots" aria-hidden="true">● ● ●</span><span className="sr-only">Đang tìm câu trả lời…</span>
 							</p>
 						) : (
-							answer && <Answer answer={answer} />
+							answer && <Answer answer={answer} dictionary />
 						)}
 					</div>
-				</section>
+				</section>, trigger.current?.closest(".app-ui-scope") || document.body
 			)}
 		</div>
 	);

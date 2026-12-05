@@ -1,3 +1,5 @@
+import 'camera_practice/coach.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../services/api/api_client.dart';
@@ -33,6 +35,8 @@ const tutorSuggestions = <String, String>{
   'example': 'Cho ví dụ câu dùng từ này',
   'memory': 'Mẹo nhớ ký hiệu này',
   'usage': 'Từ này dùng khi nào?',
+  'related': 'Từ trái nghĩa hoặc gần nghĩa?',
+  'quick': 'Ghi nhớ trong 30 giây bằng cách nào?',
 };
 
 class LearningAttemptAdvice extends StatefulWidget {
@@ -41,11 +45,16 @@ class LearningAttemptAdvice extends StatefulWidget {
     required this.word,
     required this.reasons,
     this.bestScore,
+    this.components,
+    this.previousComponents,
+    this.adviceVariant = 0,
     this.loader = loadLearningSupport,
   });
   final String word;
   final List<String> reasons;
   final double? bestScore;
+  final Map<String, dynamic>? components, previousComponents;
+  final int adviceVariant;
   final SupportLoader loader;
   @override
   State<LearningAttemptAdvice> createState() => _LearningAttemptAdviceState();
@@ -59,13 +68,24 @@ class _LearningAttemptAdviceState extends State<LearningAttemptAdvice> {
     answer = widget
         .loader('coach', {
           'word': widget.word,
+          if (widget.components?.isNotEmpty == true) 'components': widget.components,
+          if (widget.previousComponents != null)
+            'previousComponents': widget.previousComponents,
+          'adviceVariant': widget.adviceVariant,
           'reasons': widget.reasons.take(12).toList(),
           if (widget.bestScore != null) 'bestScore': widget.bestScore,
         })
         .timeout(const Duration(milliseconds: 6500))
         .catchError(
           (_) => <String, dynamic>{
-            'text': supportTip(widget.reasons),
+            'text': widget.components?.isNotEmpty != true
+                ? supportTip(widget.reasons)
+                : componentAdvice(
+                    widget.components!,
+                    previous: widget.previousComponents,
+                    variant: widget.adviceVariant,
+                    reasons: widget.reasons,
+                  ),
             'source': 'rules',
           },
         );
@@ -97,11 +117,7 @@ class _LearningAttemptAdviceState extends State<LearningAttemptAdvice> {
                     data['source'] == 'ai' ? 'AI' : 'Gợi ý theo dữ liệu',
                     style: Theme.of(context).textTheme.labelSmall,
                   ),
-                  Text(
-                    '${data['text']}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  Text('${data['text']}'),
                 ],
               ],
             );
@@ -119,26 +135,46 @@ class SignTutorButton extends StatelessWidget {
     required this.word,
     this.definition = '',
     this.example = '',
+    this.topic = '',
+    this.siblings = const [],
     this.loader = loadLearningSupport,
   });
   final String entryId, word;
   final String definition, example;
+  final String topic;
+  final List<Map<String, String>> siblings;
   final SupportLoader loader;
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-    style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-    icon: const Icon(Icons.chat_bubble_outline),
-    label: const Text('Hỏi trợ lý'),
+  Widget build(BuildContext context) => FilledButton.tonalIcon(
+    style: FilledButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      shape: const StadiumBorder(),
+    ),
+    icon: const Icon(Icons.auto_awesome_outlined),
+    label: const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Hỏi trợ lý'),
+        SizedBox(width: 8),
+        Text('• AI', style: TextStyle(fontSize: 10)),
+      ],
+    ),
     onPressed: () => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      showDragHandle: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .9,
+      ),
       builder: (context) => _TutorSheet(
         entryId: entryId,
         word: word,
         definition: definition,
         example: example,
         loader: loader,
+        topic: topic,
+        siblings: siblings,
       ),
     ),
   );
@@ -151,9 +187,13 @@ class _TutorSheet extends StatefulWidget {
     required this.loader,
     required this.definition,
     required this.example,
+    required this.topic,
+    required this.siblings,
   });
   final String entryId, word;
   final String definition, example;
+  final String topic;
+  final List<Map<String, String>> siblings;
   final SupportLoader loader;
   @override
   State<_TutorSheet> createState() => _TutorSheetState();
@@ -183,27 +223,66 @@ class _TutorSheetState extends State<_TutorSheet> {
       }
     } catch (_) {
       if (mounted) {
-        setState(
-          () => answer = {
-            'text':
-                body['suggested'] == 'example' &&
-                    widget.example.trim().isNotEmpty
-                ? widget.example
-                : body['suggested'] == 'usage' &&
-                      widget.definition.trim().isNotEmpty
-                ? widget.definition
-                : body['suggested'] == 'memory'
-                ? 'Hãy liên hệ nghĩa của từ với tình huống sử dụng rồi xem lại video mẫu.'
-                : 'Mình chưa có thông tin về phần này, bạn hãy xem video mẫu.',
-            'source': 'rules',
-          },
-        );
+        setState(() => answer = {'text': _fallback(body), 'source': 'rules'});
       }
     } finally {
       if (mounted) {
         setState(() => busy = false);
       }
     }
+  }
+
+  String _fallback(Map<String, dynamic> body) {
+    final meaning = widget.definition.trim();
+    final word = widget.word;
+    if (body['question'] case final String query) {
+      final tokens = query
+          .toLowerCase()
+          .split(RegExp(r'\s+'))
+          .where((t) => t.length > 2);
+      final matches =
+          [
+                {'word': word, 'definition': meaning},
+                ...widget.siblings,
+              ]
+              .where(
+                (r) => tokens.any(
+                  (t) => '${r['word']} ${r['definition']}'
+                      .toLowerCase()
+                      .contains(t),
+                ),
+              )
+              .take(2);
+      if (matches.isNotEmpty) {
+        return matches
+            .map((r) => '“${r['word']}”: ${r['definition']}')
+            .join(' ');
+      }
+    }
+    return switch (body['suggested']) {
+      'example' =>
+        widget.example.trim().isNotEmpty
+            ? widget.example
+            : meaning.isNotEmpty
+            ? 'Từ điển chưa lưu câu ví dụ. Để luyện nghĩa, hoàn thành câu: “$word” có nghĩa là $meaning'
+            : 'Chưa có câu ví dụ; hãy nhờ giáo viên cung cấp một câu đúng ngữ cảnh.',
+      'difference' =>
+        widget.siblings.isNotEmpty
+            ? [
+                '“$word”: $meaning',
+                ...widget.siblings
+                    .take(2)
+                    .map((r) => '“${r['word']}”: ${r['definition']}'),
+              ].join(' ')
+            : 'Chưa tải được nghĩa từ cùng chủ đề để so sánh. ${meaning.isNotEmpty ? '“$word”: $meaning' : 'Hãy mở từ điển để đối chiếu nghĩa.'}',
+      'memory' =>
+        'Gắn “$word” với ${widget.topic.isNotEmpty ? 'chủ đề ${widget.topic}' : 'một tình huống quen thuộc'}. ${meaning.isNotEmpty ? 'Tự nhắc: $meaning ' : ''}Xem mẫu, luyện với camera rồi ôn lại vào ngày mai.',
+      'related' =>
+        'Chưa tải được từ gần nghĩa hoặc trái nghĩa của “$word”. Hãy đối chiếu trong từ điển; cùng chủ đề không có nghĩa là đồng nghĩa.',
+      'quick' =>
+        'Trong 30 giây: đọc nghĩa “$word” (10 giây), xem mẫu (10 giây), che mẫu và nhớ lại (10 giây). Ôn lại vào ngày mai.',
+      _ => meaning.isNotEmpty ? '“$word” dùng với nghĩa: $meaning' : 'Chưa tìm thấy dữ liệu khớp câu hỏi; hãy mở từ điển hoặc xem video mẫu.',
+    };
   }
 
   @override
@@ -238,17 +317,18 @@ class _TutorSheetState extends State<_TutorSheet> {
           const Text(
             'Trả lời theo từ điển. Xem video mẫu để quan sát cách thực hiện.',
           ),
-          for (final item in tutorSuggestions.entries)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 48),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final item in tutorSuggestions.entries)
+                ActionChip(
+                  label: Text(item.value),
+                  onPressed: busy ? null : () => ask({'suggested': item.key}),
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
                 ),
-                onPressed: busy ? null : () => ask({'suggested': item.key}),
-                child: Text(item.value),
-              ),
-            ),
+            ],
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: question,
@@ -268,7 +348,14 @@ class _TutorSheetState extends State<_TutorSheet> {
                       ask({'question': question.text.trim()});
                     }
                   },
-            child: const Text('Gửi câu hỏi'),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.send_rounded, size: 18),
+                SizedBox(width: 8),
+                Text('Gửi câu hỏi'),
+              ],
+            ),
           ),
           Semantics(
             liveRegion: true,
@@ -282,7 +369,9 @@ class _TutorSheetState extends State<_TutorSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        answer!['source'] == 'ai' ? 'AI' : 'Gợi ý theo dữ liệu',
+                        answer!['source'] == 'ai'
+                            ? 'Nguồn: AI'
+                            : 'Nguồn: từ điển',
                       ),
                       Text('${answer!['text']}'),
                     ],

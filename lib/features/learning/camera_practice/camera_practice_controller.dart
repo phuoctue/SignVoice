@@ -76,6 +76,9 @@ class CameraPracticeController extends ChangeNotifier {
   CameraPracticePhase phase = CameraPracticePhase.idle;
   CameraAttemptVerdict? verdict;
   MatchResult? match;
+  Map<String, dynamic>? previousComponents;
+  Map<String, dynamic>? _lastComponents;
+  int adviceVariant = 0, _attemptCount = 0;
   LearningRecord? pending;
   LearningRecord? reportAttempt;
   String? error;
@@ -369,6 +372,9 @@ class CameraPracticeController extends ChangeNotifier {
           ),
           template: template,
         ));
+        previousComponents = _lastComponents;
+        _lastComponents = match?.components;
+        adviceVariant = _attemptCount++ % 2;
         if (!current(token)) {
           segment.frames.clear();
           return;

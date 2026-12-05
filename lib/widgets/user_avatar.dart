@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../services/api/api_config.dart';
+import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../services/user/avatar_image_cache.dart';
 
@@ -51,6 +52,14 @@ class _UserAvatarState extends State<UserAvatar> {
   Widget build(BuildContext context) {
     final UserAvatar(:name, :url, :color, :radius, :preview, :accountId) =
         widget;
+    final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
+    final picture = scope?.notifier?.rewardEquipment
+        .where((item) => item['kind'] == 'AVATAR_PICTURE')
+        .firstOrNull?['avatarKey'];
+    final ownPicture =
+        preview == null &&
+        picture is String &&
+        (accountId == null || accountId == scope?.notifier?.accountId);
     Widget avatar(Uint8List? cached, {bool useNetwork = true}) => Semantics(
       label: 'Ảnh đại diện ${name.trim()}',
       image: true,
@@ -120,29 +129,27 @@ class _UserAvatarState extends State<UserAvatar> {
                         (url.isEmpty || !useNetwork)
                     ? null
                     : (_, _) {},
-                child: Text(
-                  name.isEmpty ? 'S' : name.characters.first,
-                  style: TextStyle(
-                    fontSize: radius * .7,
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                child: ownPicture
+                    ? RewardAvatarPicture(avatarKey: picture, size: radius * 2)
+                    : Text(
+                        name.isEmpty ? 'S' : name.characters.first,
+                        style: TextStyle(
+                          fontSize: radius * .7,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
               ),
-              if (widget.emoji != null)
-                Positioned(
-                  right: -3,
-                  bottom: -3,
-                  child: Text(
-                    widget.emoji!,
-                    style: TextStyle(fontSize: radius * .6),
-                  ),
-                ),
             ],
           ),
         ),
       ),
     );
+    if (preview == null &&
+        picture is String &&
+        (accountId == null || accountId == scope?.notifier?.accountId)) {
+      return avatar(null, useNetwork: false);
+    }
     final cached = avatarImages.peek(accountId, url);
     if (preview != null ||
         cached != null ||
@@ -153,6 +160,75 @@ class _UserAvatarState extends State<UserAvatar> {
     return FutureBuilder<Uint8List>(
       future: _loading,
       builder: (_, snapshot) => avatar(snapshot.data, useNetwork: false),
+    );
+  }
+}
+
+// Same stable avatar keys and themes as public/avatars; no SVG dependency required.
+class RewardAvatarPicture extends StatelessWidget {
+  const RewardAvatarPicture({
+    super.key,
+    required this.avatarKey,
+    this.size = 56,
+  });
+  final String avatarKey;
+  final double size;
+  static const symbols = [
+    Icons.front_hand,
+    Icons.pets,
+    Icons.eco,
+    Icons.rocket_launch,
+    Icons.star,
+    Icons.public,
+    Icons.visibility,
+    Icons.favorite,
+    Icons.landscape,
+    Icons.water,
+    Icons.verified,
+    Icons.nightlight_round,
+    Icons.cruelty_free,
+    Icons.cloud,
+    Icons.wb_sunny,
+    Icons.menu_book,
+    Icons.bubble_chart,
+    Icons.local_florist,
+    Icons.flutter_dash,
+    Icons.workspace_premium,
+    Icons.diamond,
+    Icons.face,
+    Icons.navigation,
+    Icons.satellite_alt,
+  ];
+  @override
+  Widget build(BuildContext context) {
+    final i = ((int.tryParse(avatarKey.split('-').last) ?? 1) - 1).clamp(0, 23);
+    return Semantics(
+      image: true,
+      label: 'Ảnh đại diện phần thưởng ${i + 1}',
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              [const Color(0xff71cfb5), const Color(0xff247e90)],
+              [const Color(0xff8dbbff), const Color(0xff6352b9)],
+              [const Color(0xffa6d77c), const Color(0xff287f68)],
+              [const Color(0xffc39bf0), const Color(0xff495bbb)],
+              [const Color(0xffffd57b), const Color(0xffe9845f)],
+              [const Color(0xff7ee5db), const Color(0xff3058ab)],
+            ][i % 6],
+          ),
+        ),
+        child: Icon(
+          symbols[i],
+          size: size * .56,
+          color: const Color(0xfffff4d8),
+        ),
+      ),
     );
   }
 }

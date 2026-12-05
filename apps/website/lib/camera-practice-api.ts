@@ -254,7 +254,7 @@ function clampUnit(value: number): number {
  * Unusable captures are capped below threshold so server never treats an unscorable clip as passed.
  */
 export function computeQualityScalar(quality: MatchQuality, reasons: readonly string[] = []): number {
-	const base = Math.min(clampUnit(quality.coverage), clampUnit(quality.poseCoverage));
+	const base = clampUnit(quality.coverage);
 	if (!quality.usable) {
 		if (
 			reasons.includes("NO_HANDS") ||

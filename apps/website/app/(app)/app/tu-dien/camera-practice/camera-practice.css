@@ -1162,3 +1162,10 @@
 		object-fit: contain;
 	}
 }
+
+.cam-component-breakdown { display: grid; gap: 10px; margin: 12px 0; }
+.cam-component-breakdown span { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-primary, inherit); }
+.cam-component-breakdown progress { display: block; width: 100%; height: 7px; margin-top: 4px; accent-color: #22b8a7; border: 0; border-radius: 8px; overflow: hidden; background: #334155; }
+.cam-component-breakdown progress::-webkit-progress-bar { background: #334155; }
+.cam-component-breakdown progress::-webkit-progress-value { background: #22b8a7; }
+.cam-component-breakdown progress::-moz-progress-bar { background: #22b8a7; }

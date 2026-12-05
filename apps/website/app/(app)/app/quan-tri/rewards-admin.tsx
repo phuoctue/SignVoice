@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect, useRef, useState, type FormEvent} from 'react';
+import {useEffect, useRef, useState, useId, type FormEvent} from 'react';
 import {Award} from 'lucide-react';
 import {useAppAccount} from '../../../../components/app-session-guard';
 import {Button} from '../../../../components/ui-app/button';
@@ -11,10 +11,10 @@ import {decodeAdminAuth} from './quan-tri-data';
 import {FramePreview, frameOptions} from '../../../../components/reward-cosmetics';
 import './rewards-admin.css';
 
-type Definition = { frameStyle?: string; _id: string; name: string; description: string; icon: string; kind: string; criteria: {type: 'STREAK_DAYS'; threshold: number};
+type Definition = {message?:string; avatarKey?:string; frameStyle?: string; _id: string; name: string; description: string; icon: string; kind: string; criteria: {type: string; threshold: number};
   active: boolean; oncePerUser: boolean; maxGrants: number | null; grantedCount: number; validFrom: string | null; validTo: string | null };
 type Grant = {_id: string; definitionId: string; userId: string; name: string; status: string; streakDays: number; grantedAt: string};
-const kinds = [{value: 'BADGE', label: 'Huy hiệu'}, {value: 'TITLE', label: 'Danh hiệu'}, {value: 'AVATAR_FRAME', label: 'Khung avatar'}, {value: 'EMOJI', label: 'Emoji'}, {value: 'VOUCHER_CODE', label: 'Mã ưu đãi'}, {value: 'CUSTOM_TEXT', label: 'Lời nhắn'}];
+const kinds = [{value: 'BADGE', label: 'Huy hiệu'}, {value: 'TITLE', label: 'Danh hiệu'}, {value: 'AVATAR_FRAME', label: 'Khung avatar'}, {value: 'AVATAR_PICTURE', label: 'Ảnh đại diện'}, {value: 'VOUCHER_CODE', label: 'Mã ưu đãi'}, {value: 'GOAL', label: 'Mục tiêu'}];
 const statusLabels: Record<string, string> = {GRANTED: 'Đã cấp', CLAIMED: 'Đã mở mã', REVOKED: 'Đã thu hồi'};
 const newReward: Definition = {_id: '', name: '', description: '', icon: '🏅', kind: 'BADGE', criteria: {type: 'STREAK_DAYS', threshold: 7}, active: false,
   oncePerUser: true, maxGrants: null, grantedCount: 0, validFrom: null, validTo: null};
@@ -32,6 +32,13 @@ function decodeStats(value: unknown) {
     distribution: row.distribution as {_id: number | string; count: number}[], evaluated: Number(row.evaluated || 0)};
 }
 const localTime = (value: string | null) => value ? new Date(+new Date(value) - new Date(value).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+type Student={_id:string;displayName:string;email:string;avatarUrl?:string};
+function StudentSearch({onSelect}:{onSelect:(student:Student|null)=>void}) {
+ const {request}=useAppAccount();const [text,setText]=useState(''),[items,setItems]=useState<Student[]>([]),[selected,setSelected]=useState(false),[status,setStatus]=useState('');const [active,setActive]=useState(-1);const listId=useId();
+ useEffect(()=>{if(selected||text.trim().length<2){setItems([]);return;}const abort=new AbortController();const timer=setTimeout(()=>{setStatus('Đang tìm…');void request(`/api/v1/admin/rewards/students?q=${encodeURIComponent(text.trim())}`,v=>{const r=record(v);return Array.isArray(r?.items)?r.items as Student[]:undefined;},{signal:abort.signal}).then(rows=>{if(!abort.signal.aborted){setItems(rows);setStatus(rows.length?'':'Không tìm thấy học viên.');}}).catch(()=>{if(!abort.signal.aborted)setStatus('Chưa tìm được. Hãy thử lại.');});},250);return()=>{clearTimeout(timer);abort.abort();};},[text,selected,request]);
+ function choose(student:Student){setText(`${student.displayName} · ${student.email}`);setSelected(true);setItems([]);onSelect(student);}
+ return <div className="reward-student-search"><label>Tìm học viên theo tên / email<input role="combobox" aria-expanded={items.length>0} aria-autocomplete="list" aria-controls={listId} aria-activedescendant={active>=0?`${listId}-${active}`:undefined} value={text} maxLength={254} autoComplete="off" onChange={e=>{setText(e.target.value);setSelected(false);onSelect(null);setActive(-1);}} onKeyDown={e=>{if(e.key==='ArrowDown'){e.preventDefault();setActive(v=>Math.min(v+1,items.length-1));}if(e.key==='ArrowUp'){e.preventDefault();setActive(v=>Math.max(v-1,0));}if(e.key==='Enter'&&items[active]){e.preventDefault();choose(items[active]);}if(e.key==='Escape')setItems([]);}} /></label><div id={listId} className="reward-search-results" role="listbox" aria-label="Học viên">{items.map((student,i)=><button key={student._id} type="button" id={`${listId}-${i}`} role="option" tabIndex={-1} aria-selected={active===i} onClick={()=>choose(student)}><span className="reward-student-avatar" aria-hidden="true">{student.avatarUrl?.startsWith('/user-media/avatars/')?<img src={student.avatarUrl} alt="" width={32} height={32}/>:student.displayName[0]}</span><span><strong>{student.displayName}</strong><small>{student.email}</small></span></button>)}</div>{!selected&&text.length>=2&&<small role="status">{status}</small>}</div>;
+}
 function RewardsWorkspace({canWrite}: {canWrite: boolean}) {
   const {request} = useAppAccount();
   const definitions = useLearningPage('/api/v1/admin/rewards', decodeDefinitions), stats = useLearningPage('/api/v1/admin/rewards/stats', decodeStats);
@@ -53,11 +60,13 @@ function RewardsWorkspace({canWrite}: {canWrite: boolean}) {
   const [codes, setCodes] = useState(''), [pool, setPool] = useState<number>();
   const [preview, setPreview] = useState<{count: number; sampled: number; exact: boolean}>();
   const [manualRewardId, setManualRewardId] = useState('');
+  const [revokeOpen,setRevokeOpen]=useState(false);const [student,setStudent]=useState<Student|null>(null);
   const [user, setUser] = useState(''), [reason, setReason] = useState(''), [revokeId, setRevokeId] = useState('');
   const [filter, setFilter] = useState({reward: '', user: '', from: '', to: ''}), [query, setQuery] = useState(''), [page, setPage] = useState(1);
+  const studentGrants=useLearningPage(`/api/v1/admin/rewards/grants?user=${user || '000000000000000000000000'}`,decodeGrants);
   const grants = useLearningPage(`/api/v1/admin/rewards/grants?page=${page}${query}`, decodeGrants);
   const update = <K extends keyof Definition>(key: K, value: Definition[K]) => setDraft(previous => ({...previous, [key]: value}));
-  function reload() {definitions.reload(); grants.reload(); stats.reload();}
+  function reload() {definitions.reload(); grants.reload(); stats.reload();studentGrants.reload();}
   async function act(action: () => Promise<void>) {
     setBusy(true); setMessage('');
     try {await action(); reload();} catch {setMessage('Chưa thực hiện được. Kiểm tra dữ liệu, quyền hoặc kho phần thưởng.');}
@@ -68,7 +77,7 @@ function RewardsWorkspace({canWrite}: {canWrite: boolean}) {
     if (draft.validFrom && draft.validTo && draft.validFrom > draft.validTo) return;
     await act(async () => {
       const _id = draft._id;
-      const values = {frameStyle: draft.kind === 'AVATAR_FRAME' ? draft.frameStyle || 'bronze' : undefined, name: draft.name, description: draft.description, icon: draft.icon, kind: draft.kind,
+      const values = {message:draft.message || "",avatarKey:draft.kind === "AVATAR_PICTURE" ? draft.avatarKey || "avatar-01" : undefined,frameStyle: draft.kind === 'AVATAR_FRAME' ? draft.frameStyle || 'bronze' : undefined, name: draft.name, description: draft.description, icon: draft.icon, kind: draft.kind,
         criteria: draft.criteria, active: draft.active, oncePerUser: draft.oncePerUser,
         maxGrants: draft.maxGrants, validFrom: draft.validFrom, validTo: draft.validTo};
       const saved = await request(`/api/v1/admin/rewards${_id ? `/${_id}` : ''}`, value => record(value), {method: _id ? 'PATCH' : 'POST', body: values});
@@ -91,13 +100,14 @@ function RewardsWorkspace({canWrite}: {canWrite: boolean}) {
         <label>Tên<input required maxLength={100} value={draft.name} onChange={e => update('name', e.target.value)} /></label>
         <label>Loại<select value={draft.kind} disabled={draft.grantedCount > 0} onChange={e => update('kind', e.target.value)}>{kinds.map(kind => <option key={kind.value} value={kind.value}>{kind.label}</option>)}</select></label>
         <label>Mô tả<textarea maxLength={500} value={draft.description} onChange={e => update('description', e.target.value)} /></label>
-        <div><label>Biểu tượng (emoji)<input maxLength={100} value={draft.icon} onChange={e => update('icon', e.target.value)} /></label><small>Chọn gợi ý hoặc nhập emoji bạn muốn.</small><fieldset className="reward-emoji-picker"><legend className="sr-only">Emoji gợi ý</legend>{['🏅','🔥','🌱','⭐','💎','🏆','🌈','👑','🦋','🚀','💪','✨'].map(emoji => <button type="button" key={emoji} aria-label={`Chọn ${emoji}`} aria-pressed={draft.icon === emoji} onClick={() => update('icon', emoji)}>{emoji}</button>)}</fieldset></div>
+        <label>Lời nhắn<input maxLength={160} value={draft.message || ''} onChange={e=>update('message',e.target.value)}/><small>{(draft.message || '').length}/160 · Dùng {'{ten} {ngay} {phan_thuong}'}</small></label>
+        {draft.kind==='AVATAR_PICTURE'&&<label>Ảnh đại diện<select value={draft.avatarKey || 'avatar-01'} onChange={e=>update('avatarKey',e.target.value)}>{Array.from({length:24},(_,i)=>`avatar-${String(i+1).padStart(2,'0')}`).map(key=><option key={key} value={key}>{key}</option>)}</select><FramePreview avatarKey={draft.avatarKey || 'avatar-01'}/></label>}
         {draft.kind === 'AVATAR_FRAME' && <fieldset className="reward-frame-picker"><legend>Kiểu khung avatar</legend><small>Xem trước khung khi trang bị.</small><div>{frameOptions.map(style => <button type="button" key={style.key} aria-label={style.label} aria-pressed={(draft.frameStyle || 'bronze') === style.key} onClick={() => update('frameStyle', style.key)}><FramePreview styleKey={style.key} icon={draft.icon} /><span>{style.label}</span></button>)}</div></fieldset>}
-        <label>Số ngày liên tục<input required type="number" min={1} step={1} value={draft.criteria.threshold} onChange={e => update('criteria', {type: 'STREAK_DAYS', threshold: Number(e.target.value)})} /></label>
+        <label>Điều kiện<select value={draft.criteria.type} onChange={e=>{update('criteria',{...draft.criteria,type:e.target.value});if(e.target.value!=='STREAK_DAYS')update('oncePerUser',true);}}>{[['STREAK_DAYS','Chuỗi ngày'],['DAILY_GOAL','Mục tiêu ngày'],['WEEKLY_GOAL','Mục tiêu tuần'],['FIRST_LESSON','Bài học đầu tiên'],['TOPIC_COMPLETED','Hoàn thành chủ đề'],['WORDS_REMEMBERED','Từ đã nhớ']].map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><label>Ngưỡng đạt<input required type="number" min={1} step={1} value={draft.criteria.threshold} onChange={e => update('criteria', {...draft.criteria, threshold: Number(e.target.value)})} /></label>
         <label>Tổng lượt cấp tối đa<input type="number" min={0} step={1} placeholder="Không giới hạn" value={draft.maxGrants ?? ''} onChange={e => update('maxGrants', e.target.value === '' ? null : Number(e.target.value))} /></label>
         <label>Bắt đầu · Không giới hạn nếu trống<input type="datetime-local" value={localTime(draft.validFrom)} onChange={e => update('validFrom', e.target.value ? new Date(e.target.value).toISOString() : null)} /></label>
         <label>Kết thúc · Không giới hạn nếu trống<input type="datetime-local" value={localTime(draft.validTo)} onChange={e => update('validTo', e.target.value ? new Date(e.target.value).toISOString() : null)} /></label>
-        <label className="reward-check"><input type="checkbox" checked={draft.oncePerUser} disabled={draft.grantedCount > 0} onChange={e => update('oncePerUser', e.target.checked)} />Một lần mỗi người (bỏ chọn: mỗi chuỗi)</label>
+        <label className="reward-check"><input type="checkbox" checked={draft.oncePerUser} disabled={draft.grantedCount > 0 || draft.criteria.type !== 'STREAK_DAYS'} onChange={e => update('oncePerUser', e.target.checked)} />Một lần mỗi người (bỏ chọn: mỗi chuỗi)</label>
         <label className="reward-check"><input type="checkbox" checked={draft.active} onChange={e => update('active', e.target.checked)} />Bật phần thưởng</label>
         {draft.validFrom && draft.validTo && draft.validFrom > draft.validTo && <p role="alert">Ngày kết thúc phải sau ngày bắt đầu.</p>}
         {canWrite && <Button type="submit" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu phần thưởng'}</Button>}
@@ -136,12 +146,12 @@ function RewardsWorkspace({canWrite}: {canWrite: boolean}) {
       {definitions.busy && !definitions.data ? <p role="status">Đang tải…</p> : definitions.failed ? <p>Chưa tải được danh sách phần thưởng.</p> : <ul className="rewards-admin-list reward-catalog-list">
         {openId === 'new' && <li>{editor}</li>}
         {definitions.data?.items.filter(item => !kindFilter || item.kind === kindFilter).slice().sort((a,b) => a.criteria.threshold - b.criteria.threshold).map(item => <li key={item._id}>
-          <div className="reward-catalog-row"><FramePreview styleKey={item.kind === 'AVATAR_FRAME' ? item.frameStyle : undefined} icon={item.icon} />
+          <div className="reward-catalog-row"><FramePreview styleKey={item.kind === 'AVATAR_FRAME' ? item.frameStyle : undefined} icon={item.icon} avatarKey={item.avatarKey} />
           <div className="reward-row-name"><strong>{item.name}</strong><p>{kinds.find(kind => kind.value === item.kind)?.label} · {item.grantedCount}/{item.maxGrants ?? '∞'} lượt cấp</p></div>
-          <span className="reward-day-chip">{item.criteria.threshold} ngày</span>
+          <span className="reward-day-chip">{item.criteria.type==='STREAK_DAYS'?`${item.criteria.threshold} ngày`:item.description}</span>
           <Button variant="outline" role="switch" aria-label={`Bật ${item.name}`} aria-checked={item.active} disabled={!canWrite || busy} onClick={() => void act(async () => {
-            const {name,description,icon,kind,criteria,active,oncePerUser,maxGrants,validFrom,validTo,frameStyle} = item;
-            await request(`/api/v1/admin/rewards/${item._id}`, value => record(value), {method:'PATCH',body:{name,description,icon,kind,criteria,active:!active,oncePerUser,maxGrants,validFrom,validTo,frameStyle}});
+            const {name,description,icon,kind,criteria,active,oncePerUser,maxGrants,validFrom,validTo,frameStyle,message,avatarKey} = item;
+            await request(`/api/v1/admin/rewards/${item._id}`, value => record(value), {method:'PATCH',body:{name,description,icon,kind,criteria,active:!active,oncePerUser,maxGrants,validFrom,validTo,frameStyle,message,avatarKey}});
             if (openId === item._id) update('active', !active);
           })}>{item.active ? 'Đang bật' : 'Đã tắt'}</Button>
           <Button variant="outline" disabled={busy} aria-expanded={openId === item._id} aria-controls="reward-editor" onClick={event => openEditor(item,event.currentTarget)}>{canWrite ? 'Chỉnh sửa' : 'Xem'}</Button></div>
@@ -150,22 +160,11 @@ function RewardsWorkspace({canWrite}: {canWrite: boolean}) {
         {definitions.data?.items.length === 0 && <li>Chưa có phần thưởng. Thêm mốc đầu tiên để bắt đầu.</li>}
       </ul>}
     </AdminSection>
-    {canWrite && <details className="reward-manual"><summary>Cấp / thu hồi thủ công</summary><p>Mọi thao tác đều lưu lý do. Thu hồi không hoàn lại kho mã hoặc lượt cấp.</p><label>Phần thưởng<select value={manualRewardId} onChange={event => setManualRewardId(event.target.value)}><option value="">Chọn phần thưởng</option>{definitions.data?.items.map(item => <option key={item._id} value={item._id}>{item.name}</option>)}</select></label>
-      <div className="rewards-admin-fields"><label>ID học viên<input value={user} onChange={e => setUser(e.target.value)} /></label>
-        <label>ID lượt cấp cần thu hồi<input value={revokeId} onChange={e => setRevokeId(e.target.value)} /></label>
-        <label>Lý do<textarea value={reason} maxLength={500} onChange={e => setReason(e.target.value)} /></label>
-        <div className="reward-admin-actions"><Button disabled={busy || !manualRewardId || !/^[a-f\d]{24}$/i.test(user) || reason.trim().length < 3} onClick={() => void act(async () => {
-          await request(`/api/v1/admin/rewards/${manualRewardId}/grant`, value => record(value), {method: 'POST', body: {userId: user, reason}}); setMessage('Đã cấp phần thưởng.');
-        })}>Cấp {definitions.data?.items.find(item => item._id === manualRewardId)?.name || 'phần thưởng đang chọn'}</Button>
-          <Button variant="destructive" disabled={busy || !/^[a-f\d]{24}$/i.test(revokeId) || reason.trim().length < 3} onClick={() => void act(async () => {
-            await request(`/api/v1/admin/rewards/grants/${revokeId}/revoke`, value => record(value), {method: 'POST', body: {reason}}); setMessage('Đã thu hồi phần thưởng.');
-          })}>Thu hồi lượt cấp</Button></div>
-      </div>
-    </details>}
+    {canWrite && <details className="reward-manual" open><summary>Cấp / thu hồi thủ công</summary><div className="reward-manual-grid"><label>1 · Chọn phần thưởng<select value={manualRewardId} onChange={event=>setManualRewardId(event.target.value)}><option value="">Chọn phần thưởng</option>{definitions.data?.items.filter(item=>item.active).map(item=><option key={item._id} value={item._id}>{item.name}</option>)}</select></label><div><span>2 · Chọn người nhận</span><StudentSearch onSelect={value=>{setStudent(value);setUser(value?._id || '');setRevokeId('');}}/></div><label>Lý do<input maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Lý do cấp / thu hồi"/></label><div className="reward-reason-chips">{['Thưởng thêm','Bù lỗi hệ thống','Sự kiện'].map(value=><button type="button" key={value} onClick={()=>setReason(value)} aria-pressed={reason===value}>{value}</button>)}</div><div className="reward-admin-actions"><Button disabled={busy||!manualRewardId||!user||reason.trim().length<3} onClick={()=>void act(async()=>{await request(`/api/v1/admin/rewards/${manualRewardId}/grant`,record,{method:'POST',body:{userId:user,reason}});setMessage(`Đã cấp phần thưởng cho ${student?.displayName}.`);})}>Cấp</Button><Button variant="ghost" disabled={!user||busy} aria-expanded={revokeOpen} onClick={()=>setRevokeOpen(v=>!v)}>Thu hồi...</Button></div></div>{revokeOpen&&<div className="reward-revoke-confirm"><label>Phần thưởng của {student?.displayName}<select value={revokeId} onChange={e=>setRevokeId(e.target.value)}><option value="">Chọn lượt cấp cần thu hồi</option>{studentGrants.data?.items.filter(item=>item.status!=='REVOKED').map(item=><option key={item._id} value={item._id}>{item.name} · {new Date(item.grantedAt).toLocaleDateString('vi-VN')}</option>)}</select></label><small>Thu hồi không hoàn lại kho hoặc lượt cấp. Lưu lý do ở trên.</small><Button variant="outline" disabled={busy||!revokeId||reason.trim().length<3} onClick={()=>void act(async()=>{await request(`/api/v1/admin/rewards/grants/${revokeId}/revoke`,record,{method:'POST',body:{reason}});setRevokeId('');setMessage('Đã thu hồi phần thưởng.');})}>Xác nhận thu hồi</Button><Button variant="ghost" onClick={()=>setRevokeOpen(false)}>Hủy</Button></div>}</details>}
     <AdminSection title="Lịch sử cấp thưởng">
-      <form className="rewards-admin-fields" onSubmit={applyFilter}>
+      <form className="reward-history-filters" onSubmit={applyFilter}>
         <label>Phần thưởng<select value={filter.reward} onChange={e => setFilter({...filter, reward: e.target.value})}><option value="">Tất cả</option>{definitions.data?.items.map(item => <option key={item._id} value={item._id}>{item.name}</option>)}</select></label>
-        <label>ID học viên<input pattern="[a-fA-F0-9]{24}" value={filter.user} onChange={e => setFilter({...filter, user: e.target.value})} /></label>
+        <StudentSearch onSelect={value=>setFilter({...filter,user:value?._id || ""})}/>
         <label>Từ ngày<input type="date" value={filter.from} onChange={e => setFilter({...filter, from: e.target.value})} /></label>
         <label>Đến ngày<input type="date" value={filter.to} onChange={e => setFilter({...filter, to: e.target.value})} /></label><Button type="submit">Lọc</Button>
       </form>

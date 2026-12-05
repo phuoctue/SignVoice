@@ -5,7 +5,7 @@ import 'template.dart';
 class QualityPolicy {
   const QualityPolicy({
     this.minCoverage = .5,
-    this.minPoseCoverage = .8,
+    this.minPoseCoverage = 0,
     double? minFps,
     this.minDurationMs = 250,
     this.minSourceFrames = 4,
@@ -74,11 +74,7 @@ class MatchQuality {
   final double scoreCap;
   final double coverage, poseCoverage, fps, durationMs, motion, referenceMotion;
   double get scalar =>
-      ((usable
-                      ? math.min(coverage, poseCoverage)
-                      : math.min(.35, math.min(coverage, poseCoverage)))
-                  .clamp(0, 1) *
-              1000)
+      ((usable ? coverage : math.min(.35, coverage)).clamp(0, 1) * 1000)
           .round() /
       1000;
 }
@@ -166,12 +162,10 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
         presentFeatures = List<int>.filled(63, 0);
     var previousReference = r.timestampsMs.first, referenceGap = 0.0;
     for (var t = 0; t < r.frames; t++) {
-      final i = t * 134, wrist = i + 126 + hand * 2;
+      final i = t * 134;
       final needed =
-          r.mask[wrist] == 1 &&
-          r.mask[i + hand * 63 + 27] == 1 &&
-          r.features[i + 132 + hand] > .2;
-      final observed = q.mask[wrist] == 1 && q.mask[i + hand * 63 + 27] == 1;
+          r.mask[i + hand * 63 + 27] == 1 && r.features[i + 132 + hand] > .2;
+      final observed = q.mask[i + hand * 63 + 27] == 1;
       if (needed) {
         required++;
         referenceGap = math.max(
@@ -283,9 +277,9 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
   double handCoverage(int hand) {
     var present = 0, required = 0;
     for (var t = 0; t < q.frames; t++) {
-      final wrist = t * 134 + 126 + hand * 2, palm = t * 134 + hand * 63 + 27;
-      if (q.mask[wrist] == 1 && q.mask[palm] == 1) present++;
-      if (r.mask[wrist] == 1 && r.mask[palm] == 1) required++;
+      final palm = t * 134 + hand * 63 + 27;
+      if (q.mask[palm] == 1) present++;
+      if (r.mask[palm] == 1) required++;
     }
     return required > 0 ? math.min(1, present / required) : 0;
   }

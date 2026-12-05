@@ -1,6 +1,10 @@
 "use client";
 
-import {RewardAppearance} from "../../../../components/reward-cosmetics";
+import {AvatarPicture,RewardAppearance} from "../../../../components/reward-cosmetics";
+import {useAppAccount} from '../../../../components/app-session-guard';
+import {useLearningPage} from '../tu-dien/use-learning-page';
+import {decodeRewards} from '../../../../lib/rewards';
+import '../../../../components/rewards.css';
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
@@ -44,7 +48,7 @@ export function decodeAccountSettings(value: unknown) {
 
 export function ProfileAvatar({ name, color, image, preview }: { name: string; color: number; image?: string; preview?: string }) {
   const [failed, setFailed] = useState("");
-  return <RewardAppearance showTitle><span className="account-avatar" aria-hidden="true" style={{ backgroundColor: avatarColors[color] }}>
+  return <RewardAppearance showTitle hidePicture={!!preview}><span className="account-avatar" aria-hidden="true" style={{ backgroundColor: avatarColors[color] }}>
     {preview ? <CollectionPhoto avatar={preview} /> : image && image !== failed
       // biome-ignore lint/performance/noImgElement: The validated account-scoped raster is already served by Express.
       ? <img src={image} alt="" width={88} height={88} onError={() => setFailed(image)} />
@@ -72,4 +76,10 @@ export function AccountTile({ label, icon, tone, href, onClick, disabled, expand
 
 export function AccountLoading() {
   return <div className="lib-progress" role="progressbar" aria-label="Đang tải" />;
+}
+
+export function EarnedAvatarPicker(){
+ const {request}=useAppAccount();const rewards=useLearningPage('/api/v1/rewards',decodeRewards);const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function select(key:string){setBusy(true);setError('');try{await request('/api/v1/users/settings',record,{method:'PATCH',body:{avatarPicture:key}});rewards.reload();window.dispatchEvent(new Event('signvoice:rewards-equipped'));}catch{setError('Chưa đổi được ảnh đại diện. Hãy thử lại.');}finally{setBusy(false);}}
+ return <section aria-label="Ảnh đại diện đã nhận"><h3>Ảnh đại diện đã nhận</h3><p>Chọn người bạn đồng hành từ thành tích học tập.</p>{rewards.failed?<p role="status">Chưa tải được ảnh. <button type="button" onClick={rewards.reload}>Thử lại</button></p>:<div className="reward-picture-grid">{rewards.data?.catalog?.filter(item=>item.kind==='AVATAR_PICTURE').map(item=>{const grant=rewards.data?.grants.find(g=>g.definitionId===item.id);return <button key={item.id} type="button" disabled={!grant||busy} aria-pressed={grant?.equipped===true} onClick={()=>void select(item.avatarKey || '')}><AvatarPicture avatarKey={item.avatarKey} name={item.name}/><span>{item.name}{grant?.equipped?' ✓':''}</span><small>{grant?'Đã nhận':item.condition==='STREAK_DAYS'?`Đạt chuỗi ${item.threshold} ngày`:item.requirement}</small><small>{['Thường','Hiếm','Sử thi','Huyền thoại'][Math.floor((Number(item.avatarKey?.slice(-2) || 1)-1)/6)]}</small></button>;})}</div>}<button type="button" disabled={busy} onClick={()=>void select('')}>Dùng màu đại diện mặc định</button>{error&&<p role="status">{error}</p>}</section>;
 }
