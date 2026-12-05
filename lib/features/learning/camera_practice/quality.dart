@@ -156,6 +156,7 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
     reasons.add('POSE_COVERAGE');
   }
   var coverage = 1.0, requiredHands = 0;
+  var missingAnatomy = false;
   for (var hand = 0; hand < 2; hand++) {
     var required = 0, present = 0;
     final requiredFeatures = List<int>.filled(63, 0),
@@ -189,6 +190,14 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
       coverage = math.min(coverage, present / required);
       for (var d = 0; d < 63; d++) {
         if (requiredFeatures[d] == 0) continue;
+        // Whole-hand gaps stay soft; an observed palm cannot hide absent anatomy.
+        if (present > 0 &&
+            !List.generate(
+              q.frames,
+              (t) => q.mask[t * 134 + hand * 63 + d],
+            ).contains(1)) {
+          missingAnatomy = true;
+        }
         // Tolerate timing drift, never permanently missing anatomy.
         final featureFloor = math.max(.5, 0.8 * requiredFeatures[d] / r.frames);
         if (presentFeatures[d] / requiredFeatures[d] < featureFloor) {
@@ -291,7 +300,7 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
     'HAND_GAP',
     'MISSING_PHASE',
     'REVERSED_PHASE',
-    if (coverage >= policy.minCoverage) 'HAND_COVERAGE',
+    if (coverage >= policy.minCoverage && !missingAnatomy) 'HAND_COVERAGE',
   };
   final unique = reasons
       .toSet()

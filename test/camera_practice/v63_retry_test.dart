@@ -77,18 +77,18 @@ void main() {
         await tester.pump();
         expect(controller.phase, CameraPracticePhase.loading);
         expect(source.starts, 0);
-        expect(controller.recordingDuration.inMilliseconds, 4000);
+        expect(controller.recordingDuration.inMilliseconds, 4500);
       }
       service.requests[1].complete(freshTemplate);
       await tester.pumpAndSettle();
       expect(controller.phase, CameraPracticePhase.ready);
-      expect(controller.recordingDuration.inMilliseconds, 4000);
+      expect(controller.recordingDuration.inMilliseconds, 4500);
       expect(source.starts, 1);
       if (lateFirst) {
         service.requests.first.complete(oldTemplate);
         await tester.pumpAndSettle();
         expect(controller.phase, CameraPracticePhase.ready);
-        expect(controller.recordingDuration.inMilliseconds, 4000);
+        expect(controller.recordingDuration.inMilliseconds, 4500);
         expect(source.starts, 1);
       }
       expect(service.bodies, isEmpty);

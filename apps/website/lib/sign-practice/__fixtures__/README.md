@@ -87,3 +87,16 @@ The test also removes every hand to verify that absent hands cannot be scored.
 | DTW band / maxRun / score scale / speed calibration / FPS floor / motion floor | Existing V120 values | Unchanged | Preserve tempo tolerance and empty/idle protection. |
 
 The numeric score is similarity, not recognition accuracy. Conservative caps can keep an incomplete attempt below the pass bar even though it now receives feedback. Use `node scripts/V139-evaluate.mjs <output.json>` and `V139-vectors.mjs` for the deterministic fixture replay. V139-additional-templates.json snapshots three deployed READY templates, so tests require no external manifest.
+
+## G1 permanent-anatomy safety exception
+
+V139 whole-hand detector gaps remain numeric feedback capped at 49/100. A hand
+with observed palm evidence but a required finger coordinate absent for the entire
+clip remains `HAND_COVERAGE` / unusable on both platforms; interpolation cannot
+certify permanently missing anatomy. V141 pose coverage is optional by default;
+an explicit `minPoseCoverage` override still enforces the absolute gate.
+
+The historical V51 GPU pixel replay now scores 49/100 under the original-mask
+confidence certificate, even with usable numeric feedback; the old 75.6% score
+predates the V139/V141 matcher. Shared vector references execute the current web
+implementation directly rather than using frozen pre-V139 scores.

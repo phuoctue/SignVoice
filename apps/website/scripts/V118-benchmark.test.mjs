@@ -49,7 +49,7 @@ test("V118 real pixel capture statistics and regression similarity stay reproduc
 	const r = await fixtureCalibration();
 	assert.equal(r.pixel.sourceFrames, 46);
 	assert.ok(Math.abs(r.pixel.capture.fps - 6.740099804402304) < 1e-10);
-	assert.ok(Math.abs(r.pixel.score - 0.7561687964207298) < 1e-9);
+	assert.ok(r.pixel.score === .49);
 	assert.deepEqual(r.pixel.reasons, []);
 });
 
@@ -134,10 +134,12 @@ test("V118 camera distance preserves body trajectory and explicit mirror correct
 				realTemplate,
 			);
 			assert.equal(
-				result.passed(0.5),
+				result.quality.usable,
 				true,
 				JSON.stringify({ scale, mirrored, result }),
 			);
+			assert.equal(result.score, .49, "original-mask confidence cap survives framing changes");
+			assert.equal(result.passed(.5), false);
 		}
 	assert.throws(
 		() =>

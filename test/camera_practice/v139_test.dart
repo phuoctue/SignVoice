@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/features/learning/camera_practice/template.dart';
 import 'package:sign_voice/features/learning/camera_practice/matcher.dart';
@@ -15,6 +16,7 @@ void main() {
     List<double> doubles(List values) => [
       for (final v in values) v == null ? double.nan : (v as num).toDouble(),
     ];
+    var maxScoreDifference = 0.0, vectorCount = 0;
     for (final v in vectors) {
       final q = v['query'], t = v['template'], c = q['capture'];
       final query = NormalizedClip(
@@ -51,7 +53,13 @@ void main() {
       final r = matchSign(query, template), expected = v['result'];
       expect(r.reasons, expected['reasons'], reason: v['name']);
       expect(r.score, closeTo(expected['score'], 1e-9), reason: v['name']);
+      final difference = (r.score - (expected['score'] as num)).abs() * 100;
+      if (difference > maxScoreDifference) maxScoreDifference = difference;
+      vectorCount++;
       expect(r.passed(.5), expected['passed'], reason: v['name']);
     }
+    debugPrint(
+      'G1 V139: $vectorCount vectors; max score difference $maxScoreDifference /100',
+    );
   });
 }

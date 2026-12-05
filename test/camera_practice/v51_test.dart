@@ -3,6 +3,7 @@ import 'package:sign_voice/features/learning/camera_practice/camera_practice_con
 import 'package:sign_voice/features/learning/camera_practice/normalize.dart';
 import 'package:sign_voice/features/learning/camera_practice/matcher.dart';
 import 'package:sign_voice/features/learning/camera_practice/template.dart';
+import 'package:sign_voice/features/learning/camera_practice/quality.dart';
 
 import 'controller_test.dart';
 import 'matcher_test.dart' show raw, reference;
@@ -22,7 +23,7 @@ void main() {
       await c.prepare();
       expect(service.templateRequests, 1);
       c.durationMode = RecordingDurationMode.long;
-      expect(c.recordingDuration.inMilliseconds, 2700);
+      expect(c.recordingDuration.inMilliseconds, 3200);
       c.dispose();
       await source.events.close();
     },
@@ -59,7 +60,7 @@ void main() {
       expect(matchSign(missing, serviceTemplate).passed(.5), isFalse);
     },
   );
-  test('sparse pose replay fails the shared absolute pose gate', () {
+  test('sparse pose defaults to optional and honors the explicit gate', () {
     final original = reference(normalizeClip(raw(), frames: 32));
     final mask = List<int>.of(original.mask);
     for (var t = 0; t < 8; t++) {
@@ -97,8 +98,15 @@ void main() {
       ),
     );
     final result = matchSign(replay, template);
-    expect(result.reasons, contains('POSE_COVERAGE'));
-    expect(result.quality.scalar, .35);
-    expect(result.passed(.5), isFalse);
+    expect(result.reasons, isNot(contains('POSE_COVERAGE')));
+    expect(result.quality.usable, isTrue);
+    final strict = matchSign(
+      replay,
+      template,
+      qualityPolicy: const QualityPolicy(minPoseCoverage: .8),
+    );
+    expect(strict.reasons, contains('POSE_COVERAGE'));
+    expect(strict.quality.scalar, .35);
+    expect(strict.passed(.5), isFalse);
   });
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/features/learning/camera_practice/normalize.dart';
 import 'package:sign_voice/features/learning/camera_practice/template.dart';
@@ -18,6 +19,7 @@ void main() {
       List<double> doubles(List values) => [
         for (final v in values) v == null ? double.nan : (v as num).toDouble(),
       ];
+      var maxScoreDifference = 0.0, vectorCount = 0;
       for (final row in jsonDecode(process.stdout as String) as List) {
         final t = row['template'];
         final template = SignTemplate(
@@ -56,18 +58,25 @@ void main() {
             ),
             label = '${row['word']}/${row['variant']}';
         expect(r.score, closeTo(row['score'], 1e-8), reason: label);
+        final difference = (r.score - (row['score'] as num)).abs() * 100;
+        if (difference > maxScoreDifference) maxScoreDifference = difference;
+        vectorCount++;
         expect(
           r.passed(.7),
           row['passed'],
           reason: '$label ${r.reasons} ${r.score}',
         );
-        for (final key in ['handShape', 'pathShape', 'tempo'])
+        for (final key in ['handShape', 'pathShape', 'tempo']) {
           expect(
             r.components[key],
             closeTo(row['components'][key], 1e-8),
             reason: '$label $key',
           );
+        }
       }
+      debugPrint(
+        'G1 V141: $vectorCount vectors; max score difference $maxScoreDifference /100',
+      );
     },
   );
   test(

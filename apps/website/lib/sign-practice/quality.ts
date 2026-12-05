@@ -104,6 +104,7 @@ export function assessQuality(
 		reasons.push("POSE_COVERAGE");
 	let coverage = 1,
 		requiredHands = 0;
+	let missingAnatomy = false;
 	for (let hand = 0; hand < 2; hand++) {
 		let required = 0,
 			present = 0;
@@ -140,6 +141,10 @@ export function assessQuality(
 			coverage = Math.min(coverage, present / required);
 			for (let d = 0; d < 63; d++) {
 				if (!requiredFeatures[d]) continue;
+				// Whole-hand gaps stay soft; an observed palm cannot hide absent anatomy.
+				if (present > 0 && !Array.from({ length: query.frames }, (_, t) =>
+					query.mask[t * query.dimensions + hand * 63 + d]).some(Boolean))
+					missingAnatomy = true;
 				// Sparse independent detections tolerate timing drift, never permanently missing anatomy.
 				const featureFloor = Math.max(
 					0.5,
@@ -231,7 +236,7 @@ export function assessQuality(
 	const strictCoverage = coverage;
 	coverage = Math.max(...visible);
 	const soft = new Set(["HAND_GAP", "MISSING_PHASE", "REVERSED_PHASE"]);
-	if (coverage >= policy.minCoverage) soft.add("HAND_COVERAGE");
+	if (coverage >= policy.minCoverage && !missingAnatomy) soft.add("HAND_COVERAGE");
 	const unique = [...new Set(reasons)].filter(reason => !soft.has(reason));
 	return {
 		quality: {
