@@ -2,6 +2,9 @@ import { Router, Request, Response, NextFunction } from 'express';
 import {topicImages} from '../services/learning.service';
 import { Category } from '../models/Category.model';
 import { requireAuth, requirePermission } from '../common/middlewares/auth.middleware';
+import {writeCategory} from '../services/content-management.service';
+import {validate} from '../common/middlewares/validate.middleware';
+import {adminCreateCategorySchema} from '../validation/admin.validation';
 
 const router = Router();
 const publicCatalog = new Map<string, {body: unknown; expires: number; bytes: number}>();
@@ -103,9 +106,9 @@ router.get('/:slug', catalogCache, async (req: Request, res: Response, next: Nex
  * @desc Create category (ADMIN only)
  * @access Private (ADMIN)
  */
-router.post('/', requireAuth, requirePermission('categories:write'), async (req: Request, res: Response, next: NextFunction) => {
+router.post('/', requireAuth, requirePermission('categories:write'), validate(adminCreateCategorySchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const category = await Category.create(req.body);
+    const category = await writeCategory(req.body);
     publicCatalog.clear(); retainedBytes = 0;
     
     res.status(201).json({

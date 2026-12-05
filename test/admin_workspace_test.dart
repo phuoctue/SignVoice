@@ -39,6 +39,10 @@ const role = {
 };
 Future<http.Response> basicHandler(http.Request request) async {
   final path = request.url.path;
+  if (path.endsWith('/staff/reports') ||
+      path.endsWith('/scoring-reports/admin')) {
+    return response({'items': [], 'total': 0});
+  }
   if (path.endsWith('/stats')) {
     return response({
       'users': {'total': 3},
@@ -101,7 +105,7 @@ Future<void> pumpApp(
 
 void main() {
   testWidgets(
-    'V136 overview stats precede scoring reports in a 2-column phone grid',
+    'V136 overview stats precede content and scoring reports in a 2-column phone grid',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -115,8 +119,22 @@ void main() {
       expect(published.dy, greaterThan(accounts.dy));
       expect(dictionary.dx, greaterThan(accounts.dx));
       expect(
-        tester.getTopLeft(find.text('Báo chấm sai')).dy,
+        tester.getTopLeft(find.text('Báo cáo nội dung')).dy,
         greaterThan(sessions.dy),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Báo chấm sai'),
+        150,
+        scrollable: find
+            .descendant(
+              of: find.byType(AdminDashboardScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(
+        tester.getTopLeft(find.text('Báo chấm sai')).dy,
+        greaterThan(tester.getTopLeft(find.text('Báo cáo nội dung')).dy),
       );
       expect(tester.takeException(), isNull);
     },

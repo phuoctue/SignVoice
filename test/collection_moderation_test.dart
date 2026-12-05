@@ -43,11 +43,17 @@ class ModerationFixture extends AdminWorkspaceService {
   int writes = 0;
   Completer<void>? gate;
   @override
-  Future<AdminRecord> stats() async => {
+  Future<AdminRecord> stats({bool staff = false}) async => {
     'users': {'total': 1},
     'content': {'total': 1, 'published': 1, 'pending': 0},
     'sessions': {'active': 1},
   };
+  @override
+  Future<AdminRecord> contentReports({
+    int page = 1,
+    String status = 'OPEN',
+    String search = '',
+  }) async => {'items': <AdminRecord>[], 'total': 0};
   @override
   Future<AdminRecord> scoringReports({
     int page = 1,

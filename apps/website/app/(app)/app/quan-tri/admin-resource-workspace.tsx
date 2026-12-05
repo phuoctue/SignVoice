@@ -682,6 +682,7 @@ export function AdminResourceWorkspace({
 										</div>
 										<p className="qt-resource-meta">
 											/{slug} • {wordCount} ký hiệu đã xuất bản
+											{recordId(row.parentId) && ` · Thuộc ${String(data.items.find(parent => recordId(parent._id) === recordId(row.parentId))?.name ?? "danh mục cha")}`}
 										</p>
 									</div>
 								</div>
@@ -1174,6 +1175,7 @@ export function AdminResourceEditor({
 	);
 
 	const [fields, setFields] = useState<AdminEditorFields>(() => ({
+		parentId: recordId(existing.parentId),
 		name: String(existing.name ?? ""),
 		key: String(existing.key ?? ""),
 		description: String(existing.description ?? ""),
@@ -1210,10 +1212,10 @@ export function AdminResourceEditor({
 
 	const [options, setOptions] = useState<AdminRecord[]>([]);
 	const [optionsReady, setOptionsReady] = useState(
-		resource !== "users" && resource !== "dictionary",
+		!["users", "dictionary", "categories"].includes(resource),
 	);
 	const [loadingOptions, setLoadingOptions] = useState(
-		resource === "users" || resource === "dictionary",
+		["users", "dictionary", "categories"].includes(resource),
 	);
 	const [saving, setSaving] = useState(false);
 	const [showPassword, setShowPassword] = useState(false);
@@ -1226,7 +1228,7 @@ export function AdminResourceEditor({
 	const formIdPrefix = useId();
 
 	const loadOptions = useCallback(async () => {
-		if (resource !== "users" && resource !== "dictionary") return;
+		if (!["users", "dictionary", "categories"].includes(resource)) return;
 		setLoadingOptions(true);
 		setOptionsReady(false);
 		setError(null);
@@ -1234,7 +1236,7 @@ export function AdminResourceEditor({
 			const endpoint =
 				resource === "users"
 					? "/api/v1/admin/users/role-options"
-					: "/api/v1/categories";
+					: resource === "categories" ? "/api/v1/admin/categories" : "/api/v1/categories";
 			const list = await request(endpoint, (raw) => decodeAdminRecordList(raw));
 			const nextOptions = [...list];
 			const currentId =
@@ -1293,7 +1295,7 @@ export function AdminResourceEditor({
 	]);
 
 	useEffect(() => {
-		if (resource === "users" || resource === "dictionary") {
+		if (["users", "dictionary", "categories"].includes(resource)) {
 			void loadOptions();
 		}
 	}, [resource, loadOptions]);
@@ -1960,6 +1962,9 @@ export function AdminResourceEditor({
 									hint: "VD: giao-tiep",
 								})}
 								{renderField("description", "Mô tả", { lines: 3, max: 500 })}
+								<AdminSelectField label="Danh mục cha" value={fields.parentId || ""} disabled={saving || !optionsReady}
+									options={[{value: "", label: "Không có danh mục cha"}, ...options.filter(option => recordId(option._id) !== recordId(existing._id)).map(option => ({value: recordId(option._id), label: String(option.name)}))]}
+									onChange={value => updateField("parentId", value)} />
 							</AdminSection>
 						</div>
 

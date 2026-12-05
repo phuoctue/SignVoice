@@ -175,6 +175,7 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/users', (await import('./routes/user.routes')).default);
   app.use('/api/v1/users', (await import('./routes/notification.routes')).default);
   app.use('/api/v1/staff', (await import('./routes/staff.routes')).default);
+  app.use('/api/v1/reports', (await import('./routes/content-reports.routes')).default);
   app.use('/api/v1/admin/collections', (await import('./routes/collection-moderation.routes')).default);
   app.use('/api/v1/admin/rewards', (await import('./routes/rewards.routes')).adminRewardsRouter);
   app.use('/api/v1/admin', (await import('./routes/admin.routes')).default);

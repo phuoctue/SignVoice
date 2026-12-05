@@ -35,7 +35,14 @@ class StaffWorkspaceService extends AdminWorkspaceService {
       Map<String, dynamic>.from(
         (await api.get('/staff/$resource/$id'))['data'],
       );
-  Future<void> moderate(String id, {String? reason}) async {
+  Future<void> moderate(String id, {String? reason, bool hide = false}) async {
+    if (hide) {
+      await api.patch(
+        '/staff/content/$id',
+        body: {'status': 'ARCHIVED', 'notes': reason ?? ''},
+      );
+      return;
+    }
     await api.post(
       '/staff/content/$id/${reason == null ? 'approve' : 'reject'}',
       body: reason == null ? null : {'reason': reason},

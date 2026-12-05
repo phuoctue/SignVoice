@@ -7,6 +7,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/admin/admin_workspace_service.dart';
 import '../../widgets/ui.dart';
 import 'scoring_reports_section.dart';
+import 'content_reports_section.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -35,12 +36,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final auth = context.read<AuthProvider>(),
           epoch = context.read<AuthProvider>().accountEpoch;
       final service = context.read<AdminWorkspaceService>();
-      final results = await Future.wait<dynamic>([
-        auth.refreshUser(),
-        service.stats(),
-      ]);
+      await auth.refreshUser();
+      if (!mounted || auth.accountEpoch != epoch || !auth.isStaff) return;
+      final stats = await service.stats(staff: !auth.isAdmin);
       if (mounted && auth.accountEpoch == epoch && auth.isStaff) {
-        setState(() => _stats = results[1] as AdminRecord);
+        setState(() => _stats = stats);
       }
     } catch (_) {
       if (mounted) {
@@ -140,6 +140,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 },
               ),
             const SizedBox(height: 18),
+            if (auth.can('content:publish'))
+              ContentReportsSection(
+                service: context.read<AdminWorkspaceService>(),
+                counts: _stats?['reports'] as AdminRecord?,
+                onUpdated: _load,
+              ),
             if (auth.isAdmin)
               ScoringReportsSection(
                 service: context.read<AdminWorkspaceService>(),

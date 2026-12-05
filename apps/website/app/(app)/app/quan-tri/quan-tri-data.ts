@@ -88,6 +88,7 @@ export function decodeAdminAuth(value: unknown): AdminAuth {
 }
 
 export type AdminStats = {
+  reports?: {open:number;inReview:number;resolved:number;rejected:number};
 	usersTotal: number;
 	contentTotal: number;
 	contentPublished: number;
@@ -106,7 +107,9 @@ export function decodeAdminStats(value: unknown): AdminStats {
 	const users = record(root.users);
 	const content = record(root.content);
 	const sessions = record(root.sessions);
+	const reports = record(root.reports);
 	return {
+		...(reports ? {reports:{open:safeCount(reports.open),inReview:safeCount(reports.inReview),resolved:safeCount(reports.resolved),rejected:safeCount(reports.rejected)}} : {}),
 		usersTotal: safeCount(users?.total ?? root.totalUsers),
 		contentTotal: safeCount(content?.total ?? root.totalSigns),
 		contentPublished: safeCount(content?.published),
@@ -956,6 +959,7 @@ export function validateAdminNewPassword(
 }
 
 export type AdminEditorFields = {
+  parentId?: string;
 	name: string;
 	key: string;
 	description: string;
@@ -1158,6 +1162,7 @@ export function validateAdminEditorForm(
 			};
 		}
 		case "categories": {
+			if (fields.parentId && !/^[a-f0-9]{24}$/i.test(fields.parentId)) errors.parentId = "Danh mục cha không hợp lệ.";
 			check("name", { min: 2, max: 50 });
 			check("slug", { min: 1, max: 80 });
 			check("description", { min: 0, max: 500 });
@@ -1170,6 +1175,7 @@ export function validateAdminEditorForm(
 					slug: fields.slug.trim(),
 					description: fields.description.trim(),
 					sortOrder: Number.parseInt(fields.sortOrder.trim(), 10),
+					parentId: fields.parentId || null,
 					status: fields.status,
 				},
 			};

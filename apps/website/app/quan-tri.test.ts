@@ -473,6 +473,10 @@ test("formats, validates, and guards Stage 2 admin resources and permissions", (
 		category: "",
 		permissions: [] as string[],
 	};
+	const childFields = {...emptyFields, name: "Danh mục con", slug: "danh-muc-con", parentId: "a".repeat(24)};
+	assert.equal(validateAdminEditorForm("categories", childFields, {editing: false}).body?.parentId, childFields.parentId);
+	assert.equal(validateAdminEditorForm("categories", {...childFields, parentId: ""}, {editing: true}).body?.parentId, null);
+	assert.ok(validateAdminEditorForm("categories", {...childFields, parentId: "invalid"}, {editing: true}).errors.parentId);
 	assert.equal(
 		validateAdminEditorForm(
 			"users",

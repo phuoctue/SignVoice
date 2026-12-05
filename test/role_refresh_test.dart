@@ -157,7 +157,7 @@ void main() {
 
 class RoleDashboardService extends DemoDictionaryService {
   @override
-  Future<AdminRecord> stats() async => {
+  Future<AdminRecord> stats({bool staff = false}) async => {
     'content': {'total': 1, 'published': 1, 'pending': 0},
   };
 }

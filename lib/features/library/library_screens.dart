@@ -15,6 +15,7 @@ import '../../core/app_state.dart';
 import '../../core/navigation.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
+import '../../widgets/content_report_button.dart';
 import '../../services/admin/admin_workspace_service.dart';
 import '../../services/api/api_exception.dart';
 import '../../services/api/api_config.dart';
@@ -1284,6 +1285,7 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SignVoiceBadge(item.category),
+          if (item.id != null) ContentReportButton(entryId: item.id!),
           if (item.id != null)
             TextButton.icon(
               onPressed: () => editSignNote(context, item.id!),

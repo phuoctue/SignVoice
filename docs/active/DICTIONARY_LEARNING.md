@@ -1,5 +1,9 @@
 # Từ điển và học ký hiệu
 
+F1 (Sprint 4): các trang 20 từ mở tuần tự phía server. Từ trên trang sau chỉ ghi nhận tiến độ mới khi các trang trước đã hoàn tất: có mẫu camera thì cần PASSED; không có mẫu/được miễn thì cần tiến độ REMEMBERED/REVIEW hoặc receipt NO_TEMPLATE hợp lệ. Lỗi 409 `LESSON_PAGE_LOCKED` không ghi progress/history; dữ liệu đã nhớ vẫn ôn lại được. Flutter offline giữ sự kiện lỗi 409 ở hàng đợi với cờ conflict, hiển thị để người dùng xử lý, không tự xóa.
+
+Quản trị: `parentId` danh mục là ObjectId tùy chọn hoặc null; tạo/sửa kiểm tra cha tồn tại và không tạo vòng lặp; xóa cha còn con vẫn trả 409. Model hiện chỉ có một loại Category và US-024 không quy định giới hạn số cấp. Quyết định approve/reject chỉ áp dụng cho DRAFT chưa xử lý; lỗi 409 `CONTENT_DECISION_CONFLICT` giữ nguyên trạng thái. Sửa bản nháp bị từ chối cho phép duyệt lại. Media `/sign-media/` thuộc host cục bộ/PUBLIC_ORIGIN/WEB_ORIGIN phải là file hợp lệ tồn tại; thiếu trả 422 `MANAGED_MEDIA_NOT_FOUND` trước khi ghi; đường dẫn nội bộ ngoài kho trả 400 `MANAGED_MEDIA_INVALID`. URL ngoài hệ thống giữ quy tắc URL sẵn có và không được server fetch.
+
 Mục Từ điển gồm Khám phá, Đang học và Từ của tôi.
 
 - Khám phá dùng các Category đang hoạt động có DictionaryEntry đã xuất bản.

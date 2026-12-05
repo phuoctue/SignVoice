@@ -5,6 +5,7 @@ import { Favorite } from '../models/Favorite.model';
 import { SearchHistory } from '../models/SearchHistory.model';
 import { AuditLog, AuditAction } from '../models/AuditLog.model';
 import { AppError } from '../common/errors/AppError';
+import {validateManagedMedia} from './managed-media-validation.service';
 type Actor = {id: Types.ObjectId; role: string; permissions: readonly string[]};
 const missing = () => new AppError('Không tìm thấy nội dung.', 404, 'NOT_FOUND');
 async function categories(session: ClientSession, ids: string[], requiredActive?: string) {
@@ -22,7 +23,8 @@ async function counts(session: ClientSession, ids: string[]) {
 async function audit(session: ClientSession, actor: Actor, id: Types.ObjectId, action: AuditAction) {
   await AuditLog.create([{userId: actor.id, actorRole: actor.role, action, resourceType: 'DictionaryEntry', resourceId: id}], {session});
 }
-export async function writeContent(actor: Actor, body: Record<string, unknown>, id?: string) {
+export async function writeContent(actor: Actor, body: Record<string, unknown>, id?: string, decision = false) {
+  await validateManagedMedia(body);
   return mongoose.connection.transaction(async session => {
     const existing = id ? await DictionaryEntry.findById(id).session(session) : null;
     if (id && !existing) throw missing();
@@ -35,14 +37,25 @@ export async function writeContent(actor: Actor, body: Record<string, unknown>, 
     if (!publishes && (status === EntryStatus.PUBLISHED || existing?.status === EntryStatus.PUBLISHED)) {
       throw new AppError('Bạn không có quyền quản lý nội dung đã xuất bản.', 403, 'AUTH_FORBIDDEN');
     }
+    if (decision && existing && (existing.status !== EntryStatus.DRAFT || existing.moderationDecision === 'REJECTED')) {
+      throw new AppError('Mục từ đã được xử lý. Hãy tải lại trạng thái mới.', 409, 'CONTENT_DECISION_CONFLICT');
+    }
     const oldCategory = existing ? String(existing.categoryId) : undefined;
     const category = String(body.categoryId ?? existing?.categoryId);
     const ids = oldCategory ? [oldCategory, category] : [category];
     await categories(session, ids, category);
     let result;
-    if (existing) {
+    if (existing && decision) {
+      result = await DictionaryEntry.findOneAndUpdate({_id: existing._id, status: EntryStatus.DRAFT,
+        moderationDecision: {$ne: 'REJECTED'}}, {$set: {...body, lastModifiedBy: actor.id,
+        moderationDecision: status === EntryStatus.PUBLISHED ? 'APPROVED' : 'REJECTED',
+        ...(status === EntryStatus.PUBLISHED ? {publishedAt: new Date()} : {})}}, {new: true, runValidators: true, session});
+      if (!result) throw new AppError('Mục từ đã được xử lý. Hãy tải lại trạng thái mới.', 409, 'CONTENT_DECISION_CONFLICT');
+    } else if (existing) {
       const previousStatus = existing.status;
       Object.assign(existing, body, {lastModifiedBy: actor.id});
+      // An edited rejection is a new draft eligible for another moderation decision.
+      if (status === EntryStatus.DRAFT) existing.moderationDecision = undefined;
       if (status === EntryStatus.PUBLISHED && previousStatus !== status) existing.publishedAt = new Date();
       result = await existing.save({session});
     } else {
@@ -100,5 +113,27 @@ export async function removeCategory(id: string) {
       throw new AppError('Danh mục đang được sử dụng.', 409, 'CATEGORY_IN_USE');
     }
     await Category.deleteOne({_id: id}, {session});
+  });
+}
+
+export async function writeCategory(body: Record<string, unknown>, id?: string) {
+  return mongoose.connection.transaction(async session => {
+    const existing = id ? await Category.findById(id).session(session) : null;
+    if (id && !existing) throw missing();
+    const parentId = body.parentId === undefined ? existing?.parentId : body.parentId;
+    const visited = new Set(id ? [id.toLowerCase()] : []);
+    let current = parentId ? String(parentId).toLowerCase() : null;
+    while (current) {
+      if (visited.has(current)) throw new AppError('Danh mục cha không được tạo vòng lặp hoặc là chính danh mục này.', 400, 'CATEGORY_PARENT_CYCLE');
+      visited.add(current);
+      const parent = await Category.findById(current).session(session);
+      if (!parent) throw new AppError('Danh mục cha không tồn tại.', 400, 'CATEGORY_PARENT_NOT_FOUND');
+      current = parent.parentId ? String(parent.parentId) : null;
+    }
+    // Fence ancestor moves and parent deletion against this hierarchy write.
+    if (visited.size) await categories(session, [...visited].sort());
+    if (id) return Category.findByIdAndUpdate(id, {$set: body}, {new: true, runValidators: true, session});
+    const [created] = await Category.create([body], {session});
+    return created;
   });
 }

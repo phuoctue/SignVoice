@@ -9,6 +9,7 @@ import { ErrorCodes } from '../common/errors/errorCodes';
 import { Role } from '../models/Role.model';
 import { roleForPermissions, authorizationFor, assertCanGrant, builtInPermissions } from '../services/authorization.service';
 import {accountStats, contentStats} from '../services/dashboard-stats.service';
+import {reportStats} from '../services/content-reports.service';
 
 /**
  * GET /api/v1/admin/users
@@ -349,10 +350,11 @@ export async function getSystemStats(
     const accountAccess = granted.includes('admin:access') && granted.includes('users:read');
     const sessionAccess = granted.includes('admin:access') && granted.includes('sessions:read');
     const contentAccess = granted.includes('dictionary:read');
-    const [users, content, activeSessions] = await Promise.all([
+    const [users, content, activeSessions, reports] = await Promise.all([
       accountAccess ? accountStats(now) : null,
       contentAccess ? contentStats() : null,
       sessionAccess ? effectiveSessions().then(rows => rows.length) : 0,
+      granted.includes('content:publish') ? reportStats() : null,
     ]);
 
     res.status(200).json({
@@ -364,6 +366,7 @@ export async function getSystemStats(
           active: activeSessions,
         }} : {}),
         timestamp: now.toISOString(),
+        ...(reports ? {reports} : {}),
       },
     });
   } catch (error) {

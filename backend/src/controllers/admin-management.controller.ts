@@ -1,5 +1,5 @@
 import { administratorTransaction } from '../services/administrator-transaction.service';
-import { writeContent, removeContent, removeCategory, reviewContent } from '../services/content-management.service';
+import { writeContent, removeContent, removeCategory, reviewContent, writeCategory } from '../services/content-management.service';
 import { Types } from 'mongoose';
 import { Request, Response, NextFunction } from 'express';
 import { User, AccountType, UserRole, AccountStatus } from '../models/User.model';
@@ -191,11 +191,11 @@ export async function listCategories(_req: Request, res: Response, next: NextFun
   try {res.json({success:true,data:await Category.find().sort({sortOrder:1,name:1})});} catch(error) {next(error);}
 }
 export async function createCategory(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {res.status(201).json({success:true,data:await Category.create(req.body)});} catch(error) {next(error);}
+  try {res.status(201).json({success:true,data:await writeCategory(req.body)});} catch(error) {next(error);}
 }
 export async function updateCategory(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const category=await Category.findByIdAndUpdate(req.params.id,{$set:req.body},{new:true,runValidators:true});
+    const category=await writeCategory(req.body, req.params.id);
     if(!category) throw notFound();
     res.json({success:true,data:category});
   } catch(error) {next(error);}

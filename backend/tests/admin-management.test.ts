@@ -106,7 +106,8 @@ describe('Admin custom roles and resource management',()=>{
     await request(app).post(`/api/v1/staff/content/${id}/approve`).set(auth(reader)).expect(403);
     await request(app).post(`/api/v1/staff/content/${id}/reject`).set(auth(reader)).send({reason:'Unauthorized rejection'}).expect(403);
     await request(app).patch(`/api/v1/staff/content/${id}`).set(auth(reader)).send({status:'DRAFT'}).expect(403);
-    await request(app).post(`/api/v1/staff/content/${id}/reject`).set(auth()).send({reason:'Needs revision'}).expect(200);
+    await request(app).post(`/api/v1/staff/content/${id}/reject`).set(auth()).send({reason:'Stale rejection'}).expect(409);
+    await request(app).patch(`/api/v1/admin/dictionary/${id}`).set(auth()).send({status:'DRAFT',notes:'Needs revision'}).expect(200);
     expect((await Category.findById(categoryId))!.wordCount).toBe(0);
     await request(app).post(`/api/v1/staff/content/${id}/approve`).set(auth()).expect(200);
     expect((await Category.findById(categoryId))!.wordCount).toBe(1);
@@ -134,7 +135,8 @@ describe('Admin custom roles and resource management',()=>{
     expect(me.body.data.permissions).toContain('content:publish');
     expect(me.body.data.permissions).not.toContain('admin:access');
     expect(me.body.data.permissions).not.toContain('users:read');
-    const stats=await request(app).get('/api/v1/admin/stats').set(auth(token)).expect(200);
+    await request(app).get('/api/v1/admin/stats').set(auth(token)).expect(403);
+    const stats=await request(app).get('/api/v1/staff/stats').set(auth(token)).expect(200);
     expect(stats.body.data.content).toBeDefined();
     expect(stats.body.data.users).toBeUndefined();
     expect(stats.body.data.sessions).toBeUndefined();
@@ -181,7 +183,8 @@ describe('Admin custom roles and resource management',()=>{
     }
     await request(app).post('/api/v1/admin/users').set(auth(reader)).send({}).expect(403);
     await request(app).post('/api/v1/admin/roles').set(auth(reader)).send({}).expect(403);
-    const stats=await request(app).get('/api/v1/admin/stats').set(auth(reader)).expect(200);
+    await request(app).get('/api/v1/admin/stats').set(auth(reader)).expect(403);
+    const stats=await request(app).get('/api/v1/staff/stats').set(auth(reader)).expect(200);
     expect(stats.body.data.users).toBeUndefined();
     expect(stats.body.data.sessions).toBeUndefined();
     await request(app).patch(`/api/v1/admin/users/${readerId}`).set(auth()).send({role:'USER'}).expect(200);

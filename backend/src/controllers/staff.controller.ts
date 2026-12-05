@@ -3,9 +3,11 @@ import { DictionaryEntry } from '../models/DictionaryEntry.model';
 import { User } from '../models/User.model';
 import { AppError } from '../common/errors/AppError';
 import { ErrorCodes } from '../common/errors/errorCodes';
-import { updateDictionary } from './admin-management.controller';
+import {writeContent} from '../services/content-management.service';
 import { literalSearch } from '../validation/user-data.validation';
 import { safeUser } from '../services/user-data.service';
+import * as reports from '../services/content-reports.service';
+import {contentStats} from '../services/dashboard-stats.service';
 
 /**
  * GET /api/v1/staff/content
@@ -147,19 +149,19 @@ export async function updateContent(
  * Approve content item
  */
 export async function approveContent(req: Request, res: Response, next: NextFunction): Promise<void> {
-  req.body={status:'PUBLISHED'};
-  await updateDictionary(req,res,next);
+  try { res.json({success: true, data: await writeContent(req.user!, {status: 'PUBLISHED'}, req.params.id, true)}); }
+  catch (error) { next(error); }
 }
 
 /** Reject content and keep the category count consistent. */
 export async function rejectContent(req: Request, res: Response, next: NextFunction): Promise<void> {
   const reason=req.body.reason;
   if(typeof reason!=='string' || !reason.trim() || reason.length>1000) {
-    next(new AppError('C?n nh?p l? do t? ch?i, t?i ?a 1000 k? t?.',400,ErrorCodes.VALIDATION_ERROR));
+    next(new AppError('Cần nhập lý do từ chối, tối đa 1000 ký tự.',400,ErrorCodes.VALIDATION_ERROR));
     return;
   }
-  req.body={status:'DRAFT',notes:reason.trim()};
-  await updateDictionary(req,res,next);
+  try { res.json({success: true, data: await writeContent(req.user!, {status: 'DRAFT', notes: reason.trim()}, req.params.id, true)}); }
+  catch (error) { next(error); }
 }
 
 /**
@@ -254,15 +256,15 @@ export async function getUserDetails(
 
 /**
  * GET /api/v1/staff/reports
- * Get user reports/issues (placeholder - implement based on your reporting model)
+ * List content reports, retaining references to removed entries.
  */
 export async function getReports(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> {
   try {
-    res.status(501).json({success: false, error: {code: 'FEATURE_UNAVAILABLE', message: 'Chức năng báo cáo chưa được triển khai.'}});
+    res.json({success:true,data:await reports.listReports(reports.reportInput(reports.listReportsSchema,req.query))});
   } catch (error) {
     next(error);
   }
@@ -270,15 +272,16 @@ export async function getReports(
 
 /**
  * PATCH /api/v1/staff/reports/:id
- * Update report status (placeholder)
+ * Update report status atomically with its audit record.
  */
 export async function updateReport(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> {
   try {
-    res.status(501).json({success: false, error: {code: 'FEATURE_UNAVAILABLE', message: 'Chức năng báo cáo chưa được triển khai.'}});
+    res.json({success:true,data:await reports.updateReport(req.params.id,req.user!,
+      reports.reportInput(reports.updateReportSchema,req.body),{ipAddress:req.ip,userAgent:req.get('user-agent')})});
   } catch (error) {
     next(error);
   }
@@ -296,14 +299,11 @@ export async function getStaffStats(
   try {
     const accountAccess = req.user!.permissions.includes('admin:access') && req.user!.permissions.includes('users:read');
     const contentAccess = req.user!.permissions.includes('dictionary:read');
-    const [
-      pendingContent,
-      publishedContent,
-      totalUsers,
-      recentUsers,
-    ] = await Promise.all([
-      contentAccess ? DictionaryEntry.countDocuments({ status: 'DRAFT' }) : 0,
-      contentAccess ? DictionaryEntry.countDocuments({ status: 'PUBLISHED' }) : 0,
+    const reportAccess = req.user!.permissions.includes('content:publish');
+    const [content, reportCounts] = await Promise.all([
+      contentAccess ? contentStats() : null, reportAccess ? reports.reportStats() : null,
+    ]);
+    const [totalUsers, recentUsers] = await Promise.all([
       accountAccess ? User.countDocuments({ isGuest: false }) : 0,
       accountAccess ? User.countDocuments({
         isGuest: false,
@@ -314,10 +314,8 @@ export async function getStaffStats(
     res.status(200).json({
       success: true,
       data: {
-        ...(contentAccess ? {content: {
-          pending: pendingContent,
-          published: publishedContent,
-        }} : {}),
+        ...(contentAccess ? {content} : {}),
+        ...(reportAccess ? {reports:reportCounts} : {}),
         ...(accountAccess ? {users: {
           total: totalUsers,
           recentWeek: recentUsers,

@@ -214,11 +214,11 @@ export function StaffWorkspace({
 		setRejectError(null);
 		try {
 			await request(
-				`/api/v1/staff/content/${id}/reject`,
+				contentDetail?.status === "PUBLISHED" ? `/api/v1/staff/content/${id}` : `/api/v1/staff/content/${id}/reject`,
 				(raw) => (raw && typeof raw === "object" ? raw : undefined),
 				{
-					method: "POST",
-					body: { reason: rejectReason.trim() },
+					method: contentDetail?.status === "PUBLISHED" ? "PATCH" : "POST",
+					body: contentDetail?.status === "PUBLISHED" ? {status: "ARCHIVED", notes: rejectReason.trim()} : { reason: rejectReason.trim() },
 				},
 			);
 			setRejectDialogOpen(false);
@@ -258,13 +258,11 @@ export function StaffWorkspace({
 	const canCreateContent = Boolean(auth?.can("dictionary:write"));
 	const statusUpper = contentDetail?.status.toUpperCase() ?? "";
 	const showPublishAction =
-		canPublish && (statusUpper === "DRAFT" || statusUpper === "PENDING");
+		canPublish && statusUpper === "DRAFT" && contentDetail?.rawRecord.moderationDecision !== "REJECTED";
 	const showRejectAction =
 		canCreateContent &&
-		(statusUpper === "DRAFT" ||
-			statusUpper === "PENDING" ||
-			statusUpper === "PUBLISHED" ||
-			statusUpper === "APPROVED");
+		((statusUpper === "DRAFT" && contentDetail?.rawRecord.moderationDecision !== "REJECTED") ||
+			(canPublish && statusUpper === "PUBLISHED"));
 	const showEditAction = Boolean(
 		auth && contentDetail && canEditStaffContent(auth, contentDetail),
 	);
@@ -639,7 +637,7 @@ export function StaffWorkspace({
 										setRejectDialogOpen(true);
 									}}
 								>
-									Gỡ xuất bản
+									{statusUpper === "PUBLISHED" ? "Ẩn mục từ" : "Từ chối"}
 								</button>
 							)}
 						</div>

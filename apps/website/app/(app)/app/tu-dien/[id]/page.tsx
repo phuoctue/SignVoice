@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
+import { ContentReportButton } from "../../../../../components/content-report-button";
 import { AppHeaderContent } from "../../../../../components/app-shell";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { guestConvertPath, saveToCollectionHref } from "../../../../../lib/app-routes";
@@ -423,6 +424,7 @@ function DictionaryDetailContent() {
 				</button>
 
 				<div className="lib-detail-actions">
+					<ContentReportButton key={entry.id} entryId={entry.id} />
 					<button
 						type="button"
 						className="lib-action-btn"

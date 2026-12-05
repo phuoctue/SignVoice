@@ -82,8 +82,42 @@ class AdminWorkspaceService {
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
 
-  Future<AdminRecord> stats() async =>
-      Map<String, dynamic>.from((await _api.get('/admin/stats'))['data']);
+  Future<AdminRecord> stats({bool staff = false}) async =>
+      Map<String, dynamic>.from(
+        (await _api.get(staff ? '/staff/stats' : '/admin/stats'))['data'],
+      );
+
+  Future<AdminRecord> contentReports({
+    int page = 1,
+    String status = 'OPEN',
+    String search = '',
+  }) async => AdminRecord.from(
+    (await _api.get(
+          '/staff/reports',
+          queryParameters: {
+            'page': '$page',
+            if (status.isNotEmpty) 'status': status,
+            if (search.isNotEmpty) 'search': search,
+          },
+        ))['data']
+        as Map,
+  );
+
+  Future<void> updateContentReport(
+    String id,
+    String status,
+    String expectedStatus,
+    String note,
+  ) async {
+    await _api.patch(
+      '/staff/reports/$id',
+      body: {
+        'status': status,
+        'expectedStatus': expectedStatus,
+        'resolutionNote': note,
+      },
+    );
+  }
 
   Future<AdminPageData> list(
     String resource, {
