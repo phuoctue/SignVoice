@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SignTutor } from "../../../../components/learning-support";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../components/app-shell";
@@ -1157,6 +1158,7 @@ function TopicStudySession({
 												)}
 											</section>
 
+											<SignTutor key={word.id} request={request} entryId={word.id} word={word.word} definition={copy?.meaning} example={copy?.example} />
 											<article className="study-panel study-details">
 												<div className="study-details-body">
 													{copy?.meaning && (

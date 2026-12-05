@@ -33,13 +33,22 @@ export async function rewardAudit(action: AuditAction, resourceId: Types.ObjectI
   details: Record<string, unknown>, session?: ClientSession) {
   await AuditLog.create([{action, resourceType: 'RewardDefinition', resourceId, userId, details, success: true}], {session});
 }
+export const rewardCatalog = [
+  [3, 'Mầm xanh', '🌱', 'bronze'], [7, 'Tuần 1', '🔥', 'bronze'],
+  [14, 'Tuần 2', '⭐', 'silver'], [21, 'Tuần 3', '🌟', 'silver'],
+  [30, 'Tháng 1', '🏆', 'gold'], [45, 'Bền bỉ', '💪', 'gold'],
+  [60, 'Tỏa sáng', '✨', 'emerald'], [100, 'Trăm ngày', '💯', 'sapphire'],
+  [150, 'Kiên định', '💎', 'sapphire'], [200, 'Tiên phong', '🚀', 'ruby'],
+  [250, 'Rực rỡ', '🌈', 'rainbow'], [300, 'Đỉnh cao', '👑', 'rainbow'],
+  [365, 'Huyền thoại một năm', '🦋', 'legend'],
+] as const;
 export async function seedRewards() {
-  for (const [threshold, label] of [[7, 'Tuần 1'], [14, 'Tuần 2'], [21, 'Tuần 3'], [30, 'Tháng 1']] as const) {
-    for (const kind of ['BADGE', 'TITLE'] as const) {
+  for (const [threshold, label, icon, frameStyle] of rewardCatalog) {
+    for (const kind of ['BADGE', 'TITLE', 'AVATAR_FRAME', 'EMOJI'] as const) {
       await RewardDefinition.updateOne({seedKey: `${kind}:${threshold}`}, {$setOnInsert: {
-        name: kind === 'BADGE' ? `Huy hiệu ${label}` : `Danh hiệu ${label}`, kind,
-        description: `Học liên tục ${threshold} ngày`, icon: kind === 'BADGE' ? '🏅' : '🌟',
-        criteria: {type: 'STREAK_DAYS', threshold},
+        name: `${({BADGE: 'Huy hiệu', TITLE: 'Danh hiệu', AVATAR_FRAME: 'Khung', EMOJI: 'Emoji'})[kind]} ${label}`, kind,
+        description: `Học liên tục ${threshold} ngày`, icon,
+        ...(kind === 'AVATAR_FRAME' ? {frameStyle} : {}), criteria: {type: 'STREAK_DAYS', threshold},
       }}, {upsert: true});
     }
   }
@@ -82,7 +91,7 @@ export async function grantReward(userId: Types.ObjectId, definitionId: Types.Ob
     const [grant] = await RewardGrant.create([{...key, grantedAt: now, streakDays: streak.days,
       streakStart: streak.startDate, streakEnd: streak.endDate || streak.startDate,
       sourceStart: streak.sourceStart, sourceEnd: streak.sourceEnd,
-      name: definition.name, description: definition.description, icon: definition.icon, kind: definition.kind,
+      name: definition.name, description: definition.description, icon: definition.icon, kind: definition.kind, frameStyle: definition.frameStyle,
       voucherCode: code, reason: manual?.reason}], {session});
     await rewardAudit(AuditAction.REWARD_GRANT, definitionId, manual?.actor, {grantId: String(grant._id), recipientId: String(userId), streakDays: streak.days, reason: manual?.reason || 'AUTO'}, session);
     await createRewardNotification(userId, grant._id, streak.days, definition.name, now, session);

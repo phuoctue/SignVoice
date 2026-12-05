@@ -4,11 +4,11 @@ import 'template.dart';
 
 class QualityPolicy {
   const QualityPolicy({
-    this.minCoverage = .8,
+    this.minCoverage = .5,
     this.minPoseCoverage = .8,
     double? minFps,
     this.minDurationMs = 250,
-    this.minSourceFrames = 6,
+    this.minSourceFrames = 4,
     double? maxGapMs,
     this.minMotion = .001,
     this.minMotionRatio = .2,
@@ -63,6 +63,7 @@ class MatchQuality {
   const MatchQuality({
     required this.usable,
     this.coverage = 0,
+    this.scoreCap = 1,
     this.poseCoverage = 0,
     this.fps = 0,
     this.durationMs = 0,
@@ -70,6 +71,7 @@ class MatchQuality {
     this.referenceMotion = 0,
   });
   final bool usable;
+  final double scoreCap;
   final double coverage, poseCoverage, fps, durationMs, motion, referenceMotion;
   double get scalar =>
       ((usable
@@ -194,10 +196,7 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
       for (var d = 0; d < 63; d++) {
         if (requiredFeatures[d] == 0) continue;
         // Tolerate timing drift, never permanently missing anatomy.
-        final featureFloor = math.max(
-          .5,
-          policy.minCoverage * requiredFeatures[d] / r.frames,
-        );
+        final featureFloor = math.max(.5, 0.8 * requiredFeatures[d] / r.frames);
         if (presentFeatures[d] / requiredFeatures[d] < featureFloor) {
           reasons.add('HAND_COVERAGE');
         }
@@ -280,10 +279,39 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
       reasons.add('MISSING_PHASE');
     }
   }
-  final unique = reasons.toSet().toList();
+  // V139: partial phases and detector gaps reduce confidence, not scorability.
+  double handCoverage(int hand) {
+    var present = 0, required = 0;
+    for (var t = 0; t < q.frames; t++) {
+      final wrist = t * 134 + 126 + hand * 2, palm = t * 134 + hand * 63 + 27;
+      if (q.mask[wrist] == 1 && q.mask[palm] == 1) present++;
+      if (r.mask[wrist] == 1 && r.mask[palm] == 1) required++;
+    }
+    return required > 0 ? math.min(1, present / required) : 0;
+  }
+
+  final visible = [handCoverage(0), handCoverage(1)];
+  final strictCoverage = coverage;
+  coverage = visible.reduce(math.max).clamp(0, 1);
+  final soft = {
+    'HAND_GAP',
+    'MISSING_PHASE',
+    'REVERSED_PHASE',
+    if (coverage >= policy.minCoverage) 'HAND_COVERAGE',
+  };
+  final unique = reasons
+      .toSet()
+      .where((reason) => !soft.contains(reason))
+      .toList();
   return (
     quality: MatchQuality(
       usable: unique.isEmpty,
+      scoreCap:
+          reasons.isNotEmpty ||
+              strictCoverage < .8 ||
+              q.capture.sourceFrames < 6
+          ? .49
+          : 1,
       coverage: coverage,
       poseCoverage: poseCoverage,
       fps: q.capture.fps,

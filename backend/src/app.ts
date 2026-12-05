@@ -156,6 +156,7 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/guest-data', (await import('./routes/guest-data.routes')).default);
   app.use('/api/v1/scoring-reports', (await import('./routes/scoring-reports.routes')).default);
   app.use('/api/v1/dictionary', (await import('./routes/dictionary.routes')).default);
+  app.use('/api/v1/learning', (await import('./routes/learning-support.routes')).default);
   app.use('/api/v1/learning', (await import('./routes/sentence-learning.routes')).default);
   app.use('/api/v1/learning', (await import('./routes/learning.routes')).default);
   app.use('/api/v1/rewards', (await import('./routes/rewards.routes')).default);

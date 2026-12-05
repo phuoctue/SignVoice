@@ -190,3 +190,16 @@ describe('learning AI provider chain', () => {
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
   });
 });
+
+it('supports strict bounded completions without sanitizing invalid markup into AI answers',async()=>{
+ fetchMock.mockResolvedValue(reply('**Xem lại mẫu rồi tự nhớ nghĩa.**'));
+ expect(await generate(messages,0.1,text=>text===tip,{timeoutMs:6000,maxTokens:220,strictOutput:true})).toBeNull();
+ expect(JSON.parse(fetchMock.mock.calls[0][1].body).max_tokens).toBe(220);
+});
+it('enforces the six second budget across providers for support requests',async()=>{
+ vi.useFakeTimers();
+ vi.spyOn(AbortSignal,'timeout').mockImplementation(ms=>{const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal;});
+ fetchMock.mockImplementation((_url,options)=>new Promise((_resolve,reject)=>options.signal.addEventListener('abort',()=>reject(new Error('timeout')))));
+ try{const pending=generate(messages,0.1,()=>true,{timeoutMs:6000,maxTokens:220,strictOutput:true});await vi.advanceTimersByTimeAsync(6000);expect(await pending).toBeNull();expect(AbortSignal.timeout).toHaveBeenNthCalledWith(1,3000);expect(AbortSignal.timeout).toHaveBeenNthCalledWith(2,3000);}
+ finally{vi.useRealTimers();}
+});

@@ -1,0 +1,30 @@
+﻿import {Router,Request,Response,NextFunction} from 'express';
+import {rateLimit} from 'express-rate-limit';
+import {requireAuth} from '../common/middlewares/auth.middleware';
+import {requireActiveTrial} from '../common/middlewares/guest-trial.middleware';
+import {AppError} from '../common/errors/AppError';
+import {DictionaryEntry} from '../models/DictionaryEntry.model';
+import {Category} from '../models/Category.model';
+import {coachAdvice,tutorAnswer,measurementSchema,tutorSchema} from '../services/learning-support.service';
+const router=Router();
+router.use('/support',requireAuth,requireActiveTrial,(_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
+const globalLimit=rateLimit({windowMs:60000,limit:120,keyGenerator:()=> 'support-global',message:{success:false,error:{code:'SUPPORT_RATE_LIMITED',message:'Trợ lý đang bận, hãy thử lại sau.'}}});
+const userLimit=rateLimit({windowMs:60000,limit:30,keyGenerator:req=>String(req.user!.id),message:{success:false,error:{code:'SUPPORT_RATE_LIMITED',message:'Bạn hãy chờ một chút rồi hỏi tiếp.'}}});
+const wrap=(fn:(req:Request,res:Response)=>Promise<unknown>)=>(req:Request,res:Response,next:NextFunction)=>{void fn(req,res).catch(next);};
+router.post('/support/coach',globalLimit,userLimit,wrap(async(req,res)=>{
+ const parsed=measurementSchema.safeParse(req.body);
+ if(!parsed.success)throw new AppError('Dữ liệu lời khuyên không hợp lệ.',400,'INVALID_SUPPORT_INPUT');
+ return res.json({success:true,data:await coachAdvice(String(req.user!.id),parsed.data)});
+}));
+router.post('/support/entries/:id/tutor',globalLimit,userLimit,wrap(async(req,res)=>{
+ const parsed=tutorSchema.safeParse(req.body);
+ if(!/^[a-f0-9]{24}$/i.test(req.params.id)||!parsed.success)throw new AppError('Câu hỏi không hợp lệ.',400,'INVALID_SUPPORT_INPUT');
+ const entry=await DictionaryEntry.findOne({_id:req.params.id,status:'PUBLISHED'}).select('word definition usageExample categoryId').lean();
+ if(!entry)throw new AppError('Không tìm thấy từ.',404,'ENTRY_NOT_FOUND');
+ const category=await Category.findOne({_id:entry.categoryId,status:'ACTIVE'}).select('name').lean();
+ if(!category)throw new AppError('Không tìm thấy chủ đề.',404,'TOPIC_NOT_FOUND');
+ const similar=await DictionaryEntry.find({categoryId:entry.categoryId,status:'PUBLISHED',_id:{$ne:entry._id}}).sort({word:1,_id:1}).limit(3).select('word').lean();
+ const context={id:String(entry._id),word:entry.word.slice(0,100),definition:entry.definition.slice(0,1200),example:(entry.usageExample||'').slice(0,500),topic:category.name.slice(0,100),similar:similar.map(v=>v.word.slice(0,100))};
+ return res.json({success:true,data:await tutorAnswer(String(req.user!.id),context,parsed.data)});
+}));
+export default router;

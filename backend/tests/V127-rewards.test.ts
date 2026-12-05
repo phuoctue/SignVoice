@@ -35,8 +35,8 @@ async function activity(days: number, end = now, owner = userId) {
   await LearningEvent.create(Array.from({length: days}, (_, i) => ({userId: owner, entryId: new Types.ObjectId(), topicId: new Types.ObjectId(), topicName: 'Rewards', kind: 'SELF_RATED', createdAt: new Date(+end - i * 86400000)})));
 }
 const definition = (extra = {}) => RewardDefinition.create({name: 'Tuần 1', kind: 'BADGE', criteria: {type: 'STREAK_DAYS', threshold: 7}, ...extra});
-it('seeds eight defaults without overwriting admin edits', async () => {
-  await seedRewards(); await seedRewards(); expect(await RewardDefinition.countDocuments()).toBe(8);
+it('seeds year-long defaults without overwriting admin edits', async () => {
+  await seedRewards(); await seedRewards(); expect(await RewardDefinition.countDocuments()).toBe(52);
   await RewardDefinition.updateOne({seedKey: 'BADGE:7'}, {$set: {active: false}}); await seedRewards();
   expect((await RewardDefinition.findOne({seedKey: 'BADGE:7'}))!.active).toBe(false);
 });

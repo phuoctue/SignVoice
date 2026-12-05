@@ -24,7 +24,7 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
 
   // Log request
   if (env.LOG_LEVEL === 'debug') {
-    const cameraAttempt = /\/learning\/topics\/[^/]+\/camera-attempts(?:\/|$)/i.test(req.path);
+    const cameraAttempt = /\/learning\/(?:topics\/[^/]+\/camera-attempts|support)(?:\/|$)/i.test(req.path);
     console.log(`→ ${req.method} ${redactShareCodes(req.path)}`, {
       requestId: req.id,
       ip: req.ip,

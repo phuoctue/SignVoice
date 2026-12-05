@@ -135,6 +135,7 @@ export async function adaptD1Template(
 }
 
 interface DtwOptions {
+	visibleHandsOnly?: boolean;
 	frames?: number;
 	dimensions?: number;
 	band?: number;
@@ -215,6 +216,7 @@ export function dtwDistance(
 				// Only the template's required observations contribute; absence on both sides is not evidence.
 				if (rm && !rm[b]) continue;
 				if ((d === 130 || d === 131) && options.referenceFaceOptional?.[j] && qm && !qm[a]) continue;
+				if (options.visibleHandsOnly && d < 130 && qm && !qm[a]) continue;
 				const delta =
 					qm && !qm[a]
 						? penalty
@@ -321,7 +323,7 @@ function result(
 	// Fast subsecond spans need stronger geometry evidence; normal-tempo scores stay stable.
 	const shortSpan = fastShortSpan;
 	const calibrated = distance + (shortSpan ? 7 : 3) * Math.max(0, distance - (shortSpan ? 0.04 : 0.06));
-	const score = Number.isFinite(distance) ? Math.exp(-calibrated / scale) : 0;
+	const score = Number.isFinite(distance) ? Math.min(quality.scoreCap ?? 1, Math.exp(-calibrated / scale) * (0.95 + 0.05 * Math.min(1, quality.coverage))) : 0;
 	return {
 		score,
 		distance,
@@ -337,6 +339,30 @@ function result(
 			threshold <= 1 &&
 			score >= threshold,
 	};
+}
+
+
+function repairHandGaps(query: NormalizedClip): NormalizedClip {
+ const features = query.features.slice(), mask = query.mask.slice();
+ const limit = Math.max(600, query.capture.durationMs * .25);
+ for (let d = 0; d < 130; d++) {
+  let left = -1;
+  for (let t = 0; t <= query.frames; t++) {
+   if (t < query.frames && !query.mask[t * 134 + d]) continue;
+   const right = t < query.frames ? t : -1;
+   const start = left + 1, end = t - 1;
+   const a = left >= 0 ? left : right, b = right >= 0 ? right : left;
+   if (a >= 0 && end >= start && query.timestampsMs[end] - query.timestampsMs[start] + query.capture.durationMs / (query.frames - 1) <= limit) {
+    for (let k = start; k <= end; k++) {
+     const weight = a === b ? 0 : (k - a) / (b - a);
+     features[k * 134 + d] = features[a * 134 + d] * (1 - weight) + features[b * 134 + d] * weight;
+     mask[k * 134 + d] = 1;
+    }
+   }
+   left = t;
+  }
+ }
+ return { ...query, features, mask };
 }
 
 export function matchSign(
@@ -391,13 +417,16 @@ export function matchSign(
 		query.capture.maxHandGapMs.some((v) => !Number.isFinite(v))
 	)
 		return result(Infinity, unusable, ["INVALID_INPUT"], scale);
-	const distance = dtwDistance(query.features, reference.features, {
+	const repaired = repairHandGaps(query);
+	const rawDistance = dtwDistance(query.features, reference.features, {frames: query.frames, band: options.band, maxRun: run, missingPenalty: options.missingPenalty, queryMask: query.mask, referenceMask: reference.mask, referenceFaceOptional: Array.from({length: reference.frames}, (_, t) => referenceHandNearFace(reference, t))});
+	const distance = dtwDistance(repaired.features, reference.features, {
+		visibleHandsOnly: true,
 		frames: query.frames,
 		dimensions: query.dimensions,
 		band: options.band,
 		maxRun: run,
 		missingPenalty: options.missingPenalty,
-		queryMask: query.mask,
+		queryMask: repaired.mask,
 		referenceMask: reference.mask,
 		referenceFaceOptional: Array.from({ length: reference.frames }, (_, t) => referenceHandNearFace(reference, t)),
 	});
@@ -407,6 +436,9 @@ export function matchSign(
 		template,
 		options.quality,
 	);
+	// Repair may restore feedback, but cannot turn weak original geometry into a pass.
+	const raw = result(rawDistance, quality, [], scale, query.capture.durationMs < 1000 && query.capture.durationMs < 0.75 * reference.capture.durationMs);
+	if (raw.score < 0.7) quality.scoreCap = Math.min(quality.scoreCap ?? 1, 0.49);
 	if (!Number.isFinite(distance)) {
 		reasons.push("INVALID_DISTANCE");
 		quality.usable = false;

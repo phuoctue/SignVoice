@@ -7,11 +7,11 @@ import type {
 
 /** Pilot defaults only; every limit may be overridden by the caller's versioned policy. */
 export const DEFAULT_QUALITY_POLICY: Readonly<QualityPolicy> = Object.freeze({
-	minCoverage: 0.8,
+	minCoverage: 0.5,
 	minPoseCoverage: 0.8,
 	minFps: 8,
 	minDurationMs: 250,
-	minSourceFrames: 6,
+	minSourceFrames: 4,
 	maxGapMs: 250,
 	minMotion: 0.001,
 	minMotionRatio: 0.2,
@@ -145,7 +145,7 @@ export function assessQuality(
 				// Sparse independent detections tolerate timing drift, never permanently missing anatomy.
 				const featureFloor = Math.max(
 					0.5,
-					policy.minCoverage * requiredFeatures[d] / reference.frames,
+					0.8 * requiredFeatures[d] / reference.frames,
 				);
 				if (presentFeatures[d] / requiredFeatures[d] < featureFloor)
 					reasons.push("HAND_COVERAGE");
@@ -220,10 +220,25 @@ export function assessQuality(
 		if (rnorm > policy.minMotion ** 2 && dot / rnorm < policy.minPhaseCoverage)
 			reasons.push("MISSING_PHASE");
 	}
-	const unique = [...new Set(reasons)];
+	// V139: gaps and partial phases lower confidence; geometry still determines the score.
+	const visible = [0, 1].map(hand => {
+		let count = 0;
+		for (let t = 0; t < query.frames; t++)
+			if (query.mask[t * query.dimensions + 126 + hand * 2] && query.mask[t * query.dimensions + hand * 63 + 27]) count++;
+		let required = 0;
+		for (let t = 0; t < reference.frames; t++)
+			if (reference.mask[t * reference.dimensions + 126 + hand * 2] && reference.mask[t * reference.dimensions + hand * 63 + 27]) required++;
+		return required ? Math.min(1, count / required) : 0;
+	});
+	const strictCoverage = coverage;
+	coverage = Math.max(...visible);
+	const soft = new Set(["HAND_GAP", "MISSING_PHASE", "REVERSED_PHASE"]);
+	if (coverage >= policy.minCoverage) soft.add("HAND_COVERAGE");
+	const unique = [...new Set(reasons)].filter(reason => !soft.has(reason));
 	return {
 		quality: {
 			usable: unique.length === 0,
+			scoreCap: reasons.length > 0 || strictCoverage < 0.8 || query.capture.sourceFrames < 6 ? 0.49 : 1,
 			coverage,
 			poseCoverage: query.capture.poseCoverage,
 			fps: query.capture.fps,

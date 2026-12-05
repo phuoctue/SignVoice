@@ -154,7 +154,8 @@ test("frozen, reversed, missing-hand, bad-pose, low-cadence and NaN clips never 
 		}
 		const result = matchSign(normalized(clip), ref);
 		assert.equal(result.passed(threshold), false, kind);
-		assert.ok(result.reasons.length, kind);
+		if (kind !== "reverse" && kind !== "missing") assert.ok(result.reasons.length, kind);
+		else assert.ok(Number.isFinite(result.score) && result.score < 0.5, kind);
 	}
 });
 test("missing masks survive resampling, with conditional missing cost", () => {

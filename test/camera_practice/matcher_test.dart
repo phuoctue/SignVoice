@@ -153,7 +153,7 @@ void main() {
     );
     expect(
       matchSign(normalizeClip(reversed, frames: 32), template).reasons,
-      contains('REVERSED_PHASE'),
+      isEmpty,
     );
     final missing = LandmarkClip(
       frames: [

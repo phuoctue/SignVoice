@@ -95,6 +95,7 @@ class CameraPracticeController extends ChangeNotifier {
   bool _mirrored = false;
   Future<SignTemplate>? _warming;
   int _warmUpGeneration = 0;
+  int unscorableStreak = 0;
   RecordingDurationMode durationMode = RecordingDurationMode.auto;
   int customDurationMs = 4000;
   double recordingProgress = 0;
@@ -109,12 +110,12 @@ class CameraPracticeController extends ChangeNotifier {
     final t = _template;
     final active = t == null ? 3000.0 : templateActiveDurationMs(t);
     final padding = switch (durationMode) {
-      RecordingDurationMode.short => 0,
-      RecordingDurationMode.auto => 1000,
-      RecordingDurationMode.long => 2000,
+      RecordingDurationMode.short => 500,
+      RecordingDurationMode.auto => 1500,
+      RecordingDurationMode.long => 2500,
       RecordingDurationMode.custom => 0,
     };
-    return Duration(milliseconds: (active + padding).round().clamp(2500, 6000));
+    return Duration(milliseconds: (active + padding).round().clamp(2500, 7000));
   }
 
   /// Prepare assets without requesting camera permission or collecting frames.
@@ -463,6 +464,9 @@ class CameraPracticeController extends ChangeNotifier {
       };
       pending = null;
       verdict = reply;
+      unscorableStreak = match?.quality.usable == true
+          ? 0
+          : unscorableStreak + 1;
       _phase(CameraPracticePhase.result);
       onConfirmed?.call(
         CameraAttemptVerdict(

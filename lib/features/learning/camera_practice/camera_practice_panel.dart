@@ -10,6 +10,7 @@ import '../../../services/media/sign_video_source.dart';
 import '../../../services/media/video_source.dart';
 import '../../../widgets/sign_video_surface.dart';
 import '../../../widgets/ui.dart';
+import '../learning_support_widgets.dart';
 import 'camera_api_model.dart';
 import 'scoring_report_button.dart';
 import 'camera_practice_controller.dart';
@@ -715,7 +716,6 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   ) {
     final passed = c.verdict?.passed == true;
     final usable = c.match?.quality.usable == true;
-    if (!usable) bestScore = null;
     final lowFps = c.reasons.contains('LOW_FPS');
     final delegate = c.source is NativeLandmarkSource
         ? (c.source as NativeLandmarkSource).delegate
@@ -749,8 +749,6 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 'Máy xử lý ~${(c.match?.quality.fps ?? 0).toStringAsFixed(1)} khung/giây · chế độ $delegate.',
               ),
             ),
-            const Text('• Đóng bớt ứng dụng nặng.'),
-            const Text('• Giữ vai và hai tay trong vùng đủ sáng.'),
           ],
           if (!lowFps)
             CameraScoreThresholdMeter(
@@ -779,7 +777,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
             ),
           if (!passed && !lowFps) ...[
             for (final tip in tips.take(
-              usable && _showAllHints ? tips.length : 2,
+              usable ? (_showAllHints ? tips.length : 2) : 1,
             ))
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -792,6 +790,8 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 child: Text(_showAllHints ? 'Thu gọn' : 'Xem thêm'),
               ),
           ],
+          if (!usable && c.unscorableStreak >= 2)
+            const Text('Đứng cách camera ~1 m, đủ sáng, hai tay trong khung'),
           const SizedBox(height: 8),
           _buildActions(
             widget.active && foreground,
@@ -884,7 +884,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               onPressed: widget.onReviewSample,
               child: Text(
                 c.phase == CameraPracticePhase.result
-                    ? 'Xem lại mẫu'
+                    ? c.unscorableStreak >= 2
+                          ? 'Xem mẫu rồi thử lại'
+                          : 'Xem lại mẫu'
                     : 'Xem lại video mẫu',
                 textAlign: TextAlign.center,
               ),
@@ -1059,6 +1061,12 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               if (c.phase == CameraPracticePhase.result) ...[
                 const SizedBox(height: 12),
                 _buildResultCard(context, palette, thresholdPct, bestScore),
+                LearningAttemptAdvice(
+                  key: ValueKey(c.reportAttempt),
+                  word: wordName,
+                  reasons: c.reasons,
+                  bestScore: bestScore,
+                ),
               ],
               if (c.phase == CameraPracticePhase.error &&
                   c.pending != null) ...[

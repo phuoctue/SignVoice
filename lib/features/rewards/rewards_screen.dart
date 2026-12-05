@@ -71,6 +71,27 @@ class _RewardsScreenState extends State<RewardsScreen> {
     }
   }
 
+  Future<void> equip(String id, bool equipped) async {
+    final state = AppScope.of(context),
+        owner = AppScope.of(context).accountEpoch;
+    setState(() => busy = true);
+    try {
+      await state.service!.api.post(
+        '/rewards/$id/equip',
+        body: {'equipped': equipped},
+      );
+      if (!mounted || !state.isCurrent(owner)) return;
+      await load();
+      await state.loadRewardEquipment();
+    } catch (_) {
+      if (mounted && state.isCurrent(owner)) {
+        setState(() => message = 'Chưa trang bị được. Hãy thử lại.');
+      }
+    } finally {
+      if (mounted && state.isCurrent(owner)) setState(() => busy = false);
+    }
+  }
+
   Future<void> copy(String code) async {
     final state = AppScope.of(context), owner = state.accountEpoch;
     try {
@@ -133,6 +154,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
               onReveal: (id) => reveal(id),
               onCopy: (code) => copy(code),
               onSeen: () => seen(),
+              onEquip: equip,
             )
           else if (message == null)
             const Center(child: CircularProgressIndicator()),
@@ -158,12 +180,14 @@ class RewardsView extends StatelessWidget {
     required this.onReveal,
     required this.onCopy,
     required this.onSeen,
+    this.onEquip,
   });
   final Map data;
   final Map<String, String> codes;
   final bool busy;
   final ValueChanged<String> onReveal, onCopy;
   final VoidCallback onSeen;
+  final void Function(String, bool)? onEquip;
 
   @override
   Widget build(BuildContext context) {
@@ -175,6 +199,19 @@ class RewardsView extends StatelessWidget {
         .whereType<Map>()
         .where((row) => row['status'] != 'REVOKED')
         .toList();
+    final catalog = ((data['catalog'] as List?) ?? [])
+        .whereType<Map>()
+        .toList();
+    final milestones =
+        catalog
+            .map(
+              (item) => ((item['criteria'] as Map?)?['threshold'] as num? ?? 0)
+                  .toInt(),
+            )
+            .where((days) => days > 0)
+            .toSet()
+            .toList()
+          ..sort();
     final fresh = grants.where((row) => row['seenAt'] == null).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -239,6 +276,55 @@ class RewardsView extends StatelessWidget {
           ),
           const SizedBox(height: 20),
         ],
+        if (milestones.isNotEmpty) ...[
+          Text(
+            'Hành trình một năm',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          for (final milestone in milestones)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: AppCard(
+                borderColor: milestone == threshold ? Theme.of(context).colorScheme.primary : null,
+                color: milestone == threshold ? Theme.of(context).colorScheme.primaryContainer : null,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      milestone == 365 ? '1 năm · 365 ngày' : '$milestone ngày',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      milestone == threshold
+                          ? 'Còn ${(milestone - days).clamp(0, milestone)} ngày'
+                          : catalog
+                                .where(
+                                  (item) =>
+                                      (item['criteria']
+                                          as Map?)?['threshold'] ==
+                                      milestone,
+                                )
+                                .every(
+                                  (item) => grants.any(
+                                    (grant) =>
+                                        grant['definitionId'] == item['_id'],
+                                  ),
+                                )
+                          ? 'Đã đạt'
+                          : 'Chưa mở khóa',
+                    ),
+                    for (final item in catalog.where(
+                      (item) =>
+                          (item['criteria'] as Map?)?['threshold'] == milestone,
+                    ))
+                      Text('${item['icon'] ?? '🏅'} ${item['name']}'),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 16),
+        ],
         if (grants.isEmpty)
           const Text('Học đều mỗi ngày để nhận phần thưởng đầu tiên.'),
         LayoutBuilder(
@@ -267,6 +353,24 @@ class RewardsView extends StatelessWidget {
                         if (grant['description'] != null)
                           Text('${grant['description']}'),
                         if (grant['kind'] == 'TITLE') const Text('Danh hiệu'),
+                        if ([
+                          'TITLE',
+                          'AVATAR_FRAME',
+                          'EMOJI',
+                        ].contains(grant['kind']))
+                          TextButton(
+                            onPressed: busy || onEquip == null
+                                ? null
+                                : () => onEquip!(
+                                    '${grant['_id']}',
+                                    grant['equipped'] != true,
+                                  ),
+                            child: Text(
+                              grant['equipped'] == true
+                                  ? 'Đang dùng · Tháo'
+                                  : 'Trang bị',
+                            ),
+                          ),
                         if (grant['kind'] == 'VOUCHER_CODE') ...[
                           const SizedBox(height: 8),
                           if (codes['${grant['_id']}'] case final code?) ...[

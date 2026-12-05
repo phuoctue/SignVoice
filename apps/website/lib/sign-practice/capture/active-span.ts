@@ -61,7 +61,7 @@ export class ActiveSpan {
 			this.buffer.length >= 160 ||
 			(this.last >= 0 &&
 				frame.timestampMs - this.buffer[this.first].timestampMs >= this.minActiveMs &&
-				frame.timestampMs - this.buffer[this.last].timestampMs >= 600)
+				frame.timestampMs - this.buffer[this.last].timestampMs >= 900)
 		)
 			this.complete = true;
 		return this.complete;
@@ -84,8 +84,8 @@ export class ActiveSpan {
 				: 0;
 		const reasons =
 			this.first < 0 ? [this.sawHands ? "FROZEN_INPUT" : "NO_HANDS"] : [];
-		// Six observed samples plus 250ms reject flashes without imposing a signing tempo.
-		if (durationMs < 250 || frames.length < 6) reasons.push("TOO_SHORT");
+		// Four observed samples plus 250ms reject flashes without imposing a signing tempo.
+		if (durationMs < 250 || frames.length < 4) reasons.push("TOO_SHORT");
 		return { frames, durationMs, reasons };
 	}
 	clear() {

@@ -14,9 +14,9 @@ export function recordingDurationMs(
 	return Math.max(
 		2500,
 		Math.min(
-			6000,
+			7000,
 			duration +
-				1000 +
+				1500 +
 				(preference === "short" ? -1000 : preference === "long" ? 1000 : 0),
 		),
 	);

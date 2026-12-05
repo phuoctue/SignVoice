@@ -6,6 +6,7 @@ import 'quality.dart';
 double dtwDistance(
   List<double> query,
   List<double> reference, {
+  bool visibleHandsOnly = false,
   int frames = 32,
   int dimensions = 134,
   int band = 8,
@@ -72,6 +73,11 @@ double dtwDistance(
             queryMask[a] == 0) {
           continue;
         }
+        if (visibleHandsOnly &&
+            d < 130 &&
+            queryMask != null &&
+            queryMask[a] == 0)
+          continue;
         final delta = queryMask != null && queryMask[a] == 0
             ? missingPenalty
             : math.min((query[a] - reference[b]).abs(), 2.0);
@@ -124,6 +130,46 @@ class MatchResult {
       score >= threshold;
 }
 
+NormalizedClip repairHandGaps(NormalizedClip q) {
+  final features = List<double>.from(q.features), mask = List<int>.from(q.mask);
+  final limit = math.max(600, q.capture.durationMs * .25);
+  for (var d = 0; d < 130; d++) {
+    var left = -1;
+    for (var t = 0; t <= q.frames; t++) {
+      if (t < q.frames && q.mask[t * 134 + d] == 0) continue;
+      final right = t < q.frames ? t : -1;
+      final start = left + 1, end = t - 1;
+      final a = left >= 0 ? left : right, b = right >= 0 ? right : left;
+      if (a >= 0 &&
+          end >= start &&
+          q.timestampsMs[end] -
+                  q.timestampsMs[start] +
+                  q.capture.durationMs / (q.frames - 1) <=
+              limit) {
+        for (var k = start; k <= end; k++) {
+          final weight = a == b ? 0.0 : (k - a) / (b - a);
+          features[k * 134 + d] =
+              features[a * 134 + d] * (1 - weight) +
+              features[b * 134 + d] * weight;
+          mask[k * 134 + d] = 1;
+        }
+      }
+      left = t;
+    }
+  }
+  return NormalizedClip(
+    frames: q.frames,
+    fps: q.fps,
+    features: features,
+    mask: mask,
+    timestampsMs: q.timestampsMs,
+    mirrored: q.mirrored,
+    dominantHand: q.dominantHand,
+    dominantHandAdapted: q.dominantHandAdapted,
+    capture: q.capture,
+  );
+}
+
 MatchResult matchSign(
   NormalizedClip query,
   SignTemplate template, {
@@ -169,7 +215,7 @@ MatchResult matchSign(
       return bad('INVALID_INPUT');
     }
   }
-  final distance = dtwDistance(
+  final rawDistance = dtwDistance(
     query.features,
     reference.features,
     frames: query.frames,
@@ -177,6 +223,22 @@ MatchResult matchSign(
     maxRun: maxRun,
     missingPenalty: missingPenalty,
     queryMask: query.mask,
+    referenceMask: reference.mask,
+    referenceFaceOptional: [
+      for (var t = 0; t < reference.frames; t++)
+        referenceHandNearFace(reference, t),
+    ],
+  );
+  final repaired = repairHandGaps(query);
+  final distance = dtwDistance(
+    repaired.features,
+    reference.features,
+    visibleHandsOnly: true,
+    frames: query.frames,
+    band: band,
+    maxRun: maxRun,
+    missingPenalty: missingPenalty,
+    queryMask: repaired.mask,
     referenceMask: reference.mask,
     referenceFaceOptional: [
       for (var t = 0; t < reference.frames; t++)
@@ -199,9 +261,21 @@ MatchResult matchSign(
       effectiveDistance +
       (shortSpan ? 7 : 3) *
           math.max(0, effectiveDistance - (shortSpan ? .04 : .06));
+  final rawCalibrated =
+      rawDistance +
+      (shortSpan ? 7 : 3) * math.max(0, rawDistance - (shortSpan ? .04 : .06));
+  final cap = math.exp(-rawCalibrated / scoreScale) < .7
+      ? math.min(.49, assessment.quality.scoreCap)
+      : assessment.quality.scoreCap;
   return MatchResult(
     distance: effectiveDistance,
-    score: effectiveDistance.isFinite ? math.exp(-calibrated / scoreScale) : 0,
+    score: effectiveDistance.isFinite
+        ? math.min(
+            cap,
+            math.exp(-calibrated / scoreScale) *
+                (.95 + .05 * assessment.quality.coverage.clamp(0, 1)),
+          )
+        : 0,
     quality: distance.isFinite
         ? assessment.quality
         : const MatchQuality(usable: false),

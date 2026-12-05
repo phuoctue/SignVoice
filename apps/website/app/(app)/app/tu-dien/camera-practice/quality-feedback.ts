@@ -17,5 +17,5 @@ const feedback: Record<string, string> = {
 };
 
 export function cameraQualityTips(reasons: string[]): string[] {
-	return [...new Set(reasons.map(reason => feedback[reason] ?? mapCameraReasonToVi(reason)))].slice(0, 2);
+	return [...new Set(reasons.map(reason => feedback[reason] ?? mapCameraReasonToVi(reason)))].slice(0, 1);
 }

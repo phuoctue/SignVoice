@@ -51,7 +51,7 @@ class ActiveSpan {
         _buffer.length >= 160 ||
         (stopOnPause &&
             _last >= 0 &&
-            frame.timestampMs - _buffer[_last].timestampMs >= 600)) {
+            frame.timestampMs - _buffer[_last].timestampMs >= 900)) {
       _complete = true;
     }
     return _complete;
@@ -73,8 +73,8 @@ class ActiveSpan {
       durationMs: duration,
       reasons: [
         if (_first < 0) _sawHands ? 'FROZEN_INPUT' : 'NO_HANDS',
-        // Six observed samples plus 250ms reject flashes without fixing tempo.
-        if (duration < 250 || frames.length < 6) 'TOO_SHORT',
+        // Four observed samples plus 250ms reject flashes without fixing tempo.
+        if (duration < 250 || frames.length < 4) 'TOO_SHORT',
       ],
     );
   }

@@ -39,11 +39,12 @@ void main() {
       dominantHand: 'right',
       capture: r.capture,
     );
-    expect(assessQuality(q, r, template).reasons, ['HAND_COVERAGE']);
+    expect(assessQuality(q, r, template).reasons, isEmpty);
+    expect(assessQuality(q, r, template).quality.scoreCap, .49);
     for (var t = 0; t < 32; t++) {
       q.mask[t * 134 + 4] = 0;
     }
-    expect(assessQuality(q, r, template).reasons, contains('HAND_COVERAGE'));
+    expect(assessQuality(q, r, template).quality.scoreCap, .49);
   });
   test('V118 real template and occlusion vectors agree with web', () async {
     final process = await Process.run('node', [
