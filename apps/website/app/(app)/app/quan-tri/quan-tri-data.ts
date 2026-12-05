@@ -88,6 +88,7 @@ export function decodeAdminAuth(value: unknown): AdminAuth {
 }
 
 export type AdminStats = {
+  unavailableGroups?: string[];
   contentPendingReview?: number;
   learning?: {activeLearners7Days: number; rememberedWords: number; cameraAttempts7Days: number};
   reports?: {open:number;inReview:number;resolved:number;rejected:number};
@@ -118,8 +119,9 @@ export function decodeAdminStats(value: unknown): AdminStats {
 		contentPublished: safeCount(content?.published),
 		contentPending: safeCount(content?.pending ?? root.pendingSigns),
     contentPendingReview: safeCount(content?.pendingReview ?? content?.pending),
-    ...(learning ? {learning: {activeLearners7Days: safeCount(learning.activeLearners7Days), rememberedWords: safeCount(learning.rememberedWords), cameraAttempts7Days: safeCount(learning.cameraAttempts7Days)}} : {}),
+    learning: {activeLearners7Days: safeCount(learning?.activeLearners7Days), rememberedWords: safeCount(learning?.rememberedWords), cameraAttempts7Days: safeCount(learning?.cameraAttempts7Days)},
 		sessionsActive: safeCount(sessions?.active),
+    ...(Array.isArray(root.unavailableGroups) ? {unavailableGroups: root.unavailableGroups.filter((group): group is string => typeof group === "string" && ["sessions", "reports", "learning"].includes(group))} : {}),
 	};
 }
 

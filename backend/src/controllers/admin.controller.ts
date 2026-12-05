@@ -9,6 +9,7 @@ import { ErrorCodes } from '../common/errors/errorCodes';
 import { Role } from '../models/Role.model';
 import { roleForPermissions, authorizationFor, assertCanGrant, builtInPermissions } from '../services/authorization.service';
 import {accountStats, contentStats, learningStats} from '../services/dashboard-stats.service';
+import {cacheForMinute} from '../services/dashboard-stats-cache.service';
 import {reportStats} from '../services/content-reports.service';
 
 /**
@@ -340,6 +341,9 @@ export async function activateUser(
  * GET /api/v1/admin/stats
  * Get system statistics and analytics
  */
+const cachedLearningStats = cacheForMinute(learningStats);
+const cachedSessionCount = cacheForMinute(async () => (await effectiveSessions()).length);
+
 export async function getSystemStats(
   req: Request,
   res: Response,
@@ -351,12 +355,25 @@ export async function getSystemStats(
     const accountAccess = granted.includes('admin:access') && granted.includes('users:read');
     const sessionAccess = granted.includes('admin:access') && granted.includes('sessions:read');
     const contentAccess = granted.includes('dictionary:read');
+    const unavailableGroups: string[] = [];
+    // Optional aggregates must finish before the browser's 15-second request deadline.
+    async function optional<T>(group: string, pending: Promise<T>): Promise<T | null> {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([pending, new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Stats deadline')), 5000);
+        })]);
+      } catch {
+        unavailableGroups.push(group);
+        return null;
+      } finally { clearTimeout(timer); }
+    }
     const [users, content, activeSessions, reports, learning] = await Promise.all([
       accountAccess ? accountStats(now) : null,
       contentAccess ? contentStats() : null,
-      sessionAccess ? effectiveSessions().then(rows => rows.length) : 0,
-      granted.includes('content:publish') ? reportStats() : null,
-      accountAccess ? learningStats(now) : null,
+      sessionAccess ? optional('sessions', cachedSessionCount()) : 0,
+      granted.includes('content:publish') ? optional('reports', reportStats()) : null,
+      accountAccess ? optional('learning', cachedLearningStats(now)) : null,
     ]);
 
     res.status(200).json({
@@ -365,11 +382,12 @@ export async function getSystemStats(
         ...(accountAccess ? {users} : {}),
         ...(contentAccess ? {content} : {}),
         ...(sessionAccess ? {sessions: {
-          active: activeSessions,
+          active: activeSessions ?? 0,
         }} : {}),
         timestamp: now.toISOString(),
         ...(reports ? {reports} : {}),
         ...(learning ? {learning} : {}),
+        ...(unavailableGroups.length ? {unavailableGroups: unavailableGroups.sort()} : {}),
       },
     });
   } catch (error) {

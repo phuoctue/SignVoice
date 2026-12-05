@@ -43,3 +43,22 @@ it('rejects missing, empty, non-file and malformed managed references with a cle
   await expect(validateManagedMedia({videoUrl: 'http://localhost/sign-media/missing.mp4'})).rejects.toMatchObject({code: 'MANAGED_MEDIA_NOT_FOUND'});
   await expect(validateManagedMedia({videoUrl: 'http://localhost:4211/api/v1/missing-video.mp4'})).rejects.toMatchObject({statusCode: 400, code: 'MANAGED_MEDIA_INVALID'});
 });
+
+it('validates configured public service hosts locally without probing external URLs', async () => {
+  vi.stubEnv('RENDER_EXTERNAL_URL', 'https://signvoice-test.onrender.com');
+  vi.stubEnv('PUBLIC_BASE_URL', 'https://public.signvoice.example');
+  const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
+  vi.mocked(stat).mockRejectedValue(new Error('ENOENT'));
+  for (const host of ['signvoice-test.onrender.com', 'public.signvoice.example']) {
+    await expect(validateManagedMedia({videoUrl: 'https://' + host + media})).rejects.toMatchObject({statusCode:422,code:'MANAGED_MEDIA_NOT_FOUND'});
+  }
+  expect(stat).toHaveBeenCalledTimes(2);
+  vi.stubEnv('MEDIA_VIDEO_PROBE_HOSTS', 'signvoice-test.onrender.com');
+  vi.mocked(stat).mockResolvedValue({isFile: () => true, size: 10} as Awaited<ReturnType<typeof stat>>);
+  await validateManagedMedia({videoUrl:'https://signvoice-test.onrender.com'+media});
+  expect(stat).toHaveBeenCalledTimes(3);
+  await validateManagedMedia({videoUrl:'https://attacker.onrender.com'+media});
+  await validateManagedMedia({videoUrl:'https://spoofed.invalid'+media});
+  expect(stat).toHaveBeenCalledTimes(3);
+  expect(fetch).not.toHaveBeenCalled();
+});
