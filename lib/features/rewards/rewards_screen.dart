@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/app_state.dart';
 import '../../widgets/ui.dart';
+import '../../widgets/user_avatar.dart';
 
 class RewardsScreen extends StatefulWidget {
   const RewardsScreen({super.key});
@@ -201,6 +202,11 @@ class RewardsView extends StatelessWidget {
         .toList();
     final catalog = ((data['catalog'] as List?) ?? [])
         .whereType<Map>()
+        .where(
+          (row) =>
+              ((row['criteria'] as Map?)?['type'] ?? 'STREAK_DAYS') ==
+              'STREAK_DAYS',
+        )
         .toList();
     final milestones =
         catalog
@@ -237,7 +243,7 @@ class RewardsView extends StatelessWidget {
                   ),
                   TextButton(
                     onPressed: busy ? null : onSeen,
-                    child: const Text('Tuyệt vời!'),
+                    child: const Text('Nhận / Xem phần thưởng'),
                   ),
                 ],
               ),
@@ -286,8 +292,12 @@ class RewardsView extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: AppCard(
-                borderColor: milestone == threshold ? Theme.of(context).colorScheme.primary : null,
-                color: milestone == threshold ? Theme.of(context).colorScheme.primaryContainer : null,
+                borderColor: milestone == threshold
+                    ? Theme.of(context).colorScheme.primary
+                    : null,
+                color: milestone == threshold
+                    ? Theme.of(context).colorScheme.primaryContainer
+                    : null,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -352,11 +362,17 @@ class RewardsView extends StatelessWidget {
                         ),
                         if (grant['description'] != null)
                           Text('${grant['description']}'),
+                        if (grant['message'] is String)
+                          Text('${grant['message']}'),
+                        if (grant['avatarKey'] is String)
+                          RewardAvatarPicture(
+                            avatarKey: grant['avatarKey'] as String,
+                          ),
                         if (grant['kind'] == 'TITLE') const Text('Danh hiệu'),
                         if ([
                           'TITLE',
                           'AVATAR_FRAME',
-                          'EMOJI',
+                          'AVATAR_PICTURE',
                         ].contains(grant['kind']))
                           TextButton(
                             onPressed: busy || onEquip == null

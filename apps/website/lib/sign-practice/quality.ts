@@ -8,7 +8,7 @@ import type {
 /** Pilot defaults only; every limit may be overridden by the caller's versioned policy. */
 export const DEFAULT_QUALITY_POLICY: Readonly<QualityPolicy> = Object.freeze({
 	minCoverage: 0.5,
-	minPoseCoverage: 0.8,
+	minPoseCoverage: 0,
 	minFps: 8,
 	minDurationMs: 250,
 	minSourceFrames: 4,
@@ -112,14 +112,12 @@ export function assessQuality(
 		let previousReference = reference.timestampsMs[0],
 			referenceGap = 0;
 		for (let t = 0; t < reference.frames; t++) {
-			const i = t * reference.dimensions,
-				wrist = i + 126 + hand * 2;
+			const i = t * reference.dimensions;
 			const needed =
-				reference.mask[wrist] === 1 &&
 				reference.mask[i + hand * 63 + 27] === 1 &&
 				reference.features[i + 132 + hand] > 0.2;
 			const observed =
-				query.mask[wrist] === 1 && query.mask[i + hand * 63 + 27] === 1;
+				query.mask[i + hand * 63 + 27] === 1;
 			if (needed) {
 				required++;
 				referenceGap = Math.max(
@@ -224,10 +222,10 @@ export function assessQuality(
 	const visible = [0, 1].map(hand => {
 		let count = 0;
 		for (let t = 0; t < query.frames; t++)
-			if (query.mask[t * query.dimensions + 126 + hand * 2] && query.mask[t * query.dimensions + hand * 63 + 27]) count++;
+			if (query.mask[t * query.dimensions + hand * 63 + 27]) count++;
 		let required = 0;
 		for (let t = 0; t < reference.frames; t++)
-			if (reference.mask[t * reference.dimensions + 126 + hand * 2] && reference.mask[t * reference.dimensions + hand * 63 + 27]) required++;
+			if (reference.mask[t * reference.dimensions + hand * 63 + 27]) required++;
 		return required ? Math.min(1, count / required) : 0;
 	});
 	const strictCoverage = coverage;

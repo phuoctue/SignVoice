@@ -22,6 +22,7 @@ export const settingsBody = z.object({
   speechSpeed: z.number().min(0.5).max(2).optional(),
   speechPitch: z.number().min(0.5).max(2).optional(),
   autoSpeak: z.boolean().optional(),
+  avatarPicture: z.union([z.literal(''),z.string().regex(/^avatar-(0[1-9]|1[0-9]|2[0-4])$/)]).optional(),
   avatarColor: z.number().int().min(0).max(3).optional(),
   notificationsEnabled: z.boolean().optional(),
   studyReminder: z.object({

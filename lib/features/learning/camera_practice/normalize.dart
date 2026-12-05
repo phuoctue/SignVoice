@@ -27,6 +27,34 @@ NormalizedClip normalizeClip(
       size = clip.frames.length;
   final values = List<double>.filled(size * 134, double.nan),
       mask = List<int>.filled(size * 134, 0);
+  final wrists = <List<double>>[], palms = <double>[];
+  for (final f in clip.frames) {
+    for (final h in f.hands) {
+      if (h == null ||
+          h.length != 21 ||
+          !h.every((p) => p.take(3).every((v) => v.isFinite))) {
+        continue;
+      }
+      wrists.add([h[0][0] * clip.aspect, h[0][1]]);
+      palms.add(
+        math.sqrt(
+          math.pow((h[9][0] - h[0][0]) * clip.aspect, 2) +
+              math.pow(h[9][1] - h[0][1], 2) +
+              math.pow((h[9][2] - h[0][2]) * clip.aspect, 2),
+        ),
+      );
+    }
+  }
+  palms.sort();
+  final fallbackAnchor = [
+    for (var d = 0; d < 2; d++)
+      wrists.fold<double>(0, (sum, p) => sum + p[d]) /
+          math.max(1, wrists.length),
+  ];
+  final fallbackWidth = math.max(
+    .001,
+    (palms.isEmpty ? .07 : palms[palms.length ~/ 2]) * 5,
+  );
   final handValid = <List<bool>>[], poseValid = <bool>[];
   var invalid =
       !clip.aspect.isFinite ||
@@ -50,7 +78,7 @@ NormalizedClip normalizeClip(
       throw const FormatException('Invalid landmark shape');
     }
     for (final p in frame.pose) {
-      if (!point(p) || p.length < 4 || !p[3].isFinite) {
+      if (p.length < 4 || (p[3] > .4 && !point(p))) {
         invalid = true;
       }
     }
@@ -69,7 +97,12 @@ NormalizedClip normalizeClip(
         b[3] > 0.4 &&
         width > 0.08;
     poseValid.add(goodPose);
-    final anchor = [(ax[0] + bx[0]) / 2, (ax[1] + bx[1]) / 2];
+    final anchor = goodPose
+        ? [(ax[0] + bx[0]) / 2, (ax[1] + bx[1]) / 2]
+        : [
+            reflect ? clip.aspect - fallbackAnchor[0] : fallbackAnchor[0],
+            fallbackAnchor[1],
+          ];
     void put(int d, double v) {
       values[offset + d] = v;
       mask[offset + d] = v.isFinite ? 1 : 0;
@@ -105,10 +138,11 @@ NormalizedClip normalizeClip(
           put(s * 63 + j * 3 + d, local[j][d] / palm * 0.15);
         }
       }
-      if (goodPose) {
-        for (var d = 0; d < 2; d++) {
-          put(126 + s * 2 + d, (wrist[d] - anchor[d]) / width * 0.65);
-        }
+      for (var d = 0; d < 2; d++) {
+        put(
+          126 + s * 2 + d,
+          (wrist[d] - anchor[d]) / (goodPose ? width : fallbackWidth) * 0.65,
+        );
       }
     }
     if (goodPose && point(nose) && nose.length >= 4 && nose[3] > 0.4) {
@@ -123,16 +157,16 @@ NormalizedClip normalizeClip(
       timestamps = <double>[];
   final first = clip.frames.first.timestampMs,
       duration = clip.frames.last.timestampMs - first;
-  var left = 0;
   for (var t = 0; t < frames; t++) {
-    final time = first + t * duration / (frames - 1);
-    timestamps.add(time);
-    while (left < size - 2 && clip.frames[left + 1].timestampMs < time) {
-      left++;
-    }
-    final fraction =
-        (time - clip.frames[left].timestampMs) /
-        (clip.frames[left + 1].timestampMs - clip.frames[left].timestampMs);
+    // Match the index grid of D1 extraction, including irregular source timestamps.
+    final index = t * (size - 1) / (frames - 1);
+    final left = math.min(size - 2, index.floor()), fraction = index - left;
+    timestamps.add(
+      clip.frames[left].timestampMs +
+          fraction *
+              (clip.frames[left + 1].timestampMs -
+                  clip.frames[left].timestampMs),
+    );
     for (var d = 0; d < 134; d++) {
       final a = left * 134 + d, b = a + 134, target = t * 134 + d;
       if (fraction == 0 && mask[a] == 1) {

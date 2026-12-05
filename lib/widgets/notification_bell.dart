@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 
 import '../core/navigation.dart';
+import 'user_avatar.dart';
 import '../services/notifications/notification_service.dart';
 import 'ui.dart' show AppCard, EmptyView, Notice;
 import 'notification_updates_switch.dart';
@@ -26,7 +27,9 @@ Future<void> showNotificationInbox(BuildContext context) async {
     barrierDismissible: true,
     barrierLabel: 'Đóng thông báo',
     barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 160),
+    transitionDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 160),
     pageBuilder: (_, animation, secondary) => Stack(
       children: [
         Positioned(
@@ -47,8 +50,134 @@ Future<void> showNotificationInbox(BuildContext context) async {
   );
 }
 
-class NotificationBell extends StatelessWidget {
+class NotificationBell extends StatefulWidget {
   const NotificationBell({super.key});
+  @override
+  State<NotificationBell> createState() => _NotificationBellState();
+}
+
+class _NotificationBellState extends State<NotificationBell>
+    with WidgetsBindingObserver {
+  int? epoch;
+  bool checking = false;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final state = context.read<NotificationService>().state;
+    if (epoch != state.accountEpoch) {
+      epoch = state.accountEpoch;
+      WidgetsBinding.instance.addPostFrameCallback((_) => celebrate());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) celebrate();
+  }
+
+  Future<void> celebrate() async {
+    if (!mounted || checking) return;
+    final state = context.read<NotificationService>().state,
+        owner = state.accountEpoch;
+    if (state.guest || state.service == null) return;
+    checking = true;
+    try {
+      final result = await state.service!.api.get('/rewards');
+      if (!mounted || !state.isCurrent(owner)) return;
+      final grants = (((result['data'] as Map?)?['grants'] as List?) ?? [])
+          .whereType<Map>()
+          .where((g) => g['seenAt'] == null)
+          .toList();
+      for (final grant in grants.take(3)) {
+        if (!mounted || !state.isCurrent(owner)) return;
+        final action = await showDialog<String>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Bạn nhận được phần thưởng mới'),
+            content: Semantics(
+              liveRegion: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (grant['avatarKey'] is String)
+                    RewardAvatarPicture(
+                      avatarKey: grant['avatarKey'] as String,
+                    ),
+                  Text('${grant['name']}'),
+                  Text('${grant['message'] ?? grant['description'] ?? ''}'),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'view'),
+                child: const Text('Xem phần thưởng'),
+              ),
+              if ([
+                'AVATAR_PICTURE',
+                'AVATAR_FRAME',
+                'TITLE',
+              ].contains(grant['kind']))
+                TextButton(
+                  onPressed: () => Navigator.pop(context, 'equip'),
+                  child: const Text('Đeo ngay'),
+                ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'seen'),
+                child: const Text('Nhận'),
+              ),
+            ],
+          ),
+        );
+        if (action == null) return;
+        if (!mounted || !state.isCurrent(owner)) return;
+        if (action == 'equip') {
+          await state.service!.api.post(
+            '/rewards/${grant['_id']}/equip',
+            body: {'equipped': true},
+          );
+          await state.loadRewardEquipment();
+        }
+        await state.service!.api.post(
+          '/rewards/${grant['_id']}/seen',
+          body: {},
+        );
+        if (!mounted || !state.isCurrent(owner)) return;
+        if (action == 'view') {
+          pushAppRoute(context, '/rewards');
+          return;
+        }
+      }
+      if (grants.length > 3 && mounted && state.isCurrent(owner)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Còn ${grants.length - 3} phần thưởng mới'),
+            action: SnackBarAction(
+              label: 'Xem tất cả',
+              onPressed: () => pushAppRoute(context, '/rewards'),
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      /* Retry on next foreground. */
+    } finally {
+      checking = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final unread = context.watch<NotificationService>().unreadCount;

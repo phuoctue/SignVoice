@@ -30,3 +30,7 @@
 .rewards button {min-height:44px;}
 .rewards .reward-celebration p {max-width:65ch;max-height:80px;overflow:auto;}
 .rewards .reward-earned {background:var(--ui-card);}
+
+.reward-popup{position:fixed;z-index:80;bottom:24px;right:24px;width:min(380px,calc(100vw - 32px));padding:20px;border:1px solid var(--app-border,#8885);border-radius:20px;background:var(--card,var(--ui-card,#fff));color:var(--foreground,var(--ui-foreground,#17213a));box-shadow:0 12px 48px #0003;display:grid;gap:10px}.reward-popup>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.reward-avatar-picture{border-radius:50%;object-fit:cover;max-width:100%;height:auto}.reward-picture-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px}.reward-picture-grid button{display:grid;justify-items:center;gap:6px;padding:12px;border:1px solid var(--app-border,#8885);border-radius:12px;min-height:44px;background:transparent;color:inherit}.reward-picture-grid button[aria-pressed=true]{outline:2px solid #4c78ed}.reward-picture-grid button:disabled{opacity:.6}.reward-picture-grid button:disabled img{filter:grayscale(1)}
+
+@media(max-width:700px){.reward-popup{bottom:calc(88px + env(safe-area-inset-bottom));max-height:calc(100dvh - 172px);overflow:auto}}

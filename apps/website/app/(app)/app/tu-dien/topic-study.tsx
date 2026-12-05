@@ -1046,6 +1046,7 @@ function TopicStudySession({
 												<h1 ref={headingRef} tabIndex={-1}>
 													Bài {String(lessonPosition).padStart(2, "0")} – {word.word}
 												</h1>
+												<SignTutor key={word.id} request={request} entryId={word.id} word={word.word} definition={copy?.meaning} example={copy?.example} topic={word.categoryName} siblings={words.filter(v=>v.id!==word.id).map(v=>({word:v.word,definition:v.definition||""}))} />
 												<div className="study-lesson-badges">
 													{phaseIndicator && (
 														<span className={`study-phase-pill tone-${phaseIndicator.tone}`} data-testid="study-phase-badge">
@@ -1158,7 +1159,7 @@ function TopicStudySession({
 												)}
 											</section>
 
-											<SignTutor key={word.id} request={request} entryId={word.id} word={word.word} definition={copy?.meaning} example={copy?.example} />
+
 											<article className="study-panel study-details">
 												<div className="study-details-body">
 													{copy?.meaning && (

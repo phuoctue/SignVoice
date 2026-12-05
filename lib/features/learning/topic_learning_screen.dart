@@ -857,6 +857,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           stageLabel: stageText,
           stageTone: stageTone,
         ),
+        Align(alignment: Alignment.centerRight, child: SignTutorButton(key: ValueKey('tutor-${word['_id']}'), entryId: '${word['_id']}', word: '${word['word']}', definition: '${word['definition'] ?? ''}', example: '${word['usageExample'] ?? ''}', topic: '${data.topic['name'] ?? ''}', siblings: words.where((v) => v['_id'] != word['_id']).map((v) => <String,String>{'word': '${v['word']}', 'definition': '${v['definition'] ?? ''}'}).toList())),
         const SizedBox(height: 12),
         CameraPracticePanel(
           key: ValueKey('camera-${word['_id']}'),
@@ -914,7 +915,6 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         ],
         const SizedBox(height: 12),
         LessonDetailsCard(word: word, hasStepFrames: images.length > 1),
-        SignTutorButton(key: ValueKey('tutor-${word['_id']}'), entryId: '${word['_id']}', word: '${word['word']}', definition: '${word['definition'] ?? ''}', example: '${word['usageExample'] ?? ''}'),
         if (cameraPolicyError case final message?) ...[
           const SizedBox(height: 10),
           Semantics(liveRegion: true, child: Notice(message)),

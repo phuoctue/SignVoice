@@ -76,8 +76,9 @@ double dtwDistance(
         if (visibleHandsOnly &&
             d < 130 &&
             queryMask != null &&
-            queryMask[a] == 0)
+            queryMask[a] == 0) {
           continue;
+        }
         final delta = queryMask != null && queryMask[a] == 0
             ? missingPenalty
             : math.min((query[a] - reference[b]).abs(), 2.0);
@@ -115,7 +116,9 @@ class MatchResult {
     required this.score,
     required this.quality,
     required this.reasons,
+    this.components = const {},
   });
+  final Map<String, dynamic> components;
   final double distance, score;
   final MatchQuality quality;
   final List<String> reasons;
@@ -170,6 +173,188 @@ NormalizedClip repairHandGaps(NormalizedClip q) {
   );
 }
 
+// Apply the same comparison frame to live landmarks and legacy D1 templates.
+({NormalizedClip query, NormalizedClip reference}) comparisonFrame(
+  NormalizedClip query,
+  NormalizedClip reference,
+) {
+  NormalizedClip canonical(NormalizedClip clip) {
+    final features = List<double>.from(clip.features),
+        mask = List<int>.from(clip.mask),
+        center = [0.0, 0.0],
+        counts = [0, 0];
+    for (var t = 0; t < clip.frames; t++) {
+      for (var h = 0; h < 2; h++) {
+        for (var d = 0; d < 2; d++) {
+          final i = t * 134 + 126 + h * 2 + d;
+          if (mask[i] == 1) {
+            center[d] += features[i];
+            counts[d]++;
+          }
+        }
+      }
+    }
+    for (var d = 0; d < 2; d++) {
+      center[d] /= math.max(1, counts[d]);
+    }
+    var energy = 0.0, count = 0;
+    for (var t = 0; t < clip.frames; t++) {
+      for (var d = 126; d < 130; d++) {
+        final i = t * 134 + d;
+        if (mask[i] == 1) {
+          features[i] -= center[d % 2];
+          energy += features[i] * features[i];
+          count++;
+        }
+      }
+    }
+    final extent = math.max(.02, math.sqrt(energy / math.max(1, count)));
+    for (var t = 0; t < clip.frames; t++) {
+      for (var h = 0; h < 2; h++) {
+        features[t * 134 + 132 + h] = mask[t * 134 + h * 63 + 27] == 1 ? .4 : 0;
+      }
+      for (var d = 126; d < 130; d++) {
+        features[t * 134 + d] = features[t * 134 + d] / extent * .15;
+      }
+      mask[t * 134 + 130] = mask[t * 134 + 131] = 0;
+    }
+    return NormalizedClip(
+      frames: clip.frames,
+      fps: clip.fps,
+      features: features,
+      mask: mask,
+      timestampsMs: clip.timestampsMs,
+      mirrored: clip.mirrored,
+      dominantHand: clip.dominantHand,
+      dominantHandAdapted: clip.dominantHandAdapted,
+      capture: clip.capture,
+    );
+  }
+
+  final q = canonical(query), r = canonical(reference);
+  var dot = 0.0, cross = 0.0;
+  for (var t = 0; t < q.frames; t++) {
+    for (var h = 0; h < 2; h++) {
+      for (var j = 1; j < 21; j++) {
+        final i = t * 134 + h * 63 + j * 3;
+        if (q.mask[i] == 1 &&
+            q.mask[i + 1] == 1 &&
+            r.mask[i] == 1 &&
+            r.mask[i + 1] == 1) {
+          dot +=
+              q.features[i] * r.features[i] +
+              q.features[i + 1] * r.features[i + 1];
+          cross +=
+              q.features[i] * r.features[i + 1] -
+              q.features[i + 1] * r.features[i];
+        }
+      }
+    }
+  }
+  final angle = math.atan2(cross, dot).clamp(-math.pi / 12, math.pi / 12),
+      c = math.cos(angle),
+      sn = math.sin(angle);
+  for (var t = 0; t < q.frames; t++) {
+    for (final i in [
+      for (var h = 0; h < 2; h++)
+        for (var j = 0; j < 21; j++) t * 134 + h * 63 + j * 3,
+      t * 134 + 126,
+      t * 134 + 128,
+    ]) {
+      final x = q.features[i], y = q.features[i + 1];
+      q.features[i] = x * c - y * sn;
+      q.features[i + 1] = x * sn + y * c;
+    }
+  }
+  return (query: q, reference: r);
+}
+
+Map<String, dynamic> measureComponents(
+  NormalizedClip query,
+  NormalizedClip reference,
+) {
+  final pair = comparisonFrame(query, reference),
+      q = pair.query,
+      r = pair.reference;
+  double distance(int start, int end) {
+    final mask = [
+      for (var i = 0; i < r.mask.length; i++)
+        i % 134 >= start && i % 134 < end
+            ? r.mask[i]
+            : (i % 134 >= 132 ? 1 : 0),
+    ];
+    return dtwDistance(
+      q.features,
+      r.features,
+      frames: q.frames,
+      maxRun: 2,
+      queryMask: q.mask,
+      referenceMask: mask,
+    );
+  }
+
+  final handShape = math.exp(-distance(0, 126) / .2),
+      pathShape = math.exp(-distance(126, 130) / .3),
+      speedRatio = query.capture.durationMs / reference.capture.durationMs,
+      tempo = math.exp(-math.log(speedRatio).abs() * .35);
+  final visibility = <double>[];
+  for (var h = 0; h < 2; h++) {
+    var present = 0, required = 0;
+    for (var t = 0; t < q.frames; t++) {
+      if (r.mask[t * 134 + h * 63 + 27] == 1) {
+        required++;
+        if (q.mask[t * 134 + h * 63 + 27] == 1) present++;
+      }
+    }
+    visibility.add(required > 0 ? present / required : 1);
+  }
+  double edge(int t) {
+    var sum = 0.0, n = 0;
+    for (var d = 0; d < 130; d++) {
+      final i = t * 134 + d;
+      if (q.mask[i] == 1 && r.mask[i] == 1) {
+        sum += math.pow(q.features[i] - r.features[i], 2);
+        n++;
+      }
+    }
+    return n > 0 ? math.exp(-math.sqrt(sum / n) / .2) : 0;
+  }
+
+  var height = 0.0, size = 0.0, n = 0;
+  for (var t = 0; t < query.frames; t++) {
+    for (var h = 0; h < 2; h++) {
+      final i = t * 134 + 126 + h * 2;
+      if (query.mask[i] == 1 && reference.mask[i] == 1) {
+        height += query.features[i + 1] - reference.features[i + 1];
+        size +=
+            math.sqrt(
+              math.pow(query.features[i], 2) +
+                  math.pow(query.features[i + 1], 2),
+            ) -
+            math.sqrt(
+              math.pow(reference.features[i], 2) +
+                  math.pow(reference.features[i + 1], 2),
+            );
+        n++;
+      }
+    }
+  }
+  return {
+    'handShape': handShape.isFinite ? handShape : 0.0,
+    'pathShape': pathShape.isFinite ? pathShape : 0.0,
+    'tempo': tempo,
+    'speedRatio': speedRatio,
+    'visibility': visibility.reduce(math.min),
+    if (visibility[0] < .5) 'missingHand': 'left',
+    if (visibility[0] >= .5 && visibility[1] < .5) 'missingHand': 'right',
+    'start': edge(0),
+    'end': edge(q.frames - 1),
+    if (n > 0 && query.capture.poseCoverage >= .8)
+      'heightOffset': height / n / .65,
+    if (n > 0 && query.capture.poseCoverage >= .8) 'sizeOffset': size / n / .65,
+  };
+}
+
 MatchResult matchSign(
   NormalizedClip query,
   SignTemplate template, {
@@ -215,31 +400,33 @@ MatchResult matchSign(
       return bad('INVALID_INPUT');
     }
   }
+  final pair = comparisonFrame(query, reference);
+  final scoringQuery = pair.query, scoringReference = pair.reference;
   final rawDistance = dtwDistance(
-    query.features,
-    reference.features,
+    scoringQuery.features,
+    scoringReference.features,
     frames: query.frames,
     band: band,
     maxRun: maxRun,
     missingPenalty: missingPenalty,
-    queryMask: query.mask,
-    referenceMask: reference.mask,
+    queryMask: scoringQuery.mask,
+    referenceMask: scoringReference.mask,
     referenceFaceOptional: [
       for (var t = 0; t < reference.frames; t++)
         referenceHandNearFace(reference, t),
     ],
   );
-  final repaired = repairHandGaps(query);
+  final repaired = repairHandGaps(scoringQuery);
   final distance = dtwDistance(
     repaired.features,
-    reference.features,
+    scoringReference.features,
     visibleHandsOnly: true,
     frames: query.frames,
     band: band,
     maxRun: maxRun,
     missingPenalty: missingPenalty,
     queryMask: repaired.mask,
-    referenceMask: reference.mask,
+    referenceMask: scoringReference.mask,
     referenceFaceOptional: [
       for (var t = 0; t < reference.frames; t++)
         referenceHandNearFace(reference, t),
@@ -264,14 +451,28 @@ MatchResult matchSign(
   final rawCalibrated =
       rawDistance +
       (shortSpan ? 7 : 3) * math.max(0, rawDistance - (shortSpan ? .04 : .06));
-  final cap = math.exp(-rawCalibrated / scoreScale) < .7
+  final components = measureComponents(query, reference);
+  final phaseCap =
+      math.min(components['start'] as double, components['end'] as double) < .75
+      ? .69
+      : 1.0;
+  final rawScore = math.min(
+    assessment.quality.scoreCap,
+    math.min(
+      phaseCap,
+      math.exp(-rawCalibrated / scoreScale) *
+          (.95 + .05 * assessment.quality.coverage.clamp(0, 1)),
+    ),
+  );
+  final cap = rawScore < .7
       ? math.min(.49, assessment.quality.scoreCap)
       : assessment.quality.scoreCap;
   return MatchResult(
+    components: components,
     distance: effectiveDistance,
     score: effectiveDistance.isFinite
         ? math.min(
-            cap,
+            math.min(cap, phaseCap),
             math.exp(-calibrated / scoreScale) *
                 (.95 + .05 * assessment.quality.coverage.clamp(0, 1)),
           )

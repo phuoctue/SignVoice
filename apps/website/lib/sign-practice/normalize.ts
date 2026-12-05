@@ -9,6 +9,13 @@ import {
 	MAX_FRAMES,
 } from "./types.ts";
 
+/** Clip-wide fallback preserves trajectory when the seated user's shoulders are out of frame. */
+export function handFrame(frames: LandmarkClip["frames"], aspect: number) {
+ const wrists = frames.flatMap(f => f.hands.flatMap(h => h?.length === 21 && h.every(p => p.slice(0, 3).every(Number.isFinite)) ? [[h[0][0] * aspect, h[0][1]]] : []));
+ const palms = frames.flatMap(f => f.hands.flatMap(h => h?.length === 21 ? [Math.hypot((h[9][0]-h[0][0])*aspect,h[9][1]-h[0][1],(h[9][2]-h[0][2])*aspect)] : [])).filter(v => Number.isFinite(v) && v > 0).sort((a,b)=>a-b);
+ return {anchor: [0,1].map(d => wrists.reduce((sum,p)=>sum+p[d],0)/Math.max(1,wrists.length)), width: Math.max(.001, (palms[Math.floor(palms.length/2)] ?? .07)*5)};
+}
+
 const MIN_SHOULDER_WIDTH = 0.08;
 const MIN_PALM_SIZE = 0.015;
 const MIN_VISIBILITY = 0.4;
@@ -36,6 +43,7 @@ export function normalizeClip(
 		dims = FEATURE_DIMENSIONS;
 	const values = new Float64Array(size * dims).fill(NaN),
 		mask = new Uint8Array(size * dims);
+	const fallback = handFrame(clip.frames, clip.aspect);
 	const handValid: boolean[][] = [],
 		poseValid: boolean[] = [];
 	let invalid =
@@ -58,7 +66,7 @@ export function normalizeClip(
 			invalid = true;
 		if (frame.hands.length !== 2 || frame.pose.length !== 33) invalid = true;
 		for (const p of frame.pose)
-			if (!point(p) || !Number.isFinite(p[3])) invalid = true;
+			if (p.slice(0, 3).some(v => !Number.isFinite(v)) && p[3] > MIN_VISIBILITY) invalid = true;
 		const a = frame.pose[11],
 			b = frame.pose[12],
 			nose = frame.pose[0];
@@ -74,7 +82,7 @@ export function normalizeClip(
 		);
 		poseValid.push(goodPose);
 		const anchor =
-			ax && bx ? [(ax[0] + bx[0]) / 2, (ax[1] + bx[1]) / 2] : [NaN, NaN];
+			goodPose && ax && bx ? [(ax[0] + bx[0]) / 2, (ax[1] + bx[1]) / 2] : [reflect ? clip.aspect - fallback.anchor[0] : fallback.anchor[0], fallback.anchor[1]];
 		const put = (d: number, v: number) => {
 			values[offset + d] = v;
 			mask[offset + d] = Number.isFinite(v) ? 1 : 0;
@@ -102,9 +110,8 @@ export function normalizeClip(
 			for (let j = 0; j < 21; j++)
 				for (let d = 0; d < 3; d++)
 					put(s * 63 + j * 3 + d, (local[j][d] / palm) * 0.15);
-			if (goodPose)
-				for (let d = 0; d < 2; d++)
-					put(126 + s * 2 + d, ((wrist[d] - anchor[d]) / width) * 0.65);
+			for (let d = 0; d < 2; d++)
+					put(126 + s * 2 + d, ((wrist[d] - anchor[d]) / (goodPose ? width : fallback.width)) * 0.65);
 		}
 		if (goodPose && point(nose) && nose[3] > MIN_VISIBILITY) {
 			const n = xy(nose);
@@ -117,14 +124,11 @@ export function normalizeClip(
 	const timestampsMs = new Float64Array(count);
 	const first = clip.frames[0].timestampMs,
 		durationMs = clip.frames[size - 1].timestampMs - first;
-	let left = 0;
 	for (let t = 0; t < count; t++) {
-		const time = first + (t * durationMs) / (count - 1);
-		timestampsMs[t] = time;
-		while (left < size - 2 && clip.frames[left + 1].timestampMs < time) left++;
-		const fraction =
-			(time - clip.frames[left].timestampMs) /
-			(clip.frames[left + 1].timestampMs - clip.frames[left].timestampMs);
+        // D1 templates use an index grid; time-grid interpolation erased observations at sparse detector gaps.
+        const index = t * (size - 1) / (count - 1);
+        const left = Math.min(size - 2, Math.floor(index)), fraction = index - left;
+        timestampsMs[t] = clip.frames[left].timestampMs + fraction * (clip.frames[left+1].timestampMs - clip.frames[left].timestampMs);
 		for (let d = 0; d < dims; d++) {
 			const a = left * dims + d,
 				b = a + dims,

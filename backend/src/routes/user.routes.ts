@@ -1,3 +1,5 @@
+import {rewardsEnabled} from '../services/rewards.service';
+import {RewardGrant} from '../models/Reward.model';
 import { Router } from 'express';
 import { z } from 'zod';
 import { User, AccountType } from '../models/User.model';
@@ -51,6 +53,10 @@ router.patch('/profile', validate(z.object({body: profileBody})), async (req, re
       if (displayName !== undefined) current.displayName = displayName;
       if (avatarUrl !== undefined) current.avatarUrl = avatarUrl || undefined;
       if (avatarImage !== undefined) current.avatarUrl = await saveAvatarImage(req.user!.id.toString(), avatarImage);
+      if(avatarUrl !== undefined || avatarImage !== undefined) {
+        await RewardGrant.updateMany({userId:req.user!.id,kind:'AVATAR_PICTURE'},{$set:{equipped:false}},{session});
+        await UserSettings.updateOne({userId:req.user!.id},{$set:{avatarPicture:''}},{session});
+      }
       await current.save({session});
       return current;
     });
@@ -72,6 +78,14 @@ router.patch('/settings', validate(z.object({body: settingsBody})), async (req, 
       for (const [key, value] of Object.entries(req.body.notificationPreferences)) changes[`notificationPreferences.${key}`] = value;
     }
     const settings = await userTransaction(req.user!.id, async session => {
+      if (req.body.avatarPicture !== undefined || req.body.avatarColor !== undefined) {
+        const key = req.body.avatarPicture || '';
+        if(key && !rewardsEnabled()) throw new AppError('Phần thưởng đang tắt.',404,'REWARDS_DISABLED');
+        if(key && !await RewardGrant.exists({userId:req.user!.id,kind:'AVATAR_PICTURE',avatarKey:key,status:{$ne:'REVOKED'}}).session(session)) throw new AppError('Ảnh đại diện chưa được mở khóa.',403,'AVATAR_NOT_OWNED');
+        changes.avatarPicture=key;
+        await RewardGrant.updateMany({userId:req.user!.id,kind:'AVATAR_PICTURE'},{$set:{equipped:false}},{session});
+        if(key) await RewardGrant.updateOne({userId:req.user!.id,kind:'AVATAR_PICTURE',avatarKey:key,status:{$ne:'REVOKED'}},{$set:{equipped:true}},{session});
+      }
       if (req.body.studyReminder) {
         const previous = await UserSettings.findOne({userId: req.user!.id}).select('studyReminder').session(session).lean();
         const normalize = (plan: import('../models/UserSettings.model').IUserSettings['studyReminder'] | undefined) => plan && JSON.stringify([plan.enabled, plan.hour, plan.minute, plan.timezone, [...plan.weekdays].sort()]);

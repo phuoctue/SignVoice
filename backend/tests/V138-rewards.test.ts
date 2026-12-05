@@ -24,7 +24,7 @@ it('seeds a stable year-long catalog without overwriting admin edits', async () 
   await seedRewards();
   const count = await RewardDefinition.countDocuments(); expect(count).toBeGreaterThanOrEqual(25);
   expect(await RewardDefinition.distinct('criteria.threshold')).toEqual(expect.arrayContaining([3,7,14,21,30,45,60,100,150,200,250,300,365]));
-  expect(await RewardDefinition.distinct('kind')).toEqual(expect.arrayContaining(['BADGE','TITLE','AVATAR_FRAME','EMOJI']));
+  expect(await RewardDefinition.distinct('kind')).toEqual(expect.arrayContaining(['BADGE','TITLE','AVATAR_FRAME','AVATAR_PICTURE','GOAL']));
   await RewardDefinition.updateOne({seedKey:'BADGE:7'}, {$set:{name:'Tên quản trị',active:false}});
   await Promise.all([seedRewards(), seedRewards()]);
   expect(await RewardDefinition.countDocuments()).toBe(count);
@@ -34,7 +34,7 @@ it('grants every eligible milestone in a jumped streak exactly once', async () =
   await seedRewards();
   await LearningEvent.create(Array.from({length:45}, (_,i) => ({userId,entryId:new Types.ObjectId(),topicId:new Types.ObjectId(),topicName:'V138',kind:'SELF_RATED',createdAt:new Date(+now-i*86400000)})));
   await evaluateRewards(userId,now); await evaluateRewards(userId,now);
-  expect(await RewardGrant.countDocuments({userId})).toBe(await RewardDefinition.countDocuments({'criteria.threshold':{$lte:45}}));
+  expect(await RewardGrant.countDocuments({userId})).toBe(await RewardDefinition.countDocuments({'criteria.type':'STREAK_DAYS','criteria.threshold':{$lte:45}}));
 });
 it('validates ownership, kind and revoked status and keeps one item per equipment slot', async () => {
   const frame = await RewardDefinition.create({name:'Đồng',kind:'AVATAR_FRAME',frameStyle:'bronze',criteria:{type:'STREAK_DAYS',threshold:3}});

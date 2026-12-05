@@ -23,7 +23,7 @@ test("support decodes bounded sources and falls back from real reasons", () => {
 	);
 	assert.match(supportFallback(["LOW_FPS"]).text, /khung hình/);
 	assert.match(supportFallback(["HAND_GAP"]).text, /giữ tay/);
-	assert.equal(tutorQuestions.length, 4);
+	assert.equal(tutorQuestions.length, 6);
 });
 test("support request sends only the explicit summary with abort signal", async () => {
 	const body = { word: "Chào", reasons: ["LOW_FPS"] },
@@ -47,6 +47,8 @@ test("tutor fallback uses only supplied dictionary text", () => {
 		tutorFallback("example", "Nghĩa đã lưu.", "Em chào cô.").text,
 		"Em chào cô.",
 	);
-	assert.equal(tutorFallback("usage", "Nghĩa đã lưu.").text, "Nghĩa đã lưu.");
-	assert.match(tutorFallback("difference").text, /chưa có thông tin/);
+	assert.match(tutorFallback("usage", "Nghĩa đã lưu.").text, /Nghĩa đã lưu/);
+	assert.match(tutorFallback("difference").text, /chưa có thông tin/i);
 });
+
+test("V142 offline questions differ",()=>{const answers=tutorQuestions.map(q=>tutorFallback(q.id,"Lời chào khi gặp nhau.","Em chào cô.",{word:"Xin chào",topic:"Giao tiếp",siblings:[{word:"Tạm biệt",definition:"Lời chào khi chia tay."}]}).text);assert.equal(new Set(answers).size,6);assert.match(answers[0],/chia tay/);});

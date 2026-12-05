@@ -22,10 +22,10 @@ it('rejects invented advice, handles provider failure and coalesces cached reque
  spy.mockRejectedValue(new Error('private provider failure'));
  expect((await coachAdvice('u',{word:'Chào',reasons:['HAND_GAP']})).source).toBe('rules');
 });
-it('grounds suggested tutor answers and disables free text without AI',async () => {
+it('grounds suggested tutor answers and answers free text without AI',async () => {
  vi.stubEnv('SIGNVOICE_LM_STUDIO_URL','');vi.stubEnv('SIGNVOICE_CF_ACCOUNT_ID','');
  expect((await tutorAnswer('u',context,{suggested:'example'})).text).toBe('Em chào cô giáo.');
- expect((await tutorAnswer('u',context,{question:'Xin chào dùng khi nào?'})).text).toContain('hỏi tự do chưa bật');
+ expect((await tutorAnswer('u',context,{question:'Xin chào dùng khi nào?'})).text).toContain('Lời chào khi gặp nhau');
 });
 it('blocks injection and off-topic free text before calling the provider',async () => {
  vi.stubEnv('SIGNVOICE_LM_STUDIO_URL','http://fixture.invalid');
@@ -74,4 +74,14 @@ it('expires suggested answer cache after seven days',async()=>{
  await vi.advanceTimersByTimeAsync(6*86400000);await tutorAnswer('u',context,{suggested:'example'});expect(spy).toHaveBeenCalledTimes(1);
  await vi.advanceTimersByTimeAsync(86400000+1);await tutorAnswer('u',context,{suggested:'example'});expect(spy).toHaveBeenCalledTimes(2);
  }finally{vi.useRealTimers();}
+});
+
+it('V142 six distinct grounded answers with sibling meanings',async()=>{
+ vi.stubEnv('SIGNVOICE_LM_STUDIO_URL','');vi.stubEnv('SIGNVOICE_CF_ACCOUNT_ID','');
+ const c={...context,siblings:[{word:'Tạm biệt',definition:'Lời chào khi chia tay.'},{word:'Cảm ơn',definition:'Bày tỏ lòng biết ơn.'}]};
+ const answers=await Promise.all((['difference','example','memory','usage','related','quick'] as const).map(suggested=>tutorAnswer('u',c,{suggested})));
+ expect(new Set(answers.map(a=>a.text)).size).toBe(6);
+ expect(answers[0].text).toContain('Lời chào khi chia tay');expect(answers[0].text).toContain('Bày tỏ lòng biết ơn');
+ for(const a of answers)expect(a.text).not.toMatch(/uốn ngón|xoay cổ tay|thấp hơn cằm/);
+ expect((await tutorAnswer('u',c,{question:'chia tay nghĩa là gì?'})).text).toContain('Tạm biệt');
 });

@@ -69,8 +69,9 @@ export function rewardStreaks(rows: Activity[]) {
 export async function learningRewardRetention(userId: Types.ObjectId, now: Date) {
   return (await import('./reward-history.service')).rewardHistoryPage(userId, now);
 }
-async function computeRetention(userId: Types.ObjectId, now: Date) {
-  const settings = await UserSettings.findOne({userId}).select('studyReminder.timezone weeklyGoal learningGoals').lean();
+export const learningGoalMetrics = (userId: Types.ObjectId, now: Date) => computeRetention(userId,now,false);
+async function computeRetention(userId: Types.ObjectId, now: Date, evaluate = true) {
+  const settings = await UserSettings.findOne({userId}).select('studyReminder.timezone weeklyGoal learningGoals').maxTimeMS(1000).lean();
   const timeZone = retentionTimezone(settings?.studyReminder?.timezone);
   const day = (field: string) => ({$dateToString: {date: field, format: '%Y-%m-%d', timezone: timeZone}});
   const minute = (field: string) => ({$dateToString: {date: field, format: '%Y-%m-%dT%H:%M', timezone: 'UTC'}});
@@ -89,11 +90,11 @@ async function computeRetention(userId: Types.ObjectId, now: Date) {
     {$group: {_id: '$date', words: {$addToSet: '$entry'}, minutes: {$addToSet: '$minute'}, newWords: {$addToSet: '$newEntry'}, reviewed: {$addToSet: '$reviewEntry'}}},
     {$project: {_id: 0, date: '$_id', words: {$size: '$words'}, minutes: {$size: '$minutes'},
       newWords: {$size: {$setDifference: ['$newWords', [null]]}}, reviewed: {$size: {$setDifference: ['$reviewed', [null]]}}}},
-  ]);
+  ]).option({maxTimeMS:1000});
   const result = retentionSummary(rows, now, timeZone, settings?.weeklyGoal || {unit: 'words', target: 35});
   const goals = settings?.learningGoals || {newWords: 5, reviewWords: 10};
   const metrics = {...result, rewardStreaks: rewardStreaks(rows), dailyGoalCompleted: result.today.newWords >= goals.newWords && result.today.reviewed >= goals.reviewWords};
-  try {await (await import('./rewards.service')).evaluateRewards(userId, now);}
+  try {if(evaluate) await (await import('./rewards.service')).evaluateRewards(userId, now);}
   catch {console.warn('Rewards evaluation deferred to daily batch.');}
   return metrics;
 }

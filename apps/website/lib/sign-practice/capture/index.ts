@@ -26,6 +26,9 @@ export type { ExtractedClip } from "./extractor.ts";
 export type { DetectorReady, LoadProgress } from "./landmark-worker.ts";
 
 export interface AttemptResult {
+ components?: import("../types.ts").AttemptComponents;
+ previousComponents?: import("../types.ts").AttemptComponents;
+ adviceVariant?: number;
 	score: number;
 	quality: MatchQuality;
 	reasons: string[];
@@ -362,6 +365,7 @@ export function createPracticeCapture(options: CaptureOptions) {
 					attempt.match,
 				);
 				return {
+					components: result.components,
 					score: result.score,
 					quality: result.quality,
 					reasons: result.reasons,

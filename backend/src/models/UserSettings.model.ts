@@ -36,6 +36,7 @@ export interface IUserSettings extends Document {
   speechPitch: number;
   autoSpeak: boolean;
   avatarColor: number;
+  avatarPicture?: string;
   
   // Notifications
   notificationsEnabled: boolean;
@@ -86,6 +87,7 @@ const UserSettingsSchema = new Schema<IUserSettings>(
     speechSpeed: { type: Number, min: 0.5, max: 2, default: 1 },
     speechPitch: { type: Number, min: 0.5, max: 2, default: 1 },
     autoSpeak: { type: Boolean, default: false },
+    avatarPicture: {type:String,default:''},
     avatarColor: { type: Number, min: 0, max: 3, default: 0 },
     notificationsEnabled: {
       type: Boolean,

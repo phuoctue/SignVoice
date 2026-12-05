@@ -2,16 +2,20 @@ import {Schema, model} from 'mongoose';
 
 const indexOptions = {autoCreate: process.env.NODE_ENV === 'test', autoIndex: process.env.NODE_ENV === 'test'};
 
-export const rewardKinds = ['BADGE', 'TITLE', 'VOUCHER_CODE', 'CUSTOM_TEXT', 'AVATAR_FRAME', 'EMOJI'] as const;
+export const rewardKinds = ['BADGE', 'TITLE', 'VOUCHER_CODE', 'CUSTOM_TEXT', 'AVATAR_FRAME', 'EMOJI', 'AVATAR_PICTURE', 'GOAL'] as const;
+export const conditionKeys = ['STREAK_DAYS', 'DAILY_GOAL', 'WEEKLY_GOAL', 'FIRST_LESSON', 'TOPIC_COMPLETED', 'WORDS_REMEMBERED'] as const;
+export const avatarKeys = Array.from({length:24}, (_,i) => `avatar-${String(i+1).padStart(2,'0')}`);
 export const frameStyles = ['bronze', 'silver', 'gold', 'emerald', 'sapphire', 'ruby', 'rainbow', 'legend'] as const;
 export const RewardDefinition = model('RewardDefinition', new Schema({
   seedKey: {type: String},
   name: {type: String, required: true, trim: true, maxlength: 100},
   description: {type: String, default: '', maxlength: 500},
+  message: {type: String, default: '', maxlength: 160},
+  avatarKey: {type: String, enum: avatarKeys},
   icon: {type: String, default: '🏅', maxlength: 100},
   kind: {type: String, enum: rewardKinds, required: true},
   frameStyle: {type: String, enum: frameStyles},
-  criteria: {type: {type: String, enum: ['STREAK_DAYS'], default: 'STREAK_DAYS'}, threshold: {type: Number, required: true, min: 1}},
+  criteria: {type: {type: String, enum: conditionKeys, default: 'STREAK_DAYS'}, threshold: {type: Number, required: true, min: 1}},
   active: {type: Boolean, default: true},
   validFrom: {type: Date, default: null}, validTo: {type: Date, default: null},
   maxGrants: {type: Number, default: null, min: 0},
@@ -33,6 +37,7 @@ export const RewardGrant = model('RewardGrant', new Schema({
   name: {type: String, required: true}, description: String, icon: String,
   kind: {type: String, enum: rewardKinds, required: true},
   frameStyle: {type: String, enum: frameStyles},
+  message: String, avatarKey: {type: String, enum: avatarKeys},
   equipped: {type: Boolean, default: false},
   voucherCode: {type: String, select: false},
   seenAt: {type: Date, default: null}, claimedAt: Date, revokedAt: Date,

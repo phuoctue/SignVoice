@@ -16,10 +16,10 @@ import {authClock} from './auth-clock';
 import {learningRetention} from './learning-retention.service';
 
 const day = 86400000;
-export async function createRewardNotification(userId: Types.ObjectId, grantId: Types.ObjectId, streakDays: number, name: string, now: Date, session: ClientSession) {
+export async function createRewardNotification(userId: Types.ObjectId, grantId: Types.ObjectId, streakDays: number, name: string, now: Date, session: ClientSession, message = '') {
   await UserNotification.updateOne({userId, key: `REWARD:${grantId}`}, {$setOnInsert: {
-    userId, key: `REWARD:${grantId}`, kind: 'REWARD', title: 'Bạn có phần thưởng mới',
-    body: `Bạn đạt chuỗi ${streakDays} ngày - nhận ${name}.`, route: '/rewards', read: false,
+    userId, key: `REWARD:${grantId}`, kind: 'REWARD', title: 'Bạn nhận được phần thưởng mới',
+    body: message || `Bạn đạt chuỗi ${streakDays} ngày - nhận ${name}.`, route: '/rewards', read: false,
     expiresAt: new Date(+now + 90 * day),
   }}, {upsert: true, session});
 }

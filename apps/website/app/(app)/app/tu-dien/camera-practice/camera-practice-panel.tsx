@@ -933,6 +933,14 @@ function ActiveCameraPracticePanel({
 						</div>
 					</div>}
 
+
+                    {practice.completed.rawAttempt?.components && <section className="cam-component-breakdown" aria-label="Chi tiết động tác">
+                     {([['handShape','Dạng tay'],['pathShape','Đường chuyển động'],['tempo','Nhịp độ']] as const).map(([key,label])=>{
+                      const value=Math.round((practice.completed?.rawAttempt?.components?.[key] ?? 0)*100);
+                      return <div key={key}><span>{label} <strong>{value}%</strong></span><progress aria-label={label} value={value} max={100}/></div>;
+                     })}
+                    </section>}
+
 					{practice.completed.tips.length > 0 && (
 						<div className="cam-tips-box" data-testid="camera-result-tips">
 							<p className="cam-tips-title">Gợi ý cải thiện:</p>
@@ -954,7 +962,7 @@ function ActiveCameraPracticePanel({
 						</div>
 					)}
 
-					<AttemptAdvice key={practice.completed.payload.attemptId} request={request} word={wordLabel} reasons={practice.completed.payload.reasons} bestScore={practice.completed.verdict.bestScore} />
+					<AttemptAdvice measurements={{components:practice.completed.rawAttempt?.components,previousComponents:practice.completed.rawAttempt?.previousComponents,adviceVariant:practice.completed.rawAttempt?.adviceVariant}} key={practice.completed.payload.attemptId} request={request} word={wordLabel} reasons={practice.completed.payload.reasons} bestScore={practice.completed.verdict.bestScore} />
 {practice.completed.unscorable && practice.unscorableStreak >= 2 && <p role="status">Đứng cách camera ~1 m, đủ sáng, hai tay trong khung</p>}
 					<div className="cam-actions">
 						{practice.hasTemplate && (
