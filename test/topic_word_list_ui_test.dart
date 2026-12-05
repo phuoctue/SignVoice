@@ -77,6 +77,17 @@ class _FailingTopicsService extends _TreeLearningService {
   }
 }
 
+class _OfflineLessonService extends _TreeLearningService {
+  bool offline = false;
+  @override
+  Future<LearningPage> topic(String id, {int page = 1, String stage = 'ALL'}) {
+    if (offline) {
+      return Future.error(Exception('NETWORK_ERROR http://localhost:8001'));
+    }
+    return super.topic(id, page: page, stage: stage);
+  }
+}
+
 class _TreeLearningService extends DemoLearningService {
   _TreeLearningService() {
     enrolled = true;
@@ -334,6 +345,29 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('cached lesson list warns offline and retry restores the list', (tester) async {
+    final service = _OfflineLessonService();
+    await mountApp(tester, screen: '/learn/topic/${_commChildId(3)}', learningService: service);
+    final scrollable = find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('ai'), 300, scrollable: scrollable);
+    expect(find.text('ai'), findsOneWidget);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 1800));
+    await tester.pumpAndSettle();
+    service.offline = true;
+    await tester.tap(find.byTooltip('Làm mới'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Đang hiển thị dữ liệu đã lưu'), findsOneWidget);
+    final retry = find.text('Thử lại');
+    expect(retry, findsOneWidget);
+    service.offline = false;
+    await tester.ensureVisible(retry);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(retry, findsNothing);
+    await tester.scrollUntilVisible(find.text('ai'), 300, scrollable: scrollable);
+    expect(find.text('ai'), findsOneWidget);
+  });
 
   testWidgets('route split keeps study=1 on TopicLearningScreen and non-study on TopicWordListScreen', (
     tester,

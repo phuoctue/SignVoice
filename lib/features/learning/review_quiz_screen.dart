@@ -1,3 +1,4 @@
+import '../../services/api/user_error.dart';
 import '../../core/navigation.dart';
 
 import 'dart:async';
@@ -92,7 +93,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       confirmed = saved.isEmpty ? null : saved;
     } catch (e) {
       if (mounted) {
-        error = e is ApiException ? e.message : 'Chưa tải được bài ôn tập.';
+        error = e is ApiException ? userError(e) : 'Chưa tải được bài ôn tập.';
       }
     } finally {
       if (mounted) setState(() => loading = false);
@@ -191,7 +192,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                     ? e.message
                     : mediaAccessError(e.toString()).message)
               : (e is ApiException
-                    ? e.message
+                    ? userError(e)
                     : 'Camera đã mở nhưng chưa kết nối được dịch vụ nhận diện. Hãy thử kết nối lại.');
         });
       }
@@ -381,7 +382,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       if (mounted) {
         setState(
           () => error = e is ApiException
-              ? e.message
+              ? userError(e)
               : 'Chưa lưu được kết quả camera.',
         );
       }
@@ -399,7 +400,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       if (mounted) {
         setState(
           () => error = e is ApiException
-              ? e.message
+              ? userError(e)
               : 'Chưa hoàn tất được bài ôn tập.',
         );
       }

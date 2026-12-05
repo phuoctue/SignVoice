@@ -5,6 +5,10 @@ String maskSessionIp(String? raw) {
     RegExp(r'^::ffff:', caseSensitive: false),
     '',
   );
+  if (RegExp(r'^(?:\d{1,3}\.){3}xxx$').hasMatch(value) &&
+      value.split('.').take(3).every((part) => int.parse(part) <= 255)) {
+    return value;
+  }
   if (RegExp(r'^(?:\d{1,3}\.){3}\d{1,3}$').hasMatch(value) &&
       value.split('.').every((part) => int.parse(part) <= 255)) {
     return '${value.split('.').take(3).join('.')}.xxx';

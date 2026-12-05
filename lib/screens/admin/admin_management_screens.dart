@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/admin/admin_workspace_service.dart';
 import '../../services/api/api_exception.dart';
+import '../../services/api/user_error.dart';
 import '../../widgets/ui.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_media_preview.dart';
@@ -16,8 +17,8 @@ import 'dictionary_import_screen.dart';
 String adminError(Object error) => error is ApiException
     ? error.code == 'CONTENT_DECISION_CONFLICT'
           ? 'Nội dung đã được xử lý bởi người khác, tải lại'
-          : error.message
-    : 'Không thể kết nối máy chủ. Hãy thử lại.';
+          : userError(error)
+    : userError(error);
 String recordId(dynamic value) =>
     value is Map ? '${value['_id']}' : '${value ?? ''}';
 const statusLabels = {
@@ -656,8 +657,21 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   late Set<String> _permissions;
   late String _status, _difficulty, _role, _category, _parent;
   bool _loading = false, _saving = false, _optionsReady = false;
-  String? _failedVideoUrl;
-  bool get _videoFailed => _failedVideoUrl != null && _failedVideoUrl == _fields['videoUrl']?.text.trim();
+  String? _failedVideoUrl, _validatedVideoUrl;
+  String _currentVideoUrl = '';
+  int _videoGeneration = 0;
+  bool get _videoFailed => resource == 'dictionary' &&
+      (_validatedVideoUrl == null || _validatedVideoUrl != _fields['videoUrl']?.text.trim() || _failedVideoUrl != null);
+
+  void _videoChanged() {
+    final url = _fields['videoUrl']!.text.trim();
+    if (url == _currentVideoUrl) return;
+    setState(() {
+      _currentVideoUrl = url;
+      _videoGeneration++;
+      _validatedVideoUrl = _failedVideoUrl = null;
+    });
+  }
   bool _continuing = false, _savedAny = false;
   bool _showPassword = false;
   late int _accountEpoch;
@@ -704,6 +718,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     _fields['tags'] = TextEditingController(
       text: (record['tags'] as List? ?? []).join(', '),
     );
+    _currentVideoUrl = _fields['videoUrl']!.text.trim();
+    _fields['videoUrl']!.addListener(_videoChanged);
     _permissions = Set<String>.from(record['permissions'] as List? ?? []);
     _status =
         '${record['status'] ?? (resource == 'dictionary' ? (context.read<AuthProvider>().can('content:publish') ? 'PUBLISHED' : 'DRAFT') : 'ACTIVE')}';
@@ -790,7 +806,6 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     child: TextFormField(
       key: ValueKey('admin-field-$key'),
       controller: _fields[key],
-      onChanged: key == 'videoUrl' ? (_) => setState(() => _failedVideoUrl = null) : null,
       focusNode: focus,
       autovalidateMode: AutovalidateMode.onUserInteraction,
       enabled: !_saving,
@@ -839,8 +854,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         }
         if (url &&
             input.isNotEmpty &&
-            (!['https', 'http'].contains(Uri.tryParse(input)?.scheme) ||
-                (Uri.tryParse(input)?.host.isEmpty ?? true))) {
+            adminPreviewUrl(input) == null) {
           return 'Nhập URL http hoặc https hợp lệ.';
         }
         if (password &&
@@ -1095,6 +1109,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final videoGeneration = _videoGeneration;
     final canSave = !_videoFailed &&
         !_saving &&
         _optionsReady &&
@@ -1276,10 +1291,17 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                   icon: Icons.perm_media_outlined,
                   children: [
                     AdminMediaPreview(
+                      key: ValueKey('video-$_videoGeneration'),
                       video: _fields['videoUrl']!,
                       thumbnail: _fields['thumbnailUrl']!,
                       onVideoError: (url, failed) {
-                        if (mounted) setState(() => _failedVideoUrl = failed ? url : null);
+                        if (!mounted || videoGeneration != _videoGeneration || url != _currentVideoUrl) {
+                          return;
+                        }
+                        setState(() {
+                          _failedVideoUrl = failed ? url : null;
+                          _validatedVideoUrl = failed ? null : url;
+                        });
                       },
                     ),
                     field(
@@ -1330,9 +1352,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                           'Trạng thái',
                           _status,
                           [
-                            if (!auth.can('content:publish') ||
-                                (editing && record['status'] == 'DRAFT'))
-                              'DRAFT',
+                            'DRAFT',
                             if (auth.can('content:publish')) 'PUBLISHED',
                             'ARCHIVED',
                           ],

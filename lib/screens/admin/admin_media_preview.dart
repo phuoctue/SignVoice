@@ -5,11 +5,14 @@ import 'package:video_player/video_player.dart';
 
 import '../../services/api/api_config.dart';
 
-/// Returns [raw] when it is a plain http(s) URL that is safe to preview.
+/// Accepts plain http(s) URLs and paths in the managed media store.
 String? adminPreviewUrl(String raw) {
   final value = raw.trim();
   if (value.isEmpty || RegExp('[\\s"\'<>\\\\]').hasMatch(value)) return null;
   final uri = Uri.tryParse(value);
+  if (uri != null && value.startsWith('/sign-media/') && !uri.hasAuthority) {
+    return value;
+  }
   if (uri == null ||
       !const ['http', 'https'].contains(uri.scheme) ||
       uri.host.isEmpty) {

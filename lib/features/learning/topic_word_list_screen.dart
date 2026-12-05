@@ -1,3 +1,4 @@
+import '../../services/api/user_error.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import '../../services/learning/learning_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_copy.dart';
 import 'offline_topic_screen.dart';
+import '../../widgets/load_error_notice.dart';
 import 'learning_card_sliver.dart';
 import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
@@ -223,7 +225,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
         toast(
           context,
           e is ApiException
-              ? e.message
+              ? userError(e)
               : 'Chưa bắt đầu được chủ đề. Hãy thử lại.',
         );
       }
@@ -253,7 +255,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
           _quizError = _resumeRecall
               ? 'Chủ đề có bài tự nhớ nghĩa đang làm. Hãy hoàn tất bài đó để bắt đầu bài chọn đáp án.'
               : e is ApiException
-              ? e.message
+              ? userError(e)
               : 'Chưa mở được bài ôn tập. Hãy thử lại.';
         });
       }
@@ -1267,6 +1269,8 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
       body = CustomScrollView(
         controller: _scroll,
         slivers: learningSlivers([
+          if (controller.error != null)
+            LoadErrorNotice(error: controller.error!, cached: true, onRetry: _refresh),
           if (controller.loading)
             const Padding(
               padding: EdgeInsets.only(bottom: 12),

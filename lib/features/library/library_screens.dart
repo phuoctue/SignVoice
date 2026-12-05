@@ -15,9 +15,10 @@ import '../../core/app_state.dart';
 import '../../core/navigation.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
+import '../../widgets/load_error_notice.dart';
 import '../../widgets/content_report_button.dart';
 import '../../services/admin/admin_workspace_service.dart';
-import '../../services/api/api_exception.dart';
+import '../../services/api/user_error.dart';
 import '../../services/api/api_config.dart';
 import '../speech/sign_sequence_panel.dart';
 import '../learning/collection_widgets.dart';
@@ -529,9 +530,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
     } catch (e) {
       if (current()) {
         setState(
-          () => error = e is ApiException
-              ? e.message
-              : 'Không tải được từ điển. Hãy thử lại.',
+          () => error = userError(e),
         );
       }
     } finally {
@@ -863,7 +862,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
             if (error != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
-                child: Notice(error!, color: scheme.error),
+                child: LoadErrorNotice(error: error!, onRetry: () => _load()),
               ),
             if (entries.isEmpty && !loading && error == null)
               EmptyView(
@@ -1182,9 +1181,7 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
     } catch (failure) {
       if (current()) {
         setState(
-          () => error = failure is ApiException
-              ? failure.message
-              : 'Không tải được mục từ điển.',
+          () => error = userError(failure),
         );
       }
     } finally {

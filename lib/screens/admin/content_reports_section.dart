@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/admin/admin_workspace_service.dart';
 import '../../widgets/ui.dart';
+import '../../services/api/user_error.dart';
 import '../../widgets/content_report_button.dart' show contentReportReasons;
 import '../staff/staff_workspace_screen.dart';
 
@@ -65,9 +66,9 @@ class _ContentReportsSectionState extends State<ContentReportsSection> {
           _total = (data['total'] as num).toInt();
         });
       }
-    } catch (_) {
+    } catch (failure) {
       if (mounted && generation == _generation) {
-        setState(() => _error = 'Chưa tải được báo cáo. Hãy thử lại.');
+        setState(() => _error = userError(failure));
       }
     } finally {
       if (mounted && generation == _generation) setState(() => _busy = false);

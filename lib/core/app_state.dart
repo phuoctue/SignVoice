@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../services/user/user_data_service.dart';
-import '../services/api/api_exception.dart';
+import '../services/api/user_error.dart';
 import '../services/notifications/study_reminder.dart';
 import '../services/user/avatar_image_cache.dart';
 import '../services/user/guest_preferences.dart';
@@ -412,9 +412,7 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  String _message(Object failure) => failure is ApiException
-      ? failure.message
-      : 'Không tải/lưu được dữ liệu. Vui lòng thử lại.';
+  String _message(Object failure) => userError(failure);
   Future<bool> _mutate(Future<void> Function(int epoch) work) async {
     final epoch = _epoch;
     if (persisted && (!isCurrent(epoch) || !ready)) return false;

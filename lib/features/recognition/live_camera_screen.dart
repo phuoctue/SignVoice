@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -9,6 +10,7 @@ import '../../core/app_state.dart';
 import '../../core/navigation.dart';
 import '../../core/theme.dart';
 import '../../services/api/sign_stream_connection.dart';
+import '../../services/api/user_error.dart';
 import '../../services/sign_ai/camera_capture.dart';
 import '../../services/sign_ai/camera_diagnostic.dart';
 import '../../services/sign_ai/diagnostic_export.dart';
@@ -404,13 +406,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     } catch (error) {
       if (mounted) {
         if (stage == 'service') {
-          _fail(
-            error is FormatException
-                ? error.message
-                : 'Camera đã mở. Chưa kết nối được service AI tại $_url. '
-                      'Bật Chay_AI_Service.bat; mặc định AI dùng cổng 8001, '
-                      'giao diện Flutter dùng cổng 8080.',
-          );
+          _fail(userError(error, fallback: 'Tính năng AI tạm thời không khả dụng. Vui lòng thử lại sau.'));
         } else {
           final failure = error is MediaAccessException
               ? error
@@ -495,7 +491,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       unawaited(_releaseTransport(subscription, channel));
     }
     setState(() {
-      _error = error;
+      _error = userError(error);
       _cameraError = cameraError;
       _opening = false;
       _status = 'error';
@@ -971,8 +967,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                     style: TextStyle(color: Colors.white),
                   ),
                   children: [
-                    TextField(
-                      controller: controller,
+                if (kDebugMode) TextField(
+                  controller: controller,
                       style: const TextStyle(color: Colors.white),
                       keyboardType: TextInputType.url,
                       decoration: const InputDecoration(
@@ -1062,7 +1058,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     try {
       SignAiConfig.socketUri(value);
     } on FormatException catch (error) {
-      toast(context, error.message);
+      toast(context, userError(error.message));
       return;
     }
     final reconnect = _camera != null && (mode != _mode || value != _url);

@@ -40,13 +40,14 @@ const roleFields=z.object({
 export const adminCreateRoleSchema=z.object({body:roleFields.strict()});
 export const adminUpdateRoleSchema=z.object({params:z.object({id:objectId}),body:roleFields.partial().strict().refine(body=>Object.keys(body).length>0,'No changes provided')});
 
+const dictionaryMediaUrl = z.union([httpUrl, z.string().max(2000).startsWith('/sign-media/')]);
 const dictionaryFields = z.object({
   word:z.string().trim().min(1).max(200),
   definition:z.string().trim().min(5).max(2000),
-  videoUrl:z.string().url().regex(/^https?:\/\//),
+  videoUrl:dictionaryMediaUrl,
   categoryId:objectId,
-  thumbnailUrl:z.union([httpUrl,z.literal('')]).optional(),
-  imageUrls:z.array(httpUrl).max(10).optional(),
+  thumbnailUrl:z.union([dictionaryMediaUrl,z.literal('')]).optional(),
+  imageUrls:z.array(dictionaryMediaUrl).max(10).optional(),
   difficulty:z.nativeEnum(DifficultyLevel).optional(),
   tags:z.array(z.string().trim().min(1).max(50)).max(20).optional(),
   usageExample:z.string().trim().max(1000).optional(),

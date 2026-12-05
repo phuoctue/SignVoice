@@ -10,7 +10,7 @@ it('rejects configured same-host and local files, but never trusts spoofed reque
  vi.stubEnv('RENDER_EXTERNAL_URL','https://signvoice-test.onrender.com');
  const probe=vi.spyOn(globalThis,'fetch');
  const missing='/sign-media/'+'f'.repeat(64)+'.mp4';
- for(const host of ['https://signvoice-test.onrender.com','http://localhost:4281']){
+ for(const host of ['','https://signvoice-test.onrender.com','http://localhost:4281']){
   const result=await request(app).patch('/api/v1/admin/dictionary/'+id).set('Authorization','Bearer '+token).send({videoUrl:host+missing}).expect(422);
   expect(result.body.error.code).toBe('MANAGED_MEDIA_NOT_FOUND');
  }

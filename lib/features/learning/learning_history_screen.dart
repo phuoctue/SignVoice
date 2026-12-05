@@ -1,3 +1,4 @@
+import '../../services/api/user_error.dart';
 import 'dart:async';
 
 
@@ -115,7 +116,7 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
       if (mounted && current == request) {
         setState(
           () => error = e is ApiException
-              ? e.message
+              ? userError(e)
               : 'Chưa tải được lịch sử. Hãy thử lại.',
         );
       }

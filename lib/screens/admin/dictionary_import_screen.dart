@@ -1,3 +1,4 @@
+import '../../services/api/user_error.dart';
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
@@ -171,7 +172,7 @@ class _DictionaryImportScreenState extends State<DictionaryImportScreen> {
       _done = _total = 0;
     } on ImportFileException catch (error) {
       _rows = [];
-      _error = error.message;
+      _error = userError(error.message);
     } catch (_) {
       _rows = [];
       _error = 'Không thể mở file đã chọn. Hãy thử lại.';
@@ -215,7 +216,7 @@ class _DictionaryImportScreenState extends State<DictionaryImportScreen> {
         xlsxMimeType,
       );
     } on ApiException catch (error) {
-      _error = error.message;
+      _error = userError(error);
     } catch (_) {
       _error = 'Không thể tạo file mẫu. Hãy thử lại.';
     } finally {

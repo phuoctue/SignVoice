@@ -6,7 +6,7 @@ import '../../widgets/web_workspace.dart';
 
 import 'package:provider/provider.dart';
 
-import '../../services/api/api_exception.dart';
+import '../../services/api/user_error.dart';
 import '../../services/learning/learning_service.dart';
 import '../../widgets/ui.dart';
 import '../../services/user/avatar_picker.dart';
@@ -105,7 +105,7 @@ class CollectionAction extends StatelessWidget {
 }
 
 String collectionError(Object error) =>
-    error is ApiException ? error.message : 'Chưa thực hiện được. Hãy thử lại.';
+    userError(error);
 String? collectionAvatarSource(LearningRecord row) =>
     '${row['avatarImage'] ?? ''}'.isNotEmpty
     ? row['avatarImage'] as String

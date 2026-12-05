@@ -11,6 +11,7 @@ import 'package:sign_voice/providers/auth_provider.dart';
 import 'package:sign_voice/screens/admin/admin_dashboard_screen.dart';
 import 'package:sign_voice/screens/admin/admin_management_screens.dart';
 import 'package:sign_voice/screens/admin/admin_ui.dart';
+import 'package:sign_voice/screens/admin/admin_media_preview.dart';
 import 'package:sign_voice/services/admin/admin_workspace_service.dart';
 import 'package:sign_voice/services/api/api_client.dart';
 
@@ -572,6 +573,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Đã xuất bản').last);
       await tester.pumpAndSettle();
+      final preview = tester.widget<AdminMediaPreview>(find.byType(AdminMediaPreview));
+      preview.onVideoError!(preview.video.text, false);
+      await tester.pump();
       await tester.tap(find.text('Tạo mới'));
       await tester.pumpAndSettle();
       expect(saved!['status'], 'PUBLISHED');

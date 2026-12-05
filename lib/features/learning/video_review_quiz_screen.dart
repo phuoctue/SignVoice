@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/navigation.dart';
-import '../../services/api/api_exception.dart';
+import '../../services/api/user_error.dart';
 import '../../services/learning/learning_service.dart';
 import '../../services/media/sign_video_prefetch.dart';
 import '../../widgets/ui.dart';
@@ -46,13 +46,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   }
 
   String message(Object exception, String fallback) {
-    if (exception is ApiException) {
-      final msg = exception.message.trim();
-      if (msg.isNotEmpty) return msg;
-      final code = exception.code?.trim();
-      if (code != null && code.isNotEmpty) return '$fallback (Mã lỗi: $code)';
-    }
-    return fallback;
+    return userError(exception, fallback: fallback);
   }
 
   Future<void> load() async {
