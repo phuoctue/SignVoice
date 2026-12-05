@@ -76,7 +76,7 @@ router.post('/users/:id/activate', requirePermission('users:write'), validate(ad
  * @desc Get system statistics and analytics
  * @access Private (ADMIN)
  */
-router.get('/stats', adminController.getSystemStats);
+router.get('/stats', requireAdmin, adminController.getSystemStats);
 
 /**
  * GET /api/v1/admin/content/pending

@@ -73,14 +73,14 @@ router.get('/users/:id', requirePermission('admin:access'), requirePermission('u
  * @desc Get user reports/issues
  * @access Private (STAFF/ADMIN)
  */
-router.get('/reports', staffController.getReports);
+router.get('/reports', requirePermission('content:publish'), staffController.getReports);
 
 /**
  * PATCH /api/v1/staff/reports/:id
  * @desc Update report status
  * @access Private (STAFF/ADMIN)
  */
-router.patch('/reports/:id', staffController.updateReport);
+router.patch('/reports/:id', requirePermission('content:publish'), staffController.updateReport);
 
 /**
  * GET /api/v1/staff/stats

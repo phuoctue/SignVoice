@@ -1,0 +1,38 @@
+.content-reports {
+	min-width: 0;
+}
+.content-report-card {
+	border: 1px solid var(--ui-border);
+	border-radius: 12px;
+	padding: 14px;
+	margin-block: 12px;
+	overflow-wrap: anywhere;
+}
+.content-report-card p {
+	white-space: pre-wrap;
+}
+.content-reports label,
+.content-report-form label {
+	display: grid;
+	gap: 6px;
+	margin-block: 12px;
+}
+.content-reports :is(input, textarea),
+.content-report-form :is(select, textarea) {
+	width: 100%;
+	max-width: 100%;
+	min-height: 44px;
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
+	padding: 10px;
+	color: var(--ui-foreground);
+	background: var(--ui-background);
+}
+.content-reports textarea,
+.content-report-form textarea {
+	min-height: 100px;
+	resize: vertical;
+}
+.content-report-form {
+	min-width: 0;
+}

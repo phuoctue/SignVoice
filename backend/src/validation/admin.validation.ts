@@ -78,6 +78,7 @@ export const adminContentReviewListSchema = z.object({query: z.object({
   search: z.string().trim().max(100).optional(),
 }).strict()});
 const categoryFields = z.object({
+  parentId:objectId.nullable().optional(),
   name:z.string().trim().min(2).max(50),
   slug:z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/),
   description:z.string().trim().max(500).optional(),

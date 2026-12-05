@@ -514,6 +514,12 @@ async function createAuthedContext(
 				sessions: { active: store.sessions.length },
 			});
 		}
+		if (apiPath === "/staff/stats") {
+			return reply({content: {total:3425,published:3420,pending:5}});
+		}
+		if (apiPath === "/staff/reports") {
+			return reply({items:[],total:0});
+		}
 
 		// Role & Category options for editors
 		if (apiPath === "/admin/users/role-options" && method === "GET") {

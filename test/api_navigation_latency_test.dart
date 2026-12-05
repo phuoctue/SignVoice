@@ -21,8 +21,10 @@ class PendingAdminData extends DemoDictionaryService {
   final statistics = Completer<AdminRecord>();
   final labels = Completer<List<AdminRecord>>();
   int statsCalls = 0, labelCalls = 0;
+  bool? staffScope;
   @override
-  Future<AdminRecord> stats() {
+  Future<AdminRecord> stats({bool staff = false}) {
+    staffScope = staff;
     statsCalls++;
     return statistics.future;
   }
@@ -59,7 +61,7 @@ class PendingAdminData extends DemoDictionaryService {
 
 void main() {
   testWidgets(
-    'dashboard requests stats before role refresh finishes without exposing revoked modules',
+    'dashboard selects statistics scope after role refresh without exposing revoked modules',
     (tester) async {
       final service = PendingAdminData(), rights = PendingRights();
       final auth = AuthProvider(authService: rights), state = AppState();
@@ -75,7 +77,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(service.statsCalls, 1);
+      expect(service.statsCalls, 0);
       service.statistics.complete({
         'users': {'total': 999},
         'sessions': {'active': 99},
@@ -85,6 +87,8 @@ void main() {
       expect(find.text('Mục từ điển'), findsNothing);
       rights.result.complete(testUser(role: UserRole.staff));
       await tester.pumpAndSettle();
+      expect(service.statsCalls, 1);
+      expect(service.staffScope, isTrue);
       expect(find.text('Mục từ điển'), findsOneWidget);
       expect(find.text('999'), findsNothing);
       expect(find.widgetWithText(ListTile, 'Tài khoản'), findsNothing);

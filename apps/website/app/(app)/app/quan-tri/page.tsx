@@ -25,6 +25,7 @@ import {
 	decodeDashboardReportedCollections,
 } from "./quan-tri-data";
 import { ScoringReportsSection } from "./scoring-reports-section";
+import { ContentReportsSection } from "./content-reports-section";
 import "./quan-tri.css";
 
 function StatIcon({ id }: { id: DashboardStatCard["id"] }) {
@@ -73,7 +74,7 @@ export default function AdminDashboardPage() {
 				return;
 			}
 			const [currentStats, reportedList] = await Promise.all([
-				request("/api/v1/admin/stats", (raw) => decodeAdminStats(raw), {
+				request(currentAuth.isAdmin ? "/api/v1/admin/stats" : "/api/v1/staff/stats", (raw) => decodeAdminStats(raw), {
 					signal: controller.signal,
 				}),
 				currentAuth.can("collections:read")
@@ -213,6 +214,7 @@ export default function AdminDashboardPage() {
 			)}
 
 			{auth?.isAdmin && <ScoringReportsSection />}
+			{auth?.can("content:publish") && <ContentReportsSection counts={stats?.reports} onUpdated={() => void load()} />}
 
 			{stats && canReadCollections && (
 				<div className="qt-overview-panels">

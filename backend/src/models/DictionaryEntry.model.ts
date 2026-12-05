@@ -31,6 +31,7 @@ export interface IRelatedWord {
  * Dictionary entry document interface
  */
 export interface IDictionaryEntry extends Document {
+  moderationDecision?: 'APPROVED' | 'REJECTED';
   _id: Types.ObjectId;
   
   // Basic info
@@ -83,6 +84,7 @@ export interface IDictionaryEntry extends Document {
  */
 const DictionaryEntrySchema = new Schema<IDictionaryEntry>(
   {
+    moderationDecision: {type: String, enum: ['APPROVED', 'REJECTED']},
     referenceMissing:{type:Boolean,default:false},
     contentSource: { type: String, enum: ['AI_DRAFT', 'HUMAN', null], default: null },
     contentReview: {

@@ -128,6 +128,12 @@ class DemoLearningService extends LearningService {
 
 class DemoDictionaryService extends AdminWorkspaceService {
   @override
+  Future<AdminRecord> contentReports({
+    int page = 1,
+    String status = 'OPEN',
+    String search = '',
+  }) async => {'items': <AdminRecord>[], 'total': 0};
+  @override
   Future<List<AdminRecord>> featuredEntries() async => [
     for (final sign in signs.take(6)) {'_id': sign.name, 'word': sign.name},
   ];

@@ -224,7 +224,7 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
     'dictionary' =>
       '${record['categoryId'] is Map ? record['categoryId']['name'] : 'Danh mục'}${record['status'] == 'PUBLISHED' ? '' : ' · ${statusLabels[record['status']] ?? record['status']}'}\n${record['definition']}',
     'categories' =>
-      '${record['slug']} · ${statusLabels[record['status']] ?? record['status']}\n${record['wordCount'] ?? 0} mục đã xuất bản',
+      '${record['slug']} · ${statusLabels[record['status']] ?? record['status']}\n${record['wordCount'] ?? 0} mục đã xuất bản${recordId(record['parentId']).isEmpty ? '' : ' · Có danh mục cha'}',
     'sessions' =>
       '${record['userId'] is Map ? record['userId']['email'] ?? '' : ''}\n${record['sessionType']} · ${record['deviceInfo'] ?? 'Thiết bị'}',
     _ => '',
@@ -611,7 +611,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   final Map<String, TextEditingController> _fields = {};
   List<AdminRecord> _options = [];
   late Set<String> _permissions;
-  late String _status, _difficulty, _role, _category;
+  late String _status, _difficulty, _role, _category, _parent;
   bool _loading = false, _saving = false, _optionsReady = false;
   bool _continuing = false, _savedAny = false;
   bool _showPassword = false;
@@ -633,7 +633,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     super.initState();
     _accountEpoch = context.read<AuthProvider>().accountEpoch;
     _accountId = context.read<AuthProvider>().user?.id;
-    _optionsReady = !['users', 'dictionary'].contains(resource);
+    _optionsReady = !['users', 'dictionary', 'categories'].contains(resource);
     for (final key in [
       'name',
       'key',
@@ -664,7 +664,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         ? recordId(record['customRoleId'])
         : '${record['role'] ?? 'USER'}';
     _category = recordId(record['categoryId']);
-    if (resource == 'users' || resource == 'dictionary') {
+    _parent = recordId(record['parentId']);
+    if (['users', 'dictionary', 'categories'].contains(resource)) {
       _loading = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadOptions();
@@ -691,6 +692,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
       final service = context.read<AdminWorkspaceService>();
       final options = resource == 'users'
           ? await service.roleOptions()
+          : resource == 'categories'
+          ? await service.categories()
           : await service.activeCategories();
       if (_sameAccount) {
         setState(() {
@@ -919,6 +922,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
         };
       case 'categories':
         body = {
+          'parentId': _parent.isEmpty ? null : _parent,
           'name': text('name'),
           'slug': text('slug'),
           'description': text('description'),
@@ -1334,6 +1338,20 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                       hint: 'VD: giao-tiep',
                     ),
                     field('description', 'Mô tả', lines: 3),
+                    AdminSelectField(
+                      label: 'Danh mục cha',
+                      value: _parent,
+                      options: {
+                        '': 'Không có danh mục cha',
+                        for (final option in _options)
+                          if (recordId(option['_id']) !=
+                              recordId(record['_id']))
+                            recordId(option['_id']): '${option['name']}',
+                      },
+                      onChanged: _saving || !_optionsReady
+                          ? null
+                          : (value) => setState(() => _parent = value),
+                    ),
                   ],
                 ),
                 AdminSection(

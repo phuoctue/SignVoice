@@ -135,7 +135,11 @@ class _StaffWorkspaceScreenState extends State<StaffWorkspaceScreen> {
           if (!mounted || !AppScope.of(context).isCurrent(epoch)) {
             throw StateError('Tài khoản đã thay đổi.');
           }
-          await staffService.moderate(id!, reason: reason);
+          await staffService.moderate(
+            id!,
+            reason: reason,
+            hide: _detail?['status'] == 'PUBLISHED',
+          );
         },
       ),
     );
@@ -305,15 +309,23 @@ class _StaffWorkspaceScreenState extends State<StaffWorkspaceScreen> {
                       child: const Text('Chỉnh sửa'),
                     ),
                   if (auth.can('content:publish') &&
-                      _detail!['status'] != 'PUBLISHED')
+                      _detail!['status'] == 'DRAFT' &&
+                      _detail!['moderationDecision'] != 'REJECTED')
                     FilledButton(
                       onPressed: _loading ? null : _approve,
                       child: const Text('Xuất bản'),
                     ),
-                  if (canEdit)
+                  if (canEdit &&
+                      (_detail!['status'] == 'PUBLISHED' ||
+                          (_detail!['status'] == 'DRAFT' &&
+                              _detail!['moderationDecision'] != 'REJECTED')))
                     OutlinedButton(
                       onPressed: _loading ? null : _reject,
-                      child: const Text('Từ chối / trả về bản nháp'),
+                      child: Text(
+                        _detail!['status'] == 'PUBLISHED'
+                            ? 'Ẩn mục từ'
+                            : 'Từ chối / trả về bản nháp',
+                      ),
                     ),
                 ],
               ),

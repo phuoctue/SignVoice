@@ -5,6 +5,7 @@ import type { FilterQuery } from 'mongoose';
  * Action types for audit logging
  */
 export enum AuditAction {
+  CONTENT_REPORT_UPDATE = 'CONTENT_REPORT_UPDATE',
   REWARD_GRANT = 'REWARD_GRANT',
   REWARD_REVOKE = 'REWARD_REVOKE',
   REWARD_UPDATE = 'REWARD_UPDATE',
