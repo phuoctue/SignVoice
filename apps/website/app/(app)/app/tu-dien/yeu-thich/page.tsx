@@ -7,6 +7,7 @@ import { AppHeaderContent } from "../../../../../components/app-shell";
 import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { record } from "../../../../../lib/auth-session";
+import { useOnlineRetry } from "../../../../../lib/use-online-retry";
 import { LearningError } from "../learn-controls";
 import { SignPreview } from "../library-controls";
 import { decodeFavoriteEntries, favoritesPageSize, type LibraryEntry, maxFavoritesPages } from "../library";
@@ -89,6 +90,7 @@ export default function FavoritesPage() {
   const value = query.trim().toLocaleLowerCase("vi");
   const visible = entries.filter((entry) => [entry.word, entry.definition].some((text) => text.toLocaleLowerCase("vi").includes(value)));
   const refresh = () => setRevision((current) => current + 1);
+  useOnlineRetry(failed, refresh);
   return <div className="app-library" data-testid="favorite-library">
     <AppHeaderContent title="Ký hiệu yêu thích" />
     <div className="lib-header">

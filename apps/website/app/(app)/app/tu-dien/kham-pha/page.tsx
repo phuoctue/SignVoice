@@ -7,6 +7,8 @@ import { SampleMediaCredit } from "../../../../../components/ui/media-credit";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { SelectField } from "../../../../../components/ui-app/select-field";
 import { notify } from "../../../../../lib/notify";
+import { apiErrorMessage, fetchApiJson, retainSearchResult } from "../../../../../lib/api-errors";
+import { useOnlineRetry } from "../../../../../lib/use-online-retry";
 import {
 	buildDictionaryApiUrl,
 	decodeCategories,
@@ -31,11 +33,12 @@ export default function AppDictionaryPage() {
 	const [sort, setSort] = useState<LibrarySort>("");
 	const [page, setPage] = useState(1);
 	const [pageInput, setPageInput] = useState("1");
-	const [pages, setPages] = useState(1);
-	const [total, setTotal] = useState(0);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
-	const [catalog, setCatalog] = useState<LibraryEntry[]>([]);
+	const [result, setResult] = useState<{ query: string; data: NonNullable<ReturnType<typeof decodeLibraryPage>> & { loadedPage: number } }>();
+	const catalog = result?.data.items ?? [];
+	const pages = result?.data.pages ?? 1;
+	const total = result?.data.total ?? 0;
 	const [topics, setTopics] = useState<LibraryTopic[]>([]);
 	const [favorites, setFavorites] = useState<Set<string>>(() => new Set());
 	const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -131,7 +134,7 @@ export default function AppDictionaryPage() {
 					categoryId: nextCategoryId || undefined,
 					sort: nextSort,
 				});
-				const response = await fetch(apiUrl, {
+				const payload = await fetchApiJson(apiUrl, {
 					method: "GET",
 					headers: { accept: "application/json" },
 					credentials: "omit",
@@ -139,19 +142,12 @@ export default function AppDictionaryPage() {
 					redirect: "error",
 					signal: controller.signal,
 				});
-				if (!response.ok) {
-					throw new Error("Không tải được từ điển. Hãy thử lại.");
-				}
-				const decoded = decodeLibraryPage(
-					await response.json().catch(() => null),
-				);
+				const decoded = decodeLibraryPage(payload);
 				if (!decoded) {
 					throw new Error("Không tải được từ điển. Hãy thử lại.");
 				}
 				if (controller.signal.aborted || seq !== requestSeqRef.current) return;
-				setTotal(decoded.total);
-				setPages(decoded.pages);
-				setCatalog(decoded.items);
+				setResult(previous => retainSearchResult(previous, nextQuery, { ...decoded, loadedPage: nextPage }));
 				setPageInput(String(nextPage));
 				setLoading(false);
 
@@ -166,16 +162,15 @@ export default function AppDictionaryPage() {
 				}
 			} catch (err) {
 				if (controller.signal.aborted || seq !== requestSeqRef.current) return;
-				const message =
-					err instanceof Error && err.message
-						? err.message
-						: "Không tải được từ điển. Hãy thử lại.";
+				const message = apiErrorMessage(err);
+				setResult(previous => retainSearchResult(previous, nextQuery));
 				setError(message);
 				setLoading(false);
 			}
 		},
 		[request],
 	);
+	useOnlineRetry(Boolean(error), () => void load());
 
 	useEffect(() => {
 		void load();
@@ -297,10 +292,10 @@ export default function AppDictionaryPage() {
 		{ value: "word_desc", label: "Tên: Z–A" },
 	];
 	const chipTopics = prioritizeTopicChips(topics);
-	const rangeStart = total === 0 ? 0 : (page - 1) * libraryPageSize + 1;
+	const rangeStart = total === 0 ? 0 : ((result?.data.loadedPage ?? 1) - 1) * libraryPageSize + 1;
 	const rangeEnd = Math.max(
 		0,
-		Math.min(total, (page - 1) * libraryPageSize + catalog.length),
+		Math.min(total, ((result?.data.loadedPage ?? 1) - 1) * libraryPageSize + catalog.length),
 	);
 	const pageNumbers = paginationNumbers(page, pages);
 
@@ -445,8 +440,9 @@ export default function AppDictionaryPage() {
 			<p className="lib-count" role="status" data-testid="library-count">
 				{loading && catalog.length === 0
 					? "Đang mở thư viện…"
-					: `${rangeStart}–${rangeEnd} / ${total.toLocaleString("vi-VN")} ký hiệu${query ? ` · “${query}”` : ""}`}
+					: `${rangeStart}–${rangeEnd} / ${total.toLocaleString("vi-VN")} ký hiệu${result?.query ? ` · “${result.query}”` : ""}`}
 			</p>
+			{error && result && <p role="status">Đang hiển thị kết quả trước đó</p>}
 
 			{error && (
 				<div className="lib-notice" role="alert" data-testid="library-error">

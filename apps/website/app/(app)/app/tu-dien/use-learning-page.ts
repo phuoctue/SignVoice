@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAppAccount } from "../../../../components/app-session-guard";
+import { useOnlineRetry } from "../../../../lib/use-online-retry";
 
 export function useLearningPage<T>(path: `/api/v1/${string}`, decode: (value: unknown) => T | undefined) {
   const { request } = useAppAccount();
@@ -19,6 +20,7 @@ export function useLearningPage<T>(path: `/api/v1/${string}`, decode: (value: un
     return () => controller.abort();
   }, [path, decode, request, revision]);
   const current = result?.path === path ? result : undefined;
+  useOnlineRetry(current?.revision === revision && current.failed === true, () => setRevision(value => value + 1));
   return {
     data: current?.data, loadedAt: current?.loadedAt, failed: current?.revision === revision && current.failed === true,
     busy: current?.revision !== revision, reload: () => setRevision((value) => value + 1),

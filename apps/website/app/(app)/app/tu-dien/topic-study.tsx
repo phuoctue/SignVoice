@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useOnlineRetry } from "../../../../lib/use-online-retry";
 import { SignTutor } from "../../../../components/learning-support";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
@@ -151,6 +152,7 @@ function TopicStudySession({
 	const [finished, setFinished] = useState(false);
 	const [busy, setBusy] = useState(true);
 	const [error, setError] = useState("");
+	useOnlineRetry(Boolean(error), () => setRevision(value => value + 1));
 	const [unresolvedWordMessage, setUnresolvedWordMessage] = useState("");
 	const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 	const [stepsExpanded, setStepsExpanded] = useState(false);

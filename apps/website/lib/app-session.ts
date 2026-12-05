@@ -2,6 +2,7 @@ import { browserRequest } from "./auth-api.ts";
 import { sessionExpired } from "./auth-rules.ts";
 import { record } from "./auth-session.ts";
 import { loadDisplayPrefs } from "./display-prefs.ts";
+import { apiErrorMessage } from "./api-errors.ts";
 
 export type ApiPath = `/api/v1/${string}`;
 const earlyLifetime = 10_000;
@@ -27,7 +28,7 @@ export class ApiError extends Error {
   readonly retryAfterMs: number;
 
   constructor(status: number, code: unknown, data?: Record<string, unknown>, serverMessage?: string, retryAfterMs = 1000) {
-    super("Không thể tải dữ liệu. Vui lòng thử lại.");
+    super(status >= 502 && status <= 504 ? apiErrorMessage(undefined, status) : "Không thể tải dữ liệu. Vui lòng thử lại.");
     this.status = status;
     this.code = code;
     this.data = data;
@@ -123,6 +124,7 @@ export function createAppSession(
         ...(detached ? { keepalive: true } : {}),
       });
       const payload = record(await response.json().catch(() => null));
+      if (!payload) throw new ApiError(502, "INVALID_RESPONSE");
       if (!response.ok || payload?.success !== true) {
         const err = record(payload?.error);
         const serverMessage = typeof err?.message === "string" && err.message.trim() ? err.message.trim() : undefined;
@@ -135,6 +137,11 @@ export function createAppSession(
         throw new ApiError(response.status, err?.code, record(payload?.data), serverMessage, retryAfterMs);
       }
       return payload.data;
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      const safe = new Error(apiErrorMessage(error));
+      if (error instanceof Error) safe.name = error.name;
+      throw safe;
     } finally {
       clearTimeout(timeout);
       for (const signal of signals) signal.removeEventListener("abort", abort);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_panel.dart';
@@ -254,6 +255,20 @@ void main() {
   testWidgets(
     'permission_denied and camera_busy render calm neutral info panel with app settings hint and Xem lại video mẫu',
     (tester) async {
+      var openedSettings = false;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('signvoice/speech'),
+        (call) async {
+          openedSettings = call.method == 'openAppSettings';
+          return true;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('signvoice/speech'),
+          null,
+        ),
+      );
       final source = FakeLandmarkSource()
         ..startError = const LandmarkSourceException(
           'permission_denied',
@@ -291,8 +306,16 @@ void main() {
       expect(find.byKey(const ValueKey('camera-info-panel')), findsOneWidget);
       expect(find.byKey(const ValueKey('camera-alert-panel')), findsNothing);
       expect(find.text('Chưa được cấp quyền camera'), findsOneWidget);
-      expect(find.textContaining('Cài đặt ứng dụng'), findsOneWidget);
+      expect(
+        find.textContaining('Cài đặt > Ứng dụng > SignVoice > Quyền > Camera'),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('Mở Cài đặt'));
+      await tester.tap(find.text('Mở Cài đặt'));
+      await tester.pumpAndSettle();
+      expect(openedSettings, isTrue);
       expect(find.text('Xem lại video mẫu'), findsOneWidget);
+      await tester.ensureVisible(find.text('Xem lại video mẫu'));
       await tester.tap(find.text('Xem lại video mẫu'));
       expect(reviewedSample, isTrue);
 

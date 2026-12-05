@@ -80,7 +80,14 @@ class MainActivity : FlutterActivity() {
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "signvoice/speech")
             .setMethodCallHandler { call, result ->
-                if (call.method == "openVoiceSettings") result.success(openVoiceSettings())
+                if (call.method == "openAppSettings") {
+                    try {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                        result.success(true)
+                    } catch (_: ActivityNotFoundException) { result.success(false) }
+                    catch (_: SecurityException) { result.success(false) }
+                }
+                else if (call.method == "openVoiceSettings") result.success(openVoiceSettings())
                 else result.notImplemented()
             }
         val tracker = NativeHandTracker(applicationContext)

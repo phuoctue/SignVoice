@@ -19,6 +19,7 @@ import { Button } from "../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import { appIntros, favoritesRoute, topicHref } from "../../../../lib/app-routes";
 import { LearningTabs } from "./learn-controls";
+import { useOnlineRetry } from "../../../../lib/use-online-retry";
 import {
 	buildCategoryTree,
 	clearCategoryTreeCache,
@@ -235,6 +236,7 @@ export default function LearningHub() {
 	const [query, setQuery] = useState({ search: "", page: 1 });
 	const [revision, setRevision] = useState(0);
 	const [topics, setTopics] = useState<Topics>();
+	const [loadedSearch, setLoadedSearch] = useState("");
 	const [categoryNodes, setCategoryNodes] = useState<CategoryTreeNode[]>();
 	const [categoriesSettled, setCategoriesSettled] = useState(false);
 	const [progress, setProgress] = useState<Progress>();
@@ -257,6 +259,7 @@ export default function LearningHub() {
 			.then((data) => {
 				if (!controller.signal.aborted) {
 					setTopics(data);
+					setLoadedSearch(query.search);
 					setSelectedGroup("ALL");
 					setStatusFilter("ALL");
 				}
@@ -307,7 +310,6 @@ export default function LearningHub() {
 	function submit(value: string, page = 1, forceTopics = false) {
 		window.clearTimeout(debounce.current);
 		if (hasParentChildTree && !forceTopics) return;
-		if (topicSearch(value) !== query.search || page !== query.page) setTopics(undefined);
 		setQuery({ search: topicSearch(value), page });
 	}
 
@@ -316,6 +318,7 @@ export default function LearningHub() {
 		setRevision((value) => value + 1);
 		submit(search, topicSearch(search) === query.search ? query.page : 1, true);
 	}
+	useOnlineRetry(failed, refresh);
 
 	const results = topics;
 
@@ -537,6 +540,7 @@ export default function LearningHub() {
 				{busy ? "Đang tải chủ đề" : ""}
 			</p>
 			<section className="hub-results" aria-label="Chủ đề" aria-busy={showLoading}>
+				{failed && topics && <p role="status">Đang hiển thị kết quả trước đó{loadedSearch ? ` · “${loadedSearch}”` : ""}</p>}
 				{showLoading && <ListSkeleton variant="topics" />}
 				{failed && (
 					<div className="hub-error">
