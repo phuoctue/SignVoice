@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/navigation.dart';
 import '../../../services/learning/learning_service.dart';
+import '../../../services/sign_ai/media_access_error.dart';
 import '../../../services/media/sign_video_source.dart';
 import '../../../services/media/video_source.dart';
 import '../../../widgets/sign_video_surface.dart';
@@ -458,6 +459,17 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                       color: scheme.onSurface,
                     ),
                   ),
+                  if (code == 'permission_denied' && canOpenMediaAppSettings)
+                    TextButton.icon(
+                      onPressed: () async {
+                        if (!await openMediaAppSettings() && mounted) {
+                          if (!context.mounted) return;
+                          toast(context, 'Chưa mở được Cài đặt. Hãy mở Cài đặt của thiết bị.');
+                        }
+                      },
+                      icon: const Icon(Icons.settings),
+                      label: const Text('Mở Cài đặt'),
+                    ),
                 ],
               ),
             ),

@@ -81,6 +81,51 @@ async function expectForbidden(url: string, protocols?: string[]) {
 }
 
 describe('Public AI transport proxy', () => {
+  it('treats an upstream connection reset as unavailable rather than a timeout', async () => {
+    const target = await listen(createServer(req => req.socket.destroy()));
+    const app = express();
+    attachAiPublicProxy(app, {target, publicOrigin: '', port: 3001});
+    const url = await listen(createServer(app));
+    const response = await fetch(url + '/sign-ai/health');
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({success: false, error: {code: 'AI_UNAVAILABLE'}});
+  });
+  it('returns a safe unavailable envelope when upstream is down', async () => {
+    const targetServer = createServer();
+    const target = await listen(targetServer);
+    await new Promise<void>(resolve => targetServer.close(() => resolve()));
+    const app = express();
+    attachAiPublicProxy(app, {target, publicOrigin: '', port: 3001});
+    const url = await listen(createServer(app));
+    const response = await fetch(url + '/sign-ai/health');
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({success: false, error: {code: 'AI_UNAVAILABLE', message: 'Dịch vụ AI chưa sẵn sàng. Vui lòng thử lại sau.'}});
+  });
+  it('bounds a silent upstream and permits recovery without restart', async () => {
+    let silent = true;
+    const target = await listen(createServer((_req, res) => { if (!silent) res.end('{"status":"ok"}'); }));
+    const app = express();
+    attachAiPublicProxy(app, {target, publicOrigin: '', port: 3001, healthTimeoutMs: 40});
+    const url = await listen(createServer(app));
+    const response = await fetch(url + '/sign-ai/health');
+    expect(response.status).toBe(504);
+    expect(await response.json()).toEqual({success: false, error: {code: 'AI_TIMEOUT', message: 'Dịch vụ AI phản hồi quá lâu. Vui lòng thử lại.'}});
+    silent = false;
+    expect((await fetch(url + '/sign-ai/health')).status).toBe(200);
+  });
+  it('rejects an untrusted origin with a safe envelope', async () => {
+    const {url} = await stack();
+    const response = await fetch(url + '/sign-ai/health', {headers: {origin: 'https://untrusted.invalid'}});
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({success: false, error: {code: 'ORIGIN_NOT_ALLOWED'}});
+  });
+  it.each(['{', '', '{}'])('validates compose before forwarding: %j', async body => {
+    const {url, requests} = await stack();
+    const response = await fetch(url + '/sign-ai/v1/compose', {method: 'POST', body, headers: {'content-type': 'application/json'}});
+    expect([400, 422]).toContain(response.status);
+    expect(await response.json()).toMatchObject({success: false, error: {code: 'INVALID_INPUT'}});
+    expect(requests).toEqual([]);
+  });
   it.each(['query', 'subprotocol'])('cuts off an already-open guest socket at its server deadline (%s)', async (transport) => {
     vi.spyOn(trials, 'authorizeAiTicket').mockImplementation(async () => ({expiresAt: new Date(Date.now() + 1000)}));
     const {url} = await stack();

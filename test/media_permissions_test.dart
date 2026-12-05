@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/features/recognition/live_camera_screen.dart';
@@ -72,6 +73,71 @@ class FakeSpeech extends SpeechInput {
 }
 
 void main() {
+  testWidgets(
+    'Android camera denial shows app settings and retries permission',
+    (tester) async {
+      var requests = 0;
+      var settings = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('signvoice/speech'),
+        (call) async {
+          if (call.method == 'openAppSettings') settings++;
+          return true;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('signvoice/speech'),
+          null,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LiveCameraScreen(
+            cameraFactory: ({required front}) => FakeCamera(() async {
+              requests++;
+              throw mediaAccessError('NotAllowedError');
+            }),
+            ticketLoader: () async => 'unused',
+          ),
+        ),
+      );
+      await tester.tap(find.text('Cho phép camera'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Cài đặt > Ứng dụng > SignVoice > Quyền > Camera'),
+        findsWidgets,
+      );
+      expect(find.textContaining('Chrome'), findsNothing);
+      await tester.ensureVisible(find.text('Mở Cài đặt'));
+      await tester.tap(find.text('Mở Cài đặt'));
+      await tester.pumpAndSettle();
+      expect(settings, 1);
+      await tester.ensureVisible(find.text('Thử lại'));
+      await tester.tap(find.text('Thử lại'));
+      await tester.pumpAndSettle();
+      expect(requests, 2);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
+
+  testWidgets('iOS camera denial points to SignVoice settings', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: LiveCameraScreen(
+      cameraFactory: ({required front}) => FakeCamera(() async {
+        throw mediaAccessError('permission');
+      }),
+      ticketLoader: () async => 'unused',
+    )));
+    await tester.tap(find.text('Cho phép camera'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Cài đặt > SignVoice > Camera'),
+      findsWidgets,
+    );
+    expect(find.textContaining('Chrome'), findsNothing);
+    expect(find.text('Mở Cài đặt'), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     clearSpeechToSignSessionCache();
@@ -312,7 +378,7 @@ void main() {
     () {
       expect(
         mediaAccessError('NotAllowedError').message,
-        contains('Cài đặt trang web'),
+        contains('Quyền camera'),
       );
       expect(mediaAccessError('insecure').message, contains('HTTPS'));
       expect(

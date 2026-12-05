@@ -1,7 +1,7 @@
 import { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
-import { Application } from 'express';
-import { createProxyMiddleware } from 'http-proxy-middleware';
+import express, { Application } from 'express';
+import { createProxyMiddleware, fixRequestBody } from 'http-proxy-middleware';
 import {env} from './config/env';
 import {requireAuth} from './common/middlewares/auth.middleware';
 import {redactWebSocketProtocols} from './common/middlewares/requestLogger';
@@ -13,7 +13,7 @@ const ticketProtocol = /^ticket\.([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+
 /** Transport only: model inference remains in the separate loopback AI service. */
 export function attachAiPublicProxy(
   app: Application,
-  options: { target: string; publicOrigin: string; port: number },
+  options: { target: string; publicOrigin: string; port: number; healthTimeoutMs?: number },
 ): { attach: (server: Server) => void } {
   const target = new URL(options.target);
   if (target.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname) ||
@@ -32,6 +32,13 @@ export function attachAiPublicProxy(
       (req.method === 'POST' && path === `${prefix}/v1/compose`);
   };
   const negotiatedStreams = new WeakSet<IncomingMessage>();
+  const timedOut = new WeakSet<IncomingMessage>();
+  const failure = (res: ServerResponse, status: number, code: string, message: string) => {
+    if (res.headersSent || res.destroyed) return;
+    res.writeHead(status, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'});
+    res.end(JSON.stringify({success: false, error: {code, message}}));
+  };
+  const parseCompose = express.json({limit: '1mb', strict: true});
   const proxy = createProxyMiddleware<IncomingMessage, ServerResponse>({
     target: target.origin,
     changeOrigin: true,
@@ -42,7 +49,28 @@ export function attachAiPublicProxy(
     on: {
       // The edge validates browser origins. The upstream is a server-to-server
       // loopback connection, so it does not need the public browser Origin.
-      proxyReq: (req) => req.removeHeader('origin'),
+      proxyReq: (outgoing, incoming, response) => {
+        outgoing.removeHeader('origin');
+        outgoing.once('timeout', () => timedOut.add(incoming));
+        if (incoming.method === 'POST') fixRequestBody(outgoing, incoming);
+        if (incoming.method === 'GET' && incoming.url?.split('?')[0] === '/health') {
+          const timer = setTimeout(() => {
+            timedOut.add(incoming);
+            failure(response, 504, 'AI_TIMEOUT', 'Dịch vụ AI phản hồi quá lâu. Vui lòng thử lại.');
+            outgoing.destroy();
+          }, Math.min(options.healthTimeoutMs ?? 15000, 15000));
+          const clear = () => clearTimeout(timer);
+          response.once('close', clear);
+          response.once('finish', clear);
+        }
+      },
+      error: (error, incoming, response) => {
+        if (!(response instanceof ServerResponse)) { response.destroy(); return; }
+        const timeout = timedOut.has(incoming) || ['ETIMEDOUT', 'ESOCKETTIMEDOUT'].includes((error as NodeJS.ErrnoException).code || '');
+        failure(response, timeout ? 504 : 503, timeout ? 'AI_TIMEOUT' : 'AI_UNAVAILABLE', timeout
+          ? 'Dịch vụ AI phản hồi quá lâu. Vui lòng thử lại.'
+          : 'Dịch vụ AI chưa sẵn sàng. Vui lòng thử lại sau.');
+      },
       proxyReqWs: (outgoing, incoming, socket) => {
         outgoing.removeHeader('origin');
         outgoing.prependOnceListener('upgrade', (response, upstream) => {
@@ -55,21 +83,29 @@ export function attachAiPublicProxy(
       },
     },
   });
-  // Register before JSON parsers: POST bodies must be streamed, not consumed.
+  // Validate compose locally, then restore its JSON body for the loopback proxy.
   app.use('/sign-ai', async (req, res, next) => {
     try {
       redactWebSocketProtocols(req);
-      if (!originAllowed(req)) { res.status(403).json({ error: 'AI origin is not allowed' }); return; }
+      if (!originAllowed(req)) { failure(res, 403, 'ORIGIN_NOT_ALLOWED', 'Nguồn truy cập không được phép.'); return; }
       // Conveyor may forward absolute-form request targets. Keep only their path;
       // the upstream host remains the fixed loopback target above.
       const url = new URL(req.url, 'http://localhost');
       req.url = url.pathname + url.search;
-      if (!routeAllowed(req)) { res.status(404).json({ error: 'Unknown AI endpoint' }); return; }
+      if (!routeAllowed(req)) { failure(res, 404, 'NOT_FOUND', 'Không tìm thấy chức năng AI.'); return; }
       if (req.method === 'POST') {
         await new Promise<void>((resolve, reject) => {
           void requireAuth(req, res, error => error ? reject(error) : resolve());
         });
         await assertTrialActive(req.user!.id);
+        try {
+          await new Promise<void>((resolve, reject) => parseCompose(req, res, error => error ? reject(error) : resolve()));
+        } catch {
+          failure(res, 400, 'INVALID_INPUT', 'Nội dung gửi lên không hợp lệ.'); return;
+        }
+        if (!req.is('application/json') || !req.body || Array.isArray(req.body) || Object.keys(req.body).length === 0) {
+          failure(res, 422, 'INVALID_INPUT', 'Vui lòng nhập nội dung hợp lệ.'); return;
+        }
       }
       void proxy(req, res, next);
     } catch (error) { next(error); }

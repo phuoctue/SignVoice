@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../services/api/api_exception.dart';
 import '../../../services/learning/learning_service.dart';
+import '../../../services/sign_ai/media_access_error.dart';
 import 'active_span.dart';
 import 'camera_api_model.dart';
 import 'landmark_frame.dart';
@@ -320,7 +321,7 @@ class CameraPracticeController extends ChangeNotifier {
           normalized == 'not_allowed' ||
           source.status == LandmarkSourceStatus.permissionDenied) {
         errorCode = 'permission_denied';
-        error = 'Mở Cài đặt ứng dụng → Quyền → Camera → Cho phép, rồi quay lại bấm Thử lại.';
+        error = mediaAccessError('permission').message;
       } else if (normalized == 'no_camera' || normalized == 'not_found') {
         errorCode = 'no_camera';
         error = 'Không tìm thấy camera trên thiết bị này. Hãy kiểm tra thiết bị rồi thử lại.';

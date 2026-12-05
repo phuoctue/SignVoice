@@ -1517,14 +1517,30 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '1. Bấm Cho phép camera rồi chọn Cho phép khi thiết bị hỏi.\n'
-                            '2. Nếu đã chặn: mở Cài đặt thiết bị / Cài đặt trang web → Camera → Cho phép rồi thử lại.',
+                            canOpenMediaAppSettings
+                                ? 'Bật quyền Camera trong Cài đặt rồi quay lại bấm Thử lại.'
+                                : '1. Bấm Cho phép camera rồi chọn Cho phép khi thiết bị hỏi.\n'
+                                      '2. Nếu đã chặn: mở Cài đặt trang web → Camera → Cho phép rồi thử lại.',
                             style: TextStyle(
                               fontSize: 12,
                               color: scheme.onSurfaceVariant,
                               height: 1.4,
                             ),
                           ),
+                          if (canOpenMediaAppSettings)
+                            TextButton.icon(
+                              onPressed: () async {
+                                if (!await openMediaAppSettings() && mounted) {
+                                  if (!context.mounted) return;
+                                  toast(
+                                    context,
+                                    'Chưa mở được Cài đặt. Hãy mở Cài đặt của thiết bị.',
+                                  );
+                                }
+                              },
+                              icon: const Icon(Icons.settings),
+                              label: const Text('Mở Cài đặt'),
+                            ),
                         ],
                       ),
                     ),
@@ -1602,7 +1618,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                       ),
                       onPressed: _opening ? null : _start,
                       icon: const Icon(Icons.videocam_outlined, size: 18),
-                      label: const Text('Cho phép camera'),
+                      label: Text(_cameraError ? 'Thử lại' : 'Cho phép camera'),
                     ),
                   const SizedBox(height: 8),
                   // Compact single trigger for Mode + Auto-speak + OpenCV.

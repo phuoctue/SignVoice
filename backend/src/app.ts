@@ -1,4 +1,4 @@
-import express, { Application } from 'express';
+import express, { Application, ErrorRequestHandler } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -15,6 +15,7 @@ import {scoringReportBody} from './common/middlewares/scoring-report-body.middle
 import {dictionaryCompression} from './common/middlewares/dictionary-compression';
 import {servePasswordResetLinks} from './password-reset-links';
 import {ensureSentenceIndexes} from './services/sentence-indexes.service';
+import {AppError} from './common/errors/AppError';
 
 /**
  * Create and configure Express application
@@ -62,13 +63,19 @@ export async function createApp(): Promise<Application> {
       if (env.CORS_ALLOWED_ORIGINS.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error('Not allowed by CORS'));
+        callback(new AppError('Nguồn truy cập không được phép.', 403, 'ORIGIN_NOT_ALLOWED'));
       }
     },
     credentials: true, // Allow cookies
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   }));
+
+  const aiCorsError: ErrorRequestHandler = (error, _req, res, next) => {
+    if (!(error instanceof AppError) || error.code !== 'ORIGIN_NOT_ALLOWED') { next(error); return; }
+    res.status(403).json({success: false, error: {code: error.code, message: error.message}});
+  };
+  app.use('/sign-ai', aiCorsError);
 
   if (process.env.AI_PUBLIC_PROXY !== 'false') {
     const proxy = attachAiPublicProxy(app, {

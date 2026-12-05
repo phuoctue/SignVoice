@@ -306,7 +306,7 @@ void main() {
     await c.prepare();
     expect(c.phase, CameraPracticePhase.error);
     expect(c.errorCode, 'permission_denied');
-    expect(c.error, contains('Cài đặt ứng dụng'));
+    expect(c.error, contains('Cài đặt > Ứng dụng > SignVoice > Quyền > Camera'));
 
     source.startError = const LandmarkSourceException('camera_busy', 'Busy');
     await c.prepare();
