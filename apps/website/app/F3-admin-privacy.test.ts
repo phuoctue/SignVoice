@@ -26,6 +26,7 @@ test('statistics decode additive aggregate groups without exposing personal rows
 test('session display masks IPv4 and IPv6 and never falls back to raw malformed IP', () => {
   assert.equal(sessionFormat.maskSessionIp('203.0.113.42'),'203.0.113.xxx');
   assert.equal(sessionFormat.maskSessionIp('::ffff:203.0.113.42'),'203.0.113.xxx');
+  assert.equal(sessionFormat.maskSessionIp('203.0.113.42, 10.0.0.1'),'203.0.113.xxx');
   assert.equal(sessionFormat.maskSessionIp('2001:db8::abcd'),'2001:db8:…');
   assert.equal(sessionFormat.maskSessionIp('untrusted'), '');
 });

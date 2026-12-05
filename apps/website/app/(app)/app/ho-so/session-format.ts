@@ -8,7 +8,8 @@ const sessionTimeFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 export function maskSessionIp(raw: string): string {
-  const value = raw.trim().replace(/^::ffff:/i, "");
+  // A proxied request may store a comma-separated forwarded list; the first entry is the client address.
+  const value = raw.split(",")[0].trim().replace(/^::ffff:/i, "");
   if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(value) && value.split('.').every(part => Number(part) <= 255)) return value.split('.').slice(0,3).join('.') + '.xxx';
   if (/^[a-f0-9:]+$/i.test(value) && value.includes(':')) return value.split(':').slice(0,2).join(':') + ':…';
   return "";
