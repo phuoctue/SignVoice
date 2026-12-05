@@ -12,11 +12,11 @@ void main() {
     () async {
       final source = FakeLandmarkSource();
       final c = makeController(CameraService(), source);
-      expect(c.recordingDuration.inMilliseconds, 4000);
+      expect(c.recordingDuration.inMilliseconds, 4500);
       c.durationMode = RecordingDurationMode.short;
-      expect(c.recordingDuration.inMilliseconds, 3000);
+      expect(c.recordingDuration.inMilliseconds, 3500);
       c.durationMode = RecordingDurationMode.long;
-      expect(c.recordingDuration.inMilliseconds, 5000);
+      expect(c.recordingDuration.inMilliseconds, 5500);
       c.durationMode = RecordingDurationMode.custom;
       for (final value in [2000, 7500, 8000]) {
         c.customDurationMs = value;

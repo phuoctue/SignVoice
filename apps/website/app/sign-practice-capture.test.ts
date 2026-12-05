@@ -529,7 +529,7 @@ test("startAttempt captures, scores with D2, releases resources, and supports re
 	capture.dispose();
 });
 
-test("missing shoulders during an active attempt returns unusable quality rather than a signed-wrong verdict", async (t) => {
+test("hands-only active attempt receives numeric feedback without a pose veto", async (t) => {
 	const mock = simulatedCapture(true);
 	installWorker(t, mock.WorkerMock);
 	const packed = JSON.parse(
@@ -548,8 +548,9 @@ test("missing shoulders during an active attempt returns unusable quality rather
 	const result = await capture.startAttempt(packed, {
 		review: { dominantHand: "right", motion: "dynamic", reviewed: true },
 	});
-	assert.equal(result.quality.usable, false);
-	assert.ok(result.reasons.includes("NO_USABLE_POSE"));
+	assert.equal(result.quality.usable, true);
+	assert.ok(Number.isFinite(result.score));
+	assert.ok(!result.reasons.includes("NO_USABLE_POSE"));
 	assert.equal(mock.stops(), 1);
 	capture.dispose();
 });

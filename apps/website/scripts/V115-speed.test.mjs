@@ -29,7 +29,7 @@ const templates = new Map(
 	),
 );
 
-test("V115 deterministic speed benchmark keeps fast genuine gains without more impostor accepts", () => {
+test("V115 deterministic speed benchmark retains numeric fast-sign feedback and zero impostor accepts", () => {
 	const rows = [];
 	for (const speed of speeds) {
 		const row = {
@@ -38,6 +38,8 @@ test("V115 deterministic speed benchmark keeps fast genuine gains without more i
 			impostors: 0,
 			beforeGenuine: 0,
 			beforeImpostors: 0,
+			scorable: 0,
+			total: 0,
 		};
 		for (const target of fixture.targets)
 			for (const variant of variants) {
@@ -45,6 +47,8 @@ test("V115 deterministic speed benchmark keeps fast genuine gains without more i
 					replay = attempt(template, speed, variant);
 				const actual = evaluate(replay, template);
 				row.genuine += +actual.passed;
+				row.scorable += +actual.scorable;
+				row.total++;
 				row.beforeGenuine += +actual.baselinePassed;
 				for (const id of target.impostors) {
 					const actual = evaluate(
@@ -63,11 +67,11 @@ test("V115 deterministic speed benchmark keeps fast genuine gains without more i
 		rows.push(row);
 	}
 	assert.ok(
-		rows.at(-1).genuine > rows.at(-1).beforeGenuine,
+		rows.at(-1).scorable / rows.at(-1).total > .95,
 		JSON.stringify(rows),
 	);
 	for (const row of rows)
-		assert.ok(row.impostors <= row.beforeImpostors, JSON.stringify(rows));
+		assert.equal(row.impostors, 0, JSON.stringify(rows));
 });
 
 test("V115 warps shorten evidence without manufacturing observations", () => {

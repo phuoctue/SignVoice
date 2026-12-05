@@ -10,6 +10,7 @@ import 'package:sign_voice/features/learning/camera_practice/native_landmark_sou
 import 'package:sign_voice/features/learning/camera_practice/landmark_frame.dart';
 import 'package:sign_voice/features/learning/camera_practice/normalize.dart';
 import 'package:sign_voice/features/learning/camera_practice/quality.dart';
+import 'package:sign_voice/features/learning/camera_practice/matcher.dart';
 import 'package:sign_voice/features/learning/camera_practice/template.dart';
 
 import 'controller_test.dart'
@@ -168,11 +169,13 @@ void main() {
   );
 
   test(
-    'shared vectors match unchanged web quality and duration reference',
+    'shared vectors match V139/V141 web quality, score and duration policy',
     () async {
       final base = normalizeClip(raw(), frames: 32);
       final vectors = <Map<String, Object>>[];
       final actual = <({MatchQuality quality, List<String> reasons})>[];
+      final matches = <Map<String, Object>>[];
+      final scores = <double>[];
       // Same metrics and masks reach both implementations, including strict overrides.
       final cases = [
         (
@@ -236,7 +239,7 @@ void main() {
           usable: false,
         ),
         (
-          name: 'sparse pose is absolute',
+          name: 'sparse pose is optional by default',
           fps: 7.0,
           pose: .75,
           sparse: true,
@@ -245,7 +248,7 @@ void main() {
           shifted: false,
           gap: 0.0,
           overrides: <String, double>{},
-          usable: false,
+          usable: true,
         ),
         (
           name: 'shifted observations',
@@ -272,7 +275,7 @@ void main() {
           usable: true,
         ),
         (
-          name: 'exceeds sampling tolerance',
+          name: 'sampling gap gives capped numeric feedback',
           fps: 7.0,
           pose: 1.0,
           sparse: false,
@@ -281,7 +284,7 @@ void main() {
           shifted: false,
           gap: 286.0,
           overrides: <String, double>{},
-          usable: false,
+          usable: true,
         ),
         (
           name: 'explicit 250 ms boundary',
@@ -296,7 +299,7 @@ void main() {
           usable: true,
         ),
         (
-          name: 'explicit 250 ms exceeded',
+          name: 'explicit 250 ms exceeded caps confidence',
           fps: 7.0,
           pose: 1.0,
           sparse: false,
@@ -305,7 +308,7 @@ void main() {
           shifted: false,
           gap: 250.01,
           overrides: <String, double>{'maxGapMs': 250},
-          usable: false,
+          usable: true,
         ),
         (
           name: 'explicit fps floor',
@@ -371,7 +374,40 @@ void main() {
           ),
         );
         expect(result.quality.usable, v.usable, reason: v.name);
+        if (v.missingFinger || v.gap == 286 || v.gap == 250.01) {
+          expect(result.quality.scoreCap, .49, reason: v.name);
+        }
         actual.add(result);
+        scores.add(
+          matchSign(
+            q,
+            t,
+            qualityPolicy: QualityPolicy(
+              minFps: v.overrides['minFps'],
+              maxGapMs: v.overrides['maxGapMs'],
+            ),
+          ).score,
+        );
+        matches.add({
+          'query': clipJson(q),
+          'template': {
+            'version': 1,
+            'featureSchema': 'signvoice-hands-pose-134-v1',
+            'frames': t.frames,
+            'dimensions': 134,
+            'fps': t.fps,
+            'scale': t.scale,
+            'features': t.features,
+            'mask': t.mask,
+            'timestampsMs': t.timestampsMs,
+            'mirrored': t.mirrored,
+            'dominantHand': t.dominantHand,
+            'allowMirror': t.allowMirror,
+            'motion': t.motion,
+            'quality': {'usable': t.usable},
+          },
+          'options': {'quality': v.overrides},
+        });
         vectors.add({
           'query': clipJson(q),
           'reference': clipJson(r),
@@ -412,12 +448,25 @@ void main() {
       final output = process.stdout.transform(utf8.decoder).join();
       final errors = process.stderr.transform(utf8.decoder).join();
       process.stdin.write(
-        jsonEncode({'vectors': vectors, 'durations': durations}),
+        jsonEncode({
+          'vectors': vectors,
+          'durations': durations,
+          'matches': matches,
+        }),
       );
       await process.stdin.close();
       expect(await process.exitCode, 0, reason: await errors);
       final web = jsonDecode(await output) as Map;
+      var maxScoreDifference = 0.0;
       for (var i = 0; i < cases.length; i++) {
+        final webScore = (web['matches'][i]['score'] as num).toDouble();
+        final difference = (scores[i] - webScore).abs() * 100;
+        if (difference > maxScoreDifference) maxScoreDifference = difference;
+        expect(difference, lessThan(1e-6), reason: cases[i].name);
+        expect(
+          actual[i].quality.scoreCap,
+          web['quality'][i]['quality']['scoreCap'],
+        );
         expect(
           actual[i].reasons,
           web['quality'][i]['reasons'],
@@ -438,7 +487,10 @@ void main() {
         );
       }
       expect(durationActual, web['durations']);
-      expect(durationActual.sublist(3, 6), [4000, 3000, 5000]);
+      expect(durationActual.sublist(4, 8), [4500, 3500, 5500, 4000]);
+      debugPrint(
+        'G1 V52: ${cases.length} vectors; max score difference $maxScoreDifference /100',
+      );
     },
   );
 }

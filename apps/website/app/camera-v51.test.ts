@@ -69,11 +69,11 @@ test("V51 real sparse template replay passes 50% without inventing observations"
 	assert.equal(matchSign(wrong, template).passed(0.5), false);
 });
 test("V51 automatic duration follows template and clamps preferences", () => {
-	assert.equal(recordingDurationMs(1800, "auto"), 2800);
+	assert.equal(recordingDurationMs(1800, "auto"), 3300);
 	assert.equal(recordingDurationMs(100, "auto"), 2500);
-	assert.equal(recordingDurationMs(6710, "auto"), 6000);
-	assert.equal(recordingDurationMs(3000, "short"), 3000);
-	assert.equal(recordingDurationMs(3000, "long"), 5000);
+	assert.equal(recordingDurationMs(6710, "auto"), 7000);
+	assert.equal(recordingDurationMs(3000, "short"), 3500);
+	assert.equal(recordingDurationMs(3000, "long"), 5500);
 });
 
 test("V52 extra observations cannot hide permanently missing finger dimensions", async () => {
@@ -97,7 +97,9 @@ test("V52 extra observations cannot hide permanently missing finger dimensions",
 			}
 			query.features[t * 134 + 132 + hand] = 0.4;
 		}
-	assert.equal(matchSign(query, template).passed(0.5), true);
+	const complete = matchSign(query, template);
+	assert.equal(complete.quality.usable, true);
+	assert.ok(Number.isFinite(complete.score) && complete.score > 0 && complete.score <= .49, "V139/V141 caps uncertain observed geometry");
 	for (let t = 0; t < reference.frames; t++)
 		for (let d = 3; d <= 17; d++) query.mask[t * 134 + d] = 0;
 	const result = matchSign(query, template);
@@ -124,8 +126,10 @@ test("V51 real reference pixels tolerate independently missed hand observations"
 	});
 	const clip = extractClip(replay.source, replay.aspect, "right");
 	const result = matchSign({ ...clip, mask: clip.observedMask }, template);
-	assert.ok(result.score >= 0.5);
-	assert.equal(result.passed(0.5), true, JSON.stringify(result));
+	// V139 original-mask confidence caps incomplete evidence below the pass bar.
+	assert.equal(result.quality.usable, true);
+	assert.equal(result.score, .49);
+	assert.equal(result.passed(0.5), false, JSON.stringify(result));
 	assert.ok(result.quality.coverage >= 0.8);
 	assert.throws(
 		() =>

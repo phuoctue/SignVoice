@@ -28,6 +28,7 @@ const code = transformSync(
 	},
 ).code;
 const stubs = {
+	"learning-support": "AttemptAdvice",
 	"scoring-report-button": "ScoringReportButton",
 	"lucide-react":
 		"AlertCircle Camera CameraOff CheckCircle2 Eye Gauge Info Loader2 RefreshCw ShieldCheck Sparkles Square Video X",
