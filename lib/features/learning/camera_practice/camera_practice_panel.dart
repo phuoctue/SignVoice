@@ -817,9 +817,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                       value: (c.match!.components[item.$1] as num)
                           .toDouble()
                           .clamp(0, 1),
-                      semanticsLabel: item.$2,
+                      semanticsLabel: '${item.$2} (phần trăm)',
                       semanticsValue:
-                          '${((c.match!.components[item.$1] as num) * 100).round()} ph?n tr?m',
+                          '${((c.match!.components[item.$1] as num) * 100).round()}',
                       minHeight: 6,
                     ),
                   ],

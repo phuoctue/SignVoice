@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../services/api/api_exception.dart';
+import '../../services/api/user_error.dart';
 import '../../services/learning/learning_service.dart';
 
 class LearningPageController extends ChangeNotifier {
@@ -84,7 +84,7 @@ class LearningPageController extends ChangeNotifier {
       }
     } catch (e) {
       if (!_disposed && request == _request) {
-        _error = e is ApiException ? e.message : errorMessage;
+        _error = userError(e, fallback: errorMessage);
       }
     } finally {
       if (!_disposed && request == _request) {

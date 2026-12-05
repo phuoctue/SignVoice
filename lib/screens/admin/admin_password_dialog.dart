@@ -1,3 +1,4 @@
+import '../../services/api/user_error.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -70,7 +71,7 @@ class _AdminPasswordDialogState extends State<AdminPasswordDialog> {
       if (mounted && validOwner) {
         setState(
           () => error = e is ApiException
-              ? e.message
+              ? userError(e)
               : 'Chưa đặt lại được mật khẩu. Hãy thử lại.',
         );
       }

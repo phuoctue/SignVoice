@@ -28,7 +28,8 @@ export async function validateManagedMedia(body: {videoUrl?: unknown; thumbnailU
   for (const value of [body.videoUrl, body.thumbnailUrl, ...(Array.isArray(body.imageUrls) ? body.imageUrls : [])]) {
     if (typeof value !== 'string' || !value) continue;
     const url = new URL(value, 'http://localhost');
-    const ownHost = managedHost(url);
+    // Root-relative managed references use the same local store validation.
+    const ownHost = value.startsWith('/sign-media/') || managedHost(url);
     if (!ownHost) continue;
     if (!url.pathname.startsWith('/sign-media/')) {
       throw new AppError('Đường dẫn media nội bộ không hợp lệ. Hãy chọn ảnh/video trong kho media.', 400, 'MANAGED_MEDIA_INVALID');

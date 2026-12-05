@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/screens/admin/admin_ui.dart';
+import 'package:sign_voice/screens/admin/admin_media_preview.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/providers/auth_provider.dart';
@@ -141,6 +142,9 @@ void main() {
         await tester.enterText(field, entry.value);
       }
       await tester.ensureVisible(find.text('Lưu và thêm từ khác'));
+      final preview = tester.widget<AdminMediaPreview>(find.byType(AdminMediaPreview));
+      preview.onVideoError!(preview.video.text, false);
+      await tester.pump();
       await tester.tap(find.text('Lưu và thêm từ khác'));
       await tester.pumpAndSettle();
       expect(body?['instructionText'], 'Raise hand');

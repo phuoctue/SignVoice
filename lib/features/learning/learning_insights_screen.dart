@@ -1,3 +1,4 @@
+import '../../services/api/user_error.dart';
 import '../../core/navigation.dart';
 
 import 'package:flutter/material.dart';
@@ -80,7 +81,7 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
       if (mounted && current == request) {
         setState(() {
           final message = e is ApiException
-              ? e.message
+              ? userError(e)
               : 'Chưa tải được thống kê. Hãy thử lại.';
           if (silent && data != null) {
             syncError = message;
@@ -377,7 +378,7 @@ class _GoalDialogState extends State<_GoalDialog> {
       if (mounted) {
         setState(
           () => error = e is ApiException
-              ? e.message
+              ? userError(e)
               : 'Chưa lưu được mục tiêu. Hãy thử lại.',
         );
       }

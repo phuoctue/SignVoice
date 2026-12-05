@@ -8,6 +8,8 @@ import 'package:sign_voice/screens/admin/admin_media_preview.dart';
 import 'package:sign_voice/screens/admin/admin_ui.dart';
 
 import 'toast_fixtures.dart';
+import 'auth_fixtures.dart';
+import 'package:sign_voice/models/user_model.dart';
 import 'admin_workspace_test.dart'
     show basicHandler, pumpApp, response, serviceFor;
 
@@ -21,7 +23,30 @@ const _entry = {
   'categoryId': {'_id': '123123123123123123123123', 'name': 'Chào hỏi'},
 };
 
+Future<void> _loadedVideo(WidgetTester tester) async {
+  await tester.pump();
+  final preview = tester.widget<AdminMediaPreview>(find.byType(AdminMediaPreview));
+  preview.onVideoError!(preview.video.text.trim(), false);
+  await tester.pump();
+}
+
 void main() {
+  for (final role in [UserRole.admin, UserRole.staff]) {
+    testWidgets('new dictionary entry offers draft for $role', (tester) async {
+      await pumpApp(tester, screen: '/admin/dictionary', user: role == UserRole.staff
+        ? testUser(role: role).copyWith(customRoleId: 'a' * 24, permissions: ['staff:access', 'dictionary:read', 'dictionary:write', 'categories:read'])
+        : testUser(role: role));
+      await tester.tap(find.text('Thêm mục từ'));
+      await tester.pumpAndSettle();
+      final status = tester.widget<AdminSelectField>(find.widgetWithText(AdminSelectField, 'Trạng thái'));
+      expect(status.options['DRAFT'], 'Bản nháp');
+      if (role == UserRole.staff) {
+        expect(status.options, isNot(contains('PUBLISHED')));
+        expect(status.initialValue, 'DRAFT');
+        expect(find.textContaining('Nội dung cần người có quyền kiểm duyệt'), findsOneWidget);
+      }
+    });
+  }
   testWidgets('dashboard has no repeated title and shows two stat columns', (
     tester,
   ) async {
@@ -93,6 +118,7 @@ void main() {
         find.widgetWithText(TextFormField, 'Từ khóa'),
         'chào',
       );
+      await _loadedVideo(tester);
       await tester.tap(find.text('Lưu và thêm từ khác'));
       await tester.pumpAndSettle();
       expect(bodies, hasLength(1));
@@ -128,6 +154,7 @@ void main() {
         find.widgetWithText(TextFormField, 'URL video ký hiệu'),
         'https://example.com/thanks.mp4',
       );
+      await _loadedVideo(tester);
       await tester.tap(find.text('Tạo mới'));
       await tester.pumpAndSettle();
       expect(bodies, hasLength(2));
@@ -163,6 +190,7 @@ void main() {
       find.widgetWithText(TextFormField, 'URL video ký hiệu'),
       'https://example.com/sign.mp4',
     );
+    await _loadedVideo(tester);
     await tester.tap(find.text('Lưu và thêm từ khác'));
     await tester.pumpAndSettle();
     await dismissTestToasts(tester);
@@ -172,8 +200,7 @@ void main() {
     expect(listLoads, greaterThan(before));
   });
 
-  testWidgets('field errors appear per field and publishers get no draft '
-      'option for new entries', (tester) async {
+  testWidgets('field errors appear per field and publishers can create drafts', (tester) async {
     await pumpApp(tester, screen: '/admin/dictionary');
     await tester.tap(find.text('Thêm mục từ'));
     await tester.pumpAndSettle();
@@ -192,7 +219,7 @@ void main() {
     final menu = find.byKey(const ValueKey('admin-choice-menu'));
     expect(
       find.descendant(of: menu, matching: find.text('Bản nháp')),
-      findsNothing,
+      findsOneWidget,
     );
     expect(
       find.descendant(of: menu, matching: find.text('Đã xuất bản')),
@@ -200,11 +227,13 @@ void main() {
     );
   });
 
-  test('preview only accepts plain http(s) URLs', () {
+  test('preview accepts http(s) and managed relative URLs', () {
     expect(adminPreviewUrl('https://example.com/a.mp4'), isNotNull);
     expect(adminPreviewUrl(' http://example.com/a.mp4 '), isNotNull);
     expect(adminPreviewUrl('javascript:alert(1)'), isNull);
-    expect(adminPreviewUrl('/sign-media/a.mp4'), isNull);
+    expect(adminPreviewUrl('/sign-media/a.mp4'), isNotNull);
+    expect(adminPreviewUrl('//attacker.invalid/sign-media/a.mp4'), isNull);
+    expect(adminPreviewUrl('/other/a.mp4'), isNull);
     expect(adminPreviewUrl('https://a.com/"x'), isNull);
     expect(adminPreviewUrl(''), isNull);
   });

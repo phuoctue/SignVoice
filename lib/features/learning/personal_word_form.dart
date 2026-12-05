@@ -1,3 +1,4 @@
+import '../../services/api/user_error.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -197,7 +198,7 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
       if (mounted) {
         setState(
           () => error = e is ApiException
-              ? e.message
+              ? userError(e)
               : 'Chưa lưu được từ. Vui lòng thử lại.',
         );
       }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../services/admin/admin_workspace_service.dart';
 import '../../widgets/ui.dart';
+import '../../services/api/user_error.dart';
+import '../../widgets/load_error_notice.dart';
 
 class ScoringReportsSection extends StatefulWidget {
   const ScoringReportsSection({super.key, required this.service});
@@ -39,8 +41,8 @@ class _ScoringReportsSectionState extends State<ScoringReportsSection> {
             .toList();
         _total = (data['total'] as num).toInt();
       });
-    } catch (_) {
-      if (mounted) setState(() => _error = 'Chưa tải được báo cáo chấm sai.');
+    } catch (failure) {
+      if (mounted) setState(() => _error = userError(failure));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -116,7 +118,7 @@ class _ScoringReportsSectionState extends State<ScoringReportsSection> {
         ),
         if (_busy)
           const LinearProgressIndicator(semanticsLabel: 'Đang tải báo cáo'),
-        if (_error != null) Semantics(liveRegion: true, child: Text(_error!)),
+        if (_error != null) LoadErrorNotice(error: _error!, onRetry: _busy ? null : _load),
         if (!_busy && _error == null && _items.isEmpty)
           Padding(
             padding: const EdgeInsets.all(24),

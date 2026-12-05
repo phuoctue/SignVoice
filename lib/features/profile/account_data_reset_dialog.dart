@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/api/user_error.dart';
 
 class AccountDataResetDialog extends StatefulWidget {
   const AccountDataResetDialog({super.key, required this.submit});
@@ -60,12 +61,12 @@ class _AccountDataResetDialogState extends State<AccountDataResetDialog> {
                     if (mounted) {
                       setState(() {
                         busy = false;
-                        error = '$failure';
+                        error = userError(failure);
                       });
                     }
                   }
                 },
-          child: Text(busy ? 'Đang xóa…' : 'Xóa dữ liệu'),
+          child: Text(busy ? 'Đang xóa…' : error != null ? 'Thử lại' : 'Xóa dữ liệu'),
         ),
       ],
     ),

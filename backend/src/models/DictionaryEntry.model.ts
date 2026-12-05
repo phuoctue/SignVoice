@@ -130,7 +130,7 @@ const DictionaryEntrySchema = new Schema<IDictionaryEntry>(
       validate: {
         validator: function(v: string) {
           // Basic URL validation
-          return /^https?:\/\/.+/.test(v);
+          return /^https?:\/\/.+/.test(v) || /^\/sign-media\/[a-f0-9]{64}\.mp4(?:\?[^\s#]*)?$/.test(v);
         },
         message: 'Invalid video URL format',
       },

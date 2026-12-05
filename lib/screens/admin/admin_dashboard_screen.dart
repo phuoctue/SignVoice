@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/admin/admin_workspace_service.dart';
 import '../../widgets/ui.dart';
+import '../../services/api/user_error.dart';
+import '../../widgets/load_error_notice.dart';
 import 'scoring_reports_section.dart';
 import 'content_reports_section.dart';
 
@@ -42,9 +44,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       if (mounted && auth.accountEpoch == epoch && auth.isStaff) {
         setState(() => _stats = stats);
       }
-    } catch (_) {
+    } catch (failure) {
       if (mounted) {
-        setState(() => _error = 'Không tải được thống kê. Hãy thử lại.');
+        setState(() => _error = userError(failure));
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -79,10 +81,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             const SizedBox(height: 14),
             if (_loading) const LinearProgressIndicator(),
             if (_error != null)
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+              LoadErrorNotice(error: _error!, onRetry: _loading ? null : _load),
             if (_stats != null)
               LayoutBuilder(
                 builder: (context, constraints) {

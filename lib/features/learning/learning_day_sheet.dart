@@ -1,3 +1,4 @@
+import '../../services/api/user_error.dart';
 import '../../core/navigation.dart';
 
 import 'package:flutter/material.dart';
@@ -84,7 +85,7 @@ class _LearningDaySheetState extends State<LearningDaySheet> {
       if (mounted && current == request) {
         setState(
           () => error = e is ApiException
-              ? e.message
+              ? userError(e)
               : 'Chưa tải được danh sách từ. Hãy thử lại.',
         );
       }

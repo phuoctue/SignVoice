@@ -80,7 +80,17 @@ void main() {
     expect(save().onPressed, isNull);
     await tester.enterText(find.byKey(const ValueKey('admin-field-videoUrl')), 'https://example.com/good.mp4');
     await tester.pump();
+    expect(save().onPressed, isNull, reason: 'A changed URL must finish its own preview before saving');
+    final current = tester.widget<AdminMediaPreview>(find.byType(AdminMediaPreview));
+    current.onVideoError!(current.video.text, false);
+    await tester.pump();
     expect(save().onPressed, isNotNull);
+    await tester.enterText(find.byKey(const ValueKey('admin-field-videoUrl')), 'https://example.com/broken.mp4');
+    await tester.pump();
+    preview.onVideoError!('https://example.com/broken.mp4', false);
+    current.onVideoError!('https://example.com/good.mp4', false);
+    await tester.pump();
+    expect(save().onPressed, isNull, reason: 'Stale callbacks cannot validate a later generation, including A-B-A');
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });

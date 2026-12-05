@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/navigation.dart';
-import '../../services/api/api_exception.dart';
+import '../../services/api/user_error.dart';
 import '../../services/learning/learning_service.dart';
 import '../../services/media/sign_video_prefetch.dart';
 import '../../services/media/managed_media.dart';
@@ -76,13 +76,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   }
 
   String message(Object e, String fallback) {
-    if (e is ApiException) {
-      final msg = e.message.trim();
-      if (msg.isNotEmpty) return msg;
-      final code = e.code?.trim();
-      if (code != null && code.isNotEmpty) return '$fallback (Mã lỗi: $code)';
-    }
-    return fallback;
+    return userError(e, fallback: fallback);
   }
   void apply(
     LearningRecord value, {

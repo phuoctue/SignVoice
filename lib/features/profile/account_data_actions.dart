@@ -12,9 +12,12 @@ import '../../widgets/ui.dart';
 import 'session_format.dart';
 import 'account_data_reset_dialog.dart';
 import '../../services/user/data_export.dart';
+import '../../services/api/user_error.dart';
+import '../../widgets/load_error_notice.dart';
 
 class AccountDataActions extends StatefulWidget {
-  const AccountDataActions({super.key});
+  const AccountDataActions({super.key, this.exportFile = exportUserData});
+  final Future<String> Function(String) exportFile;
   @override
   State<AccountDataActions> createState() => _AccountDataActionsState();
 }
@@ -24,6 +27,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
   bool sessionsOpen = false;
   String? error, message;
   List<Map<String, dynamic>>? sessions;
+  Future<void> Function(AppState, int)? _retry;
 
   Future<void> _run(
     Future<void> Function(AppState state, int epoch) task,
@@ -31,6 +35,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
     final state = AppScope.of(context),
         epoch = AppScope.of(context).accountEpoch;
     setState(() {
+      _retry = task;
       busy = true;
       error = null;
       message = null;
@@ -39,7 +44,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
       await task(state, epoch);
     } catch (failure) {
       if (mounted && state.isCurrent(epoch)) {
-        setState(() => error = state.error ?? '$failure');
+        setState(() => error = userError(failure));
       }
     } finally {
       if (mounted && state.isCurrent(epoch)) setState(() => busy = false);
@@ -86,7 +91,10 @@ class _AccountDataActionsState extends State<AccountDataActions> {
           const LinearProgressIndicator(),
           const SizedBox(height: 12),
         ],
-        if (error != null) ...[Notice(error!), const SizedBox(height: 12)],
+        if (error != null) ...[
+          LoadErrorNotice(error: error!, onRetry: busy || _retry == null ? null : () => _run(_retry!)),
+          const SizedBox(height: 12),
+        ],
         if (message != null) ...[
           Notice(
             message!,
@@ -108,7 +116,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
               : () => _run((state, epoch) async {
                   final data = await state.service!.exportData();
                   if (!mounted || !state.isCurrent(epoch)) return;
-                  final result = await exportUserData(
+                  final result = await widget.exportFile(
                     const JsonEncoder.withIndent('  ').convert(data),
                   );
                   if (mounted && state.isCurrent(epoch)) {
@@ -454,13 +462,13 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                   } catch (failure) {
                     if (context.mounted) {
                       setState(() {
-                        error = '$failure';
+                        error = userError(failure);
                         busy = false;
                       });
                     }
                   }
                 },
-          child: Text(busy ? 'Đang xóa...' : 'Xóa vĩnh viễn'),
+          child: Text(busy ? 'Đang xóa...' : error != null ? 'Thử lại' : 'Xóa vĩnh viễn'),
         ),
       ],
     ),

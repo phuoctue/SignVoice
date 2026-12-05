@@ -1,3 +1,4 @@
+import '../../services/api/user_error.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -13,6 +14,7 @@ import '../../services/learning/sentence_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_copy.dart';
 import 'offline_topic_screen.dart';
+import '../../widgets/load_error_notice.dart';
 import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
 import 'topic_lesson_widgets.dart';
@@ -535,7 +537,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         toast(
           context,
           e is ApiException
-              ? e.message
+              ? userError(e)
               : 'Chưa bắt đầu được chủ đề. Hãy thử lại.',
         );
       }
@@ -565,7 +567,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           quizError = resumeRecall
               ? 'Chủ đề có bài tự nhớ nghĩa đang làm. Hãy hoàn tất bài đó để bắt đầu bài chọn đáp án.'
               : e is ApiException
-              ? e.message
+              ? userError(e)
               : 'Chưa mở được bài ôn tập. Hãy thử lại.';
         });
       }
@@ -1101,13 +1103,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                   if (preparing || controller.loading)
                     const LinearProgressIndicator()
                   else if (controller.error case final message?) ...[
-                    Semantics(liveRegion: true, child: Notice(message)),
-                    TextButton(
-                      onPressed: () =>
-                          data == null ? initialize() : changePage(page),
-                      child: const Text('Thử lại'),
-                    ),
-                  ] else if (data != null)
+                    LoadErrorNotice(error: message, cached: data != null,
+                      onRetry: () => data == null ? initialize() : changePage(page)),
+                  ],
+                  if (!preparing && !controller.loading && data != null)
                     ...widget.study && data.enrolled
                         ? studyView(data)
                         : topicView(data),

@@ -1,9 +1,24 @@
 import 'dart:io';
 
-Future<String> exportUserData(String content) async {
-  final file = File(
-    '${Directory.systemTemp.path}/signvoice-personal-data-${DateTime.now().millisecondsSinceEpoch}.json',
+import 'package:share_plus/share_plus.dart';
+
+Future<void> _shareFile(XFile file) async {
+  // ignore: deprecated_member_use
+  await Share.shareXFiles(
+    [file],
+    subject: 'Dữ liệu cá nhân SignVoice',
+    fileNameOverrides: [file.name],
   );
+}
+
+Future<String> exportUserData(
+  String content, {
+  Future<void> Function(XFile) shareFile = _shareFile,
+}) async {
+  final date = DateTime.now().toIso8601String().substring(0, 10);
+  final name = 'signvoice-du-lieu-$date.json';
+  final file = File.fromUri(Directory.systemTemp.uri.resolve(name));
   await file.writeAsString(content, flush: true);
-  return 'Đã lưu file JSON tại: ${file.path}';
+  await shareFile(XFile(file.path, name: name, mimeType: 'application/json'));
+  return 'Đã mở bảng chia sẻ file JSON. Chọn ứng dụng để chia sẻ hoặc lưu dữ liệu.';
 }

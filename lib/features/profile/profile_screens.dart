@@ -13,6 +13,7 @@ import '../../services/auth/google_sign_in_native.dart';
 import '../../services/user/avatar_picker.dart';
 import '../../widgets/guest_data_panel.dart';
 import '../../widgets/ui.dart';
+import '../../services/api/user_error.dart';
 import '../../widgets/user_avatar.dart';
 import '../auth/auth_screens.dart';
 import 'account_data_actions.dart';
@@ -434,7 +435,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     } catch (failure) {
       if (mounted) {
         setState(() {
-          error = '$failure';
+          error = userError(failure);
           loading = false;
         });
       }

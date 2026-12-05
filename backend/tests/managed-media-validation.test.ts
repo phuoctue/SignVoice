@@ -4,6 +4,16 @@ import {validateManagedMedia} from '../src/services/managed-media-validation.ser
 vi.mock('node:fs/promises', () => ({stat: vi.fn()}));
 afterEach(() => {vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.resetAllMocks();});
 const media = `/sign-media/${'a'.repeat(64)}.mp4`;
+it('validates relative managed references locally without any network probe', async () => {
+  const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
+  vi.mocked(stat).mockRejectedValueOnce(new Error('ENOENT'));
+  await expect(validateManagedMedia({videoUrl: media})).rejects.toMatchObject({statusCode: 422, code: 'MANAGED_MEDIA_NOT_FOUND'});
+  await expect(validateManagedMedia({videoUrl: '/sign-media/s4-qa-rand-missing-f6.mp4'})).rejects.toMatchObject({statusCode: 422, code: 'MANAGED_MEDIA_NOT_FOUND'});
+  vi.mocked(stat).mockResolvedValue({isFile: () => true, size: 10} as Awaited<ReturnType<typeof stat>>);
+  await validateManagedMedia({videoUrl: media, thumbnailUrl: `/sign-media/${'a'.repeat(64)}-1.jpg`});
+  expect(stat).toHaveBeenCalledTimes(3);
+  expect(fetch).not.toHaveBeenCalled();
+});
 it('checks only explicitly configured HTTPS video hosts with a bounded non-redirecting HEAD', async () => {
   vi.stubEnv('MEDIA_VIDEO_PROBE_HOSTS', 'media.signvoice.example');
   const fetch = vi.fn().mockResolvedValue(new Response(null, {status: 404}));
