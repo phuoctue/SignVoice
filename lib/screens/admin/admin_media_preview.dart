@@ -25,8 +25,10 @@ class AdminMediaPreview extends StatefulWidget {
     super.key,
     required this.video,
     required this.thumbnail,
+    this.onVideoError,
   });
   final TextEditingController video, thumbnail;
+  final void Function(String url, bool failed)? onVideoError;
   @override
   State<AdminMediaPreview> createState() => _AdminMediaPreviewState();
 }
@@ -103,12 +105,18 @@ class _AdminMediaPreviewState extends State<AdminMediaPreview> {
       await controller.initialize();
       if (!mounted || epoch != _epoch) return;
       controller.addListener(() {
-        if (mounted && epoch == _epoch) setState(() {});
+        if (mounted && epoch == _epoch && widget.video.text.trim() == url) {
+          final failed = controller.value.hasError;
+          if (failed != _videoFailed) widget.onVideoError?.call(url, failed);
+          setState(() => _videoFailed = failed);
+        }
       });
       setState(() => _videoReady = true);
+      if (widget.video.text.trim() == url) widget.onVideoError?.call(url, false);
     } catch (_) {
       if (!mounted || epoch != _epoch) return;
       setState(() => _videoFailed = true);
+      if (widget.video.text.trim() == url) widget.onVideoError?.call(url, true);
     }
   }
 
@@ -210,7 +218,7 @@ class _AdminMediaPreviewState extends State<AdminMediaPreview> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              'Không tải được xem trước video từ URL này. Kiểm tra lại đường dẫn trước khi lưu.',
+              'Video không tải được, kiểm tra lại đường dẫn',
               key: const ValueKey('admin-media-error'),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: Theme.of(context).colorScheme.error),

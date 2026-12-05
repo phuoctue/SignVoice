@@ -26,7 +26,7 @@ type AppAccount = {
   isGuest: boolean;
   sessionCutoffAt: string | null;
   request: ReturnType<typeof createAppSession>["request"];
-  logout: (destination?: "/" | "/dang-nhap") => Promise<void>;
+  logout: (destination?: "/" | "/dang-nhap" | "/dang-nhap?reason=account-deleted") => Promise<void>;
   /** Drops a session the server already ended and leaves no protected history entry. */
   end: (destination: string) => void;
   /** Reloads the app as the guest who replaced this one. */
@@ -114,7 +114,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       notice = reason;
     }
 
-    async function logout(destination: "/" | "/dang-nhap" = "/") {
+    async function logout(destination: "/" | "/dang-nhap" | "/dang-nhap?reason=account-deleted" = "/") {
       if (leaving) return;
       leaving = true;
       cover();

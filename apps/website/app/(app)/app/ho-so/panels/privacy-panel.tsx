@@ -115,7 +115,7 @@ export function PrivacyPanel() {
       await request("/api/v1/users/account", record, {
         method: "DELETE", signal, body: { confirm: true, ...(needsPassword ? { currentPassword: password } : {}) },
       });
-      if (!signal.aborted) { close(); await logout(); }
+      if (!signal.aborted) { close(); await logout("/dang-nhap?reason=account-deleted"); }
       return;
     } else if (panel?.intent === "session" && panel.id) {
       const response = await request(`/api/v1/users/sessions/${panel.id}`, record, { method: "DELETE", signal });

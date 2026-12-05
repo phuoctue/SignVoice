@@ -161,10 +161,10 @@ class _StaffWorkspaceScreenState extends State<StaffWorkspaceScreen> {
     final review = _detail?['contentReview'];
     final handler = _detail?['moderationDecision'] != null && review is Map
         ? review['reviewedBy']
-        : _detail?['lastModifiedBy'];
+        : null;
     final handledAt = _detail?['moderationDecision'] != null && review is Map
         ? review['reviewedAt']
-        : _detail?['updatedAt'];
+        : null;
     return AppPage(
       title: resource == 'content' ? 'Quản lý nội dung' : 'Người dùng',
       actions: [
@@ -287,6 +287,11 @@ class _StaffWorkspaceScreenState extends State<StaffWorkspaceScreen> {
               ),
             ],
           ] else if (_detail != null) ...[
+            if (resource == 'content') ...[
+              Text('Người tạo: ${_detail!['createdBy'] is Map ? _detail!['createdBy']['displayName'] ?? 'Chưa rõ' : 'Chưa rõ'}'),
+              Text('Ngày tạo: ${_detail!['createdAt'] ?? 'Chưa rõ'}'),
+              if (handler is! Map) const Text('Người xử lý: Chưa có quyết định'),
+            ],
             if (resource == 'content' && handler is Map)
               Text(
                 'Người xử lý: ${handler['displayName'] ?? 'Chưa rõ'} · ${handledAt ?? ''}',

@@ -656,6 +656,8 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   late Set<String> _permissions;
   late String _status, _difficulty, _role, _category, _parent;
   bool _loading = false, _saving = false, _optionsReady = false;
+  String? _failedVideoUrl;
+  bool get _videoFailed => _failedVideoUrl != null && _failedVideoUrl == _fields['videoUrl']?.text.trim();
   bool _continuing = false, _savedAny = false;
   bool _showPassword = false;
   late int _accountEpoch;
@@ -788,6 +790,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     child: TextFormField(
       key: ValueKey('admin-field-$key'),
       controller: _fields[key],
+      onChanged: key == 'videoUrl' ? (_) => setState(() => _failedVideoUrl = null) : null,
       focusNode: focus,
       autovalidateMode: AutovalidateMode.onUserInteraction,
       enabled: !_saving,
@@ -907,7 +910,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
     ),
   );
   Future<void> _save({bool addMore = false}) async {
-    if (_saving || !_sameAccount || !_optionsReady) {
+    if (_saving || !_sameAccount || !_optionsReady || _videoFailed) {
       return;
     }
     final invalid = _form.currentState!.validateGranularly();
@@ -1092,7 +1095,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final canSave =
+    final canSave = !_videoFailed &&
         !_saving &&
         _optionsReady &&
         _sameAccount &&
@@ -1275,6 +1278,9 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                     AdminMediaPreview(
                       video: _fields['videoUrl']!,
                       thumbnail: _fields['thumbnailUrl']!,
+                      onVideoError: (url, failed) {
+                        if (mounted) setState(() => _failedVideoUrl = failed ? url : null);
+                      },
                     ),
                     field(
                       'videoUrl',

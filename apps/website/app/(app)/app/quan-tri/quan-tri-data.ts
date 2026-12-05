@@ -603,6 +603,8 @@ export function decodeStaffPage(
 }
 
 export type StaffContentDetail = {
+	creatorName: string;
+	createdAt: string;
 	id: string;
 	word: string;
 	definition: string;
@@ -646,6 +648,8 @@ export function decodeStaffContentDetail(value: unknown): StaffContentDetail {
 		nonEmptyString(creator) ??
 		"";
 	return {
+		creatorName: nonEmptyString(creatorRecord?.displayName) ?? 'Chưa rõ',
+		createdAt: nonEmptyString(item.createdAt) ?? '',
 		id,
 		word,
 		definition,

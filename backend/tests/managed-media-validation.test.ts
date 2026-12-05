@@ -4,6 +4,22 @@ import {validateManagedMedia} from '../src/services/managed-media-validation.ser
 vi.mock('node:fs/promises', () => ({stat: vi.fn()}));
 afterEach(() => {vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.resetAllMocks();});
 const media = `/sign-media/${'a'.repeat(64)}.mp4`;
+it('checks only explicitly configured HTTPS video hosts with a bounded non-redirecting HEAD', async () => {
+  vi.stubEnv('MEDIA_VIDEO_PROBE_HOSTS', 'media.signvoice.example');
+  const fetch = vi.fn().mockResolvedValue(new Response(null, {status: 404}));
+  vi.stubGlobal('fetch', fetch);
+  await expect(validateManagedMedia({videoUrl: 'https://media.signvoice.example/missing.mp4'})).rejects.toMatchObject({statusCode: 422});
+  expect(fetch).toHaveBeenCalledWith('https://media.signvoice.example/missing.mp4', expect.objectContaining({method: 'HEAD', redirect: 'error', signal: expect.any(AbortSignal)}));
+  fetch.mockResolvedValue(new Response(null, {status: 200, headers: {'content-type': 'text/html'}}));
+  await expect(validateManagedMedia({videoUrl: 'https://media.signvoice.example/page'})).rejects.toMatchObject({statusCode: 422});
+  fetch.mockResolvedValue(new Response(null, {status: 200, headers: {'content-type': 'video/mp4'}}));
+  await validateManagedMedia({videoUrl: 'https://media.signvoice.example/sign.mp4'});
+  fetch.mockRejectedValue(new Error('timeout or redirect'));
+  await expect(validateManagedMedia({videoUrl: 'https://media.signvoice.example/slow'})).rejects.toMatchObject({statusCode: 422});
+  fetch.mockClear();
+  await validateManagedMedia({videoUrl: 'https://media.signvoice.example.attacker.invalid/sign.mp4'});
+  expect(fetch).not.toHaveBeenCalled();
+});
 it('validates our managed store on disk, while preserving reachable draft files and URL query strings', async () => {
   vi.mocked(stat).mockResolvedValue({isFile: () => true, size: 10} as Awaited<ReturnType<typeof stat>>);
   await validateManagedMedia({videoUrl: `http://localhost:4211${media}?v=2`});
