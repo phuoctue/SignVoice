@@ -1,7 +1,9 @@
 import 'package:intl/intl.dart';
 
 String maskSessionIp(String? raw) {
-  final value = (raw ?? '').trim().replaceFirst(
+  // A proxied request may store a comma-separated forwarded list; the first
+  // entry is the client address.
+  final value = (raw ?? '').split(',').first.trim().replaceFirst(
     RegExp(r'^::ffff:', caseSensitive: false),
     '',
   );

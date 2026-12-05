@@ -7,6 +7,7 @@ void main() {
   test('session IP is masked and malformed values are hidden', () {
     expect(maskSessionIp('203.0.113.45'), '203.0.113.xxx');
     expect(maskSessionIp('::ffff:203.0.113.45'), '203.0.113.xxx');
+    expect(maskSessionIp('203.0.113.45, 10.0.0.1'), '203.0.113.xxx');
     expect(maskSessionIp('2001:db8::abcd'), '2001:db8:…');
     expect(maskSessionIp('invalid'), '');
   });
