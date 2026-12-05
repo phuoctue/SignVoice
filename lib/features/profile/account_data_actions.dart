@@ -238,7 +238,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
                         await state.service!.deleteAccount(password: password);
                         if (!context.mounted || !state.isCurrent(epoch)) return;
                         await context.read<AuthProvider>().logout();
-                        if (context.mounted) openRoot(context, 'S05');
+                        if (context.mounted) openRoot(context, 'S05?reason=account-deleted');
                       },
                     ),
                   );

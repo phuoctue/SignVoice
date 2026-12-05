@@ -10,6 +10,22 @@ export const contentReportStatuses = {
 	RESOLVED: "Đã xử lý",
 	REJECTED: "Bỏ qua",
 } as const;
+export function readReportQuery(params: Pick<URLSearchParams, 'get'>) {
+  const status = params.get('status');
+  const page = Number(params.get('page'));
+  return {
+    status: status === '' || (status && Object.hasOwn(contentReportStatuses, status)) ? status : 'OPEN',
+    search: (params.get('search') ?? '').slice(0, 100),
+    page: Number.isSafeInteger(page) && page > 0 ? page : 1,
+  };
+}
+export function reportReturnUrl(current: string, query: {status: string; search: string; page: number}) {
+  const url = new URL(current, 'http://localhost');
+  url.searchParams.set('status', query.status);
+  url.searchParams.set('search', query.search);
+  url.searchParams.set('page', String(query.page));
+  return url.pathname + url.search;
+}
 export type ContentReport = {
 	_id: string;
 	entryId: string;

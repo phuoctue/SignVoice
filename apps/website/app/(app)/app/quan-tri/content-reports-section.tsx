@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {useSearchParams} from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import {
@@ -7,6 +8,7 @@ import {
 	contentReportReasons,
 	contentReportStatuses,
 	decodeContentReports,
+  readReportQuery, reportReturnUrl,
 } from "../../../../lib/content-reports";
 import "./scoring-reports.css";
 import "./content-reports.css";
@@ -23,12 +25,16 @@ export function ContentReportsSection({
 	onUpdated?: () => void;
 }) {
 	const { request } = useAppAccount();
-	const [query, setQuery] = useState({
-		page: 1,
-		status: "OPEN",
-		search: "",
-		revision: 0,
-	});
+  const searchParams = useSearchParams();
+  const [query, setQuery] = useState(() => ({...readReportQuery(searchParams), revision: 0}));
+  useEffect(() => {
+    const restored = readReportQuery(searchParams);
+    setQuery(q => q.status === restored.status && q.search === restored.search && q.page === restored.page ? q : {...restored, revision: q.revision});
+  }, [searchParams]);
+  function updateQuery(next: typeof query) {
+    window.history.replaceState(null, '', reportReturnUrl(window.location.href, next));
+    setQuery(next);
+  }
 	const [data, setData] = useState<ReturnType<typeof decodeContentReports>>();
 	const [busy, setBusy] = useState(false),
 		[error, setError] = useState("");
@@ -123,7 +129,7 @@ export function ContentReportsSection({
 							disabled={busy}
 							aria-pressed={query.status === value}
 							onClick={() =>
-								setQuery((q) => ({ ...q, page: 1, status: value }))
+								updateQuery({ ...query, page: 1, status: value })
 							}
 						>
 							{label}
@@ -135,16 +141,16 @@ export function ContentReportsSection({
 				onSubmit={(e) => {
 					e.preventDefault();
 					const form = new FormData(e.currentTarget);
-					setQuery((q) => ({
-						...q,
+					updateQuery({
+						...query,
 						page: 1,
 						search: String(form.get("search") ?? ""),
-					}));
+					});
 				}}
 			>
 				<label>
 					Tìm theo mục từ
-					<input name="search" maxLength={100} type="search" />
+					<input key={query.search} defaultValue={query.search} name="search" maxLength={100} type="search" />
 				</label>
 				<button className="qt-btn qt-btn-outline" type="submit" disabled={busy}>
 					Tìm
@@ -192,12 +198,12 @@ export function ContentReportsSection({
 					</p>
 					{!selected.entryDeleted && (
 						<>
-							<Link
+							<a
 								className="qt-btn qt-btn-outline"
-								href={`/app/tu-dien/${selected.entryId}?from=/app/quan-tri`}
+								href={`/app/tu-dien/${selected.entryId}?from=${encodeURIComponent(reportReturnUrl('/app/quan-tri', query))}`}
 							>
 								Xem mục từ liên quan
-							</Link>
+							</a>
 							<Link
 								className="qt-btn qt-btn-outline"
 								href={`/app/quan-tri/noi-dung/${selected.entryId}`}
@@ -261,7 +267,7 @@ export function ContentReportsSection({
 						type="button"
 						className="qt-btn qt-btn-outline"
 						disabled={busy || query.page === 1}
-						onClick={() => setQuery((q) => ({ ...q, page: q.page - 1 }))}
+						onClick={() => updateQuery({ ...query, page: query.page - 1 })}
 					>
 						Trước
 					</button>
@@ -269,7 +275,7 @@ export function ContentReportsSection({
 						type="button"
 						className="qt-btn qt-btn-outline"
 						disabled={busy || !data || query.page * 20 >= data.total}
-						onClick={() => setQuery((q) => ({ ...q, page: q.page + 1 }))}
+						onClick={() => updateQuery({ ...query, page: query.page + 1 })}
 					>
 						Sau
 					</button>

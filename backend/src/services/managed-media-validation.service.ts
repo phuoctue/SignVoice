@@ -3,6 +3,21 @@ import path from 'node:path';
 import {AppError} from '../common/errors/AppError';
 
 const root = path.resolve(__dirname, '../../../.runtime/sign-library-media');
+// Operator-owned HTTPS hosts only; never follow a redirect to an untrusted host.
+async function validateKnownVideo(value: unknown) {
+  if (typeof value !== 'string' || !value) return;
+  const url = new URL(value, 'http://localhost');
+  const hosts = (process.env.MEDIA_VIDEO_PROBE_HOSTS ?? '').split(',').map(host => host.trim().toLowerCase()).filter(Boolean);
+  if (!hosts.includes(url.hostname)) return;
+  const invalid = () => new AppError('Video không tải được, kiểm tra lại đường dẫn', 422, 'VIDEO_UNAVAILABLE');
+  if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+      !/^[a-z][a-z0-9.-]+\.[a-z]{2,}$/.test(url.hostname) || url.hostname.endsWith('.localhost')) throw invalid();
+  try {
+    const response = await fetch(url.href, {method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(2500)});
+    await response.body?.cancel();
+    if (!response.ok || !/^video\//i.test(response.headers.get('content-type') ?? '')) throw invalid();
+  } catch { throw invalid(); }
+}
 /** Check managed files directly: drafts are intentionally unavailable over public HTTP. */
 export async function validateManagedMedia(body: {videoUrl?: unknown; thumbnailUrl?: unknown; imageUrls?: unknown}) {
   for (const value of [body.videoUrl, body.thumbnailUrl, ...(Array.isArray(body.imageUrls) ? body.imageUrls : [])]) {
@@ -22,4 +37,5 @@ export async function validateManagedMedia(body: {videoUrl?: unknown; thumbnailU
       if (!file.isFile() || file.size === 0) throw invalid();
     } catch { throw invalid(); }
   }
+  await validateKnownVideo(body.videoUrl);
 }

@@ -268,7 +268,8 @@ class OnboardingScreen extends StatelessWidget {
 }
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key, this.register = false, this.returnRoute});
+  const AuthScreen({super.key, this.register = false, this.returnRoute, this.notice});
+  final String? notice;
   final String? returnRoute;
   final bool register;
   @override
@@ -532,6 +533,7 @@ class _AuthScreenState extends State<AuthScreen> {
               child: const Text('Kiểm tra trạng thái khách'),
             ),
           ],
+          if (widget.notice != null) Semantics(liveRegion: true, child: Notice(widget.notice!)),
           if (formMessage == null &&
               context.watch<AuthProvider>().state ==
                   AuthState.unauthenticated &&

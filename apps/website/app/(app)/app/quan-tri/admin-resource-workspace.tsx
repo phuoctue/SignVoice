@@ -1461,6 +1461,7 @@ export function AdminResourceEditor({
 	}
 
 	async function runSave(saveAndAddMore = false) {
+		if (resource === "dictionary" && videoPreviewFailed) return;
 		if (saving || !optionsReady || !auth.can(`${resource}:write`)) return;
 		const validated = validateAdminEditorForm(resource, fields, {
 			editing,
@@ -1614,7 +1615,7 @@ export function AdminResourceEditor({
 	}
 
 	const title = `${editing ? "Chỉnh sửa" : "Thêm"} ${adminResourceMeta[resource].title.toLowerCase()}`;
-	const canSave = !saving && optionsReady && auth.can(`${resource}:write`);
+	const canSave = !saving && optionsReady && auth.can(`${resource}:write`) && !(resource === "dictionary" && videoPreviewFailed);
 	const splitLayout = resource === "users" || resource === "categories";
 	const isDictEditor = resource === "dictionary";
 	const previewVideoUrl = isDictEditor
@@ -1881,8 +1882,7 @@ export function AdminResourceEditor({
 								</div>
 								{previewVideoUrl && videoPreviewFailed && (
 									<p className="qt-field-hint m-0" role="status">
-										Không tải được xem trước video từ URL này. Kiểm tra lại
-										đường dẫn trước khi lưu.
+										Video không tải được, kiểm tra lại đường dẫn
 									</p>
 								)}
 								{renderField("videoUrl", "URL video", {

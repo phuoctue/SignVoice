@@ -258,8 +258,8 @@ export function StaffWorkspace({
 
 	const statusUpper = contentDetail?.status.toUpperCase() ?? "";
   const review = contentDetail?.rawRecord.contentReview as Record<string, unknown> | undefined;
-  const handler = (contentDetail?.rawRecord.moderationDecision ? review?.reviewedBy : contentDetail?.rawRecord.lastModifiedBy) as Record<string, unknown> | undefined;
-  const handledAt = contentDetail?.rawRecord.moderationDecision ? review?.reviewedAt : contentDetail?.rawRecord.updatedAt;
+  const handler = (contentDetail?.rawRecord.moderationDecision ? review?.reviewedBy : undefined) as Record<string, unknown> | undefined;
+  const handledAt = contentDetail?.rawRecord.moderationDecision ? review?.reviewedAt : undefined;
 	const showPublishAction =
 		canPublish && statusUpper === "DRAFT" && contentDetail?.rawRecord.moderationDecision !== "REJECTED";
 	const showRejectAction =
@@ -604,7 +604,8 @@ export function StaffWorkspace({
 							Video ký hiệu: {contentDetail.videoUrl}
 						</p>
 
-						{handler != null && <p className="qt-detail-row">Người xử lý: {String(handler.displayName ?? "Chưa rõ")} · {String(handledAt ?? "")}</p>}
+						<p className="qt-detail-row">Người tạo: {contentDetail.creatorName} · Ngày tạo: {contentDetail.createdAt ? new Date(contentDetail.createdAt).toLocaleString('vi-VN') : 'Chưa rõ'}</p>
+						<p className="qt-detail-row">Người xử lý: {handler ? `${String(handler.displayName ?? 'Chưa rõ')} · ${String(handledAt ?? '')}` : 'Chưa có quyết định'}</p>
             {typeof contentDetail.rawRecord.rejectionReason === "string" && (contentDetail.rawRecord.moderationDecision === "REJECTED" || statusUpper === "ARCHIVED") && <p className="qt-detail-row">Lý do: {contentDetail.rawRecord.rejectionReason}</p>}
             {!canPublish && auth?.can("dictionary:write") && <p role="status">Nội dung cần được người có quyền kiểm duyệt duyệt trước khi xuất bản.</p>}
             <div className="qt-detail-actions">
