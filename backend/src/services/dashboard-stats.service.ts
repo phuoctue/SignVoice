@@ -37,8 +37,8 @@ export async function learningStats(now: Date) {
       {$match: {createdAt: {$gte: since, $lte: now}}},
       {$group: {_id: '$userId', camera: {$sum: {$cond: [{$eq: ['$kind', 'CAMERA']}, 1, 0]}}}},
       {$group: {_id: null, activeLearners7Days: {$sum: 1}, cameraAttempts7Days: {$sum: '$camera'}}},
-    ]),
-    WordProgress.countDocuments({stage: 'REMEMBERED'}),
+    ]).option({maxTimeMS: 4000}),
+    WordProgress.countDocuments({stage: 'REMEMBERED'}).maxTimeMS(4000),
   ]);
   return {activeLearners7Days: activity[0]?.activeLearners7Days ?? 0, rememberedWords,
     cameraAttempts7Days: activity[0]?.cameraAttempts7Days ?? 0};

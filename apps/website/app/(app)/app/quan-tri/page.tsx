@@ -50,6 +50,7 @@ export default function AdminDashboardPage() {
 		total: number;
 	} | null>(null);
 	const [busy, setBusy] = useState(true);
+	const [partial, setPartial] = useState(false);
 	const [error, setError] = useState<string | undefined>();
 	const abortRef = useRef<AbortController | null>(null);
 	const versionRef = useRef(0);
@@ -61,6 +62,7 @@ export default function AdminDashboardPage() {
 		const version = ++versionRef.current;
 		setBusy(true);
 		setError(undefined);
+		setPartial(false);
 		try {
 			const currentAuth = await request(
 				"/api/v1/auth/me",
@@ -88,6 +90,7 @@ export default function AdminDashboardPage() {
 			if (controller.signal.aborted || version !== versionRef.current) return;
 			setStats(currentStats);
 			setReported(reportedList);
+			setPartial(Boolean(currentStats.unavailableGroups?.length) || (currentAuth.can("collections:read") && reportedList === null));
 		} catch {
 			if (controller.signal.aborted || version !== versionRef.current) return;
 			setError("Không thể tải số liệu quản trị. Vui lòng thử lại.");
@@ -181,7 +184,7 @@ export default function AdminDashboardPage() {
 
 			{stats && auth?.can("dictionary:read") && <section aria-label="Kiểm duyệt và hoạt động học tập" className="qt-stats-grid">
         {[{label:"Nội dung chờ kiểm duyệt",value:stats.contentPendingReview ?? 0},
-          ...(stats.learning ? [
+          ...(auth.isAdmin && auth.can("users:read") && stats.learning ? [
             {label:"Người học hoạt động · 7 ngày",value:stats.learning.activeLearners7Days},
             {label:"Từ ở mức đã nhớ",value:stats.learning.rememberedWords},
             {label:"Lượt camera · 7 ngày",value:stats.learning.cameraAttempts7Days},
@@ -204,6 +207,8 @@ export default function AdminDashboardPage() {
 					<ListSkeleton variant="rows" count={3} label="" />
 				</>
 			)}
+
+			{partial && <div className="qt-error-card" role="status" data-testid="quan-tri-partial">Một số số liệu chưa tải được. Các chỉ số còn lại vẫn được hiển thị. Vui lòng làm mới để thử lại.</div>}
 
 			{error && (
 				<div className="qt-error-card" data-testid="quan-tri-error">

@@ -3,6 +3,11 @@ import path from 'node:path';
 import {AppError} from '../common/errors/AppError';
 
 const root = path.resolve(__dirname, '../../../.runtime/sign-library-media');
+function managedHost(url: URL) {
+  // Only deployment configuration establishes trust; spoofed Host/Forwarded headers cannot expand it.
+  return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
+      [process.env.PUBLIC_BASE_URL, process.env.RENDER_EXTERNAL_URL, process.env.PUBLIC_ORIGIN, process.env.WEB_ORIGIN].filter(Boolean).some(origin => url.hostname === new URL(origin!).hostname);
+}
 // Operator-owned HTTPS hosts only; never follow a redirect to an untrusted host.
 async function validateKnownVideo(value: unknown) {
   if (typeof value !== 'string' || !value) return;
@@ -23,8 +28,7 @@ export async function validateManagedMedia(body: {videoUrl?: unknown; thumbnailU
   for (const value of [body.videoUrl, body.thumbnailUrl, ...(Array.isArray(body.imageUrls) ? body.imageUrls : [])]) {
     if (typeof value !== 'string' || !value) continue;
     const url = new URL(value, 'http://localhost');
-    const ownHost = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
-      [process.env.PUBLIC_ORIGIN, process.env.WEB_ORIGIN].filter(Boolean).some(origin => url.origin === new URL(origin!).origin);
+    const ownHost = managedHost(url);
     if (!ownHost) continue;
     if (!url.pathname.startsWith('/sign-media/')) {
       throw new AppError('Đường dẫn media nội bộ không hợp lệ. Hãy chọn ảnh/video trong kho media.', 400, 'MANAGED_MEDIA_INVALID');
@@ -37,5 +41,6 @@ export async function validateManagedMedia(body: {videoUrl?: unknown; thumbnailU
       if (!file.isFile() || file.size === 0) throw invalid();
     } catch { throw invalid(); }
   }
-  await validateKnownVideo(body.videoUrl);
+  const video = typeof body.videoUrl === 'string' ? new URL(body.videoUrl, 'http://localhost') : null;
+  if (video && !managedHost(video)) await validateKnownVideo(body.videoUrl);
 }

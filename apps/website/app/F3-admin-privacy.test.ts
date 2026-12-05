@@ -21,7 +21,7 @@ test('statistics decode additive aggregate groups without exposing personal rows
   const stats = decodeAdminStats({content:{pending:7,pendingReview:3},learning:{activeLearners7Days:2,rememberedWords:15,cameraAttempts7Days:4}});
   assert.equal(stats.contentPendingReview,3);
   assert.deepEqual(stats.learning,{activeLearners7Days:2,rememberedWords:15,cameraAttempts7Days:4});
-  assert.equal(decodeAdminStats({content:{total:0}}).learning,undefined);
+  assert.deepEqual(decodeAdminStats({content:{total:0}}).learning,{activeLearners7Days:0,rememberedWords:0,cameraAttempts7Days:0});
 });
 test('session display masks IPv4 and IPv6 and never falls back to raw malformed IP', () => {
   assert.equal(sessionFormat.maskSessionIp('203.0.113.42'),'203.0.113.xxx');
