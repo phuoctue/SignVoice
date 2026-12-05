@@ -9,7 +9,9 @@ import { Favorite } from '../models/Favorite.model';
 import { Conversation } from '../models/Conversation.model';
 import { SearchHistory } from '../models/SearchHistory.model';
 import { LearningEvent } from '../models/LearningEvent.model';
-import { WordProgress,PersonalWord } from '../models/Learning.model';
+import { WordProgress,PersonalWord,TopicEnrollment } from '../models/Learning.model';
+import {ReviewQuiz} from '../models/ReviewQuiz.model';
+import {PracticeSession} from '../models/PracticeSession.model';
 import {SignCollection,SignNote} from '../models/SignCollection.model';
 import { requireAuth } from '../common/middlewares/auth.middleware';
 import { validate } from '../common/middlewares/validate.middleware';
@@ -112,8 +114,12 @@ router.get('/data/export', async (req, res, next) => {
       const signCollections = await SignCollection.find({userId}).select('-userId -__v').session(session);
       const signNotes = await SignNote.find({userId}).select('-userId -__v').session(session);
       const personalWords = await PersonalWord.find({userId}).select('-userId -__v').session(session);
+      const enrollments = await TopicEnrollment.find({userId}).select('-userId -__v').session(session);
+      const reviews = await ReviewQuiz.find({userId}).select('-userId -__v').session(session);
+      const practiceSessions = await PracticeSession.find({userId}).select('-userId -__v').session(session);
+      const rewards = await RewardGrant.find({userId}).select('name description icon kind status grantedAt claimedAt equipped avatarKey frameStyle message').session(session);
       return {profile: await safeUser(user), settings, favorites, conversations: conversations.map(conversationDto), searchHistory,
-        learningHistory, learningProgress, signCollections, signNotes, personalWords, exportedAt: new Date().toISOString()};
+        learningHistory, learningProgress, signCollections, signNotes, personalWords, enrollments, reviews, practiceSessions, rewards, exportedAt: new Date().toISOString()};
     });
     res.json({success: true, data});
   } catch (error) { next(error); }

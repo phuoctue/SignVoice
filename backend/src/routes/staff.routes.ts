@@ -52,7 +52,7 @@ router.post('/content/:id/approve', requirePermission('content:publish'), valida
  * @desc Reject content item with reason
  * @access Private (STAFF/ADMIN)
  */
-router.post('/content/:id/reject', requirePermission('dictionary:write'), validate(adminIdSchema), staffController.rejectContent);
+router.post('/content/:id/reject', requirePermission('content:publish'), validate(adminIdSchema), staffController.rejectContent);
 
 /**
  * GET /api/v1/staff/users

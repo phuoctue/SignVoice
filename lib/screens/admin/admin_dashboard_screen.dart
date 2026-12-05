@@ -92,7 +92,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           width < 240
                       ? 1
                       : width >= 700
-                      ? 3
+                      ? 4
                       : 2;
                   final statWidth = (width - 10 * (columns - 1)) / columns;
                   return Wrap(
@@ -127,17 +127,36 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           Icons.devices,
                           statWidth,
                         ),
-                      if (auth.can('dictionary:read') &&
-                          (_stats!['content']['pending'] ?? 0) != 0)
+                      if (auth.can('dictionary:read'))
                         _stat(
-                          'Bản nháp',
-                          _stats!['content']['pending'],
+                          'Chờ kiểm duyệt',
+                          _stats!['content']['pendingReview'] ??
+                              _stats!['content']['pending'] ??
+                              0,
                           Icons.edit_note,
                           statWidth,
                         ),
                     ],
                   );
                 },
+              ),
+            if (auth.isAdmin && _stats?['learning'] is Map)
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final row in const [
+                    ('Người học hoạt động · 7 ngày', 'activeLearners7Days'),
+                    ('Từ ở mức đã nhớ', 'rememberedWords'),
+                    ('Lượt camera · 7 ngày', 'cameraAttempts7Days'),
+                  ])
+                    _stat(
+                      row.$1,
+                      _stats!['learning'][row.$2] ?? 0,
+                      Icons.school_outlined,
+                      160,
+                    ),
+                ],
               ),
             const SizedBox(height: 18),
             if (auth.can('content:publish'))

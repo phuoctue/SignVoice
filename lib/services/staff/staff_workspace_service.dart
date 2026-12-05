@@ -39,7 +39,7 @@ class StaffWorkspaceService extends AdminWorkspaceService {
     if (hide) {
       await api.patch(
         '/staff/content/$id',
-        body: {'status': 'ARCHIVED', 'notes': reason ?? ''},
+        body: {'status': 'ARCHIVED', 'rejectionReason': reason ?? ''},
       );
       return;
     }

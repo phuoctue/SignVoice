@@ -7,6 +7,13 @@ const sessionTimeFormat = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
+export function maskSessionIp(raw: string): string {
+  const value = raw.trim().replace(/^::ffff:/i, "");
+  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(value) && value.split('.').every(part => Number(part) <= 255)) return value.split('.').slice(0,3).join('.') + '.xxx';
+  if (/^[a-f0-9:]+$/i.test(value) && value.includes(':')) return value.split(':').slice(0,2).join(':') + ':…';
+  return "";
+}
+
 /** Shortens long raw User-Agent strings into a compact "Device · Browser" label. */
 export function formatDeviceLabel(raw: string): string {
   const value = raw.trim();

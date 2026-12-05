@@ -33,6 +33,9 @@ export type LibraryEntry = {
 	categoryName: string;
 	definition: string;
 	usageExample: string;
+	learningGoal?: string;
+	socialUse?: string;
+	instructionText?: string;
 	contentSource?: "AI_DRAFT" | "HUMAN";
 	notes?: string;
 	videoPath?: string;
@@ -143,6 +146,9 @@ export function decodeLibraryEntry(
 		categoryName,
 		definition: typeof item.definition === "string" ? item.definition : "",
 		usageExample: typeof item.usageExample === "string" ? item.usageExample : "",
+		...(typeof item.learningGoal === "string" && item.learningGoal.trim() ? {learningGoal: item.learningGoal.trim()} : {}),
+		...(typeof item.socialUse === "string" && item.socialUse.trim() ? {socialUse: item.socialUse.trim()} : {}),
+		...(typeof item.instructionText === "string" && item.instructionText.trim() ? {instructionText: item.instructionText.trim()} : {}),
 		...(contentSource ? { contentSource } : {}),
 		...(typeof item.notes === "string" ? { notes: item.notes } : {}),
 		...(managedMedia(item.videoUrl, videoMediaPattern)

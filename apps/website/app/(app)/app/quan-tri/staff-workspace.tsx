@@ -218,7 +218,7 @@ export function StaffWorkspace({
 				(raw) => (raw && typeof raw === "object" ? raw : undefined),
 				{
 					method: contentDetail?.status === "PUBLISHED" ? "PATCH" : "POST",
-					body: contentDetail?.status === "PUBLISHED" ? {status: "ARCHIVED", notes: rejectReason.trim()} : { reason: rejectReason.trim() },
+					body: contentDetail?.status === "PUBLISHED" ? {status: "ARCHIVED", rejectionReason: rejectReason.trim()} : { reason: rejectReason.trim() },
 				},
 			);
 			setRejectDialogOpen(false);
@@ -255,12 +255,15 @@ export function StaffWorkspace({
 			? "Tra cứu thông tin tài khoản người dùng phục vụ hỗ trợ."
 			: "Xem trước ký hiệu, chỉnh sửa hoặc thay đổi trạng thái xuất bản theo quyền được cấp.";
 	const canPublish = Boolean(auth?.can("content:publish"));
-	const canCreateContent = Boolean(auth?.can("dictionary:write"));
+
 	const statusUpper = contentDetail?.status.toUpperCase() ?? "";
+  const review = contentDetail?.rawRecord.contentReview as Record<string, unknown> | undefined;
+  const handler = (contentDetail?.rawRecord.moderationDecision ? review?.reviewedBy : contentDetail?.rawRecord.lastModifiedBy) as Record<string, unknown> | undefined;
+  const handledAt = contentDetail?.rawRecord.moderationDecision ? review?.reviewedAt : contentDetail?.rawRecord.updatedAt;
 	const showPublishAction =
 		canPublish && statusUpper === "DRAFT" && contentDetail?.rawRecord.moderationDecision !== "REJECTED";
 	const showRejectAction =
-		canCreateContent &&
+		canPublish &&
 		((statusUpper === "DRAFT" && contentDetail?.rawRecord.moderationDecision !== "REJECTED") ||
 			(canPublish && statusUpper === "PUBLISHED"));
 	const showEditAction = Boolean(
@@ -601,7 +604,10 @@ export function StaffWorkspace({
 							Video ký hiệu: {contentDetail.videoUrl}
 						</p>
 
-						<div className="qt-detail-actions">
+						{handler != null && <p className="qt-detail-row">Người xử lý: {String(handler.displayName ?? "Chưa rõ")} · {String(handledAt ?? "")}</p>}
+            {typeof contentDetail.rawRecord.rejectionReason === "string" && (contentDetail.rawRecord.moderationDecision === "REJECTED" || statusUpper === "ARCHIVED") && <p className="qt-detail-row">Lý do: {contentDetail.rawRecord.rejectionReason}</p>}
+            {!canPublish && auth?.can("dictionary:write") && <p role="status">Nội dung cần được người có quyền kiểm duyệt duyệt trước khi xuất bản.</p>}
+            <div className="qt-detail-actions">
 							{showEditAction && (
 								<button
 									type="button"
@@ -623,7 +629,7 @@ export function StaffWorkspace({
 									onClick={() => setConfirmApprove(true)}
 								>
 									<Send size={16} aria-hidden="true" />
-									<span>Xuất bản</span>
+									<span>Duyệt</span>
 								</button>
 							)}
 							{showRejectAction && (
@@ -711,7 +717,8 @@ export function StaffWorkspace({
 						<textarea
 							className="qt-dialog-textarea"
 							rows={3}
-							maxLength={1000}
+							required aria-required="true"
+							maxLength={500}
 							value={rejectReason}
 							placeholder="Nhập lý do để lưu lịch sử kiểm duyệt"
 							aria-label="Lý do từ chối"
@@ -722,7 +729,7 @@ export function StaffWorkspace({
 							}}
 						/>
 						<span className="qt-dialog-counter" aria-hidden="true">
-							{rejectReason.length}/1000
+							{rejectReason.length}/500
 						</span>
 					</div>
 					{rejectError && (

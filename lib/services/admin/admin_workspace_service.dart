@@ -133,7 +133,9 @@ class AdminWorkspaceService {
         'limit': '20',
         if (search.isNotEmpty) 'search': search,
         'status': ?status,
-        'role': ?role,
+        if (role != null)
+          (role.startsWith('custom:') ? 'customRoleId' : 'role'): role
+              .replaceFirst(RegExp(r'^custom:'), ''),
       },
     );
     final data = response['data'];

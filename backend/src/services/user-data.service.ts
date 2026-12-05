@@ -52,8 +52,8 @@ export async function userTransaction<T>(userId: Types.ObjectId, operation: (ses
 }
 export async function clearOwnedData(userId: Types.ObjectId, session: ClientSession, deletingAccount = false) {
   const collections=await SignCollection.find({userId}).select('_id').session(session).lean();
-  await CollectionReport.deleteMany({$or:[{userId},{collectionId:{$in:collections.map(row=>row._id)}}]},{session});
-  await CollectionImport.deleteMany({$or:[{userId},{collectionId:{$in:collections.map(row=>row._id)}}]},{session});
+  const reports = await CollectionReport.deleteMany({$or:[{userId},{collectionId:{$in:collections.map(row=>row._id)}}]},{session});
+  const imports = await CollectionImport.deleteMany({$or:[{userId},{collectionId:{$in:collections.map(row=>row._id)}}]},{session});
   const favorites = await Favorite.find({userId}).session(session);
   const removedFavorites = await Favorite.deleteMany({userId}, {session});
   for (const item of favorites) {
@@ -62,7 +62,7 @@ export async function clearOwnedData(userId: Types.ObjectId, session: ClientSess
   }
   const conversations = await Conversation.deleteMany({userId}, {session});
   const history = await SearchHistory.deleteMany({userId}, {session});
-  await UserSettings.deleteOne({userId}, {session});
+  const settings = await UserSettings.deleteOne({userId}, {session});
   if (deletingAccount) {
     await RewardGrant.deleteMany({userId}, {session});
     await RewardEvaluation.deleteOne({userId}, {session});
@@ -72,10 +72,16 @@ export async function clearOwnedData(userId: Types.ObjectId, session: ClientSess
     // Lifetime grants (including revoked ones) survive a learning reset.
     await RewardEvaluation.updateOne({userId}, {$unset: {scanFrom: 1, carry: 1, workOffset: 1, definitionAfter: 1}, $set: {currentStreak: 0}}, {session});
   }
-  for (const model of [ScoringReport, TopicEnrollment, WordProgress, PersonalWord, ReviewQuiz, LearningEvent, PracticeSession, SentenceProgress, SentenceExercise, NotificationDevice, UserNotification,SignCollection,SignNote,CollectionReport]) {
-    await model.collection.deleteMany({userId}, {session});
+  const deleted: Record<string, number> = {favorites: removedFavorites.deletedCount, conversations: conversations.deletedCount,
+    searchHistory: history.deletedCount, settings: settings.deletedCount, collectionImports: imports.deletedCount};
+  for (const [key, model] of Object.entries({scoringReports: ScoringReport, topicEnrollments: TopicEnrollment, wordProgress: WordProgress,
+    personalWords: PersonalWord, reviewQuizzes: ReviewQuiz, learningEvents: LearningEvent, practiceSessions: PracticeSession,
+    sentenceProgress: SentenceProgress, sentenceExercises: SentenceExercise, notificationDevices: NotificationDevice,
+    notifications: UserNotification, signCollections: SignCollection, signNotes: SignNote, collectionReports: CollectionReport})) {
+    deleted[key] = (await model.collection.deleteMany({userId}, {session})).deletedCount;
   }
-  return {favorites: removedFavorites.deletedCount, conversations: conversations.deletedCount, searchHistory: history.deletedCount};
+  deleted.collectionReports += reports.deletedCount;
+  return deleted;
 }
 export function conversationDto(item: Pick<import('../models/Conversation.model').IConversation, '_id' | 'content' | 'messages' | 'direction' | 'favorite' | 'createdAt' | 'updatedAt'>) {
   return {_id: String(item._id), content: item.content ?? item.messages.map((message) => message.content).join('\n'),

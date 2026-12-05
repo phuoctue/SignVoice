@@ -1,5 +1,21 @@
 import 'package:intl/intl.dart';
 
+String maskSessionIp(String? raw) {
+  final value = (raw ?? '').trim().replaceFirst(
+    RegExp(r'^::ffff:', caseSensitive: false),
+    '',
+  );
+  if (RegExp(r'^(?:\d{1,3}\.){3}\d{1,3}$').hasMatch(value) &&
+      value.split('.').every((part) => int.parse(part) <= 255)) {
+    return '${value.split('.').take(3).join('.')}.xxx';
+  }
+  if (RegExp(r'^[a-f0-9:]+$', caseSensitive: false).hasMatch(value) &&
+      value.contains(':')) {
+    return '${value.split(':').take(2).join(':')}:…';
+  }
+  return '';
+}
+
 final _uaMarkerPattern = RegExp(
   r'Mozilla/|AppleWebKit|Gecko/|Chrome/|Safari/|Firefox/|Edg/',
   caseSensitive: false,
@@ -25,10 +41,8 @@ String formatDeviceLabel(String? raw) {
       ? 'Linux'
       : '';
 
-  final browser = RegExp(
-        r'EdgA?|EdgiOS|Edge/',
-        caseSensitive: false,
-      ).hasMatch(value)
+  final browser =
+      RegExp(r'EdgA?|EdgiOS|Edge/', caseSensitive: false).hasMatch(value)
       ? 'Edge'
       : RegExp(r'OPR/|Opera', caseSensitive: false).hasMatch(value)
       ? 'Opera'

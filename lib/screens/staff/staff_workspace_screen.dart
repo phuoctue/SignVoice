@@ -158,6 +158,13 @@ class _StaffWorkspaceScreenState extends State<StaffWorkspaceScreen> {
             auth.can('content:publish') ||
             (_detail!['status'] == 'DRAFT' &&
                 recordId(_detail!['createdBy']) == auth.user?.id));
+    final review = _detail?['contentReview'];
+    final handler = _detail?['moderationDecision'] != null && review is Map
+        ? review['reviewedBy']
+        : _detail?['lastModifiedBy'];
+    final handledAt = _detail?['moderationDecision'] != null && review is Map
+        ? review['reviewedAt']
+        : _detail?['updatedAt'];
     return AppPage(
       title: resource == 'content' ? 'Quản lý nội dung' : 'Người dùng',
       actions: [
@@ -280,6 +287,22 @@ class _StaffWorkspaceScreenState extends State<StaffWorkspaceScreen> {
               ),
             ],
           ] else if (_detail != null) ...[
+            if (resource == 'content' && handler is Map)
+              Text(
+                'Người xử lý: ${handler['displayName'] ?? 'Chưa rõ'} · ${handledAt ?? ''}',
+              ),
+            if (resource == 'content' &&
+                _detail!['rejectionReason'] is String &&
+                (_detail!['moderationDecision'] == 'REJECTED' ||
+                    _detail!['status'] == 'ARCHIVED'))
+              Text('Lý do: ${_detail!['rejectionReason']}'),
+            if (resource == 'content' &&
+                !auth.can('content:publish') &&
+                auth.can('dictionary:write'))
+              const Text(
+                'Nội dung cần được người có quyền kiểm duyệt duyệt trước khi xuất bản.',
+              ),
+
             const SizedBox(height: 20),
             for (final field
                 in resource == 'content'
@@ -288,7 +311,9 @@ class _StaffWorkspaceScreenState extends State<StaffWorkspaceScreen> {
                         'definition',
                         'status',
                         'usageExample',
-                        'notes',
+                        'instructionText',
+                        'learningGoal',
+                        'socialUse',
                         'videoUrl',
                       ]
                     : ['displayName', 'email', 'role', 'status'])
@@ -313,9 +338,9 @@ class _StaffWorkspaceScreenState extends State<StaffWorkspaceScreen> {
                       _detail!['moderationDecision'] != 'REJECTED')
                     FilledButton(
                       onPressed: _loading ? null : _approve,
-                      child: const Text('Xuất bản'),
+                      child: const Text('Duyệt'),
                     ),
-                  if (canEdit &&
+                  if (auth.can('content:publish') &&
                       (_detail!['status'] == 'PUBLISHED' ||
                           (_detail!['status'] == 'DRAFT' &&
                               _detail!['moderationDecision'] != 'REJECTED')))
@@ -337,6 +362,9 @@ class _StaffWorkspaceScreenState extends State<StaffWorkspaceScreen> {
 }
 
 const _fieldLabels = {
+  'instructionText': 'Hướng dẫn thực hiện',
+  'learningGoal': 'Mục tiêu học tập',
+  'socialUse': 'Tình huống sử dụng xã hội',
   'word': 'Từ / cụm từ',
   'definition': 'Định nghĩa',
   'status': 'Trạng thái',
@@ -375,7 +403,8 @@ class _RejectDialogState extends State<_RejectDialog> {
         children: [
           TextField(
             controller: reason,
-            maxLength: 1000,
+            maxLength: 500,
+            decoration: const InputDecoration(labelText: 'Lý do (bắt buộc)'),
             maxLines: 3,
             enabled: !busy,
           ),
@@ -391,8 +420,11 @@ class _RejectDialogState extends State<_RejectDialog> {
           onPressed: busy
               ? null
               : () async {
-                  if (reason.text.trim().isEmpty) {
-                    setState(() => error = 'Vui lòng nhập lý do.');
+                  if (reason.text.trim().isEmpty ||
+                      reason.text.trim().length > 500) {
+                    setState(
+                      () => error = 'Vui lòng nhập lý do, tối đa 500 ký tự.',
+                    );
                     return;
                   }
                   setState(() {

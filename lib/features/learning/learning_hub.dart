@@ -35,13 +35,14 @@ class LearningHub extends StatefulWidget {
 
 class _LearningHubState extends State<LearningHub> {
   late int tab = widget.initialTab;
+  late int _loadedTab = widget.initialTab;
   String query = '';
   int assistantRevision = 0;
   late final LearningPageController controller;
   int get page => controller.page;
   String? get error => controller.error;
   bool get loading => controller.loading;
-  LearningPage? get data => controller.data;
+  LearningPage? get data => _loadedTab == tab ? controller.data : null;
   final search = TextEditingController();
   Timer? _warmup;
   Timer? _searchDebounce;
@@ -135,6 +136,7 @@ class _LearningHubState extends State<LearningHub> {
   }
 
   void _onPageChanged() {
+    if (!controller.loading && controller.error == null) _loadedTab = tab;
     setState(() {});
     if (controller.loading || controller.error != null) return;
     _warmup?.cancel();
@@ -1071,6 +1073,20 @@ class _LearningHubState extends State<LearningHub> {
                 load(page: 1);
               },
             ),
+          if (error != null) ...[
+            Semantics(
+              liveRegion: true,
+              child: Notice(
+                data != null
+                    ? 'Chưa làm mới được nội dung. Đang hiển thị danh sách đã tải.'
+                    : 'Chưa tải được nội dung. Hãy thử lại.',
+              ),
+            ),
+            TextButton(
+              onPressed: loading ? null : () => load(force: true),
+              child: const Text('Thử lại'),
+            ),
+          ],
           if (treeMode) ...[
             const SizedBox(height: 12),
             ..._buildCategoryTreeSection(),
@@ -1137,10 +1153,6 @@ class _LearningHubState extends State<LearningHub> {
                 padding: EdgeInsets.symmetric(vertical: 8),
                 child: LearningLoadingSkeleton(rows: 3),
               ),
-            if (error != null) ...[
-              Notice(error!),
-              TextButton(onPressed: load, child: const Text('Thử lại')),
-            ],
             if (!loading && error == null && data?.items.isEmpty == true)
               EmptyView(
                 title: query.isNotEmpty
@@ -1189,7 +1201,7 @@ class _LearningHubState extends State<LearningHub> {
                         onPressed: () => load(force: true),
                       ),
               ),
-            if (!loading && error == null && data != null) ...[
+            if (!loading && data != null) ...[
               LearningCardSliver(
                 itemCount: data!.items.length,
                 itemBuilder: (context, index) {
