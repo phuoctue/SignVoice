@@ -26,10 +26,11 @@ Video được lưu trong `video demo/<tên thư mục người quay>/<từ>/`. 
 
 ## Cách quay
 
-- Dùng Chrome/Edge hiện đại qua HTTPS, cho phép camera. Mở camera, đợi khung xương sẵn sàng rồi chọn từ; có thể tra ký hiệu trong từ điển của app. Không phân phối video VSL400 trên trang này.
+- Dùng Chrome/Edge hiện đại qua HTTPS, cho phép camera. Mở camera, đợi khung xương sẵn sàng rồi chọn từ; có thể tra ký hiệu trong từ điển của app. Video mẫu chỉ hiển thị cho người quay có quyền, không tải về hoặc chia sẻ.
 - Giữ toàn bộ thân trên và hai bàn tay trong khung hình, ánh sáng đều, tránh ngược sáng. Chọn 2/3/4/5 giây (mặc định 3), bấm **Quay** hoặc Space để đếm 3–2–1.
 - Mặc định video được giữ trong trình duyệt để xem lại (lặp, tắt tiếng, có lớp khung xương). Bấm **Lưu lên Google Drive** hoặc Enter để lưu; **Quay lại**, R hay Backspace bỏ bản quay. Chỉ có một bản chờ; phải lưu hoặc bỏ trước khi quay tiếp. Phím tắt không ghi đè thao tác trong ô nhập hay các điều khiển.
 - **Tự lưu sau khi quay** mặc định tắt và được nhớ trên trình duyệt. **Tự chuyển từ khi đủ 10 lần** mặc định bật; số đếm và chuyển từ chỉ cập nhật sau khi Drive xác nhận lưu.
+- **Quay 1 lần rồi sang từ mới** được nhớ trên trình duyệt: sau khi lưu thành công, chuyển tới từ kế tiếp chưa đủ 10 lần theo thứ tự danh sách, quay vòng; nếu tất cả đã đủ thì chuyển tới từ kế tiếp. Chế độ này ưu tiên hơn tự chuyển ở mốc 10; bật cùng **Tự lưu sau khi quay** để dùng Space → quay → lưu → từ mới.
 - **Nền trơn (chỉ khung xương)** dùng để kiểm tra theo dõi tay; mô hình chỉ đọc tọa độ khung xương. Video được lưu vẫn là camera gốc, không có overlay, không lật gương. Chỉ phần xem trước được lật như gương.
 - Khi lưu lỗi, bản quay vẫn còn để **Thử lưu lại** hoặc **Tải bản quay về máy**. Hãy tải trước khi đóng/rời trang vì bản chưa lưu chỉ nằm trong RAM. Sau lỗi mạng không rõ kết quả, kiểm tra thư mục Drive trước khi thử lại để tránh bản trùng.
 - **Gần đây → Xóa** chuyển file vào thùng rác Drive và bỏ khỏi số đếm. Có thể khôi phục file trực tiếp trên Drive theo chính sách thùng rác của Google; khôi phục trên Drive không tự phục hồi metadata/số đếm trong app.
@@ -39,3 +40,13 @@ Video được lưu trong `video demo/<tên thư mục người quay>/<từ>/`. 
 Mỗi video tối đa 8 MB; giới hạn 20 lần lưu/phút và 3.000 lần/24 giờ cho mỗi tài khoản. Chất lượng ghi khoảng 1,5 Mbps, không thu âm. 6.000 video × 3 giây khoảng 3,4 GB (ước tính, tùy trình duyệt); kiểm tra dung lượng Drive và quota Apps Script của tài khoản. Render Free có thể mất thời gian khởi động sau khi ngủ.
 
 Trước khi cho cả nhóm quay, thử một từ và kiểm tra: video đúng người/từ trên Drive, video không bị lật, cả ba chế độ xem, xem lại/Enter/R, tự lưu sau reload, thử lỗi mạng rồi lưu lại hoặc tải về, Xóa chỉ đưa file demo vào thùng rác, camera tắt khi rời trang. Kiểm tra tài khoản ngoài allowlist bị 403. Secret sai hoặc file ngoài thư mục gốc phải trả `{ok:false}` và không thay đổi Drive. Quota/ủy quyền lỗi cũng chỉ trả `{ok:false}`, không lộ secret; xem quyền và quota trong Apps Script nếu backend báo không lưu được.
+
+## Video mẫu nội bộ
+
+Tải thư mục **`_Video mẫu`** (600 file mp4, khoảng 361 MB) vào thư mục **video demo**, ngang hàng với các thư mục người quay. Cấu trúc: `_Video mẫu/<từ>/1.mp4`, `2.mp4`, `3.mp4`; tên thư mục từ khớp chính xác danh sách 200 từ trong `backend/src/config/demo-vocab.json`, mỗi từ 1–3 mẫu, mỗi file tối đa 3 MB. Không đưa file vào repo hoặc `public/`, không bật chia sẻ “Anyone with the link” cho file/thư mục: giấy phép VSL400/VieSign không cho phép phân phối công khai.
+
+Dán lại toàn bộ [apps-script.gs](apps-script.gs), rồi chọn **Deploy → Manage deployments → Edit → Version: New version → Deploy**. Cách này giữ nguyên URL `/exec` hiện có, không cần đổi `DEMO_DRIVE_URL` trên Render. Script đọc mẫu bằng secret hiện có và không tự tạo thư mục mẫu.
+
+API `GET /api/v1/demo-recordings/samples/:index?word=<từ>` chỉ nhận mẫu 1–3 và từ trong danh sách; yêu cầu đăng nhập tài khoản chính thức, quyền `demo:record` và email được ánh xạ. Mẫu không tồn tại trả 404 `DEMO_SAMPLE_NOT_FOUND`; chỉ nhận MP4/WebM, tối đa 120 yêu cầu/phút/tài khoản, cache HTTP riêng tư 24 giờ và không cache trên server. Trình duyệt dùng bearer token và blob URL, giữ tối đa 6 mẫu trong trang, tải trước mẫu 1 của từ tiếp theo và thu hồi URL khi không dùng.
+
+Danh sách từ ở trên cùng có tìm kiếm và cuộn riêng. Bên dưới, video mẫu cạnh camera; chọn **Mẫu 1/2/3**, tốc độ **0.5× / 1×** hoặc tạm dừng bằng điều khiển video. Video mẫu từ dataset nghiên cứu, chỉ dùng nội bộ, không tải về/chia sẻ.

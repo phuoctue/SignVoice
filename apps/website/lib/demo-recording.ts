@@ -11,6 +11,10 @@ export function nextMissingWord(words: readonly string[], counts: Record<string,
   return null;
 }
 
+export function nextRecordingWord(words: readonly string[], counts: Record<string, number>, current: string) {
+  return nextMissingWord(words, counts, current) ?? words[(words.indexOf(current) + 1) % words.length] ?? null;
+}
+
 export function recordingMimeType(supported: (type: string) => boolean) {
   return ["video/webm;codecs=vp8", "video/webm", "video/mp4"].find(supported) ?? null;
 }

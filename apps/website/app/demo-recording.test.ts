@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { autoSaveEnabled, blobToBase64, countStatus, nextMissingWord, recordingMimeType, recordingShortcut } from "../lib/demo-recording.ts";
+import { autoSaveEnabled, blobToBase64, countStatus, nextMissingWord, nextRecordingWord, recordingMimeType, recordingShortcut } from "../lib/demo-recording.ts";
 
 test("counts show empty, incomplete and complete at the target boundary", () => {
   assert.deepEqual([0, 1, 9, 10, 11].map(countStatus), ["red", "amber", "amber", "green", "green"]);
@@ -11,6 +11,17 @@ test("next missing wraps, skips completed words and returns null when all are do
   assert.equal(nextMissingWord(words, { a: 2, b: 10 }, "c"), "a");
   assert.equal(nextMissingWord(words, { a: 10, b: 10, c: 10 }, "a"), null);
   assert.equal(nextMissingWord([], {}, ""), null);
+});
+
+test("one take mode moves in list order, wraps, skips full words and falls back when all are full", () => {
+  const words = ["a", "b", "c"];
+  assert.equal(nextRecordingWord(words, { a: 1 }, "a"), "b");
+  assert.equal(nextRecordingWord(words, { b: 10 }, "a"), "c");
+  assert.equal(nextRecordingWord(words, {}, "c"), "a");
+  assert.equal(nextRecordingWord(words, { a: 10, b: 10, c: 10 }, "a"), "b");
+  assert.equal(nextRecordingWord(words, { b: 10, c: 10 }, "a"), "a");
+  assert.equal(nextRecordingWord(["a"], {}, "a"), "a");
+  assert.equal(nextRecordingWord([], {}, ""), null);
 });
 test("recorder prefers VP8 then WebM then MP4, or reports unsupported", () => {
   assert.equal(recordingMimeType(() => true), "video/webm;codecs=vp8");

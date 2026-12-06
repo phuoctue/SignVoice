@@ -32,6 +32,42 @@ afterEach(() => vi.restoreAllMocks());
 afterAll(disconnectDatabase);
 
 describe('demo recordings', () => {
+  it('protects samples with all recording guards and validates inputs before Drive', async () => {
+    const spy = driveReply({ok: true});
+    const sample = `${endpoint}/samples/1?word=${encodeURIComponent('ô tô')}`;
+    await request(app).get(sample).expect(401);
+    for (const token of [guest, other, noPermission]) {
+      await request(app).get(sample).set('Authorization', token).expect(403);
+    }
+    for (const suffix of ['/0?word=ô tô', '/4?word=ô tô', '/1.5?word=ô tô', '/01?word=ô tô', '/1?word=unknown', '/1']) {
+      await request(app).get(encodeURI(`${endpoint}/samples${suffix}`)).set('Authorization', allowed).expect(400);
+    }
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it.each(['video/webm', 'video/mp4'])('serves private sample bytes as %s without exposing the secret', async mimeType => {
+    const bytes = mimeType === 'video/webm' ? Buffer.from(webm, 'base64') : Buffer.concat([Buffer.alloc(4), Buffer.from('ftypisom')]);
+    const spy = driveReply({ok: true, mimeType, data: bytes.toString('base64'), secret: 's3cret'});
+    const reply = await request(app).get(`${endpoint}/samples/2`).query({word: 'ô tô'}).set('Authorization', allowed).expect(200);
+    expect(reply.body).toEqual(bytes);
+    expect(reply.headers['content-type']).toBe(mimeType);
+    expect(reply.headers['cache-control']).toBe('private, max-age=86400');
+    expect(reply.headers['x-content-type-options']).toBe('nosniff');
+    expect(JSON.parse(String(spy.mock.calls[0][1]!.body))).toMatchObject({action: 'sample', word: 'ô tô', index: 2, secret: 's3cret'});
+    expect(reply.body.toString()).not.toContain('s3cret');
+  });
+
+  it('distinguishes missing samples from upstream failures and rejects invalid media', async () => {
+    const spy = driveReply({ok: false, missing: true, secret: 's3cret'});
+    const get = () => request(app).get(`${endpoint}/samples/1`).query({word: 'ô tô'}).set('Authorization', allowed);
+    const missing = await get().expect(404);
+    expect(missing.body.error.code).toBe('DEMO_SAMPLE_NOT_FOUND');
+    expect(JSON.stringify(missing.body)).not.toContain('s3cret');
+    for (const payload of [{ok: false}, {ok: true, mimeType: 'text/html', data: webm}, {ok: true, mimeType: 'video/mp4', data: '!'}, {ok: true, mimeType: 'video/mp4', data: webm}]) {
+      spy.mockResolvedValue(new Response(JSON.stringify(payload)));
+      await get().expect(502);
+    }
+  });
   it('parses the server-only email to folder mapping case-insensitively', () => {
     expect([...parseDemoRecorders(' Ban@Example.com = Thành Danh ;khac@example.com=Công Trí;broken;empty= ;=name')])
       .toEqual([['ban@example.com', 'Thành Danh'], ['khac@example.com', 'Công Trí']]);

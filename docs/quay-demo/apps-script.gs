@@ -52,6 +52,22 @@ function doPost(e) {
   try {
     var body = JSON.parse(e.postData.contents);
     if (!body || !secretMatches(body.secret, PropertiesService.getScriptProperties().getProperty('SECRET'))) return jsonResult({ok: false});
+    if (body.action === 'sample') {
+      if (!Number.isInteger(body.index) || body.index < 1 || body.index > 3) throw new Error('Invalid index');
+      var sampleWord = folderName(body.word);
+      var sampleFolders = demoRoot().getFoldersByName('_Video mẫu');
+      if (!sampleFolders.hasNext()) return jsonResult({ok: false, missing: true});
+      var wordFolders = sampleFolders.next().getFoldersByName(sampleWord);
+      if (!wordFolders.hasNext()) return jsonResult({ok: false, missing: true});
+      var sampleFiles = wordFolders.next().getFiles();
+      while (sampleFiles.hasNext()) {
+        var sample = sampleFiles.next();
+        if (sample.getName().indexOf(body.index + '.') === 0) {
+          return jsonResult({ok: true, mimeType: sample.getMimeType(), data: Utilities.base64Encode(sample.getBlob().getBytes())});
+        }
+      }
+      return jsonResult({ok: false, missing: true});
+    }
     if (body.action === 'save') {
       var person = folderName(body.person), word = folderName(body.word), name = folderName(body.name);
       if (body.mimeType !== 'video/webm' && body.mimeType !== 'video/mp4') throw new Error('Invalid MIME');

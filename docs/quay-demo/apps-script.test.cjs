@@ -14,9 +14,10 @@ function fixture() {
       name, parent, children: [], getId: () => id, isTrashed: () => false,
       getParents: () => iterator(parent ? [parent] : []),
       getFoldersByName: name => iterator(item.children.filter(child => child.name === name)),
+      getFiles: () => iterator([...files.values()].filter(file => file.parent === item)),
       createFolder: name => folder(`folder-${folders.size}`, name, item),
       createFile: blob => {
-        const file = { blob, trashed: false, getId: () => 'saved-file', getParents: () => iterator([item]), setTrashed: value => { file.trashed = value; } };
+        const file = { blob, parent: item, trashed: false, getName: () => blob.name, getMimeType: () => blob.mimeType, getBlob: () => ({ getBytes: () => blob.bytes }), getId: () => 'saved-file', getParents: () => iterator([item]), setTrashed: value => { file.trashed = value; } };
         files.set('saved-file', file); return file;
       },
     };
@@ -33,6 +34,7 @@ function fixture() {
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (_, text) => [...createHash('sha256').update(text).digest()],
       base64Decode: data => [...Buffer.from(data, 'base64')], newBlob: (bytes, mimeType, name) => ({ bytes, mimeType, name }),
+      base64Encode: bytes => Buffer.from(bytes).toString('base64'),
     },
     DriveApp: { getFolderById: id => { reads++; if (!folders.has(id)) throw new Error(); return folders.get(id); }, getFileById: id => { reads++; if (!files.has(id)) throw new Error(); return files.get(id); } },
     LockService: { getScriptLock: () => ({ waitLock() {}, hasLock: () => true, releaseLock: () => { released++; } }) },
@@ -68,4 +70,22 @@ test('trash accepts descendants of ROOT, rejects outside files, and fails closed
   assert.equal(f.outsider.trashed, false);
   f.properties.delete('ROOT_FOLDER_ID');
   assert.equal(f.call(save).ok, false);
+});
+
+test('sample uses the secret and reads existing sample folders without creating any', () => {
+  const f = fixture();
+  const sample = { action: 'sample', secret: save.secret, word: 'ô tô', index: 1 };
+  assert.deepEqual(f.call(sample), { ok: false, missing: true });
+  assert.equal(f.root.children.length, 1);
+  const samples = f.root.createFolder('_Video mẫu');
+  assert.deepEqual(f.call(sample), { ok: false, missing: true });
+  assert.equal(samples.children.length, 0);
+  const word = samples.createFolder('ô tô');
+  word.createFile({ name: '1.mp4', mimeType: 'video/mp4', bytes: [0, 255, 42] });
+  assert.deepEqual(f.call(sample), { ok: true, mimeType: 'video/mp4', data: 'AP8q' });
+  assert.deepEqual(f.call({ ...sample, index: 2 }), { ok: false, missing: true });
+  const before = f.reads();
+  for (const index of [0, 4, 1.5, '1']) assert.deepEqual(f.call({ ...sample, index }), { ok: false });
+  assert.deepEqual(f.call({ ...sample, secret: 'wrong' }), { ok: false });
+  assert.equal(f.reads(), before);
 });

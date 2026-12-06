@@ -33,7 +33,7 @@ async function drive(payload: Record<string, unknown>): Promise<Record<string, u
   } catch {
     result = null;
   }
-  if (!result || result.ok !== true) throw new AppError('Không lưu được lên Google Drive, thử lại sau.', 502, 'DEMO_STORAGE_FAILED');
+  if (!result || (result.ok !== true && !(payload.action === 'sample' && result.ok === false && result.missing === true))) throw new AppError('Không lưu được lên Google Drive, thử lại sau.', 502, 'DEMO_STORAGE_FAILED');
   return result;
 }
 
@@ -60,6 +60,23 @@ router.get('/', wrap(async (req, res) => {
     .select('word sizeBytes durationMs createdAt').lean();
   res.json({success: true, data: {words, person: env.DEMO_RECORDERS.get(req.authenticatedUser!.email!.toLowerCase()), counts: await counts(userId), configured: Boolean(env.DEMO_DRIVE_URL && env.DEMO_DRIVE_SECRET),
     recent: recent.map(r => ({id: String(r._id), word: r.word, sizeBytes: r.sizeBytes, durationMs: r.durationMs, createdAt: r.createdAt}))}});
+}));
+
+router.get('/samples/:index', rateLimit({windowMs: 60000, limit: 120, keyGenerator: req => String(req.user!.id),
+  standardHeaders: true, legacyHeaders: false}), wrap(async (req, res) => {
+  const word = z.enum(words as [string, ...string[]]).safeParse(req.query.word);
+  const index = z.enum(['1', '2', '3']).safeParse(req.params.index);
+  if (!word.success || !index.success) throw new AppError('Từ hoặc số mẫu không hợp lệ.', 400, 'INVALID_DEMO_SAMPLE');
+  const sample = await drive({action: 'sample', word: word.data, index: Number(index.data)});
+  if (sample.missing === true) throw new AppError('Chưa có video mẫu cho từ này.', 404, 'DEMO_SAMPLE_NOT_FOUND');
+  const {mimeType, data} = sample;
+  if ((mimeType !== 'video/mp4' && mimeType !== 'video/webm') || typeof data !== 'string' ||
+      !data.length || data.length > 4 * 1024 * 1024 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+    throw new AppError('Video mẫu không hợp lệ.', 502, 'DEMO_STORAGE_FAILED');
+  }
+  const bytes = Buffer.from(data, 'base64');
+  if (!isVideo(bytes, mimeType)) throw new AppError('Video mẫu không hợp lệ.', 502, 'DEMO_STORAGE_FAILED');
+  res.set({'Content-Type': mimeType, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff'}).send(bytes);
 }));
 
 router.post('/', rateLimit({windowMs: 60000, limit: 20, keyGenerator: req => String(req.user!.id),

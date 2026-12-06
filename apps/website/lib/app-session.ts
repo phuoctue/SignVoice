@@ -10,7 +10,7 @@ const earlyLifetime = 10_000;
 const refreshTimeout = 5_000;
 const refreshRetryDelay = 300;
 const refreshLockName = "signvoice-auth-refresh";
-type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal };
+type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal; responseType?: "blob" };
 /** Tabs of one browser share one refresh cookie, so they take turns and hand each other the new access token. */
 export type RefreshCoordination = {
   locks?: { request<T>(name: string, job: () => Promise<T>): Promise<T> };
@@ -123,6 +123,7 @@ export function createAppSession(
         signal: controller.signal,
         ...(detached ? { keepalive: true } : {}),
       });
+      if (response.ok && options.responseType === "blob") return await response.blob();
       const payload = record(await response.json().catch(() => null));
       if (!payload) throw new ApiError(502, "INVALID_RESPONSE");
       if (!response.ok || payload?.success !== true) {
@@ -262,6 +263,14 @@ export function createAppSession(
     return data;
   }
 
+  async function requestBlob(path: ApiPath, options?: { signal?: AbortSignal }): Promise<Blob> {
+    if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const value = await authorized(path, { ...options, responseType: "blob" });
+    if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    if (!(value instanceof Blob)) throw new Error("Phản hồi máy chủ không hợp lệ.");
+    return value;
+  }
+
   /** Early reads travel beside /me, but nothing can take their results until it has verified the account. */
   async function restore(hasHint: boolean, earlyPaths: readonly ApiPath[] = []): Promise<GuardResult> {
     if (!hasHint) return { status: "anonymous" };
@@ -322,5 +331,5 @@ export function createAppSession(
     }
   }
 
-  return { restore, restoreDisplayPrefs, request, logout, close };
+  return { restore, restoreDisplayPrefs, request, requestBlob, logout, close };
 }

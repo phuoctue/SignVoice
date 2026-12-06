@@ -17,6 +17,34 @@ const rejected = (status: number, code: string) => Response.json({ success: fals
 const tokens = (accessToken: string) => success({ accessToken, refreshToken: "unused-fixture" });
 const readObject = (value: unknown) => value && typeof value === "object" ? value : undefined;
 
+test("private media uses bearer auth, refreshes expired access and returns bytes with cancellation", async () => {
+  let refreshes = 0;
+  const session = createAppSession(() => assert.fail("unexpected expiry"), request((path, init) => {
+    if (path.endsWith("/refresh")) return tokens(`fixture-${++refreshes}`);
+    if (path.endsWith("/me")) return success(user);
+    const auth = new Headers(init?.headers).get("Authorization");
+    if (auth === "Bearer fixture-1") return rejected(401, "AUTH_TOKEN_EXPIRED");
+    assert.equal(auth, "Bearer fixture-2");
+    return new Response(new Uint8Array([0, 255, 42]), { headers: { "Content-Type": "video/mp4" } });
+  }));
+  await session.restore(true);
+  const blob = await session.requestBlob("/api/v1/demo-recordings/samples/1?word=a");
+  assert.equal(blob.type, "video/mp4");
+  assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())], [0, 255, 42]);
+  assert.equal(refreshes, 2);
+  const controller = new AbortController(); controller.abort();
+  await assert.rejects(session.requestBlob("/api/v1/demo-recordings/samples/1?word=a", { signal: controller.signal }), { name: "AbortError" });
+  session.close();
+});
+
+test("private media keeps JSON API errors, including missing samples", async () => {
+  const session = createAppSession(() => assert.fail(), request(path => path.endsWith("/refresh")
+    ? tokens("fixture") : path.endsWith("/me") ? success(user) : rejected(404, "DEMO_SAMPLE_NOT_FOUND")));
+  await session.restore(true);
+  await assert.rejects(session.requestBlob("/api/v1/demo-recordings/samples/1?word=a"), { status: 404, code: "DEMO_SAMPLE_NOT_FOUND" });
+  session.close();
+});
+
 test("only verified member permissions control the demo navigation", async () => {
   for (const isGuest of [false, true]) {
     const session = createAppSession(() => assert.fail(), request(path => path.endsWith("/refresh")
