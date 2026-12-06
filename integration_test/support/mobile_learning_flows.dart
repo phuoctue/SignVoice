@@ -104,7 +104,10 @@ void runMobileLearningFlows() {
       await tester.pumpAndSettle();
       await tapVisible(tester, find.byKey(const ValueKey('auth-submit')));
       expect(find.byType(HomeScreen), findsOneWidget);
-      await tapVisible(tester, find.text('Từ điển'));
+      await tapVisible(
+        tester,
+        find.widgetWithText(NavigationDestination, 'Học tập'),
+      );
       final hub = find.byType(LearningHub);
       final topic = find.text('Chào hỏi');
       expect(hub, findsOneWidget);
