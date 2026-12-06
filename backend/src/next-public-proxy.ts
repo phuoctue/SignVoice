@@ -77,7 +77,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       imgSrc: ["'self'"],
       connectSrc: ["'self'"],
       fontSrc: ["'self'"],
-      mediaSrc: ["'self'"],
+      mediaSrc: ["'self'", "blob:"],
       frameAncestors: ["'none'"],
       formAction: ["'self'"],
       upgradeInsecureRequests: null,

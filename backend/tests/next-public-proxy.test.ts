@@ -178,6 +178,12 @@ describe('opt-in Next public routing', () => {
     expect(hits).toHaveLength(count);
   });
 
+  it('allows same-origin and blob media replay on proxied demo pages', async () => {
+    const app = await createApp();
+    const page = await request(app).get('/app/quay-demo').expect(200);
+    expect(page.headers['content-security-policy'].split(';')).toContain("media-src 'self' blob:");
+  });
+
   it('allows WebAssembly only for worker scripts, never for documents', async () => {
     // Its own app keeps these documents out of the shared rate limit.
     const app = await createApp();
