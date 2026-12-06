@@ -525,10 +525,9 @@ export function matchSign(
 	const components = measureComponents(query, reference);
 	// Preserve start/end evidence after removing framing offsets: similar fingers alone are insufficient.
 	if (Math.min(components.start, components.end) < .75) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .69);
+	// Only garbage (almost no hand-shape agreement) is capped; everything else is scored by shape/path/tempo.
+	if (components.handShape < .2) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
 	const raw = result(rawDistance, quality, [], scale, query.capture.durationMs < 1000 && query.capture.durationMs < 0.75 * reference.capture.durationMs);
-	const coherentImitation = !(query.capture.durationMs < 1000 && query.capture.durationMs < .75 * reference.capture.durationMs) && components.handShape >= .25 && components.pathShape >= .4 &&
-  components.visibility >= .5 && motionAgreement(scoringQuery, scoringReference) >= .85;
-	if (raw.score < 0.7 && !coherentImitation) quality.scoreCap = Math.min(quality.scoreCap ?? 1, 0.49);
 	if (!Number.isFinite(distance)) {
 		reasons.push("INVALID_DISTANCE");
 		quality.usable = false;

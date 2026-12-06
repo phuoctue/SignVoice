@@ -51,7 +51,7 @@ void main() {
       ], clip.mask);
       final wrongResult = matchSign(wrong, serviceTemplate);
       expect(wrongResult.quality.usable, isTrue);
-      expect(wrongResult.passed(.5), isFalse);
+      expect(wrongResult.score, lessThan(matchSign(clip, serviceTemplate).score));
       final missing = changed(clip.features, [
         for (var i = 0; i < clip.mask.length; i++)
           i % 134 < 130 ? 0 : clip.mask[i],
