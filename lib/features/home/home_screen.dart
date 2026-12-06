@@ -9,6 +9,7 @@ import '../../core/app_state.dart';
 import '../../core/navigation.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
+import '../../widgets/notification_bell.dart';
 import '../../widgets/user_avatar.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/learning/learning_service.dart';
@@ -71,11 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
       showBack: false,
       tabIndex: 0,
       actions: [
-        IconButton(
-          tooltip: 'Thông báo',
-          icon: const Icon(Icons.notifications_none),
-          onPressed: () => pushAppRoute(context, '/notifications'),
-        ),
+        const NotificationBell(),
         Padding(
           padding: const EdgeInsets.only(right: 14),
           child: IconButton(

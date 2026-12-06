@@ -16,7 +16,7 @@ void main() {
           (tester) async {
             await pumpApp(tester, screen: '/admin/$resource');
             await tester.tap(
-              find.text(resource == 'dictionary' ? 'Thêm mục từ' : 'Thêm mới'),
+              find.byTooltip(resource == 'dictionary' ? 'Thêm mục từ' : 'Thêm mới'),
             );
             await tester.pumpAndSettle();
             if (resource == 'dictionary') {

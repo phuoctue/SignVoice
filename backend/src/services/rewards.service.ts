@@ -30,7 +30,7 @@ export function rewardedStreak(streak: RewardStreak, oncePerUser: boolean) {
   return {$or: alternatives};
 }
 export function rewardValidity(now: Date) {
-  return {active: true, kind: {$ne: 'EMOJI'}, $and: [{$or: [{validFrom: null}, {validFrom: {$lte: now}}]}, {$or: [{validTo: null}, {validTo: {$gte: now}}]}]};
+  return {active: true, archivedAt: null, kind: {$ne: 'EMOJI'}, $and: [{$or: [{validFrom: null}, {validFrom: {$lte: now}}]}, {$or: [{validTo: null}, {validTo: {$gte: now}}]}]};
 }
 export async function rewardAudit(action: AuditAction, resourceId: Types.ObjectId, userId: Types.ObjectId | undefined,
   details: Record<string, unknown>, session?: ClientSession) {

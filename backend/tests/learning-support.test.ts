@@ -35,13 +35,13 @@ it('blocks injection and off-topic free text before calling the provider',async 
  }
  expect(spy).not.toHaveBeenCalled();
 });
-it('caps user generation at 20/day, caches suggested answers for seven days',async () => {
+it('caps user generation at 60/day, caches suggested answers for seven days',async () => {
  vi.stubEnv('SIGNVOICE_LM_STUDIO_URL','http://fixture.invalid');
  const spy=vi.spyOn(ai,'generateLearningText').mockResolvedValue('Lời chào khi gặp nhau.');
  await tutorAnswer('u',context,{suggested:'usage'});await tutorAnswer('v',context,{suggested:'usage'});
  expect(spy).toHaveBeenCalledTimes(1);
- for(let i=0;i<23;i++) await coachAdvice('limited',{word:`Từ ${i}`,reasons:[]});
- expect(spy).toHaveBeenCalledTimes(21);
+ for(let i=0;i<63;i++) await coachAdvice('limited',{word:`Từ ${i}`,reasons:[]});
+ expect(spy).toHaveBeenCalledTimes(61);
 });
 it('returns fallback at six seconds even if provider hangs',async () => {
  vi.useFakeTimers();vi.stubEnv('SIGNVOICE_LM_STUDIO_URL','http://fixture.invalid');
@@ -54,7 +54,7 @@ it('accepts only grounded Vietnamese AI sentences and handles dictionary prose w
  vi.stubEnv('SIGNVOICE_LM_STUDIO_URL','http://fixture.invalid');
  const spy=vi.spyOn(ai,'generateLearningText').mockResolvedValue('Lời chào khi gặp nhau.');
  expect(await tutorAnswer('u',{...context,definition:'Lời chào khi gặp nhau'},{suggested:'usage'})).toEqual({source:'ai',text:'Lời chào khi gặp nhau.'});
- expect(spy.mock.calls[0][3]).toEqual({timeoutMs:6000,maxTokens:220,strictOutput:true});
+ expect(spy.mock.calls[0][3]).toMatchObject({timeoutMs:12000,maxTokens:220,strictOutput:true,rejectReason:expect.any(Function)});
  spy.mockResolvedValue('Hãy uốn ngón trỏ và xoay cổ tay.');
  expect((await tutorAnswer('u',context,{question:'Ký hiệu này thực hiện thế nào?'})).text).toContain('chưa có thông tin');
 });

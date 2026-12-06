@@ -12,7 +12,7 @@ export function compactLearningText(value: string): boolean {
 export type LearningTextMessage = { role: 'system' | 'user'; content: string };
 
 // Public responses retain the legacy lm-studio source for generated prose.
-export const DEFAULT_CF_MODEL = '@cf/qwen/qwen2.5-coder-32b-instruct';
+export const DEFAULT_CF_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 let primaryRetryAt = 0;
 let primaryProbe = false;
 let activeChains = 0;
@@ -45,49 +45,65 @@ function sanitizedLearningText(value: unknown): string | null {
   return text && compactLearningText(text) && safeLearningText(text) ? text : null;
 }
 
+type LearningTextOptions = {timeoutMs?: number; maxTokens?: number; strictOutput?: boolean; rejectReason?: (text: string) => string | null};
+type Attempt = {text: string | null; reason: string; httpStatus?: number; errorCode?: number};
+
 async function requestLearningText(base: string, key: string | undefined, model: string,
   timeout: number, messages: LearningTextMessage[], temperature: number,
-  accept: (text: string) => boolean, maxTokens = 450, strictOutput = false): Promise<string | null> {
-  try {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (key) headers.Authorization = `Bearer ${key}`;
-    // Share one deadline across the compatibility retry, including response parsing.
-    const signal = AbortSignal.timeout(timeout);
-    const send = (optional: boolean) => fetch(`${base.replace(/\/$/, '')}/chat/completions`, {
-      method: 'POST', headers, signal, redirect: 'error',
-      body: JSON.stringify({ model, messages, ...(optional ? { temperature, max_tokens: maxTokens, stream: false } : {}) }),
-    });
-    // Race the whole operation: an SDK/parser that ignores abort must not retain the HTTP request.
-    let onAbort!: () => void;
-    const expired = new Promise<null>(resolve => {
-      onAbort = () => resolve(null);
-      signal.addEventListener('abort', onAbort, {once: true});
-    });
+  accept: (text: string) => boolean, options: LearningTextOptions, provider: 'lm-studio' | 'cloudflare', optional = true): Promise<Attempt> {
+  const started = Date.now();
+  const signal = AbortSignal.timeout(timeout);
+  let onAbort!: () => void;
+  let httpStatus: number | undefined;
+  const expired = new Promise<Attempt>(resolve => {
+    onAbort = () => resolve({text: null, reason: 'timeout', httpStatus});
+    signal.addEventListener('abort', onAbort, {once: true});
+  });
+  const operation = async (): Promise<Attempt> => {
     try {
-      return await Promise.race([expired, (async () => {
-        let response = await send(true);
-        if (response.status === 400 && maxTokens === 450) {
-          await response.body?.cancel();
-          if (signal.aborted) return null;
-          response = await send(false);
-        }
-        if (!response.ok) {await response.body?.cancel(); return null;}
-        const body = await response.json() as { choices?: { finish_reason?: string; message?: { content?: unknown } }[] };
-        if (signal.aborted) return null;
-        const choice = body.choices?.[0];
-        if (choice?.finish_reason === 'length') return null;
-        const raw = choice?.message?.content;
-        if (strictOutput && (typeof raw !== 'string' || !accept(raw.trim()))) return null;
-        const text = sanitizedLearningText(raw);
-        return text && accept(text) ? text : null;
-      })()]);
-    } finally {signal.removeEventListener('abort', onAbort);}
-  } catch { return null; } // Provider errors can contain credentials; never log or return them.
+      const headers: Record<string, string> = {'Content-Type': 'application/json'};
+      if (key) headers.Authorization = `Bearer ${key}`;
+      const response = await fetch(`${base.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST', headers, signal, redirect: 'error',
+        body: JSON.stringify({model, messages, ...(optional ? {temperature, max_tokens: options.maxTokens ?? 450, stream: false} : {})}),
+      });
+      httpStatus = response.status;
+      const body = await response.json().catch(() => null) as {
+        success?: boolean; errors?: {code?: unknown}[]; error?: {code?: unknown};
+        choices?: {finish_reason?: string; message?: {content?: unknown}}[];
+      } | null;
+      const code = body?.errors?.[0]?.code ?? body?.error?.code;
+      const errorCode = typeof code === 'number' && Number.isSafeInteger(code) ? code : undefined;
+      if (!response.ok) return {text: null, reason: `http_${response.status}`, httpStatus, errorCode};
+      if (body?.success === false || body?.errors?.length || body?.error) return {text: null, reason: 'provider_error', httpStatus, errorCode};
+      if (!body) return {text: null, reason: 'invalid_json', httpStatus};
+      const choice = body.choices?.[0];
+      if (choice?.finish_reason === 'length') return {text: null, reason: 'truncated', httpStatus};
+      const raw = choice?.message?.content;
+      if (typeof raw !== 'string') return {text: null, reason: 'invalid_shape', httpStatus};
+      if (options.strictOutput && !accept(raw.trim())) return {text: null, reason: options.rejectReason?.(raw.trim()) || 'caller_validation', httpStatus};
+      const text = sanitizedLearningText(raw);
+      if (!text) return {text: null, reason: 'unsafe_format_or_language', httpStatus};
+      if (!accept(text)) return {text: null, reason: options.rejectReason?.(text) || 'caller_validation', httpStatus};
+      return {text, reason: 'ok', httpStatus};
+    } catch {
+      // Provider errors may contain credentials, URLs or user data. Log only fixed classes.
+      return {text: null, reason: signal.aborted ? 'timeout' : 'network_error', httpStatus};
+    }
+  };
+  try {
+    const result = await Promise.race([expired, operation()]);
+    console.info(JSON.stringify({event: 'learning_ai_attempt', provider,
+      model: /^[@a-z0-9/._-]{1,120}$/i.test(model) ? model : 'custom',
+      reason: result.reason, httpStatus: result.httpStatus, errorCode: result.errorCode,
+      elapsedMs: Math.max(0, Date.now() - started), outcome: result.text ? 'accepted' : 'rejected'}));
+    return result;
+  } finally {signal.removeEventListener('abort', onAbort);}
 }
 
 /** Shared, read-only provider chain. Null tells callers to use their existing static tip. */
 export async function generateLearningText(messages: LearningTextMessage[], temperature = 0.3,
-  accept: (text: string) => boolean = () => true, options: {timeoutMs?: number; maxTokens?: number; strictOutput?: boolean} = {}): Promise<string | null> {
+  accept: (text: string) => boolean = () => true, options: LearningTextOptions = {}): Promise<string | null> {
   if (activeChains >= 4) return null;
   activeChains++;
   try {return await providerChain([safetyInstruction, ...messages.map(message => ({...message,
@@ -95,24 +111,34 @@ export async function generateLearningText(messages: LearningTextMessage[], temp
   finally {activeChains--;}
 }
 
-async function providerChain(messages: LearningTextMessage[], temperature: number, accept: (text: string) => boolean, options: {timeoutMs?: number; maxTokens?: number; strictOutput?: boolean} = {}): Promise<string | null> {
+async function providerChain(messages: LearningTextMessage[], temperature: number, accept: (text: string) => boolean, options: LearningTextOptions = {}): Promise<string | null> {
   const deadline = Date.now() + (options.timeoutMs ?? 12000);
   const remaining = (limit: number) => Math.max(1, Math.min(limit, deadline - Date.now()));
-  if (!primaryProbe && Date.now() >= primaryRetryAt) {
+  if (process.env.SIGNVOICE_LM_STUDIO_URL?.trim() && !primaryProbe && Date.now() >= primaryRetryAt) {
     const recovering = primaryRetryAt !== 0;
     if (recovering) primaryProbe = true;
     try {
-      const text = await requestLearningText(
-        process.env.SIGNVOICE_LM_STUDIO_URL || 'http://127.0.0.1:1235/v1',
+      let result = await requestLearningText(
+        process.env.SIGNVOICE_LM_STUDIO_URL.trim(),
         process.env.SIGNVOICE_LM_STUDIO_API_KEY,
-        process.env.SIGNVOICE_LM_STUDIO_MODEL || 'qwen3-4b-instruct-2507', remaining(3000), messages, temperature, accept, options.maxTokens, options.strictOutput);
-      if (text) { if (recovering) primaryRetryAt = 0; return text; }
+        process.env.SIGNVOICE_LM_STUDIO_MODEL || 'qwen3-4b-instruct-2507', remaining(3000), messages, temperature, accept, options, 'lm-studio');
+      if (result.reason === 'http_400' && (options.maxTokens ?? 450) === 450 && Date.now() < deadline) {
+        result = await requestLearningText(process.env.SIGNVOICE_LM_STUDIO_URL.trim(), process.env.SIGNVOICE_LM_STUDIO_API_KEY,
+          process.env.SIGNVOICE_LM_STUDIO_MODEL || 'qwen3-4b-instruct-2507', remaining(3000), messages, temperature, accept, options, 'lm-studio', false);
+      }
+      if (result.text) { if (recovering) primaryRetryAt = 0; return result.text; }
       primaryRetryAt = Date.now() + 60000;
     } finally { if (recovering) primaryProbe = false; }
   }
   const account = process.env.SIGNVOICE_CF_ACCOUNT_ID;
   const token = process.env.SIGNVOICE_CF_API_TOKEN;
   if (Date.now() >= deadline || !account || !token || !/^[A-Za-z0-9]+$/.test(account)) return null;
-  return requestLearningText(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1`, token,
-    process.env.SIGNVOICE_CF_MODEL || DEFAULT_CF_MODEL, remaining(8000), messages, temperature, accept, options.maxTokens, options.strictOutput);
+  const base = `https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1`;
+  const model = process.env.SIGNVOICE_CF_MODEL?.trim() || DEFAULT_CF_MODEL;
+  let result = await requestLearningText(base, token, model, remaining(6000), messages, temperature, accept, options, 'cloudflare');
+  const compatibility = result.reason === 'http_400' && (options.maxTokens ?? 450) === 450;
+  if (Date.now() < deadline && (compatibility || result.reason === 'timeout' || /^http_5\d\d$/.test(result.reason))) {
+    result = await requestLearningText(base, token, model, remaining(6000), messages, temperature, accept, options, 'cloudflare', !compatibility);
+  }
+  return result.text;
 }

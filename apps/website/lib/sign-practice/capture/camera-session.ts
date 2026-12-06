@@ -99,8 +99,9 @@ export class CameraSession {
 			const permission = acquireCamera(getMedia, {
 				audio: false,
 				video: {
-					width: { ideal: 640 },
-					height: { ideal: 480 },
+					width: { ideal: 1280 },
+					height: { ideal: 720 },
+					aspectRatio: { ideal: 16 / 9 },
 					facingMode: { ideal: "user" },
 					frameRate: { ideal: 30, max: 30 },
 				},

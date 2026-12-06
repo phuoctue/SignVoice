@@ -89,3 +89,30 @@ Kiểm tra V130: `npm test -- V130-rewards V127-rewards --no-file-parallelism`; 
 - Notification `REWARD:<grantId>` được upsert trong cùng transaction cấp thưởng, tiêu đề **Bạn nhận được phần thưởng mới**, nội dung message snapshot, route `/rewards` (web `/app/phan-thuong`). Hết hạn 90 ngày theo luồng cũ. Web bell/Flutter inbox hiển thị và mở đúng trang.
 - Web hiển thị popup tĩnh `aria-live=polite` khi mở trang/focus; Flutter dialog khi vào app/foreground. Queue tối đa 3 lượt mỗi lần, sau đó **Xem tất cả**; **Nhận / Xem phần thưởng / Đeo ngay** ghi `/seen` phía server sau thao tác thành công. Đóng Flutter dialog chưa nhận sẽ để lần sau; lỗi ghi không đánh dấu đã nhận. Không thêm animation, panel Flutter tôn trọng giảm chuyển động.
 - Kiểm chứng V143: backend `npm test -- V143-rewards V138-rewards V127-rewards --no-file-parallelism` (Mongo cô lập); website `node --test apps/website/app/V143-rewards.test.ts apps/website/app/V138-rewards.test.ts apps/website/app/V127-rewards.test.ts`; Flutter `flutter test --no-pub test/v143_rewards_test.dart test/v138_rewards_test.dart test/v127_rewards_test.dart`. Một suite e2e `node apps/website/e2e/V143-rewards.cjs` với fixture API, không DB thật; ảnh `V143-{admin-grant,avatar-picker,popup,notification}-{1440,390}-dark.png` tại `E:/WorkSpace/SignVoice/Image`.
+
+## R1 — sửa đường dẫn ảnh và CRUD catalog (2026-12-06)
+
+- Ảnh thưởng dùng `avatarKey` trong allowlist `avatar-01`…`avatar-24`; web dựng URL **cùng origin, tuyệt đối theo root** `/avatars/<avatarKey>.svg`. Không có URL HTTP/host ngoài trong định nghĩa. 24 SVG có sẵn trong `apps/website/public/avatars/`; Flutter dùng icon/gradient cục bộ cùng khóa, không tải SVG qua mạng.
+- Express ingress chỉ proxy GET/HEAD của 24 đường dẫn SVG chính xác sang Next, theo ngân sách static assets; không mở cả thư mục hoặc loại file tùy ý. CSP `img-src 'self'` được giữ. Dockerfile Render ở checkout triển khai `SignVoice` đã copy `apps/website/public` vào Next standalone; không cần đổi Dockerfile. Không thêm ảnh/package/migration/index.
+- Web dùng chung `AvatarPicture` cho picker/header/preview: ảnh lỗi hoặc khóa sai hiện vòng màu và chữ đầu; tên đầy đủ nằm trong `aria-label`, `img alt=""`. Picker 104×104px, ảnh 48px, tên một dòng, badge cấp, yêu cầu ở title/aria-label, khóa mờ và chọn có ring.
+- `archivedAt: Date|null` là trường bổ sung tương thích document cũ (thiếu trường được coi như null). Archive loại khỏi catalog admin/học viên, next/preview và cấp mới; không xóa hoặc thu hồi grant, không xóa snapshot/trang bị. `active:false` chỉ tắt, có thể bật lại; archive không khôi phục qua PATCH.
+
+Prefix dưới đây là `/api/v1`; tất cả cần phiên lâu dài, quyền vào khu quản trị, no-store và giới hạn admin 120/phút. Envelope thành công `{success:true,data:...}`.
+
+| Method / path | Body / query | Quyền | Kết quả |
+| --- | --- | --- | --- |
+| `GET /admin/rewards` | `?kind=BADGE|TITLE|AVATAR_FRAME|AVATAR_PICTURE|GOAL|VOUCHER_CODE` tùy chọn | `rewards:read` | `{enabled,items}` không gồm archived/EMOJI/CUSTOM_TEXT; tối đa 500 |
+| `POST /admin/rewards` | Định nghĩa bên dưới | `rewards:write` | 201, document đã tạo; audit CREATE |
+| `PATCH /admin/rewards/:id` | Định nghĩa đầy đủ như hiện có | `rewards:write` | 200, document đã sửa; audit UPDATE |
+| `PATCH /admin/rewards/:id` | Chỉ `{active:boolean}` | `rewards:write` | 200; audit ENABLE/DISABLE; client cũ gửi đầy đủ vẫn dùng được |
+| `DELETE /admin/rewards/:id` | Không body hoặc `{}`, không query | `rewards:write` | 200 `{id,deleted:boolean,archived:boolean}`; audit DELETE/ARCHIVE cùng transaction |
+
+Định nghĩa: `{name,kind,criteria:{type,threshold},description?,message?,icon?,frameStyle?,avatarKey?,active?,validFrom?,validTo?,maxGrants?,oncePerUser?}`. `name` 1–100 ký tự; description ≤500, message ≤160, icon ≤100; threshold nguyên dương; maxGrants null hoặc nguyên ≥0; ngày ISO8601 có offset hoặc null và từ ≤ đến; field dư bị từ chối. AVATAR_FRAME bắt buộc frameStyle thuộc allowlist; AVATAR_PICTURE bắt buộc avatarKey allowlist. Điều kiện ngoài STREAK_DAYS yêu cầu oncePerUser=true. Mặc định active/oncePerUser=true, mô tả/message rỗng, maxGrants/ngày=null. Sau khi đã cấp, kind/oncePerUser vẫn khóa như trước (409).
+
+DELETE: định nghĩa tự tạo chưa từng cấp bị xóa cứng cùng kho mã chưa cấp. Nếu `grantedCount>0` hoặc có bất kỳ grant (kể cả REVOKED, kể cả bộ đếm cũ sai) thì archive bằng active=false + archivedAt; grant cũ tiếp tục xem và trang bị được. **Mục seed mặc định luôn archive**, kể cả chưa cấp, để `$setOnInsert` lúc restart không tạo lại mục vừa xóa. R2/R3 bỏ dòng khỏi danh sách sau cả hai kết quả; không cần tự thu hồi grant. DELETE archive lặp lại an toàn; ID đã xóa cứng trả 404. Audit lỗi rollback mọi thay đổi; write fence trên định nghĩa chống race với cấp/kho mã. PATCH/preview vào archived trả 404; bật lại bằng active=true không được.
+
+Lỗi chung: 400 input/ID sai, 401 chưa đăng nhập, 403 thiếu quyền, 404 không tồn tại/đã archive khi sửa. Không đổi các endpoint cấp/thu hồi/trang bị hiện có.
+
+Kiểm tra: `node backend/scripts/test-isolated.cjs R1-rewards V138-rewards V143-rewards next-public-proxy --no-file-parallelism`; website node rewards tests như V143 và `node apps/website/e2e/R1-avatars.cjs` (fixture thật của component; cần Playwright/Chrome đã cài, không DB); Flutter `flutter test --no-pub test/r1_avatar_fallback_test.dart test/v143_rewards_test.dart test/v138_rewards_test.dart test/v127_rewards_test.dart`.
+
+Sau deploy Lead chạy `curl -i https://signvoice-test.onrender.com/avatars/avatar-01.svg`: phải HTTP 200 + `Content-Type: image/svg+xml`, nội dung SVG; rồi tải lại hồ sơ và kiểm tra header/preview/picker. Trước deploy R1 URL này đã tái hiện 404 JSON `Route GET /avatars/avatar-01.svg not found`; worker không deploy.

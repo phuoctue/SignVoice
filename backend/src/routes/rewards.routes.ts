@@ -108,8 +108,8 @@ export default router;
 export const adminRewardsRouter = Router(); setup(adminRewardsRouter);
 adminRewardsRouter.use(requireManagement, limit(120));
 adminRewardsRouter.get('/', requirePermission('rewards:read'), wrap(async (req, res) => {
-  parse(empty, req.query);
-  return res.json({success: true, data: {enabled: rewardsEnabled(), items: await RewardDefinition.find({kind:{$nin:['EMOJI','CUSTOM_TEXT']}}).sort({'criteria.threshold': 1}).limit(500).lean()}});
+  const {kind} = parse(z.object({kind: z.enum(rewardKinds).optional()}).strict(), req.query);
+  return res.json({success: true, data: {enabled: rewardsEnabled(), items: await RewardDefinition.find({archivedAt: null, kind: {$nin:['EMOJI','CUSTOM_TEXT'], ...(kind ? {$eq: kind} : {})}}).sort({'criteria.threshold': 1}).limit(500).lean()}});
 }));
 adminRewardsRouter.get('/students', requirePermission('rewards:read'), wrap(async(req,res)=>{
   const {q}=parse(z.object({q:z.string().trim().min(2).max(80)}).strict(),req.query);
@@ -152,15 +152,36 @@ adminRewardsRouter.get('/stats', requirePermission('rewards:read'), wrap(async (
   return res.json({success: true, data: {byReward, distribution, evaluated, grantedThisWeek, updatedAt: (await RewardEvaluation.findOne().sort({evaluatedAt: -1}).lean())?.evaluatedAt || null}});
 }));
 adminRewardsRouter.patch('/:id', requirePermission('rewards:write'), wrap(async (req, res) => {
-  const definitionId = objectId(req.params.id), values = parse(definitionSchema, req.body);
+  const definitionId = objectId(req.params.id), values = parse(z.union([definitionSchema, z.object({active: z.boolean()}).strict()]), req.body);
   const item = await userTransaction(req.user!.id, async session => {
-    const existing = await RewardDefinition.findById(definitionId).session(session);
+    const existing = await RewardDefinition.findOne({_id: definitionId, archivedAt: null}).session(session);
     if (!existing) throw new AppError('Không tìm thấy phần thưởng.', 404, 'REWARD_NOT_FOUND');
-    if (existing.grantedCount > 0 && (existing.kind !== values.kind || existing.oncePerUser !== values.oncePerUser)) throw new AppError('Tạo phần thưởng mới để đổi loại hoặc cách lặp sau khi đã cấp.', 409, 'REWARD_IMMUTABLE');
+    if ('kind' in values && existing.grantedCount > 0 && (existing.kind !== values.kind || existing.oncePerUser !== values.oncePerUser)) throw new AppError('Tạo phần thưởng mới để đổi loại hoặc cách lặp sau khi đã cấp.', 409, 'REWARD_IMMUTABLE');
     existing.set(values); await existing.save({session});
-    await rewardAudit(AuditAction.REWARD_UPDATE, definitionId, req.user!.id, {operation: 'UPDATE', active: values.active}, session); return existing;
+    await rewardAudit(AuditAction.REWARD_UPDATE, definitionId, req.user!.id, {operation: 'kind' in values ? 'UPDATE' : values.active ? 'ENABLE' : 'DISABLE', active: values.active}, session); return existing;
   });
   return res.json({success: true, data: item});
+}));
+adminRewardsRouter.delete('/:id', requirePermission('rewards:write'), wrap(async (req, res) => {
+  parse(empty, req.body ?? {}); parse(empty, req.query);
+  const definitionId = objectId(req.params.id);
+  const result = await userTransaction(req.user!.id, async session => {
+    // A definition write conflicts with grants' stock fence, including grants by another admin.
+    const item = await RewardDefinition.findOneAndUpdate({_id: definitionId}, {$inc: {__v: 1}}, {new: true, session});
+    if (!item) throw new AppError('Không tìm thấy phần thưởng.', 404, 'REWARD_NOT_FOUND');
+    // Keep seeded keys reserved so startup cannot recreate a deleted catalogue entry.
+    const archived = !!item.seedKey || item.grantedCount > 0 || !!await RewardGrant.exists({definitionId}).session(session);
+    if (archived) {
+      item.active = false; item.archivedAt ??= new Date(); await item.save({session});
+    } else {
+      await RewardVoucher.deleteMany({definitionId}, {session});
+      await RewardDefinition.deleteOne({_id: definitionId}, {session});
+    }
+    await rewardAudit(AuditAction.REWARD_UPDATE, definitionId, req.user!.id,
+      {operation: archived ? 'ARCHIVE' : 'DELETE', kind: item.kind, seedKey: item.seedKey}, session);
+    return {id: String(definitionId), deleted: !archived, archived};
+  });
+  return res.json({success: true, data: result});
 }));
 adminRewardsRouter.post('/:id/vouchers', requirePermission('rewards:write'), limit(10), wrap(async (req, res) => {
   const definitionId = objectId(req.params.id), {codes} = parse(z.object({codes: z.array(z.string().trim().min(1).max(200).refine(code => [...code].every(character => character.charCodeAt(0) >= 32))).min(1).max(2000)}).strict(), req.body);
@@ -186,7 +207,7 @@ adminRewardsRouter.get('/:id/vouchers', requirePermission('rewards:read'), wrap(
 }));
 adminRewardsRouter.post('/:id/preview', requirePermission('rewards:read'), limit(3), wrap(async (req, res) => {
   const {cursor} = parse(z.object({cursor: id.optional()}).strict(), req.body);
-  const definitionId = objectId(req.params.id), definition = await RewardDefinition.findById(definitionId).maxTimeMS(1000).lean();
+  const definitionId = objectId(req.params.id), definition = await RewardDefinition.findOne({_id: definitionId, archivedAt: null}).maxTimeMS(1000).lean();
   if (!definition) throw new AppError('Không tìm thấy phần thưởng.', 404, 'REWARD_NOT_FOUND');
   const now = new Date(), deadline = Date.now() + 8000; let eligible = 0, wouldReceive = 0, sampled = 0, partial = false;
   let nextCursor: string | null = null;

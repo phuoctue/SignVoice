@@ -17,6 +17,7 @@ export const RewardDefinition = model('RewardDefinition', new Schema({
   frameStyle: {type: String, enum: frameStyles},
   criteria: {type: {type: String, enum: conditionKeys, default: 'STREAK_DAYS'}, threshold: {type: Number, required: true, min: 1}},
   active: {type: Boolean, default: true},
+  archivedAt: {type: Date, default: null},
   validFrom: {type: Date, default: null}, validTo: {type: Date, default: null},
   maxGrants: {type: Number, default: null, min: 0},
   grantedCount: {type: Number, default: 0, min: 0},

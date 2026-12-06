@@ -16,3 +16,9 @@
 .reward-avatar-image{position:absolute;inset:3px;display:block;border-radius:50%;overflow:hidden;background:var(--card,var(--ui-card))}.reward-avatar-image img{width:100%;height:100%;object-fit:cover}
 
 .reward-avatar-ring:has(.reward-avatar-image)>.account-avatar{background:transparent!important;border-radius:50%}
+
+.reward-avatar-picture {width:var(--reward-picture-size,56px);height:var(--reward-picture-size,56px);display:inline-flex;align-items:center;justify-content:center;flex:none;overflow:hidden;border-radius:50%;vertical-align:middle;max-width:100%;}
+.reward-avatar-picture img {display:block;width:100%;height:100%;object-fit:cover;}
+.reward-avatar-fallback {display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#245de9;color:#fff;font-size:16px;font-weight:700;line-height:1;}
+.reward-avatar-image > .reward-avatar-picture {width:100%;height:100%;}
+.reward-frame-preview .reward-avatar-picture {width:100%;height:100%;}

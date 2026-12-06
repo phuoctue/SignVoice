@@ -31,7 +31,7 @@ const stubs = {
 	"learning-support": "AttemptAdvice",
 	"scoring-report-button": "ScoringReportButton",
 	"lucide-react":
-		"AlertCircle Camera CameraOff CheckCircle2 Eye Gauge Info Loader2 RefreshCw ShieldCheck Sparkles Square Video X",
+		"AlertCircle Camera CameraOff CheckCircle2 Eye Gauge Info Loader2 Maximize RefreshCw ShieldCheck Sparkles Square Video X",
 	"app-link": "AppLink",
 	button: "Button",
 	"learn-controls": "LearningError LearningRefresh",
@@ -290,22 +290,31 @@ assert.ok(
 	"real capture error must keep cam-alert-box",
 );
 
-let pickedDuration;
 let customMs;
 globalThis.__mockPractice = basePractice({
 	phase: "preview", durationPreference: "custom", recordingCapMs: 4500, customDurationMs: 4500,
-	changeDurationPreference: value => { pickedDuration = value; },
 	changeCustomDuration: value => { customMs = value; },
 });
 const durationTree = expand(CameraPracticePanel({ ...commonProps, signTemplate: template }));
 const durationRadios = nodes(durationTree).filter(n => n.type === "input" && n.props.type === "radio");
-assert.deepEqual(durationRadios.map(n => n.props.value), ["auto", "short", "long", "custom"]);
-assert.deepEqual(durationRadios.map(n => n.props.checked), [false, false, false, true]);
-durationRadios[1].props.onChange();
-assert.equal(pickedDuration, "short", "chips retain the existing duration handler");
+assert.equal(durationRadios.length, 0, "W1 retains only custom duration input");
 const customInput = nodes(durationTree).find(n => n.props?.["data-testid"] === "camera-custom-duration");
 assert.equal(customInput.props.value, 4.5);
-customInput.props.onChange({ target: { value: "5.5" } });
+customInput.props.onChange({ target: { valueAsNumber: 5.5 } });
 assert.equal(customMs, 5500, "inline seconds convert to the existing millisecond handler");
-customInput.props.onChange({ target: { value: "" } });
+customInput.props.onChange({ target: { valueAsNumber: NaN } });
 assert.equal(customMs, 5500, "empty input must not overwrite the saved duration");
+
+const previewVideo = nodes(durationTree).find(n => n.props?.className === "cam-video-mirrored");
+let aspect;
+previewVideo.props.onLoadedMetadata({ currentTarget: {
+	videoWidth: 1280, videoHeight: 720,
+	parentElement: { style: { setProperty: (key, value) => { aspect = [key, value]; } } },
+} });
+assert.deepEqual(aspect, ["--cam-aspect", "1280 / 720"]);
+const fullscreen = nodes(durationTree).find(n => n.props?.className === "cam-fullscreen");
+assert.equal(fullscreen.props["aria-label"], "Phóng to camera toàn màn hình");
+let fullscreenRequested = false;
+globalThis.document = { fullscreenElement: null };
+fullscreen.props.onClick({ currentTarget: { closest: () => ({ requestFullscreen: async () => { fullscreenRequested = true; } }) } });
+assert.equal(fullscreenRequested, true);

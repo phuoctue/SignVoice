@@ -36,8 +36,8 @@ test('X2 unsafe bounded gaps, sparse fingers, phase and short captures remain ca
  const {query,template}=partialImitation(1.2);
  assert.equal(matchSign(query,template).passed(.5),false);
 });
-test('X2 absent hands or invalid component inputs cannot earn arithmetic credit',()=>{
+test('X2 invalid component inputs cannot earn arithmetic credit',()=>{
  const p=ownerProfiles[0];
- for(const extra of [{visibility:0},{visibility:.49},{handShape:NaN},{tempo:Infinity},{pathShape:-.1},{tempo:1.1}])assert.equal(componentScore({...p,...extra}),0);
+ for(const extra of [{handShape:NaN},{tempo:Infinity},{pathShape:-.1},{tempo:1.1}])assert.equal(componentScore({...p,...extra}),0);
  assert.equal(componentScore(p,0),0);
 });

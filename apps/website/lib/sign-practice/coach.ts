@@ -11,7 +11,7 @@ export function componentAdvice(m: CoachMeasurements): string[] {
  const v=(m.adviceVariant??0)%2;
  const candidates: {weakness:number;lines:[string,string]}[]=[];
  const add=(weakness:number,a:string,b:string)=>candidates.push({weakness,lines:[a,b]});
- if(c.missingHand)add(2,`Chưa thấy đủ ${c.missingHand==='left'?'tay trái':'tay phải'}; hãy giữ tay này trong khung suốt động tác.`,`Đưa ${c.missingHand==='left'?'tay trái':'tay phải'} vào vùng sáng và tránh để tay kia che khuất.`);
+ if(c.missingHand){const hand=c.missingHand==='left'?'Tay trái':'Tay phải';const fix=`${hand} chưa vào đủ khung camera: đưa cả hai tay vào khung camera; ngồi lùi ra để thấy cả hai tay.`;add(2,`${fix} Chưa đủ bằng chứng để đạt 50%.`,`${fix} Giữ tay này rõ suốt động tác để đủ bằng chứng đạt 50%.`);}
  if(c.lighting!==undefined&&c.lighting<.5)add(1.9,'Ánh sáng thấp; hãy thêm nguồn sáng phía trước camera.','Quay mặt về nguồn sáng để camera thấy rõ các ngón tay.');
  if(m.reasons?.includes('LOW_LIGHT'))add(1.9,'Ánh sáng thấp; hãy thêm nguồn sáng phía trước camera.','Quay mặt về nguồn sáng để camera thấy rõ các ngón tay.');
  if(c.visibility!==undefined&&c.visibility<.8)add(1.5,`Camera thấy tay trong ${Math.round(c.visibility*100)} phần trăm đoạn mẫu cần tay; hãy tránh che khuất.`,`Giữ tay rõ trong toàn bộ động tác; độ thấy tay hiện là ${Math.round(c.visibility*100)} phần trăm.`);

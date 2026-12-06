@@ -10,11 +10,11 @@ String componentAdvice(
   double? number(String key) => (c[key] as num?)?.toDouble();
   final missing = c['missingHand'];
   if (missing != null) {
-    final hand = missing == 'left' ? 'tay trái' : 'tay phải';
+    final hand = missing == 'left' ? 'Tay trái' : 'Tay phải';
     add(
       2,
-      'Chưa thấy đủ $hand; hãy giữ tay này trong khung suốt động tác.',
-      'Đưa $hand vào vùng sáng và tránh để tay kia che khuất.',
+      '$hand chưa vào đủ khung camera: đưa cả hai tay vào khung camera; ngồi lùi ra để thấy cả hai tay. Chưa đủ bằng chứng để đạt 50%.',
+      '$hand chưa vào đủ khung camera: đưa cả hai tay vào khung camera; ngồi lùi ra để thấy cả hai tay. Giữ tay này rõ suốt động tác để đủ bằng chứng đạt 50%.',
     );
   }
   if ((number('lighting') ?? 1) < .5 || reasons.contains('LOW_LIGHT')) {

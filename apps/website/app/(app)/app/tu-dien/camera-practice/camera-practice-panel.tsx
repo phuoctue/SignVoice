@@ -10,6 +10,7 @@ import {
 	Gauge,
 	Info,
 	Loader2,
+	Maximize,
 	RefreshCw,
 	ShieldCheck,
 	Sparkles,
@@ -353,6 +354,9 @@ function ActiveCameraPracticePanel({
 						playsInline
 						muted
 						preload="none"
+						onLoadedMetadata={({ currentTarget: video }) => {
+							if (video.videoWidth && video.videoHeight) video.parentElement?.style.setProperty("--cam-aspect", `${video.videoWidth} / ${video.videoHeight}`);
+						}}
 						aria-label={`Khung xem trước camera thực hành từ ${wordLabel}`}
 					/>
 					<div className="cam-guide-frame" aria-hidden="true">
@@ -360,8 +364,14 @@ function ActiveCameraPracticePanel({
 						<span className="cam-corner tr" />
 						<span className="cam-corner bl" />
 						<span className="cam-corner br" />
-						<span className="cam-guide-label">Đặt đầu, hai vai và hai tay trong khung</span>
+						<span className="cam-guide-label">Đặt đầu, hai vai và hai tay trong khung<br />ngồi lùi ra để thấy cả hai tay</span>
 					</div>
+					<button type="button" className="cam-fullscreen" aria-label="Phóng to camera toàn màn hình"
+						onClick={(event) => {
+							const viewport = event.currentTarget.closest<HTMLElement>(".cam-viewport");
+							if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+							else if (viewport?.requestFullscreen) void viewport.requestFullscreen().catch(() => {});
+						}}><Maximize size={20} aria-hidden="true" /></button>
 
 					<div className="cam-viewport-target" aria-hidden="true">
 						<span>Ký hiệu: {wordLabel}</span>
@@ -610,7 +620,7 @@ function ActiveCameraPracticePanel({
 						</label>
 					</fieldset>
 					<p className="cam-hint-note">
-						Đứng cách camera khoảng một sải tay, đủ sáng phía trước. Hệ thống tự
+						Ngồi lùi ra để thấy cả hai tay, đủ sáng phía trước. Hệ thống tự
 						nhận đoạn có tay và dừng sau động tác.
 					</p>
 				</div>

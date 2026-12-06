@@ -344,12 +344,13 @@ function result(
 
 /** Wider distance tolerance and partial credit; capture/identity caps are applied separately. */
 export function componentScore(
- components: {handShape: number; pathShape: number; tempo: number; visibility: number},
+ components: {handShape: number; pathShape: number; tempo: number; visibility: number; scoringVisibility?: number},
  scale = DEFAULT_SCORE_SCALE,
 ): number {
- const {handShape, pathShape, tempo, visibility} = components;
+ const {handShape, pathShape, tempo} = components;
+ const visibility = components.scoringVisibility ?? components.visibility;
  if (![handShape, pathShape, tempo, visibility, scale].every(Number.isFinite) ||
-  scale <= 0 || visibility < .5 || [handShape, pathShape, tempo, visibility].some(v => v < 0 || v > 1)) return 0;
+  scale <= 0 || [handShape, pathShape, tempo, visibility].some(v => v < 0 || v > 1)) return 0;
  const exponent = .5 * DEFAULT_SCORE_SCALE / scale;
  return (.4 * Math.pow(handShape, exponent) + .4 * Math.pow(pathShape, exponent) + .2 * tempo) * (.9 + .1 * visibility);
 }
@@ -439,11 +440,12 @@ export function measureComponents(query: NormalizedClip, reference: NormalizedCl
  const handShape=Math.exp(-distance(0,126)/.2), pathShape=Math.exp(-distance(126,130)/.3);
  const speedRatio=query.capture.durationMs/reference.capture.durationMs;
  const tempo=Math.exp(-Math.abs(Math.log(speedRatio))*.35);
- const visibility=[0,1].map(h=>{let present=0,required=0;for(let t=0;t<q.frames;t++){if(r.mask[t*134+h*63+27]){required++;if(q.mask[t*134+h*63+27])present++;}}return required?present/required:1;});
+ let totalPresent=0,totalRequired=0;
+ const visibility=[0,1].map(h=>{let present=0,required=0;for(let t=0;t<q.frames;t++){if(r.mask[t*134+h*63+27]){required++;if(q.mask[t*134+h*63+27])present++;}}totalPresent+=present;totalRequired+=required;return required?present/required:1;});
  const edge=(t:number)=>{let sum=0,n=0;for(let d=0;d<130;d++){const i=t*134+d;if(q.mask[i]&&r.mask[i]){sum+=(q.features[i]-r.features[i])**2;n++;}}return n?Math.exp(-Math.sqrt(sum/n)/DEFAULT_SCORE_SCALE):0;};
  let height=0,size=0,n=0;
  for(let t=0;t<query.frames;t++)for(const h of [0,1]){const i=t*134+126+h*2;if(query.mask[i]&&reference.mask[i]){height+=query.features[i+1]-reference.features[i+1];size+=Math.hypot(query.features[i],query.features[i+1])-Math.hypot(reference.features[i],reference.features[i+1]);n++;}}
- return {handShape:Number.isFinite(handShape)?handShape:0,pathShape:Number.isFinite(pathShape)?pathShape:0,tempo,speedRatio,visibility:Math.min(...visibility),missingHand:visibility[0]<.5?"left" as const:visibility[1]<.5?"right" as const:undefined,start:edge(0),end:edge(q.frames-1),heightOffset:n&&query.capture.poseCoverage>=.8?height/n/.65:undefined,sizeOffset:n&&query.capture.poseCoverage>=.8?size/n/.65:undefined};
+ return {handShape:Number.isFinite(handShape)?handShape:0,pathShape:Number.isFinite(pathShape)?pathShape:0,tempo,speedRatio,visibility:Math.min(...visibility),scoringVisibility:totalRequired?totalPresent/totalRequired:0,missingHand:visibility[0]<.5?"left" as const:visibility[1]<.5?"right" as const:undefined,start:edge(0),end:edge(q.frames-1),heightOffset:n&&query.capture.poseCoverage>=.8?height/n/.65:undefined,sizeOffset:n&&query.capture.poseCoverage>=.8?size/n/.65:undefined};
 }
 
 export function matchSign(
@@ -531,7 +533,9 @@ export function matchSign(
 		reasons.push("INVALID_DISTANCE");
 		quality.usable = false;
 	}
-	const finalScore = Number.isFinite(distance) && quality.coverage > 0
+	// Missing whole hands earn feedback, never a pass; visible palms cannot hide absent fingers.
+ if (components.visibility < .5) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
+ const finalScore = Number.isFinite(distance) && quality.coverage > 0 && !reasons.includes("HAND_COVERAGE")
   ? Math.min(quality.scoreCap ?? 1, componentScore(components, scale)) : 0;
  return {
   score: finalScore, distance: quality.coverage === 0 ? Infinity : distance, quality, reasons, components,

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../providers/auth_provider.dart';
 import '../../widgets/ui.dart';
 import '../../widgets/user_avatar.dart';
+import 'reward_management_panel.dart';
 
 class RewardsScreen extends StatefulWidget {
   const RewardsScreen({super.key});
@@ -17,6 +20,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
   String? message;
   int? epoch;
   bool busy = false;
+  bool managing = false;
 
   @override
   void didChangeDependencies() {
@@ -28,6 +32,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
       codes.clear();
       message = null;
       busy = false;
+      managing = false;
       load();
     }
   }
@@ -140,31 +145,47 @@ class _RewardsScreenState extends State<RewardsScreen> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    final canManage =
+        context.watch<AuthProvider>().can('rewards:write') && !state.guest;
     return AppPage(
       title: 'Phần thưởng',
+      actions: [
+        if (canManage)
+          TextButton(
+            onPressed: () {
+              setState(() => managing = !managing);
+              if (!managing) load();
+            },
+            child: Text(managing ? 'Cá nhân' : 'Quản lý'),
+          ),
+      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (state.guest)
-            const Text('Đăng nhập để nhận phần thưởng học tập.')
-          else if (data != null)
-            RewardsView(
-              data: data!,
-              codes: codes,
-              busy: busy,
-              onReveal: (id) => reveal(id),
-              onCopy: (code) => copy(code),
-              onSeen: () => seen(),
-              onEquip: equip,
-            )
-          else if (message == null)
-            const Center(child: CircularProgressIndicator()),
-          if (message != null) ...[
-            Semantics(liveRegion: true, child: Text(message!)),
-            TextButton(
-              onPressed: busy ? null : load,
-              child: const Text('Tải lại'),
-            ),
+          if (canManage && managing)
+            const RewardManagementPanel()
+          else ...[
+            if (state.guest)
+              const Text('Đăng nhập để nhận phần thưởng học tập.')
+            else if (data != null)
+              RewardsView(
+                data: data!,
+                codes: codes,
+                busy: busy,
+                onReveal: (id) => reveal(id),
+                onCopy: (code) => copy(code),
+                onSeen: () => seen(),
+                onEquip: equip,
+              )
+            else if (message == null)
+              const Center(child: CircularProgressIndicator()),
+            if (message != null) ...[
+              Semantics(liveRegion: true, child: Text(message!)),
+              TextButton(
+                onPressed: busy ? null : load,
+                child: const Text('Tải lại'),
+              ),
+            ],
           ],
         ],
       ),

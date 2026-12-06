@@ -19,7 +19,7 @@ import { ProfilePanel } from "./panels/profile-panel";
 import { ReminderPanel } from "./panels/reminder-panel";
 import { SyncPanel } from "./panels/sync-panel";
 import { VoicePanel } from "./panels/voice-panel";
-import { RewardsPanel } from "../../../../components/rewards";
+import { ProfileRewardsSection } from "./profile-rewards";
 
 const GuestPanel = dynamic(() => import("../../../../components/guest-area").then((module) => module.GuestPanel));
 
@@ -75,7 +75,7 @@ function HubView({ guest, name, color, image, line, synced, top, renderProfile }
   function panel(id: Section): ReactNode {
     switch (id) {
       case "ho-so": return renderProfile(password);
-      case "phan-thuong": return <RewardsPanel />;
+      case "phan-thuong": return <ProfileRewardsSection />;
       case "giong-doc": return <VoicePanel />;
       case "giao-dien": return <AppearancePanel />;
       case "lich-hoc": return <ReminderPanel />;

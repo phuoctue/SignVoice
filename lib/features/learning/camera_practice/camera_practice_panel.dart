@@ -691,7 +691,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 const SizedBox(height: 6),
                 Text(
                   c.hasTemplate
-                      ? 'Đứng cách camera khoảng 1 sải tay, đủ sáng để thấy rõ vai và hai tay.'
+                      ? 'Đặt đầu, hai vai và hai tay trong khung; ngồi lùi ra để thấy cả hai tay.'
                       : 'Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
@@ -707,16 +707,43 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       );
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) => CameraStageFrame(
-        height: (constraints.maxWidth * 3 / 4).clamp(
-          160.0,
-          (MediaQuery.sizeOf(context).height - 360).clamp(160.0, 480.0),
+    return ValueListenableBuilder<LandmarkFrame?>(
+      valueListenable: c.preview,
+      builder: (context, frame, _) => LayoutBuilder(
+        builder: (context, constraints) => CameraStageFrame(
+          height:
+              (constraints.maxWidth /
+                      (frame != null &&
+                              frame.aspect.isFinite &&
+                              frame.aspect > 0
+                          ? frame.aspect
+                          : 4 / 3))
+                  .clamp(
+                    160.0,
+                    (MediaQuery.sizeOf(context).height - 300).clamp(
+                      160.0,
+                      720.0,
+                    ),
+                  ),
+          bottomOverlay: liveCamera
+              ? const Padding(
+                  padding: EdgeInsets.only(right: 56),
+                  child: Text(
+                    'Đặt đầu, hai vai và hai tay trong khung; ngồi lùi ra để thấy cả hai tay.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      backgroundColor: Color(0xCC0B1325),
+                    ),
+                  ),
+                )
+              : null,
+          targetLabel: 'Ký hiệu · Đạt ≥ $thresholdPct%',
+          phaseBadge: phaseBadge,
+          phaseBadgeColor: badgeColor,
+          child: stageBody,
         ),
-        targetLabel: 'Ký hiệu · Đạt ≥ $thresholdPct%',
-        phaseBadge: phaseBadge,
-        phaseBadgeColor: badgeColor,
-        child: stageBody,
       ),
     );
   }

@@ -17,6 +17,10 @@ class AdminWorkspaceService {
   Future<AdminRecord> rewards() async =>
       AdminRecord.from((await _api.get('/admin/rewards'))['data'] as Map);
 
+  Future<AdminRecord> deleteReward(String id) async => AdminRecord.from(
+    (await _api.delete('/admin/rewards/$id'))['data'] as Map,
+  );
+
   Future<List<AdminRecord>> rewardStudents(String query) async {
     final data =
         (await _api.get(

@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/screens/admin/admin_dashboard_screen.dart';
 import 'package:sign_voice/screens/admin/admin_ui.dart';
@@ -9,6 +13,50 @@ import 'admin_workspace_test.dart'
     show pumpApp, serviceFor, response, basicHandler;
 
 void main() {
+  setUpAll(() async {
+    // Use Android's real font metrics rather than the square Ahem test font.
+    final root = Platform.environment['FLUTTER_ROOT']!;
+    final bytes = File(
+      '$root/bin/cache/artifacts/material_fonts/roboto-regular.ttf',
+    ).readAsBytesSync();
+    for (final family in ['Roboto', 'Ahem', 'FlutterTest', 'Segoe UI']) {
+      await (FontLoader(
+        family,
+      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    }
+  });
+  for (final entry in {
+    'dictionary': 'Từ điển',
+    'users': 'Tài khoản',
+    'categories': 'Danh mục',
+    'roles': 'Vai trò',
+    'rewards': 'Phần thưởng',
+  }.entries) {
+    testWidgets('W7 admin ${entry.key} title fits 360dp at 1.3x', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(
+        tester,
+        screen: '/admin/${entry.key}',
+        service: serviceFor(basicHandler),
+      );
+      tester.view.physicalSize = const Size(360, 800);
+      await tester.pumpAndSettle();
+      final title = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text(entry.value),
+      );
+      expect(title, findsOneWidget);
+      expect(
+        tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
+        isFalse,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final scale in [1.0, 2.0]) {
     testWidgets('U1 360dp dashboard fits at text scale $scale', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = scale;

@@ -123,6 +123,8 @@ export interface AttemptComponents {
  handShape: number; pathShape: number; tempo: number;
  /** Duration of attempt / duration of template; below one means faster. */
  speedRatio: number; visibility: number; missingHand?: Hand;
+ /** Reference-duration weighted observations for feedback; weakest-hand visibility still gates passing. */
+ scoringVisibility?: number;
  start: number; end: number; heightOffset?: number; sizeOffset?: number;
  lighting?: number;
 }
