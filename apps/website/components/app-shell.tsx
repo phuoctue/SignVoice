@@ -1,7 +1,7 @@
 "use client";
 
 import { clsx } from "clsx";
-import { BookOpen, Hand, History, House, type LucideIcon, MessageSquare, Shield, User } from "lucide-react";
+import { BookOpen, GraduationCap, Hand, History, House, type LucideIcon, MessageSquare, Shield, User } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cloneElement, createContext, type ComponentPropsWithRef, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -24,7 +24,7 @@ export const desktopQuery = "(min-width: 900px)";
 const dictionary = "/app/tu-dien";
 const browse = dictionaryBrowseRoute.next;
 export const routeIcons: Record<string, LucideIcon> = {
-  dashboard: House, home: House, communicate: MessageSquare, dictionary: BookOpen, history: History, profile: User, admin: Shield,
+  dashboard: House, home: House, communicate: MessageSquare, dictionary: GraduationCap, history: History, profile: User, admin: Shield,
 };
 
 export function useDesktopLayout() {
@@ -372,7 +372,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
               {dictionarySubpage && <>
                 {dictionaryDetail && from
                   ? <AppLink href={from} className={breadcrumbLink}>{backLabelForPath(from)}</AppLink>
-                  : <AppLink href={dictionary} className={breadcrumbLink}>Từ điển</AppLink>}
+                  : <AppLink href={dictionary} className={breadcrumbLink}>Học tập</AppLink>}
                 <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
               </>}
               {collectionSubpage && <>

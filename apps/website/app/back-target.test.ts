@@ -51,7 +51,10 @@ test("safeFromPath rejects empty, non-/app/, protocol-relative, scheme, backslas
 });
 
 test("backLabelForPath derives readable Vietnamese breadcrumb labels", () => {
-	assert.equal(backLabelForPath(null), "Từ điển");
+	assert.equal(backLabelForPath(null), "Học tập");
+	assert.equal(backLabelForPath("/app/tu-dien"), "Học tập");
+	assert.equal(backLabelForPath("/app/tu-dien/dang-hoc"), "Học tập");
+	assert.equal(backLabelForPath("/app/tu-dien/kham-pha?search=xin#top"), "Từ điển");
 	assert.equal(backLabelForPath("/app/giao-tiep"), "Giao tiếp");
 	assert.equal(backLabelForPath("/app/giao-tiep/giong-noi-thanh-ky-hieu"), "Giao tiếp");
 	assert.equal(backLabelForPath("/app/hoi-thoai/123"), "Hội thoại");

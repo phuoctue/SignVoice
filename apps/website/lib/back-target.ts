@@ -36,7 +36,8 @@ export function safeFromPath(raw: string | null | undefined): string | null {
 }
 
 export function backLabelForPath(path: string | null): string {
-	if (!path) return "Từ điển";
+	if (!path) return "Học tập";
+	if (/^\/app\/tu-dien\/kham-pha(?:[?#]|$)/.test(path)) return "Từ điển";
 	if (path === "/app/giao-tiep" || path.startsWith("/app/giao-tiep/")) {
 		return "Giao tiếp";
 	}
@@ -52,7 +53,7 @@ export function backLabelForPath(path: string | null): string {
 	) {
 		return "Bộ sưu tập";
 	}
-	return "Từ điển";
+	return "Học tập";
 }
 
 export function isSameOriginUrl(url: string | null | undefined, origin: string): boolean {

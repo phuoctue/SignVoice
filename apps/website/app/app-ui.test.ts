@@ -99,6 +99,14 @@ test("headers keep the dictionary link beside the bell and leave the theme to th
   }
 });
 
+test("learning navigation uses a graduation cap and keeps the dictionary shortcut", () => {
+  const shell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
+  assert.match(shell, /dictionary: GraduationCap/);
+  assert.match(shell, /href=\{dictionary\} className=\{breadcrumbLink\}>Học tập<\/AppLink>/);
+  assert.match(shell, /dictionaryLabel = "Khám phá từ điển"/);
+  assert.match(shell, /<BookOpen size=\{20\} aria-hidden="true" \/>/);
+});
+
 test("session preview never reads account data", () => {
   const preview = readFileSync(new URL("../components/app-session-preview.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(preview, /useAppAccount|useContext|localStorage|sessionStorage|fetch\(|request\(/);

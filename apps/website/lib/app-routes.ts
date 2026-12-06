@@ -7,13 +7,13 @@ type AppRoute = {
 export const desktopRoutes: readonly AppRoute[] = [
   { id: "dashboard", label: "Trang chủ", next: "/app" },
   { id: "communicate", label: "Giao tiếp", next: "/app/giao-tiep" },
-  { id: "dictionary", label: "Từ điển", next: "/app/tu-dien" },
+  { id: "dictionary", label: "Học tập", next: "/app/tu-dien" },
   { id: "history", label: "Hội thoại", next: "/app/hoi-thoai" },
 ];
 
 export const mobileRoutes: readonly AppRoute[] = [
   { id: "home", label: "Trang chủ", next: "/app" },
-  { id: "dictionary", label: "Từ điển", next: "/app/tu-dien" },
+  { id: "dictionary", label: "Học tập", next: "/app/tu-dien" },
   { id: "history", label: "Lịch sử", next: "/app/hoi-thoai" },
   { id: "profile", label: "Cá nhân", next: "/app/ho-so" },
 ];
