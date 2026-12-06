@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { accountMenuLinks } from "../lib/app-account-menu.ts";
 import { conversationsRead, earlyReads, topicsRead, progressSummaryRead } from "../lib/app-reads.ts";
-import { appRoutes, appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes } from "../lib/app-routes.ts";
+import { appRoutes, appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes, visibleDesktopRoutes } from "../lib/app-routes.ts";
 import { createAppSession } from "../lib/app-session.ts";
 import { safeReturn, sessionExpired, signedInDestination } from "../lib/auth-rules.ts";
 import { clearSessionHint, isMemberHint, publishSession, readSessionHints, rememberMember } from "../lib/auth-session.ts";
@@ -16,6 +16,20 @@ const success = (data: unknown) => Response.json({ success: true, data });
 const rejected = (status: number, code: string) => Response.json({ success: false, error: { code } }, { status });
 const tokens = (accessToken: string) => success({ accessToken, refreshToken: "unused-fixture" });
 const readObject = (value: unknown) => value && typeof value === "object" ? value : undefined;
+
+test("only verified member permissions control the demo navigation", async () => {
+  for (const isGuest of [false, true]) {
+    const session = createAppSession(() => assert.fail(), request(path => path.endsWith("/refresh")
+      ? tokens("fixture") : success({ ...user, isGuest, permissions: ["demo:record", 12] })));
+    const result = await session.restore(true);
+    assert.equal(result.status, "ready");
+    if (result.status === "ready") {
+      assert.deepEqual(result.permissions, isGuest ? [] : ["demo:record"]);
+      assert.equal(visibleDesktopRoutes(result.permissions).some(route => route.id === "demo"), !isGuest);
+    }
+    session.close();
+  }
+});
 
 test("summary re-entry shares the early in-flight read after the old page aborts", async () => {
   let complete!: (value: Response) => void;
@@ -293,8 +307,11 @@ function displayFixture(t: TestContext) {
 }
 
 test("navigates only to Next screens", () => {
+  assert.equal(visibleDesktopRoutes().some(route => route.id === "demo"), false);
+  assert.equal(visibleDesktopRoutes(["staff:access"]).some(route => route.id === "demo"), false);
+  assert.equal(visibleDesktopRoutes(["demo:record"]).some(route => route.id === "demo"), true);
   assert.deepEqual(desktopRoutes.map((route) => route.next), [
-    "/app", "/app/giao-tiep", "/app/tu-dien", "/app/hoi-thoai",
+    "/app", "/app/giao-tiep", "/app/tu-dien", "/app/hoi-thoai", "/app/quay-demo",
   ]);
   assert.deepEqual(mobileRoutes.map((route) => route.next), [
     "/app", "/app/tu-dien", "/app/hoi-thoai", "/app/ho-so",
@@ -345,11 +362,11 @@ test("guard only fetches with a hint and returns verified account or guest detai
   assert.deepEqual(await fixture(false).restore(false), { status: "anonymous" });
   assert.deepEqual(paths, []);
   assert.deepEqual(await fixture(false).restore(true), {
-    status: "ready", id: user.id, displayName: user.displayName, email: user.email, isGuest: false, sessionCutoffAt: null,
+    status: "ready", id: user.id, displayName: user.displayName, email: user.email, isGuest: false, sessionCutoffAt: null, permissions: [],
   });
   assert.deepEqual(paths, ["/api/v1/auth/refresh", "/api/v1/auth/me"]);
   assert.deepEqual(await fixture(true).restore(true), {
-    status: "ready", id: user.id, displayName: user.displayName, email: user.email, isGuest: true, sessionCutoffAt: null,
+    status: "ready", id: user.id, displayName: user.displayName, email: user.email, isGuest: true, sessionCutoffAt: null, permissions: [],
   });
 });
 

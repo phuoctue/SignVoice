@@ -141,7 +141,7 @@ test("guest sessions restore as verified guests, report trial denials and expose
     return Promise.resolve(Response.json({ success: false, error: { code }, data: { nextTrialAvailableAt: "next" } }, { status: code === "GUEST_TRIAL_COOLDOWN" ? 409 : 403 }));
   }, () => { denied++; });
   assert.deepEqual(await session.restore(true), {
-    status: "ready", id, displayName: "Guest_fixture", email: "", isGuest: true, sessionCutoffAt: "2026-11-25T00:00:00.000Z",
+    status: "ready", id, displayName: "Guest_fixture", email: "", isGuest: true, sessionCutoffAt: "2026-11-25T00:00:00.000Z", permissions: [],
   });
   await assert.rejects(session.request("/api/v1/learning/today", (value) => value), { status: 403 });
   assert.equal(denied, 1);

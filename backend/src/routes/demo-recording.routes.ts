@@ -1,0 +1,96 @@
+import {Router, Request, Response, NextFunction} from 'express';
+import {Types} from 'mongoose';
+import {rateLimit} from 'express-rate-limit';
+import {z} from 'zod';
+import {requireAuth, requirePermanentAccount, requirePermission} from '../common/middlewares/auth.middleware';
+import {AppError} from '../common/errors/AppError';
+import {env} from '../config/env';
+import vocab from '../config/demo-vocab.json';
+import {DemoRecording} from '../models/DemoRecording.model';
+
+const router = Router();
+const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) =>
+  (req: Request, res: Response, next: NextFunction) => {void fn(req, res).catch(next);};
+const words = vocab as string[];
+const MAX_BYTES = 8 * 1024 * 1024;
+const bodySchema = z.object({
+  word: z.enum(words as [string, ...string[]]),
+  mimeType: z.enum(['video/webm', 'video/mp4']),
+  durationMs: z.number().int().min(500).max(15000),
+  video: z.string().max(Math.ceil(MAX_BYTES / 3) * 4).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+}).strict();
+
+/** Calls the owner's Apps Script web app; it answers JSON after a Google redirect. */
+async function drive(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (!env.DEMO_DRIVE_URL || !env.DEMO_DRIVE_SECRET) {
+    throw new AppError('Chưa cấu hình nơi lưu video Quay demo.', 503, 'DEMO_STORAGE_UNAVAILABLE');
+  }
+  let result: Record<string, unknown> | null = null;
+  try {
+    const response = await fetch(env.DEMO_DRIVE_URL, {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({...payload, secret: env.DEMO_DRIVE_SECRET}), signal: AbortSignal.timeout(60000)});
+    result = await response.json() as Record<string, unknown>;
+  } catch {
+    result = null;
+  }
+  if (!result || result.ok !== true) throw new AppError('Không lưu được lên Google Drive, thử lại sau.', 502, 'DEMO_STORAGE_FAILED');
+  return result;
+}
+
+function isVideo(bytes: Buffer, mimeType: string) {
+  return mimeType === 'video/webm' ? bytes.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))
+    : bytes.subarray(4, 8).toString('latin1') === 'ftyp';
+}
+
+router.use(requireAuth, requirePermanentAccount, requirePermission('demo:record'), (req, _res, next) => {
+  const email = req.authenticatedUser?.email?.toLowerCase();
+  next(email && env.DEMO_RECORDERS.has(email) ? undefined
+    : new AppError('Email này chưa được cấu hình thư mục Google Drive cho Quay demo. Nhờ chủ dự án thêm email của bạn.', 403, 'DEMO_NOT_ALLOWED'));
+});
+
+async function counts(userId: Types.ObjectId) {
+  const rows = await DemoRecording.aggregate<{_id: string; n: number}>([
+    {$match: {userId, deletedAt: null}}, {$group: {_id: '$word', n: {$sum: 1}}}]);
+  return Object.fromEntries(rows.map(row => [row._id, row.n]));
+}
+
+router.get('/', wrap(async (req, res) => {
+  const userId = req.user!.id;
+  const recent = await DemoRecording.find({userId, deletedAt: null}).sort({createdAt: -1}).limit(10)
+    .select('word sizeBytes durationMs createdAt').lean();
+  res.json({success: true, data: {words, person: env.DEMO_RECORDERS.get(req.authenticatedUser!.email!.toLowerCase()), counts: await counts(userId), configured: Boolean(env.DEMO_DRIVE_URL && env.DEMO_DRIVE_SECRET),
+    recent: recent.map(r => ({id: String(r._id), word: r.word, sizeBytes: r.sizeBytes, durationMs: r.durationMs, createdAt: r.createdAt}))}});
+}));
+
+router.post('/', rateLimit({windowMs: 60000, limit: 20, keyGenerator: req => String(req.user!.id),
+  standardHeaders: true, legacyHeaders: false}), wrap(async (req, res) => {
+  const parsed = bodySchema.safeParse(req.body);
+  if (!parsed.success) throw new AppError('Dữ liệu video chưa hợp lệ.', 400, 'INVALID_DEMO_RECORDING');
+  const body = parsed.data, bytes = Buffer.from(body.video, 'base64');
+  if (bytes.length > MAX_BYTES) throw new AppError('Video quá lớn.', 413, 'DEMO_RECORDING_TOO_LARGE');
+  if (!isVideo(bytes, body.mimeType)) throw new AppError('File không phải video hợp lệ.', 400, 'INVALID_DEMO_RECORDING');
+  const userId = req.user!.id, user = req.authenticatedUser!;
+  if (await DemoRecording.countDocuments({userId, createdAt: {$gte: new Date(Date.now() - 86400000)}}) >= 3000) {
+    throw new AppError('Bạn đã quay đủ 3000 lần trong 24 giờ.', 429, 'DEMO_DAILY_LIMIT');
+  }
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const saved = await drive({action: 'save', person: env.DEMO_RECORDERS.get(user.email!.toLowerCase()),
+    word: body.word, name: `${stamp}.${body.mimeType === 'video/webm' ? 'webm' : 'mp4'}`, mimeType: body.mimeType, data: body.video});
+  if (typeof saved.id !== 'string' || !saved.id) throw new AppError('Không lưu được lên Google Drive, thử lại sau.', 502, 'DEMO_STORAGE_FAILED');
+  const doc = await DemoRecording.create({userId, word: body.word, driveFileId: saved.id, mimeType: body.mimeType,
+    sizeBytes: bytes.length, durationMs: body.durationMs});
+  res.status(201).json({success: true, data: {id: String(doc._id), word: body.word, counts: await counts(userId)}});
+}));
+
+router.delete('/:id', wrap(async (req, res) => {
+  const id = z.string().regex(/^[a-f0-9]{24}$/i).safeParse(req.params.id);
+  if (!id.success) throw new AppError('Mã lần quay không hợp lệ.', 400, 'INVALID_DEMO_RECORDING');
+  const userId = req.user!.id;
+  const doc = await DemoRecording.findOne({_id: id.data, userId, deletedAt: null});
+  if (!doc) throw new AppError('Không tìm thấy lần quay.', 404, 'DEMO_RECORDING_NOT_FOUND');
+  await drive({action: 'trash', id: doc.driveFileId});   // Drive trash keeps it restorable for 30 days
+  doc.deletedAt = new Date(); await doc.save();
+  res.json({success: true, data: {counts: await counts(userId)}});
+}));
+
+export default router;

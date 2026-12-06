@@ -49,6 +49,7 @@ const appPaths = new Set([
   "/app/giao-tiep/ky-hieu-thanh-giong-noi",
   "/app/giao-tiep/giong-noi-thanh-ky-hieu",
   "/app/hoi-thoai",
+  "/app/quay-demo",
   "/app/tu-dien",
   "/app/tu-dien/kham-pha",
   "/app/tu-dien/dang-hoc",

@@ -1,13 +1,13 @@
 "use client";
 
 import { clsx } from "clsx";
-import { BookOpen, GraduationCap, Hand, History, House, type LucideIcon, MessageSquare, Shield, User } from "lucide-react";
+import { BookOpen, GraduationCap, Hand, History, House, type LucideIcon, MessageSquare, Shield, User, Video } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cloneElement, createContext, type ComponentPropsWithRef, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
 import { insightsRead } from "../lib/app-reads";
-import { appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, isCommunicatePath, learningHistoryRoute, learningInsightsRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, staffRoute, studyingRoute, topicPath } from "../lib/app-routes";
+import { appTitle, collectionHref, visibleDesktopRoutes, dictionaryBrowseRoute, favoritesRoute, isCommunicatePath, learningHistoryRoute, learningInsightsRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, staffRoute, studyingRoute, topicPath } from "../lib/app-routes";
 import { readSessionHints, record } from "../lib/auth-session";
 import { backLabelForPath, safeFromPath } from "../lib/back-target";
 import { syncDisplayPrefsFromStorage } from "../lib/display-prefs";
@@ -24,7 +24,7 @@ export const desktopQuery = "(min-width: 900px)";
 const dictionary = "/app/tu-dien";
 const browse = dictionaryBrowseRoute.next;
 export const routeIcons: Record<string, LucideIcon> = {
-  dashboard: House, home: House, communicate: MessageSquare, dictionary: GraduationCap, history: History, profile: User, admin: Shield,
+  dashboard: House, home: House, communicate: MessageSquare, dictionary: GraduationCap, history: History, profile: User, admin: Shield, demo: Video,
 };
 
 export function useDesktopLayout() {
@@ -217,6 +217,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const [headerTitle, setHeaderTitle] = useState<HTMLElement | null>(null);
   const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null);
   const staff = showStaffLink();
+  const routes = visibleDesktopRoutes(account.permissions);
 
   useEffect(() => {
     syncDisplayPrefsFromStorage();
@@ -326,7 +327,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
 
           <nav aria-label="Điều hướng học tập" data-testid="app-nav">
             <ul>
-              {(staff ? [...desktopRoutes, staffRoute] : desktopRoutes).map((route) => {
+              {(staff ? [...routes, staffRoute] : routes).map((route) => {
                 const href = route.next;
                 const Icon = routeIcons[route.id];
                 return (
