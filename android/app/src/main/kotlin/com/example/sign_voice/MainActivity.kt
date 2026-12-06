@@ -5,6 +5,7 @@ import android.content.Intent
 import android.app.NotificationManager
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import io.flutter.embedding.android.FlutterActivity
@@ -39,6 +40,20 @@ class MainActivity : FlutterActivity() {
     }
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "signvoice/data-export")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "documentsDirectory") result.notImplemented()
+                else {
+                    try {
+                        val directory = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
+                        if (directory == null || (!directory.exists() && !directory.mkdirs()))
+                            result.error("EXPORT_STORAGE", "Không mở được thư mục lưu dữ liệu.", null)
+                        else result.success(directory.absolutePath)
+                    } catch (_: Exception) {
+                        result.error("EXPORT_STORAGE", "Không mở được thư mục lưu dữ liệu.", null)
+                    }
+                }
+            }
         authLinks = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "signvoice/auth-links").also { channel ->
             channel.setMethodCallHandler { call, result ->
                 if (call.method == "takePending") {

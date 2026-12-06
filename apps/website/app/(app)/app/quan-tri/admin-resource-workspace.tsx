@@ -384,7 +384,7 @@ export function AdminResourceWorkspace({
 			: resource === "users"
 				? ["ACTIVE", "SUSPENDED", "DELETED"]
 				: [];
-	const hasSearch = resource === "users" || resource === "dictionary";
+	const hasSearch = resource === "users" || resource === "dictionary" || resource === "sessions";
 	const hasActiveFilters = Boolean(status || search.trim());
 	const unitLabel = resource === "sessions" ? "phiên" : "mục";
 
@@ -912,12 +912,12 @@ export function AdminResourceWorkspace({
 									maxLength={100}
 									value={input}
 									placeholder={
-										resource === "users"
+										resource === "sessions" ? "Email chính xác hoặc ID tài khoản" : resource === "users"
 											? "Tìm theo tên hoặc email"
 											: "Tìm mục từ"
 									}
 									aria-label={
-										resource === "users"
+										resource === "sessions" ? "Email chính xác hoặc ID tài khoản" : resource === "users"
 											? "Tìm theo tên hoặc email"
 											: "Tìm mục từ"
 									}
@@ -1940,9 +1940,8 @@ export function AdminResourceEditor({
 										options={dictionaryStatusesFor(auth.can("content:publish"))
 											.filter(
 												(st) =>
-													st !== "DRAFT" ||
-													!auth.can("content:publish") ||
-													(editing && existing.status === "DRAFT"),
+												!editing && !auth.can("content:publish") ? st === "DRAFT" :
+												st !== "DRAFT" || !auth.can("content:publish") || (editing && existing.status === "DRAFT"),
 											)
 											.map((st) => ({
 												value: st,

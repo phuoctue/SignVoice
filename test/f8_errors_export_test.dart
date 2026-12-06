@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/services/api/api_exception.dart';
 import 'package:sign_voice/services/api/user_error.dart';
@@ -14,6 +18,14 @@ import 'package:sign_voice/services/user/user_data_service.dart';
 
 class _PrivacyService extends UserDataService {
   bool offline = false;
+  bool revoked = false;
+  @override
+  Future<bool> revokeSession(String id) async {
+    expect(id, 'other-session');
+    revoked = true;
+    return false;
+  }
+
   @override
   Future<UserRecord> exportData() async {
     if (offline) throw NetworkException();
@@ -25,10 +37,86 @@ class _PrivacyService extends UserDataService {
   @override
   Future<List<UserRecord>> sessions() async => [
     {'deviceInfo': 'Android QA', 'current': true, 'ipAddress': '203.0.113.45'},
+    if (!revoked)
+      {
+        '_id': 'other-session',
+        'deviceInfo': 'Web QA',
+        'current': false,
+        'ipAddress': '198.51.100.9, 10.0.0.1',
+      },
   ];
 }
 
 void main() {
+  testWidgets('privacy saves JSON and revokes another own session', (
+    tester,
+  ) async {
+    final service = _PrivacyService();
+    final state = AppState(service: service)..bindAccount('qa', asGuest: false);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      AppScope(
+        state: state,
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AccountDataActions(
+                saveFile: (content) async {
+                  expect(jsonDecode(content)['profile']['displayName'], 'QA');
+                  return 'Đã lưu tệp JSON: /Documents/qa.json';
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Lưu tệp JSON'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('/Documents/qa.json'), findsOneWidget);
+    await tester.tap(find.text('Phiên đăng nhập'));
+    await tester.pumpAndSettle();
+    expect(find.text('IP: 198.51.100.xxx'), findsOneWidget);
+    await tester.ensureVisible(find.text('Thu hồi').last);
+    await tester.tap(find.text('Thu hồi').last);
+    // The pending confirmation keeps the busy indicator animated.
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Xác nhận'));
+    await tester.pumpAndSettle();
+    expect(service.revoked, true);
+    expect(find.text('Web QA'), findsNothing);
+    expect(find.text('Android QA'), findsOneWidget);
+    expect(find.text('Đã thu hồi phiên đăng nhập.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+  test(
+    'save JSON persists readable UTF-8 content and reports its location',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final directory = await Directory.systemTemp.createTemp('c4-export-');
+      const channel = MethodChannel('signvoice/data-export');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            expect(call.method, 'documentsDirectory');
+            return directory.path;
+          });
+      addTearDown(() async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+        await directory.delete(recursive: true);
+      });
+      final message = await saveUserData(
+        '{"profile":{"displayName":"Người thử"}}',
+      );
+      final file = directory.listSync().single as File;
+      expect(
+        jsonDecode(await file.readAsString())['profile']['displayName'],
+        'Người thử',
+      );
+      expect(message, contains(file.path));
+      expect(message, contains('Đã lưu'));
+    },
+  );
   testWidgets(
     'privacy export shares JSON, retries offline and shows masked session IP',
     (tester) async {
@@ -109,7 +197,16 @@ void main() {
       ),
       'Danh mục không tồn tại.',
     );
-    expect(userError(ApiException(message: 'Email đã được sử dụng.', code: 'EMAIL_IN_USE', statusCode: 409)), 'Email đã được sử dụng.');
+    expect(
+      userError(
+        ApiException(
+          message: 'Email đã được sử dụng.',
+          code: 'EMAIL_IN_USE',
+          statusCode: 409,
+        ),
+      ),
+      'Email đã được sử dụng.',
+    );
   });
   test(
     'export hands JSON to fake share service under a usable filename',

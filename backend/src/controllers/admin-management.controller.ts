@@ -147,7 +147,10 @@ export async function listDictionary(req: Request, res: Response, next: NextFunc
 }
 
 export async function createDictionary(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try { res.status(201).json({success:true,data:await writeContent(req.user!, req.body)}); } catch(error) { next(error); }
+  try {
+    const body = req.user!.permissions.includes('content:publish') ? req.body : {...req.body, status: 'DRAFT'};
+    res.status(201).json({success:true,data:await writeContent(req.user!, body)});
+  } catch(error) { next(error); }
 }
 
 export async function listContentReview(req: Request, res: Response, next: NextFunction): Promise<void> {

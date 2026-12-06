@@ -16,8 +16,13 @@ import '../../services/api/user_error.dart';
 import '../../widgets/load_error_notice.dart';
 
 class AccountDataActions extends StatefulWidget {
-  const AccountDataActions({super.key, this.exportFile = exportUserData});
+  const AccountDataActions({
+    super.key,
+    this.exportFile = exportUserData,
+    this.saveFile = saveUserData,
+  });
   final Future<String> Function(String) exportFile;
+  final Future<String> Function(String) saveFile;
   @override
   State<AccountDataActions> createState() => _AccountDataActionsState();
 }
@@ -92,7 +97,10 @@ class _AccountDataActionsState extends State<AccountDataActions> {
           const SizedBox(height: 12),
         ],
         if (error != null) ...[
-          LoadErrorNotice(error: error!, onRetry: busy || _retry == null ? null : () => _run(_retry!)),
+          LoadErrorNotice(
+            error: error!,
+            onRetry: busy || _retry == null ? null : () => _run(_retry!),
+          ),
           const SizedBox(height: 12),
         ],
         if (message != null) ...[
@@ -107,6 +115,23 @@ class _AccountDataActionsState extends State<AccountDataActions> {
           expanded: sessionsOpen,
           enabled: !busy,
           onTap: _toggleSessions,
+        ),
+        IconTile(
+          icon: Icons.save_alt,
+          title: 'Lưu tệp JSON',
+          subtitle: 'Lưu vào Documents của ứng dụng trên thiết bị',
+          onTap: busy
+              ? null
+              : () => _run((state, epoch) async {
+                  final data = await state.service!.exportData();
+                  if (!mounted || !state.isCurrent(epoch)) return;
+                  final result = await widget.saveFile(
+                    const JsonEncoder.withIndent('  ').convert(data),
+                  );
+                  if (mounted && state.isCurrent(epoch)) {
+                    setState(() => message = result);
+                  }
+                }),
         ),
         IconTile(
           icon: Icons.download_outlined,
@@ -355,7 +380,14 @@ class _SessionCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Hoạt động gần nhất: $subtitleText${maskedIp.isEmpty ? '' : ' · IP: $maskedIp'}',
+                  'Hoạt động gần nhất: $subtitleText',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  'IP: ${maskedIp.isEmpty ? 'Không xác định' : maskedIp}',
                   style: TextStyle(
                     fontSize: 12,
                     color: scheme.onSurfaceVariant,
@@ -468,7 +500,13 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                     }
                   }
                 },
-          child: Text(busy ? 'Đang xóa...' : error != null ? 'Thử lại' : 'Xóa vĩnh viễn'),
+          child: Text(
+            busy
+                ? 'Đang xóa...'
+                : error != null
+                ? 'Thử lại'
+                : 'Xóa vĩnh viễn',
+          ),
         ),
       ],
     ),

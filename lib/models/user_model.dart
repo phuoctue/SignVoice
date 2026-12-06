@@ -100,7 +100,11 @@ class UserModel {
   bool get isAdmin => hasPermission('admin:access');
 
   /// Check if user is staff
-  bool get isStaff => hasPermission('staff:access') || isAdmin;
+  bool get isStaff =>
+      hasPermission('staff:access') ||
+      isAdmin ||
+      hasPermission('dictionary:read') ||
+      hasPermission('categories:read');
 
   bool hasPermission(String permission) {
     if (customRoleId != null) return permissions.contains(permission);

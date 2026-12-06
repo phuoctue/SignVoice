@@ -1,6 +1,21 @@
 import 'dart:io';
 
 import 'package:share_plus/share_plus.dart';
+import 'package:flutter/services.dart';
+
+/// Saves independently of the share sheet in Android's persistent app documents.
+Future<String> saveUserData(String content) async {
+  final path = await const MethodChannel('signvoice/data-export')
+      .invokeMethod<String>('documentsDirectory');
+  if (path == null || path.isEmpty) {
+    throw const FileSystemException('Không mở được thư mục lưu dữ liệu.');
+  }
+  final date = DateTime.now().toIso8601String().replaceAll(':', '-');
+  final name = 'signvoice-du-lieu-$date.json';
+  final file = File.fromUri(Directory(path).uri.resolve(name));
+  await file.writeAsString(content, flush: true);
+  return 'Đã lưu tệp JSON: ${file.path}';
+}
 
 Future<void> _shareFile(XFile file) async {
   // ignore: deprecated_member_use
