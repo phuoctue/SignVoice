@@ -299,6 +299,9 @@ test("navigates only to Next screens", () => {
   assert.deepEqual(mobileRoutes.map((route) => route.next), [
     "/app", "/app/tu-dien", "/app/hoi-thoai", "/app/ho-so",
   ]);
+  for (const routes of [desktopRoutes, mobileRoutes]) {
+    assert.equal(routes.find((route) => route.next === "/app/tu-dien")?.label, "Học tập");
+  }
   for (const route of appRoutes) assert.equal(safeReturn(route.next), route.next);
   assert.ok(appRoutes.includes(dictionaryBrowseRoute));
   assert.equal(signedInDestination(dictionaryBrowseRoute.next), dictionaryBrowseRoute.next);
