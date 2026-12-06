@@ -6,6 +6,7 @@ import {AppError} from '../common/errors/AppError';
 import {DictionaryEntry} from '../models/DictionaryEntry.model';
 import {Category} from '../models/Category.model';
 import {coachAdvice,tutorAnswer,measurementSchema,tutorSchema} from '../services/learning-support.service';
+import {lookupTutorDictionary} from '../services/learning-tutor-dictionary';
 const router=Router();
 router.use('/support',requireAuth,requireActiveTrial,(_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
 const globalLimit=rateLimit({windowMs:60000,limit:120,keyGenerator:()=> 'support-global',message:{success:false,error:{code:'SUPPORT_RATE_LIMITED',message:'Trợ lý đang bận, hãy thử lại sau.'}}});
@@ -27,6 +28,6 @@ router.post('/support/entries/:id/tutor',globalLimit,userLimit,wrap(async(req,re
  const refs=entry.relatedWords||[];
  const related=refs.length?await DictionaryEntry.find({_id:{$in:refs.map(v=>v.entryId)},status:'PUBLISHED'}).limit(4).select('word definition').lean():[];
  const context={id:String(entry._id),word:entry.word.slice(0,100),definition:entry.definition.slice(0,1200),example:(entry.usageExample||'').slice(0,500),topic:category.name.slice(0,100),similar:similar.map(v=>v.word.slice(0,100)),siblings:similar.map(v=>({word:v.word,definition:v.definition||''})),notes:entry.notes,aliases:entry.aliases,related:related.map(v=>({word:v.word,definition:v.definition,relationshipType:refs.find(r=>String(r.entryId)===String(v._id))?.relationshipType||'RELATED'}))};
- return res.json({success:true,data:await tutorAnswer(String(req.user!.id),context,parsed.data)});
+ return res.json({success:true,data:await tutorAnswer(String(req.user!.id),context,parsed.data,lookupTutorDictionary)});
 }));
 export default router;

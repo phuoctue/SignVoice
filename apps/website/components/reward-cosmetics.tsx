@@ -1,6 +1,6 @@
 "use client";
 
-import {useContext, useEffect, type ReactNode} from 'react';
+import {useContext, useEffect, useState, type CSSProperties, type ReactNode} from 'react';
 import {AccountContext} from './app-session-guard';
 import {useLearningPage} from '../app/(app)/app/tu-dien/use-learning-page';
 import {record} from '../lib/auth-session';
@@ -12,7 +12,14 @@ export const frameOptions = [
   {key:'rainbow',label:'Cầu vồng'}, {key:'legend',label:'Huyền thoại'},
 ];
 export function AvatarPicture({avatarKey,name='',size=56}:{avatarKey?:string;name?:string;size?:number}) {
-  return avatarKey && /^avatar-(0[1-9]|1[0-9]|2[0-4])$/.test(avatarKey) ? <img src={`/avatars/${avatarKey}.svg`} alt={name} width={size} height={size} className="reward-avatar-picture" /> : null;
+  const [failedKey, setFailedKey] = useState<string>();
+  const valid = !!avatarKey && /^avatar-(0[1-9]|1[0-9]|2[0-4])$/.test(avatarKey);
+  const fallback = !valid || failedKey === avatarKey;
+  const initials = name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toLocaleUpperCase('vi') || 'S';
+  return <span className="reward-avatar-picture" role="img" aria-label={name || 'Ảnh đại diện phần thưởng'} style={{'--reward-picture-size':`${size}px`} as CSSProperties}>
+    {fallback ? <span className="reward-avatar-fallback" aria-hidden="true">{initials}</span> :
+      <img key={avatarKey} src={`/avatars/${avatarKey}.svg`} alt="" width={size} height={size} onError={() => setFailedKey(avatarKey)} />}
+  </span>;
 }
 export function FramePreview({styleKey,icon='🏅',avatarKey}:{styleKey?:string;icon?:string;avatarKey?:string}) {
   return <span aria-hidden="true" className="reward-frame-preview" data-frame={styleKey}><span>{avatarKey ? <AvatarPicture avatarKey={avatarKey} /> : icon}</span></span>;

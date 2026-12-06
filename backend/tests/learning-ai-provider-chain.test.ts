@@ -10,6 +10,7 @@ beforeEach(async () => {
   ({ generateLearningText: generate } = await import('../src/services/learning-ai-text'));
   for (const key of ['SIGNVOICE_LM_STUDIO_URL', 'SIGNVOICE_LM_STUDIO_MODEL', 'SIGNVOICE_LM_STUDIO_API_KEY',
     'SIGNVOICE_CF_ACCOUNT_ID', 'SIGNVOICE_CF_API_TOKEN', 'SIGNVOICE_CF_MODEL']) vi.stubEnv(key, '');
+  vi.stubEnv('SIGNVOICE_LM_STUDIO_URL', 'http://127.0.0.1:1235/v1');
   vi.stubEnv('SIGNVOICE_CF_ACCOUNT_ID', 'abc123');
   vi.stubEnv('SIGNVOICE_CF_API_TOKEN', 'cf-private-token');
   fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);
@@ -20,7 +21,7 @@ describe('learning AI provider chain', () => {
   it.each([401, 403, 429, 500])('maps provider HTTP %s to the static fallback without leaking errors', async status => {
     fetchMock.mockImplementation(async () => new Response('private upstream error', {status}));
     expect(await generate(messages)).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(status === 500 ? 3 : 2);
   });
   it('allows medical vocabulary in ordinary sign-learning guidance', async () => {
     const guidance = 'Xem lại vị trí tay trong mẫu cho từ bệnh viện.';
@@ -65,7 +66,7 @@ describe('learning AI provider chain', () => {
     let done = false;
     const pending = generate(messages).then(result => {done = true; return result;});
     try {
-      await vi.advanceTimersByTimeAsync(11001);
+      await vi.advanceTimersByTimeAsync(12000);
       expect(done).toBe(true);
       expect(await pending).toBeNull();
     } finally {vi.useRealTimers();}
@@ -139,14 +140,14 @@ describe('learning AI provider chain', () => {
     expect(await generate(messages)).toBe(tip);
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ model: 'qwen3-4b-instruct-2507' });
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).messages.at(-1)).toEqual(messages[0]);
-    expect(fetchMock.mock.calls[1][1].signal).toBe(fetchMock.mock.calls[0][1].signal);
+    expect(fetchMock.mock.calls[1][1].signal).toBeInstanceOf(AbortSignal);
   });
   it('also retries Cloudflare 400 once and falls back on a second rejection', async () => {
     fetchMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(new Response('', { status: 400 }));
     expect(await generate(messages)).toBeNull(); expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(Object.keys(JSON.parse(fetchMock.mock.calls[2][1].body))).toEqual(['model', 'messages']);
   });
-  it('uses 3s/8s deadlines, aborts slow requests and returns static fallback', async () => {
+  it('uses a shared twelve second deadline including one Cloudflare timeout retry', async () => {
     vi.useFakeTimers();
     vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
       const controller = new AbortController(); setTimeout(() => controller.abort(), ms); return controller.signal;
@@ -157,9 +158,10 @@ describe('learning AI provider chain', () => {
     try {
       const pending = generate(messages);
       await vi.advanceTimersByTimeAsync(3000); expect(fetchMock).toHaveBeenCalledTimes(2);
-      await vi.advanceTimersByTimeAsync(8000); expect(await pending).toBeNull();
+      await vi.advanceTimersByTimeAsync(9000); expect(await pending).toBeNull();
       expect(AbortSignal.timeout).toHaveBeenNthCalledWith(1, 3000);
-      expect(AbortSignal.timeout).toHaveBeenNthCalledWith(2, 8000);
+      expect(AbortSignal.timeout).toHaveBeenNthCalledWith(2, 6000);
+      expect(AbortSignal.timeout).toHaveBeenNthCalledWith(3, 3000);
     } finally { vi.useRealTimers(); }
   });
   it('strips markup from either provider before accepting text', async () => {
@@ -187,7 +189,8 @@ describe('learning AI provider chain', () => {
     vi.stubEnv('SIGNVOICE_LM_STUDIO_API_KEY', 'lm-private-token');
     fetchMock.mockRejectedValue(new Error('cf-private-token lm-private-token url-secret'));
     expect(await generate(messages)).toBeNull();
-    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    for (const spy of spies) expect(JSON.stringify(spy.mock.calls)).not.toMatch(/cf-private-token|lm-private-token|url-secret|private\.example/);
+    expect(console.info).toHaveBeenCalledTimes(2);
   });
 });
 

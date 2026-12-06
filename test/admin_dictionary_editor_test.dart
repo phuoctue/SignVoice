@@ -36,7 +36,7 @@ void main() {
       await pumpApp(tester, screen: '/admin/dictionary', user: role == UserRole.staff
         ? testUser(role: role).copyWith(customRoleId: 'a' * 24, permissions: ['staff:access', 'dictionary:read', 'dictionary:write', 'categories:read'])
         : testUser(role: role));
-      await tester.tap(find.text('Thêm mục từ'));
+      await tester.tap(find.byTooltip('Thêm mục từ'));
       await tester.pumpAndSettle();
       final status = tester.widget<AdminSelectField>(find.widgetWithText(AdminSelectField, 'Trạng thái'));
       expect(status.options['DRAFT'], 'Bản nháp');
@@ -73,7 +73,7 @@ void main() {
     });
     await pumpApp(tester, screen: '/admin/dictionary', service: service);
     final refresh = tester.getRect(find.byKey(const ValueKey('admin-refresh')));
-    final add = tester.getRect(find.text('Thêm mục từ'));
+    final add = tester.getRect(find.byTooltip('Thêm mục từ'));
     expect((refresh.center.dy - add.center.dy).abs(), lessThan(4));
     final search = tester.getRect(find.widgetWithText(TextField, 'Tìm mục từ'));
     final status = tester.getRect(find.byType(AdminSelectField));
@@ -100,7 +100,7 @@ void main() {
         return basicHandler(request);
       });
       await pumpApp(tester, screen: '/admin/dictionary', service: service);
-      await tester.tap(find.text('Thêm mục từ'));
+      await tester.tap(find.byTooltip('Thêm mục từ'));
       await tester.pumpAndSettle();
       expect(find.byType(AdminEditorScreen), findsOneWidget);
       await tester.enterText(
@@ -177,7 +177,7 @@ void main() {
     });
     await pumpApp(tester, screen: '/admin/dictionary', service: service);
     final before = listLoads;
-    await tester.tap(find.text('Thêm mục từ'));
+    await tester.tap(find.byTooltip('Thêm mục từ'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Từ / cụm từ'),
@@ -203,7 +203,7 @@ void main() {
 
   testWidgets('field errors appear per field and publishers can create drafts', (tester) async {
     await pumpApp(tester, screen: '/admin/dictionary');
-    await tester.tap(find.text('Thêm mục từ'));
+    await tester.tap(find.byTooltip('Thêm mục từ'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextFormField, 'URL video ký hiệu'),

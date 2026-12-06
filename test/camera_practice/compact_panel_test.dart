@@ -11,6 +11,7 @@ import 'package:sign_voice/features/learning/camera_practice/camera_practice_vis
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_controller.dart';
 import 'package:sign_voice/features/learning/camera_practice/matcher.dart';
 import 'package:sign_voice/features/learning/camera_practice/quality.dart';
+import 'package:sign_voice/features/learning/camera_practice/landmark_frame.dart';
 
 import 'controller_test.dart';
 
@@ -79,7 +80,35 @@ void main() {
               widget.semanticsLabel == 'Tiến độ ghi hình',
         );
         expect(recordingProgress, findsNothing);
+        if (size.width < 1000) {
+          final dynamic state = tester.state(find.byType(CameraPracticePanel));
+          final c = state.c as CameraPracticeController;
+          c.preview.value = LandmarkFrame(
+            timestampMs: 0,
+            aspect: 9 / 16,
+            hands: [null, null],
+            pose: List.generate(
+              33,
+              (_) => [double.nan, double.nan, double.nan, 0],
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
         final stage = tester.getRect(find.byType(CameraStageFrame));
+        if (size.width >= 1000) {
+          expect(stage.height, greaterThan(size.height == 1080 ? 600 : 408));
+        } else {
+          expect(
+            stage.height,
+            greaterThan(500),
+            reason: 'Portrait stream uses the available height',
+          );
+        }
+        expect(
+          find.textContaining('ngồi lùi ra để thấy cả hai tay'),
+          findsOneWidget,
+        );
+        debugPrint('X3 preview $size: ${stage.size}');
         final start = tester.getRect(
           find.widgetWithText(FilledButton, 'Bắt đầu · đếm ngược 3–2–1'),
         );

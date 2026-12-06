@@ -1,5 +1,7 @@
 # AI hỗ trợ học tập (V140)
 
+> Ghi chú lịch sử V140. Tutor/provider/quota đã được Z1 thay thế; xem [hành vi và env hiện tại](Z1-LEARNING.md), gồm addendum hội thoại và sửa câu hỏi không dấu C8. Phần mô tả auth, nhãn nguồn và coach dựa trên số đo bên dưới vẫn là bối cảnh lịch sử.
+
 Hai endpoint POST yêu cầu đăng nhập và phiên dùng thử còn hiệu lực:
 - `/api/v1/learning/support/coach`: `{word, reasons, bestScore?, speedRatio?, phase?, hand?}`. Tối đa 12 reason enum; score 0..1, speedRatio là thời lượng lượt/thời lượng mẫu (0.05..20), phase start/middle/end, hand left/right/both. Không chấp nhận trường khác, video, ảnh hay landmarks.
 - `/api/v1/learning/support/entries/:id/tutor`: `{suggested: difference|example|memory|usage}` hoặc `{question}` (1..200 ký tự). Chỉ đọc entry PUBLISHED và category ACTIVE, tối đa 3 từ cùng chủ đề. Response `{success:true,data:{text,source:'ai'|'rules'}}`; lỗi input 400, thiếu auth 401, không có entry/topic 404, burst limit 429.

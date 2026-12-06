@@ -273,7 +273,11 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
         ? ['ACTIVE', 'SUSPENDED', 'DELETED']
         : <String>[];
     return AppPage(
-      title: widget.review ? 'Duyệt nội dung' : module.title,
+      title: widget.review
+          ? 'Duyệt nội dung'
+          : resource == 'roles'
+          ? 'Vai trò'
+          : module.title,
       tabIndex: 4,
       scroll: false,
       actions: [
@@ -296,20 +300,11 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
             icon: const Icon(Icons.upload_file_outlined),
           ),
         if (canWrite && resource != 'sessions')
-          TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-            ),
+          IconButton(
+            tooltip: resource == 'dictionary' ? 'Thêm mục từ' : 'Thêm mới',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: _mutating ? null : () => _edit(),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 112),
-              child: Text(
-                resource == 'dictionary' ? 'Thêm mục từ' : 'Thêm mới',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            icon: const Icon(Icons.add),
           ),
       ],
       padding: EdgeInsets.zero,

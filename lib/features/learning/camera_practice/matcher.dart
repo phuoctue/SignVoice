@@ -143,11 +143,12 @@ double componentScore(
   final hand = (components['handShape'] as num).toDouble(),
       path = (components['pathShape'] as num).toDouble(),
       tempo = (components['tempo'] as num).toDouble(),
-      visibility = (components['visibility'] as num).toDouble();
+      visibility =
+          ((components['scoringVisibility'] ?? components['visibility']) as num)
+              .toDouble();
   final values = [hand, path, tempo, visibility];
   if (![...values, scale].every((v) => v.isFinite) ||
       scale <= 0 ||
-      visibility < .5 ||
       values.any((v) => v < 0 || v > 1)) {
     return 0;
   }
@@ -351,6 +352,7 @@ Map<String, dynamic> measureComponents(
       speedRatio = query.capture.durationMs / reference.capture.durationMs,
       tempo = math.exp(-math.log(speedRatio).abs() * .35);
   final visibility = <double>[];
+  var totalPresent = 0, totalRequired = 0;
   for (var h = 0; h < 2; h++) {
     var present = 0, required = 0;
     for (var t = 0; t < q.frames; t++) {
@@ -359,6 +361,8 @@ Map<String, dynamic> measureComponents(
         if (q.mask[t * 134 + h * 63 + 27] == 1) present++;
       }
     }
+    totalPresent += present;
+    totalRequired += required;
     visibility.add(required > 0 ? present / required : 1);
   }
   double edge(int t) {
@@ -398,6 +402,7 @@ Map<String, dynamic> measureComponents(
     'tempo': tempo,
     'speedRatio': speedRatio,
     'visibility': visibility.reduce(math.min),
+    'scoringVisibility': totalRequired > 0 ? totalPresent / totalRequired : 0.0,
     if (visibility[0] < .5) 'missingHand': 'left',
     if (visibility[0] >= .5 && visibility[1] < .5) 'missingHand': 'right',
     'start': edge(0),
@@ -519,13 +524,18 @@ MatchResult matchSign(
       (components['pathShape'] as double) >= .4 &&
       (components['visibility'] as double) >= .5 &&
       _motionAgreement(scoringQuery, scoringReference) >= .85;
-  final cap = rawScore < .7 && !coherentImitation
+  final cap =
+      (rawScore < .7 && !coherentImitation) ||
+          (components['visibility'] as double) < .5
       ? math.min(.49, assessment.quality.scoreCap)
       : assessment.quality.scoreCap;
   return MatchResult(
     components: components,
     distance: effectiveDistance,
-    score: effectiveDistance.isFinite
+    // Missing whole hands earn feedback; visible palms cannot hide absent fingers.
+    score:
+        effectiveDistance.isFinite &&
+            !assessment.reasons.contains('HAND_COVERAGE')
         ? math.min(
             math.min(cap, phaseCap),
             componentScore(components, scale: scoreScale),

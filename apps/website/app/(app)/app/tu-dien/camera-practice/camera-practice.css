@@ -212,7 +212,7 @@
 
 .cam-viewport {
 	position: relative;
-	aspect-ratio: 4 / 3;
+	aspect-ratio: var(--cam-aspect, 16 / 9);
 	min-height: 0;
 	width: 100%;
 	overflow: hidden;
@@ -232,7 +232,7 @@
 	display: block;
 	width: 100%;
 	height: 100%;
-	object-fit: cover;
+	object-fit: contain;
 	transform: scaleX(-1);
 }
 
@@ -1034,7 +1034,7 @@
 		flex-direction: column;
 	}
 	.cam-viewport {
-		aspect-ratio: 4 / 3;
+		aspect-ratio: var(--cam-aspect, 16 / 9);
 		min-height: 0;
 	}
 	.cam-viewport-target {
@@ -1164,10 +1164,17 @@
 	background: #fff;
 }
 @media (min-width: 1000px) {
+	.cam-preview-controls {
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+	}
+	.cam-preview-controls > .cam-hint-note {
+		grid-column: 1 / -1;
+	}
 	.cam-viewport,
 	.cam-sample-video {
 		aspect-ratio: auto;
-		height: clamp(180px, calc(100dvh - 540px), 480px);
+		height: clamp(240px, calc(100dvh - 360px), 70dvh);
 	}
 	.cam-video-mirrored {
 		object-fit: contain;
@@ -1180,3 +1187,6 @@
 .cam-component-breakdown progress::-webkit-progress-bar { background: #334155; }
 .cam-component-breakdown progress::-webkit-progress-value { background: #22b8a7; }
 .cam-component-breakdown progress::-moz-progress-bar { background: #22b8a7; }
+
+.cam-fullscreen { position: absolute; right: 12px; bottom: 80px; z-index: 3; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; border: 1px solid #94a3b8; background: #0b1325cc; color: white; cursor: pointer; }
+.cam-viewport:fullscreen { width: 100%; height: 100%; max-height: none; border-radius: 0; }

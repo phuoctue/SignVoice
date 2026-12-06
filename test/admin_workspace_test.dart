@@ -184,7 +184,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Danh mục'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Thêm mới'));
+    await tester.tap(find.byTooltip('Thêm mới'));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(Scaffold)).width, lessThanOrEqualTo(480));
     Navigator.pop(tester.element(find.byType(Scaffold)));
@@ -378,7 +378,7 @@ void main() {
         return basicHandler(request);
       });
       await pumpApp(tester, screen: '/admin/roles', service: service);
-      await tester.tap(find.text('Thêm mới'));
+      await tester.tap(find.byTooltip('Thêm mới'));
       await tester.pumpAndSettle();
       expect(find.byType(AdminEditorScreen), findsOneWidget);
       await tester.enterText(
@@ -428,7 +428,7 @@ void main() {
           : basicHandler(request),
     );
     await pumpApp(tester, screen: '/admin/categories', service: service);
-    await tester.tap(find.text('Thêm mới'));
+    await tester.tap(find.byTooltip('Thêm mới'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Tên danh mục'),
@@ -495,7 +495,7 @@ void main() {
       expect(tester.takeException(), isNull);
       if (resource != 'sessions') {
         await tester.tap(
-          find.text(resource == 'dictionary' ? 'Thêm mục từ' : 'Thêm mới'),
+          find.byTooltip(resource == 'dictionary' ? 'Thêm mục từ' : 'Thêm mới'),
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -512,7 +512,7 @@ void main() {
       return basicHandler(request);
     });
     await pumpApp(tester, screen: '/admin/users', service: service);
-    await tester.tap(find.text('Thêm mới'));
+    await tester.tap(find.byTooltip('Thêm mới'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Tên hiển thị'),
@@ -554,7 +554,7 @@ void main() {
         return basicHandler(request);
       });
       await pumpApp(tester, screen: '/admin/dictionary', service: service);
-      await tester.tap(find.text('Thêm mục từ'));
+      await tester.tap(find.byTooltip('Thêm mục từ'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Từ / cụm từ'),

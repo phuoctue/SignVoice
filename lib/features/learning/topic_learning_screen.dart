@@ -1132,7 +1132,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         data.enrolled &&
         data.items.isNotEmpty;
     const insets = EdgeInsets.all(16);
-    final listPadding = studyBottomBar != null
+    // Keep the chat lane clear even while controls scroll past the launcher.
+    final listPadding = showLessons && !finished
+        ? const EdgeInsets.fromLTRB(16, 14, 88, 84)
+        : studyBottomBar != null
         ? EdgeInsets.fromLTRB(insets.left, 14, insets.right, 84)
         : insets;
 
