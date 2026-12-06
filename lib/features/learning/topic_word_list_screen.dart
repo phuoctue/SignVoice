@@ -824,7 +824,6 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
     final topicName = '${data.topic['name'] ?? 'Chủ đề ký hiệu'}';
     final total = (data.summary['total'] as num? ?? data.total).toInt();
     final remembered = (data.summary['remembered'] as num? ?? 0).toInt();
-    final review = (data.summary['review'] as num? ?? 0).toInt();
     final learners = (data.topic['learnerCount'] as num? ?? 0).toInt();
     final fraction = total <= 0 ? 0.0 : remembered / total;
     final percent = (fraction * 100).round();
@@ -894,198 +893,216 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
               onOpenParent: childCtx != null
                   ? () => _openSiblingTopic(childCtx.parent.id)
                   : null,
-              positionLabel: childCtx != null
-                  ? 'Chủ đề ${childCtx.index}/${childCtx.total}'
-                  : (parsedHierarchy.explicitIndex != null &&
-                        parsedHierarchy.explicitTotal != null)
-                  ? 'Chủ đề ${parsedHierarchy.explicitIndex}/${parsedHierarchy.explicitTotal}'
-                  : null,
-              prevName: childCtx?.prev?.name,
-              onPrev: childCtx?.prev != null
-                  ? () => _openSiblingTopic(childCtx!.prev!.id)
-                  : null,
-              nextName: childCtx?.next?.name,
-              onNext: childCtx?.next != null
-                  ? () => _openSiblingTopic(childCtx!.next!.id)
-                  : null,
             ),
             const SizedBox(height: 10),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final wideHeader =
-                    constraints.maxWidth >= 680 &&
-                    MediaQuery.textScalerOf(context).scale(1) < 1.45;
-                final progressSummary = Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    TopicProgressRing(
-                      fraction: data.enrolled ? fraction : 0,
-                      semanticsLabel: data.enrolled
-                          ? 'Tiến độ chủ đề: $remembered trên $total từ đã nhớ, $percent phần trăm'
-                          : 'Chưa bắt đầu chủ đề, $total ký hiệu',
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Semantics(
-                            header: true,
-                            child: Heading(displayHeading, size: 19),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            data.enrolled
-                                ? '$remembered/$total đã nhớ · $percent%'
-                                : '$total từ · $learners người đã tham gia',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                          if (data.enrolled) ...[
-                            const SizedBox(height: 8),
-                            TopicMultiProgressBar(
-                              total: total,
-                              remembered: remembered,
-                              review: review,
-                              inProgress: learningInProgressCount,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-                final startCta = Tooltip(
-                  message: nextLesson == null
-                      ? ctaLabel
-                      : 'Bài ${nextLesson.number} – ${nextLesson.word}',
-                  child: AppButton(
-                    ctaLabel,
-                    key: const ValueKey('learn-start'),
-                    icon: Icons.play_arrow_rounded,
-                    compact: true,
-                    busy: _busy,
-                    onPressed: _busy || total == 0
-                        ? null
-                        : () => _startOrContinue(enrolled: data.enrolled),
-                  ),
-                );
-                if (wideHeader) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
+            Row(
+              children: [
+                TopicProgressRing(
+                  fraction: data.enrolled ? fraction : 0,
+                  semanticsLabel: data.enrolled
+                      ? 'Tiến độ chủ đề: $remembered trên $total từ đã nhớ, $percent phần trăm'
+                      : 'Chưa bắt đầu chủ đề, $total ký hiệu',
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: progressSummary),
-                      const SizedBox(width: 16),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 320),
-                        child: startCta,
-                      ),
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    progressSummary,
-                    if (!data.enrolled) ...[
-                      const SizedBox(height: 10),
-                      const BodyText(
-                        'Xem từng bài, sau đó luyện tập với video và nghĩa của từ.',
-                      ),
-                    ],
-                    const SizedBox(height: 14),
-                    Align(alignment: Alignment.centerRight, child: startCta),
-                  ],
-                );
-              },
-            ),
-            if (!data.enrolled)
-              LayoutBuilder(
-                builder: (context, constraints) =>
-                    constraints.maxWidth >= 680 &&
-                        MediaQuery.textScalerOf(context).scale(1) < 1.45
-                    ? const Padding(
-                        padding: EdgeInsets.only(top: 10),
-                        child: BodyText(
-                          'Xem từng bài, sau đó luyện tập với video và nghĩa của từ.',
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          displayHeading,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            if (data.enrolled) ...[
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  for (final key in topicStageOrder)
-                    ChoiceChip(
-                      materialTapTargetSize: MaterialTapTargetSize.padded,
-                      selected: stage == key,
-                      onSelected: (_) => _selectStage(key),
-                      label: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(child: Text(topicStageLabels[key]!)),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.onSurface.withValues(alpha: .1),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              '${_stageCount(data, key)}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
                       ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Icon(
-                      Icons.info_outline,
-                      size: 16,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                      const SizedBox(height: 4),
+                      Text(
+                        data.enrolled
+                            ? '$remembered/$total đã nhớ · $percent%'
+                            : '$total từ · $learners người đã tham gia',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            LinearProgressIndicator(
+              key: const ValueKey('topic-summary-progress'),
+              value: data.enrolled ? fraction.clamp(0.0, 1.0) : 0,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(6),
+              color: fraction >= 1
+                  ? stageToneColor(context, WordDisplayStage.remembered)
+                  : scheme.primary,
+              backgroundColor: scheme.outlineVariant.withValues(alpha: .45),
+              semanticsLabel: 'Tiến độ ghi nhớ',
+              semanticsValue: '$percent%',
+            ),
+            const SizedBox(height: 12),
+            Tooltip(
+              message: nextLesson == null
+                  ? ctaLabel
+                  : 'Bài ${nextLesson.number} – ${nextLesson.word}',
+              child: AppButton(
+                ctaLabel,
+                key: const ValueKey('learn-start'),
+                icon: Icons.play_arrow_rounded,
+                compact: true,
+                busy: _busy,
+                onPressed: _busy || total == 0
+                    ? null
+                    : () => _startOrContinue(enrolled: data.enrolled),
+              ),
+            ),
+            if (childCtx != null || parsedHierarchy.explicitIndex != null) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
                   Expanded(
                     child: Text(
-                      stageExplanations[stage] ?? stageExplanations['ALL']!,
-                      key: ValueKey('stage-explanation-$stage'),
+                      childCtx != null
+                          ? 'Chủ đề ${childCtx.index}/${childCtx.total}'
+                          : 'Chủ đề ${parsedHierarchy.explicitIndex}/${parsedHierarchy.explicitTotal}',
                       style: TextStyle(
-                        fontSize: 13,
-                        height: 1.45,
+                        fontSize: 12,
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    onPressed: childCtx?.prev == null
+                        ? null
+                        : () => _openSiblingTopic(childCtx!.prev!.id),
+                    child: Semantics(
+                      label: childCtx?.prev == null
+                          ? 'Chủ đề trước'
+                          : 'Chủ đề trước: ${childCtx!.prev!.name}',
+                      child: const Text('Trước'),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    onPressed: childCtx?.next == null
+                        ? null
+                        : () => _openSiblingTopic(childCtx!.next!.id),
+                    child: Semantics(
+                      label: childCtx?.next == null
+                          ? 'Chủ đề tiếp'
+                          : 'Chủ đề tiếp: ${childCtx!.next!.name}',
+                      child: const Text('Tiếp'),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 10),
-              TopicStageLegendPanel(
-                expanded: _legendExpanded,
-                onToggle: () =>
-                    setState(() => _legendExpanded = !_legendExpanded),
+            ],
+            if (data.enrolled) ...[
+              const SizedBox(height: 8),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: IntrinsicHeight(
+                  child: Row(
+                    key: const ValueKey('topic-stage-segments'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final key in topicStageOrder) ...[
+                        if (key != topicStageOrder.first)
+                          VerticalDivider(
+                            width: 1,
+                            thickness: 1,
+                            color: scheme.outlineVariant,
+                          ),
+                        Expanded(
+                          child: TextButton(
+                            key: ValueKey('topic-stage-$key'),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 56),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 2,
+                                vertical: 8,
+                              ),
+                              foregroundColor: stage == key
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurfaceVariant,
+                              backgroundColor: stage == key
+                                  ? scheme.primaryContainer
+                                  : null,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            onPressed: _busy ? null : () => _selectStage(key),
+                            child: Semantics(
+                              selected: stage == key,
+                              label:
+                                  '${topicStageLabels[key]}, ${_stageCount(data, key)} từ',
+                              child: ExcludeSemantics(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      topicStageLabels[key]!,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${_stageCount(data, key)}',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ],
+            const SizedBox(height: 4),
+            TopicStageLegendPanel(
+              expanded: _legendExpanded,
+              onToggle: () =>
+                  setState(() => _legendExpanded = !_legendExpanded),
+              explanation: Text(
+                data.enrolled
+                    ? stageExplanations[stage] ?? stageExplanations['ALL']!
+                    : 'Xem từng bài, sau đó luyện tập với video và nghĩa của từ.',
+                key: ValueKey('stage-explanation-$stage'),
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.45,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           ],
         ),
       ),

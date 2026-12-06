@@ -355,9 +355,9 @@ class AppNavigationBar extends StatelessWidget {
           label: 'Trang chủ',
         ),
         const NavigationDestination(
-          icon: Icon(Icons.menu_book_outlined),
-          selectedIcon: Icon(Icons.menu_book),
-          label: 'Từ điển',
+          icon: Icon(Icons.school_outlined),
+          selectedIcon: Icon(Icons.school_rounded),
+          label: 'Học tập',
         ),
         const NavigationDestination(
           icon: Icon(Icons.history),

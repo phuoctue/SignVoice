@@ -75,6 +75,7 @@ export const MAX_RECORDING_MS = 8_000;
 import {
 	recordingDurationMs,
 	customRecordingDurationMs,
+	restoredCustomDurationMs,
 	type RecordingPreference,
 } from "../../../../../lib/sign-practice/capture/duration";
 const COUNTDOWN_SECONDS = 3;
@@ -216,18 +217,19 @@ export function useCameraPractice({
 	const [previewWarmed, setPreviewWarmed] = useState(false);
 	const [activeSpanMs, setActiveSpanMs] = useState(3000);
 	const [durationPreference, setDurationPreference] =
-		useState<RecordingPreference>("auto");
-	const [customDurationMs, setCustomDurationMs] = useState(4000);
+		useState<RecordingPreference>("custom");
+	const [customDurationMs, setCustomDurationMs] = useState(4500);
 	const recordingCapMs = recordingDurationMs(activeSpanMs, durationPreference, customDurationMs);
 	const capRef = useRef(recordingCapMs);
 	capRef.current = recordingCapMs;
 	useEffect(() => {
 		try {
 			const stored = localStorage.getItem("signvoice.recording-duration");
-			if (stored === "auto" || stored === "short" || stored === "long" || stored === "custom")
-				setDurationPreference(stored);
 			const custom = localStorage.getItem("signvoice.recording-custom-ms");
-			if (custom !== null) setCustomDurationMs(customRecordingDurationMs(Number(custom)));
+			const migrated = restoredCustomDurationMs(stored, custom);
+			setCustomDurationMs(migrated);
+			localStorage.setItem("signvoice.recording-custom-ms", String(migrated));
+			localStorage.setItem("signvoice.recording-duration", "custom");
 		} catch {
 			/* Storage may be disabled by the browser. */
 		}

@@ -21,3 +21,12 @@ export function recordingDurationMs(
 		),
 	);
 }
+
+// Presets used the default 3s template span; migrate once without changing scoring.
+export function restoredCustomDurationMs(saved: string | null, custom: string | null): number {
+	if (saved === "custom") {
+		const value = custom === null ? 4500 : Number(custom);
+		return customRecordingDurationMs(Number.isFinite(value) ? value : 4500);
+	}
+	return saved === "short" ? 3500 : saved === "long" ? 5500 : 4500;
+}

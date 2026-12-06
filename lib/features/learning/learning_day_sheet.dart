@@ -1,5 +1,4 @@
 import '../../services/api/user_error.dart';
-import '../../core/navigation.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -202,20 +201,6 @@ class _LearningDaySheetState extends State<LearningDaySheet> {
                                   (word['attempts'] as num? ?? 0) > 1)
                                 BodyText(
                                   '${word['attempts']} lượt quiz trong ngày, tính 1 từ ôn.',
-                                ),
-                              if (RegExp(
-                                r'^[a-f0-9]{24}$',
-                                caseSensitive: false,
-                              ).hasMatch('${word['entryId']}'))
-                                TextButton(
-                                  onPressed: () async {
-                                    await pushAppRoute(
-                                      context,
-                                      '/learn/history?entryId=${word['entryId']}',
-                                    );
-                                    if (mounted) await load();
-                                  },
-                                  child: const Text('Lịch sử từ'),
                                 ),
                             ],
                           ),

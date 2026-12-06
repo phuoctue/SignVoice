@@ -240,6 +240,7 @@ void main() {
     expect(find.text('Từ ôn ngày được chọn'), findsOneWidget);
     expect(service.dayRequests.last['date'], '2026-10-25');
     expect(service.dayRequests.last['kind'], 'reviewed');
+    expect(find.text('Lịch sử từ'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('day details close when the account signs out', (tester) async {

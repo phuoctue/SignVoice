@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { recordingDurationMs, customRecordingDurationMs } from "../lib/sign-practice/capture/duration.ts";
+import { recordingDurationMs, customRecordingDurationMs, restoredCustomDurationMs } from "../lib/sign-practice/capture/duration.ts";
 import { cameraQualityTips } from "./(app)/app/tu-dien/camera-practice/quality-feedback.ts";
 
 test("custom cap is independent of template, bounded and snapped to half seconds", () => {
@@ -25,4 +25,15 @@ test("quality feedback follows failing gates and shows one specific reason", () 
 	assert.match(cameraQualityTips(["MISSING_PHASE"])[0], /Thiếu nhịp/);
 	assert.match(cameraQualityTips(["NO_USABLE_POSE"])[0], /vai/);
 	assert.equal(cameraQualityTips(["HAND_GAP", "HAND_GAP", "MISSING_PHASE", "TOO_SHORT"]).length, 1);
+});
+
+test("legacy presets migrate once to custom seconds", () => {
+  for (const [saved, ms] of [[null, 4500], ["auto", 4500], ["short", 3500], ["long", 5500], ["unknown", 4500]] as const) {
+    assert.equal(restoredCustomDurationMs(saved, null), ms);
+    assert.equal(restoredCustomDurationMs(saved, "8000"), ms);
+  }
+  assert.equal(restoredCustomDurationMs("custom", "7500"), 7500);
+  assert.equal(restoredCustomDurationMs("custom", null), 4500);
+  assert.equal(restoredCustomDurationMs("custom", "garbage"), 4500);
+  assert.equal(restoredCustomDurationMs("custom", "9000"), 8000);
 });

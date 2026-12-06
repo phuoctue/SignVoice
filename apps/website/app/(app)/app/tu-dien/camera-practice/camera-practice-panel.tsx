@@ -599,25 +599,15 @@ function ActiveCameraPracticePanel({
 					</div>
 					<fieldset className="cam-duration-setting" data-testid="camera-duration-setting">
 						<legend>Thời gian quay</legend>
-						{([['auto', 'Tự động'], ['short', 'Ngắn'], ['long', 'Dài'], ['custom', 'Tùy chỉnh']] as const).map(([value, label]) => (
-							<label key={value} className="cam-duration-chip">
-								<input type="radio" name={`camera-duration-${entryId}`} value={value}
-									checked={practice.durationPreference === value}
-									onChange={() => practice.changeDurationPreference(value)} />
-								<span>{label}</span>
-							</label>
-						))}
-						<span>{(practice.recordingCapMs / 1000).toFixed(1)} giây</span>
-					{practice.durationPreference === "custom" && (
+
 						<label className="cam-duration-setting">
 							Tùy chỉnh (2–8 giây):
 							<input type="number" min="2" max="8" step="0.5"
 								value={practice.customDurationMs / 1000}
-								onChange={event => { if (event.target.value !== "") practice.changeCustomDuration(Number(event.target.value) * 1000); }}
+								onChange={event => { const seconds = event.target.valueAsNumber; if (Number.isFinite(seconds) && seconds >= 2 && seconds <= 8) practice.changeCustomDuration(seconds * 1000); }}
 								aria-valuetext={`${(practice.customDurationMs / 1000).toFixed(1)} giây`}
 								data-testid="camera-custom-duration" />
 						</label>
-					)}
 					</fieldset>
 					<p className="cam-hint-note">
 						Đứng cách camera khoảng một sải tay, đủ sáng phía trước. Hệ thống tự

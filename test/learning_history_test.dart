@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
+import 'package:sign_voice/widgets/web_workspace.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
 
 import 'auth_fixtures.dart';
@@ -55,43 +56,56 @@ class HistoryService extends DemoLearningService {
 Future<void> mountHistory(
   WidgetTester tester,
   HistoryService service,
-  String route,
-) async {
+  String route, {
+  bool desktop = false,
+}) async {
   final auth = await authenticatedProvider();
   addTearDown(auth.dispose);
-  await tester.pumpWidget(
-    SignVoiceApp(
-      auth: auth,
-      state: AppState(),
-      learningService: service,
-      initialScreen: route,
-    ),
+  final app = SignVoiceApp(
+    auth: auth,
+    state: AppState(),
+    learningService: service,
+    initialScreen: route,
   );
+  await tester.pumpWidget(desktop ? WebWorkspaceScope(child: app) : app);
   await tester.pumpAndSettle();
 }
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
-  testWidgets('an enrolled word opens its own timeline', (tester) async {
-    final service = HistoryService()..enrolled = true;
-    await mountHistory(
-      tester,
-      service,
-      '/learn/topic/${DemoLearningService.topicId}?study=1',
-    );
-    final history = find.text('Lịch sử từ này');
-    await tester.scrollUntilVisible(
-      history,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await Scrollable.ensureVisible(tester.element(history), alignment: .5);
-    await tester.pumpAndSettle();
+  testWidgets('history card opens its word timeline on mobile', (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = HistoryService();
+    await mountHistory(tester, service, '/learn/history');
+    final history = find.text('Lịch sử từ này').first;
+    await tester.ensureVisible(history);
     await tester.tap(history);
     await tester.pumpAndSettle();
     expect(service.calls.last['entryId'], '000000000000000000000010');
     expect(find.text('History word 0'), findsOneWidget);
+    expect(find.text('Lịch sử từ này'), findsNothing);
   });
+
+  testWidgets(
+    'desktop history row opens word details without duplicate button',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final service = HistoryService();
+      await mountHistory(tester, service, '/learn/history', desktop: true);
+      expect(find.byType(DataTable), findsOneWidget);
+      expect(find.text('Xem lịch sử từ'), findsNothing);
+      await tester.tap(find.text('History word 0'));
+      await tester.pumpAndSettle();
+      expect(service.calls.last['entryId'], '000000000000000000000010');
+      expect(find.text('History word 1'), findsNothing);
+    },
+  );
 
   testWidgets('history opens from studying and searches recorded words', (
     tester,

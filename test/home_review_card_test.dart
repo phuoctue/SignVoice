@@ -147,15 +147,18 @@ void main() {
   });
 
   testWidgets(
-    'daily summary precedes compact weekly goal and edit opens settings',
+    'weekly goal precedes daily summary and edit opens settings',
     (tester) async {
       final routes = <String>[];
       await showCard(tester, HomeLearningService(), routes: routes);
       expect(
         tester.getTopLeft(find.text('Mục tiêu tuần')).dy,
-        greaterThan(tester.getTopLeft(find.text('Hôm nay')).dy),
+        lessThan(tester.getTopLeft(find.text('Hôm nay')).dy),
       );
       expect(find.text('Asia/Ho_Chi_Minh'), findsNothing);
+      expect(find.text('Tiếp tục học'), findsNothing);
+      expect(find.text('Khám phá chủ đề của bạn'), findsNothing);
+      expect(find.text('Mỗi lần học đều là một bước tiến.'), findsOneWidget);
       await tester.tap(find.text('Sửa'));
       await tester.pumpAndSettle();
       expect(routes, contains('/study-reminder'));

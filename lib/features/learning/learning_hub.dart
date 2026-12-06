@@ -945,6 +945,15 @@ class _LearningHubState extends State<LearningHub> {
       actions: [
         PopupMenuButton<String>(
           tooltip: 'Tùy chọn học tập',
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          surfaceTintColor: Colors.transparent,
+          elevation: 8,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          constraints: const BoxConstraints(minWidth: 224, maxWidth: 280),
+          menuPadding: const EdgeInsets.symmetric(vertical: 4),
+          style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.padded),
           onSelected: (value) {
             if (value == 'expand') {
               setState(() {
@@ -958,25 +967,52 @@ class _LearningHubState extends State<LearningHub> {
               pushAppRoute(context, value);
             }
           },
-          itemBuilder: (_) => [
-            if (treeMode)
-              PopupMenuItem(
-                value: 'expand',
-                child: Text(
-                  treeGroups.every((g) => _expandedGroups.contains(g.key))
-                      ? 'Thu gọn tất cả'
-                      : 'Mở rộng tất cả',
+          itemBuilder: (_) {
+            final collapsed = treeGroups.every(
+              (g) => _expandedGroups.contains(g.key),
+            );
+            final scheme = Theme.of(context).colorScheme;
+            Widget row(IconData icon, String label) => Row(
+              children: [
+                Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: scheme.onSurface,
+                    ),
+                  ),
                 ),
+              ],
+            );
+            return [
+              if (treeMode) ...[
+                PopupMenuItem(
+                  value: 'expand',
+                  height: 48,
+                  child: row(
+                    collapsed ? Icons.unfold_less : Icons.unfold_more,
+                    collapsed ? 'Thu gọn tất cả' : 'Mở rộng tất cả',
+                  ),
+                ),
+                const PopupMenuDivider(height: 1),
+              ],
+              PopupMenuItem(
+                value: '/learn/history',
+                height: 48,
+                child: row(Icons.history, 'Lịch sử học tập'),
               ),
-            const PopupMenuItem(
-              value: '/learn/history',
-              child: Text('Lịch sử học tập'),
-            ),
-            const PopupMenuItem(
-              value: '/learn/insights',
-              child: Text('Thống kê & mục tiêu'),
-            ),
-          ],
+              const PopupMenuDivider(height: 1),
+              PopupMenuItem(
+                value: '/learn/insights',
+                height: 48,
+                child: row(Icons.bar_chart_outlined, 'Thống kê & mục tiêu'),
+              ),
+            ];
+          },
         ),
         IconButton(
           tooltip: 'Từ điển công khai',

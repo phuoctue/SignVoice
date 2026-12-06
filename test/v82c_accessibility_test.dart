@@ -248,7 +248,7 @@ void main() {
     );
   }
   testWidgets(
-    'V82C camera result has an isolated live status and duration button',
+    'V82C camera result has an isolated live status and duration field',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final semantics = tester.ensureSemantics();
@@ -342,7 +342,8 @@ void main() {
               .rootSemanticsNode!,
         );
         final live = nodes.where(
-          (node) => node.flagsCollection.isLiveRegion && node.label == result.text,
+          (node) =>
+              node.flagsCollection.isLiveRegion && node.label == result.text,
         );
         expect(live, hasLength(1));
         final announcement = live.single;
@@ -377,20 +378,19 @@ void main() {
           ),
         );
         final selector = nodes.singleWhere(
-          (node) => node.label.contains('Thời lượng ghi hình') &&
-              node.flagsCollection.isButton,
+          (node) =>
+              node.label.contains('Tùy chỉnh') &&
+              node.flagsCollection.isTextField,
         );
         expect(selector.id, isNot(announcement.id));
-        expect(selector.flagsCollection.isButton, true);
-        expect(selector.flagsCollection.isFocused, isNot(Tristate.none));
+        expect(selector.flagsCollection.isTextField, true);
         expect(selector.flagsCollection.isLiveRegion, false);
         expect(selector.flagsCollection.isHeader, false);
         expect(
           selector.getSemanticsData().hasAction(SemanticsAction.tap),
           true,
         );
-        expect(selector.label.length, lessThan(60));
-        expect('${selector.label} ${selector.value}', contains('Tự động'));
+        expect(selector.value, '4,5');
         final retry = nodes.singleWhere((node) => node.label == 'Thử lại');
         expect(retry.flagsCollection.isButton, true);
         final readingOrder = [
@@ -408,16 +408,12 @@ void main() {
           SemanticsAction.tap,
         );
         await tester.pumpAndSettle();
-        expect(find.text('Ngắn').hitTestable(), findsOneWidget);
-        await tester.tap(find.text('Ngắn').hitTestable());
+        final input = find.byKey(const ValueKey('camera-custom-duration'));
+        await tester.enterText(input, '3,5');
         await tester.pumpAndSettle();
-        expect(controller.durationMode, RecordingDurationMode.short);
-        // Restore the fixture using the same independently reachable control.
-        await tester.tap(
-          find.byKey(const ValueKey(RecordingDurationMode.auto)),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Tự động').hitTestable().last);
+        expect(controller.durationMode, RecordingDurationMode.custom);
+        expect(controller.customDurationMs, 3500);
+        await tester.enterText(input, '4,5');
         await tester.pumpAndSettle();
       }
       expect(tester.takeException(), isNull);

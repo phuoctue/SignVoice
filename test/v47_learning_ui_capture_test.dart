@@ -33,6 +33,20 @@ void main() {
           ..bindAccount(auth.user!.id, asGuest: false)
           ..themeMode = dark ? ThemeMode.dark : ThemeMode.light
           ..fontScale = 2;
+        if (name == 'home' && dark) {
+          state.history.addAll([
+            for (final direction in [
+              ConversationDirection.signToSpeech,
+              ConversationDirection.speechToText,
+            ])
+              Conversation(
+                id: direction.name,
+                content: 'W4 saved conversation: ${direction.name}',
+                createdAt: DateTime.now(),
+                direction: direction,
+              ),
+          ]);
+        }
         addTearDown(auth.dispose);
         addTearDown(state.dispose);
         addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
@@ -71,6 +85,18 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(find.text('Hôm nay'), findsWidgets);
+          expect(find.text('Lịch sử gần đây'), findsNothing);
+          expect(find.text('Chưa có lịch sử hội thoại'), findsNothing);
+          expect(find.textContaining('W4 saved conversation:'), findsNothing);
+          expect(find.text('Tiếp tục học'), findsNothing);
+          expect(find.text('Khám phá chủ đề của bạn'), findsNothing);
+          expect(find.byTooltip('Thông báo'), findsOneWidget);
+          expect(find.byTooltip('Mở trang cá nhân'), findsOneWidget);
+          expect(find.text('Lịch sử'), findsWidgets);
+          expect(
+            tester.getTopLeft(find.text('Mục tiêu tuần')).dy,
+            lessThan(tester.getTopLeft(find.text('Hôm nay')).dy),
+          );
         } else if (name == 'choice' || name == 'recall') {
           expect(find.byType(LearningWordContent), findsOneWidget);
         }

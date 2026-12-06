@@ -432,19 +432,16 @@ void main() {
       expect(find.text('Tiếp theo'), findsOneWidget);
 
       // Stage explanation & expandable legend
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('stage-explanation-ALL')),
-      -240,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.byKey(const ValueKey('stage-explanation-ALL')), findsOneWidget);
+    expect(find.byKey(const ValueKey('stage-explanation-ALL')), findsNothing);
     final legendToggle = find.byKey(const ValueKey('topic-stage-legend-toggle'));
+    await tester.scrollUntilVisible(legendToggle, -240, scrollable: find.byType(Scrollable).first);
     expect(tester.getSize(legendToggle).height, greaterThanOrEqualTo(48));
     await tester.ensureVisible(legendToggle);
     await tester.pumpAndSettle();
     await tester.tap(legendToggle);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('topic-stage-legend-panel')), findsOneWidget);
+    expect(find.byKey(const ValueKey('stage-explanation-ALL')), findsOneWidget);
 
     // Vietnamese diacritic-insensitive search within topic
     final searchField = find.byKey(const ValueKey('topic-word-search'));
@@ -459,7 +456,7 @@ void main() {
     expect(find.text('ai'), findsOneWidget);
 
     // Switch to Đang học and verify sub-filter Chưa học / Đã mở
-    final learningChip = find.widgetWithText(ChoiceChip, 'Đang học');
+    final learningChip = find.byKey(const ValueKey('topic-stage-LEARNING'));
     expect(tester.getSize(learningChip).height, greaterThanOrEqualTo(48));
     await tester.ensureVisible(learningChip);
     await tester.pumpAndSettle();
@@ -475,7 +472,7 @@ void main() {
     expect(find.text('Đã mở (1)'), findsOneWidget);
 
     // Switch to Cần ôn -> friendly empty state
-    final reviewChip = find.widgetWithText(ChoiceChip, 'Cần ôn');
+    final reviewChip = find.byKey(const ValueKey('topic-stage-REVIEW'));
     await tester.ensureVisible(reviewChip);
     await tester.pumpAndSettle();
     await tester.tap(reviewChip);
@@ -503,6 +500,33 @@ void main() {
     await tester.tap(find.text('Xem tất cả từ'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('stage-explanation-ALL')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact topic summary fits 360dp dark with large text', (
+    tester,
+  ) async {
+    await mountApp(
+      tester,
+      screen: '/learn/topic/${_commChildId(3)}',
+      size: const Size(360, 780),
+      themeMode: ThemeMode.dark,
+      fontScale: 1.4,
+    );
+    final header = find.byKey(const ValueKey('topic-header-card'));
+    final cta = find.byKey(const ValueKey('learn-start'));
+    expect(
+      tester.getSize(cta).width,
+      closeTo(tester.getSize(header).width - 32, 1),
+    );
+    final segments = find.byKey(const ValueKey('topic-stage-segments'));
+    expect(segments, findsOneWidget);
+    expect(find.byKey(const ValueKey('stage-explanation-ALL')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.tap(
+      find.descendant(of: segments, matching: find.text('Đang học')),
+    );
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
@@ -628,6 +652,9 @@ void main() {
       expect(find.text(destination), findsNothing);
       await tester.tap(find.byTooltip('Tùy chọn học tập'));
       await tester.pumpAndSettle();
+      expect(find.descendant(of: find.byType(PopupMenuItem<String>), matching: find.byIcon(Icons.history)), findsOneWidget);
+      expect(find.descendant(of: find.byType(PopupMenuItem<String>), matching: find.byIcon(Icons.bar_chart_outlined)), findsOneWidget);
+      expect(tester.getSize(find.text(destination)).height, lessThan(48));
       await tester.tap(find.text(destination));
       await tester.pumpAndSettle();
       expect(

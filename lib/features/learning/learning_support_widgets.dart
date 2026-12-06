@@ -3,6 +3,7 @@ import 'camera_practice/coach.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/api/api_client.dart';
+import '../../services/api/user_error.dart';
 
 typedef SupportLoader = Future<Map<String, dynamic>> Function(
   String path,
@@ -68,7 +69,8 @@ class _LearningAttemptAdviceState extends State<LearningAttemptAdvice> {
     answer = widget
         .loader('coach', {
           'word': widget.word,
-          if (widget.components?.isNotEmpty == true) 'components': widget.components,
+          if (widget.components?.isNotEmpty == true)
+            'components': widget.components,
           if (widget.previousComponents != null)
             'previousComponents': widget.previousComponents,
           'adviceVariant': widget.adviceVariant,
@@ -128,7 +130,7 @@ class _LearningAttemptAdviceState extends State<LearningAttemptAdvice> {
   );
 }
 
-class SignTutorButton extends StatelessWidget {
+class SignTutorButton extends StatefulWidget {
   const SignTutorButton({
     super.key,
     required this.entryId,
@@ -145,91 +147,133 @@ class SignTutorButton extends StatelessWidget {
   final List<Map<String, String>> siblings;
   final SupportLoader loader;
   @override
-  Widget build(BuildContext context) => FilledButton.tonalIcon(
-    style: FilledButton.styleFrom(
-      minimumSize: const Size(48, 48),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      shape: const StadiumBorder(),
-    ),
-    icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-    label: const Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(child: Text('Hỏi trợ lý', style: TextStyle(fontSize: 12))),
-        SizedBox(width: 8),
-        Text('• AI', style: TextStyle(fontSize: 10)),
-      ],
-    ),
-    onPressed: () => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * .9,
-      ),
-      builder: (context) => _TutorSheet(
-        entryId: entryId,
-        word: word,
-        definition: definition,
-        example: example,
-        loader: loader,
-        topic: topic,
-        siblings: siblings,
-      ),
-    ),
-  );
+  State<SignTutorButton> createState() => _SignTutorButtonState();
 }
 
-class _TutorSheet extends StatefulWidget {
-  const _TutorSheet({
-    required this.entryId,
-    required this.word,
-    required this.loader,
-    required this.definition,
-    required this.example,
-    required this.topic,
-    required this.siblings,
-  });
-  final String entryId, word;
-  final String definition, example;
-  final String topic;
-  final List<Map<String, String>> siblings;
-  final SupportLoader loader;
-  @override
-  State<_TutorSheet> createState() => _TutorSheetState();
-}
+class _SignTutorButtonState extends State<SignTutorButton> {
+  late final conversation = _TutorConversation(widget);
 
-class _TutorSheetState extends State<_TutorSheet> {
-  final question = TextEditingController();
-  bool busy = false;
-  Map<String, dynamic>? answer;
   @override
   void dispose() {
-    question.dispose();
+    conversation.dispose();
     super.dispose();
   }
 
-  Future<void> ask(Map<String, dynamic> body) async {
-    setState(() {
-      busy = true;
-      answer = null;
-    });
+  @override
+  Widget build(BuildContext context) => FloatingActionButton(
+    heroTag: null,
+    shape: const CircleBorder(),
+    tooltip: 'Hỏi trợ lý',
+    child: const Icon(Icons.chat_bubble_outline_rounded),
+    onPressed: () {
+      final size = MediaQuery.sizeOf(context);
+      if (size.width >= 840) {
+        showGeneralDialog<void>(
+          context: context,
+          barrierDismissible: true,
+          barrierLabel: 'Đóng trợ lý',
+          pageBuilder: (context, _, _) => Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(
+              width: 420,
+              height: double.infinity,
+              child: Material(
+                child: SafeArea(child: _TutorSheet(conversation)),
+              ),
+            ),
+          ),
+        );
+      } else {
+        showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          showDragHandle: true,
+          builder: (context) => Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: SizedBox(
+              height: (size.height * .75).clamp(
+                0,
+                size.height - MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: _TutorSheet(conversation),
+            ),
+          ),
+        );
+      }
+    },
+  );
+}
+
+class _TutorMessage {
+  _TutorMessage(
+    this.text, {
+    this.user = false,
+    this.source,
+    this.retryBody,
+    this.error,
+  });
+  final String text;
+  final bool user;
+  final String? source, error;
+  final Map<String, dynamic>? retryBody;
+}
+
+// Owned by the lesson launcher so closing the panel does not discard the chat.
+class _TutorConversation extends ChangeNotifier {
+  _TutorConversation(this.widget);
+  final SignTutorButton widget;
+  final messages = <_TutorMessage>[];
+  bool busy = false, _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  Future<void> ask(Map<String, dynamic> body, {_TutorMessage? retry}) async {
+    if (busy || _disposed) return;
+    if (retry != null) {
+      messages.remove(retry);
+    } else {
+      messages.add(
+        _TutorMessage(
+          '${body['question'] ?? tutorSuggestions[body['suggested']]}',
+          user: true,
+        ),
+      );
+    }
+    busy = true;
+    notifyListeners();
     try {
       final value = await widget
           .loader('entries/${widget.entryId}/tutor', body)
           .timeout(const Duration(milliseconds: 6500));
-      if (mounted) {
-        setState(() => answer = value);
+      if (!_disposed) {
+        messages.add(
+          _TutorMessage('${value['text']}', source: '${value['source']}'),
+        );
       }
-    } catch (_) {
-      if (mounted) {
-        setState(() => answer = {'text': _fallback(body), 'source': 'rules'});
+    } catch (error) {
+      if (!_disposed) {
+        messages.add(
+          _TutorMessage(
+            _fallback(body),
+            source: 'rules',
+            retryBody: body,
+            error: userError(
+              error,
+              fallback: 'Chưa kết nối được trợ lý. Bạn có thể thử lại.',
+            ),
+          ),
+        );
       }
     } finally {
-      if (mounted) {
-        setState(() => busy = false);
-      }
+      busy = false;
+      if (!_disposed) notifyListeners();
     }
   }
 
@@ -285,101 +329,215 @@ class _TutorSheetState extends State<_TutorSheet> {
       _ => meaning.isNotEmpty ? '“$word” dùng với nghĩa: $meaning' : 'Chưa tìm thấy dữ liệu khớp câu hỏi; hãy mở từ điển hoặc xem video mẫu.',
     };
   }
+}
+
+class _TutorSheet extends StatefulWidget {
+  const _TutorSheet(this.conversation);
+  final _TutorConversation conversation;
+  @override
+  State<_TutorSheet> createState() => _TutorSheetState();
+}
+
+class _TutorSheetState extends State<_TutorSheet> {
+  final question = TextEditingController();
+  final scroll = ScrollController();
+  _TutorConversation get chat => widget.conversation;
+
+  @override
+  void initState() {
+    super.initState();
+    chat.addListener(_changed);
+    _scrollToLatest();
+  }
+
+  void _scrollToLatest() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && scroll.hasClients) {
+      scroll.animateTo(
+        0,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+      );
+    }
+  });
+
+  void _changed() {
+    setState(() {});
+    _scrollToLatest();
+  }
+
+  @override
+  void dispose() {
+    chat.removeListener(_changed);
+    question.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    final text = question.text.trim();
+    if (chat.busy || text.isEmpty) return;
+    question.clear();
+    chat.ask({'question': text});
+  }
+
+  Widget _bubble(_TutorMessage message) {
+    final scheme = Theme.of(context).colorScheme;
+    return Align(
+      alignment: message.user ? Alignment.centerRight : Alignment.centerLeft,
+      child: FractionallySizedBox(
+        widthFactor: .88,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: message.user
+                ? scheme.primaryContainer
+                : scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(16),
+            border: message.error != null
+                ? Border.all(color: scheme.error)
+                : null,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                message.text,
+                style: TextStyle(
+                  color: message.user
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurface,
+                ),
+              ),
+              if (!message.user) ...[
+                const SizedBox(height: 6),
+                Text(
+                  message.source == 'ai' ? 'Nguồn: AI' : 'Nguồn: từ điển',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
+              if (message.error != null) ...[
+                const SizedBox(height: 8),
+                Text(message.error!, style: TextStyle(color: scheme.error)),
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: chat.busy
+                      ? null
+                      : () => chat.ask(message.retryBody!, retry: message),
+                  child: const Text('Thử lại'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      16,
-      16,
-      16,
-      16 + MediaQuery.viewInsetsOf(context).bottom,
-    ),
-    child: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Hỏi về “${chat.widget.word}”',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Đóng trợ lý',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close),
+            ),
+          ],
+        ),
+        Expanded(
+          child: ListView(
+            key: const ValueKey('tutor-messages'),
+            controller: scroll,
+            reverse: true,
             children: [
-              Expanded(
-                child: Text(
-                  'Hỏi về “${widget.word}”',
-                  style: Theme.of(context).textTheme.titleMedium,
+              if (chat.messages.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    'Bạn muốn hỏi gì về từ đang học? Trợ lý trả lời theo từ điển; hãy xem video mẫu để quan sát động tác.',
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Đóng trợ lý',
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
-              ),
-            ],
+              for (final message in chat.messages) _bubble(message),
+              if (chat.busy)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Semantics(
+                    liveRegion: true,
+                    child: const Padding(
+                      key: ValueKey('tutor-typing'),
+                      padding: EdgeInsets.all(12),
+                      child: Text('Trợ lý đang trả lời…'),
+                    ),
+                  ),
+                ),
+            ].reversed.toList(),
           ),
-          const Text(
-            'Trả lời theo từ điển. Xem video mẫu để quan sát cách thực hiện.',
-          ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+        ),
+        SingleChildScrollView(
+          key: const ValueKey('tutor-suggestions'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
             children: [
               for (final item in tutorSuggestions.entries)
-                ActionChip(
-                  label: Text(item.value),
-                  onPressed: busy ? null : () => ask({'suggested': item.key}),
-                  materialTapTargetSize: MaterialTapTargetSize.padded,
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ActionChip(
+                    label: Text(item.value),
+                    onPressed: chat.busy
+                        ? null
+                        : () => chat.ask({'suggested': item.key}),
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                  ),
                 ),
             ],
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: question,
-            maxLength: 200,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Câu hỏi về từ đang học',
-              border: OutlineInputBorder(),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: question,
+                maxLength: 200,
+                maxLines: 2,
+                minLines: 1,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _send(),
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  labelText: 'Câu hỏi về từ đang học',
+                  border: OutlineInputBorder(),
+                  counterStyle: TextStyle(fontSize: 11),
+                ),
+              ),
             ),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: busy
-                ? null
-                : () {
-                    if (question.text.trim().isNotEmpty) {
-                      ask({'question': question.text.trim()});
-                    }
-                  },
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.send_rounded, size: 18),
-                SizedBox(width: 8),
-                Text('Gửi câu hỏi'),
-              ],
+            const SizedBox(width: 8),
+            IconButton.filled(
+              tooltip: 'Gửi câu hỏi',
+              style: IconButton.styleFrom(shape: const CircleBorder()),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: chat.busy || question.text.trim().isEmpty
+                  ? null
+                  : _send,
+              icon: const Icon(Icons.send_rounded),
             ),
-          ),
-          Semantics(
-            liveRegion: true,
-            child: busy
-                ? const LinearProgressIndicator(
-                    semanticsLabel: 'Đang tìm câu trả lời',
-                  )
-                : answer == null
-                ? const SizedBox.shrink()
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        answer!['source'] == 'ai'
-                            ? 'Nguồn: AI'
-                            : 'Nguồn: từ điển',
-                      ),
-                      Text('${answer!['text']}'),
-                    ],
-                  ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     ),
   );
 }

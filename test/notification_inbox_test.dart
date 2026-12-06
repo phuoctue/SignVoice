@@ -72,20 +72,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(NotificationInboxDialog), findsOneWidget);
       final panel = tester.getRect(find.byType(NotificationInboxDialog));
-      expect(panel.width, lessThanOrEqualTo(420));
-      expect(panel.left, greaterThanOrEqualTo(12));
+      expect(panel.width, lessThanOrEqualTo(340));
+      expect(panel.left, greaterThanOrEqualTo(8));
       expect(
         panel.top,
         greaterThanOrEqualTo(
           tester.getRect(find.byType(NotificationBell)).bottom,
         ),
       );
-      final schedule = state.studyReminder.toJson();
-      await tester.tap(find.byType(SwitchListTile));
+      await tester.tap(find.text('Đánh dấu đã đọc'));
       await tester.pumpAndSettle();
-      expect(state.notificationsEnabled, false);
-      expect(fixture.settings['notificationsEnabled'], false);
-      expect(state.studyReminder.toJson(), schedule);
+      expect(service.unreadCount, 0);
       expect(find.text('Trang hiện tại'), findsOneWidget);
       await tester.tap(find.text('Đến giờ học rồi!'));
       await tester.pumpAndSettle();

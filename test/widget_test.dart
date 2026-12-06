@@ -287,7 +287,7 @@ void main() {
     expect(find.text('Mật khẩu cần ít nhất 8 ký tự.'), findsOneWidget);
   });
 
-  testWidgets('dùng thử mở trang chủ và điều hướng từ điển', (tester) async {
+  testWidgets('dùng thử mở trang chủ và điều hướng học tập', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -319,7 +319,7 @@ void main() {
     expect(find.byType(HomeScreen), findsOneWidget);
     await tester.tap(find.descendant(
       of: find.byType(NavigationBar),
-      matching: find.text('Từ điển'),
+      matching: find.text('Học tập'),
     ));
     await tester.pumpAndSettle();
     expect(find.text('Khám phá ký hiệu'), findsOneWidget);
