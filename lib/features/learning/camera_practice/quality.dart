@@ -155,10 +155,10 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
   if (poseCoverage < policy.minPoseCoverage) {
     reasons.add('POSE_COVERAGE');
   }
-  var coverage = 1.0, requiredHands = 0;
-  var missingAnatomy = false;
+  var coverage = 1.0, alignedCoverage = 1.0, requiredHands = 0;
+  var missingAnatomy = false, incompleteAnatomy = false;
   for (var hand = 0; hand < 2; hand++) {
-    var required = 0, present = 0;
+    var required = 0, present = 0, alignedPresent = 0;
     final requiredFeatures = List<int>.filled(63, 0),
         presentFeatures = List<int>.filled(63, 0);
     var previousReference = r.timestampsMs.first, referenceGap = 0.0;
@@ -176,6 +176,7 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
         previousReference = r.timestampsMs[t];
       }
       if (observed) present++;
+      if (needed && observed) alignedPresent++;
       for (var d = hand * 63; d < (hand + 1) * 63; d++) {
         if (needed && r.mask[i + d] == 1) {
           requiredFeatures[d - hand * 63]++;
@@ -187,9 +188,14 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
     }
     if (required > 0) {
       requiredHands++;
+      alignedCoverage = math.min(alignedCoverage, alignedPresent / required);
       coverage = math.min(coverage, present / required);
       for (var d = 0; d < 63; d++) {
         if (requiredFeatures[d] == 0) continue;
+        if (presentFeatures[d] <
+            .8 * math.min(requiredFeatures[d], alignedPresent)) {
+          incompleteAnatomy = true;
+        }
         // Whole-hand gaps stay soft; an observed palm cannot hide absent anatomy.
         if (present > 0 &&
             !List.generate(
@@ -302,6 +308,14 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
     'REVERSED_PHASE',
     if (coverage >= policy.minCoverage && !missingAnatomy) 'HAND_COVERAGE',
   };
+  final partialEvidence =
+      alignedCoverage >= policy.minCoverage &&
+      strictCoverage >= policy.minCoverage &&
+      !missingAnatomy &&
+      !incompleteAnatomy;
+  final capReasons = reasons.where(
+    (reason) => reason != 'HAND_COVERAGE' || !partialEvidence,
+  );
   final unique = reasons
       .toSet()
       .where((reason) => !soft.contains(reason))
@@ -310,8 +324,8 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
     quality: MatchQuality(
       usable: unique.isEmpty,
       scoreCap:
-          reasons.isNotEmpty ||
-              strictCoverage < .8 ||
+          capReasons.isNotEmpty ||
+              strictCoverage < policy.minCoverage ||
               q.capture.sourceFrames < 6
           ? .49
           : 1,

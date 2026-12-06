@@ -342,6 +342,39 @@ function result(
 }
 
 
+/** Wider distance tolerance and partial credit; capture/identity caps are applied separately. */
+export function componentScore(
+ components: {handShape: number; pathShape: number; tempo: number; visibility: number},
+ scale = DEFAULT_SCORE_SCALE,
+): number {
+ const {handShape, pathShape, tempo, visibility} = components;
+ if (![handShape, pathShape, tempo, visibility, scale].every(Number.isFinite) ||
+  scale <= 0 || visibility < .5 || [handShape, pathShape, tempo, visibility].some(v => v < 0 || v > 1)) return 0;
+ const exponent = .5 * DEFAULT_SCORE_SCALE / scale;
+ return (.4 * Math.pow(handShape, exponent) + .4 * Math.pow(pathShape, exponent) + .2 * tempo) * (.9 + .1 * visibility);
+}
+
+/** Center each observed coordinate so consistent motion survives anatomy/framing offsets. */
+function motionAgreement(q: NormalizedClip, r: NormalizedClip): number {
+ let dot = 0, qnorm = 0, rnorm = 0;
+ for (let d = 0; d < 130; d++) {
+  let qa = 0, ra = 0, count = 0;
+  for (let t = 0; t < q.frames; t++) {
+   const i = t * 134 + d;
+   if (q.mask[i] && r.mask[i]) { qa += q.features[i]; ra += r.features[i]; count++; }
+  }
+  qa /= Math.max(1, count); ra /= Math.max(1, count);
+  for (let t = 0; t < q.frames; t++) {
+   const i = t * 134 + d;
+   if (q.mask[i] && r.mask[i]) {
+    const a = q.features[i] - qa, b = r.features[i] - ra;
+    dot += a * b; qnorm += a * a; rnorm += b * b;
+   }
+  }
+ }
+ return qnorm > 1e-20 && rnorm > 1e-20 ? dot / Math.sqrt(qnorm * rnorm) : 0;
+}
+
 function repairHandGaps(query: NormalizedClip): NormalizedClip {
  const features = query.features.slice(), mask = query.mask.slice();
  const limit = Math.max(600, query.capture.durationMs * .25);
@@ -486,21 +519,23 @@ export function matchSign(
 		template,
 		options.quality,
 	);
-	// Repair may restore feedback, but cannot turn weak original geometry into a pass.
+	// Identity evidence always uses original observations, never repaired coordinates.
 	const components = measureComponents(query, reference);
 	// Preserve start/end evidence after removing framing offsets: similar fingers alone are insufficient.
 	if (Math.min(components.start, components.end) < .75) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .69);
 	const raw = result(rawDistance, quality, [], scale, query.capture.durationMs < 1000 && query.capture.durationMs < 0.75 * reference.capture.durationMs);
-	if (raw.score < 0.7) quality.scoreCap = Math.min(quality.scoreCap ?? 1, 0.49);
+	const coherentImitation = !(query.capture.durationMs < 1000 && query.capture.durationMs < .75 * reference.capture.durationMs) && components.handShape >= .25 && components.pathShape >= .4 &&
+  components.visibility >= .5 && motionAgreement(scoringQuery, scoringReference) >= .85;
+	if (raw.score < 0.7 && !coherentImitation) quality.scoreCap = Math.min(quality.scoreCap ?? 1, 0.49);
 	if (!Number.isFinite(distance)) {
 		reasons.push("INVALID_DISTANCE");
 		quality.usable = false;
 	}
-	return { ...result(
-		quality.coverage === 0 ? Infinity : distance,
-		quality,
-		reasons,
-		scale,
-		query.capture.durationMs < 1000 && query.capture.durationMs < 0.75 * reference.capture.durationMs,
-	), components };
+	const finalScore = Number.isFinite(distance) && quality.coverage > 0
+  ? Math.min(quality.scoreCap ?? 1, componentScore(components, scale)) : 0;
+ return {
+  score: finalScore, distance: quality.coverage === 0 ? Infinity : distance, quality, reasons, components,
+  passed: threshold => quality.usable && reasons.length === 0 && Number.isFinite(distance) &&
+   Number.isFinite(threshold) && threshold >= 0 && threshold <= 1 && finalScore >= threshold,
+ };
 }

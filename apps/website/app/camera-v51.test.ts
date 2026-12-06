@@ -99,7 +99,7 @@ test("V52 extra observations cannot hide permanently missing finger dimensions",
 		}
 	const complete = matchSign(query, template);
 	assert.equal(complete.quality.usable, true);
-	assert.ok(Number.isFinite(complete.score) && complete.score > 0 && complete.score <= .49, "V139/V141 caps uncertain observed geometry");
+	assert.ok(Number.isFinite(complete.score) && complete.score > 0 && complete.score >= .55, "X2 coherent reference replay earns partial geometry credit");
 	for (let t = 0; t < reference.frames; t++)
 		for (let d = 3; d <= 17; d++) query.mask[t * 134 + d] = 0;
 	const result = matchSign(query, template);
@@ -126,10 +126,10 @@ test("V51 real reference pixels tolerate independently missed hand observations"
 	});
 	const clip = extractClip(replay.source, replay.aspect, "right");
 	const result = matchSign({ ...clip, mask: clip.observedMask }, template);
-	// V139 original-mask confidence caps incomplete evidence below the pass bar.
+	// X2 recognizes the coherent observed motion despite independent detector misses.
 	assert.equal(result.quality.usable, true);
-	assert.equal(result.score, .49);
-	assert.equal(result.passed(0.5), false, JSON.stringify(result));
+	assert.ok(result.score >= .55);
+	assert.equal(result.passed(0.5), true, JSON.stringify(result));
 	assert.ok(result.quality.coverage >= 0.8);
 	assert.throws(
 		() =>

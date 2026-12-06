@@ -135,6 +135,57 @@ class MatchResult {
       score >= threshold;
 }
 
+/// Wider distance tolerance; capture and identity caps are applied separately.
+double componentScore(
+  Map<String, dynamic> components, {
+  double scale = defaultScoreScale,
+}) {
+  final hand = (components['handShape'] as num).toDouble(),
+      path = (components['pathShape'] as num).toDouble(),
+      tempo = (components['tempo'] as num).toDouble(),
+      visibility = (components['visibility'] as num).toDouble();
+  final values = [hand, path, tempo, visibility];
+  if (![...values, scale].every((v) => v.isFinite) ||
+      scale <= 0 ||
+      visibility < .5 ||
+      values.any((v) => v < 0 || v > 1)) {
+    return 0;
+  }
+  final exponent = .5 * defaultScoreScale / scale;
+  return (.4 * math.pow(hand, exponent) +
+          .4 * math.pow(path, exponent) +
+          .2 * tempo) *
+      (.9 + .1 * visibility);
+}
+
+// Compare observed temporal shape independently of anatomy/framing offsets.
+double _motionAgreement(NormalizedClip q, NormalizedClip r) {
+  var dot = 0.0, qnorm = 0.0, rnorm = 0.0;
+  for (var d = 0; d < 130; d++) {
+    var qa = 0.0, ra = 0.0, count = 0;
+    for (var t = 0; t < q.frames; t++) {
+      final i = t * 134 + d;
+      if (q.mask[i] == 1 && r.mask[i] == 1) {
+        qa += q.features[i];
+        ra += r.features[i];
+        count++;
+      }
+    }
+    qa /= math.max(1, count);
+    ra /= math.max(1, count);
+    for (var t = 0; t < q.frames; t++) {
+      final i = t * 134 + d;
+      if (q.mask[i] == 1 && r.mask[i] == 1) {
+        final a = q.features[i] - qa, b = r.features[i] - ra;
+        dot += a * b;
+        qnorm += a * a;
+        rnorm += b * b;
+      }
+    }
+  }
+  return qnorm > 1e-20 && rnorm > 1e-20 ? dot / math.sqrt(qnorm * rnorm) : 0;
+}
+
 NormalizedClip repairHandGaps(NormalizedClip q) {
   final features = List<double>.from(q.features), mask = List<int>.from(q.mask);
   final limit = math.max(600, q.capture.durationMs * .25);
@@ -446,10 +497,6 @@ MatchResult matchSign(
       : distance;
   final shortSpan =
       c.durationMs < 1000 && c.durationMs < .75 * reference.capture.durationMs;
-  final calibrated =
-      effectiveDistance +
-      (shortSpan ? 7 : 3) *
-          math.max(0, effectiveDistance - (shortSpan ? .04 : .06));
   final rawCalibrated =
       rawDistance +
       (shortSpan ? 7 : 3) * math.max(0, rawDistance - (shortSpan ? .04 : .06));
@@ -466,7 +513,13 @@ MatchResult matchSign(
           (.95 + .05 * assessment.quality.coverage.clamp(0, 1)),
     ),
   );
-  final cap = rawScore < .7
+  final coherentImitation =
+      !shortSpan &&
+      (components['handShape'] as double) >= .25 &&
+      (components['pathShape'] as double) >= .4 &&
+      (components['visibility'] as double) >= .5 &&
+      _motionAgreement(scoringQuery, scoringReference) >= .85;
+  final cap = rawScore < .7 && !coherentImitation
       ? math.min(.49, assessment.quality.scoreCap)
       : assessment.quality.scoreCap;
   return MatchResult(
@@ -475,8 +528,7 @@ MatchResult matchSign(
     score: effectiveDistance.isFinite
         ? math.min(
             math.min(cap, phaseCap),
-            math.exp(-calibrated / scoreScale) *
-                (.95 + .05 * assessment.quality.coverage.clamp(0, 1)),
+            componentScore(components, scale: scoreScale),
           )
         : 0,
     quality: distance.isFinite

@@ -102,12 +102,13 @@ export function assessQuality(
 	if (query.capture.fps < fpsFloor) reasons.push("LOW_FPS");
 	if (query.capture.poseCoverage < policy.minPoseCoverage)
 		reasons.push("POSE_COVERAGE");
+	let alignedCoverage = 1;
 	let coverage = 1,
 		requiredHands = 0;
-	let missingAnatomy = false;
+	let missingAnatomy = false, incompleteAnatomy = false;
 	for (let hand = 0; hand < 2; hand++) {
 		let required = 0,
-			present = 0;
+			present = 0, alignedPresent = 0;
 		const requiredFeatures = new Uint32Array(63),
 			presentFeatures = new Uint32Array(63);
 		let previousReference = reference.timestampsMs[0],
@@ -128,6 +129,7 @@ export function assessQuality(
 				previousReference = reference.timestampsMs[t];
 			}
 			if (observed) present++;
+			if (needed && observed) alignedPresent++;
 			for (let d = hand * 63; d < (hand + 1) * 63; d++) {
 				if (needed && reference.mask[i + d]) {
 					requiredFeatures[d - hand * 63]++;
@@ -137,10 +139,12 @@ export function assessQuality(
 		}
 		if (required) {
 			requiredHands++;
+			alignedCoverage = Math.min(alignedCoverage, alignedPresent / required);
 			// Independent detector misses need not land on identical resampling indices; DTW still penalizes them.
 			coverage = Math.min(coverage, present / required);
 			for (let d = 0; d < 63; d++) {
 				if (!requiredFeatures[d]) continue;
+				if (presentFeatures[d] < .8 * Math.min(requiredFeatures[d], alignedPresent)) incompleteAnatomy = true;
 				// Whole-hand gaps stay soft; an observed palm cannot hide absent anatomy.
 				if (present > 0 && !Array.from({ length: query.frames }, (_, t) =>
 					query.mask[t * query.dimensions + hand * 63 + d]).some(Boolean))
@@ -237,11 +241,13 @@ export function assessQuality(
 	coverage = Math.max(...visible);
 	const soft = new Set(["HAND_GAP", "MISSING_PHASE", "REVERSED_PHASE"]);
 	if (coverage >= policy.minCoverage && !missingAnatomy) soft.add("HAND_COVERAGE");
+	const partialEvidence = alignedCoverage >= policy.minCoverage && strictCoverage >= policy.minCoverage && !missingAnatomy && !incompleteAnatomy;
+	const capReasons = reasons.filter(reason => reason !== "HAND_COVERAGE" || !partialEvidence);
 	const unique = [...new Set(reasons)].filter(reason => !soft.has(reason));
 	return {
 		quality: {
 			usable: unique.length === 0,
-			scoreCap: reasons.length > 0 || strictCoverage < 0.8 || query.capture.sourceFrames < 6 ? 0.49 : 1,
+			scoreCap: capReasons.length > 0 || strictCoverage < policy.minCoverage || query.capture.sourceFrames < 6 ? 0.49 : 1,
 			coverage,
 			poseCoverage: query.capture.poseCoverage,
 			fps: query.capture.fps,
