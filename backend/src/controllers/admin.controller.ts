@@ -5,6 +5,7 @@ import { AuthSession } from '../models/AuthSession.model';
 import {listAdminSessions} from '../services/admin-session-list.service';
 import { effectiveSessions, revokeSessionChain } from '../services/session-chain.service';
 import { DictionaryEntry } from '../models/DictionaryEntry.model';
+import { purgeAccount, removeAccountAvatars } from '../services/account-deletion.service';
 import { AppError } from '../common/errors/AppError';
 import { ErrorCodes } from '../common/errors/errorCodes';
 import { Role } from '../models/Role.model';
@@ -203,7 +204,7 @@ export async function updateUser(
 
 /**
  * DELETE /api/v1/admin/users/:id
- * Soft delete user account
+ * Permanently delete a user account and its data
  */
 export async function deleteUser(
   req: Request,
@@ -223,21 +224,12 @@ export async function deleteUser(
       throw new AppError('Cannot delete your own account', 400, ErrorCodes.VALIDATION_ERROR);
     }
 
-    const user = await User.findByIdAndUpdate(
-      id,
-      { status: AccountStatus.DELETED },
-      { new: true, session }
-    ).select('-passwordHash');
-
-    if (!user) {
-      throw new AppError('User not found', 404, ErrorCodes.NOT_FOUND);
-    }
-
-    // Invalidate all user sessions
-    await AuthSession.deleteMany({ userId: user._id }, {session});
-
+    const user = existing.toObject();
+    delete (user as {passwordHash?: string}).passwordHash;
+    await purgeAccount(existing._id, session);
       return user;
     });
+    await removeAccountAvatars(user._id);
 
     res.status(200).json({
       success: true,

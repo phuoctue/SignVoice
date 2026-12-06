@@ -1101,7 +1101,7 @@ export function AdminResourceWorkspace({
 					</h2>
 					<p>
 						{resource === "users"
-							? "Bạn có chắc muốn vô hiệu hóa tài khoản này?"
+							? "Bạn có chắc muốn xóa vĩnh viễn tài khoản này?"
 							: resource === "sessions"
 								? "Bạn có chắc muốn thu hồi phiên đăng nhập của thiết bị này?"
 								: "Thao tác này sẽ xóa dữ liệu đã chọn khỏi hệ thống."}
@@ -1109,7 +1109,7 @@ export function AdminResourceWorkspace({
 					<div className="qt-dialog-warning">
 						<strong>Hệ quả:</strong>{" "}
 						{resource === "users"
-							? "Tài khoản sẽ bị vô hiệu hóa và toàn bộ phiên đăng nhập sẽ bị thu hồi ngay lập tức."
+							? "Tài khoản và toàn bộ dữ liệu của nó bị xóa hẳn khỏi cơ sở dữ liệu và không còn hiện trong danh sách. Không thể khôi phục."
 							: resource === "sessions"
 								? "Thiết bị sẽ bị đăng xuất ngay lập tức và phải đăng nhập lại."
 								: "Dữ liệu đã xóa không thể tự khôi phục từ giao diện."}
