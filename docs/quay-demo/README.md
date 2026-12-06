@@ -10,7 +10,7 @@ Trang `/app/quay-demo` dành cho tài khoản chính thức có quyền `demo:re
 4. Trong Render Dashboard của dịch vụ test, mở **Environment**, đặt:
    - `DEMO_DRIVE_URL`: URL `/exec` vừa triển khai.
    - `DEMO_DRIVE_SECRET`: giá trị giống hệt Script Property `SECRET`.
-   - `DEMO_RECORDERS`: đặt chính xác `phuoctue0312@gmail.com=Phước Tuệ;danh147258@gmail.com=Thành Danh;trivo2k0@gmail.com=Công Trí`. Các cặp `email=Tên thư mục` phân cách bằng dấu chấm phẩy. Email không phân biệt hoa thường; tên thư mục phải khớp chính xác. Chỉ backend chọn thư mục theo ánh xạ này, không lấy tên hiển thị hay dữ liệu client.
+   - `DEMO_RECORDERS`: đặt chính xác `<email Phước Tuệ>=Phước Tuệ;<email Thành Danh>=Thành Danh;<email Công Trí>=Công Trí` (email thật chỉ nhập trong Render dashboard, không ghi vào repo). Các cặp `email=Tên thư mục` phân cách bằng dấu chấm phẩy. Email không phân biệt hoa thường; tên thư mục phải khớp chính xác. Chỉ backend chọn thư mục theo ánh xạ này, không lấy tên hiển thị hay dữ liệu client.
 5. Lưu cấu hình và redeploy dịch vụ Render, rồi tạo/gán role theo phần dưới. Đăng nhập bằng từng tài khoản chính thức, mở sidebar **Quay demo**. Nếu thấy “Chưa cấu hình lưu trữ”, kiểm tra hai biến Drive và redeploy. Nếu bị từ chối quyền, kiểm tra quyền và email đăng nhập trong ánh xạ.
 
 ## Tạo role và tài khoản qua trang quản trị

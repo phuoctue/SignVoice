@@ -44,6 +44,6 @@ services:
       - key: DEMO_DRIVE_SECRET
         sync: false
       # email=Drive person folder pairs separated by semicolons; server controls the destination.
-      # phuoctue0312@gmail.com=Phước Tuệ;danh147258@gmail.com=Thành Danh;trivo2k0@gmail.com=Công Trí
+      # <email>=Phước Tuệ;<email>=Thành Danh;<email>=Công Trí (real emails only in the Render dashboard)
       - key: DEMO_RECORDERS
         sync: false
