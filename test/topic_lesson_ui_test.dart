@@ -423,6 +423,73 @@ void main() {
   }
 
   testWidgets(
+    'phone opens lessons beside content and only unlocked lessons jump',
+    (tester) async {
+      await mountStudy(
+        tester,
+        _LessonFixtureService(),
+        size: const Size(360, 800),
+      );
+      expect(find.text('Bài trong nhóm'), findsNothing);
+      expect(find.text('Danh sách từ'), findsNothing);
+      expect(find.text('Lịch sử từ này'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('lesson-list-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Bài trong nhóm'), findsOneWidget);
+      final locked = tester.widget<TextButton>(
+        find.byKey(const ValueKey('lesson-w-4')),
+      );
+      expect(locked.onPressed, isNull);
+      await tester.tap(find.byKey(const ValueKey('lesson-w-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Bài trong nhóm'), findsNothing);
+      expect(find.text('Bài 1 / 11 · bạn khỏe không'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('840dp keeps an independently scrolling lesson sidebar', (
+    tester,
+  ) async {
+    await mountStudy(
+      tester,
+      _LessonFixtureService(),
+      size: const Size(840, 800),
+    );
+    expect(find.byKey(const ValueKey('lesson-list-button')), findsNothing);
+    expect(find.text('Bài trong nhóm'), findsOneWidget);
+    final sidebar = find.byKey(const ValueKey('lesson-sidebar'));
+    final media = find.byKey(const ValueKey('lesson-media-w-3'));
+    expect(
+      tester.getRect(sidebar).left,
+      greaterThan(tester.getRect(media).right),
+    );
+    await tester.tap(find.byKey(const ValueKey('lesson-w-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Bài 1 / 11 · bạn khỏe không'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sidebar scroll is independent and passed lessons can replay camera', (tester) async {
+    await mountStudy(tester, _LessonFixtureService(), size: const Size(840, 600), initialLessonId: 'w-1');
+    final media = find.byKey(const ValueKey('lesson-media-w-1'));
+    final before = tester.getRect(media);
+    final sidebar = find.byKey(const ValueKey('lesson-sidebar'));
+    await tester.drag(find.descendant(of: sidebar, matching: find.byType(SingleChildScrollView)), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('lesson-w-11')).hitTestable(), findsOneWidget);
+    expect(tester.getRect(media), before);
+    await tester.tap(find.text('Thực hành camera'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CameraPracticePanel), findsOneWidget);
+    expect(find.text('Bài 1 / 11 · bạn khỏe không'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('lesson-back-to-video')));
+    await tester.pumpAndSettle();
+    expect(media, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
     'persistent bottom bar stays reachable with 3/11 position, safe area and 48dp targets',
     (tester) async {
       final semantics = tester.ensureSemantics();
@@ -450,9 +517,9 @@ void main() {
           find.byKey(const ValueKey('lesson-bottom-bar')),
         );
         expect(barRectAfter.bottom, closeTo(barRectBefore.bottom, 1));
-        expect(find.text('Thực hành camera'), findsOneWidget);
+        expect(find.text('Bài tiếp theo'), findsOneWidget);
         expect(find.byType(CameraPracticePanel), findsNothing);
-        expect(find.text('Bài trước'), findsOneWidget);
+        expect(find.byTooltip('Bài trước'), findsOneWidget);
 
         // Verify Semantics on position badge.
         expect(
@@ -515,6 +582,7 @@ void main() {
     (tester) async {
       await mountStudy(tester, _LessonFixtureService());
 
+      await tester.scrollUntilVisible(find.text('Ý nghĩa'), 150, scrollable: find.byType(Scrollable).first);
       final mediaRect = tester.getRect(
         find.byKey(const ValueKey('lesson-media-w-3')),
       );

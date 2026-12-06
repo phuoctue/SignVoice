@@ -443,7 +443,7 @@ void main() {
       tester,
     ) async {
       await pumpApp(tester, screen: '/admin/dictionary');
-      await tester.tap(find.text('Nhập từ file'));
+      await tester.tap(find.byTooltip('Nhập từ file'));
       await tester.pumpAndSettle();
       expect(find.byType(DictionaryImportScreen), findsOneWidget);
       expect(find.text('Tải file mẫu (.xlsx)'), findsOneWidget);
@@ -459,7 +459,7 @@ void main() {
         ),
       );
       expect(find.byType(AdminResourceScreen), findsOneWidget);
-      expect(find.text('Nhập từ file'), findsNothing);
+      expect(find.byTooltip('Nhập từ file'), findsNothing);
     });
 
     testWidgets('imports the valid half, then retries the failed row', (
@@ -538,7 +538,7 @@ void main() {
           return basicHandler(request);
         }),
       );
-      await tester.tap(find.text('Nhập từ file'));
+      await tester.tap(find.byTooltip('Nhập từ file'));
       await tester.pumpAndSettle();
       final before = loads;
       Navigator.pop(tester.element(find.byType(DictionaryImportScreen)), true);

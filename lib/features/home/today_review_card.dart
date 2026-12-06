@@ -165,89 +165,74 @@ class _TodayReviewCardState extends State<TodayReviewCard>
     );
   }
 
-  Widget goals(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final data = insights!;
-    final today = data['today'] as Map? ?? {};
-    final goals = data['goals'] as Map? ?? {};
-    final retention = data['retention'] as Map?;
-    final streak = count(retention?['streak'] as Map? ?? {}, 'days');
-    return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
+  Widget dailyProgress(String label, int done, int target) {
+    final ratio = target > 0 ? (done / target).clamp(0.0, 1.0) : 0.0;
+    return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              ExcludeSemantics(
-                child: Icon(
-                  streak > 0
-                      ? Icons.local_fire_department_outlined
-                      : Icons.auto_awesome_outlined,
-                  size: 18,
-                  color: scheme.primary,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  streak == 0
-                      ? 'Mỗi lần học đều là một bước tiến.'
-                      : 'Chuỗi ngày học: $streak ngày',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
           Text(
-            'Mục tiêu hôm nay: ${count(today, 'newWords')}/${count(goals, 'newWords')} từ mới · '
-            '${count(today, 'reviewed')}/${count(goals, 'reviewWords')} từ ôn',
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.4,
-              color: scheme.onSurface,
-            ),
+            '$done/$target $label',
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Học theo nhịp của bạn, từng chút một.',
-            style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 4),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-              ),
-              onPressed: () => navigate('/learn/insights'),
-              icon: const Icon(Icons.bar_chart_rounded, size: 18),
-              label: const Text('Xem tiến độ và mục tiêu'),
-            ),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(
+            value: ratio,
+            minHeight: 5,
+            borderRadius: BorderRadius.circular(8),
+            semanticsLabel: 'Mục tiêu hôm nay: $done/$target $label',
+            semanticsValue: '${(ratio * 100).round()}%',
           ),
         ],
       ),
     );
   }
 
+  Widget shortcuts() => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final item in [
+        (Icons.menu_book_outlined, 'Từ điển', '/dictionary'),
+        (Icons.history_rounded, 'Lịch sử', '/history'),
+        (Icons.bar_chart_rounded, 'Thống kê & mục tiêu', '/learn/insights'),
+      ])
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 76),
+                backgroundColor: Theme.of(context)
+                    .colorScheme
+                    .surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                padding: const EdgeInsets.all(8),
+              ),
+              onPressed: () => navigate(item.$3),
+              child: Column(
+                children: [
+                  Icon(item.$1, size: 22),
+                  const SizedBox(height: 6),
+                  Text(
+                    item.$2,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final warningColor = dark
-        ? const Color(0xFFFCD34D)
-        : const Color(0xFFB45309);
+    final today = insights?['today'] as Map? ?? {};
+    final goals = insights?['goals'] as Map? ?? {};
     final data = progress;
     final due = data == null ? 0 : count(data.summary, 'review');
     final sentenceDue = data == null
@@ -270,7 +255,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
     );
 
     final reviewCard = AppCard(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -279,7 +264,8 @@ class _TodayReviewCardState extends State<TodayReviewCard>
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: const Heading('Ôn tập hôm nay', size: 20),
+                  label: 'Ôn tập hôm nay',
+                  child: const Heading('Hôm nay', size: 18),
                 ),
               ),
               if (widget.enabled)
@@ -290,6 +276,24 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                 ),
             ],
           ),
+          if (insights != null) ...[
+            Row(
+              children: [
+                dailyProgress(
+                  'từ mới',
+                  count(today, 'newWords'),
+                  count(goals, 'newWords'),
+                ),
+                const SizedBox(width: 20),
+                dailyProgress(
+                  'từ ôn',
+                  count(today, 'reviewed'),
+                  count(goals, 'reviewWords'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
           if (loading && data == null)
             _loadingSkeleton(scheme)
           else if (!widget.enabled ||
@@ -312,46 +316,14 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             ),
           ] else if (data != null && due > 0) ...[
             const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  '$due từ đến hạn ôn tập',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                if (sentenceDue > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: warningColor.withValues(alpha: dark ? .18 : .12),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: warningColor.withValues(alpha: dark ? .42 : .32),
-                      ),
-                    ),
-                    child: Text(
-                      '$sentenceDue câu cần ôn',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: warningColor,
-                      ),
-                    ),
-                  ),
-              ],
+            Text(
+              '$due từ đến hạn ôn tập',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
             if (firstDue != null) ...[
               const SizedBox(height: 6),
               Text(
-                'Bắt đầu với ${topic(firstDue)['name']}. Mỗi lượt tối đa 10 từ.',
+                '${topic(firstDue)['name']}: $batch từ/lượt · tối đa 10 từ.',
                 style: TextStyle(
                   fontSize: 13.5,
                   height: 1.45,
@@ -363,7 +335,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                 style: buttonStyle,
                 onPressed: busy || loading ? null : () => review(firstDue),
                 icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                label: Text(busy ? 'Đang mở bài ôn…' : 'Ôn $batch từ'),
+                label: Text(busy ? 'Đang mở bài ôn…' : 'Ôn tập'),
               ),
             ],
             if (sentenceDue > 0) ...[
@@ -386,7 +358,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             ),
             const SizedBox(height: 6),
             Text(
-              'Xem lại video người ký thật và chọn nghĩa đúng để giữ nhịp ghi nhớ câu dài hạn.',
+              'Xem video và chọn nghĩa đúng.',
               style: TextStyle(
                 fontSize: 13.5,
                 height: 1.45,
@@ -435,7 +407,6 @@ class _TodayReviewCardState extends State<TodayReviewCard>
               ),
             ),
           ],
-          if (insights != null) goals(context),
           if (error != null || insightError != null) ...[
             const SizedBox(height: 12),
             Container(
@@ -486,16 +457,50 @@ class _TodayReviewCardState extends State<TodayReviewCard>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (retention != null) ...[
-          AppCard(
-            child: RetentionSummary(
-              data: retention,
-              onEdit: () => navigate('/study-reminder'),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
         reviewCard,
+        if (retention != null) ...[
+          const SizedBox(height: 8),
+          RetentionSummary(
+            data: retention,
+            onEdit: () => navigate('/study-reminder'),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Text(
+          'Mỗi lần học đều là một bước tiến.',
+          style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 8),
+        shortcuts(),
+        const SizedBox(height: 8),
+        AppCard(
+          padding: const EdgeInsets.all(14),
+          onTap: () => navigate(
+            continuation == null
+                ? '/learn'
+                : '/learn/topic/${topic(continuation!)['_id']}?study=1',
+          ),
+          child: Row(
+            children: [
+              const ExcludeSemantics(child: Icon(Icons.play_circle_outline)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Heading('Tiếp tục học', size: 16),
+                    Text(
+                      continuation == null
+                          ? 'Khám phá chủ đề của bạn'
+                          : '${topic(continuation!)['name']}',
+                    ),
+                  ],
+                ),
+              ),
+              const ExcludeSemantics(child: Icon(Icons.chevron_right)),
+            ],
+          ),
+        ),
       ],
     );
   }

@@ -85,6 +85,7 @@ const stubs = {
 		"AlertCircle ArrowLeft ArrowRight BookOpen Camera Check CheckCircle2 ChevronDown Eye GripVertical Info Lightbulb ListChecks LockKeyhole Maximize2 Play Puzzle RefreshCw RotateCcw",
 	"app-link": "AppLink",
 	"app-shell": "AppHeaderContent",
+	"learning-support": "SignTutor",
 	"image-lightbox": "ImageLightbox safeLightboxImageSrc",
 	"sign-video": "SignVideo",
 	"camera-practice-panel": "CameraPracticePanel",
@@ -216,6 +217,7 @@ globalThis.__studyRequest = request;
 
 registerHooks({
 	resolve(s, c, next) {
+		if (s === "react") return { url: react, shortCircuit: true };
 		if (c.parentURL === target.href) {
 			if (s === "react") return { url: react, shortCircuit: true };
 			if (s === "react/jsx-runtime") return { url: jsx, shortCircuit: true };
@@ -407,6 +409,17 @@ if (mode === "deeplink-unresolved" || mode === "deeplink-locked") {
 }
 
 // Step 1 (WATCH): shows video+meaning, primary CTA is "Thực hành camera", NO CameraPracticePanel on same screen
+const listToggle = nodes(tree).find((n) => n.props?.["data-testid"] === "study-list-toggle");
+assert.ok(listToggle, "lesson list must open from the header");
+assert.equal(listToggle.props["aria-expanded"], false);
+listToggle.props.onClick();
+flush();
+assert.equal(nodes(tree).find((n) => n.props?.["data-testid"] === "study-list-toggle").props["aria-expanded"], true);
+const lessonDialog = nodes(tree).find((n) => n.type === "dialog");
+assert.ok(lessonDialog, "mobile list uses a native modal for focus containment and Escape");
+lessonDialog.props.onClose();
+flush();
+assert.equal(nodes(tree).find((n) => n.props?.["data-testid"] === "study-list-toggle").props["aria-expanded"], false);
 assert.ok(
 	nodes(tree).some((n) => n.props?.["data-testid"] === "study-watch-step"),
 	"initial step must be study-watch-step",

@@ -59,6 +59,7 @@ class AssistantService extends DemoLearningService {
 
 void main() {
   setUpAll(loadV47Fonts);
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets(
     'assistant lesson deep link overrides saved position and opens the requested word',
     (tester) async {

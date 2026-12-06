@@ -83,15 +83,16 @@ void main() {
       expect(service.status, 'RESOLVED');
       expect(service.note, 'Đã kiểm tra');
       expect(find.text('Chưa có báo cáo phù hợp.'), findsOneWidget);
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Đã xử lý'));
       await tester.tap(find.widgetWithText(ChoiceChip, 'Đã xử lý'));
       await tester.pumpAndSettle();
       expect(find.text('Mục từ đã xóa'), findsOneWidget);
       service.fail = true;
-      await tester.tap(find.text('Làm mới / Thử lại'));
+      await tester.tap(find.byTooltip('Làm mới / Thử lại'));
       await tester.pumpAndSettle();
       expect(find.text('Chưa tải được báo cáo. Hãy thử lại.'), findsOneWidget);
       service.fail = false;
-      await tester.tap(find.text('Làm mới / Thử lại'));
+      await tester.tap(find.byTooltip('Làm mới / Thử lại'));
       await tester.pumpAndSettle();
       expect(find.text('Chưa tải được báo cáo. Hãy thử lại.'), findsNothing);
       expect(tester.takeException(), isNull);

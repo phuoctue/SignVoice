@@ -134,7 +134,7 @@ void main() {
         );
         expect(
           tester.getTopLeft(find.text('Mục tiêu tuần')).dy,
-          lessThan(tester.getTopLeft(find.text('Ôn tập hôm nay')).dy),
+          greaterThan(tester.getTopLeft(find.text('Hôm nay')).dy),
         );
         expect(find.text('Asia/Ho_Chi_Minh'), findsNothing);
         expect(find.text('Sửa'), findsOneWidget);

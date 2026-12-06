@@ -29,6 +29,8 @@ void main() {
     await tester.pumpWidget(SignVoiceApp(initialScreen: 'admin', auth: auth, state: AppState(), adminService: service, staffService: F6StaffService()));
     await tester.pumpAndSettle();
     final reports = find.byType(ContentReportsSection);
+    await tester.scrollUntilVisible(reports, 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     final all = find.descendant(of: reports, matching: find.widgetWithText(ChoiceChip, 'Tất cả'));
     await tester.ensureVisible(all);
     await tester.tap(all);

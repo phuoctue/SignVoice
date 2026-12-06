@@ -1,13 +1,13 @@
 "use client";
 
-import { ChartNoAxesColumn, History, Play, RotateCcw } from "lucide-react";
+import { Play, RotateCcw } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AppLink } from "../../../../../components/app-link";
 import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
-import { learningHistoryRoute, learningInsightsRoute, reviewPlaceholderRoute } from "../../../../../lib/app-routes";
+import { reviewPlaceholderRoute } from "../../../../../lib/app-routes";
 import { LearningError, LearningPager, LearningRefresh, LearningTabs, ProgressSummary } from "../learn-controls";
 import { decodeStudying } from "../learn-data";
 import { topicColumns } from "../learning-hub";
@@ -49,8 +49,8 @@ function StudyingTopics() {
   const { data, failed, busy, reload } = useLearningPage(`/api/v1/learning/progress?page=${page}&stage=ALL`, decodeStudying);
   return <div className="app-learning-hub learn-studying" data-testid="learn-studying">
     <LearningRefresh refresh={reload} busy={busy} title="Đang học" />
-    <LearningTabs selected={1} />
-    <h1>Chủ đề đang học</h1>
+    <LearningTabs selected={1} mobileSecondary />
+    <h1>Đang học</h1>
     <p className="hub-intro">Hoàn thành bài học để ghi nhớ. Những từ đến hạn sẽ được nhắc ôn theo lịch giãn cách 1 / 3 / 7 / 14 / 30 ngày.</p>
     <ProgressSummary summary={data?.summary} />
     {(data?.summary.review ?? 0) > 0 && (
@@ -69,12 +69,9 @@ function StudyingTopics() {
         </Button>
       </section>
     )}
-    <div className="learn-mobile-links">
-      <AppLink className="hub-text-button" href={learningHistoryRoute.next}><History aria-hidden="true" />Lịch sử học tập</AppLink>
-      <AppLink className="hub-text-button" href={learningInsightsRoute.next}><ChartNoAxesColumn aria-hidden="true" />Thống kê &amp; mục tiêu</AppLink>
-    </div>
     <LearningAssistant />
     <section className="hub-results" aria-label="Danh sách chủ đề đang học" aria-busy={busy}>
+      <h2 className="learn-studying-heading">Chủ đề đang học</h2>
       {busy && data && <div className="lib-progress" role="progressbar" aria-label="Đang tải tiến độ" />}
       {busy && !data && <ListSkeleton variant="topics" label="Đang tải chủ đề đang học…" />}
       {failed && <LearningError message="Chưa tải được nội dung. Hãy thử lại." retry={reload} />}

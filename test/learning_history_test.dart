@@ -85,6 +85,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await Scrollable.ensureVisible(tester.element(history), alignment: .5);
+    await tester.pumpAndSettle();
     await tester.tap(history);
     await tester.pumpAndSettle();
     expect(service.calls.last['entryId'], '000000000000000000000010');
@@ -96,6 +98,8 @@ void main() {
   ) async {
     final service = HistoryService()..enrolled = true;
     await mountHistory(tester, service, '/learn?tab=1');
+    await tester.tap(find.byTooltip('Tùy chọn học tập'));
+    await tester.pumpAndSettle();
     final history = find.text('Lịch sử học tập');
     await tester.ensureVisible(history);
     await tester.tap(history);

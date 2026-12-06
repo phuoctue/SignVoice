@@ -59,6 +59,7 @@ class AdminSelectField extends FormField<String> {
     required this.options,
     required this.onChanged,
     this.searchable = false,
+    this.compact = false,
     super.validator,
   }) : super(
          initialValue: value,
@@ -68,7 +69,7 @@ class AdminSelectField extends FormField<String> {
   final String label;
   final Map<String, String> options;
   final ValueChanged<String>? onChanged;
-  final bool searchable;
+  final bool searchable, compact;
   @override
   FormFieldState<String> createState() => _AdminSelectFieldState();
 }
@@ -185,13 +186,30 @@ class _AdminSelectFieldState extends FormFieldState<String> {
               isFocused: focused || choosing,
               decoration: InputDecoration(
                 labelText: control.label,
+                isDense: control.compact,
+                constraints: control.compact
+                    ? const BoxConstraints(minHeight: 48)
+                    : null,
+                border: control.compact
+                    ? OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                      )
+                    : null,
+                enabledBorder: control.compact
+                    ? OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
+                      )
+                    : null,
                 floatingLabelBehavior: FloatingLabelBehavior.always,
                 enabled: control.enabled,
                 errorText: errorText,
                 errorMaxLines: 3,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: control.compact ? 12 : 16,
+                  vertical: control.compact ? 12 : 16,
                 ),
               ),
               child: Row(
@@ -199,7 +217,7 @@ class _AdminSelectFieldState extends FormFieldState<String> {
                   Expanded(
                     child: Text(
                       display,
-                      maxLines: 2,
+                      maxLines: control.compact ? 1 : 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: control.enabled

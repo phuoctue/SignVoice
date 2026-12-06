@@ -33,6 +33,7 @@ class LessonHeaderBar extends StatelessWidget {
     required this.stepTone,
     required this.stageLabel,
     required this.stageTone,
+    this.trailing,
   });
 
   final int number;
@@ -42,6 +43,7 @@ class LessonHeaderBar extends StatelessWidget {
   final String stepTone;
   final String stageLabel;
   final String stageTone;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +67,7 @@ class LessonHeaderBar extends StatelessWidget {
               text: stageLabel,
               color: lessonToneColor(context, stageTone),
             ),
+            ?trailing,
           ],
         ),
       ],
@@ -131,7 +134,7 @@ class LessonBottomActionBar extends StatelessWidget {
     final compactHeight =
         size.height - MediaQuery.viewInsetsOf(context).bottom < 460;
     final stackControls = size.width < 420 && textScale >= 1.45;
-    final iconOnlyPrev = size.width < 400 && textScale >= 1.6;
+    final iconOnlyPrev = size.width < 400 && textScale >= 1.4;
     final progress = total > 0 ? (position / total).clamp(0.0, 1.0) : 0.0;
     final positionText = '$position/$total';
 
@@ -168,7 +171,7 @@ class LessonBottomActionBar extends StatelessWidget {
           style: OutlinedButton.styleFrom(
             minimumSize: const Size(48, 48),
             padding: EdgeInsets.symmetric(
-              horizontal: iconOnlyPrev ? 10 : 12,
+              horizontal: iconOnlyPrev ? 10 : 8,
               vertical: 10,
             ),
             shape: RoundedRectangleBorder(
@@ -190,7 +193,7 @@ class LessonBottomActionBar extends StatelessWidget {
                     SizedBox(width: 2),
                     Text(
                       'Bài trước',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                     ),
                   ],
                 ),
@@ -250,8 +253,12 @@ class LessonBottomActionBar extends StatelessWidget {
                       12,
                       compactHeight ? 6 : 10,
                     ),
-                    child: compactHeight && !stackControls
-                        ? Row(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (stackControls)
+                          Row(
                             children: [
                               prevButton,
                               const SizedBox(width: 8),
@@ -260,55 +267,32 @@ class LessonBottomActionBar extends StatelessWidget {
                               Expanded(child: primaryButton),
                             ],
                           )
-                        : stackControls
-                        ? Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                        else
+                          Row(
                             children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [prevButton, positionPill],
-                              ),
-                              const SizedBox(height: 8),
-                              primaryButton,
-                            ],
-                          )
-                        : Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                children: [
-                                  positionPill,
-                                  if (statusHint != null &&
-                                      statusHint!.isNotEmpty) ...[
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        statusHint!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: scheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  prevButton,
-                                  const SizedBox(width: 10),
-                                  Expanded(child: primaryButton),
-                                ],
-                              ),
+                              positionPill,
+                              const SizedBox(width: 8),
+                              prevButton,
+                              const SizedBox(width: 8),
+                              Expanded(child: primaryButton),
                             ],
                           ),
+                        if (statusHint != null &&
+                            statusHint!.isNotEmpty &&
+                            !compactHeight) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            statusHint!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -862,6 +846,9 @@ class LessonGroupListSection extends StatelessWidget {
     if (!unlocked) {
       icon = Icons.lock_outline_rounded;
       iconColor = lessonToneColor(context, 'muted');
+    } else if (selected) {
+      icon = Icons.play_circle_rounded;
+      iconColor = scheme.primary;
     } else if (stage == 'REMEMBERED') {
       icon = Icons.check_circle_rounded;
       iconColor = lessonToneColor(context, 'remembered');
@@ -869,7 +856,7 @@ class LessonGroupListSection extends StatelessWidget {
       icon = Icons.schedule_rounded;
       iconColor = lessonToneColor(context, 'review');
     } else if (isCameraDone(item) && item['cameraExempt'] != true) {
-      icon = Icons.videocam_rounded;
+      icon = Icons.check_circle_rounded;
       iconColor = lessonToneColor(context, 'pass');
     } else if (isSeen(item)) {
       icon = Icons.visibility_outlined;

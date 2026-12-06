@@ -7,6 +7,7 @@ import 'package:sign_voice/services/learning/learning_service.dart';
 
 class HomeLearningService extends LearningService {
   int due = 3, enrolledWords = 12, reads = 0;
+  int? topicDue;
   bool fail = false;
   bool failInsights = false, failQuiz = false, emptyToday = false;
   Completer<void>? pending;
@@ -25,7 +26,7 @@ class HomeLearningService extends LearningService {
           : [
               {
                 'topic': {'_id': 'topic-1', 'name': 'Chào hỏi'},
-                'summary': {'review': due, 'learning': 5},
+                'summary': {'review': topicDue ?? due, 'learning': 5},
               },
             ],
     );
@@ -100,26 +101,72 @@ Future<void> showCard(
 }
 
 void main() {
-  testWidgets('weekly goal precedes review and edit opens reminder settings', (
+  testWidgets('total due and topic batch are clearly distinguished', (
     tester,
   ) async {
+    await showCard(tester, HomeLearningService()..topicDue = 2);
+    expect(find.text('3 từ đến hạn ôn tập'), findsOneWidget);
+    expect(find.text('Chào hỏi: 2 từ/lượt · tối đa 10 từ.'), findsOneWidget);
+    expect(find.text('Ôn tập'), findsOneWidget);
+  });
+
+  testWidgets('compact shortcuts keep existing destinations', (tester) async {
     final routes = <String>[];
     await showCard(tester, HomeLearningService(), routes: routes);
-    expect(
-      tester.getTopLeft(find.text('Mục tiêu tuần')).dy,
-      lessThan(tester.getTopLeft(find.text('Ôn tập hôm nay')).dy),
-    );
-    expect(find.text('Asia/Ho_Chi_Minh'), findsNothing);
-    await tester.tap(find.text('Sửa'));
-    await tester.pumpAndSettle();
-    expect(routes, contains('/study-reminder'));
+    for (final shortcut in {
+      'Từ điển': '/dictionary',
+      'Lịch sử': '/history',
+      'Thống kê & mục tiêu': '/learn/insights',
+    }.entries) {
+      await tester.tap(find.text(shortcut.key));
+      await tester.pumpAndSettle();
+      expect(routes.last, shortcut.value);
+      Navigator.of(tester.element(find.text('Destination'))).pop();
+      await tester.pumpAndSettle();
+    }
   });
+
+  testWidgets('key daily information and shortcuts fit a small phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await showCard(tester, HomeLearningService());
+    expect(find.text('Hôm nay'), findsOneWidget);
+    expect(find.text('1/10 từ ôn'), findsOneWidget);
+    expect(find.text('Từ điển').hitTestable(), findsOneWidget);
+    expect(find.text('Lịch sử').hitTestable(), findsOneWidget);
+    expect(find.text('Thống kê & mục tiêu').hitTestable(), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.text('Thống kê & mục tiêu')).dy,
+      lessThan(500),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'daily summary precedes compact weekly goal and edit opens settings',
+    (tester) async {
+      final routes = <String>[];
+      await showCard(tester, HomeLearningService(), routes: routes);
+      expect(
+        tester.getTopLeft(find.text('Mục tiêu tuần')).dy,
+        greaterThan(tester.getTopLeft(find.text('Hôm nay')).dy),
+      );
+      expect(find.text('Asia/Ho_Chi_Minh'), findsNothing);
+      await tester.tap(find.text('Sửa'));
+      await tester.pumpAndSettle();
+      expect(routes, contains('/study-reminder'));
+    },
+  );
   testWidgets('slow insights do not disable ready review', (tester) async {
     final service = HomeLearningService()..pendingInsights = Completer<void>();
     await showCard(tester, service);
     expect(
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Ôn 3 từ'))
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Ôn tập'))
           .onPressed,
       isNotNull,
     );
@@ -129,7 +176,7 @@ void main() {
 
   testWidgets('insights failure does not block review', (tester) async {
     await showCard(tester, HomeLearningService()..failInsights = true);
-    expect(find.text('Ôn 3 từ'), findsOneWidget);
+    expect(find.text('Ôn tập'), findsOneWidget);
     expect(
       find.text('Chưa cập nhật được mục tiêu và chuỗi ngày học.'),
       findsOneWidget,
@@ -138,12 +185,12 @@ void main() {
 
   testWidgets('quiz failure keeps an actionable button', (tester) async {
     await showCard(tester, HomeLearningService()..failQuiz = true);
-    await tester.tap(find.text('Ôn 3 từ'));
+    await tester.tap(find.text('Ôn tập'));
     await tester.pumpAndSettle();
     expect(find.text('Chưa mở được bài ôn. Hãy thử lại.'), findsOneWidget);
     expect(
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Ôn 3 từ'))
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Ôn tập'))
           .onPressed,
       isNotNull,
     );
@@ -154,14 +201,15 @@ void main() {
   ) async {
     await showCard(tester, HomeLearningService()..due = 25);
     expect(find.text('25 từ đến hạn ôn tập'), findsOneWidget);
-    expect(find.text('Ôn 10 từ'), findsOneWidget);
+    expect(find.text('Ôn tập'), findsOneWidget);
+    expect(find.textContaining('10 từ/lượt · tối đa 10 từ'), findsOneWidget);
   });
 
   testWidgets('yesterday streak is retained before studying today', (
     tester,
   ) async {
     await showCard(tester, HomeLearningService()..emptyToday = true);
-    expect(find.text('Chuỗi ngày học: 2 ngày'), findsOneWidget);
+    expect(find.textContaining('Chuỗi 2 ngày'), findsOneWidget);
   });
 
   testWidgets('due words open existing quiz for the due topic', (tester) async {
@@ -169,9 +217,9 @@ void main() {
     final routes = <String>[];
     await showCard(tester, service, routes: routes);
     expect(find.text('3 từ đến hạn ôn tập'), findsOneWidget);
-    expect(find.text('Chuỗi ngày học: 3 ngày'), findsOneWidget);
+    expect(find.textContaining('Chuỗi 3 ngày'), findsOneWidget);
     expect(find.textContaining('2/5 từ mới'), findsOneWidget);
-    await tester.tap(find.text('Ôn 3 từ'));
+    await tester.tap(find.text('Ôn tập'));
     await tester.pumpAndSettle();
     expect(service.quizTopic, 'topic-1');
     expect(routes, contains('/learn/quiz/quiz-1'));
@@ -222,7 +270,7 @@ void main() {
     service.fail = false;
     await tester.tap(find.text('Thử lại'));
     await tester.pumpAndSettle();
-    expect(find.text('Ôn 3 từ'), findsOneWidget);
+    expect(find.text('Ôn tập'), findsOneWidget);
   });
 
   testWidgets(

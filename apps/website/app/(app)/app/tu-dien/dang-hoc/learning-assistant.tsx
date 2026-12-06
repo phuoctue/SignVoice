@@ -17,7 +17,7 @@ const actionStyle:Record<string,{title:string;icon:typeof BookOpen}> = {
 export function LearningAssistant() {
   const [expanded,setExpanded]=useState(false);
   const contentId=useId();
-  useEffect(()=>{try{const saved=localStorage.getItem('signvoice.assistant.expanded');setExpanded(saved==='true'||saved===null);if(saved===null)localStorage.setItem('signvoice.assistant.expanded','false');}catch{}},[]);
+  useEffect(()=>{try{const saved=localStorage.getItem('signvoice.assistant.expanded');setExpanded(saved==='true');}catch{}},[]);
   const toggle=()=>{setExpanded(value=>{try{localStorage.setItem('signvoice.assistant.expanded',String(!value));}catch{}return !value;});};
   const {data,busy,failed,reload} = useLearningPage('/api/v1/learning/assistant',decodeAssistant);
   const complete = data?.actions.every(action => !['review','practice','lesson'].includes(action.kind)) && data.actions.some(action => action.kind === 'goal' && /còn 0|đã đạt mục tiêu/iu.test(action.detail));

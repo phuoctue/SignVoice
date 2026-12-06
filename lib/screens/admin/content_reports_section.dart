@@ -176,34 +176,88 @@ class _ContentReportsSectionState extends State<ContentReportsSection> {
 
   @override
   Widget build(BuildContext context) => AppCard(
+    padding: const EdgeInsets.all(12),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Báo cáo nội dung',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        Wrap(
-          spacing: 6,
-          children: {'': 'Tất cả', ...contentReportStatuses}.entries
-              .map(
-                (item) => ChoiceChip(
-                  label: Text(item.value),
-                  selected: _status == item.key,
-                  onSelected: _busy
-                      ? null
-                      : (_) {
-                          _status = item.key;
-                          _page = 1;
-                          _load();
-                        },
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'Báo cáo nội dung',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-              )
-              .toList(),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Làm mới / Thử lại',
+              onPressed: _busy ? null : _load,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
         ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final item in {
+                '': 'Tất cả',
+                ...contentReportStatuses,
+              }.entries)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    showCheckmark: false,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(item.value),
+                        if (widget.counts != null && item.key.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          Badge(
+                            label: Text(
+                              '${widget.counts![const {'OPEN': 'open', 'IN_REVIEW': 'inReview', 'RESOLVED': 'resolved', 'REJECTED': 'rejected'}[item.key]] ?? 0}',
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    selected: _status == item.key,
+                    onSelected: _busy
+                        ? null
+                        : (_) {
+                            _status = item.key;
+                            _page = 1;
+                            _load();
+                          },
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
         TextField(
           controller: _search,
-          decoration: const InputDecoration(labelText: 'Tìm theo mục từ'),
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            labelText: 'Tìm theo mục từ',
+            isDense: true,
+            counterText: '',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: IconButton(
+              tooltip: 'Tìm báo cáo',
+              icon: const Icon(Icons.arrow_forward),
+              onPressed: _busy
+                  ? null
+                  : () {
+                      _page = 1;
+                      _load();
+                    },
+            ),
+          ),
           maxLength: 100,
           onSubmitted: _busy
               ? null
@@ -212,22 +266,29 @@ class _ContentReportsSectionState extends State<ContentReportsSection> {
                   _load();
                 },
         ),
-        TextButton(
-          onPressed: _busy ? null : _load,
-          child: const Text('Làm mới / Thử lại'),
-        ),
+        const SizedBox(height: 8),
         if (_error != null)
           Text(
             _error!,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
-        if (widget.counts != null)
-          Text(
-            'Chưa xử lý: ${widget.counts!['open']} · Đang xử lý: ${widget.counts!['inReview']} · Đã xử lý: ${widget.counts!['resolved']} · Bỏ qua: ${widget.counts!['rejected']}',
-          ),
         if (_busy) const LinearProgressIndicator(),
         if (!_busy && _items.isEmpty && _error == null)
-          const Text('Chưa có báo cáo phù hợp.'),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 20),
+            child: Column(
+              children: [
+                Icon(Icons.inbox_outlined, size: 28),
+                SizedBox(height: 8),
+                Text('Chưa có báo cáo phù hợp.'),
+                SizedBox(height: 4),
+                Text(
+                  'Thử đổi trạng thái hoặc từ khóa.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
         for (final item in _items)
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -237,8 +298,7 @@ class _ContentReportsSectionState extends State<ContentReportsSection> {
             ),
             onTap: _busy ? null : () => _details(item),
           ),
-        Text('Trang $_page · $_total báo cáo'),
-        Wrap(
+        Row(
           children: [
             TextButton(
               onPressed: _busy || _page == 1
@@ -248,6 +308,13 @@ class _ContentReportsSectionState extends State<ContentReportsSection> {
                       _load();
                     },
               child: const Text('Trước'),
+            ),
+            Expanded(
+              child: Text(
+                'Trang $_page · $_total báo cáo',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
             TextButton(
               onPressed: _busy || _page * 20 >= _total

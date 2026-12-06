@@ -1,3 +1,8 @@
+/* The player keeps the shared header focused on the current lesson. */
+.app-ui-scope:has(.topic-study) .app-header :is(.app-dictionary-link, a[href="/app/tu-dien/yeu-thich"]) {
+	display: none;
+}
+
 .topic-study {
 	--study-ink: var(--ui-foreground, var(--ink));
 	--study-muted: var(--ui-muted-foreground, var(--muted));
@@ -320,10 +325,12 @@
 	background: var(--study-card);
 }
 .study-action-bar {
-	position: sticky;
-	top: 72px;
+	position: fixed;
+	left: 256px;
+	right: 0;
+	bottom: 0;
 	z-index: 9;
-	padding: 12px 16px;
+	padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
 	border-radius: 14px;
 	background: var(--study-card);
 	border: 1px solid var(--study-line);
@@ -655,7 +662,7 @@
 	align-items: center;
 	justify-content: center;
 	gap: 10px;
-	min-height: 44px;
+	min-height: 48px;
 	border: 1px solid var(--study-control-line);
 	background: var(--study-elevated);
 	color: var(--study-ink);
@@ -707,9 +714,20 @@
 }
 .study-sidebar {
 	position: sticky;
-	top: 90px;
-	padding: 24px;
+	top: 80px;
+	margin: 0;
+	width: 100%;
+	max-width: none;
+	max-height: calc(100dvh - 270px);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	color: var(--study-ink);
+	padding: 16px;
 }
+dialog.study-sidebar:not([open]) { display: none; }
+.study-sidebar::backdrop { background: rgb(0 0 0 / 50%); }
+.study-list-toggle { display: none; }
+.topic-study.has-sticky-bar { padding-bottom: 116px; }
 .study-mobile-toggle {
 	display: none;
 }
@@ -758,7 +776,7 @@
 	align-items: center;
 	text-align: left;
 	gap: 10px;
-	min-height: 44px;
+	min-height: 48px;
 	width: 100%;
 	border: 1px solid transparent;
 	border-radius: 12px;
@@ -1296,39 +1314,34 @@
 	.study-kbd-hint {
 		display: none;
 	}
-	.study-action-note {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
-	}
+	.study-action-note { margin-top: 4px; }
 	.study-camera-anchor {
 		scroll-margin-top: 72px;
 	}
 }
 
-@media (max-width: 760px) {
+@media (max-width: 839px) {
 	.study-layout {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
 	}
-	/* Keep the mobile lesson list below the viewport while async study content settles. */
-	.study-content { min-height: calc(100dvh - 144px); align-content: start; }
-	/* Keep lesson video and content at the very top; sidebar collapses into a compact bar below or drawer */
 	.study-sidebar {
-		position: static;
-		order: 2;
-		padding: 10px 14px;
+		position: fixed;
+		inset: 0 0 0 auto;
+		width: min(360px, 92vw);
+		height: 100dvh;
+		max-height: 100dvh;
+		border-radius: 16px 0 0 16px;
+		padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px));
 	}
+	.study-list-toggle { display: inline-flex; min-height: 48px; }
 	.study-mobile-toggle {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 10px;
 		width: 100%;
-		min-height: 44px;
+		min-height: 48px;
 		padding: 6px 4px;
 		border: 0;
 		background: transparent;
@@ -1352,18 +1365,16 @@
 		transform: rotate(180deg);
 	}
 	.study-sidebar-body {
-		display: none;
+		display: block;
 		margin-top: 12px;
 		padding-top: 12px;
 		border-top: 1px solid var(--study-line);
 	}
-	.study-sidebar.is-open .study-sidebar-body {
-		display: block;
-	}
 	.study-sidebar nav[aria-label="Các bài trong chủ đề"] {
-		max-height: 300px;
+		max-height: none;
 	}
 	.study-header {
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 10px;
 		padding: 6px 0 8px;

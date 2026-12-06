@@ -597,34 +597,28 @@ function ActiveCameraPracticePanel({
 							Tắt camera
 						</button>
 					</div>
-					<label className="cam-duration-setting">
-						Thời gian quay:
-						<select
-							value={practice.durationPreference}
-							onChange={(event) =>
-								practice.changeDurationPreference(
-									event.target.value as "auto" | "short" | "long" | "custom",
-								)
-							}
-							data-testid="camera-duration-setting"
-						>
-							<option value="auto">Tự động</option>
-							<option value="short">Ngắn</option>
-							<option value="long">Dài</option>
-							<option value="custom">Tùy chỉnh</option>
-						</select>
+					<fieldset className="cam-duration-setting" data-testid="camera-duration-setting">
+						<legend>Thời gian quay</legend>
+						{([['auto', 'Tự động'], ['short', 'Ngắn'], ['long', 'Dài'], ['custom', 'Tùy chỉnh']] as const).map(([value, label]) => (
+							<label key={value} className="cam-duration-chip">
+								<input type="radio" name={`camera-duration-${entryId}`} value={value}
+									checked={practice.durationPreference === value}
+									onChange={() => practice.changeDurationPreference(value)} />
+								<span>{label}</span>
+							</label>
+						))}
 						<span>{(practice.recordingCapMs / 1000).toFixed(1)} giây</span>
-					</label>
 					{practice.durationPreference === "custom" && (
 						<label className="cam-duration-setting">
 							Tùy chỉnh (2–8 giây):
-							<input type="range" min="2000" max="8000" step="500"
-								value={practice.customDurationMs}
-								onChange={event => practice.changeCustomDuration(Number(event.target.value))}
+							<input type="number" min="2" max="8" step="0.5"
+								value={practice.customDurationMs / 1000}
+								onChange={event => { if (event.target.value !== "") practice.changeCustomDuration(Number(event.target.value) * 1000); }}
 								aria-valuetext={`${(practice.customDurationMs / 1000).toFixed(1)} giây`}
 								data-testid="camera-custom-duration" />
 						</label>
 					)}
+					</fieldset>
 					<p className="cam-hint-note">
 						Đứng cách camera khoảng một sải tay, đủ sáng phía trước. Hệ thống tự
 						nhận đoạn có tay và dừng sau động tác.

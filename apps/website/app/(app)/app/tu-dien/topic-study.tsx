@@ -168,6 +168,8 @@ function TopicStudySession({
 	const prefetchedTopicRef = useRef<{ page: number; topic: Topic; policy: CameraPolicy } | null>(null);
 	const previousPage = useRef(false);
 	const headingRef = useRef<HTMLHeadingElement>(null);
+	const lessonListRef = useRef<HTMLDialogElement>(null);
+	const lessonListToggleRef = useRef<HTMLButtonElement>(null);
 	const stepsToggleRef = useRef<HTMLButtonElement>(null);
 	const zoomButtonRef = useRef<HTMLButtonElement>(null);
 	const refreshAbortRef = useRef<AbortController | null>(null);
@@ -175,6 +177,22 @@ function TopicStudySession({
 	seenIdsRef.current = seenIds;
 
 	useEffect(() => () => refreshAbortRef.current?.abort(), []);
+
+	useEffect(() => {
+		const dialog = lessonListRef.current;
+		if (!dialog) return;
+		const mobile = window.matchMedia("(max-width: 839px)");
+		function syncList() {
+			if (!dialog) return;
+			const modal = dialog.matches(":modal");
+			if (dialog.open && (mobile.matches !== modal || (mobile.matches && !mobileMenuOpen))) dialog.close();
+			if (!dialog.open && !mobile.matches) dialog.show();
+			else if (!dialog.open && mobileMenuOpen) dialog.showModal();
+		}
+		syncList();
+		mobile.addEventListener("change", syncList);
+		return () => mobile.removeEventListener("change", syncList);
+	}, [mobileMenuOpen, busy, data]);
 
 	useEffect(() => {
 		function mergeSeen(event: StorageEvent) {
@@ -856,6 +874,15 @@ function TopicStudySession({
 					<span className="study-back-name">{data?.name ?? "Bài học chủ đề"}</span>
 				</AppLink>
 				<div className="study-header-meta">
+					{!busy && !!words.length && <button
+						ref={lessonListToggleRef}
+						type="button"
+						className="study-list-toggle study-button"
+						aria-expanded={mobileMenuOpen}
+						aria-controls="study-lesson-list"
+						onClick={() => setMobileMenuOpen(true)}
+						data-testid="study-list-toggle"
+					><ListChecks size={18} aria-hidden="true" />Danh sách bài</button>}
 					<span className="study-pill">
 						{practice ? "Luyện tập" : unresolvedWordMessage ? `Trang ${page}/${data?.pages ?? 1}` : `${lessonPosition}/${lessonTotal}`}
 					</span>
@@ -903,9 +930,6 @@ function TopicStudySession({
 									Đã ghi nhớ {complete}/{total} ký hiệu. Bạn luôn có thể mở lại từng bài hoặc làm lại luyện tập để củng cố.
 								</p>
 								<div className="study-footer study-finish-actions">
-									<AppLink href={`/app/tu-dien/chu-de/${id}`} className="study-button">
-										Danh sách từ chủ đề
-									</AppLink>
 									<AppLink href="/app/tu-dien" className="study-button primary">
 										Khám phá chủ đề khác
 										<ArrowRight size={18} aria-hidden="true" />
@@ -943,7 +967,7 @@ function TopicStudySession({
 								<p>{unresolvedWordMessage}</p>
 								<div className="study-footer study-finish-actions">
 									<AppLink href={`/app/tu-dien/chu-de/${id}`} className="study-button">
-										Danh sách từ chủ đề
+										Quay lại chủ đề
 									</AppLink>
 								</div>
 							</section>
@@ -1360,18 +1384,21 @@ function TopicStudySession({
 						)}
 					</div>
 
-					<aside className={`study-panel study-sidebar${mobileMenuOpen ? " is-open" : ""}`} aria-label="Danh sách bài học">
+					<dialog ref={lessonListRef} id="study-lesson-list" className="study-panel study-sidebar" role="dialog" aria-label="Danh sách bài học"
+						onClose={() => {
+							if (lessonListRef.current?.open) return;
+							setMobileMenuOpen(false);
+							if (mobileMenuOpen && window.matchMedia("(max-width: 839px)").matches) lessonListToggleRef.current?.focus();
+						}}>
 						<button
 							type="button"
 							className="study-mobile-toggle"
-							aria-expanded={mobileMenuOpen}
-							aria-controls="study-sidebar-body"
-							onClick={() => setMobileMenuOpen((open) => !open)}
+							onClick={() => setMobileMenuOpen(false)}
 						>
 							<span className="study-mobile-toggle-title">
 								<ListChecks size={18} aria-hidden="true" />
 								<span>
-									Danh sách bài · Trang {page}/{data.pages} ({complete}/{total} đã nhớ)
+									Đóng danh sách bài
 								</span>
 							</span>
 							<ChevronDown
@@ -1479,7 +1506,7 @@ function TopicStudySession({
 									: "Xem bài trước để mở bài kế. Hoàn thành luyện tập để ghi nhớ ký hiệu."}
 							</p>
 						</div>
-					</aside>
+					</dialog>
 				</div>
 			)}
 		</div>

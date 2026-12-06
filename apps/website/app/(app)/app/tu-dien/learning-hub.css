@@ -7,6 +7,9 @@
 .app-learning-hub[data-testid="learning-hub"] { background-color: var(--ui-background); }
 .app-learning-hub h1 { margin-top: 24px; font-size: 23px; font-weight: 700; }
 .hub-intro { margin: 8px 0 18px; color: var(--ui-muted-foreground); }
+.learn-studying .hub-intro { max-width: 68ch; margin-bottom: 16px; }
+.learn-studying-heading { margin: 20px 0 12px; font-size: 18px; font-weight: 700; }
+.learn-studying .learn-card-heading h2 { overflow-wrap: anywhere; }
 .hub-toolbar { display: flex; justify-content: flex-end; margin: -26px 0 26px; }
 .hub-refresh-mobile { display: none; }
 .hub-page-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-top: var(--space-6); }
