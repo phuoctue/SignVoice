@@ -442,13 +442,13 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !busy,
     child: AlertDialog(
-      title: const Text('Xóa tài khoản vĩnh viễn?'),
+      title: const Text('Xóa tài khoản?'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'Tài khoản và dữ liệu cá nhân trên máy chủ sẽ bị xóa. Bạn không thể hoàn tác.',
+              'Tài khoản sẽ bị đóng và bạn bị đăng xuất. Dữ liệu vẫn được giữ; quản trị viên có thể mở lại tài khoản cho bạn.',
             ),
             if (widget.local) ...[
               const SizedBox(height: 12),
@@ -505,7 +505,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                 ? 'Đang xóa...'
                 : error != null
                 ? 'Thử lại'
-                : 'Xóa vĩnh viễn',
+                : 'Xóa tài khoản',
           ),
         ),
       ],

@@ -84,7 +84,7 @@ describe('Admin custom roles and resource management',()=>{
     await request(app).patch(`/api/v1/admin/users/${id}`).set(auth()).send({displayName:'Updated',role:'USER'}).expect(200);
     expect((await User.findById(id))!.customRoleId).toBeNull();
     await request(app).delete(`/api/v1/admin/users/${id}`).set(auth()).expect(200);
-    expect((await User.findById(id))!.status).toBe('DELETED');
+    expect(await User.findById(id)).toBeNull();
   });
   it('manages category and dictionary lifecycle, publishing permissions and public visibility',async()=>{
     const category=await request(app).post('/api/v1/admin/categories').set(auth()).send({name:'Test Topic',slug:`test-${prefix}`}).expect(201);
