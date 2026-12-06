@@ -239,6 +239,13 @@ void main() {
     ) async {
       final service = ModerationFixture();
       await mount(tester, role: role, route: 'admin', service: service);
+      if (role == UserRole.admin) {
+        await tester.scrollUntilVisible(
+          find.text('Chưa có báo cáo.'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+      }
       expect(
         find.text('Chưa có báo cáo.'),
         role == UserRole.admin ? findsOneWidget : findsNothing,

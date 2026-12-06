@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/screens/admin/admin_management_screens.dart';
+import 'package:sign_voice/screens/admin/admin_media_preview.dart';
 import 'package:sign_voice/screens/admin/admin_ui.dart';
 
 import 'admin_workspace_test.dart' show pumpApp;
@@ -18,6 +19,14 @@ void main() {
               find.text(resource == 'dictionary' ? 'Thêm mục từ' : 'Thêm mới'),
             );
             await tester.pumpAndSettle();
+            if (resource == 'dictionary') {
+              // F8 requires a successful preview before submission is enabled.
+              await tester.enterText(
+                find.byKey(const ValueKey('admin-field-videoUrl')),
+                'https://example.com/sign.mp4',
+              );
+              await tester.pumpAndSettle();
+            }
             final state = AppScope.of(
               tester.element(find.byType(AdminEditorScreen)),
             );
@@ -59,11 +68,22 @@ void main() {
               await tester.pumpAndSettle();
               await tester.tap(picker);
               await tester.pumpAndSettle();
-              expect(find.byKey(const ValueKey('admin-choice-menu')), findsOneWidget);
+              expect(
+                find.byKey(const ValueKey('admin-choice-menu')),
+                findsOneWidget,
+              );
               await tester.tap(find.byTooltip('Đóng lựa chọn'));
               await tester.pumpAndSettle();
             }
             // Submitting from below the fold must bring the first error into view.
+            if (resource == 'dictionary') {
+              final preview = tester.widget<AdminMediaPreview>(
+                find.byType(AdminMediaPreview),
+              );
+              preview.onVideoError!(preview.video.text, false);
+              await tester.pump();
+            }
+            expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
             await tester.tap(save);
             await tester.pumpAndSettle();
             expect(find.textContaining('Cần ít nhất').evaluate(), isNotEmpty);

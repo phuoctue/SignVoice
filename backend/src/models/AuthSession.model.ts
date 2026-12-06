@@ -169,6 +169,8 @@ AuthSessionSchema.index({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 9
 AuthSessionSchema.index({ 'graceReplay.until': 1 }, { partialFilterExpression: { 'graceReplay.until': { $exists: true } } });
 
 // Admin queries
+AuthSessionSchema.index({status: 1, lastUsedAt: -1, _id: -1, expiresAt: 1}, {name: 'admin_sessions_recent'});
+AuthSessionSchema.index({userId: 1, status: 1, lastUsedAt: -1, _id: -1, expiresAt: 1}, {name: 'admin_sessions_user_recent'});
 AuthSessionSchema.index({ ipAddress: 1, createdAt: -1 });
 
 // ============================================================================

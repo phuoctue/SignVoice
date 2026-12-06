@@ -11,9 +11,9 @@ import 'package:sign_voice/features/learning/camera_practice/quality.dart';
 import 'camera_practice/controller_test.dart' as fixture;
 
 void main() {
-  for (final low in [false, true]) {
+  for (final reason in ['NO_HANDS', 'LOW_FPS', 'missing']) {
     testWidgets(
-      'V106 unscorable result hides previous numeric score lowFps=$low',
+      'V106 unscorable result hides previous numeric score: $reason',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         final semantics = tester.ensureSemantics();
@@ -32,6 +32,7 @@ void main() {
                   word: {
                     '_id': 'entry',
                     'word': 'Xin chào',
+                    'bestCameraScore': .92,
                     'signTemplate': {
                       'status': 'READY',
                       'url': fixture.ref.url,
@@ -50,13 +51,18 @@ void main() {
         final dynamic state = tester.state(find.byType(CameraPracticePanel));
         final c = state.c as CameraPracticeController;
         c.phase = CameraPracticePhase.result;
-        c.reasons = [low ? 'LOW_FPS' : 'NO_HANDS'];
-        c.match = MatchResult(
-          distance: 0,
-          score: 0,
-          quality: MatchQuality(usable: false, fps: low ? 2 : 12),
-          reasons: c.reasons,
-        );
+        c.reasons = reason == 'missing' ? [] : [reason];
+        c.match = reason == 'missing'
+            ? null
+            : MatchResult(
+                distance: 0,
+                score: 0,
+                quality: MatchQuality(
+                  usable: false,
+                  fps: reason == 'LOW_FPS' ? 2 : 12,
+                ),
+                reasons: c.reasons,
+              );
         c.verdict = const CameraAttemptVerdict(
           passed: false,
           bypass: false,

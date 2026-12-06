@@ -16,6 +16,7 @@ import 'package:sign_voice/services/api/api_client.dart';
 import 'package:sign_voice/services/api/api_exception.dart';
 import 'package:sign_voice/services/user/user_data_service.dart';
 import 'package:sign_voice/services/staff/staff_service.dart';
+import 'package:sign_voice/screens/admin/admin_media_preview.dart';
 
 import 'auth_fixtures.dart';
 
@@ -145,7 +146,8 @@ void main() {
         isFalse,
       );
       expect(persisted.name, 'Test User');
-      expect(persisted.error, 'Save failed');
+      expect(persisted.error, 'Máy chủ đang bận, thử lại sau ít phút.');
+      expect(fixture.profile['displayName'], 'Test User');
       persisted.dispose();
       fixture.api.dispose();
     },
@@ -281,7 +283,7 @@ void main() {
     await tester.ensureVisible(find.text('Lưu thay đổi'));
     await tester.tap(find.text('Lưu thay đổi'));
     await tester.pumpAndSettle();
-    expect(find.text('Save failed'), findsOneWidget);
+    expect(find.text('Máy chủ đang bận, thử lại sau ít phút.'), findsOneWidget);
     expect(find.text('Unsaved draft'), findsOneWidget);
     expect(fixture.profile['displayName'], 'Test User');
     await tester.pumpWidget(const SizedBox.shrink());
@@ -335,10 +337,13 @@ void main() {
       final api = ApiClient(
         client: MockClient((request) async {
           final path = request.url.path;
-          if (path.endsWith('/admin/stats')) {
+          if (path.endsWith('/staff/stats')) {
             return ok({
               'content': {'total': 1, 'pending': 1, 'published': 0},
             });
+          }
+          if (path.endsWith('/staff/reports')) {
+            return ok({'items': [], 'total': 0});
           }
           if (path.endsWith('/categories')) {
             return ok([
@@ -388,12 +393,21 @@ void main() {
         find.widgetWithText(TextFormField, 'Từ / cụm từ'),
         'Draft edit',
       );
+      final preview = tester.widget<AdminMediaPreview>(
+        find.byType(AdminMediaPreview),
+      );
+      preview.onVideoError!(preview.video.text, false);
+      await tester.pump();
       await tester.ensureVisible(find.text('Lưu thay đổi'));
       await tester.tap(find.text('Lưu thay đổi'));
       await tester.pumpAndSettle();
       expect(failed, isTrue);
-      expect(find.text('Retry save'), findsOneWidget);
+      expect(
+        find.text('Máy chủ đang bận, thử lại sau ít phút.'),
+        findsOneWidget,
+      );
       expect(find.text('Draft edit'), findsOneWidget);
+      expect(item['word'], 'Owned word');
       await tester.pumpWidget(const SizedBox.shrink());
       state.dispose();
       auth.dispose();

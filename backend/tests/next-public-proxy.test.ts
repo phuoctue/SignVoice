@@ -806,6 +806,12 @@ describe('opt-in Next public routing', () => {
       await expect(createApp()).rejects.toThrow(/NEXT_PROXY_ORIGIN/);
     }
   });
+
+  it('redirects the legacy admin sessions document at the container ingress', async () => {
+    const response = await request(enabled).get('/admin/sessions').expect(302);
+    expect(response.headers.location).toBe('/app/quan-tri/phien-dang-nhap');
+    await request(enabled).post('/admin/sessions').expect(404);
+  });
 });
 
 describe('Next header deadline on a slow host', () => {
