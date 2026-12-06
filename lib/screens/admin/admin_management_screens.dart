@@ -214,12 +214,33 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
           : 'Phiên đăng nhập',
     _ => '${record['name']}',
   };
+  Widget _recordBadge(String label) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.labelSmall,
+    ),
+  );
+
   String _roleLabel(AdminRecord record) {
     final id = recordId(record['customRoleId']);
     for (final role in _roles) {
       if (recordId(role['_id']) == id) return '${role['name']}';
     }
-    return id.isNotEmpty ? 'Role tùy chỉnh' : '${record['role']}';
+    return id.isNotEmpty
+        ? 'Vai trò tùy chỉnh'
+        : const {
+                'USER': 'Người dùng',
+                'STAFF': 'Nhân viên',
+                'ADMIN': 'Quản trị viên',
+              }[record['role']] ??
+              '${record['role']}';
   }
 
   String _subtitle(AdminRecord record) => switch (resource) {
@@ -255,6 +276,42 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
       title: widget.review ? 'Duyệt nội dung' : module.title,
       tabIndex: 4,
       scroll: false,
+      actions: [
+        IconButton(
+          key: const ValueKey('admin-refresh'),
+          tooltip: 'Làm mới',
+          onPressed: _loading || _mutating ? null : _load,
+          icon: const Icon(Icons.refresh),
+        ),
+        if (canWrite && resource == 'dictionary' && !widget.review)
+          IconButton(
+            tooltip: 'Nhập từ file',
+            onPressed: _loading || _mutating
+                ? null
+                : () => _open(
+                    DictionaryImportScreen(
+                      loadedItems: _data?.items ?? const [],
+                    ),
+                  ),
+            icon: const Icon(Icons.upload_file_outlined),
+          ),
+        if (canWrite && resource != 'sessions')
+          TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            onPressed: _mutating ? null : () => _edit(),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 112),
+              child: Text(
+                resource == 'dictionary' ? 'Thêm mục từ' : 'Thêm mới',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+      ],
       padding: EdgeInsets.zero,
       child: RefreshIndicator(
         onRefresh: () async {
@@ -265,188 +322,120 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             Text(
-              module.description,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 10),
-            Text(
               _data == null && _loading
                   ? 'Đang tải…'
                   : '${_data?.total ?? 0} ${resource == 'sessions' ? 'phiên' : 'mục'}',
               style: Theme.of(context).textTheme.titleSmall,
             ),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('admin-refresh'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    onPressed: _loading || _mutating ? null : _load,
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Làm mới'),
-                  ),
-                ),
-                if (canWrite && resource != 'sessions') ...[
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: _mutating ? null : () => _edit(),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: Text(
-                        resource == 'dictionary' ? 'Thêm mục từ' : 'Thêm mới',
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            if (canWrite && resource == 'dictionary' && !widget.review) ...[
-              const SizedBox(height: 8),
-              AppButton(
-                'Nhập từ file',
-                compact: true,
-                outlined: true,
-                icon: Icons.upload_file_outlined,
-                onPressed: _loading || _mutating
-                    ? null
-                    : () => _open(
-                        DictionaryImportScreen(
-                          loadedItems: _data?.items ?? const [],
-                        ),
-                      ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            if (resource == 'users' || resource == 'dictionary')
-              LayoutBuilder(
-                builder: (context, box) {
-                  final search = TextField(
-                    controller: _search,
-                    maxLength: 100,
-                    textInputAction: TextInputAction.search,
-                    onChanged: (_) {
-                      _searchTimer?.cancel();
-                      _searchTimer = Timer(
-                        const Duration(milliseconds: 300),
-                        () {
-                          if (mounted && !_mutating) {
+            if (resource == 'users' || resource == 'dictionary') ...[
+              TextField(
+                controller: _search,
+                maxLength: 100,
+                textInputAction: TextInputAction.search,
+                onChanged: (_) {
+                  _searchTimer?.cancel();
+                  _searchTimer = Timer(const Duration(milliseconds: 300), () {
+                    if (mounted && !_mutating) {
+                      _page = 1;
+                      _load();
+                    }
+                  });
+                },
+                decoration: InputDecoration(
+                  labelText: resource == 'users'
+                      ? 'Tìm tên hoặc email'
+                      : 'Tìm mục từ',
+                  isDense: true,
+                  counterText: '',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: IconButton(
+                    tooltip: 'Tìm kiếm',
+                    onPressed: _mutating
+                        ? null
+                        : () {
                             _page = 1;
                             _load();
-                          }
-                        },
-                      );
+                          },
+                    icon: const Icon(Icons.arrow_forward),
+                  ),
+                ),
+                onSubmitted: (_) {
+                  if (!_mutating) {
+                    _page = 1;
+                    _load();
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              LayoutBuilder(
+                builder: (context, box) {
+                  final wideText =
+                      MediaQuery.textScalerOf(context).scale(1) > 1.4;
+                  final statusFilter = AdminSelectField(
+                    label: 'Trạng thái',
+                    compact: true,
+                    value: _status ?? '',
+                    options: {
+                      '': 'Tất cả',
+                      for (final value in filters) value: statusLabels[value]!,
                     },
-                    decoration: InputDecoration(
-                      labelText: resource == 'users'
-                          ? 'Tìm tên hoặc email'
-                          : 'Tìm mục từ',
-                      floatingLabelBehavior: FloatingLabelBehavior.always,
-                      counterText: '',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: IconButton(
-                        tooltip: 'Tìm kiếm',
-                        onPressed: _mutating
-                            ? null
-                            : () {
-                                _page = 1;
-                                _load();
-                              },
-                        icon: const Icon(Icons.arrow_forward),
-                      ),
-                    ),
-                    onSubmitted: (_) {
-                      if (!_mutating) {
-                        _page = 1;
-                        _load();
-                      }
-                    },
+                    onChanged: _mutating
+                        ? null
+                        : (value) {
+                            setState(
+                              () => _status = value.isEmpty ? null : value,
+                            );
+                            _page = 1;
+                            _load();
+                          },
                   );
-                  final filter = filters.isEmpty
-                      ? null
-                      : AdminSelectField(
-                          label: 'Trạng thái',
-                          value: _status ?? '',
+                  final roleFilter = resource == 'users'
+                      ? AdminSelectField(
+                          label: 'Vai trò',
+                          compact: true,
+                          value: _roleFilter ?? '',
                           options: {
-                            '': 'Tất cả',
-                            for (final value in filters)
-                              value: statusLabels[value]!,
+                            '': 'Tất cả vai trò',
+                            'USER': 'Người dùng',
+                            'STAFF': 'Nhân viên',
+                            'ADMIN': 'Quản trị viên',
+                            for (final role in _roles.where(
+                              (row) => row['system'] != true,
+                            ))
+                              'custom:${recordId(role['_id'])}':
+                                  '${role['name']}',
                           },
                           onChanged: _mutating
                               ? null
                               : (value) {
                                   setState(
-                                    () =>
-                                        _status = value.isEmpty ? null : value,
+                                    () => _roleFilter = value.isEmpty
+                                        ? null
+                                        : value,
                                   );
                                   _page = 1;
                                   _load();
                                 },
+                        )
+                      : null;
+                  if (roleFilter == null) return statusFilter;
+                  return wideText
+                      ? Column(
+                          children: [
+                            statusFilter,
+                            const SizedBox(height: 12),
+                            roleFilter,
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            Expanded(child: statusFilter),
+                            const SizedBox(width: 8),
+                            Expanded(child: roleFilter),
+                          ],
                         );
-                  final sideBySide =
-                      filter != null &&
-                      box.maxWidth >= 320 &&
-                      MediaQuery.textScalerOf(context).scale(1) <= 1.3;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: sideBySide
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(flex: 5, child: search),
-                              const SizedBox(width: 10),
-                              Expanded(flex: 4, child: filter),
-                            ],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              search,
-                              if (filter != null) ...[
-                                const SizedBox(height: 10),
-                                filter,
-                              ],
-                            ],
-                          ),
-                  );
                 },
-              ),
-            if (resource == 'users') ...[
-              AdminSelectField(
-                label: 'Vai trò',
-                value: _roleFilter ?? '',
-                options: {
-                  '': 'Tất cả vai trò',
-                  'USER': 'USER',
-                  'STAFF': 'STAFF',
-                  'ADMIN': 'ADMIN',
-                  for (final role in _roles.where(
-                    (row) => row['system'] != true,
-                  ))
-                    'custom:${recordId(role['_id'])}': '${role['name']}',
-                },
-                onChanged: _mutating
-                    ? null
-                    : (value) {
-                        setState(
-                          () => _roleFilter = value.isEmpty ? null : value,
-                        );
-                        _page = 1;
-                        _load();
-                      },
               ),
               const SizedBox(height: 12),
             ],
@@ -464,19 +453,30 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
                 _error == null &&
                 (_data?.items.isEmpty ?? false)) ...[
               EmptyView(
-                title: _status != null || _search.text.trim().isNotEmpty
+                title:
+                    _status != null ||
+                        _roleFilter != null ||
+                        _search.text.trim().isNotEmpty
                     ? 'Không tìm thấy kết quả'
                     : 'Chưa có dữ liệu.',
-                description: _status != null || _search.text.trim().isNotEmpty
+                description:
+                    _status != null ||
+                        _roleFilter != null ||
+                        _search.text.trim().isNotEmpty
                     ? 'Thử đổi từ khóa hoặc trạng thái đã chọn.'
                     : 'Các mục sẽ xuất hiện ở đây khi được tạo.',
                 icon: module.icon,
               ),
-              if (_status != null || _search.text.trim().isNotEmpty)
+              if (_status != null ||
+                  _roleFilter != null ||
+                  _search.text.trim().isNotEmpty)
                 OutlinedButton.icon(
                   onPressed: () {
                     _search.clear();
-                    setState(() => _status = null);
+                    setState(() {
+                      _status = null;
+                      _roleFilter = null;
+                    });
                     _page = 1;
                     _load();
                   },
@@ -492,17 +492,61 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
                   child: ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
+                    leading: resource == 'users'
+                        ? CircleAvatar(
+                            radius: 18,
+                            child: Text(
+                              _title(record).trim().isEmpty
+                                  ? '?'
+                                  : _title(record)
+                                        .trim()
+                                        .split(RegExp(r'\s+'))
+                                        .take(2)
+                                        .map(
+                                          (part) => part.characters.first
+                                              .toUpperCase(),
+                                        )
+                                        .join(),
+                            ),
+                          )
+                        : null,
                     title: Text(
                       _title(record),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: Text(
-                      _subtitle(record),
-                      maxLines: resource == 'dictionary' ? 3 : 4,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    subtitle: resource == 'users' || resource == 'dictionary'
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                resource == 'users'
+                                    ? '${record['email'] ?? 'Tài khoản dùng thử'}'
+                                    : '${record['categoryId'] is Map ? record['categoryId']['name'] : 'Danh mục'} · ${record['definition'] ?? ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              Wrap(
+                                spacing: 4,
+                                runSpacing: 4,
+                                children: [
+                                  if (resource == 'users')
+                                    _recordBadge(_roleLabel(record)),
+                                  _recordBadge(
+                                    statusLabels[record['status']] ??
+                                        '${record['status'] ?? ''}',
+                                  ),
+                                ],
+                              ),
+                            ],
+                          )
+                        : Text(
+                            _subtitle(record),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                     onTap: resource == 'roles'
                         ? () => showDialog<void>(
                             context: context,
@@ -539,7 +583,10 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
                               IconButton(
                                 tooltip: 'Sửa',
                                 iconSize: 20,
-                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
                                 onPressed: _mutating
                                     ? null
                                     : () => _edit(record),
@@ -548,7 +595,10 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
                               IconButton(
                                 tooltip: 'Xóa',
                                 iconSize: 20,
-                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
                                 color: Theme.of(context).colorScheme.error,
                                 onPressed: _mutating
                                     ? null

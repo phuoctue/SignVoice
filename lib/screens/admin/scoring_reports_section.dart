@@ -72,20 +72,32 @@ class _ScoringReportsSectionState extends State<ScoringReportsSection> {
 
   @override
   Widget build(BuildContext context) => AppCard(
+    padding: const EdgeInsets.all(12),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Báo chấm sai',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'Báo chấm sai',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Làm mới báo cáo',
+              onPressed: _busy ? null : _load,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
         ),
-        const SizedBox(height: 4),
-        const Text('Ưu tiên thu lại mẫu từ phản hồi của người học.'),
         const ExpansionTile(
           tilePadding: EdgeInsets.zero,
+          dense: true,
+          childrenPadding: EdgeInsets.only(bottom: 8),
           title: Text('Cách ưu tiên báo cáo'),
           children: [
             Text(
@@ -93,7 +105,7 @@ class _ScoringReportsSectionState extends State<ScoringReportsSection> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         SegmentedButton<String>(
           segments: const [
             ButtonSegment(value: 'OPEN', label: Text('Chưa xử lý')),
@@ -112,16 +124,14 @@ class _ScoringReportsSectionState extends State<ScoringReportsSection> {
                   _load();
                 },
         ),
-        TextButton(
-          onPressed: _busy ? null : _load,
-          child: const Text('Làm mới báo cáo'),
-        ),
+        const SizedBox(height: 8),
         if (_busy)
           const LinearProgressIndicator(semanticsLabel: 'Đang tải báo cáo'),
-        if (_error != null) LoadErrorNotice(error: _error!, onRetry: _busy ? null : _load),
+        if (_error != null)
+          LoadErrorNotice(error: _error!, onRetry: _busy ? null : _load),
         if (!_busy && _error == null && _items.isEmpty)
           Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(vertical: 16),
             child: Column(
               children: [
                 Icon(
@@ -129,7 +139,7 @@ class _ScoringReportsSectionState extends State<ScoringReportsSection> {
                   size: 32,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 const Text(
                   'Chưa có báo cáo.',
                   style: TextStyle(fontWeight: FontWeight.w600),
@@ -180,9 +190,7 @@ class _ScoringReportsSectionState extends State<ScoringReportsSection> {
             ),
           ),
         const Divider(),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Row(
           children: [
             TextButton(
               onPressed: _busy || _page <= 1
@@ -193,8 +201,12 @@ class _ScoringReportsSectionState extends State<ScoringReportsSection> {
                     },
               child: const Text('Trước'),
             ),
-            Text(
-              'Trang $_page/${_total == 0 ? 1 : (_total / 20).ceil()} · $_total từ',
+            Expanded(
+              child: Text(
+                'Trang $_page/${_total == 0 ? 1 : (_total / 20).ceil()} · $_total từ',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
             TextButton(
               onPressed: _busy || _page * 20 >= _total

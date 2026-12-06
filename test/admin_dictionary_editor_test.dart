@@ -54,7 +54,7 @@ void main() {
     expect(find.byType(AdminDashboardScreen), findsOneWidget);
     expect(find.text('Tổng quan'), findsNothing);
     final first = tester.getTopLeft(find.text('Tài khoản').first);
-    final second = tester.getTopLeft(find.text('Mục từ điển'));
+    final second = tester.getTopLeft(find.text('Phiên hoạt động'));
     expect(second.dx, greaterThan(first.dx), reason: 'cards sit side by side');
     expect(tester.takeException(), isNull);
   });
@@ -77,9 +77,10 @@ void main() {
     expect((refresh.center.dy - add.center.dy).abs(), lessThan(4));
     final search = tester.getRect(find.widgetWithText(TextField, 'Tìm mục từ'));
     final status = tester.getRect(find.byType(AdminSelectField));
-    expect((search.top - status.top).abs(), lessThan(4));
-    // Published entries do not repeat their status; actions are small icons.
-    expect(find.textContaining('Đã xuất bản'), findsNothing);
+    expect(status.top, greaterThan(search.top));
+    expect(search.width, greaterThan(300));
+    // Status is visible as a small badge on every dictionary row.
+    expect(find.text('Đã xuất bản'), findsOneWidget);
     expect(find.byTooltip('Sửa'), findsOneWidget);
     expect(find.byTooltip('Xóa'), findsOneWidget);
     expect(find.byType(PopupMenuButton<String>), findsNothing);

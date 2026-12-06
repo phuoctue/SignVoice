@@ -42,6 +42,8 @@ async function run(){
     const page=await context.newPage();page.setDefaultTimeout(20000);page.on('pageerror',error=>errors.push(error.message));
     await page.goto(site+'/app/tu-dien/dang-hoc');
     const card=page.getByTestId('learning-assistant');await card.waitFor();
+    const toggle=card.getByRole('button',{expanded:false});
+    await toggle.click();
     await card.getByRole('status').waitFor();
     assert.equal(await card.getAttribute('aria-busy'),'true');
     mode='rules';release();await card.getByRole('heading',{name:'Hôm nay nên làm'}).waitFor();

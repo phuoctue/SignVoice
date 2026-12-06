@@ -321,6 +321,7 @@ void main() {
         );
 
         // Next word in list must stay locked matching server unlocked=false.
+        await tap(tester, find.byKey(const ValueKey('lesson-list-button')));
         final word2Btn = find.byKey(const ValueKey('lesson-word-2'));
         await tester.scrollUntilVisible(
           word2Btn,
@@ -328,11 +329,15 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         expect(tester.widget<TextButton>(word2Btn).onPressed, isNull);
+        await tap(tester, find.byTooltip('Đóng danh sách bài'));
 
         // Practice action must remain disabled until camera passes.
         final practiceBtn = find.widgetWithText(TextButton, 'Luyện tập');
+        await tester.scrollUntilVisible(practiceBtn, 200, scrollable: find.byType(Scrollable).first);
         expect(tester.widget<TextButton>(practiceBtn).onPressed, isNull);
 
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+        await tester.pumpAndSettle();
         // Enter camera step -> Next stays disabled until server confirms PASSED.
         await tap(tester, find.text('Thực hành camera'));
         expect(find.byType(CameraPracticePanel), findsOneWidget);

@@ -4,6 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/features/learning/learning_hub.dart';
+import 'package:sign_voice/features/learning/learning_history_screen.dart';
+import 'package:sign_voice/features/learning/learning_insights_screen.dart';
+import 'package:sign_voice/features/learning/learning_widgets.dart';
 import 'package:sign_voice/features/learning/topic_hierarchy.dart';
 import 'package:sign_voice/features/learning/topic_learning_screen.dart';
 import 'package:sign_voice/features/learning/topic_word_list_screen.dart';
@@ -226,6 +229,23 @@ class _TreeLearningService extends DemoLearningService {
       },
       enrolled: enrolled,
       summary: {'total': 13, 'learning': 10, 'remembered': 3, 'review': 0},
+    );
+  }
+}
+
+class _StudyingLearningService extends _TreeLearningService {
+  @override
+  Future<LearningRecord> assistant() async => {'actions': <LearningRecord>[], 'weekly': <String, dynamic>{}};
+  @override
+  Future<LearningPage> history({int page = 1, int pageSize = 10, String search = '', String? entryId}) async => LearningPage(items: []);
+  @override
+  Future<LearningRecord> insights({int days = 7, int page = 1}) async => {};
+  @override
+  Future<LearningPage> progress({int page = 1, String stage = 'ALL'}) async {
+    final result = await super.progress(page: page, stage: stage);
+    return LearningPage(
+      items: result.items,
+      summary: {'total': 33, 'learning': 10, 'remembered': 23, 'review': 3},
     );
   }
 }
@@ -528,13 +548,15 @@ void main() {
     expect(find.byType(LearningHub), findsOneWidget);
   });
 
-  testWidgets('LearningHub renders collapsible parent/child tree and opens parent topic via Mở nhóm', (
+  testWidgets('LearningHub renders collapsible parent/child tree and opens parent topic by tapping its card', (
     tester,
   ) async {
     await mountApp(tester, screen: 'S22');
 
     expect(find.byType(LearningHub), findsOneWidget);
-    expect(find.textContaining('20 chủ đề nhỏ trong 2 nhóm lớn'), findsOneWidget);
+    expect(find.textContaining('20 chủ đề nhỏ · 2 nhóm'), findsOneWidget);
+    expect(find.text('Mở nhóm'), findsNothing);
+    expect(find.byKey(const ValueKey('hub-status-filter')), findsOneWidget);
     final groupFinder = find.byKey(const ValueKey('hub-tree-group-$_parentCommId'));
     await tester.scrollUntilVisible(
       groupFinder,
@@ -550,7 +572,7 @@ void main() {
 
     expect(find.text('Chủ đề 1/19'), findsOneWidget);
 
-    // Open parent topic screen via Mở nhóm
+    // Tap the card body to open the parent topic.
     final openGroup = find.byKey(const ValueKey('hub-open-parent-$_parentCommId'));
     await tester.ensureVisible(openGroup);
     await tester.pumpAndSettle();
@@ -560,6 +582,89 @@ void main() {
     expect(find.byKey(const ValueKey('parent-topic-header')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'studying hierarchy wraps review subtitle and starts with collapsed assistant',
+    (tester) async {
+      await mountApp(
+        tester,
+        screen: '/learn?tab=1',
+        learningService: _StudyingLearningService(),
+        size: const Size(360, 780),
+        fontScale: 1.4,
+      );
+      expect(find.text('Lịch sử học tập'), findsNothing);
+      expect(find.text('Thống kê & mục tiêu'), findsNothing);
+      final review = find.byKey(const ValueKey('studying-review-callout'));
+      await tester.scrollUntilVisible(review, 200, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      final subtitle = tester.widget<Text>(
+        find.text('Ôn nhanh để củng cố ký hiệu và cập nhật lịch nhắc.'),
+      );
+      expect(subtitle.maxLines, isNull);
+      expect(subtitle.overflow, isNot(TextOverflow.ellipsis));
+      final assistant = find.byKey(const ValueKey('learning-assistant'));
+      await tester.scrollUntilVisible(assistant, 200, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Hôm nay nên làm'), findsNothing);
+      final stats = find.byType(LearningSummary);
+      await tester.scrollUntilVisible(stats, 200, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      expect(find.text('10 từ'), findsOneWidget);
+      expect(find.text('23 từ'), findsOneWidget);
+      expect(find.text('3 từ'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final destination in ['Lịch sử học tập', 'Thống kê & mục tiêu']) {
+    testWidgets('studying menu keeps $destination reachable', (tester) async {
+      await mountApp(
+        tester,
+        screen: '/learn?tab=1',
+        learningService: _StudyingLearningService(),
+        size: const Size(360, 780),
+      );
+      expect(find.text(destination), findsNothing);
+      await tester.tap(find.byTooltip('Tùy chọn học tập'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(destination));
+      await tester.pumpAndSettle();
+      expect(
+        destination == 'Lịch sử học tập'
+            ? find.byType(LearningHistoryScreen)
+            : find.byType(LearningInsightsScreen),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+    'compact hub filters and group expansion fit a 360dp dark phone',
+    (tester) async {
+      await mountApp(
+        tester,
+        screen: 'S22',
+        size: const Size(360, 780),
+        themeMode: ThemeMode.dark,
+        fontScale: 1.4,
+      );
+      expect(find.byTooltip('Từ điển công khai'), findsOneWidget);
+      expect(find.byTooltip('Làm mới'), findsOneWidget);
+      expect(find.byTooltip('Ký hiệu yêu thích'), findsOneWidget);
+      final filter = find.byKey(const ValueKey('hub-status-filter'));
+      await tester.ensureVisible(filter);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(filter).height, greaterThanOrEqualTo(48));
+      expect(find.text('Mở rộng tất cả'), findsNothing);
+      await tester.tap(find.byTooltip('Tùy chọn học tập'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mở rộng tất cả'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('renders cleanly on small screen in light theme with large text scale and Semantics', (
     tester,

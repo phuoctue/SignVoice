@@ -341,7 +341,9 @@ void main() {
               .semanticsOwner!
               .rootSemanticsNode!,
         );
-        final live = nodes.where((node) => node.flagsCollection.isLiveRegion);
+        final live = nodes.where(
+          (node) => node.flagsCollection.isLiveRegion && node.label == result.text,
+        );
         expect(live, hasLength(1));
         final announcement = live.single;
         // V91's isolated-role probe: a status must not be the duration button.
@@ -375,7 +377,8 @@ void main() {
           ),
         );
         final selector = nodes.singleWhere(
-          (node) => node.label.contains('Thời lượng ghi hình'),
+          (node) => node.label.contains('Thời lượng ghi hình') &&
+              node.flagsCollection.isButton,
         );
         expect(selector.id, isNot(announcement.id));
         expect(selector.flagsCollection.isButton, true);
@@ -411,7 +414,7 @@ void main() {
         expect(controller.durationMode, RecordingDurationMode.short);
         // Restore the fixture using the same independently reachable control.
         await tester.tap(
-          find.byType(DropdownButtonFormField<RecordingDurationMode>),
+          find.byKey(const ValueKey(RecordingDurationMode.auto)),
         );
         await tester.pumpAndSettle();
         await tester.tap(find.text('Tự động').hitTestable().last);

@@ -304,6 +304,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tùy chọn học tập'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Thống kê & mục tiêu'));
     await tester.tap(find.text('Thống kê & mục tiêu'));
     await tester.pump();
@@ -463,6 +465,8 @@ void main() {
           initialScreen: '/learn?tab=1',
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Tùy chọn học tập'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Thống kê & mục tiêu'));
       await tester.tap(find.text('Thống kê & mục tiêu'));

@@ -464,7 +464,10 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                       onPressed: () async {
                         if (!await openMediaAppSettings() && mounted) {
                           if (!context.mounted) return;
-                          toast(context, 'Chưa mở được Cài đặt. Hãy mở Cài đặt của thiết bị.');
+                          toast(
+                            context,
+                            'Chưa mở được Cài đặt. Hãy mở Cài đặt của thiết bị.',
+                          );
                         }
                       },
                       icon: const Icon(Icons.settings),
@@ -1145,60 +1148,83 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               if (c.phase != CameraPracticePhase.result)
                 _buildActions(active, enabled),
               const SizedBox(height: 8),
-              DropdownButtonFormField<RecordingDurationMode>(
-                key: ValueKey(_durationMode),
-                initialValue: _durationMode,
-                decoration: const InputDecoration(
-                  labelText: 'Thời lượng ghi hình',
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: RecordingDurationMode.auto,
-                    child: Text('Tự động'),
-                  ),
-                  DropdownMenuItem(
-                    value: RecordingDurationMode.short,
-                    child: Text('Ngắn'),
-                  ),
-                  DropdownMenuItem(
-                    value: RecordingDurationMode.long,
-                    child: Text('Dài'),
-                  ),
-                  DropdownMenuItem(
-                    value: RecordingDurationMode.custom,
-                    child: Text('Tùy chỉnh'),
+              Text(
+                'Thời lượng ghi hình',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+              Wrap(
+                spacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final option in const [
+                    (RecordingDurationMode.auto, 'Tự động'),
+                    (RecordingDurationMode.short, 'Ngắn'),
+                    (RecordingDurationMode.long, 'Dài'),
+                    (RecordingDurationMode.custom, 'Tùy chỉnh'),
+                  ])
+                    ChoiceChip(
+                      key: ValueKey(option.$1),
+                      label: Semantics(
+                        label: _durationMode == option.$1
+                            ? 'Thời lượng ghi hình · ${option.$2}'
+                            : option.$2,
+                        excludeSemantics: true,
+                        child: Text(option.$2),
+                      ),
+                      selected: _durationMode == option.$1,
+                      showCheckmark: false,
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      onSelected: enabled && !c.busy
+                          ? (_) => unawaited(_setDuration(option.$1))
+                          : null,
+                    ),
+                  if (_durationMode == RecordingDurationMode.custom)
+                    SizedBox(
+                      width: 116,
+                      child: TextFormField(
+                        key: const ValueKey('camera-custom-duration'),
+                        initialValue: (_customDurationMs / 1000)
+                            .toStringAsFixed(1),
+                        enabled: enabled && !c.busy,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Giây (2–8)',
+                          isDense: true,
+                        ),
+                        validator: (value) {
+                          final seconds = double.tryParse(
+                            (value ?? '').replaceAll(',', '.'),
+                          );
+                          return seconds == null ||
+                                  !seconds.isFinite ||
+                                  seconds < 2 ||
+                                  seconds > 8
+                              ? 'Nhập 2–8 giây'
+                              : null;
+                        },
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        onChanged: (value) {
+                          final seconds = double.tryParse(
+                            value.replaceAll(',', '.'),
+                          );
+                          if (seconds != null &&
+                              seconds.isFinite &&
+                              seconds >= 2 &&
+                              seconds <= 8) {
+                            unawaited(_setCustomDuration(seconds * 1000));
+                          }
+                        },
+                      ),
+                    ),
+                  Text(
+                    '${(c.recordingDuration.inMilliseconds / 1000).toStringAsFixed(1)} giây',
+                    key: const ValueKey('camera-duration-seconds'),
+                    style: Theme.of(context).textTheme.labelMedium,
                   ),
                 ],
-                onChanged: enabled && !c.busy
-                    ? (mode) {
-                        if (mode != null) unawaited(_setDuration(mode));
-                      }
-                    : null,
               ),
-              Text(
-                '${(c.recordingDuration.inMilliseconds / 1000).toStringAsFixed(1)} giây',
-                key: const ValueKey('camera-duration-seconds'),
-              ),
-              if (_durationMode == RecordingDurationMode.custom)
-                Slider(
-                  key: const ValueKey('camera-custom-duration'),
-                  value: _customDurationMs.toDouble(),
-                  min: 2000,
-                  max: 8000,
-                  divisions: 12,
-                  label:
-                      '${(_customDurationMs / 1000).toStringAsFixed(1)} giây',
-                  semanticFormatterCallback: (value) =>
-                      '${(value / 1000).toStringAsFixed(1)} giây',
-                  onChanged: enabled && !c.busy
-                      ? (value) => unawaited(_setCustomDuration(value))
-                      : null,
-                ),
               if (widget.onReviewSample == null &&
                   widget.word['videoUrl'] is String &&
                   '${widget.word['videoUrl']}'.isNotEmpty) ...[

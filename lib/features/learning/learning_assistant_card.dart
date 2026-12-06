@@ -9,7 +9,9 @@ class LearningAssistantCard extends StatefulWidget {
     super.key,
     required this.load,
     required this.onAction,
+    this.initiallyCollapsed = false,
   });
+  final bool initiallyCollapsed;
   final Future<LearningRecord> Function() load;
   final Future<void> Function(LearningRecord) onAction;
   @override
@@ -24,7 +26,9 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getBool(expansionKey);
-      if (mounted) setState(() => expanded = saved ?? true);
+      if (mounted) {
+        setState(() => expanded = saved ?? !widget.initiallyCollapsed);
+      }
       if (saved == null) await prefs.setBool(expansionKey, false);
     } catch (_) {}
   }
@@ -159,54 +163,57 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
               onTap: _toggle,
               borderRadius: BorderRadius.circular(12),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.auto_awesome_outlined,
-                      color: scheme.primary,
-                      size: 22,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Trợ lý học tập',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            loading
-                                ? 'Đang chuẩn bị kế hoạch học…'
-                                : actions
-                                      .map(
-                                        (a) => a['kind'] == 'review'
-                                            ? 'Ôn ${a['count'] ?? ''} từ đến hạn'
-                                            : RegExp(
-                                                    r'còn \d+ từ[^.!]*',
-                                                    caseSensitive: false,
-                                                  )
-                                                  .firstMatch('${a['detail']}')
-                                                  ?.group(0),
-                                      )
-                                      .whereType<String>()
-                                      .join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: small,
-                          ),
-                        ],
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.auto_awesome_outlined,
+                        color: scheme.primary,
+                        size: 22,
                       ),
-                    ),
-                    AnimatedRotation(
-                      turns: expanded ? .5 : 0,
-                      duration: const Duration(milliseconds: 180),
-                      child: const Icon(Icons.expand_more),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Trợ lý học tập',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              loading
+                                  ? 'Đang chuẩn bị kế hoạch học…'
+                                  : actions
+                                        .map(
+                                          (a) => a['kind'] == 'review'
+                                              ? 'Ôn ${a['count'] ?? ''} từ đến hạn'
+                                              : RegExp(
+                                                      r'còn \d+ từ[^.!]*',
+                                                      caseSensitive: false,
+                                                    )
+                                                    .firstMatch(
+                                                      '${a['detail']}',
+                                                    )
+                                                    ?.group(0),
+                                        )
+                                        .whereType<String>()
+                                        .join(' · '),
+                              style: small,
+                            ),
+                          ],
+                        ),
+                      ),
+                      AnimatedRotation(
+                        turns: expanded ? .5 : 0,
+                        duration: const Duration(milliseconds: 180),
+                        child: const Icon(Icons.expand_more),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

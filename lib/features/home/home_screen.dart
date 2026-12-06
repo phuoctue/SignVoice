@@ -66,7 +66,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ? 'Chào buổi chiều,'
         : 'Chào buổi tối,';
     return AppPage(
-      title: 'SignVoice',
+      title: 'Trang chủ',
+      padding: const EdgeInsets.all(16),
       showBack: false,
       tabIndex: 0,
       actions: [
@@ -96,17 +97,17 @@ class _HomeScreenState extends State<HomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (state.guest) const GuestDataPanel(compact: true),
-          BodyText(greeting),
-          const SizedBox(height: 4),
-          Heading('$name 👋', size: 24),
-          const SizedBox(height: 16),
+          Heading(name, size: 20),
+          const SizedBox(height: 2),
+          BodyText('${greeting.replaceAll(',', '')}. Cùng học vài phút nhé.'),
+          const SizedBox(height: 12),
           TodayReviewCard(
             key: ValueKey('home-review:${auth.user?.id}:${auth.accountEpoch}'),
             service: context.read<LearningService>(),
             enabled: auth.isAuthenticated && auth.user?.isGuest == false,
           ),
           const SizedBox(height: 24),
-          const Heading('Hôm nay bạn muốn giao tiếp như thế nào?', size: 18),
+          const Heading('Giao tiếp', size: 18),
           const SizedBox(height: 16),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -222,7 +223,7 @@ class _FeatureCard extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(22),
+    padding: const EdgeInsets.all(16),
     width: double.infinity,
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(22),
@@ -235,7 +236,7 @@ class _FeatureCard extends StatelessWidget {
         Positioned(
           right: 0,
           top: 0,
-          child: Icon(icon, size: 72, color: Colors.white.withAlpha(40)),
+          child: Icon(icon, size: 40, color: Colors.white.withAlpha(40)),
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,7 +247,7 @@ class _FeatureCard extends StatelessWidget {
               title,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 21,
+                fontSize: 18,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -259,7 +260,7 @@ class _FeatureCard extends StatelessWidget {
                 height: 1.5,
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
             FilledButton(
               onPressed: onTap,
               style: FilledButton.styleFrom(

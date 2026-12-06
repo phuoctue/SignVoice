@@ -70,13 +70,17 @@ void main() {
     final c = state.c as CameraPracticeController;
     expect(c.recordingDuration.inMilliseconds, 7500);
     expect(find.text('7.5 giây'), findsOneWidget);
-    final slider = tester.widget<Slider>(
-      find.byKey(const ValueKey('camera-custom-duration')),
-    );
-    expect(slider.divisions, 12);
-    slider.onChanged!(2000);
+    final input = find.byKey(const ValueKey('camera-custom-duration'));
+    await tester.ensureVisible(input);
+    await tester.enterText(input, '2');
     await tester.pumpAndSettle();
     expect(c.recordingDuration.inMilliseconds, 2000);
+    await tester.enterText(input, '9');
+    await tester.pumpAndSettle();
+    expect(c.recordingDuration.inMilliseconds, 2000);
+    expect(find.text('Nhập 2–8 giây'), findsOneWidget);
+    await tester.enterText(input, '2');
+    await tester.pumpAndSettle();
     expect(find.text('2.0 giây'), findsOneWidget);
     expect(
       (await SharedPreferences.getInstance()).getInt(

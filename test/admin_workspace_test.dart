@@ -115,10 +115,12 @@ void main() {
       final dictionary = tester.getTopLeft(find.text('Mục từ điển'));
       final published = tester.getTopLeft(find.text('Đã xuất bản'));
       final sessions = tester.getTopLeft(find.text('Phiên hoạt động'));
-      expect(accounts.dy, dictionary.dy);
-      expect(published.dy, sessions.dy);
-      expect(published.dy, greaterThan(accounts.dy));
-      expect(dictionary.dx, greaterThan(accounts.dx));
+      expect(accounts.dy, sessions.dy);
+      expect(dictionary.dy, greaterThan(accounts.dy));
+      expect(published.dy, dictionary.dy);
+      expect(sessions.dx, greaterThan(accounts.dx));
+      expect(find.text('Hệ thống'), findsOneWidget);
+      expect(find.text('Nội dung'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('Báo cáo nội dung')).dy,
         greaterThan(sessions.dy),
@@ -279,7 +281,7 @@ void main() {
       );
       for (final label in [
         'Tài khoản',
-        'Role & phân quyền',
+        'Vai trò & phân quyền',
         'Phiên đăng nhập',
       ]) {
         expect(find.widgetWithText(ListTile, label), findsNothing);
@@ -343,7 +345,7 @@ void main() {
           permissions: ['admin:access', 'dictionary:read'],
         ),
       );
-      expect(find.text('Role & phân quyền'), findsNothing);
+      expect(find.text('Vai trò & phân quyền'), findsNothing);
       expect(find.text('Tài khoản'), findsNothing);
       await tester.scrollUntilVisible(
         find.widgetWithText(ListTile, 'Từ điển'),
@@ -351,7 +353,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.widgetWithText(ListTile, 'Từ điển'), findsOneWidget);
-      expect(find.text('Role & phân quyền'), findsNothing);
+      expect(find.text('Vai trò & phân quyền'), findsNothing);
       expect(find.text('Tài khoản'), findsNothing);
       Navigator.pushNamed(
         tester.element(find.byType(NavigationBar)),

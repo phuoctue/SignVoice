@@ -283,6 +283,7 @@ void main() {
     (tester) async {
       final service = PracticeLearningService();
       await mount(tester, service, screen: '$topic?study=1');
+      await tap(tester, find.byKey(const ValueKey('lesson-list-button')));
       final locked = find.byKey(const ValueKey('lesson-word-2'));
       await tester.scrollUntilVisible(
         locked,
@@ -290,6 +291,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(tester.widget<TextButton>(locked).onPressed, isNull);
+      await tap(tester, find.byTooltip('Đóng danh sách bài'));
       expect(find.textContaining('dataset nguồn'), findsNothing);
       await tap(tester, find.text('Bài tiếp theo', skipOffstage: false));
       expect(find.text('Bài 2 / 4 · Từ 2'), findsOneWidget);
@@ -350,6 +352,7 @@ void main() {
       expect(service.practice.creates, 1);
       expect(find.text('3 / 7 từ đúng ngay lần đầu'), findsOneWidget);
       await tap(tester, find.text('Tiếp tục học'));
+      await tap(tester, find.byKey(const ValueKey('lesson-list-button')));
       await tap(tester, find.byKey(const ValueKey('lesson-word-1')));
       expect(find.text('Đã nhớ'), findsOneWidget);
       expect(tester.takeException(), isNull);

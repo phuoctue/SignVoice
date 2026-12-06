@@ -148,13 +148,14 @@ class SignTutorButton extends StatelessWidget {
   Widget build(BuildContext context) => FilledButton.tonalIcon(
     style: FilledButton.styleFrom(
       minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       shape: const StadiumBorder(),
     ),
-    icon: const Icon(Icons.auto_awesome_outlined),
+    icon: const Icon(Icons.auto_awesome_outlined, size: 18),
     label: const Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Hỏi trợ lý'),
+        Flexible(child: Text('Hỏi trợ lý', style: TextStyle(fontSize: 12))),
         SizedBox(width: 8),
         Text('• AI', style: TextStyle(fontSize: 10)),
       ],

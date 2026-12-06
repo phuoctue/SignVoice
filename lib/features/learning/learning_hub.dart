@@ -180,7 +180,8 @@ class _LearningHubState extends State<LearningHub> {
     final kind = action['kind'];
     final route = switch (kind) {
       'review' => '/learn/topic/$topicId?stage=REVIEW',
-      'practice' || 'lesson' => '/learn/topic/$topicId?study=1&page=${action['page']}&word=${action['entryId']}${kind == 'practice' ? '&step=camera' : ''}',
+      'practice' || 'lesson' =>
+        '/learn/topic/$topicId?study=1&page=${action['page']}&word=${action['entryId']}${kind == 'practice' ? '&step=camera' : ''}',
       'explore' => '/learn',
       _ => '/learn/insights',
     };
@@ -706,10 +707,6 @@ class _LearningHubState extends State<LearningHub> {
       }
     }
 
-    final allExpanded =
-        filteredGroups.isNotEmpty &&
-        filteredGroups.every((g) => _expandedGroups.contains(g.key));
-
     return [
       SingleChildScrollView(
         key: const ValueKey('hub-parent-chip-rail'),
@@ -737,56 +734,34 @@ class _LearningHubState extends State<LearningHub> {
           ],
         ),
       ),
-      const SizedBox(height: 10),
-      Wrap(
-        spacing: 8,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          ChoiceChip(
-            materialTapTargetSize: MaterialTapTargetSize.padded,
-            label: const Text('Tất cả'),
-            selected: _hubFilter == _HubProgressFilter.all,
-            onSelected: (_) =>
-                setState(() => _hubFilter = _HubProgressFilter.all),
+      const SizedBox(height: 4),
+      SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<_HubProgressFilter>(
+          key: const ValueKey('hub-status-filter'),
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            textStyle: const TextStyle(fontSize: 12),
           ),
-          ChoiceChip(
-            materialTapTargetSize: MaterialTapTargetSize.padded,
-            label: const Text('Đang học'),
-            selected: _hubFilter == _HubProgressFilter.learning,
-            onSelected: (_) =>
-                setState(() => _hubFilter = _HubProgressFilter.learning),
-          ),
-          ChoiceChip(
-            materialTapTargetSize: MaterialTapTargetSize.padded,
-            label: const Text('Chưa bắt đầu'),
-            selected: _hubFilter == _HubProgressFilter.notStarted,
-            onSelected: (_) =>
-                setState(() => _hubFilter = _HubProgressFilter.notStarted),
-          ),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+          segments: const [
+            ButtonSegment(value: _HubProgressFilter.all, label: Text('Tất cả')),
+            ButtonSegment(
+              value: _HubProgressFilter.learning,
+              label: Text('Đang học'),
             ),
-            onPressed: filteredGroups.isEmpty
-                ? null
-                : () => setState(() {
-                    if (allExpanded) {
-                      _expandedGroups.clear();
-                    } else {
-                      _expandedGroups.addAll(filteredGroups.map((g) => g.key));
-                    }
-                  }),
-            icon: Icon(
-              allExpanded ? Icons.unfold_less : Icons.unfold_more,
-              size: 18,
+            ButtonSegment(
+              value: _HubProgressFilter.notStarted,
+              label: Text('Chưa bắt đầu'),
             ),
-            label: Text(allExpanded ? 'Thu gọn tất cả' : 'Mở rộng tất cả'),
-          ),
-        ],
+          ],
+          selected: {_hubFilter},
+          onSelectionChanged: (value) =>
+              setState(() => _hubFilter = value.single),
+        ),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
       if (filteredGroups.isEmpty)
         EmptyView(
           title: 'Chưa tìm thấy chủ đề phù hợp',
@@ -827,100 +802,95 @@ class _LearningHubState extends State<LearningHub> {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.only(bottom: 14),
-            child: AppCard(
-              key: ValueKey('hub-tree-group-${group.key}'),
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Semantics(
-                    button: true,
-                    expanded: expanded,
-                    label:
-                        'Nhóm chủ đề ${group.label}, ${group.items.length} chủ đề con, ${group.totalWords} từ, đã nhớ ${group.rememberedWords} trên ${group.totalWords} từ',
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => setState(() {
-                        if (_expandedGroups.contains(group.key)) {
-                          _expandedGroups.remove(group.key);
-                        } else {
-                          _expandedGroups.add(group.key);
-                        }
-                      }),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 4,
-                            horizontal: 2,
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
+            child: Semantics(
+              button: true,
+              expanded: expanded,
+              label:
+                  'Nhóm chủ đề ${group.label}, ${group.items.length} chủ đề con, ${group.totalWords} từ, đã nhớ ${group.rememberedWords} trên ${group.totalWords} từ',
+              child: AppCard(
+                key: ValueKey('hub-tree-group-${group.key}'),
+                padding: const EdgeInsets.all(14),
+                onTap: () {
+                  if (group.parentId != null) {
+                    openTopic(group.parentId!);
+                  } else {
+                    setState(
+                      () => expanded
+                          ? _expandedGroups.remove(group.key)
+                          : _expandedGroups.add(group.key),
+                    );
+                  }
+                },
+                child: Column(
+                  key: group.parentId == null
+                      ? null
+                      : ValueKey('hub-open-parent-${group.parentId}'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.layers_outlined,
+                          size: 20,
+                          color: scheme.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(
-                                expanded
-                                    ? Icons.expand_more
-                                    : Icons.chevron_right,
-                                color: scheme.onSurfaceVariant,
+                              Text(
+                                group.label,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                              const SizedBox(width: 6),
-                              Icon(
-                                Icons.layers_outlined,
-                                size: 18,
-                                color: scheme.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      group.label,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '${group.items.length} chủ đề con · ${group.totalWords} từ · ${group.rememberedWords}/${group.totalWords} đã nhớ (${group.percent}%)',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
+                              const SizedBox(height: 4),
+                              Text(
+                                '${group.items.length} chủ đề con · ${group.totalWords} từ',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: scheme.onSurfaceVariant,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TopicMultiProgressBar(
-                    total: group.totalWords,
-                    remembered: group.rememberedWords,
-                    height: 6,
-                  ),
-                  if (group.parentId != null) ...[
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: OutlinedButton.icon(
-                        key: ValueKey('hub-open-parent-${group.parentId}'),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        Semantics(
+                          expanded: expanded,
+                          child: IconButton(
+                            key: ValueKey('hub-expand-${group.key}'),
+                            tooltip:
+                                '${expanded ? 'Thu gọn' : 'Mở rộng'} nhóm ${group.label}',
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            onPressed: () => setState(() {
+                              if (_expandedGroups.contains(group.key)) {
+                                _expandedGroups.remove(group.key);
+                              } else {
+                                _expandedGroups.add(group.key);
+                              }
+                            }),
+                            icon: Icon(
+                              expanded
+                                  ? Icons.expand_more
+                                  : Icons.chevron_right,
+                            ),
+                          ),
                         ),
-                        onPressed: () => openTopic(group.parentId!),
-                        icon: const Icon(Icons.arrow_forward, size: 16),
-                        label: const Text('Mở nhóm'),
-                      ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    TopicMultiProgressBar(
+                      total: group.totalWords,
+                      remembered: group.rememberedWords,
+                      height: 6,
                     ),
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -973,6 +943,41 @@ class _LearningHubState extends State<LearningHub> {
       showBack: widget.personalOnly,
       tabIndex: widget.personalOnly ? null : 1,
       actions: [
+        PopupMenuButton<String>(
+          tooltip: 'Tùy chọn học tập',
+          onSelected: (value) {
+            if (value == 'expand') {
+              setState(() {
+                if (treeGroups.every((g) => _expandedGroups.contains(g.key))) {
+                  _expandedGroups.clear();
+                } else {
+                  _expandedGroups.addAll(treeGroups.map((g) => g.key));
+                }
+              });
+            } else {
+              pushAppRoute(context, value);
+            }
+          },
+          itemBuilder: (_) => [
+            if (treeMode)
+              PopupMenuItem(
+                value: 'expand',
+                child: Text(
+                  treeGroups.every((g) => _expandedGroups.contains(g.key))
+                      ? 'Thu gọn tất cả'
+                      : 'Mở rộng tất cả',
+                ),
+              ),
+            const PopupMenuItem(
+              value: '/learn/history',
+              child: Text('Lịch sử học tập'),
+            ),
+            const PopupMenuItem(
+              value: '/learn/insights',
+              child: Text('Thống kê & mục tiêu'),
+            ),
+          ],
+        ),
         IconButton(
           tooltip: 'Từ điển công khai',
           onPressed: () => pushAppRoute(context, '/dictionary/browse'),
@@ -995,26 +1000,26 @@ class _LearningHubState extends State<LearningHub> {
         key: PageStorageKey('learning-hub-$tab'),
         slivers: learningSlivers([
           if (!widget.personalOnly) LearningTabs(selected: tab),
-          const SizedBox(height: 24),
+          const SizedBox(height: 12),
           Heading(
             [
               'Học ký hiệu theo chủ đề',
               'Chủ đề đang học',
               'Bộ từ mang dấu ấn của bạn',
             ][tab],
-            size: 23,
+            size: 20,
           ),
           const SizedBox(height: 8),
           BodyText(
             treeMode
-                ? 'Khám phá $totalSubTopics chủ đề nhỏ trong ${treeGroups.length} nhóm lớn — mỗi chủ đề khoảng 10–15 ký hiệu để dễ học mỗi ngày.'
+                ? '$totalSubTopics chủ đề nhỏ · ${treeGroups.length} nhóm'
                 : [
                     'Chọn một chủ đề gần gũi. Xem ảnh, video và học từng nhóm 10 từ.',
-                    'Xem mẫu ký hiệu để luyện tập, rồi làm bài ôn theo lịch giãn cách 1–30 ngày.',
+                    'Tiếp tục bài học và ôn tập đúng lúc.',
                     'Tự tạo từ, thêm ảnh ký hiệu và câu ví dụ. Danh sách được lưu riêng theo tài khoản.',
                   ][tab],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
           if (tab != 1)
             TextField(
               controller: search,
@@ -1032,6 +1037,11 @@ class _LearningHubState extends State<LearningHub> {
                 });
               },
               decoration: InputDecoration(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
                 hintText: tab == 0
                     ? 'Tìm chủ đề bạn quan tâm...'
                     : 'Tìm trong từ của tôi...',
@@ -1096,7 +1106,17 @@ class _LearningHubState extends State<LearningHub> {
             AppButton('Tạo từ mới', icon: Icons.add, onPressed: () => edit()),
           ],
           if (tab == 1) ...[
-            LearningSummary(data?.summary ?? {}),
+            if (data?.items.isNotEmpty == true) ...[
+              const Heading('Tiếp tục học', size: 18),
+              const SizedBox(height: 8),
+              progressCard(
+                data!.items.firstWhere((item) {
+                  final counts = item['summary'] as Map? ?? {};
+                  return (counts['remembered'] as num? ?? 0) <
+                      (counts['total'] as num? ?? 0);
+                }, orElse: () => data!.items.first),
+              ),
+            ],
             if ((data?.summary['review'] as num? ?? 0) > 0) ...[
               const SizedBox(height: 10),
               _StudyingReviewStrip(
@@ -1127,24 +1147,17 @@ class _LearningHubState extends State<LearningHub> {
                 ),
               ),
             const SizedBox(height: 12),
-            if (!isDesktopLayout(context))
-              TextButton.icon(
-                onPressed: () => pushAppRoute(context, '/learn/history'),
-                icon: const Icon(Icons.history),
-                label: const Text('Lịch sử học tập'),
+            if (data != null)
+              LearningAssistantCard(
+                key: ValueKey('assistant-$assistantRevision'),
+                load: service.assistant,
+                onAction: assistantAction,
+                initiallyCollapsed: true,
               ),
-            if (!isDesktopLayout(context))
-              TextButton.icon(
-                onPressed: () => pushAppRoute(context, '/learn/insights'),
-                icon: const Icon(Icons.bar_chart_outlined),
-                label: const Text('Thống kê & mục tiêu'),
-              ),
+            const SizedBox(height: 12),
+            LearningSummary(data?.summary ?? {}, compact: true),
             const SizedBox(height: 16),
-            LearningAssistantCard(
-              key: ValueKey('assistant-$assistantRevision'),
-              load: service.assistant,
-              onAction: assistantAction,
-            ),
+            const Heading('Chủ đề của bạn', size: 18),
           ],
           if (!treeMode) ...[
             const SizedBox(height: 20),
@@ -1288,8 +1301,6 @@ class _StudyingReviewStrip extends StatelessWidget {
               ),
               Text(
                 'Ôn nhanh để củng cố ký hiệu và cập nhật lịch nhắc.',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
               ),
             ],

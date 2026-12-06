@@ -336,7 +336,8 @@ class StageFilters extends StatelessWidget {
 }
 
 class LearningSummary extends StatelessWidget {
-  const LearningSummary(this.summary, {super.key});
+  const LearningSummary(this.summary, {super.key, this.compact = false});
+  final bool compact;
   final LearningRecord summary;
   @override
   Widget build(BuildContext context) => Row(
@@ -351,20 +352,23 @@ class LearningSummary extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(3),
             child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 5),
+              padding: EdgeInsets.symmetric(
+                vertical: compact ? 12 : 14,
+                horizontal: compact ? 6 : 5,
+              ),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surface,
                 border: Border.all(
                   color: Theme.of(context).colorScheme.outlineVariant,
                 ),
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(compact ? 20 : 14),
               ),
               child: Column(
                 children: [
                   Text(
-                    '${summary[entry.key] ?? 0}',
-                    style: const TextStyle(
-                      fontSize: 26,
+                    '${summary[entry.key] ?? 0}${compact ? ' từ' : ''}',
+                    style: TextStyle(
+                      fontSize: compact ? 20 : 26,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -373,7 +377,8 @@ class LearningSummary extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 13),
                   ),
-                  const Text('từ', style: TextStyle(fontSize: 12)),
+                  if (!compact)
+                    const Text('từ', style: TextStyle(fontSize: 12)),
                 ],
               ),
             ),

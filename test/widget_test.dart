@@ -317,7 +317,10 @@ void main() {
     await tester.tap(find.text('Vào dùng thử'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
-    await tester.tap(find.text('Từ điển'));
+    await tester.tap(find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text('Từ điển'),
+    ));
     await tester.pumpAndSettle();
     expect(find.text('Khám phá ký hiệu'), findsOneWidget);
     expect(find.text('Khám phá'), findsOneWidget);

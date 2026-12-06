@@ -70,7 +70,7 @@ void main() {
             scrollable: find.byType(Scrollable).first,
           );
           await tester.pumpAndSettle();
-          expect(find.textContaining('Ôn tập hôm nay'), findsWidgets);
+          expect(find.text('Hôm nay'), findsWidgets);
         } else if (name == 'choice' || name == 'recall') {
           expect(find.byType(LearningWordContent), findsOneWidget);
         }
