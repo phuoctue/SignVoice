@@ -72,7 +72,7 @@ export function decodeAdminAuth(value: unknown): AdminAuth {
 	const can = (permission: string) =>
 		hasAdminPermission(role, customRoleId, permissions, permission);
 	const isAdmin = can("admin:access");
-	const isStaff = can("staff:access") || isAdmin;
+	const isStaff = can("staff:access") || isAdmin || can("dictionary:read") || can("categories:read");
 	return {
 		id,
 		email,

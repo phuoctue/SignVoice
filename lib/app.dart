@@ -46,6 +46,8 @@ import 'features/learning/topic_word_list_screen.dart';
 import 'services/learning/learning_service.dart';
 import 'services/learning/sentence_service.dart';
 import 'services/api/api_client.dart';
+import 'services/api/api_exception.dart';
+import 'widgets/load_error_notice.dart';
 import 'services/notifications/notification_service.dart';
 import 'features/notifications/notification_screens.dart';
 import 'features/rewards/rewards_screen.dart';
@@ -536,10 +538,22 @@ class AccessGate extends StatelessWidget {
                     (!auth.isAdmin || !auth.can('users:read'))) ||
                 (screenId.startsWith('/staff/content') &&
                     !auth.can('dictionary:read'))))) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Quyền truy cập')),
-        body: const Center(
-          child: Text('Bạn không có quyền truy cập trang này.'),
+      return AppPage(
+        title: 'Quyền truy cập',
+        child: Column(
+          children: [
+            const Text('403'),
+            LoadErrorNotice(
+              error: ForbiddenException(
+                message: 'Bạn không có quyền truy cập trang này.',
+              ),
+              onRetry: () => auth.refreshUser(),
+            ),
+            TextButton(
+              onPressed: () => openRoot(context, 'S25'),
+              child: const Text('Quay lại'),
+            ),
+          ],
         ),
       );
     }

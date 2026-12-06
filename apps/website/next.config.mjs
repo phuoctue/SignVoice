@@ -4,6 +4,9 @@ export default {
   // Docker image only (Dockerfile sets it); local `next start` keeps the normal build.
   ...(process.env.NEXT_OUTPUT === "standalone" ? { output: "standalone" } : {}),
   experimental: { useTypeScriptCli: true },
+  async redirects() {
+    return [{source: '/admin/sessions', destination: '/app/quan-tri/phien-dang-nhap', permanent: false}];
+  },
   async headers() {
     return ["/:auth(dang-nhap|dang-ky|quen-mat-khau|dat-lai-mat-khau)", "/app/:path*"].map((source) => ({
       source, headers: [{ key: "Cache-Control", value: "no-store" }],

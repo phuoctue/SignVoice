@@ -1354,7 +1354,7 @@ class _AdminEditorScreenState extends State<AdminEditorScreen> {
                           [
                             'DRAFT',
                             if (auth.can('content:publish')) 'PUBLISHED',
-                            'ARCHIVED',
+                            if (editing || auth.can('content:publish')) 'ARCHIVED',
                           ],
                           (value) => _status = value,
                           spaced: false,

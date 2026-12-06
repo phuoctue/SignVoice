@@ -448,7 +448,14 @@ export async function getActiveSessions(
     const { page = 1, limit = 20 } = req.query;
     const skip = (Number(page) - 1) * Number(limit);
 
-    const effective = await effectiveSessions();
+    const search = String(req.query.search ?? '').trim();
+    let effective = await effectiveSessions();
+    if (search) {
+      const users = await User.find(/^[a-f0-9]{24}$/i.test(search)
+        ? {_id: search} : {email: search.toLowerCase()}).select('_id');
+      const ids = new Set(users.map(user => String(user._id)));
+      effective = effective.filter(row => ids.has(String(row.userId)));
+    }
     const total = effective.length;
     const selected = effective.slice(skip, skip + Number(limit));
     await AuthSession.populate(selected, {path: 'userId', select: 'displayName email role'});

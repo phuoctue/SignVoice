@@ -116,6 +116,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         group('Tài khoản', [
           (
+            'Khu vực quản trị',
+            'Truy cập theo quyền của tài khoản',
+            Icons.admin_panel_settings_outlined,
+            'admin',
+          ),
+          (
             'Chỉnh sửa hồ sơ',
             'Thông tin tài khoản và vai trò sử dụng',
             Icons.person_outline,
@@ -209,6 +215,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final auth = context.watch<AuthProvider>();
     if (isDesktopLayout(context)) return desktopProfile(context, state, auth);
     const items = <(String, String, IconData, String)>[
+      (
+        'Khu vực quản trị',
+        'Truy cập theo quyền của tài khoản',
+        Icons.admin_panel_settings_outlined,
+        'admin',
+      ),
       (
         'Chỉnh sửa hồ sơ',
         'Thông tin tài khoản và vai trò sử dụng',
