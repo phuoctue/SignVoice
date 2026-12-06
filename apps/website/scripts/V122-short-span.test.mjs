@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { adaptD1Template, matchSign } from "../lib/sign-practice/matcher.ts";
+import { adaptD1Template, matchSign, componentScore } from "../lib/sign-practice/matcher.ts";
 import { attempt } from "./V115-speed-benchmark.mjs";
 
 const fixture = JSON.parse(
@@ -38,7 +38,7 @@ test("V122 short spans require stronger geometry while preserving close replays"
 		if (result.distance <= 0.04)
 			assert.ok(
 				Math.abs(result.score - Math.min(result.quality.scoreCap ?? 1,
-					Math.exp(-result.distance / 0.24) * (0.95 + 0.05 * Math.min(1, result.quality.coverage)))) < 1e-12,
+					componentScore(result.components))) < 1e-12,
 			);
 	}
 	assert.ok(
