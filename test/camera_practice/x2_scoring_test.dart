@@ -63,7 +63,7 @@ void main() {
       final difference = (r.score - (expected['score'] as num)).abs() * 100;
       if (difference > maxScoreDifference) maxScoreDifference = difference;
       expect(difference, lessThan(1e-13), reason: v['name']);
-      expect(r.passed(.5), v['pass'], reason: v['name']);
+      expect(r.passed(.5), expected['passed'], reason: v['name']);
       expect(r.quality.usable, expected['usable'], reason: v['name']);
       vectorCount++;
       expect(r.passed(.5), expected['passed'], reason: v['name']);

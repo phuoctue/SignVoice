@@ -518,15 +518,8 @@ MatchResult matchSign(
           (.95 + .05 * assessment.quality.coverage.clamp(0, 1)),
     ),
   );
-  final coherentImitation =
-      !shortSpan &&
-      (components['handShape'] as double) >= .25 &&
-      (components['pathShape'] as double) >= .4 &&
-      (components['visibility'] as double) >= .5 &&
-      _motionAgreement(scoringQuery, scoringReference) >= .85;
-  final cap =
-      (rawScore < .7 && !coherentImitation) ||
-          (components['visibility'] as double) < .5
+  // Score comes from handShape / pathShape / tempo only; no hard 49% cap.
+  final cap = (components['handShape'] as double) < .2
       ? math.min(.49, assessment.quality.scoreCap)
       : assessment.quality.scoreCap;
   return MatchResult(
