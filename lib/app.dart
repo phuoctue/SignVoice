@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import 'providers/auth_provider.dart';
 import 'screens/admin/admin_dashboard_screen.dart';
+import 'screens/admin/admin_rewards_screen.dart';
 import 'screens/admin/admin_management_screens.dart';
 import 'screens/admin/collection_moderation_screen.dart';
 import 'services/admin/admin_workspace_service.dart';
@@ -577,6 +578,7 @@ class AccessGate extends StatelessWidget {
       return const AdminDashboardScreen();
     }
     if (isAdminRoute) {
+      if (resource == 'rewards') return const AdminRewardsScreen();
       if (resource == 'collections') {
         final parts = Uri.parse(screenId).pathSegments;
         return CollectionModerationScreen(

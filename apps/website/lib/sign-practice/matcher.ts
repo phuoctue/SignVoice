@@ -12,7 +12,7 @@ import { FEATURE_DIMENSIONS, FEATURE_SCHEMA, MAX_FRAMES } from "./types.ts";
 
 export const DEFAULT_DTW_BAND = 8;
 export const DEFAULT_MAX_RUN = 2;
-export const DEFAULT_SCORE_SCALE = 0.2;
+export const DEFAULT_SCORE_SCALE = 0.24;
 export const DEFAULT_MISSING_PENALTY = 0.5;
 const DELTA_CLIP = 2;
 
@@ -407,7 +407,7 @@ export function measureComponents(query: NormalizedClip, reference: NormalizedCl
  const speedRatio=query.capture.durationMs/reference.capture.durationMs;
  const tempo=Math.exp(-Math.abs(Math.log(speedRatio))*.35);
  const visibility=[0,1].map(h=>{let present=0,required=0;for(let t=0;t<q.frames;t++){if(r.mask[t*134+h*63+27]){required++;if(q.mask[t*134+h*63+27])present++;}}return required?present/required:1;});
- const edge=(t:number)=>{let sum=0,n=0;for(let d=0;d<130;d++){const i=t*134+d;if(q.mask[i]&&r.mask[i]){sum+=(q.features[i]-r.features[i])**2;n++;}}return n?Math.exp(-Math.sqrt(sum/n)/.2):0;};
+ const edge=(t:number)=>{let sum=0,n=0;for(let d=0;d<130;d++){const i=t*134+d;if(q.mask[i]&&r.mask[i]){sum+=(q.features[i]-r.features[i])**2;n++;}}return n?Math.exp(-Math.sqrt(sum/n)/DEFAULT_SCORE_SCALE):0;};
  let height=0,size=0,n=0;
  for(let t=0;t<query.frames;t++)for(const h of [0,1]){const i=t*134+126+h*2;if(query.mask[i]&&reference.mask[i]){height+=query.features[i+1]-reference.features[i+1];size+=Math.hypot(query.features[i],query.features[i+1])-Math.hypot(reference.features[i],reference.features[i+1]);n++;}}
  return {handShape:Number.isFinite(handShape)?handShape:0,pathShape:Number.isFinite(pathShape)?pathShape:0,tempo,speedRatio,visibility:Math.min(...visibility),missingHand:visibility[0]<.5?"left" as const:visibility[1]<.5?"right" as const:undefined,start:edge(0),end:edge(q.frames-1),heightOffset:n&&query.capture.poseCoverage>=.8?height/n/.65:undefined,sizeOffset:n&&query.capture.poseCoverage>=.8?size/n/.65:undefined};

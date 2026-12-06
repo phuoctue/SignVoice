@@ -300,12 +300,6 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
                                 open('/learn/topic/${word['topicId']}?study=1'),
                             child: const Text('Mở chủ đề'),
                           ),
-                          TextButton(
-                            onPressed: () => open(
-                              '/learn/history?entryId=${word['entryId']}',
-                            ),
-                            child: const Text('Lịch sử từ'),
-                          ),
                         ],
                       ),
                     ],

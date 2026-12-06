@@ -38,7 +38,7 @@ test("V122 short spans require stronger geometry while preserving close replays"
 		if (result.distance <= 0.04)
 			assert.ok(
 				Math.abs(result.score - Math.min(result.quality.scoreCap ?? 1,
-					Math.exp(-result.distance / 0.2) * (0.95 + 0.05 * Math.min(1, result.quality.coverage)))) < 1e-12,
+					Math.exp(-result.distance / 0.24) * (0.95 + 0.05 * Math.min(1, result.quality.coverage)))) < 1e-12,
 			);
 	}
 	assert.ok(

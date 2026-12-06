@@ -457,14 +457,14 @@ class _TodayReviewCardState extends State<TodayReviewCard>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        reviewCard,
         if (retention != null) ...[
-          const SizedBox(height: 8),
           RetentionSummary(
             data: retention,
             onEdit: () => navigate('/study-reminder'),
           ),
+          const SizedBox(height: 8),
         ],
+        reviewCard,
         const SizedBox(height: 8),
         Text(
           'Mỗi lần học đều là một bước tiến.',
@@ -472,35 +472,6 @@ class _TodayReviewCardState extends State<TodayReviewCard>
         ),
         const SizedBox(height: 8),
         shortcuts(),
-        const SizedBox(height: 8),
-        AppCard(
-          padding: const EdgeInsets.all(14),
-          onTap: () => navigate(
-            continuation == null
-                ? '/learn'
-                : '/learn/topic/${topic(continuation!)['_id']}?study=1',
-          ),
-          child: Row(
-            children: [
-              const ExcludeSemantics(child: Icon(Icons.play_circle_outline)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Heading('Tiếp tục học', size: 16),
-                    Text(
-                      continuation == null
-                          ? 'Khám phá chủ đề của bạn'
-                          : '${topic(continuation!)['name']}',
-                    ),
-                  ],
-                ),
-              ),
-              const ExcludeSemantics(child: Icon(Icons.chevron_right)),
-            ],
-          ),
-        ),
       ],
     );
   }

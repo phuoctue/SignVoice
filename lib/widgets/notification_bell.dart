@@ -1,26 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
 
 import '../core/navigation.dart';
 import 'user_avatar.dart';
 import '../services/notifications/notification_service.dart';
-import 'ui.dart' show AppCard, EmptyView, Notice;
-import 'notification_updates_switch.dart';
 
 Future<void> showNotificationInbox(BuildContext context) async {
   final service = context.read<NotificationService>();
   final box = context.findRenderObject() as RenderBox?;
   final origin = box?.localToGlobal(Offset.zero) ?? Offset.zero;
   final size = MediaQuery.sizeOf(context);
+  final safe = MediaQuery.paddingOf(context);
+  final bottom = size.height - safe.bottom - 8;
   final top = (origin.dy + (box?.size.height ?? 48) + 8).clamp(
-    12.0,
-    (size.height - 180).clamp(12.0, double.infinity),
+    safe.top + 8,
+    bottom,
   );
-  final width = (size.width - 24).clamp(0.0, 420.0);
+  final width = (size.width - 16).clamp(0.0, 340.0);
   final right = (size.width - origin.dx - (box?.size.width ?? 48)).clamp(
-    12.0,
-    (size.width - width - 12).clamp(12.0, double.infinity),
+    8.0,
+    (size.width - width - 8).clamp(8.0, double.infinity),
   );
   await showGeneralDialog<void>(
     context: context,
@@ -39,7 +38,7 @@ Future<void> showNotificationInbox(BuildContext context) async {
           child: ChangeNotifierProvider.value(
             value: service,
             child: NotificationInboxDialog(
-              maxHeight: (size.height - top - 16).clamp(180.0, 600.0),
+              maxHeight: (bottom - top).clamp(0.0, size.height * .6),
             ),
           ),
         ),
@@ -182,6 +181,7 @@ class _NotificationBellState extends State<NotificationBell>
   Widget build(BuildContext context) {
     final unread = context.watch<NotificationService>().unreadCount;
     return IconButton(
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       tooltip: unread == 0 ? 'Thông báo' : 'Thông báo, $unread chưa đọc',
       onPressed: () => showNotificationInbox(context),
       icon: Badge(
@@ -202,6 +202,9 @@ class NotificationInboxDialog extends StatefulWidget {
 }
 
 class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
+  bool marking = false;
+  String? readError;
+
   @override
   void initState() {
     super.initState();
@@ -212,138 +215,267 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
 
   String timestamp(Map<String, dynamic> item) {
     final date = DateTime.tryParse('${item['createdAt']}');
-    return date == null
-        ? ''
-        : ' · ${DateFormat('dd/MM HH:mm').format(date.toLocal())}';
+    if (date == null) return '';
+    final age = DateTime.now().difference(date);
+    if (age.inMinutes < 1) return 'Vừa xong';
+    if (age.inHours < 1) return '${age.inMinutes} phút trước';
+    if (age.inDays < 1) return '${age.inHours} giờ trước';
+    return '${age.inDays} ngày trước';
+  }
+
+  Future<void> markAll() async {
+    if (marking) return;
+    final inbox = context.read<NotificationService>();
+    final items = inbox.inbox.where((item) => item['read'] != true).toList();
+    setState(() {
+      marking = true;
+      readError = null;
+    });
+    for (final item in items) {
+      if (!await inbox.markRead(item)) {
+        if (mounted) {
+          setState(
+            () => readError = 'Chưa đánh dấu được thông báo. Hãy thử lại.',
+          );
+        }
+        break;
+      }
+      if (!mounted) return;
+    }
+    if (mounted) setState(() => marking = false);
+  }
+
+  Future<void> openItem(Map<String, dynamic> item) async {
+    if (marking) return;
+    final inbox = context.read<NotificationService>();
+    setState(() {
+      marking = true;
+      readError = null;
+    });
+    final read = await inbox.markRead(item);
+    if (!mounted) return;
+    setState(() => marking = false);
+    if (!read) {
+      setState(() => readError = 'Chưa đánh dấu được thông báo. Hãy thử lại.');
+      return;
+    }
+    final route = item['route'];
+    // Capture the navigator before dismissing the popover's context.
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    if (route == '/learn' || route == '/learn?tab=1' || route == '/rewards') {
+      navigator.pushNamed(route as String);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final inbox = context.watch<NotificationService>();
-    return Material(
-      elevation: 12,
-      color: Theme.of(context).colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: 420,
-        height: (260.0 + inbox.inbox.length * 140).clamp(
-          widget.maxHeight < 260 ? widget.maxHeight : 260.0,
-          widget.maxHeight,
+    final theme = Theme.of(context), colors = Theme.of(context).colorScheme;
+    final buttonStyle = TextButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      textStyle: const TextStyle(fontSize: 12),
+    );
+    return Semantics(
+      namesRoute: true,
+      label: 'Thông báo',
+      child: Material(
+        elevation: 12,
+        color: colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: colors.outlineVariant),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 8, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Thông báo',
-                      style: Theme.of(context).textTheme.titleLarge,
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: widget.maxHeight),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 12, right: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Thông báo',
+                        style: theme.textTheme.titleSmall,
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Đóng thông báo',
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
+                    Flexible(
+                      child: TextButton(
+                        style: buttonStyle,
+                        onPressed:
+                            marking ||
+                                inbox.inboxLoading ||
+                                inbox.unreadCount == 0
+                            ? null
+                            : markAll,
+                        child: const Text('Đánh dấu đã đọc'),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Đóng thông báo',
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Divider(height: 1),
-            if (inbox.inboxLoading) const LinearProgressIndicator(),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  const NotificationUpdatesSwitch(),
-                  const SizedBox(height: 12),
-                  if (inbox.inboxError != null) Notice(inbox.inboxError!),
-                  if (!inbox.inboxLoading &&
-                      inbox.inboxError == null &&
-                      inbox.inbox.isEmpty)
-                    const EmptyView(
-                      title: 'Chưa có thông báo',
-                      description: 'Lời nhắc đến giờ học và cập nhật mới sẽ xuất hiện ở đây.',
-                    ),
-                  for (final item in inbox.inbox)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: AppCard(
-                        onTap: () async {
-                          if (!await inbox.markRead(item) || !context.mounted) {
-                            return;
-                          }
-                          final route = item['route'];
-                          final destination =
-                              route == '/learn' || route == '/learn?tab=1'
-                              ? route as String
-                              : null;
-                          Navigator.pop(context);
-                          if (destination != null) {
-                            openRoot(context, destination);
-                          }
-                        },
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+              const Divider(height: 1),
+              if (inbox.inboxLoading)
+                const LinearProgressIndicator(
+                  semanticsLabel: 'Đang tải thông báo',
+                ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  children: [
+                    if (inbox.inboxError != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Column(
                           children: [
-                            Icon(
-                              item['kind'] == 'STUDY_REMINDER'
-                                  ? Icons.alarm
-                                  : Icons.notifications_outlined,
-                              color: Theme.of(context).colorScheme.primary,
+                            Text(
+                              inbox.inboxError!,
+                              style: theme.textTheme.bodySmall,
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${item['title']}',
-                                    style: TextStyle(
-                                      fontWeight: item['read'] == true
-                                          ? FontWeight.w500
-                                          : FontWeight.w800,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text('${item['body']}'),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    '${item['read'] == true ? 'Đã đọc' : 'Chưa đọc'}${timestamp(item)}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall,
-                                  ),
-                                ],
-                              ),
+                            TextButton(
+                              style: buttonStyle,
+                              onPressed: () => inbox.loadInbox(force: true),
+                              child: const Text('Thử lại'),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: inbox.inboxLoading
-                      ? null
-                      : () => inbox.loadInbox(force: true),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Tải lại thông báo'),
+                    if (readError != null)
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            readError!,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
+                      ),
+                    if (!inbox.inboxLoading &&
+                        inbox.inboxError == null &&
+                        inbox.inbox.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          'Chưa có thông báo',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    for (final item in inbox.inbox)
+                      InkWell(
+                        onTap: marking ? null : () => openItem(item),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  item['kind'] == 'STUDY_REMINDER'
+                                      ? Icons.alarm
+                                      : Icons.notifications_outlined,
+                                  size: 20,
+                                  color: colors.primary,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${item['title'] ?? ''}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              fontWeight: item['read'] == true
+                                                  ? FontWeight.w500
+                                                  : FontWeight.w700,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${item['body'] ?? ''}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        timestamp(item),
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: colors.onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Semantics(
+                                  label: item['read'] == true
+                                      ? 'Đã đọc'
+                                      : 'Chưa đọc',
+                                  child: SizedBox(
+                                    width: 8,
+                                    height: 16,
+                                    child: item['read'] == true
+                                        ? null
+                                        : Center(
+                                            child: Container(
+                                              width: 7,
+                                              height: 7,
+                                              decoration: BoxDecoration(
+                                                color: colors.primary,
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-            ),
-          ],
+              const Divider(height: 1),
+              TextButton(
+                style: buttonStyle,
+                onPressed: () {
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  navigator.pushNamed('/notifications');
+                },
+                child: const Text('Xem tất cả'),
+              ),
+            ],
+          ),
         ),
       ),
     );

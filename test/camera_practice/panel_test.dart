@@ -177,13 +177,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(source.starts, 1);
       expect(source.events.hasListener, isTrue);
+      // Follow Flutter's background/foreground lifecycle, including hidden.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pumpAndSettle();
       expect(source.events.hasListener, isFalse);
       expect(source.stops, 1);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(source.starts, 1);
+      expect(source.events.hasListener, isFalse);
+      expect(source.stops, 1);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
       await tester.runAsync(source.events.close);

@@ -1,4 +1,5 @@
 import '../../services/api/user_error.dart';
+
 import 'dart:async';
 import 'dart:math';
 
@@ -190,7 +191,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     }
     if (!mounted) return;
     final requestedPage = widget.initialPage;
-    if (requestedPage != null && requestedPage >= 1 && requestedPage <= 10000 &&
+    if (requestedPage != null &&
+        requestedPage >= 1 &&
+        requestedPage <= 10000 &&
         RegExp(r'^[a-fA-F0-9]{24}$').hasMatch(widget.initialWordId ?? '')) {
       position = ['$requestedPage', widget.initialWordId!];
     }
@@ -219,7 +222,8 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         restoringPosition = false;
         final word = data.items[selectedIndex(data.items)];
         choose(word);
-        if (widget.initialCameraStep && word['_id'] == widget.initialWordId &&
+        if (widget.initialCameraStep &&
+            word['_id'] == widget.initialWordId &&
             _hasCameraPath(word)) {
           setState(() => _inCameraStep = true);
         }
@@ -842,23 +846,6 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           stepTone: stepTone,
           stageLabel: stageText,
           stageTone: stageTone,
-          trailing: SignTutorButton(
-            key: ValueKey('tutor-${word['_id']}'),
-            entryId: '${word['_id']}',
-            word: '${word['word']}',
-            definition: '${word['definition'] ?? ''}',
-            example: '${word['usageExample'] ?? ''}',
-            topic: '${data.topic['name'] ?? ''}',
-            siblings: words
-                .where((v) => v['_id'] != word['_id'])
-                .map(
-                  (v) => <String, String>{
-                    'word': '${v['word']}',
-                    'definition': '${v['definition'] ?? ''}',
-                  },
-                )
-                .toList(),
-          ),
         ),
         if (hasCamera) ...[
           const SizedBox(height: 8),
@@ -1020,16 +1007,6 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                     : () => replaceAppRoute(context, '$topicPath?stage=REVIEW'),
                 child: const Text('Cần ôn'),
               ),
-            TextButton(
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: busy
-                  ? null
-                  : () => pushAppRoute(
-                      context,
-                      '/learn/history?entryId=${word['_id']}',
-                    ),
-              child: const Text('Lịch sử từ này'),
-            ),
             if (allSeen && !hasPracticeSession && !last)
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -1058,6 +1035,28 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         ),
       ],
     ];
+  }
+
+  Widget _tutorLauncher(LearningPage data) {
+    final words = data.items;
+    final word = words[selectedIndex(words)];
+    return SignTutorButton(
+      key: ValueKey('tutor-${word['_id']}'),
+      entryId: '${word['_id']}',
+      word: '${word['word']}',
+      definition: '${word['definition'] ?? ''}',
+      example: '${word['usageExample'] ?? ''}',
+      topic: '${data.topic['name'] ?? ''}',
+      siblings: words
+          .where((v) => v['_id'] != word['_id'])
+          .map(
+            (v) => <String, String>{
+              'word': '${v['word']}',
+              'definition': '${v['definition'] ?? ''}',
+            },
+          )
+          .toList(),
+    );
   }
 
   Widget lessonSidebar(LearningPage data, {VoidCallback? onClose}) => Material(
@@ -1134,7 +1133,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         data.items.isNotEmpty;
     const insets = EdgeInsets.all(16);
     final listPadding = studyBottomBar != null
-        ? EdgeInsets.fromLTRB(insets.left, 14, insets.right, 16)
+        ? EdgeInsets.fromLTRB(insets.left, 14, insets.right, 84)
         : insets;
 
     return AppPage(
@@ -1181,24 +1180,40 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
               child: Column(
                 children: [
                   Expanded(
-                    child: ListView(
-                      controller: scroll,
-                      padding: listPadding,
+                    child: Stack(
                       children: [
-                        if (preparing || controller.loading)
-                          const LinearProgressIndicator()
-                        else if (controller.error case final message?) ...[
-                          LoadErrorNotice(
-                            error: message,
-                            cached: data != null,
-                            onRetry: () =>
-                                data == null ? initialize() : changePage(page),
+                        Positioned.fill(
+                          child: ListView(
+                            controller: scroll,
+                            padding: listPadding,
+                            children: [
+                              if (preparing || controller.loading)
+                                const LinearProgressIndicator()
+                              else if (controller.error
+                                  case final message?) ...[
+                                LoadErrorNotice(
+                                  error: message,
+                                  cached: data != null,
+                                  onRetry: () => data == null
+                                      ? initialize()
+                                      : changePage(page),
+                                ),
+                              ],
+                              if (!preparing &&
+                                  !controller.loading &&
+                                  data != null)
+                                ...widget.study && data.enrolled
+                                    ? studyView(data)
+                                    : topicView(data),
+                            ],
                           ),
-                        ],
-                        if (!preparing && !controller.loading && data != null)
-                          ...widget.study && data.enrolled
-                              ? studyView(data)
-                              : topicView(data),
+                        ),
+                        if (showLessons && !finished)
+                          Positioned(
+                            right: 16,
+                            bottom: 12,
+                            child: _tutorLauncher(data),
+                          ),
                       ],
                     ),
                   ),

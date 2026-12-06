@@ -364,7 +364,7 @@ void main() {
   ) async {
     final service = PracticeLearningService()..ratings['word-1'] = 'REVIEW';
     await mount(tester, service, screen: topic);
-    await tap(tester, find.widgetWithText(ChoiceChip, 'Cần ôn'));
+    await tap(tester, find.byKey(const ValueKey('topic-stage-REVIEW')));
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('learning-word-word-1')),
       180,

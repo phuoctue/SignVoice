@@ -152,43 +152,6 @@ class _HomeScreenState extends State<HomeScreen> {
           _SectionTitle('Khám phá từ điển', () => openRoot(context, 'S22')),
           const SizedBox(height: 10),
           const FeaturedDictionary(),
-          const SizedBox(height: 22),
-          _SectionTitle('Lịch sử gần đây', () => openRoot(context, 'S20')),
-          const SizedBox(height: 10),
-          if (state.history.isEmpty)
-            const AppCard(
-              child: EmptyView(
-                title: 'Chưa có lịch sử hội thoại',
-                description: 'Lưu kết quả phiên dịch để xem lại tại đây.',
-              ),
-            ),
-          for (final item in state.history.take(2)) ...[
-            AppCard(
-              onTap: () {
-                state.selectConversation(item);
-                openScreen(context, 'S21');
-              },
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SignVoiceBadge(
-                    item.label,
-                    color: item.direction == ConversationDirection.signToSpeech
-                        ? AppColors.blue
-                        : AppColors.teal,
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    item.content,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 6),
-                  BodyText(item.time),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-          ],
         ],
       ),
     );

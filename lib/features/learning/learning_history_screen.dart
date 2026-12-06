@@ -1,7 +1,6 @@
 import '../../services/api/user_error.dart';
 import 'dart:async';
 
-
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -286,7 +285,6 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
                       DataColumn(label: Text('Hoạt động')),
                       DataColumn(label: Text('Trạng thái')),
                       DataColumn(label: Text('Thời gian')),
-                      DataColumn(label: Text('Chi tiết')),
                     ],
                     rows: [
                       for (final item in data!.items)
@@ -333,18 +331,6 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
                               ),
                             ),
                             DataCell(Text(time(item['createdAt']))),
-                            DataCell(
-                              item['entryId'] == null || widget.entryId != null
-                                  ? const SizedBox()
-                                  : TextButton.icon(
-                                      label: const Text('Xem lịch sử từ'),
-                                      onPressed: () => pushAppRoute(
-                                        context,
-                                        '/learn/history?entryId=${item['entryId']}',
-                                      ),
-                                      icon: const Icon(Icons.open_in_new),
-                                    ),
-                            ),
                           ],
                         ),
                     ],

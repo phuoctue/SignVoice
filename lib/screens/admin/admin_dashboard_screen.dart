@@ -296,6 +296,11 @@ class AdminModule {
 }
 
 const adminModules = {
+  'rewards': AdminModule(
+    'Phần thưởng',
+    'Mốc học tập, mục tiêu và cấp thưởng',
+    Icons.workspace_premium_outlined,
+  ),
   'users': AdminModule(
     'Tài khoản',
     'Tạo, phân quyền và khóa tài khoản',

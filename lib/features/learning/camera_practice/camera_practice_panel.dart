@@ -74,8 +74,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   Timer? _loadingGuidanceTimer;
   bool _loadingSlow = false;
   bool _retryingPerformance = false;
-  RecordingDurationMode _durationMode = RecordingDurationMode.auto;
-  int _customDurationMs = 4000;
+  final RecordingDurationMode _durationMode = RecordingDurationMode.custom;
+  int _customDurationMs = 4500;
+  final _durationInput = TextEditingController(text: '4,5');
   static const _durationKey = 'camera_practice_duration';
   static const _customDurationKey = 'camera_practice_custom_ms';
 
@@ -91,30 +92,24 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   Future<void> _loadDuration() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_durationKey);
-    final custom = customRecordingDurationMs(
-      prefs.getInt(_customDurationKey) ?? 4000,
-    );
+    final custom = saved == 'custom'
+        ? customRecordingDurationMs(prefs.getInt(_customDurationKey) ?? 4500)
+        : switch (saved) {
+            'short' => 3500,
+            'long' => 5500,
+            _ => 4500,
+          };
     if (!mounted) return;
     setState(() {
       _customDurationMs = custom;
-      _durationMode = RecordingDurationMode.values.firstWhere(
-        (mode) => mode.name == saved,
-        orElse: () => RecordingDurationMode.auto,
-      );
+      _durationInput.text = (custom / 1000)
+          .toStringAsFixed(1)
+          .replaceAll('.', ',');
       c.durationMode = _durationMode;
-      c.customDurationMs = _customDurationMs;
+      c.customDurationMs = custom;
     });
-  }
-
-  Future<void> _setDuration(RecordingDurationMode mode) async {
-    setState(() {
-      _durationMode = mode;
-      c.durationMode = mode;
-    });
-    await (await SharedPreferences.getInstance()).setString(
-      _durationKey,
-      mode.name,
-    );
+    await prefs.setInt(_customDurationKey, custom);
+    await prefs.setString(_durationKey, 'custom');
   }
 
   Future<void> _setCustomDuration(double value) async {
@@ -223,6 +218,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
 
   @override
   void dispose() {
+    _durationInput.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _loadingGuidanceTimer?.cancel();
     c.dispose();
@@ -890,20 +886,27 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       action = enabled && c.hasTemplate ? c.prepare : null;
     }
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         if (label != null)
           Expanded(
             child: FilledButton(
               style: FilledButton.styleFrom(
                 minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 12,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               ),
               onPressed: action,
-              child: Text(label, textAlign: TextAlign.center),
+              child: Semantics(
+                label: label,
+                excludeSemantics: true,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, maxLines: 1),
+                ),
+              ),
             ),
           ),
         if (c.busy || c.phase == CameraPracticePhase.ready) ...[
@@ -912,15 +915,15 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 12,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               ),
               onPressed: () => c.cancel(),
-              child: const Text(
-                'Hủy và tắt camera',
-                textAlign: TextAlign.center,
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('Hủy và tắt camera', maxLines: 1),
               ),
             ),
           ),
@@ -928,23 +931,26 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
         if (widget.onReviewSample != null) ...[
           const SizedBox(width: 8),
           Expanded(
-            child: TextButton(
+            child: OutlinedButton(
               key: const ValueKey('camera-review-sample-btn'),
-              style: TextButton.styleFrom(
+              style: OutlinedButton.styleFrom(
                 minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 12,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               ),
               onPressed: widget.onReviewSample,
-              child: Text(
-                c.phase == CameraPracticePhase.result
-                    ? c.unscorableStreak >= 2
-                          ? 'Xem mẫu rồi thử lại'
-                          : 'Xem lại mẫu'
-                    : 'Xem lại video mẫu',
-                textAlign: TextAlign.center,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  c.phase == CameraPracticePhase.result
+                      ? c.unscorableStreak >= 2
+                            ? 'Xem mẫu rồi thử lại'
+                            : 'Xem lại mẫu'
+                      : 'Xem lại video mẫu',
+                  maxLines: 1,
+                ),
               ),
             ),
           ),
@@ -1154,78 +1160,59 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 'Thời lượng ghi hình',
                 style: Theme.of(context).textTheme.labelMedium,
               ),
-              Wrap(
-                spacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (final option in const [
-                    (RecordingDurationMode.auto, 'Tự động'),
-                    (RecordingDurationMode.short, 'Ngắn'),
-                    (RecordingDurationMode.long, 'Dài'),
-                    (RecordingDurationMode.custom, 'Tùy chỉnh'),
-                  ])
-                    ChoiceChip(
-                      key: ValueKey(option.$1),
-                      label: Semantics(
-                        label: _durationMode == option.$1
-                            ? 'Thời lượng ghi hình · ${option.$2}'
-                            : option.$2,
-                        excludeSemantics: true,
-                        child: Text(option.$2),
-                      ),
-                      selected: _durationMode == option.$1,
-                      showCheckmark: false,
-                      materialTapTargetSize: MaterialTapTargetSize.padded,
-                      onSelected: enabled && !c.busy
-                          ? (_) => unawaited(_setDuration(option.$1))
-                          : null,
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  key: const ValueKey(RecordingDurationMode.custom),
+                  width: 180,
+                  child: TextFormField(
+                    key: const ValueKey('camera-custom-duration'),
+                    controller: _durationInput,
+                    enabled: enabled && !c.busy,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
-                  if (_durationMode == RecordingDurationMode.custom)
-                    SizedBox(
-                      width: 116,
-                      child: TextFormField(
-                        key: const ValueKey('camera-custom-duration'),
-                        initialValue: (_customDurationMs / 1000)
-                            .toStringAsFixed(1),
-                        enabled: enabled && !c.busy,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Giây (2–8)',
-                          isDense: true,
-                        ),
-                        validator: (value) {
-                          final seconds = double.tryParse(
-                            (value ?? '').replaceAll(',', '.'),
-                          );
-                          return seconds == null ||
-                                  !seconds.isFinite ||
-                                  seconds < 2 ||
-                                  seconds > 8
-                              ? 'Nhập 2–8 giây'
-                              : null;
-                        },
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
-                        onChanged: (value) {
-                          final seconds = double.tryParse(
-                            value.replaceAll(',', '.'),
-                          );
-                          if (seconds != null &&
-                              seconds.isFinite &&
-                              seconds >= 2 &&
-                              seconds <= 8) {
-                            unawaited(_setCustomDuration(seconds * 1000));
-                          }
-                        },
+                    decoration: const InputDecoration(
+                      labelText: 'Tùy chỉnh',
+                      helperText: '2–8 giây',
+                      suffix: Text(
+                        'giây',
+                        key: ValueKey('camera-duration-seconds'),
                       ),
+                      border: OutlineInputBorder(),
+                      isDense: true,
                     ),
-                  Text(
-                    '${(c.recordingDuration.inMilliseconds / 1000).toStringAsFixed(1)} giây',
-                    key: const ValueKey('camera-duration-seconds'),
-                    style: Theme.of(context).textTheme.labelMedium,
+                    validator: (value) {
+                      final seconds = double.tryParse(
+                        (value ?? '').replaceAll(',', '.'),
+                      );
+                      return seconds == null ||
+                              !seconds.isFinite ||
+                              seconds < 2 ||
+                              seconds > 8
+                          ? 'Nhập 2–8 giây'
+                          : null;
+                    },
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    onEditingComplete: () {
+                      _durationInput.text = (_customDurationMs / 1000)
+                          .toStringAsFixed(1)
+                          .replaceAll('.', ',');
+                      FocusScope.of(context).unfocus();
+                    },
+                    onChanged: (value) {
+                      final seconds = double.tryParse(
+                        value.replaceAll(',', '.'),
+                      );
+                      if (seconds != null &&
+                          seconds.isFinite &&
+                          seconds >= 2 &&
+                          seconds <= 8) {
+                        unawaited(_setCustomDuration(seconds * 1000));
+                      }
+                    },
                   ),
-                ],
+                ),
               ),
               if (widget.onReviewSample == null &&
                   widget.word['videoUrl'] is String &&

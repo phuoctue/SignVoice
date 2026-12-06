@@ -430,6 +430,11 @@ void main() {
         _LessonFixtureService(),
         size: const Size(360, 800),
       );
+      final launcher = find.byTooltip('Hỏi trợ lý');
+      expect(launcher, findsOneWidget);
+      expect(find.text('Hỏi trợ lý'), findsNothing);
+      expect(tester.getRect(launcher).bottom,
+          lessThan(tester.getRect(find.byKey(const ValueKey('lesson-bottom-bar'))).top));
       expect(find.text('Bài trong nhóm'), findsNothing);
       expect(find.text('Danh sách từ'), findsNothing);
       expect(find.text('Lịch sử từ này'), findsNothing);

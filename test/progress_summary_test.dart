@@ -73,7 +73,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final learning = find.widgetWithText(ChoiceChip, 'Đang học');
+      final learning = find.byKey(const ValueKey('topic-stage-LEARNING'));
       await tester.ensureVisible(learning);
       await tester.tap(learning);
       await tester.pumpAndSettle();

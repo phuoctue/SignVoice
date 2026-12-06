@@ -326,6 +326,7 @@ class TopicBreadcrumbBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final linkStyle = TextButton.styleFrom(
+      textStyle: const TextStyle(fontSize: 12),
       minimumSize: const Size(48, 48),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       tapTargetSize: MaterialTapTargetSize.padded,
@@ -487,8 +488,10 @@ class TopicStageLegendPanel extends StatelessWidget {
     super.key,
     required this.expanded,
     required this.onToggle,
+    this.explanation,
   });
 
+  final Widget? explanation;
   final bool expanded;
   final VoidCallback onToggle;
 
@@ -502,9 +505,9 @@ class TopicStageLegendPanel extends StatelessWidget {
           button: true,
           expanded: expanded,
           label: 'Chú thích trạng thái từ học',
-          child: OutlinedButton.icon(
+          child: TextButton.icon(
             key: const ValueKey('topic-stage-legend-toggle'),
-            style: OutlinedButton.styleFrom(
+            style: TextButton.styleFrom(
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               shape: RoundedRectangleBorder(
@@ -512,7 +515,7 @@ class TopicStageLegendPanel extends StatelessWidget {
               ),
             ),
             onPressed: onToggle,
-            icon: const Icon(Icons.help_outline, size: 18),
+            icon: const Icon(Icons.info_outline, size: 18),
             label: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -544,6 +547,10 @@ class TopicStageLegendPanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (explanation != null) ...[
+                  explanation!,
+                  const SizedBox(height: 12),
+                ],
                 for (var i = 0; i < stageLegendItems.length; i++) ...[
                   if (i > 0) const SizedBox(height: 10),
                   Row(

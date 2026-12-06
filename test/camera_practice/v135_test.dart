@@ -33,6 +33,69 @@ void main() {
     },
   );
 
+  for (final preset in <String?, int>{
+    null: 4500,
+    'auto': 4500,
+    'short': 3500,
+    'long': 5500,
+    'unknown': 4500,
+  }.entries) {
+    testWidgets('legacy ${preset.key} becomes a custom duration', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        if (preset.key != null) 'camera_practice_duration': preset.key!,
+      });
+      final source = FakeLandmarkSource();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: CameraPracticePanel(
+                topicId: 'topic',
+                word: {
+                  '_id': 'entry',
+                  'word': 'Xin chào',
+                  'signTemplate': {
+                    'status': 'READY',
+                    'url': ref.url,
+                    'version': '1',
+                  },
+                },
+                service: CameraService(),
+                policy: policy,
+                source: source,
+                onReviewSample: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final dynamic state = tester.state(find.byType(CameraPracticePanel));
+      final c = state.c as CameraPracticeController;
+      expect(c.durationMode, RecordingDurationMode.custom);
+      expect(c.recordingDuration.inMilliseconds, preset.value);
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(
+        find.byKey(const ValueKey('camera-custom-duration')),
+        findsOneWidget,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('camera_practice_duration'), 'custom');
+      expect(prefs.getInt('camera_practice_custom_ms'), preset.value);
+      final primary = find.widgetWithText(
+        FilledButton,
+        'Thực hành bằng camera',
+      );
+      final secondary = find.byKey(const ValueKey('camera-review-sample-btn'));
+      expect(tester.widget(secondary), isA<OutlinedButton>());
+      expect(tester.getSize(primary).height, tester.getSize(secondary).height);
+      await tester.pumpWidget(const SizedBox());
+      await source.events.close();
+    });
+  }
+
   testWidgets('custom cap restores, changes immediately and persists', (
     tester,
   ) async {
@@ -69,7 +132,15 @@ void main() {
     final dynamic state = tester.state(find.byType(CameraPracticePanel));
     final c = state.c as CameraPracticeController;
     expect(c.recordingDuration.inMilliseconds, 7500);
-    expect(find.text('7.5 giây'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const ValueKey('camera-custom-duration')),
+          )
+          .controller!
+          .text,
+      '7,5',
+    );
     final input = find.byKey(const ValueKey('camera-custom-duration'));
     await tester.ensureVisible(input);
     await tester.enterText(input, '2');
@@ -81,13 +152,19 @@ void main() {
     expect(find.text('Nhập 2–8 giây'), findsOneWidget);
     await tester.enterText(input, '2');
     await tester.pumpAndSettle();
-    expect(find.text('2.0 giây'), findsOneWidget);
+    expect(tester.widget<TextFormField>(input).controller!.text, '2');
     expect(
       (await SharedPreferences.getInstance()).getInt(
         'camera_practice_custom_ms',
       ),
       2000,
     );
+    await tester.enterText(input, '4,3');
+    await tester.pumpAndSettle();
+    expect(c.recordingDuration.inMilliseconds, 4500);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextFormField>(input).controller!.text, '4,5');
     await tester.pumpWidget(const SizedBox());
     await source.events.close();
   });

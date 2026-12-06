@@ -14,6 +14,29 @@ class AdminWorkspaceService {
     : _api = apiClient ?? ApiClient.instance;
   final ApiClient _api;
 
+  Future<AdminRecord> rewards() async =>
+      AdminRecord.from((await _api.get('/admin/rewards'))['data'] as Map);
+
+  Future<List<AdminRecord>> rewardStudents(String query) async {
+    final data =
+        (await _api.get(
+              '/admin/rewards/students',
+              queryParameters: {'q': query.trim()},
+            ))['data']
+            as Map;
+    return (data['items'] as List)
+        .map((item) => AdminRecord.from(item as Map))
+        .toList();
+  }
+
+  Future<AdminRecord> rewardAction(
+    String id,
+    String action,
+    AdminRecord body,
+  ) async => AdminRecord.from(
+    (await _api.post('/admin/rewards/$id/$action', body: body))['data'] as Map,
+  );
+
   Future<AdminRecord> scoringReports({
     int page = 1,
     String status = 'OPEN',

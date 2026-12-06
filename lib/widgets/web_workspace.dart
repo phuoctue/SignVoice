@@ -117,7 +117,7 @@ class _WebWorkspaceState extends State<WebWorkspace> {
     final entries = <(String, IconData, String)>[
       ('/dashboard', Icons.dashboard_outlined, 'Tổng quan'),
       ('/communicate', Icons.forum_outlined, 'Giao tiếp'),
-      ('/dictionary', Icons.menu_book_outlined, 'Thư viện ký hiệu'),
+      ('/dictionary', Icons.school_outlined, 'Học tập'),
       ('/history', Icons.history, 'Hội thoại'),
       if (auth.isStaff)
         ('/admin', Icons.admin_panel_settings_outlined, 'Quản trị'),

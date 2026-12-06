@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'template.dart';
 import 'quality.dart';
 
+const defaultScoreScale = .24;
+
 double dtwDistance(
   List<double> query,
   List<double> reference, {
@@ -317,7 +319,7 @@ Map<String, dynamic> measureComponents(
         n++;
       }
     }
-    return n > 0 ? math.exp(-math.sqrt(sum / n) / .2) : 0;
+    return n > 0 ? math.exp(-math.sqrt(sum / n) / defaultScoreScale) : 0;
   }
 
   var height = 0.0, size = 0.0, n = 0;
@@ -360,7 +362,7 @@ MatchResult matchSign(
   SignTemplate template, {
   int band = 8,
   int maxRun = 2,
-  double scoreScale = .2,
+  double scoreScale = defaultScoreScale,
   double missingPenalty = .5,
   QualityPolicy qualityPolicy = const QualityPolicy(),
 }) {

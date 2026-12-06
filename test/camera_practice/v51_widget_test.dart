@@ -92,7 +92,8 @@ void main() {
       await tester.pumpAndSettle();
       final dynamic state = tester.state(find.byType(CameraPracticePanel));
       final c = state.c as CameraPracticeController;
-      expect(c.durationMode, RecordingDurationMode.long);
+      expect(c.durationMode, RecordingDurationMode.custom);
+      expect(c.customDurationMs, 5500);
       expect(service.templateRequests, 1);
       expect(source.starts, 0);
       Future<void> capture(String name) async {
