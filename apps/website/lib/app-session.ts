@@ -18,7 +18,7 @@ export type RefreshCoordination = {
 };
 type GuardResult =
   | { status: "anonymous" | "expired" | "unavailable" }
-  | { status: "ready"; id: string | null; displayName: string; email: string; isGuest: boolean; sessionCutoffAt: string | null };
+  | { status: "ready"; id: string | null; displayName: string; email: string; isGuest: boolean; sessionCutoffAt: string | null; permissions: string[] };
 
 export class ApiError extends Error {
   readonly status: number;
@@ -282,6 +282,7 @@ export function createAppSession(
         return {
           status: "ready", id, displayName: user.displayName,
           email: typeof user.email === "string" ? user.email : "", isGuest: user.isGuest,
+          permissions: !user.isGuest && Array.isArray(user.permissions) ? user.permissions.filter((permission): permission is string => typeof permission === "string") : [],
           sessionCutoffAt: typeof user.legacyGuestSessionCutoffAt === "string" && Number.isFinite(Date.parse(user.legacyGuestSessionCutoffAt))
             ? user.legacyGuestSessionCutoffAt : null,
         };

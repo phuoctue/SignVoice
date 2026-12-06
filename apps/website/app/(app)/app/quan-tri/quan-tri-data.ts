@@ -304,6 +304,7 @@ export const adminStatusLabels: Record<string, string> = {
 };
 
 export const adminPermissionLabels: Record<string, string> = {
+  "demo:record": "Quay demo",
   "rewards:read": "Xem phần thưởng, lượt cấp và thống kê",
   "rewards:write": "Quản lý phần thưởng, kho mã và cấp/thu hồi",
 	"admin:access": "Quản trị tài khoản, vai trò và phiên đăng nhập (ADMIN)",
@@ -327,6 +328,7 @@ export const adminPermissionGroups: ReadonlyArray<{
 	title: string;
 	permissions: readonly string[];
 }> = [
+  {title: "Quay demo", permissions: ["demo:record"]},
   {title: "Phần thưởng", permissions: ["rewards:read", "rewards:write"]},
 	{
 		title: "Khu vực truy cập",

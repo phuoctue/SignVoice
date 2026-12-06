@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { autoSaveEnabled, blobToBase64, countStatus, nextMissingWord, recordingMimeType, recordingShortcut } from "../lib/demo-recording.ts";
+
+test("counts show empty, incomplete and complete at the target boundary", () => {
+  assert.deepEqual([0, 1, 9, 10, 11].map(countStatus), ["red", "amber", "amber", "green", "green"]);
+});
+test("next missing wraps, skips completed words and returns null when all are done", () => {
+  const words = ["a", "b", "c"];
+  assert.equal(nextMissingWord(words, { a: 10, b: 10 }, "c"), "c");
+  assert.equal(nextMissingWord(words, { a: 2, b: 10 }, "c"), "a");
+  assert.equal(nextMissingWord(words, { a: 10, b: 10, c: 10 }, "a"), null);
+  assert.equal(nextMissingWord([], {}, ""), null);
+});
+test("recorder prefers VP8 then WebM then MP4, or reports unsupported", () => {
+  assert.equal(recordingMimeType(() => true), "video/webm;codecs=vp8");
+  assert.equal(recordingMimeType(type => type === "video/webm"), "video/webm");
+  assert.equal(recordingMimeType(type => type === "video/mp4"), "video/mp4");
+  assert.equal(recordingMimeType(() => false), null);
+});
+test("base64 preserves binary bytes without a data URL prefix", async () => {
+  assert.equal(await blobToBase64(new Blob([new Uint8Array([0, 255, 128, 42])])), "AP+AKg==");
+  assert.equal(await blobToBase64(new Blob([])), "");
+});
+test("saving is opt-in and pending takes block Space until saved or discarded", () => {
+  assert.equal(autoSaveEnabled(null), false);
+  assert.equal(autoSaveEnabled("false"), false);
+  assert.equal(autoSaveEnabled("true"), true);
+  assert.equal(recordingShortcut("Space", false), "record");
+  assert.equal(recordingShortcut("Space", true), undefined);
+  assert.equal(recordingShortcut("Enter", true), "save");
+  assert.equal(recordingShortcut("KeyR", true), "retake");
+  assert.equal(recordingShortcut("Backspace", true), "retake");
+  assert.equal(recordingShortcut("Enter", false), undefined);
+});

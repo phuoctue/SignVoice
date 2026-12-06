@@ -24,6 +24,7 @@ type AppAccount = {
   displayName: string;
   email: string;
   isGuest: boolean;
+  permissions: readonly string[];
   sessionCutoffAt: string | null;
   request: ReturnType<typeof createAppSession>["request"];
   logout: (destination?: "/" | "/dang-nhap" | "/dang-nhap?reason=account-deleted") => Promise<void>;
@@ -182,7 +183,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
         readCommunicateDraft(id);
         // A transition renders the shell in short slices; cover() is urgent and still replaces it at once.
         startTransition(() => setView({ status: "ready", logout, account: {
-          id, displayName: isGuest ? "Khách" : result.displayName, email, isGuest, sessionCutoffAt,
+          id, displayName: isGuest ? "Khách" : result.displayName, email, isGuest, sessionCutoffAt, permissions: result.permissions,
           request: session.request, logout, end, switchUser, expireWith,
         } }));
         void session.restoreDisplayPrefs(isGuest, () => active && !leaving && !sessionChanged());
