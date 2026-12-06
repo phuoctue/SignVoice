@@ -192,7 +192,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       for (final item in [
-        (Icons.menu_book_outlined, 'Từ điển', '/dictionary'),
+        (Icons.menu_book_outlined, 'Từ điển', '/dictionary/browse'),
         (Icons.history_rounded, 'Lịch sử', '/history'),
         (Icons.bar_chart_rounded, 'Thống kê & mục tiêu', '/learn/insights'),
       ])
