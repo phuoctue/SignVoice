@@ -364,6 +364,8 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       );
 
   double? _effectiveBestScore() {
+    // An unscorable attempt must not display a previous numeric result.
+    if (c.match?.quality.usable != true) return null;
     var best = _bestScore;
     final candidates = [
       c.verdict?.bestScore,

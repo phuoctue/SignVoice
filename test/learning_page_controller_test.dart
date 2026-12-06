@@ -148,7 +148,7 @@ void main() {
     );
     addTearDown(controller.dispose);
     await controller.load();
-    expect(controller.error, 'Mất mạng');
+    expect(controller.error, 'Máy chủ đang bận, thử lại sau ít phút.');
     expect(controller.loading, isFalse);
     offline = false;
     await controller.load();

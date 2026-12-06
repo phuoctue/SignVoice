@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/widgets/user_avatar.dart';
-import '../lib/features/rewards/rewards_screen.dart';
+import 'package:sign_voice/widgets/user_avatar.dart';
+import 'package:sign_voice/features/rewards/rewards_screen.dart';
 
 void main() {
   testWidgets('renders 24 reward avatar keys without network assets', (

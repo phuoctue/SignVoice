@@ -90,11 +90,18 @@ void main() {
       service.fail = true;
       await tester.tap(find.byTooltip('Làm mới / Thử lại'));
       await tester.pumpAndSettle();
-      expect(find.text('Chưa tải được báo cáo. Hãy thử lại.'), findsOneWidget);
+      expect(
+        find.text('Chưa thực hiện được yêu cầu. Vui lòng thử lại.'),
+        findsOneWidget,
+      );
       service.fail = false;
       await tester.tap(find.byTooltip('Làm mới / Thử lại'));
       await tester.pumpAndSettle();
-      expect(find.text('Chưa tải được báo cáo. Hãy thử lại.'), findsNothing);
+      expect(
+        find.text('Chưa thực hiện được yêu cầu. Vui lòng thử lại.'),
+        findsNothing,
+      );
+      expect(find.text('Mục từ đã xóa'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

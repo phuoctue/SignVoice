@@ -148,6 +148,11 @@ export async function createApp(): Promise<Application> {
     });
   });
 
+  // Legacy web URL is outside the Next proxy allowlist.
+  app.get('/admin/sessions', (_req, res) => {
+    res.set('Cache-Control', 'no-store').redirect(302, '/app/quan-tri/phien-dang-nhap');
+  });
+
   // API routes
   servePublicInformation(app);
   app.use('/api/v1/auth', (await import('./routes/auth.routes')).default);

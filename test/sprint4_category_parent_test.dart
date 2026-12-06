@@ -69,7 +69,10 @@ void main() {
           .moderate('a' * 24, reason: 'Nội dung cần ẩn', hide: true);
       expect(method, 'PATCH');
       expect(path, endsWith('/staff/content/${'a' * 24}'));
-      expect(body, {'status': 'ARCHIVED', 'notes': 'Nội dung cần ẩn'});
+      expect(body, {
+        'status': 'ARCHIVED',
+        'rejectionReason': 'Nội dung cần ẩn',
+      });
     },
   );
 }

@@ -2,6 +2,7 @@ import { administratorTransaction } from '../services/administrator-transaction.
 import { Request, Response, NextFunction } from 'express';
 import { User, UserRole, AccountStatus } from '../models/User.model';
 import { AuthSession } from '../models/AuthSession.model';
+import {listAdminSessions} from '../services/admin-session-list.service';
 import { effectiveSessions, revokeSessionChain } from '../services/session-chain.service';
 import { DictionaryEntry } from '../models/DictionaryEntry.model';
 import { AppError } from '../common/errors/AppError';
@@ -449,21 +450,7 @@ export async function getActiveSessions(
     const skip = (Number(page) - 1) * Number(limit);
 
     const search = String(req.query.search ?? '').trim();
-    let effective = await effectiveSessions();
-    if (search) {
-      const users = await User.find(/^[a-f0-9]{24}$/i.test(search)
-        ? {_id: search} : {email: search.toLowerCase()}).select('_id');
-      const ids = new Set(users.map(user => String(user._id)));
-      effective = effective.filter(row => ids.has(String(row.userId)));
-    }
-    const total = effective.length;
-    const selected = effective.slice(skip, skip + Number(limit));
-    await AuthSession.populate(selected, {path: 'userId', select: 'displayName email role'});
-    const sessions = selected.map(row => {
-      const {tokenHash, userEpoch, chainId, ...safe} = row.toObject();
-      void tokenHash; void userEpoch; void chainId;
-      return safe;
-    });
+    const {sessions, total} = await listAdminSessions(search, skip, Number(limit));
 
     res.status(200).json({
       success: true,
