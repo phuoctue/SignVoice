@@ -1,9 +1,39 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { autoSaveEnabled, blobToBase64, countStatus, nextMissingWord, nextRecordingWord, recordingMimeType, recordingShortcut } from "../lib/demo-recording.ts";
+import { LruCache, optimisticCounts, samplePrefetchWords, autoSaveEnabled, blobToBase64, countStatus, nextMissingWord, nextRecordingWord, recordingMimeType, recordingShortcut } from "../lib/demo-recording.ts";
 
 test("counts show empty, incomplete and complete at the target boundary", () => {
   assert.deepEqual([0, 1, 9, 10, 11].map(countStatus), ["red", "amber", "amber", "green", "green"]);
+});
+
+test("optimistic counts retain queued and failed takes when server counts reconcile", () => {
+  const server = { a: 9, b: 2 };
+  const pending = [{ word: "a" }, { word: "a" }, { word: "b" }];
+  assert.deepEqual(optimisticCounts(server, pending), { a: 11, b: 3 });
+  assert.deepEqual(server, { a: 9, b: 2 });
+  assert.deepEqual(optimisticCounts({ a: 10, b: 2 }, pending.slice(1)), { a: 11, b: 3 });
+});
+
+test("prefetch follows one-take order, skips full words, wraps without duplicates", () => {
+  assert.deepEqual(samplePrefetchWords(["a", "b", "c", "d", "e"], { b: 10 }, "a"), ["c", "d", "e"]);
+  assert.deepEqual(samplePrefetchWords(["a", "b", "c"], {}, "c"), ["a", "b"]);
+  assert.deepEqual(samplePrefetchWords(["a", "b", "c"], { a: 10, b: 10, c: 10 }, "a"), ["b", "c"]);
+  assert.deepEqual(samplePrefetchWords(["a", "b"], { b: 10 }, "a"), []);
+  assert.deepEqual(samplePrefetchWords([], {}, ""), []);
+});
+
+test("LRU touches hits, caches missing samples, and disposes evicted and cleared URLs", () => {
+  const disposed: (string | null)[] = [];
+  const cache = new LruCache<string | null>(2, value => disposed.push(value));
+  cache.set("a", "blob:a"); cache.set("missing", null);
+  assert.equal(cache.get("a"), "blob:a");
+  cache.set("b", "blob:b");
+  assert.equal(cache.get("missing"), undefined);
+  assert.deepEqual(disposed, [null]);
+  cache.set("a", "blob:new");
+  assert.deepEqual(disposed, [null, "blob:a"]);
+  cache.clear();
+  assert.deepEqual(disposed, [null, "blob:a", "blob:b", "blob:new"]);
 });
 test("next missing wraps, skips completed words and returns null when all are done", () => {
   const words = ["a", "b", "c"];

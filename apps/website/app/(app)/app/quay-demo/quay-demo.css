@@ -17,7 +17,8 @@
 .demo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 8px; }
 .demo-preview { position: relative; background: #101827; height: clamp(220px, 31vh, 340px); overflow: hidden; border-radius: 12px; margin-block: 8px; }
 .demo-preview[hidden] { display: none; }
-.demo-sample-preview video { width: 100%; height: 100%; object-fit: contain; }
+/* Absolute sizing avoids intrinsic video dimensions expanding the grid item. */
+.demo-page .demo-sample-preview > video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; max-height: 100%; object-fit: contain; object-position: center; transform: none; }
 .demo-preview video, .demo-preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); }
 .demo-preview canvas { pointer-events: none; }
 .demo-preview[data-view="skeleton"] video { opacity: 0; }
@@ -38,7 +39,7 @@
 .demo-toolbar .demo-word, .demo-toolbar .demo-actions { margin: 0; }
 .demo-toolbar .demo-actions { margin-left: auto; }
 .demo-samples h2 { font-size: 20px; margin: 0; }
-.demo-sample-preview { display: grid; place-items: center; height: clamp(220px, 31vh, 340px); background: #101827; border-radius: 12px; overflow: hidden; }
+.demo-sample-preview { position: relative; min-width: 0; min-height: 0; display: grid; place-items: center; height: clamp(220px, 31vh, 340px); background: #101827; border-radius: 12px; overflow: hidden; }
 .demo-sample-preview p { color: #f1f5f9; padding: 16px; }
 .demo-sample-notice { font-size: 13px; }
 @media (max-width: 599px) {

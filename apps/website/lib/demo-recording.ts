@@ -15,6 +15,55 @@ export function nextRecordingWord(words: readonly string[], counts: Record<strin
   return nextMissingWord(words, counts, current) ?? words[(words.indexOf(current) + 1) % words.length] ?? null;
 }
 
+export function optimisticCounts(saved: Record<string, number>, pending: readonly { word: string }[]) {
+  const counts = { ...saved };
+  for (const item of pending) counts[item.word] = (counts[item.word] ?? 0) + 1;
+  return counts;
+}
+
+export function samplePrefetchWords(words: readonly string[], counts: Record<string, number>, current: string) {
+  const result: string[] = [];
+  let cursor = current;
+  while (result.length < 3) {
+    const next = nextRecordingWord(words, counts, cursor);
+    if (!next || next === current || result.includes(next)) break;
+    result.push(next);
+    cursor = next;
+  }
+  return result;
+}
+
+export class LruCache<T> {
+  private entries = new Map<string, T>();
+  private limit: number;
+  private dispose: (value: T) => void;
+  constructor(limit: number, dispose: (value: T) => void) {
+    this.limit = limit;
+    this.dispose = dispose;
+  }
+  get(key: string) {
+    if (!this.entries.has(key)) return undefined;
+    const value = this.entries.get(key)!;
+    this.entries.delete(key);
+    this.entries.set(key, value);
+    return value;
+  }
+  set(key: string, value: T) {
+    if (this.entries.has(key)) this.dispose(this.entries.get(key)!);
+    this.entries.delete(key);
+    this.entries.set(key, value);
+    while (this.entries.size > this.limit) {
+      const oldest = this.entries.keys().next().value!;
+      this.dispose(this.entries.get(oldest)!);
+      this.entries.delete(oldest);
+    }
+  }
+  clear() {
+    for (const value of this.entries.values()) this.dispose(value);
+    this.entries.clear();
+  }
+}
+
 export function recordingMimeType(supported: (type: string) => boolean) {
   return ["video/webm;codecs=vp8", "video/webm", "video/mp4"].find(supported) ?? null;
 }
