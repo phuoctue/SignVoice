@@ -114,7 +114,7 @@ void main() {
     final routes = <String>[];
     await showCard(tester, HomeLearningService(), routes: routes);
     for (final shortcut in {
-      'Từ điển': '/dictionary',
+      'Từ điển': '/dictionary/browse',
       'Lịch sử': '/history',
       'Thống kê & mục tiêu': '/learn/insights',
     }.entries) {
