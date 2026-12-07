@@ -6,6 +6,24 @@ export const rewardKinds = [
 	{ value: "AVATAR_FRAME", label: "Khung avatar" },
 	{ value: "AVATAR_PICTURE", label: "Ảnh avatar" },
 ] as const;
+export const frameStyleKeys = [
+	"bronze",
+	"silver",
+	"gold",
+	"emerald",
+	"sapphire",
+	"ruby",
+	"rainbow",
+	"legend",
+	"aurora",
+	"laurel",
+	"wings",
+	"flame",
+	"galaxy",
+	"crystal",
+	"dragon",
+	"phoenix",
+] as const;
 export type RewardKind = (typeof rewardKinds)[number]["value"];
 export const criteriaOptions = [
 	["STREAK_DAYS", "Chuỗi ngày"],
@@ -100,16 +118,7 @@ export function rewardPayload(draft: RewardDefinition) {
 		fail("Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.");
 	if (
 		draft.kind === "AVATAR_FRAME" &&
-		![
-			"bronze",
-			"silver",
-			"gold",
-			"emerald",
-			"sapphire",
-			"ruby",
-			"rainbow",
-			"legend",
-		].includes(draft.frameStyle ?? "")
+		!(frameStyleKeys as readonly string[]).includes(draft.frameStyle ?? "")
 	)
 		fail("Hãy chọn kiểu khung hợp lệ.");
 	if (

@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../services/admin/admin_workspace_service.dart';
 import '../../screens/admin/admin_ui.dart';
-import '../../widgets/user_avatar.dart';
+import 'reward_visual.dart';
+import '../../services/api/user_error.dart';
 
 const rewardKinds = {
   'AVATAR_FRAME': 'Khung avatar',
   'AVATAR_PICTURE': 'Ảnh đại diện',
   'BADGE': 'Huy hiệu',
   'TITLE': 'Danh hiệu',
-  'GOAL': 'Mục tiêu',
   'VOUCHER_CODE': 'Mã ưu đãi',
 };
 const rewardConditions = {
@@ -29,6 +29,14 @@ const rewardFrames = {
   'ruby': 'Hồng ngọc',
   'rainbow': 'Cầu vồng',
   'legend': 'Huyền thoại',
+  'aurora': 'Cực quang',
+  'laurel': 'Nguyệt quế',
+  'wings': 'Đôi cánh',
+  'flame': 'Ngọn lửa',
+  'galaxy': 'Ngân hà',
+  'crystal': 'Pha lê',
+  'dragon': 'Rồng',
+  'phoenix': 'Phượng hoàng',
 };
 
 class RewardInlineEditor extends StatefulWidget {
@@ -40,6 +48,7 @@ class RewardInlineEditor extends StatefulWidget {
     required this.onSave,
     this.onPreview,
     this.compact = false,
+    this.initialActive = false,
     this.initialKind = 'BADGE',
     this.kinds = rewardKinds,
   });
@@ -48,7 +57,7 @@ class RewardInlineEditor extends StatefulWidget {
   final VoidCallback onCancel;
   final Future<void> Function(AdminRecord) onSave;
   final VoidCallback? onPreview;
-  final bool compact;
+  final bool compact, initialActive;
   final String initialKind;
   final Map<String, String> kinds;
   @override
@@ -58,7 +67,7 @@ class RewardInlineEditor extends StatefulWidget {
 class _RewardInlineEditorState extends State<RewardInlineEditor> {
   final _form = GlobalKey<FormState>();
   final _fields = <String, TextEditingController>{};
-  late String _kind, _condition, _frame, _avatar;
+  late String _kind, _condition, _frame, _avatar, _tier;
   late bool _active, _once;
   bool _advanced = false;
   bool get _locked => (widget.item?['grantedCount'] as num? ?? 0) > 0;
@@ -67,14 +76,16 @@ class _RewardInlineEditorState extends State<RewardInlineEditor> {
     super.initState();
     final item = widget.item ?? {};
     _kind = item['kind'] as String? ?? widget.initialKind;
+    _tier = item['tier'] as String? ?? 'COMMON';
     _condition = item['criteria']?['type'] as String? ?? 'STREAK_DAYS';
     _frame = item['frameStyle'] as String? ?? 'bronze';
     _avatar = item['avatarKey'] as String? ?? 'avatar-01';
-    _active = item['active'] == true || (widget.compact && widget.item == null);
+    _active =
+        item['active'] == true || (widget.initialActive && widget.item == null);
     _once = item['oncePerUser'] != false;
     for (final key in ['name', 'description', 'message', 'icon', 'maxGrants']) {
       _fields[key] = TextEditingController(text: '${item[key] ?? ''}');
-      if (key == 'name' || key == 'icon') {
+      if (key == 'name' || key == 'icon' || key == 'message') {
         _fields[key]!.addListener(() => setState(() {}));
       }
     }
@@ -174,6 +185,7 @@ class _RewardInlineEditorState extends State<RewardInlineEditor> {
       'icon': _text('icon'),
       'message': _text('message'),
       'kind': _kind,
+      'tier': _tier,
       if (_kind == 'AVATAR_FRAME') 'frameStyle': _frame,
       if (_kind == 'AVATAR_PICTURE') 'avatarKey': _avatar,
       'criteria': {
@@ -223,11 +235,40 @@ class _RewardInlineEditorState extends State<RewardInlineEditor> {
         _field('description', 'Mô tả', max: 500),
         _field(
           'message',
-          'Lời nhắn (không bắt buộc)',
+          'Lời nhắn chúc mừng',
           max: 160,
-          helper: 'Dùng {ten}, {ngay}, {phan_thuong}.',
+          helper: 'Ví dụ: Chúc mừng {ten} đã nhận {phan_thuong}! Dùng thêm {ngay} cho số ngày.',
         ),
+        _select('Độ hiếm', _tier, rewardTiers, (value) => _tier = value),
         _field('icon', 'Biểu tượng', max: 100),
+        if (_kind == 'BADGE' || _kind == 'TITLE')
+          ExpansionTile(
+            title: const Text('Chọn huy hiệu'),
+            tilePadding: EdgeInsets.zero,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (var i = 1; i <= 24; i++)
+                    IconButton(
+                      tooltip: 'Huy hiệu $i',
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: widget.canWrite
+                          ? () => _fields['icon']!.text =
+                                'badge-${i.toString().padLeft(2, '0')}'
+                          : null,
+                      icon: RewardVisual(
+                        item: {'icon': 'badge-${i.toString().padLeft(2, '0')}'},
+                        size: 40,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         if (_kind == 'AVATAR_FRAME')
           _select(
             'Kiểu khung',
@@ -235,32 +276,84 @@ class _RewardInlineEditorState extends State<RewardInlineEditor> {
             rewardFrames,
             (value) => _frame = value,
           ),
+        if (_kind == 'AVATAR_FRAME')
+          ExpansionTile(
+            title: const Text('Bộ sưu tập khung'),
+            tilePadding: EdgeInsets.zero,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final frame in rewardFrames.entries)
+                    Semantics(
+                      selected: _frame == frame.key,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.all(4),
+                          minimumSize: const Size(72, 72),
+                          side: BorderSide(
+                            color: _frame == frame.key
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context).colorScheme.outlineVariant,
+                          ),
+                        ),
+                        onPressed: widget.canWrite
+                            ? () => setState(() => _frame = frame.key)
+                            : null,
+                        child: Tooltip(
+                          message: frame.value,
+                          child: RewardVisual(
+                            item: {
+                              'kind': 'AVATAR_FRAME',
+                              'frameStyle': frame.key,
+                            },
+                            size: 64,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         if (_kind == 'AVATAR_PICTURE')
           _select('Ảnh đại diện', _avatar, {
             for (var i = 1; i <= 24; i++)
               'avatar-${i.toString().padLeft(2, '0')}': 'Ảnh $i',
           }, (value) => _avatar = value),
-        if (widget.compact)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Semantics(
+            label: 'Xem trước phần thưởng',
+            child: Wrap(
+              spacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                RewardDefinitionPreview(
+                  item: {
+                    'kind': _kind,
+                    'name': _text('name'),
+                    'icon': _text('icon'),
+                    'frameStyle': _frame,
+                    'avatarKey': _avatar,
+                    'tier': _tier,
+                  },
+                ),
+                Text(_text('name').isEmpty ? 'Xem trước' : _text('name')),
+                RewardTierChip(tier: _tier),
+              ],
+            ),
+          ),
+        ),
+        if (_text('message').isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Semantics(
-              label: 'Xem trước phần thưởng',
-              child: Wrap(
-                spacing: 12,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  RewardDefinitionPreview(
-                    item: {
-                      'kind': _kind,
-                      'name': _text('name'),
-                      'icon': _text('icon'),
-                      'frameStyle': _frame,
-                      'avatarKey': _avatar,
-                    },
-                  ),
-                  Text(_text('name').isEmpty ? 'Xem trước' : _text('name')),
-                ],
-              ),
+            child: Text(
+              _text('message')
+                  .replaceAll('{ten}', 'Minh')
+                  .replaceAll('{phan_thuong}', _text('name'))
+                  .replaceAll('{ngay}', _text('threshold')),
             ),
           ),
         _select('Điều kiện tự động cấp', _condition, rewardConditions, (value) {
@@ -363,35 +456,107 @@ class RewardDefinitionPreview extends StatelessWidget {
   const RewardDefinitionPreview({super.key, required this.item});
   final AdminRecord item;
   @override
-  Widget build(BuildContext context) => switch (item['kind']) {
-    'AVATAR_PICTURE' => RewardAvatarPicture(
-      avatarKey: '${item['avatarKey']}',
-      size: 48,
-    ),
-    'AVATAR_FRAME' => UserAvatar(
-      name: '${item['name'] ?? ''}',
-      url: '',
-      color: Theme.of(context).colorScheme.primaryContainer,
-      radius: 21,
-      frameStyle: item['frameStyle'] as String?,
-      accountId: 'reward-preview',
-    ),
-    _ => SizedBox(
-      width: 48,
-      height: 48,
-      child: Center(
-        child: '${item['icon'] ?? ''}'.trim().isEmpty
-            ? Icon(
-                item['kind'] == 'TITLE'
-                    ? Icons.workspace_premium_outlined
-                    : Icons.military_tech_outlined,
-              )
-            : Text(
-                '${item['icon']}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) => RewardVisual(item: item, size: 56);
+}
+
+Future<bool?> showRewardEditorSheet(
+  BuildContext context, {
+  required AdminRecord? item,
+  required bool canWrite,
+  required Future<void> Function(AdminRecord) onSave,
+  required String editorKey,
+  String initialKind = 'BADGE',
+  bool initialActive = false,
+  Map<String, String> kinds = rewardKinds,
+  VoidCallback? onPreview,
+}) => showModalBottomSheet<bool>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (_) => _RewardEditorSheet(
+    item: item,
+    canWrite: canWrite,
+    onSave: onSave,
+    editorKey: editorKey,
+    initialKind: initialKind,
+    initialActive: initialActive,
+    kinds: kinds,
+    onPreview: onPreview,
+  ),
+);
+
+class _RewardEditorSheet extends StatefulWidget {
+  const _RewardEditorSheet({
+    required this.item,
+    required this.canWrite,
+    required this.onSave,
+    required this.editorKey,
+    required this.initialKind,
+    required this.initialActive,
+    required this.kinds,
+    this.onPreview,
+  });
+  final AdminRecord? item;
+  final bool canWrite;
+  final Future<void> Function(AdminRecord) onSave;
+  final String editorKey, initialKind;
+  final bool initialActive;
+  final Map<String, String> kinds;
+  final VoidCallback? onPreview;
+  @override
+  State<_RewardEditorSheet> createState() => _RewardEditorSheetState();
+}
+
+class _RewardEditorSheetState extends State<_RewardEditorSheet> {
+  bool saving = false;
+  String? error;
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !saving,
+    child: Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (saving) const LinearProgressIndicator(),
+              if (error != null)
+                Semantics(liveRegion: true, child: Text(error!)),
+              RewardInlineEditor(
+                key: ValueKey(widget.editorKey),
+                item: widget.item,
+                compact: true,
+                canWrite: widget.canWrite && !saving,
+                initialKind: widget.initialKind,
+                initialActive: widget.initialActive,
+                kinds: widget.kinds,
+                onCancel: () {
+                  if (!saving) Navigator.pop(context, false);
+                },
+                onPreview: widget.onPreview,
+                onSave: (values) async {
+                  if (saving) return;
+                  setState(() {
+                    saving = true;
+                    error = null;
+                  });
+                  try {
+                    await widget.onSave(values);
+                    if (context.mounted) Navigator.pop(context, true);
+                  } catch (e) {
+                    if (mounted) setState(() => error = userError(e));
+                  } finally {
+                    if (mounted) setState(() => saving = false);
+                  }
+                },
               ),
+            ],
+          ),
+        ),
       ),
     ),
-  };
+  );
 }

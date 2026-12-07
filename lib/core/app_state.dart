@@ -163,6 +163,7 @@ class AppState extends ChangeNotifier {
     try {
       final result = await service!.api.get('/rewards/equipment');
       if (!isCurrent(owner)) return;
+      _equipmentFailures = 0;
       update(
         () => rewardEquipment =
             (((result['data'] as Map?)?['items'] as List?) ?? [])
@@ -170,9 +171,23 @@ class AppState extends ChangeNotifier {
                 .toList(),
       );
     } catch (_) {
-      /* Cosmetics can retry on the rewards page. */
+      // What is shown stays (never reset to the initial); a cold start or a
+      // dropped request is retried a few times instead of waiting for a visit
+      // to the rewards page.
+      const delays = [
+        Duration(seconds: 3),
+        Duration(seconds: 10),
+        Duration(seconds: 30),
+      ];
+      if (_equipmentFailures < delays.length) {
+        Timer(delays[_equipmentFailures++], () {
+          if (!_disposed && isCurrent(owner)) unawaited(loadRewardEquipment());
+        });
+      }
     }
   }
+
+  int _equipmentFailures = 0;
 
   int avatarColor = 0, historyPage = 1, historyPages = 1;
   int historyPageSize = 20, historyTotal = 0;
@@ -206,6 +221,7 @@ class AppState extends ChangeNotifier {
     transcriptDirection = ConversationDirection.text;
     avatarUrl = '';
     rewardEquipment = [];
+    _equipmentFailures = 0;
     themeMode = ThemeMode.system;
     fontScale = 1;
     speechSpeed = 1;

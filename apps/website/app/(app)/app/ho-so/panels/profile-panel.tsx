@@ -3,17 +3,21 @@
 import { Camera, ChevronDown, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
+import { AvatarWithFrame } from "../../../../../components/avatar-with-frame";
 import { Button } from "../../../../../components/ui-app/button";
 import { record } from "../../../../../lib/auth-session";
 import { notify } from "../../../../../lib/notify";
 import { resizeAvatar } from "../../tu-dien/bo-suu-tap/collection-editor";
-import { EarnedAvatarPicker, avatarColors, decodeAccountSettings, decodeProfile, ProfileAvatar } from "../account-ui";
+import { avatarColors, decodeAccountSettings, decodeProfile } from "../account-ui";
+import { CollapsibleAvatarPicker } from "../collapsible-avatar-picker";
+import { useEquippedCosmetics } from "../reward-visuals";
 import { PasswordForm } from "./password-form";
 
 type Profile = NonNullable<ReturnType<typeof decodeProfile>>;
 
 function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Profile; initialColor: number; passwordStart: boolean }) {
   const { request } = useAppAccount();
+  const cosmetics = useEquippedCosmetics();
   const [saved, setSaved] = useState(initial);
   const [savedColor, setSavedColor] = useState(initialColor);
   const [name, setName] = useState(initial.name);
@@ -99,10 +103,23 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
   return <>
     <form className="account-form" aria-busy={busy || picking} onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <div className="account-avatar-tools">
-        <button type="button" className="account-avatar-pick" aria-label={picking ? "Đang chọn ảnh…" : "Đổi ảnh đại diện"} disabled={busy || picking} onClick={() => fileInput.current?.click()}>
-          <ProfileAvatar name={name} color={color} image={avatar} preview={preview} />
-          <span className="account-avatar-badge" aria-hidden="true"><Camera size={16} strokeWidth={2} /></span>
-        </button>
+        <div className="a2-profile-avatar-slot">
+          <button type="button" className="account-avatar-pick a2-profile-avatar-btn" aria-label={picking ? "Đang chọn ảnh…" : "Đổi ảnh đại diện"} disabled={busy || picking} onClick={() => fileInput.current?.click()}>
+            <AvatarWithFrame
+              avatarSrc={preview || (!cosmetics.picture?.avatarKey ? avatar : undefined)}
+              avatarKey={!preview ? cosmetics.picture?.avatarKey : undefined}
+              name={name}
+              frameStyle={cosmetics.frame?.frameStyle}
+              size={92}
+              backgroundColor={avatarColors[color]}
+              decorative
+            />
+            <span className="account-avatar-badge" aria-hidden="true"><Camera size={16} strokeWidth={2} /></span>
+          </button>
+          {cosmetics.title?.name && (
+            <small className="a2-profile-equipped-title">{cosmetics.title.name}</small>
+          )}
+        </div>
         <input type="file" accept="image/jpeg,image/png,image/webp" ref={fileInput} hidden disabled={busy || picking}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
@@ -130,7 +147,7 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
       {error && <p className="hub-error" role="alert">{error}</p>}
       <Button type="submit" disabled={busy || picking}>{busy ? "Đang lưu…" : "Lưu thay đổi"}</Button>
     </form>
-    <EarnedAvatarPicker />
+    <CollapsibleAvatarPicker userName={name} fallbackColor={avatarColors[color]} />
     {(local || saved.accountType === "GOOGLE") && <div className="account-security">
       <h3>Đăng nhập &amp; bảo mật</h3>
       <Button type="button" variant="outline" className="account-security-toggle" aria-expanded={passwordOpen} aria-controls={passwordOpen ? "account-password-form" : undefined}

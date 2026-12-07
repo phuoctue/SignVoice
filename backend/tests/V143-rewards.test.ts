@@ -30,7 +30,7 @@ it('seeds avatar pictures and messages without overwriting edits or seeding emoj
   expect(await RewardDefinition.countDocuments({kind:'EMOJI'})).toBe(0);
   expect(await RewardDefinition.countDocuments({kind:'AVATAR_PICTURE'})).toBeGreaterThanOrEqual(24);
   expect(await RewardDefinition.countDocuments({message:{$type:'string',$ne:''}})).toBe(await RewardDefinition.countDocuments());
-  await RewardDefinition.updateOne({seedKey:'BADGE:7'},{$set:{message:'Lời riêng'}});
+  await RewardDefinition.updateOne({seedKey:'BADGE:7'},{$set:{message:'Lời riêng',editedByAdmin:true}});
   await seedRewards(); expect((await RewardDefinition.findOne({seedKey:'BADGE:7'}))?.get('message')).toBe('Lời riêng');
 });
 it('snapshots tokens and creates exactly one notification for an idempotent grant', async () => {
@@ -53,7 +53,7 @@ it('auto grants each new condition exactly once from server progress', async()=>
  await UserSettings.updateOne({userId},{$set:{weeklyGoal:{unit:'words',target:1},learningGoals:{newWords:1,reviewWords:0}}},{upsert:true});
  await LearningEvent.create({userId,entryId:entries[0],topicId,topicName:'Mục tiêu',kind:'SELF_RATED',firstLearning:true,createdAt:now});
  const keys=['DAILY_GOAL','WEEKLY_GOAL','FIRST_LESSON','TOPIC_COMPLETED','WORDS_REMEMBERED'];
- for(const type of keys)await RewardDefinition.create({name:type,kind:'GOAL',message:'Chúc mừng {ten}!',criteria:{type,threshold:type==='WORDS_REMEMBERED'?10:1}});
+ for(const type of keys)await RewardDefinition.create({name:type,kind:'BADGE',message:'Chúc mừng {ten}!',criteria:{type,threshold:type==='WORDS_REMEMBERED'?10:1}});
  await evaluateRewards(userId,now);await evaluateRewards(userId,now);
  expect(await RewardGrant.countDocuments({userId})).toBe(5);
  expect(await UserNotification.countDocuments({userId,kind:'REWARD'})).toBe(5);

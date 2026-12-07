@@ -17,6 +17,14 @@ class AdminWorkspaceService {
   Future<AdminRecord> rewards() async =>
       AdminRecord.from((await _api.get('/admin/rewards'))['data'] as Map);
 
+  Future<AdminRecord> rewardData(
+    String resource, {
+    Map<String, String>? query,
+  }) async => AdminRecord.from(
+    (await _api.get('/admin/rewards/$resource', queryParameters: query))['data']
+        as Map,
+  );
+
   Future<AdminRecord> deleteReward(String id) async => AdminRecord.from(
     (await _api.delete('/admin/rewards/$id'))['data'] as Map,
   );
@@ -271,6 +279,8 @@ class AdminWorkspaceService {
 }
 
 const adminPermissionLabels = {
+  'learning:read': 'Xem quản trị học tập',
+  'learning:write': 'Chỉnh sửa chủ đề học tập',
   'admin:access': 'Quản trị tài khoản, role và phiên đăng nhập (ADMIN)',
   'staff:access': 'Truy cập tab Quản trị nội dung (STAFF)',
   'users:read': 'Xem tài khoản',

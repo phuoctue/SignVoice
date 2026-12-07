@@ -10,11 +10,7 @@ import {
 } from "react";
 import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
 import { useAppAccount } from "../../../../components/app-session-guard";
-import { RewardsPanel } from "../../../../components/rewards";
-import {
-	FramePreview,
-	frameOptions,
-} from "../../../../components/reward-cosmetics";
+import { frameOptions } from "../../../../components/reward-cosmetics";
 import { Button } from "../../../../components/ui-app/button";
 import { ApiError } from "../../../../lib/app-session";
 import { apiErrorMessage } from "../../../../lib/api-errors";
@@ -32,7 +28,12 @@ import {
 	type RewardKind,
 } from "../../../../lib/profile-rewards";
 import { useLearningPage } from "../tu-dien/use-learning-page";
+import { AchievementsPanel } from "./achievements-panel";
+import { RewardCelebrationHost } from "./celebration-dialog";
+import { RewardVisual } from "./reward-visuals";
 import "./profile-rewards.css";
+
+export { RewardCelebrationHost };
 
 function friendlyError(error: unknown) {
 	if (error instanceof ApiError) {
@@ -57,10 +58,13 @@ function localTime(value: string | null) {
 }
 function Preview({ item }: { item: RewardDefinition }) {
 	return (
-		<FramePreview
-			styleKey={item.kind === "AVATAR_FRAME" ? item.frameStyle : undefined}
+		<RewardVisual
+			kind={item.kind}
+			frameStyle={item.kind === "AVATAR_FRAME" ? item.frameStyle : undefined}
 			avatarKey={item.kind === "AVATAR_PICTURE" ? item.avatarKey : undefined}
 			icon={item.icon || "★"}
+			name={item.name}
+			size={34}
 		/>
 	);
 }
@@ -515,7 +519,12 @@ export function ProfileRewardManager({ onChanged }: { onChanged: () => void }) {
 			setError(friendlyError(error));
 		}
 	}
-	const visible = items.filter((item) => item.kind === kind);
+	const visibleKinds = rewardKinds.filter(
+		(option) => (option.value as string) !== "GOAL",
+	);
+	const visible = items.filter(
+		(item) => item.kind === kind && (item.kind as string) !== "GOAL",
+	);
 	return (
 		<section
 			id="profile-reward-manager"
@@ -526,7 +535,7 @@ export function ProfileRewardManager({ onChanged }: { onChanged: () => void }) {
 			<div className="profile-reward-toolbar">
 				<fieldset className="profile-reward-kinds" disabled={busy}>
 					<legend className="sr-only">Loại phần thưởng</legend>
-					{rewardKinds.map((option) => (
+					{visibleKinds.map((option) => (
 						<button
 							type="button"
 							key={option.value}
@@ -580,7 +589,7 @@ export function ProfileRewardManager({ onChanged }: { onChanged: () => void }) {
 					{!visible.length && (
 						<p>
 							Chưa có{" "}
-							{rewardKinds
+							{visibleKinds
 								.find((option) => option.value === kind)
 								?.label.toLocaleLowerCase("vi")}
 							. Chọn Thêm để tạo.
@@ -708,7 +717,7 @@ export function ProfileRewardsSection() {
 					)}
 				</div>
 			)}
-			<RewardsPanel key={revision} />
+			<AchievementsPanel key={revision} />
 		</Fragment>
 	);
 }

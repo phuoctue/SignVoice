@@ -2,6 +2,7 @@
 import test from "node:test";
 import {
 	canManageRewards,
+	frameStyleKeys,
 	newReward,
 	rewardPayload,
 	rewardRequirement,
@@ -75,6 +76,17 @@ test("cosmetic fields are allowlisted and unrelated fields omitted", () => {
 			avatarKey: "https://evil.test",
 		}),
 	);
+	assert.equal(frameStyleKeys.length, 16);
+	for (const style of frameStyleKeys) {
+		assert.equal(
+			rewardPayload({
+				...newReward("AVATAR_FRAME"),
+				name: "Khung",
+				frameStyle: style,
+			}).frameStyle,
+			style,
+		);
+	}
 	assert.throws(() =>
 		rewardPayload({
 			...newReward("AVATAR_FRAME"),

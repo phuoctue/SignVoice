@@ -15,10 +15,10 @@ void main() {
               data: {
                 'enabled': true,
                 'streakDays': 300,
-                'next': {'name': 'Khung huyền thoại', 'threshold': 365},
+                'next': {'name': 'Vòng huyền thoại', 'threshold': 365},
                 'catalog': [
                   {
-                    'name': 'Khung huyền thoại',
+                    'name': 'Vòng huyền thoại',
                     '_id': 'year',
                     'icon': '🦋',
                     'criteria': {'threshold': 365},

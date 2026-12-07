@@ -69,6 +69,7 @@ dependencies:
   toastification: ^3.2.2
   file_selector: 1.1.0
   xml: 7.0.1
+  flutter_svg: ^2.5.1
 
 dev_dependencies:
   integration_test:
@@ -99,6 +100,10 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+    - assets/rewards/badges/
+    - assets/rewards/frames/
+    - assets/avatars/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

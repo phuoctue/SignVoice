@@ -4,6 +4,7 @@ import {
 	ArrowRight,
 	BookOpen,
 	CheckCircle2,
+	GraduationCap,
 	KeyRound,
 	RefreshCw,
 	Users,
@@ -120,6 +121,7 @@ export default function AdminDashboardPage() {
 
 	const statCards = auth && stats ? buildDashboardStatCards(auth, stats) : [];
 	const canReadCollections = Boolean(auth?.can("collections:read"));
+	const canReadLearning = Boolean(auth?.can("learning:read"));
 
 	return (
 		<div className="qt-page" data-testid="quan-tri-dashboard">
@@ -136,6 +138,16 @@ export default function AdminDashboardPage() {
 					<p>Nhấn vào từng chỉ số để mở nhanh danh sách quản lý tương ứng.</p>
 				</div>
 				<div className="qt-page-actions">
+					{canReadLearning && (
+						<AppLink
+							href="/app/quan-tri/hoc-tap"
+							className="qt-btn qt-btn-outline"
+							data-testid="quan-tri-open-learning"
+						>
+							<GraduationCap size={16} aria-hidden="true" />
+							<span>Quản trị học tập</span>
+						</AppLink>
+					)}
 					<button
 						type="button"
 						className="qt-btn qt-btn-outline"

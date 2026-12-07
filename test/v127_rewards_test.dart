@@ -24,7 +24,7 @@ void main() {
                   data: {
                     'enabled': true,
                     'streakDays': 11,
-                    'next': {'name': 'Huy hiệu Tuần 2', 'threshold': 14},
+                    'next': {'name': 'Hai tuần rực sáng', 'threshold': 14},
                     'grants': [
                       {
                         '_id': 'badge',
@@ -53,7 +53,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Còn 3 ngày để nhận Huy hiệu Tuần 2'), findsOneWidget);
+      expect(find.text('Còn 3 ngày để nhận Hai tuần rực sáng'), findsOneWidget);
       expect(
         tester
             .widget<CircularProgressIndicator>(

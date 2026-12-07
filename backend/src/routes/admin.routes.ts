@@ -2,6 +2,7 @@ import { Router } from 'express';
 import * as adminController from '../controllers/admin.controller';
 import { requireAuth, requireAdmin, requireManagement, requirePermission } from '../common/middlewares/auth.middleware';
 import * as management from '../controllers/admin-management.controller';
+import adminLearningRouter from './admin-learning.routes';
 import { validate } from '../common/middlewares/validate.middleware';
 import { adminListSchema, adminCreateUserSchema, adminUpdateUserSchema, adminIdSchema, adminSessionIdSchema,
   adminCreateDictionarySchema, adminUpdateDictionarySchema, adminContentReviewListSchema, adminReviewContentSchema, adminCreateCategorySchema, adminUpdateCategorySchema, adminCreateRoleSchema, adminUpdateRoleSchema, adminResetPasswordSchema } from '../validation/admin.validation';
@@ -11,6 +12,7 @@ const router = Router();
 // Shared dashboard/content tools. Account, role and session administration stays ADMIN-only.
 router.use(requireAuth, requireManagement);
 router.use(['/users', '/roles', '/sessions'], requireAdmin);
+router.use('/learning', adminLearningRouter);
 router.get('/roles', requirePermission('roles:read'), management.listRoles);
 router.post('/roles', requirePermission('roles:write'), validate(adminCreateRoleSchema), management.createRole);
 router.patch('/roles/:id', requirePermission('roles:write'), validate(adminUpdateRoleSchema), management.updateRole);

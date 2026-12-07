@@ -1,0 +1,87 @@
+.avatar-with-frame {
+	position: relative;
+	isolation: isolate;
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: var(--awf-size, 64px);
+	height: var(--awf-size, 64px);
+	overflow: visible;
+	box-sizing: border-box;
+	vertical-align: middle;
+}
+
+.avatar-with-frame__core {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	overflow: hidden;
+	background: var(--awf-bg, #245de9);
+	color: #ffffff;
+	font-weight: 700;
+	line-height: 1;
+	user-select: none;
+}
+
+.avatar-with-frame[data-has-frame="true"] .avatar-with-frame__core {
+	width: 70%;
+	height: 70%;
+}
+
+.avatar-with-frame__core > img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.avatar-with-frame__initial {
+	display: grid;
+	place-items: center;
+	width: 100%;
+	height: 100%;
+	font-size: var(--awf-font-size, 18px);
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: -0.02em;
+}
+
+.avatar-with-frame__overlay {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	width: 100%;
+	height: 100%;
+	display: block;
+	object-fit: contain;
+	pointer-events: none;
+	user-select: none;
+}
+
+.avatar-with-frame__fallback-ring {
+	position: absolute;
+	inset: 8%;
+	z-index: 0;
+	border-radius: 50%;
+	padding: max(2px, calc(var(--awf-size, 64px) * 0.065));
+	background: var(
+		--awf-fallback-gradient,
+		linear-gradient(135deg, #e6a21c, #fff1a0, #d18d12)
+	);
+	box-shadow: 0 0 calc(var(--awf-size, 64px) * 0.16)
+		var(--awf-fallback-glow, rgba(251, 191, 36, 0.42));
+	pointer-events: none;
+}
+
+.avatar-with-frame__fallback-ring::after {
+	content: "";
+	display: block;
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	background: var(--ui-card, var(--surface, #0f1538));
+}

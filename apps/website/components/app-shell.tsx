@@ -13,7 +13,8 @@ import { backLabelForPath, safeFromPath } from "../lib/back-target";
 import { syncDisplayPrefsFromStorage } from "../lib/display-prefs";
 import { notify } from "../lib/notify";
 import { onIdle } from "../lib/on-idle";
-import {RewardAppearance} from "./reward-cosmetics";
+import { AvatarWithFrame } from "./avatar-with-frame";
+import { useMemberCosmetics } from "./reward-cosmetics";
 import type { AccountMenu, AccountMenuProps } from "./app-account-menu";
 import { AppLink } from "./app-link";
 import { NotificationBell, NotificationContext, useNotifications } from "./app-notifications";
@@ -177,6 +178,7 @@ const AccountMenuContext = createContext<AccountMenuData | null>(null);
 
 export function AppAccountMenu() {
   const menu = useContext(AccountMenuContext);
+  const cosmetics = useMemberCosmetics();
   if (!menu) return null;
   return (
     <LazyAccountMenu
@@ -184,9 +186,15 @@ export function AppAccountMenu() {
       full
       trigger={
         <button type="button" data-testid="app-account-menu" title="Menu tài khoản" className="app-header-action app-account-trigger">
-          <RewardAppearance><span aria-hidden="true" className="app-avatar flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold">
-            {menu.avatarInitial}
-          </span></RewardAppearance>
+          <AvatarWithFrame
+            avatarKey={cosmetics.picture?.avatarKey}
+            initial={menu.avatarInitial}
+            name={menu.displayName}
+            frameStyle={cosmetics.frame?.frameStyle}
+            size={40}
+            backgroundColor="var(--button-hover, #2958d8)"
+            decorative
+          />
           <span className="app-account-label">Cá nhân</span>
         </button>
       }

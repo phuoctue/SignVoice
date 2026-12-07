@@ -103,6 +103,7 @@ class UserModel {
   bool get isStaff =>
       hasPermission('staff:access') ||
       isAdmin ||
+      hasPermission('learning:read') ||
       hasPermission('dictionary:read') ||
       hasPermission('categories:read');
 
@@ -112,6 +113,7 @@ class UserModel {
     return role == UserRole.staff &&
         const [
           'staff:access',
+          'learning:read',
           'dictionary:read',
           'dictionary:write',
           'content:publish',

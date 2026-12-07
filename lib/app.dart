@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import 'providers/auth_provider.dart';
 import 'screens/admin/admin_dashboard_screen.dart';
+import 'screens/admin/admin_learning_screen.dart';
 import 'screens/admin/admin_rewards_screen.dart';
 import 'screens/admin/admin_management_screens.dart';
 import 'screens/admin/collection_moderation_screen.dart';
@@ -25,6 +26,7 @@ import 'core/password_reset_link.dart';
 import 'features/auth/auth_screens.dart';
 import 'features/auth/change_password_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/rewards/reward_celebration.dart';
 import 'features/home/communication_hub.dart';
 import 'features/recognition/recognition_screens.dart';
 import 'features/speech/speech_screens.dart';
@@ -578,6 +580,7 @@ class AccessGate extends StatelessWidget {
       return const AdminDashboardScreen();
     }
     if (isAdminRoute) {
+      if (resource == 'learning') return const AdminLearningScreen();
       if (resource == 'rewards') return const AdminRewardsScreen();
       if (resource == 'collections') {
         final parts = Uri.parse(screenId).pathSegments;
@@ -686,7 +689,7 @@ Widget screenFor(String id) => switch (id) {
   'S05' => const AuthScreen(),
   'S06' => const AuthScreen(register: true),
   'S07' => const ForgotPasswordScreen(),
-  'S08' => const HomeScreen(),
+  'S08' => const RewardCelebrationHost(child: HomeScreen()),
   'S09' => const LiveCameraScreen(),
   'S10' => const LiveCameraScreen(),
   'S11' => const LiveCameraScreen(),

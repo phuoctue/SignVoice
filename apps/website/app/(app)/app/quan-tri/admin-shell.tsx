@@ -8,6 +8,7 @@ import {
 	FileCheck2,
 	FolderHeart,
 	FolderTree,
+	GraduationCap,
 	KeyRound,
 	LayoutDashboard,
 	type LucideIcon,
@@ -46,6 +47,7 @@ const navIcons: Record<NavKey, LucideIcon> = {
 	dictionary: BookOpen,
 	categories: FolderTree,
 	collections: FolderHeart,
+	learning: GraduationCap,
 	users: Users,
 	roles: ShieldCheck,
 	sessions: KeyRound,
@@ -54,7 +56,7 @@ const navIcons: Record<NavKey, LucideIcon> = {
 const navGroups: { title: string; keys: NavKey[] }[] = [
 	{
 		title: "Quản trị nội dung",
-		keys: ["contentReview", "content", "dictionary", "categories", "collections"],
+		keys: ["contentReview", "content", "dictionary", "categories", "collections", "learning"],
 	},
 	{ title: "Quản trị hệ thống", keys: ["users", "roles", "sessions", "rewards"] },
 ];
@@ -104,6 +106,9 @@ function resolveRouteCrumb(path: string): {
 		return { currentLabel: "Tổng quan" };
 	}
   if (path === "/app/quan-tri/phan-thuong") return { currentLabel: "Phần thưởng" };
+	if (path === "/app/quan-tri/hoc-tap") {
+		return { currentLabel: "Học tập" };
+	}
 	if (path === "/app/quan-tri/duyet-noi-dung") {
 		return { currentLabel: "Duyệt nội dung" };
 	}

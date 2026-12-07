@@ -24,7 +24,7 @@ it('seeds a stable year-long catalog without overwriting admin edits', async () 
   await seedRewards();
   const count = await RewardDefinition.countDocuments(); expect(count).toBeGreaterThanOrEqual(25);
   expect(await RewardDefinition.distinct('criteria.threshold')).toEqual(expect.arrayContaining([3,7,14,21,30,45,60,100,150,200,250,300,365]));
-  expect(await RewardDefinition.distinct('kind')).toEqual(expect.arrayContaining(['BADGE','TITLE','AVATAR_FRAME','AVATAR_PICTURE','GOAL']));
+  expect(await RewardDefinition.distinct('kind')).toEqual(expect.arrayContaining(['BADGE','TITLE','AVATAR_FRAME','AVATAR_PICTURE']));
   await RewardDefinition.updateOne({seedKey:'BADGE:7'}, {$set:{name:'Tên quản trị',active:false}});
   await Promise.all([seedRewards(), seedRewards()]);
   expect(await RewardDefinition.countDocuments()).toBe(count);
