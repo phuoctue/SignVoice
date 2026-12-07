@@ -18,9 +18,16 @@ function folderName(value) {
   return value.trim().replace(/[\\/\x00-\x1f\x7f]/g, '_');
 }
 
+function firstLive(items) {
+  while (items.hasNext()) {
+    var item = items.next();
+    if (!item.isTrashed()) return item;
+  }
+  return null;
+}
+
 function childFolder(parent, name) {
-  var folders = parent.getFoldersByName(name);
-  return folders.hasNext() ? folders.next() : parent.createFolder(name);
+  return firstLive(parent.getFoldersByName(name)) || parent.createFolder(name);
 }
 
 function demoRoot() {
@@ -55,13 +62,12 @@ function doPost(e) {
     if (body.action === 'sample') {
       if (!Number.isInteger(body.index) || body.index < 1 || body.index > 3) throw new Error('Invalid index');
       var sampleWord = folderName(body.word);
-      var sampleFolders = demoRoot().getFoldersByName('_Video mẫu');
-      if (!sampleFolders.hasNext()) return jsonResult({ok: false, missing: true});
-      var wordFolders = sampleFolders.next().getFoldersByName(sampleWord);
-      if (!wordFolders.hasNext()) return jsonResult({ok: false, missing: true});
-      var sampleFiles = wordFolders.next().getFiles();
-      while (sampleFiles.hasNext()) {
-        var sample = sampleFiles.next();
+      var sampleFolder = firstLive(demoRoot().getFoldersByName('_Video mẫu'));
+      if (!sampleFolder) return jsonResult({ok: false, missing: true});
+      var wordFolder = firstLive(sampleFolder.getFoldersByName(sampleWord));
+      if (!wordFolder) return jsonResult({ok: false, missing: true});
+      var sampleFiles = wordFolder.getFiles();
+      for (var sample = firstLive(sampleFiles); sample; sample = firstLive(sampleFiles)) {
         if (sample.getName().indexOf(body.index + '.') === 0) {
           return jsonResult({ok: true, mimeType: sample.getMimeType(), data: Utilities.base64Encode(sample.getBlob().getBytes())});
         }

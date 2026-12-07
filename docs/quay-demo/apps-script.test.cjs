@@ -11,14 +11,15 @@ function fixture() {
   const iterator = values => { let i = 0; return { hasNext: () => i < values.length, next: () => values[i++] }; };
   function folder(id, name, parent) {
     const item = {
-      name, parent, children: [], getId: () => id, isTrashed: () => false,
+      name, parent, children: [], trashed: false, getId: () => id, isTrashed: () => item.trashed,
       getParents: () => iterator(parent ? [parent] : []),
       getFoldersByName: name => iterator(item.children.filter(child => child.name === name)),
       getFiles: () => iterator([...files.values()].filter(file => file.parent === item)),
       createFolder: name => folder(`folder-${folders.size}`, name, item),
       createFile: blob => {
-        const file = { blob, parent: item, trashed: false, isTrashed: () => file.trashed, getName: () => blob.name, getMimeType: () => blob.mimeType, getBlob: () => ({ getBytes: () => blob.bytes }), getId: () => 'saved-file', getParents: () => iterator([item]), setTrashed: value => { file.trashed = value; } };
-        files.set('saved-file', file); return file;
+        const fileId = files.has('saved-file') ? `file-${files.size}` : 'saved-file';
+        const file = { blob, parent: item, trashed: false, isTrashed: () => file.trashed, getName: () => blob.name, getMimeType: () => blob.mimeType, getBlob: () => ({ getBytes: () => blob.bytes }), getId: () => fileId, getParents: () => iterator([item]), setTrashed: value => { file.trashed = value; } };
+        files.set(fileId, file); return file;
       },
     };
     folders.set(id, item); parent?.children.push(item); return item;
@@ -101,4 +102,45 @@ test('sample uses the secret and reads existing sample folders without creating 
   for (const index of [0, 4, 1.5, '1']) assert.deepEqual(f.call({ ...sample, index }), { ok: false });
   assert.deepEqual(f.call({ ...sample, secret: 'wrong' }), { ok: false });
   assert.equal(f.reads(), before);
+});
+
+test('sample skips trashed sample and word folders listed before live folders', () => {
+  const f = fixture();
+  const oldSamples = f.root.createFolder('_Video mẫu');
+  oldSamples.trashed = true;
+  oldSamples.createFolder(save.word).createFile({ name: '1.mp4', mimeType: 'video/mp4', bytes: [1] });
+  const samples = f.root.createFolder('_Video mẫu');
+  const oldWord = samples.createFolder(save.word);
+  oldWord.trashed = true;
+  oldWord.createFile({ name: '1.mp4', mimeType: 'video/mp4', bytes: [2] });
+  samples.createFolder(save.word).createFile({ name: '1.mp4', mimeType: 'video/mp4', bytes: [0, 255, 42] });
+  assert.deepEqual(f.call({ action: 'sample', secret: save.secret, word: save.word, index: 1 }), { ok: true, mimeType: 'video/mp4', data: 'AP8q' });
+});
+
+test('save creates live destination folders when the person or word folder is trashed', () => {
+  for (const target of ['person', 'word']) {
+    const f = fixture();
+    const oldWord = f.person.createFolder(save.word);
+    (target === 'person' ? f.person : oldWord).trashed = true;
+    assert.equal(f.call(save).ok, true);
+    const destination = f.files.get('saved-file').parent;
+    assert.notEqual(destination, oldWord);
+    assert.equal(destination.name, save.word);
+    assert.equal(destination.isTrashed(), false);
+    assert.equal(destination.parent.isTrashed(), false);
+    assert.equal(destination.parent.name, save.person);
+    assert.equal(destination.parent.parent, f.root);
+  }
+});
+
+test('sample skips trashed files and reports missing when no live match remains', () => {
+  const f = fixture();
+  const word = f.root.createFolder('_Video mẫu').createFolder(save.word);
+  word.createFile({ name: '1.old.mp4', mimeType: 'video/mp4', bytes: [1] }).setTrashed(true);
+  word.createFile({ name: '2.mp4', mimeType: 'video/mp4', bytes: [2] });
+  const live = word.createFile({ name: '1.mp4', mimeType: 'video/mp4', bytes: [0, 255, 42] });
+  const sample = { action: 'sample', secret: save.secret, word: save.word, index: 1 };
+  assert.deepEqual(f.call(sample), { ok: true, mimeType: 'video/mp4', data: 'AP8q' });
+  live.setTrashed(true);
+  assert.deepEqual(f.call(sample), { ok: false, missing: true });
 });

@@ -26,6 +26,7 @@ Video được lưu trong `video demo/<tên thư mục người quay>/<từ>/`. 
 
 ## Cách quay
 
+- Bản v7: dán lại toàn bộ `apps-script.gs`, lưu rồi **Deploy → Manage deployments → Edit → New version → Deploy** để bỏ qua thư mục và file trong thùng rác khi lưu hoặc đọc video mẫu.
 - Bản v4: dán lại toàn bộ `apps-script.gs` vào Apps Script, lưu rồi **Deploy → Manage deployments → Edit → New version → Deploy** để bật xem bản đã lưu (`action: 'get'`). Giữ nguyên URL và Script Properties. Nếu chưa triển khai lại, panel và Xóa vẫn hoạt động; Xem bản cũ báo “Chưa xem được bản trên Drive”.
 - Panel **Các lần quay của từ này** dưới tiêu đề liệt kê bản chờ lưu, đang lưu, lưu lỗi và đã lưu (API trả tối đa 50 bản đã lưu mới nhất). **Xem** ưu tiên blob trong phiên, bản cũ tải riêng từ Drive. **Xóa** cần bấm lại trong 3 giây; bản chưa upload bị bỏ tại máy, bản đang upload được xóa ngay sau khi lưu xong, bản đã lưu vào thùng rác Drive. Lỗi xóa giữ bản quay để thử lại. Số đếm trên tiêu đề/chip cập nhật ngay và đối chiếu phản hồi server.
 - **Xóa lần vừa quay** cạnh nút Quay hoặc phím **Delete** áp dụng cho bản mới nhất trong phiên; Backspace vẫn là quay lại khi duyệt bản chưa lưu. Phím tắt không áp dụng khi đang nhập liệu hoặc thao tác điều khiển.
