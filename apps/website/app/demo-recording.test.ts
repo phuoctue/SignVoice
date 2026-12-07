@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { nextHandsFreeWord } from "../lib/demo-recording.ts";
 import { LruCache, optimisticCounts, samplePrefetchWords, autoSaveEnabled, blobToBase64, countStatus, nextMissingWord, nextRecordingWord, recordingMimeType, recordingShortcut } from "../lib/demo-recording.ts";
+
+test("hands-free advances after each take or ten takes, respects manual advance, and stops when full", () => {
+  const words = ["a", "b"];
+  assert.equal(nextHandsFreeWord(words, { a: 1 }, "a", true, true), "b");
+  assert.equal(nextHandsFreeWord(words, { a: 9 }, "a", false, true), "a");
+  assert.equal(nextHandsFreeWord(words, { a: 10 }, "a", false, true), "b");
+  assert.equal(nextHandsFreeWord(words, { a: 10 }, "a", false, false), "a");
+  assert.equal(nextHandsFreeWord(words, { a: 10, b: 10 }, "a", true, true), null);
+  assert.equal(nextHandsFreeWord([], {}, "", true, true), null);
+});
 
 test("counts show empty, incomplete and complete at the target boundary", () => {
   assert.deepEqual([0, 1, 9, 10, 11].map(countStatus), ["red", "amber", "amber", "green", "green"]);

@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { Button } from "../../../../components/ui-app/button";
 import { ApiError } from "../../../../lib/app-session";
-import { LruCache, optimisticCounts, samplePrefetchWords, autoSaveEnabled, blobToBase64, countStatus, nextMissingWord, nextRecordingWord, recordingMimeType, recordingShortcut } from "../../../../lib/demo-recording";
+import { LruCache, optimisticCounts, samplePrefetchWords, autoSaveEnabled, blobToBase64, countStatus, nextMissingWord, nextRecordingWord, nextHandsFreeWord, recordingMimeType, recordingShortcut } from "../../../../lib/demo-recording";
 import { CameraSession, LandmarkWorker } from "../../../../lib/sign-practice/capture/camera-session";
 import type { LandmarkFrame } from "../../../../lib/sign-practice/types";
 import "./quay-demo.css";
@@ -19,6 +19,13 @@ type View = "both" | "skeleton" | "camera";
 const endpoint = "/api/v1/demo-recordings";
 const autoSaveKey = "signvoice:demo-auto-save";
 const oneTakeKey = "signvoice:demo-one-take";
+const deviceKey = "signvoice:demo-camera";
+const countdownKey = "signvoice:demo-countdown";
+const continuousKey = "signvoice:demo-continuous";
+const pauseKey = "signvoice:demo-pause";
+function remember(key: string, value: string | number | boolean) {
+  try { localStorage.setItem(key, String(value)); } catch { /* Storage is optional. */ }
+}
 const handEdges = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [0, 17], [17, 18], [18, 19], [19, 20]];
 
 function drawSkeleton(canvas: HTMLCanvasElement, frame?: LandmarkFrame) {
@@ -197,6 +204,8 @@ export default function DemoPage() {
 function DemoRecording() {
   const { request, requestBlob } = useAppAccount();
   const [data, setData] = useState<Overview>();
+  const dataRef = useRef<Overview | undefined>(undefined);
+  useEffect(() => { dataRef.current = data; }, [data]);
   const [word, setWord] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("Đang tải danh sách…");
@@ -228,10 +237,24 @@ function DemoRecording() {
   const [advance, setAdvance] = useState(true);
   const [autoSave, setAutoSave] = useState(false);
   const [oneTake, setOneTake] = useState(false);
+  const [deviceId, setDeviceId] = useState("");
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [aspect, setAspect] = useState(4 / 3);
+  const [frameHeight, setFrameHeight] = useState(400);
+  const [countdownSeconds, setCountdownSeconds] = useState(3);
+  const [pauseSeconds, setPauseSeconds] = useState(3);
+  const [continuous, setContinuous] = useState(false);
+  const [looping, setLooping] = useState(false);
+  const [phase, setPhase] = useState<"idle" | "countdown" | "recording" | "pause">("idle");
+  const loopRef = useRef(false);
+  const recordingRun = useRef<AbortController | undefined>(undefined);
+  const recordNext = useRef<(() => Promise<void>) | undefined>(undefined);
+  const audio = useRef<AudioContext | undefined>(undefined);
   const [take, setTake] = useState<Take>();
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const wordBand = useRef<HTMLDivElement>(null);
+  const layout = useRef<HTMLDivElement>(null);
   const camera = useRef<CameraSession | undefined>(undefined);
   const detector = useRef<LandmarkWorker | undefined>(undefined);
   const recorder = useRef<MediaRecorder | undefined>(undefined);
@@ -324,11 +347,21 @@ function DemoRecording() {
     lifetime.current = new AbortController();
     try { setAutoSave(autoSaveEnabled(localStorage.getItem(autoSaveKey))); } catch { /* Storage is optional. */ }
     try { setOneTake(autoSaveEnabled(localStorage.getItem(oneTakeKey))); } catch { /* Storage is optional. */ }
+    try {
+      setDeviceId(localStorage.getItem(deviceKey) || "");
+      setContinuous(autoSaveEnabled(localStorage.getItem(continuousKey)));
+      const countdown = Number(localStorage.getItem(countdownKey)), pause = Number(localStorage.getItem(pauseKey));
+      setCountdownSeconds([3, 5, 10].includes(countdown) ? countdown : 3);
+      setPauseSeconds([2, 3, 5].includes(pause) ? pause : 3);
+    } catch { /* Storage is optional. */ }
     void load().then(() => { if (alive.current) setStatus("Chọn từ và mở camera để bắt đầu."); }).catch(error => {
       if (alive.current) { setFailed(true); setStatus(errorMessage(error)); }
     });
     return () => {
       alive.current = false;
+      loopRef.current = false;
+      recordingRun.current?.abort();
+      void audio.current?.close().catch(() => undefined);
       lifetime.current?.abort();
       if (recorder.current?.state === "recording") recorder.current.stop();
       camera.current?.dispose(); detector.current?.dispose();
@@ -350,15 +383,40 @@ function DemoRecording() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [take, busy, queue.length]);
 
+  const loaded = !!data;
+  useEffect(() => {
+    if (!loaded) return;
+    const row = layout.current, preview = row?.querySelector<HTMLElement>(".demo-camera .demo-preview");
+    if (!row || !preview) return;
+    const resize = () => {
+      const top = preview.getBoundingClientRect().top + window.scrollY;
+      setFrameHeight(Math.max(220, Math.min(480, window.innerHeight - top - 16)));
+    };
+    const observer = new ResizeObserver(resize);
+    for (const child of row.parentElement?.children ?? []) {
+      if (child === row) break;
+      observer.observe(child);
+    }
+    const heading = row.querySelector(".demo-camera-heading");
+    if (heading) observer.observe(heading);
+    window.addEventListener("resize", resize); resize();
+    return () => { observer.disconnect(); window.removeEventListener("resize", resize); };
+  }, [loaded]);
+
   const upload = useCallback((pending: Take) => {
     if (queueRef.current.some(item => item.take === pending)) return;
     const items = [...queueRef.current, { take: pending }];
     updateQueue(items);
     setTake(undefined); setFailed(false); setStatus("Đã đưa bản quay vào hàng đợi. Có thể quay tiếp.");
+    // A previous upload may finish during this take's countdown/recording.
+    const data = dataRef.current;
     const counts = optimisticCounts(data?.counts ?? {}, items.map(item => ({ word: item.take.word, deleteAfter: item.deleteAfter })));
-    if (data && oneTake) setWord(nextRecordingWord(data.words, counts, pending.word) ?? pending.word);
+    const next = data ? nextHandsFreeWord(data.words, counts, pending.word, oneTake, advance) : null;
+    if (loopRef.current && next) setWord(next);
+    else if (data && oneTake) setWord(nextRecordingWord(data.words, counts, pending.word) ?? pending.word);
     else if (advance && data && (counts[pending.word] ?? 0) >= 10) setWord(nextMissingWord(data.words, counts, pending.word) ?? pending.word);
-  }, [advance, oneTake, data, updateQueue]);
+    return next;
+  }, [advance, oneTake, updateQueue]);
 
   useEffect(() => {
     const item = queueRef.current.find(entry => !entry.error);
@@ -415,20 +473,63 @@ function DemoRecording() {
     })();
   }, [queue, request, updateQueue, serial, deleteSaved]);
 
-  async function openCamera() {
-    if (!video.current || opening || busy) return;
+  const stopRecording = useCallback(() => {
+    loopRef.current = false; setLooping(false); setPhase("idle");
+    recordingRun.current?.abort();
+    if (alive.current) setStatus("Đã dừng quay. Nhấn Space để bắt đầu lại.");
+  }, []);
+
+  const beep = useCallback((frequency: number) => {
+    try {
+      const ctx = audio.current;
+      if (!ctx) return;
+      const tone = ctx.createOscillator(), gain = ctx.createGain();
+      tone.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+      tone.connect(gain); gain.connect(ctx.destination);
+      tone.start(); tone.stop(ctx.currentTime + 0.15);
+      tone.onended = () => { tone.disconnect(); gain.disconnect(); };
+    } catch { /* Audio is optional when the browser/device blocks it. */ }
+  }, []);
+
+  useEffect(() => {
+    const hide = () => { if (document.hidden) stopRecording(); };
+    document.addEventListener("visibilitychange", hide);
+    return () => document.removeEventListener("visibilitychange", hide);
+  }, [stopRecording]);
+
+  async function openCamera(selectedDevice = deviceId) {
+    if (!video.current || opening || busy || looping) return;
     setOpening(true); setFailed(false); setStatus("Đang mở camera và tải khung xương…");
     camera.current?.dispose(); detector.current?.dispose();
-    const session = new CameraSession({ video: video.current, signal: lifetime.current?.signal, onState: state => {
-      if (alive.current) setCameraReady(state === "ready" || state === "recording");
+    const session = new CameraSession({ video: video.current, signal: lifetime.current?.signal,
+      videoConstraints: { width: { ideal: 1280 }, height: { ideal: 960 }, aspectRatio: { ideal: 4 / 3 }, ...(selectedDevice ? { deviceId: { exact: selectedDevice } } : {}) },
+      minimizeZoom: true, onState: state => {
+      if (alive.current) {
+        setCameraReady(state === "ready" || state === "recording");
+        if (state === "idle" || state === "error" || state === "denied") stopRecording();
+      }
     } });
     camera.current = session;
     try {
       await session.open();
-      const worker = new LandmarkWorker({ signal: session.signal });
+      const signal = session.signal;
+      if (!signal) return;
+      const refreshDevices = async () => {
+        try {
+          const list = await navigator.mediaDevices.enumerateDevices();
+          if (alive.current && camera.current === session && !signal.aborted) setDevices(list.filter(device => device.kind === "videoinput"));
+        } catch { /* Some browsers restrict device enumeration. */ }
+      };
+      await refreshDevices();
+      signal.throwIfAborted();
+      navigator.mediaDevices.addEventListener("devicechange", refreshDevices, { signal });
+      if (video.current?.videoWidth && video.current.videoHeight) setAspect(video.current.videoWidth / video.current.videoHeight);
+      const worker = new LandmarkWorker({ signal });
       detector.current = worker;
       await worker.initialize();
-      session.signal?.throwIfAborted();
+      signal.throwIfAborted();
       if (!alive.current) return;
       setStatus("Camera sẵn sàng. Nhấn Space hoặc bấm Quay.");
       void session.record(async (bitmap, timestamp) => {
@@ -451,13 +552,18 @@ function DemoRecording() {
 
   const record = useCallback(async () => {
     if (locked.current || take || !cameraReady || opening || !data?.configured || !word) return;
-    const session = camera.current, signal = session?.signal;
-    if (!signal || signal.aborted) return;
+    const sessionSignal = camera.current?.signal;
+    if (!sessionSignal || sessionSignal.aborted) return;
+    const run = new AbortController();
+    recordingRun.current = run;
+    const signal = AbortSignal.any([sessionSignal, run.signal]);
+    const handsFree = loopRef.current;
     locked.current = true; setBusy(true); setFailed(false); setReplay(undefined);
     try {
       const mimeType = typeof MediaRecorder !== "undefined" ? recordingMimeType(type => MediaRecorder.isTypeSupported(type)) : null;
       if (!mimeType) throw new Error("Trình duyệt không hỗ trợ quay WebM/MP4. Hãy thử Chrome hoặc Edge.");
-      for (let n = 3; n > 0; n--) {
+      setPhase("countdown");
+      for (let n = countdownSeconds; n > 0; n--) {
         signal.throwIfAborted(); setCountdown(n); setStatus(`Chuẩn bị: ${n}`);
         await new Promise<void>(resolve => setTimeout(resolve, 1000));
       }
@@ -479,12 +585,14 @@ function DemoRecording() {
           clearTimeout(timer); signal.removeEventListener("abort", stop);
           pending.blob = new Blob(chunks, { type: media.mimeType || mimeType });
           pending.durationMs = Math.round(performance.now() - pending.started);
-          if (alive.current && pending.blob.size) setTake(pending);
+          if (alive.current && pending.blob.size && !handsFree) setTake(pending);
+          beep(440);
           if (recordingError || signal.aborted) reject(new Error("Quay bị gián đoạn. Nếu có bản quay, hãy tải về máy hoặc quay lại."));
           else if (!pending.blob.size) reject(new Error("Không nhận được video. Hãy quay lại."));
           else resolve();
         };
         media.start(); signal.addEventListener("abort", stop, { once: true });
+        setPhase("recording"); beep(880);
         timer = setTimeout(stop, seconds * 1000);
         setStatus(`Đang quay “${word}” trong ${seconds} giây…`);
       });
@@ -492,15 +600,40 @@ function DemoRecording() {
       locked.current = false;
       if (alive.current) {
         setStatus("Xem lại bản quay rồi bấm Lưu lên Google Drive (Enter), hoặc Quay lại (R).");
-        if (autoSave) upload(pending);
+        if (autoSave || handsFree) {
+          const next = upload(pending);
+          if (handsFree && loopRef.current && next) setPhase("pause");
+          else if (handsFree) { stopRecording(); setStatus("Đã đủ tất cả các từ. Đã dừng tự quay."); }
+          else setPhase("idle");
+        } else setPhase("idle");
       }
     } catch (error) {
-      if (alive.current) { setFailed(true); setStatus(errorMessage(error)); }
+      loopRef.current = false;
+      if (alive.current) {
+        setLooping(false); setPhase("idle");
+        if (!run.signal.aborted && !sessionSignal.aborted) { setFailed(true); setStatus(errorMessage(error)); }
+      }
     } finally {
       activeTake.current = undefined; locked.current = false;
       if (alive.current) { setBusy(false); setCountdown(0); }
     }
-  }, [take, cameraReady, opening, data, word, seconds, autoSave, upload]);
+  }, [take, cameraReady, opening, data, word, seconds, autoSave, upload, countdownSeconds, beep, stopRecording]);
+
+  useEffect(() => { recordNext.current = record; }, [record]);
+  useEffect(() => {
+    if (!looping || phase !== "pause") return;
+    const timer = setTimeout(() => { if (loopRef.current) void recordNext.current?.(); }, pauseSeconds * 1000);
+    return () => clearTimeout(timer);
+  }, [looping, phase, pauseSeconds]);
+  const startRecording = useCallback(() => {
+    if (locked.current || take || !cameraReady || opening || !data?.configured) return;
+    if (continuous && !data.words.some(word => (optimisticCounts(data.counts, queueRef.current.map(item => ({ word: item.take.word, deleteAfter: item.deleteAfter })))[word] ?? 0) < 10)) {
+      setStatus("Đã đủ tất cả các từ. Đã dừng tự quay."); return;
+    }
+    try { audio.current ??= new AudioContext(); void audio.current.resume().catch(() => undefined); } catch { /* Audio is optional. */ }
+    loopRef.current = continuous; setLooping(continuous);
+    void record();
+  }, [take, cameraReady, opening, data, continuous, record]);
 
   const retake = useCallback(() => { if (!locked.current) { setTake(undefined); setReplay(undefined); setFailed(false); setStatus("Đã bỏ bản quay. Nhấn Space để quay lại."); } }, []);
   const latest: Take | QueuedTake | SessionTake | undefined = [
@@ -509,17 +642,23 @@ function DemoRecording() {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
+      if (!event.repeat && (loopRef.current || locked.current) && (event.code === "Escape" || event.code === "Space")) {
+        event.preventDefault(); stopRecording(); return;
+      }
+      if (loopRef.current && phase === "pause" && event.code === "Delete" && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !target.closest("input, select, textarea, [contenteditable=true]")) {
+        event.preventDefault(); if (latest) remove(latest); return;
+      }
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || target.closest("input, select, textarea, button, a, video, [contenteditable=true]")) return;
       const action = recordingShortcut(event.code, !!take);
       if (action) event.preventDefault();
-      if (action === "record") void record();
+      if (action === "record") startRecording();
       if (take && action === "save") void upload(take);
       if (action === "retake") retake();
       if (action === "delete" && latest) remove(latest);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [record, take, upload, retake, latest, remove]);
+  }, [startRecording, stopRecording, phase, take, upload, retake, latest, remove]);
   const navigate = (offset: number) => {
     if (data) setWord(data.words[(data.words.indexOf(word) + offset + data.words.length) % data.words.length]);
   };
@@ -535,7 +674,7 @@ function DemoRecording() {
   const failedUploads = queue.filter(item => item.error);
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   const complete = data?.words.filter(item => (counts[item] ?? 0) >= 10).length ?? 0;
-  return <div className="app-learning-hub demo-page">
+  return <div className="app-learning-hub demo-page" style={{ "--demo-aspect": aspect, "--demo-frame-height": `${frameHeight}px` } as CSSProperties}>
     <h1>Quay demo</h1>
     <p className="hub-intro">Quay 10 lần mỗi từ. Video gốc được lưu vào Google Drive của chủ dự án.</p>
     <p role={failed ? "alert" : "status"} aria-live="polite" className="demo-status">{status}</p>
@@ -548,41 +687,55 @@ function DemoRecording() {
           <div className="demo-search-row"><label htmlFor="demo-search">Tìm từ</label>
           <input id="demo-search" type="search" value={search} onChange={event => setSearch(event.target.value)} />
           <p>0: chưa quay · 1–9: chưa đủ · 10+: đủ</p></div>
-          <div className="demo-words" ref={wordBand}>{data.words.filter(item => item.toLocaleLowerCase("vi").includes(search.toLocaleLowerCase("vi"))).map(item => <button type="button" key={item} className={`demo-chip demo-${countStatus(counts[item] ?? 0)}`} aria-pressed={word === item} disabled={busy || !!take} onClick={() => setWord(item)}>{item} <span>{counts[item] ?? 0}/10</span></button>)}</div>
+          <div className="demo-words" ref={wordBand}>{data.words.filter(item => item.toLocaleLowerCase("vi").includes(search.toLocaleLowerCase("vi"))).map(item => <button type="button" key={item} className={`demo-chip demo-${countStatus(counts[item] ?? 0)}`} aria-pressed={word === item} disabled={busy || looping || !!take} onClick={() => setWord(item)}>{item} <span>{counts[item] ?? 0}/10</span></button>)}</div>
         </section>
       <section className="demo-toolbar" aria-label="Từ đang quay">
           <h2 className="demo-word">{word} <small>{counts[word] ?? 0}/10</small></h2>
           <AppLink className="hub-text-button" href={`/app/tu-dien/kham-pha?search=${encodeURIComponent(word)}`}>Tra ký hiệu trong từ điển</AppLink>
           <div className="demo-actions">
-            <Button variant="outline" disabled={busy || !!take} onClick={() => navigate(-1)}>Từ trước</Button>
-            <Button variant="outline" disabled={busy || !!take} onClick={() => navigate(1)}>Từ sau</Button>
-            <Button variant="outline" disabled={busy || !!take || complete === data.words.length} onClick={() => setWord(nextMissingWord(data.words, counts, word) ?? word)}>Từ chưa đủ</Button>
+            <Button variant="outline" disabled={busy || looping || !!take} onClick={() => navigate(-1)}>Từ trước</Button>
+            <Button variant="outline" disabled={busy || looping || !!take} onClick={() => navigate(1)}>Từ sau</Button>
+            <Button variant="outline" disabled={busy || looping || !!take || complete === data.words.length} onClick={() => setWord(nextMissingWord(data.words, counts, word) ?? word)}>Từ chưa đủ</Button>
           </div>
       </section>
-      <section className="demo-panel demo-takes" aria-label="Các lần quay của từ này">
+      <section className="demo-panel demo-takes" data-empty={!currentTakes.length} aria-label="Các lần quay của từ này">
         <h2>Các lần quay của từ này</h2>
         {!currentTakes.length && <p>{wordTakes?.word === word ? "Chưa có lần quay." : "Đang tải các lần quay…"}</p>}
         <ul className="demo-recent">{currentTakes.map((item, index) => {
           const pending = !("id" in item) && "take" in item ? item : undefined;
           const removing = "id" in item && deleting.some(row => row.id === item.id);
           return <li key={itemKey(item)}><span>Lần {currentTakes.length - index} · {pending ? pending.deleteAfter ? "xóa sau khi lưu xong" : pending.error || "đang lưu…" : "blob" in item ? "chưa lưu" : removing ? "đang xóa…" : "đã lưu"}</span>
-            <div className="demo-actions"><Button variant="outline" onClick={() => void showTake(item)}>Xem</Button>
+            <div className="demo-actions"><Button variant="outline" disabled={busy || looping} onClick={() => void showTake(item)}>Xem</Button>
               <Button variant="outline" disabled={busy || removing || pending?.deleteAfter} onClick={() => remove(item)}>{confirmLabel(item)}</Button>
               {pending?.error && <><Button variant="outline" disabled={busy} onClick={() => updateQueue(queueRef.current.map(row => row.take === pending.take ? { take: row.take } : row))}>Thử lưu lại</Button><FailedDownload take={pending.take} /></>}
             </div></li>;
         })}</ul>
       </section>
-      <div className="demo-layout">
+      <div className="demo-layout" ref={layout}>
         {word && <SampleVideos word={word} nextWords={samplePrefetchWords(data.words, counts, word)} />}
-        <section className="demo-panel" aria-label="Quay ký hiệu">
+        <section className="demo-panel demo-camera" aria-label="Quay ký hiệu">
+          <div className="demo-camera-heading">
           <label htmlFor="demo-view">Chế độ xem</label>
           <select id="demo-view" value={view} onChange={event => setView(event.target.value as View)}>
             <option value="both">Camera + khung xương</option><option value="skeleton">Nền trơn (chỉ khung xương)</option><option value="camera">Chỉ camera</option>
           </select>
+          </div>
           <div className="demo-preview" data-view={view} hidden={!!take || !!replay}>
-            <video ref={video} autoPlay muted playsInline aria-label="Camera trực tiếp, xem trước như gương" />
+            <video ref={video} autoPlay muted playsInline aria-label="Camera trực tiếp, xem trước như gương" onLoadedMetadata={event => {
+              const video = event.currentTarget;
+              if (video.videoWidth && video.videoHeight) setAspect(video.videoWidth / video.videoHeight);
+            }} onResize={event => {
+              const video = event.currentTarget;
+              if (video.videoWidth && video.videoHeight) setAspect(video.videoWidth / video.videoHeight);
+            }} />
             <canvas ref={canvas} aria-hidden="true" tabIndex={-1} />
-            {!!countdown && <span className="demo-countdown" aria-hidden="true">{countdown}</span>}
+            {(busy || looping) && <button type="button" className="demo-stop-preview" onClick={stopRecording} aria-label="Dừng quay bằng khung xem trước">
+              <span className="demo-overlay-word">{phase === "pause" ? `Tiếp: ${word}` : word}</span>
+              {phase === "countdown" && <span className="demo-countdown">{countdown}</span>}
+              {phase === "recording" && <span className="demo-recording-indicator">● ĐANG QUAY</span>}
+              {phase === "pause" && <span className="demo-pause-indicator">Nghỉ {pauseSeconds} giây</span>}
+              <span className="demo-stop-hint">Chạm để dừng · Space / Esc</span>
+            </button>}
           </div>
           {take && !replay && <div className="demo-pending"><h3>Xem lại: {take.word}</h3><Replay take={take} view={view} />
             <div className="demo-actions"><Button disabled={busy} onClick={() => upload(take)}>Lưu lên Google Drive</Button><Button variant="outline" disabled={busy} onClick={retake}>Quay lại</Button></div>
@@ -590,14 +743,24 @@ function DemoRecording() {
           </div>}
           {replay && <div className="demo-pending"><h3>Xem lại: {replay.word}</h3><Replay take={replay} view={replay.frames.length ? view : "camera"} /><Button variant="outline" onClick={() => setReplay(undefined)}>Đóng xem lại</Button></div>}
           <div className="demo-actions">
-            <Button variant="outline" disabled={opening || busy || !!take} onClick={() => void openCamera()}>{opening ? "Đang mở…" : cameraReady ? "Mở lại camera" : "Mở camera"}</Button>
-            <label htmlFor="demo-seconds">Thời gian <select id="demo-seconds" value={seconds} disabled={busy || !!take} onChange={event => setSeconds(Number(event.target.value))}>{[2, 3, 4, 5].map(n => <option key={n} value={n}>{n} giây</option>)}</select></label>
-            <Button disabled={!cameraReady || opening || busy || !!take || !data.configured} onClick={() => void record()}>Quay (Space)</Button>
+            <Button variant="outline" disabled={opening || busy || looping || !!take} onClick={() => void openCamera()}>{opening ? "Đang mở…" : cameraReady ? "Mở lại camera" : "Mở camera"}</Button>
+            <label htmlFor="demo-device">Camera <select id="demo-device" value={deviceId} disabled={opening || busy || looping || !!take} onChange={event => {
+              const id = event.target.value; setDeviceId(id); remember(deviceKey, id); void openCamera(id);
+            }}><option value="">Camera mặc định</option>{deviceId && !devices.some(device => device.deviceId === deviceId) && <option value={deviceId}>Camera đã chọn (chưa kết nối)</option>}{devices.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `Camera ${index + 1}`}</option>)}</select></label>
+            <label htmlFor="demo-seconds">Thời gian <select id="demo-seconds" value={seconds} disabled={busy || looping || !!take} onChange={event => setSeconds(Number(event.target.value))}>{[2, 3, 4, 5].map(n => <option key={n} value={n}>{n} giây</option>)}</select></label>
+            <Button disabled={!cameraReady || opening || busy || looping || !!take || !data.configured} onClick={startRecording}>{continuous ? "Bắt đầu quay rảnh tay" : "Quay (Space)"}</Button>
+            <Button variant="outline" disabled={!busy && !looping} onClick={stopRecording}>Dừng (Esc)</Button>
             <Button variant="outline" disabled={busy || !latest} onClick={() => { if (latest) remove(latest); }}>{latest && confirmation?.key === itemKey(latest) ? "Xóa thật?" : "Xóa lần vừa quay"}</Button>
           </div>
-          <label className="demo-check"><input type="checkbox" checked={advance} onChange={event => setAdvance(event.target.checked)} /> Tự chuyển từ khi đủ 10 lần</label>
-          <label className="demo-check"><input type="checkbox" checked={autoSave} onChange={event => { setAutoSave(event.target.checked); try { localStorage.setItem(autoSaveKey, String(event.target.checked)); } catch { /* Storage is optional. */ } }} /> Tự lưu sau khi quay</label>
-          <label className="demo-check"><input type="checkbox" checked={oneTake} onChange={event => { setOneTake(event.target.checked); try { localStorage.setItem(oneTakeKey, String(event.target.checked)); } catch { /* Storage is optional. */ } }} /> Quay 1 lần rồi sang từ mới</label>
+          <fieldset className="demo-hands-free" disabled={busy || looping || !!take}><legend>Quay rảnh tay</legend>
+            <label htmlFor="demo-countdown">Đếm ngược <select id="demo-countdown" value={countdownSeconds} onChange={event => { setCountdownSeconds(Number(event.target.value)); remember(countdownKey, event.target.value); }}>{[3, 5, 10].map(n => <option key={n} value={n}>{n} giây</option>)}</select></label>
+            <label className="demo-check"><input type="checkbox" checked={continuous} onChange={event => { setContinuous(event.target.checked); remember(continuousKey, event.target.checked); }} /> Tự quay liên tục</label>
+            <label htmlFor="demo-pause">Nghỉ giữa lần quay <select id="demo-pause" value={pauseSeconds} onChange={event => { setPauseSeconds(Number(event.target.value)); remember(pauseKey, event.target.value); }}>{[2, 3, 5].map(n => <option key={n} value={n}>{n} giây</option>)}</select></label>
+          </fieldset>
+          {continuous && <p>Tự quay liên tục luôn tự lưu vào hàng đợi, không cần xem lại. Space / Esc, nút Dừng hoặc chạm khung camera để dừng.</p>}
+          <label className="demo-check"><input type="checkbox" checked={advance} disabled={busy || looping} onChange={event => setAdvance(event.target.checked)} /> Tự chuyển từ khi đủ 10 lần</label>
+          <label className="demo-check"><input type="checkbox" checked={autoSave || continuous} disabled={continuous || busy || looping} onChange={event => { setAutoSave(event.target.checked); try { localStorage.setItem(autoSaveKey, String(event.target.checked)); } catch { /* Storage is optional. */ } }} /> Tự lưu sau khi quay</label>
+          <label className="demo-check"><input type="checkbox" checked={oneTake} disabled={busy || looping} onChange={event => { setOneTake(event.target.checked); try { localStorage.setItem(oneTakeKey, String(event.target.checked)); } catch { /* Storage is optional. */ } }} /> Quay 1 lần rồi sang từ mới</label>
           <p>Để toàn bộ thân trên và hai tay trong khung hình. Ánh sáng đều, tránh ngược sáng. Bản xem trước được lật như gương; video lưu giữ nguyên chiều camera.</p>
           <p>Nền trơn dùng để kiểm tra khả năng theo dõi tay; mô hình chỉ đọc tọa độ khung xương. Video được lưu là camera gốc.</p>
         </section>

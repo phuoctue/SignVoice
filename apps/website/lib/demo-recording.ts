@@ -15,6 +15,12 @@ export function nextRecordingWord(words: readonly string[], counts: Record<strin
   return nextMissingWord(words, counts, current) ?? words[(words.indexOf(current) + 1) % words.length] ?? null;
 }
 
+export function nextHandsFreeWord(words: readonly string[], counts: Record<string, number>, current: string, oneTake: boolean, advance: boolean) {
+  if (!words.some(word => (counts[word] ?? 0) < 10)) return null;
+  return oneTake || (advance && (counts[current] ?? 0) >= 10)
+    ? nextMissingWord(words, counts, current) : current;
+}
+
 export function optimisticCounts(saved: Record<string, number>, pending: readonly { word: string; deleteAfter?: boolean }[]) {
   const counts = { ...saved };
   for (const item of pending) if (!item.deleteAfter) counts[item.word] = (counts[item.word] ?? 0) + 1;
