@@ -83,7 +83,7 @@ function doPost(e) {
       lock = LockService.getScriptLock();
       lock.waitLock(30000);
       var destination = childFolder(childFolder(demoRoot(), person), word);
-      var file = destination.createFile(Utilities.newBlob(bytes, body.mimeType, name));
+      var file = firstLive(destination.getFilesByName(name)) || destination.createFile(Utilities.newBlob(bytes, body.mimeType, name));
       return jsonResult({ok: true, id: file.getId()});
     }
     if (body.action === 'trash' || body.action === 'get') {

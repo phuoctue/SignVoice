@@ -1,7 +1,35 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as demoRecording from "../lib/demo-recording.ts";
+import { createAppSession } from "../lib/app-session.ts";
 import { nextHandsFreeWord } from "../lib/demo-recording.ts";
 import { LruCache, optimisticCounts, samplePrefetchWords, autoSaveEnabled, blobToBase64, countStatus, nextMissingWord, nextRecordingWord, recordingMimeType, recordingShortcut } from "../lib/demo-recording.ts";
+
+test("upload retries reuse the take UUID and keep waiting while its save is in progress", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const sent: unknown[] = [];
+  const session = createAppSession(() => assert.fail("unexpected expiry"), async (path, init) => {
+    if (String(path).endsWith("/refresh")) return Response.json({ success: true, data: { accessToken: "fixture" } });
+    if (String(path).endsWith("/me")) return Response.json({ success: true, data: { id: "a".repeat(24), displayName: "Fixture", isGuest: false } });
+    sent.push(JSON.parse(String(init?.body)));
+    if (sent.length <= 4) return Response.json({ success: false, error: { code: "DEMO_RECORDING_SAVING" } }, { status: 409, headers: { "Retry-After": "2" } });
+    if (sent.length === 5) throw new TypeError("response lost");
+    return Response.json({ success: true, data: { id: "saved", counts: { a: 1 } } });
+  });
+  await session.restore(true);
+  const body = { takeId: "38e0d01b-b7d4-4f13-96b2-f0652d468fb2", word: "a", mimeType: "video/webm", durationMs: 3000, video: "GkXfow==" };
+  try {
+    assert.equal(typeof demoRecording.uploadDemoRecording, "function");
+    const upload = demoRecording.uploadDemoRecording(session.request, body);
+    for (let n = 0; n < 5; n++) {
+      await new Promise(resolve => setImmediate(resolve));
+      t.mock.timers.tick(n < 4 ? 2000 : 1000);
+    }
+    assert.deepEqual(await upload, { id: "saved", counts: { a: 1 } });
+    assert.equal(sent.length, 6);
+    for (const attempt of sent) assert.deepEqual(attempt, body);
+  } finally { session.close(); }
+});
 
 test("hands-free advances after each take or ten takes, respects manual advance, and stops when full", () => {
   const words = ["a", "b"];

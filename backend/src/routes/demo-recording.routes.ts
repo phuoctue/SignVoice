@@ -6,14 +6,16 @@ import {requireAuth, requirePermanentAccount, requirePermission} from '../common
 import {AppError} from '../common/errors/AppError';
 import {env} from '../config/env';
 import vocab from '../config/demo-vocab.json';
-import {DemoRecording} from '../models/DemoRecording.model';
+import {DemoRecording, ensureDemoTakeIndex} from '../models/DemoRecording.model';
 
 const router = Router();
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) =>
   (req: Request, res: Response, next: NextFunction) => {void fn(req, res).catch(next);};
 const words = vocab as string[];
 const MAX_BYTES = 8 * 1024 * 1024;
+const savedOnly = {driveFileId: {$type: 'string', $ne: ''}};
 const bodySchema = z.object({
+  takeId: z.string().uuid().transform(value => value.toLowerCase()),
   word: z.enum(words as [string, ...string[]]),
   mimeType: z.enum(['video/webm', 'video/mp4']),
   durationMs: z.number().int().min(500).max(15000),
@@ -50,13 +52,13 @@ router.use(requireAuth, requirePermanentAccount, requirePermission('demo:record'
 
 async function counts(userId: Types.ObjectId) {
   const rows = await DemoRecording.aggregate<{_id: string; n: number}>([
-    {$match: {userId, deletedAt: null}}, {$group: {_id: '$word', n: {$sum: 1}}}]);
+    {$match: {userId, deletedAt: null, ...savedOnly}}, {$group: {_id: '$word', n: {$sum: 1}}}]);
   return Object.fromEntries(rows.map(row => [row._id, row.n]));
 }
 
 router.get('/', wrap(async (req, res) => {
   const userId = req.user!.id;
-  const recent = await DemoRecording.find({userId, deletedAt: null}).sort({createdAt: -1}).limit(10)
+  const recent = await DemoRecording.find({userId, deletedAt: null, ...savedOnly}).sort({createdAt: -1}).limit(10)
     .select('word sizeBytes durationMs createdAt').lean();
   res.json({success: true, data: {words, person: env.DEMO_RECORDERS.get(req.authenticatedUser!.email!.toLowerCase()), counts: await counts(userId), configured: Boolean(env.DEMO_DRIVE_URL && env.DEMO_DRIVE_SECRET),
     recent: recent.map(r => ({id: String(r._id), word: r.word, sizeBytes: r.sizeBytes, durationMs: r.durationMs, createdAt: r.createdAt}))}});
@@ -65,7 +67,7 @@ router.get('/', wrap(async (req, res) => {
 router.get('/takes', wrap(async (req, res) => {
   const word = z.enum(words as [string, ...string[]]).safeParse(req.query.word);
   if (!word.success) throw new AppError('Từ không hợp lệ.', 400, 'INVALID_DEMO_RECORDING');
-  const takes = await DemoRecording.find({userId: req.user!.id, word: word.data, deletedAt: null})
+  const takes = await DemoRecording.find({userId: req.user!.id, word: word.data, deletedAt: null, ...savedOnly})
     .sort({createdAt: -1, _id: -1}).limit(50).select('createdAt durationMs sizeBytes').lean();
   res.json({success: true, data: {takes: takes.map(take => ({id: String(take._id), createdAt: take.createdAt, durationMs: take.durationMs, sizeBytes: take.sizeBytes}))}});
 }));
@@ -74,7 +76,7 @@ router.get('/:id/video', rateLimit({windowMs: 60000, limit: 60, keyGenerator: re
   standardHeaders: true, legacyHeaders: false}), wrap(async (req, res) => {
   const id = z.string().regex(/^[a-f0-9]{24}$/i).safeParse(req.params.id);
   if (!id.success) throw new AppError('Mã lần quay không hợp lệ.', 400, 'INVALID_DEMO_RECORDING');
-  const doc = await DemoRecording.findOne({_id: id.data, userId: req.user!.id, deletedAt: null});
+  const doc = await DemoRecording.findOne({_id: id.data, userId: req.user!.id, deletedAt: null, ...savedOnly});
   if (!doc) throw new AppError('Không tìm thấy lần quay.', 404, 'DEMO_RECORDING_NOT_FOUND');
   const {mimeType, data} = await drive({action: 'get', id: doc.driveFileId});
   if ((mimeType !== 'video/mp4' && mimeType !== 'video/webm') || typeof data !== 'string' ||
@@ -104,6 +106,11 @@ router.get('/samples/:index', rateLimit({windowMs: 60000, limit: 120, keyGenerat
 }));
 
 router.post('/', rateLimit({windowMs: 60000, limit: 20, keyGenerator: req => String(req.user!.id),
+  // Replaying/polling an existing take must not consume the new-recording allowance.
+  skip: async req => {
+    const takeId = bodySchema.shape.takeId.safeParse(req.body?.takeId);
+    return takeId.success && Boolean(await DemoRecording.exists({userId: req.user!.id, takeId: takeId.data}));
+  },
   standardHeaders: true, legacyHeaders: false}), wrap(async (req, res) => {
   const parsed = bodySchema.safeParse(req.body);
   if (!parsed.success) throw new AppError('Dữ liệu video chưa hợp lệ.', 400, 'INVALID_DEMO_RECORDING');
@@ -111,15 +118,40 @@ router.post('/', rateLimit({windowMs: 60000, limit: 20, keyGenerator: req => Str
   if (bytes.length > MAX_BYTES) throw new AppError('Video quá lớn.', 413, 'DEMO_RECORDING_TOO_LARGE');
   if (!isVideo(bytes, body.mimeType)) throw new AppError('File không phải video hợp lệ.', 400, 'INVALID_DEMO_RECORDING');
   const userId = req.user!.id, user = req.authenticatedUser!;
+  await ensureDemoTakeIndex();
+  const replay = async () => {
+    const existing = await DemoRecording.findOne({userId, takeId: body.takeId});
+    if (!existing) return false;
+    if (!existing.driveFileId) {
+      res.set('Retry-After', '2');
+      throw new AppError('Bản quay đang được lưu, vui lòng chờ.', 409, 'DEMO_RECORDING_SAVING');
+    }
+    res.status(201).json({success: true, data: {id: String(existing._id), word: existing.word, counts: await counts(userId)}});
+    return true;
+  };
+  if (await replay()) return;
   if (await DemoRecording.countDocuments({userId, createdAt: {$gte: new Date(Date.now() - 86400000)}}) >= 3000) {
     throw new AppError('Bạn đã quay đủ 3000 lần trong 24 giờ.', 429, 'DEMO_DAILY_LIMIT');
   }
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const saved = await drive({action: 'save', person: env.DEMO_RECORDERS.get(user.email!.toLowerCase()),
-    word: body.word, name: `${stamp}.${body.mimeType === 'video/webm' ? 'webm' : 'mp4'}`, mimeType: body.mimeType, data: body.video});
-  if (typeof saved.id !== 'string' || !saved.id) throw new AppError('Không lưu được lên Google Drive, thử lại sau.', 502, 'DEMO_STORAGE_FAILED');
-  const doc = await DemoRecording.create({userId, word: body.word, driveFileId: saved.id, mimeType: body.mimeType,
-    sizeBytes: bytes.length, durationMs: body.durationMs});
+  let doc;
+  try {
+    doc = await DemoRecording.create({userId, takeId: body.takeId, word: body.word, mimeType: body.mimeType,
+      sizeBytes: bytes.length, durationMs: body.durationMs});
+  } catch (error) {
+    if ((error as {code?: number}).code === 11000 && await replay()) return;
+    throw error;
+  }
+  let saved: Record<string, unknown>;
+  try {
+    saved = await drive({action: 'save', person: env.DEMO_RECORDERS.get(user.email!.toLowerCase()),
+      word: body.word, name: `${body.takeId}.${body.mimeType === 'video/webm' ? 'webm' : 'mp4'}`, mimeType: body.mimeType, data: body.video});
+    if (typeof saved.id !== 'string' || !saved.id) throw new AppError('Không lưu được lên Google Drive, thử lại sau.', 502, 'DEMO_STORAGE_FAILED');
+  } catch (error) {
+    await DemoRecording.deleteOne({_id: doc._id, driveFileId: ''});
+    throw error;
+  }
+  doc.driveFileId = saved.id as string;
+  await doc.save();
   res.status(201).json({success: true, data: {id: String(doc._id), word: body.word, counts: await counts(userId)}});
 }));
 
@@ -127,7 +159,7 @@ router.delete('/:id', wrap(async (req, res) => {
   const id = z.string().regex(/^[a-f0-9]{24}$/i).safeParse(req.params.id);
   if (!id.success) throw new AppError('Mã lần quay không hợp lệ.', 400, 'INVALID_DEMO_RECORDING');
   const userId = req.user!.id;
-  const doc = await DemoRecording.findOne({_id: id.data, userId, deletedAt: null});
+  const doc = await DemoRecording.findOne({_id: id.data, userId, deletedAt: null, ...savedOnly});
   if (!doc) throw new AppError('Không tìm thấy lần quay.', 404, 'DEMO_RECORDING_NOT_FOUND');
   await drive({action: 'trash', id: doc.driveFileId});   // Drive trash keeps it restorable for 30 days
   doc.deletedAt = new Date(); await doc.save();

@@ -1,3 +1,5 @@
+import { ApiError, type createAppSession } from "./app-session.ts";
+
 export function countStatus(count: number) {
   return count >= 10 ? "green" : count > 0 ? "amber" : "red";
 }
@@ -93,4 +95,27 @@ export async function blobToBase64(blob: Blob) {
     binary += String.fromCharCode(...bytes.subarray(offset, offset + 32768));
   }
   return btoa(binary);
+}
+
+export function savedRecording(value: unknown) {
+  const data = value as { id?: string; counts: Record<string, number> } | null;
+  return data?.counts && typeof data.counts === "object" ? data : undefined;
+}
+
+export async function uploadDemoRecording(
+  request: ReturnType<typeof createAppSession>["request"],
+  body: { takeId: string; word: string; mimeType: string; durationMs: number; video: string },
+  signal?: AbortSignal,
+) {
+  let failures = 0;
+  for (;;) {
+    signal?.throwIfAborted();
+    try {
+      return await request("/api/v1/demo-recordings", savedRecording, { method: "POST", body, signal, timeoutMs: 90_000 });
+    } catch (error) {
+      const saving = error instanceof ApiError && error.status === 409 && error.code === "DEMO_RECORDING_SAVING";
+      if (signal?.aborted || (!saving && ++failures >= 3)) throw error;
+      await new Promise(resolve => setTimeout(resolve, saving ? error.retryAfterMs : 1000 * 2 ** (failures - 1)));
+    }
+  }
 }

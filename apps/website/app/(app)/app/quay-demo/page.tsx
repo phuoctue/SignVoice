@@ -5,14 +5,14 @@ import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { Button } from "../../../../components/ui-app/button";
 import { ApiError } from "../../../../lib/app-session";
-import { LruCache, optimisticCounts, samplePrefetchWords, autoSaveEnabled, blobToBase64, countStatus, nextMissingWord, nextRecordingWord, nextHandsFreeWord, recordingMimeType, recordingShortcut } from "../../../../lib/demo-recording";
+import { uploadDemoRecording, savedRecording as saved, LruCache, optimisticCounts, samplePrefetchWords, autoSaveEnabled, blobToBase64, countStatus, nextMissingWord, nextRecordingWord, nextHandsFreeWord, recordingMimeType, recordingShortcut } from "../../../../lib/demo-recording";
 import { CameraSession, LandmarkWorker } from "../../../../lib/sign-practice/capture/camera-session";
 import type { LandmarkFrame } from "../../../../lib/sign-practice/types";
 import "./quay-demo.css";
 
 type Recent = { id: string; word: string; sizeBytes: number; durationMs: number; createdAt: string };
 type Overview = { words: string[]; person: string; counts: Record<string, number>; configured: boolean; recent: Recent[] };
-type Take = { blob: Blob; word: string; durationMs: number; frames: LandmarkFrame[]; started: number };
+type Take = { takeId: string; blob: Blob; word: string; durationMs: number; frames: LandmarkFrame[]; started: number };
 type QueuedTake = { take: Take; error?: string; uploading?: boolean; deleteAfter?: boolean };
 type SessionTake = Recent & { take: Take };
 type View = "both" | "skeleton" | "camera";
@@ -105,10 +105,6 @@ function overview(value: unknown): Overview | undefined {
   const data = value as Overview | null;
   if (!data || typeof data.person !== "string" || !Array.isArray(data.words) || !data.words.every(word => typeof word === "string") || typeof data.configured !== "boolean" || !data.counts || !Array.isArray(data.recent)) return;
   return data;
-}
-function saved(value: unknown) {
-  const data = value as { id?: string; counts: Record<string, number> } | null;
-  return data?.counts && typeof data.counts === "object" ? data : undefined;
 }
 function errorMessage(error: unknown) {
   return error instanceof ApiError ? error.serverMessage || error.message : error instanceof Error ? error.message : "Có lỗi xảy ra. Vui lòng thử lại.";
@@ -331,7 +327,7 @@ function DemoRecording() {
     if (local) { setReplay(local.take); return; }
     try {
       const blob = await requestBlob(`${endpoint}/${item.id}/video`, { signal: lifetime.current?.signal });
-      if (!deletedIds.current.has(item.id)) setReplay({ blob, word: item.word, durationMs: item.durationMs, started: 0, frames: [] });
+      if (!deletedIds.current.has(item.id)) setReplay({ takeId: crypto.randomUUID(), blob, word: item.word, durationMs: item.durationMs, started: 0, frames: [] });
     } catch { if (alive.current) { setFailed(true); setStatus("Chưa xem được bản trên Drive"); } }
   };
 
@@ -408,19 +404,9 @@ function DemoRecording() {
         await serial(async () => {
           if (!queueRef.current.some(entry => entry.take === pending)) return;
           updateQueue(queueRef.current.map(entry => entry.take === pending ? { ...entry, uploading: true } : entry));
-          let result: { id?: string; counts: Record<string, number> } | undefined;
-          for (let attempt = 0; attempt < 3; attempt++) {
-            lifetime.current?.signal.throwIfAborted();
-            try {
-              result = await request(endpoint, saved, { method: "POST", signal: lifetime.current?.signal, body: {
-                word: pending.word, mimeType: pending.blob.type.split(";")[0], durationMs: pending.durationMs, video,
-              } });
-              break;
-            } catch (error) {
-              if (attempt === 2 || lifetime.current?.signal.aborted) throw error;
-              await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** attempt));
-            }
-          }
+          const result = await uploadDemoRecording(request, {
+            takeId: pending.takeId, word: pending.word, mimeType: pending.blob.type.split(";")[0], durationMs: pending.durationMs, video,
+          }, lifetime.current?.signal);
           if (!alive.current || !result) return;
           if (!result.id) throw new Error("Chưa nhận được mã lần quay từ máy chủ.");
           const row: SessionTake = { id: result.id, word: pending.word, take: pending, durationMs: pending.durationMs, sizeBytes: pending.blob.size, createdAt: new Date().toISOString() };
@@ -550,7 +536,7 @@ function DemoRecording() {
       if (!(stream instanceof MediaStream)) throw new Error("Camera chưa sẵn sàng.");
       const media = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 1_000_000 });
       recorder.current = media;
-      const pending: Take = { blob: new Blob(), word, durationMs: seconds * 1000, frames: [], started: performance.now() };
+      const pending: Take = { takeId: crypto.randomUUID(), blob: new Blob(), word, durationMs: seconds * 1000, frames: [], started: performance.now() };
       activeTake.current = pending;
       const chunks: Blob[] = [];
       await new Promise<void>((resolve, reject) => {

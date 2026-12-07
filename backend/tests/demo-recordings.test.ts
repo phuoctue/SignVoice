@@ -1,4 +1,5 @@
 import request from 'supertest';
+import {randomUUID} from 'node:crypto';
 import {beforeAll, afterAll, afterEach, describe, it, expect, vi} from 'vitest';
 import {createApp} from '../src/app';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
@@ -13,7 +14,7 @@ let allowed: string, other: string, guest: string, noPermission: string;
 let demoRoleId: unknown;
 const endpoint = '/api/v1/demo-recordings';
 const webm = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(200, 7)]).toString('base64');
-const body = (extra = {}) => ({word: 'ô tô', mimeType: 'video/webm', durationMs: 3000, video: webm, ...extra});
+const body = (extra = {}) => ({takeId: randomUUID(), word: 'ô tô', mimeType: 'video/webm', durationMs: 3000, video: webm, ...extra});
 async function account(email?: string, grant = false) {
   const r = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
   if (email) await User.updateOne({_id: r.body.data.user.id}, {$set: {isGuest: false, email, ...(grant ? {customRoleId: demoRoleId} : {})}});
@@ -32,6 +33,75 @@ afterEach(() => vi.restoreAllMocks());
 afterAll(disconnectDatabase);
 
 describe('demo recordings', () => {
+  it('replays a completed take without another Drive save, even after deletion', async () => {
+    const spy = driveReply({ok: true, id: 'idempotent-file'});
+    const take = body();
+    const post = () => request(app).post(endpoint).set('Authorization', allowed).send(take);
+    const first = await post().expect(201);
+    const second = await post().expect(201);
+    expect(second.body.data).toEqual(first.body.data);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(await DemoRecording.countDocuments({takeId: take.takeId})).toBe(1);
+    await request(app).delete(`${endpoint}/${first.body.data.id}`).set('Authorization', allowed).expect(200);
+    const deleted = await post().expect(201);
+    expect(deleted.body.data.id).toBe(first.body.data.id);
+    expect(deleted.body.data.counts['ô tô']).toBeUndefined();
+    expect(spy).toHaveBeenCalledTimes(2); // One save and one trash, never a second save.
+    await DemoRecording.deleteMany({takeId: take.takeId});
+  });
+
+  it('reserves parallel requests once and hides the in-progress take from reads and delete', async () => {
+    let finish!: (value: Response) => void;
+    let started!: () => void;
+    const inDrive = new Promise<void>(resolve => { started = resolve; });
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      started(); return new Promise(resolve => { finish = resolve; });
+    });
+    const take = body();
+    const post = () => request(app).post(endpoint).set('Authorization', allowed).send(take);
+    const competing = [post().then(response => response), post().then(response => response)];
+    await inDrive;
+    try {
+      const pending = await Promise.race(competing);
+      expect(pending.status).toBe(409);
+      expect(pending.body.error.code).toBe('DEMO_RECORDING_SAVING');
+      expect(pending.headers['retry-after']).toBe('2');
+      for (let n = 0; n < 21; n++) await post().expect(409);
+      const reservation = await DemoRecording.findOne({takeId: take.takeId});
+      expect(reservation).not.toBeNull();
+      expect(reservation!.driveFileId).toBe('');
+      const overview = await request(app).get(endpoint).set('Authorization', allowed).expect(200);
+      expect(overview.body.data.counts['ô tô']).toBeUndefined();
+      expect(overview.body.data.recent).toEqual([]);
+      const takes = await request(app).get(`${endpoint}/takes`).query({word: take.word}).set('Authorization', allowed).expect(200);
+      expect(takes.body.data.takes).toEqual([]);
+      await request(app).delete(`${endpoint}/${reservation!.id}`).set('Authorization', allowed).expect(404);
+      await request(app).get(`${endpoint}/${reservation!.id}/video`).set('Authorization', allowed).expect(404);
+    } finally { finish(new Response(JSON.stringify({ok: true, id: 'parallel-file'}))); }
+    const responses = await Promise.all(competing);
+    expect(responses.map(response => response.status).sort()).toEqual([201, 409]);
+    const saved = responses.find(response => response.status === 201)!;
+    expect(saved.body.data.counts['ô tô']).toBe(1);
+    const replay = await post().expect(201);
+    expect(replay.body.data.id).toBe(saved.body.data.id);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(await DemoRecording.countDocuments({takeId: take.takeId})).toBe(1);
+    await DemoRecording.deleteMany({takeId: take.takeId});
+  });
+
+  it('releases a failed Drive reservation so the same take can be retried', async () => {
+    const spy = driveReply({ok: false});
+    const take = body();
+    await request(app).post(endpoint).set('Authorization', allowed).send(take).expect(502);
+    expect(await DemoRecording.countDocuments({takeId: take.takeId})).toBe(0);
+    spy.mockResolvedValue(new Response(JSON.stringify({ok: true, id: 'retry-file'})));
+    const retry = await request(app).post(endpoint).set('Authorization', allowed).send(take).expect(201);
+    expect(retry.body.data.counts['ô tô']).toBe(1);
+    expect(await DemoRecording.countDocuments({takeId: take.takeId})).toBe(1);
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy.mock.calls.map(call => JSON.parse(String(call[1]!.body)).name)).toEqual([`${take.takeId}.webm`, `${take.takeId}.webm`]);
+    await DemoRecording.deleteMany({takeId: take.takeId});
+  });
   it('guards take listing and playback, validates inputs, and isolates owners', async () => {
     const spy = driveReply({ok: true, mimeType: 'video/webm', data: webm, secret: 's3cret'});
     const user = await User.findOne({email: 'ban@example.com'});
@@ -127,7 +197,7 @@ describe('demo recordings', () => {
 
   it('validates the video before contacting Drive', async () => {
     const fetchSpy = driveReply({ok: true, id: 'x'});
-    for (const bad of [{word: 'không có'}, {mimeType: 'video/avi'}, {durationMs: 100}, {video: 'not base64!'}, {userId: 'x'},
+    for (const bad of [{takeId: undefined}, {takeId: 'invalid'}, {word: 'không có'}, {mimeType: 'video/avi'}, {durationMs: 100}, {video: 'not base64!'}, {userId: 'x'},
       {video: Buffer.from('plain text file').toString('base64')}]) {
       await request(app).post(endpoint).set('Authorization', allowed).send(body(bad)).expect(400);
     }

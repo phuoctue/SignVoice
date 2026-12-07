@@ -15,6 +15,7 @@ function fixture() {
       getParents: () => iterator(parent ? [parent] : []),
       getFoldersByName: name => iterator(item.children.filter(child => child.name === name)),
       getFiles: () => iterator([...files.values()].filter(file => file.parent === item)),
+      getFilesByName: name => iterator([...files.values()].filter(file => file.parent === item && file.getName() === name)),
       createFolder: name => folder(`folder-${folders.size}`, name, item),
       createFile: blob => {
         const fileId = files.has('saved-file') ? `file-${files.size}` : 'saved-file';
@@ -44,6 +45,22 @@ function fixture() {
   return { call: body => context.doPost({ postData: { contents: JSON.stringify(body) } }), properties, files, root, person, outsider, reads: () => reads, released: () => released };
 }
 const save = { action: 'save', secret: 'test-secret', person: 'Thành Danh', word: 'ô tô', name: 'take.webm', mimeType: 'video/webm', data: 'GkXfow==' };
+
+test('save reuses the live take filename after a lost response and skips trashed matches', () => {
+  const f = fixture();
+  const take = { ...save, name: '38e0d01b-b7d4-4f13-96b2-f0652d468fb2.webm' };
+  const first = f.call(take);
+  assert.equal(first.ok, true);
+  assert.deepEqual(f.call(take), first);
+  assert.equal(f.files.size, 2); // One outside fixture and one saved file.
+  f.files.get(first.id).setTrashed(true);
+  const replacement = f.call(take);
+  assert.equal(replacement.ok, true);
+  assert.notEqual(replacement.id, first.id);
+  assert.deepEqual(f.call(take), replacement);
+  assert.equal(f.files.size, 3);
+  assert.equal(f.released(), 4);
+});
 
 test('get returns only video bytes within ROOT and never the secret', () => {
   const f = fixture(); f.call(save);

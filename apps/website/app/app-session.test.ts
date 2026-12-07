@@ -17,6 +17,32 @@ const rejected = (status: number, code: string) => Response.json({ success: fals
 const tokens = (accessToken: string) => success({ accessToken, refreshToken: "unused-fixture" });
 const readObject = (value: unknown) => value && typeof value === "object" ? value : undefined;
 
+test("demo upload can wait 90 seconds while other requests retain the 15 second timeout", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const signals: AbortSignal[] = [];
+  const session = createAppSession(() => assert.fail(), request((path, init) => {
+    if (path.endsWith("/refresh")) return tokens("fixture");
+    if (path.endsWith("/me")) return success(user);
+    const signal = init!.signal!;
+    signals.push(signal);
+    return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
+  }));
+  await session.restore(true);
+  const long = session.request("/api/v1/demo-recordings", readObject, { method: "POST", timeoutMs: 90_000 });
+  const normal = session.request("/api/v1/demo-recordings", readObject);
+  const longAborted = assert.rejects(long, { name: "AbortError" });
+  const normalAborted = assert.rejects(normal, { name: "AbortError" });
+  t.mock.timers.tick(15_000);
+  assert.equal(signals[0].aborted, false);
+  assert.equal(signals[1].aborted, true);
+  await normalAborted;
+  t.mock.timers.tick(74_999);
+  assert.equal(signals[0].aborted, false);
+  t.mock.timers.tick(1);
+  await longAborted;
+  session.close();
+});
+
 test("private media uses bearer auth, refreshes expired access and returns bytes with cancellation", async () => {
   let refreshes = 0;
   const session = createAppSession(() => assert.fail("unexpected expiry"), request((path, init) => {
