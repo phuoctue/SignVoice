@@ -521,6 +521,7 @@ class AdminPhoto extends StatelessWidget {
 }
 
 const adminPermissionGroups = {
+  'Học tập': ['learning:read', 'learning:write'],
   'Khu vực truy cập': ['admin:access', 'staff:access'],
   'Tài khoản và phiên đăng nhập': [
     'users:read',

@@ -220,4 +220,67 @@ void main() {
       },
     );
   }
+  testWidgets(
+    'A3: 360dp at 1.5x text scale shows goal estimates, Gợi ý tag, rewards ladder and back navigation',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      int? savedFresh, savedReview;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: makeTheme(dark: true, highContrast: false),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.5),
+            ),
+            child: child!,
+          ),
+          home: FirstRunDialog(
+            saveGoal: (fresh, review) async {
+              savedFresh = fresh;
+              savedReview = review;
+            },
+            requestCamera: () async {},
+            close: () async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('3 từ mới · 5 từ ôn'), findsOneWidget);
+      expect(find.text('Khoảng 5 phút/ngày'), findsOneWidget);
+      expect(find.text('Gợi ý'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('3 từ mới · 5 từ ôn'));
+      await tester.tap(find.text('3 từ mới · 5 từ ôn'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Lưu và tiếp tục'));
+      await tester.tap(find.text('Lưu và tiếp tục'));
+      await tester.pumpAndSettle();
+      expect(savedFresh, 3);
+      expect(savedReview, 5);
+      expect(find.text('Làm quen với camera'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Quay lại'));
+      await tester.tap(find.text('Quay lại'));
+      await tester.pumpAndSettle();
+      expect(find.text('Chọn mục tiêu mỗi ngày'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Bỏ qua bước này'));
+      await tester.tap(find.text('Bỏ qua bước này'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Tiếp tục'));
+      await tester.tap(find.text('Tiếp tục'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Phần thưởng khi học'), findsOneWidget);
+      expect(find.text('3 ngày liên tiếp'), findsOneWidget);
+      expect(find.text('1 năm · 365 ngày'), findsOneWidget);
+      expect(find.textContaining('Mầm xanh'), findsNothing);
+      expect(find.textContaining('Tuần 1'), findsNothing);
+    },
+  );
 }

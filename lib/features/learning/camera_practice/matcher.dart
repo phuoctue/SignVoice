@@ -159,34 +159,6 @@ double componentScore(
       (.9 + .1 * visibility);
 }
 
-// Compare observed temporal shape independently of anatomy/framing offsets.
-double _motionAgreement(NormalizedClip q, NormalizedClip r) {
-  var dot = 0.0, qnorm = 0.0, rnorm = 0.0;
-  for (var d = 0; d < 130; d++) {
-    var qa = 0.0, ra = 0.0, count = 0;
-    for (var t = 0; t < q.frames; t++) {
-      final i = t * 134 + d;
-      if (q.mask[i] == 1 && r.mask[i] == 1) {
-        qa += q.features[i];
-        ra += r.features[i];
-        count++;
-      }
-    }
-    qa /= math.max(1, count);
-    ra /= math.max(1, count);
-    for (var t = 0; t < q.frames; t++) {
-      final i = t * 134 + d;
-      if (q.mask[i] == 1 && r.mask[i] == 1) {
-        final a = q.features[i] - qa, b = r.features[i] - ra;
-        dot += a * b;
-        qnorm += a * a;
-        rnorm += b * b;
-      }
-    }
-  }
-  return qnorm > 1e-20 && rnorm > 1e-20 ? dot / math.sqrt(qnorm * rnorm) : 0;
-}
-
 NormalizedClip repairHandGaps(NormalizedClip q) {
   final features = List<double>.from(q.features), mask = List<int>.from(q.mask);
   final limit = math.max(600, q.capture.durationMs * .25);
@@ -460,20 +432,6 @@ MatchResult matchSign(
   }
   final pair = comparisonFrame(query, reference);
   final scoringQuery = pair.query, scoringReference = pair.reference;
-  final rawDistance = dtwDistance(
-    scoringQuery.features,
-    scoringReference.features,
-    frames: query.frames,
-    band: band,
-    maxRun: maxRun,
-    missingPenalty: missingPenalty,
-    queryMask: scoringQuery.mask,
-    referenceMask: scoringReference.mask,
-    referenceFaceOptional: [
-      for (var t = 0; t < reference.frames; t++)
-        referenceHandNearFace(reference, t),
-    ],
-  );
   final repaired = repairHandGaps(scoringQuery);
   final distance = dtwDistance(
     repaired.features,
@@ -500,24 +458,11 @@ MatchResult matchSign(
   final effectiveDistance = assessment.quality.coverage == 0
       ? double.infinity
       : distance;
-  final shortSpan =
-      c.durationMs < 1000 && c.durationMs < .75 * reference.capture.durationMs;
-  final rawCalibrated =
-      rawDistance +
-      (shortSpan ? 7 : 3) * math.max(0, rawDistance - (shortSpan ? .04 : .06));
   final components = measureComponents(query, reference);
   final phaseCap =
       math.min(components['start'] as double, components['end'] as double) < .75
       ? .69
       : 1.0;
-  final rawScore = math.min(
-    assessment.quality.scoreCap,
-    math.min(
-      phaseCap,
-      math.exp(-rawCalibrated / scoreScale) *
-          (.95 + .05 * assessment.quality.coverage.clamp(0, 1)),
-    ),
-  );
   // Score comes from handShape / pathShape / tempo only; no hard 49% cap.
   final cap = (components['handShape'] as double) < .2
       ? math.min(.49, assessment.quality.scoreCap)

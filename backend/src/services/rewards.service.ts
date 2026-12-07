@@ -10,6 +10,7 @@ import {userTransaction} from './user-data.service';
 import {learningRewardRetention} from './learning-retention.service';
 import {createRewardNotification} from './notification.service';
 import {ensureRewardIndexes} from './reward-indexes.service';
+import {fillRewardMessage, rewardSeedCatalog} from './reward-catalog';
 
 export const rewardsEnabled = () => process.env.STREAK_REWARDS_ENABLED !== 'false';
 export type RewardStreak = {days: number; startDate: string; endDate?: string; sourceStart?: Date; sourceEnd?: Date};
@@ -36,33 +37,23 @@ export async function rewardAudit(action: AuditAction, resourceId: Types.ObjectI
   details: Record<string, unknown>, session?: ClientSession) {
   await AuditLog.create([{action, resourceType: 'RewardDefinition', resourceId, userId, details, success: true}], {session});
 }
-export const rewardCatalog = [
-  [3, 'Mầm xanh', '🌱', 'bronze'], [7, 'Tuần 1', '🔥', 'bronze'],
-  [14, 'Tuần 2', '⭐', 'silver'], [21, 'Tuần 3', '🌟', 'silver'],
-  [30, 'Tháng 1', '🏆', 'gold'], [45, 'Bền bỉ', '💪', 'gold'],
-  [60, 'Tỏa sáng', '✨', 'emerald'], [100, 'Trăm ngày', '💯', 'sapphire'],
-  [150, 'Kiên định', '💎', 'sapphire'], [200, 'Tiên phong', '🚀', 'ruby'],
-  [250, 'Rực rỡ', '🌈', 'rainbow'], [300, 'Đỉnh cao', '👑', 'rainbow'],
-  [365, 'Huyền thoại một năm', '🦋', 'legend'],
-] as const;
+/**
+ * Idempotent catalogue upgrade, safe to run at every startup: inserts missing defaults, refreshes the presentation
+ * (name/message/icon/tier/frameStyle) of rows still carrying a generated name, and never touches grants, stock,
+ * active flags or rows an admin edited. GOAL definitions are archived: hidden and no longer granted.
+ */
 export async function seedRewards() {
-  for (const [threshold, label, icon, frameStyle] of rewardCatalog) {
-    for (const kind of ['BADGE', 'TITLE', 'AVATAR_FRAME', 'AVATAR_PICTURE'] as const) {
-      await RewardDefinition.updateOne({seedKey: `${kind}:${threshold}`}, {$setOnInsert: {
-        name: `${({BADGE: 'Huy hiệu', TITLE: 'Danh hiệu', AVATAR_FRAME: 'Khung', AVATAR_PICTURE: 'Ảnh đại diện'})[kind]} ${label}`, kind,
-        description: `Học liên tục ${threshold} ngày`, icon, message: `{ten} ơi, mốc ${label.toLowerCase()} đã đến! Cùng đón {phan_thuong} sau {ngay} ngày bền bỉ nhé.`,
-        ...(kind === 'AVATAR_PICTURE' ? {avatarKey: avatarKeys[[0,1,2,3,6,7,8,12,13,14,18,19,23][rewardCatalog.findIndex(row => row[0] === threshold)]]} : {}),
-        ...(kind === 'AVATAR_FRAME' ? {frameStyle} : {}), criteria: {type: 'STREAK_DAYS', threshold},
-      }}, {upsert: true});
-    }
+  // Legacy hidden EMOJI rows may predate messages; backfill so grants never show an empty text.
+  await RewardDefinition.updateMany({seedKey: /^EMOJI:\d+$/, message: {$exists: false}}, {$set: {message: '{ten} ơi, chúc mừng! Bạn đã nhận {phan_thuong}.'}});
+  await RewardDefinition.updateMany({kind: 'GOAL', archivedAt: null}, {$set: {active: false, archivedAt: new Date()}});
+  for (const entry of rewardSeedCatalog()) {
+    const {seedKey, legacyName, priorNames = [], avatarIndex, ...fields} = entry;
+    await RewardDefinition.updateOne({seedKey}, {$setOnInsert: {...fields, ...(avatarIndex === undefined ? {} : {avatarKey: avatarKeys[avatarIndex]})}}, {upsert: true});
+    const present: Record<string, unknown> = {name: fields.name, message: fields.message, tier: fields.tier};
+    if (fields.kind === 'BADGE' || fields.kind === 'TITLE') present.icon = fields.icon;
+    if (fields.frameStyle) present.frameStyle = fields.frameStyle;
+    await RewardDefinition.updateOne({seedKey, editedByAdmin: {$ne: true}, name: {$in: [legacyName, ...priorNames, fields.name]}}, {$set: present});
   }
-  for (const [threshold,label] of rewardCatalog) await RewardDefinition.updateMany({seedKey:{$in:['BADGE','TITLE','AVATAR_FRAME','EMOJI'].map(k=>`${k}:${threshold}`)},message:{$exists:false}},{$set:{message:`{ten} ơi, chúc mừng mốc ${label.toLowerCase()}! Bạn đã nhận {phan_thuong}.`}});
-  const goals: [string,number,string][] = [['DAILY_GOAL',1,'Một ngày trọn vẹn'],['WEEKLY_GOAL',1,'Tuần học rực rỡ'],['FIRST_LESSON',1,'Bước đầu tiên'],['TOPIC_COMPLETED',1,'Chinh phục chủ đề'],...[10,50,100,250,500,1000].map(n=>['WORDS_REMEMBERED',n,`Nhớ ${n} từ`] as [string,number,string])];
-  for (const [i,[type,threshold,label]] of goals.entries()) {
-    await RewardDefinition.updateOne({seedKey:`GOAL:${type}:${threshold}`},{$setOnInsert:{name:label,kind:'GOAL',criteria:{type,threshold},message:`{ten} ơi, bạn đã đạt ${label.toLowerCase()}! Mỗi bước nhỏ đều đáng tự hào.`,description:label,oncePerUser:true}},{upsert:true});
-    await RewardDefinition.updateOne({seedKey:`PICTURE:${type}:${threshold}`},{$setOnInsert:{name:`Ảnh ${label}`,kind:'AVATAR_PICTURE',avatarKey:avatarKeys[[4,9,5,10,11,15,16,17,20,21][i]],criteria:{type,threshold},message:`Một người bạn mới đồng hành cùng {ten}: {phan_thuong}!`,description:label,oncePerUser:true}},{upsert:true});
-  }
-  await RewardDefinition.updateOne({seedKey:'PICTURE:STREAK_DAYS:365:LEGEND'},{$setOnInsert:{name:'Vệ tinh tri thức',kind:'AVATAR_PICTURE',avatarKey:avatarKeys[22],criteria:{type:'STREAK_DAYS',threshold:365},message:'{ten} ơi, hành trình tri thức của bạn thật rực rỡ!',description:'Đạt chuỗi 365 ngày',oncePerUser:true}},{upsert:true});
 }
 export async function initializeRewards() {
   if (!rewardsEnabled()) return;
@@ -102,9 +93,9 @@ export async function grantReward(userId: Types.ObjectId, definitionId: Types.Ob
     const [grant] = await RewardGrant.create([{...key, grantedAt: now, streakDays: streak.days,
       streakStart: streak.startDate, streakEnd: streak.endDate || streak.startDate,
       sourceStart: streak.sourceStart, sourceEnd: streak.sourceEnd,
-      message: (definition.message || 'Chúc mừng {ten}! Bạn nhận được {phan_thuong}.').replace(/\{(ten|ngay|phan_thuong)\}/g, (_,key: string) => ({ten:owner.displayName,ngay:String(streak.days),phan_thuong:definition.name} as Record<string,string>)[key]), avatarKey: definition.avatarKey,
-      name: definition.name, description: definition.description, icon: definition.icon, kind: definition.kind, frameStyle: definition.frameStyle,
-      voucherCode: code, reason: manual?.reason}], {session});
+      message: fillRewardMessage(definition.message || 'Chúc mừng {ten}! Bạn nhận được {phan_thuong}.', {ten: owner.displayName, ngay: streak.days, phan_thuong: definition.name}), avatarKey: definition.avatarKey,
+      name: definition.name, description: definition.description, icon: definition.icon, kind: definition.kind, frameStyle: definition.frameStyle, tier: definition.tier,
+      voucherCode: code, reason: manual?.reason, grantedBy: manual?.actor}], {session});
     await rewardAudit(AuditAction.REWARD_GRANT, definitionId, manual?.actor, {grantId: String(grant._id), recipientId: String(userId), streakDays: streak.days, reason: manual?.reason || 'AUTO'}, session);
     await createRewardNotification(userId, grant._id, streak.days, definition.name, now, session, grant.message || '');
     return grant;

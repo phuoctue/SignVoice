@@ -6,6 +6,14 @@
 [data-frame="ruby"] { --reward-frame: linear-gradient(135deg,#be123c,#fda4af,#9333ea); }
 [data-frame="rainbow"] { --reward-frame: conic-gradient(#f87171,#fbbf24,#34d399,#38bdf8,#c084fc,#f87171); }
 [data-frame="legend"] { --reward-frame: conic-gradient(#fbbf24,#fef3c7,#a78bfa,#38bdf8,#fbbf24); }
+[data-frame="aurora"] { --reward-frame: linear-gradient(135deg,#2dd4bf,#60a5fa,#a855f7); }
+[data-frame="laurel"] { --reward-frame: linear-gradient(135deg,#65a30d,#d9f99d,#4d7c0f); }
+[data-frame="wings"] { --reward-frame: linear-gradient(135deg,#6366f1,#e0e7ff,#a855f7); }
+[data-frame="flame"] { --reward-frame: linear-gradient(135deg,#ea580c,#fde047,#dc2626); }
+[data-frame="galaxy"] { --reward-frame: conic-gradient(#6366f1,#c084fc,#38bdf8,#818cf8,#6366f1); }
+[data-frame="crystal"] { --reward-frame: linear-gradient(135deg,#38bdf8,#e0f2fe,#818cf8); }
+[data-frame="dragon"] { --reward-frame: conic-gradient(#f59e0b,#ef4444,#fde047,#b91c1c,#f59e0b); }
+[data-frame="phoenix"] { --reward-frame: conic-gradient(#fb923c,#fef08a,#f43f5e,#c084fc,#fb923c); }
 .reward-frame-preview {display:inline-flex; flex:none; padding:3px; border-radius:50%; background:var(--reward-frame,transparent);}
 .reward-frame-preview > span {display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--card,var(--ui-card));font-size:26px;}
 .reward-appearance {display:inline-flex;flex-direction:column;align-items:center;gap:5px;max-width:100%;}

@@ -1,196 +1,1675 @@
 "use client";
 
-import {useEffect, useRef, useState, useId, type FormEvent} from 'react';
-import {Award} from 'lucide-react';
-import {useAppAccount} from '../../../../components/app-session-guard';
-import {Button} from '../../../../components/ui-app/button';
-import {record} from '../../../../lib/auth-session';
-import {useLearningPage} from '../tu-dien/use-learning-page';
-import {AdminAccessDenied, AdminSection} from './admin-ui';
-import {decodeAdminAuth} from './quan-tri-data';
-import {FramePreview, frameOptions} from '../../../../components/reward-cosmetics';
-import './rewards-admin.css';
+import {
+	AlertCircle,
+	Archive,
+	Award,
+	BarChart3,
+	CheckCircle2,
+	ChevronLeft,
+	ChevronRight,
+	Copy,
+	Download,
+	Edit3,
+	Eye,
+	FilterX,
+	Flame,
+	Gift,
+	History,
+	Info,
+	Plus,
+	RefreshCw,
+	RotateCcw,
+	Search,
+	Sparkles,
+	Trash2,
+	X,
+} from "lucide-react";
+import {
+	type FormEvent,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+import { useAppAccount } from "../../../../components/app-session-guard";
+import { ListSkeleton } from "../../../../components/ui-app/list-skeleton";
+import { record } from "../../../../lib/auth-session";
+import { useLearningPage } from "../tu-dien/use-learning-page";
+import { AdminAccessDenied, AdminBadge, AdminSection } from "./admin-ui";
+import { decodeAdminAuth } from "./quan-tri-data";
+import {
+	buildDefinitionPayload,
+	createEmptyRewardDraft,
+	decodeDefinitions,
+	decodeGrants,
+	decodeStats,
+	filterDefinitions,
+	formatRequirementText,
+	GRANT_STATUS_META,
+	longestStreakMilestone,
+	MANUAL_REASON_PRESETS,
+	MANUAL_REASON_SEGMENTS,
+	type ManualReasonSegment,
+	REWARD_KINDS,
+	REWARD_TIERS,
+	type RewardDefinitionItem,
+	type RewardKind,
+	type RewardStudentItem,
+	resolveGrantActorDisplay,
+	resolveGrantLearnerDisplay,
+	resolveGrantReasonDisplay,
+	rewardKindLabel,
+	willArchiveOnDelete,
+} from "./rewards-admin-data";
+import {
+	RewardCombobox,
+	RewardEditorDrawer,
+	RewardVisual,
+	StudentSearchCombobox,
+	TierBadge,
+} from "./rewards-admin-visuals";
+import "./rewards-admin.css";
 
-type Definition = {message?:string; avatarKey?:string; frameStyle?: string; _id: string; name: string; description: string; icon: string; kind: string; criteria: {type: string; threshold: number};
-  active: boolean; oncePerUser: boolean; maxGrants: number | null; grantedCount: number; validFrom: string | null; validTo: string | null };
-type Grant = {_id: string; definitionId: string; userId: string; name: string; status: string; streakDays: number; grantedAt: string};
-const kinds = [{value: 'BADGE', label: 'Huy hiệu'}, {value: 'TITLE', label: 'Danh hiệu'}, {value: 'AVATAR_FRAME', label: 'Khung avatar'}, {value: 'AVATAR_PICTURE', label: 'Ảnh đại diện'}, {value: 'VOUCHER_CODE', label: 'Mã ưu đãi'}, {value: 'GOAL', label: 'Mục tiêu'}];
-const statusLabels: Record<string, string> = {GRANTED: 'Đã cấp', CLAIMED: 'Đã mở mã', REVOKED: 'Đã thu hồi'};
-const newReward: Definition = {_id: '', name: '', description: '', icon: '🏅', kind: 'BADGE', criteria: {type: 'STREAK_DAYS', threshold: 7}, active: false,
-  oncePerUser: true, maxGrants: null, grantedCount: 0, validFrom: null, validTo: null};
-function decodeDefinitions(value: unknown) {
-  const row = record(value); if (!row || !Array.isArray(row.items)) return;
-  return {enabled: row.enabled === true, items: row.items as Definition[]};
+const STREAK_BUCKET_LABELS: Record<string, string> = {
+	"0": "0 ngày",
+	"1": "1–6 ngày",
+	"7": "7–13 ngày",
+	"14": "14–20 ngày",
+	"21": "21–29 ngày",
+	"30+": "30+ ngày",
+};
+
+function formatDateTimeParts(iso: string): { date: string; time: string } {
+	if (!iso) return { date: "—", time: "" };
+	const parsed = new Date(iso);
+	if (Number.isNaN(parsed.getTime())) return { date: "—", time: "" };
+	return {
+		date: parsed.toLocaleDateString("vi-VN"),
+		time: parsed.toLocaleTimeString("vi-VN", {
+			hour: "2-digit",
+			minute: "2-digit",
+		}),
+	};
 }
-function decodeGrants(value: unknown) {
-  const row = record(value); if (!row || !Array.isArray(row.items) || typeof row.total !== 'number') return;
-  return {items: row.items as Grant[], total: row.total};
+
+function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
+	const { request } = useAppAccount();
+	const definitions = useLearningPage("/api/v1/admin/rewards", decodeDefinitions);
+	const stats = useLearningPage("/api/v1/admin/rewards/stats", decodeStats);
+
+	// Catalogue filters
+	const [kindFilter, setKindFilter] = useState<string>("");
+	const [searchText, setSearchText] = useState("");
+	const [tierFilter, setTierFilter] = useState("");
+	const [statusFilter, setStatusFilter] = useState<"" | "active" | "inactive">("");
+
+	// Editor drawer state
+	const [openId, setOpenId] = useState<string | null>(null);
+	const [draft, setDraft] = useState<RewardDefinitionItem>(() =>
+		createEmptyRewardDraft(),
+	);
+	const triggerRef = useRef<HTMLButtonElement | null>(null);
+	const [codes, setCodes] = useState("");
+	const [pool, setPool] = useState<number>();
+	const [preview, setPreview] = useState<{
+		count: number;
+		sampled: number;
+		exact: boolean;
+	}>();
+
+	// Delete / Archive confirmation
+	const [deleteTarget, setDeleteTarget] =
+		useState<RewardDefinitionItem | null>(null);
+
+	// Manual grant / revoke state
+	const [manualRewardId, setManualRewardId] = useState("");
+	const [student, setStudent] = useState<RewardStudentItem | null>(null);
+	const [user, setUser] = useState("");
+	const [reasonSegment, setReasonSegment] =
+		useState<ManualReasonSegment>("Thưởng thêm");
+	const [reason, setReason] = useState<string>("Thưởng thêm");
+	const reasonInputRef = useRef<HTMLInputElement>(null);
+	const [revokeModalOpen, setRevokeModalOpen] = useState(false);
+	const [revokeId, setRevokeId] = useState("");
+
+	// History filters & pagination
+	const [historyStudent, setHistoryStudent] =
+		useState<RewardStudentItem | null>(null);
+	const [filter, setFilter] = useState({
+		reward: "",
+		user: "",
+		status: "",
+		from: "",
+		to: "",
+	});
+	const [query, setQuery] = useState("");
+	const [page, setPage] = useState(1);
+
+	// Known students cache (maps userId -> name/email so history never exposes raw IDs when known)
+	const [knownStudents, setKnownStudents] = useState<
+		Map<string, RewardStudentItem>
+	>(() => new Map());
+
+	// Global feedback
+	const [busy, setBusy] = useState(false);
+	const [message, setMessage] = useState("");
+	const [messageTone, setMessageTone] = useState<"info" | "success" | "error">(
+		"info",
+	);
+	const [copiedId, setCopiedId] = useState<string | null>(null);
+
+	const studentGrants = useLearningPage(
+		`/api/v1/admin/rewards/grants?user=${user || "000000000000000000000000"}`,
+		decodeGrants,
+	);
+	const grants = useLearningPage(
+		`/api/v1/admin/rewards/grants?page=${page}${query}`,
+		decodeGrants,
+	);
+
+	const rememberStudents = useCallback((rows: RewardStudentItem[]) => {
+		if (!rows.length) return;
+		setKnownStudents((prev) => {
+			const next = new Map(prev);
+			for (const row of rows) {
+				next.set(row._id, row);
+			}
+			return next;
+		});
+	}, []);
+
+	const allDefinitions = definitions.data?.items ?? [];
+	const activeDefinitions = useMemo(
+		() => allDefinitions.filter((item) => item.active),
+		[allDefinitions],
+	);
+	const definitionById = useMemo(
+		() => new Map(allDefinitions.map((item) => [item._id, item])),
+		[allDefinitions],
+	);
+
+	const kindCounts = useMemo(() => {
+		const counts = new Map<string, number>();
+		for (const item of allDefinitions) {
+			counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
+		}
+		return counts;
+	}, [allDefinitions]);
+
+	const filteredDefinitions = useMemo(
+		() =>
+			filterDefinitions(allDefinitions, {
+				kind: kindFilter,
+				search: searchText,
+				tier: tierFilter,
+				status: statusFilter,
+			}),
+		[allDefinitions, kindFilter, searchText, tierFilter, statusFilter],
+	);
+
+	const hasCatalogueFilters = Boolean(
+		kindFilter || searchText.trim() || tierFilter || statusFilter,
+	);
+
+	const visibleHistoryRows = useMemo(() => {
+		const rows = grants.data?.items ?? [];
+		if (!filter.status) return rows;
+		return rows.filter((row) => row.status === filter.status);
+	}, [grants.data?.items, filter.status]);
+
+	const totalGrantPages = Math.max(
+		1,
+		Math.ceil((grants.data?.total ?? 0) / 50),
+	);
+
+	const revocableGrants = useMemo(
+		() =>
+			(studentGrants.data?.items ?? []).filter(
+				(item) => item.status !== "REVOKED",
+			),
+		[studentGrants.data?.items],
+	);
+
+	const updateDraft = <K extends keyof RewardDefinitionItem>(
+		key: K,
+		value: RewardDefinitionItem[K],
+	) => setDraft((previous) => ({ ...previous, [key]: value }));
+
+	function closeEditor() {
+		setOpenId(null);
+		requestAnimationFrame(() => triggerRef.current?.focus());
+	}
+
+	function openEditor(item: RewardDefinitionItem, trigger: HTMLButtonElement) {
+		triggerRef.current = trigger;
+		setDraft({ ...item, criteria: { ...item.criteria } });
+		setOpenId(item._id || "new");
+		setPool(undefined);
+		setPreview(undefined);
+		setCodes("");
+	}
+
+	function reloadAll() {
+		definitions.reload();
+		grants.reload();
+		stats.reload();
+		if (user) studentGrants.reload();
+	}
+
+	async function act(
+		action: () => Promise<void>,
+		fallbackError = "Chưa thực hiện được. Kiểm tra dữ liệu, quyền hoặc kho phần thưởng.",
+	) {
+		setBusy(true);
+		setMessage("");
+		try {
+			await action();
+			reloadAll();
+		} catch {
+			setMessageTone("error");
+			setMessage(fallbackError);
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	async function handleSave(event: FormEvent) {
+		event.preventDefault();
+		if (draft.validFrom && draft.validTo && draft.validFrom > draft.validTo) {
+			return;
+		}
+		await act(async () => {
+			const id = draft._id;
+			const body = buildDefinitionPayload(draft);
+			const saved = await request(
+				`/api/v1/admin/rewards${id ? `/${id}` : ""}`,
+				(value) => record(value),
+				{ method: id ? "PATCH" : "POST", body },
+			);
+			if (typeof saved._id !== "string") throw new Error("Invalid reward");
+			closeEditor();
+			setMessageTone("success");
+			setMessage("Đã lưu phần thưởng.");
+			setPreview(undefined);
+		});
+	}
+
+	async function handleToggleActive(item: RewardDefinitionItem) {
+		await act(async () => {
+			await request(
+				`/api/v1/admin/rewards/${item._id}`,
+				(value) => record(value),
+				{ method: "PATCH", body: { active: !item.active } },
+			);
+			if (openId === item._id) {
+				updateDraft("active", !item.active);
+			}
+			setMessageTone("success");
+			setMessage(
+				!item.active
+					? `Đã bật phần thưởng "${item.name}".`
+					: `Đã tắt phần thưởng "${item.name}".`,
+			);
+		});
+	}
+
+	async function handleConfirmDelete() {
+		if (!deleteTarget) return;
+		const target = deleteTarget;
+		await act(async () => {
+			const result = await request(
+				`/api/v1/admin/rewards/${target._id}`,
+				(value) => record(value),
+				{ method: "DELETE" },
+			);
+			setDeleteTarget(null);
+			if (openId === target._id) setOpenId(null);
+			setMessageTone("success");
+			setMessage(
+				result.deleted === true
+					? `Đã xóa vĩnh viễn "${target.name}".`
+					: `Đã lưu trữ "${target.name}" (lượt cấp cũ của học viên vẫn được giữ nguyên).`,
+			);
+		});
+	}
+
+	function handleSelectReasonSegment(segment: ManualReasonSegment) {
+		setReasonSegment(segment);
+		if (segment === "Khác") {
+			if (
+				(MANUAL_REASON_PRESETS as readonly string[]).includes(reason.trim())
+			) {
+				setReason("");
+			}
+			requestAnimationFrame(() => reasonInputRef.current?.focus());
+		} else {
+			setReason(segment);
+		}
+	}
+
+	async function handleManualGrant() {
+		if (!manualRewardId || !user || reason.trim().length < 3) return;
+		const rewardName = definitionById.get(manualRewardId)?.name;
+		await act(async () => {
+			await request(
+				`/api/v1/admin/rewards/${manualRewardId}/grant`,
+				(value) => record(value),
+				{ method: "POST", body: { userId: user, reason: reason.trim() } },
+			);
+			setMessageTone("success");
+			setMessage(
+				rewardName && student
+					? `Đã cấp "${rewardName}" cho ${student.displayName}.`
+					: `Đã cấp phần thưởng cho ${student?.displayName ?? "học viên"}.`,
+			);
+		});
+	}
+
+	async function handleConfirmRevoke() {
+		if (!revokeId || reason.trim().length < 3) return;
+		await act(async () => {
+			await request(
+				`/api/v1/admin/rewards/grants/${revokeId}/revoke`,
+				(value) => record(value),
+				{ method: "POST", body: { reason: reason.trim() } },
+			);
+			setRevokeId("");
+			setRevokeModalOpen(false);
+			setMessageTone("success");
+			setMessage("Đã thu hồi phần thưởng.");
+		});
+	}
+
+	function applyHistoryFilter(event: FormEvent) {
+		event.preventDefault();
+		const params = new URLSearchParams();
+		if (filter.reward) params.set("reward", filter.reward);
+		if (filter.user) params.set("user", filter.user);
+		if (filter.from) {
+			params.set("from", new Date(`${filter.from}T00:00:00`).toISOString());
+		}
+		if (filter.to) {
+			params.set("to", new Date(`${filter.to}T23:59:59.999`).toISOString());
+		}
+		setQuery(params.size ? `&${params}` : "");
+		setPage(1);
+	}
+
+	function resetHistoryFilter() {
+		setFilter({ reward: "", user: "", status: "", from: "", to: "" });
+		setHistoryStudent(null);
+		setQuery("");
+		setPage(1);
+	}
+
+	async function handleExportCsv() {
+		await act(async () => {
+			const result = await request(
+				`/api/v1/admin/rewards/grants?export=csv${query}`,
+				(value) => record(value),
+			);
+			if (typeof result.csv !== "string") throw new Error("CSV");
+			const url = URL.createObjectURL(
+				new Blob(["\uFEFF", result.csv], { type: "text/csv;charset=utf-8" }),
+			);
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = "phan-thuong.csv";
+			link.click();
+			URL.revokeObjectURL(url);
+			setMessageTone("success");
+			setMessage(
+				result.truncated
+					? "Đã xuất 5.000 dòng đầu. Lọc ngày để xuất phần còn lại."
+					: "Đã xuất CSV lịch sử cấp thưởng.",
+			);
+		});
+	}
+
+	function copyRawId(idValue: string) {
+		if (!idValue) return;
+		void navigator.clipboard?.writeText(idValue).then(() => {
+			setCopiedId(idValue);
+			setTimeout(() => {
+				setCopiedId((prev) => (prev === idValue ? null : prev));
+			}, 1800);
+		});
+	}
+
+	useEffect(() => {
+		if (!deleteTarget && !revokeModalOpen) return;
+		function onKeyDown(event: KeyboardEvent) {
+			if (event.key === "Escape" && !busy) {
+				setDeleteTarget(null);
+				setRevokeModalOpen(false);
+			}
+		}
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [deleteTarget, revokeModalOpen, busy]);
+
+	const activeCount = useMemo(
+		() => allDefinitions.filter((item) => item.active).length,
+		[allDefinitions],
+	);
+	const maxDistributionCount = useMemo(
+		() =>
+			Math.max(
+				1,
+				...(stats.data?.distribution.map((row) => row.count) ?? [1]),
+			),
+		[stats.data?.distribution],
+	);
+	const maxByRewardCount = useMemo(
+		() =>
+			Math.max(
+				1,
+				...(stats.data?.byReward.map((row) => row.count) ?? [1]),
+			),
+		[stats.data?.byReward],
+	);
+
+	const hasHistoryFilters = Boolean(
+		filter.reward || filter.user || filter.status || filter.from || filter.to,
+	);
+
+	return (
+		<div className="qt-page rewards-admin" data-testid="rewards-admin-page">
+			{/* 1. Header + Primary CTA */}
+			<header className="qt-page-header">
+				<div className="qt-page-heading">
+					<h1>Phần thưởng học tập</h1>
+					<p>
+						Quản lý danh mục phần thưởng, cấp phát thủ công và theo dõi lịch sử
+						nhận thưởng.
+					</p>
+				</div>
+				<div className="qt-page-actions ra-header-actions">
+					<button
+						type="button"
+						className="qt-btn qt-btn-outline"
+						disabled={busy}
+						onClick={reloadAll}
+					>
+						<RefreshCw size={16} aria-hidden="true" />
+						Làm mới
+					</button>
+					{canWrite && (
+						<button
+							type="button"
+							className="qt-btn qt-btn-primary qt-btn-add"
+							data-testid="rewards-add-btn"
+							disabled={busy}
+							aria-expanded={openId === "new"}
+							aria-controls="reward-editor"
+							onClick={(event) =>
+								openEditor(
+									createEmptyRewardDraft(
+										(kindFilter as RewardKind) || "BADGE",
+									),
+									event.currentTarget,
+								)
+							}
+						>
+							<Plus size={18} aria-hidden="true" />
+							Thêm phần thưởng
+						</button>
+					)}
+				</div>
+			</header>
+
+			{/* Notices / Alerts */}
+			{definitions.data?.enabled === false && (
+				<div className="qt-notice-box" role="status">
+					<Info size={18} aria-hidden="true" />
+					<span>
+						Cấp thưởng tự động đang tắt. Các phần thưởng vẫn có thể chỉnh sửa và
+						cấp thủ công.
+					</span>
+				</div>
+			)}
+
+			{message && (
+				<div
+					className={`ra-toast-banner ra-toast-${messageTone}`}
+					role="status"
+					aria-live="polite"
+				>
+					<span>{message}</span>
+					<button
+						type="button"
+						className="ra-toast-close"
+						aria-label="Ẩn thông báo"
+						onClick={() => setMessage("")}
+					>
+						<X size={16} aria-hidden="true" />
+					</button>
+				</div>
+			)}
+
+			{(definitions.failed || grants.failed || stats.failed) && (
+				<div className="qt-error-card" role="alert">
+					<span className="qt-error-msg">
+						<AlertCircle size={18} aria-hidden="true" />
+						Chưa tải đủ dữ liệu phần thưởng.
+					</span>
+					<button
+						type="button"
+						className="qt-btn qt-btn-outline qt-btn-sm"
+						onClick={reloadAll}
+					>
+						Thử lại
+					</button>
+				</div>
+			)}
+
+			{/* 4 Stat Cards */}
+			{definitions.busy && !definitions.data && stats.busy && !stats.data ? (
+				<ListSkeleton variant="stats" count={4} label="Đang tải tổng quan…" />
+			) : (
+				<section
+					className="ra-stats-grid"
+					aria-label="Tổng quan phần thưởng"
+					data-testid="rewards-stat-cards"
+				>
+					<article className="ra-stat-card">
+						<div className="ra-stat-top">
+							<span className="qt-kpi-icon qt-kpi-icon-users" aria-hidden="true">
+								<Award size={20} />
+							</span>
+							<span className="ra-stat-label">Phần thưởng</span>
+						</div>
+						<strong className="ra-stat-value">
+							{definitions.data ? allDefinitions.length : "—"}
+						</strong>
+						<span className="ra-stat-hint">Danh mục đang quản lý</span>
+					</article>
+
+					<article className="ra-stat-card">
+						<div className="ra-stat-top">
+							<span
+								className="qt-kpi-icon qt-kpi-icon-published"
+								aria-hidden="true"
+							>
+								<CheckCircle2 size={20} />
+							</span>
+							<span className="ra-stat-label">Đang bật</span>
+						</div>
+						<strong className="ra-stat-value">
+							{definitions.data ? activeCount : "—"}
+						</strong>
+						<span className="ra-stat-hint">Hiển thị &amp; xét thưởng</span>
+					</article>
+
+					<article className="ra-stat-card">
+						<div className="ra-stat-top">
+							<span
+								className="qt-kpi-icon qt-kpi-icon-sessions"
+								aria-hidden="true"
+							>
+								<Sparkles size={20} />
+							</span>
+							<span className="ra-stat-label">Lượt cấp 7 ngày</span>
+						</div>
+						<strong className="ra-stat-value">
+							{stats.data ? stats.data.grantedThisWeek : "—"}
+						</strong>
+						<span className="ra-stat-hint">Trong 7 ngày gần nhất</span>
+					</article>
+
+					<article className="ra-stat-card">
+						<div className="ra-stat-top">
+							<span
+								className="qt-kpi-icon qt-kpi-icon-pending"
+								aria-hidden="true"
+							>
+								<Flame size={20} />
+							</span>
+							<span className="ra-stat-label">Mốc dài nhất</span>
+						</div>
+						<strong className="ra-stat-value">
+							{definitions.data ? longestStreakMilestone(allDefinitions) : "—"}
+						</strong>
+						<span className="ra-stat-hint">Chuỗi ngày liên tiếp cao nhất</span>
+					</article>
+				</section>
+			)}
+
+			{/* 2. Catalogue Section */}
+			<AdminSection
+				title="Danh mục phần thưởng"
+				description="Phân loại theo huy hiệu, danh hiệu, khung avatar, ảnh đại diện và mã ưu đãi."
+				icon={<Award size={20} aria-hidden="true" />}
+			>
+				<div className="ra-catalog-controls">
+					<fieldset
+						className="ra-kind-tabs"
+						data-testid="rewards-kind-tabs"
+					>
+						<legend className="sr-only">Lọc theo loại phần thưởng</legend>
+						<button
+							type="button"
+							className={`ra-kind-tab${kindFilter === "" ? " is-active" : ""}`}
+							aria-pressed={kindFilter === ""}
+							disabled={busy}
+							onClick={() => setKindFilter("")}
+						>
+							<span>Tất cả</span>
+							<span className="ra-tab-count">{allDefinitions.length}</span>
+						</button>
+						{REWARD_KINDS.map((kind) => (
+							<button
+								key={kind.value}
+								type="button"
+								className={`ra-kind-tab${kindFilter === kind.value ? " is-active" : ""}`}
+								aria-pressed={kindFilter === kind.value}
+								disabled={busy}
+								onClick={() => setKindFilter(kind.value)}
+							>
+								<span>{kind.label}</span>
+								<span className="ra-tab-count">
+									{kindCounts.get(kind.value) ?? 0}
+								</span>
+							</button>
+						))}
+					</fieldset>
+
+					<div className="ra-filter-bar">
+						<div className="ra-input-wrap ra-filter-search">
+							<Search size={16} className="ra-input-icon" aria-hidden="true" />
+							<input
+								type="search"
+								className="ra-input ra-input-with-icon"
+								placeholder="Tìm theo tên, mô tả hoặc điều kiện…"
+								aria-label="Tìm kiếm phần thưởng"
+								value={searchText}
+								onChange={(event) => setSearchText(event.target.value)}
+							/>
+						</div>
+
+						<select
+							className="ra-input ra-filter-select"
+							aria-label="Lọc theo hạng"
+							value={tierFilter}
+							onChange={(event) => setTierFilter(event.target.value)}
+						>
+							<option value="">Tất cả hạng</option>
+							{REWARD_TIERS.map((tier) => (
+								<option key={tier.value} value={tier.value}>
+									{tier.label}
+								</option>
+							))}
+						</select>
+
+						<select
+							className="ra-input ra-filter-select"
+							aria-label="Lọc theo trạng thái"
+							value={statusFilter}
+							onChange={(event) =>
+								setStatusFilter(
+									event.target.value as "" | "active" | "inactive",
+								)
+							}
+						>
+							<option value="">Tất cả trạng thái</option>
+							<option value="active">Đang bật</option>
+							<option value="inactive">Đã tắt</option>
+						</select>
+
+						{hasCatalogueFilters && (
+							<button
+								type="button"
+								className="qt-btn qt-btn-outline qt-btn-sm"
+								onClick={() => {
+									setKindFilter("");
+									setSearchText("");
+									setTierFilter("");
+									setStatusFilter("");
+								}}
+							>
+								<FilterX size={15} aria-hidden="true" />
+								Xóa lọc
+							</button>
+						)}
+					</div>
+				</div>
+
+				{definitions.busy && !definitions.data ? (
+					<ListSkeleton
+						variant="cards"
+						count={6}
+						label="Đang tải danh mục phần thưởng…"
+					/>
+				) : definitions.failed ? (
+					<div className="ra-empty-state">
+						<AlertCircle size={32} aria-hidden="true" />
+						<p>Chưa tải được danh sách phần thưởng.</p>
+						<button
+							type="button"
+							className="qt-btn qt-btn-outline qt-btn-sm"
+							onClick={definitions.reload}
+						>
+							Thử lại
+						</button>
+					</div>
+				) : allDefinitions.length === 0 ? (
+					<div className="ra-empty-state">
+						<Award size={36} aria-hidden="true" />
+						<strong>Chưa có phần thưởng.</strong>
+						<p>Thêm phần thưởng đầu tiên để ghi nhận tiến độ học tập.</p>
+					</div>
+				) : filteredDefinitions.length === 0 ? (
+					<div className="ra-empty-state">
+						<Search size={32} aria-hidden="true" />
+						<strong>Không tìm thấy phần thưởng phù hợp.</strong>
+						<p>Thử đổi từ khóa tìm kiếm hoặc đặt lại bộ lọc.</p>
+						<button
+							type="button"
+							className="qt-btn qt-btn-outline qt-btn-sm"
+							onClick={() => {
+								setKindFilter("");
+								setSearchText("");
+								setTierFilter("");
+								setStatusFilter("");
+							}}
+						>
+							Xóa bộ lọc
+						</button>
+					</div>
+				) : (
+					<ul
+						className="ra-catalog-grid"
+						data-testid="rewards-catalog-grid"
+					>
+						{filteredDefinitions.map((item) => {
+							const willArchive = willArchiveOnDelete(item);
+							return (
+								<li
+									key={item._id}
+									className={`ra-reward-card${item.active ? "" : " is-inactive"}`}
+								>
+									<div className="ra-card-head">
+										<RewardVisual
+											kind={item.kind}
+											icon={item.icon}
+											frameStyle={item.frameStyle}
+											avatarKey={item.avatarKey}
+											tier={item.tier}
+											size="md"
+										/>
+										<div className="ra-card-title-wrap">
+											<div className="ra-card-badges">
+												<TierBadge tier={item.tier} />
+												<span className="ra-kind-pill">
+													{rewardKindLabel(item.kind)}
+												</span>
+											</div>
+											<h3 className="ra-card-title">{item.name}</h3>
+										</div>
+									</div>
+
+									<div className="ra-card-meta">
+										<span className="ra-req-chip">
+											{formatRequirementText(item.criteria, item.description)}
+										</span>
+										<span className="ra-grant-count">
+											Đã cấp <strong>{item.grantedCount}</strong>
+											{item.maxGrants !== null ? ` / ${item.maxGrants}` : ""}
+										</span>
+									</div>
+
+									{item.description && (
+										<p className="ra-card-desc">{item.description}</p>
+									)}
+
+									<div className="ra-card-footer">
+										<button
+											type="button"
+											role="switch"
+											aria-checked={item.active}
+											aria-label={`Bật ${item.name}`}
+											disabled={!canWrite || busy}
+											className={`ra-switch${item.active ? " is-on" : ""}`}
+											onClick={() => void handleToggleActive(item)}
+										>
+											<span className="ra-switch-track" aria-hidden="true">
+												<span className="ra-switch-thumb" />
+											</span>
+											<span className="ra-switch-text">
+												{item.active ? "Đang bật" : "Đã tắt"}
+											</span>
+										</button>
+
+										<div className="ra-card-actions">
+											<button
+												type="button"
+												className="qt-btn qt-btn-outline qt-btn-sm"
+												disabled={busy}
+												aria-expanded={openId === item._id}
+												aria-controls="reward-editor"
+												onClick={(event) =>
+													openEditor(item, event.currentTarget)
+												}
+											>
+												{canWrite ? (
+													<>
+														<Edit3 size={15} aria-hidden="true" />
+														Chỉnh sửa
+													</>
+												) : (
+													<>
+														<Eye size={15} aria-hidden="true" />
+														Xem
+													</>
+												)}
+											</button>
+											{canWrite && (
+												<button
+													type="button"
+													className="qt-btn qt-btn-danger-outline qt-btn-sm ra-delete-btn"
+													disabled={busy}
+													aria-label={`${willArchive ? "Lưu trữ" : "Xóa"} ${item.name}`}
+													title={
+														willArchive
+															? "Lưu trữ phần thưởng"
+															: "Xóa vĩnh viễn phần thưởng"
+													}
+													onClick={() => setDeleteTarget(item)}
+												>
+													{willArchive ? (
+														<Archive size={15} aria-hidden="true" />
+													) : (
+														<Trash2 size={15} aria-hidden="true" />
+													)}
+												</button>
+											)}
+										</div>
+									</div>
+								</li>
+							);
+						})}
+					</ul>
+				)}
+			</AdminSection>
+
+			{/* 4. Manual Grant / Revoke Card */}
+			{canWrite && (
+				<section
+					className="qt-section-card reward-manual"
+					aria-labelledby="ra-manual-title"
+					data-testid="rewards-manual-card"
+				>
+					<div className="qt-section-head">
+						<span className="text-primary" aria-hidden="true">
+							<Gift size={20} />
+						</span>
+						<h2 id="ra-manual-title">Cấp / thu hồi thủ công</h2>
+					</div>
+					<p className="qt-section-desc">
+						Cấp thưởng trực tiếp cho học viên theo sự kiện, hỗ trợ lỗi hệ thống
+						hoặc thu hồi lượt cấp không hợp lệ.
+					</p>
+
+					<div className="ra-manual-grid">
+						<RewardCombobox
+							items={activeDefinitions}
+							value={manualRewardId}
+							onChange={setManualRewardId}
+							disabled={busy}
+							label="1 · Chọn phần thưởng"
+						/>
+
+						<div className="ra-manual-student-col">
+							<StudentSearchCombobox
+								label="2 · Chọn người nhận"
+								placeholder="Tìm học viên theo tên hoặc email…"
+								selectedStudent={student}
+								onSelect={(value) => {
+									setStudent(value);
+									setUser(value?._id || "");
+									setRevokeId("");
+									if (value) rememberStudents([value]);
+								}}
+								onResults={rememberStudents}
+							/>
+							{student && (
+								<div className="ra-selected-student-pill">
+									<span className="ra-student-avatar" aria-hidden="true">
+										{student.avatarUrl?.startsWith("/user-media/avatars/") ? (
+											// biome-ignore lint/performance/noImgElement: Account-scoped avatar served by SignVoice.
+											<img
+												src={student.avatarUrl}
+												alt=""
+												width={32}
+												height={32}
+											/>
+										) : (
+											(student.displayName.trim()[0] || "H").toLocaleUpperCase(
+												"vi",
+											)
+										)}
+									</span>
+									<span className="ra-selected-student-copy">
+										<strong>{student.displayName}</strong>
+										<small>{student.email}</small>
+									</span>
+									<AdminBadge variant="blue">Đã chọn</AdminBadge>
+								</div>
+							)}
+						</div>
+					</div>
+
+					<div className="ra-reason-block">
+						<span className="ra-field-label">3 · Lý do cấp / thu hồi</span>
+						<fieldset className="ra-segmented">
+							<legend className="sr-only">Chọn lý do</legend>
+							{MANUAL_REASON_SEGMENTS.map((segment) => (
+								<button
+									key={segment}
+									type="button"
+									className={`ra-segment-btn${reasonSegment === segment ? " is-active" : ""}`}
+									aria-pressed={reasonSegment === segment}
+									disabled={busy}
+									onClick={() => handleSelectReasonSegment(segment)}
+								>
+									{segment}
+								</button>
+							))}
+						</fieldset>
+						<label className="ra-field">
+							<span className="sr-only">Chi tiết lý do</span>
+							<input
+								ref={reasonInputRef}
+								className="ra-input"
+								maxLength={500}
+								value={reason}
+								onChange={(event) => {
+									const next = event.target.value;
+									setReason(next);
+									if (
+										(MANUAL_REASON_PRESETS as readonly string[]).includes(
+											next.trim(),
+										)
+									) {
+										setReasonSegment(next.trim() as ManualReasonSegment);
+									} else {
+										setReasonSegment("Khác");
+									}
+								}}
+								placeholder="Nhập lý do chi tiết (tối thiểu 3 ký tự)…"
+							/>
+						</label>
+					</div>
+
+					<div className="ra-manual-actions">
+						<button
+							type="button"
+							className="qt-btn qt-btn-primary"
+							disabled={
+								busy || !manualRewardId || !user || reason.trim().length < 3
+							}
+							onClick={() => void handleManualGrant()}
+						>
+							<Gift size={16} aria-hidden="true" />
+							Cấp phần thưởng
+						</button>
+						<button
+							type="button"
+							className="qt-btn qt-btn-danger-outline"
+							disabled={!user || busy}
+							onClick={() => {
+								setRevokeId("");
+								setRevokeModalOpen(true);
+							}}
+						>
+							<RotateCcw size={16} aria-hidden="true" />
+							Thu hồi
+						</button>
+					</div>
+				</section>
+			)}
+
+			{/* 5. Grant History Table */}
+			<section
+				className="qt-section-card"
+				aria-labelledby="ra-history-title"
+				data-testid="rewards-history-section"
+			>
+				<div className="ra-section-head-row">
+					<div className="qt-section-head">
+						<span className="text-primary" aria-hidden="true">
+							<History size={20} />
+						</span>
+						<h2 id="ra-history-title">Lịch sử cấp thưởng</h2>
+					</div>
+					<button
+						type="button"
+						className="qt-btn qt-btn-outline qt-btn-sm"
+						disabled={busy}
+						onClick={() => void handleExportCsv()}
+					>
+						<Download size={16} aria-hidden="true" />
+						Xuất CSV
+					</button>
+				</div>
+
+				<form className="ra-history-toolbar" onSubmit={applyHistoryFilter}>
+					<label className="ra-field">
+						<span className="ra-field-label">Phần thưởng</span>
+						<select
+							className="ra-input"
+							value={filter.reward}
+							onChange={(event) =>
+								setFilter((prev) => ({ ...prev, reward: event.target.value }))
+							}
+						>
+							<option value="">Tất cả phần thưởng</option>
+							{allDefinitions.map((item) => (
+								<option key={item._id} value={item._id}>
+									{item.name}
+								</option>
+							))}
+						</select>
+					</label>
+
+					<StudentSearchCombobox
+						label="Học viên"
+						placeholder="Tên hoặc email…"
+						selectedStudent={historyStudent}
+						onSelect={(value) => {
+							setHistoryStudent(value);
+							setFilter((prev) => ({ ...prev, user: value?._id || "" }));
+							if (value) rememberStudents([value]);
+						}}
+						onResults={rememberStudents}
+					/>
+
+					<label className="ra-field">
+						<span className="ra-field-label">Trạng thái</span>
+						<select
+							className="ra-input"
+							value={filter.status}
+							onChange={(event) =>
+								setFilter((prev) => ({ ...prev, status: event.target.value }))
+							}
+						>
+							<option value="">Tất cả</option>
+							<option value="GRANTED">Đã cấp</option>
+							<option value="CLAIMED">Đã mở mã</option>
+							<option value="REVOKED">Đã thu hồi</option>
+						</select>
+					</label>
+
+					<label className="ra-field">
+						<span className="ra-field-label">Từ ngày</span>
+						<input
+							type="date"
+							className="ra-input"
+							value={filter.from}
+							onChange={(event) =>
+								setFilter((prev) => ({ ...prev, from: event.target.value }))
+							}
+						/>
+					</label>
+
+					<label className="ra-field">
+						<span className="ra-field-label">Đến ngày</span>
+						<input
+							type="date"
+							className="ra-input"
+							value={filter.to}
+							onChange={(event) =>
+								setFilter((prev) => ({ ...prev, to: event.target.value }))
+							}
+						/>
+					</label>
+
+					<div className="ra-history-filter-btns">
+						<button type="submit" className="qt-btn qt-btn-primary qt-btn-sm">
+							Lọc
+						</button>
+						{hasHistoryFilters && (
+							<button
+								type="button"
+								className="qt-btn qt-btn-outline qt-btn-sm"
+								onClick={resetHistoryFilter}
+							>
+								<FilterX size={15} aria-hidden="true" />
+							</button>
+						)}
+					</div>
+				</form>
+
+				{grants.busy && !grants.data ? (
+					<ListSkeleton
+						variant="rows"
+						count={4}
+						label="Đang tải lịch sử cấp thưởng…"
+					/>
+				) : grants.failed ? (
+					<div className="ra-empty-state">
+						<AlertCircle size={28} aria-hidden="true" />
+						<p>Chưa tải được lịch sử cấp thưởng.</p>
+						<button
+							type="button"
+							className="qt-btn qt-btn-outline qt-btn-sm"
+							onClick={grants.reload}
+						>
+							Thử lại
+						</button>
+					</div>
+				) : visibleHistoryRows.length === 0 ? (
+					<div className="ra-empty-state">
+						<History size={32} aria-hidden="true" />
+						<strong>
+							{grants.data?.total === 0
+								? "Chưa có lượt cấp thưởng nào."
+								: "Không có lượt cấp khớp trạng thái đang chọn."}
+						</strong>
+						<p>{grants.data?.total ?? 0} lượt cấp</p>
+					</div>
+				) : (
+					<div className="ra-table-wrap">
+						<table className="qt-table ra-history-table">
+							<thead>
+								<tr>
+									<th>Thời gian</th>
+									<th>Học viên</th>
+									<th>Phần thưởng</th>
+									<th>Lý do</th>
+									<th>Trạng thái</th>
+									<th>Người cấp</th>
+								</tr>
+							</thead>
+							<tbody>
+								{visibleHistoryRows.map((grant) => {
+									const def = definitionById.get(grant.definitionId);
+									const learner = resolveGrantLearnerDisplay(
+										grant,
+										knownStudents,
+									);
+									const actor = resolveGrantActorDisplay(grant);
+									const reasonText = resolveGrantReasonDisplay(grant);
+									const statusMeta = GRANT_STATUS_META[grant.status] ?? {
+										label: grant.status,
+										variant: "neutral" as const,
+									};
+									const dt = formatDateTimeParts(grant.grantedAt);
+
+									return (
+										<tr key={grant._id}>
+											<td data-label="Thời gian" className="ra-cell-time">
+												<div className="ra-time-stack">
+													<strong>{dt.date}</strong>
+													<span>{dt.time}</span>
+												</div>
+											</td>
+											<td data-label="Học viên">
+												<div className="ra-cell-learner">
+													<span
+														className="ra-student-avatar ra-student-avatar-sm"
+														aria-hidden="true"
+													>
+														{learner.avatarUrl?.startsWith(
+															"/user-media/avatars/",
+														) ? (
+															// biome-ignore lint/performance/noImgElement: Account-scoped avatar served by SignVoice.
+															<img
+																src={learner.avatarUrl}
+																alt=""
+																width={30}
+																height={30}
+															/>
+														) : (
+															(learner.name.trim()[0] || "H").toLocaleUpperCase(
+																"vi",
+															)
+														)}
+													</span>
+													<div className="ra-cell-learner-copy">
+														<strong>{learner.name}</strong>
+														<small>{learner.email}</small>
+													</div>
+													{learner.rawId && (
+														<button
+															type="button"
+															className="ra-copy-id-btn"
+															title={
+																copiedId === learner.rawId
+																	? "Đã sao chép mã tham chiếu"
+																	: `Sao chép mã học viên (${learner.rawId})`
+															}
+															aria-label="Sao chép mã học viên"
+															onClick={() => copyRawId(learner.rawId)}
+														>
+															<Copy size={13} aria-hidden="true" />
+														</button>
+													)}
+												</div>
+											</td>
+											<td data-label="Phần thưởng">
+												<div className="ra-cell-reward">
+													<RewardVisual
+														kind={grant.kind || def?.kind}
+														icon={grant.icon || def?.icon}
+														frameStyle={grant.frameStyle || def?.frameStyle}
+														avatarKey={grant.avatarKey || def?.avatarKey}
+														tier={grant.tier || def?.tier}
+														size="sm"
+													/>
+													<div className="ra-cell-reward-copy">
+														<strong>{grant.name}</strong>
+														<small>
+															{rewardKindLabel(grant.kind || def?.kind)}
+														</small>
+													</div>
+												</div>
+											</td>
+											<td data-label="Lý do" className="ra-cell-reason">
+												{reasonText}
+											</td>
+											<td data-label="Trạng thái">
+												<AdminBadge variant={statusMeta.variant}>
+													{statusMeta.label}
+												</AdminBadge>
+											</td>
+											<td data-label="Người cấp" className="ra-cell-actor">
+												{actor}
+											</td>
+										</tr>
+									);
+								})}
+							</tbody>
+						</table>
+					</div>
+				)}
+
+				<div className="ra-pagination-bar">
+					<span className="ra-pagination-total">
+						{grants.data ? `${grants.data.total} lượt cấp` : "—"}
+					</span>
+					<div className="ra-pagination-controls">
+						<button
+							type="button"
+							className="qt-btn qt-btn-outline qt-btn-sm"
+							disabled={page <= 1 || grants.busy}
+							onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+						>
+							<ChevronLeft size={16} aria-hidden="true" />
+							Trước
+						</button>
+						<span className="ra-page-indicator">
+							Trang {page} / {totalGrantPages}
+						</span>
+						<button
+							type="button"
+							className="qt-btn qt-btn-outline qt-btn-sm"
+							disabled={
+								page * 50 >= (grants.data?.total ?? 0) || grants.busy
+							}
+							onClick={() => setPage((prev) => prev + 1)}
+						>
+							Sau
+							<ChevronRight size={16} aria-hidden="true" />
+						</button>
+					</div>
+				</div>
+			</section>
+
+			{/* Compact Statistics */}
+			<AdminSection
+				title="Thống kê chuỗi học tập"
+				description={
+					!stats.busy && !stats.failed && stats.data
+						? `Chuỗi gần nhất của ${stats.data.evaluated} học viên đã được kiểm tra; cập nhật khi học và qua tác vụ mỗi ngày.`
+						: undefined
+				}
+				icon={<BarChart3 size={20} aria-hidden="true" />}
+			>
+				{stats.busy && !stats.data ? (
+					<ListSkeleton variant="rows" count={3} label="Đang tải thống kê…" />
+				) : stats.failed ? (
+					<p className="ra-muted-copy">Chưa tải được thống kê phần thưởng.</p>
+				) : (
+					<div className="ra-stats-panels">
+						<div className="ra-stats-subcard">
+							<h3>Lượt cấp theo phần thưởng</h3>
+							{stats.data?.byReward.length ? (
+								<ul className="ra-bar-list">
+									{stats.data.byReward.map((row) => {
+										const def = definitionById.get(row._id.definitionId);
+										const statusLabel =
+											GRANT_STATUS_META[row._id.status]?.label ??
+											row._id.status;
+										const pct = Math.max(
+											6,
+											Math.round((row.count / maxByRewardCount) * 100),
+										);
+										return (
+											<li key={`${row._id.definitionId}:${row._id.status}`}>
+												<div className="ra-bar-row-head">
+													<span>
+														{def?.name || "Phần thưởng"} · {statusLabel}
+													</span>
+													<strong>{row.count}</strong>
+												</div>
+												<div className="ra-bar-track" aria-hidden="true">
+													<span style={{ width: `${pct}%` }} />
+												</div>
+											</li>
+										);
+									})}
+								</ul>
+							) : (
+								<p className="ra-muted-copy">Chưa có dữ liệu lượt cấp.</p>
+							)}
+						</div>
+
+						<div className="ra-stats-subcard">
+							<h3>Phân bố chuỗi hiện tại</h3>
+							{stats.data?.distribution.length ? (
+								<ul className="ra-bar-list">
+									{stats.data.distribution.map((row) => {
+										const pct = Math.max(
+											6,
+											Math.round((row.count / maxDistributionCount) * 100),
+										);
+										return (
+											<li key={String(row._id)}>
+												<div className="ra-bar-row-head">
+													<span>
+														{STREAK_BUCKET_LABELS[String(row._id)] ??
+															`${row._id} ngày`}
+													</span>
+													<strong>{row.count}</strong>
+												</div>
+												<div className="ra-bar-track" aria-hidden="true">
+													<span style={{ width: `${pct}%` }} />
+												</div>
+											</li>
+										);
+									})}
+								</ul>
+							) : (
+								<p className="ra-muted-copy">Chưa có dữ liệu phân bố chuỗi.</p>
+							)}
+						</div>
+					</div>
+				)}
+			</AdminSection>
+
+			{/* 3. Create / Edit Right-Side Drawer */}
+			<RewardEditorDrawer
+				open={openId !== null}
+				draft={draft}
+				canWrite={canWrite}
+				busy={busy}
+				preview={preview}
+				pool={pool}
+				codes={codes}
+				onCodesChange={setCodes}
+				onChange={updateDraft}
+				onClose={closeEditor}
+				onSave={handleSave}
+				onPreview={() =>
+					void act(async () => {
+						const result = await request(
+							`/api/v1/admin/rewards/${draft._id}/preview`,
+							(value) => record(value),
+							{ method: "POST", body: {} },
+						);
+						setPreview({
+							count: Number(result.wouldReceive),
+							sampled: Number(result.sampled),
+							exact:
+								result.totalIsExact === true &&
+								result.partial !== true &&
+								!result.nextCursor,
+						});
+					})
+				}
+				onCheckPool={() =>
+					void act(async () => {
+						const result = await request(
+							`/api/v1/admin/rewards/${draft._id}/vouchers`,
+							(value) => record(value),
+						);
+						setPool(Number(result.available));
+					})
+				}
+				onImportCodes={() =>
+					void act(async () => {
+						const result = await request(
+							`/api/v1/admin/rewards/${draft._id}/vouchers`,
+							(value) => record(value),
+							{
+								method: "POST",
+								body: {
+									codes: codes
+										.split(/\r?\n/)
+										.map((code) => code.trim())
+										.filter(Boolean),
+								},
+							},
+						);
+						setCodes("");
+						setMessageTone("success");
+						setMessage(
+							`Đã thêm ${result.added} mã, bỏ qua ${result.duplicates} mã trùng.`,
+						);
+					})
+				}
+			/>
+
+			{/* Delete / Archive Confirm Modal */}
+			{deleteTarget && (
+				<div className="ra-modal-backdrop">
+					<button
+						type="button"
+						className="ra-backdrop-dismiss"
+						tabIndex={-1}
+						aria-label="Đóng hộp thoại"
+						disabled={busy}
+						onClick={() => setDeleteTarget(null)}
+					/>
+					<div
+						className="ra-confirm-modal"
+						role="alertdialog"
+						aria-modal="true"
+						aria-labelledby="ra-delete-title"
+					>
+						<div className="ra-confirm-head">
+							<h3 id="ra-delete-title">
+								{willArchiveOnDelete(deleteTarget)
+									? "Lưu trữ phần thưởng?"
+									: "Xóa vĩnh viễn phần thưởng?"}
+							</h3>
+							<button
+								type="button"
+								className="qt-icon-btn"
+								aria-label="Đóng hộp thoại"
+								disabled={busy}
+								onClick={() => setDeleteTarget(null)}
+							>
+								<X size={18} aria-hidden="true" />
+							</button>
+						</div>
+						<div className="ra-confirm-preview">
+							<RewardVisual
+								kind={deleteTarget.kind}
+								icon={deleteTarget.icon}
+								frameStyle={deleteTarget.frameStyle}
+								avatarKey={deleteTarget.avatarKey}
+								tier={deleteTarget.tier}
+								size="sm"
+							/>
+							<div>
+								<strong>{deleteTarget.name}</strong>
+								<small>
+									{rewardKindLabel(deleteTarget.kind)} · Đã cấp{" "}
+									{deleteTarget.grantedCount} lượt
+								</small>
+							</div>
+						</div>
+						<p className="ra-confirm-copy">
+							{willArchiveOnDelete(deleteTarget)
+								? "Phần thưởng này đã từng được cấp hoặc thuộc danh mục hệ thống nên sẽ được tắt và lưu trữ thay vì xóa hẳn. Lượt cấp cũ của học viên vẫn được giữ nguyên."
+								: "Phần thưởng chưa từng được cấp nên sẽ bị xóa hẳn khỏi hệ thống cùng kho mã chưa dùng (nếu có). Hành động này không thể hoàn tác."}
+						</p>
+						<div className="ra-confirm-actions">
+							<button
+								type="button"
+								className="qt-btn qt-btn-outline"
+								disabled={busy}
+								onClick={() => setDeleteTarget(null)}
+							>
+								Hủy
+							</button>
+							<button
+								type="button"
+								className="qt-btn qt-btn-danger"
+								disabled={busy}
+								onClick={() => void handleConfirmDelete()}
+							>
+								{willArchiveOnDelete(deleteTarget) ? "Lưu trữ" : "Xóa vĩnh viễn"}
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{/* Revoke Confirm Modal */}
+			{revokeModalOpen && student && (
+				<div className="ra-modal-backdrop">
+					<button
+						type="button"
+						className="ra-backdrop-dismiss"
+						tabIndex={-1}
+						aria-label="Đóng hộp thoại thu hồi"
+						disabled={busy}
+						onClick={() => setRevokeModalOpen(false)}
+					/>
+					<div
+						className="ra-confirm-modal"
+						role="alertdialog"
+						aria-modal="true"
+						aria-labelledby="ra-revoke-title"
+					>
+						<div className="ra-confirm-head">
+							<h3 id="ra-revoke-title">
+								Thu hồi phần thưởng của {student.displayName}
+							</h3>
+							<button
+								type="button"
+								className="qt-icon-btn"
+								aria-label="Đóng hộp thoại thu hồi"
+								disabled={busy}
+								onClick={() => setRevokeModalOpen(false)}
+							>
+								<X size={18} aria-hidden="true" />
+							</button>
+						</div>
+						<p className="ra-confirm-copy">
+							Thu hồi không hoàn lại kho mã hoặc lượt cấp. Lý do thu hồi sẽ được
+							lưu vào nhật ký quản trị.
+						</p>
+
+						<label className="ra-field">
+							<span className="ra-field-label">
+								Chọn lượt cấp cần thu hồi
+							</span>
+							<select
+								className="ra-input"
+								value={revokeId}
+								onChange={(event) => setRevokeId(event.target.value)}
+							>
+								<option value="">
+									{studentGrants.busy
+										? "Đang tải lượt cấp…"
+										: revocableGrants.length === 0
+											? "Học viên chưa có lượt cấp nào có thể thu hồi"
+											: "Chọn lượt cấp cần thu hồi…"}
+								</option>
+								{revocableGrants.map((grant) => (
+									<option key={grant._id} value={grant._id}>
+										{grant.name} ·{" "}
+										{new Date(grant.grantedAt).toLocaleDateString("vi-VN")}
+									</option>
+								))}
+							</select>
+						</label>
+
+						<label className="ra-field">
+							<span className="ra-field-label">Lý do thu hồi</span>
+							<input
+								className="ra-input"
+								maxLength={500}
+								value={reason}
+								onChange={(event) => setReason(event.target.value)}
+								placeholder="Nhập lý do thu hồi (tối thiểu 3 ký tự)…"
+							/>
+						</label>
+
+						<div className="ra-confirm-actions">
+							<button
+								type="button"
+								className="qt-btn qt-btn-outline"
+								disabled={busy}
+								onClick={() => setRevokeModalOpen(false)}
+							>
+								Hủy
+							</button>
+							<button
+								type="button"
+								className="qt-btn qt-btn-danger"
+								disabled={busy || !revokeId || reason.trim().length < 3}
+								onClick={() => void handleConfirmRevoke()}
+							>
+								Xác nhận thu hồi
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
+		</div>
+	);
 }
-function decodeStats(value: unknown) {
-  const row = record(value); if (!row || !Array.isArray(row.byReward) || !Array.isArray(row.distribution)) return;
-  return {grantedThisWeek: Number(row.grantedThisWeek || 0), byReward: row.byReward as {_id: {definitionId: string; status: string}; count: number}[],
-    distribution: row.distribution as {_id: number | string; count: number}[], evaluated: Number(row.evaluated || 0)};
-}
-const localTime = (value: string | null) => value ? new Date(+new Date(value) - new Date(value).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
-type Student={_id:string;displayName:string;email:string;avatarUrl?:string};
-function StudentSearch({onSelect}:{onSelect:(student:Student|null)=>void}) {
- const {request}=useAppAccount();const [text,setText]=useState(''),[items,setItems]=useState<Student[]>([]),[selected,setSelected]=useState(false),[status,setStatus]=useState('');const [active,setActive]=useState(-1);const listId=useId();
- useEffect(()=>{if(selected||text.trim().length<2){setItems([]);return;}const abort=new AbortController();const timer=setTimeout(()=>{setStatus('Đang tìm…');void request(`/api/v1/admin/rewards/students?q=${encodeURIComponent(text.trim())}`,v=>{const r=record(v);return Array.isArray(r?.items)?r.items as Student[]:undefined;},{signal:abort.signal}).then(rows=>{if(!abort.signal.aborted){setItems(rows);setStatus(rows.length?'':'Không tìm thấy học viên.');}}).catch(()=>{if(!abort.signal.aborted)setStatus('Chưa tìm được. Hãy thử lại.');});},250);return()=>{clearTimeout(timer);abort.abort();};},[text,selected,request]);
- function choose(student:Student){setText(`${student.displayName} · ${student.email}`);setSelected(true);setItems([]);onSelect(student);}
- return <div className="reward-student-search"><label>Tìm học viên theo tên / email<input role="combobox" aria-expanded={items.length>0} aria-autocomplete="list" aria-controls={listId} aria-activedescendant={active>=0?`${listId}-${active}`:undefined} value={text} maxLength={254} autoComplete="off" onChange={e=>{setText(e.target.value);setSelected(false);onSelect(null);setActive(-1);}} onKeyDown={e=>{if(e.key==='ArrowDown'){e.preventDefault();setActive(v=>Math.min(v+1,items.length-1));}if(e.key==='ArrowUp'){e.preventDefault();setActive(v=>Math.max(v-1,0));}if(e.key==='Enter'&&items[active]){e.preventDefault();choose(items[active]);}if(e.key==='Escape')setItems([]);}} /></label><div id={listId} className="reward-search-results" role="listbox" aria-label="Học viên">{items.map((student,i)=><button key={student._id} type="button" id={`${listId}-${i}`} role="option" tabIndex={-1} aria-selected={active===i} onClick={()=>choose(student)}><span className="reward-student-avatar" aria-hidden="true">{student.avatarUrl?.startsWith('/user-media/avatars/')?<img src={student.avatarUrl} alt="" width={32} height={32}/>:student.displayName[0]}</span><span><strong>{student.displayName}</strong><small>{student.email}</small></span></button>)}</div>{!selected&&text.length>=2&&<small role="status">{status}</small>}</div>;
-}
-function RewardsWorkspace({canWrite}: {canWrite: boolean}) {
-  const {request} = useAppAccount();
-  const definitions = useLearningPage('/api/v1/admin/rewards', decodeDefinitions), stats = useLearningPage('/api/v1/admin/rewards/stats', decodeStats);
-  const [openId, setOpenId] = useState<string | null>(null), [kindFilter, setKindFilter] = useState('');
-  const editorRef = useRef<HTMLElement>(null), triggerRef = useRef<HTMLButtonElement | null>(null);
-  function closeEditor() {setOpenId(null); triggerRef.current?.focus();}
-  function openEditor(item: Definition, trigger: HTMLButtonElement) {
-    if (openId === (item._id || 'new')) {closeEditor(); return;}
-    triggerRef.current = trigger; setDraft(item); setOpenId(item._id || 'new'); setPool(undefined); setPreview(undefined); setCodes('');
-  }
-  useEffect(() => {
-    if (!openId) return;
-    if (canWrite) editorRef.current?.querySelector<HTMLInputElement>('input')?.focus({preventScroll: true});
-    else editorRef.current?.focus({preventScroll: true});
-    editorRef.current?.scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
-  }, [openId, canWrite]);
-  const [draft, setDraft] = useState<Definition>(newReward), [busy, setBusy] = useState(false), [message, setMessage] = useState('');
-  useEffect(() => {if (!openId && !busy) triggerRef.current?.focus();}, [openId, busy]);
-  const [codes, setCodes] = useState(''), [pool, setPool] = useState<number>();
-  const [preview, setPreview] = useState<{count: number; sampled: number; exact: boolean}>();
-  const [manualRewardId, setManualRewardId] = useState('');
-  const [revokeOpen,setRevokeOpen]=useState(false);const [student,setStudent]=useState<Student|null>(null);
-  const [user, setUser] = useState(''), [reason, setReason] = useState(''), [revokeId, setRevokeId] = useState('');
-  const [filter, setFilter] = useState({reward: '', user: '', from: '', to: ''}), [query, setQuery] = useState(''), [page, setPage] = useState(1);
-  const studentGrants=useLearningPage(`/api/v1/admin/rewards/grants?user=${user || '000000000000000000000000'}`,decodeGrants);
-  const grants = useLearningPage(`/api/v1/admin/rewards/grants?page=${page}${query}`, decodeGrants);
-  const update = <K extends keyof Definition>(key: K, value: Definition[K]) => setDraft(previous => ({...previous, [key]: value}));
-  function reload() {definitions.reload(); grants.reload(); stats.reload();studentGrants.reload();}
-  async function act(action: () => Promise<void>) {
-    setBusy(true); setMessage('');
-    try {await action(); reload();} catch {setMessage('Chưa thực hiện được. Kiểm tra dữ liệu, quyền hoặc kho phần thưởng.');}
-    finally {setBusy(false);}
-  }
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (draft.validFrom && draft.validTo && draft.validFrom > draft.validTo) return;
-    await act(async () => {
-      const _id = draft._id;
-      const values = {message:draft.message || "",avatarKey:draft.kind === "AVATAR_PICTURE" ? draft.avatarKey || "avatar-01" : undefined,frameStyle: draft.kind === 'AVATAR_FRAME' ? draft.frameStyle || 'bronze' : undefined, name: draft.name, description: draft.description, icon: draft.icon, kind: draft.kind,
-        criteria: draft.criteria, active: draft.active, oncePerUser: draft.oncePerUser,
-        maxGrants: draft.maxGrants, validFrom: draft.validFrom, validTo: draft.validTo};
-      const saved = await request(`/api/v1/admin/rewards${_id ? `/${_id}` : ''}`, value => record(value), {method: _id ? 'PATCH' : 'POST', body: values});
-      if (typeof saved._id !== 'string') throw new Error('Invalid reward');
-      closeEditor();
-      setMessage('Đã lưu phần thưởng.'); setPreview(undefined);
-    });
-  }
-  function applyFilter(event: FormEvent) {
-    event.preventDefault(); const params = new URLSearchParams();
-    if (filter.reward) params.set('reward', filter.reward); if (filter.user) params.set('user', filter.user);
-    if (filter.from) params.set('from', new Date(`${filter.from}T00:00:00`).toISOString());
-    if (filter.to) params.set('to', new Date(`${filter.to}T23:59:59.999`).toISOString());
-    setQuery(params.size ? `&${params}` : ''); setPage(1);
-  }
-  const names = new Map(definitions.data?.items.map(item => [item._id, item.name]));
-  const editor = (<section ref={editorRef} id="reward-editor" tabIndex={-1} className="reward-inline-editor" aria-label={draft._id ? `Chỉnh sửa ${draft.name}` : 'Thêm phần thưởng'} onKeyDown={event => {if (event.key === 'Escape') {event.preventDefault(); closeEditor();}}}>
-      <h3>{draft._id ? `Chỉnh sửa · ${draft.name}` : 'Thêm phần thưởng'}</h3>
-      <form onSubmit={event => void save(event)}><fieldset disabled={!canWrite || busy} className="rewards-admin-fields">
-        <label>Tên<input required maxLength={100} value={draft.name} onChange={e => update('name', e.target.value)} /></label>
-        <label>Loại<select value={draft.kind} disabled={draft.grantedCount > 0} onChange={e => update('kind', e.target.value)}>{kinds.map(kind => <option key={kind.value} value={kind.value}>{kind.label}</option>)}</select></label>
-        <label>Mô tả<textarea maxLength={500} value={draft.description} onChange={e => update('description', e.target.value)} /></label>
-        <label>Lời nhắn<input maxLength={160} value={draft.message || ''} onChange={e=>update('message',e.target.value)}/><small>{(draft.message || '').length}/160 · Dùng {'{ten} {ngay} {phan_thuong}'}</small></label>
-        {draft.kind==='AVATAR_PICTURE'&&<label>Ảnh đại diện<select value={draft.avatarKey || 'avatar-01'} onChange={e=>update('avatarKey',e.target.value)}>{Array.from({length:24},(_,i)=>`avatar-${String(i+1).padStart(2,'0')}`).map(key=><option key={key} value={key}>{key}</option>)}</select><FramePreview avatarKey={draft.avatarKey || 'avatar-01'}/></label>}
-        {draft.kind === 'AVATAR_FRAME' && <fieldset className="reward-frame-picker"><legend>Kiểu khung avatar</legend><small>Xem trước khung khi trang bị.</small><div>{frameOptions.map(style => <button type="button" key={style.key} aria-label={style.label} aria-pressed={(draft.frameStyle || 'bronze') === style.key} onClick={() => update('frameStyle', style.key)}><FramePreview styleKey={style.key} icon={draft.icon} /><span>{style.label}</span></button>)}</div></fieldset>}
-        <label>Điều kiện<select value={draft.criteria.type} onChange={e=>{update('criteria',{...draft.criteria,type:e.target.value});if(e.target.value!=='STREAK_DAYS')update('oncePerUser',true);}}>{[['STREAK_DAYS','Chuỗi ngày'],['DAILY_GOAL','Mục tiêu ngày'],['WEEKLY_GOAL','Mục tiêu tuần'],['FIRST_LESSON','Bài học đầu tiên'],['TOPIC_COMPLETED','Hoàn thành chủ đề'],['WORDS_REMEMBERED','Từ đã nhớ']].map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><label>Ngưỡng đạt<input required type="number" min={1} step={1} value={draft.criteria.threshold} onChange={e => update('criteria', {...draft.criteria, threshold: Number(e.target.value)})} /></label>
-        <label>Tổng lượt cấp tối đa<input type="number" min={0} step={1} placeholder="Không giới hạn" value={draft.maxGrants ?? ''} onChange={e => update('maxGrants', e.target.value === '' ? null : Number(e.target.value))} /></label>
-        <label>Bắt đầu · Không giới hạn nếu trống<input type="datetime-local" value={localTime(draft.validFrom)} onChange={e => update('validFrom', e.target.value ? new Date(e.target.value).toISOString() : null)} /></label>
-        <label>Kết thúc · Không giới hạn nếu trống<input type="datetime-local" value={localTime(draft.validTo)} onChange={e => update('validTo', e.target.value ? new Date(e.target.value).toISOString() : null)} /></label>
-        <label className="reward-check"><input type="checkbox" checked={draft.oncePerUser} disabled={draft.grantedCount > 0 || draft.criteria.type !== 'STREAK_DAYS'} onChange={e => update('oncePerUser', e.target.checked)} />Một lần mỗi người (bỏ chọn: mỗi chuỗi)</label>
-        <label className="reward-check"><input type="checkbox" checked={draft.active} onChange={e => update('active', e.target.checked)} />Bật phần thưởng</label>
-        {draft.validFrom && draft.validTo && draft.validFrom > draft.validTo && <p role="alert">Ngày kết thúc phải sau ngày bắt đầu.</p>}
-        {canWrite && <Button type="submit" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu phần thưởng'}</Button>}
-      </fieldset><Button type="button" variant="outline" onClick={closeEditor}>Hủy</Button></form>
-      {draft._id && <div className="reward-admin-actions">
-        <Button variant="outline" disabled={busy} onClick={() => void act(async () => {
-          const result = await request(`/api/v1/admin/rewards/${draft._id}/preview`, value => record(value), {method: 'POST', body: {}});
-          setPreview({count: Number(result.wouldReceive), sampled: Number(result.sampled),
-            exact: result.totalIsExact === true && result.partial !== true && !result.nextCursor});
-        })}>Xem trước khi bật</Button>
-        {preview !== undefined && <p role="status" aria-atomic="true">Nếu bật, {preview.exact ? '' : 'ít nhất '}{preview.count} người sẽ nhận ngay khi được kiểm tra.
-          {!preview.exact && <> Đã kiểm tra {preview.sampled} tài khoản; kết quả một phần, chưa phải tổng toàn hệ thống.</>}</p>}
-        <p>Lưu cấu hình trước khi xem trước. Không tạo lượt cấp khi xem trước.</p>
-        {draft.kind === 'VOUCHER_CODE' && <>
-          <Button variant="outline" disabled={busy} onClick={() => void act(async () => {
-            const result = await request(`/api/v1/admin/rewards/${draft._id}/vouchers`, value => record(value)); setPool(Number(result.available));
-          })}>Kiểm tra kho mã</Button>
-          {pool !== undefined && <p role="status">•••••••• · Còn {pool} mã chưa cấp</p>}
-          {canWrite && <><label>Mã ưu đãi (mỗi dòng một mã)<textarea value={codes} onChange={e => setCodes(e.target.value)} autoComplete="off" /></label>
-            <Button disabled={busy || !codes.trim()} onClick={() => void act(async () => {
-              const result = await request(`/api/v1/admin/rewards/${draft._id}/vouchers`, value => record(value), {method: 'POST', body: {codes: codes.split(/\r?\n/).map(code => code.trim()).filter(Boolean)}});
-              setCodes(''); setMessage(`Đã thêm ${result.added} mã, bỏ qua ${result.duplicates} mã trùng.`);
-            })}>Nhập mã</Button></>}
-        </>}
-      </div>}
-    </section>);
-  return <div className="rewards-admin">
-    <header><h1>Phần thưởng học tập</h1><p>Tự động ghi nhận những ngày học đều đặn.</p></header>
-    {definitions.data?.enabled === false && <p role="status">Cấp thưởng tự động đang tắt.</p>}
-    <p role="status" aria-live="polite">{message}</p>
-    {(definitions.failed || grants.failed || stats.failed) && <p role="alert">Chưa tải đủ dữ liệu. <Button onClick={reload}>Thử lại</Button></p>}
-    <section className="reward-summary" aria-label="Tổng quan phần thưởng"><span><strong>{definitions.data?.items.length ?? '—'}</strong> phần thưởng</span><span><strong>{definitions.data?.items.filter(item => item.active).length ?? '—'}</strong> đang bật</span><span><strong>{stats.data?.grantedThisWeek ?? '—'}</strong> lượt cấp 7 ngày qua</span><span>Mốc thưởng đến 1 năm</span></section>
-    <AdminSection title="Các phần thưởng" icon={<Award size={22} aria-hidden="true" />}>
-      <div className="reward-catalog-toolbar"><fieldset className="reward-type-filter"><legend className="sr-only">Lọc theo loại phần thưởng</legend>{[{value:'',label:'Tất cả'},...kinds].map(kind => <Button key={kind.value} disabled={busy} variant={kindFilter === kind.value ? 'default' : 'outline'} aria-pressed={kindFilter === kind.value} onClick={() => {triggerRef.current = null; setOpenId(null); setKindFilter(kind.value);}}>{kind.label}</Button>)}</fieldset>
-      {canWrite && <Button disabled={busy} aria-expanded={openId === 'new'} aria-controls="reward-editor" onClick={event => openEditor(newReward, event.currentTarget)}>Thêm phần thưởng</Button>}</div>
-      {definitions.busy && !definitions.data ? <p role="status">Đang tải…</p> : definitions.failed ? <p>Chưa tải được danh sách phần thưởng.</p> : <ul className="rewards-admin-list reward-catalog-list">
-        {openId === 'new' && <li>{editor}</li>}
-        {definitions.data?.items.filter(item => !kindFilter || item.kind === kindFilter).slice().sort((a,b) => a.criteria.threshold - b.criteria.threshold).map(item => <li key={item._id}>
-          <div className="reward-catalog-row"><FramePreview styleKey={item.kind === 'AVATAR_FRAME' ? item.frameStyle : undefined} icon={item.icon} avatarKey={item.avatarKey} />
-          <div className="reward-row-name"><strong>{item.name}</strong><p>{kinds.find(kind => kind.value === item.kind)?.label} · {item.grantedCount}/{item.maxGrants ?? '∞'} lượt cấp</p></div>
-          <span className="reward-day-chip">{item.criteria.type==='STREAK_DAYS'?`${item.criteria.threshold} ngày`:item.description}</span>
-          <Button variant="outline" role="switch" aria-label={`Bật ${item.name}`} aria-checked={item.active} disabled={!canWrite || busy} onClick={() => void act(async () => {
-            const {name,description,icon,kind,criteria,active,oncePerUser,maxGrants,validFrom,validTo,frameStyle,message,avatarKey} = item;
-            await request(`/api/v1/admin/rewards/${item._id}`, value => record(value), {method:'PATCH',body:{name,description,icon,kind,criteria,active:!active,oncePerUser,maxGrants,validFrom,validTo,frameStyle,message,avatarKey}});
-            if (openId === item._id) update('active', !active);
-          })}>{item.active ? 'Đang bật' : 'Đã tắt'}</Button>
-          <Button variant="outline" disabled={busy} aria-expanded={openId === item._id} aria-controls="reward-editor" onClick={event => openEditor(item,event.currentTarget)}>{canWrite ? 'Chỉnh sửa' : 'Xem'}</Button></div>
-          {openId === item._id && editor}
-        </li>)}
-        {definitions.data?.items.length === 0 && <li>Chưa có phần thưởng. Thêm mốc đầu tiên để bắt đầu.</li>}
-      </ul>}
-    </AdminSection>
-    {canWrite && <details className="reward-manual" open><summary>Cấp / thu hồi thủ công</summary><div className="reward-manual-grid"><label>1 · Chọn phần thưởng<select value={manualRewardId} onChange={event=>setManualRewardId(event.target.value)}><option value="">Chọn phần thưởng</option>{definitions.data?.items.filter(item=>item.active).map(item=><option key={item._id} value={item._id}>{item.name}</option>)}</select></label><div><span>2 · Chọn người nhận</span><StudentSearch onSelect={value=>{setStudent(value);setUser(value?._id || '');setRevokeId('');}}/></div><label>Lý do<input maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Lý do cấp / thu hồi"/></label><div className="reward-reason-chips">{['Thưởng thêm','Bù lỗi hệ thống','Sự kiện'].map(value=><button type="button" key={value} onClick={()=>setReason(value)} aria-pressed={reason===value}>{value}</button>)}</div><div className="reward-admin-actions"><Button disabled={busy||!manualRewardId||!user||reason.trim().length<3} onClick={()=>void act(async()=>{await request(`/api/v1/admin/rewards/${manualRewardId}/grant`,record,{method:'POST',body:{userId:user,reason}});setMessage(`Đã cấp phần thưởng cho ${student?.displayName}.`);})}>Cấp</Button><Button variant="ghost" disabled={!user||busy} aria-expanded={revokeOpen} onClick={()=>setRevokeOpen(v=>!v)}>Thu hồi...</Button></div></div>{revokeOpen&&<div className="reward-revoke-confirm"><label>Phần thưởng của {student?.displayName}<select value={revokeId} onChange={e=>setRevokeId(e.target.value)}><option value="">Chọn lượt cấp cần thu hồi</option>{studentGrants.data?.items.filter(item=>item.status!=='REVOKED').map(item=><option key={item._id} value={item._id}>{item.name} · {new Date(item.grantedAt).toLocaleDateString('vi-VN')}</option>)}</select></label><small>Thu hồi không hoàn lại kho hoặc lượt cấp. Lưu lý do ở trên.</small><Button variant="outline" disabled={busy||!revokeId||reason.trim().length<3} onClick={()=>void act(async()=>{await request(`/api/v1/admin/rewards/grants/${revokeId}/revoke`,record,{method:'POST',body:{reason}});setRevokeId('');setMessage('Đã thu hồi phần thưởng.');})}>Xác nhận thu hồi</Button><Button variant="ghost" onClick={()=>setRevokeOpen(false)}>Hủy</Button></div>}</details>}
-    <AdminSection title="Lịch sử cấp thưởng">
-      <form className="reward-history-filters" onSubmit={applyFilter}>
-        <label>Phần thưởng<select value={filter.reward} onChange={e => setFilter({...filter, reward: e.target.value})}><option value="">Tất cả</option>{definitions.data?.items.map(item => <option key={item._id} value={item._id}>{item.name}</option>)}</select></label>
-        <StudentSearch onSelect={value=>setFilter({...filter,user:value?._id || ""})}/>
-        <label>Từ ngày<input type="date" value={filter.from} onChange={e => setFilter({...filter, from: e.target.value})} /></label>
-        <label>Đến ngày<input type="date" value={filter.to} onChange={e => setFilter({...filter, to: e.target.value})} /></label><Button type="submit">Lọc</Button>
-      </form>
-      {grants.busy ? <p role="status">Đang tải…</p> : grants.failed ? <p>Chưa tải được lịch sử cấp thưởng.</p> : <>
-        <p>{grants.data?.total} lượt cấp</p>
-        <ul className="rewards-admin-list">{grants.data?.items.map(item => <li key={item._id}><div><strong>{item.name}</strong><p>{new Date(item.grantedAt).toLocaleString('vi-VN')} · {item.streakDays} ngày · {statusLabels[item.status] ?? item.status}</p><small>Học viên: {item.userId}<br />Lượt cấp: {item._id}</small></div></li>)}</ul>
-      </>}
-      <div className="reward-admin-actions"><Button variant="outline" disabled={page <= 1 || grants.busy} onClick={() => setPage(page - 1)}>Trước</Button><span>Trang {page}</span><Button variant="outline" disabled={page * 50 >= (grants.data?.total ?? 0) || grants.busy} onClick={() => setPage(page + 1)}>Sau</Button>
-        <Button variant="outline" disabled={busy} onClick={() => void act(async () => {
-          const result = await request(`/api/v1/admin/rewards/grants?export=csv${query}`, value => record(value));
-          if (typeof result.csv !== 'string') throw new Error('CSV');
-          const url = URL.createObjectURL(new Blob(['\uFEFF', result.csv], {type: 'text/csv;charset=utf-8'}));
-          const link = document.createElement('a'); link.href = url; link.download = 'phan-thuong.csv'; link.click(); URL.revokeObjectURL(url);
-          setMessage(result.truncated ? 'Đã xuất 5.000 dòng đầu. Lọc ngày để xuất phần còn lại.' : 'Đã xuất CSV.');
-        })}>Xuất CSV</Button></div>
-    </AdminSection>
-    <AdminSection title="Thống kê" description={!stats.busy && !stats.failed && stats.data ? `Chuỗi gần nhất của ${stats.data.evaluated} học viên đã được kiểm tra; cập nhật khi học và qua tác vụ mỗi ngày.` : undefined}>
-      {stats.busy ? <p role="status">Đang tải…</p> : stats.failed ? <p>Chưa tải được thống kê phần thưởng.</p> : <div className="reward-stats"><div><h3>Lượt cấp theo phần thưởng</h3><ul>{stats.data?.byReward.map(item => <li key={`${item._id.definitionId}:${item._id.status}`}>{names.get(item._id.definitionId) || 'Phần thưởng'} · {statusLabels[item._id.status] ?? item._id.status}: <strong>{item.count}</strong></li>)}</ul></div>
-        <div><h3>Phân bố chuỗi hiện tại</h3><ul>{stats.data?.distribution.map(item => <li key={String(item._id)}>{({0: '0', 1: '1–6', 7: '7–13', 14: '14–20', 21: '21–29', '30+': '30+'} as Record<string, string>)[String(item._id)]} ngày: <strong>{item.count}</strong></li>)}</ul></div></div>}
-    </AdminSection>
-  </div>;
-}
+
 export function RewardsAdmin() {
-  const auth = useLearningPage('/api/v1/auth/me', decodeAdminAuth);
-  if (auth.failed) return <p role="alert">Chưa xác minh được quyền. <Button onClick={auth.reload}>Thử lại</Button></p>;
-  if (!auth.data) return <p role="status">Đang xác minh quyền…</p>;
-  if (!(auth.data.isAdmin || auth.data.isStaff) || !auth.data.can('rewards:read')) return <AdminAccessDenied testId="rewards-access-denied" />;
-  return <RewardsWorkspace canWrite={auth.data.can('rewards:write')} />;
+	const auth = useLearningPage("/api/v1/auth/me", decodeAdminAuth);
+	if (auth.failed) {
+		return (
+			<div className="qt-page">
+				<div className="qt-error-card" role="alert">
+					<span className="qt-error-msg">Chưa xác minh được quyền.</span>
+					<button
+						type="button"
+						className="qt-btn qt-btn-outline qt-btn-sm"
+						onClick={auth.reload}
+					>
+						Thử lại
+					</button>
+				</div>
+			</div>
+		);
+	}
+	if (!auth.data) {
+		return (
+			<div className="qt-page">
+				<ListSkeleton variant="stats" count={4} label="Đang xác minh quyền…" />
+			</div>
+		);
+	}
+	if (!(auth.data.isAdmin || auth.data.isStaff) || !auth.data.can("rewards:read")) {
+		return (
+			<AdminAccessDenied
+				testId="rewards-access-denied"
+				routeLabel="Phần thưởng"
+				canBackOverview
+			/>
+		);
+	}
+	return <RewardsWorkspace canWrite={auth.data.can("rewards:write")} />;
 }

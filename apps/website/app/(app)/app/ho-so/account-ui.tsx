@@ -1,6 +1,7 @@
 "use client";
 
-import {AvatarPicture,RewardAppearance} from "../../../../components/reward-cosmetics";
+import { AvatarWithFrame } from "../../../../components/avatar-with-frame";
+import { AvatarPicture, useMemberCosmetics } from "../../../../components/reward-cosmetics";
 import {useAppAccount} from '../../../../components/app-session-guard';
 import {useLearningPage} from '../tu-dien/use-learning-page';
 import {decodeRewards} from '../../../../lib/rewards';
@@ -10,7 +11,6 @@ import { type ComponentProps, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import { record } from "../../../../lib/auth-session";
-import { CollectionPhoto } from "../tu-dien/bo-suu-tap/collection-editor";
 import { text } from "../tu-dien/learn-data";
 import { isObjectId } from "../tu-dien/library";
 import "./account.css";
@@ -47,13 +47,21 @@ export function decodeAccountSettings(value: unknown) {
 }
 
 export function ProfileAvatar({ name, color, image, preview }: { name: string; color: number; image?: string; preview?: string }) {
-  const [failed, setFailed] = useState("");
-  return <RewardAppearance showTitle hidePicture={!!preview}><span className="account-avatar" aria-hidden="true" style={{ backgroundColor: avatarColors[color] }}>
-    {preview ? <CollectionPhoto avatar={preview} /> : image && image !== failed
-      // biome-ignore lint/performance/noImgElement: The validated account-scoped raster is already served by Express.
-      ? <img src={image} alt="" width={88} height={88} onError={() => setFailed(image)} />
-      : Array.from(name.trim())[0]?.toUpperCase() || "S"}
-  </span></RewardAppearance>;
+  const initial = Array.from(name.trim())[0]?.toUpperCase() || "S";
+  const cosmetics = useMemberCosmetics();
+  return <span className="reward-appearance">
+    <AvatarWithFrame
+      avatarSrc={preview || (!cosmetics.picture?.avatarKey ? image : undefined)}
+      avatarKey={!preview ? cosmetics.picture?.avatarKey : undefined}
+      initial={initial}
+      name={name}
+      frameStyle={cosmetics.frame?.frameStyle}
+      size={72}
+      backgroundColor={avatarColors[color]}
+      decorative
+    />
+    {cosmetics.title?.name && <small className="reward-equipped-title">{cosmetics.title.name}</small>}
+  </span>;
 }
 
 type TileProps = { label: string; icon: ComponentProps<typeof MaterialIcon>["name"] | LucideIcon; tone?: "danger" } &

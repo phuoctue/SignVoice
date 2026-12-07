@@ -22,7 +22,7 @@ Tất cả route yêu cầu phiên đăng nhập, tài khoản lâu dài, `Cache
 | `POST /api/v1/rewards/:grantId/reveal` | Chủ tài khoản voucher còn hiệu lực; `{code}`; audit lần claim đầu |
 | `GET/POST /api/v1/admin/rewards` | read/write; danh sách / tạo định nghĩa |
 | `PATCH /api/v1/admin/rewards/:id` | write; thay toàn bộ trường cấu hình, không sửa bộ đếm |
-| `GET /api/v1/admin/rewards/grants` | read; `reward,user,from,to,page,export=csv`; CSV trong `data.csv` |
+| `GET /api/v1/admin/rewards/grants` | read; `reward,user,from,to,page,limit(<=50),export=csv`; mỗi item thêm `learner{id,displayName,email}` (tài khoản xóa: `Tài khoản đã xóa`, email null), `reason`, `grantedBy{displayName}` (chỉ cấp tay), `reward{id,name,kind,icon,frameStyle,tier}`; CSV trong `data.csv` |
 | `GET /api/v1/admin/rewards/stats` | read; tổng lượt cấp từng trạng thái, phân bố chuỗi đã kiểm tra |
 | `GET/POST /api/v1/admin/rewards/:id/vouchers` | read/write; danh sách che mã / `{codes:string[]}` |
 | `POST /api/v1/admin/rewards/:id/preview` | read; `{cursor?:string}` → `{eligible,wouldReceive,sampled,partial,nextCursor}`, giả định bật; số liệu mẫu khi `partial=true` |
@@ -116,3 +116,10 @@ Lỗi chung: 400 input/ID sai, 401 chưa đăng nhập, 403 thiếu quyền, 404
 Kiểm tra: `node backend/scripts/test-isolated.cjs R1-rewards V138-rewards V143-rewards next-public-proxy --no-file-parallelism`; website node rewards tests như V143 và `node apps/website/e2e/R1-avatars.cjs` (fixture thật của component; cần Playwright/Chrome đã cài, không DB); Flutter `flutter test --no-pub test/r1_avatar_fallback_test.dart test/v143_rewards_test.dart test/v138_rewards_test.dart test/v127_rewards_test.dart`.
 
 Sau deploy Lead chạy `curl -i https://signvoice-test.onrender.com/avatars/avatar-01.svg`: phải HTTP 200 + `Content-Type: image/svg+xml`, nội dung SVG; rồi tải lại hồ sơ và kiểm tra header/preview/picker. Trước deploy R1 URL này đã tái hiện 404 JSON `Route GET /avatars/avatar-01.svg not found`; worker không deploy.
+
+## Q1 — danh mục v2 và chúc mừng
+- Danh mục mặc định 76 định nghĩa (`backend/src/services/reward-catalog.ts`), tên ảnh theo `<title>` avatar-NN, tên khung theo `public/rewards/manifest.json`; nâng cấp idempotent mỗi lần khởi động, bỏ qua dòng `editedByAdmin` hoặc đã đổi tên.
+- GOAL bị archive (ẩn, không cấp mới, grant cũ giữ nguyên); không tạo mới được kind GOAL. `frameStyle` có 16 giá trị; thêm `tier` COMMON|RARE|EPIC|LEGEND.
+- Chúc mừng: `GET /api/v1/rewards/unseen` (grant chưa xem trong 14 ngày, tối đa 10, message đã thay `{ten}`), `POST /:id/seen`, `POST /seen-all`.
+- Proxy mở `/rewards/badges/badge-01..24.svg` và `/rewards/frames/<style>.svg`. Chi tiết: `Q1-report.md`.
+

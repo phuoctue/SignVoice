@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/app_state.dart';
 import '../../widgets/user_avatar.dart';
+import 'reward_visual.dart';
 
 class AvatarRewardPicker extends StatefulWidget {
   const AvatarRewardPicker({super.key});
@@ -12,7 +14,10 @@ class AvatarRewardPicker extends StatefulWidget {
 class _AvatarRewardPickerState extends State<AvatarRewardPicker> {
   Map? data;
   int? epoch;
-  bool busy = false;
+  bool busy = false, collapsed = false;
+  String? preferenceKey;
+  int _preferenceRevision = 0;
+  bool? _storedCollapsed;
   String? error;
   @override
   void didChangeDependencies() {
@@ -21,8 +26,48 @@ class _AvatarRewardPickerState extends State<AvatarRewardPicker> {
     if (epoch != state.accountEpoch) {
       epoch = state.accountEpoch;
       data = null;
+      error = null;
+      busy = false;
+      collapsed = false;
+      _storedCollapsed = null;
+      _preferenceRevision++;
+      preferenceKey =
+          'rewards.avatar.collapsed.${state.accountId ?? state.accountEpoch}';
+      _readCollapsed(state.accountEpoch);
       load();
     }
+  }
+
+  Future<void> _readCollapsed(int owner) async {
+    final key = preferenceKey!, revision = _preferenceRevision;
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted &&
+        epoch == owner &&
+        preferenceKey == key &&
+        revision == _preferenceRevision) {
+      _storedCollapsed = prefs.getBool(key);
+      setState(
+        () => collapsed =
+            prefs.getBool(key) ??
+            (AppScope.of(context).rewardEquipment
+                    .any((row) => row['kind'] == 'AVATAR_PICTURE') ||
+                ((data?['grants'] as List?) ?? []).whereType<Map>().any(
+                  (r) =>
+                      r['kind'] == 'AVATAR_PICTURE' &&
+                      r['equipped'] == true &&
+                      r['status'] != 'REVOKED',
+                )),
+      );
+    }
+  }
+
+  Future<void> _collapse(bool value) async {
+    final key = preferenceKey!;
+    _preferenceRevision++;
+    _storedCollapsed = value;
+    setState(() => collapsed = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(key, value);
   }
 
   Future<void> load() async {
@@ -30,7 +75,19 @@ class _AvatarRewardPickerState extends State<AvatarRewardPicker> {
     try {
       final result = await state.service!.api.get('/rewards');
       if (mounted && state.isCurrent(owner)) {
-        setState(() => data = result['data'] as Map?);
+        setState(() {
+          data = result['data'] as Map?;
+          error = null;
+          if (_storedCollapsed == null &&
+              ((data?['grants'] as List?) ?? []).whereType<Map>().any(
+                (r) =>
+                    r['kind'] == 'AVATAR_PICTURE' &&
+                    r['equipped'] == true &&
+                    r['status'] != 'REVOKED',
+              )) {
+            collapsed = true;
+          }
+        });
       }
     } catch (_) {
       if (mounted && state.isCurrent(owner)) {
@@ -49,6 +106,7 @@ class _AvatarRewardPickerState extends State<AvatarRewardPicker> {
       if (!mounted || !state.isCurrent(owner)) return;
       await state.loadRewardEquipment();
       await load();
+      if (mounted && state.isCurrent(owner)) await _collapse(true);
     } catch (_) {
       if (mounted && state.isCurrent(owner)) {
         setState(() => error = 'Chưa đổi được ảnh. Hãy thử lại.');
@@ -60,93 +118,141 @@ class _AvatarRewardPickerState extends State<AvatarRewardPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final grants = ((data?['grants'] as List?) ?? []).whereType<Map>();
-    final pictures = ((data?['catalog'] as List?) ?? []).whereType<Map>().where(
-      (r) => r['kind'] == 'AVATAR_PICTURE',
-    );
+    final grants = ((data?['grants'] as List?) ?? [])
+        .whereType<Map>()
+        .where((g) => g['status'] != 'REVOKED')
+        .toList();
+    final pictures = ((data?['catalog'] as List?) ?? [])
+        .whereType<Map>()
+        .where((r) => r['kind'] == 'AVATAR_PICTURE')
+        .toList();
+    final earned = pictures
+        .where((p) => grants.any((g) => g['definitionId'] == p['_id']))
+        .length;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Ảnh đại diện đã nhận',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        Semantics(
+          expanded: !collapsed,
+          child: TextButton(
+            key: const Key('avatar-picker-toggle'),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 56),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+            ),
+            onPressed: () => _collapse(!collapsed),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Ảnh đại diện đã nhận',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Text('đã nhận $earned/24'),
+                    ],
+                  ),
+                ),
+                Icon(collapsed ? Icons.expand_more : Icons.expand_less),
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final picture in pictures)
-              Builder(
-                builder: (context) {
-                  final grant = grants
-                      .where((g) => g['definitionId'] == picture['_id'])
-                      .firstOrNull;
-                  return SizedBox(
-                    width: 140,
-                    child: OutlinedButton(
-                      onPressed: grant == null || busy
-                          ? null
-                          : () => select('${picture['avatarKey']}'),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Column(
-                          children: [
-                            Opacity(
-                              opacity: grant == null ? 0.35 : 1.0,
-                              child: ColorFiltered(
-                                colorFilter: ColorFilter.mode(
-                                  grant == null
-                                      ? Colors.grey
-                                      : Colors.transparent,
-                                  grant == null
-                                      ? BlendMode.saturation
-                                      : BlendMode.dst,
-                                ),
-                                child: RewardAvatarPicture(
-                                  avatarKey: '${picture['avatarKey']}',
-                                ),
+        if (!collapsed) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final picture in pictures)
+                Builder(
+                  builder: (context) {
+                    final grant = grants
+                        .where((g) => g['definitionId'] == picture['_id'])
+                        .firstOrNull;
+                    final selected = grant?['equipped'] == true;
+                    final requirement =
+                        '${picture['description'] ?? 'Tiếp tục học để mở khóa'}';
+                    return Tooltip(
+                      message: grant == null
+                          ? requirement
+                          : '${picture['name']}',
+                      child: Semantics(
+                        selected: selected,
+                        label:
+                            '${picture['name']}, ${grant == null
+                                ? requirement
+                                : selected
+                                ? 'Đang dùng'
+                                : 'đã nhận'}',
+                        child: SizedBox(
+                          width: 96,
+                          height: 168,
+                          child: OutlinedButton(
+                            key: ValueKey(
+                              'avatar-pick-${picture['avatarKey']}',
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.all(6),
+                              side: BorderSide(
+                                width: selected ? 2 : 1,
+                                color: selected
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Theme.of(context)
+                                          .colorScheme
+                                          .outlineVariant,
                               ),
                             ),
-                            Text(
-                              '${picture['name']}${grant?['equipped'] == true ? ' ✓' : ''}',
-                              textAlign: TextAlign.center,
+                            onPressed: grant == null || busy
+                                ? null
+                                : () => select('${picture['avatarKey']}'),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Opacity(
+                                  opacity: grant == null ? .35 : 1,
+                                  child: RewardAvatarPicture(
+                                    avatarKey: '${picture['avatarKey']}',
+                                    size: 48,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${picture['name']}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  grant == null
+                                      ? requirement
+                                      : selected
+                                      ? 'Đang dùng'
+                                      : 'đã nhận',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                ),
+                                Text(
+                                  rewardTiers[picture['tier']] ?? 'Thường',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
                             ),
-                            Text(
-                              grant == null
-                                  ? '${picture['description']}'
-                                  : 'Đã nhận',
-                              textAlign: TextAlign.center,
-                            ),
-                            Text(
-                              [
-                                'Thường',
-                                'Hiếm',
-                                'Sử thi',
-                                'Huyền thoại',
-                              ][((int.tryParse(
-                                                '${picture['avatarKey']}'
-                                                    .split('-')
-                                                    .last,
-                                              ) ??
-                                              1) -
-                                          1)
-                                      .clamp(0, 23) ~/
-                                  6],
-                            ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
-              ),
-          ],
-        ),
-        TextButton(
-          onPressed: busy ? null : () => select(''),
-          child: const Text('Dùng màu đại diện mặc định'),
-        ),
+                    );
+                  },
+                ),
+            ],
+          ),
+          TextButton(
+            onPressed: busy ? null : () => select(''),
+            child: const Text('Dùng màu đại diện mặc định'),
+          ),
+        ],
         if (error != null) Semantics(liveRegion: true, child: Text(error!)),
       ],
     );

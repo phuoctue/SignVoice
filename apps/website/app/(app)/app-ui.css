@@ -261,6 +261,7 @@
 
 .app-ui-scope .app-account-trigger {
   color: var(--ui-foreground);
+  overflow: visible;
 }
 
 @media (min-width: 900px) {

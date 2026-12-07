@@ -26,7 +26,7 @@ void main() {
       return basicHandler(request);
     });
     await pumpApp(tester, screen: '/admin/categories', service: service);
-    await tester.tap(find.text('Thêm mới'));
+    await tester.tap(find.byTooltip('Thêm mới'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Tên danh mục'),

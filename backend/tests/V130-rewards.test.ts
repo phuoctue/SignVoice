@@ -11,6 +11,7 @@ import {LearningEvent} from '../src/models/LearningEvent.model';
 import {UserSettings} from '../src/models/UserSettings.model';
 import {RewardDefinition, RewardGrant, RewardVoucher, RewardEvaluation} from '../src/models/Reward.model';
 import {evaluateRewards, initializeRewards} from '../src/services/rewards.service';
+import {rewardSeedCatalog} from '../src/services/reward-catalog';
 import * as retention from '../src/services/learning-retention.service';
 import {ensureRewardIndexes} from '../src/services/reward-indexes.service';
 import {userTransaction} from '../src/services/user-data.service';
@@ -57,7 +58,7 @@ it('F1 preserves lifetime voucher and revoked evidence across authenticated lear
 it('F2 starts rewards using existing indexes without any DDL permission', async () => {
   for (const model of [RewardDefinition, RewardGrant, RewardVoucher, RewardEvaluation]) vi.spyOn(model, 'createIndexes').mockRejectedValue(new Error('DDL denied'));
   await expect(initializeRewards()).resolves.toBeUndefined();
-  expect(await RewardDefinition.countDocuments()).toBe(8);
+  expect(await RewardDefinition.countDocuments()).toBe(rewardSeedCatalog().length);
 });
 it('F1 learning APIs cannot allocate a second voucher after reset', async () => {
   const reward = await definition({kind: 'VOUCHER_CODE'});

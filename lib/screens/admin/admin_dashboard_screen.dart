@@ -296,6 +296,11 @@ class AdminModule {
 }
 
 const adminModules = {
+  'learning': AdminModule(
+    'Học tập',
+    'Theo dõi chủ đề và tiến độ học viên',
+    Icons.school_outlined,
+  ),
   'rewards': AdminModule(
     'Phần thưởng',
     'Mốc học tập, mục tiêu và cấp thưởng',

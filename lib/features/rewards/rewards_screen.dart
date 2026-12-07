@@ -5,7 +5,8 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/ui.dart';
-import '../../widgets/user_avatar.dart';
+import 'reward_visual.dart';
+import 'reward_celebration.dart';
 import 'reward_management_panel.dart';
 
 class RewardsScreen extends StatefulWidget {
@@ -159,35 +160,37 @@ class _RewardsScreenState extends State<RewardsScreen> {
             child: Text(managing ? 'Cá nhân' : 'Quản lý'),
           ),
       ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (canManage && managing)
-            const RewardManagementPanel()
-          else ...[
-            if (state.guest)
-              const Text('Đăng nhập để nhận phần thưởng học tập.')
-            else if (data != null)
-              RewardsView(
-                data: data!,
-                codes: codes,
-                busy: busy,
-                onReveal: (id) => reveal(id),
-                onCopy: (code) => copy(code),
-                onSeen: () => seen(),
-                onEquip: equip,
-              )
-            else if (message == null)
-              const Center(child: CircularProgressIndicator()),
-            if (message != null) ...[
-              Semantics(liveRegion: true, child: Text(message!)),
-              TextButton(
-                onPressed: busy ? null : load,
-                child: const Text('Tải lại'),
-              ),
+      child: RewardCelebrationHost(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (canManage && managing)
+              const RewardManagementPanel()
+            else ...[
+              if (state.guest)
+                const Text('Đăng nhập để nhận phần thưởng học tập.')
+              else if (data != null)
+                RewardsView(
+                  data: data!,
+                  codes: codes,
+                  busy: busy,
+                  onReveal: (id) => reveal(id),
+                  onCopy: (code) => copy(code),
+                  onSeen: () => seen(),
+                  onEquip: equip,
+                )
+              else if (message == null)
+                const Center(child: CircularProgressIndicator()),
+              if (message != null) ...[
+                Semantics(liveRegion: true, child: Text(message!)),
+                TextButton(
+                  onPressed: busy ? null : load,
+                  child: const Text('Tải lại'),
+                ),
+              ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -210,7 +213,6 @@ class RewardsView extends StatelessWidget {
   final ValueChanged<String> onReveal, onCopy;
   final VoidCallback onSeen;
   final void Function(String, bool)? onEquip;
-
   @override
   Widget build(BuildContext context) {
     if (data['enabled'] != true) return const Text('Phần thưởng đang tạm tắt.');
@@ -219,177 +221,80 @@ class RewardsView extends StatelessWidget {
     final threshold = (next?['threshold'] as num? ?? 0).toInt();
     final grants = ((data['grants'] as List?) ?? [])
         .whereType<Map>()
-        .where((row) => row['status'] != 'REVOKED')
+        .where((r) => r['status'] != 'REVOKED' && r['kind'] != 'GOAL')
         .toList();
     final catalog = ((data['catalog'] as List?) ?? [])
         .whereType<Map>()
         .where(
-          (row) =>
-              ((row['criteria'] as Map?)?['type'] ?? 'STREAK_DAYS') ==
-              'STREAK_DAYS',
+          (r) =>
+              r['kind'] != 'GOAL' &&
+              ((r['criteria'] as Map?)?['type'] ?? 'STREAK_DAYS') ==
+                  'STREAK_DAYS',
         )
         .toList();
     final milestones =
         catalog
             .map(
-              (item) => ((item['criteria'] as Map?)?['threshold'] as num? ?? 0)
-                  .toInt(),
+              (r) =>
+                  ((r['criteria'] as Map?)?['threshold'] as num? ?? 0).toInt(),
             )
-            .where((days) => days > 0)
+            .where((d) => d > 0)
             .toSet()
             .toList()
           ..sort();
-    final fresh = grants.where((row) => row['seenAt'] == null).length;
+    final fresh = grants.where((r) => r['seenAt'] == null).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Chuỗi hiện tại: $days ngày',
-          style: Theme.of(context).textTheme.titleMedium,
+          'Thành tựu của bạn',
+          style: Theme.of(context).textTheme.titleLarge,
         ),
-        const SizedBox(height: 16),
-        if (fresh > 0) ...[
-          // A static celebratory card also works with reduced motion and screen readers.
-          AppCard(
-            child: Semantics(
-              liveRegion: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.celebration_outlined),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Bạn đã nhận $fresh phần thưởng!',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  TextButton(
-                    onPressed: busy ? null : onSeen,
-                    child: const Text('Nhận / Xem phần thưởng'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-        if (next != null && threshold > 0) ...[
-          Row(
+        const SizedBox(height: 12),
+        _AchievementTabs(
+          grants: grants,
+          builder: (selected) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                width: 52,
-                height: 52,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox.expand(
-                      child: CircularProgressIndicator(
-                        value: (days / threshold).clamp(0.0, 1.0),
-                        semanticsLabel: 'Tiến độ ${next['name']}',
-                        semanticsValue:
-                            '${((days / threshold).clamp(0.0, 1.0) * 100).round()}%',
-                      ),
-                    ),
-                    Text('$days'),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  'Còn ${(threshold - days).clamp(0, threshold)} ngày để nhận ${next['name']}',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-        ],
-        if (milestones.isNotEmpty) ...[
-          Text(
-            'Hành trình một năm',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          for (final milestone in milestones)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: AppCard(
-                borderColor: milestone == threshold
-                    ? Theme.of(context).colorScheme.primary
-                    : null,
-                color: milestone == threshold
-                    ? Theme.of(context).colorScheme.primaryContainer
-                    : null,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      milestone == 365 ? '1 năm · 365 ngày' : '$milestone ngày',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      milestone == threshold
-                          ? 'Còn ${(milestone - days).clamp(0, milestone)} ngày'
-                          : catalog
-                                .where(
-                                  (item) =>
-                                      (item['criteria']
-                                          as Map?)?['threshold'] ==
-                                      milestone,
-                                )
-                                .every(
-                                  (item) => grants.any(
-                                    (grant) =>
-                                        grant['definitionId'] == item['_id'],
-                                  ),
-                                )
-                          ? 'Đã đạt'
-                          : 'Chưa mở khóa',
-                    ),
-                    for (final item in catalog.where(
-                      (item) =>
-                          (item['criteria'] as Map?)?['threshold'] == milestone,
-                    ))
-                      Text('${item['icon'] ?? '🏅'} ${item['name']}'),
-                  ],
-                ),
-              ),
-            ),
-          const SizedBox(height: 16),
-        ],
-        if (grants.isEmpty)
-          const Text('Học đều mỗi ngày để nhận phần thưởng đầu tiên.'),
-        LayoutBuilder(
-          builder: (context, constraints) => Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final grant in grants)
-                SizedBox(
-                  width: constraints.maxWidth < 440
-                      ? constraints.maxWidth
-                      : (constraints.maxWidth - 12) / 2,
+              for (final grant in selected)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
                   child: AppCard(
+                    borderColor: rewardTierColor(grant['tier'])
+                        .withValues(alpha: .5),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          '${grant['icon'] ?? '🏅'}',
-                          style: const TextStyle(fontSize: 32),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '${grant['name']}',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            RewardVisual(item: grant, size: 64),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${grant['name']}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  RewardTierChip(tier: grant['tier']),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                         if (grant['description'] != null)
                           Text('${grant['description']}'),
                         if (grant['message'] is String)
                           Text('${grant['message']}'),
-                        if (grant['avatarKey'] is String)
-                          RewardAvatarPicture(
-                            avatarKey: grant['avatarKey'] as String,
+                        if (grant['grantedAt'] != null)
+                          Text(
+                            'đã nhận ${'${grant['grantedAt']}'.split('T').first}',
                           ),
-                        if (grant['kind'] == 'TITLE') const Text('Danh hiệu'),
                         if ([
                           'TITLE',
                           'AVATAR_FRAME',
@@ -409,7 +314,6 @@ class RewardsView extends StatelessWidget {
                             ),
                           ),
                         if (grant['kind'] == 'VOUCHER_CODE') ...[
-                          const SizedBox(height: 8),
                           if (codes['${grant['_id']}'] case final code?) ...[
                             SelectableText(code),
                             TextButton.icon(
@@ -431,6 +335,144 @@ class RewardsView extends StatelessWidget {
                 ),
             ],
           ),
+        ),
+        if (grants.isEmpty)
+          const Text('Học đều mỗi ngày để nhận phần thưởng đầu tiên.'),
+        if (fresh > 0)
+          Semantics(
+            liveRegion: true,
+            child: AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Bạn đã nhận $fresh phần thưởng!'),
+                  TextButton(
+                    onPressed: busy ? null : onSeen,
+                    child: const Text('Nhận / Xem phần thưởng'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: 16),
+        Text(
+          'Chuỗi hiện tại: $days ngày',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        if (next != null && threshold > 0)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 52,
+                  height: 52,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SizedBox.expand(
+                        child: CircularProgressIndicator(
+                          value: (days / threshold).clamp(0.0, 1.0),
+                          semanticsLabel: 'Tiến độ ${next['name']}',
+                        ),
+                      ),
+                      Text('$days'),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    'Còn ${(threshold - days).clamp(0, threshold)} ngày để nhận ${next['name']}',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (milestones.isNotEmpty)
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            initiallyExpanded: true,
+            title: const Text('Hành trình một năm'),
+            children: [
+              for (final milestone in milestones)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    milestone <= days
+                        ? Icons.check_circle_outline
+                        : Icons.lock_outline,
+                  ),
+                  title: Text(
+                    milestone == 365 ? '1 năm · 365 ngày' : '$milestone ngày',
+                  ),
+                  subtitle: Text(
+                    milestone == threshold
+                        ? 'Còn ${(milestone - days).clamp(0, milestone)} ngày'
+                        : catalog
+                              .where(
+                                (r) =>
+                                    (r['criteria'] as Map?)?['threshold'] ==
+                                    milestone,
+                              )
+                              .map((r) => '${r['name']}')
+                              .join(' · '),
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _AchievementTabs extends StatefulWidget {
+  const _AchievementTabs({required this.grants, required this.builder});
+  final List<Map> grants;
+  final Widget Function(List<Map>) builder;
+  @override
+  State<_AchievementTabs> createState() => _AchievementTabsState();
+}
+
+class _AchievementTabsState extends State<_AchievementTabs> {
+  String? selected;
+  static const kinds = {
+    'BADGE': 'Huy hiệu',
+    'TITLE': 'Danh hiệu',
+    'AVATAR_FRAME': 'Khung',
+    'AVATAR_PICTURE': 'Ảnh',
+  };
+  @override
+  Widget build(BuildContext context) {
+    final kind =
+        selected ??
+        widget.grants
+            .where((g) => kinds.containsKey(g['kind']))
+            .firstOrNull?['kind'] ??
+        'BADGE';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          children: [
+            for (final entry in kinds.entries)
+              ChoiceChip(
+                label: Text(entry.value),
+                selected: kind == entry.key,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                onSelected: (_) => setState(() => selected = entry.key),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (!widget.grants.any((g) => g['kind'] == kind))
+          const Text('Chưa có thành tựu loại này. Tiếp tục học để mở khóa.'),
+        widget.builder(
+          widget.grants
+              .where((g) => g['kind'] == kind || g['kind'] == 'VOUCHER_CODE')
+              .toList(),
         ),
       ],
     );

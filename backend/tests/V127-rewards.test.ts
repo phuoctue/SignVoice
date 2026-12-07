@@ -36,7 +36,7 @@ async function activity(days: number, end = now, owner = userId) {
 }
 const definition = (extra = {}) => RewardDefinition.create({name: 'Tuần 1', kind: 'BADGE', criteria: {type: 'STREAK_DAYS', threshold: 7}, ...extra});
 it('seeds year-long defaults without overwriting admin edits', async () => {
-  await seedRewards(); await seedRewards(); expect(await RewardDefinition.countDocuments()).toBe(73);
+  await seedRewards(); await seedRewards(); expect(await RewardDefinition.countDocuments()).toBe(76);
   await RewardDefinition.updateOne({seedKey: 'BADGE:7'}, {$set: {active: false}}); await seedRewards();
   expect((await RewardDefinition.findOne({seedKey: 'BADGE:7'}))!.active).toBe(false);
 });

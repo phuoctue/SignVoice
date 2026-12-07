@@ -1,0 +1,304 @@
+{
+  "badges": [
+    {
+      "key": "badge-01",
+      "tier": "COMMON",
+      "motif": "shield"
+    },
+    {
+      "key": "badge-02",
+      "tier": "COMMON",
+      "motif": "gem"
+    },
+    {
+      "key": "badge-03",
+      "tier": "COMMON",
+      "motif": "medal"
+    },
+    {
+      "key": "badge-04",
+      "tier": "COMMON",
+      "motif": "crown"
+    },
+    {
+      "key": "badge-05",
+      "tier": "COMMON",
+      "motif": "flame"
+    },
+    {
+      "key": "badge-06",
+      "tier": "COMMON",
+      "motif": "hand-star"
+    },
+    {
+      "key": "badge-07",
+      "tier": "RARE",
+      "motif": "shield"
+    },
+    {
+      "key": "badge-08",
+      "tier": "RARE",
+      "motif": "gem"
+    },
+    {
+      "key": "badge-09",
+      "tier": "RARE",
+      "motif": "medal"
+    },
+    {
+      "key": "badge-10",
+      "tier": "RARE",
+      "motif": "crown"
+    },
+    {
+      "key": "badge-11",
+      "tier": "RARE",
+      "motif": "flame"
+    },
+    {
+      "key": "badge-12",
+      "tier": "RARE",
+      "motif": "hand-star"
+    },
+    {
+      "key": "badge-13",
+      "tier": "EPIC",
+      "motif": "shield"
+    },
+    {
+      "key": "badge-14",
+      "tier": "EPIC",
+      "motif": "gem"
+    },
+    {
+      "key": "badge-15",
+      "tier": "EPIC",
+      "motif": "medal"
+    },
+    {
+      "key": "badge-16",
+      "tier": "EPIC",
+      "motif": "crown"
+    },
+    {
+      "key": "badge-17",
+      "tier": "EPIC",
+      "motif": "flame"
+    },
+    {
+      "key": "badge-18",
+      "tier": "EPIC",
+      "motif": "hand-star"
+    },
+    {
+      "key": "badge-19",
+      "tier": "LEGEND",
+      "motif": "shield"
+    },
+    {
+      "key": "badge-20",
+      "tier": "LEGEND",
+      "motif": "gem"
+    },
+    {
+      "key": "badge-21",
+      "tier": "LEGEND",
+      "motif": "medal"
+    },
+    {
+      "key": "badge-22",
+      "tier": "LEGEND",
+      "motif": "crown"
+    },
+    {
+      "key": "badge-23",
+      "tier": "LEGEND",
+      "motif": "flame"
+    },
+    {
+      "key": "badge-24",
+      "tier": "LEGEND",
+      "motif": "hand-star"
+    }
+  ],
+  "frames": [
+    {
+      "key": "bronze",
+      "tier": "COMMON",
+      "name": "Viền Đồng Cổ Điển"
+    },
+    {
+      "key": "silver",
+      "tier": "COMMON",
+      "name": "Viền Bạc Ánh Trăng"
+    },
+    {
+      "key": "gold",
+      "tier": "RARE",
+      "name": "Viền Hoàng Kim"
+    },
+    {
+      "key": "emerald",
+      "tier": "RARE",
+      "name": "Viền Ngọc Lục Bảo"
+    },
+    {
+      "key": "sapphire",
+      "tier": "RARE",
+      "name": "Viền Lam Ngọc"
+    },
+    {
+      "key": "ruby",
+      "tier": "RARE",
+      "name": "Viền Hồng Ngọc"
+    },
+    {
+      "key": "laurel",
+      "tier": "RARE",
+      "name": "Vòng Nguyệt Quế"
+    },
+    {
+      "key": "crystal",
+      "tier": "EPIC",
+      "name": "Pha Lê Băng Giá"
+    },
+    {
+      "key": "flame",
+      "tier": "EPIC",
+      "name": "Liệt Hỏa Rực Cháy"
+    },
+    {
+      "key": "aurora",
+      "tier": "EPIC",
+      "name": "Cực Quang Phương Bắc"
+    },
+    {
+      "key": "wings",
+      "tier": "EPIC",
+      "name": "Đôi Cánh Thiên Thần"
+    },
+    {
+      "key": "galaxy",
+      "tier": "EPIC",
+      "name": "Tinh Vân Ngân Hà"
+    },
+    {
+      "key": "rainbow",
+      "tier": "LEGEND",
+      "name": "Hào Quang Cầu Vồng"
+    },
+    {
+      "key": "dragon",
+      "tier": "LEGEND",
+      "name": "Long Vương Huyền Thoại"
+    },
+    {
+      "key": "phoenix",
+      "tier": "LEGEND",
+      "name": "Phượng Hoàng Tái Sinh"
+    },
+    {
+      "key": "legend",
+      "tier": "LEGEND",
+      "name": "Vương Miện Huyền Thoại"
+    }
+  ],
+  "avatars": [
+    {
+      "key": "avatar-01",
+      "theme": "sign-language"
+    },
+    {
+      "key": "avatar-02",
+      "theme": "animals"
+    },
+    {
+      "key": "avatar-03",
+      "theme": "mascots"
+    },
+    {
+      "key": "avatar-04",
+      "theme": "space"
+    },
+    {
+      "key": "avatar-05",
+      "theme": "animals"
+    },
+    {
+      "key": "avatar-06",
+      "theme": "sign-language"
+    },
+    {
+      "key": "avatar-07",
+      "theme": "animals"
+    },
+    {
+      "key": "avatar-08",
+      "theme": "space"
+    },
+    {
+      "key": "avatar-09",
+      "theme": "mascots"
+    },
+    {
+      "key": "avatar-10",
+      "theme": "sign-language"
+    },
+    {
+      "key": "avatar-11",
+      "theme": "animals"
+    },
+    {
+      "key": "avatar-12",
+      "theme": "space"
+    },
+    {
+      "key": "avatar-13",
+      "theme": "mascots"
+    },
+    {
+      "key": "avatar-14",
+      "theme": "animals"
+    },
+    {
+      "key": "avatar-15",
+      "theme": "sign-language"
+    },
+    {
+      "key": "avatar-16",
+      "theme": "space"
+    },
+    {
+      "key": "avatar-17",
+      "theme": "animals"
+    },
+    {
+      "key": "avatar-18",
+      "theme": "mascots"
+    },
+    {
+      "key": "avatar-19",
+      "theme": "animals"
+    },
+    {
+      "key": "avatar-20",
+      "theme": "space"
+    },
+    {
+      "key": "avatar-21",
+      "theme": "sign-language"
+    },
+    {
+      "key": "avatar-22",
+      "theme": "mascots"
+    },
+    {
+      "key": "avatar-23",
+      "theme": "animals"
+    },
+    {
+      "key": "avatar-24",
+      "theme": "mascots"
+    }
+  ]
+}

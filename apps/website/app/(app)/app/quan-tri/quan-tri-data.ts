@@ -13,6 +13,7 @@ const staffDefaultPermissions = new Set([
 	"categories:write",
 	"collections:read",
 	"collections:moderate",
+	"learning:read",
 ]);
 
 export type AdminAuth = {
@@ -72,7 +73,12 @@ export function decodeAdminAuth(value: unknown): AdminAuth {
 	const can = (permission: string) =>
 		hasAdminPermission(role, customRoleId, permissions, permission);
 	const isAdmin = can("admin:access");
-	const isStaff = can("staff:access") || isAdmin || can("dictionary:read") || can("categories:read");
+	const isStaff =
+		can("staff:access") ||
+		isAdmin ||
+		can("dictionary:read") ||
+		can("categories:read") ||
+		can("learning:read");
 	return {
 		id,
 		email,
@@ -307,6 +313,8 @@ export const adminPermissionLabels: Record<string, string> = {
   "demo:record": "Quay demo",
   "rewards:read": "Xem phần thưởng, lượt cấp và thống kê",
   "rewards:write": "Quản lý phần thưởng, kho mã và cấp/thu hồi",
+	"learning:read": "Xem quản trị học tập",
+	"learning:write": "Sửa chủ đề học tập (tên, mô tả, ẩn/hiện, thứ tự)",
 	"admin:access": "Quản trị tài khoản, vai trò và phiên đăng nhập (ADMIN)",
 	"staff:access": "Truy cập tab Quản trị nội dung (STAFF)",
 	"users:read": "Xem tài khoản",
@@ -358,6 +366,10 @@ export const adminPermissionGroups: ReadonlyArray<{
 	{
 		title: "Bộ sưu tập công khai",
 		permissions: ["collections:read", "collections:moderate"],
+	},
+	{
+		title: "Quản trị học tập",
+		permissions: ["learning:read", "learning:write"],
 	},
 ];
 
@@ -411,6 +423,7 @@ export type AdminModuleCard = {
 		| "contentReview"
 		| "categories"
 		| "collections"
+		| "learning"
     | "rewards"
 		| "sessions"
 		| "content";
@@ -461,6 +474,13 @@ export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
 			key: "collections",
 			title: "Bộ sưu tập công khai",
 			href: "/app/quan-tri/bo-suu-tap",
+		});
+	}
+	if (auth.can("learning:read")) {
+		modules.push({
+			key: "learning",
+			title: "Học tập",
+			href: "/app/quan-tri/hoc-tap",
 		});
 	}
 	if (auth.isAdmin && auth.can("sessions:read")) {

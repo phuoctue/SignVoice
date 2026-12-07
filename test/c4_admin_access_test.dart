@@ -14,8 +14,8 @@ void main() {
     expect(user.isAdmin, false);
     expect(user.hasPermission('content:publish'), false);
     await pumpApp(tester, user: user, screen: '/admin/dictionary');
-    expect(find.text('Thêm mục từ'), findsOneWidget);
-    await tester.tap(find.text('Thêm mục từ'));
+    expect(find.byTooltip('Thêm mục từ'), findsOneWidget);
+    await tester.tap(find.byTooltip('Thêm mục từ'));
     await tester.pumpAndSettle();
     expect(find.text('Đã xuất bản'), findsNothing);
     expect(find.text('Bản nháp'), findsOneWidget);

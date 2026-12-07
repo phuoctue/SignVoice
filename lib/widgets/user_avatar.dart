@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+import 'avatar_with_frame.dart';
 
 import '../services/api/api_config.dart';
 import '../core/app_state.dart';
@@ -38,14 +42,54 @@ class UserAvatar extends StatefulWidget {
 }
 
 class _UserAvatarState extends State<UserAvatar> {
+  static const _retryDelays = [
+    Duration(seconds: 3),
+    Duration(seconds: 10),
+    Duration(seconds: 30),
+  ];
   Future<Uint8List>? _loading;
+  Timer? _retry;
+  int _failures = 0;
+
+  void _forget() {
+    _retry?.cancel();
+    _retry = null;
+    _loading = null;
+    _failures = 0;
+  }
+
+  /// A failed read is never kept: it is tried again a few times, and again on
+  /// the next mount or when the url changes.
+  Future<Uint8List> _load(String accountId, String url) {
+    final future = _loading = avatarImages.load(accountId, url);
+    future.then<void>(
+      (_) => _failures = 0,
+      onError: (Object _) {
+        if (!mounted || !identical(_loading, future)) return;
+        if (_failures >= _retryDelays.length) return;
+        _retry = Timer(_retryDelays[_failures++], () {
+          if (mounted && identical(_loading, future)) {
+            setState(() => _loading = null);
+          }
+        });
+      },
+    );
+    return future;
+  }
+
   @override
   void didUpdateWidget(UserAvatar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url ||
         oldWidget.accountId != widget.accountId) {
-      _loading = null;
+      _forget();
     }
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
   }
 
   @override
@@ -65,53 +109,9 @@ class _UserAvatarState extends State<UserAvatar> {
       image: true,
       child: Tooltip(
         message: widget.title ?? '',
-        child: Container(
-          padding: widget.frameStyle == null
-              ? EdgeInsets.zero
-              : const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: widget.frameStyle == null
-                ? null
-                : LinearGradient(
-                    colors: switch (widget.frameStyle) {
-                      'silver' => [
-                        const Color(0xff8e9dab),
-                        const Color(0xfff3f7ff),
-                      ],
-                      'gold' => [
-                        const Color(0xffe6a21c),
-                        const Color(0xfffff1a0),
-                      ],
-                      'emerald' => [
-                        const Color(0xff059669),
-                        const Color(0xff99f6cf),
-                      ],
-                      'sapphire' => [
-                        const Color(0xff2563eb),
-                        const Color(0xffa5e7ff),
-                      ],
-                      'ruby' => [
-                        const Color(0xffbe123c),
-                        const Color(0xfffda4af),
-                      ],
-                      'rainbow' => [
-                        Colors.red,
-                        Colors.amber,
-                        Colors.green,
-                        Colors.blue,
-                        Colors.purple,
-                      ],
-                      'legend' => [
-                        Colors.amber,
-                        const Color(0xfffef3c7),
-                        Colors.deepPurpleAccent,
-                        Colors.lightBlueAccent,
-                      ],
-                      _ => [const Color(0xffb66e36), const Color(0xfff3ce96)],
-                    },
-                  ),
-          ),
+        child: AvatarWithFrame(
+          size: radius * 2,
+          frameStyle: widget.frameStyle,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -156,15 +156,15 @@ class _UserAvatarState extends State<UserAvatar> {
         !avatarImages.accepts(accountId, url)) {
       return avatar(cached);
     }
-    _loading ??= avatarImages.load(accountId!, url);
+    final loading = _loading ?? _load(accountId!, url);
     return FutureBuilder<Uint8List>(
-      future: _loading,
+      future: loading,
       builder: (_, snapshot) => avatar(snapshot.data, useNetwork: false),
     );
   }
 }
 
-// Same stable avatar keys and themes as public/avatars; no SVG dependency required.
+// Bundled art uses the stable avatar keys; native artwork remains a safe fallback.
 class RewardAvatarPicture extends StatelessWidget {
   const RewardAvatarPicture({
     super.key,
@@ -205,30 +205,34 @@ class RewardAvatarPicture extends StatelessWidget {
     return Semantics(
       image: true,
       label: 'Ảnh đại diện phần thưởng ${i + 1}',
-      child: Container(
+      child: SvgPicture.asset(
+        'assets/avatars/$avatarKey.svg',
         width: size,
         height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              [const Color(0xff71cfb5), const Color(0xff247e90)],
-              [const Color(0xff8dbbff), const Color(0xff6352b9)],
-              [const Color(0xffa6d77c), const Color(0xff287f68)],
-              [const Color(0xffc39bf0), const Color(0xff495bbb)],
-              [const Color(0xffffd57b), const Color(0xffe9845f)],
-              [const Color(0xff7ee5db), const Color(0xff3058ab)],
-            ][i % 6],
-          ),
-        ),
-        child: Icon(
-          symbols[i],
-          size: size * .56,
-          color: const Color(0xfffff4d8),
-        ),
+        placeholderBuilder: (_) => _fallback(i),
+        errorBuilder: (_, _, _) => _fallback(i),
       ),
     );
   }
+
+  Widget _fallback(int i) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          [const Color(0xff71cfb5), const Color(0xff247e90)],
+          [const Color(0xff8dbbff), const Color(0xff6352b9)],
+          [const Color(0xffa6d77c), const Color(0xff287f68)],
+          [const Color(0xffc39bf0), const Color(0xff495bbb)],
+          [const Color(0xffffd57b), const Color(0xffe9845f)],
+          [const Color(0xff7ee5db), const Color(0xff3058ab)],
+        ][i % 6],
+      ),
+    ),
+    child: Icon(symbols[i], size: size * .56, color: const Color(0xfffff4d8)),
+  );
 }

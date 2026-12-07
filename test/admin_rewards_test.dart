@@ -35,7 +35,7 @@ Future<void> reveal(WidgetTester tester, Finder finder) async {
 
 void main() {
   testWidgets(
-    'rewards route lists grouped milestones and expands inline editor',
+    'rewards route lists grouped milestones and opens bottom sheet editor',
     (tester) async {
       Map<String, dynamic>? saved;
       await pumpApp(
@@ -56,7 +56,8 @@ void main() {
         }),
       );
       expect(find.text('Khung avatar'), findsOneWidget);
-      expect(find.textContaining('45 ngày'), findsOneWidget);
+      expect(find.text('45 ngày liên tục'), findsOneWidget);
+      await reveal(tester, find.text('Khung bền bỉ'));
       await tester.tap(find.text('Khung bền bỉ'));
       await tester.pumpAndSettle();
       expect(
@@ -121,6 +122,7 @@ void main() {
           return basicHandler(request);
         }),
       );
+      await reveal(tester, find.text('Cấp thủ công'));
       await tester.tap(find.text('Cấp thủ công'));
       await tester.pumpAndSettle();
       final search = find.byKey(const Key('reward-student-search'));
@@ -216,6 +218,7 @@ void main() {
       expect(find.text('Khung bền bỉ'), findsOneWidget);
       expect(find.byTooltip('Thêm phần thưởng'), findsNothing);
       expect(find.text('Cấp thủ công'), findsNothing);
+      await reveal(tester, find.text('Khung bền bỉ'));
       await tester.tap(find.text('Khung bền bỉ'));
       await tester.pumpAndSettle();
       expect(find.text('Lưu phần thưởng'), findsNothing);
@@ -226,7 +229,7 @@ void main() {
     },
   );
   testWidgets(
-    'create goal validates name and threshold before saving automatic rule',
+    'create badge validates name and threshold before saving automatic rule',
     (tester) async {
       Map<String, dynamic>? saved;
       await pumpApp(
@@ -250,7 +253,7 @@ void main() {
       await reveal(tester, find.byKey(const Key('reward-name')));
       await tester.enterText(
         find.byKey(const Key('reward-name')),
-        'Mục tiêu đầu tiên',
+        'Bước đầu tiên',
       );
       final condition = find.widgetWithText(
         AdminSelectField,
@@ -290,6 +293,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(saved?['criteria'], {'type': 'FIRST_LESSON', 'threshold': 1});
       expect(saved?['oncePerUser'], true);
+      expect(
+        saved?['active'],
+        false,
+        reason: 'The dedicated admin editor keeps new definitions off until enabled',
+      );
       expect(saved?['validFrom'], isNull);
     },
   );
@@ -353,33 +361,112 @@ void main() {
     expect(find.text('Khung bền bỉ'), findsOneWidget);
   });
   for (final scale in [1.0, 2.0]) {
-    testWidgets('rewards rows and inline edit fit 360dp at text scale $scale', (
-      tester,
-    ) async {
+    testWidgets(
+      'rewards rows and bottom sheet edit fit 360dp at text scale $scale',
+      (tester) async {
+        await pumpApp(
+          tester,
+          screen: '/admin/rewards',
+          service: serviceFor(
+            (request) async => response({
+              'enabled': true,
+              'items': [reward],
+            }),
+          ),
+        );
+        tester.view.physicalSize = const Size(360, 844);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+        await reveal(tester, find.text('Khung bền bỉ'));
+        await tester.tap(find.text('Khung bền bỉ'));
+        await tester.pumpAndSettle();
+        await reveal(tester, find.text('Bật phần thưởng'));
+        await tester.tap(find.text('Bật phần thưởng'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+          false,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+  testWidgets(
+    'history shows learner identity, confirms revoke, and hides legacy goal definitions',
+    (tester) async {
+      Map<String, dynamic>? revoked;
       await pumpApp(
         tester,
         screen: '/admin/rewards',
-        service: serviceFor(
-          (request) async => response({
-            'enabled': true,
-            'items': [reward],
-          }),
-        ),
+        service: serviceFor((request) async {
+          if (request.url.path.endsWith('/admin/rewards')) {
+            return response({
+              'enabled': true,
+              'items': [
+                reward,
+                {...reward, '_id': 'old', 'name': 'Mục cũ ẩn', 'kind': 'GOAL'},
+              ],
+            });
+          }
+          if (request.url.path.endsWith('/grants')) {
+            return response({
+              'items': [
+                {
+                  '_id': '333333333333333333333333',
+                  'userId': '222222222222222222222222',
+                  'name': 'Khung bền bỉ',
+                  'kind': 'AVATAR_FRAME',
+                  'learner': {
+                    'displayName': 'An Nguyễn',
+                    'email': 'an@example.com',
+                  },
+                  'reason': 'Sự kiện',
+                  'status': 'GRANTED',
+                  'grantedBy': {'displayName': 'Quản trị viên'},
+                  'reward': {
+                    'id': reward['_id'],
+                    'name': 'Vòng đồng khởi đầu',
+                    'kind': 'AVATAR_FRAME',
+                    'frameStyle': 'bronze',
+                    'tier': 'COMMON',
+                  },
+                },
+              ],
+              'total': 1,
+            });
+          }
+          if (request.url.path.endsWith('/revoke')) {
+            revoked = jsonDecode(request.body) as Map<String, dynamic>;
+            return response({'revoked': true});
+          }
+          return basicHandler(request);
+        }),
       );
-      tester.view.physicalSize = const Size(360, 844);
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      expect(find.text('Mục cũ ẩn'), findsNothing);
+      await reveal(tester, find.text('Xem lịch sử'));
+      await tester.tap(find.text('Xem lịch sử'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Khung bền bỉ'));
+      expect(find.text('An Nguyễn'), findsOneWidget);
+      expect(find.text('an@example.com'), findsOneWidget);
+      expect(find.text('Vòng đồng khởi đầu'), findsOneWidget);
+      expect(find.text('222222222222222222222222'), findsNothing);
+      await reveal(tester, find.text('Cấp thủ công'));
+      await tester.tap(find.text('Cấp thủ công'));
       await tester.pumpAndSettle();
-      await reveal(tester, find.text('Bật phần thưởng'));
-      await tester.tap(find.text('Bật phần thưởng'));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-        false,
+      await reveal(tester, find.byKey(const Key('reward-grant-reason')));
+      await tester.enterText(
+        find.byKey(const Key('reward-grant-reason')),
+        'Bù lỗi hệ thống',
       );
+      await reveal(tester, find.text('Thu hồi'));
+      await tester.tap(find.text('Thu hồi'));
+      await tester.pumpAndSettle();
+      expect(revoked, isNull);
+      await tester.tap(find.text('Xác nhận'));
+      await tester.pumpAndSettle();
+      expect(revoked, {'reason': 'Bù lỗi hệ thống'});
       expect(tester.takeException(), isNull);
-    });
-  }
+    },
+  );
 }

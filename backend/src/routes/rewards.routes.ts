@@ -5,8 +5,8 @@ import {Types} from 'mongoose';
 import {z} from 'zod';
 import {requireAuth, requireManagement, requirePermission, requirePermanentAccount} from '../common/middlewares/auth.middleware';
 import {AppError} from '../common/errors/AppError';
-import {RewardDefinition, RewardEvaluation, RewardGrant, RewardVoucher, rewardKinds, frameStyles, conditionKeys, avatarKeys} from '../models/Reward.model';
-import {AuditAction} from '../models/AuditLog.model';
+import {RewardDefinition, RewardEvaluation, RewardGrant, RewardVoucher, rewardKinds, creatableRewardKinds, rewardTierKeys, frameStyles, conditionKeys, avatarKeys} from '../models/Reward.model';
+import {AuditAction, AuditLog} from '../models/AuditLog.model';
 import {UserSettings} from '../models/UserSettings.model';
 import {literalSearch} from '../validation/user-data.validation';
 import {User} from '../models/User.model';
@@ -14,6 +14,7 @@ import {UserNotification} from '../models/Notification.model';
 import {userTransaction} from '../services/user-data.service';
 import {evaluateRewards, grantReward, rewardAudit, rewardGoalValues, rewardedStreak, rewardsEnabled, rewardValidity} from '../services/rewards.service';
 import {learningRewardRetention} from '../services/learning-retention.service';
+import {fillRewardMessage, tierFor} from '../services/reward-catalog';
 
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => {void fn(req, res).catch(next);};
 function parse<S extends z.ZodTypeAny>(schema: S, value: unknown): z.output<S> {
@@ -28,7 +29,7 @@ const reason = z.string().trim().min(3).max(500);
 const instant = z.string().datetime({offset: true}).transform(value => new Date(value)).nullable().default(null);
 const definitionSchema = z.object({name: z.string().trim().min(1).max(100), description: z.string().trim().max(500).default(''),
   message: z.string().trim().max(160).default(''), avatarKey: z.string().refine(v=>avatarKeys.includes(v)).optional(),
-  icon: z.string().trim().max(100).default('🏅'), kind: z.enum(rewardKinds), frameStyle: z.enum(frameStyles).optional(),
+  icon: z.string().trim().max(100).default('🏅'), kind: z.enum(creatableRewardKinds), frameStyle: z.enum(frameStyles).optional(), tier: z.enum(rewardTierKeys).optional(),
   criteria: z.object({type: z.enum(conditionKeys), threshold: z.number().int().positive().max(Number.MAX_SAFE_INTEGER)}).strict(),
   active: z.boolean().default(true), validFrom: instant, validTo: instant,
   maxGrants: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable().default(null), oncePerUser: z.boolean().default(true),
@@ -37,13 +38,54 @@ const limit = (max: number) => rateLimit({windowMs: 60000, limit: max, keyGenera
 function setup(router: Router) {
   router.use(requireAuth, requirePermanentAccount, (_req, res, next) => {res.setHeader('Cache-Control', 'no-store'); next();});
 }
+/**
+ * Presentation of earned rewards: system catalogue rows (seedKey) show their current name/icon/frame/message so a
+ * catalogue upgrade also reaches grants snapshotted earlier; admin-created rows keep the grant snapshot. Always adds tier.
+ */
+async function presentGrants<T extends {definitionId?: Types.ObjectId; name: string; icon?: string | null; frameStyle?: string | null; message?: string | null; streakDays?: number; tier?: string | null; seenAt?: Date | null}>(grants: T[], displayName?: string) {
+  const ids = [...new Set(grants.map(grant => String(grant.definitionId)))].filter(value => /^[a-f\d]{24}$/i.test(value));
+  const definitions = new Map((ids.length ? await RewardDefinition.find({_id: {$in: ids}}).select('seedKey name icon frameStyle message tier criteria').maxTimeMS(1000).lean() : []).map(item => [String(item._id), item]));
+  return grants.map(grant => {
+    const definition = definitions.get(String(grant.definitionId)), live = definition?.seedKey;
+    return {...grant, ...(live ? {name: definition.name, icon: definition.icon, frameStyle: definition.frameStyle ?? grant.frameStyle,
+      ...(displayName && definition.message ? {message: fillRewardMessage(definition.message, {ten: displayName, ngay: grant.streakDays ?? 0, phan_thuong: definition.name})} : {})} : {}),
+      tier: definition?.tier ?? grant.tier ?? tierFor(definition?.criteria?.type, definition?.criteria?.threshold ?? 1), unseen: grant.seenAt == null};
+  });
+}
+/** Admin history rows: learner, reward and manual-grant context in three batched queries (no N+1); additive to the raw grant. */
+const deletedName = 'Tài khoản đã xóa';
+async function describeGrants<T extends {_id: Types.ObjectId; userId: Types.ObjectId; definitionId: Types.ObjectId; name: string; kind: string; icon?: string | null;
+  frameStyle?: string | null; tier?: string | null; reason?: string | null; grantedBy?: Types.ObjectId | null}>(grants: T[]) {
+  // Legacy manual grants predate grantedBy; recover the actor from the grant audit (indexed by resource, one batched query).
+  const legacy = grants.filter(grant => grant.reason && !grant.grantedBy);
+  const audits = legacy.length ? await AuditLog.find({action: AuditAction.REWARD_GRANT, resourceType: 'RewardDefinition', resourceId: {$in: legacy.map(grant => grant.definitionId)},
+    'details.grantId': {$in: legacy.map(grant => String(grant._id))}}).select('userId details.grantId').maxTimeMS(1000).lean() : [];
+  const actors = new Map(audits.map(audit => [String((audit.details as {grantId?: string})?.grantId), audit.userId]));
+  const actorOf = (grant: T) => grant.grantedBy ?? actors.get(String(grant._id));
+  const userIds = [...new Set(grants.flatMap(grant => [grant.userId, actorOf(grant)]).filter(Boolean).map(String))];
+  const [users, definitions] = await Promise.all([
+    userIds.length ? User.find({_id: {$in: userIds}}).select('displayName email status').maxTimeMS(1000).lean() : [],
+    RewardDefinition.find({_id: {$in: [...new Set(grants.map(grant => String(grant.definitionId)))]}}).select('name kind icon frameStyle tier criteria').maxTimeMS(1000).lean()]);
+  const userById = new Map(users.map(user => [String(user._id), user])), definitionById = new Map(definitions.map(item => [String(item._id), item]));
+  const person = (value?: Types.ObjectId | null) => {
+    const user = value ? userById.get(String(value)) : undefined;
+    return !user || user.status === 'DELETED' ? {displayName: deletedName, email: null} : {displayName: user.displayName, email: user.email ?? null};
+  };
+  return grants.map(grant => {
+    const definition = definitionById.get(String(grant.definitionId)), actor = actorOf(grant);
+    return {...grant, learner: {id: String(grant.userId), ...person(grant.userId)}, reason: grant.reason ?? null,
+      grantedBy: grant.reason && actor ? {displayName: person(actor).displayName} : null,
+      reward: {id: String(grant.definitionId), name: definition?.name ?? grant.name, kind: definition?.kind ?? grant.kind, icon: definition?.icon ?? grant.icon ?? null,
+        frameStyle: definition?.frameStyle ?? grant.frameStyle ?? null, tier: definition?.tier ?? grant.tier ?? tierFor(definition?.criteria?.type, definition?.criteria?.threshold ?? 1)}};
+  });
+}
 const router = Router(); setup(router); router.use(limit(60));
 router.get('/', wrap(async (req, res) => {
   parse(empty, req.query);
   if (!rewardsEnabled()) return res.json({success: true, data: {enabled: false, streakDays: 0, next: null, grants: []}});
   const now = new Date(), metrics = await evaluateRewards(req.user!.id, now) || await learningRewardRetention(req.user!.id, now);
   const grants = await RewardGrant.find({userId: req.user!.id, status: {$ne: 'REVOKED'}})
-    .select('_id definitionId grantedAt streakDays status name description icon kind frameStyle message avatarKey equipped seenAt claimedAt').sort({grantedAt: -1, _id: -1}).limit(200).lean();
+    .select('_id definitionId grantedAt streakDays status name description icon kind frameStyle tier message avatarKey equipped seenAt claimedAt').sort({grantedAt: -1, _id: -1}).limit(200).lean();
   const definitions = await RewardDefinition.find({...rewardValidity(now), 'criteria.type':'STREAK_DAYS', 'criteria.threshold': {$gt: metrics.streak.days}}).sort({'criteria.threshold': 1}).limit(50).maxTimeMS(1000).lean();
   const deadline = Date.now() + 2000;
   const currentPeriod = metrics.rewardStreaks.at(-1)?.startDate;
@@ -55,15 +97,31 @@ router.get('/', wrap(async (req, res) => {
     if (item.kind === 'VOUCHER_CODE' && !await RewardVoucher.exists({definitionId: item._id, allocatedTo: null}).maxTimeMS(1000)) continue;
     next = item; break;
   }
-  const catalog = await RewardDefinition.find(rewardValidity(now)).select('name description icon kind frameStyle criteria message avatarKey').sort({'criteria.threshold': 1}).limit(500).lean();
-  return res.json({success: true, data: {enabled: true, streakDays: metrics.streak.days, catalog,
-    next: next ? {id: next._id, name: next.name, icon: next.icon, threshold: next.criteria!.threshold} : null, grants}});
+  const owner = await User.findById(req.user!.id).select('displayName').maxTimeMS(1000).lean();
+  const catalog = await RewardDefinition.find(rewardValidity(now)).select('name description icon kind frameStyle tier criteria message avatarKey').sort({'criteria.threshold': 1}).limit(500).lean();
+  return res.json({success: true, data: {enabled: true, streakDays: metrics.streak.days, catalog: catalog.map(item => ({...item, tier: item.tier ?? tierFor(item.criteria?.type, item.criteria?.threshold ?? 1)})),
+    next: next ? {id: next._id, name: next.name, icon: next.icon, threshold: next.criteria!.threshold} : null, grants: await presentGrants(grants, owner?.displayName)}});
 }));
 router.get('/equipment', wrap(async (req, res) => {
   parse(empty, req.query);
   const items = rewardsEnabled() ? await RewardGrant.find({userId: req.user!.id, equipped: true, status: {$ne: 'REVOKED'}})
-    .select('_id name icon kind frameStyle avatarKey').limit(4).lean() : [];
-  return res.json({success: true, data: {items}});
+    .select('_id definitionId name icon kind frameStyle tier avatarKey').limit(4).lean() : [];
+  return res.json({success: true, data: {items: await presentGrants(items)}});
+}));
+/** Celebration feed: rewards granted but not yet acknowledged (recent ones only, oldest first, message ready to show). */
+router.get('/unseen', wrap(async (req, res) => {
+  parse(empty, req.query);
+  if (!rewardsEnabled()) return res.json({success: true, data: {items: []}});
+  try {await evaluateRewards(req.user!.id);} catch {/* show what is already granted */}
+  const items = await RewardGrant.find({userId: req.user!.id, status: {$ne: 'REVOKED'}, seenAt: null, grantedAt: {$gte: new Date(Date.now() - 14 * 86400000)}})
+    .select('_id definitionId grantedAt streakDays name icon kind frameStyle tier message avatarKey seenAt').sort({grantedAt: 1, _id: 1}).limit(10).lean();
+  const owner = await User.findById(req.user!.id).select('displayName').maxTimeMS(1000).lean();
+  return res.json({success: true, data: {items: await presentGrants(items, owner?.displayName)}});
+}));
+router.post('/seen-all', wrap(async (req, res) => {
+  parse(empty, req.body);
+  const result = rewardsEnabled() ? await RewardGrant.updateMany({userId: req.user!.id, seenAt: null}, {$set: {seenAt: new Date()}}) : {modifiedCount: 0};
+  return res.json({success: true, data: {seen: result.modifiedCount}});
 }));
 router.post('/:id/equip', wrap(async (req, res) => {
   if (!rewardsEnabled()) throw new AppError('Phần thưởng đang tắt.', 404, 'REWARDS_DISABLED');
@@ -109,7 +167,7 @@ export const adminRewardsRouter = Router(); setup(adminRewardsRouter);
 adminRewardsRouter.use(requireManagement, limit(120));
 adminRewardsRouter.get('/', requirePermission('rewards:read'), wrap(async (req, res) => {
   const {kind} = parse(z.object({kind: z.enum(rewardKinds).optional()}).strict(), req.query);
-  return res.json({success: true, data: {enabled: rewardsEnabled(), items: await RewardDefinition.find({archivedAt: null, kind: {$nin:['EMOJI','CUSTOM_TEXT'], ...(kind ? {$eq: kind} : {})}}).sort({'criteria.threshold': 1}).limit(500).lean()}});
+  return res.json({success: true, data: {enabled: rewardsEnabled(), items: await RewardDefinition.find({archivedAt: null, kind: {$nin:['EMOJI','CUSTOM_TEXT','GOAL'], ...(kind ? {$eq: kind} : {})}}).sort({'criteria.threshold': 1}).limit(500).lean()}});
 }));
 adminRewardsRouter.get('/students', requirePermission('rewards:read'), wrap(async(req,res)=>{
   const {q}=parse(z.object({q:z.string().trim().min(2).max(80)}).strict(),req.query);
@@ -120,18 +178,19 @@ adminRewardsRouter.get('/students', requirePermission('rewards:read'), wrap(asyn
 adminRewardsRouter.post('/', requirePermission('rewards:write'), wrap(async (req, res) => {
   const values = parse(definitionSchema, req.body);
   const item = await userTransaction(req.user!.id, async session => {
-    const [created] = await RewardDefinition.create([values], {session});
+    const [created] = await RewardDefinition.create([{...values, tier: values.tier ?? tierFor(values.criteria.type, values.criteria.threshold)}], {session});
     await rewardAudit(AuditAction.REWARD_UPDATE, created._id, req.user!.id, {operation: 'CREATE'}, session); return created;
   });
   return res.status(201).json({success: true, data: item});
 }));
 adminRewardsRouter.get('/grants', requirePermission('rewards:read'), wrap(async (req, res) => {
   const query = parse(z.object({reward: id.optional(), user: id.optional(), from: z.string().datetime({offset: true}).optional(), to: z.string().datetime({offset: true}).optional(),
-    page: z.coerce.number().int().min(1).max(100000).default(1), export: z.enum(['csv']).optional()}).strict(), req.query);
+    page: z.coerce.number().int().min(1).max(100000).default(1), limit: z.coerce.number().int().min(1).max(50).default(50), export: z.enum(['csv']).optional()}).strict(), req.query);
   const filter = {...(query.reward ? {definitionId: objectId(query.reward)} : {}), ...(query.user ? {userId: objectId(query.user)} : {}),
     ...(query.from || query.to ? {grantedAt: {...(query.from ? {$gte: new Date(query.from)} : {}), ...(query.to ? {$lte: new Date(query.to)} : {})}} : {})};
-  const pageSize = query.export ? 5000 : 50;
-  const items = await RewardGrant.find(filter).select('-reason').sort({grantedAt: -1, _id: -1}).skip(query.export ? 0 : (query.page - 1) * pageSize).limit(pageSize).lean();
+  const pageSize = query.export ? 5000 : query.limit;
+  const found = await RewardGrant.find(filter).select(query.export ? '-reason -grantedBy' : '-voucherCode').sort({grantedAt: -1, _id: -1}).skip(query.export ? 0 : (query.page - 1) * pageSize).limit(pageSize).lean();
+  const items = query.export ? found : await describeGrants(found);
   const total = await RewardGrant.countDocuments(filter);
   if (query.export) {
     // Return CSV inside the authenticated JSON envelope so both clients use the existing session transport.
@@ -157,7 +216,7 @@ adminRewardsRouter.patch('/:id', requirePermission('rewards:write'), wrap(async 
     const existing = await RewardDefinition.findOne({_id: definitionId, archivedAt: null}).session(session);
     if (!existing) throw new AppError('Không tìm thấy phần thưởng.', 404, 'REWARD_NOT_FOUND');
     if ('kind' in values && existing.grantedCount > 0 && (existing.kind !== values.kind || existing.oncePerUser !== values.oncePerUser)) throw new AppError('Tạo phần thưởng mới để đổi loại hoặc cách lặp sau khi đã cấp.', 409, 'REWARD_IMMUTABLE');
-    existing.set(values); await existing.save({session});
+    existing.set('kind' in values ? {...values, editedByAdmin: true} : values); await existing.save({session});
     await rewardAudit(AuditAction.REWARD_UPDATE, definitionId, req.user!.id, {operation: 'kind' in values ? 'UPDATE' : values.active ? 'ENABLE' : 'DISABLE', active: values.active}, session); return existing;
   });
   return res.json({success: true, data: item});

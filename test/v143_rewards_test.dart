@@ -25,7 +25,7 @@ void main() {
     expect(find.byType(RewardAvatarPicture), findsNWidgets(24));
     expect(tester.takeException(), isNull);
   });
-  testWidgets('goal reward shows congratulation and avatar equipment action', (
+  testWidgets('avatar reward shows congratulation and avatar equipment action', (
     tester,
   ) async {
     String? equipped;

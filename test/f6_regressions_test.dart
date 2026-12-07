@@ -72,7 +72,7 @@ void main() {
   });
   testWidgets('dictionary editor blocks saving after preview error and resets for a changed URL', (tester) async {
     await pumpApp(tester, screen: '/admin/dictionary');
-    await tester.tap(find.text('Thêm mục từ'));
+    await tester.tap(find.byTooltip('Thêm mục từ'));
     await tester.pumpAndSettle();
     final preview = tester.widget<AdminMediaPreview>(find.byType(AdminMediaPreview));
     preview.video.text = 'https://example.com/broken.mp4';

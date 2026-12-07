@@ -5,7 +5,11 @@ const indexOptions = {autoCreate: process.env.NODE_ENV === 'test', autoIndex: pr
 export const rewardKinds = ['BADGE', 'TITLE', 'VOUCHER_CODE', 'CUSTOM_TEXT', 'AVATAR_FRAME', 'EMOJI', 'AVATAR_PICTURE', 'GOAL'] as const;
 export const conditionKeys = ['STREAK_DAYS', 'DAILY_GOAL', 'WEEKLY_GOAL', 'FIRST_LESSON', 'TOPIC_COMPLETED', 'WORDS_REMEMBERED'] as const;
 export const avatarKeys = Array.from({length:24}, (_,i) => `avatar-${String(i+1).padStart(2,'0')}`);
-export const frameStyles = ['bronze', 'silver', 'gold', 'emerald', 'sapphire', 'ruby', 'rainbow', 'legend'] as const;
+export const frameStyles = ['bronze', 'silver', 'gold', 'emerald', 'sapphire', 'ruby', 'rainbow', 'legend',
+  'aurora', 'laurel', 'wings', 'flame', 'galaxy', 'crystal', 'dragon', 'phoenix'] as const;
+/** GOAL stays readable for old rows/grants but can no longer be created or granted. */
+export const creatableRewardKinds = ['BADGE', 'TITLE', 'VOUCHER_CODE', 'CUSTOM_TEXT', 'AVATAR_FRAME', 'EMOJI', 'AVATAR_PICTURE'] as const;
+export const rewardTierKeys = ['COMMON', 'RARE', 'EPIC', 'LEGEND'] as const;
 export const RewardDefinition = model('RewardDefinition', new Schema({
   seedKey: {type: String},
   name: {type: String, required: true, trim: true, maxlength: 100},
@@ -15,6 +19,9 @@ export const RewardDefinition = model('RewardDefinition', new Schema({
   icon: {type: String, default: '🏅', maxlength: 100},
   kind: {type: String, enum: rewardKinds, required: true},
   frameStyle: {type: String, enum: frameStyles},
+  tier: {type: String, enum: rewardTierKeys},
+  // Set when an admin edits a row, so the startup catalogue upgrade never overwrites it.
+  editedByAdmin: {type: Boolean, default: false},
   criteria: {type: {type: String, enum: conditionKeys, default: 'STREAK_DAYS'}, threshold: {type: Number, required: true, min: 1}},
   active: {type: Boolean, default: true},
   archivedAt: {type: Date, default: null},
@@ -37,12 +44,14 @@ export const RewardGrant = model('RewardGrant', new Schema({
   status: {type: String, enum: ['GRANTED', 'CLAIMED', 'REVOKED'], default: 'GRANTED'},
   name: {type: String, required: true}, description: String, icon: String,
   kind: {type: String, enum: rewardKinds, required: true},
-  frameStyle: {type: String, enum: frameStyles},
+  frameStyle: {type: String, enum: frameStyles}, tier: {type: String, enum: rewardTierKeys},
   message: String, avatarKey: {type: String, enum: avatarKeys},
   equipped: {type: Boolean, default: false},
   voucherCode: {type: String, select: false},
   seenAt: {type: Date, default: null}, claimedAt: Date, revokedAt: Date,
   reason: {type: String, maxlength: 500},
+  // Admin who granted manually (never exposed to the learner endpoints).
+  grantedBy: {type: Schema.Types.ObjectId, ref: 'User'},
 }, {...indexOptions, collection: 'reward_grants'})
   .index({userId: 1, definitionId: 1, period: 1}, {unique: true})
   .index({definitionId: 1, grantedAt: -1}).index({userId: 1, grantedAt: -1}).index({grantedAt: -1}));

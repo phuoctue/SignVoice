@@ -127,7 +127,7 @@ void main() {
         return basicHandler(request);
       });
       await pumpApp(tester, screen: '/admin/dictionary', service: service);
-      await tester.tap(find.text('Thêm mục từ'));
+      await tester.tap(find.byTooltip('Thêm mục từ'));
       await tester.pumpAndSettle();
       for (final entry in {
         'Từ / cụm từ': 'Xin chào',

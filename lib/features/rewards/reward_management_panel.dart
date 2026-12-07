@@ -5,6 +5,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/admin/admin_workspace_service.dart';
 import '../../services/api/user_error.dart';
 import 'reward_editor.dart';
+import 'reward_visual.dart';
 
 const profileRewardKinds = {
   'BADGE': 'Huy hiệu',
@@ -22,7 +23,7 @@ class RewardManagementPanel extends StatefulWidget {
 class _RewardManagementPanelState extends State<RewardManagementPanel> {
   List<AdminRecord> _items = [];
   String _kind = 'BADGE';
-  String? _open, _notice;
+  String? _notice;
   int? _epoch;
   bool _loading = true, _busy = false, _failed = false, _enabled = true;
   AuthProvider get _auth => context.read<AuthProvider>();
@@ -40,7 +41,7 @@ class _RewardManagementPanelState extends State<RewardManagementPanel> {
     if (_epoch != auth.accountEpoch) {
       _epoch = auth.accountEpoch;
       _items = [];
-      _open = _notice = null;
+      _notice = null;
       _busy = false;
       _loading = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -139,7 +140,6 @@ class _RewardManagementPanelState extends State<RewardManagementPanel> {
       }
       setState(() {
         _items.removeWhere((row) => row['_id'] == item['_id']);
-        if (_open == item['_id']) _open = null;
       });
       return result['archived'] == true
           ? 'Đã lưu trữ phần thưởng. Lượt đã cấp vẫn được giữ.'
@@ -147,27 +147,28 @@ class _RewardManagementPanelState extends State<RewardManagementPanel> {
     });
   }
 
-  Widget _editor(AdminRecord? item) => RewardInlineEditor(
-    key: ValueKey('profile-reward-editor-${item?['_id'] ?? _kind}'),
-    item: item,
-    initialKind: _kind,
-    kinds: profileRewardKinds,
-    compact: true,
-    canWrite: !_busy && !_loading && _auth.can('rewards:write'),
-    onCancel: () {
-      if (!_busy) setState(() => _open = null);
-    },
-    onSave: (values) => _act((owner) async {
-      await _service.save('rewards', values, id: item?['_id'] as String?);
-      if (!_current(owner)) return '';
-      setState(() {
-        _open = null;
+  Future<void> _showEditor(AdminRecord? item) async {
+    final owner = _epoch;
+    final saved = await showRewardEditorSheet(
+      context,
+      item: item,
+      canWrite: !_busy && !_loading && _auth.can('rewards:write'),
+      editorKey: 'profile-reward-editor-${item?['_id'] ?? _kind}',
+      initialKind: _kind,
+      initialActive: true,
+      kinds: profileRewardKinds,
+      onSave: (values) async {
+        if (!_current(owner)) throw StateError('Session changed');
+        await _service.save('rewards', values, id: item?['_id'] as String?);
+        if (!_current(owner)) throw StateError('Session changed');
         _kind = values['kind'] as String;
-      });
+      },
+    );
+    if (saved == true && _current(owner)) {
       await _load();
-      return _failed ? _notice! : 'Đã lưu phần thưởng.';
-    }),
-  );
+      if (_current(owner)) setState(() => _notice = 'Đã lưu phần thưởng.');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -204,7 +205,6 @@ class _RewardManagementPanelState extends State<RewardManagementPanel> {
                           ? null
                           : () => setState(() {
                               _kind = entry.key;
-                              _open = null;
                             }),
                       child: Text(entry.value, textAlign: TextAlign.center),
                     ),
@@ -222,7 +222,7 @@ class _RewardManagementPanelState extends State<RewardManagementPanel> {
             TextButton.icon(
               onPressed: _busy || _loading || _failed
                   ? null
-                  : () => setState(() => _open = _open == 'new' ? null : 'new'),
+                  : () => _showEditor(null),
               icon: const Icon(Icons.add),
               label: const Text('Thêm'),
             ),
@@ -257,7 +257,18 @@ class _RewardManagementPanelState extends State<RewardManagementPanel> {
                   },
             child: const Text('Thử lại'),
           ),
-        if (_open == 'new') _editor(null),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            Chip(label: Text('${_items.length} phần thưởng')),
+            Chip(
+              label: Text(
+                '${_items.where((r) => r['active'] == true).length} đang bật',
+              ),
+            ),
+          ],
+        ),
         if (!_loading && !_failed && items.isEmpty)
           const Text('Chưa có phần thưởng loại này. Chọn Thêm để tạo.'),
         for (final item in items)
@@ -283,6 +294,7 @@ class _RewardManagementPanelState extends State<RewardManagementPanel> {
                                 '${item['name']}',
                                 style: Theme.of(context).textTheme.titleSmall,
                               ),
+                              RewardTierChip(tier: item['tier']),
                               Text(
                                 item['criteria']?['type'] == 'STREAK_DAYS'
                                     ? '${item['criteria']['threshold']} ngày liên tục'
@@ -314,9 +326,6 @@ class _RewardManagementPanelState extends State<RewardManagementPanel> {
                                       if (_current(owner)) {
                                         setState(() {
                                           item['active'] = value;
-                                          if (_open == item['_id']) {
-                                            _open = null;
-                                          }
                                         });
                                       }
                                       return value
@@ -330,11 +339,7 @@ class _RewardManagementPanelState extends State<RewardManagementPanel> {
                           tooltip: 'Sửa ${item['name']}',
                           onPressed: _busy || _loading
                               ? null
-                              : () => setState(
-                                  () => _open = _open == item['_id']
-                                      ? null
-                                      : item['_id'] as String,
-                                ),
+                              : () => _showEditor(item),
                           icon: const Icon(Icons.edit_outlined),
                         ),
                         IconButton(
@@ -346,7 +351,6 @@ class _RewardManagementPanelState extends State<RewardManagementPanel> {
                         ),
                       ],
                     ),
-                    if (_open == item['_id']) _editor(item),
                   ],
                 ),
               ),
