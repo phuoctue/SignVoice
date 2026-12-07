@@ -15,9 +15,9 @@ export function nextRecordingWord(words: readonly string[], counts: Record<strin
   return nextMissingWord(words, counts, current) ?? words[(words.indexOf(current) + 1) % words.length] ?? null;
 }
 
-export function optimisticCounts(saved: Record<string, number>, pending: readonly { word: string }[]) {
+export function optimisticCounts(saved: Record<string, number>, pending: readonly { word: string; deleteAfter?: boolean }[]) {
   const counts = { ...saved };
-  for (const item of pending) counts[item.word] = (counts[item.word] ?? 0) + 1;
+  for (const item of pending) if (!item.deleteAfter) counts[item.word] = (counts[item.word] ?? 0) + 1;
   return counts;
 }
 
@@ -73,6 +73,7 @@ export function autoSaveEnabled(stored: string | null) {
 }
 
 export function recordingShortcut(code: string, pending: boolean) {
+  if (code === "Delete") return "delete";
   if (pending) {
     if (code === "Enter") return "save";
     if (code === "KeyR" || code === "Backspace") return "retake";

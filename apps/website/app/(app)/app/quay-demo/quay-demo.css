@@ -38,6 +38,11 @@
 .demo-toolbar { margin-top: 8px; }
 .demo-toolbar .demo-word, .demo-toolbar .demo-actions { margin: 0; }
 .demo-toolbar .demo-actions { margin-left: auto; }
+.demo-takes { margin-block: 8px; }
+.demo-takes h2 { font-size: 18px; margin: 0; }
+.demo-takes .demo-recent { max-height: 120px; overflow-y: auto; margin: 0; overscroll-behavior: contain; }
+.demo-takes li { flex-wrap: wrap; padding-block: 4px; }
+.demo-takes .demo-actions { margin-block: 0; }
 .demo-samples h2 { font-size: 20px; margin: 0; }
 .demo-sample-preview { position: relative; min-width: 0; min-height: 0; display: grid; place-items: center; height: clamp(220px, 31vh, 340px); background: #101827; border-radius: 12px; overflow: hidden; }
 .demo-sample-preview p { color: #f1f5f9; padding: 16px; }

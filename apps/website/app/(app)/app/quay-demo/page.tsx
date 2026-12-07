@@ -13,7 +13,8 @@ import "./quay-demo.css";
 type Recent = { id: string; word: string; sizeBytes: number; durationMs: number; createdAt: string };
 type Overview = { words: string[]; person: string; counts: Record<string, number>; configured: boolean; recent: Recent[] };
 type Take = { blob: Blob; word: string; durationMs: number; frames: LandmarkFrame[]; started: number };
-type QueuedTake = { take: Take; error?: string };
+type QueuedTake = { take: Take; error?: string; uploading?: boolean; deleteAfter?: boolean };
+type SessionTake = Recent & { take: Take };
 type View = "both" | "skeleton" | "camera";
 const endpoint = "/api/v1/demo-recordings";
 const autoSaveKey = "signvoice:demo-auto-save";
@@ -99,7 +100,7 @@ function overview(value: unknown): Overview | undefined {
   return data;
 }
 function saved(value: unknown) {
-  const data = value as { counts: Record<string, number> } | null;
+  const data = value as { id?: string; counts: Record<string, number> } | null;
   return data?.counts && typeof data.counts === "object" ? data : undefined;
 }
 function errorMessage(error: unknown) {
@@ -194,7 +195,7 @@ export default function DemoPage() {
 }
 
 function DemoRecording() {
-  const { request } = useAppAccount();
+  const { request, requestBlob } = useAppAccount();
   const [data, setData] = useState<Overview>();
   const [word, setWord] = useState("");
   const [search, setSearch] = useState("");
@@ -206,6 +207,20 @@ function DemoRecording() {
   const [queue, setQueue] = useState<QueuedTake[]>([]);
   const queueRef = useRef<QueuedTake[]>([]);
   const processing = useRef(false);
+  const mutations = useRef<Promise<unknown>>(Promise.resolve());
+  const serial = useCallback(<T,>(action: () => Promise<T>): Promise<T> => {
+    const next = mutations.current.then(action);
+    mutations.current = next.catch(() => undefined);
+    return next;
+  }, []);
+  const [sessionTakes, setSessionTakes] = useState<SessionTake[]>([]);
+  const [wordTakes, setWordTakes] = useState<{ word: string; items: Recent[] }>();
+  const [revision, setRevision] = useState(0);
+  const deletedIds = useRef(new Set<string>());
+  const deletingRef = useRef(new Map<string, Recent>());
+  const [deleting, setDeleting] = useState<Recent[]>([]);
+  const [confirmation, setConfirmation] = useState<{ key: string; until: number }>();
+  const [replay, setReplay] = useState<Take>();
   const updateQueue = useCallback((items: QueuedTake[]) => { queueRef.current = items; setQueue(items); }, []);
   const [countdown, setCountdown] = useState(0);
   const [seconds, setSeconds] = useState(3);
@@ -224,6 +239,80 @@ function DemoRecording() {
   const locked = useRef(false);
   const alive = useRef(false);
   const lifetime = useRef<AbortController | undefined>(undefined);
+
+  useEffect(() => {
+    if (!confirmation) return;
+    const timer = setTimeout(() => setConfirmation(undefined), Math.max(0, confirmation.until - Date.now()));
+    return () => clearTimeout(timer);
+  }, [confirmation]);
+
+  useEffect(() => {
+    if (!word) return;
+    const controller = new AbortController();
+    void request(`${endpoint}/takes?word=${encodeURIComponent(word)}`, value => {
+      const data = value as { takes?: Omit<Recent, "word">[] } | null;
+      return Array.isArray(data?.takes) ? data.takes : undefined;
+    }, { signal: controller.signal }).then(items => {
+      setWordTakes({ word, items: items.filter(item => !deletedIds.current.has(item.id)).map(item => ({ ...item, word })) });
+    }).catch(error => { if (!controller.signal.aborted) { setFailed(true); setStatus(errorMessage(error)); } });
+    return () => controller.abort();
+  }, [word, revision, request]);
+
+  const deleteSaved = useCallback(async (item: Recent) => {
+    if (deletedIds.current.has(item.id)) return;
+    const result = await request(`${endpoint}/${item.id}`, saved, { method: "DELETE", signal: lifetime.current?.signal });
+    deletedIds.current.add(item.id);
+    deletingRef.current.delete(item.id);
+    setDeleting([...deletingRef.current.values()]);
+    setData(current => current ? { ...current, counts: result.counts, recent: current.recent.filter(row => row.id !== item.id) } : current);
+    setSessionTakes(current => current.filter(row => row.id !== item.id));
+    setWordTakes(current => current ? { ...current, items: current.items.filter(row => row.id !== item.id) } : current);
+    setRevision(n => n + 1);
+    setFailed(false); setStatus("Đã chuyển video vào thùng rác Drive. Có thể khôi phục trên Drive.");
+  }, [request]);
+
+  const remove = useCallback((item: Recent | QueuedTake | Take) => {
+    if (locked.current) return;
+    const local = "blob" in item ? item : "take" in item ? item.take : undefined;
+    const key = "id" in item ? item.id : `local:${local!.started}`;
+    if (confirmation?.key !== key || confirmation.until < Date.now()) {
+      setConfirmation({ key, until: Date.now() + 3000 });
+      setStatus("Xóa thật? Bấm Xóa lần nữa trong 3 giây để xác nhận.");
+      return;
+    }
+    setConfirmation(undefined);
+    if ("id" in item) {
+      if (deletingRef.current.has(item.id)) return;
+      deletingRef.current.set(item.id, item); setDeleting([...deletingRef.current.values()]);
+      void serial(() => deleteSaved(item)).catch(error => {
+        deletingRef.current.delete(item.id); setDeleting([...deletingRef.current.values()]);
+        setFailed(true); setStatus(errorMessage(error));
+      });
+    } else {
+      const queued = queueRef.current.find(row => row.take === local);
+      if (queued?.uploading) {
+        updateQueue(queueRef.current.map(row => row.take === local ? { ...row, deleteAfter: true } : row));
+        setStatus("Đã đánh dấu xóa sau khi lưu xong.");
+      } else {
+        updateQueue(queueRef.current.filter(row => row.take !== local));
+        setStatus("Đã xóa bản quay chưa lưu.");
+      }
+      if (take === local) setTake(undefined);
+    }
+    if (local) setReplay(current => current === local ? undefined : current);
+    else setReplay(undefined);
+  }, [confirmation, take, updateQueue, deleteSaved, serial]);
+
+  const showTake = async (item: Recent | QueuedTake | Take) => {
+    if ("blob" in item) { setReplay(item); return; }
+    if ("take" in item) { setReplay(item.take); return; }
+    const local = sessionTakes.find(row => row.id === item.id);
+    if (local) { setReplay(local.take); return; }
+    try {
+      const blob = await requestBlob(`${endpoint}/${item.id}/video`, { signal: lifetime.current?.signal });
+      if (!deletedIds.current.has(item.id)) setReplay({ blob, word: item.word, durationMs: item.durationMs, started: 0, frames: [] });
+    } catch { if (alive.current) { setFailed(true); setStatus("Chưa xem được bản trên Drive"); } }
+  };
 
   const load = useCallback(async () => {
     const result = await request(endpoint, overview, { signal: lifetime.current?.signal });
@@ -266,7 +355,7 @@ function DemoRecording() {
     const items = [...queueRef.current, { take: pending }];
     updateQueue(items);
     setTake(undefined); setFailed(false); setStatus("Đã đưa bản quay vào hàng đợi. Có thể quay tiếp.");
-    const counts = optimisticCounts(data?.counts ?? {}, items.map(item => item.take));
+    const counts = optimisticCounts(data?.counts ?? {}, items.map(item => ({ word: item.take.word, deleteAfter: item.deleteAfter })));
     if (data && oneTake) setWord(nextRecordingWord(data.words, counts, pending.word) ?? pending.word);
     else if (advance && data && (counts[pending.word] ?? 0) >= 10) setWord(nextMissingWord(data.words, counts, pending.word) ?? pending.word);
   }, [advance, oneTake, data, updateQueue]);
@@ -280,32 +369,51 @@ function DemoRecording() {
       try {
         if (pending.blob.size > 8 * 1024 * 1024) throw new Error("Video vượt quá 8 MB. Hãy tải về máy và quay lại ngắn hơn.");
         const video = await blobToBase64(pending.blob);
-        let result: { counts: Record<string, number> } | undefined;
-        for (let attempt = 0; attempt < 3; attempt++) {
-          lifetime.current?.signal.throwIfAborted();
-          try {
-            result = await request(endpoint, saved, { method: "POST", signal: lifetime.current?.signal, body: {
-              word: pending.word, mimeType: pending.blob.type.split(";")[0], durationMs: pending.durationMs, video,
-            } });
-            break;
-          } catch (error) {
-            if (attempt === 2 || lifetime.current?.signal.aborted) throw error;
-            await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** attempt));
+        await serial(async () => {
+          if (!queueRef.current.some(entry => entry.take === pending)) return;
+          updateQueue(queueRef.current.map(entry => entry.take === pending ? { ...entry, uploading: true } : entry));
+          let result: { id?: string; counts: Record<string, number> } | undefined;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            lifetime.current?.signal.throwIfAborted();
+            try {
+              result = await request(endpoint, saved, { method: "POST", signal: lifetime.current?.signal, body: {
+                word: pending.word, mimeType: pending.blob.type.split(";")[0], durationMs: pending.durationMs, video,
+              } });
+              break;
+            } catch (error) {
+              if (attempt === 2 || lifetime.current?.signal.aborted) throw error;
+              await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** attempt));
+            }
           }
-        }
-        if (!alive.current || !result) return;
-        setData(current => current ? { ...current, counts: result.counts } : current);
-        updateQueue(queueRef.current.filter(entry => entry !== item));
-        // Refresh recent items before the next upload so overview counts cannot arrive stale.
-        try { await load(); } catch { if (alive.current) setStatus("Đã lưu video. Chưa cập nhật được danh sách gần đây; tải lại trang để xem."); }
+          if (!alive.current || !result) return;
+          if (!result.id) throw new Error("Chưa nhận được mã lần quay từ máy chủ.");
+          const row: SessionTake = { id: result.id, word: pending.word, take: pending, durationMs: pending.durationMs, sizeBytes: pending.blob.size, createdAt: new Date().toISOString() };
+          const deleteAfter = queueRef.current.find(entry => entry.take === pending)?.deleteAfter;
+          setData(current => current ? { ...current, counts: result.counts } : current);
+          updateQueue(queueRef.current.filter(entry => entry.take !== pending));
+          setSessionTakes(current => [row, ...current]);
+          setData(current => current ? { ...current, recent: [row, ...current.recent].slice(0, 10) } : current);
+          setRevision(n => n + 1);
+          if (deleteAfter) {
+            deletingRef.current.set(row.id, row); setDeleting([...deletingRef.current.values()]);
+            try { await deleteSaved(row); }
+            catch (error) {
+              deletingRef.current.delete(row.id); setDeleting([...deletingRef.current.values()]);
+              setFailed(true); setStatus(errorMessage(error));
+            }
+          }
+        });
       } catch (error) {
-        if (alive.current) updateQueue(queueRef.current.map(entry => entry === item ? { ...entry, error: errorMessage(error) } : entry));
+        if (alive.current) {
+          updateQueue(queueRef.current.map(entry => entry.take === item.take ? { ...entry, uploading: false, deleteAfter: false, error: errorMessage(error) } : entry));
+          setFailed(true); setStatus(errorMessage(error));
+        }
       } finally {
         processing.current = false;
         if (alive.current) updateQueue([...queueRef.current]);
       }
     })();
-  }, [queue, request, load, updateQueue]);
+  }, [queue, request, updateQueue, serial, deleteSaved]);
 
   async function openCamera() {
     if (!video.current || opening || busy) return;
@@ -345,7 +453,7 @@ function DemoRecording() {
     if (locked.current || take || !cameraReady || opening || !data?.configured || !word) return;
     const session = camera.current, signal = session?.signal;
     if (!signal || signal.aborted) return;
-    locked.current = true; setBusy(true); setFailed(false);
+    locked.current = true; setBusy(true); setFailed(false); setReplay(undefined);
     try {
       const mimeType = typeof MediaRecorder !== "undefined" ? recordingMimeType(type => MediaRecorder.isTypeSupported(type)) : null;
       if (!mimeType) throw new Error("Trình duyệt không hỗ trợ quay WebM/MP4. Hãy thử Chrome hoặc Edge.");
@@ -394,7 +502,10 @@ function DemoRecording() {
     }
   }, [take, cameraReady, opening, data, word, seconds, autoSave, upload]);
 
-  const retake = useCallback(() => { if (!locked.current) { setTake(undefined); setFailed(false); setStatus("Đã bỏ bản quay. Nhấn Space để quay lại."); } }, []);
+  const retake = useCallback(() => { if (!locked.current) { setTake(undefined); setReplay(undefined); setFailed(false); setStatus("Đã bỏ bản quay. Nhấn Space để quay lại."); } }, []);
+  const latest: Take | QueuedTake | SessionTake | undefined = [
+    ...(take ? [{ take }] : []), ...queue, ...sessionTakes,
+  ].sort((a, b) => b.take.started - a.take.started)[0];
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
@@ -404,25 +515,22 @@ function DemoRecording() {
       if (action === "record") void record();
       if (take && action === "save") void upload(take);
       if (action === "retake") retake();
+      if (action === "delete" && latest) remove(latest);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [record, take, upload, retake]);
-
-  async function remove(item: Recent) {
-    if (locked.current || processing.current || queueRef.current.some(item => !item.error) || !window.confirm(`Chuyển bản quay “${item.word}” vào thùng rác Google Drive?`)) return;
-    locked.current = true; setBusy(true);
-    try {
-      const result = await request(`${endpoint}/${item.id}`, saved, { method: "DELETE", signal: lifetime.current?.signal });
-      setData(current => current ? { ...current, counts: result.counts, recent: current.recent.filter(row => row.id !== item.id) } : current);
-      setFailed(false); setStatus("Đã chuyển video vào thùng rác Drive. Có thể khôi phục trên Drive.");
-    } catch (error) { setFailed(true); setStatus(errorMessage(error)); }
-    finally { locked.current = false; if (alive.current) setBusy(false); }
-  }
+  }, [record, take, upload, retake, latest, remove]);
   const navigate = (offset: number) => {
     if (data) setWord(data.words[(data.words.indexOf(word) + offset + data.words.length) % data.words.length]);
   };
-  const counts = optimisticCounts(data?.counts ?? {}, queue.map(item => item.take));
+  const counts = optimisticCounts(data?.counts ?? {}, queue.map(item => ({ word: item.take.word, deleteAfter: item.deleteAfter })));
+  for (const item of deleting) counts[item.word] = Math.max(0, (counts[item.word] ?? 0) - 1);
+  const currentSaved = [...sessionTakes.filter(item => item.word === word), ...(wordTakes?.word === word ? wordTakes.items : [])]
+    .filter((item, index, items) => !deletedIds.current.has(item.id) && items.findIndex(row => row.id === item.id) === index)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const currentTakes: (Recent | QueuedTake | Take)[] = [...(take?.word === word ? [take] : []), ...queue.filter(item => item.take.word === word).toReversed(), ...currentSaved];
+  const itemKey = (item: Recent | QueuedTake | Take) => "id" in item ? item.id : `local:${("take" in item ? item.take : item).started}`;
+  const confirmLabel = (item: Recent | QueuedTake | Take) => confirmation?.key === itemKey(item) ? "Xóa thật?" : "Xóa";
   const savingCount = queue.filter(item => !item.error).length;
   const failedUploads = queue.filter(item => item.error);
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
@@ -451,6 +559,19 @@ function DemoRecording() {
             <Button variant="outline" disabled={busy || !!take || complete === data.words.length} onClick={() => setWord(nextMissingWord(data.words, counts, word) ?? word)}>Từ chưa đủ</Button>
           </div>
       </section>
+      <section className="demo-panel demo-takes" aria-label="Các lần quay của từ này">
+        <h2>Các lần quay của từ này</h2>
+        {!currentTakes.length && <p>{wordTakes?.word === word ? "Chưa có lần quay." : "Đang tải các lần quay…"}</p>}
+        <ul className="demo-recent">{currentTakes.map((item, index) => {
+          const pending = !("id" in item) && "take" in item ? item : undefined;
+          const removing = "id" in item && deleting.some(row => row.id === item.id);
+          return <li key={itemKey(item)}><span>Lần {currentTakes.length - index} · {pending ? pending.deleteAfter ? "xóa sau khi lưu xong" : pending.error || "đang lưu…" : "blob" in item ? "chưa lưu" : removing ? "đang xóa…" : "đã lưu"}</span>
+            <div className="demo-actions"><Button variant="outline" onClick={() => void showTake(item)}>Xem</Button>
+              <Button variant="outline" disabled={busy || removing || pending?.deleteAfter} onClick={() => remove(item)}>{confirmLabel(item)}</Button>
+              {pending?.error && <><Button variant="outline" disabled={busy} onClick={() => updateQueue(queueRef.current.map(row => row.take === pending.take ? { take: row.take } : row))}>Thử lưu lại</Button><FailedDownload take={pending.take} /></>}
+            </div></li>;
+        })}</ul>
+      </section>
       <div className="demo-layout">
         {word && <SampleVideos word={word} nextWords={samplePrefetchWords(data.words, counts, word)} />}
         <section className="demo-panel" aria-label="Quay ký hiệu">
@@ -458,19 +579,21 @@ function DemoRecording() {
           <select id="demo-view" value={view} onChange={event => setView(event.target.value as View)}>
             <option value="both">Camera + khung xương</option><option value="skeleton">Nền trơn (chỉ khung xương)</option><option value="camera">Chỉ camera</option>
           </select>
-          <div className="demo-preview" data-view={view} hidden={!!take}>
+          <div className="demo-preview" data-view={view} hidden={!!take || !!replay}>
             <video ref={video} autoPlay muted playsInline aria-label="Camera trực tiếp, xem trước như gương" />
             <canvas ref={canvas} aria-hidden="true" tabIndex={-1} />
             {!!countdown && <span className="demo-countdown" aria-hidden="true">{countdown}</span>}
           </div>
-          {take && <div className="demo-pending"><h3>Xem lại: {take.word}</h3><Replay take={take} view={view} />
+          {take && !replay && <div className="demo-pending"><h3>Xem lại: {take.word}</h3><Replay take={take} view={view} />
             <div className="demo-actions"><Button disabled={busy} onClick={() => upload(take)}>Lưu lên Google Drive</Button><Button variant="outline" disabled={busy} onClick={retake}>Quay lại</Button></div>
             <p>Enter: lưu · R / Backspace: quay lại. Hãy lưu hoặc bỏ bản quay này trước khi quay tiếp. Bản chưa lưu sẽ mất khi rời trang.</p>
           </div>}
+          {replay && <div className="demo-pending"><h3>Xem lại: {replay.word}</h3><Replay take={replay} view={replay.frames.length ? view : "camera"} /><Button variant="outline" onClick={() => setReplay(undefined)}>Đóng xem lại</Button></div>}
           <div className="demo-actions">
             <Button variant="outline" disabled={opening || busy || !!take} onClick={() => void openCamera()}>{opening ? "Đang mở…" : cameraReady ? "Mở lại camera" : "Mở camera"}</Button>
             <label htmlFor="demo-seconds">Thời gian <select id="demo-seconds" value={seconds} disabled={busy || !!take} onChange={event => setSeconds(Number(event.target.value))}>{[2, 3, 4, 5].map(n => <option key={n} value={n}>{n} giây</option>)}</select></label>
             <Button disabled={!cameraReady || opening || busy || !!take || !data.configured} onClick={() => void record()}>Quay (Space)</Button>
+            <Button variant="outline" disabled={busy || !latest} onClick={() => { if (latest) remove(latest); }}>{latest && confirmation?.key === itemKey(latest) ? "Xóa thật?" : "Xóa lần vừa quay"}</Button>
           </div>
           <label className="demo-check"><input type="checkbox" checked={advance} onChange={event => setAdvance(event.target.checked)} /> Tự chuyển từ khi đủ 10 lần</label>
           <label className="demo-check"><input type="checkbox" checked={autoSave} onChange={event => { setAutoSave(event.target.checked); try { localStorage.setItem(autoSaveKey, String(event.target.checked)); } catch { /* Storage is optional. */ } }} /> Tự lưu sau khi quay</label>
@@ -481,7 +604,7 @@ function DemoRecording() {
       </div>
       <section className="demo-panel" aria-label="Các bản quay gần đây"><h2>Gần đây</h2><p>Xóa sẽ chuyển file vào thùng rác Google Drive và vẫn có thể khôi phục.</p>
         {!data.recent.length && <p>Chưa có bản quay.</p>}
-        <ul className="demo-recent">{data.recent.map(item => <li key={item.id}><span><strong>{item.word}</strong> · {(item.durationMs / 1000).toFixed(1)} giây · {(item.sizeBytes / 1024 / 1024).toFixed(1)} MB · {new Date(item.createdAt).toLocaleString("vi-VN")}</span><Button variant="outline" disabled={busy || savingCount > 0 || processing.current} aria-label={`Xóa bản quay ${item.word} lúc ${new Date(item.createdAt).toLocaleString("vi-VN")}`} onClick={() => void remove(item)}>Xóa</Button></li>)}</ul>
+        <ul className="demo-recent">{data.recent.map(item => <li key={item.id}><span><strong>{item.word}</strong> · {(item.durationMs / 1000).toFixed(1)} giây · {(item.sizeBytes / 1024 / 1024).toFixed(1)} MB · {new Date(item.createdAt).toLocaleString("vi-VN")}</span><Button variant="outline" disabled={busy || deleting.some(row => row.id === item.id)} aria-label={`Xóa bản quay ${item.word} lúc ${new Date(item.createdAt).toLocaleString("vi-VN")}`} onClick={() => remove(item)}>{confirmLabel(item)}</Button></li>)}</ul>
       </section>
     </>}
   </div>;

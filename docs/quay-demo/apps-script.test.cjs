@@ -17,7 +17,7 @@ function fixture() {
       getFiles: () => iterator([...files.values()].filter(file => file.parent === item)),
       createFolder: name => folder(`folder-${folders.size}`, name, item),
       createFile: blob => {
-        const file = { blob, parent: item, trashed: false, getName: () => blob.name, getMimeType: () => blob.mimeType, getBlob: () => ({ getBytes: () => blob.bytes }), getId: () => 'saved-file', getParents: () => iterator([item]), setTrashed: value => { file.trashed = value; } };
+        const file = { blob, parent: item, trashed: false, isTrashed: () => file.trashed, getName: () => blob.name, getMimeType: () => blob.mimeType, getBlob: () => ({ getBytes: () => blob.bytes }), getId: () => 'saved-file', getParents: () => iterator([item]), setTrashed: value => { file.trashed = value; } };
         files.set('saved-file', file); return file;
       },
     };
@@ -43,6 +43,19 @@ function fixture() {
   return { call: body => context.doPost({ postData: { contents: JSON.stringify(body) } }), properties, files, root, person, outsider, reads: () => reads, released: () => released };
 }
 const save = { action: 'save', secret: 'test-secret', person: 'Thành Danh', word: 'ô tô', name: 'take.webm', mimeType: 'video/webm', data: 'GkXfow==' };
+
+test('get returns only video bytes within ROOT and never the secret', () => {
+  const f = fixture(); f.call(save);
+  const get = {action: 'get', secret: save.secret, id: 'saved-file'};
+  assert.deepEqual(f.call(get), {ok: true, mimeType: save.mimeType, data: save.data});
+  for (const extra of [{id: 'outside-file'}, {id: '../bad'}, {id: 'missing'}, {secret: 'wrong'}]) {
+    assert.deepEqual(f.call({...get, ...extra}), {ok: false});
+  }
+  f.call({action: 'trash', secret: save.secret, id: 'saved-file'});
+  assert.deepEqual(f.call(get), {ok: false});
+  f.properties.delete('ROOT_FOLDER_ID');
+  assert.deepEqual(f.call(get), {ok: false});
+});
 
 test('bad secrets and malformed bodies return only ok:false without touching Drive', () => {
   const f = fixture();

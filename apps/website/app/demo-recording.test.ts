@@ -6,6 +6,16 @@ test("counts show empty, incomplete and complete at the target boundary", () => 
   assert.deepEqual([0, 1, 9, 10, 11].map(countStatus), ["red", "amber", "amber", "green", "green"]);
 });
 
+test("Delete removes the latest take without changing Backspace review behavior", () => {
+  assert.equal(recordingShortcut("Delete", false), "delete");
+  assert.equal(recordingShortcut("Delete", true), "delete");
+  assert.equal(recordingShortcut("Backspace", true), "retake");
+});
+
+test("takes marked for deletion stop counting immediately", () => {
+  assert.deepEqual(optimisticCounts({}, [{word: "a", deleteAfter: true}]), {});
+});
+
 test("optimistic counts retain queued and failed takes when server counts reconcile", () => {
   const server = { a: 9, b: 2 };
   const pending = [{ word: "a" }, { word: "a" }, { word: "b" }];

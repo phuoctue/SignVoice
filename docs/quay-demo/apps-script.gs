@@ -80,10 +80,14 @@ function doPost(e) {
       var file = destination.createFile(Utilities.newBlob(bytes, body.mimeType, name));
       return jsonResult({ok: true, id: file.getId()});
     }
-    if (body.action === 'trash') {
+    if (body.action === 'trash' || body.action === 'get') {
       if (typeof body.id !== 'string' || !/^[A-Za-z0-9_-]{1,200}$/.test(body.id)) throw new Error('Invalid id');
       var target = DriveApp.getFileById(body.id);
       if (!insideRoot(target, demoRoot().getId())) throw new Error('Outside demo folder');
+      if (body.action === 'get') {
+        if (target.isTrashed()) throw new Error('Trashed file');
+        return jsonResult({ok: true, mimeType: target.getMimeType(), data: Utilities.base64Encode(target.getBlob().getBytes())});
+      }
       target.setTrashed(true);
       return jsonResult({ok: true});
     }

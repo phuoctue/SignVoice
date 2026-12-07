@@ -32,6 +32,43 @@ afterEach(() => vi.restoreAllMocks());
 afterAll(disconnectDatabase);
 
 describe('demo recordings', () => {
+  it('guards take listing and playback, validates inputs, and isolates owners', async () => {
+    const spy = driveReply({ok: true, mimeType: 'video/webm', data: webm, secret: 's3cret'});
+    const user = await User.findOne({email: 'ban@example.com'});
+    const foreign = await User.findOne({email: 'nogrant@example.com'});
+    const own = await DemoRecording.create({userId: user!._id, word: 'ô tô', driveFileId: 'own-video', mimeType: 'video/webm', durationMs: 3000, sizeBytes: 204});
+    const another = await DemoRecording.create({userId: foreign!._id, word: 'ô tô', driveFileId: 'other-video', mimeType: 'video/webm', durationMs: 3000, sizeBytes: 204});
+    const paths = [`${endpoint}/takes?word=${encodeURIComponent('ô tô')}`, `${endpoint}/${own.id}/video`];
+    for (const path of paths) {
+      await request(app).get(path).expect(401);
+      for (const token of [guest, other, noPermission]) await request(app).get(path).set('Authorization', token).expect(403);
+    }
+    for (const suffix of ['/takes', '/takes?word=unknown', '/bad/video']) await request(app).get(endpoint + suffix).set('Authorization', allowed).expect(400);
+    await request(app).get(`${endpoint}/${another.id}/video`).set('Authorization', allowed).expect(404);
+    const list = await request(app).get(paths[0]).set('Authorization', allowed).expect(200);
+    expect(list.body.data.takes).toEqual([{id: own.id, createdAt: own.createdAt.toISOString(), durationMs: 3000, sizeBytes: 204}]);
+    expect(spy).not.toHaveBeenCalled();
+    const video = await request(app).get(paths[1]).set('Authorization', allowed).expect(200);
+    expect(video.body).toEqual(Buffer.from(webm, 'base64'));
+    expect(video.headers).toMatchObject({'content-type': 'video/webm', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff'});
+    expect(JSON.parse(String(spy.mock.calls[0][1]!.body))).toEqual({action: 'get', id: 'own-video', secret: 's3cret'});
+    expect(JSON.stringify(list.body) + video.body.toString()).not.toContain('s3cret');
+    for (const payload of [{ok: false, secret: 's3cret'}, {ok: true, mimeType: 'text/html', data: webm}, {ok: true, mimeType: 'video/mp4', data: webm}, {ok: true, mimeType: 'video/webm', data: '!'}, {ok: true, mimeType: 'video/webm', data: 'A'.repeat(11184816)}, {ok: true, mimeType: 'video/webm', data: Buffer.alloc(8 * 1024 * 1024 + 1).toString('base64')}]) {
+      spy.mockResolvedValue(new Response(JSON.stringify(payload)));
+      const failed = await request(app).get(paths[1]).set('Authorization', allowed).expect(502);
+      expect(JSON.stringify(failed.body)).not.toContain('s3cret');
+    }
+    spy.mockResolvedValue(new Response(JSON.stringify({ok: true, mimeType: 'video/mp4', data: Buffer.concat([Buffer.alloc(4), Buffer.from('ftypisom')]).toString('base64')})));
+    await request(app).get(paths[1]).set('Authorization', allowed).expect('Content-Type', 'video/mp4').expect(200);
+    own.deletedAt = new Date(); await own.save();
+    await request(app).get(paths[1]).set('Authorization', allowed).expect(404);
+    const docs = await DemoRecording.insertMany(Array.from({length: 52}, (_, index) => ({userId: user!._id, word: 'ô tô', driveFileId: `list-${index}`, mimeType: 'video/webm', durationMs: 3000, sizeBytes: index, createdAt: new Date(1700000000000 + index * 1000)})));
+    const limited = await request(app).get(paths[0]).set('Authorization', allowed).expect(200);
+    expect(limited.body.data.takes).toHaveLength(50);
+    expect(limited.body.data.takes.map((row: {sizeBytes: number}) => row.sizeBytes)).toEqual(Array.from({length: 50}, (_, i) => 51 - i));
+    await DemoRecording.deleteMany({_id: {$in: docs.map(doc => doc._id)}});
+    await DemoRecording.deleteMany({_id: {$in: [own._id, another._id]}});
+  });
   it('protects samples with all recording guards and validates inputs before Drive', async () => {
     const spy = driveReply({ok: true});
     const sample = `${endpoint}/samples/1?word=${encodeURIComponent('ô tô')}`;

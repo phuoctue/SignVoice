@@ -62,6 +62,30 @@ router.get('/', wrap(async (req, res) => {
     recent: recent.map(r => ({id: String(r._id), word: r.word, sizeBytes: r.sizeBytes, durationMs: r.durationMs, createdAt: r.createdAt}))}});
 }));
 
+router.get('/takes', wrap(async (req, res) => {
+  const word = z.enum(words as [string, ...string[]]).safeParse(req.query.word);
+  if (!word.success) throw new AppError('Từ không hợp lệ.', 400, 'INVALID_DEMO_RECORDING');
+  const takes = await DemoRecording.find({userId: req.user!.id, word: word.data, deletedAt: null})
+    .sort({createdAt: -1, _id: -1}).limit(50).select('createdAt durationMs sizeBytes').lean();
+  res.json({success: true, data: {takes: takes.map(take => ({id: String(take._id), createdAt: take.createdAt, durationMs: take.durationMs, sizeBytes: take.sizeBytes}))}});
+}));
+
+router.get('/:id/video', rateLimit({windowMs: 60000, limit: 60, keyGenerator: req => String(req.user!.id),
+  standardHeaders: true, legacyHeaders: false}), wrap(async (req, res) => {
+  const id = z.string().regex(/^[a-f0-9]{24}$/i).safeParse(req.params.id);
+  if (!id.success) throw new AppError('Mã lần quay không hợp lệ.', 400, 'INVALID_DEMO_RECORDING');
+  const doc = await DemoRecording.findOne({_id: id.data, userId: req.user!.id, deletedAt: null});
+  if (!doc) throw new AppError('Không tìm thấy lần quay.', 404, 'DEMO_RECORDING_NOT_FOUND');
+  const {mimeType, data} = await drive({action: 'get', id: doc.driveFileId});
+  if ((mimeType !== 'video/mp4' && mimeType !== 'video/webm') || typeof data !== 'string' ||
+      !data.length || data.length > Math.ceil(MAX_BYTES / 3) * 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+    throw new AppError('Video không hợp lệ.', 502, 'DEMO_STORAGE_FAILED');
+  }
+  const bytes = Buffer.from(data, 'base64');
+  if (bytes.length > MAX_BYTES || !isVideo(bytes, mimeType)) throw new AppError('Video không hợp lệ.', 502, 'DEMO_STORAGE_FAILED');
+  res.set({'Content-Type': mimeType, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff'}).send(bytes);
+}));
+
 router.get('/samples/:index', rateLimit({windowMs: 60000, limit: 120, keyGenerator: req => String(req.user!.id),
   standardHeaders: true, legacyHeaders: false}), wrap(async (req, res) => {
   const word = z.enum(words as [string, ...string[]]).safeParse(req.query.word);
