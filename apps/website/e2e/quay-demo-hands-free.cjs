@@ -20,6 +20,7 @@ async function main() {
       if (url.pathname.endsWith("/auth/refresh")) return reply({ accessToken: "fixture" });
       if (url.pathname.endsWith("/auth/me")) return reply({ id: "b".repeat(24), displayName: "Fixture", email: "fixture@example.com", isGuest: false, permissions: ["demo:record"] });
       if (url.pathname.endsWith("/takes")) return reply({ takes: rows.filter(row => row.word === url.searchParams.get("word")) });
+      if (url.pathname.endsWith("/video")) return route.fulfill({ contentType: "video/mp4", body: sampleVideo });
       if (url.pathname.includes("/samples/")) {
         sampleWords.push(url.searchParams.get("word"));
         return route.fulfill({ contentType: "video/mp4", body: sampleVideo });
@@ -118,10 +119,12 @@ async function main() {
     assert.equal(await page.evaluate(() => localStorage.getItem("signvoice:demo-continuous")), "true");
     assert.equal(await page.evaluate(() => localStorage.getItem("signvoice:demo-pause")), "5");
     assert.equal(await page.getByRole("checkbox", { name: "Tự lưu sau khi quay", exact: true }).isChecked(), true);
+    const loopHeight = (await page.locator(".demo-camera .demo-preview:visible").boundingBox()).height;
     await page.getByRole("button", { name: "Bắt đầu quay rảnh tay", exact: true }).click();
     await page.locator(".demo-countdown").getByText("3", { exact: true }).waitFor();
     await page.locator(".demo-recording-indicator").waitFor();
     await page.locator(".demo-overlay-word").getByText("Tiếp: xe đạp", { exact: true }).waitFor();
+    assert.ok(Math.abs((await page.locator(".demo-camera .demo-preview:visible").boundingBox()).height - loopHeight) <= 2, "hands-free queue/pause preserves frame height");
     await page.locator('.demo-samples video[aria-label="Video mẫu 1: xe đạp"]').waitFor();
     await page.waitForFunction(() => document.querySelector(".demo-samples video")?.readyState >= 2, null, { timeout: 4000 }).catch(async error => {
       console.error("sample diagnostics", sampleVideo.length, await page.locator(".demo-samples video").evaluate(video => ({ src: video.src, error: video.error?.message, state: video.readyState, network: video.networkState })));
@@ -190,6 +193,55 @@ async function main() {
     const finalBox = await page.locator(".demo-camera .demo-preview").boundingBox();
     assert.ok(finalBox.y + finalBox.height <= 1080, "full camera remains visible with saved takes");
     await page.screenshot({ path: path.join(output, "quay-demo-hands-free.png") });
+    // Frame sizing must not depend on the takes list, replay, status, or page scroll.
+    rows.length = 0; baseline = 0;
+    await page.setViewportSize({ width: 1920, height: 950 });
+    await page.reload();
+    await page.getByRole("button", { name: "Mở camera", exact: true }).click(); await ready();
+    await page.getByRole("checkbox", { name: "Tự quay liên tục", exact: true }).uncheck();
+    await page.getByRole("checkbox", { name: "Quay 1 lần rồi sang từ mới", exact: true }).uncheck();
+    await page.getByRole("checkbox", { name: "Tự lưu sau khi quay", exact: true }).check();
+    await page.locator("#demo-seconds").selectOption("2");
+    const panel = page.locator(".demo-takes");
+    const preview = page.locator(".demo-camera .demo-preview:visible");
+    await panel.getByText("Chưa có lần quay.", { exact: true }).waitFor();
+    const liveHeight = (await preview.boundingBox()).height;
+    const fixedFrame = async state => {
+      await page.waitForTimeout(150); // Allow ResizeObserver/layout to settle before measuring.
+      const camera = await preview.boundingBox(), sample = await page.locator(".demo-sample-preview").boundingBox();
+      assert.ok(Math.abs(camera.height - liveHeight) <= 2, `${state}: camera ${camera.height} vs live ${liveHeight}`);
+      assert.ok(Math.abs(sample.height - liveHeight) <= 2, `${state}: sample ${sample.height} vs live ${liveHeight}`);
+      assert.ok(Math.abs(camera.width / camera.height - 4 / 3) < 0.01, state);
+      assert.equal(await preview.locator("video").evaluate(video => getComputedStyle(video).objectFit), "contain");
+      console.log(`PASS fixed frame ${state}: ${camera.height}px`);
+    };
+    await fixedFrame("live, no takes");
+    for (let n = 1; n <= 3; n++) {
+      await page.getByRole("button", { name: "Quay (Space)", exact: true }).click();
+      await page.waitForFunction(n => document.querySelectorAll(".demo-takes li").length === n && [...document.querySelectorAll(".demo-takes li")].every(row => row.textContent.includes("đã lưu")), n);
+      await fixedFrame(`${n} saved takes`);
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const recordButton = await page.getByRole("button", { name: "Quay (Space)", exact: true }).boundingBox();
+    const fullFrame = await preview.boundingBox();
+    assert.ok(fullFrame.y + fullFrame.height <= 950 && recordButton.y + recordButton.height <= 950, JSON.stringify({ fullFrame, recordButton }));
+    await panel.getByRole("button", { name: "Xem", exact: true }).first().click();
+    await page.getByRole("button", { name: "Đóng xem lại", exact: true }).waitFor();
+    await fixedFrame("local replay");
+    await page.getByRole("button", { name: "Đóng xem lại", exact: true }).click();
+    await page.getByRole("button", { name: "Từ sau", exact: true }).click();
+    await panel.getByText("Chưa có lần quay.", { exact: true }).waitFor();
+    await fixedFrame("after Từ sau");
+    for (let n = rows.length; n < 10; n++) rows.push({ id: `a${String(n).padStart(23, "0")}`, word: targets[0], durationMs: 2000, sizeBytes: 200, createdAt: new Date().toISOString() });
+    await page.reload();
+    await page.getByRole("button", { name: "Mở camera", exact: true }).click(); await ready();
+    await page.getByRole("button", { name: `${targets[0]} 10/10`, exact: true }).click();
+    await page.waitForFunction(() => document.querySelectorAll(".demo-takes li").length === 10);
+    await fixedFrame("10 saved takes");
+    assert.ok(await panel.locator("ul").evaluate(list => list.scrollHeight > list.clientHeight), "long takes list scrolls internally");
+    await panel.getByRole("button", { name: "Xem", exact: true }).first().click();
+    await page.getByRole("button", { name: "Đóng xem lại", exact: true }).waitFor();
+    await fixedFrame("Drive replay");
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 }

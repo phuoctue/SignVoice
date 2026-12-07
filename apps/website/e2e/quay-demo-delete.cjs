@@ -73,8 +73,8 @@ async function main() {
       await page.waitForFunction(expected => document.querySelector(".demo-word small")?.textContent === expected && document.querySelector('.demo-chip[aria-pressed="true"] span')?.textContent === expected, expected);
     };
     await counter("1/10");
-    const box = await panel.boundingBox();
-    assert.ok(box && box.y + box.height < 768, `current-word panel is visible without scrolling: ${JSON.stringify(box)}`);
+    await panel.scrollIntoViewIfNeeded();
+    assert.ok(await panel.isVisible(), "current-word takes remain accessible below the recording controls");
     await panel.getByRole("button", { name: "Xem", exact: true }).click();
     await page.getByText("Chưa xem được bản trên Drive", { exact: true }).waitFor();
     assert.equal(videos, 1);

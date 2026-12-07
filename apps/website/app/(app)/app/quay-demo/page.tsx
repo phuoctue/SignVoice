@@ -240,7 +240,6 @@ function DemoRecording() {
   const [deviceId, setDeviceId] = useState("");
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [aspect, setAspect] = useState(4 / 3);
-  const [frameHeight, setFrameHeight] = useState(400);
   const [countdownSeconds, setCountdownSeconds] = useState(3);
   const [pauseSeconds, setPauseSeconds] = useState(3);
   const [continuous, setContinuous] = useState(false);
@@ -254,7 +253,6 @@ function DemoRecording() {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const wordBand = useRef<HTMLDivElement>(null);
-  const layout = useRef<HTMLDivElement>(null);
   const camera = useRef<CameraSession | undefined>(undefined);
   const detector = useRef<LandmarkWorker | undefined>(undefined);
   const recorder = useRef<MediaRecorder | undefined>(undefined);
@@ -382,26 +380,6 @@ function DemoRecording() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [take, busy, queue.length]);
-
-  const loaded = !!data;
-  useEffect(() => {
-    if (!loaded) return;
-    const row = layout.current, preview = row?.querySelector<HTMLElement>(".demo-camera .demo-preview");
-    if (!row || !preview) return;
-    const resize = () => {
-      const top = preview.getBoundingClientRect().top + window.scrollY;
-      setFrameHeight(Math.max(220, Math.min(480, window.innerHeight - top - 16)));
-    };
-    const observer = new ResizeObserver(resize);
-    for (const child of row.parentElement?.children ?? []) {
-      if (child === row) break;
-      observer.observe(child);
-    }
-    const heading = row.querySelector(".demo-camera-heading");
-    if (heading) observer.observe(heading);
-    window.addEventListener("resize", resize); resize();
-    return () => { observer.disconnect(); window.removeEventListener("resize", resize); };
-  }, [loaded]);
 
   const upload = useCallback((pending: Take) => {
     if (queueRef.current.some(item => item.take === pending)) return;
@@ -674,7 +652,7 @@ function DemoRecording() {
   const failedUploads = queue.filter(item => item.error);
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   const complete = data?.words.filter(item => (counts[item] ?? 0) >= 10).length ?? 0;
-  return <div className="app-learning-hub demo-page" style={{ "--demo-aspect": aspect, "--demo-frame-height": `${frameHeight}px` } as CSSProperties}>
+  return <div className="app-learning-hub demo-page" style={{ "--demo-aspect": aspect } as CSSProperties}>
     <h1>Quay demo</h1>
     <p className="hub-intro">Quay 10 lần mỗi từ. Video gốc được lưu vào Google Drive của chủ dự án.</p>
     <p role={failed ? "alert" : "status"} aria-live="polite" className="demo-status">{status}</p>
@@ -698,20 +676,7 @@ function DemoRecording() {
             <Button variant="outline" disabled={busy || looping || !!take || complete === data.words.length} onClick={() => setWord(nextMissingWord(data.words, counts, word) ?? word)}>Từ chưa đủ</Button>
           </div>
       </section>
-      <section className="demo-panel demo-takes" data-empty={!currentTakes.length} aria-label="Các lần quay của từ này">
-        <h2>Các lần quay của từ này</h2>
-        {!currentTakes.length && <p>{wordTakes?.word === word ? "Chưa có lần quay." : "Đang tải các lần quay…"}</p>}
-        <ul className="demo-recent">{currentTakes.map((item, index) => {
-          const pending = !("id" in item) && "take" in item ? item : undefined;
-          const removing = "id" in item && deleting.some(row => row.id === item.id);
-          return <li key={itemKey(item)}><span>Lần {currentTakes.length - index} · {pending ? pending.deleteAfter ? "xóa sau khi lưu xong" : pending.error || "đang lưu…" : "blob" in item ? "chưa lưu" : removing ? "đang xóa…" : "đã lưu"}</span>
-            <div className="demo-actions"><Button variant="outline" disabled={busy || looping} onClick={() => void showTake(item)}>Xem</Button>
-              <Button variant="outline" disabled={busy || removing || pending?.deleteAfter} onClick={() => remove(item)}>{confirmLabel(item)}</Button>
-              {pending?.error && <><Button variant="outline" disabled={busy} onClick={() => updateQueue(queueRef.current.map(row => row.take === pending.take ? { take: row.take } : row))}>Thử lưu lại</Button><FailedDownload take={pending.take} /></>}
-            </div></li>;
-        })}</ul>
-      </section>
-      <div className="demo-layout" ref={layout}>
+      <div className="demo-layout">
         {word && <SampleVideos word={word} nextWords={samplePrefetchWords(data.words, counts, word)} />}
         <section className="demo-panel demo-camera" aria-label="Quay ký hiệu">
           <div className="demo-camera-heading">
@@ -743,12 +708,12 @@ function DemoRecording() {
           </div>}
           {replay && <div className="demo-pending"><h3>Xem lại: {replay.word}</h3><Replay take={replay} view={replay.frames.length ? view : "camera"} /><Button variant="outline" onClick={() => setReplay(undefined)}>Đóng xem lại</Button></div>}
           <div className="demo-actions">
+            <Button disabled={!cameraReady || opening || busy || looping || !!take || !data.configured} onClick={startRecording}>{continuous ? "Bắt đầu quay rảnh tay" : "Quay (Space)"}</Button>
             <Button variant="outline" disabled={opening || busy || looping || !!take} onClick={() => void openCamera()}>{opening ? "Đang mở…" : cameraReady ? "Mở lại camera" : "Mở camera"}</Button>
             <label htmlFor="demo-device">Camera <select id="demo-device" value={deviceId} disabled={opening || busy || looping || !!take} onChange={event => {
               const id = event.target.value; setDeviceId(id); remember(deviceKey, id); void openCamera(id);
             }}><option value="">Camera mặc định</option>{deviceId && !devices.some(device => device.deviceId === deviceId) && <option value={deviceId}>Camera đã chọn (chưa kết nối)</option>}{devices.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `Camera ${index + 1}`}</option>)}</select></label>
             <label htmlFor="demo-seconds">Thời gian <select id="demo-seconds" value={seconds} disabled={busy || looping || !!take} onChange={event => setSeconds(Number(event.target.value))}>{[2, 3, 4, 5].map(n => <option key={n} value={n}>{n} giây</option>)}</select></label>
-            <Button disabled={!cameraReady || opening || busy || looping || !!take || !data.configured} onClick={startRecording}>{continuous ? "Bắt đầu quay rảnh tay" : "Quay (Space)"}</Button>
             <Button variant="outline" disabled={!busy && !looping} onClick={stopRecording}>Dừng (Esc)</Button>
             <Button variant="outline" disabled={busy || !latest} onClick={() => { if (latest) remove(latest); }}>{latest && confirmation?.key === itemKey(latest) ? "Xóa thật?" : "Xóa lần vừa quay"}</Button>
           </div>
@@ -765,6 +730,19 @@ function DemoRecording() {
           <p>Nền trơn dùng để kiểm tra khả năng theo dõi tay; mô hình chỉ đọc tọa độ khung xương. Video được lưu là camera gốc.</p>
         </section>
       </div>
+      <section className="demo-panel demo-takes" data-empty={!currentTakes.length} aria-label="Các lần quay của từ này">
+        <h2>Các lần quay của từ này</h2>
+        {!currentTakes.length && <p>{wordTakes?.word === word ? "Chưa có lần quay." : "Đang tải các lần quay…"}</p>}
+        <ul className="demo-recent">{currentTakes.map((item, index) => {
+          const pending = !("id" in item) && "take" in item ? item : undefined;
+          const removing = "id" in item && deleting.some(row => row.id === item.id);
+          return <li key={itemKey(item)}><span>Lần {currentTakes.length - index} · {pending ? pending.deleteAfter ? "xóa sau khi lưu xong" : pending.error || "đang lưu…" : "blob" in item ? "chưa lưu" : removing ? "đang xóa…" : "đã lưu"}</span>
+            <div className="demo-actions"><Button variant="outline" disabled={busy || looping} onClick={() => void showTake(item)}>Xem</Button>
+              <Button variant="outline" disabled={busy || removing || pending?.deleteAfter} onClick={() => remove(item)}>{confirmLabel(item)}</Button>
+              {pending?.error && <><Button variant="outline" disabled={busy} onClick={() => updateQueue(queueRef.current.map(row => row.take === pending.take ? { take: row.take } : row))}>Thử lưu lại</Button><FailedDownload take={pending.take} /></>}
+            </div></li>;
+        })}</ul>
+      </section>
       <section className="demo-panel" aria-label="Các bản quay gần đây"><h2>Gần đây</h2><p>Xóa sẽ chuyển file vào thùng rác Google Drive và vẫn có thể khôi phục.</p>
         {!data.recent.length && <p>Chưa có bản quay.</p>}
         <ul className="demo-recent">{data.recent.map(item => <li key={item.id}><span><strong>{item.word}</strong> · {(item.durationMs / 1000).toFixed(1)} giây · {(item.sizeBytes / 1024 / 1024).toFixed(1)} MB · {new Date(item.createdAt).toLocaleString("vi-VN")}</span><Button variant="outline" disabled={busy || deleting.some(row => row.id === item.id)} aria-label={`Xóa bản quay ${item.word} lúc ${new Date(item.createdAt).toLocaleString("vi-VN")}`} onClick={() => remove(item)}>{confirmLabel(item)}</Button></li>)}</ul>
