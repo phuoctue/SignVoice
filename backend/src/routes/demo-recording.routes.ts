@@ -52,13 +52,13 @@ router.use(requireAuth, requirePermanentAccount, requirePermission('demo:record'
 
 async function counts(userId: Types.ObjectId) {
   const rows = await DemoRecording.aggregate<{_id: string; n: number}>([
-    {$match: {userId, deletedAt: null, ...savedOnly}}, {$group: {_id: '$word', n: {$sum: 1}}}]);
+    {$match: {userId, deletedAt: null, ...savedOnly, word: {$in: words}}}, {$group: {_id: '$word', n: {$sum: 1}}}]);
   return Object.fromEntries(rows.map(row => [row._id, row.n]));
 }
 
 router.get('/', wrap(async (req, res) => {
   const userId = req.user!.id;
-  const recent = await DemoRecording.find({userId, deletedAt: null, ...savedOnly}).sort({createdAt: -1}).limit(10)
+  const recent = await DemoRecording.find({userId, deletedAt: null, ...savedOnly, word: {$in: words}}).sort({createdAt: -1}).limit(10)
     .select('word sizeBytes durationMs createdAt').lean();
   res.json({success: true, data: {words, person: env.DEMO_RECORDERS.get(req.authenticatedUser!.email!.toLowerCase()), counts: await counts(userId), configured: Boolean(env.DEMO_DRIVE_URL && env.DEMO_DRIVE_SECRET),
     recent: recent.map(r => ({id: String(r._id), word: r.word, sizeBytes: r.sizeBytes, durationMs: r.durationMs, createdAt: r.createdAt}))}});

@@ -33,6 +33,30 @@ afterEach(() => vi.restoreAllMocks());
 afterAll(disconnectDatabase);
 
 describe('demo recordings', () => {
+  it('uses the v9 vocabulary without exposing removed words, and can still delete their old takes', async () => {
+    const user = await User.findOne({email: 'ban@example.com'});
+    const old = await DemoRecording.create({userId: user!._id, word: 'máy điều hòa', driveFileId: 'legacy-word-file', mimeType: 'video/webm', durationMs: 3000, sizeBytes: 204});
+    const spy = driveReply({ok: true, id: 'new-word-file', mimeType: 'video/webm', data: webm});
+    try {
+      const overview = await request(app).get(endpoint).set('Authorization', allowed).expect(200);
+      expect(overview.body.data.words).toHaveLength(200);
+      for (const word of ['có', 'cho', 'xin', 'cần', 'không cần', 'gọi', 'tìm', 'nói chuyện', 'giới thiệu', 'quen', 'bận', 'ốm', 'cảm thấy', 'cười', 'thời tiết', 'đắt', 'rẻ']) {
+        expect(overview.body.data.words).toContain(word);
+      }
+      expect(overview.body.data.words).not.toContain(old.word);
+      expect(overview.body.data.counts[old.word]).toBeUndefined();
+      expect(overview.body.data.recent).toEqual([]);
+      expect((await DemoRecording.findById(old.id))!.deletedAt).toBeNull();
+      await request(app).post(endpoint).set('Authorization', allowed).send(body({word: old.word})).expect(400);
+      const saved = await request(app).post(endpoint).set('Authorization', allowed).send(body({word: 'nói chuyện'})).expect(201);
+      expect(saved.body.data.counts).toEqual({'nói chuyện': 1});
+      await request(app).get(`${endpoint}/samples/1`).query({word: 'nói chuyện'}).set('Authorization', allowed).expect(200);
+      const deleted = await request(app).delete(`${endpoint}/${old.id}`).set('Authorization', allowed).expect(200);
+      expect(deleted.body.data.counts).toEqual({'nói chuyện': 1});
+      expect(JSON.parse(String(spy.mock.calls.at(-1)![1]!.body))).toMatchObject({action: 'trash', id: 'legacy-word-file'});
+      expect((await DemoRecording.findById(old.id))!.deletedAt).toBeInstanceOf(Date);
+    } finally { await DemoRecording.deleteMany({userId: user!._id}); }
+  });
   it('replays a completed take without another Drive save, even after deletion', async () => {
     const spy = driveReply({ok: true, id: 'idempotent-file'});
     const take = body();
