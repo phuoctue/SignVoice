@@ -5,7 +5,7 @@ import { randomUUID } from 'crypto';
 import { createApp } from '../src/app';
 import { connectDatabase, disconnectDatabase } from '../src/config/database';
 import { User, UserRole } from '../src/models/User.model';
-import { Role } from '../src/models/Role.model';
+import { Role, permissions } from '../src/models/Role.model';
 import { Category } from '../src/models/Category.model';
 import { DictionaryEntry } from '../src/models/DictionaryEntry.model';
 import { AuthSession } from '../src/models/AuthSession.model';
@@ -54,6 +54,30 @@ describe('Admin custom roles and resource management',()=>{
     const listed=await request(app).get('/api/v1/admin/roles').set(auth()).expect(200);
     expect(listed.body.data.some((r:any)=>r._id===customId && !r.system)).toBe(true);
     expect(listed.body.data.filter((r:any)=>r.system)).toHaveLength(3);
+  });
+  it('keeps existing roles manageable when a permission has been retired', async () => {
+    const active = ['admin:access', 'staff:access', 'users:read', 'users:write',
+      'roles:read', 'roles:write', 'dictionary:read', 'dictionary:write', 'content:publish',
+      'categories:read', 'categories:write', 'sessions:read', 'sessions:write',
+      'collections:read', 'collections:moderate', 'rewards:read', 'rewards:write',
+      'demo:record',
+      'learning:read', 'learning:write'];
+    expect(permissions).toEqual(active);
+    const retired = 'retired:permission';
+    const legacy = new Role({name: 'Existing role', key: `LEGACY_${prefix}`});
+    await Role.collection.insertOne({...legacy.toObject(), permissions: [...active, retired]});
+    const id = legacy.id; roles.push(id);
+    const loaded = (await Role.findById(id))!;
+    expect(loaded.permissions).toEqual(active);
+    expect(loaded.toObject().permissions).toEqual(active);
+    expect(JSON.parse(JSON.stringify(loaded)).permissions).toEqual(active);
+    const listed = await request(app).get('/api/v1/admin/roles').set(auth()).expect(200);
+    expect(listed.body.data.find((row: any) => row._id === id).permissions).toEqual(active);
+    const options = await request(app).get('/api/v1/admin/users/role-options').set(auth()).expect(200);
+    expect(options.body.data.some((row: any) => row._id === id)).toBe(true);
+    await request(app).patch(`/api/v1/admin/roles/${id}`).set(auth()).send({name: 'Renamed role'}).expect(200);
+    await request(app).patch(`/api/v1/admin/roles/${id}`).set(auth()).send({permissions: [retired]}).expect(400);
+    await request(app).delete(`/api/v1/admin/roles/${id}`).set(auth()).expect(200);
   });
   it('assigns a role dynamically without replacing existing tokens; denies unrelated modules',async()=>{
     await request(app).patch(`/api/v1/admin/users/${readerId}`).set(auth()).send({customRoleId:customId}).expect(200);

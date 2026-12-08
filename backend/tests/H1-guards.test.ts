@@ -172,27 +172,28 @@ it('does not let a client result override an unanswered question in its server s
 });
 
 it.each(['STREAK_DAYS', 'WORDS_REMEMBERED'])('does not allocate a voucher from unverified %s progress', async condition => {
+  const now = new Date('2026-12-08T12:00:00Z');
   await User.updateOne({_id: userId}, {$set: {isGuest: false}});
   const definition = await RewardDefinition.create({name: 'H1 voucher', kind: 'VOUCHER_CODE', criteria: {type: condition, threshold: 1}});
   await RewardVoucher.create({definitionId: definition._id, code: 'H1-EXTERNAL-CODE', codeHash: `h1-${userId}`});
   await WordProgress.create({userId, topicId, entryId, stage: 'REMEMBERED'});
-  await LearningEvent.create({userId, topicId, entryId, topicName: 'H1', kind: 'PRACTICE', practiceId: 'client-practice', score: 10, applied: true});
-  const date = new Date().toISOString().slice(0, 10);
-  const grant = await grantReward(userId, definition._id, {days: 1, startDate: date, endDate: date}, new Date(), undefined, undefined, condition);
+  await LearningEvent.create({userId, topicId, entryId, topicName: 'H1', kind: 'PRACTICE', practiceId: 'client-practice', score: 10, applied: true, createdAt: now});
+  const grant = await grantReward(userId, definition._id, {days: 1, startDate: '2026-12-08', endDate: '2026-12-08'}, now, undefined, undefined, condition);
   expect(grant).toBeNull();
   expect(await RewardGrant.countDocuments({userId})).toBe(0);
   expect((await RewardVoucher.findOne({definitionId: definition._id}))!.allocatedTo).toBeNull();
 });
 
 it.each(['STREAK_DAYS', 'WORDS_REMEMBERED'])('still grants vouchers from server-graded %s events', async condition => {
+  // Noon UTC stays on the same calendar day in the default Vietnam reward timezone.
+  const now = new Date('2026-12-08T12:00:00Z');
   await User.updateOne({_id: userId}, {$set: {isGuest: false}});
   const definition = await RewardDefinition.create({name: 'H1 verified voucher', kind: 'VOUCHER_CODE', criteria: {type: condition, threshold: 1}});
   await RewardVoucher.create({definitionId: definition._id, code: 'H1-VERIFIED-CODE', codeHash: `verified-${userId}`});
   await WordProgress.create({userId, topicId, entryId, stage: 'REMEMBERED'});
   // This reserved namespace is emitted only by completePracticeSession; the legacy route rejects colons.
-  await LearningEvent.create({userId, topicId, entryId, topicName: 'H1', kind: 'PRACTICE', practiceId: `session:${new Types.ObjectId()}`, score: 10, applied: true});
-  const date = new Date().toISOString().slice(0, 10);
-  const grant = await grantReward(userId, definition._id, {days: 1, startDate: date, endDate: date}, new Date(), undefined, undefined, condition);
+  await LearningEvent.create({userId, topicId, entryId, topicName: 'H1', kind: 'PRACTICE', practiceId: `session:${new Types.ObjectId()}`, score: 10, applied: true, createdAt: now});
+  const grant = await grantReward(userId, definition._id, {days: 1, startDate: '2026-12-08', endDate: '2026-12-08'}, now, undefined, undefined, condition);
   expect(grant?.voucherCode).toBe('H1-VERIFIED-CODE');
   expect((await RewardVoucher.findOne({definitionId: definition._id}))!.allocatedTo).toEqual(userId);
 });

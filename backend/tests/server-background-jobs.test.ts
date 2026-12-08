@@ -50,7 +50,7 @@ describe('server background jobs', () => {
 
     expect(createApp).toHaveBeenCalledOnce();
     expect(ensureLearningIndexes).toHaveBeenCalledTimes(Number(!isLocalAtlas));
-    expect(ensureSentenceIndexes).toHaveBeenCalledWith({provision: !isLocalAtlas});
+    expect(ensureSentenceIndexes).toHaveBeenCalledWith({provision: !isLocalAtlas && !isProduction});
     expect(initializeRewards).toHaveBeenCalledOnce();
     const expectedStarts = Number(isProduction);
     expect(startNotificationDelivery).toHaveBeenCalledTimes(expectedStarts);

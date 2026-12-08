@@ -398,6 +398,7 @@ describe('opt-in Next public routing', () => {
     for (const path of [
       collection, `${collection}/them`, `${collection}/tu-rieng`,
       '/app/tu-dien/bo-suu-tap/kham-pha', `/app/tu-dien/bo-suu-tap/chia-se/${shareCode}`,
+      '/app/tu-dien/so-loi', '/app/tu-dien/on-tap/hom-nay', '/app/quan-tri/hoc-tap',
       '/app/tu-dien/yeu-thich', '/app/tu-dien/on-tap', `/app/tu-dien/on-tap/${id}`,
       '/app/ho-so', '/app/ho-so/chuyen-tai-khoan', '/app/ho-so/chinh-sua', '/app/ho-so/mat-khau', '/app/ho-so/quyen-rieng-tu', '/app/ho-so/giong-doc', '/app/ho-so/giao-dien', '/app/ho-so/dong-bo', '/app/ho-so/lich-hoc', '/app/ho-so/thong-tin', '/app/thong-bao',
       '/app/giao-tiep', '/app/giao-tiep/ky-hieu-thanh-giong-noi', '/app/giao-tiep/giong-noi-thanh-ky-hieu', '/app/hoi-thoai', `/app/hoi-thoai/${id}`,

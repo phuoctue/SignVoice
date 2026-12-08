@@ -1,0 +1,37 @@
+{
+  "type": "WORD",
+  "meaning": "nhà trọ",
+  "labels": [
+    "nhà trọ"
+  ],
+  "dataset": "VSL400_front",
+  "sourceClip": "P1_001801",
+  "originalSha256": "fa50eeedde5d8e25f75172302072a0dffe5e5f3f2ccc34f719eda59dd84ccb68",
+  "outputSha256": "6433e5cea09db79fe9b6d0a840ea87f1d2081de4d9eb43b921e15a494da5ebac",
+  "mediaId": "6433e5cea09db79fe9b6d0a840ea87f1d2081de4d9eb43b921e15a494da5ebac",
+  "source": "https://zenodo.org/records/17943574",
+  "mirror": "https://www.kaggle.com/datasets/nguyenanfms/vsl-vietnamese-sign-language-v2",
+  "license": "CC BY 4.0 as declared by the Kaggle mirror",
+  "notes": "VSL400; CC BY 4.0 as declared by the Kaggle mirror (An Nguyễn / nguyenanfms; creator Bowboochua9); https://www.kaggle.com/datasets/nguyenanfms/vsl-vietnamese-sign-language-v2; original record https://zenodo.org/records/17943574; license https://creativecommons.org/licenses/by/4.0/; changes: crop/trim/re-encode/audio removed.",
+  "changes": "crop/trim/re-encode/audio removed; mirror crop/trim retained; local full-clip re-encode without additional crop/trim; no audio",
+  "recipe": "libx264-crf23-medium-yuv420p-shorter-side-at-most480-preserve-aspect-sourcefps-noaudio-faststart",
+  "format": {
+    "width": 480,
+    "height": 480,
+    "fps": 25.0,
+    "duration": 2.88,
+    "codec": "h264",
+    "audio": false
+  },
+  "quality": {
+    "sampled_frames": 15,
+    "both_hands_fraction": 0.867,
+    "hands_inside_fraction": 1.0,
+    "face_fraction": 1.0,
+    "laplacian_median": 230.02
+  },
+  "screenedClips": 6,
+  "availableClips": 64,
+  "reviewRequired": false,
+  "publicationDecision": "Owner 2026-12-08: automatic PUBLISHED when quality passes and meaning is confident."
+}

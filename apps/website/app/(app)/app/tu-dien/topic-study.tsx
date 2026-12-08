@@ -179,6 +179,7 @@ function TopicStudySession({
 	useEffect(() => () => refreshAbortRef.current?.abort(), []);
 
 	useEffect(() => {
+		if (busy || !data?.items.length) return;
 		const dialog = lessonListRef.current;
 		if (!dialog) return;
 		const mobile = window.matchMedia("(max-width: 839px)");
@@ -1384,7 +1385,7 @@ function TopicStudySession({
 						)}
 					</div>
 
-					<dialog ref={lessonListRef} id="study-lesson-list" className="study-panel study-sidebar" role="dialog" aria-label="Danh sách bài học"
+					<dialog ref={lessonListRef} id="study-lesson-list" className="study-panel study-sidebar" aria-label="Danh sách bài học"
 						onClose={() => {
 							if (lessonListRef.current?.open) return;
 							setMobileMenuOpen(false);

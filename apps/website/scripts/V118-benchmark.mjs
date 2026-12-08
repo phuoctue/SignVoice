@@ -238,6 +238,7 @@ export async function fixtureCalibration() {
 }
 
 export async function benchmark(corpus, before = matchSign, options = {}) {
+	const identicalMatcher = before === matchSign && Object.keys(options).length === 0;
 	const rows = [],
 		attempts = [],
 		thresholds = [0.04, 0.05, 0.06, 0.07, 0.079657359, 0.09, 0.1, 0.12, 0.14];
@@ -282,7 +283,7 @@ export async function benchmark(corpus, before = matchSign, options = {}) {
 			for (const variant of variants) {
 				const capture = captureFor(target, variant),
 					after = measured(capture, target.template, matchSign, options),
-					old = measured(capture, target.template, before);
+					old = identicalMatcher ? after : measured(capture, target.template, before);
 				const g = row.genuine;
 				g.total++;
 				g.before += +old.passed;
@@ -304,7 +305,7 @@ export async function benchmark(corpus, before = matchSign, options = {}) {
 				for (const { item, kind } of wrong) {
 					const capture = captureFor(item, variant),
 						after = measured(capture, target.template, matchSign, options),
-						old = measured(capture, target.template, before);
+						old = identicalMatcher ? after : measured(capture, target.template, before);
 					row.impostors[kind] ??= {
 						total: 0,
 						before: 0,

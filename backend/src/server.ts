@@ -32,7 +32,7 @@ async function startServer(): Promise<void> {
     await connectDatabase();
     await loadChainTransition();
     if (!env.isLocalAtlas) await ensureLearningIndexes();
-    await ensureSentenceIndexes({provision: !env.isLocalAtlas});
+    await ensureSentenceIndexes({provision: !env.isLocalAtlas && !env.isProduction});
     await initializeRewards();
 
     // Create Express app

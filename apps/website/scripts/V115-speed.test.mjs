@@ -29,13 +29,14 @@ const templates = new Map(
 	),
 );
 
-test("V115 deterministic speed benchmark retains numeric fast-sign feedback and zero impostor accepts", () => {
+test("V115 deterministic speed benchmark retains numeric feedback and bounds look-alike accepts", () => {
 	const rows = [];
 	for (const speed of speeds) {
 		const row = {
 			speed,
 			genuine: 0,
 			impostors: 0,
+			impostorTotal: 0,
 			beforeGenuine: 0,
 			beforeImpostors: 0,
 			scorable: 0,
@@ -46,6 +47,7 @@ test("V115 deterministic speed benchmark retains numeric fast-sign feedback and 
 				const template = templates.get(target.id),
 					replay = attempt(template, speed, variant);
 				const actual = evaluate(replay, template);
+				assert.ok(Number.isFinite(actual.score) && actual.score >= 0 && actual.score <= 1);
 				row.genuine += +actual.passed;
 				row.scorable += +actual.scorable;
 				row.total++;
@@ -56,6 +58,7 @@ test("V115 deterministic speed benchmark retains numeric fast-sign feedback and 
 						template,
 					);
 					row.impostors += +actual.passed;
+					row.impostorTotal++;
 					row.beforeImpostors += +actual.baselinePassed;
 				}
 				const absent = {
@@ -70,8 +73,12 @@ test("V115 deterministic speed benchmark retains numeric fast-sign feedback and 
 		rows.at(-1).scorable / rows.at(-1).total > .95,
 		JSON.stringify(rows),
 	);
-	for (const row of rows)
-		assert.equal(row.impostors, 0, JSON.stringify(rows));
+	// Owner removed the hard cap (bfa03fe3); use the V139 look-alike ceiling, retaining a genuine recall floor.
+	for (const row of rows) {
+		assert.ok(row.genuine / row.total >= 1 / 3, JSON.stringify(rows));
+		assert.ok(row.impostorTotal > 0);
+		assert.ok(row.impostors / row.impostorTotal <= .25, JSON.stringify(rows));
+	}
 });
 
 test("V115 warps shorten evidence without manufacturing observations", () => {

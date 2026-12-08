@@ -221,6 +221,7 @@ function DemoRecording() {
   const [sessionTakes, setSessionTakes] = useState<SessionTake[]>([]);
   const [wordTakes, setWordTakes] = useState<{ word: string; items: Recent[] }>();
   const [revision, setRevision] = useState(0);
+  const takesReadRevision = useRef(0);
   const deletedIds = useRef(new Set<string>());
   const deletingRef = useRef(new Map<string, Recent>());
   const [deleting, setDeleting] = useState<Recent[]>([]);
@@ -265,11 +266,13 @@ function DemoRecording() {
 
   useEffect(() => {
     if (!word) return;
+    takesReadRevision.current = revision;
     const controller = new AbortController();
     void request(`${endpoint}/takes?word=${encodeURIComponent(word)}`, value => {
       const data = value as { takes?: Omit<Recent, "word">[] } | null;
       return Array.isArray(data?.takes) ? data.takes : undefined;
     }, { signal: controller.signal }).then(items => {
+      if (controller.signal.aborted || takesReadRevision.current !== revision) return;
       setWordTakes({ word, items: items.filter(item => !deletedIds.current.has(item.id)).map(item => ({ ...item, word })) });
     }).catch(error => { if (!controller.signal.aborted) { setFailed(true); setStatus(errorMessage(error)); } });
     return () => controller.abort();
@@ -393,7 +396,7 @@ function DemoRecording() {
   }, [advance, oneTake, updateQueue]);
 
   useEffect(() => {
-    const item = queueRef.current.find(entry => !entry.error);
+    const item = queue.find(entry => !entry.error);
     if (!item || processing.current) return;
     processing.current = true;
     void (async () => {

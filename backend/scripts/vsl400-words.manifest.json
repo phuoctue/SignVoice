@@ -1,0 +1,2123 @@
+{
+  "version": 2,
+  "complete": true,
+  "publication": "PUBLISHED",
+  "comparison": "PRODUCTION_EXPORT",
+  "exportSha256": "8e16396c80df8a812bc36d6a735c181580481e780d3363b9e490aa3c66ec7fbe",
+  "entries": [
+    {
+      "word": "bàn phím",
+      "sourceClip": "P1_001996",
+      "mediaId": "d1d5c398cf16bfaab784ba21531b0ad806a17510e291eafa64f7228f25517ce7",
+      "definition": "Thiết bị có các phím dùng để nhập chữ, số và lệnh vào máy tính.",
+      "usageExample": "Tôi dùng bàn phím để gõ văn bản.",
+      "categoryAnchor": "bàn phím (máy vi tính)",
+      "tags": [
+        "vsl400",
+        "công nghệ"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "7a2685169878dd10ac48d314"
+    },
+    {
+      "word": "bánh bao",
+      "sourceClip": "P4_011779",
+      "mediaId": "3584fdc91d6e8fe94457eb9beb3e9476855412ea161f42a18bdba68e7119b804",
+      "definition": "Bánh làm từ bột mì, thường có nhân và được làm chín bằng hơi nước.",
+      "usageExample": "Tôi ăn một chiếc bánh bao vào buổi sáng.",
+      "categoryAnchor": "bánh giò",
+      "tags": [
+        "vsl400",
+        "ẩm thực"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "945421628bc019121b9af87e"
+    },
+    {
+      "word": "bánh chưng",
+      "sourceClip": "P2_003666",
+      "mediaId": "8652f7371ad95c32079c533cbdc57e1addd0948568c31a3ca7e19d26e0a3b2d4",
+      "definition": "Bánh truyền thống thường có dạng vuông, làm từ gạo nếp với nhân đậu xanh và thịt lợn, được gói trong lá rồi luộc chín.",
+      "usageExample": "Gia đình tôi gói bánh chưng vào dịp Tết.",
+      "categoryAnchor": "bánh giò",
+      "tags": [
+        "vsl400",
+        "ẩm thực"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "945421628bc019121b9af87e"
+    },
+    {
+      "word": "bánh tét",
+      "sourceClip": "P4_012782",
+      "mediaId": "4b8057351b0c8a946a6e4f5cdc726f4a5aa0016f0dc30cf31b00710d34649095",
+      "definition": "Bánh làm từ gạo nếp, có dạng đòn dài, được gói trong lá rồi nấu chín.",
+      "usageExample": "Bà cắt bánh tét thành từng khoanh.",
+      "categoryAnchor": "bánh giò",
+      "tags": [
+        "vsl400",
+        "ẩm thực"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "945421628bc019121b9af87e"
+    },
+    {
+      "word": "bánh xèo",
+      "sourceClip": "P3_007181",
+      "mediaId": "fe7e73ba18bfe79a5ab1b08a8d4324fdd0de42e121730060bf03a24224c91c25",
+      "definition": "Bánh có vỏ bột mỏng được đổ trên chảo nóng, thường ăn cùng rau và nước chấm.",
+      "usageExample": "Chúng tôi ăn bánh xèo với rau sống.",
+      "categoryAnchor": "bánh bột lọc",
+      "tags": [
+        "vsl400",
+        "ẩm thực"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "945421628bc019121b9af87e"
+    },
+    {
+      "word": "bây giờ",
+      "sourceClip": "P1_001903",
+      "mediaId": "35e0f1a39b3a1664b1ab54a37e204725acfd869c977b6c54a71a7fa93a1547a2",
+      "definition": "Thời điểm hiện tại khi người nói đang đề cập đến.",
+      "usageExample": "Bây giờ chúng ta bắt đầu buổi học.",
+      "categoryAnchor": "hôm nay",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "bóng đá",
+      "sourceClip": "P2_003619",
+      "mediaId": "f25f7bec1ec0eef4973546b8cb897102d1e353641d4e44340be04cd8f2736d8d",
+      "definition": "Môn thể thao trong đó hai đội chủ yếu dùng chân đưa bóng vào khung thành của đối phương.",
+      "usageExample": "Các bạn chơi bóng đá ở sân trường.",
+      "categoryAnchor": "bóng chuyền",
+      "tags": [
+        "vsl400",
+        "thể thao"
+      ],
+      "aliases": [
+        "túc cầu"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "93d2f8e59a1d6942c229ad28"
+    },
+    {
+      "word": "bắt chước",
+      "sourceClip": "P2_005000",
+      "mediaId": "41f4c2373f9ddb90f66ea222cb5265a441707cfa2e97f1c24bb587c07c2b6280",
+      "definition": "Làm theo hành động, cách nói hoặc cách làm của người khác.",
+      "usageExample": "Em bé bắt chước động tác của chị.",
+      "categoryAnchor": "hành động",
+      "tags": [
+        "vsl400",
+        "hành động"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "36b81869ec01034bc8694230"
+    },
+    {
+      "word": "cao (đồ vật)",
+      "sourceClip": "P2_003943",
+      "mediaId": "f394975247b22e057b51c913b2eb781bbaccac133640196387d485d81514e3c9",
+      "definition": "Có khoảng cách lớn từ phần thấp nhất đến phần cao nhất của đồ vật.",
+      "usageExample": "Chiếc tủ này cao hơn chiếc bàn.",
+      "categoryAnchor": "thấp hơn",
+      "tags": [
+        "vsl400",
+        "kích thước"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "c2f31ce970c3efbdd44f98e4"
+    },
+    {
+      "word": "chơi cờ",
+      "sourceClip": "P1_001938",
+      "mediaId": "bb2a509143e00a7bc5510bc53ba140865bc6385eb22823df42ad919569537635",
+      "definition": "Tham gia trò chơi có bàn cờ và các quân cờ được di chuyển theo luật.",
+      "usageExample": "Ông và cháu cùng chơi cờ vào buổi chiều.",
+      "categoryAnchor": "luật chơi",
+      "tags": [
+        "vsl400",
+        "giải trí"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "68e72f609bd3316f00b2ead9"
+    },
+    {
+      "word": "chết",
+      "sourceClip": "P1_002449",
+      "mediaId": "b753af080ef77838979e8a9d490cd2594c90435420fd5192cf8f63b16fd745fa",
+      "definition": "Chấm dứt các hoạt động sống của một sinh vật.",
+      "usageExample": "Cây có thể chết nếu thiếu nước quá lâu.",
+      "categoryAnchor": "mất (chết) (chỉ người)",
+      "tags": [
+        "vsl400",
+        "sự sống"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "7767aca7ffdfc6c0d4fd6651"
+    },
+    {
+      "word": "chụp hình",
+      "sourceClip": "P1_002205",
+      "mediaId": "7adf99df8b78f9a68d481cb66434da8f946a3f76594ba637b76514a851a5461e",
+      "definition": "Dùng máy ảnh hoặc thiết bị có camera để ghi lại hình ảnh.",
+      "usageExample": "Chúng tôi chụp hình trước cổng trường.",
+      "categoryAnchor": "chụp ảnh",
+      "tags": [
+        "vsl400",
+        "hành động"
+      ],
+      "aliases": [
+        "chụp ảnh"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "a82a19a0712bba0b78da7451"
+    },
+    {
+      "word": "con heo",
+      "sourceClip": "P1_002364",
+      "mediaId": "a247b45b8aed36e5b0dd0f5fbab911a44ca042cea07a0cadbc2c6c6025c769d5",
+      "definition": "Động vật có vú thường được nuôi để lấy thịt, có mõm dài và thân chắc.",
+      "usageExample": "Con heo đang ăn trong chuồng.",
+      "categoryAnchor": "con lợn (con heo)",
+      "tags": [
+        "vsl400",
+        "động vật"
+      ],
+      "aliases": [
+        "con lợn"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "bbd2f048fc2ae9b5af8d8946"
+    },
+    {
+      "word": "cái bàn",
+      "sourceClip": "P1_001729",
+      "mediaId": "e95cc469c39be5ed5fecbb1fa6ae952781e6d63f050c3a97bfb6589b929291d0",
+      "definition": "Đồ dùng có mặt phẳng được đỡ bằng chân, dùng để đặt đồ vật hoặc làm việc.",
+      "usageExample": "Tôi đặt quyển sách lên cái bàn.",
+      "categoryAnchor": "bàn ghế",
+      "tags": [
+        "vsl400",
+        "đồ dùng"
+      ],
+      "aliases": [
+        "bàn"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "8dd3cb4085a266dcf7f14cad"
+    },
+    {
+      "word": "cái chảo",
+      "sourceClip": "P1_001734",
+      "mediaId": "9480d99def102ece69464b71a79f9ee456f8cbfb099e60c40550ad447df76f9d",
+      "definition": "Dụng cụ nấu ăn có lòng tương đối nông, thường dùng để rán hoặc xào.",
+      "usageExample": "Mẹ dùng cái chảo để xào rau.",
+      "categoryAnchor": "chảo",
+      "tags": [
+        "vsl400",
+        "nhà bếp"
+      ],
+      "aliases": [
+        "chảo"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "b6a9339def331692f8ed41af"
+    },
+    {
+      "word": "cái cửa",
+      "sourceClip": "P1_001742",
+      "mediaId": "db11bcbba1e016e47fbfd0ee7dec9d3b6e6c0d638919bea304cc09d338d2b71b",
+      "definition": "Bộ phận đóng mở ở lối ra vào một ngôi nhà, phòng hoặc không gian kín.",
+      "usageExample": "Bạn đóng cái cửa giúp tôi nhé.",
+      "categoryAnchor": "cửa sổ",
+      "tags": [
+        "vsl400",
+        "nhà ở"
+      ],
+      "aliases": [
+        "cửa"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "da4f3c8396f2e7d74fedf43f"
+    },
+    {
+      "word": "cái ghế",
+      "sourceClip": "P4_011438",
+      "mediaId": "45a5d1b41badde2f5e30354bd57309f509e4c31f29ff54fe8c670c82a87b03d7",
+      "definition": "Đồ dùng có mặt để ngồi và thường có chân đỡ.",
+      "usageExample": "Em kéo cái ghế lại gần bàn.",
+      "categoryAnchor": "ghế",
+      "tags": [
+        "vsl400",
+        "đồ dùng"
+      ],
+      "aliases": [
+        "ghế"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "7765b1dd7b2b6a5d442f6e2b"
+    },
+    {
+      "word": "cái kéo",
+      "sourceClip": "P4_012830",
+      "mediaId": "454297432685d1a5df548f5b8508ecb40062f05ba094ca80a554f923ddcf11a7",
+      "definition": "Dụng cụ gồm hai lưỡi cắt chuyển động quanh một điểm nối, dùng để cắt vật liệu.",
+      "usageExample": "Tôi dùng cái kéo để cắt giấy.",
+      "categoryAnchor": "bút",
+      "tags": [
+        "vsl400",
+        "đồ dùng"
+      ],
+      "aliases": [
+        "kéo"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "df259923cd847d35c27d9333"
+    },
+    {
+      "word": "cái nồi",
+      "sourceClip": "P1_002582",
+      "mediaId": "39ed93ab0a919385c52532f0872db6145d3f6370a802ca0c53ffda51aecf93ba",
+      "definition": "Dụng cụ có lòng sâu dùng để nấu thức ăn hoặc đun chất lỏng.",
+      "usageExample": "Cái nồi đang được đặt trên bếp.",
+      "categoryAnchor": "nồi",
+      "tags": [
+        "vsl400",
+        "nhà bếp"
+      ],
+      "aliases": [
+        "nồi"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "32feafdccc8847731448c282"
+    },
+    {
+      "word": "cái quần",
+      "sourceClip": "P4_012839",
+      "mediaId": "feb8217a44559abdef7c760e25f0eee8f9311f93186ef9bfd1e9a10753e420a6",
+      "definition": "Trang phục mặc từ eo xuống, có hai phần ống dành cho hai chân.",
+      "usageExample": "Em gấp cái quần rồi cất vào tủ.",
+      "categoryAnchor": "quần âu",
+      "tags": [
+        "vsl400",
+        "trang phục"
+      ],
+      "aliases": [
+        "quần"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "cd157e2f463fa046e2291a5a"
+    },
+    {
+      "word": "cái áo",
+      "sourceClip": "P4_012837",
+      "mediaId": "454236c0d24a6c25376897394bb9053edbaf0d296e1ed4698e548e94ade16a0a",
+      "definition": "Trang phục dùng để che phần thân trên của cơ thể.",
+      "usageExample": "Tôi mặc cái áo màu xanh.",
+      "categoryAnchor": "cổ áo",
+      "tags": [
+        "vsl400",
+        "trang phục"
+      ],
+      "aliases": [
+        "áo"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "0e17d90bf19d18cfe6687dd9"
+    },
+    {
+      "word": "cái đèn",
+      "sourceClip": "P4_011464",
+      "mediaId": "6e8c5b025ddb1efbd7e6c34665e824d78c519ae16f3250fdf1e5d4dfd087c34f",
+      "definition": "Thiết bị tạo ra ánh sáng để chiếu sáng một khu vực.",
+      "usageExample": "Tôi bật cái đèn trên bàn học.",
+      "categoryAnchor": "đèn điện",
+      "tags": [
+        "vsl400",
+        "đồ dùng"
+      ],
+      "aliases": [
+        "đèn"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "7765b1dd7b2b6a5d442f6e2b"
+    },
+    {
+      "word": "công ty",
+      "sourceClip": "P4_012590",
+      "mediaId": "4d6025e9b9e8ff0997a96489ecc597a80d36028561ef63ca31c487117fb52b59",
+      "definition": "Tổ chức kinh doanh được thành lập để thực hiện hoạt động sản xuất hoặc cung cấp hàng hóa, dịch vụ.",
+      "usageExample": "Chị tôi làm việc tại một công ty gần nhà.",
+      "categoryAnchor": "công việc",
+      "tags": [
+        "vsl400",
+        "công việc"
+      ],
+      "aliases": [
+        "doanh nghiệp"
+      ],
+      "difficulty": "INTERMEDIATE",
+      "categoryId": "8b282c589273a7d64dd76250"
+    },
+    {
+      "word": "cười",
+      "sourceClip": "P1_002442",
+      "mediaId": "286d6b3596bb7e893769f5d842f905ca3b8a828891ae8e9f6c3146e762f8034b",
+      "definition": "Biểu lộ niềm vui hoặc phản ứng bằng nét mặt, có thể kèm theo âm thanh.",
+      "usageExample": "Em bé cười khi nhìn thấy mẹ.",
+      "categoryAnchor": "vui vẻ",
+      "tags": [
+        "vsl400",
+        "cảm xúc"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "e8dbaff3068b763df39986e8"
+    },
+    {
+      "word": "cảm thấy",
+      "sourceClip": "P1_002184",
+      "mediaId": "ff1e4847d5cc3fc0bcd7e3a68edc8dfc8bc6706a3bd454c0a9cf636c85905c13",
+      "definition": "Nhận biết một trạng thái, cảm giác hoặc cảm xúc của bản thân.",
+      "usageExample": "Tôi cảm thấy vui khi gặp bạn.",
+      "categoryAnchor": "vui vẻ",
+      "tags": [
+        "vsl400",
+        "cảm xúc"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "e8dbaff3068b763df39986e8"
+    },
+    {
+      "word": "dụng cụ học tập",
+      "sourceClip": "P2_006300",
+      "mediaId": "d380aab63a17f3e1a61211e3b03daba1d325d9efc8b2edc4c9a6e2c6970cbf54",
+      "definition": "Những đồ vật được dùng để hỗ trợ việc học và luyện tập.",
+      "usageExample": "Em chuẩn bị dụng cụ học tập trước khi đến lớp.",
+      "categoryAnchor": "đồ dùng học tập",
+      "tags": [
+        "vsl400",
+        "học tập"
+      ],
+      "aliases": [
+        "đồ dùng học tập"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "df259923cd847d35c27d9333"
+    },
+    {
+      "word": "giàu",
+      "sourceClip": "P4_012153",
+      "mediaId": "3fae19cf824823c782a7849aa18af98c55295fc88b6f75bc33f696ca60fd8670",
+      "definition": "Có nhiều tiền bạc hoặc tài sản.",
+      "usageExample": "Gia đình ấy trở nên giàu nhờ làm ăn chăm chỉ.",
+      "categoryAnchor": "giàu có",
+      "tags": [
+        "vsl400",
+        "kinh tế"
+      ],
+      "aliases": [
+        "giàu có"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "9a33551a157d36dac2a04d40"
+    },
+    {
+      "word": "giáng sinh",
+      "sourceClip": "P4_012719",
+      "mediaId": "b0067da4c5b8a659ac10f51a9edf9ea6d1d6b239568cdd6e59e7ca85a42a4682",
+      "definition": "Ngày lễ của Kitô giáo kỷ niệm sự ra đời của Chúa Giêsu, được tổ chức phổ biến vào ngày 25 tháng 12.",
+      "usageExample": "Thành phố được trang trí vào dịp Giáng sinh.",
+      "categoryAnchor": "lễ nô-en",
+      "tags": [
+        "vsl400",
+        "ngày lễ"
+      ],
+      "aliases": [
+        "Noel"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "ede74a39ff348cebb0dd481a"
+    },
+    {
+      "word": "giặt đồ",
+      "sourceClip": "P1_002162",
+      "mediaId": "76d79df94f9c1873192e3f3ba648a4f7cd94729b45e6b8784a7bf3a9b09bf6dd",
+      "definition": "Làm sạch quần áo hoặc đồ vải bằng nước và chất giặt rửa.",
+      "usageExample": "Tôi giặt đồ vào cuối tuần.",
+      "categoryAnchor": "giặt quần áo",
+      "tags": [
+        "vsl400",
+        "sinh hoạt"
+      ],
+      "aliases": [
+        "giặt quần áo"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "f00dc4c9de15203087a1c716"
+    },
+    {
+      "word": "gối (đầu)",
+      "sourceClip": "P2_005128",
+      "mediaId": "af519072d54062f96419707ee24d496f2dcbe12ee036ba64a0e5ab6a116116ed",
+      "definition": "Đồ dùng mềm để kê đầu khi nằm hoặc nghỉ ngơi.",
+      "usageExample": "Tôi đặt chiếc gối ở đầu giường.",
+      "categoryAnchor": "cái gối",
+      "tags": [
+        "vsl400",
+        "đồ dùng"
+      ],
+      "aliases": [
+        "gối đầu"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "8451e4f75f1bb49103916389"
+    },
+    {
+      "word": "hay (khen)",
+      "sourceClip": "P1_002291",
+      "mediaId": "0b9d4fa59425a872453f13ea30df3299be949e83874d90bb8ea43ba6b498e74c",
+      "definition": "Có chất lượng hoặc nội dung gây thích thú, được dùng để bày tỏ sự khen ngợi.",
+      "usageExample": "Bài hát này rất hay.",
+      "categoryAnchor": "tuyệt vời",
+      "tags": [
+        "vsl400",
+        "đánh giá"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "652fc3434af00293ae27232d"
+    },
+    {
+      "word": "hiền",
+      "sourceClip": "P1_002330",
+      "mediaId": "806e03054d88bdd1392b1533983a0c57ca9feb5cba131dd1a6c54ff073f99bfd",
+      "definition": "Có tính nết ôn hòa, ít gây gổ và thường đối xử nhẹ nhàng với người khác.",
+      "usageExample": "Cô giáo của em rất hiền.",
+      "categoryAnchor": "hiền lành",
+      "tags": [
+        "vsl400",
+        "tính cách"
+      ],
+      "aliases": [
+        "hiền lành"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "2df75ba37687321aff933583"
+    },
+    {
+      "word": "hy vọng",
+      "sourceClip": "P1_002143",
+      "mediaId": "d9e4bb29a3162f4127ebdf31ba8c252b8d35cf7d9b5a76a4220883fa1fcc5116",
+      "definition": "Mong đợi một điều tốt đẹp có thể xảy ra.",
+      "usageExample": "Tôi hy vọng ngày mai trời đẹp.",
+      "categoryAnchor": "hi vọng",
+      "tags": [
+        "vsl400",
+        "cảm xúc"
+      ],
+      "aliases": [
+        "hi vọng"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "995f2dfe90cb1aaa1e499f0d"
+    },
+    {
+      "word": "hàn quốc",
+      "sourceClip": "P1_002339",
+      "mediaId": "8b283e3ad7ca0ead341448db7d4986cf4116c33710892341148c5e4b22faf458",
+      "definition": "Hàn Quốc là tên một quốc gia ở Đông Á.",
+      "usageExample": "Tôi muốn tìm hiểu về văn hóa Hàn Quốc.",
+      "categoryAnchor": "nước việt nam",
+      "tags": [
+        "vsl400",
+        "quốc gia"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "47c2ffdff68891bbfdbb7877"
+    },
+    {
+      "word": "học",
+      "sourceClip": "P7_021270",
+      "mediaId": "2eb4a66adb4766de97440007226b93a967629b0ae4410c7caa00d4d71e5330e5",
+      "definition": "Tiếp nhận và rèn luyện kiến thức, kỹ năng thông qua tìm hiểu hoặc thực hành.",
+      "usageExample": "Em học ngôn ngữ ký hiệu mỗi ngày.",
+      "categoryAnchor": "kiến thức",
+      "tags": [
+        "vsl400",
+        "học tập"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "605b180f1c545dba257d0d7c"
+    },
+    {
+      "word": "khoe khoang",
+      "sourceClip": "P1_002136",
+      "mediaId": "49ca4ed6ff6ca948cc60d8ddaebdce1b66b7b5cdb7746bb4e59d587604533999",
+      "definition": "Thường xuyên nói hoặc thể hiện về bản thân để được người khác chú ý hay khen ngợi.",
+      "usageExample": "Bạn ấy không thích khoe khoang thành tích của mình.",
+      "categoryAnchor": "vênh váo",
+      "tags": [
+        "vsl400",
+        "tính cách"
+      ],
+      "aliases": [],
+      "difficulty": "INTERMEDIATE",
+      "categoryId": "763605fa41d7d5df559b660f"
+    },
+    {
+      "word": "khăn quàng cổ",
+      "sourceClip": "P2_005412",
+      "mediaId": "02ab71cc1f7a4c4b78082fa7cd1249dbb28599f80c9cfa2b7b5d26f5b00034c2",
+      "definition": "Dải vải dùng để quấn quanh cổ nhằm giữ ấm hoặc làm đẹp.",
+      "usageExample": "Tôi mang khăn quàng cổ khi trời lạnh.",
+      "categoryAnchor": "cổ áo",
+      "tags": [
+        "vsl400",
+        "trang phục"
+      ],
+      "aliases": [
+        "khăn choàng cổ"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "0e17d90bf19d18cfe6687dd9"
+    },
+    {
+      "word": "laptop",
+      "sourceClip": "P4_012812",
+      "mediaId": "9cff0696e312ad28b5d3cafb910f33572177015b6cebd8f87e9ae5a487449b03",
+      "definition": "Máy tính cá nhân có thiết kế gọn, có thể mang theo và sử dụng ở nhiều nơi.",
+      "usageExample": "Tôi mang laptop đến thư viện để học.",
+      "categoryAnchor": "máy tính (laptop)",
+      "tags": [
+        "vsl400",
+        "công nghệ"
+      ],
+      "aliases": [
+        "máy tính xách tay"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "dc8ea43f54cd67d6435ca5d4"
+    },
+    {
+      "word": "luật sư",
+      "sourceClip": "P2_005447",
+      "mediaId": "4bbc4df3bc0f8e4d96bdced0aa467c2d96c0803f4baad6ec32cbdef562421200",
+      "definition": "Người hành nghề tư vấn pháp luật và bảo vệ quyền, lợi ích hợp pháp cho khách hàng theo quy định.",
+      "usageExample": "Gia đình nhờ luật sư tư vấn về hợp đồng.",
+      "categoryAnchor": "kiến trúc sư",
+      "tags": [
+        "vsl400",
+        "nghề nghiệp"
+      ],
+      "aliases": [],
+      "difficulty": "INTERMEDIATE",
+      "categoryId": "e752f5bcf10a85203a539536"
+    },
+    {
+      "word": "lùn",
+      "sourceClip": "P4_012469",
+      "mediaId": "f017862f5a06089329b56880f4e5c4780500ef773f6d893783761de802d100b0",
+      "definition": "Có chiều cao cơ thể thấp hơn mức thường thấy ở cùng nhóm tuổi hoặc loài.",
+      "usageExample": "Giống cây này lùn nên dễ chăm sóc.",
+      "categoryAnchor": "cao (người)",
+      "tags": [
+        "vsl400",
+        "kích thước"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "6b74acac5d53fea548c4c13c"
+    },
+    {
+      "word": "lười biếng",
+      "sourceClip": "P2_004235",
+      "mediaId": "327ce974b987b9da28e516d8045e0329f2355bfcb6dd67e915228d0924113814",
+      "definition": "Thường ngại cố gắng hoặc không muốn làm công việc cần thực hiện.",
+      "usageExample": "Sự lười biếng khiến công việc bị chậm lại.",
+      "categoryAnchor": "bướng bỉnh",
+      "tags": [
+        "vsl400",
+        "tính cách"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "763605fa41d7d5df559b660f"
+    },
+    {
+      "word": "lễ tân",
+      "sourceClip": "P3_007292",
+      "mediaId": "f774e536a4d2f36815cb5a10217550688416de20b7aefd489361fbba537623e9",
+      "definition": "Người phụ trách đón tiếp, hướng dẫn và hỗ trợ khách tại một cơ sở.",
+      "usageExample": "Nhân viên lễ tân hướng dẫn khách nhận phòng.",
+      "categoryAnchor": "tiếp tân",
+      "tags": [
+        "vsl400",
+        "nghề nghiệp"
+      ],
+      "aliases": [
+        "tiếp tân"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "a6bbb5481c7f7566eada9e23"
+    },
+    {
+      "word": "màu hồng",
+      "sourceClip": "P4_012311",
+      "mediaId": "b7728b34940b3bfa0f224d67317c35574d2ddf493d90cfaceaa796f18e305888",
+      "definition": "Màu đỏ nhạt, thường được liên tưởng đến màu của một số loài hoa hồng.",
+      "usageExample": "Tôi chọn một chiếc áo màu hồng.",
+      "categoryAnchor": "màu đỏ",
+      "tags": [
+        "vsl400",
+        "màu sắc"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "43751ab6b9151431d75d0a94"
+    },
+    {
+      "word": "màu tím",
+      "sourceClip": "P1_002383",
+      "mediaId": "a995adfc24a74347401667e11eaa25d34852433d78af89ad1a3cb2e2906be6d0",
+      "definition": "Màu có sắc gần với màu hoa cà, thường được tạo bằng cách pha đỏ với xanh lam.",
+      "usageExample": "Tôi chọn một chiếc áo màu tím.",
+      "categoryAnchor": "màu đỏ",
+      "tags": [
+        "vsl400",
+        "màu sắc"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "43751ab6b9151431d75d0a94"
+    },
+    {
+      "word": "màu vàng",
+      "sourceClip": "P1_002374",
+      "mediaId": "8ec614c86e35a193afa380df3b92f54254f77f41adf132eb52ccad5b6941b096",
+      "definition": "Màu có sắc giống màu của nghệ hoặc hoa hướng dương.",
+      "usageExample": "Tôi chọn một chiếc áo màu vàng.",
+      "categoryAnchor": "màu đỏ",
+      "tags": [
+        "vsl400",
+        "màu sắc"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "43751ab6b9151431d75d0a94"
+    },
+    {
+      "word": "mát mẻ",
+      "sourceClip": "P4_013074",
+      "mediaId": "4bc4644d4328a2054dfaac16459a8e25b750c335fd95b0a03bc6bcd1fd04d8a8",
+      "definition": "Có nhiệt độ dễ chịu, không nóng bức.",
+      "usageExample": "Buổi sáng trong công viên rất mát mẻ.",
+      "categoryAnchor": "dễ chịu",
+      "tags": [
+        "vsl400",
+        "thời tiết"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "7d313a2a4041ec81382dcca5"
+    },
+    {
+      "word": "máy giặt",
+      "sourceClip": "P4_012573",
+      "mediaId": "99a23e52f92f378500700e762529826eba53b41be759243f2455b0c2119214e4",
+      "definition": "Thiết bị dùng để giặt sạch quần áo và đồ vải bằng cơ chế tự động hoặc bán tự động.",
+      "usageExample": "Tôi cho quần áo vào máy giặt.",
+      "categoryAnchor": "điều hòa",
+      "tags": [
+        "vsl400",
+        "đồ gia dụng"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "7765b1dd7b2b6a5d442f6e2b"
+    },
+    {
+      "word": "máy tính cầm tay",
+      "sourceClip": "P1_002019",
+      "mediaId": "63c00ec840f522a65ab83478d41903d1b0b6c7ad92c3f4b2a4a17bd10464f4b6",
+      "definition": "Thiết bị điện tử nhỏ dùng để thực hiện các phép tính.",
+      "usageExample": "Em dùng máy tính cầm tay để kiểm tra kết quả.",
+      "categoryAnchor": "máy tính bỏ túi",
+      "tags": [
+        "vsl400",
+        "học tập"
+      ],
+      "aliases": [
+        "máy tính bỏ túi"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "3d72ddc1b60473eed9f6a3fa"
+    },
+    {
+      "word": "máy điều hòa",
+      "sourceClip": "P1_003471",
+      "mediaId": "68ea907de86085fb0c2e607a26012d9a88f4f5df0168af46b25ca5344d1387fc",
+      "definition": "Thiết bị dùng để điều chỉnh nhiệt độ và điều kiện không khí trong một không gian.",
+      "usageExample": "Chúng tôi bật máy điều hòa khi trời nóng.",
+      "categoryAnchor": "điều hòa",
+      "tags": [
+        "vsl400",
+        "đồ gia dụng"
+      ],
+      "aliases": [
+        "máy lạnh",
+        "điều hòa nhiệt độ"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "7765b1dd7b2b6a5d442f6e2b"
+    },
+    {
+      "word": "mì gói",
+      "sourceClip": "P4_012767",
+      "mediaId": "ac5e582da1e9178631a9fa560812796a4ba7fabbf528a8909e9a61d5c94557ea",
+      "definition": "Mì được chế biến và đóng gói sẵn, thường dùng sau khi nấu hoặc ngâm với nước nóng.",
+      "usageExample": "Tôi nấu một gói mì cho bữa ăn nhanh.",
+      "categoryAnchor": "bánh mì",
+      "tags": [
+        "vsl400",
+        "ẩm thực"
+      ],
+      "aliases": [
+        "mì ăn liền"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "bc9a32d6c3b3678446778bcb"
+    },
+    {
+      "word": "mùa khô",
+      "sourceClip": "P1_003525",
+      "mediaId": "f4ed92fa9520ba7b73f0a3bbe22b6c2165810966c69f29f9ee50fbd68a109856",
+      "definition": "Khoảng thời gian trong năm có lượng mưa ít hơn rõ rệt so với mùa mưa ở cùng khu vực.",
+      "usageExample": "Người dân tích trữ nước để dùng trong mùa khô.",
+      "categoryAnchor": "mùa hè",
+      "tags": [
+        "vsl400",
+        "thời tiết"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "b3c9d3c4b424e56ba0632cb6"
+    },
+    {
+      "word": "mùa mưa",
+      "sourceClip": "P1_003522",
+      "mediaId": "f4b7c235103fd145fc2b1131382f53b7044b2748519aec8f13b2a822fb2eee1c",
+      "definition": "Khoảng thời gian trong năm có mưa thường xuyên hoặc lượng mưa tập trung nhiều.",
+      "usageExample": "Chúng tôi mang áo mưa khi đi học vào mùa mưa.",
+      "categoryAnchor": "mùa hè",
+      "tags": [
+        "vsl400",
+        "thời tiết"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "b3c9d3c4b424e56ba0632cb6"
+    },
+    {
+      "word": "mũ bảo hiểm",
+      "sourceClip": "P4_010802",
+      "mediaId": "aab5c808413a4e82f646ed1f274b0e4b0ba899362f86e1c7746eba25259f4843",
+      "definition": "Mũ có cấu tạo nhằm giảm nguy cơ chấn thương đầu khi xảy ra va chạm.",
+      "usageExample": "Tôi đội mũ bảo hiểm khi đi xe máy.",
+      "categoryAnchor": "mũ",
+      "tags": [
+        "vsl400",
+        "trang phục"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "b90ef6eed6dedb130aba8ca5"
+    },
+    {
+      "word": "mạnh",
+      "sourceClip": "P1_002278",
+      "mediaId": "806b7bbe0b21fcc8998a45e328a10fdac064b63e0cac594f527acd661cc3361e",
+      "definition": "Có sức lực hoặc khả năng tác động lớn.",
+      "usageExample": "Lực đẩy của chiếc máy này rất mạnh.",
+      "categoryAnchor": "vạm vỡ",
+      "tags": [
+        "vsl400",
+        "thể chất"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "48ecd1a09d051c349e6beb87"
+    },
+    {
+      "word": "mập",
+      "sourceClip": "P1_002524",
+      "mediaId": "225ccba142d138161c63995b9b2c002a43ed3c5fea659eb403a9471dc9e3846e",
+      "definition": "Có thân hình đầy đặn với lượng mỡ cơ thể tương đối nhiều.",
+      "usageExample": "Chú mèo mập đang nằm bên cửa sổ.",
+      "categoryAnchor": "béo",
+      "tags": [
+        "vsl400",
+        "thể chất"
+      ],
+      "aliases": [
+        "béo"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "48ecd1a09d051c349e6beb87"
+    },
+    {
+      "word": "mềm",
+      "sourceClip": "P4_013111",
+      "mediaId": "f2b9614fbc51e7265bd9f2b3d9e9de11754a3663b300d0fc052bcfc69f86c965",
+      "definition": "Dễ bị biến dạng khi có lực tác động, không cứng.",
+      "usageExample": "Chiếc gối này rất mềm.",
+      "categoryAnchor": "mềm mại",
+      "tags": [
+        "vsl400",
+        "đặc tính"
+      ],
+      "aliases": [
+        "mềm mại"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "1fb8b3bae648a41b9d798a1f"
+    },
+    {
+      "word": "mền",
+      "sourceClip": "P1_001756",
+      "mediaId": "851ec3706a6a03711bc7d5e7d1c79382cb37724a0ae458d8b55165a665270444",
+      "definition": "Đồ dùng bằng vải hoặc vật liệu mềm để đắp lên người khi ngủ hoặc nghỉ.",
+      "usageExample": "Tôi đắp mền khi trời lạnh.",
+      "categoryAnchor": "cái gối",
+      "tags": [
+        "vsl400",
+        "đồ dùng"
+      ],
+      "aliases": [
+        "chăn"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "8451e4f75f1bb49103916389"
+    },
+    {
+      "word": "mệt",
+      "sourceClip": "P2_004227",
+      "mediaId": "deec7e52c73c7e94508ec494cfa4805a8a14284fa90233bf62bef326b58ff21d",
+      "definition": "Có cảm giác giảm sức lực hoặc cần nghỉ ngơi sau hoạt động hay do tình trạng cơ thể.",
+      "usageExample": "Tôi thấy mệt sau khi đi bộ xa.",
+      "categoryAnchor": "sức khỏe",
+      "tags": [
+        "vsl400",
+        "thể chất"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "21a9cd748f89be141e924cce"
+    },
+    {
+      "word": "mỹ",
+      "sourceClip": "P4_012269",
+      "mediaId": "23fede9d0e0adf6bca887dace462c149d7f31ea79a7dba80d6fe0644baf4c3a8",
+      "definition": "Mỹ là tên một quốc gia ở Bắc Mỹ.",
+      "usageExample": "Tôi muốn tìm hiểu về văn hóa Mỹ.",
+      "categoryAnchor": "nước việt nam",
+      "tags": [
+        "vsl400",
+        "quốc gia"
+      ],
+      "aliases": [
+        "Hoa Kỳ"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "47c2ffdff68891bbfdbb7877"
+    },
+    {
+      "word": "nghề nghiệp",
+      "sourceClip": "P1_002067",
+      "mediaId": "331019febcddf8936252e14e7f7e099b1a47e797cd8c01494e11c78a4d584e1f",
+      "definition": "Công việc chuyên môn mà một người thường xuyên thực hiện để tạo thu nhập hoặc đóng góp cho xã hội.",
+      "usageExample": "Chúng tôi tìm hiểu các nghề nghiệp trong giờ học.",
+      "categoryAnchor": "ngành nghề",
+      "tags": [
+        "vsl400",
+        "công việc"
+      ],
+      "aliases": [
+        "nghề"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "bfc374559942553f34482972"
+    },
+    {
+      "word": "ngoan",
+      "sourceClip": "P1_002527",
+      "mediaId": "a838f068112fdb3955bca712ad06252c90cbc25dbac6201bfcc5657a588021d9",
+      "definition": "Có cách cư xử phù hợp, biết nghe lời và tôn trọng những người xung quanh.",
+      "usageExample": "Em bé ngoan biết cất đồ chơi sau khi chơi.",
+      "categoryAnchor": "ngoan ngoãn",
+      "tags": [
+        "vsl400",
+        "tính cách"
+      ],
+      "aliases": [
+        "ngoan ngoãn"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "2df75ba37687321aff933583"
+    },
+    {
+      "word": "ngu ngốc",
+      "sourceClip": "P1_002235",
+      "mediaId": "3fda73ad88c295ba6b0f8c83e6bc3a6fe40365a01d552dad291e0df9c7aacc70",
+      "definition": "Thiếu sáng suốt hoặc hiểu biết trong suy nghĩ, hành động, thường mang sắc thái chê bai.",
+      "usageExample": "Đừng gọi người khác là ngu ngốc chỉ vì họ mắc lỗi.",
+      "categoryAnchor": "khờ dại",
+      "tags": [
+        "vsl400",
+        "đánh giá"
+      ],
+      "aliases": [],
+      "difficulty": "INTERMEDIATE",
+      "categoryId": "adb7d5323926da8b0b49454b"
+    },
+    {
+      "word": "ngày",
+      "sourceClip": "P1_001878",
+      "mediaId": "82288fbded7675cab3d9239ac1f1705a4ea3d1e22c3047a81c21cd83981b40a0",
+      "definition": "Đơn vị thời gian gồm hai mươi bốn giờ, thường được dùng để tính lịch.",
+      "usageExample": "Tôi sẽ hoàn thành bài tập trong một ngày.",
+      "categoryAnchor": "ngày tháng",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "ngày quốc tế phụ nữ",
+      "sourceClip": "P2_003549",
+      "mediaId": "64cdedcec1ff04a7d981d313755c312fb3dbd345cf290a02d8edee8bf4cf1e81",
+      "definition": "Ngày 8 tháng 3 hằng năm, được dành để tôn vinh phụ nữ và thúc đẩy sự bình đẳng giới.",
+      "usageExample": "Lớp tôi làm thiệp nhân Ngày Quốc tế Phụ nữ.",
+      "categoryAnchor": "ngày quốc tế phụ nữ 8/3",
+      "tags": [
+        "vsl400",
+        "ngày lễ"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "2366ee86e63c63be4a9c9ed9"
+    },
+    {
+      "word": "ngày quốc tế thiếu nhi",
+      "sourceClip": "P1_002691",
+      "mediaId": "9f3853f3e4b568e78eca4566c85c7c4968386d3534c86c7b274f313d7b4df973",
+      "definition": "Ngày 1 tháng 6 hằng năm được tổ chức tại Việt Nam và nhiều nơi để quan tâm, tôn vinh trẻ em.",
+      "usageExample": "Nhà trường tổ chức trò chơi nhân Ngày Quốc tế Thiếu nhi.",
+      "categoryAnchor": "tết thiếu nhi",
+      "tags": [
+        "vsl400",
+        "ngày lễ"
+      ],
+      "aliases": [
+        "tết thiếu nhi"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "ede74a39ff348cebb0dd481a"
+    },
+    {
+      "word": "nhanh",
+      "sourceClip": "P4_013046",
+      "mediaId": "fecc3858685f40d88b42435e13792866f38003aa904c3d9523402d56730c6beb",
+      "definition": "Diễn ra hoặc thực hiện trong thời gian ngắn với tốc độ cao.",
+      "usageExample": "Bạn ấy đi nhanh để kịp giờ học.",
+      "categoryAnchor": "chậm lại",
+      "tags": [
+        "vsl400",
+        "tốc độ"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "36b81869ec01034bc8694230"
+    },
+    {
+      "word": "nhà hàng",
+      "sourceClip": "P1_003497",
+      "mediaId": "05634b570c111e9d3e4d58d04fedf158ef196747d279df130f411520ce4c6328",
+      "definition": "Cơ sở kinh doanh chuyên phục vụ thức ăn và đồ uống cho khách.",
+      "usageExample": "Gia đình tôi dùng bữa ở một nhà hàng gần nhà.",
+      "categoryAnchor": "cửa hàng",
+      "tags": [
+        "vsl400",
+        "địa điểm"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "286b2d69538037517f60ef59"
+    },
+    {
+      "word": "nhà sách",
+      "sourceClip": "P1_001793",
+      "mediaId": "72df14e597b6a5b9912a20466895cc7724c1515eae219b8165826caeab016c21",
+      "definition": "Cửa hàng chuyên bán sách và thường có thêm văn phòng phẩm.",
+      "usageExample": "Tôi đến nhà sách mua một quyển vở.",
+      "categoryAnchor": "cửa hàng",
+      "tags": [
+        "vsl400",
+        "địa điểm"
+      ],
+      "aliases": [
+        "hiệu sách"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "286b2d69538037517f60ef59"
+    },
+    {
+      "word": "nhà trọ",
+      "sourceClip": "P1_001801",
+      "mediaId": "6433e5cea09db79fe9b6d0a840ea87f1d2081de4d9eb43b921e15a494da5ebac",
+      "definition": "Nơi cho người khác thuê chỗ ở trong một khoảng thời gian.",
+      "usageExample": "Anh ấy thuê một phòng trong nhà trọ gần trường.",
+      "categoryAnchor": "khách sạn",
+      "tags": [
+        "vsl400",
+        "nhà ở"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "7dd1ab67528e7b75810aae3b"
+    },
+    {
+      "word": "nhân viên phục vụ",
+      "sourceClip": "P2_003763",
+      "mediaId": "40cd85be4ddd952631d2521777f5f76d5460661f2421e26651a0d986193da665",
+      "definition": "Người thực hiện công việc đón tiếp và đáp ứng nhu cầu của khách tại một cơ sở dịch vụ.",
+      "usageExample": "Nhân viên phục vụ mang thực đơn đến bàn.",
+      "categoryAnchor": "nhân viên",
+      "tags": [
+        "vsl400",
+        "nghề nghiệp"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "a6bbb5481c7f7566eada9e23"
+    },
+    {
+      "word": "nhân viên văn phòng",
+      "sourceClip": "P2_003762",
+      "mediaId": "6464c6004c153d6f9350a55bfd9a5b7b905435d22f029cd3cee5c6ca57acde2f",
+      "definition": "Người làm các công việc nghiệp vụ hoặc hành chính chủ yếu tại văn phòng.",
+      "usageExample": "Chị tôi là nhân viên văn phòng.",
+      "categoryAnchor": "nhân viên",
+      "tags": [
+        "vsl400",
+        "nghề nghiệp"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "a6bbb5481c7f7566eada9e23"
+    },
+    {
+      "word": "nhầm lẫn",
+      "sourceClip": "P2_004162",
+      "mediaId": "eccd94cd4e1e9c947386f0484da1157be697dcf4970ff46ccd3ad741d010e3cb",
+      "definition": "Nhận biết hoặc lựa chọn sai do không phân biệt đúng các đối tượng hay thông tin.",
+      "usageExample": "Tôi xin lỗi vì đã nhầm lẫn tên hai bạn.",
+      "categoryAnchor": "nhầm",
+      "tags": [
+        "vsl400",
+        "nhận thức"
+      ],
+      "aliases": [
+        "nhầm"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "c67ed2b2662e3e293ded2f8d"
+    },
+    {
+      "word": "nhật bản",
+      "sourceClip": "P4_012261",
+      "mediaId": "5c38e3a5064a976b0d60e7e71a1b84ee3bc492095884b18a111a2b58f1268c35",
+      "definition": "Nhật Bản là tên một quốc gia ở Đông Á.",
+      "usageExample": "Tôi muốn tìm hiểu về văn hóa Nhật Bản.",
+      "categoryAnchor": "nước việt nam",
+      "tags": [
+        "vsl400",
+        "quốc gia"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "47c2ffdff68891bbfdbb7877"
+    },
+    {
+      "word": "nhẹ",
+      "sourceClip": "P2_004004",
+      "mediaId": "cae92dc1ab3e39966ce2631f3468e45233830c5e74a4b3b6f3bf1f6f27aa8d8a",
+      "definition": "Có khối lượng nhỏ, không gây khó khăn nhiều khi nâng hoặc mang.",
+      "usageExample": "Chiếc túi này nhẹ nên em có thể tự mang.",
+      "categoryAnchor": "nặng",
+      "tags": [
+        "vsl400",
+        "khối lượng"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "fefef30006ec4643566c7275"
+    },
+    {
+      "word": "nấu",
+      "sourceClip": "P2_004157",
+      "mediaId": "a1d473610d4ddf667c49ac80916a4e5c8e5cac7745215e04db1028900c915d62",
+      "definition": "Làm chín thức ăn bằng cách sử dụng nhiệt.",
+      "usageExample": "Tôi nấu cơm cho cả gia đình.",
+      "categoryAnchor": "nấu ăn",
+      "tags": [
+        "vsl400",
+        "sinh hoạt"
+      ],
+      "aliases": [
+        "nấu ăn"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "d56d8658f617bab8ac286b83"
+    },
+    {
+      "word": "quán cà phê",
+      "sourceClip": "P1_001788",
+      "mediaId": "5aa231ae79734ab4987895863094f09307506668c0a4c977e94e24015cc2b18d",
+      "definition": "Cơ sở phục vụ cà phê và thường có thêm các loại đồ uống khác.",
+      "usageExample": "Chúng tôi gặp nhau tại quán cà phê.",
+      "categoryAnchor": "cửa hàng",
+      "tags": [
+        "vsl400",
+        "địa điểm"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "286b2d69538037517f60ef59"
+    },
+    {
+      "word": "quạt (đứng)",
+      "sourceClip": "P4_011470",
+      "mediaId": "8260e8ffb7b833a866f2609cb3ccc49e5a023a6a4260eb51eb15705f5dca7ee4",
+      "definition": "Thiết bị có chân đỡ đặt trên sàn, dùng cánh quay để tạo luồng gió.",
+      "usageExample": "Tôi bật quạt đứng trong phòng khách.",
+      "categoryAnchor": "quạt cây",
+      "tags": [
+        "vsl400",
+        "đồ gia dụng"
+      ],
+      "aliases": [
+        "quạt đứng"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "94f1d703840c9f21da8a5e89"
+    },
+    {
+      "word": "quả bơ",
+      "sourceClip": "P1_002400",
+      "mediaId": "8be6a62e28816d330110333f16047e3d6c5157475479c729a2802b6fb55c42e7",
+      "definition": "Quả có thịt mềm, béo và thường có một hạt lớn ở giữa.",
+      "usageExample": "Tôi làm sinh tố từ quả bơ chín.",
+      "categoryAnchor": "quả xoài",
+      "tags": [
+        "vsl400",
+        "trái cây"
+      ],
+      "aliases": [
+        "trái bơ"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "2834d9fe343768486e18c969"
+    },
+    {
+      "word": "quả đào",
+      "sourceClip": "P4_012326",
+      "mediaId": "88fc510b69f49860d8baa913ee131afd927a5ab38bb1c6b0ce8e1b9049ab3b9d",
+      "definition": "Quả có hạt cứng, thịt mọng nước và vỏ thường phủ lông mịn.",
+      "usageExample": "Mẹ gọt một quả đào cho em.",
+      "categoryAnchor": "quả xoài",
+      "tags": [
+        "vsl400",
+        "trái cây"
+      ],
+      "aliases": [
+        "trái đào"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "2834d9fe343768486e18c969"
+    },
+    {
+      "word": "quần thun",
+      "sourceClip": "P4_012847",
+      "mediaId": "e418bb2aa8bbfdcc67802cc5ffe177c5ea1d4870a1bd98f2e63c18f5f5b8f3a3",
+      "definition": "Quần làm từ vải có tính co giãn, tạo sự thoải mái khi mặc.",
+      "usageExample": "Em mặc quần thun khi tập thể dục.",
+      "categoryAnchor": "quần âu",
+      "tags": [
+        "vsl400",
+        "trang phục"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "cd157e2f463fa046e2291a5a"
+    },
+    {
+      "word": "quần tây",
+      "sourceClip": "P1_002045",
+      "mediaId": "7e33cddfa806b25b33debc90512fdeef3c720328158655b592078405c87b9086",
+      "definition": "Quần dài theo kiểu trang phục phương Tây, thường được mặc trong hoàn cảnh lịch sự.",
+      "usageExample": "Anh ấy mặc quần tây khi đi làm.",
+      "categoryAnchor": "quần âu",
+      "tags": [
+        "vsl400",
+        "trang phục"
+      ],
+      "aliases": [
+        "quần âu"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "cd157e2f463fa046e2291a5a"
+    },
+    {
+      "word": "rửa chén",
+      "sourceClip": "P1_002183",
+      "mediaId": "bef2e736bad7a847f14a5f7eb1805ae8165897de9be5cd6001c71e8228eaf2af",
+      "definition": "Làm sạch chén, bát và dụng cụ ăn uống bằng nước cùng chất rửa phù hợp.",
+      "usageExample": "Tôi rửa chén sau bữa tối.",
+      "categoryAnchor": "rửa bát",
+      "tags": [
+        "vsl400",
+        "sinh hoạt"
+      ],
+      "aliases": [
+        "rửa bát"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "32feafdccc8847731448c282"
+    },
+    {
+      "word": "sinh viên",
+      "sourceClip": "P2_003783",
+      "mediaId": "c73dca0041ff429f8e92925196bd8a7745c5492d016550dca818e1b47341bb8b",
+      "definition": "Người đang theo học tại cơ sở giáo dục đại học hoặc cao đẳng.",
+      "usageExample": "Chị tôi là sinh viên năm thứ nhất.",
+      "categoryAnchor": "học sinh",
+      "tags": [
+        "vsl400",
+        "giáo dục"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "c236525d45ccf273babb4d8d"
+    },
+    {
+      "word": "sạch sẽ",
+      "sourceClip": "P4_013068",
+      "mediaId": "bf163943f69be01d33f0e31dc219123ff893ca271aeacdbf4807091f03e35583",
+      "definition": "Ở trạng thái không có hoặc rất ít bụi bẩn, rác và chất bẩn.",
+      "usageExample": "Chúng tôi giữ lớp học luôn sạch sẽ.",
+      "categoryAnchor": "lấm lem",
+      "tags": [
+        "vsl400",
+        "đặc tính"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "1fb8b3bae648a41b9d798a1f"
+    },
+    {
+      "word": "sớm",
+      "sourceClip": "P4_012157",
+      "mediaId": "9987a19356c5f8db4bb174d35a4a07acf84e153a98d2fda60f4bdc8617c45bb4",
+      "definition": "Xảy ra hoặc được thực hiện trước thời điểm thông thường hay dự kiến.",
+      "usageExample": "Tôi đến trường sớm để chuẩn bị bài.",
+      "categoryAnchor": "hôm nay",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "thay đổi",
+      "sourceClip": "P2_003908",
+      "mediaId": "dcaf18ee0bc634f436210b050833a8ab2ca04c9122e497879392cd89c2da0c50",
+      "definition": "Trở nên khác trước hoặc làm cho một sự vật, trạng thái khác trước.",
+      "usageExample": "Chúng tôi thay đổi lịch họp sang buổi chiều.",
+      "categoryAnchor": "tiếp tục",
+      "tags": [
+        "vsl400",
+        "hành động"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "36b81869ec01034bc8694230"
+    },
+    {
+      "word": "thái lan",
+      "sourceClip": "P4_012265",
+      "mediaId": "3ed95eed6a891516973e9def70beb8109648b123a519e631c2ec3fbf2f841917",
+      "definition": "Thái Lan là tên một quốc gia ở Đông Nam Á.",
+      "usageExample": "Tôi muốn tìm hiểu về văn hóa Thái Lan.",
+      "categoryAnchor": "nước việt nam",
+      "tags": [
+        "vsl400",
+        "quốc gia"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "47c2ffdff68891bbfdbb7877"
+    },
+    {
+      "word": "tháng ba",
+      "sourceClip": "P2_003557",
+      "mediaId": "484bc9277c79785f6b507e75a87d34ec9ba709bae8c20b5f058acb6e00690b91",
+      "definition": "Tháng thứ 3 trong một năm theo dương lịch.",
+      "usageExample": "Lớp tôi tổ chức một buổi tham quan vào tháng ba.",
+      "categoryAnchor": "tháng",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "tháng bảy",
+      "sourceClip": "P2_003565",
+      "mediaId": "4e7db91a62c9891db7acf775315bed0aa456995b2d581da26e38af5addf5f9ed",
+      "definition": "Tháng thứ 7 trong một năm theo dương lịch.",
+      "usageExample": "Lớp tôi tổ chức một buổi tham quan vào tháng bảy.",
+      "categoryAnchor": "tháng",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "tháng chín",
+      "sourceClip": "P1_001025",
+      "mediaId": "67fb22f2ab673de356fb3bf523acabba8f698d4de54ff8eb4d29fa783882e369",
+      "definition": "Tháng thứ 9 trong một năm theo dương lịch.",
+      "usageExample": "Lớp tôi tổ chức một buổi tham quan vào tháng chín.",
+      "categoryAnchor": "tháng",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "tháng hai",
+      "sourceClip": "P2_003556",
+      "mediaId": "f47ed749899716751cd178fa7bcd4cf03854258eff9982e4f54ef33e695b401a",
+      "definition": "Tháng thứ 2 trong một năm theo dương lịch.",
+      "usageExample": "Lớp tôi tổ chức một buổi tham quan vào tháng hai.",
+      "categoryAnchor": "tháng",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "tháng mười",
+      "sourceClip": "P4_012677",
+      "mediaId": "d1e391955fc695d01d270bcce37eff69878dbae17f0ace66d2daeaa2e80cd344",
+      "definition": "Tháng thứ 10 trong một năm theo dương lịch.",
+      "usageExample": "Lớp tôi tổ chức một buổi tham quan vào tháng mười.",
+      "categoryAnchor": "tháng",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "tháng mười hai",
+      "sourceClip": "P1_001877",
+      "mediaId": "f62a6ab47f5c146238cdf8adcd965a7cbbe2e8fec75f7d58fab9be0c806628c6",
+      "definition": "Tháng thứ 12 trong một năm theo dương lịch.",
+      "usageExample": "Lớp tôi tổ chức một buổi tham quan vào tháng mười hai.",
+      "categoryAnchor": "tháng",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "tháng mười một",
+      "sourceClip": "P1_001874",
+      "mediaId": "a6bd68435a6169987d8d075f5213c3ca32c37f7d3b5a829ee9170d9f8ca4953e",
+      "definition": "Tháng thứ 11 trong một năm theo dương lịch.",
+      "usageExample": "Lớp tôi tổ chức một buổi tham quan vào tháng mười một.",
+      "categoryAnchor": "tháng",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "tháng một",
+      "sourceClip": "P2_003554",
+      "mediaId": "7521ec9207b458c6d4a6eb05bd0f2606958974188f82f5c20f9f5aea430f0bef",
+      "definition": "Tháng thứ 1 trong một năm theo dương lịch.",
+      "usageExample": "Lớp tôi tổ chức một buổi tham quan vào tháng một.",
+      "categoryAnchor": "tháng",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "tháng năm",
+      "sourceClip": "P4_012667",
+      "mediaId": "1e5881f14703848c9ef61435c41e8434578cd1ba84392caec772807f1bf73c5c",
+      "definition": "Tháng thứ 5 trong một năm theo dương lịch.",
+      "usageExample": "Lớp tôi tổ chức một buổi tham quan vào tháng năm.",
+      "categoryAnchor": "tháng",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "tháng tám",
+      "sourceClip": "P2_003567",
+      "mediaId": "7720a81b9f6fad3e5119ad4cbe20ffac833e68e574d788f0c4156e6ef6f97777",
+      "definition": "Tháng thứ 8 trong một năm theo dương lịch.",
+      "usageExample": "Lớp tôi tổ chức một buổi tham quan vào tháng tám.",
+      "categoryAnchor": "tháng",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "tháng tư",
+      "sourceClip": "P2_003559",
+      "mediaId": "e5de0620690ce7c675af7c6aa2c2b0b13ab390f9fa2bbafd767510945be2e54a",
+      "definition": "Tháng thứ 4 trong một năm theo dương lịch.",
+      "usageExample": "Lớp tôi tổ chức một buổi tham quan vào tháng tư.",
+      "categoryAnchor": "tháng",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "thú vị",
+      "sourceClip": "P3_007809",
+      "mediaId": "562e337fe195fea395e152b9f250d3f6fedc31726bf08ff5bd35f98476505bb9",
+      "definition": "Có đặc điểm gây hứng thú và khiến người ta muốn tìm hiểu hoặc trải nghiệm.",
+      "usageExample": "Buổi tham quan hôm nay rất thú vị.",
+      "categoryAnchor": "tuyệt vời",
+      "tags": [
+        "vsl400",
+        "đánh giá"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "652fc3434af00293ae27232d"
+    },
+    {
+      "word": "thư ký",
+      "sourceClip": "P2_003796",
+      "mediaId": "b7197db9bc7cbb0c6d9a6c9c4903d3dae1fb376190ffe8d0456beaf43347c4a7",
+      "definition": "Người hỗ trợ công việc hành chính, ghi chép và sắp xếp công việc cho một cá nhân hoặc tổ chức.",
+      "usageExample": "Thư ký ghi lại nội dung cuộc họp.",
+      "categoryAnchor": "nhân viên",
+      "tags": [
+        "vsl400",
+        "nghề nghiệp"
+      ],
+      "aliases": [],
+      "difficulty": "INTERMEDIATE",
+      "categoryId": "a6bbb5481c7f7566eada9e23"
+    },
+    {
+      "word": "thấp (đồ vật)",
+      "sourceClip": "P1_002273",
+      "mediaId": "5ccec5b13d8d199e78c554e506bff68ec54b5162028fda9caa2af7d41381ee30",
+      "definition": "Có khoảng cách nhỏ từ phần thấp nhất đến phần cao nhất của đồ vật.",
+      "usageExample": "Chiếc bàn này thấp hơn chiếc tủ.",
+      "categoryAnchor": "thấp hơn",
+      "tags": [
+        "vsl400",
+        "kích thước"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "c2f31ce970c3efbdd44f98e4"
+    },
+    {
+      "word": "thể dục (thể thao)",
+      "sourceClip": "P2_003616",
+      "mediaId": "a5cbf86157d03148c3b2dd721443b7d9939b40390effd837e1f874dca65705a7",
+      "definition": "Hoạt động vận động và luyện tập nhằm phát triển, duy trì sức khỏe và thể lực.",
+      "usageExample": "Chúng tôi tập thể dục vào buổi sáng.",
+      "categoryAnchor": "tập luyện",
+      "tags": [
+        "vsl400",
+        "thể thao"
+      ],
+      "aliases": [
+        "thể dục"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "93d2f8e59a1d6942c229ad28"
+    },
+    {
+      "word": "thời gian",
+      "sourceClip": "P1_001906",
+      "mediaId": "7bf116130a3bce10c5dd0a254b2f8d39e2e4f917ed60c5cfd00b7e253490b832",
+      "definition": "Khoảng hoặc trình tự diễn ra của các sự việc, có thể được đo bằng giờ, ngày và các đơn vị khác.",
+      "usageExample": "Tôi dành thời gian để đọc sách mỗi tối.",
+      "categoryAnchor": "tháng",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "79f0235540cef944afa041cc"
+    },
+    {
+      "word": "thời tiết",
+      "sourceClip": "P1_001808",
+      "mediaId": "c6a6672fb5ef60e4666f85f48dc237c24ca9a4b7240fd32b4e2b08f3d948627b",
+      "definition": "Trạng thái của không khí tại một nơi trong một thời điểm hoặc khoảng thời gian ngắn.",
+      "usageExample": "Thời tiết hôm nay mát mẻ.",
+      "categoryAnchor": "mưa",
+      "tags": [
+        "vsl400",
+        "thời tiết"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "9634f1cc9db5d6242e55497d"
+    },
+    {
+      "word": "thứ ba",
+      "sourceClip": "P1_001833",
+      "mediaId": "5770ddcda45fce6ddc74cf221943e9882c21e832d904b8a4c94aa16c4e65a59a",
+      "definition": "Ngày trong tuần nằm sau thứ hai và trước thứ tư.",
+      "usageExample": "Chúng tôi có buổi học vào thứ ba.",
+      "categoryAnchor": "chủ nhật",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "c4ace57636a17cf092a2beb2"
+    },
+    {
+      "word": "thứ bảy",
+      "sourceClip": "P2_003543",
+      "mediaId": "fe2de833c526df4641b9249e1db28145b190d184920de752e1bd7e10f385bad1",
+      "definition": "Ngày trong tuần nằm sau thứ sáu và trước Chủ nhật.",
+      "usageExample": "Chúng tôi có buổi học vào thứ bảy.",
+      "categoryAnchor": "chủ nhật",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "c4ace57636a17cf092a2beb2"
+    },
+    {
+      "word": "thứ hai",
+      "sourceClip": "P1_003533",
+      "mediaId": "bc62bdd7f96388682967968b06b31d4cd596e86ad9cc119a98f9f46676297b2b",
+      "definition": "Ngày trong tuần nằm sau Chủ nhật và trước thứ ba.",
+      "usageExample": "Chúng tôi có buổi học vào thứ hai.",
+      "categoryAnchor": "chủ nhật",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "c4ace57636a17cf092a2beb2"
+    },
+    {
+      "word": "thứ năm",
+      "sourceClip": "P1_003539",
+      "mediaId": "a735b34f2a047f55c0c77518ef9b683db67ea925b0e4fa11e6b0ff3a0e09ef2c",
+      "definition": "Ngày trong tuần nằm sau thứ tư và trước thứ sáu.",
+      "usageExample": "Chúng tôi có buổi học vào thứ năm.",
+      "categoryAnchor": "chủ nhật",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "c4ace57636a17cf092a2beb2"
+    },
+    {
+      "word": "thứ sáu",
+      "sourceClip": "P4_012647",
+      "mediaId": "77531181f861caa86d948895f5929cb7c85d982c6104b738f761e1ba3d6875ba",
+      "definition": "Ngày trong tuần nằm sau thứ năm và trước thứ bảy.",
+      "usageExample": "Chúng tôi có buổi học vào thứ sáu.",
+      "categoryAnchor": "chủ nhật",
+      "tags": [
+        "vsl400",
+        "thời gian"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "c4ace57636a17cf092a2beb2"
+    },
+    {
+      "word": "thử",
+      "sourceClip": "P1_002201",
+      "mediaId": "b5313de51fcc3fc13959284fe77bd8e49e6368555b62838f911d93f0f4ac28d0",
+      "definition": "Thực hiện một việc để xem kết quả, đánh giá khả năng hoặc mức độ phù hợp.",
+      "usageExample": "Bạn hãy thử làm bài tập này.",
+      "categoryAnchor": "thực hiện",
+      "tags": [
+        "vsl400",
+        "hành động"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "e372372b8a732daafb4f9137"
+    },
+    {
+      "word": "trung quốc",
+      "sourceClip": "P4_013152",
+      "mediaId": "050f02a8482581acb8418783274475fe82e219c3dea2489cb5b7e0407c8199f7",
+      "definition": "Trung Quốc là tên một quốc gia ở Đông Á.",
+      "usageExample": "Tôi muốn tìm hiểu về văn hóa Trung Quốc.",
+      "categoryAnchor": "nước việt nam",
+      "tags": [
+        "vsl400",
+        "quốc gia"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "47c2ffdff68891bbfdbb7877"
+    },
+    {
+      "word": "trường cao đẳng",
+      "sourceClip": "P1_002621",
+      "mediaId": "4c1bb3e06c63829b92a88965a686f0d780de7f328b75dfefff743f13b6def5e4",
+      "definition": "Cơ sở giáo dục đào tạo người học ở trình độ cao đẳng theo quy định.",
+      "usageExample": "Anh tôi đang học tại một trường cao đẳng.",
+      "categoryAnchor": "trường học",
+      "tags": [
+        "vsl400",
+        "giáo dục"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "b5c29714744d4f7b4b536ce4"
+    },
+    {
+      "word": "trường đại học",
+      "sourceClip": "P1_001771",
+      "mediaId": "16a40fcdec4b12ca562573f4252c14d24802775ba73a95abf0b42742c416ad26",
+      "definition": "Cơ sở giáo dục đại học thực hiện hoạt động đào tạo, nghiên cứu và các nhiệm vụ liên quan.",
+      "usageExample": "Chị tôi vừa nhập học tại trường đại học.",
+      "categoryAnchor": "trường học",
+      "tags": [
+        "vsl400",
+        "giáo dục"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "b5c29714744d4f7b4b536ce4"
+    },
+    {
+      "word": "trực thăng",
+      "sourceClip": "P2_003799",
+      "mediaId": "5acc01d238134013514cc79410261deb8326158df322b266cfd4a1ba7d55a392",
+      "definition": "Máy bay sử dụng cánh quạt quay để tạo lực nâng, có thể cất và hạ cánh gần như thẳng đứng.",
+      "usageExample": "Chiếc trực thăng bay qua khu vực đồi núi.",
+      "categoryAnchor": "máy bay",
+      "tags": [
+        "vsl400",
+        "phương tiện"
+      ],
+      "aliases": [
+        "máy bay trực thăng"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "70fa3ab31a02a70b176fe6fd"
+    },
+    {
+      "word": "túi xách",
+      "sourceClip": "P1_002041",
+      "mediaId": "2e74332898ca2a9422720b1a6119f2cd11d029c41cccdf24432afdae75313a6c",
+      "definition": "Vật dụng có quai hoặc tay cầm dùng để đựng và mang theo đồ cá nhân.",
+      "usageExample": "Tôi để ví trong túi xách.",
+      "categoryAnchor": "ba lô",
+      "tags": [
+        "vsl400",
+        "đồ dùng"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "b90ef6eed6dedb130aba8ca5"
+    },
+    {
+      "word": "tắm rửa",
+      "sourceClip": "P1_002196",
+      "mediaId": "597b3c0210efcc1da69db332a4c5ea0334132a65a01194a355b1684711285f3e",
+      "definition": "Làm sạch cơ thể bằng nước và các sản phẩm vệ sinh phù hợp.",
+      "usageExample": "Em tắm rửa sau khi chơi thể thao.",
+      "categoryAnchor": "rửa mặt",
+      "tags": [
+        "vsl400",
+        "sinh hoạt"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "2ab2cf075bbd8e9425d50b08"
+    },
+    {
+      "word": "tết âm lịch",
+      "sourceClip": "P4_012721",
+      "mediaId": "b1ec94841addc49db70b1be3e4f9f835e6ce5c6a93c81dd38b75fad3756db798",
+      "definition": "Dịp đầu năm mới theo âm lịch, là ngày lễ truyền thống quan trọng ở Việt Nam.",
+      "usageExample": "Gia đình sum họp vào dịp Tết âm lịch.",
+      "categoryAnchor": "tết âm",
+      "tags": [
+        "vsl400",
+        "ngày lễ"
+      ],
+      "aliases": [
+        "Tết Nguyên đán"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "ede74a39ff348cebb0dd481a"
+    },
+    {
+      "word": "tốt bụng",
+      "sourceClip": "P1_002543",
+      "mediaId": "8fbc597ef334b23aa22792f63a1cc7a000299774e27acb17cc687377ffd9a55f",
+      "definition": "Có lòng quan tâm và sẵn sàng giúp đỡ người khác.",
+      "usageExample": "Người hàng xóm tốt bụng đã giúp tôi mang đồ.",
+      "categoryAnchor": "hiền lành",
+      "tags": [
+        "vsl400",
+        "tính cách"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "2df75ba37687321aff933583"
+    },
+    {
+      "word": "viên phấn",
+      "sourceClip": "P1_001994",
+      "mediaId": "1b3da0f8cb3d4507d2a169d22d73c1b5bcecfdeca4317a2a648928096cb05078",
+      "definition": "Mẩu vật liệu dạng thỏi dùng để viết hoặc vẽ trên bảng.",
+      "usageExample": "Cô giáo cầm một viên phấn trắng.",
+      "categoryAnchor": "phấn (viết bảng)",
+      "tags": [
+        "vsl400",
+        "học tập"
+      ],
+      "aliases": [
+        "phấn viết bảng"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "df259923cd847d35c27d9333"
+    },
+    {
+      "word": "việt nam",
+      "sourceClip": "P4_012248",
+      "mediaId": "688b083e21fe667001d4bba766e85b0343ac40b463fc228756576b5ba6596185",
+      "definition": "Việt Nam là tên một quốc gia ở Đông Nam Á.",
+      "usageExample": "Tôi muốn tìm hiểu về văn hóa Việt Nam.",
+      "categoryAnchor": "nước việt nam",
+      "tags": [
+        "vsl400",
+        "quốc gia"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "47c2ffdff68891bbfdbb7877"
+    },
+    {
+      "word": "xấu (người)",
+      "sourceClip": "P2_003983",
+      "mediaId": "1f9ce77fff0a025dc67d27cd7424001f094e6316a5dc8e4cff25603faa591b65",
+      "definition": "Có diện mạo không phù hợp với tiêu chuẩn thẩm mỹ của người nhận xét, là cách đánh giá mang tính chủ quan.",
+      "usageExample": "Không nên gọi người khác là xấu vì ngoại hình.",
+      "categoryAnchor": "xấu",
+      "tags": [
+        "vsl400",
+        "đánh giá"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "adb7d5323926da8b0b49454b"
+    },
+    {
+      "word": "xấu (vật)",
+      "sourceClip": "P1_002507",
+      "mediaId": "1bad5add659bb93da27bc6e9681a1f829d5870c6a1afaec5302f667759eae2a9",
+      "definition": "Có hình thức không đẹp theo đánh giá thẩm mỹ của người quan sát.",
+      "usageExample": "Chiếc hộp bị méo nên trông xấu.",
+      "categoryAnchor": "xấu",
+      "tags": [
+        "vsl400",
+        "đánh giá"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "adb7d5323926da8b0b49454b"
+    },
+    {
+      "word": "yên tĩnh",
+      "sourceClip": "P2_003967",
+      "mediaId": "bfb99b9e00bbcd64cd466f9df912958330116244650f48f8419996047e8a7d93",
+      "definition": "Ít tiếng động và ít sự náo động.",
+      "usageExample": "Thư viện rất yên tĩnh vào buổi sáng.",
+      "categoryAnchor": "tĩnh lặng",
+      "tags": [
+        "vsl400",
+        "âm thanh"
+      ],
+      "aliases": [
+        "tĩnh lặng"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "ec3aa7c55ce97c8b262cf6c2"
+    },
+    {
+      "word": "yêu thương",
+      "sourceClip": "P1_002131",
+      "mediaId": "82b0e97424a6b95f5c7e373be3a770e29fd95422e28dae4cd73815a6e9b26b9d",
+      "definition": "Có tình cảm gắn bó, quan tâm và mong điều tốt đẹp cho người khác.",
+      "usageExample": "Mọi người trong gia đình luôn yêu thương nhau.",
+      "categoryAnchor": "thương yêu",
+      "tags": [
+        "vsl400",
+        "tình cảm"
+      ],
+      "aliases": [
+        "thương yêu"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "ed0911c2adea1e3b345846c0"
+    },
+    {
+      "word": "áo sơ mi",
+      "sourceClip": "P1_002044",
+      "mediaId": "b721923999752028835c4b2f895d1fd14ea085da68692d6a7f0cac6ebb91a0e8",
+      "definition": "Áo mặc ở thân trên, thường có cổ và hàng cúc phía trước.",
+      "usageExample": "Anh ấy mặc áo sơ mi trắng đi làm.",
+      "categoryAnchor": "cổ áo",
+      "tags": [
+        "vsl400",
+        "trang phục"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "0e17d90bf19d18cfe6687dd9"
+    },
+    {
+      "word": "áo thun",
+      "sourceClip": "P2_003728",
+      "mediaId": "a0be387334713d91b2b426762436003d65b690b987fa4c7f8ad844b6362d5f07",
+      "definition": "Áo may bằng vải dệt kim có độ co giãn, thường được mặc trong sinh hoạt hằng ngày.",
+      "usageExample": "Tôi mặc áo thun khi đi dạo.",
+      "categoryAnchor": "cổ áo",
+      "tags": [
+        "vsl400",
+        "trang phục"
+      ],
+      "aliases": [
+        "áo phông"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "0e17d90bf19d18cfe6687dd9"
+    },
+    {
+      "word": "áo đầm",
+      "sourceClip": "P4_012857",
+      "mediaId": "6532b1f2456de5ccb0263fbf7700c680565243ce0e92d69d69871734c16d6201",
+      "definition": "Trang phục liền thân có phần áo nối với phần váy.",
+      "usageExample": "Cô ấy chọn một chiếc áo đầm để dự tiệc.",
+      "categoryAnchor": "váy",
+      "tags": [
+        "vsl400",
+        "trang phục"
+      ],
+      "aliases": [
+        "đầm",
+        "váy liền"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "6b7815778336cc6e582ed19b"
+    },
+    {
+      "word": "điền kinh",
+      "sourceClip": "P4_011759",
+      "mediaId": "f5e03e733dbac26132c95bcec98cdd28cf16339d6f11df10e2b1998e3997f003",
+      "definition": "Nhóm môn thể thao gồm các nội dung như chạy, nhảy, ném và đẩy.",
+      "usageExample": "Vận động viên luyện tập điền kinh mỗi ngày.",
+      "categoryAnchor": "tập luyện",
+      "tags": [
+        "vsl400",
+        "thể thao"
+      ],
+      "aliases": [],
+      "difficulty": "INTERMEDIATE",
+      "categoryId": "93d2f8e59a1d6942c229ad28"
+    },
+    {
+      "word": "đẹp (người)",
+      "sourceClip": "P1_002313",
+      "mediaId": "dc9808f1b8ae06035ee92121437e5f576fbc5028886f801f52b4059af8a8147a",
+      "definition": "Có diện mạo tạo cảm giác hài hòa hoặc dễ nhìn theo cảm nhận thẩm mỹ.",
+      "usageExample": "Mỗi người có một cách cảm nhận về vẻ đẹp.",
+      "categoryAnchor": "đẹp đẽ (như đẹp)",
+      "tags": [
+        "vsl400",
+        "đánh giá"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "652fc3434af00293ae27232d"
+    },
+    {
+      "word": "đẹp (vật)",
+      "sourceClip": "P4_012449",
+      "mediaId": "652ab061a4bfc0a2c1c03d9f624fb4451b6ef9550c975be2a99a38857d73e204",
+      "definition": "Có hình thức tạo cảm giác hài hòa, dễ nhìn hoặc có giá trị thẩm mỹ.",
+      "usageExample": "Bức tranh này có màu sắc rất đẹp.",
+      "categoryAnchor": "đẹp đẽ (như đẹp)",
+      "tags": [
+        "vsl400",
+        "đánh giá"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "652fc3434af00293ae27232d"
+    },
+    {
+      "word": "đồ dùng",
+      "sourceClip": "P4_012568",
+      "mediaId": "535028188ab95ee0680bd07495e7629d1816d7131035ce7666d5b557fd11649a",
+      "definition": "Các vật dụng được sử dụng để thực hiện công việc hoặc phục vụ sinh hoạt.",
+      "usageExample": "Tôi sắp xếp đồ dùng vào đúng ngăn tủ.",
+      "categoryAnchor": "dụng cụ",
+      "tags": [
+        "vsl400",
+        "đồ dùng"
+      ],
+      "aliases": [
+        "vật dụng"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "7aee8ed39e865ac4ec5345de"
+    },
+    {
+      "word": "đồng hồ đeo tay",
+      "sourceClip": "P1_002034",
+      "mediaId": "4826f4063b8e009d6c8a6f0d3b3b102198fe18878a55c3dc8a14d23dd0554630",
+      "definition": "Thiết bị xem giờ được thiết kế để đeo ở cổ tay.",
+      "usageExample": "Tôi nhìn đồng hồ đeo tay để kiểm tra giờ.",
+      "categoryAnchor": "đồng hồ",
+      "tags": [
+        "vsl400",
+        "đồ dùng"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "8451e4f75f1bb49103916389"
+    },
+    {
+      "word": "ướt",
+      "sourceClip": "P4_012105",
+      "mediaId": "6ff21aa5ee905933ecd8917f12eea24d92ed5e36a15d01f12086e89db6ceda89",
+      "definition": "Có nước hoặc chất lỏng thấm vào hay bám trên bề mặt.",
+      "usageExample": "Áo của tôi bị ướt sau cơn mưa.",
+      "categoryAnchor": "ẩm ướt",
+      "tags": [
+        "vsl400",
+        "đặc tính"
+      ],
+      "aliases": [],
+      "difficulty": "BEGINNER",
+      "categoryId": "9634f1cc9db5d6242e55497d"
+    },
+    {
+      "word": "ồn ào",
+      "sourceClip": "P1_002257",
+      "mediaId": "9bb8b378f9bed93bd969b3ef98ee4abb44664ad916a85d0ec540513994a9bd48",
+      "definition": "Có nhiều tiếng động lớn hoặc gây náo động.",
+      "usageExample": "Khu chợ trở nên ồn ào vào buổi sáng.",
+      "categoryAnchor": "ầm ĩ",
+      "tags": [
+        "vsl400",
+        "âm thanh"
+      ],
+      "aliases": [
+        "ầm ĩ"
+      ],
+      "difficulty": "BEGINNER",
+      "categoryId": "ec3aa7c55ce97c8b262cf6c2"
+    }
+  ]
+}

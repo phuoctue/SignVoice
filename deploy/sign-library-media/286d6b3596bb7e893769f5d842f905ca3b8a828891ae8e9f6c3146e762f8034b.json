@@ -1,0 +1,37 @@
+{
+  "type": "WORD",
+  "meaning": "cười",
+  "labels": [
+    "cười"
+  ],
+  "dataset": "VSL400_front",
+  "sourceClip": "P1_002442",
+  "originalSha256": "1b9081e9f40ec0cf3cef160afe1257f1fadcf89aebc3ca91fc495e1bd0a2ee39",
+  "outputSha256": "286d6b3596bb7e893769f5d842f905ca3b8a828891ae8e9f6c3146e762f8034b",
+  "mediaId": "286d6b3596bb7e893769f5d842f905ca3b8a828891ae8e9f6c3146e762f8034b",
+  "source": "https://zenodo.org/records/17943574",
+  "mirror": "https://www.kaggle.com/datasets/nguyenanfms/vsl-vietnamese-sign-language-v2",
+  "license": "CC BY 4.0 as declared by the Kaggle mirror",
+  "notes": "VSL400; CC BY 4.0 as declared by the Kaggle mirror (An Nguyễn / nguyenanfms; creator Bowboochua9); https://www.kaggle.com/datasets/nguyenanfms/vsl-vietnamese-sign-language-v2; original record https://zenodo.org/records/17943574; license https://creativecommons.org/licenses/by/4.0/; changes: crop/trim/re-encode/audio removed.",
+  "changes": "crop/trim/re-encode/audio removed; mirror crop/trim retained; local full-clip re-encode without additional crop/trim; no audio",
+  "recipe": "libx264-crf23-medium-yuv420p-shorter-side-at-most480-preserve-aspect-sourcefps-noaudio-faststart",
+  "format": {
+    "width": 480,
+    "height": 480,
+    "fps": 25.0,
+    "duration": 2.56,
+    "codec": "h264",
+    "audio": false
+  },
+  "quality": {
+    "sampled_frames": 15,
+    "both_hands_fraction": 0.933,
+    "hands_inside_fraction": 1.0,
+    "face_fraction": 1.0,
+    "laplacian_median": 279.04
+  },
+  "screenedClips": 5,
+  "availableClips": 56,
+  "reviewRequired": false,
+  "publicationDecision": "Owner 2026-12-08: automatic PUBLISHED when quality passes and meaning is confident."
+}
