@@ -29,6 +29,30 @@ test('production launcher exists and accepts a fully fake production environment
   assert.deepEqual(base.NODE_ENV, 'production');
 });
 
+test('proxy admission settings default safely and preserve explicit production values', () => {
+  const { renderProdEnvironment } = require('./start-render-prod.cjs');
+  const keys = ['NEXT_PROXY_MAX_ACTIVE', 'NEXT_PROXY_QUEUE_WAIT_MS', 'NEXT_PROXY_QUEUE_MAX'];
+  assert.deepEqual(keys.map(key => renderProdEnvironment(base).values[key]), ['4', '0', '0']);
+  const overrides = { NEXT_PROXY_MAX_ACTIVE: '6', NEXT_PROXY_QUEUE_WAIT_MS: '10000', NEXT_PROXY_QUEUE_MAX: '32' };
+  const { values } = renderProdEnvironment({ ...base, ...overrides });
+  for (const key of keys) assert.equal(values[key], overrides[key]);
+  for (const overrides of [
+    { NEXT_PROXY_MAX_ACTIVE: '1', NEXT_PROXY_QUEUE_WAIT_MS: '0', NEXT_PROXY_QUEUE_MAX: '0' },
+    { NEXT_PROXY_MAX_ACTIVE: '16', NEXT_PROXY_QUEUE_WAIT_MS: '30000', NEXT_PROXY_QUEUE_MAX: '128' },
+  ]) assert.doesNotThrow(() => renderProdEnvironment({ ...base, ...overrides }));
+});
+
+for (const [key, invalid] of [
+  ['NEXT_PROXY_MAX_ACTIVE', ['0', '17', '1.5', '4x', '', 'Infinity']],
+  ['NEXT_PROXY_QUEUE_WAIT_MS', ['-1', '30001', '1.5', '', 'NaN']],
+  ['NEXT_PROXY_QUEUE_MAX', ['-1', '129', '1.5', '', 'NaN']],
+]) {
+  test(`rejects invalid ${key}`, () => {
+    const { renderProdEnvironment } = require('./start-render-prod.cjs');
+    for (const value of invalid) assert.throws(() => renderProdEnvironment({ ...base, [key]: value }), new RegExp(key));
+  });
+}
+
 for (const key of ['MONGODB_URI', 'PROD_ATLAS_CLUSTER_HOST', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET',
   'SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'PUBLIC_ORIGIN']) {
   test(`rejects missing ${key} by name without exposing credentials`, () => {
@@ -142,7 +166,11 @@ test('production Blueprint starts without optional mail, admin or enforcement in
   const { renderProdEnvironment } = require('./start-render-prod.cjs');
   const source = { ...noMail };
   for (const variable of vars) if (variable.value !== undefined) source[variable.key] = String(variable.value);
-  assert.equal(renderProdEnvironment(source).values.SESSION_CHAIN_MODE, 'compat');
+  const { values } = renderProdEnvironment(source);
+  assert.equal(values.SESSION_CHAIN_MODE, 'compat');
+  assert.equal(values.NEXT_PROXY_MAX_ACTIVE, '6');
+  assert.equal(values.NEXT_PROXY_QUEUE_WAIT_MS, '10000');
+  assert.equal(values.NEXT_PROXY_QUEUE_MAX, '32');
 });
 
 test('Brevo production requires no SMTP settings', () => {

@@ -18,6 +18,12 @@ services:
       # Combined heap caps do not guarantee the two processes fit 512 MB RSS.
       - key: NODE_OPTIONS
         value: --max-old-space-size=192
+      - key: NEXT_PROXY_MAX_ACTIVE
+        value: "6"
+      - key: NEXT_PROXY_QUEUE_WAIT_MS
+        value: "10000"
+      - key: NEXT_PROXY_QUEUE_MAX
+        value: "32"
       - key: MONGODB_URI
         sync: false
       - key: PROD_ATLAS_CLUSTER_HOST

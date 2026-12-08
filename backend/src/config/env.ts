@@ -49,10 +49,16 @@ export function parseTrustProxy(raw: string | undefined): false | number | strin
   throw new Error('Invalid or unsafe TRUST_PROXY; use false, 1..16, or explicit proxy IP/subnet names');
 }
 
-/**
- * Environment configuration
- * All required environment variables with validation
- */
+function proxyInteger(key: string, fallback: number, min: number, max: number): number {
+  const raw = process.env[key] ?? String(fallback);
+  const value = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${key} must be an integer in ${min}..${max}`);
+  }
+  return value;
+}
+
+/** Environment configuration with validated proxy admission limits. */
 export const env = {
   // Environment
   NODE_ENV: process.env.NODE_ENV || 'development',
@@ -69,6 +75,9 @@ export const env = {
   LISTEN_HOST: (process.env.NODE_ENV === 'production' && !isRenderProd) || (isLocalAtlas && !isRenderTest) ? '127.0.0.1' : '0.0.0.0',
   NEXT_PROXY_ENABLED: process.env.NEXT_PROXY_ENABLED === 'true',
   NEXT_PROXY_ORIGIN: process.env.NEXT_PROXY_ORIGIN,
+  NEXT_PROXY_MAX_ACTIVE: proxyInteger('NEXT_PROXY_MAX_ACTIVE', 4, 1, 16),
+  NEXT_PROXY_QUEUE_WAIT_MS: proxyInteger('NEXT_PROXY_QUEUE_WAIT_MS', 0, 0, 30_000),
+  NEXT_PROXY_QUEUE_MAX: proxyInteger('NEXT_PROXY_QUEUE_MAX', 0, 0, 128),
   PUBLIC_ORIGIN: process.env.PUBLIC_ORIGIN || '',
   TRUST_PROXY: parseTrustProxy(process.env.TRUST_PROXY),
 
