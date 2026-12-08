@@ -186,6 +186,11 @@ void main() {
         );
         await tester.pumpAndSettle();
         if (kind == 'hub') {
+          await tester.scrollUntilVisible(
+            find.byType(TextField),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
           await tester.enterText(find.byType(TextField).first, 'Giao tiếp');
           await tester.pumpAndSettle();
         }

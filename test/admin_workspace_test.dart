@@ -99,6 +99,7 @@ Future<void> pumpApp(
       state: AppState(),
       auth: auth,
       adminService: service ?? serviceFor(basicHandler),
+      learningService: DemoLearningService(),
     ),
   );
   await tester.pumpAndSettle();

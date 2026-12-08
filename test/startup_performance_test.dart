@@ -66,6 +66,7 @@ void main() {
         auth: auth,
         state: state,
         adminService: DemoDictionaryService(),
+        learningService: DemoLearningService(),
       ),
     );
     await tester.pumpAndSettle();

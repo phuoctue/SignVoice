@@ -598,7 +598,11 @@ void main() {
 
     // Tap the card body to open the parent topic.
     final openGroup = find.byKey(const ValueKey('hub-open-parent-$_parentCommId'));
-    await tester.ensureVisible(openGroup);
+    await tester.scrollUntilVisible(
+      openGroup,
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     expect(tester.getSize(openGroup).height, greaterThanOrEqualTo(48));
     await tester.tap(openGroup);
@@ -681,7 +685,11 @@ void main() {
       expect(find.byTooltip('Làm mới'), findsOneWidget);
       expect(find.byTooltip('Ký hiệu yêu thích'), findsOneWidget);
       final filter = find.byKey(const ValueKey('hub-status-filter'));
-      await tester.ensureVisible(filter);
+      await tester.scrollUntilVisible(
+        filter,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       expect(tester.getSize(filter).height, greaterThanOrEqualTo(48));
       expect(find.text('Mở rộng tất cả'), findsNothing);
