@@ -43,7 +43,7 @@ it.each(['GRANTED', 'CLAIMED', 'REVOKED'])('normalises a pre-V130 %s recurring v
   expect((await RewardDefinition.findById(reward._id))?.grantedCount).toBe(1);
   expect(await RewardVoucher.countDocuments({allocatedTo: null})).toBe(1);
   // A separate streak earned after the legacy grant remains eligible.
-  await LearningEvent.create({userId, entryId: new Types.ObjectId(), topicId: new Types.ObjectId(), topicName: 'Later', kind: 'SELF_RATED', createdAt: new Date('2026-12-08T11:30:00Z')});
+  await LearningEvent.create({userId, entryId: new Types.ObjectId(), topicId: new Types.ObjectId(), topicName: 'Later', kind: 'PRACTICE', practiceId: `session:${new Types.ObjectId()}`, score: 10, applied: true, createdAt: new Date('2026-12-08T11:30:00Z')});
   await evaluateRewards(userId, new Date('2026-12-08T12:30:00Z'));
   expect(await RewardGrant.countDocuments({definitionId: reward._id})).toBe(2);
   expect((await RewardDefinition.findById(reward._id))?.grantedCount).toBe(2);

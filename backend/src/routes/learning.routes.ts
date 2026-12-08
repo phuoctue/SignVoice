@@ -223,8 +223,10 @@ router.post('/quizzes/:id/assessment', quizInteractionLimit, wrap(async(req,res)
   return res.json({success:true,data:await assessReviewRecall(req.user!.id,objectId(req.params.id),body.entryId,body.assessment)});
 }));
 router.patch('/quizzes/:id/captures', quizInteractionLimit, wrap(async (req, res) => {
-  const body = parse(z.object({ entryId: z.string().regex(/^[a-f0-9]{24}$/i), recognizedLabel: z.string().trim().max(200) }).strict(), req.body);
-  return res.json({ success: true, data: await saveReviewCapture(req.user!.id, objectId(req.params.id), body.entryId, body.recognizedLabel) });
+  const body = parse(z.object({ entryId: z.string().regex(/^[a-f0-9]{24}$/i).transform(value => value.toLowerCase()), recognizedLabel: z.string().trim().max(200),
+    score: z.unknown().optional(), quality: z.unknown().optional(), durationMs: z.unknown().optional() }).strict(), req.body);
+  const {entryId, recognizedLabel, ...metrics} = body;
+  return res.json({ success: true, data: await saveReviewCapture(req.user!.id, objectId(req.params.id), entryId, recognizedLabel, metrics) });
 }));
 router.post('/quizzes/:id/submit', quizLimit, wrap(async (req, res) => {
   parse(z.object({}).strict(), req.body);

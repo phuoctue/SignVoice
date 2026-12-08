@@ -10,6 +10,7 @@ import { LearningEvent } from '../models/LearningEvent.model';
 import { userTransaction } from './user-data.service';
 import { isCameraExempt } from './camera-exemption';
 import { allowedTemplateStatuses, signTemplateForVideo, withSignTemplates } from './sign-template.service';
+import {assertCameraAttemptAllowed, assertCameraMetrics, learningAnomaly} from './learning-attempt-guards';
 
 const version = z.string().regex(/^[A-Za-z0-9._:-]{1,64}$/);
 export const cameraAttemptSchema = z.object({
@@ -117,7 +118,10 @@ const attemptConflict = () => new AppError('Mã lần thử đã được dùng 
 
 export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types.ObjectId, input: unknown) {
   const parsed = cameraAttemptSchema.safeParse(input);
-  if (!parsed.success) throw new AppError('Dữ liệu camera chưa hợp lệ.', 400, 'INVALID_LEARNING_INPUT');
+  if (!parsed.success) {
+    learningAnomaly(userId, 'CAMERA_ATTEMPT', 'INVALID_INPUT');
+    throw new AppError('Dữ liệu camera chưa hợp lệ.', 400, 'INVALID_LEARNING_INPUT');
+  }
   const body = parsed.data;
   body.reasons = [...new Set(body.reasons)].sort();
   const fingerprint = createHash('sha256').update(JSON.stringify({ topicId: String(topicId), ...body })).digest('hex');
@@ -136,6 +140,7 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
         const { passed, bypass, bestScore, unlocked } = receipt.camera;
         return { passed, bypass, bestScore: bestScore ?? null, unlocked };
       }
+      if (body.outcome !== 'BYPASS') assertCameraMetrics(userId, 'CAMERA_ATTEMPT', {score: body.score, quality: body.quality, durationMs: body.durationMs});
       if (body.scorerVersion !== policy.scorerVersion) throw new AppError('Phiên bản chấm camera đã thay đổi. Hãy tải lại bài.', 409, 'CAMERA_SCORER_MISMATCH');
       const progress = await WordProgress.find({ userId, entryId: { $in: entries.map(entry => entry._id) } }).select('entryId stage camera updatedAt').session(session).lean();
       const byId = new Map(progress.map(row => [String(row.entryId), row]));
@@ -155,6 +160,7 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
       const bypass = body.outcome === 'BYPASS';
       const passed = !bypass && body.score >= policy.thresholds.score && body.quality >= policy.thresholds.quality;
       const now = new Date();
+      await assertCameraAttemptAllowed(userId, entries[index]._id, 'CAMERA_ATTEMPT', passed, session, now);
       const saved = await WordProgress.findOneAndUpdate(previous ? { _id: previous._id, userId, updatedAt: previous.updatedAt } : { userId, entryId: entries[index]._id }, {
         $set: { topicId, 'camera.lastQuality': body.quality,
           ...(!previous?.camera?.passedAt ? { 'camera.templateVersion': body.templateVersion } : {}),

@@ -46,6 +46,8 @@ const body = (changes: Record<string, unknown> = {}) => ({ attemptId: 'attempt_0
   score: 0.9, quality: 0.9, templateVersion: '1', scorerVersion: 'landmark-dtw-v1', durationMs: 4000,
   outcome: 'PASS', ...changes });
 const post = (changes: Record<string, unknown> = {}, authorization = auth) => request(app).post(url()).set('Authorization', authorization).send(body(changes));
+// Simulate the elapsed capture time for retry fixtures; H1-guards covers real rapid submissions.
+const afterCameraCooldown = () => LearningEvent.collection.updateMany({userId: user, kind: 'CAMERA'}, {$set: {createdAt: new Date(Date.now() - 2001)}});
 const topicRead = (query = '') => request(app).get(`/api/v1/learning/topics/${topic}?inlineThumbs=0${query}`).set('Authorization', auth);
 
 async function unlockCamera(sessionId: string, entryId: Types.ObjectId) {
@@ -202,6 +204,7 @@ describe('camera evidence and server lesson gate', () => {
     vi.stubEnv('CAMERA_PASS_SCORE', '');
     expect(cameraPolicy().thresholds.score).toBe(0.5);
     expect((await post({ score: 0.499, outcome: 'PASS' })).body.data.passed).toBe(false);
+    await afterCameraCooldown();
     expect((await post({ attemptId: 'boundary_002', score: 0.5, outcome: 'FAIL' })).body.data.passed).toBe(true);
   });
   it('issues mixed camera items and requires session-scoped server receipts, with unlimited retries', async () => {
@@ -215,9 +218,11 @@ describe('camera evidence and server lesson gate', () => {
     expect((await attach('not_recorded').expect(400)).body.error.code).toBe('INVALID_CAMERA_RECEIPT');
     for (let i = 0; i < 6; i++) {
       const attemptId = `session_fail_${i}`;
+      await afterCameraCooldown();
       await post({ attemptId, score: 0.49 }).expect(200);
       expect((await attach(attemptId).expect(200)).body.data).toMatchObject({ correct: false, requeue: true, attempts: i + 1 });
     }
+    await afterCameraCooldown();
     await post({ attemptId: 'session_pass', score: 0.5 }).expect(200);
     const result = (await attach('session_pass').expect(200)).body.data;
     expect(result).toMatchObject({ correct: true, attempts: 7 });
@@ -338,6 +343,7 @@ describe('camera evidence and server lesson gate', () => {
   it('uses both server thresholds and ignores a forged client PASS or FAIL', async () => {
     const failed = await post({ score: 0.99, quality: 0.79 }).expect(200);
     expect(failed.body.data).toEqual({ passed: false, bypass: false, bestScore: 0.99, unlocked: false });
+    await afterCameraCooldown();
     const passed = await post({ attemptId: 'attempt_0002', outcome: 'FAIL', score: 0.82, quality: 0.8 }).expect(200);
     expect(passed.body.data).toEqual({ passed: true, bypass: false, bestScore: 0.99, unlocked: true });
     const saved = (await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean())!;
@@ -363,6 +369,7 @@ describe('camera evidence and server lesson gate', () => {
   it('keeps passing evidence and best score monotonic across later failures and bypasses', async () => {
     await post().expect(200);
     const before = (await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean()) as any;
+    await afterCameraCooldown();
     await post({ attemptId: 'attempt_0002', score: 0.1, quality: 0.1, outcome: 'FAIL', templateVersion: '1' }).expect(200);
     await post({ attemptId: 'attempt_0003', outcome: 'BYPASS', bypassReason: 'NO_CAMERA', templateVersion: 'template-v3' }).expect(400);
     const after = (await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean()) as any;
@@ -373,6 +380,7 @@ describe('camera evidence and server lesson gate', () => {
   });
   it('replays the original receipt, rejects changed payload and scopes attempt IDs per owner', async () => {
     const first = (await post().expect(200)).body.data;
+    await afterCameraCooldown();
     await post({ attemptId: 'attempt_0002', score: 1 }).expect(200);
     expect((await post().expect(200)).body.data).toEqual(first);
     expect((await post({ score: 0.8 }).expect(409)).body.error.code).toBe('CAMERA_ATTEMPT_CONFLICT');
@@ -386,6 +394,7 @@ describe('camera evidence and server lesson gate', () => {
     const same = await Promise.all([post(), post(), post()]);
     expect(same.map(r => r.status)).toEqual([200, 200, 200]);
     expect(same[0].body.data).toEqual(same[1].body.data);
+    await afterCameraCooldown();
     const conflict = await Promise.all([post({ attemptId: 'attempt_race', score: 0.1 }), post({ attemptId: 'attempt_race', score: 0.95 })]);
     expect(conflict.map(r => r.status).sort()).toEqual([200, 409]);
     expect(await LearningEvent.countDocuments({ kind: 'CAMERA' })).toBe(2);
@@ -570,6 +579,7 @@ describe('camera evidence and server lesson gate', () => {
   });
   it('races reset against camera recording without resurrecting cleared progress or receipts', async () => {
     await post().expect(200);
+    await new Promise(resolve => setTimeout(resolve, 2100));
     const raced = await Promise.allSettled([
       userTransaction(user, session => clearOwnedData(user, session)),
       recordCameraAttempt(user, topic, body({ attemptId: 'reset_race_1' })),

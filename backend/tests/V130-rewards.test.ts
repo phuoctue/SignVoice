@@ -39,7 +39,8 @@ afterEach(() => vi.restoreAllMocks());
 afterAll(disconnectDatabase);
 const definition = (extra = {}) => RewardDefinition.create({name: 'V130', kind: 'BADGE', criteria: {type: 'STREAK_DAYS', threshold: 1}, ...extra});
 async function activity(instants: string[], owner = userId) {
-  await LearningEvent.create(instants.map(value => ({userId: owner, entryId: new Types.ObjectId(), topicId: new Types.ObjectId(), topicName: 'V130', kind: 'SELF_RATED', createdAt: new Date(value)})));
+  // Voucher scenarios require the reserved server-graded origin; H1 covers rejection of self ratings.
+  await LearningEvent.create(instants.map(value => ({userId: owner, entryId: new Types.ObjectId(), topicId: new Types.ObjectId(), topicName: 'V130', kind: 'PRACTICE', practiceId: `session:${new Types.ObjectId()}`, score: 10, applied: true, createdAt: new Date(value)})));
 }
 it('F1 preserves lifetime voucher and revoked evidence across authenticated learning reset', async () => {
   const reward = await definition({kind: 'VOUCHER_CODE'});
@@ -60,14 +61,27 @@ it('F2 starts rewards using existing indexes without any DDL permission', async 
   await expect(initializeRewards()).resolves.toBeUndefined();
   expect(await RewardDefinition.countDocuments()).toBe(rewardSeedCatalog().length);
 });
-it('F1 learning APIs cannot allocate a second voucher after reset', async () => {
+it.each([false, true])('F1 learning APIs cannot allocate a second voucher after reset (await first snapshot: %s)', async waitForSnapshot => {
   const reward = await definition({kind: 'VOUCHER_CODE'});
   await request(app).post(`/api/v1/admin/rewards/${reward._id}/vouchers`).set('Authorization', admin).send({codes: ['RESET-FIRST', 'RESET-SECOND']}).expect(200);
-  const topic = await Category.create({name: 'V130 reset', slug: 'v130-reset', status: 'ACTIVE'});
+  const topic = await Category.create({name: 'V130 reset', slug: `v130-reset-${waitForSnapshot}`, status: 'ACTIVE'});
   const word = await DictionaryEntry.create({word: 'V130 reset', definition: 'Reset fixture definition', categoryId: topic._id, createdBy: adminId, status: 'PUBLISHED', videoUrl: 'https://fixture.invalid/probe.mp4'});
   const codes: string[] = [];
+  const readHistory = retention.learningRewardRetention;
+  let captureSnapshot!: (value: Awaited<ReturnType<typeof readHistory>>) => void;
+  const firstSnapshot = new Promise<Awaited<ReturnType<typeof readHistory>>>(resolve => {captureSnapshot = resolve;});
+  vi.spyOn(retention, 'learningRewardRetention').mockImplementation(async (...args) => {
+    const snapshot = await readHistory(...args);
+    captureSnapshot(snapshot);
+    return snapshot;
+  });
+  // Learning mutations launch reward evaluation on finish; seed evidence before its first snapshot.
+  await activity([new Date().toISOString()]);
   for (let cycle = 0; cycle < 2; cycle++) {
     await request(app).post(`/api/v1/learning/topics/${topic._id}/start`).set('Authorization', token).send({}).expect(200);
+    if (!cycle && waitForSnapshot) {
+      expect((await firstSnapshot).rewardStreaks).toEqual([expect.objectContaining({days: 1})]);
+    }
     await request(app).patch(`/api/v1/learning/words/${word._id}/progress`).set('Authorization', token).send({stage: 'LEARNING'}).expect(200);
     const result = await request(app).get('/api/v1/rewards').set('Authorization', token).expect(200);
     const grant = result.body.data.grants.find((item: {definitionId: string}) => item.definitionId === String(reward._id));

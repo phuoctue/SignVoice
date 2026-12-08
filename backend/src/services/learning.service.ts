@@ -13,6 +13,7 @@ import { signTemplateForVideo } from './sign-template.service';
 import {withSignTemplates} from './sign-template.service';
 import {access} from 'node:fs/promises';
 import {AsyncLocalStorage} from 'node:async_hooks';
+import {learningAnomaly} from './learning-attempt-guards';
 
 export const PAGE_SIZE = 10;
 export const TOPIC_PAGE_SIZE = 20;
@@ -272,5 +273,14 @@ export async function enrolledTopics(userId: Types.ObjectId, page: number, stage
     const {_topicImages, ...rest} = row;
     return {...rest, topic:{...row.topic, imageUrl:imageFromEntries(_topicImages)}};
   });
-  return { items, summary: {...(result[0].totals[0] || { total: 0, learning: 0, remembered: 0, review: 0 }), sentenceReview: await sentenceReviewCount(userId)}, pagination: pagination(page, result[0].count[0]?.total || 0) };
+  let sentenceReview: number | null = null;
+  let degraded = false;
+  try { sentenceReview = await sentenceReviewCount(userId); }
+  catch (error) {
+    degraded = true;
+    learningAnomaly(userId, 'LEARNING_PROGRESS', 'SENTENCE_REVIEW_UNAVAILABLE',
+      error instanceof AppError ? error.code : 'AGGREGATE_FAILED');
+  }
+  return { items, summary: {...(result[0].totals[0] || { total: 0, learning: 0, remembered: 0, review: 0 }), sentenceReview},
+    ...(degraded ? {degraded: true} : {}), pagination: pagination(page, result[0].count[0]?.total || 0) };
 }

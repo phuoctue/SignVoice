@@ -32,7 +32,8 @@ beforeEach(async () => {
 });
 afterAll(disconnectDatabase);
 async function activity(days: number, end = now, owner = userId) {
-  await LearningEvent.create(Array.from({length: days}, (_, i) => ({userId: owner, entryId: new Types.ObjectId(), topicId: new Types.ObjectId(), topicName: 'Rewards', kind: 'SELF_RATED', createdAt: new Date(+end - i * 86400000)})));
+  // Voucher scenarios require the reserved server-graded origin; H1 covers rejection of self ratings.
+  await LearningEvent.create(Array.from({length: days}, (_, i) => ({userId: owner, entryId: new Types.ObjectId(), topicId: new Types.ObjectId(), topicName: 'Rewards', kind: 'PRACTICE', practiceId: `session:${new Types.ObjectId()}`, score: 10, applied: true, createdAt: new Date(+end - i * 86400000)})));
 }
 const definition = (extra = {}) => RewardDefinition.create({name: 'Tuần 1', kind: 'BADGE', criteria: {type: 'STREAK_DAYS', threshold: 7}, ...extra});
 it('seeds year-long defaults without overwriting admin edits', async () => {

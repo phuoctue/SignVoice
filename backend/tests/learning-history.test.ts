@@ -81,6 +81,7 @@ describe('Personal learning history', () => {
     await request(app).patch(`/api/v1/learning/words/${entries[0]}/progress`).set('Authorization', a).send({ stage: 'REVIEW' }).expect(200);
     const quiz = await request(app).post(`/api/v1/learning/topics/${topicId}/quiz`).set('Authorization', a).send({}).expect(200);
     const id = quiz.body.data._id;
+    await new Promise(resolve => setTimeout(resolve, 300));
     await request(app).patch(`/api/v1/learning/quizzes/${id}/captures`).set('Authorization', a).send({ entryId: String(entries[0]), recognizedLabel: 'History word 0' }).expect(200);
     for (let i = 0; i < 2; i++) await request(app).post(`/api/v1/learning/quizzes/${id}/submit`).set('Authorization', a).send({}).expect(200);
     const events = await LearningEvent.find({ userId: userA, kind: 'QUIZ_REVIEWED' }).lean();

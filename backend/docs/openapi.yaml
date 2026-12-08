@@ -3431,6 +3431,10 @@ paths:
         Non-BYPASS verdict is PASS iff score and quality each meet the effective server threshold,
         regardless of client PASS/FAIL. BYPASS requires bypassReason, never counts as camera passed,
         and does not contribute bestScore. Other outcomes must omit bypassReason.
+        Non-BYPASS duration must be at least 250 ms. New attempts share a persistent 2-second
+        per-owner/per-word cooldown with quiz CAMERA captures. At most 200 rewarded attempts per UTC
+        day per owner across both lanes; nonempty pending quiz captures reserve budget. Exact retries
+        return their receipt without consuming budget. These sanity checks do not verify client recognition.
         Camera never changes stage, reviewStep or schedule. Evidence and receipts are removed by
         owner reset/account deletion/guest discard. No images, video, landmarks, file or URL accepted.
         Body and query are redacted in debug logs. No query fields accepted.
@@ -3489,12 +3493,12 @@ paths:
                       bypass: { type: boolean }
                       bestScore: { type: number, minimum: 0, maximum: 1, nullable: true }
                       unlocked: { type: boolean }
-        '400': { description: 'INVALID_ID, INVALID_LEARNING_INPUT (strict finite bounds/enums) or INVALID_CAMERA_ENTRY (nonmember/unpublished)' }
+        '400': { description: 'INVALID_ID, INVALID_LEARNING_INPUT (strict finite bounds/enums), INVALID_CAMERA_METRICS (duration below 250 ms) or INVALID_CAMERA_ENTRY (nonmember/unpublished)' }
         '401': { description: Authentication required }
         '403': { description: GUEST_TRIAL_EXPIRED }
         '404': { description: TOPIC_NOT_FOUND }
         '409': { description: 'NOT_ENROLLED, CAMERA_LESSON_LOCKED, CAMERA_SCORER_MISMATCH, CAMERA_TEMPLATE_UNAVAILABLE, CAMERA_TEMPLATE_MISMATCH, CAMERA_REQUIRED or CAMERA_ATTEMPT_CONFLICT' }
-        '429': { description: TOO_MANY_REQUESTS }
+        '429': { description: 'TOO_MANY_REQUESTS, CAMERA_COOLDOWN (2 seconds per owner/word), CAMERA_DAILY_LIMIT (200 rewarded attempts per UTC day)' }
   /api/v1/learning/topics:
     get:
       tags: [Dictionary]
@@ -3569,6 +3573,11 @@ paths:
         only when every submitted row for it is correct on the first attempt; its first review is scheduled in 3 days
         (reviewStep 1). Words in REVIEW or already remembered are never changed. Repeating a practiceId changes nothing
         and returns replayed true. Limited to 30 requests per minute per account.
+        A practiceId matching an owned server session uses only that session's recorded answers and question
+        bounds; completed sessions are ignored. Legacy offline results retain boolean correct and 1..5 attempts,
+        with conservative duplicate merging and retry counts bounded by distinct submitted questions.
+        Clamping a retry down to one never turns it into a first-try pass. Legacy client assertions never
+        qualify for automatic vouchers.
         With CAMERA_GATE_ENABLED=true, each new promotion additionally requires explicit camera exemption or PASSED camera or no available template
         evidence (409 CAMERA_REQUIRED); bypass itself never awards remembered status.
       operationId: recordLearningPracticeResults
@@ -3814,7 +3823,7 @@ paths:
       tags: [Dictionary]
       summary: Personal learning totals and ten enrolled topics per page
       operationId: getLearningProgress
-      description: Summary adds sentenceReview, the full count of visible due mastered sentences for this user, independently of word enrollment and pagination; existing word counts unchanged.
+      description: Summary adds sentenceReview, the full count of visible due mastered sentences for this user, independently of word enrollment and pagination; existing word counts unchanged. If the optional sentence aggregate is busy or fails, returns HTTP 200 with summary.sentenceReview null and additive data.degraded true; topic items and word totals remain available.
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
@@ -4258,6 +4267,7 @@ paths:
     patch:
       tags: [Dictionary]
       summary: Save the sign label recognized by the camera for one quiz word
+      description: Legacy label-only clients remain supported. Nonempty captures require at least 250 ms since server quiz creation. Optional score and quality must be in 0..1 and durationMs in 250..120000. Shares the camera-attempts 2-second owner/word cooldown and 200-per-UTC-day owner budget; nonempty pending captures reserve budget. An identical label retry is idempotent. Client labels are still unverified and cannot feed automatic vouchers.
       operationId: saveReviewQuizCapture
       security: [{ bearerAuth: [] }]
       parameters:
@@ -4273,11 +4283,15 @@ paths:
               properties:
                 entryId: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
                 recognizedLabel: { type: string, maxLength: 200 }
+                score: { type: number, minimum: 0, maximum: 1 }
+                quality: { type: number, minimum: 0, maximum: 1 }
+                durationMs: { type: integer, minimum: 250, maximum: 120000 }
       responses:
         '200': { description: Saved recognized label for an owned draft quiz }
-        '400': { description: Invalid word ID or word does not belong to quiz }
+        '400': { description: Invalid word ID, word does not belong to quiz or INVALID_CAMERA_METRICS }
         '404': { description: Quiz not found }
         '409': { description: Quiz already completed }
+        '429': { description: CAMERA_COOLDOWN or CAMERA_DAILY_LIMIT; Vietnamese retry message }
   /api/v1/learning/quizzes/{id}/submit:
     post:
       tags: [Dictionary]
