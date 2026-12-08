@@ -61,6 +61,7 @@ export const env = {
   isTest: process.env.NODE_ENV === 'test',
   isLocalAtlas,
   isRenderTest,
+  isRenderProd,
 
   // Server
   PORT: parseInt(process.env.PORT || '3000', 10),
