@@ -3,11 +3,29 @@ import nodemailer from 'nodemailer';
 import { env } from '../src/config/env';
 import { assertMailConfigured, sendPasswordResetEmail } from '../src/services/mail.service';
 
-const previous = {host:env.SMTP_HOST,user:env.SMTP_USER,pass:env.SMTP_PASS,from:env.SMTP_FROM,port:env.SMTP_PORT,secure:env.SMTP_SECURE,origin:env.PASSWORD_RESET_ORIGIN};
+const previous = { ...env };
 afterEach(()=>{
-  env.SMTP_HOST=previous.host;env.SMTP_USER=previous.user;env.SMTP_PASS=previous.pass;env.SMTP_FROM=previous.from;
-  env.SMTP_PORT=previous.port;env.SMTP_SECURE=previous.secure;env.PASSWORD_RESET_ORIGIN=previous.origin;
+  Object.assign(env, previous);
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('disabled mail', () => {
+  it.each(['', 'fixture-secret'])('fails closed without network access even with saved credentials (%s)', async secret => {
+    Object.assign(env, {
+      MAIL_PROVIDER: 'none', BREVO_API_KEY: secret, MAIL_FROM_EMAIL: 'sender@example.com',
+      SMTP_HOST: 'smtp.example.com', SMTP_USER: 'sender@example.com', SMTP_PASS: secret,
+      SMTP_FROM: 'sender@example.com', PASSWORD_RESET_ORIGIN: 'invalid-origin',
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const smtp = vi.spyOn(nodemailer, 'createTransport');
+    const unavailable = { statusCode: 503, message: 'Chức năng gửi email tạm thời chưa khả dụng. Vui lòng thử lại sau.' };
+    expect(() => assertMailConfigured()).toThrow(expect.objectContaining(unavailable));
+    await expect(sendPasswordResetEmail('recipient@example.com', 'a'.repeat(64))).rejects.toMatchObject(unavailable);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(smtp).not.toHaveBeenCalled();
+  });
 });
 
 describe('Gmail SMTP configuration',()=>{

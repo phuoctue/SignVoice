@@ -106,6 +106,45 @@ const brevo = { ...base, MAIL_PROVIDER: 'brevo', BREVO_API_KEY: 'fixture-brevo-s
   MAIL_FROM_EMAIL: 'no-reply@signvoice.id.vn', MAIL_FROM_NAME: 'SignVoice' };
 for (const key of Object.keys(brevo).filter(key => key.startsWith('SMTP_'))) delete brevo[key];
 
+const noMail = { ...base, MAIL_PROVIDER: 'none' };
+for (const key of Object.keys(noMail).filter(key => key.startsWith('SMTP_'))) delete noMail[key];
+
+test('disabled production mail needs no mail credentials and still requires PUBLIC_ORIGIN', () => {
+  const { renderProdEnvironment } = require('./start-render-prod.cjs');
+  assert.doesNotThrow(() => renderProdEnvironment(noMail));
+  assert.doesNotThrow(() => renderProdEnvironment({ ...noMail, SMTP_PORT: 'invalid', SMTP_SECURE: 'invalid' }));
+  assert.throws(() => renderProdEnvironment({ ...noMail, PUBLIC_ORIGIN: '' }), /PUBLIC_ORIGIN/);
+});
+
+for (const key of ['SESSION_CHAIN_TRANSITION_ID', 'SESSION_CHAIN_POLICY_VERSION', 'SESSION_CHAIN_DIGEST',
+  'SESSION_CHAIN_WINDOW_MS', 'SESSION_CHAIN_CLOCK_BUDGET_MS']) {
+  test(`disabled mail does not bypass enforcement requirement ${key}`, () => {
+    const { renderProdEnvironment } = require('./start-render-prod.cjs');
+    const source = { ...noMail, SESSION_CHAIN_MODE: 'enforcement',
+      SESSION_CHAIN_TRANSITION_ID: 'fixture-transition', SESSION_CHAIN_POLICY_VERSION: '1',
+      SESSION_CHAIN_DIGEST: 'c'.repeat(64), SESSION_CHAIN_WINDOW_MS: '60000', SESSION_CHAIN_CLOCK_BUDGET_MS: '1000' };
+    assert.doesNotThrow(() => renderProdEnvironment(source));
+    assert.throws(() => renderProdEnvironment({ ...source, [key]: undefined }), new RegExp(key));
+  });
+}
+
+test('production Blueprint starts without optional mail, admin or enforcement inputs', () => {
+  const { readFileSync } = require('node:fs');
+  const { parse } = require('yaml');
+  const blueprint = parse(readFileSync(path.resolve(__dirname, '../../render.prod.yaml'), 'utf8'));
+  const vars = blueprint.services[0].envVars;
+  assert.equal(vars.find(variable => variable.key === 'MAIL_PROVIDER').value, 'none');
+  for (const key of ['BREVO_API_KEY', 'MAIL_FROM_EMAIL', 'ADMIN_EMAIL', 'ADMIN_PASSWORD',
+    'SESSION_CHAIN_TRANSITION_ID', 'SESSION_CHAIN_POLICY_VERSION', 'SESSION_CHAIN_DIGEST',
+    'SESSION_CHAIN_WINDOW_MS', 'SESSION_CHAIN_CLOCK_BUDGET_MS']) {
+    assert.ok(!vars.some(variable => variable.key === key), `${key} must not force a Blueprint creation prompt`);
+  }
+  const { renderProdEnvironment } = require('./start-render-prod.cjs');
+  const source = { ...noMail };
+  for (const variable of vars) if (variable.value !== undefined) source[variable.key] = String(variable.value);
+  assert.equal(renderProdEnvironment(source).values.SESSION_CHAIN_MODE, 'compat');
+});
+
 test('Brevo production requires no SMTP settings', () => {
   const { renderProdEnvironment } = require('./start-render-prod.cjs');
   assert.doesNotThrow(() => renderProdEnvironment(brevo));
@@ -181,6 +220,10 @@ test('backend config admits guarded Render production ingress and retains ordina
     ...Object.fromEntries(Object.keys(base).filter(key => key.startsWith('SMTP_')).map(key => [key, undefined])) });
   assert.equal(cloudBrevo.status, 0, cloudBrevo.stderr);
   assert.equal(cloudBrevo.stdout, '0.0.0.0');
+  const cloudNone = run({ ...noMail,
+    ...Object.fromEntries(Object.keys(base).filter(key => key.startsWith('SMTP_')).map(key => [key, undefined])) });
+  assert.equal(cloudNone.status, 0, cloudNone.stderr);
+  assert.equal(cloudNone.stdout, '0.0.0.0');
   const local = run({ DEPLOY_TARGET: undefined });
   assert.equal(local.status, 0, local.stderr);
   assert.equal(local.stdout, '127.0.0.1');

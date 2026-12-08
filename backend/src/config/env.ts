@@ -71,7 +71,7 @@ export const env = {
   PUBLIC_ORIGIN: process.env.PUBLIC_ORIGIN || '',
   TRUST_PROXY: parseTrustProxy(process.env.TRUST_PROXY),
 
-  // Mail credentials stay on the server; never include them in client builds.
+  // Providers: none (disabled), smtp (default), brevo. Credentials stay on the server.
   MAIL_PROVIDER: process.env.MAIL_PROVIDER || 'smtp',
   BREVO_API_KEY: process.env.BREVO_API_KEY || '',
   MAIL_FROM_EMAIL: process.env.MAIL_FROM_EMAIL || '',

@@ -14,6 +14,7 @@ function brevoSender() {
 }
 
 export function assertMailConfigured(): void {
+  if (env.MAIL_PROVIDER === 'none') throw mailUnavailable();
   if (env.MAIL_PROVIDER === 'brevo') {
     if (!env.BREVO_API_KEY.trim() || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(brevoSender().email)) throw mailUnavailable();
   } else if (env.MAIL_PROVIDER !== 'smtp' || !env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASS || !env.SMTP_FROM ||

@@ -29,8 +29,9 @@ function renderProdEnvironment(source) {
     if (source[key] !== undefined) fail(key, 'không được đặt trong container production.');
   }
   const mailProvider = source.MAIL_PROVIDER || 'smtp';
-  if (!['smtp', 'brevo'].includes(mailProvider)) fail('MAIL_PROVIDER', 'chỉ nhận smtp hoặc brevo.');
-  const mailRequired = mailProvider === 'brevo' ? ['BREVO_API_KEY'] : ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM'];
+  if (!['none', 'smtp', 'brevo'].includes(mailProvider)) fail('MAIL_PROVIDER', 'chỉ nhận none, smtp hoặc brevo.');
+  const mailRequired = mailProvider === 'none' ? []
+    : mailProvider === 'brevo' ? ['BREVO_API_KEY'] : ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM'];
   for (const key of ['MONGODB_URI', 'PROD_ATLAS_CLUSTER_HOST', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET',
     ...mailRequired, 'PUBLIC_ORIGIN']) {
     if (!source[key]?.trim()) fail(key, 'thiếu biến bắt buộc cho production.');

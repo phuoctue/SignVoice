@@ -152,6 +152,25 @@ describe('SMTP password recovery', () => {
     } finally { env.SMTP_PASS = previous; }
   });
 
+  it('returns the same unavailable response for existing and unknown accounts when mail is disabled', async () => {
+    const user = await account();
+    const previous = env.MAIL_PROVIDER;
+    env.MAIL_PROVIDER = 'none';
+    try {
+      const existing = await request(app).post('/api/v1/auth/forgot-password').send({email:user.email}).expect(503);
+      const unknown = await request(app).post('/api/v1/auth/forgot-password').send({email:`missing-${randomUUID()}@example.com`}).expect(503);
+      expect(existing.body.error).toEqual(unknown.body.error);
+      expect(existing.body.success).toBe(false);
+      expect(unknown.body.success).toBe(false);
+      expect(JSON.stringify(existing.body)).toContain('Chức năng gửi email tạm thời chưa khả dụng');
+      const stored = await User.findById(user.id).select('+passwordResetTokenHash +passwordResetRequestedAt');
+      expect(stored!.passwordResetTokenHash).toBeUndefined();
+      expect(stored!.passwordResetRequestedAt).toBeUndefined();
+      expect(messages.filter(message => message.email === user.email)).toHaveLength(0);
+      await request(app).get('/health/live').expect(200);
+    } finally { env.MAIL_PROVIDER = previous; }
+  });
+
   it('limits excessive recovery requests', async () => {
     const statuses: number[] = [];
     for(let i=0;i<31;i++) {

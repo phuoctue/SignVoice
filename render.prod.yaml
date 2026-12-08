@@ -58,36 +58,38 @@ services:
         sync: false
       - key: OAUTH_STATE_TTL_SECONDS
         sync: false
-      # Render Free blocks standard SMTP ports; use the transactional HTTPS API.
+      # Editable: start without mail; switch to brevo in Dashboard when ready (Render Free blocks SMTP).
       - key: MAIL_PROVIDER
-        value: brevo
-      - key: BREVO_API_KEY
-        sync: false
-      - key: MAIL_FROM_EMAIL
-        sync: false
+        value: none
+      # Uncomment or add in Dashboard when enabling brevo; sync:false prompts on Blueprint creation.
+      # - key: BREVO_API_KEY
+      #   sync: false
+      # - key: MAIL_FROM_EMAIL
+      #   sync: false
       - key: MAIL_FROM_NAME
         value: SignVoice
-      - key: ADMIN_EMAIL
-        sync: false
-      - key: ADMIN_PASSWORD
-        sync: false
+      # Optional: uncomment or add in Dashboard only if needed; boot never provisions an admin.
+      # - key: ADMIN_EMAIL
+      #   sync: false
+      # - key: ADMIN_PASSWORD
+      #   sync: false
       - key: SESSION_CHAIN_MODE
         sync: false
       - key: SESSION_CHAIN_CONTROL_DB
         sync: false
       - key: SESSION_CHAIN_CONTROL_COLLECTION
         sync: false
-      # Only fill these when preserving an existing enforcement policy; otherwise leave empty.
-      - key: SESSION_CHAIN_TRANSITION_ID
-        sync: false
-      - key: SESSION_CHAIN_POLICY_VERSION
-        sync: false
-      - key: SESSION_CHAIN_DIGEST
-        sync: false
-      - key: SESSION_CHAIN_WINDOW_MS
-        sync: false
-      - key: SESSION_CHAIN_CLOCK_BUDGET_MS
-        sync: false
+      # Compat omits these: uncomment or add in Dashboard BEFORE deploying an existing enforcement policy.
+      # - key: SESSION_CHAIN_TRANSITION_ID
+      #   sync: false
+      # - key: SESSION_CHAIN_POLICY_VERSION
+      #   sync: false
+      # - key: SESSION_CHAIN_DIGEST
+      #   sync: false
+      # - key: SESSION_CHAIN_WINDOW_MS
+      #   sync: false
+      # - key: SESSION_CHAIN_CLOCK_BUDGET_MS
+      #   sync: false
       - key: PRIVACY_OPERATOR_NAME
         sync: false
       - key: SUPPORT_EMAIL
