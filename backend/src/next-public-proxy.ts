@@ -70,7 +70,8 @@ function dictionaryError(res: Response, status: 404 | 503, detail: boolean): voi
     <body><main><h1>${title}</h1>${message ? `<p>${message}</p>` : ''}<p>${action}</p></main></body>${publicLearningSessionTag}</html>`);
 }
 
-export function createNextPublicProxy(target: URL, origins: string[], development = false, slowHost = false): RequestHandler {
+export function createNextPublicProxy(target: URL, origins: string[], development = false, slowHost = false,
+  { maxActive = 4, queueWaitMs = 0, queueMax = 0 } = {}): RequestHandler {
   const protect = helmet({
     contentSecurityPolicy: { directives: {
       defaultSrc: ["'self'"],
@@ -103,15 +104,42 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
   let active = 0;
   let activeStatic = 0;
   let activeSitemap = 0;
+  const queue: (() => void)[] = [];
+
+  function busy(res: Response): void {
+    res.status(503).set('Retry-After', '1').type('text').send('Public website is busy');
+  }
 
   function forward(req: Request, res: Response, nonce: string, path: string, requestTarget: string): void {
     const isStatic = path.startsWith('/_next/static/') || path.startsWith('/website-assets/') || avatarAsset.test(path) || rewardAsset.test(path) || practiceAsset.test(path);
     const isSitemap = path === '/sitemap.xml';
     const isDetail = /^\/tu-dien\/[^/]+\/?$/.test(path);
     const isDictionaryDocument = isDictionaryPath(path) && req.get('RSC') !== '1';
-    if ((isStatic && activeStatic >= 32) || (isSitemap && activeSitemap >= 1) ||
-      (!isStatic && !isSitemap && active >= 4)) {
-      res.status(503).set('Retry-After', '1').type('text').send('Public website is busy');
+    if ((isStatic && activeStatic >= 32) || (isSitemap && activeSitemap >= 1)) {
+      busy(res);
+      return;
+    }
+    if (!isStatic && !isSitemap && active >= maxActive) {
+      if (queueWaitMs === 0 || queue.length >= queueMax) { busy(res); return; }
+      const cleanup = () => {
+        const index = queue.indexOf(start);
+        if (index === -1) return;
+        queue.splice(index, 1);
+        clearTimeout(timer);
+        req.off('aborted', cleanup);
+        res.off('close', cleanup);
+      };
+      const start = () => {
+        cleanup();
+        if (!req.aborted && !res.destroyed) forward(req, res, nonce, path, requestTarget);
+      };
+      const timer = setTimeout(() => {
+        cleanup();
+        if (!req.aborted && !res.destroyed) busy(res);
+      }, queueWaitMs);
+      queue.push(start);
+      req.once('aborted', cleanup);
+      res.once('close', cleanup);
       return;
     }
     const upstream = request(target, {
@@ -141,11 +169,15 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       unavailable();
     }, development ? 60_000 : slowHost ? 30_000 : isSitemap ? 6000 : 2000);
     res.once('close', () => {
-      if (isStatic) activeStatic--;
-      else if (isSitemap) activeSitemap--;
-      else active--;
       clearTimeout(headerDeadline);
       if (!res.writableFinished) upstream.destroy();
+      if (isStatic) activeStatic--;
+      else if (isSitemap) activeSitemap--;
+      else {
+        active--;
+        // Transfer available capacity synchronously so new arrivals cannot overtake waiters.
+        while (active < maxActive && queue.length) queue[0]();
+      }
     });
     upstream.once('error', unavailable);
     upstream.once('response', incoming => {

@@ -818,6 +818,126 @@ describe('opt-in Next public routing', () => {
   });
 });
 
+describe('Next proxy admission queue', () => {
+  async function fixture(maxActive = 4, queueMax = 4, queueWaitMs = 1000) {
+    const held: ServerResponse[] = [];
+    const paths: string[] = [];
+    const upstream = createServer((req, res) => {
+      paths.push(req.url!);
+      held.push(res);
+      res.writeHead(200).flushHeaders();
+    });
+    const previous = { ...env };
+    Object.assign(env, { NEXT_PROXY_ENABLED: true, NEXT_PROXY_ORIGIN: await listen(upstream),
+      NEXT_PROXY_MAX_ACTIVE: maxActive, NEXT_PROXY_QUEUE_MAX: queueMax, NEXT_PROXY_QUEUE_WAIT_MS: queueWaitMs });
+    let app: Application;
+    try { app = await createApp(); } finally { Object.assign(env, previous); }
+    let received = 0;
+    let closed = 0;
+    const server = createServer((req, res) => {
+      received++;
+      res.once('close', () => closed++);
+      app(req, res);
+    });
+    const origin = await listen(server);
+    const start = (index: number) => {
+      let client: ReturnType<typeof httpRequest>;
+      const response = new Promise<IncomingMessage>((resolve, reject) => {
+        client = httpRequest(`${origin}/app/quan-tri?i=${index}`, {
+          headers: index % 2 ? { RSC: '1', 'Next-Router-Prefetch': '1' } : {},
+        }, resolve).once('error', reject);
+        client.end();
+      });
+      void response.catch(() => {});
+      return { response, abort: () => client.destroy() };
+    };
+    return { held, paths, start,
+      received: (count: number) => vi.waitFor(() => expect(received).toBe(count)),
+      closed: (count: number) => vi.waitFor(() => expect(closed).toBe(count)),
+      close: async () => { await close(server); await close(upstream); },
+    };
+  }
+
+  it('serves eight concurrent requests in FIFO order with only four active upstreams', async () => {
+    const f = await fixture();
+    try {
+      const clients = Array.from({ length: 8 }, (_, index) => f.start(index));
+      await f.received(8);
+      await vi.waitFor(() => expect(f.held).toHaveLength(4));
+      for (let index = 0; index < 8; index++) {
+        const response = await clients[index].response;
+        expect(response.statusCode).toBe(200);
+        f.held[index].end(`done-${index}`);
+        expect(await readBody(response)).toBe(`done-${index}`);
+        if (index < 4) await vi.waitFor(() => expect(f.held).toHaveLength(5 + index));
+      }
+      expect(f.paths).toEqual(Array.from({ length: 8 }, (_, index) => `/app/quan-tri?i=${index}`));
+    } finally { await f.close(); }
+  });
+
+  it('rejects a full queue with Retry-After and releases its slot after completion', async () => {
+    const f = await fixture(1, 1);
+    try {
+      const first = await f.start(0).response;
+      const second = f.start(1);
+      await f.received(2);
+      const full = await f.start(2).response;
+      expect(full.statusCode).toBe(503);
+      expect(full.headers['retry-after']).toBe('1');
+      await readBody(full);
+      expect(f.paths).toEqual(['/app/quan-tri?i=0']);
+      f.held[0].end();
+      await readBody(first);
+      const next = await second.response;
+      expect(next.statusCode).toBe(200);
+      f.held[1].end();
+      await readBody(next);
+    } finally { await f.close(); }
+  });
+
+  it('expires a queued request without forwarding it or retaining its entry', async () => {
+    const f = await fixture(1, 1, 80);
+    try {
+      const first = await f.start(0).response;
+      const expired = await f.start(1).response;
+      expect(expired.statusCode).toBe(503);
+      expect(expired.headers['retry-after']).toBe('1');
+      await readBody(expired);
+      const replacement = f.start(2);
+      await f.received(3);
+      f.held[0].end();
+      await readBody(first);
+      const response = await replacement.response;
+      expect(response.statusCode).toBe(200);
+      f.held[1].end();
+      await readBody(response);
+      expect(f.paths).toEqual(['/app/quan-tri?i=0', '/app/quan-tri?i=2']);
+    } finally { await f.close(); }
+  });
+
+  it('removes aborted queued clients and never releases an active slot for them', async () => {
+    const f = await fixture(1, 1);
+    try {
+      const first = await f.start(0).response;
+      const queued = f.start(1);
+      await f.received(2);
+      queued.abort();
+      expect(await queued.response.then(() => false, () => true)).toBe(true);
+      await f.closed(1);
+      const replacement = f.start(3);
+      await f.received(3);
+      expect(f.paths).toEqual(['/app/quan-tri?i=0']);
+      f.held[0].end();
+      await readBody(first);
+      const response = await replacement.response;
+      expect(response.statusCode).toBe(200);
+      f.held[1].end();
+      await readBody(response);
+      expect(f.paths).toEqual(['/app/quan-tri?i=0', '/app/quan-tri?i=3']);
+    } finally { await f.close(); }
+  });
+});
+
 describe('Next header deadline on a slow host', () => {
   it('waits past the 2 s production deadline only when the host is marked slow (Render Free)', async () => {
     const { default: express } = await import('express');

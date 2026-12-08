@@ -77,6 +77,17 @@ function renderProdEnvironment(source) {
     fail('ADMIN_PASSWORD', 'không được dùng mật khẩu yếu hoặc mặc định.');
   }
   const port = Number(source.PORT || '10000'), nextPort = Number(source.NEXT_INTERNAL_PORT || '3004');
+  const proxy = {};
+  for (const [key, fallback, min, max] of [
+    ['NEXT_PROXY_MAX_ACTIVE', 4, 1, 16],
+    ['NEXT_PROXY_QUEUE_WAIT_MS', 0, 0, 30000],
+    ['NEXT_PROXY_QUEUE_MAX', 0, 0, 128],
+  ]) {
+    const raw = source[key] ?? String(fallback);
+    const value = Number(raw);
+    if (!/^\d+$/.test(raw) || !Number.isInteger(value) || value < min || value > max) fail(key, `phải là số nguyên trong khoảng ${min}..${max}.`);
+    proxy[key] = String(value);
+  }
   if (![port, nextPort].every(value => Number.isInteger(value) && value > 0 && value <= 65535) || port === nextPort) {
     fail('PORT/NEXT_INTERNAL_PORT', 'phải là hai cổng hợp lệ khác nhau.');
   }
@@ -140,7 +151,7 @@ function renderProdEnvironment(source) {
     fail('SESSION_CHAIN_MODE', 'compat không nhận policy enforcement; không hạ chế độ production đang hoạt động.');
   }
   return { port, nextPort, publicOrigin, values: {
-    NODE_ENV: 'production', PORT: String(port), PUBLIC_ORIGIN: publicOrigin, ...origins, ...callbacks,
+    NODE_ENV: 'production', PORT: String(port), PUBLIC_ORIGIN: publicOrigin, ...origins, ...callbacks, ...proxy,
     CORS_ALLOWED_ORIGINS: [...new Set([...cors, publicOrigin])].join(','), TRUST_PROXY: trustProxy,
     AI_PUBLIC_PROXY: 'false', SWAGGER_ENABLED: 'false', NEXT_PROXY_ENABLED: 'true', NEXT_PROXY_ORIGIN: nextOrigin(nextPort),
     SESSION_CHAIN_MODE: mode, SESSION_CHAIN_CONTROL_DB: controlDb, SESSION_CHAIN_CONTROL_COLLECTION: controlCollection,

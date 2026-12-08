@@ -55,6 +55,21 @@ describe('production environment validation (fail closed)', () => {
     expect(() => enabled.validateEnv()).not.toThrow();
   });
 
+  it('reads numeric proxy admission defaults and explicit limits outside Render', async () => {
+    const defaults = await loadEnv({ NEXT_PROXY_MAX_ACTIVE: undefined, NEXT_PROXY_QUEUE_WAIT_MS: undefined, NEXT_PROXY_QUEUE_MAX: undefined });
+    expect([defaults.env.NEXT_PROXY_MAX_ACTIVE, defaults.env.NEXT_PROXY_QUEUE_WAIT_MS, defaults.env.NEXT_PROXY_QUEUE_MAX]).toEqual([4, 0, 0]);
+    const configured = await loadEnv({ NEXT_PROXY_MAX_ACTIVE: '6', NEXT_PROXY_QUEUE_WAIT_MS: '10000', NEXT_PROXY_QUEUE_MAX: '32' });
+    expect([configured.env.NEXT_PROXY_MAX_ACTIVE, configured.env.NEXT_PROXY_QUEUE_WAIT_MS, configured.env.NEXT_PROXY_QUEUE_MAX]).toEqual([6, 10000, 32]);
+  });
+
+  it.each([
+    ['NEXT_PROXY_MAX_ACTIVE', '0'], ['NEXT_PROXY_MAX_ACTIVE', '17'], ['NEXT_PROXY_MAX_ACTIVE', '4x'],
+    ['NEXT_PROXY_QUEUE_WAIT_MS', '-1'], ['NEXT_PROXY_QUEUE_WAIT_MS', '30001'], ['NEXT_PROXY_QUEUE_WAIT_MS', '1.5'],
+    ['NEXT_PROXY_QUEUE_MAX', '-1'], ['NEXT_PROXY_QUEUE_MAX', '129'], ['NEXT_PROXY_QUEUE_MAX', ''],
+  ])('rejects invalid proxy admission %s=%s outside Render', async (key, value) => {
+    await expect(loadEnv({ [key]: value })).rejects.toThrow(key);
+  });
+
   it.each(['development', 'test'])('keeps %s reachable by local mobile clients', async nodeEnv => {
     const {env} = await loadEnv({NODE_ENV: nodeEnv, MONGODB_URI: 'mongodb://127.0.0.1/signvoice_test_config'});
     expect(env.LISTEN_HOST).toBe('0.0.0.0');
