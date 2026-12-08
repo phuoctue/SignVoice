@@ -174,6 +174,9 @@ describe('Persisted user data', () => {
     const [feed, deleted] = await Promise.all([x.get('/users/notifications'), x.delete('/users/account', {confirm: true})]);
     expect([200, 401, 404]).toContain(feed.status);
     expect(deleted.status).toBe(200);
+    expect(deleted.body.data.message).toContain('Đã đóng tài khoản');
+    expect(deleted.body.data.message).toContain('Dữ liệu vẫn được giữ');
+    expect(deleted.body.data.message).toContain('/data-deletion');
     expect((await User.findById(a.user.id))!.status).toBe('DELETED');
     expect(await UserNotification.countDocuments({userId: a.user.id})).toBe(notifications);
     expect(await NotificationDevice.countDocuments({userId: a.user.id})).toBe(1);

@@ -10,6 +10,7 @@ import 'package:sign_voice/features/notifications/notification_screens.dart';
 import 'package:sign_voice/features/profile/legal_info_screens.dart';
 import 'package:sign_voice/features/profile/profile_screens.dart';
 import 'package:sign_voice/features/profile/session_format.dart';
+import 'package:sign_voice/providers/auth_provider.dart';
 import 'package:sign_voice/services/notifications/notification_service.dart';
 import 'package:sign_voice/services/notifications/study_reminder.dart';
 
@@ -59,6 +60,23 @@ class _SessionFixture extends UserDataFixture {
 }
 
 void main() {
+  testWidgets('account closure notice says that data is retained', (tester) async {
+    final auth = AuthProvider(authService: FakeAuthService());
+    final state = AppState();
+    addTearDown(() {
+      auth.dispose();
+      state.dispose();
+    });
+    await auth.initialize();
+    await tester.pumpWidget(SignVoiceApp(
+      initialScreen: 'S05?reason=account-deleted',
+      auth: auth,
+      state: state,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Tài khoản đã được đóng. Dữ liệu vẫn được giữ.'), findsOneWidget);
+    expect(find.text('Tài khoản đã được xóa'), findsNothing);
+  });
   group('session_format', () {
     test('shortens common User-Agent strings into Device · Browser', () {
       expect(
@@ -145,11 +163,21 @@ void main() {
       expect(find.text('Phiên đăng nhập'), findsOneWidget);
       expect(find.text('Xóa lịch sử hội thoại'), findsOneWidget);
       expect(find.text('Xóa tài khoản'), findsOneWidget);
+      await tester.ensureVisible(find.text('Xóa tài khoản'));
+      await tester.tap(find.text('Xóa tài khoản'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Dữ liệu vẫn được giữ'), findsOneWidget);
+      expect(find.textContaining('yêu cầu xóa vĩnh viễn'), findsOneWidget);
+      await tester.tap(find.text('Hủy'));
+      await tester.pumpAndSettle();
 
       // Back from Chính sách quyền riêng tư returns directly to PrivacyScreen (not home).
+      await tester.ensureVisible(find.text('Chính sách quyền riêng tư'));
       await tester.tap(find.text('Chính sách quyền riêng tư'));
       await tester.pumpAndSettle();
       expect(find.byType(PrivacyPolicyScreen), findsOneWidget);
+      expect(find.textContaining('Dữ liệu vẫn được giữ'), findsOneWidget);
+      expect(find.textContaining('Thời hạn lưu dữ liệu và bản sao lưu chưa được người vận hành xác nhận'), findsOneWidget);
       await tester.tap(find.byTooltip('Quay lại'));
       await tester.pumpAndSettle();
       expect(find.byType(PrivacyScreen), findsOneWidget);
@@ -158,6 +186,10 @@ void main() {
       await tester.tap(find.text('Hướng dẫn xóa dữ liệu'));
       await tester.pumpAndSettle();
       expect(find.byType(DataDeletionGuideScreen), findsOneWidget);
+      expect(find.textContaining('Dữ liệu vẫn được giữ'), findsOneWidget);
+      expect(find.textContaining('yêu cầu xóa vĩnh viễn'), findsWidgets);
+      expect(find.textContaining('email hỗ trợ trên trang web /data-deletion'), findsOneWidget);
+      expect(find.textContaining('xác nhận xóa vĩnh viễn'), findsNothing);
       await tester.tap(find.byTooltip('Quay lại'));
       await tester.pumpAndSettle();
       expect(find.byType(PrivacyScreen), findsOneWidget);

@@ -335,7 +335,13 @@ void main() {
       final auth = AuthProvider(authService: FakeAuthService());
       await auth.initialize();
       await tester.pumpWidget(
-        SignVoiceApp(initialScreen: 'S05', auth: auth, state: AppState()),
+        SignVoiceApp(
+          initialScreen: 'S05',
+          auth: auth,
+          state: AppState(),
+          adminService: DemoDictionaryService(),
+          learningService: DemoLearningService(),
+        ),
       );
       await tester.enterText(
         find.byType(TextFormField).at(0),
