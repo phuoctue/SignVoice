@@ -4,7 +4,7 @@ import {DictionaryEntry} from '../models/DictionaryEntry.model';
 import {TopicEnrollment, WordProgress} from '../models/Learning.model';
 import {LearningEvent} from '../models/LearningEvent.model';
 import {User} from '../models/User.model';
-import {realLearnerStages} from './admin-learning.service';
+import {learnerFilter, realLearnerStages} from './admin-learning.service';
 import {AppError} from '../common/errors/AppError';
 
 const budget = 5000, ttl = 60000;
@@ -86,14 +86,35 @@ export async function adminHardWords(page: number, pageSize: number, topicId?: T
   return cached(`hard:${topicId ?? ''}:${page}:${pageSize}`, () => hardWords(page, pageSize, topicId));
 }
 async function learnerRows() {
-  return TopicEnrollment.aggregate<{userId: string; displayName: string; topicsEnrolled: number; wordsRemembered: number}>([
-    {$group: {_id: '$userId', topicsEnrolled: {$sum: 1}}}, ...realLearnerStages('$_id'), {$sort: {_id: 1}}, {$limit: 5000},
-    {$lookup: {from: User.collection.name, localField: '_id', foreignField: '_id', pipeline: [{$project: {displayName: 1}}], as: 'user'}},
-    {$lookup: {from: WordProgress.collection.name, let: {owner: '$_id'}, pipeline: [
-      {$match: {stage: 'REMEMBERED', $expr: {$eq: ['$userId', '$$owner']}}}, {$count: 'total'}], as: 'remembered'}},
-    {$project: {_id: 0, userId: {$toString: '$_id'}, displayName: {$first: '$user.displayName'}, topicsEnrolled: 1,
-      wordsRemembered: {$ifNull: [{$first: '$remembered.total'}, 0]}}},
+  const groups = TopicEnrollment.aggregate<{_id: Types.ObjectId; topicsEnrolled: number}>([
+    {$group: {_id: '$userId', topicsEnrolled: {$sum: 1}}}, {$sort: {_id: 1}},
+  ]).option({maxTimeMS: budget}).cursor({batchSize: 1000});
+  const rows: {userId: Types.ObjectId; displayName: string; topicsEnrolled: number}[] = [];
+  try {
+    while (rows.length < 5000) {
+      const batch: {_id: Types.ObjectId; topicsEnrolled: number}[] = [];
+      for (let i = 0; i < 1000; i++) {
+        const group = await groups.next();
+        if (!group) break;
+        batch.push(group);
+      }
+      if (!batch.length) break;
+      const learners = await User.find({_id: {$in: batch.map(row => row._id)}, ...learnerFilter})
+        .select('_id displayName').maxTimeMS(budget).lean();
+      const names = new Map(learners.map(row => [String(row._id), row.displayName]));
+      for (const group of batch) {
+        if (names.has(String(group._id))) rows.push({userId: group._id, displayName: names.get(String(group._id))!, topicsEnrolled: group.topicsEnrolled});
+        if (rows.length === 5000) break;
+      }
+    }
+  } finally {await groups.close();}
+  if (!rows.length) return [];
+  // Count progress once for the bounded export, rather than 5000 correlated subqueries.
+  const remembered = await WordProgress.aggregate<{_id: Types.ObjectId; total: number}>([
+    {$match: {userId: {$in: rows.map(row => row.userId)}, stage: 'REMEMBERED'}}, {$group: {_id: '$userId', total: {$sum: 1}}},
   ]).option({maxTimeMS: budget});
+  const counts = new Map(remembered.map(row => [String(row._id), row.total]));
+  return rows.map(row => ({...row, userId: String(row.userId), wordsRemembered: counts.get(String(row.userId)) ?? 0}));
 }
 export function learningCsvCell(value: unknown) {
   let text = String(value ?? '');

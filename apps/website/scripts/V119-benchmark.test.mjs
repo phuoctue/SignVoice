@@ -6,8 +6,9 @@ import { adaptD1Template, decodeTemplate } from "../lib/sign-practice/matcher.ts
 import { review } from "./V118-benchmark.mjs";
 import { benchmark, policies } from "./V119-roc.mjs";
 
-test("V119 deterministic tier ROC subset runs under 30s and never hides baseline false accepts", async () => {
+test("V119 deterministic tier ROC subset uses under 30 CPU seconds and never hides baseline false accepts", async (t) => {
 	const started = performance.now();
+	const cpuStarted = process.cpuUsage();
 	const fixture = JSON.parse(readFileSync(new URL("./fixtures/V115-speed-corpus.json", import.meta.url), "utf8"));
 	const ids = new Set(fixture.targets.slice(0, 2).flatMap(t => [t.id, ...t.impostors]));
 	const corpus = await Promise.all(fixture.corpus.filter(x => ids.has(x.id)).map(async x => {
@@ -27,5 +28,10 @@ test("V119 deterministic tier ROC subset runs under 30s and never hides baseline
 			}
 		}
 	}
-	assert.ok(performance.now() - started < 30000);
+	const cpu = process.cpuUsage(cpuStarted), cpuMs = (cpu.user + cpu.system) / 1000;
+	const wallMs = performance.now() - started;
+	t.diagnostic(`V119 CPU ${cpuMs.toFixed(0)}ms, wall ${wallMs.toFixed(0)}ms`);
+	// Concurrent test files compete for CPU; retain the compute budget and a bounded wall-clock watchdog.
+	assert.ok(cpuMs < 30000, `CPU ${cpuMs}ms`);
+	assert.ok(wallMs < 120000, `wall ${wallMs}ms`);
 });

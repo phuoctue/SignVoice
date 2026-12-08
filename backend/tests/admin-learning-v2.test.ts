@@ -52,6 +52,7 @@ async function seed() {
     {userId: ids[0], topicId: topic, entryId: entry, kind: 'CAMERA', camera: {outcome: 'FAIL', reasons: ['NO_HANDS', 'NO_HANDS', 'LOW_LIGHT']}},
     {userId: ids[1], topicId: topic, entryId: entry, kind: 'CAMERA', camera: {outcome: 'PASS', reasons: []}},
   ]);
+  return ids;
 }
 it('phễu có mẫu số nhất quán và drop-off, không đếm khách/tài khoản đã xóa', async () => {
   await seed();
@@ -88,13 +89,43 @@ it.each(['funnel', 'hard-words', 'learners'])('CSV %s UTF-8 BOM, không email, c
   expect(res.text).toContain(type === 'hard-words' ? "'+Từ" : type === 'funnel' ? "'=Chủ đề" : "'=Tên");
   expect(res.text.split('\r\n').length).toBeLessThanOrEqual(5002);
 });
+it('CSV học viên giữ kết quả từng người, thứ tự và loại khách, tài khoản xóa, enrollment mồ côi', async () => {
+  const ids = await seed(), second = new Types.ObjectId();
+  await User.updateOne({_id: ids[1]}, {$set: {isGuest: true}});
+  await User.updateOne({_id: ids[2]}, {$set: {status: 'DELETED'}});
+  await User.collection.insertOne({_id: second, displayName: 'Second learner', status: 'ACTIVE', isGuest: false});
+  await TopicEnrollment.create([
+    {userId: ids[0], topicId: new Types.ObjectId()},
+    {userId: second, topicId: topic},
+    {userId: new Types.ObjectId(), topicId: topic},
+  ]);
+  const res = await read(request(app).get(`${base}/export?type=learners`)).expect(200);
+  expect(res.text.trimEnd().split('\r\n').slice(1)).toEqual([
+    `"${ids[0]}","'=Tên","2","1"`,
+    `"${second}","Second learner","1","0"`,
+  ]);
+});
 it('CSV học viên giới hạn 5000, lỗi DB không trả CSV thành công giả', async () => {
   await User.collection.insertMany(Array.from({length: 5001}, (_, i) => ({_id: new Types.ObjectId(), displayName: `Người ${i}`, status: 'ACTIVE', isGuest: false})));
+  await User.collection.insertMany([
+    {_id: new Types.ObjectId('000000000000000000000001'), displayName: 'Excluded guest', status: 'ACTIVE', isGuest: true},
+    {_id: new Types.ObjectId('000000000000000000000002'), displayName: 'Excluded deleted', status: 'DELETED', isGuest: false},
+  ]);
   const ids = await User.find({}).select('_id').lean();
   await TopicEnrollment.collection.insertMany(ids.map(row => ({userId: row._id, topicId: topic})));
+  await TopicEnrollment.collection.insertOne({userId: new Types.ObjectId('000000000000000000000003'), topicId: topic});
+  await TopicEnrollment.create({userId: ids[0]._id, topicId: new Types.ObjectId()});
+  await WordProgress.create([
+    {userId: ids[0]._id, topicId: topic, entryId: entry, stage: 'REMEMBERED'},
+    {userId: ids[0]._id, topicId: topic, entryId: new Types.ObjectId(), stage: 'LEARNING'},
+  ]);
   const res = await read(request(app).get(`${base}/export?type=learners`)).expect(200);
   expect(res.text.trimEnd().split('\r\n')).toHaveLength(5001);
+  expect(res.text).not.toContain('Excluded');
+  expect(res.text).toContain(`"${ids[0]._id}","Người 0","2","1"`);
   resetAdminLearningV2Cache();
+  vi.spyOn(WordProgress, 'aggregate').mockImplementation(() => {throw new Error('Hết thời gian');});
+  await read(request(app).get(`${base}/export?type=learners`)).expect(500);
   vi.spyOn(LearningEvent, 'aggregate').mockImplementation(() => {throw new Error('Hết thời gian');});
   await read(request(app).get(`${base}/hard-words`)).expect(500);
   await read(request(app).get(`${base}/export?type=hard-words`)).expect(500);

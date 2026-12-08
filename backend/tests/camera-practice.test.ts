@@ -38,6 +38,7 @@ const realExistsSync = fs.existsSync;
 const templateFolder = mkdtempSync(path.join(tmpdir(), 'signvoice-camera-'));
 const mediaId = (i: number) => createHash('sha256').update(`camera-fixture-${i}`).digest('hex');
 const videoUrl = (i: number) => `https://old.example/sign-media/${mediaId(i)}.mp4`;
+const exemptVideoFile = '3b64af5e9829ba67da8002cbe381ceac5e95c8315ac15d9ecb927d5bf659b4af.mp4';
 let app: Awaited<ReturnType<typeof createApp>>;
 let user: Types.ObjectId, other: Types.ObjectId, topic: Types.ObjectId, auth: string, otherAuth: string;
 const ids: Types.ObjectId[] = [];
@@ -87,10 +88,10 @@ beforeEach(async () => {
   vi.stubEnv('CAMERA_GATE_ENABLED', 'true');
   const {access: realAccess} = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
   vi.mocked(access).mockImplementation(async file => {
-    if (ids.some((_, i) => String(file).endsWith(`${mediaId(i)}.mp4`))) return;
+    if (String(file).endsWith(exemptVideoFile) || ids.some((_, i) => String(file).endsWith(`${mediaId(i)}.mp4`))) return;
     return realAccess(file);
   });
-  vi.mocked(existsSync).mockImplementation(file => ids.some((_, i) => String(file).endsWith(`${mediaId(i)}.mp4`)) || realExistsSync(file));
+  vi.mocked(existsSync).mockImplementation(file => String(file).endsWith(exemptVideoFile) || ids.some((_, i) => String(file).endsWith(`${mediaId(i)}.mp4`)) || realExistsSync(file));
   vi.stubEnv('CAMERA_TEMPLATE_DIR', templateFolder);
   vi.stubEnv('CAMERA_TEMPLATE_STATUSES', 'READY');
   const media: Record<string, unknown> = {};

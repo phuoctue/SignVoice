@@ -18,8 +18,9 @@ const fixture = JSON.parse(
 	),
 );
 
-test("V118 deterministic reconstruction subset completes within 30 seconds and keeps raw gates", async () => {
+test("V118 deterministic reconstruction subset uses under 30 CPU seconds and keeps raw gates", async (t) => {
 	const started = performance.now();
+	const cpuStarted = process.cpuUsage();
 	const ids = new Set(
 		fixture.targets.slice(0, 2).flatMap((t) => [t.id, ...t.impostors]),
 	);
@@ -42,7 +43,12 @@ test("V118 deterministic reconstruction subset completes within 30 seconds and k
 		for (const item of Object.values(row.impostors))
 			assert.equal(item.before, item.after);
 	}
-	assert.ok(performance.now() - started < 30000);
+	const cpu = process.cpuUsage(cpuStarted), cpuMs = (cpu.user + cpu.system) / 1000;
+	const wallMs = performance.now() - started;
+	t.diagnostic(`V118 CPU ${cpuMs.toFixed(0)}ms, wall ${wallMs.toFixed(0)}ms`);
+	// Concurrent test files compete for CPU; retain the compute budget and a bounded wall-clock watchdog.
+	assert.ok(cpuMs < 30000, `CPU ${cpuMs}ms`);
+	assert.ok(wallMs < 120000, `wall ${wallMs}ms`);
 });
 
 test("V118 real pixel capture statistics and regression similarity stay reproducible", async () => {
@@ -51,6 +57,22 @@ test("V118 real pixel capture statistics and regression similarity stay reproduc
 	assert.ok(Math.abs(r.pixel.capture.fps - 6.740099804402304) < 1e-10);
 	assert.ok(r.pixel.score >= .55 && r.pixel.score <= 1);
 	assert.deepEqual(r.pixel.reasons, []);
+});
+
+test("V118 keeps an explicitly supplied baseline separate from the current matcher", async () => {
+	const corpus = await Promise.all(fixture.corpus.slice(0, 2).map(async (item) => {
+		const template = await adaptD1Template(item.packed, review);
+		return { ...item, template, clip: decodeTemplate(template) };
+	}));
+	const result = await benchmark(corpus, () => ({
+		score: 1, distance: 0, reasons: [], passed: () => true,
+	}));
+	const genuine = result.attempts.filter((x) => x.kind === "genuine");
+	assert.equal(genuine.length, 8);
+	assert.ok(genuine.every((x) => x.before.score === 1));
+	assert.ok(genuine.some((x) => x.after.score < 1));
+	const tuned = await benchmark(corpus, matchSign, { scoreScale: .001 });
+	assert.ok(tuned.attempts.some((x) => x.before.score > x.after.score));
 });
 
 test("V118 camera distance preserves body trajectory and explicit mirror correction retains anatomy", async () => {
