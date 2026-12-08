@@ -71,7 +71,11 @@ export const env = {
   PUBLIC_ORIGIN: process.env.PUBLIC_ORIGIN || '',
   TRUST_PROXY: parseTrustProxy(process.env.TRUST_PROXY),
 
-  // SMTP credentials stay on the server; never include them in Flutter builds.
+  // Mail credentials stay on the server; never include them in client builds.
+  MAIL_PROVIDER: process.env.MAIL_PROVIDER || 'smtp',
+  BREVO_API_KEY: process.env.BREVO_API_KEY || '',
+  MAIL_FROM_EMAIL: process.env.MAIL_FROM_EMAIL || '',
+  MAIL_FROM_NAME: process.env.MAIL_FROM_NAME || '',
   SMTP_HOST: process.env.SMTP_HOST || 'smtp.gmail.com',
   SMTP_PORT: parseInt(process.env.SMTP_PORT || '465', 10),
   SMTP_SECURE: process.env.SMTP_SECURE !== 'false',

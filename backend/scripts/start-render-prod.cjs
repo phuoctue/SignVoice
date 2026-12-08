@@ -28,9 +28,17 @@ function renderProdEnvironment(source) {
   for (const key of ['SIGNVOICE_ENV_FILE', 'SIGNVOICE_LOCAL_ATLAS', 'AUTH_RATE_LIMIT_ENFORCE_IN_TEST', 'RENDER_TEST_ALLOW_HTTP']) {
     if (source[key] !== undefined) fail(key, 'không được đặt trong container production.');
   }
+  const mailProvider = source.MAIL_PROVIDER || 'smtp';
+  if (!['smtp', 'brevo'].includes(mailProvider)) fail('MAIL_PROVIDER', 'chỉ nhận smtp hoặc brevo.');
+  const mailRequired = mailProvider === 'brevo' ? ['BREVO_API_KEY'] : ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM'];
   for (const key of ['MONGODB_URI', 'PROD_ATLAS_CLUSTER_HOST', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET',
-    'SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'PUBLIC_ORIGIN']) {
+    ...mailRequired, 'PUBLIC_ORIGIN']) {
     if (!source[key]?.trim()) fail(key, 'thiếu biến bắt buộc cho production.');
+  }
+  if (mailProvider === 'brevo') {
+    const fallback = /^(.*?)\s*<([^<>]+)>$/.exec((source.SMTP_FROM || '').trim());
+    const sender = (source.MAIL_FROM_EMAIL || fallback?.[2] || source.SMTP_FROM || '').trim();
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(sender)) fail('MAIL_FROM_EMAIL', 'cần địa chỉ gửi hợp lệ hoặc SMTP_FROM dự phòng.');
   }
 
   let target;
@@ -98,9 +106,11 @@ function renderProdEnvironment(source) {
   }
   const ttl = Number(source.OAUTH_STATE_TTL_SECONDS || '600');
   if (!Number.isInteger(ttl) || ttl < 60 || ttl > 900) fail('OAUTH_STATE_TTL_SECONDS', 'phải trong khoảng 60–900 giây.');
-  const smtpPort = Number(source.SMTP_PORT || '465');
-  if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) fail('SMTP_PORT', 'cổng không hợp lệ.');
-  if (source.SMTP_SECURE && !['true', 'false'].includes(source.SMTP_SECURE)) fail('SMTP_SECURE', 'chỉ nhận true/false.');
+  if (mailProvider === 'smtp') {
+    const smtpPort = Number(source.SMTP_PORT || '465');
+    if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) fail('SMTP_PORT', 'cổng không hợp lệ.');
+    if (source.SMTP_SECURE && !['true', 'false'].includes(source.SMTP_SECURE)) fail('SMTP_SECURE', 'chỉ nhận true/false.');
+  }
   const trustProxy = source.TRUST_PROXY || '1';
   if (!(/^[1-9]\d*$/.test(trustProxy) && Number(trustProxy) <= 16) && !trustProxy.split(',').every(entry => {
     if (['loopback', 'linklocal', 'uniquelocal'].includes(entry.trim())) return true;
@@ -139,7 +149,7 @@ function renderProdEnvironment(source) {
 function redactProductionConsole(source) {
   redactConsole(source.MONGODB_URI);
   const secrets = Object.entries(source).filter(([key, value]) => value &&
-    /SECRET|PASSWORD|SMTP_PASS|API_TOKEN|HMAC_KEY/.test(key)).flatMap(([, value]) => [value, encodeURIComponent(value), JSON.stringify(value).slice(1, -1)]);
+    /SECRET|PASSWORD|SMTP_PASS|API_TOKEN|API_KEY|HMAC_KEY/.test(key)).flatMap(([, value]) => [value, encodeURIComponent(value), JSON.stringify(value).slice(1, -1)]);
   for (const method of ['log', 'info', 'warn', 'error', 'debug']) {
     const original = console[method].bind(console);
     console[method] = (...args) => {

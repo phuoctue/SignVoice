@@ -8,7 +8,7 @@ Quyết định owner ngày 2026-12-08: service `signvoice`, nhánh `dev` sau kh
 - **Free 512 MB RAM khó đủ ổn định cho Next SSR + API này.** API dùng `NODE_OPTIONS=--max-old-space-size=192`; launcher truyền riêng `--max-old-space-size=128` cho Next, không truyền secrets backend. Đây là giới hạn old-space V8, không phải giới hạn RSS: native argon2/sharp, Buffer, Mongo pool, tải body 50 MB và SSR có thể vượt tổng 512 MB. Chưa đo RAM/runtime; không coi caps là bằng chứng fit.
 - Nếu OOM: ưu tiên tách website sang service riêng hoặc cắt SSR/image optimization, giảm upload/body và concurrency trong task riêng; có thể tắt rewards job bằng `STREAK_REWARDS_ENABLED=false` nếu owner chấp nhận mất rewards, nhưng không bảo đảm đủ RAM. Không tăng heap để chữa OOM container. Muốn giữ toàn bộ chức năng ổn định có thể phải đổi compute, owner quyết định sau đo.
 - Free ngủ sau **15 phút** không có inbound traffic, cold start chậm; timers reward/notification không bảo đảm lịch lúc ngủ. 750 giờ workspace/tháng, không có persistent disk/Shell/one-off jobs. [Render Free](https://render.com/docs/free), [compute](https://render.com/pricing).
-- **Free chặn outbound SMTP 25/465/587.** Nhập credentials không làm các cổng này hoạt động: reset mật khẩu/email verification sẽ lỗi nếu provider chỉ có các cổng đó. Owner phải có SMTP TLS trên cổng khác được provider hỗ trợ (ví dụ 2525 với STARTTLS), hoặc duyệt task chuyển sang mail API/plan khác; chưa xác minh provider thực tế, không hứa email hoạt động. [Render SMTP](https://render.com/articles/can-i-send-email-over-smtp-from-render).
+- **Free chặn outbound SMTP 25/465/587.** Blueprint dùng `MAIL_PROVIDER=brevo` qua HTTPS cho email đặt lại mật khẩu; làm theo mục 6.1 và nghiệm thu thư thật trước cutover. SMTP vẫn là mặc định của ứng dụng khi không đặt provider. [Render SMTP](https://render.com/articles/can-i-send-email-over-smtp-from-render).
 - Backup dữ liệu/index, xác nhận admin đang có và nghiệm thu checklist bên dưới trước khi đổi DNS. Docker build/RSS/Render runtime chưa được xác minh nếu máy không có daemon; không dùng báo cáo static làm acceptance production.
 
 ## 2. Environment và secrets
@@ -26,7 +26,9 @@ Nguồn owner: `backend/.env.production.local` của checkout vận hành. RP1R 
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `FACEBOOK_GRAPH_API_VERSION` | Cặp app credentials; cần Graph version dạng vN.N còn được app hỗ trợ. |
 | `GOOGLE_CALLBACK_URL`, `FACEBOOK_CALLBACK_URL` | Đúng callback ở mục 6 hoặc trống để launcher điền. |
 | `OAUTH_STATE_TTL_SECONDS` | Giữ policy 60–900 giây. |
-| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_PORT`, `SMTP_SECURE` | Credentials bắt buộc; chọn cổng thực sự dùng được trên Free, không tắt TLS để vượt lỗi. Chưa kiểm kết nối SMTP. |
+| `MAIL_PROVIDER` | `smtp` hoặc `brevo`; mặc định ứng dụng `smtp`, Blueprint production chọn `brevo`. Giá trị khác bị từ chối. |
+| `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` | Với Brevo: bắt buộc API key và địa chỉ sender đã xác minh; tên hiển thị tùy chọn. Chỉ backend nhận key. Nếu thiếu MAIL_FROM_EMAIL, dùng SMTP_FROM dạng địa chỉ hoặc Name <địa chỉ>. Không cần SMTP credentials. |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_PORT`, `SMTP_SECURE` | Chỉ bắt buộc khi `MAIL_PROVIDER=smtp`; cần cổng được provider hỗ trợ và Render cho phép, giữ TLS. Blueprint Brevo không yêu cầu nhập các biến này. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Không tạo/upsert admin khi boot. Có thể bỏ hai biến nếu không dùng; password nếu đặt phải mạnh >=12 ký tự. Xem mục 4. |
 | `SESSION_CHAIN_MODE`, `SESSION_CHAIN_CONTROL_DB`, `SESSION_CHAIN_CONTROL_COLLECTION` | Giữ policy hiện có. Default compat, control DB riêng `signvoice_prod_control`, collection `transitions`; không đổi sang compat nếu đang enforcement. |
 | `SESSION_CHAIN_TRANSITION_ID`, `SESSION_CHAIN_POLICY_VERSION`, `SESSION_CHAIN_DIGEST`, `SESSION_CHAIN_WINDOW_MS`, `SESSION_CHAIN_CLOCK_BUDGET_MS` | Giữ đủ nếu enforcement đang hoạt động; compat không có transition active. Không xóa/chèn policy để vượt guard. |
@@ -40,7 +42,7 @@ Nguồn owner: `backend/.env.production.local` của checkout vận hành. RP1R 
 | `PRODUCTION_REWARD_SEED` | Mặc định vắng/false. Chỉ true sau backup + review catalog để chủ động cho phép upgrade lúc boot, rồi bỏ flag và redeploy. |
 | `TEST_DNS_SERVERS`, `TEST_ATLAS_CLUSTER_HOST` | Không import cấu hình test; host test deny-check tùy chọn không thay production pin. |
 
-Owner tự mở Render → Environment → Add variable → **Import from .env / Add from .env**, paste chỉ dòng được phép từ nguồn tin cậy. Giữ đúng hai JWT production, xóa biến cấm/đường dẫn local trong bản nháp, thay domain và cổng SMTP cần thiết; **Save only** để review trước deploy. Không tạo bản sao env trong repo. `sync:false` chỉ prompt lúc tạo Blueprint; cập nhật sau đó ở Dashboard. [Render environment](https://render.com/docs/configure-environment-variables).
+Owner tự mở Render → Environment → Add variable → **Import from .env / Add from .env**, paste chỉ dòng được phép từ nguồn tin cậy. Giữ đúng hai JWT production, xóa biến cấm/đường dẫn local trong bản nháp, đặt Brevo và sender theo mục 6.1; **Save only** để review trước deploy. Không tạo bản sao env trong repo. `sync:false` chỉ prompt lúc tạo Blueprint; cập nhật sau đó ở Dashboard. [Render environment](https://render.com/docs/configure-environment-variables).
 
 ## 3. Atlas, index và dữ liệu (chỉ owner thao tác)
 
@@ -112,7 +114,14 @@ Media/templates giữ như test, gồm **THIRD_PARTY_UNCLEARED** theo owner ch�
 3. Verify Custom Domain và TLS, kiểm apex 200 và www redirect HTTPS apex trước chuyển toàn bộ traffic. Không cho onrender vào CORS để né cấu hình domain. [Custom domains](https://render.com/docs/custom-domains).
 4. Google Cloud Console → OAuth web client: Authorized JavaScript origins **https://signvoice.id.vn**; thêm **https://www.signvoice.id.vn** nếu có entry flow tại www (thông thường redirect trước). Authorized redirect URI **https://signvoice.id.vn/api/v1/auth/oauth/google/callback**. Giữ callback cũ trong cửa sổ rollback; cập nhật Authorized Domains/consent app signvoice.id.vn và trạng thái publish/test users.
 5. Facebook Developers → Facebook Login: Valid OAuth Redirect URI **https://signvoice.id.vn/api/v1/auth/oauth/facebook/callback**; App Domains `signvoice.id.vn`, Website URL https://signvoice.id.vn/, kiểm Live mode, permissions, privacy/deletion URLs, Graph version. Không thêm wildcard hoặc callback www khi launcher canonical apex.
-6. Owner xác minh nhà cung cấp SMTP và cổng TLS được Free cho phép; kiểm verified sender/domain SPF/DKIM/DMARC. Kiểm reset/verification email thật sau khi owner cho phép, không coi preflight env là SMTP test.
+6. Cấu hình Brevo theo mục 6.1; kiểm email đặt lại mật khẩu thực nhận và liên kết Android/web. Preflight chỉ kiểm cấu hình, không chứng minh thư đã tới inbox.
+
+### 6.1. Brevo HTTPS cho Render Free
+
+1. Trong Brevo, thêm domain **signvoice.id.vn** ở Settings → Senders, Domains, IPs. Tại DNS VinaHost, sao chép đúng Brevo code/DKIM/DMARC được cấp rồi Authenticate. Giữ MX/SPF hiện có; Brevo shared IP không yêu cầu thêm SPF/MX để authenticate, không tạo SPF thứ hai. [Hướng dẫn DNS Brevo](https://help.brevo.com/hc/en-us/articles/12163873383186-Authenticate-your-domain-with-Brevo-Brevo-code-DKIM-DMARC).
+2. Thêm và verify sender, ví dụ `no-reply@signvoice.id.vn`, tên SignVoice. Tạo **API key**, không dùng SMTP key. [Sender/domain](https://developers.brevo.com/docs/getting-started-with-senders-and-domains).
+3. Render Environment: `MAIL_PROVIDER=brevo`, `BREVO_API_KEY` bí mật, `MAIL_FROM_EMAIL` đúng sender, `MAIL_FROM_NAME=SignVoice`; giữ `PASSWORD_RESET_ORIGIN=https://signvoice.id.vn`. Không cần SMTP_USER/PASS/HOST. API POST `/v3/smtp/email`, timeout 10 giây, không tự retry/fallback; lỗi giữ hành vi reset hiện có, không log key/body. [API Brevo](https://developers.brevo.com/reference/send-transac-email).
+4. Owner deploy rồi thử reset bằng tài khoản kiểm soát, kiểm inbox/spam, hai liên kết và Brevo transactional logs. Free có **300 email/ngày**; hết quota không retry hàng loạt. [Giới hạn Free](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan). Chưa nghiệm thu thư thật trong MAIL1.
 
 ## 7. Smoke, cutover và rollback
 

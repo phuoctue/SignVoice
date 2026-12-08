@@ -102,6 +102,44 @@ test('preserves explicit production origins and session policy', () => {
   assert.equal(values.SESSION_CHAIN_CONTROL_COLLECTION, 'policy');
 });
 
+const brevo = { ...base, MAIL_PROVIDER: 'brevo', BREVO_API_KEY: 'fixture-brevo-secret',
+  MAIL_FROM_EMAIL: 'no-reply@signvoice.id.vn', MAIL_FROM_NAME: 'SignVoice' };
+for (const key of Object.keys(brevo).filter(key => key.startsWith('SMTP_'))) delete brevo[key];
+
+test('Brevo production requires no SMTP settings', () => {
+  const { renderProdEnvironment } = require('./start-render-prod.cjs');
+  assert.doesNotThrow(() => renderProdEnvironment(brevo));
+  assert.doesNotThrow(() => renderProdEnvironment({ ...brevo, MAIL_FROM_EMAIL: '', SMTP_FROM: 'SignVoice <sender@signvoice.id.vn>' }));
+  assert.doesNotThrow(() => renderProdEnvironment({ ...brevo, SMTP_PORT: 'invalid', SMTP_SECURE: 'invalid' }));
+});
+
+for (const [overrides, pattern] of [
+  [{ BREVO_API_KEY: '' }, /BREVO_API_KEY/],
+  [{ BREVO_API_KEY: '   ' }, /BREVO_API_KEY/],
+  [{ MAIL_FROM_EMAIL: '' }, /MAIL_FROM_EMAIL/],
+  [{ MAIL_FROM_EMAIL: 'bad-sender' }, /MAIL_FROM_EMAIL/],
+  [{ MAIL_PROVIDER: 'other' }, /MAIL_PROVIDER/],
+]) {
+  test(`Brevo production rejects invalid ${Object.keys(overrides)[0]}`, () => {
+    const { renderProdEnvironment } = require('./start-render-prod.cjs');
+    assert.throws(() => renderProdEnvironment({ ...brevo, ...overrides }), pattern);
+  });
+}
+
+test('production console redacts the Brevo API key', () => {
+  const { redactProductionConsole } = require('./start-render-prod.cjs');
+  const methods = ['log', 'info', 'warn', 'error', 'debug'];
+  const originals = Object.fromEntries(methods.map(method => [method, console[method]]));
+  const messages = [];
+  try {
+    for (const method of methods) console[method] = message => messages.push(message);
+    redactProductionConsole(brevo);
+    for (const method of methods) console[method]('%s', brevo.BREVO_API_KEY);
+  } finally { Object.assign(console, originals); }
+  assert.equal(messages.length, 5);
+  for (const message of messages) assert.ok(!message.includes(brevo.BREVO_API_KEY));
+});
+
 test('accepts a complete enforcement policy without replacing its control namespace', () => {
   const { renderProdEnvironment } = require('./start-render-prod.cjs');
   const { values } = renderProdEnvironment({ ...base, SESSION_CHAIN_MODE: 'enforcement',
@@ -139,6 +177,10 @@ test('backend config admits guarded Render production ingress and retains ordina
   const cloud = run({});
   assert.equal(cloud.status, 0, cloud.stderr);
   assert.equal(cloud.stdout, '0.0.0.0');
+  const cloudBrevo = run({ ...brevo,
+    ...Object.fromEntries(Object.keys(base).filter(key => key.startsWith('SMTP_')).map(key => [key, undefined])) });
+  assert.equal(cloudBrevo.status, 0, cloudBrevo.stderr);
+  assert.equal(cloudBrevo.stdout, '0.0.0.0');
   const local = run({ DEPLOY_TARGET: undefined });
   assert.equal(local.status, 0, local.stderr);
   assert.equal(local.stdout, '127.0.0.1');

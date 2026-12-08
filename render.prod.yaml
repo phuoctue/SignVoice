@@ -58,18 +58,15 @@ services:
         sync: false
       - key: OAUTH_STATE_TTL_SECONDS
         sync: false
-      - key: SMTP_HOST
+      # Render Free blocks standard SMTP ports; use the transactional HTTPS API.
+      - key: MAIL_PROVIDER
+        value: brevo
+      - key: BREVO_API_KEY
         sync: false
-      - key: SMTP_PORT
+      - key: MAIL_FROM_EMAIL
         sync: false
-      - key: SMTP_SECURE
-        sync: false
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASS
-        sync: false
-      - key: SMTP_FROM
-        sync: false
+      - key: MAIL_FROM_NAME
+        value: SignVoice
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
