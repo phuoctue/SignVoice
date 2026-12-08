@@ -1,7 +1,10 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - when: never
+
 db-backup:
   image: node:22-bookworm-slim
-  tags:
-    - atlas-backup
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_PROTECTED == "true"'
     - when: never
@@ -9,6 +12,8 @@ db-backup:
   interruptible: false
   timeout: 30m
   variables:
+    GIT_DEPTH: "1"
+    GIT_STRATEGY: fetch
     GIT_LFS_SKIP_SMUDGE: "1"
   script:
     - mkdir -p backup
