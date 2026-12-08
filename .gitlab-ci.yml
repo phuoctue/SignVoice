@@ -1,0 +1,29 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - when: never
+
+db-backup:
+  image: node:22-bookworm-slim
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - when: never
+  resource_group: production-db-backup
+  interruptible: false
+  timeout: 30m
+  variables:
+    GIT_DEPTH: "1"
+    GIT_STRATEGY: fetch
+    GIT_LFS_SKIP_SMUDGE: "1"
+  script:
+    - mkdir -p backup
+    - cd backend
+    - npm ci --ignore-scripts --no-audit --no-fund
+    - node scripts/backup-db.cjs --out "../backup/db-${CI_PIPELINE_ID}-${CI_JOB_ID}.enc"
+  artifacts:
+    name: "db-backup-${CI_PIPELINE_ID}-${CI_JOB_ID}"
+    access: maintainer
+    when: on_success
+    expire_in: 30 days
+    paths:
+      - backup/*.enc

@@ -118,44 +118,30 @@ Bạn sẽ thấy giao diện Swagger UI với:
 
 ## 🔐 Xác thực bằng JWT
 
-### Tài khoản Test có sẵn
+### Tạo tài khoản QA cô lập
 
-Bạn có thể tạo tài khoản test bằng lệnh:
+Owner chuẩn bị env-file riêng chứa `MONGODB_URI`: chỉ URI loopback với DB `signvoice_test`/`signvoice_test_*`, hoặc Atlas TLS có host khớp `TEST_ATLAS_CLUSTER_HOST` và DB đúng `signvoice_test`. Tool luôn từ chối production host `cluster0.mkxvifd.mongodb.net`, DB `signvoice`, `NODE_ENV=production` và deployment ngoài `render-test`; không đọc env mặc định hay env của app.
+
+Chuẩn bị `qa-accounts.json` với email QA do owner chọn. Mỗi phần tử chỉ có `email`, `displayName`, `role` (`USER`, `STAFF`, `ADMIN`), không nhận password:
+
+```json
+[
+  {"email": "qa-user@example.invalid", "displayName": "QA User", "role": "USER"},
+  {"email": "qa-staff@example.invalid", "displayName": "QA Staff", "role": "STAFF"},
+  {"email": "qa-admin@example.invalid", "displayName": "QA Admin", "role": "ADMIN"}
+]
+```
+
+Chạy tại `backend/`, dùng đường dẫn tuyệt đối hoặc tương đối theo thư mục hiện tại:
 
 ```powershell
-cd c:\Users\PC\sign_voice\backend
-npm run db:create-test-accounts
+npm run db:create-test-accounts -- --env-file <qa-env-file> --accounts-file <qa-accounts.json>
+npm run db:create-test-accounts -- --env-file <qa-env-file> --accounts-file <qa-accounts.json> --apply --confirm signvoice_test --output-file <new-private-credentials.json>
 ```
 
-**Tài khoản được tạo:**
+Lệnh đầu chỉ lập kế hoạch offline, không kết nối DB hay tạo file. Lệnh ghi yêu cầu xác nhận đúng tên DB (kể cả suffix DB local). Mật khẩu được tạo ngẫu nhiên, chỉ lưu trong file output mới: mode `0600` trên POSIX; Windows bỏ ACL kế thừa và chỉ cấp quyền cho SID người chạy trước khi ghi secret. File đã tồn tại bị từ chối; lưu ngoài repository, không commit/chia sẻ/log file này.
 
-```
-┌─────────────────────────────────────────────────────────┐
-│ USER Account (Basic user permissions)                  │
-├─────────────────────────────────────────────────────────┤
-│ Email:    user@test.com                                │
-│ Password: User123!                                      │
-│ Role:     USER                                          │
-└─────────────────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────┐
-│ STAFF Account (Content moderation)                     │
-├─────────────────────────────────────────────────────────┤
-│ Email:    staff@test.com                               │
-│ Password: Staff123!                                     │
-│ Role:     STAFF                                         │
-└─────────────────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────┐
-│ ADMIN Account (Full system access)                     │
-├─────────────────────────────────────────────────────────┤
-│ Email:    admin@signvoice.com                          │
-│ Password: Admin123!                                     │
-│ Role:     ADMIN                                         │
-└─────────────────────────────────────────────────────────┘
-```
-
-⚠️ **Lưu ý:** Đây là tài khoản TEST, chỉ dùng cho development!
+Tài khoản đã có được bỏ qua, kể cả tài khoản khóa/xóa/OAuth. `--update-existing` chỉ cho đổi `displayName` và `role`, giữ nguyên mật khẩu, trạng thái và session; gọi lại cùng nội dung không đổi dữ liệu. Tool tạo unique email index hiện có của User schema khi apply. Nếu lỗi giữa chừng, giữ file credential riêng để đối chiếu account thực tế và chạy lại với file output mới; không coi mọi credential trong file của lần lỗi là đã tạo thành công. Không chạy tool trên DB thật.
 
 ---
 
@@ -205,29 +191,15 @@ npm run db:create-test-accounts
 2. Click **"Try it out"**
 3. Nhập (dùng tài khoản test hoặc tài khoản bạn đã tạo):
 
-**Ví dụ - đăng nhập USER:**
+Lấy email và password từ file credential riêng sau lần apply thành công; thay placeholder khi nhập vào Swagger:
 ```json
 {
-  "email": "user@test.com",
-  "password": "User123!"
+  "email": "<email từ file riêng>",
+  "password": "<password từ file riêng>"
 }
 ```
 
-**Ví dụ - đăng nhập STAFF:**
-```json
-{
-  "email": "staff@test.com",
-  "password": "Staff123!"
-}
-```
-
-**Ví dụ - đăng nhập ADMIN:**
-```json
-{
-  "email": "admin@signvoice.com",
-  "password": "Admin123!"
-}
-```
+Chọn credential đúng role cần kiểm tra (`USER`, `STAFF`, `ADMIN`). Tài khoản đã tồn tại vẫn dùng mật khẩu riêng đang có.
 
 4. Click **"Execute"**
 
