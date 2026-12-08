@@ -23,6 +23,7 @@
     "db:seed:local-dictionary": "tsx scripts/seed-local-dictionary.ts",
     "db:restore-dictionary-local": "node scripts/restore-dictionary-local.cjs",
     "db:indexes": "tsx scripts/repair-indexes.ts",
+    "db:create-indexes:prod": "tsx -- scripts/create-prod-indexes.ts",
     "db:reward-indexes": "tsx scripts/reward-indexes.ts",
     "db:clean": "tsx scripts/cleanup.ts",
     "db:create-admin": "tsx scripts/create-admin.ts",

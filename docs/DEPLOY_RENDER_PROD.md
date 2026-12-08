@@ -100,6 +100,60 @@ Không thể tuyên bố mọi migration/seed/TTL đều không xóa dữ liệu
 
 Media/templates giữ như test, gồm **THIRD_PARTY_UNCLEARED** theo owner chấp nhận; không tuyên bố đã clear giấy phép. DB dictionary mapping/hash/URL phải khớp file bake. Template và media root-owned read-only, process USER node; chỉ cache/uploads writable. Template NEEDS_REVIEW/calibrated:false không tự thành READY. File upload/cache mới mất khi redeploy/restart; media bake giữ theo image. Helper Next vẫn WEBSITE_INDEXABLE=false (noindex), SEO follow-up riêng. FCM không có service-account mặc định; Cloudflare text AI tùy env.
 
+### 4.1. Tạo index production một lần (owner chạy cục bộ)
+
+Trong `backend/` của checkout đã tích hợp IDX1, giữ URI trong file riêng
+`.env.production.local` (không đưa vào terminal/log). Mặc định script đọc file này bên cạnh backend;
+`--env-file <path>` chọn file đã tồn tại ở đường dẫn tuyệt đối hoặc tương đối với thư mục chạy lệnh,
+không in đường dẫn trong lỗi. Script chỉ đọc file được chọn, không nạp `.env` hay ghi đè từ shell;
+pin cứng SRV/TLS `cluster0.mkxvifd.mongodb.net` + DB `signvoice`, từ chối test/target khác.
+Chấp nhận `NODE_ENV` unset/development/production và localhost origins trong file chạy cục bộ;
+guard dựa vào target DB, vẫn từ chối `DEPLOY_TARGET` khác `render-prod` và `SIGNVOICE_LOCAL_ATLAS`.
+Không chạy script này trong Docker CMD hoặc startup. Sau backup và duyệt plan:
+
+```powershell
+cd backend
+npm run db:create-indexes:prod -- --env-file "E:\WorkSpace\SignVoice\SignVoice\backend\.env.production.local" --dry-run
+npm run db:create-indexes:prod -- --env-file "E:\WorkSpace\SignVoice\SignVoice\backend\.env.production.local" --apply --confirm signvoice
+```
+
+Không có cờ cũng là dry-run **offline**, không kết nối/DNS, không đọc metadata và không
+tạo collection/index. Plan in `collection index_name planned`; apply in `created`,
+`exists` hoặc `conflict REASON` cho từng index (kể cả `_id_`). Ví dụ:
+
+```text
+learning_word_progress learning_review_due created
+learning_review_quizzes draft_review_queue_scope created
+reward_grants userId_1_definitionId_1_period_1 created
+Production indexes: complete.
+```
+
+Lần hai trả `exists`. Apply tạo collection thiếu và mọi index model ứng dụng khai báo,
+gồm sentence/rewards/user/learning/admin, dùng `createIndexes()`; không seed dữ liệu,
+không drop/replace/sync index hay collection, không sửa control DB phiên riêng.
+Index TTL đã khai báo có thể khiến MongoDB tự hết hạn dữ liệu cũ; owner xem plan/backup trước apply.
+Nếu trùng dữ liệu/spec/tên, chỉ in mã chung `DUPLICATE_DATA`/`INDEX_SPEC`/`INDEX_BUILD_FAILED`,
+giữ index/dữ liệu cũ và tiếp tục các index khác; kết thúc exit 1, owner xử lý riêng rồi chạy lại.
+Index quiz legacy `userId_1_topicId_1` unique partial `{status:'DRAFT'}` được giữ và báo
+`conflict LEARNING_LEGACY_INDEX_REQUIRES_OWNER_MIGRATION` kể cả khi Mongo cho tạo index mới song song.
+Không dùng script repair cũ để tự gỡ conflict; dry-run chỉ là plan schema, không chứng minh DB sạch.
+URI/credentials và nội dung lỗi driver không được in.
+
+Fallback mongosh: owner kết nối bằng công cụ tin cậy, tự xác nhận host production và
+`db.getName() === 'signvoice'` trước **7 lệnh learning/admin** sau. Đây chỉ là fallback
+cho nhóm này; sentence/reward và index model khác vẫn cần script trên. Conflict dừng
+để owner đối chiếu, không drop index để ép khớp.
+
+```javascript
+db.learning_word_progress.createIndex({userId:1,stage:1,nextReviewAt:1},{name:'learning_review_due'})
+db.learning_word_progress.createIndex({stage:1,userId:1},{name:'admin_learning_stage_user'})
+db.learning_word_progress.createIndex({topicId:1,stage:1,userId:1},{name:'admin_learning_topic_stage_user'})
+db.learning_word_progress.createIndex({userId:1},{name:'admin_learning_camera_attempted',partialFilterExpression:{'camera.attempts':{$gt:0}}})
+db.learning_events.createIndex({createdAt:-1},{name:'admin_learning_events_recent'})
+db.learning_events.createIndex({topicId:1,kind:1,entryId:1,createdAt:-1},{name:'admin_learning_topic_attempts'})
+db.learning_review_quizzes.createIndex({userId:1,reviewScope:1},{name:'draft_review_queue_scope',unique:true,partialFilterExpression:{status:'DRAFT',reviewScope:{$exists:true}}})
+```
+
 ## 5. Tạo service và nghiệm thu trước DNS
 
 1. Render New Blueprint → repo GitLab nhánh **dev**, path **render.prod.yaml**. Review chỉ service **signvoice**, Dockerfile.prod, Singapore, **plan free**, domain signvoice.id.vn, autoDeploy:false, health `/health/live`. Apex tự thêm www redirect về apex; không tạo service trùng với test.
