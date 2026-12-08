@@ -33,6 +33,7 @@ import {
 } from "./learning-admin-data";
 import { AnalyticsTab } from "./analytics-tab";
 import { LearnersTab } from "./learners-tab";
+import { canManageStudent } from "./student-progress-data";
 import { OverviewTab } from "./overview-tab";
 import { TopicsTab } from "./topics-tab";
 import "../quan-tri.css";
@@ -311,7 +312,7 @@ export function LearningAdminWorkspace() {
 				)}
 
 				{activeTab === "learners" && (
-					<LearnersTab client={client} refreshSignal={refreshSignal} />
+					<LearnersTab client={client} refreshSignal={refreshSignal} canManage={hasWrite && canManageStudent(auth)} />
 				)}
 
 				{activeTab === "analytics" && (

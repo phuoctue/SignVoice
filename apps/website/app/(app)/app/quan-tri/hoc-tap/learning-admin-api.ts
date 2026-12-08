@@ -1,4 +1,5 @@
 import type { createAppSession } from "../../../../../lib/app-session.ts";
+import { createStudentProgressClient } from "./student-progress-api.ts";
 import {
 	type AdminHardWordsPage,
 	type AdminLearningExportType,
@@ -49,6 +50,7 @@ export type AdminCsvExportResult = {
 };
 
 export type LearningAdminClient = {
+  student: ReturnType<typeof createStudentProgressClient>;
 	getOverview: (signal?: AbortSignal) => Promise<LearningOverview>;
 	listTopics: (
 		query?: LearningTopicListQuery,
@@ -92,6 +94,7 @@ export function createLiveLearningAdminClient(
 	requestText?: LearningAdminTextRequest,
 ): LearningAdminClient {
 	return {
+    student: createStudentProgressClient(request),
 		getOverview(signal) {
 			return request(
 				buildLearningOverviewUrl(),
@@ -452,6 +455,7 @@ export function createFixtureLearningAdminClient(
 	}));
 
 	return {
+		student: createStudentProgressClient(async () => { throw new Error("Chế độ mẫu không hỗ trợ sửa tiến độ học viên."); }),
 		async getOverview() {
 			const topTopics = topics
 				.filter((topic) => topic.status === "PUBLISHED")
