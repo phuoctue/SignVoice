@@ -95,7 +95,7 @@ export const sessionExpired = "Phiên đăng nhập đã hết hạn. Vui lòng 
 
 /** Fixed texts selected by the login page's reason parameter. */
 export const authNotices = {
-  "account-deleted": "Tài khoản đã được xóa",
+  "account-deleted": "Tài khoản đã được đóng. Dữ liệu vẫn được giữ.",
   expired: sessionExpired,
   "guest-expired": "Phiên đăng nhập đã hết hạn. Với tài khoản khách, dữ liệu có thể vẫn còn, nhưng không thể xác minh quyền để giữ hoặc xóa dữ liệu lúc này. Vui lòng đăng nhập lại.",
   "guest-discarded": "Đã xóa dữ liệu khách theo xác nhận của máy chủ.",
