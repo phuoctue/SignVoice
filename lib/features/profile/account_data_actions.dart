@@ -448,7 +448,8 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'Tài khoản sẽ bị đóng và bạn bị đăng xuất. Dữ liệu vẫn được giữ; quản trị viên có thể mở lại tài khoản cho bạn.',
+              'Tài khoản sẽ bị đóng và bạn bị đăng xuất. Dữ liệu vẫn được giữ; quản trị viên có thể mở lại tài khoản cho bạn. '
+              'Để yêu cầu xóa vĩnh viễn, liên hệ email hỗ trợ trong Hướng dẫn xóa dữ liệu (Mở bản web).',
             ),
             if (widget.local) ...[
               const SizedBox(height: 12),

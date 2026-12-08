@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/features/home/today_review_card.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
 
-class HomeLearningService extends LearningService {
+import 'auth_fixtures.dart';
+
+class HomeLearningService extends DemoLearningService {
   int due = 3, enrolledWords = 12, reads = 0;
   int? topicDue;
   bool fail = false;

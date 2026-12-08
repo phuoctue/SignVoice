@@ -50,7 +50,13 @@ void main() {
         await auth.initialize();
         final state = AppState();
         await tester.pumpWidget(
-          SignVoiceApp(auth: auth, state: state, initialScreen: start),
+          SignVoiceApp(
+            auth: auth,
+            state: state,
+            initialScreen: start,
+            adminService: DemoDictionaryService(),
+            learningService: DemoLearningService(),
+          ),
         );
         await tester.pumpAndSettle();
         final fields = find.byType(TextFormField);

@@ -74,8 +74,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
           const _LegalSection(
             title: 'Quyền và xóa dữ liệu',
             body:
-                'Bạn có thể từ chối quyền camera/microphone, thu hồi phiên đăng nhập, xóa lịch sử hội thoại hoặc xóa tài khoản bất cứ lúc nào. '
-                'Việc xóa tài khoản SignVoice không xóa tài khoản Google hoặc Facebook của bạn.',
+                'Bạn có thể từ chối quyền camera/microphone, thu hồi phiên đăng nhập, xóa lịch sử hội thoại hoặc đóng tài khoản. '
+                'Thao tác Xóa tài khoản chỉ đóng tài khoản và thu hồi phiên đăng nhập. Dữ liệu vẫn được giữ; quản trị viên có thể mở lại tài khoản. '
+                'Thời hạn lưu dữ liệu và bản sao lưu chưa được người vận hành xác nhận. '
+                'Để yêu cầu xóa vĩnh viễn, xem email hỗ trợ trong Hướng dẫn xóa dữ liệu (Mở bản web). '
+                'Việc đóng hoặc xóa tài khoản SignVoice không xóa tài khoản Google hoặc Facebook của bạn.',
           ),
           const SizedBox(height: 16),
           IconTile(
@@ -119,25 +122,29 @@ class DataDeletionGuideScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const _LegalSection(
-            title: 'Xóa trực tiếp trong SignVoice',
+            title: 'Đóng tài khoản trong SignVoice',
             body:
-                '1. Đăng nhập tài khoản SignVoice cần xóa.\n'
-                '2. Vào Cá nhân → Quyền riêng tư → Xóa tài khoản.\n'
-                '3. Đọc thông báo và xác nhận xóa vĩnh viễn.',
+                '1. Đăng nhập tài khoản SignVoice cần đóng.\n'
+                '2. Vào Cá nhân → Quyền riêng tư → Xóa tài khoản (đóng tài khoản).\n'
+                '3. Đọc thông báo và xác nhận đóng tài khoản.',
           ),
           const SizedBox(height: 16),
           const _LegalSection(
-            title: 'Dữ liệu được xóa',
+            title: 'Dữ liệu được giữ',
             body:
-                'Sau khi thành công, hồ sơ (kể cả liên kết Google/Facebook), cài đặt, phiên đăng nhập, hội thoại, mục yêu thích và lịch sử học tập liên quan sẽ bị xóa khỏi hệ thống đang hoạt động. '
-                'Các phiên đăng nhập cũ không thể sử dụng tiếp.',
+                'Sau khi thành công, tài khoản bị đóng và các phiên đăng nhập bị thu hồi. '
+                'Dữ liệu vẫn được giữ, gồm hồ sơ (kể cả liên kết Google/Facebook), cài đặt, hội thoại, mục yêu thích và lịch sử học tập; quản trị viên có thể mở lại tài khoản. '
+                'Thao tác này không xóa vĩnh viễn tài khoản hay dữ liệu. '
+                'Thời hạn lưu dữ liệu và bản sao lưu chưa được người vận hành xác nhận.',
           ),
           const SizedBox(height: 16),
           const _LegalSection(
-            title: 'Nếu không đăng nhập được',
+            title: 'Yêu cầu xóa vĩnh viễn hoặc không đăng nhập được',
             body:
-                'Liên hệ người vận hành ứng dụng, cung cấp tên tài khoản và phương thức đăng nhập để được xác minh quyền sở hữu trước khi xử lý. '
-                'Không gửi mật khẩu, mã OTP hoặc mã truy cập.',
+                'Để yêu cầu xóa vĩnh viễn tài khoản và dữ liệu, liên hệ email hỗ trợ trên trang web /data-deletion qua nút Mở bản web bên dưới. '
+                'Cung cấp tên tài khoản và phương thức đăng nhập để người vận hành xác minh quyền sở hữu và xác nhận phạm vi xử lý trước khi thực hiện. '
+                'Không gửi mật khẩu, mã OTP hoặc mã truy cập. '
+                'Nội dung từ điển công khai không tự bị xóa theo tài khoản. Nhật ký vận hành dạng file và bản sao lưu cần được người vận hành xác nhận cách xử lý riêng.',
           ),
           const SizedBox(height: 16),
           Align(

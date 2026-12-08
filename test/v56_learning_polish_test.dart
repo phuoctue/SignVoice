@@ -82,6 +82,7 @@ void main() {
         addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
         final LearningService service = switch (name) {
           'home' => HomeLearningService(),
+          'explore' || 'camera' => DemoLearningService(),
           'topic' || 'lesson' || 'practice' => PracticeLearningService(),
           'sentence' => SentenceTopicLearningService(),
           'progress' => InsightsService(),

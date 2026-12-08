@@ -276,7 +276,7 @@ if (route.uri.path == '/reset-password') {
       return AuthScreen(
         register: route.screenId == 'S06',
         returnRoute: route.uri.queryParameters['returnTo'],
-        notice: route.uri.queryParameters['reason'] == 'account-deleted' ? 'Tài khoản đã được xóa' : null,
+        notice: route.uri.queryParameters['reason'] == 'account-deleted' ? 'Tài khoản đã được đóng. Dữ liệu vẫn được giữ.' : null,
       );
     }
     if (route.uri.pathSegments.length == 3 &&
