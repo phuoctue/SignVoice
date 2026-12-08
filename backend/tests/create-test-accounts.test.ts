@@ -104,7 +104,7 @@ it('confirmed apply creates strong unique credentials privately, skips existing 
     const acl = JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-Command',
       `$acl = Get-Acl -LiteralPath '${file.replace(/'/g, "''")}'; [pscustomobject]@{Protected=$acl.AreAccessRulesProtected; Sids=@($acl.Access | ForEach-Object {$_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value})} | ConvertTo-Json -Compress`],
     {encoding: 'utf8', windowsHide: true}));
-    const sid = execFileSync('whoami.exe', ['/user', '/fo', 'csv', '/nh'], {encoding: 'utf8', windowsHide: true}).match(/S-1-\d+(?:-\d+)+/)![0];
+    const sid = execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], {encoding: 'utf8', windowsHide: true}).match(/S-1-\d+(?:-\d+)+/)![0];
     expect(acl).toEqual({Protected: true, Sids: [sid]});
   }
   for (const account of credentials) {
