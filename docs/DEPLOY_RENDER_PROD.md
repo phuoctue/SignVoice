@@ -187,6 +187,75 @@ Exit 0 nghĩa là đã xuất báo cáo (vẫn có thể thiếu media); exit 1 
 Đây là kiểm tra tồn tại file, không xác minh nội dung/hash/codec hay nghiệm thu HTTP production;
 xem [DICT1-report.md](../DICT1-report.md) về URL localhost và điều kiện phục vụ.
 
+### 4.3. VSL400: thêm từ mới PUBLISHED, owner chạy
+
+Chỉ dùng manifest `backend/scripts/vsl400-words.manifest.json` sau khi đã so sánh
+với **toàn bộ** export production do owner cung cấp; manifest tạm, chưa hoàn tất
+hoặc thiếu nghĩa/ví dụ/category bị script từ chối. Theo cập nhật owner 2026-12-08,
+từ đủ nghĩa và đạt chất lượng được xuất bản tự động, không qua hàng chờ duyệt.
+Xem [nguồn và thay đổi media](licenses/VSL400.md). Thứ tự bắt buộc:
+owner duyệt và tích hợp/push **media + sidecar + manifest + script** vào `dev` →
+Render **Manual Deploy** đúng commit để media có trong image → chạy import.
+Không chạy import trước khi build media hoàn tất. Worker không push/deploy/kết nối DB.
+
+Owner chạy tại máy có checkout và dependencies, bằng tài khoản DB được cấp quyền:
+
+```powershell
+Set-Location 'E:\WorkSpace\SignVoice\SignVoice-vsl1\backend'
+$vslOwnerId = Read-Host 'ObjectId của tài khoản ADMIN đang ACTIVE chịu trách nhiệm xuất bản'
+$vslImportArgs = @('--env-file', 'E:\WorkSpace\SignVoice\SignVoice\backend\.env.production.local', '--manifest', 'E:\WorkSpace\SignVoice\SignVoice-vsl1\backend\scripts\vsl400-words.manifest.json', '--media-dir', 'E:\WorkSpace\SignVoice\SignVoice-vsl1\deploy\sign-library-media', '--created-by', $vslOwnerId)
+& '.\node_modules\.bin\tsx.cmd' '.\scripts\import-vsl400-words.ts' @vslImportArgs --dry-run
+# Sau khi dry-run exit 0 và Render image đã có media đúng commit:
+& '.\node_modules\.bin\tsx.cmd' '.\scripts\import-vsl400-words.ts' @vslImportArgs --apply --confirm signvoice
+```
+
+Dry-run chỉ kiểm manifest/hash/file, hoàn toàn offline và không ghi DB. Apply pin
+SRV/TLS `cluster0.mkxvifd.mongodb.net`, DB `signvoice`, chỉ đọc file env đã chọn,
+không in URI/lỗi driver. Apply kiểm lại toàn bộ từ ở mọi status theo NFC/lowercase,
+trim/collapse whitespace, `_` thành space; trùng chính xác bỏ qua, trùng chỉ sau
+bỏ dấu bỏ qua vì mơ hồ. Chỉ `$setOnInsert`, không sửa/xóa entry có sẵn. Mỗi mục từ
+có nghĩa tiếng Việt, ví dụ, tags, aliases khi phù hợp, difficulty, notes nguồn;
+status PUBLISHED, contentSource AI_DRAFT, publishedAt và needsReview=false. Gloss
+mơ hồ/không chắc nghĩa nằm trong `VSL1-needs-meaning.csv`, không nằm trong manifest.
+Category có sẵn được chọn theo từ liên quan trong export (`categoryAnchor`);
+apply xác minh anchor/categoryId còn khớp và category ACTIVE. Không cần tạo category
+mới cho batch này. Tạo entry và cập nhật `wordCount`/`mutationVersion` category trong
+cùng transaction; lỗi category làm rollback entry đó. Chạy một import tại một thời
+điểm trong cửa sổ không có thao tác thêm từ đồng thời: schema hiện không có unique
+index theo normalized word; script không tự thêm index hay thay schema.
+
+Ghi lại số `created/existing/manualReview` (manualReview là số bị bỏ qua do trùng
+không dấu, không tạo hàng chờ); chạy lại an toàn với cùng manifest. Vì entry được
+publish ngay, kiểm tra HTTP video/thumbnail/5 ảnh sau apply; route không đổi.
+
+Rollback dữ liệu do owner thực hiện thủ công trong phiên mongosh **đã xác minh
+đúng production**, sau khi backup và duyệt danh sách. Đọc manifest cùng phiên bản
+đã import (đổi đường dẫn nếu shell chạy trên máy khác), preview trước, rồi mới xóa:
+
+```javascript
+const vslManifest = JSON.parse(require('fs').readFileSync('E:/WorkSpace/SignVoice/SignVoice-vsl1/backend/scripts/vsl400-words.manifest.json', 'utf8'));
+if (db.getName() !== 'signvoice' || vslManifest.comparison !== 'PRODUCTION_EXPORT' || !vslManifest.entries.length) throw new Error('Rollback target/manifest refused');
+const vslRollback = {tags: 'vsl400', status: 'PUBLISHED', contentSource: 'AI_DRAFT', $expr: {$eq: ['$createdAt', '$updatedAt']}, $or: vslManifest.entries.map(row => ({word: row.word, definition: row.definition, usageExample: row.usageExample, categoryId: ObjectId(row.categoryId), videoUrl: '/sign-media/' + row.mediaId + '.mp4'}))};
+db.dictionary_entries.find(vslRollback, {_id: 1, word: 1, status: 1}).toArray();
+// Owner kiểm tra danh sách trên rồi mới chạy transaction sau:
+const vslSession = db.getMongo().startSession();
+try {
+  await vslSession.withTransaction(async () => {
+    const vslDb = vslSession.getDatabase('signvoice');
+    const vslCategories = await vslDb.dictionary_entries.distinct('categoryId', vslRollback);
+    await vslDb.dictionary_entries.deleteMany(vslRollback);
+    for (const id of vslCategories) {
+      const count = await vslDb.dictionary_entries.countDocuments({categoryId: id, status: 'PUBLISHED'});
+      await vslDb.categories.updateOne({_id: id}, {$set: {wordCount: count, updatedAt: new Date()}, $inc: {mutationVersion: 1}});
+    }
+  });
+} finally { await vslSession.endSession(); }
+```
+
+Entry đã chỉnh sửa sau import phải được owner xử lý riêng, không mở rộng filter để xóa
+hàng loạt. Giữ media trong image khi còn entry tham chiếu; rollback image không tự
+rollback DB. Không xóa category nếu còn entry. Script import không có chế độ xóa.
+
 ## 5. Tạo service và nghiệm thu trước DNS
 
 1. Render New Blueprint → repo GitLab nhánh **dev**, path **render.prod.yaml**. Review chỉ service **signvoice**, Dockerfile.prod, Singapore, **plan free**, domain signvoice.id.vn, autoDeploy:false, health `/health/live`. Apex tự thêm www redirect về apex; không tạo service trùng với test.
