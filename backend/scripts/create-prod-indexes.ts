@@ -12,6 +12,7 @@ import '../src/models/GuestMediaCleanup.model';
 import '../src/models/GuestRetentionActivation.model';
 import '../src/models/GuestTrial.model';
 import '../src/models/Learning.model';
+import '../src/models/LearningAdminBackup.model';
 import '../src/models/LearningEvent.model';
 import '../src/models/LibraryRevision.model';
 import '../src/models/NativeGoogleChallenge.model';
