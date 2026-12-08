@@ -26,7 +26,11 @@ export async function createApp(): Promise<Application> {
   app.set('trust proxy', env.TRUST_PROXY);
   const nextTarget = validateNextProxyConfig();
   if (nextTarget) {
-    app.use(createNextPublicProxy(nextTarget, env.CORS_ALLOWED_ORIGINS, env.isDevelopment, env.isRenderTest || env.isRenderProd));
+    app.use(createNextPublicProxy(nextTarget, env.CORS_ALLOWED_ORIGINS, env.isDevelopment, env.isRenderTest || env.isRenderProd, {
+      maxActive: env.NEXT_PROXY_MAX_ACTIVE,
+      queueWaitMs: env.NEXT_PROXY_QUEUE_WAIT_MS,
+      queueMax: env.NEXT_PROXY_QUEUE_MAX,
+    }));
   }
   // Inference runs in its own process. This only permits the browser connection.
   const aiOrigin = new URL(process.env.AI_SERVICE_URL || 'http://localhost:8001').origin;
