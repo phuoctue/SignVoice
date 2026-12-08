@@ -57,9 +57,9 @@ services:
       # Facebook login is disabled in production (owner decision 2026-12-08).
       # To enable: add FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, FACEBOOK_CALLBACK_URL and
       # FACEBOOK_GRAPH_API_VERSION (vNN.N) in the Dashboard, then deploy.
-      # First deploy on an empty database seeds the rewards catalog once; set to "false" (or delete) afterwards.
+      # First deploy on an empty database seeded the rewards catalog once on 2026-12-08; keep "false" now.
       - key: PRODUCTION_REWARD_SEED
-        value: "true"
+        value: "false"
       - key: OAUTH_STATE_TTL_SECONDS
         sync: false
       # Editable: start without mail; switch to brevo in Dashboard when ready (Render Free blocks SMTP).
