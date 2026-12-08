@@ -136,7 +136,7 @@ export async function startPracticeSession(userId: Types.ObjectId, topicId: Type
 
 export async function getPracticeSession(userId: Types.ObjectId, id: Types.ObjectId) {
   const stored = await ownedSession(userId, id);
-  if (stored.status === 'OPEN') {
+  if (stored.status === 'OPEN' && stored.source !== 'MISTAKES') {
     const entries = await DictionaryEntry.find({categoryId: stored.topicId, status: 'PUBLISHED'})
       .select('_id').sort({word: 1, _id: 1}).limit(stored.page * TOPIC_PAGE_SIZE).lean();
     const targets = new Set(stored.questions.map(q => String(q.targetEntryId)));
@@ -214,13 +214,17 @@ export async function completePracticeSession(userId: Types.ObjectId, id: Types.
     if (s.status === 'COMPLETED') return { summary: { score: s.completion!.summary.score, total: s.completion!.summary.total },
       updated: s.completion!.updated.map(row => ({ entryId: row.entryId, stage: row.stage, nextReviewAt: row.nextReviewAt, promoted: row.promoted })) };
     assertOpen(s);
-    if (!await TopicEnrollment.exists({ userId, topicId: s.topicId }).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
-    if (!await Category.exists({ _id: s.topicId, status: 'ACTIVE' }).session(session)) throw new AppError('Chủ đề không còn khả dụng.', 404, 'TOPIC_NOT_FOUND');
+    const topicFor = (entryId: string) => s.questions.find(q => String(q.targetEntryId) === entryId)?.topicId ?? s.topicId!;
+    const topicIds = [...new Map(s.questions.map(q => {const topic = q.topicId ?? s.topicId!; return [String(topic), topic] as const;})).values()];
+    if (await TopicEnrollment.countDocuments({userId, topicId: {$in: topicIds}}).session(session) !== topicIds.length)
+      throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
+    if (await Category.countDocuments({_id: {$in: topicIds}, status: 'ACTIVE'}).session(session) !== topicIds.length)
+      throw new AppError('Chủ đề không còn khả dụng.', 404, 'TOPIC_NOT_FOUND');
     const passed = practicePassedByEntry(s.questions.filter(q => q.direction !== 'CAMERA').map(q => ({ entryId: String(q.targetEntryId), direction: q.direction as 'WORD_TO_VIDEO' | 'VIDEO_TO_MEANING',
       correct: q.attempts[0]?.correct ?? false, attempts: q.attempts.length === 1 ? 1 : Math.max(2, q.attempts.length) })));
     const ids = [...passed.keys()].map(id => new Types.ObjectId(id));
-    const entries = await DictionaryEntry.find({ _id: { $in: ids }, categoryId: s.topicId, status: 'PUBLISHED' }).select('videoUrl').session(session).lean();
-    if (entries.length !== ids.length) {
+    const entries = await DictionaryEntry.find({ _id: { $in: ids }, categoryId: {$in: topicIds}, status: 'PUBLISHED' }).select('videoUrl categoryId').session(session).lean();
+    if (entries.length !== ids.length || entries.some(e => !e.categoryId.equals(topicFor(String(e._id))))) {
       throw new AppError('Từ không thuộc chủ đề hoặc không còn khả dụng.', 400, 'INVALID_PRACTICE_ENTRY');
     }
     const incomplete = s.questions.some(q => !solved(q) && (q.direction !== 'CAMERA' ||
@@ -237,15 +241,16 @@ export async function completePracticeSession(userId: Types.ObjectId, id: Types.
     const events: Record<string, unknown>[] = [];
     for (const [entryId, correct] of passed) {
       const previous = progress.get(entryId), promoted = practicePromotes(previous, correct);
-      if (promoted) await assertCameraProgress(userId, s.topicId, new Types.ObjectId(entryId), previous, entries.find(entry => String(entry._id) === entryId), session);
+      const entryTopic = topicFor(entryId);
+      if (promoted) await assertCameraProgress(userId, entryTopic, new Types.ObjectId(entryId), previous, entries.find(entry => String(entry._id) === entryId), session);
       const stage = promoted ? 'REMEMBERED' : isReviewDue(previous, now) ? 'REVIEW' : previous?.stage ?? 'LEARNING';
       const next = promoted ? nextReviewAt(FIRST_REMEMBER_STEP, now) : previous?.nextReviewAt ?? null;
       result.updated.push({ entryId, stage, nextReviewAt: next, promoted });
       if (promoted) writes.push({ updateOne: { filter: { userId, entryId: new Types.ObjectId(entryId) },
-        update: { $set: { topicId: s.topicId, stage: 'REMEMBERED', reviewedAt: now, nextReviewAt: next, reviewStep: FIRST_REMEMBER_STEP } }, upsert: true } });
-      events.push({ userId, topicId: s.topicId, entryId, word: s.questions.find(q => String(q.targetEntryId) === entryId)!.word,
+        update: { $set: { topicId: entryTopic, stage: 'REMEMBERED', reviewedAt: now, nextReviewAt: next, reviewStep: FIRST_REMEMBER_STEP } }, upsert: true } });
+      events.push({ userId, topicId: entryTopic, entryId, word: s.questions.find(q => String(q.targetEntryId) === entryId)!.word,
         // Colon keeps this namespace outside the legacy client-supplied practiceId pattern.
-        topicName: s.topicName, kind: 'PRACTICE', practiceId: `session:${id}`, stage, score: correct ? 10 : 0,
+        topicName: s.questions.find(q => String(q.targetEntryId) === entryId)?.topicName ?? s.topicName, kind: 'PRACTICE', practiceId: `session:${id}`, stage, score: correct ? 10 : 0,
         applied: promoted, firstLearning: promoted && !previous });
     }
     if (writes.length) await WordProgress.bulkWrite(writes, { session });

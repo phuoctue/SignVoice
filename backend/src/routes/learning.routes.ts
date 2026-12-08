@@ -23,6 +23,8 @@ import { startReviewQuiz, getReviewQuiz, saveReviewAnswers, saveReviewCapture, s
 import { assertCameraProgress, cameraPolicy, recordCameraAttempt } from '../services/camera-practice.service';
 import {SUMMARY_DEFAULT_PAGE_SIZE} from '../services/learning-progress-summary.service';
 import {learningRetention} from '../services/learning-retention.service';
+import reviewQueueRouter from './learning-review-queue.routes';
+import mistakesRouter from './learning-mistakes.routes';
 
 const router = Router();
 router.use(requireAuth);
@@ -51,6 +53,8 @@ function parse<S extends z.ZodTypeAny>(schema: S, value: unknown): z.output<S> {
 const querySchema = z.object({ page: pageSchema, search: z.string().trim().max(80).default('') });
 const stageSchema = z.enum(['LEARNING', 'REMEMBERED', 'REVIEW']);
 const optionalStage = z.enum(['ALL', 'LEARNING', 'REMEMBERED', 'REVIEW']).default('ALL');
+router.use('/review', reviewQueueRouter);
+router.use('/mistakes', mistakesRouter);
 
 router.get('/camera-policy', wrap(async (req, res) => {
   parse(z.object({}).strict(), req.query);

@@ -5,6 +5,7 @@ import {
 	BookOpen,
 	Eye,
 	RefreshCw,
+	TrendingUp,
 	Users,
 } from "lucide-react";
 import {
@@ -20,20 +21,24 @@ import { ListSkeleton } from "../../../../../components/ui-app/list-skeleton";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { AdminAccessDenied, AdminBadge } from "../admin-ui";
 import { type AdminAuth, decodeAdminAuth } from "../quan-tri-data";
-import { createLearningAdminClient } from "./learning-admin-api";
+import {
+	createLearningAdminClient,
+	USE_LEARNING_ADMIN_FIXTURES,
+} from "./learning-admin-api";
 import {
 	canReadLearning,
 	canWriteLearning,
 	type LearningOverview,
 	mapLearningAdminError,
 } from "./learning-admin-data";
+import { AnalyticsTab } from "./analytics-tab";
 import { LearnersTab } from "./learners-tab";
 import { OverviewTab } from "./overview-tab";
 import { TopicsTab } from "./topics-tab";
 import "../quan-tri.css";
 import "./learning-admin.css";
 
-type LearningTabKey = "overview" | "topics" | "learners";
+type LearningTabKey = "overview" | "topics" | "learners" | "analytics";
 
 const TABS: ReadonlyArray<{
 	key: LearningTabKey;
@@ -43,11 +48,15 @@ const TABS: ReadonlyArray<{
 	{ key: "overview", label: "Tổng quan", icon: BarChart3 },
 	{ key: "topics", label: "Chủ đề", icon: BookOpen },
 	{ key: "learners", label: "Học viên", icon: Users },
+	{ key: "analytics", label: "Phân tích", icon: TrendingUp },
 ];
 
 export function LearningAdminWorkspace() {
-	const { request } = useAppAccount();
-	const client = useMemo(() => createLearningAdminClient(request), [request]);
+	const { request, requestText } = useAppAccount();
+	const client = useMemo(
+		() => createLearningAdminClient(request, USE_LEARNING_ADMIN_FIXTURES, requestText),
+		[request, requestText],
+	);
 
 	const [auth, setAuth] = useState<AdminAuth | null>(null);
 	const [authLoading, setAuthLoading] = useState(true);
@@ -303,6 +312,10 @@ export function LearningAdminWorkspace() {
 
 				{activeTab === "learners" && (
 					<LearnersTab client={client} refreshSignal={refreshSignal} />
+				)}
+
+				{activeTab === "analytics" && (
+					<AnalyticsTab client={client} refreshSignal={refreshSignal} />
 				)}
 			</div>
 		</div>

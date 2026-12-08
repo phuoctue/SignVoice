@@ -18,6 +18,7 @@ import 'learning_assistant_card.dart';
 import 'collection_widgets.dart';
 import 'topic_hierarchy.dart';
 import 'topic_word_list_widgets.dart';
+import 'today_queue_card.dart';
 
 enum _HubProgressFilter { all, learning, notStarted }
 
@@ -1036,6 +1037,10 @@ class _LearningHubState extends State<LearningHub> {
         key: PageStorageKey('learning-hub-$tab'),
         slivers: learningSlivers([
           if (!widget.personalOnly) LearningTabs(selected: tab),
+          if (!widget.personalOnly && tab == 0) ...[
+            const SizedBox(height: 12),
+            TodayQueueCard(service: service),
+          ],
           const SizedBox(height: 12),
           Heading(
             [

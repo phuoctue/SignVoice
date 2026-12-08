@@ -7,7 +7,8 @@ import { connectDatabase, disconnectDatabase } from '../src/config/database';
 import { Category, DictionaryEntry, User, AuthSession, UserSettings } from '../src/models';
 import { TopicEnrollment, WordProgress } from '../src/models/Learning.model';
 import { ReviewQuiz } from '../src/models/ReviewQuiz.model';
-import { deleteOwnAccount } from '../src/services/account-deletion.service';
+import { deleteOwnAccount, purgeAccount } from '../src/services/account-deletion.service';
+import { administratorTransaction } from '../src/services/administrator-transaction.service';
 
 let app: Awaited<ReturnType<typeof createApp>>, a: string, b: string;
 let userA: Types.ObjectId, userB: Types.ObjectId, topicId: Types.ObjectId;
@@ -60,9 +61,13 @@ describe('Camera review quiz access and account cleanup', () => {
     await request(app).post(`/api/v1/learning/quizzes/${attemptId}/submit`).set('Authorization', b).send({}).expect(404);
     await request(app).patch(`/api/v1/learning/quizzes/${attemptId}/answers`).set('Authorization', b).send({ answers: questions.map(() => 'a') }).expect(404);
   });
-  it('removes drafts and results when the owner deletes their account', async () => {
-    expect(await ReviewQuiz.countDocuments({ userId: userA })).toBeGreaterThan(0);
+  it('keeps drafts on self-delete and removes them on administrator purge', async () => {
+    const drafts = await ReviewQuiz.find({ userId: userA }).lean();
+    expect(drafts).toHaveLength(1);
     await deleteOwnAccount(userA);
+    expect((await User.findById(userA))!.status).toBe('DELETED');
+    expect(await ReviewQuiz.find({ userId: userA }).lean()).toEqual(drafts);
+    await administratorTransaction(session => purgeAccount(userA, session));
     expect(await ReviewQuiz.countDocuments({ userId: userA })).toBe(0);
     expect(await User.exists({ _id: userB })).not.toBeNull();
   });

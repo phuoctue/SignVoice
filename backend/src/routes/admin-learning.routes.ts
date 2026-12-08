@@ -1,5 +1,6 @@
 import {Router} from 'express';
 import {requirePermission} from '../common/middlewares/auth.middleware';
+import analyticsRouter from './admin-learning-v2.routes';
 import {validate} from '../common/middlewares/validate.middleware';
 import * as controller from '../controllers/admin-learning.controller';
 import {adminLearningOverviewSchema, adminLearningTopicListSchema, adminLearningTopicPatchSchema,
@@ -7,6 +8,7 @@ import {adminLearningOverviewSchema, adminLearningTopicListSchema, adminLearning
 
 /** Mounted at /api/v1/admin/learning after requireAuth + requireManagement. GET needs learning:read, PATCH needs learning:write. */
 const router = Router();
+router.use(analyticsRouter);
 router.get('/overview', requirePermission('learning:read'), validate(adminLearningOverviewSchema), controller.overview);
 router.get('/topics', requirePermission('learning:read'), validate(adminLearningTopicListSchema), controller.listTopics);
 router.patch('/topics/:id', requirePermission('learning:write'), validate(adminLearningTopicPatchSchema), controller.patchTopic);

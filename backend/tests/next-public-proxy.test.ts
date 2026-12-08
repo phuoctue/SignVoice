@@ -318,6 +318,7 @@ describe('opt-in Next public routing', () => {
     const app = await createApp();
     for (const path of [
       '/app/quan-tri/duyet-noi-dung', '/app/tu-dien/on-tap',
+      '/app/tu-dien/on-tap/hom-nay', '/app/tu-dien/so-loi',
       '/app/tu-dien/on-tap/0123456789abcdef01234567',
       '/app/tu-dien/on-tap/0123456789ABCDEF01234567?mode=recall',
       '/app/tu-dien/on-tap/cau', '/app/tu-dien/chu-de/0123456789abcdef01234567/cau',
@@ -333,6 +334,8 @@ describe('opt-in Next public routing', () => {
       '/app/quan-tri/duyet-noi-dung/0123456789abcdef01234567', '/app/quan-tri/unknown',
       '/app/tu-dien/on-tap/cau/', '/app/tu-dien/chu-de/0123456789abcdef01234567/cau/x', '/app/tu-dien/chu-de/not-an-id/cau',
       '/app/tu-dien/on-tap/', '/app/tu-dien/on-tap-extra', '/app/tu-dien/on-tap/not-an-id',
+      '/app/tu-dien/on-tap/hom-nay/', '/app/tu-dien/on-tap/hom-nay-extra', '/app/tu-dien/on-tap/hom-nay/x',
+      '/app/tu-dien/so-loi/', '/app/tu-dien/so-loi-extra', '/app/tu-dien/so-loi/x',
       '/app/tu-dien/on-tap/0123456789abcdef0123456', '/app/tu-dien/on-tap/0123456789abcdef012345670',
       '/app/tu-dien/on-tap/0123456789abcdef0123456g', '/app/tu-dien/on-tap/0123456789abcdef01234567/extra',
       '/app/tu-dien/on-tap/0123456789abcdef0123456%37', '/app/tu-dien/on-tap%2f0123456789abcdef01234567',

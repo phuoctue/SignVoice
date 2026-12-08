@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/navigation.dart';
 import '../../services/api/user_error.dart';
+import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
 import '../../services/media/sign_video_prefetch.dart';
 import '../../services/media/managed_media.dart';
@@ -17,8 +18,10 @@ class ReviewQuizScreen extends StatefulWidget {
     super.key,
     required this.quizId,
     this.mirrorFactory = createQuizMirror,
+    this.todayReview = false,
   });
   final String quizId;
+  final bool todayReview;
   final QuizMirror Function() mirrorFactory;
   @override
   State<ReviewQuizScreen> createState() => _ReviewQuizScreenState();
@@ -36,8 +39,12 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   final prefetch = SignVideoPrefetch();
   int index = 0;
   String? pending, error, adviceError;
-  bool loading = true, adviceBusy = false, leaving = false, submitFailed = false;
+  bool loading = true,
+      adviceBusy = false,
+      leaving = false,
+      submitFailed = false;
   bool showFrames = false, practiceOpen = false, exitConfirmed = false;
+  bool dailyLimit = false;
   LearningService get service => context.read<LearningService>();
   bool get busy => pending != null;
   bool get dirty => !listEquals(answers, saved);
@@ -308,6 +315,10 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       if (mounted) {
         setState(() {
           submitFailed = true;
+          dailyLimit =
+              widget.todayReview &&
+              e is ApiException &&
+              e.code == 'REVIEW_DAILY_LIMIT';
           error = message(
             e,
             'Chưa hoàn tất được bài. Kết quả từng từ đã kiểm tra được giữ lại.',
@@ -322,6 +333,10 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
 
   Future<void> restartAfterLibraryUpdate() async {
     if (busy) return;
+    if (widget.todayReview) {
+      await returnToday();
+      return;
+    }
     setState(() {
       pending = 'restart';
       error = null;
@@ -347,6 +362,17 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
 
   Future<void> leave() async {
     if (await prepareExit() && mounted) backOrHome(context);
+  }
+
+  Future<void> returnToday() async {
+    setState(() => exitConfirmed = true);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    if (Navigator.of(context).canPop()) {
+      Navigator.pop(context);
+    } else {
+      replaceAppRoute(context, '/learn');
+    }
   }
 
   Future<bool> prepareExit() async {
@@ -986,7 +1012,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         if (error != null) ...[
           const SizedBox(height: 12),
           Semantics(liveRegion: true, child: Notice(error!)),
-          if (submitFailed)
+          if (submitFailed && !dailyLimit)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
@@ -1002,6 +1028,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
 
   Widget? footer() {
     if (loading || quiz == null) return null;
+    if (widget.todayReview && (dailyLimit || completed)) {
+      return AppButton('Về Ôn hôm nay', onPressed: busy ? null : returnToday);
+    }
     if (quiz!['libraryChanged'] == true && quiz!['status'] == 'ABANDONED') {
       return AppButton(
         'Bắt đầu lượt ôn mới',

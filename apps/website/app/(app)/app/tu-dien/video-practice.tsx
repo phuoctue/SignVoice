@@ -95,6 +95,11 @@ export default function VideoPractice({
 	pages,
 	wordLookup,
 	initialSessionId,
+	initialSession,
+	startSession,
+	skipSentenceStage = false,
+	storageScope,
+	labels,
 	request,
 	back,
 	skip,
@@ -108,6 +113,16 @@ export default function VideoPractice({
 	pages: number;
 	wordLookup: ReadonlyMap<string, StudyWord>;
 	initialSessionId?: string;
+	initialSession?: PracticeSession;
+	startSession?: (signal: AbortSignal, seedSalt?: string) => Promise<PracticeSession>;
+	skipSentenceStage?: boolean;
+	storageScope?: string;
+	labels?: {
+		back?: string;
+		done?: string;
+		unavailableMessage?: string;
+		note?: string;
+	};
 	request: RequestFn;
 	back: () => void;
 	skip: () => void;
@@ -115,7 +130,16 @@ export default function VideoPractice({
 	onUnavailable: () => void;
 	onCompleted: (result: PracticeCompletionResult) => void;
 }) {
-	const sessionKey = practiceSessionStorageKey(accountId, topicId, page);
+	const effectiveScope = storageScope ?? topicId;
+	const backLabel = labels?.back ?? "Về bài học";
+	const doneLabel = labels?.done ?? (page < pages ? "Tiếp tục học" : "Hoàn thành chủ đề");
+	const unavailableMessage =
+		labels?.unavailableMessage ??
+		"Cần ít nhất 4 video và nghĩa khác nhau khả dụng trong chủ đề để tạo câu hỏi 4 lựa chọn cho trang này.";
+	const practiceNote =
+		labels?.note ??
+		"Hoàn thành luyện tập để xác nhận ghi nhớ các từ trên trang này. Chọn “Để sau” nếu bạn muốn xem tiếp trang kế trước.";
+	const sessionKey = practiceSessionStorageKey(accountId, effectiveScope, page);
 	const [view, setView] = useState<PracticeView>("loading");
 	const [session, setSession] = useState<PracticeSession | null>(null);
 	const [queue, setQueue] = useState<string[]>([]);
@@ -167,6 +191,10 @@ export default function VideoPractice({
 	onUnavailableRef.current = onUnavailable;
 	const onCompletedRef = useRef(onCompleted);
 	onCompletedRef.current = onCompleted;
+	const startSessionRef = useRef(startSession);
+	startSessionRef.current = startSession;
+	const initialSessionRef = useRef(initialSession);
+	initialSessionRef.current = initialSession;
 
 	const startCooldown = useCallback((durationMs = RATE_LIMIT_COOLDOWN_MS) => {
 		if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
@@ -259,26 +287,28 @@ export default function VideoPractice({
 				setCompleteState({ status: "saved", result });
 				onCompletedRef.current(result);
 
-				let picked: SentenceUnitItem[] = [];
-				let totalUnlocked = 0;
-				try {
-					const sentenceData = await fetchTopicSentences(request, topicId, controller.signal);
+				if (!skipSentenceStage) {
+					let picked: SentenceUnitItem[] = [];
+					let totalUnlocked = 0;
+					try {
+						const sentenceData = await fetchTopicSentences(request, topicId, controller.signal);
+						if (controller.signal.aborted) return;
+						picked = pickPracticeSentenceUnits(sentenceData.units, MAX_STAGE2_SENTENCES);
+						totalUnlocked = sentenceData.summary.unlocked;
+					} catch {
+						// Silently skip Stage 2 when no sentence units exist or endpoint is unavailable.
+					}
 					if (controller.signal.aborted) return;
-					picked = pickPracticeSentenceUnits(sentenceData.units, MAX_STAGE2_SENTENCES);
-					totalUnlocked = sentenceData.summary.unlocked;
-				} catch {
-					// Silently skip Stage 2 when no sentence units exist or endpoint is unavailable.
-				}
-				if (controller.signal.aborted) return;
-				if (picked.length > 0) {
-					setSentenceUnits(picked);
-					setSentenceTotalAvailable(totalUnlocked);
-					setSentenceIndex(0);
-					setPendingSentenceAnswer(null);
-					setSentenceResults({});
-					setView("sentences");
-					setFocusTick((tick) => tick + 1);
-					void loadSentenceExercise(picked, 0);
+					if (picked.length > 0) {
+						setSentenceUnits(picked);
+						setSentenceTotalAvailable(totalUnlocked);
+						setSentenceIndex(0);
+						setPendingSentenceAnswer(null);
+						setSentenceResults({});
+						setView("sentences");
+						setFocusTick((tick) => tick + 1);
+						void loadSentenceExercise(picked, 0);
+					}
 				}
 			} catch (err) {
 				if (controller.signal.aborted) return;
@@ -292,7 +322,7 @@ export default function VideoPractice({
 				if (completeAbortRef.current === controller) completeAbortRef.current = null;
 			}
 		},
-		[loadSentenceExercise, request, sessionKey, startCooldown, topicId],
+		[loadSentenceExercise, request, sessionKey, skipSentenceStage, startCooldown, topicId],
 	);
 
 	const applyLoadedSession = useCallback(
@@ -314,7 +344,7 @@ export default function VideoPractice({
 
 			writePracticeSessionId(sessionKey, {
 				accountId,
-				topicId,
+				topicId: effectiveScope,
 				page,
 				sessionId: loaded.sessionId,
 			});
@@ -337,7 +367,7 @@ export default function VideoPractice({
 			setView("quiz");
 			setFocusTick((tick) => tick + 1);
 		},
-		[accountId, page, runComplete, sessionKey, topicId],
+		[accountId, effectiveScope, page, runComplete, sessionKey],
 	);
 
 	const loadSession = useCallback(
@@ -356,12 +386,14 @@ export default function VideoPractice({
 				const loaded =
 					mode.kind === "resume"
 						? await getPracticeSession(request, mode.sessionId, controller.signal)
-						: await startPracticeSession(
-								request,
-								topicId,
-								{ page, review: true, ...(mode.seedSalt ? { seedSalt: mode.seedSalt } : {}) },
-								controller.signal,
-							);
+						: startSessionRef.current
+							? await startSessionRef.current(controller.signal, mode.seedSalt)
+							: await startPracticeSession(
+									request,
+									topicId,
+									{ page, review: true, ...(mode.seedSalt ? { seedSalt: mode.seedSalt } : {}) },
+									controller.signal,
+								);
 				if (controller.signal.aborted) return;
 				applyLoadedSession(loaded, priorOrder);
 			} catch (err) {
@@ -389,12 +421,18 @@ export default function VideoPractice({
 	);
 
 	useEffect(() => {
+		if (initialSessionRef.current) {
+			const seeded = initialSessionRef.current;
+			initialSessionRef.current = undefined;
+			applyLoadedSession(seeded);
+			return;
+		}
 		if (initialSessionId) {
 			void loadSession({ kind: "resume", sessionId: initialSessionId });
 		} else {
 			void loadSession({ kind: "start" });
 		}
-	}, [initialSessionId, loadSession]);
+	}, [applyLoadedSession, initialSessionId, loadSession]);
 
 	useEffect(() => {
 		if (view === "quiz" && verdict) {
@@ -512,11 +550,11 @@ export default function VideoPractice({
 				<h1 ref={headingRef} tabIndex={-1}>
 					Chưa đủ nội dung để luyện tập
 				</h1>
-				<p>Cần ít nhất 4 video và nghĩa khác nhau khả dụng trong chủ đề để tạo câu hỏi 4 lựa chọn cho trang này.</p>
+				<p>{unavailableMessage}</p>
 				<div className="study-footer">
 					<button type="button" className="study-button" onClick={back}>
 						<ArrowLeft size={18} aria-hidden="true" />
-						Về bài học
+						{backLabel}
 					</button>
 					<button type="button" className="study-button primary" onClick={skip}>
 						{page < pages ? "Sang trang kế" : "Hoàn thành"}
@@ -555,7 +593,7 @@ export default function VideoPractice({
 				<div className="study-footer">
 					<button type="button" className="study-button" onClick={back}>
 						<ArrowLeft size={18} aria-hidden="true" />
-						Về bài học
+						{backLabel}
 					</button>
 					<div className="study-footer-group">
 						{needsFresh && (
@@ -595,7 +633,7 @@ export default function VideoPractice({
 				<div className="study-footer study-finish-actions">
 					<button type="button" className="study-button" onClick={back}>
 						<ArrowLeft size={18} aria-hidden="true" />
-						Về bài học
+						{backLabel}
 					</button>
 					<button
 						type="button"
@@ -1001,7 +1039,7 @@ export default function VideoPractice({
 						disabled={completeState.status === "saving"}
 						onClick={done}
 					>
-						{page < pages ? "Tiếp tục học" : "Hoàn thành chủ đề"}
+						{doneLabel}
 						<ArrowRight size={18} aria-hidden="true" />
 					</button>
 				</div>
@@ -1342,7 +1380,7 @@ export default function VideoPractice({
 					<div className="study-footer-group">
 						<button type="button" className="study-button" onClick={back}>
 							<ArrowLeft size={18} aria-hidden="true" />
-							Về bài học
+							{backLabel}
 						</button>
 						<button type="button" className="study-button study-button-subtle" onClick={skip}>
 							Để sau
@@ -1407,7 +1445,7 @@ export default function VideoPractice({
 					</div>
 				</footer>
 				<p className="study-note">
-					Hoàn thành luyện tập để xác nhận ghi nhớ các từ trên trang này. Chọn “Để sau” nếu bạn muốn xem tiếp trang kế trước.
+					{practiceNote}
 				</p>
 			</section>
 		</>

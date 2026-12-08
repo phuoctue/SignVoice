@@ -44,7 +44,7 @@ beforeAll(async () => {
   ]);
   before = JSON.stringify(await WordProgress.find().sort({ _id: 1 }).lean());
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 afterAll(async () => {
   // Respect the shared signvoice_test_* contract; remove only this suite's fixtures.
   try {
@@ -67,6 +67,8 @@ describe('Personal progress analysis API', () => {
   });
 
   it('analyzes all eleven active topics, applies due reviews and never changes progress', async () => {
+    vi.stubEnv('SIGNVOICE_LM_STUDIO_URL', 'http://127.0.0.1:1235/v1');
+    vi.stubEnv('SIGNVOICE_LM_STUDIO_MODEL', 'test-analysis');
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: 'Phân tích dựa trên tiến độ hiện tại.' } }] })));
     const page = await request(app).get('/api/v1/learning/progress').set('Authorization', authA).expect(200);
     expect(page.body.data.items).toHaveLength(10);

@@ -42,7 +42,9 @@ it('combined dashboard queries preserve original counters including guest and da
     DictionaryEntry.countDocuments(),DictionaryEntry.countDocuments({status:'PUBLISHED'}),DictionaryEntry.countDocuments({status:'DRAFT'}),
   ]);
   expect(users).toEqual({total:old[0],active:old[1],guest:old[2],staff:old[3],admin:old[4],newThisMonth:old[5],newThisWeek:old[6]});
-  expect(content).toEqual({total:old[7],published:old[8],pending:old[9]});
+  expect(content).toEqual({total:old[7],published:old[8],pending:old[9],pendingReview:1});
+  await DictionaryEntry.updateOne({_id:entries[0]},{$set:{moderationDecision:'REJECTED'}});
+  expect(await contentStats()).toEqual({total:3,published:1,pending:1,pendingReview:0});
 });
 
 it('auth/me reuses the request authentication snapshot and stays non-cacheable',async()=>{

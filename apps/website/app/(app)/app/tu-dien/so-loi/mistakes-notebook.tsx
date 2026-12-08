@@ -1,0 +1,565 @@
+"use client";
+
+import {
+	ArrowLeft,
+	BookOpen,
+	CheckCircle2,
+	Eye,
+	Play,
+	RefreshCw,
+	RotateCcw,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AppLink } from "../../../../../components/app-link";
+import { useAppAccount } from "../../../../../components/app-session-guard";
+import { AppHeaderContent } from "../../../../../components/app-shell";
+import { Button } from "../../../../../components/ui-app/button";
+import {
+	learningHistoryHref,
+	learningInsightsRoute,
+	todayReviewRoute,
+	topicHref,
+} from "../../../../../lib/app-routes";
+import {
+	buildMistakesPracticePayload,
+	fetchLearningMistakes,
+	filterMistakeItems,
+	formatMistakeDate,
+	mapMistakesError,
+	MISTAKES_DEFAULT_PAGE_SIZE,
+	MISTAKES_DEFAULT_PRACTICE_LIMIT,
+	MISTAKES_MAX_PRACTICE_LIMIT,
+	type MistakesFilter,
+	type MistakesListData,
+	type MistakeWordItem,
+	startMistakesPractice,
+	toggleMistakeSelection,
+} from "../../../../../lib/learning-mistakes";
+import type { PracticeSession } from "../../../../../lib/practice-session-api";
+import { LearningError, LearningPager, LearningRefresh } from "../learn-controls";
+import { WordPreview } from "../learn-preview";
+import type { LibraryEntry } from "../library";
+import type { StudyWord } from "../study-model";
+import VideoPractice from "../video-practice";
+import "../on-tap/review-quiz.css";
+import "./mistakes-notebook.css";
+
+const SKELETON_ROWS = ["mk-sk-1", "mk-sk-2", "mk-sk-3", "mk-sk-4"] as const;
+
+function toLibraryEntry(item: MistakeWordItem): LibraryEntry {
+	return {
+		id: item.entryId,
+		word: item.word,
+		categoryName: item.topicName,
+		definition: item.definition,
+		usageExample: item.usageExample,
+		notes: item.notes,
+		videoPath: item.videoPath,
+		posterPath: item.posterPath,
+		imagePaths: item.imagePaths,
+		cameraExempt: item.cameraExempt,
+	};
+}
+
+function toStudyWord(item: MistakeWordItem): StudyWord {
+	return {
+		...toLibraryEntry(item),
+		stage: item.resolved ? "REMEMBERED" : "REVIEW",
+	};
+}
+
+export function MistakesNotebookScreen() {
+	const { id: accountId, request } = useAppAccount();
+
+	const [page, setPage] = useState(1);
+	const [revision, setRevision] = useState(0);
+	const [filter, setFilter] = useState<MistakesFilter>("unresolved");
+	const [data, setData] = useState<MistakesListData>();
+	const [loading, setLoading] = useState(true);
+	const [loadError, setLoadError] = useState("");
+
+	const [selectedIds, setSelectedIds] = useState<string[]>([]);
+	const [startingPractice, setStartingPractice] = useState(false);
+	const [startError, setStartError] = useState("");
+	const [activeSession, setActiveSession] = useState<PracticeSession | null>(null);
+	const [practiceEntryIds, setPracticeEntryIds] = useState<string[]>([]);
+	const [knownWords, setKnownWords] = useState<Map<string, StudyWord>>(() => new Map());
+	const [preview, setPreview] = useState<LibraryEntry>();
+
+	const startAbort = useRef<AbortController | null>(null);
+	const headingRef = useRef<HTMLHeadingElement>(null);
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly triggers reload.
+	useEffect(() => {
+		const controller = new AbortController();
+		setLoading(true);
+		setLoadError("");
+		void fetchLearningMistakes(
+			request,
+			{ page, pageSize: MISTAKES_DEFAULT_PAGE_SIZE },
+			controller.signal,
+		)
+			.then((res) => {
+				if (controller.signal.aborted) return;
+				setData(res);
+				setKnownWords((prev) => {
+					const next = new Map(prev);
+					for (const item of res.items) {
+						next.set(item.entryId, toStudyWord(item));
+					}
+					return next;
+				});
+				if (res.pagination.totalPages > 0 && page > res.pagination.totalPages) {
+					setPage(res.pagination.totalPages);
+				}
+			})
+			.catch((error: unknown) => {
+				if (controller.signal.aborted) return;
+				setLoadError(
+					mapMistakesError(
+						error,
+						"Chưa tải được Sổ lỗi. Hãy kiểm tra mạng và thử lại.",
+					),
+				);
+			})
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
+		return () => controller.abort();
+	}, [page, request, revision]);
+
+	useEffect(() => () => startAbort.current?.abort(), []);
+
+	const visibleItems = useMemo(
+		() => (data ? filterMistakeItems(data.items, filter) : []),
+		[data, filter],
+	);
+
+	const canStartPractice =
+		selectedIds.length > 0 || (data !== undefined && data.counts.unresolved > 0);
+
+	async function handleStartPractice() {
+		if (startAbort.current || !canStartPractice) return;
+		const controller = new AbortController();
+		startAbort.current = controller;
+		setStartingPractice(true);
+		setStartError("");
+		const payload = buildMistakesPracticePayload(selectedIds, MISTAKES_DEFAULT_PRACTICE_LIMIT);
+		try {
+			const session = await startMistakesPractice(request, payload, controller.signal);
+			if (!controller.signal.aborted) {
+				setPracticeEntryIds(payload.entryIds ?? []);
+				setActiveSession(session);
+			}
+		} catch (error: unknown) {
+			if (!controller.signal.aborted) {
+				setStartError(
+					mapMistakesError(
+						error,
+						"Chưa tạo được phiên luyện tập từ Sổ lỗi. Vui lòng thử lại.",
+					),
+				);
+			}
+		} finally {
+			if (!controller.signal.aborted) {
+				startAbort.current = null;
+				setStartingPractice(false);
+			}
+		}
+	}
+
+	const restartMistakesPractice = useCallback(
+		(signal: AbortSignal) => {
+			const payload = buildMistakesPracticePayload(
+				practiceEntryIds,
+				MISTAKES_DEFAULT_PRACTICE_LIMIT,
+			);
+			return startMistakesPractice(request, payload, signal);
+		},
+		[practiceEntryIds, request],
+	);
+
+	const exitPractice = useCallback(() => {
+		setActiveSession(null);
+		setSelectedIds([]);
+		setRevision((v) => v + 1);
+	}, []);
+
+	if (activeSession) {
+		return (
+			<div className="app-learning-hub mistakes-page mistakes-practice-shell" data-testid="mistakes-practice-view">
+				<AppHeaderContent title="Luyện tập Sổ lỗi" />
+				<div className="mistakes-topbar">
+					<Button type="button" variant="ghost" onClick={exitPractice}>
+						<ArrowLeft size={18} aria-hidden="true" />
+						Về Sổ lỗi
+					</Button>
+				</div>
+				<VideoPractice
+					key={activeSession.sessionId}
+					topicId="mistakes"
+					storageScope="mistakes"
+					accountId={accountId}
+					page={1}
+					pages={1}
+					wordLookup={knownWords}
+					initialSession={activeSession}
+					startSession={restartMistakesPractice}
+					skipSentenceStage
+					labels={{
+						back: "Về Sổ lỗi",
+						done: "Quay lại Sổ lỗi",
+						unavailableMessage:
+							"Chưa đủ video và đáp án khác nhau để tạo câu hỏi 4 lựa chọn cho các từ này.",
+						note: "Trả lời đúng ngay lần đầu giúp đánh dấu từ đã khắc phục trong Sổ lỗi.",
+					}}
+					request={request}
+					back={exitPractice}
+					skip={exitPractice}
+					done={exitPractice}
+					onUnavailable={() => {
+						// Handled inside VideoPractice unavailable view.
+					}}
+					onCompleted={() => {
+						// Fresh status is loaded when returning to the notebook.
+					}}
+				/>
+			</div>
+		);
+	}
+
+	const totalPages = Math.max(1, data?.pagination.totalPages ?? 1);
+	const selectableOnPage = visibleItems.map((item) => item.entryId);
+	const allVisibleSelected =
+		selectableOnPage.length > 0 &&
+		selectableOnPage.every((id) => selectedIds.includes(id));
+
+	function handleToggleSelectPage() {
+		if (allVisibleSelected) {
+			setSelectedIds((prev) => prev.filter((id) => !selectableOnPage.includes(id)));
+			return;
+		}
+		setSelectedIds((prev) => {
+			const next = [...prev];
+			for (const id of selectableOnPage) {
+				if (next.length >= MISTAKES_MAX_PRACTICE_LIMIT) break;
+				if (!next.includes(id)) next.push(id);
+			}
+			return next;
+		});
+	}
+
+	return (
+		<div className="app-learning-hub mistakes-page" data-testid="mistakes-notebook-page">
+			<LearningRefresh
+				title="Sổ lỗi"
+				refresh={() => setRevision((v) => v + 1)}
+				busy={loading || startingPractice}
+				toolbar={false}
+			/>
+
+			<div className="mistakes-topbar">
+				<AppLink href={learningInsightsRoute.next} className="review-back-link">
+					<ArrowLeft size={18} aria-hidden="true" />
+					Về Tiến độ
+				</AppLink>
+				<div className="mistakes-topbar-actions">
+					<Button variant="outline" size="sm" asChild>
+						<AppLink href={todayReviewRoute.next}>
+							<RotateCcw size={15} aria-hidden="true" />
+							Ôn hôm nay
+						</AppLink>
+					</Button>
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						disabled={loading || startingPractice}
+						onClick={() => setRevision((v) => v + 1)}
+						data-testid="mistakes-refresh-btn"
+					>
+						<RefreshCw size={15} aria-hidden="true" />
+						Làm mới
+					</Button>
+				</div>
+			</div>
+
+			<section className="mistakes-hero" aria-labelledby="mistakes-heading">
+				<div className="mistakes-hero-head">
+					<div className="mistakes-hero-copy">
+						<h1 id="mistakes-heading" ref={headingRef} tabIndex={-1}>
+							Sổ lỗi
+						</h1>
+						<p>
+							Tổng hợp các ký hiệu bạn từng trả lời sai trong {data?.windowDays ?? 90} ngày gần nhất để luyện tập lại có trọng tâm.
+						</p>
+					</div>
+				</div>
+				{data && (
+					<div className="mistakes-counts-row" data-testid="mistakes-counts">
+						<span className="mistakes-count-pill" data-tone="warn">
+							Chưa khắc phục: {data.counts.unresolved}
+						</span>
+						<span className="mistakes-count-pill" data-tone="done">
+							Đã khắc phục: {data.counts.resolved}
+						</span>
+						<span className="mistakes-count-pill">
+							Tổng: {data.counts.total} từ
+						</span>
+					</div>
+				)}
+			</section>
+
+			<div className="mistakes-toolbar">
+				<fieldset className="mistakes-filters" aria-label="Lọc danh sách Sổ lỗi">
+					<button
+						type="button"
+						className="mistakes-filter-btn"
+						aria-pressed={filter === "unresolved"}
+						data-testid="mistakes-filter-unresolved"
+						onClick={() => {
+							setFilter("unresolved");
+							if (page !== 1) setPage(1);
+						}}
+					>
+						Chưa khắc phục
+						{data ? ` (${data.counts.unresolved})` : ""}
+					</button>
+					<button
+						type="button"
+						className="mistakes-filter-btn"
+						aria-pressed={filter === "all"}
+						data-testid="mistakes-filter-all"
+						onClick={() => setFilter("all")}
+					>
+						Tất cả
+						{data ? ` (${data.counts.total})` : ""}
+					</button>
+				</fieldset>
+
+				<div className="mistakes-practice-controls">
+					{visibleItems.length > 0 && (
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							disabled={startingPractice}
+							onClick={handleToggleSelectPage}
+						>
+							{allVisibleSelected ? "Bỏ chọn trang này" : "Chọn trang này"}
+						</Button>
+					)}
+					{selectedIds.length > 0 && (
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							disabled={startingPractice}
+							onClick={() => setSelectedIds([])}
+						>
+							Bỏ chọn ({selectedIds.length})
+						</Button>
+					)}
+					<Button
+						type="button"
+						className="mistakes-practice-btn"
+						disabled={startingPractice || loading || !canStartPractice}
+						onClick={() => void handleStartPractice()}
+						data-testid="mistakes-practice-btn"
+					>
+						<Play size={16} aria-hidden="true" />
+						{startingPractice
+							? "Đang tạo bài luyện…"
+							: selectedIds.length > 0
+								? `Luyện các từ này (${selectedIds.length})`
+								: "Luyện các từ này"}
+					</Button>
+				</div>
+			</div>
+
+			{selectedIds.length > 0 && (
+				<p className="mistakes-selection-hint" role="status">
+					Đã chọn {selectedIds.length}/{MISTAKES_MAX_PRACTICE_LIMIT} từ (bạn có thể chọn cả từ đã khắc phục để ôn lại).
+				</p>
+			)}
+
+			{startError && (
+				<div className="review-alert" role="alert" data-testid="mistakes-start-error">
+					<p>{startError}</p>
+					<div className="review-alert-actions">
+						<Button
+							type="button"
+							variant="outline"
+							disabled={loading || startingPractice}
+							onClick={() => {
+								setStartError("");
+								setRevision((v) => v + 1);
+							}}
+						>
+							Tải lại Sổ lỗi
+						</Button>
+					</div>
+				</div>
+			)}
+
+			{loading && !data && (
+				<div className="review-skeleton-grid" role="status" aria-label="Đang tải Sổ lỗi">
+					{SKELETON_ROWS.map((key) => (
+						<div className="review-skeleton-card" key={key}>
+							<span className="app-skeleton-line app-skeleton-title" />
+							<span className="app-skeleton-line app-skeleton-mid" />
+						</div>
+					))}
+				</div>
+			)}
+
+			{loadError && !loading && (
+				<LearningError message={loadError} retry={() => setRevision((v) => v + 1)} />
+			)}
+
+			{!loading && !loadError && data && data.counts.total === 0 && (
+				<section className="review-empty-card" role="status" data-testid="mistakes-empty">
+					<CheckCircle2 size={44} aria-hidden="true" />
+					<h2>Chưa có từ sai trong Sổ lỗi</h2>
+					<p>
+						Bạn chưa có từ nào trả lời sai trong {data.windowDays} ngày gần nhất. Khi luyện tập hoặc ôn tập có từ chưa đúng, chúng sẽ tự động xuất hiện ở đây.
+					</p>
+					<div className="review-empty-actions">
+						<Button asChild>
+							<AppLink href={todayReviewRoute.next}>
+								<RotateCcw size={16} aria-hidden="true" />
+								Mở Ôn hôm nay
+							</AppLink>
+						</Button>
+						<Button variant="outline" asChild>
+							<AppLink href="/app/tu-dien">
+								<BookOpen size={16} aria-hidden="true" />
+								Khám phá chủ đề
+							</AppLink>
+						</Button>
+					</div>
+				</section>
+			)}
+
+			{!loading && !loadError && data && data.counts.total > 0 && visibleItems.length === 0 && (
+				<section className="review-empty-card" role="status" data-testid="mistakes-filter-empty">
+					<CheckCircle2 size={40} aria-hidden="true" />
+					<h2>
+						{data.counts.unresolved === 0
+							? "Bạn đã khắc phục tất cả các từ trong Sổ lỗi"
+							: "Không còn từ chưa khắc phục trên trang này"}
+					</h2>
+					<p>
+						{data.counts.unresolved === 0
+							? "Mọi từ từng sai trong 90 ngày qua đều đã trả lời đúng ở lần gần nhất. Bạn vẫn có thể chuyển sang Tất cả để chọn ôn lại."
+							: "Các từ chưa khắc phục được xếp ở trang đầu tiên. Bạn có thể quay về trang 1 hoặc xem Tất cả."}
+					</p>
+					<div className="review-empty-actions">
+						{data.counts.unresolved > 0 && page > 1 && (
+							<Button type="button" onClick={() => setPage(1)}>
+								Về trang 1
+							</Button>
+						)}
+						<Button type="button" variant="outline" onClick={() => setFilter("all")}>
+							Xem tất cả ({data.counts.total})
+						</Button>
+					</div>
+				</section>
+			)}
+
+			{!loading && !loadError && data && visibleItems.length > 0 && (
+				<>
+					<div className="mistakes-list" data-testid="mistakes-list">
+						{visibleItems.map((item) => {
+							const checked = selectedIds.includes(item.entryId);
+							const selectionDisabled =
+								!checked && selectedIds.length >= MISTAKES_MAX_PRACTICE_LIMIT;
+							return (
+								<article
+									key={item.entryId}
+									className="mistakes-card"
+									data-selected={checked ? "true" : "false"}
+									data-testid="mistake-item"
+								>
+									<label className="mistakes-check-label">
+										<input
+											type="checkbox"
+											checked={checked}
+											disabled={startingPractice || selectionDisabled}
+											aria-label={`Chọn từ ${item.word} để luyện tập`}
+											onChange={() =>
+												setSelectedIds((prev) =>
+													toggleMistakeSelection(prev, item.entryId),
+												)
+											}
+										/>
+									</label>
+
+									<div className="mistakes-card-body">
+										<div className="mistakes-card-head">
+											<div className="mistakes-word-block">
+												<h2>{item.word}</h2>
+												<span className="mistakes-topic-name">
+													{item.topicName || "Chủ đề học tập"}
+												</span>
+											</div>
+											<span
+												className="mistakes-status-chip"
+												data-resolved={item.resolved ? "true" : "false"}
+												data-testid="mistake-resolved-chip"
+											>
+												{item.resolved ? "Đã khắc phục" : "Cần luyện"}
+											</span>
+										</div>
+
+										<div className="mistakes-meta-row">
+											<span>
+												Sai <strong>{item.misses}</strong> / {item.attempts} lượt ({item.missRate}%)
+											</span>
+											<span>
+												Sai gần nhất: <strong>{formatMistakeDate(item.lastWrongAt)}</strong>
+											</span>
+										</div>
+
+										<div className="mistakes-card-actions">
+											{!item.mediaUnavailable &&
+												(item.videoPath || item.posterPath || item.imagePaths.length > 0) && (
+													<Button
+														type="button"
+														variant="ghost"
+														size="sm"
+														onClick={() => setPreview(toLibraryEntry(item))}
+													>
+														<Eye size={15} aria-hidden="true" />
+														Xem ký hiệu
+													</Button>
+												)}
+											<Button variant="ghost" size="sm" asChild>
+												<AppLink href={topicHref(item.topicId, true)}>Mở chủ đề</AppLink>
+											</Button>
+											<Button variant="ghost" size="sm" asChild>
+												<AppLink href={learningHistoryHref(item.entryId)}>Lịch sử từ</AppLink>
+											</Button>
+										</div>
+									</div>
+								</article>
+							);
+						})}
+					</div>
+
+					<LearningPager
+						page={data.pagination.page}
+						pages={totalPages}
+						busy={loading || startingPractice}
+						change={setPage}
+					/>
+					<p className="hub-pagination-total">
+						Trang {data.pagination.page}/{totalPages} · {data.pagination.total} từ trong {data.windowDays} ngày
+					</p>
+				</>
+			)}
+
+			<WordPreview word={preview} close={() => setPreview(undefined)} />
+		</div>
+	);
+}

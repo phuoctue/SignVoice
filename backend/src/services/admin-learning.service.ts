@@ -26,7 +26,7 @@ const notFound = (what: string) => new AppError(`${what} không tồn tại.`, 4
 /** Real learners only: guests and DELETED accounts never count toward admin learning numbers. */
 export const learnerFilter = {isGuest: {$ne: true}, status: {$ne: 'DELETED'}} as const;
 /** Keeps rows whose `field` points at a real learner; one indexed _id lookup per row, no per-row queries from Node. */
-export function realLearnerStages(field = '$userId'): PipelineStage[] {
+export function realLearnerStages(field = '$userId'): (PipelineStage.Lookup | PipelineStage.Match | PipelineStage.Project)[] {
   return [
     {$lookup: {from: User.collection.name, let: {uid: field}, pipeline: [
       {$match: {$expr: {$eq: ['$_id', '$$uid']}, ...learnerFilter}}, {$project: {_id: 1}}, {$limit: 1}], as: '_learner'}},

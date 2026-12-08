@@ -15,6 +15,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/learning/learning_service.dart';
 import 'featured_dictionary.dart';
 import 'today_review_card.dart';
+import '../learning/today_queue_card.dart';
 import '../onboarding/first_run.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -97,6 +98,12 @@ class _HomeScreenState extends State<HomeScreen> {
           Heading(name, size: 20),
           const SizedBox(height: 2),
           BodyText('${greeting.replaceAll(',', '')}. Cùng học vài phút nhé.'),
+          const SizedBox(height: 12),
+          TodayQueueCard(
+            key: ValueKey('home-queue:${auth.user?.id}:${auth.accountEpoch}'),
+            service: context.read<LearningService>(),
+            enabled: auth.isAuthenticated && auth.user?.isGuest == false,
+          ),
           const SizedBox(height: 12),
           TodayReviewCard(
             key: ValueKey('home-review:${auth.user?.id}:${auth.accountEpoch}'),

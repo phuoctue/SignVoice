@@ -45,7 +45,7 @@ beforeAll(async()=>{
       nextReviewAt:i===7?new Date(Date.now()-60000):null,reviewedAt:new Date(Date.now()-60000)});
   }
 });
-afterEach(()=>vi.restoreAllMocks());
+afterEach(()=>{vi.restoreAllMocks();vi.unstubAllEnvs();});
 afterAll(async()=>{
   unlinkSync(previewFilename);
   await DictionaryEntry.deleteMany({categoryId:{$in:topics}});await Category.deleteMany({_id:{$in:topics}});
@@ -151,6 +151,8 @@ describe('Recall quiz: first recall, hints and self-assessment',()=>{
     await check(0,'bàn bạc').expect(409);
   });
   it('provides read-only feedback with explicit recall categories and safe fallback',async()=>{
+    vi.stubEnv('SIGNVOICE_LM_STUDIO_URL','http://127.0.0.1:1235/v1');
+    vi.stubEnv('SIGNVOICE_LM_STUDIO_MODEL','test-recall');
     const model=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content:'Hãy xem lại video rồi che đáp án và tự nhớ nghĩa.'}}]})));
     const advice=await reviewQuizAdvice(owner,new Types.ObjectId(id));
     expect(advice.source).toBe('lm-studio');

@@ -26,6 +26,8 @@ class TopicPracticeScreen extends StatefulWidget {
     this.sentenceService,
     this.storageKey,
     this.onCompleted,
+    this.initialSession,
+    this.mistakesEntryIds,
   });
 
   final String topicId;
@@ -34,6 +36,8 @@ class TopicPracticeScreen extends StatefulWidget {
   final SentenceService? sentenceService;
   final String? storageKey;
   final void Function(PracticeCompleteSummary)? onCompleted;
+  final PracticeSession? initialSession;
+  final List<String>? mistakesEntryIds;
 
   @override
   State<TopicPracticeScreen> createState() => _TopicPracticeScreenState();
@@ -132,6 +136,11 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
   }
 
   Future<void> open() async {
+    if (widget.initialSession != null) {
+      sessionId = widget.initialSession!.sessionId;
+      adopt(widget.initialSession!);
+      return;
+    }
     if (widget.storageKey != null) {
       try {
         prefs = await SharedPreferences.getInstance();
@@ -149,10 +158,15 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
 
   Future<void> create() async {
     pendingCamera = null;
-    final value = await widget.service.createPracticeSession(
-      widget.topicId,
-      page: widget.page,
-    );
+    final value = widget.mistakesEntryIds != null
+        ? await widget.service.startMistakesPractice(
+            entryIds: widget.mistakesEntryIds,
+            limit: widget.mistakesEntryIds!.length,
+          )
+        : await widget.service.createPracticeSession(
+            widget.topicId,
+            page: widget.page,
+          );
     sessionId = value.sessionId;
     await remember(sessionId);
     adopt(value);
@@ -352,6 +366,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
   }
 
   Future<void> _maybeStartSentenceStage() async {
+    if (widget.mistakesEntryIds != null) return;
     final svc = _effectiveSentenceService;
     if (svc == null || !mounted) return;
     try {

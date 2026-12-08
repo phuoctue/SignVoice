@@ -26,7 +26,18 @@ import { AppHeaderContent } from "../../../../../components/app-shell";
 import { SignVideo } from "../../../../../components/ui/sign-video";
 import { Button } from "../../../../../components/ui-app/button";
 import { ApiError } from "../../../../../lib/app-session";
-import { reviewPlaceholderRoute, studyingRoute, topicHref } from "../../../../../lib/app-routes";
+import {
+	mistakesNotebookRoute,
+	reviewPlaceholderRoute,
+	studyingRoute,
+	todayReviewRoute,
+	topicHref,
+} from "../../../../../lib/app-routes";
+import {
+	fetchReviewQueue,
+	type ReviewQueueData,
+	summarizeReviewQueue,
+} from "../../../../../lib/learning-review-queue";
 import {
 	assessRecallAnswer,
 	checkRecallAnswer,
@@ -298,6 +309,20 @@ export function ReviewHub() {
 					<ArrowLeft size={18} aria-hidden="true" />
 					{backLabel}
 				</AppLink>
+				<div className="review-empty-actions">
+					<Button variant="outline" size="sm" asChild>
+						<AppLink href={todayReviewRoute.next}>
+							<Play size={15} aria-hidden="true" />
+							Ôn hôm nay
+						</AppLink>
+					</Button>
+					<Button variant="ghost" size="sm" asChild>
+						<AppLink href={mistakesNotebookRoute.next}>
+							<BookOpen size={15} aria-hidden="true" />
+							Sổ lỗi
+						</AppLink>
+					</Button>
+				</div>
 			</div>
 
 			<section className="review-hero" aria-labelledby="review-hub-heading">
@@ -487,18 +512,22 @@ export function ReviewQuizPage() {
 function ReviewQuizAttempt({ id }: { id: string }) {
 	const { request } = useAppAccount();
 	const router = useRouter();
+	const searchParams = useSearchParams();
+	const sourceTodayParam = searchParams.get("source") === "today";
 
 	const [quiz, setQuiz] = useState<ReviewQuizData>();
 	const [answers, setAnswers] = useState<string[]>([]);
 	const [savedAnswers, setSavedAnswers] = useState<string[]>([]);
 	const [topicName, setTopicName] = useState("");
 	const [remainingDue, setRemainingDue] = useState<number | null>(null);
+	const [todayQueueAfter, setTodayQueueAfter] = useState<ReviewQueueData | null>(null);
 
 	const [index, setIndex] = useState(0);
 	const [loading, setLoading] = useState(true);
 	const [loadRevision, setLoadRevision] = useState(0);
 	const [loadError, setLoadError] = useState("");
 	const [actionError, setActionError] = useState("");
+	const [actionErrorCode, setActionErrorCode] = useState("");
 	const [failedOp, setFailedOp] = useState("");
 	const [pending, setPending] = useState("");
 	const [saveStatus, setSaveStatus] = useState("");
@@ -530,6 +559,14 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 						if (meta.topicName) setTopicName(meta.topicName);
 						setRemainingDue(meta.reviewCount);
 					});
+				} else if (data.status === "COMPLETED" && (sourceTodayParam || (!data.topicId && !data.collectionId))) {
+					void fetchReviewQueue(request, controller.signal)
+						.then((queue) => {
+							if (!controller.signal.aborted) setTodayQueueAfter(queue);
+						})
+						.catch(() => {
+							// Keep result view intact even if follow-up queue check fails.
+						});
 				}
 			})
 			.catch((error: unknown) => {
@@ -555,12 +592,14 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 			activeOp.current = controller;
 			setPending(tag);
 			setActionError("");
+			setActionErrorCode("");
 			setFailedOp("");
 			try {
 				await fn(controller.signal);
 			} catch (error: unknown) {
 				if (!controller.signal.aborted) {
 					setActionError(quizErrorMessage(error, fallback));
+					setActionErrorCode(error instanceof ApiError && typeof error.code === "string" ? error.code : "");
 					setFailedOp(tag);
 				}
 			} finally {
@@ -702,6 +741,14 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 					setRemainingDue(meta.reviewCount);
 					if (meta.topicName) setTopicName(meta.topicName);
 				}
+			} else if (sourceTodayParam || !completed.collectionId) {
+				void fetchReviewQueue(request, signal)
+					.then((queue) => {
+						if (!signal.aborted) setTodayQueueAfter(queue);
+					})
+					.catch(() => {
+						// Optional follow-up summary must never disrupt completed result view.
+					});
 			}
 			window.requestAnimationFrame(() => resultHeadingRef.current?.focus());
 		});
@@ -785,15 +832,33 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	if (quiz.status === "COMPLETED" && quiz.result) {
 		const buckets = summarizeResultBuckets(quiz.result);
 		const isRecall = quiz.kind === "VIDEO_RECALL";
+		const isTodaySession = sourceTodayParam || (!quiz.topicId && !quiz.collectionId);
 		const canContinue = Boolean(quiz.topicId && remainingDue !== null && remainingDue > 0);
+		const todayAfterSummary = todayQueueAfter ? summarizeReviewQueue(todayQueueAfter) : null;
+		const hasMoreToday = Boolean(
+			todayAfterSummary && (todayAfterSummary.canStartWordSession || todayAfterSummary.hasSentenceItems),
+		);
+		const todayNextHref = hasMoreToday
+			? todayReviewRoute.next
+			: buckets.review > 0
+				? mistakesNotebookRoute.next
+				: studyingRoute.next;
+		const todayNextLabel = hasMoreToday
+			? "Ôn tiếp hôm nay"
+			: buckets.review > 0
+				? "Luyện từ sai trong Sổ lỗi"
+				: "Tiếp tục học";
 
 		return (
 			<div className="app-learning-hub review-quiz-page" data-testid="review-quiz-result">
 				<AppHeaderContent title="Kết quả ôn tập" />
 				<div className="review-topbar">
-					<AppLink href={reviewPlaceholderRoute.next} className="review-back-link">
+					<AppLink
+						href={isTodaySession ? todayReviewRoute.next : reviewPlaceholderRoute.next}
+						className="review-back-link"
+					>
 						<ArrowLeft size={18} aria-hidden="true" />
-						Về danh sách ôn tập
+						{isTodaySession ? "Về Ôn hôm nay" : "Về danh sách ôn tập"}
 					</AppLink>
 				</div>
 
@@ -847,26 +912,52 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 					)}
 
 					<div className="review-result-actions">
-						{canContinue && (
-							<Button
-								type="button"
-								disabled={busy}
-								onClick={handleContinueNextBatch}
-								data-testid="review-continue-btn"
-							>
-								<Play size={16} aria-hidden="true" />
-								{pending === "next-batch"
-									? "Đang mở lượt tiếp…"
-									: `Ôn tiếp (${remainingDue} từ đến hạn)`}
-							</Button>
-						)}
-						<Button variant={canContinue ? "outline" : "default"} asChild>
-							<AppLink href={reviewPlaceholderRoute.next}>Về danh sách ôn tập</AppLink>
-						</Button>
-						{quiz.topicId && (
-							<Button variant="outline" asChild>
-								<AppLink href={topicHref(quiz.topicId)}>Về chủ đề</AppLink>
-							</Button>
+						{isTodaySession ? (
+							<>
+								<Button asChild data-testid="review-today-next-step">
+									<AppLink href={todayNextHref}>
+										<ArrowRight size={16} aria-hidden="true" />
+										{todayNextLabel}
+									</AppLink>
+								</Button>
+								{todayNextHref !== todayReviewRoute.next && (
+									<Button variant="outline" asChild>
+										<AppLink href={todayReviewRoute.next}>Về Ôn hôm nay</AppLink>
+									</Button>
+								)}
+								{todayNextHref !== mistakesNotebookRoute.next && (
+									<Button variant="outline" asChild>
+										<AppLink href={mistakesNotebookRoute.next}>Sổ lỗi</AppLink>
+									</Button>
+								)}
+								<Button variant="ghost" asChild>
+									<AppLink href="/app">Về trang chủ</AppLink>
+								</Button>
+							</>
+						) : (
+							<>
+								{canContinue && (
+									<Button
+										type="button"
+										disabled={busy}
+										onClick={handleContinueNextBatch}
+										data-testid="review-continue-btn"
+									>
+										<Play size={16} aria-hidden="true" />
+										{pending === "next-batch"
+											? "Đang mở lượt tiếp…"
+											: `Ôn tiếp (${remainingDue} từ đến hạn)`}
+									</Button>
+								)}
+								<Button variant={canContinue ? "outline" : "default"} asChild>
+									<AppLink href={reviewPlaceholderRoute.next}>Về danh sách ôn tập</AppLink>
+								</Button>
+								{quiz.topicId && (
+									<Button variant="outline" asChild>
+										<AppLink href={topicHref(quiz.topicId)}>Về chủ đề</AppLink>
+									</Button>
+								)}
+							</>
 						)}
 					</div>
 				</section>
@@ -976,14 +1067,19 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 						: "Cùng đối chiếu với đáp án"
 		: "";
 
+	const isTodayDraft = sourceTodayParam || (!quiz.topicId && !quiz.collectionId);
+
 	return (
 		<div className="app-learning-hub review-quiz-page" data-testid="review-quiz-attempt" data-kind={quiz.kind}>
-			<AppHeaderContent title={topicName ? `Ôn tập · ${topicName}` : "Ôn tập"} />
+			<AppHeaderContent title={topicName ? `Ôn tập · ${topicName}` : isTodayDraft ? "Ôn hôm nay" : "Ôn tập"} />
 
 			<div className="review-topbar">
-				<AppLink href={reviewPlaceholderRoute.next} className="review-back-link">
+				<AppLink
+					href={isTodayDraft ? todayReviewRoute.next : reviewPlaceholderRoute.next}
+					className="review-back-link"
+				>
 					<ArrowLeft size={18} aria-hidden="true" />
-					Danh sách ôn tập
+					{isTodayDraft ? "Về Ôn hôm nay" : "Danh sách ôn tập"}
 				</AppLink>
 				<span className="review-step-badge">
 					{isChoice ? "Chọn trong 4 nghĩa" : "Gõ lại nghĩa"} · {answered}/{total} đã xong
@@ -1036,15 +1132,21 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 					<p>{actionError}</p>
 					{failedOp === "submit" ? (
 						<div className="review-alert-actions">
-							<Button
-								type="button"
-								variant="outline"
-								disabled={busy}
-								onClick={handleSubmit}
-								data-testid="review-retry-submit"
-							>
-								Thử lại
-							</Button>
+							{actionErrorCode === "REVIEW_DAILY_LIMIT" ? (
+								<Button variant="outline" asChild data-testid="review-reopen-today">
+									<AppLink href={todayReviewRoute.next}>Mở lại Ôn hôm nay</AppLink>
+								</Button>
+							) : (
+								<Button
+									type="button"
+									variant="outline"
+									disabled={busy}
+									onClick={handleSubmit}
+									data-testid="review-retry-submit"
+								>
+									Thử lại
+								</Button>
+							)}
 						</div>
 					) : (
 						isChoice &&

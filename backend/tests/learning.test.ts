@@ -1,12 +1,13 @@
 import {guestGrantBody} from './guest-fixture';
-import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
+import { beforeAll, afterAll, afterEach, describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import { Types } from 'mongoose';
 import { createApp } from '../src/app';
 import { connectDatabase, disconnectDatabase } from '../src/config/database';
 import { Category, DictionaryEntry, User, AuthSession, UserSettings } from '../src/models';
 import { TopicEnrollment, WordProgress, PersonalWord } from '../src/models/Learning.model';
-import { deleteOwnAccount } from '../src/services/account-deletion.service';
+import { deleteOwnAccount, purgeAccount } from '../src/services/account-deletion.service';
+import { administratorTransaction } from '../src/services/administrator-transaction.service';
 import { LearningEvent } from '../src/models/LearningEvent.model';
 
 let app: Awaited<ReturnType<typeof createApp>>;
@@ -33,6 +34,7 @@ beforeAll(async () => {
     if (i === 0) entries.push(...words.map(w => w._id));
   }
 });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 afterAll(async () => {
   vi.restoreAllMocks();
   await DictionaryEntry.deleteMany({ categoryId: { $in: topics } });
@@ -127,14 +129,19 @@ describe('Dictionary learning', () => {
     await request(app).delete(`/api/v1/learning/my-words/${id}`).set('Authorization', a).expect(403);
     await request(app).patch(`/api/v1/learning/my-words/${id}`).set('Authorization', a).send({ definition: 'Forbidden' }).expect(403);
     await request(app).delete(`/api/v1/learning/my-words/${id}`).set('Authorization', ownAuth).expect(200);
+    const saved = await PersonalWord.find({ userId: ownerId }).sort({ _id: 1 }).lean();
+    expect(saved).toHaveLength(10);
     await deleteOwnAccount(ownerId, 'Fixture1234');
+    expect((await User.findById(ownerId))!.status).toBe('DELETED');
+    expect(await PersonalWord.find({ userId: ownerId }).sort({ _id: 1 }).lean()).toEqual(saved);
+    await administratorTransaction(session => purgeAccount(ownerId, session));
     expect(await PersonalWord.countDocuments({ userId: ownerId })).toBe(0);
     expect(await User.exists({ _id: otherId })).not.toBeNull();
   });
   it('labels LM Studio advice and never lets advice change self ratings', async () => {
     const before = await WordProgress.find({ userId: userA }).lean();
-    const oldModel = process.env.LM_STUDIO_MODEL;
-    process.env.LM_STUDIO_MODEL = 'test-coach';
+    vi.stubEnv('SIGNVOICE_LM_STUDIO_URL', 'http://127.0.0.1:1235/v1');
+    vi.stubEnv('SIGNVOICE_LM_STUDIO_MODEL', 'test-coach');
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ choices: [{ message: { content: 'Ôn tập 5 phút với từ đã chọn.' } }] }), { status: 200 }));
     const advice = await request(app).post('/api/v1/learning/coach').set('Authorization', a).send({}).expect(200);
     expect(advice.body.data.source).toBe('lm-studio');
@@ -143,10 +150,16 @@ describe('Dictionary learning', () => {
     const fallback = await request(app).post('/api/v1/learning/coach').set('Authorization', a).send({}).expect(200);
     expect(fallback.body.data.source).toBe('rules');
     fetchMock.mockRestore();
-    if (oldModel === undefined) delete process.env.LM_STUDIO_MODEL; else process.env.LM_STUDIO_MODEL = oldModel;
   });
-  it('removes learning data with its owning account', async () => {
+  it('preserves learning data on self-delete and removes it only on administrator purge', async () => {
+    const enrollments = await TopicEnrollment.find({ userId: userA }).sort({ _id: 1 }).lean();
+    const progress = await WordProgress.find({ userId: userA }).sort({ _id: 1 }).lean();
+    expect(enrollments).toHaveLength(12); expect(progress.length).toBeGreaterThan(0);
     await deleteOwnAccount(userA);
+    expect((await User.findById(userA))!.status).toBe('DELETED');
+    expect(await TopicEnrollment.find({ userId: userA }).sort({ _id: 1 }).lean()).toEqual(enrollments);
+    expect(await WordProgress.find({ userId: userA }).sort({ _id: 1 }).lean()).toEqual(progress);
+    await administratorTransaction(session => purgeAccount(userA, session));
     expect(await TopicEnrollment.countDocuments({ userId: userA })).toBe(0);
     expect(await WordProgress.countDocuments({ userId: userA })).toBe(0);
     expect(await PersonalWord.countDocuments({ userId: userA })).toBe(0);

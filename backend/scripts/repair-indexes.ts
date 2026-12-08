@@ -3,6 +3,9 @@ import path from 'node:path';
 import mongoose from 'mongoose';
 import { env } from '../src/config/env';
 import { DictionaryEntry, SearchHistory, AuditLog } from '../src/models';
+import {WordProgress} from '../src/models/Learning.model';
+import {LearningEvent} from '../src/models/LearningEvent.model';
+import {ReviewQuiz} from '../src/models/ReviewQuiz.model';
 
 /** Dry-run by default. Replaces only conflicting schema indexes, never documents. */
 async function main() {
@@ -33,6 +36,8 @@ async function main() {
       fs.writeFileSync(path.join(folder, 'index-backup-' + Date.now() + '.json'), JSON.stringify(backup, null, 2));
       for (const repair of repairs) await mongoose.connection.collection(repair.collection).dropIndex(repair.index);
       for (const model of [DictionaryEntry, SearchHistory, AuditLog]) await model.createIndexes();
+      // Chỉ thêm chỉ mục học tập; không xóa hoặc thay thế chỉ mục đã triển khai.
+      for (const model of [WordProgress, LearningEvent, ReviewQuiz]) await model.createIndexes();
       console.log('Schema indexes ready; no documents were changed.');
     } else { console.log('To apply after review: npm run db:indexes -- --apply'); }
   } finally { await mongoose.disconnect(); }

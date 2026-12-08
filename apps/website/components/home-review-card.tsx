@@ -3,9 +3,11 @@
 import {
 	AlertCircle,
 	ArrowRight,
+	BookMarked,
 	BookOpen,
 	CalendarDays,
 	CheckCircle2,
+	Clock,
 	Flame,
 	Play,
 	RefreshCw,
@@ -13,7 +15,15 @@ import {
 	WifiOff,
 } from "lucide-react";
 import { sentenceReviewHref } from "../lib/sentence-api";
-import { reviewPlaceholderRoute } from "../lib/app-routes";
+import {
+	mistakesNotebookRoute,
+	reviewPlaceholderRoute,
+	todayReviewRoute,
+} from "../lib/app-routes";
+import {
+	type ReviewQueueData,
+	summarizeReviewQueue,
+} from "../lib/learning-review-queue";
 import type { HomeReviewViewModel } from "../lib/learning-today";
 import { AppLink } from "./app-link";
 import { Button } from "./ui-app/button";
@@ -26,6 +36,10 @@ export type HomeReviewCardProps = {
 	offline: boolean;
 	staleFromCache?: boolean;
 	onRetry: () => void;
+	reviewQueue?: ReviewQueueData;
+	reviewQueueBusy?: boolean;
+	reviewQueueError?: string;
+	onRetryReviewQueue?: () => void;
 };
 
 function liveSummaryText({
@@ -33,7 +47,19 @@ function liveSummaryText({
 	busy,
 	error,
 	offline,
-}: Pick<HomeReviewCardProps, "model" | "busy" | "error" | "offline">): string {
+	reviewQueue,
+}: Pick<HomeReviewCardProps, "model" | "busy" | "error" | "offline" | "reviewQueue">): string {
+	if (reviewQueue) {
+		const summary = summarizeReviewQueue(reviewQueue);
+		if (summary.mode === "degraded") {
+			return "Ôn hôm nay: tạm thời chưa tải đủ hàng đợi ôn tập.";
+		}
+		if (summary.mode === "caught_up" || summary.mode === "limit_reached") {
+			return "Ôn hôm nay: Bạn đã ôn xong hôm nay.";
+		}
+		const total = summary.dueTotal ?? summary.wordItemCount + summary.sentenceItemCount;
+		return `Ôn hôm nay: có ${total} mục đến hạn, ước tính ${summary.estimatedMinutes} phút.`;
+	}
 	if (busy && !model) return "Đang tải lịch ôn tập hôm nay.";
 	if (!model && offline) return "Bạn đang ngoại tuyến. Kết nối lại mạng để cập nhật lịch ôn tập.";
 	if (!model && error) return "Chưa tải được lịch ôn tập hôm nay.";
@@ -41,17 +67,17 @@ function liveSummaryText({
 	if (model.mode === "due") {
 		const sentenceDue = model.sentenceDue ?? 0;
 		if (model.dueTotal > 0 && sentenceDue > 0) {
-			return `Ôn tập hôm nay: có ${model.dueTotal} từ và ${sentenceDue} câu đến hạn.`;
+			return `Ôn hôm nay: có ${model.dueTotal} từ và ${sentenceDue} câu đến hạn.`;
 		}
 		if (model.dueTotal > 0) {
-			return `Ôn tập hôm nay: có ${model.dueTotal} từ đến hạn.`;
+			return `Ôn hôm nay: có ${model.dueTotal} từ đến hạn.`;
 		}
-		return `Ôn tập hôm nay: có ${sentenceDue} câu đến hạn.`;
+		return `Ôn hôm nay: có ${sentenceDue} câu đến hạn.`;
 	}
 	if (model.mode === "caught_up") {
-		return "Ôn tập hôm nay: hôm nay bạn đã ôn xong.";
+		return "Ôn hôm nay: Bạn đã ôn xong hôm nay.";
 	}
-	return "Ôn tập hôm nay: sẵn sàng bắt đầu học chủ đề đầu tiên.";
+	return "Ôn hôm nay: sẵn sàng bắt đầu học chủ đề đầu tiên.";
 }
 
 function DueBreakdown({ model }: { model: HomeReviewViewModel }) {
@@ -178,10 +204,15 @@ export function HomeReviewCard({
 	offline,
 	staleFromCache = false,
 	onRetry,
+	reviewQueue,
+	reviewQueueBusy = false,
+	reviewQueueError,
+	onRetryReviewQueue,
 }: HomeReviewCardProps) {
-	const liveText = liveSummaryText({ model, busy, error, offline });
+	const liveText = liveSummaryText({ model, busy, error, offline, reviewQueue });
+	const queueSummary = reviewQueue ? summarizeReviewQueue(reviewQueue) : null;
 
-	if (busy && !model) {
+	if (busy && !model && !reviewQueue) {
 		return (
 			<section
 				className="home-review-card home-review-skeleton-card"
@@ -209,7 +240,7 @@ export function HomeReviewCard({
 		);
 	}
 
-	if (!model && offline) {
+	if (!model && !reviewQueue && offline) {
 		return (
 			<section
 				className="home-review-card home-review-status-card"
@@ -240,7 +271,7 @@ export function HomeReviewCard({
 		);
 	}
 
-	if (!model && error) {
+	if (!model && !reviewQueue && error) {
 		return (
 			<section
 				className="home-review-card home-review-status-card"
@@ -277,19 +308,47 @@ export function HomeReviewCard({
 		);
 	}
 
-	if (!model) return null;
+	if (!model && !reviewQueue) return null;
 
-	const suggestion = model.continueSuggestion;
+	const suggestion = model?.continueSuggestion ?? null;
 	const continueLabel = suggestion
 		? suggestion.topicName
 			? `Học tiếp: ${suggestion.topicName}, bài ${suggestion.lessonNumber}`
 			: `Học tiếp: bài ${suggestion.lessonNumber}`
 		: "Khám phá chủ đề mới";
 
+	const effectiveMode = queueSummary
+		? queueSummary.mode === "due"
+			? "due"
+			: queueSummary.mode === "degraded"
+				? (model?.mode ?? "caught_up")
+				: "caught_up"
+		: (model?.mode ?? "caught_up");
+
+	const displayDueWords =
+		queueSummary && queueSummary.dueWords !== null
+			? queueSummary.dueWords
+			: (model?.dueTotal ?? 0);
+	const displaySentenceDue =
+		queueSummary && queueSummary.dueSentences !== null
+			? queueSummary.dueSentences
+			: (model?.sentenceDue ?? 0);
+	const estimatedMinutes = queueSummary?.estimatedMinutes ?? 0;
+	const stubbornWordCount = queueSummary?.stubbornWordCount ?? 0;
+	const queueDoneCopy =
+		queueSummary?.mode === "limit_reached" && reviewQueue?.message
+			? reviewQueue.message
+			: suggestion
+				? suggestion.totalCount > 0
+					? `Không còn từ đến hạn. Tiếp tục chủ đề đang học (${suggestion.rememberedCount}/${suggestion.totalCount} từ đã nhớ).`
+					: "Không còn từ đến hạn. Bạn có thể tiếp tục bài học tiếp theo ngay."
+				: reviewQueue?.message ||
+					"Không còn từ đến hạn và bạn đã học hết các bài trong chủ đề đang theo dõi.";
+
 	return (
 		<section
 			className="home-review-card"
-			data-mode={model.mode}
+			data-mode={effectiveMode}
 			aria-labelledby="home-review-heading"
 			data-testid="home-review-card"
 		>
@@ -297,98 +356,122 @@ export function HomeReviewCard({
 				{liveText}
 			</p>
 
-			<div className="home-review-grid">
+			<div className={model ? "home-review-grid" : "home-review-grid home-review-grid-single"}>
 				<div className="home-review-main">
 					<div className="home-review-eyebrow-row">
-						<span className="home-review-eyebrow" data-mode={model.mode}>
-							{model.mode === "due" ? (
+						<span className="home-review-eyebrow" data-mode={effectiveMode}>
+							{effectiveMode === "due" ? (
 								<RotateCcw size={15} aria-hidden="true" />
-							) : model.mode === "caught_up" ? (
+							) : effectiveMode === "caught_up" ? (
 								<CheckCircle2 size={15} aria-hidden="true" />
 							) : (
 								<BookOpen size={15} aria-hidden="true" />
 							)}
-							Ôn tập hôm nay
+							Ôn hôm nay
 						</span>
-						{model.mode === "due" && (
+						{effectiveMode === "due" && estimatedMinutes > 0 && (
+							<span className="home-review-meta-pill" data-testid="home-review-minutes">
+								<Clock size={13} aria-hidden="true" />
+								Ước tính {estimatedMinutes} phút
+							</span>
+						)}
+						{stubbornWordCount > 0 && (
+							<span className="home-review-stubborn-badge" data-testid="home-review-stubborn">
+								{stubbornWordCount} từ hay sai
+							</span>
+						)}
+						{effectiveMode === "due" && estimatedMinutes === 0 && (
 							<span className="home-review-cadence">Lịch 1 · 3 · 7 · 14 · 30 ngày</span>
 						)}
-						{model.mode === "caught_up" && (
+						{effectiveMode === "caught_up" && (
 							<span className="home-review-done-pill">Đã hoàn tất hôm nay</span>
 						)}
 					</div>
 
-					{model.mode === "due" && (() => {
-						const sentenceDue = model.sentenceDue ?? 0;
-						const hasWords = model.dueTotal > 0;
-						const hasSentences = sentenceDue > 0;
+					{effectiveMode === "due" && (() => {
+						const hasWords = displayDueWords > 0 || (queueSummary?.wordItemCount ?? 0) > 0;
+						const hasSentences = displaySentenceDue > 0 || (queueSummary?.sentenceItemCount ?? 0) > 0;
+						const primaryHref = hasWords ? todayReviewRoute.next : sentenceReviewHref;
+						const wordLabelCount = displayDueWords > 0 ? displayDueWords : (queueSummary?.wordItemCount ?? 0);
 						return (
 							<>
 								<h2 id="home-review-heading" className="home-review-heading">
 									{hasWords ? (
 										<>
 											<span className="home-review-count" data-testid="home-review-due-count">
-												{model.dueTotal}
+												{wordLabelCount}
 											</span>{" "}
 											từ đến hạn ôn hôm nay
 											{hasSentences && (
 												<span className="home-review-sentence-sep">
 													{" "}
-													· <strong>{sentenceDue}</strong> câu cần ôn
+													· <strong>{displaySentenceDue}</strong> câu cần ôn
 												</span>
 											)}
 										</>
 									) : (
 										<>
 											<span className="home-review-count" data-testid="home-review-due-count">
-												{sentenceDue}
+												{displaySentenceDue}
 											</span>{" "}
 											câu đến hạn ôn hôm nay
 										</>
 									)}
 								</h2>
 								{hasWords ? (
-									<DueBreakdown model={model} />
+									model ? (
+										<DueBreakdown model={model} />
+									) : (
+										<p className="home-review-desc">
+											{reviewQueue?.message ||
+												"Chọn thời lượng 5, 10 hoặc 15 phút để ôn tập các ký hiệu đến hạn."}
+										</p>
+									)
 								) : (
 									<p className="home-review-desc">
 										Xem lại video người ký thật và chọn nghĩa đúng để giữ nhịp ghi nhớ câu dài hạn.
 									</p>
 								)}
+								{queueSummary &&
+									queueSummary.reviewedToday !== null &&
+									queueSummary.dailyLimit !== null && (
+										<p className="home-review-budget-note" data-testid="home-review-budget">
+											Tiến độ hàng đợi hôm nay: <strong>{queueSummary.reviewedToday}/{queueSummary.dailyLimit}</strong>
+											{queueSummary.remaining !== null && ` · Còn ${queueSummary.remaining} lượt`}
+										</p>
+									)}
 								<div className="home-review-actions">
 									<Button asChild className="home-review-cta">
-										<AppLink
-											href={hasWords ? model.reviewHref : sentenceReviewHref}
-											data-testid="home-review-cta"
-										>
+										<AppLink href={primaryHref} data-testid="home-review-cta">
 											<Play size={16} aria-hidden="true" />
-											{hasWords ? `Ôn ${model.dueTotal} từ` : `Ôn ${sentenceDue} câu`}
+											{hasWords ? "Ôn hôm nay" : `Ôn ${displaySentenceDue} câu`}
 										</AppLink>
 									</Button>
 									{hasWords && hasSentences && (
 										<Button asChild variant="outline" className="home-review-secondary-cta">
 											<AppLink href={sentenceReviewHref} data-testid="home-review-sentence-cta">
 												<RotateCcw size={15} aria-hidden="true" />
-												Ôn {sentenceDue} câu đến hạn
+												Ôn {displaySentenceDue} câu
 											</AppLink>
 										</Button>
 									)}
+									<Button asChild variant="outline" className="home-review-secondary-cta">
+										<AppLink href={mistakesNotebookRoute.next} data-testid="home-review-mistakes-link">
+											<BookMarked size={15} aria-hidden="true" />
+											Sổ lỗi
+										</AppLink>
+									</Button>
 								</div>
 							</>
 						);
 					})()}
 
-					{model.mode === "caught_up" && (
+					{effectiveMode === "caught_up" && (
 						<>
 							<h2 id="home-review-heading" className="home-review-heading">
-								Hôm nay bạn đã ôn xong
+								Bạn đã ôn xong hôm nay
 							</h2>
-							<p className="home-review-desc">
-								{suggestion
-									? suggestion.totalCount > 0
-										? `Không còn từ đến hạn. Tiếp tục chủ đề đang học (${suggestion.rememberedCount}/${suggestion.totalCount} từ đã nhớ).`
-										: "Không còn từ đến hạn. Bạn có thể tiếp tục bài học tiếp theo ngay."
-									: "Không còn từ đến hạn và bạn đã học hết các bài trong chủ đề đang theo dõi."}
-							</p>
+							<p className="home-review-desc">{queueDoneCopy}</p>
 							<div className="home-review-actions">
 								<Button asChild className="home-review-cta">
 									<AppLink
@@ -400,11 +483,17 @@ export function HomeReviewCard({
 										<ArrowRight size={16} aria-hidden="true" />
 									</AppLink>
 								</Button>
+								<Button asChild variant="outline" className="home-review-secondary-cta">
+									<AppLink href={mistakesNotebookRoute.next} data-testid="home-review-mistakes-link">
+										<BookMarked size={15} aria-hidden="true" />
+										Sổ lỗi
+									</AppLink>
+								</Button>
 							</div>
 						</>
 					)}
 
-					{model.mode === "new_learner" && (
+					{effectiveMode === "new_learner" && (
 						<>
 							<h2 id="home-review-heading" className="home-review-heading">
 								Bắt đầu học chủ đề đầu tiên
@@ -420,13 +509,39 @@ export function HomeReviewCard({
 										<ArrowRight size={16} aria-hidden="true" />
 									</AppLink>
 								</Button>
+								<Button asChild variant="outline" className="home-review-secondary-cta">
+									<AppLink href={mistakesNotebookRoute.next} data-testid="home-review-mistakes-link">
+										<BookMarked size={15} aria-hidden="true" />
+										Sổ lỗi
+									</AppLink>
+								</Button>
 							</div>
 						</>
 					)}
 				</div>
 
-				<StreakAndGoalsAside model={model} />
+				{model && <StreakAndGoalsAside model={model} />}
 			</div>
+
+			{(reviewQueueError || queueSummary?.mode === "degraded") && onRetryReviewQueue && (
+				<div className="home-review-stale" data-testid="home-review-queue-soft-error" role="status">
+					<span className="home-review-stale-msg">
+						<AlertCircle size={15} aria-hidden="true" />
+						{queueSummary?.mode === "degraded" && reviewQueue?.message
+							? reviewQueue.message
+							: reviewQueueError || "Tạm thời chưa tải được hàng đợi ôn hôm nay."}
+					</span>
+					<Button
+						type="button"
+						variant="ghost"
+						className="home-review-stale-retry"
+						disabled={reviewQueueBusy}
+						onClick={onRetryReviewQueue}
+					>
+						Thử lại
+					</Button>
+				</div>
+			)}
 
 			{(offline || error || staleFromCache) && (
 				<div className="home-review-stale" data-testid="home-review-stale" role="status">

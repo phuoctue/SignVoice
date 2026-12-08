@@ -5,6 +5,7 @@ import { loadDisplayPrefs } from "./display-prefs.ts";
 import { apiErrorMessage } from "./api-errors.ts";
 
 export type ApiPath = `/api/v1/${string}`;
+export type RawTextResponse = { text: string; contentType: string; contentDisposition: string | null };
 const earlyLifetime = 10_000;
 // The server replays a lost rotation for 10 s, so a timed-out first try (5 s) still leaves the retry well inside it.
 const refreshTimeout = 5_000;
@@ -262,6 +263,72 @@ export function createAppSession(
     return data;
   }
 
+  /** Fetches a non-JSON authenticated response (such as CSV exports) using the same Bearer auth and refresh loop. */
+  async function sendTextOnce(path: ApiPath, options: ApiOptions = {}, bearer?: string): Promise<RawTextResponse> {
+    const origin = "https://signvoice.invalid";
+    const url = new URL(path, origin);
+    if (url.origin !== origin || url.hash || !url.pathname.startsWith("/api/v1/") ||
+        url.pathname !== path.split("?")[0] || /%(?:2f|5c)/i.test(url.pathname)) {
+      throw new Error("Đường dẫn API không hợp lệ.");
+    }
+    const headers = new Headers();
+    if (bearer) headers.set("Authorization", `Bearer ${bearer}`);
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    const signals = options.signal ? [lifetime.signal, options.signal] : [lifetime.signal];
+    for (const signal of signals) {
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    }
+    const timeout = setTimeout(abort, options.timeoutMs ?? 20_000);
+    try {
+      const response = await fetchApi(path, {
+        ...browserRequest,
+        method: options.method ?? "GET",
+        headers,
+        signal: controller.signal,
+      });
+      const contentType = response.headers.get("Content-Type") ?? "";
+      if (!response.ok) {
+        const payload = record(await response.json().catch(() => null));
+        const err = record(payload?.error);
+        const serverMessage = typeof err?.message === "string" && err.message.trim() ? err.message.trim() : undefined;
+        throw new ApiError(response.status, err?.code, record(payload?.data), serverMessage);
+      }
+      const text = await response.text();
+      return { text, contentType, contentDisposition: response.headers.get("Content-Disposition") };
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      const safe = new Error(apiErrorMessage(error));
+      if (error instanceof Error) safe.name = error.name;
+      throw safe;
+    } finally {
+      clearTimeout(timeout);
+      for (const signal of signals) signal.removeEventListener("abort", abort);
+    }
+  }
+
+  async function requestText(path: ApiPath, options?: ApiOptions): Promise<RawTextResponse> {
+    for (let attempt = 0; ; attempt++) {
+      if (!access || signingOut) throw new Error(sessionExpired);
+      const used = access;
+      try {
+        const result = await sendTextOnce(path, options, used);
+        if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+        if (lifetime.signal.aborted || signingOut) throw new Error(sessionExpired);
+        return result;
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 401) {
+          if (error instanceof ApiError && (error.code === "GUEST_TRIAL_EXPIRED" || error.code === "GUEST_DATA_EXPIRED")) onGuestDenied?.();
+          throw error;
+        }
+        if (signingOut) throw new Error(sessionExpired);
+        if ((error.code !== "AUTH_TOKEN_EXPIRED" && error.code !== "TOKEN_EXPIRED") || attempt > 0) expire();
+        if (access === used) await refresh();
+      }
+    }
+  }
+
   /** Early reads travel beside /me, but nothing can take their results until it has verified the account. */
   async function restore(hasHint: boolean, earlyPaths: readonly ApiPath[] = []): Promise<GuardResult> {
     if (!hasHint) return { status: "anonymous" };
@@ -321,5 +388,5 @@ export function createAppSession(
     }
   }
 
-  return { restore, restoreDisplayPrefs, request, logout, close };
+  return { restore, restoreDisplayPrefs, request, requestText, logout, close };
 }

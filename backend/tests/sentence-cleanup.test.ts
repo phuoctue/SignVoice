@@ -53,9 +53,16 @@ it('resets sentence progress across all versions and receipts through DELETE use
   await request(app).delete('/api/v1/users/data').set('Authorization', a.auth).send({confirm: true}).expect(200);
   await assertDeleted(a.id); expect(await User.exists({_id: a.id})).not.toBeNull();
 });
-it('deletes sentence progress and receipts with the account', async () => {
+it('keeps sentence progress and receipts on self-delete and removes them on administrator purge', async () => {
   const a = await permanent(); await seed(a.id);
   await request(app).delete('/api/v1/users/account').set('Authorization', a.auth).send({confirm: true, currentPassword: 'Sentence2026!'}).expect(200);
+  expect((await User.findById(a.id))!.status).toBe('DELETED');
+  expect(await SentenceProgress.countDocuments({userId:a.id})).toBe(2);
+  expect(await SentenceExercise.countDocuments({userId:a.id})).toBe(1);
+  await request(app).get('/api/v1/auth/me').set('Authorization',a.auth).expect(401);
+  const admin=await permanent();
+  await User.updateOne({_id:admin.id},{$set:{role:'ADMIN'}});
+  await request(app).delete(`/api/v1/admin/users/${a.id}`).set('Authorization',admin.auth).expect(200);
   await assertDeleted(a.id); expect(await User.exists({_id: a.id})).toBeNull();
 });
 it('rolls back all sentence deletion if receipt storage fails', async () => {

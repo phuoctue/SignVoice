@@ -37,14 +37,29 @@ function practiceLabels(word: PracticeWord) {
 	return [word.word, ...(word.aliases ?? [])].map(normalizeWord).filter(Boolean);
 }
 
-function pickDistractors(candidates: readonly PracticeWord[], used: readonly PracticeWord[]): PracticeWord[] | undefined {
-	if (used.length === 4) return used.slice(1);
-	const labels = new Set(used.flatMap(practiceLabels));
-	for (let index = 0; index <= candidates.length - (4 - used.length); index += 1) {
-		const candidate = candidates[index];
-		if (used.some((word) => word.videoPath === candidate.videoPath) || practiceLabels(candidate).some((label) => labels.has(label))) continue;
-		const selected = pickDistractors(candidates.slice(index + 1), [...used, candidate]);
-		if (selected) return selected;
+function pickDistractors(candidates: readonly PracticeWord[], target: PracticeWord, budget: {remaining: number}): PracticeWord[] | undefined {
+	// shortcut: search only 64 candidates/2048 checks per question; widen only after profiling bounded requests.
+	const pool = candidates.slice(0, 64).map(word => ({word, labels: practiceLabels(word)}));
+	const used = [{word: target, labels: practiceLabels(target)}];
+	const selected: number[] = [];
+	let index = 0, checks = 0;
+	while (checks < 2048 && budget.remaining > 0) {
+		if (index >= pool.length) {
+			if (!selected.length) break;
+			index = selected.pop()! + 1;
+			used.pop();
+			continue;
+		}
+		checks += 1;
+		budget.remaining -= 1;
+		const candidate = pool[index];
+		if (used.every(other => other.word.videoPath !== candidate.word.videoPath &&
+			!candidate.labels.some(label => other.labels.includes(label)))) {
+			used.push(candidate);
+			selected.push(index);
+			if (used.length === 4) return used.slice(1).map(item => item.word);
+		}
+		index += 1;
 	}
 	return undefined;
 }
@@ -111,10 +126,12 @@ export function generatePracticeQuestions(
 	}
 	scheduled.push(...reviewTargets.slice(pageTargets.length));
 	const questions: PracticeQuestion[] = [];
+	const searchBudget = {remaining: 8192}; // Bound total search work across all scheduled targets, preserving seeded determinism.
 	for (const target of scheduled) {
+		if (searchBudget.remaining <= 0) break;
 		const preferred = rankedShuffle(target, allCandidates.filter((candidate) => pageIds.has(candidate.id)), random);
 		const mixed = rankedShuffle(target, allCandidates.filter((candidate) => !pageIds.has(candidate.id)), random);
-		const distractors = pickDistractors([...preferred, ...mixed], [target]);
+		const distractors = pickDistractors([...preferred, ...mixed], target, searchBudget);
 		if (!distractors) continue;
 		const choices = shuffle([target, ...distractors], random);
 		const sharedVideo = allCandidates.some((candidate) => candidate.id !== target.id && candidate.videoPath === target.videoPath);

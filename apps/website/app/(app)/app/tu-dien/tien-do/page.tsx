@@ -5,7 +5,7 @@ import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
-import { learningHistoryHref, topicHref } from "../../../../../lib/app-routes";
+import { learningHistoryHref, mistakesNotebookRoute, topicHref } from "../../../../../lib/app-routes";
 import { record } from "../../../../../lib/auth-session";
 import { notify } from "../../../../../lib/notify";
 import { DailyGoals, LearningActivityChart } from "../../learning-summary";
@@ -185,8 +185,15 @@ export default function LearningInsights() {
         <p>Mục Học đếm số từ đã luyện tập; từ trả lời đúng ngay lần đầu chuyển sang Đã nhớ. Mục Ôn ghi nhận bài quiz chọn video hoặc gõ nghĩa đã hoàn tất, theo lịch 1/3/7/14/30 ngày. Mỗi từ chỉ tính một lần mỗi ngày trong từng nhóm.</p>
       </section>
       <section className="learn-weak-section" aria-label="Từ cần củng cố">
-        <h2>Từ cần củng cố</h2>
-        <p>Sau khi hoàn tất quiz ôn tập, các từ từng trả lời sai sẽ xuất hiện ở đây.</p>
+        <div className="learn-card-heading">
+          <h2>Từ cần củng cố</h2>
+          <Button variant="outline" size="sm" asChild>
+            <AppLink href={mistakesNotebookRoute.next} data-testid="insights-mistakes-link">
+              Mở Sổ lỗi
+            </AppLink>
+          </Button>
+        </div>
+        <p>Sau khi hoàn tất quiz ôn tập, các từ từng trả lời sai sẽ xuất hiện ở đây. Mở Sổ lỗi để xem đầy đủ 90 ngày và luyện tập ngay các từ hay sai.</p>
         <details>
           <summary>Mục củng cố hoạt động thế nào?</summary>
           <ol>

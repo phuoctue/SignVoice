@@ -1,5 +1,6 @@
 import '../../models/admin_learning.dart';
 import '../api/api_client.dart';
+import '../../features/learning/learning_notebook_models.dart';
 
 export '../../models/admin_learning.dart';
 
@@ -26,6 +27,7 @@ abstract class AdminLearningService {
     String search = '',
   });
   Future<AdminLearningDetail> learner(String userId);
+  Future<HardWordsPage> hardWords({int page = 1});
 }
 
 class ApiAdminLearningService implements AdminLearningService {
@@ -33,6 +35,17 @@ class ApiAdminLearningService implements AdminLearningService {
     : _api = apiClient ?? ApiClient.instance;
   final ApiClient _api;
   static const _root = '/admin/learning';
+  @override
+  Future<HardWordsPage> hardWords({int page = 1}) async {
+    final epoch = _api.sessionEpoch;
+    final response = await _api.get(
+      '$_root/hard-words',
+      queryParameters: {'page': '$page', 'pageSize': '20'},
+    );
+    _api.checkSession(epoch);
+    return HardWordsPage.decode(response['data']);
+  }
+
   Future<LearningJson> _get(String path, [Map<String, String>? query]) async =>
       Map<String, dynamic>.from(
         (await _api.get('$_root$path', queryParameters: query))['data'],
@@ -111,6 +124,13 @@ class ApiAdminLearningService implements AdminLearningService {
 }
 
 class FixtureAdminLearningService implements AdminLearningService {
+  @override
+  Future<HardWordsPage> hardWords({int page = 1}) async => HardWordsPage.decode(
+    {
+      'items': <dynamic>[],
+      'pagination': {'page': page, 'pageSize': 20, 'total': 0, 'totalPages': 0},
+    },
+  );
   final _topics = List.generate(
     12,
     (i) => AdminLearningTopic(

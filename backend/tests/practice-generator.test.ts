@@ -5,6 +5,16 @@ const words: PracticeWord[] = Array.from({ length: 23 }, (_, index) => ({
   id: String(index), word: `Từ ${index}`, videoPath: `/video/${index}.mp4`, stage: 'LEARNING',
 }));
 describe('server practice generator', () => {
+  it('finishes within 500ms when 500 distinct videos only offer two alias groups', () => {
+    const target = {...words[0], id: 'target', word: 'Target', videoPath: '/target.mp4', stage: 'REVIEW'};
+    const pool = Array.from({length: 500}, (_, i) => ({id: String(i), word: `Word ${i}`,
+      aliases: [i % 2 ? 'class-A' : 'class-B'], videoPath: `/pool/${i}.mp4`, stage: 'REVIEW'}));
+    const start = performance.now();
+    const result = generatePracticeQuestions([target], 'review-probe', pool, ['target']);
+    const elapsed = performance.now() - start;
+    expect(result).toEqual([]);
+    expect(elapsed).toBeLessThan(500);
+  });
   it('is deterministic and covers the page with four unambiguous choices over many seeds', () => {
     for (let seed = 0; seed < 100; seed++) {
       const questions = generatePracticeQuestions(words.slice(0, 10), String(seed));

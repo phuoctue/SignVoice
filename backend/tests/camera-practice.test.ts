@@ -589,7 +589,7 @@ describe('camera evidence and server lesson gate', () => {
     expect(await LearningEvent.countDocuments({ userId: user, kind: 'CAMERA' })).toBe(0);
     expect(await WordProgress.countDocuments({ userId: user })).toBe(0);
   });
-  it('deletes camera data through permanent-account reset and deletion endpoints', async () => {
+  it('resets camera data, preserves it on self-delete and removes it on administrator purge', async () => {
     const password = 'CameraDeletion2026!';
     const created = await request(app).post('/api/v1/auth/register').send({ email: 'camera-delete@example.com', password, displayName: 'Camera deletion' }).expect(201);
     const owner = new Types.ObjectId(created.body.data.user.id), token = `Bearer ${created.body.data.tokens.accessToken}`;
@@ -599,9 +599,16 @@ describe('camera evidence and server lesson gate', () => {
     expect(await LearningEvent.countDocuments({ userId: owner, kind: 'CAMERA' })).toBe(0);
     await TopicEnrollment.create({ userId: owner, topicId: topic }); await post({}, token).expect(200);
     await request(app).delete('/api/v1/users/account').set('Authorization', token).send({ confirm: true, currentPassword: password }).expect(200);
+    expect((await User.findById(owner))!.status).toBe('DELETED');
+    expect(await WordProgress.countDocuments({ userId: owner })).toBe(1);
+    expect(await LearningEvent.countDocuments({ userId: owner, kind: 'CAMERA' })).toBe(1);
+    await expect(recordCameraAttempt(owner, topic, body())).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const admin = (await request(app).post('/api/v1/auth/register').send({ email: 'camera-purge-admin@example.test', password, displayName: 'Purge administrator' }).expect(201)).body.data;
+    await User.updateOne({ _id: admin.user.id }, { $set: { role: 'ADMIN' } });
+    await request(app).delete(`/api/v1/admin/users/${owner}`).set('Authorization', `Bearer ${admin.tokens.accessToken}`).expect(200);
     expect(await WordProgress.countDocuments({ userId: owner })).toBe(0);
     expect(await LearningEvent.countDocuments({ userId: owner, kind: 'CAMERA' })).toBe(0);
-    await expect(recordCameraAttempt(owner, topic, body())).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(await User.exists({ _id: owner })).toBeNull();
   });
   it('removes camera progress and receipts through guest discard after trial expiry', async () => {
     const created = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);

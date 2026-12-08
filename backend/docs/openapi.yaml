@@ -75,6 +75,133 @@ components:
       description: JWT access token nhận được từ endpoint đăng nhập
 
   schemas:
+    LearningQueueItem:
+      type: object
+      required: [type, entryId, topicId, topicTitle, word, stage, dueAt, stubborn]
+      properties:
+        type: { type: string, enum: [WORD, SENTENCE] }
+        entryId: { type: string, nullable: true, description: 'Mã từ; null đối với câu.' }
+        unitId: { type: string, description: 'Mã bài học câu, chỉ có khi type=SENTENCE.' }
+        topicId: { type: string }
+        topicTitle: { type: string }
+        word: { type: string, description: 'Từ hoặc tiêu đề bài học câu.' }
+        stage: { type: string, enum: [REVIEW] }
+        dueAt: { type: string, format: date-time, nullable: true }
+        stubborn: { type: boolean, description: 'Từ có ít nhất 3 sự kiện PRACTICE/QUIZ_REVIEWED sai; câu luôn false.' }
+    LearningQueueResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          required: [items, counts, dailyLimit, timeZone, date, estimatedMinutes, degraded, message]
+          properties:
+            items: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/LearningQueueItem' } }
+            counts:
+              type: object
+              required: [words, sentences, total, reviewedToday, remaining]
+              properties:
+                words: { type: integer, nullable: true }
+                sentences: { type: integer, nullable: true }
+                total: { type: integer, nullable: true }
+                reviewedToday: { type: integer, nullable: true }
+                remaining: { type: integer, nullable: true }
+            dailyLimit: { type: integer, nullable: true, minimum: 1, maximum: 200 }
+            timeZone: { type: string, nullable: true }
+            date: { type: string, nullable: true, format: date }
+            estimatedMinutes: { type: integer, minimum: 0 }
+            degraded: { type: boolean }
+            message: { type: string }
+    LearningFeaturePagination:
+      type: object
+      required: [page, pageSize, total, totalPages]
+      properties:
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1, maximum: 50 }
+        total: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    LearningMistake:
+      type: object
+      required: [entryId, word, topicId, topicName, attempts, misses, missRate, resolved, latestMatched, lastWrongAt, lastReviewedAt]
+      properties:
+        _id: { type: string }
+        entryId: { type: string }
+        word: { type: string }
+        topicId: { type: string }
+        topicName: { type: string }
+        definition: { type: string }
+        usageExample: { type: string }
+        notes: { type: string }
+        videoUrl: { type: string }
+        thumbnailUrl: { type: string }
+        imageUrls: { type: array, items: { type: string } }
+        mediaUnavailable: { type: boolean }
+        attempts: { type: integer }
+        misses: { type: integer }
+        missRate: { type: integer, minimum: 0, maximum: 100 }
+        resolved: { type: boolean }
+        latestMatched: { type: boolean }
+        lastWrongAt: { type: string, format: date-time }
+        lastReviewedAt: { type: string, format: date-time }
+    LearningMistakesResponse:
+      type: object
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/LearningMistake' } }
+            windowDays: { type: integer, enum: [90] }
+            counts:
+              type: object
+              properties:
+                total: { type: integer }
+                unresolved: { type: integer }
+                resolved: { type: integer }
+            pagination: { $ref: '#/components/schemas/LearningFeaturePagination' }
+    LearningTopicFunnel:
+      type: object
+      properties:
+        topicId: { type: string }
+        topicTitle: { type: string }
+        wordCount: { type: integer }
+        enrolled: { type: integer }
+        started: { type: integer }
+        remembered: { type: integer }
+        completed: { type: integer }
+        dropOff:
+          type: object
+          properties:
+            enrolledToStarted: { $ref: '#/components/schemas/LearningDropOff' }
+            startedToRemembered: { $ref: '#/components/schemas/LearningDropOff' }
+            rememberedToCompleted: { $ref: '#/components/schemas/LearningDropOff' }
+    LearningDropOff:
+      type: object
+      properties:
+        count: { type: integer, minimum: 0 }
+        rate: { type: number, minimum: 0, maximum: 1 }
+    LearningHardWord:
+      type: object
+      properties:
+        entryId: { type: string }
+        word: { type: string }
+        topicId: { type: string }
+        topicTitle: { type: string }
+        attempts: { type: integer }
+        wrong: { type: integer }
+        wrongRate: { type: number, minimum: 0, maximum: 1 }
+        cameraAttempts: { type: integer }
+        cameraFailures: { type: integer }
+        cameraFailureRate: { type: number, minimum: 0, maximum: 1 }
+        topCameraReasons:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            properties:
+              reason: { type: string }
+              count: { type: integer }
     PracticeVideo:
       type: object
       additionalProperties: false
@@ -1180,6 +1307,162 @@ components:
           format: date-time
 
 paths:
+  /api/v1/learning/review/queue:
+    get:
+      tags: [Dictionary]
+      summary: Hàng đợi Ôn hôm nay trên mọi chủ đề đang hoạt động
+      description: 'Gộp từ và câu đến hạn; ưu tiên từ ngoan cố rồi hạn cũ nhất. Tối đa learningGoals.reviewWords trừ số từ/câu phân biệt đã ôn hôm nay theo timezone của người học (mặc định Việt Nam). Từ đã ôn hôm nay không lặp lại. Lỗi dữ liệu phụ vẫn trả 200/degraded=true, count chưa biết là null. Trống có message tiếng Việt. Câu được mở bằng route bài tập câu hiện có; POST review/start chỉ tạo quiz từ.'
+      operationId: getLearningReviewQueue
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Hàng đợi hoặc trạng thái trống/degraded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LearningQueueResponse' }
+        '400': { description: Không nhận bộ lọc }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Phiên dùng thử đã hết hạn }
+  /api/v1/learning/review/start:
+    post:
+      tags: [Dictionary]
+      summary: Bắt đầu quiz ôn từ đa chủ đề do server chấm
+      description: 'RECALL ánh xạ thành VIDEO_RECALL. Số câu tối đa min(minutes*2,20,mục tiêu còn lại). Một draft TODAY/người, dùng lại khi còn phù hợp; đổi dạng hoặc giảm mục tiêu tạo snapshot mới và bỏ draft cũ. Dùng GET/PATCH/POST /learning/quizzes/{id} hiện có để tiếp tục/chấm bài; topicId có trên từng câu, top-level topicId được bỏ. Không hỗ trợ CAMERA. Trước nộp kiểm tra lại cap ngày; REVIEW_DAILY_LIMIT yêu cầu mở lại Ôn hôm nay.'
+      operationId: startLearningQueueReview
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [format, minutes]
+              properties:
+                format: { type: string, enum: [VIDEO_CHOICE, RECALL] }
+                minutes: { type: integer, enum: [5, 10, 15] }
+      responses:
+        '200': { description: 'Envelope success/data của quiz hiện có: _id, status=DRAFT, kind=VIDEO_CHOICE|VIDEO_RECALL, questions[], answers[], result=null, libraryChanged=false, grading=false, createdAt. Mỗi câu có entryId, topicId, contentSource, prompt, videoUrl, thumbnailUrl, imageUrls, answerMaskKind, answerMasked; CHOICE thêm options[{value,label}], RECALL thêm hint=null,response=null. Không có word/aliases/correctOptionId/definition trong draft.' }
+        '400': { description: Dạng hoặc thời lượng không hợp lệ }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Phiên dùng thử đã hết hạn }
+        '409': { description: EMPTY_REVIEW hoặc QUIZ_MEDIA_UNAVAILABLE }
+        '503': { description: REVIEW_QUEUE_UNAVAILABLE, có thể thử lại }
+  /api/v1/learning/mistakes:
+    get:
+      tags: [Dictionary]
+      summary: Sổ lỗi trong 90 ngày gần nhất
+      description: 'Lấy quiz đã hoàn thành và sự kiện PRACTICE, không đếm trùng QUIZ_REVIEWED. Chỉ từ công bố của chủ đề ACTIVE đã đăng ký. resolved=true khi lần cuối đúng; xếp chưa xử lý trước, rồi misses/missRate/lastReviewedAt giảm dần và mã từ tăng dần. missRate là phần trăm nguyên; counts tính cả trang chưa tải.'
+      operationId: getLearningMistakes
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Danh sách có thể trống
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LearningMistakesResponse' }
+        '400': { description: Phân trang không hợp lệ }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Phiên dùng thử đã hết hạn }
+  /api/v1/learning/mistakes/practice:
+    post:
+      tags: [Dictionary]
+      summary: Luyện các từ trong sổ lỗi bằng PracticeSession đa chủ đề
+      description: 'Không có entryIds thì chọn top limit từ unresolved. entryIds phải thuộc sổ lỗi 90 ngày của chính người dùng, không vượt limit. Tạo phiên hai giờ, page=1; phiên sổ lỗi OPEN cũ chuyển EXPIRED. Dùng các route practice-sessions hiện có. Không trả targetEntryId/đáp án trước lần trả lời; giữ ownership, attempts, receipt camera, khóa tài khoản/reset và guard tiến độ hiện có. Phiên mới chỉ sinh câu lựa chọn; guard camera khi ghi tiến độ vẫn được áp dụng.'
+      operationId: startLearningMistakesPractice
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                entryIds: { type: array, minItems: 1, maxItems: 20, items: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
+                limit: { type: integer, minimum: 1, maximum: 20, default: 10 }
+      responses:
+        '200':
+          description: Snapshot PracticeSession hiện có, tiếp tục bằng sessionId
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PracticeSessionResponse' }
+        '400': { description: INVALID_LEARNING_INPUT hoặc INVALID_MISTAKE_ENTRY }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Phiên dùng thử đã hết hạn }
+        '409': { description: EMPTY_MISTAKES, MISTAKES_CHANGED hoặc PRACTICE_UNAVAILABLE }
+  /api/v1/admin/learning/topics/{id}/funnel:
+    get:
+      tags: [Admin]
+      summary: Phễu học viên của chủ đề
+      description: 'Yêu cầu learning:read (gồm STAFF). Chỉ tài khoản thật chưa xóa đã đăng ký; started có tiến độ ít nhất một từ công bố, remembered có ít nhất một từ REMEMBERED, completed nhớ toàn bộ từ công bố và chủ đề có từ. Là snapshot hiện tại, không phải chuyển đổi lịch sử. Drop-off rate trong 0..1, mẫu số bằng giai đoạn trước, rỗng trả 0. Cache 60 giây mỗi process, maxTimeMS 5000.'
+      operationId: getAdminLearningTopicFunnel
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
+      responses:
+        '200':
+          description: Các giai đoạn và rơi rụng, có thể tất cả bằng không
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  data: { $ref: '#/components/schemas/LearningTopicFunnel' }
+        '400': { description: Mã chủ đề hoặc bộ lọc không hợp lệ }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Không có quyền learning:read }
+        '404': { description: Không có chủ đề }
+  /api/v1/admin/learning/hard-words:
+    get:
+      tags: [Admin]
+      summary: Từ khó và lý do camera thất bại
+      description: 'Yêu cầu learning:read (gồm STAFF). Từ công bố trong chủ đề ACTIVE; chỉ sự kiện của học viên thật chưa xóa. attempts/wrong từ PRACTICE hoặc QUIZ_REVIEWED có score=0/10; cameraAttempts chỉ PASS/FAIL, bỏ BYPASS; topCameraReasons tối đa 5 lý do từ FAIL, mỗi lý do chỉ tính một lần/sự kiện. Rate trong 0..1, làm tròn 4 số lẻ. Xếp wrongRate, wrong, cameraFailures giảm dần rồi entryId. Cache 60 giây, maxTimeMS 5000.'
+      operationId: getAdminLearningHardWords
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: topicId, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Danh sách từ khó, có thể trống
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  data:
+                    type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/LearningHardWord' } }
+                      pagination: { $ref: '#/components/schemas/LearningFeaturePagination' }
+        '400': { description: Bộ lọc/phân trang không hợp lệ }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Không có quyền learning:read }
+  /api/v1/admin/learning/export:
+    get:
+      tags: [Admin]
+      summary: Xuất CSV học tập tối đa 5000 dòng dữ liệu
+      description: 'Yêu cầu learning:read (gồm STAFF). UTF-8 BOM, CRLF, quote mọi ô và escape dấu nháy; thêm dấu nháy đơn trước công thức có tiền tố =,+,-,@ kể cả có khoảng trắng/ký tự điều khiển. Không xuất email. funnel có mã/tên chủ đề, số từ, bốn giai đoạn; hard-words có mã/từ/chủ đề và các số liệu/lý do; learners có mã/tên hiển thị, số đăng ký và số từ REMEMBERED. Cache 60 giây/process, maxTimeMS 5000; lỗi truy vấn trả lỗi JSON, không giả CSV trống thành công.'
+      operationId: exportAdminLearningV2
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: type, required: true, schema: { type: string, enum: [funnel, hard-words, learners] } }
+      responses:
+        '200':
+          description: CSV tải xuống; dữ liệu trống vẫn có BOM và hàng tiêu đề
+          content:
+            text/csv:
+              schema: { type: string }
+        '400': { description: Loại xuất không hợp lệ }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Không có quyền learning:read }
   /api/v1/admin/collections:
     get:
       tags: [Admin]

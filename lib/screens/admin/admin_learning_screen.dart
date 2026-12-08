@@ -7,6 +7,7 @@ import '../../services/admin/admin_learning_service.dart';
 import '../../services/api/user_error.dart';
 import '../../widgets/ui.dart';
 import 'admin_ui.dart';
+import '../../features/learning/admin_hard_words.dart';
 
 class AdminLearningScreen extends StatefulWidget {
   const AdminLearningScreen({super.key, this.service});
@@ -349,7 +350,20 @@ class _LearningWorkspaceState extends State<_LearningWorkspace> {
                     child: _LearningError(error!, onRetry: load),
                   )
                 else if (tab == 0 && overview != null)
-                  SliverToBoxAdapter(child: _overview(overview!))
+                  SliverToBoxAdapter(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ExpansionTile(
+                        title: const Text('Từ khó'),
+                        children: [SizedBox(
+                          height: MediaQuery.sizeOf(context).height * .65,
+                          child: HardWordsSection(service: widget.service),
+                        )],
+                      ),
+                      const SizedBox(height: 12),
+                      _overview(overview!),
+                    ],
+                  ))
                 else if (tab != 0) ...[
                   if ((tab == 1 ? topics.isEmpty : learners.isEmpty))
                     const SliverToBoxAdapter(

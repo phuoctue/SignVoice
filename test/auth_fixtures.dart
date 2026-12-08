@@ -1,4 +1,5 @@
 import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
+import 'package:sign_voice/features/learning/learning_notebook_models.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sign_voice/models/user_model.dart';
@@ -12,6 +13,23 @@ import 'package:sign_voice/services/learning/learning_service.dart';
 import 'package:sign_voice/services/auth/guest_trial_access.dart';
 
 class DemoLearningService extends LearningService {
+  @override
+  Future<ReviewQueue> reviewQueue() async => ReviewQueue.decode({
+    'items': <dynamic>[],
+    'counts': {
+      'words': 0,
+      'sentences': 0,
+      'total': 0,
+      'reviewedToday': 0,
+      'remaining': 10,
+    },
+    'dailyLimit': 10,
+    'timeZone': 'Asia/Ho_Chi_Minh',
+    'date': '2026-12-08',
+    'estimatedMinutes': 0,
+    'degraded': false,
+    'message': 'Chưa có từ đến hạn.',
+  });
   @override
   Future<List<LearningRecord>> progressSummary({String? parentId}) async =>
       (await progress()).items;
