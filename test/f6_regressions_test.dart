@@ -60,12 +60,12 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     auth.dispose();
   });
-  testWidgets('deleted account login route shows a fixed notice', (tester) async {
+  testWidgets('closed account login route explains retained data', (tester) async {
     final auth = AuthProvider(authService: FakeAuthService());
     await auth.initialize();
     await tester.pumpWidget(SignVoiceApp(initialScreen: 'S05?reason=account-deleted', auth: auth, state: AppState()));
     await tester.pumpAndSettle();
-    expect(find.text('Tài khoản đã được xóa'), findsOneWidget);
+    expect(find.text('Tài khoản đã được đóng. Dữ liệu vẫn được giữ.'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Đăng nhập'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     auth.dispose();

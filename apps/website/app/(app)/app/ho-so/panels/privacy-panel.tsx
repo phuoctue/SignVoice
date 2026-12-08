@@ -27,7 +27,7 @@ type Session = NonNullable<ReturnType<typeof decodeSessions>>[number];
 const confirmations = {
   data: {title: "Xóa dữ liệu học tập và cá nhân?", message: "Xóa yêu thích, hội thoại, lịch sử tra cứu, tiến độ học, ghi chú, bộ sưu tập, thông báo và cài đặt. Không thể hoàn tác. Tài khoản và đăng nhập được giữ; phần thưởng trọn đời được giữ để tránh cấp trùng.", label: "Xóa dữ liệu"},
   history: { title: "Xóa lịch sử?", message: "Chỉ toàn bộ hội thoại của tài khoản này bị xóa trên máy chủ; các dữ liệu khác được giữ nguyên.", label: "Xóa lịch sử" },
-  account: { title: "Xóa tài khoản?", message: "Tài khoản sẽ bị đóng và bạn bị đăng xuất. Dữ liệu vẫn được giữ; quản trị viên có thể mở lại tài khoản cho bạn.", label: "Xóa tài khoản" },
+  account: { title: "Xóa tài khoản?", message: "Tài khoản sẽ bị đóng và bạn bị đăng xuất. Dữ liệu vẫn được giữ; quản trị viên có thể mở lại tài khoản cho bạn. Để yêu cầu xóa vĩnh viễn, liên hệ email hỗ trợ trong Hướng dẫn xóa dữ liệu.", label: "Xóa tài khoản" },
   session: { title: "Thu hồi phiên?", message: "Thiết bị này sẽ phải đăng nhập lại.", label: "Thu hồi" },
 } as const;
 type Intent = keyof typeof confirmations;

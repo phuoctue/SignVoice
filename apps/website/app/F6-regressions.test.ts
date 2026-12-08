@@ -8,8 +8,8 @@ test('moderation detail preserves creator name and creation date separately from
   assert.equal(detail.creatorName, 'QA Creator');
   assert.equal(detail.createdAt, '2026-12-05T00:00:00Z');
 });
-test('deleted accounts receive a fixed login notice without changing normal logout', () => {
-  assert.equal(authNotice('account-deleted'), 'Tài khoản đã được xóa');
+test('closed accounts receive a retained-data notice without changing normal logout', () => {
+  assert.equal(authNotice('account-deleted'), 'Tài khoản đã được đóng. Dữ liệu vẫn được giữ.');
   assert.equal(authNotice('<script>'), undefined);
 });
 test('reports round-trip search, all statuses and pagination in the URL', () => {

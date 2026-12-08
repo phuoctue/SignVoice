@@ -149,7 +149,7 @@ router.delete('/account', validate(z.object({body: deleteAccountBody})), async (
   try {
     await deleteOwnAccount(req.user!.id, req.body.currentPassword);
     res.clearCookie('signvoice_refresh', {path: '/api/v1/auth'});
-    res.json({success: true, data: {message: 'Đã xóa tài khoản và dữ liệu cá nhân.'}});
+    res.json({success: true, data: {message: 'Đã đóng tài khoản và đăng xuất. Dữ liệu vẫn được giữ; quản trị viên có thể mở lại tài khoản. Để yêu cầu xóa vĩnh viễn, xem email hỗ trợ tại /data-deletion.'}});
   } catch (error) { next(error); }
 });
 export default router;
