@@ -159,8 +159,20 @@ db.learning_review_quizzes.createIndex({userId:1,reviewScope:1},{name:'draft_rev
 Từ `backend/` của checkout có dependencies và đúng bộ media dùng để build image:
 
 ```powershell
-npm run db:check-dictionary-media:prod -- --env-file "E:\WorkSpace\SignVoice\SignVoice\backend\.env.production.local" --media-dir "E:\WorkSpace\SignVoice\SignVoice-dict\deploy\sign-library-media" --out "E:\WorkSpace\SignVoice\DICT1-media-summary.json"
+Set-Location "E:\WorkSpace\SignVoice\SignVoice-dict\backend"
+npm run db:check-dictionary-media:prod -- --env-file "E:\WorkSpace\SignVoice\SignVoice\backend\.env.production.local" --media-dir "E:\WorkSpace\SignVoice\SignVoice-media2\deploy\sign-library-media" --out "E:\WorkSpace\SignVoice\MEDIA2-media-summary.json"
 ```
+
+MEDIA2 dùng checker trong checkout `SignVoice-dict` đã có dependencies để kiểm tra đúng
+thư mục bake của worktree `SignVoice-media2` trước khi tích hợp/build. Bộ bake thêm 2.636 file
+(437 MP4, 2.199 JPG) chỉ có ở runtime local và khớp tên route; 20.728 file trùng tên khớp SHA-256,
+không ghi đè file cũ. Hai file giấy phép local-only ngoài mẫu tên không được sao chép;
+36 file chỉ có trong bộ bake vẫn được giữ. Tổng bộ bake sau đồng bộ: 23.400 file.
+Kết quả owner cần xác nhận: `missingVideo.entries = 0`, `missingVideo.references = 0` và
+`publishedMissingVideo.entries = 0`; `total = 3684` nếu DB không đổi từ lần DICT1.
+Đây là kỳ vọng nghiệm thu, chưa phải kết quả đo production: MEDIA2 chỉ chạy checker với cursor
+dữ liệu tổng hợp trong bộ nhớ, không kết nối DB thật. Nếu vẫn thiếu, giữ báo cáo để đối chiếu
+URL không hợp lệ hoặc tham chiếu ngoài bộ runtime local; không sửa DB để ép kết quả.
 
 Script chỉ đọc file env được chọn (mặc định `backend/.env.production.local`, không trộn shell/`.env`),
 pin SRV/TLS cluster production + DB `signvoice` như IDX1; chỉ `find` với projection, batch 50,
