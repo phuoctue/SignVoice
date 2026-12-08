@@ -30,7 +30,6 @@ export async function verifyPassword(hash: string, password: string): Promise<bo
 export async function needsRehash(hash: string): Promise<boolean> {
   try {
     return argon2.needsRehash(hash, {
-      type: argon2.argon2id,
       memoryCost: 65536,
       timeCost: 3,
       parallelism: 4,
