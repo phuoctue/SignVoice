@@ -1,0 +1,130 @@
+# Deploy SignVoice production lên Render bằng Docker
+
+Quyết định owner ngày 2026-12-08: service `signvoice`, nhánh `dev` sau khi Lead tích hợp, Singapore, **Free**, canonical **https://signvoice.id.vn**. Database duy nhất `signvoice` trên **cluster0.mkxvifd.mongodb.net**; launcher pin cả host và DB, không thể đổi pin để dùng cluster nxr34vk hoặc DB khác. Website Next standalone và Express dùng chung container; API nghe `0.0.0.0:$PORT`, Next chỉ loopback. Không chạy Python AI.
+
+## 1. Điều kiện trước deploy
+
+- Lead review diff và chủ dự án duyệt tay; Lead mới commit/push lên dev. Không dùng Blueprint test `render.yaml`; dùng `render.prod.yaml` và `Dockerfile.prod`.
+- **Free 512 MB RAM khó đủ ổn định cho Next SSR + API này.** API dùng `NODE_OPTIONS=--max-old-space-size=192`; launcher truyền riêng `--max-old-space-size=128` cho Next, không truyền secrets backend. Đây là giới hạn old-space V8, không phải giới hạn RSS: native argon2/sharp, Buffer, Mongo pool, tải body 50 MB và SSR có thể vượt tổng 512 MB. Chưa đo RAM/runtime; không coi caps là bằng chứng fit.
+- Nếu OOM: ưu tiên tách website sang service riêng hoặc cắt SSR/image optimization, giảm upload/body và concurrency trong task riêng; có thể tắt rewards job bằng `STREAK_REWARDS_ENABLED=false` nếu owner chấp nhận mất rewards, nhưng không bảo đảm đủ RAM. Không tăng heap để chữa OOM container. Muốn giữ toàn bộ chức năng ổn định có thể phải đổi compute, owner quyết định sau đo.
+- Free ngủ sau **15 phút** không có inbound traffic, cold start chậm; timers reward/notification không bảo đảm lịch lúc ngủ. 750 giờ workspace/tháng, không có persistent disk/Shell/one-off jobs. [Render Free](https://render.com/docs/free), [compute](https://render.com/pricing).
+- **Free chặn outbound SMTP 25/465/587.** Nhập credentials không làm các cổng này hoạt động: reset mật khẩu/email verification sẽ lỗi nếu provider chỉ có các cổng đó. Owner phải có SMTP TLS trên cổng khác được provider hỗ trợ (ví dụ 2525 với STARTTLS), hoặc duyệt task chuyển sang mail API/plan khác; chưa xác minh provider thực tế, không hứa email hoạt động. [Render SMTP](https://render.com/articles/can-i-send-email-over-smtp-from-render).
+- Backup dữ liệu/index, xác nhận admin đang có và nghiệm thu checklist bên dưới trước khi đổi DNS. Docker build/RSS/Render runtime chưa được xác minh nếu máy không có daemon; không dùng báo cáo static làm acceptance production.
+
+## 2. Environment và secrets
+
+Nguồn owner: `backend/.env.production.local` của checkout vận hành. RP1R chỉ đọc **tên biến**; có cả `ADMIN_EMAIL` và `ADMIN_PASSWORD`, không biết giá trị hay tài khoản có tồn tại trong DB. Không gửi file/giá trị vào chat, Git, build args hay log. `.dockerignore` loại `.env*`, tmp-work, secrets, service-account/credential files và private keys kể cả dưới media được include. Không đóng gói env hoặc secret file.
+
+| Tên biến | Hành động owner trong Render |
+| --- | --- |
+| `MONGODB_URI` | Paste URI production hiện có, tự kiểm DB `signvoice`, SRV host `cluster0.mkxvifd.mongodb.net`, TLS; không thêm dbName/TLS/proxy override. Không in URI để kiểm. |
+| `PROD_ATLAS_CLUSTER_HOST`, `PUBLIC_ORIGIN`, `CORS_ALLOWED_ORIGINS` | Blueprint đã đặt host trên, `https://signvoice.id.vn`, và hai origins apex/www. Launcher từ chối origin khác kể cả onrender. |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | **GIỮ NGUYÊN giá trị production hiện có**, paste qua Add from .env; không generateValue, không rotate. Hai secret phải khác nhau và dài >=32 ký tự. Giữ TTL và session-chain/DB phiên để duy trì phiên. |
+| `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | Giữ TTL production hiện có. |
+| `WEB_ORIGIN`, `OAUTH_BACKEND_ORIGIN`, `OAUTH_FRONTEND_ORIGIN`, `PASSWORD_RESET_ORIGIN` | Cùng `https://signvoice.id.vn` hoặc để trống cho launcher điền; không giữ domain/localhost cũ. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Cùng có hoặc cùng vắng; secret nhập riêng. |
+| `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `FACEBOOK_GRAPH_API_VERSION` | Cặp app credentials; cần Graph version dạng vN.N còn được app hỗ trợ. |
+| `GOOGLE_CALLBACK_URL`, `FACEBOOK_CALLBACK_URL` | Đúng callback ở mục 6 hoặc trống để launcher điền. |
+| `OAUTH_STATE_TTL_SECONDS` | Giữ policy 60–900 giây. |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_PORT`, `SMTP_SECURE` | Credentials bắt buộc; chọn cổng thực sự dùng được trên Free, không tắt TLS để vượt lỗi. Chưa kiểm kết nối SMTP. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Không tạo/upsert admin khi boot. Có thể bỏ hai biến nếu không dùng; password nếu đặt phải mạnh >=12 ký tự. Xem mục 4. |
+| `SESSION_CHAIN_MODE`, `SESSION_CHAIN_CONTROL_DB`, `SESSION_CHAIN_CONTROL_COLLECTION` | Giữ policy hiện có. Default compat, control DB riêng `signvoice_prod_control`, collection `transitions`; không đổi sang compat nếu đang enforcement. |
+| `SESSION_CHAIN_TRANSITION_ID`, `SESSION_CHAIN_POLICY_VERSION`, `SESSION_CHAIN_DIGEST`, `SESSION_CHAIN_WINDOW_MS`, `SESSION_CHAIN_CLOCK_BUDGET_MS` | Giữ đủ nếu enforcement đang hoạt động; compat không có transition active. Không xóa/chèn policy để vượt guard. |
+| `PRIVACY_OPERATOR_NAME`, `SUPPORT_EMAIL`, `LOG_LEVEL` | Giữ thông tin vận hành/pháp lý phù hợp; không log toàn bộ env. |
+| `SIGNVOICE_CF_ACCOUNT_ID`, `SIGNVOICE_CF_API_TOKEN`, `SIGNVOICE_CF_MODEL` | Tùy chọn AI văn bản trực tiếp Cloudflare, độc lập Python; bỏ account/token dùng rules fallback. Token chỉ backend. |
+| `FIREBASE_PROJECT_ID`, `GOOGLE_APPLICATION_CREDENTIALS` | Không import đường dẫn service-account máy cũ. Mặc định không có FCM credential trong image; nếu cần push, owner provision Render Secret File riêng, không COPY JSON. |
+| `NODE_ENV`, `PORT`, `DEPLOY_TARGET`, `NEXT_INTERNAL_PORT`, `CAMERA_TEMPLATE_DIR`, `NODE_OPTIONS` | Không import giá trị máy cũ: Docker/Render/Blueprint quản lý production, port và heap. |
+| `SIGNVOICE_ENV_FILE`, `SIGNVOICE_LOCAL_ATLAS`, `AUTH_RATE_LIMIT_ENFORCE_IN_TEST`, `RENDER_TEST_ALLOW_HTTP` | Cấm trong container production, kể cả giá trị false; preflight dừng nếu hiện diện. |
+| `SWAGGER_ENABLED`, `AI_PUBLIC_PROXY`, `NEXT_PROXY_ENABLED`, `NEXT_PROXY_ORIGIN` | Launcher cố định false, false, true và loopback. Direct server invocation cũng áp dụng guard/defaults trước khi tạo env. |
+| `TRUST_PROXY` | Blueprint 1 hop; xác minh chain Render thực tế/client IP và rate limit. Không dùng true hoặc /0. |
+| `PRODUCTION_REWARD_SEED` | Mặc định vắng/false. Chỉ true sau backup + review catalog để chủ động cho phép upgrade lúc boot, rồi bỏ flag và redeploy. |
+| `TEST_DNS_SERVERS`, `TEST_ATLAS_CLUSTER_HOST` | Không import cấu hình test; host test deny-check tùy chọn không thay production pin. |
+
+Owner tự mở Render → Environment → Add variable → **Import from .env / Add from .env**, paste chỉ dòng được phép từ nguồn tin cậy. Giữ đúng hai JWT production, xóa biến cấm/đường dẫn local trong bản nháp, thay domain và cổng SMTP cần thiết; **Save only** để review trước deploy. Không tạo bản sao env trong repo. `sync:false` chỉ prompt lúc tạo Blueprint; cập nhật sau đó ở Dashboard. [Render environment](https://render.com/docs/configure-environment-variables).
+
+## 3. Atlas, index và dữ liệu (chỉ owner thao tác)
+
+1. Snapshot/export **signvoice trên cluster0.mkxvifd.mongodb.net** và control DB, lưu `getIndexes()` của collections và kế hoạch restore đã thử. Snapshot Atlas có sẵn hay không phụ thuộc tier; nếu không có, dùng backup được owner quản lý, không đợi deploy mới chuẩn bị.
+2. Network Access: allowlist các outbound CIDR của **đúng service Singapore**, lấy trong Connect → Outbound. Không bắt buộc `0.0.0.0/0`; chỉ mở rộng nếu owner chấp nhận rồi thu hẹp. User runtime quyền tối thiểu trên DB app và chỉ đọc control; provisioning dùng principal riêng. [Render outbound IP](https://render.com/docs/outbound-ip-addresses).
+3. So sánh dữ liệu/index trên bản sao trước. Không chạy seed/reset/cleanup/import tùy tiện trên DB hiện có. Runtime production đã đặt `autoIndex:false,autoCreate:false` và không tự provision sentence indexes.
+4. Bảy index hiệu năng/Q2 dưới đây **chưa phải toàn bộ schema**; xem [Q2 indexes](active/Q2_LEARNING_ADMIN_INDEXES.md), `ReviewQuiz.model.ts`, reward/sentence models và scripts. Bảo toàn unique/TTL auth/practice hiện có.
+
+```javascript
+// Chỉ owner, trong đúng DB signvoice sau backup và kiểm index hiện có.
+db.learning_word_progress.createIndex({userId:1,stage:1,nextReviewAt:1},{name:'learning_review_due'})
+db.learning_word_progress.createIndex({stage:1,userId:1},{name:'admin_learning_stage_user'})
+db.learning_word_progress.createIndex({topicId:1,stage:1,userId:1},{name:'admin_learning_topic_stage_user'})
+db.learning_word_progress.createIndex({userId:1},{name:'admin_learning_camera_attempted',partialFilterExpression:{'camera.attempts':{$gt:0}}})
+db.learning_events.createIndex({createdAt:-1},{name:'admin_learning_events_recent'})
+db.learning_events.createIndex({topicId:1,kind:1,entryId:1,createdAt:-1},{name:'admin_learning_topic_attempts'})
+db.learning_review_quizzes.createIndex({userId:1,reviewScope:1},{name:'draft_review_queue_scope',unique:true,partialFilterExpression:{status:'DRAFT',reviewScope:{$exists:true}}})
+```
+
+Từ checkout quản trị đã cài dependencies, với env production qua cơ chế bí mật được owner quản lý, `DEPLOY_TARGET` vắng (có thể dùng `SIGNVOICE_ENV_FILE` chỉ trên máy quản trị):
+
+```powershell
+npm run db:indexes
+npm run db:reward-indexes
+npx --no-install tsx scripts/sentence-indexes.ts
+# Chỉ sau dry-run, backup, kiểm dữ liệu trùng/TTL và duyệt tay:
+npm run db:indexes -- --apply
+npm run db:reward-indexes -- --apply
+npx --no-install tsx scripts/sentence-indexes.ts --apply
+```
+
+- `db:indexes --apply` có thể drop text index DictionaryEntry cũ và TTL SearchHistory/AuditLog cũ rồi tạo schema indexes; không xóa documents trực tiếp nhưng TTL **có thể tự xóa history quá 90 ngày/audit quá 365 ngày** sau khi áp dụng. Backup dữ liệu thật, không chỉ definition index; image rollback không hoàn tác TTL deletion.
+- Sentence provision tạo unique progress `(userId,unitId,contentVersion)`, TTL `sentence_exercises.purgeAt` (expireAfterSeconds:0), các query indexes theo model. TTL có thể purge receipt đã hết hạn; duplicate làm unique build thất bại, không tự xóa duplicate để vượt lỗi.
+- Reward indexes: unique sparse `seedKey`, unique grant `(userId,definitionId,period)`, voucher `(definitionId,codeHash)` và query indexes theo models. Startup chỉ verify, thiếu thì fail closed.
+- **Legacy quiz**: nếu còn chính xác index `userId_1_topicId_1` unique partial `{status:'DRAFT'}`, production dừng với `LEARNING_LEGACY_INDEX_REQUIRES_OWNER_MIGRATION`, không drop. Owner backup, kiểm duplicates rồi tạo **draft_topic_scope** `(userId,topicId)` unique partial `{status:'DRAFT',topicId:{$exists:true}}` và **draft_collection_scope** `(userId,collectionId)` unique partial `{status:'DRAFT',collectionId:{$exists:true}}`, cùng `draft_review_queue_scope`. Xác minh đủ replacements/options rồi owner mới drop đúng legacy index; không dùng syncIndexes/drop toàn bộ. Script db:indexes không tự retire legacy này.
+
+## 4. Boot writes, admin, seed và assets
+
+| Giai đoạn production | Tác động trên DB đã có dữ liệu |
+| --- | --- |
+| Launcher, Next standalone, env validation | Không kết nối AI, không seed/migration; chuẩn bị DNS và health Next trước API. Next không nhận backend secrets. |
+| connectDatabase + loadChainTransition | Kết nối; đọc control record, không sửa policy; tắt automatic create/index. |
+| ensureLearningIndexes | init models không DDL với options production; đọc quiz indexes; gặp legacy index thì dừng, không drop/backup local. |
+| ensureSentenceIndexes + readiness | Chỉ đọc metadata và verify đủ schema indexes; không create collection/index production. |
+| initializeRewards mặc định | Verify reward indexes; **không seed/update/archive catalog**. |
+| PRODUCTION_REWARD_SEED=true | Backfill message EMOJI thiếu; archive/deactivate mọi GOAL chưa archive (kể cả admin-defined); upsert defaults theo seedKey; refresh name/message/tier/icon/frameStyle của seed rows chưa editedByAdmin với tên phù hợp. Không sửa grants/stock/users, không delete documents; vẫn là mutation cần backup và owner duyệt. |
+| createApp + warmup | Mount routes, warm anonymous shells; warm dictionary sau API có thể ghi cache local. Không gọi generic seed/migration. |
+| Production jobs sau listen | Notification delivery chạy tick ngay: nếu pushConfigured thì lease/check thiết bị, refresh/upsert notification, cập nhật deliveredAt/release lease và gửi FCM; có thể xóa device registration không hợp lệ/UNREGISTERED; mặc định thiếu FCM config nên không vào batch; rewards job chạy ngay và mỗi phút: có thể cấp grant, trừ stock, cập nhật user dataVersion/checkpoint và thêm audit/notification. Ledger mặc định thiếu external directory/key nên tắt, recovery degraded; nếu owner bật sẽ tạo outbox/counter/barrier và export/checkpoint. Guest cleanup mặc định tắt; chỉ enabled + control gate mới xóa guest hết retention ở tick sau 15 phút. Không import cleanup/ledger flags từ máy cũ. |
+
+Không thể tuyên bố mọi migration/seed/TTL đều không xóa dữ liệu người dùng: scripts được chỉ định không gọi delete user trực tiếp, nhưng TTL và guest cleanup có đường xóa đã nêu. Không chạy bất kỳ lệnh quản trị nào tự động trong Docker CMD. Job writes là business behavior hiện có, không phải migration; owner kiểm tra trên bản sao trước cutover.
+
+`ADMIN_EMAIL`/`ADMIN_PASSWORD` chỉ cấu hình/validation; startup không lookup/upsert admin, không chứng minh tài khoản tồn tại. Owner đăng nhập admin hiện có hoặc tự kiểm tra users bằng công cụ quản trị tin cậy, không gửi password/hash/token vào báo cáo. Nếu chưa có production admin: cần task provision production riêng được duyệt, không đổi NODE_ENV để vượt guard.
+
+`db:create-admin` đã bỏ hardcoded credentials và không in credentials: luôn từ chối production/DEPLOY_TARGET; test DB cần ADMIN_EMAIL/PASSWORD explicit >=12 ký tự. Dev local `signvoice` chỉ được dùng `NODE_ENV=development`, URI loopback và `npm run db:create-admin -- --allow-local-dev`. Không đổi password/promote account đã có. `db:seed` trước trỏ file mất; nay stub fail closed exit 1, không kết nối hay seed. `db:seed:local-dictionary` giữ guard local-only riêng. Không dùng `db:create-test-accounts`/`db:clean` trên production; đây là tool cũ ngoài luồng deploy, không có trong runtime image.
+
+Media/templates giữ như test, gồm **THIRD_PARTY_UNCLEARED** theo owner chấp nhận; không tuyên bố đã clear giấy phép. DB dictionary mapping/hash/URL phải khớp file bake. Template và media root-owned read-only, process USER node; chỉ cache/uploads writable. Template NEEDS_REVIEW/calibrated:false không tự thành READY. File upload/cache mới mất khi redeploy/restart; media bake giữ theo image. Helper Next vẫn WEBSITE_INDEXABLE=false (noindex), SEO follow-up riêng. FCM không có service-account mặc định; Cloudflare text AI tùy env.
+
+## 5. Tạo service và nghiệm thu trước DNS
+
+1. Render New Blueprint → repo GitLab nhánh **dev**, path **render.prod.yaml**. Review chỉ service **signvoice**, Dockerfile.prod, Singapore, **plan free**, domain signvoice.id.vn, autoDeploy:false, health `/health/live`. Apex tự thêm www redirect về apex; không tạo service trùng với test.
+2. Import env như mục 2, provision indexes/admin/backup bằng owner như mục 3–4. Không tạo database Render; không ghi đè Docker Command.
+3. Apply có thể deploy ngay lần đầu dù autoDeploy false. Chỉ Apply khi owner duyệt; về sau Manual Deploy đúng commit đã được Lead tích hợp. Không thêm secrets vào build args/layers.
+4. Log chỉ tên biến/lỗi đã redacted. Health live chỉ chứng minh listener; health ready cần DB và sentence indexes. Chạy Docker build/UID/perms/layers và RSS/cold-start smoke trên môi trường owner kiểm soát trước acceptance.
+
+## 6. DNS VinaHost, OAuth và email
+
+1. Ghi lại/export zone cũ và TTL; hạ TTL từ sớm. Trong Render thêm **signvoice.id.vn** làm canonical, www tự redirect về apex. Copy chính xác hostname `<service>.onrender.com` được Dashboard cấp, không suy ra từ service name.
+2. VinaHost: **thay bản ghi A `@` đang trỏ IP hosting VinaHost cũ** bằng target Render. Nếu hỗ trợ ALIAS/ANAME/flattening, dùng target onrender; nếu không, dùng **A @ → 216.24.57.1** theo hướng dẫn Render hiện tại và đối chiếu lại Dashboard lúc làm. Xóa A trùng/default forwarding gây phân giải về host cũ; xóa AAAA cho apex/www trừ khi Render yêu cầu rõ. **CNAME www → hostname onrender của service**, bỏ A/CNAME cũ xung đột ở www. Giữ MX/SPF/DKIM/DMARC/TXT verification và record test không liên quan. [DNS Render](https://render.com/docs/configure-other-dns).
+3. Verify Custom Domain và TLS, kiểm apex 200 và www redirect HTTPS apex trước chuyển toàn bộ traffic. Không cho onrender vào CORS để né cấu hình domain. [Custom domains](https://render.com/docs/custom-domains).
+4. Google Cloud Console → OAuth web client: Authorized JavaScript origins **https://signvoice.id.vn**; thêm **https://www.signvoice.id.vn** nếu có entry flow tại www (thông thường redirect trước). Authorized redirect URI **https://signvoice.id.vn/api/v1/auth/oauth/google/callback**. Giữ callback cũ trong cửa sổ rollback; cập nhật Authorized Domains/consent app signvoice.id.vn và trạng thái publish/test users.
+5. Facebook Developers → Facebook Login: Valid OAuth Redirect URI **https://signvoice.id.vn/api/v1/auth/oauth/facebook/callback**; App Domains `signvoice.id.vn`, Website URL https://signvoice.id.vn/, kiểm Live mode, permissions, privacy/deletion URLs, Graph version. Không thêm wildcard hoặc callback www khi launcher canonical apex.
+6. Owner xác minh nhà cung cấp SMTP và cổng TLS được Free cho phép; kiểm verified sender/domain SPF/DKIM/DMARC. Kiểm reset/verification email thật sau khi owner cho phép, không coi preflight env là SMTP test.
+
+## 7. Smoke, cutover và rollback
+
+- [ ] Docker build được; USER không root, media/template đọc được và không sửa được bởi node; image/layers không có env, private key, service-account, tmp-work hoặc secret test.
+- [ ] `/health/live` 200; `/health/ready` 200; log không lộ URI/credential; sai host/DB/origin/JWT/proxy/session policy phải dừng trước mở ingress.
+- [ ] Apex `/`, `/tu-dien`, `/dang-nhap`, `/app` tải Next; www redirect apex; sign-media clip/template hợp mapping. Noindex là hành vi hiện tại.
+- [ ] Đăng nhập USER/ADMIN, quyền admin, refresh/logout và token trước cutover; cookies Secure/HttpOnly/SameSite, CORS từ origin ngoài bị chặn, client IP/rate-limit đúng qua proxy.
+- [ ] Google/Facebook callback và cancel/error; reset mật khẩu/verification email thực nhận; không đưa token/ticket vào URL/log.
+- [ ] `/sign-ai/health` trả **503 AI_UNAVAILABLE ngay**, không đợi upstream; WebSocket không attach AI proxy khi tắt. Web client chuyển offline/error và có deadline 10 giây nếu handshake không trả; nút thử lại thủ công, không chờ AI để boot hoặc login. Luyện từ điển/template cục bộ vẫn theo capability hiện có; không hứa camera AI nhận diện.
+- [ ] Kiểm catalog/reward stock/grants trước/sau, sentence readiness, dictionary/search/media/learning; không seed/reset để chữa lỗi.
+- [ ] Cold start sau >15 phút và tải đồng thời SSR + login/argon2 + upload: ghi RSS tổng hai process, OOM/restart, latency. 512 MB chưa có bằng chứng fit; dừng cutover nếu không ổn định.
+- [ ] Giữ host cũ hoạt động trong cửa sổ rollback, cùng DB/policy/JWT; tránh hai instance chạy jobs cùng lúc nếu chưa nghiệm thu concurrency. Chỉ đổi DNS sau smoke/owner approval, theo dõi lỗi và email.
+- [ ] Rollback: restore DNS A/CNAME/AAAA đã lưu và env/image commit trước; giữ JWT/policy cũ. Không tự restore snapshot đè writes mới. Nếu seed/TTL/DDL đã chạy, owner reconciliation/restore có kế hoạch riêng, image rollback không hoàn tác dữ liệu đã đổi/xóa.
+
+Báo cáo RP1R ghi rõ giới hạn local-only; chưa có production acceptance cho tới khi owner thực hiện các mục phụ thuộc hạ tầng trên.

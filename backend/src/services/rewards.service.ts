@@ -1,3 +1,4 @@
+import {env} from '../config/env';
 import mongoose, {ClientSession, InferSchemaType, PipelineStage, Types} from 'mongoose';
 import {RewardDefinition, RewardEvaluation, RewardGrant, RewardVoucher, avatarKeys} from '../models/Reward.model';
 import {WordProgress} from '../models/Learning.model';
@@ -63,7 +64,8 @@ export async function seedRewards() {
 export async function initializeRewards() {
   if (!rewardsEnabled()) return;
   await ensureRewardIndexes();
-  await seedRewards();
+  // Catalog upgrades can archive GOAL definitions; production needs explicit owner approval.
+  if (!env.isProduction || process.env.PRODUCTION_REWARD_SEED === 'true') await seedRewards();
 }
 type ManualGrant = {actor: Types.ObjectId; reason: string};
 function rewardPeriod(definition: InferSchemaType<typeof RewardDefinition.schema>, streak: RewardStreak) {

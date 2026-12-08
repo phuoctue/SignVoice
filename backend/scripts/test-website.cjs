@@ -36,7 +36,7 @@ function websiteEnvironment(apiPort, canonicalOrigin) {
     API_INTERNAL_ORIGIN: nextOrigin(apiPort), WEBSITE_CANONICAL_ORIGIN: canonicalOrigin, WEBSITE_INDEXABLE: 'false' };
 }
 
-async function startWebsite(root, port, apiPort, canonicalOrigin) {
+async function startWebsite(root, port, apiPort, canonicalOrigin, nodeOptions) {
   const website = path.join(root, 'apps/website');
   if (!fs.existsSync(path.join(website, '.next/BUILD_ID'))) {
     throw new Error('Next production build is missing. Run npm run build from the workspace root.');
@@ -53,7 +53,7 @@ async function startWebsite(root, port, apiPort, canonicalOrigin) {
   });
   const next = spawn(process.execPath, args, {
     cwd: website, windowsHide: true, stdio: 'inherit',
-    env: { ...websiteEnvironment(apiPort, canonicalOrigin), HOSTNAME: '127.0.0.1', PORT: String(port) },
+    env: { ...websiteEnvironment(apiPort, canonicalOrigin), ...(nodeOptions ? {NODE_OPTIONS: nodeOptions} : {}), HOSTNAME: '127.0.0.1', PORT: String(port) },
   });
   let spawnFailed = false;
   next.once('error', () => { spawnFailed = true; });

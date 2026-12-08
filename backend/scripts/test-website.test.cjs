@@ -108,3 +108,23 @@ setTimeout(() => server.close(), 5000).unref();
   });
   assert.equal((await once(child, 'exit'))[0], 0);
 });
+
+test('production can cap the Next child heap without forwarding backend secrets', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'signvoice-prod-next-'));
+  t.after(() => rm(root, {recursive:true,force:true}));
+  const website = path.join(root, 'apps/website');
+  await mkdir(path.join(website,'.next'),{recursive:true});
+  await writeFile(path.join(website,'.next/BUILD_ID'),'fixture');
+  await writeFile(path.join(website,'server.js'), `
+const assert=require('node:assert/strict');
+assert.equal(process.env.NODE_OPTIONS,'--max-old-space-size=128');
+assert.equal(process.env.MONGODB_URI,undefined);
+require('node:http').createServer((req,res)=>res.end('{"status":"ok"}')).listen(Number(process.env.PORT),'127.0.0.1');
+`);
+  const probe=createServer().listen(0,'127.0.0.1');
+  await once(probe,'listening');
+  const port=probe.address().port;
+  await new Promise(resolve=>probe.close(resolve));
+  const stop=await startWebsite(root,port,3003,'https://signvoice.id.vn','--max-old-space-size=128');
+  stop();
+});

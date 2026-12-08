@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 import { isIP } from 'node:net';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { isAllowedAtlasHost, isAtlasMongoUri, isTestAtlasDatabase, localMongoClient } from './local-mongo';
 
@@ -28,12 +29,17 @@ export function parseDemoRecorders(value: string): Map<string, string> {
 }
 
 const DEV_MONGODB_URI = 'mongodb://signvoice:dev_password@localhost:27017/signvoice?authSource=admin';
+// Apply guarded defaults before constructing env, including on direct server invocation.
+if (deployTarget === 'render-prod' && process.env.NODE_ENV === 'production') {
+  Object.assign(process.env, createRequire(__filename)('../../scripts/start-render-prod.cjs').renderProdEnvironment(process.env).values);
+}
 const localAtlasRequested = process.env.SIGNVOICE_LOCAL_ATLAS === 'true';
 const webOrigin = process.env.WEB_ORIGIN || 'http://localhost:3002';
 const isLocalAtlas = process.env.NODE_ENV === 'development' ? localAtlasRequested
   : process.env.NODE_ENV === 'test' ? localAtlasFromProcess : false;
 // Cloud test (Render) has no env files; its launcher sets the Atlas flag only after the URI guard.
 const isRenderTest = deployTarget === 'render-test' && process.env.NODE_ENV === 'test' && isLocalAtlas;
+const isRenderProd = deployTarget === 'render-prod' && process.env.NODE_ENV === 'production';
 const WEAK_ADMIN_PASSWORDS = new Set(['admin123456', 'admin', 'password', 'changeme']);
 
 export function parseTrustProxy(raw: string | undefined): false | number | string {
@@ -67,7 +73,7 @@ export const env = {
   // Server
   PORT: parseInt(process.env.PORT || '3000', 10),
   // Render routes public traffic to the container interface; every other Atlas mode stays on loopback.
-  LISTEN_HOST: process.env.NODE_ENV === 'production' || (isLocalAtlas && !isRenderTest) ? '127.0.0.1' : '0.0.0.0',
+  LISTEN_HOST: (process.env.NODE_ENV === 'production' && !isRenderProd) || (isLocalAtlas && !isRenderTest) ? '127.0.0.1' : '0.0.0.0',
   NEXT_PROXY_ENABLED: process.env.NEXT_PROXY_ENABLED === 'true',
   NEXT_PROXY_ORIGIN: process.env.NEXT_PROXY_ORIGIN,
   PUBLIC_ORIGIN: process.env.PUBLIC_ORIGIN || '',
@@ -132,8 +138,8 @@ export const env = {
 
 if (env.isProduction && localAtlasRequested) {
   throw new Error('SIGNVOICE_LOCAL_ATLAS=true is not allowed in production.');
-} else if (deployTarget !== undefined && !isRenderTest) {
-  throw new Error('DEPLOY_TARGET only accepts render-test with NODE_ENV=test from the test Atlas launcher.');
+} else if (deployTarget !== undefined && !isRenderTest && !isRenderProd) {
+  throw new Error('DEPLOY_TARGET requires the matching Render launcher and NODE_ENV.');
 } else if (env.isLocalAtlas) {
   if (!isAtlasMongoUri(env.MONGODB_URI)) throw new Error('Local Atlas requires a valid Atlas SRV URI with TLS and no SOCKS proxy.');
   if (env.isTest && !isTestAtlasDatabase(new URL(env.MONGODB_URI).pathname.slice(1))) {

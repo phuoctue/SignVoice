@@ -11,6 +11,7 @@
 !backend/tsconfig.json
 !backend/src
 !backend/scripts/start-render-test.cjs
+!backend/scripts/start-render-prod.cjs
 !backend/scripts/test-atlas-target.cjs
 !backend/scripts/test-dns-fallback.cjs
 !backend/scripts/test-website.cjs
@@ -50,3 +51,20 @@ deploy/sign-library-media/**/*.apk
 deploy/sign-library-media/**/*.zip
 deploy/sign-library-media/**/*.exe
 deploy/sign-library-media/**/*.test.*
+
+# Final deny rules also apply beneath re-included media/template folders.
+**/.env*
+**/tmp-work
+**/secrets
+**/*serviceaccount*
+**/*service-account*
+**/*service_account*
+**/*firebase-adminsdk*
+**/*credentials*.json
+**/*.pem
+**/*.key
+**/.git
+**/*serviceAccount*
+**/*ServiceAccount*
+**/secret*
+**/Secret*
