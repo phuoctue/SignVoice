@@ -85,10 +85,11 @@ async function privateOutput(file: string) {
   const handle = await open(absolute, 'wx', 0o600);
   try {
     if (process.platform === 'win32') {
-      const identity = execFileSync('whoami.exe', ['/user', '/fo', 'csv', '/nh'], {encoding: 'utf8', windowsHide: true});
+      const system32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
+      const identity = execFileSync(path.join(system32, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], {encoding: 'utf8', windowsHide: true});
       const sid = identity.match(/S-1-\d+(?:-\d+)+/)?.[0];
       if (!sid) throw new Error();
-      execFileSync('icacls.exe', [absolute, '/inheritance:r', '/grant:r', `*${sid}:F`], {stdio: 'pipe', windowsHide: true});
+      execFileSync(path.join(system32, 'icacls.exe'), [absolute, '/inheritance:r', '/grant:r', `*${sid}:F`], {stdio: 'pipe', windowsHide: true});
     } else await handle.chmod(0o600);
     return handle;
   } catch (error) {await handle.close(); throw error;}
