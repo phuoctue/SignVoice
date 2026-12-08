@@ -31,7 +31,7 @@ beforeEach(async () => {
   await LearningEvent.deleteMany({userId}); await UserNotification.deleteMany({userId});
 });
 afterAll(disconnectDatabase);
-afterEach(() => {vi.useRealTimers(); vi.unstubAllEnvs();});
+afterEach(() => {vi.unstubAllEnvs();});
 async function activity(days: number, end = now, owner = userId) {
   // Voucher scenarios require the reserved server-graded origin; H1 covers rejection of self ratings.
   await LearningEvent.create(Array.from({length: days}, (_, i) => ({userId: owner, entryId: new Types.ObjectId(), topicId: new Types.ObjectId(), topicName: 'Rewards', kind: 'PRACTICE', practiceId: `session:${new Types.ObjectId()}`, score: 10, applied: true, createdAt: new Date(+end - i * 86400000)})));
@@ -102,15 +102,18 @@ it('does not double-grant a recurring streak when a backfill moves its start dat
   expect(await RewardGrant.countDocuments({definitionId: reward._id})).toBe(1);
 });
 it('preview does not grant, CSV escapes formulas and voucher exhaustion rolls the transaction back', async () => {
-  vi.useFakeTimers({toFake: ['Date']}); vi.setSystemTime(now);
-  const reward = await definition({kind: 'VOUCHER_CODE', name: '=FORMULA'}); await activity(7, new Date(+now - 86400000));
-  await evaluateRewards(userId, now);
+  // Keep the MongoDB heartbeat clock real; preview uses the request's current time.
+  const previewNow = new Date();
+  const activityEnd = new Date(+previewNow - 86400000);
+  activityEnd.setUTCHours(12, 0, 0, 0); // Distinct completed days across the saved New York timezone's DST changes.
+  const reward = await definition({kind: 'VOUCHER_CODE', name: '=FORMULA'}); await activity(7, activityEnd);
+  await evaluateRewards(userId, previewNow);
   expect((await RewardDefinition.findById(reward._id))!.grantedCount).toBe(0);
   expect(await RewardGrant.countDocuments()).toBe(0);
   await request(app).post(`/api/v1/admin/rewards/${reward._id}/vouchers`).set('Authorization', admin).send({codes: ['CODE']}).expect(200);
   const preview = await request(app).post(`/api/v1/admin/rewards/${reward._id}/preview`).set('Authorization', admin).send({}).expect(200);
   expect(preview.body.data.wouldReceive).toBe(1); expect(await RewardGrant.countDocuments()).toBe(0);
-  await evaluateRewards(userId, now);
+  await evaluateRewards(userId, previewNow);
   expect(await RewardGrant.countDocuments({userId,definitionId:reward._id})).toBe(1);
   const csv = await request(app).get('/api/v1/admin/rewards/grants?export=csv').set('Authorization', admin).expect(200);
   expect(csv.body.data.csv).toContain("'=FORMULA"); expect(csv.body.data.csv).not.toContain('CODE');
