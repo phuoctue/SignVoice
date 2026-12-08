@@ -20,14 +20,6 @@ if (explicitEnvFile && loaded.error) {
   throw new Error('Unable to load explicit SIGNVOICE_ENV_FILE; no fallback is allowed');
 }
 
-export function parseDemoRecorders(value: string): Map<string, string> {
-  return new Map(value.split(';').flatMap(entry => {
-    const separator = entry.indexOf('=');
-    const email = entry.slice(0, separator).trim().toLowerCase(), person = entry.slice(separator + 1).trim();
-    return separator > 0 && email && person ? [[email, person] as [string, string]] : [];
-  }));
-}
-
 const DEV_MONGODB_URI = 'mongodb://signvoice:dev_password@localhost:27017/signvoice?authSource=admin';
 // Apply guarded defaults before constructing env, including on direct server invocation.
 if (deployTarget === 'render-prod' && process.env.NODE_ENV === 'production') {
@@ -113,10 +105,6 @@ export const env = {
   OAUTH_FRONTEND_ORIGIN: process.env.OAUTH_FRONTEND_ORIGIN || '',
   GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || '',
 
-  // "Quay demo": recordings go to the owner's Google Drive through an Apps Script web app (docs/quay-demo).
-  DEMO_DRIVE_URL: process.env.DEMO_DRIVE_URL || '',
-  DEMO_DRIVE_SECRET: process.env.DEMO_DRIVE_SECRET || '',
-  DEMO_RECORDERS: parseDemoRecorders(process.env.DEMO_RECORDERS || ''),
   FACEBOOK_CALLBACK_URL: process.env.FACEBOOK_CALLBACK_URL || '',
   FACEBOOK_GRAPH_API_VERSION: process.env.FACEBOOK_GRAPH_API_VERSION || '',
   OAUTH_STATE_TTL_SECONDS: Number(process.env.OAUTH_STATE_TTL_SECONDS || '600'),

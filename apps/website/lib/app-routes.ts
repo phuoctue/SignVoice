@@ -9,12 +9,7 @@ export const desktopRoutes: readonly AppRoute[] = [
   { id: "communicate", label: "Giao tiếp", next: "/app/giao-tiep" },
   { id: "dictionary", label: "Học tập", next: "/app/tu-dien" },
   { id: "history", label: "Hội thoại", next: "/app/hoi-thoai" },
-  { id: "demo", label: "Quay demo", next: "/app/quay-demo" },
 ];
-
-export function visibleDesktopRoutes(permissions: readonly string[] = []) {
-  return desktopRoutes.filter(route => route.id !== "demo" || permissions.includes("demo:record"));
-}
 
 export const mobileRoutes: readonly AppRoute[] = [
   { id: "home", label: "Trang chủ", next: "/app" },

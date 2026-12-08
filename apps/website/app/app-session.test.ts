@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { accountMenuLinks } from "../lib/app-account-menu.ts";
 import { conversationsRead, earlyReads, topicsRead, progressSummaryRead } from "../lib/app-reads.ts";
-import { appRoutes, appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes, visibleDesktopRoutes } from "../lib/app-routes.ts";
+import { appRoutes, appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes } from "../lib/app-routes.ts";
 import { createAppSession } from "../lib/app-session.ts";
 import { safeReturn, sessionExpired, signedInDestination } from "../lib/auth-rules.ts";
 import { clearSessionHint, isMemberHint, publishSession, readSessionHints, rememberMember } from "../lib/auth-session.ts";
@@ -17,69 +17,14 @@ const rejected = (status: number, code: string) => Response.json({ success: fals
 const tokens = (accessToken: string) => success({ accessToken, refreshToken: "unused-fixture" });
 const readObject = (value: unknown) => value && typeof value === "object" ? value : undefined;
 
-test("demo upload can wait 90 seconds while other requests retain the 15 second timeout", async t => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const signals: AbortSignal[] = [];
-  const session = createAppSession(() => assert.fail(), request((path, init) => {
-    if (path.endsWith("/refresh")) return tokens("fixture");
-    if (path.endsWith("/me")) return success(user);
-    const signal = init!.signal!;
-    signals.push(signal);
-    return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
-  }));
-  await session.restore(true);
-  const long = session.request("/api/v1/demo-recordings", readObject, { method: "POST", timeoutMs: 90_000 });
-  const normal = session.request("/api/v1/demo-recordings", readObject);
-  const longAborted = assert.rejects(long, { name: "AbortError" });
-  const normalAborted = assert.rejects(normal, { name: "AbortError" });
-  t.mock.timers.tick(15_000);
-  assert.equal(signals[0].aborted, false);
-  assert.equal(signals[1].aborted, true);
-  await normalAborted;
-  t.mock.timers.tick(74_999);
-  assert.equal(signals[0].aborted, false);
-  t.mock.timers.tick(1);
-  await longAborted;
-  session.close();
-});
-
-test("private media uses bearer auth, refreshes expired access and returns bytes with cancellation", async () => {
-  let refreshes = 0;
-  const session = createAppSession(() => assert.fail("unexpected expiry"), request((path, init) => {
-    if (path.endsWith("/refresh")) return tokens(`fixture-${++refreshes}`);
-    if (path.endsWith("/me")) return success(user);
-    const auth = new Headers(init?.headers).get("Authorization");
-    if (auth === "Bearer fixture-1") return rejected(401, "AUTH_TOKEN_EXPIRED");
-    assert.equal(auth, "Bearer fixture-2");
-    return new Response(new Uint8Array([0, 255, 42]), { headers: { "Content-Type": "video/mp4" } });
-  }));
-  await session.restore(true);
-  const blob = await session.requestBlob("/api/v1/demo-recordings/samples/1?word=a");
-  assert.equal(blob.type, "video/mp4");
-  assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())], [0, 255, 42]);
-  assert.equal(refreshes, 2);
-  const controller = new AbortController(); controller.abort();
-  await assert.rejects(session.requestBlob("/api/v1/demo-recordings/samples/1?word=a", { signal: controller.signal }), { name: "AbortError" });
-  session.close();
-});
-
-test("private media keeps JSON API errors, including missing samples", async () => {
-  const session = createAppSession(() => assert.fail(), request(path => path.endsWith("/refresh")
-    ? tokens("fixture") : path.endsWith("/me") ? success(user) : rejected(404, "DEMO_SAMPLE_NOT_FOUND")));
-  await session.restore(true);
-  await assert.rejects(session.requestBlob("/api/v1/demo-recordings/samples/1?word=a"), { status: 404, code: "DEMO_SAMPLE_NOT_FOUND" });
-  session.close();
-});
-
-test("only verified member permissions control the demo navigation", async () => {
+test("only verified members receive server permissions", async () => {
   for (const isGuest of [false, true]) {
     const session = createAppSession(() => assert.fail(), request(path => path.endsWith("/refresh")
-      ? tokens("fixture") : success({ ...user, isGuest, permissions: ["demo:record", 12] })));
+      ? tokens("fixture") : success({ ...user, isGuest, permissions: ["dictionary:read", 12] })));
     const result = await session.restore(true);
     assert.equal(result.status, "ready");
     if (result.status === "ready") {
-      assert.deepEqual(result.permissions, isGuest ? [] : ["demo:record"]);
-      assert.equal(visibleDesktopRoutes(result.permissions).some(route => route.id === "demo"), !isGuest);
+      assert.deepEqual(result.permissions, isGuest ? [] : ["dictionary:read"]);
     }
     session.close();
   }
@@ -385,11 +330,8 @@ function displayFixture(t: TestContext) {
 }
 
 test("navigates only to Next screens", () => {
-  assert.equal(visibleDesktopRoutes().some(route => route.id === "demo"), false);
-  assert.equal(visibleDesktopRoutes(["staff:access"]).some(route => route.id === "demo"), false);
-  assert.equal(visibleDesktopRoutes(["demo:record"]).some(route => route.id === "demo"), true);
   assert.deepEqual(desktopRoutes.map((route) => route.next), [
-    "/app", "/app/giao-tiep", "/app/tu-dien", "/app/hoi-thoai", "/app/quay-demo",
+    "/app", "/app/giao-tiep", "/app/tu-dien", "/app/hoi-thoai",
   ]);
   assert.deepEqual(mobileRoutes.map((route) => route.next), [
     "/app", "/app/tu-dien", "/app/hoi-thoai", "/app/ho-so",
