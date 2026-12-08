@@ -17,6 +17,30 @@ const rejected = (status: number, code: string) => Response.json({ success: fals
 const tokens = (accessToken: string) => success({ accessToken, refreshToken: "unused-fixture" });
 const readObject = (value: unknown) => value && typeof value === "object" ? value : undefined;
 
+for (const [timeoutMs, budget] of [[undefined, 15000], [60000, 60000]] as const) {
+  test(`request timeout ${timeoutMs ?? "default"} respects its own budget and still aborts`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    let signal: AbortSignal | null | undefined;
+    const session = createAppSession(() => assert.fail(), request((path, init) => {
+      if (path.endsWith("/refresh")) return tokens("fixture");
+      if (path.endsWith("/me")) return success(user);
+      signal = init?.signal;
+      return new Promise<Response>((_resolve, reject) => {
+        signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      });
+    }));
+    t.after(() => session.close());
+    await session.restore(true);
+    const pending = session.request("/api/v1/admin/rewards/grant-bulk", readObject, { method: "POST", body: {}, timeoutMs });
+    const rejected = assert.rejects(pending, { name: "AbortError" });
+    t.mock.timers.tick(budget - 1);
+    assert.equal(signal?.aborted, false);
+    t.mock.timers.tick(1);
+    assert.equal(signal?.aborted, true);
+    await rejected;
+  });
+}
+
 test("summary re-entry shares the early in-flight read after the old page aborts", async () => {
   let complete!: (value: Response) => void;
   let reads = 0;

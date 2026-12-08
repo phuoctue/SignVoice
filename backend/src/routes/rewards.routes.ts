@@ -12,7 +12,7 @@ import {literalSearch} from '../validation/user-data.validation';
 import {User} from '../models/User.model';
 import {UserNotification} from '../models/Notification.model';
 import {userTransaction} from '../services/user-data.service';
-import {evaluateRewards, grantReward, rewardAudit, rewardGoalValues, rewardedStreak, rewardsEnabled, rewardValidity} from '../services/rewards.service';
+import {evaluateRewards, grantManualReward, grantRewardsBulk, rewardAudit, rewardGoalValues, rewardedStreak, rewardsEnabled, rewardValidity} from '../services/rewards.service';
 import {learningRewardRetention} from '../services/learning-retention.service';
 import {fillRewardMessage, tierFor} from '../services/reward-catalog';
 
@@ -299,11 +299,14 @@ adminRewardsRouter.post('/:id/preview', requirePermission('rewards:read'), limit
 adminRewardsRouter.post('/:id/grant', requirePermission('rewards:write'), limit(20), wrap(async (req, res) => {
   const definitionId = objectId(req.params.id), body = parse(z.object({userId: id, reason}).strict(), req.body), now = new Date();
   const userId = objectId(body.userId);
-  if (userId.equals(req.user!.id)) throw new AppError('Không thể tự cấp phần thưởng.', 403, 'REWARD_SELF_ACTION');
-  const metrics = await learningRewardRetention(userId, now);
-  const grant = await grantReward(userId, definitionId, metrics.rewardStreaks.at(-1) || {days: 0, startDate: now.toISOString().slice(0, 10)}, now, {actor: req.user!.id, reason: body.reason});
-  if (!grant) throw new AppError('Đã cấp, đã hết hoặc ngoài thời hạn.', 409, 'REWARD_UNAVAILABLE');
+  const grant = await grantManualReward(userId, definitionId, req.user!.id, body.reason, now);
   return res.status(201).json({success: true, data: {id: grant._id}});
+}));
+adminRewardsRouter.post('/grant-bulk', requirePermission('rewards:write'), limit(20), wrap(async (req, res) => {
+  const body = parse(z.object({rewardIds: z.array(id).min(1).max(20), userIds: z.array(id).min(1).max(50), reason}).strict(), req.body);
+  const uniqueIds = (values: string[]) => [...new Set(values.map(value => value.toLowerCase()))].map(value => new Types.ObjectId(value));
+  const result = await grantRewardsBulk(uniqueIds(body.rewardIds), uniqueIds(body.userIds), req.user!.id, body.reason);
+  return res.json({success: true, data: result});
 }));
 adminRewardsRouter.post('/grants/:id/revoke', requirePermission('rewards:write'), wrap(async (req, res) => {
   const grantId = objectId(req.params.id), body = parse(z.object({reason}).strict(), req.body);

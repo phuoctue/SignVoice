@@ -16,12 +16,15 @@ import {authClock} from './auth-clock';
 import {learningRetention} from './learning-retention.service';
 
 const day = 86400000;
-export async function createRewardNotification(userId: Types.ObjectId, grantId: Types.ObjectId, streakDays: number, name: string, now: Date, session: ClientSession, message = '') {
-  await UserNotification.updateOne({userId, key: `REWARD:${grantId}`}, {$setOnInsert: {
+export function rewardNotificationValues(userId: Types.ObjectId, grantId: Types.ObjectId, streakDays: number, name: string, now: Date, message = '') {
+  return {
     userId, key: `REWARD:${grantId}`, kind: 'REWARD', title: 'Bạn nhận được phần thưởng mới',
     body: message || `Bạn đạt chuỗi ${streakDays} ngày - nhận ${name}.`, route: '/rewards', read: false,
     expiresAt: new Date(+now + 90 * day),
-  }}, {upsert: true, session});
+  };
+}
+export async function createRewardNotification(userId: Types.ObjectId, grantId: Types.ObjectId, streakDays: number, name: string, now: Date, session: ClientSession, message = '') {
+  await UserNotification.updateOne({userId, key: `REWARD:${grantId}`}, {$setOnInsert: rewardNotificationValues(userId, grantId, streakDays, name, now, message)}, {upsert: true, session});
 }
 export const pushConfigured = () => !!process.env.GOOGLE_APPLICATION_CREDENTIALS && !!process.env.FIREBASE_PROJECT_ID;
 export async function refreshNotifications(userId: Types.ObjectId, now = new Date()) {

@@ -56,8 +56,8 @@ void main() {
       expect(find.text('Còn 3 ngày để nhận Hai tuần rực sáng'), findsOneWidget);
       expect(
         tester
-            .widget<CircularProgressIndicator>(
-              find.byType(CircularProgressIndicator),
+            .widget<LinearProgressIndicator>(
+              find.byType(LinearProgressIndicator),
             )
             .value,
         11 / 14,

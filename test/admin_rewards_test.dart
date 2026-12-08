@@ -77,7 +77,7 @@ void main() {
     },
   );
   testWidgets(
-    'manual grant searches student, clears stale selection and sends reason',
+    'manual grant stepper picks reward, searches student, sends reason and shows result',
     (tester) async {
       Map<String, dynamic>? granted;
       var rejectGrant = false;
@@ -104,6 +104,13 @@ void main() {
               ],
             });
           }
+          if (request.url.path.endsWith('/grant-bulk')) {
+            return http.Response(
+              jsonEncode({'success': false, 'message': 'Not found'}),
+              404,
+              headers: {'content-type': 'application/json'},
+            );
+          }
           if (request.url.path.endsWith('/grant')) {
             if (rejectGrant) {
               return http.Response(
@@ -122,62 +129,91 @@ void main() {
           return basicHandler(request);
         }),
       );
-      await reveal(tester, find.text('Cấp thủ công'));
-      await tester.tap(find.text('Cấp thủ công'));
+      await reveal(tester, find.byKey(const Key('admin-rewards-grant-btn')));
+      await tester.tap(find.byKey(const Key('admin-rewards-grant-btn')));
       await tester.pumpAndSettle();
-      final search = find.byKey(const Key('reward-student-search'));
-      await reveal(tester, search);
+
+      // Step 1: pick reward
+      await tester.tap(
+        find.byKey(const ValueKey('grant-reward-item-111111111111111111111111')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('grant-step1-next')));
+      await tester.pumpAndSettle();
+
+      // Step 2: search and pick learner
+      final search = find.byKey(const Key('grant-student-search'));
       await tester.enterText(search, 'An');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
       expect(query, 'An');
-      await reveal(tester, find.text('An Nguyễn'));
-      await tester.tap(find.text('An Nguyễn'));
+      await tester.tap(
+        find.byKey(const ValueKey('grant-student-item-222222222222222222222222')),
+      );
       await tester.pumpAndSettle();
-      await reveal(tester, find.byKey(const Key('reward-grant-reward')));
-      await tester.tap(find.byKey(const Key('reward-grant-reward')));
+      await tester.tap(find.byKey(const Key('grant-step2-next')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Khung bền bỉ').last);
-      await tester.pumpAndSettle();
-      await reveal(tester, find.byKey(const Key('reward-grant-reason')));
+
+      // Step 3: summary + reason + confirm (fallback to single /grant on 404)
+      expect(find.text('1 phần thưởng x 1 học viên'), findsOneWidget);
       await tester.enterText(
-        find.byKey(const Key('reward-grant-reason')),
+        find.byKey(const Key('grant-reason-field')),
         'Thưởng thêm',
       );
-      await reveal(tester, find.text('Cấp phần thưởng'));
-      await tester.tap(find.text('Cấp phần thưởng'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('grant-confirm-btn')));
       await tester.pumpAndSettle();
       expect(granted, {
         'userId': '222222222222222222222222',
         'reason': 'Thưởng thêm',
       });
       expect(
-        find.textContaining('Đã cấp phần thưởng cho An Nguyễn'),
-        findsOneWidget,
+        find.text('Đã cấp thành công 1 lượt phần thưởng.'),
+        findsWidgets,
       );
       expect(
         tester
-            .getCenter(find.textContaining('Đã cấp phần thưởng cho An Nguyễn'))
+            .getCenter(find.text('Đã cấp thành công 1 lượt phần thưởng.').first)
             .dy,
         inInclusiveRange(0, 844),
         reason: 'Grant result must be visible on a phone',
       );
+
+      // Failure case shows visible error dialog with retry
       rejectGrant = true;
-      await reveal(tester, find.text('Cấp phần thưởng'));
-      await tester.tap(find.text('Cấp phần thưởng'));
+      await tester.tap(find.byKey(const Key('admin-rewards-grant-btn')));
       await tester.pumpAndSettle();
-      expect(find.text('Đã cấp, đã hết hoặc ngoài thời hạn.'), findsOneWidget);
-      await reveal(tester, search);
-      await tester.enterText(search, 'Người khác');
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Cấp phần thưởng'),
-            )
-            .onPressed,
-        isNull,
+      await tester.tap(
+        find.byKey(const ValueKey('grant-reward-item-111111111111111111111111')),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('grant-step1-next')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('grant-student-search')),
+        'An',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('grant-student-item-222222222222222222222222')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('grant-step2-next')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('grant-reason-field')),
+        'Thưởng thêm',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('grant-confirm-btn')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('grant-result-dialog')), findsOneWidget);
+      expect(
+        find.textContaining('Đã cấp, đã hết hoặc ngoài thời hạn.'),
+        findsWidgets,
+      );
+      expect(find.text('Thử lại'), findsWidgets);
     },
   );
   for (final role in [UserRole.user, UserRole.staff]) {
@@ -217,7 +253,7 @@ void main() {
       );
       expect(find.text('Khung bền bỉ'), findsOneWidget);
       expect(find.byTooltip('Thêm phần thưởng'), findsNothing);
-      expect(find.text('Cấp thủ công'), findsNothing);
+      expect(find.text('Cấp thưởng'), findsNothing);
       await reveal(tester, find.text('Khung bền bỉ'));
       await tester.tap(find.text('Khung bền bỉ'));
       await tester.pumpAndSettle();
@@ -451,19 +487,17 @@ void main() {
       expect(find.text('an@example.com'), findsOneWidget);
       expect(find.text('Vòng đồng khởi đầu'), findsOneWidget);
       expect(find.text('222222222222222222222222'), findsNothing);
-      await reveal(tester, find.text('Cấp thủ công'));
-      await tester.tap(find.text('Cấp thủ công'));
-      await tester.pumpAndSettle();
-      await reveal(tester, find.byKey(const Key('reward-grant-reason')));
-      await tester.enterText(
-        find.byKey(const Key('reward-grant-reason')),
-        'Bù lỗi hệ thống',
-      );
       await reveal(tester, find.text('Thu hồi'));
       await tester.tap(find.text('Thu hồi'));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('reward-revoke-dialog')), findsOneWidget);
       expect(revoked, isNull);
-      await tester.tap(find.text('Xác nhận'));
+      await tester.enterText(
+        find.byKey(const Key('reward-revoke-reason')),
+        'Bù lỗi hệ thống',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('reward-revoke-confirm')));
       await tester.pumpAndSettle();
       expect(revoked, {'reason': 'Bù lỗi hệ thống'});
       expect(tester.takeException(), isNull);

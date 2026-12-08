@@ -10,7 +10,7 @@ const earlyLifetime = 10_000;
 const refreshTimeout = 5_000;
 const refreshRetryDelay = 300;
 const refreshLockName = "signvoice-auth-refresh";
-type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal };
+type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal; timeoutMs?: number };
 /** Tabs of one browser share one refresh cookie, so they take turns and hand each other the new access token. */
 export type RefreshCoordination = {
   locks?: { request<T>(name: string, job: () => Promise<T>): Promise<T> };
@@ -113,7 +113,7 @@ export function createAppSession(
       if (signal.aborted) abort();
       else signal.addEventListener("abort", abort, { once: true });
     }
-    const timeout = setTimeout(abort, detached ? refreshTimeout : 15_000);
+    const timeout = setTimeout(abort, detached ? refreshTimeout : options.timeoutMs ?? 15_000);
     try {
       const response = await fetchApi(path, {
         ...browserRequest,
