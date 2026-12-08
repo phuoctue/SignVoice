@@ -9,12 +9,25 @@ const rewardTiers = {
   'EPIC': 'Sử thi',
   'LEGEND': 'Huyền thoại',
 };
+
 Color rewardTierColor(Object? tier) => switch (tier) {
   'LEGEND' => const Color(0xffffc45c),
   'EPIC' => const Color(0xffc5a0ff),
   'RARE' => const Color(0xff74c9ff),
   _ => const Color(0xff70d9bb),
 };
+
+/// Theme-aware foreground accent for tier text, borders, and icons so light
+/// mode maintains WCAG contrast while dark mode keeps luminous tier colours.
+Color rewardTierAccent(Object? tier, Brightness brightness) {
+  if (brightness == Brightness.dark) return rewardTierColor(tier);
+  return switch (tier) {
+    'LEGEND' => const Color(0xff9a5800),
+    'EPIC' => const Color(0xff6b38d4),
+    'RARE' => const Color(0xff0b66a8),
+    _ => const Color(0xff0f766e),
+  };
+}
 
 class RewardVisual extends StatelessWidget {
   const RewardVisual({super.key, required this.item, this.size = 56});
@@ -39,12 +52,13 @@ class RewardVisual extends StatelessWidget {
       );
     }
     final icon = '${item['icon'] ?? ''}';
+    final accent = rewardTierAccent(item['tier'], Theme.of(context).brightness);
     final fallback = Center(
       child: icon.isEmpty || RegExp(r'^badge-\d{2}$').hasMatch(icon)
           ? Icon(
               Icons.workspace_premium_outlined,
               size: size * .65,
-              color: rewardTierColor(item['tier']),
+              color: accent,
             )
           : Text(
               icon,
@@ -68,21 +82,38 @@ class RewardVisual extends StatelessWidget {
 }
 
 class RewardTierChip extends StatelessWidget {
-  const RewardTierChip({super.key, required this.tier});
+  const RewardTierChip({super.key, required this.tier, this.compact = false});
   final Object? tier;
+  final bool compact;
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(
-      color: rewardTierColor(tier).withValues(alpha: .12),
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Text(
-      rewardTiers[tier] ?? 'Thường',
-      style: TextStyle(
-        color: rewardTierColor(tier),
-        fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final accent = rewardTierAccent(tier, brightness);
+    final glow = rewardTierColor(tier);
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 7 : 9,
+        vertical: compact ? 2 : 4,
       ),
-    ),
-  );
+      decoration: BoxDecoration(
+        color: glow.withValues(alpha: brightness == Brightness.dark ? .16 : .18),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: accent.withValues(alpha: brightness == Brightness.dark ? .45 : .3),
+        ),
+      ),
+      child: Text(
+        rewardTiers[tier] ?? 'Thường',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: accent,
+          fontSize: compact ? 11 : 12,
+          fontWeight: FontWeight.w700,
+          height: 1.2,
+        ),
+      ),
+    );
+  }
 }

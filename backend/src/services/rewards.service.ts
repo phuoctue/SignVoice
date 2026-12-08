@@ -1,4 +1,4 @@
-import {ClientSession, Types} from 'mongoose';
+import mongoose, {ClientSession, InferSchemaType, Types} from 'mongoose';
 import {RewardDefinition, RewardEvaluation, RewardGrant, RewardVoucher, avatarKeys} from '../models/Reward.model';
 import {WordProgress} from '../models/Learning.model';
 import {DictionaryEntry} from '../models/DictionaryEntry.model';
@@ -8,7 +8,8 @@ import {AuditAction, AuditLog} from '../models/AuditLog.model';
 import {AppError} from '../common/errors/AppError';
 import {userTransaction} from './user-data.service';
 import {learningRewardRetention} from './learning-retention.service';
-import {createRewardNotification} from './notification.service';
+import {createRewardNotification, rewardNotificationValues} from './notification.service';
+import {UserNotification} from '../models/Notification.model';
 import {ensureRewardIndexes} from './reward-indexes.service';
 import {fillRewardMessage, rewardSeedCatalog} from './reward-catalog';
 
@@ -60,8 +61,26 @@ export async function initializeRewards() {
   await ensureRewardIndexes();
   await seedRewards();
 }
+type ManualGrant = {actor: Types.ObjectId; reason: string};
+function rewardPeriod(definition: InferSchemaType<typeof RewardDefinition.schema>, streak: RewardStreak) {
+  return definition.oncePerUser || definition.criteria!.type !== 'STREAK_DAYS' ? 'once' : streak.sourceStart?.toISOString() || streak.startDate;
+}
+function rewardGrantValues(userId: Types.ObjectId, definitionId: Types.ObjectId, definition: InferSchemaType<typeof RewardDefinition.schema>,
+  streak: RewardStreak, now: Date, displayName: string, manual?: ManualGrant, code?: string) {
+  const period = rewardPeriod(definition, streak);
+  return {_id: new Types.ObjectId(), userId, definitionId, period, grantedAt: now, streakDays: streak.days,
+    streakStart: streak.startDate, streakEnd: streak.endDate || streak.startDate,
+    sourceStart: streak.sourceStart, sourceEnd: streak.sourceEnd,
+    message: fillRewardMessage(definition.message || 'Chúc mừng {ten}! Bạn nhận được {phan_thuong}.', {ten: displayName, ngay: streak.days, phan_thuong: definition.name}), avatarKey: definition.avatarKey,
+    name: definition.name, description: definition.description, icon: definition.icon, kind: definition.kind, frameStyle: definition.frameStyle, tier: definition.tier,
+    voucherCode: code, reason: manual?.reason, grantedBy: manual?.actor};
+}
+function grantAuditValues(grant: {userId: Types.ObjectId; definitionId: Types.ObjectId; _id: Types.ObjectId; streakDays: number; grantedBy?: Types.ObjectId | null; reason?: string | null}) {
+  return {action: AuditAction.REWARD_GRANT, resourceType: 'RewardDefinition', resourceId: grant.definitionId, userId: grant.grantedBy,
+    details: {grantId: String(grant._id), recipientId: String(grant.userId), streakDays: grant.streakDays, reason: grant.reason || 'AUTO'}, success: true};
+}
 export async function grantReward(userId: Types.ObjectId, definitionId: Types.ObjectId, streak: RewardStreak,
-  now = new Date(), manual?: {actor: Types.ObjectId; reason: string}, deadline = Date.now() + 8000, condition = 'STREAK_DAYS') {
+  now = new Date(), manual?: ManualGrant, deadline = Date.now() + 8000, condition = 'STREAK_DAYS') {
   if (!rewardsEnabled()) return null;
   if (manual?.actor.equals(userId)) throw new AppError('Không thể tự cấp phần thưởng.', 403, 'REWARD_SELF_ACTION');
   return userTransaction(userId, async session => {
@@ -69,7 +88,7 @@ export async function grantReward(userId: Types.ObjectId, definitionId: Types.Ob
     if (!owner) throw new AppError('Tài khoản không đủ điều kiện.', 404, 'REWARD_USER_NOT_FOUND');
     const definition = await RewardDefinition.findOne({_id: definitionId, ...rewardValidity(now)}).session(session).maxTimeMS(1000);
     if (!definition || (!manual && (definition.criteria!.type !== condition || streak.days < definition.criteria!.threshold!))) return null;
-    const period = definition.oncePerUser || definition.criteria!.type !== 'STREAK_DAYS' ? 'once' : streak.sourceStart?.toISOString() || streak.startDate;
+    const period = rewardPeriod(definition, streak);
     const key = {userId, definitionId, period};
     if (await RewardGrant.exists(key).session(session).maxTimeMS(1000)) return null;
     const existing = await RewardGrant.findOne({userId, definitionId, ...rewardedStreak(streak, definition.oncePerUser)})
@@ -90,16 +109,101 @@ export async function grantReward(userId: Types.ObjectId, definitionId: Types.Ob
       if (!voucher) throw new AppError('Kho mã đã hết.', 409, 'REWARD_NO_VOUCHER');
       code = voucher.code;
     }
-    const [grant] = await RewardGrant.create([{...key, grantedAt: now, streakDays: streak.days,
-      streakStart: streak.startDate, streakEnd: streak.endDate || streak.startDate,
-      sourceStart: streak.sourceStart, sourceEnd: streak.sourceEnd,
-      message: fillRewardMessage(definition.message || 'Chúc mừng {ten}! Bạn nhận được {phan_thuong}.', {ten: owner.displayName, ngay: streak.days, phan_thuong: definition.name}), avatarKey: definition.avatarKey,
-      name: definition.name, description: definition.description, icon: definition.icon, kind: definition.kind, frameStyle: definition.frameStyle, tier: definition.tier,
-      voucherCode: code, reason: manual?.reason, grantedBy: manual?.actor}], {session});
-    await rewardAudit(AuditAction.REWARD_GRANT, definitionId, manual?.actor, {grantId: String(grant._id), recipientId: String(userId), streakDays: streak.days, reason: manual?.reason || 'AUTO'}, session);
+    const [grant] = await RewardGrant.create([rewardGrantValues(userId, definitionId, definition, streak, now, owner.displayName, manual, code)], {session});
+    await AuditLog.create([grantAuditValues(grant)], {session});
     await createRewardNotification(userId, grant._id, streak.days, definition.name, now, session, grant.message || '');
     return grant;
   }, deadline);
+}
+
+export async function grantManualReward(userId: Types.ObjectId, definitionId: Types.ObjectId,
+  actor: Types.ObjectId, reason: string, now = new Date()) {
+  if (actor.equals(userId)) throw new AppError('Không thể tự cấp phần thưởng.', 403, 'REWARD_SELF_ACTION');
+  const metrics = await learningRewardRetention(userId, now);
+  const streak = metrics.rewardStreaks.at(-1) || {days: 0, startDate: now.toISOString().slice(0, 10)};
+  const grant = await grantReward(userId, definitionId, streak, now, {actor, reason});
+  if (!grant) throw new AppError('Đã cấp, đã hết hoặc ngoài thời hạn.', 409, 'REWARD_UNAVAILABLE');
+  return grant;
+}
+
+export async function grantRewardsBulk(rewardIds: Types.ObjectId[], userIds: Types.ObjectId[], actor: Types.ObjectId, reason: string) {
+  const emptyResult = () => ({granted: 0, skipped: [] as {userId: string; rewardId: string; reason: string}[],
+    failed: [] as {userId: string; rewardId: string; error: string}[]});
+  const unavailable = 'Đã cấp, đã hết hoặc ngoài thời hạn.';
+  const failureMessage = (error: unknown) => error instanceof AppError ? error.message : 'Chưa cấp được phần thưởng. Vui lòng thử lại.';
+  const now = new Date();
+  const streaks = new Map<string, RewardStreak>(), metricErrors = new Map<string, string>();
+  // Bound history reads independently of the write transaction; never parallelize commands on its session.
+  for (let offset = 0; offset < userIds.length; offset += 4) {
+    await Promise.all(userIds.slice(offset, offset + 4).map(async userId => {
+      if (actor.equals(userId) || !rewardsEnabled()) return;
+      try {
+        const metrics = await learningRewardRetention(userId, now);
+        streaks.set(String(userId), metrics.rewardStreaks.at(-1) || {days: 0, startDate: now.toISOString().slice(0, 10)});
+      } catch (error) {metricErrors.set(String(userId), failureMessage(error));}
+    }));
+  }
+  try {
+    return await mongoose.connection.transaction(async session => {
+      const result = emptyResult();
+      const recipients = {_id: {$in: userIds, $ne: actor}, status: 'ACTIVE', isGuest: {$ne: true}};
+      // Same dataVersion fence as userTransaction: account reset/deletion and all grant paths conflict here.
+      await User.updateMany(recipients, {$inc: {dataVersion: 1}}, {session, maxTimeMS: 1000});
+      const owners = new Map((await User.find(recipients).select('_id displayName').session(session).maxTimeMS(1000).lean()).map(owner => [String(owner._id), owner]));
+      const definitions = await RewardDefinition.find({_id: {$in: rewardIds}, ...rewardValidity(now)}).session(session).maxTimeMS(1000).lean();
+      const byId = new Map(definitions.map(definition => [String(definition._id), definition]));
+      const owned = new Set((await RewardGrant.find({userId: {$in: userIds}, definitionId: {$in: rewardIds}})
+        .select('userId definitionId').session(session).maxTimeMS(1000).lean()).map(grant => `${grant.userId}:${grant.definitionId}`));
+      const vouchers = new Map<string, {_id: Types.ObjectId; code?: string | null}[]>();
+      for (const definition of definitions.filter(row => row.kind === 'VOUCHER_CODE')) {
+        vouchers.set(String(definition._id), await RewardVoucher.find({definitionId: definition._id, allocatedTo: null})
+          .select('+code').sort({_id: 1}).limit(userIds.length).session(session).maxTimeMS(1000).lean());
+      }
+      const grants: ReturnType<typeof rewardGrantValues>[] = [];
+      const increments = new Map<string, number>();
+      const voucherWrites: {updateOne: {filter: {_id: Types.ObjectId; allocatedTo: null}; update: {$set: {allocatedTo: Types.ObjectId}}}}[] = [];
+      for (const userId of userIds) {
+        const owner = owners.get(String(userId)), streak = streaks.get(String(userId));
+        for (const rewardId of rewardIds) {
+          const pair = {userId: String(userId), rewardId: String(rewardId)}, definition = byId.get(String(rewardId));
+          const invalid = actor.equals(userId) ? 'Không thể tự cấp phần thưởng.' : !rewardsEnabled() ? unavailable
+            : !owner ? 'Tài khoản không đủ điều kiện.' : metricErrors.get(String(userId));
+          if (invalid) {result.failed.push({...pair, error: invalid}); continue;}
+          if (owned.has(`${userId}:${rewardId}`)) {result.skipped.push({...pair, reason: 'Học viên đã có phần thưởng này.'}); continue;}
+          const count = increments.get(String(rewardId)) || 0;
+          if (!definition || (definition.maxGrants != null && definition.grantedCount + count >= definition.maxGrants)) {
+            result.failed.push({...pair, error: unavailable}); continue;
+          }
+          const voucher = vouchers.get(String(rewardId))?.shift();
+          if (definition.kind === 'VOUCHER_CODE' && !voucher) {result.failed.push({...pair, error: 'Kho mã đã hết.'}); continue;}
+          if (voucher) voucherWrites.push({updateOne: {filter: {_id: voucher._id, allocatedTo: null}, update: {$set: {allocatedTo: userId}}}});
+          grants.push(rewardGrantValues(userId, rewardId, definition, streak!, now, owner!.displayName, {actor, reason}, voucher?.code ?? undefined));
+          increments.set(String(rewardId), count + 1);
+        }
+      }
+      if (grants.length) {
+        const stock = await RewardDefinition.bulkWrite([...increments].map(([definitionId, count]) => ({updateOne: {
+          filter: {_id: new Types.ObjectId(definitionId), $expr: {$or: [{$eq: ['$maxGrants', null]}, {$lte: [{$add: ['$grantedCount', count]}, '$maxGrants']}] }},
+          update: {$inc: {grantedCount: count}},
+        }})), {session});
+        if (stock.modifiedCount !== increments.size) throw new AppError('Kho phần thưởng vừa thay đổi. Vui lòng thử lại.', 409, 'REWARD_BUSY');
+        if (voucherWrites.length) {
+          const allocated = await RewardVoucher.bulkWrite(voucherWrites, {session});
+          if (allocated.modifiedCount !== voucherWrites.length) throw new AppError('Kho mã vừa thay đổi. Vui lòng thử lại.', 409, 'REWARD_BUSY');
+        }
+        await RewardGrant.insertMany(grants, {session});
+        await AuditLog.insertMany(grants.map(grantAuditValues), {session});
+        await UserNotification.insertMany(grants.map(grant => rewardNotificationValues(grant.userId, grant._id, grant.streakDays, grant.name, now, grant.message)), {session});
+      }
+      result.granted = grants.length;
+      return result;
+    }, {maxCommitTimeMS: 1000});
+  } catch (error) {
+    // No successful count escapes an aborted transaction, including audit/notification persistence errors.
+    const result = emptyResult();
+    for (const userId of userIds) for (const rewardId of rewardIds) result.failed.push({userId: String(userId), rewardId: String(rewardId), error: failureMessage(error)});
+    return result;
+  }
 }
 const inFlight = new Map<string, Promise<RewardMetrics | undefined>>();
 export function evaluateRewards(userId: Types.ObjectId, now = new Date()) {

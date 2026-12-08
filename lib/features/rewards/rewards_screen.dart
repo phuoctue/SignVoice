@@ -5,9 +5,10 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/ui.dart';
-import 'reward_visual.dart';
 import 'reward_celebration.dart';
+import 'reward_hero_card.dart';
 import 'reward_management_panel.dart';
+import 'reward_roadmap_timeline.dart';
 
 class RewardsScreen extends StatefulWidget {
   const RewardsScreen({super.key});
@@ -182,10 +183,14 @@ class _RewardsScreenState extends State<RewardsScreen> {
               else if (message == null)
                 const Center(child: CircularProgressIndicator()),
               if (message != null) ...[
+                const SizedBox(height: 8),
                 Semantics(liveRegion: true, child: Text(message!)),
-                TextButton(
-                  onPressed: busy ? null : load,
-                  child: const Text('Tải lại'),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: busy ? null : load,
+                    child: const Text('Tải lại'),
+                  ),
                 ),
               ],
             ],
@@ -213,12 +218,14 @@ class RewardsView extends StatelessWidget {
   final ValueChanged<String> onReveal, onCopy;
   final VoidCallback onSeen;
   final void Function(String, bool)? onEquip;
+
   @override
   Widget build(BuildContext context) {
     if (data['enabled'] != true) return const Text('Phần thưởng đang tạm tắt.');
     final days = (data['streakDays'] as num? ?? 0).toInt();
     final next = data['next'] as Map?;
     final threshold = (next?['threshold'] as num? ?? 0).toInt();
+    final nextName = next?['name'] as String?;
     final grants = ((data['grants'] as List?) ?? [])
         .whereType<Map>()
         .where((r) => r['status'] != 'REVOKED' && r['kind'] != 'GOAL')
@@ -243,14 +250,81 @@ class RewardsView extends StatelessWidget {
             .toList()
           ..sort();
     final fresh = grants.where((r) => r['seenAt'] == null).length;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Thành tựu của bạn',
-          style: Theme.of(context).textTheme.titleLarge,
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Thành tựu của bạn',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            if (grants.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${grants.length} đã nhận',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+          ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
+        if (fresh > 0) ...[
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer.withValues(alpha: .55),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: scheme.primary.withValues(alpha: .35),
+                ),
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    'Bạn đã nhận $fresh phần thưởng!',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  FilledButton.tonal(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: busy ? null : onSeen,
+                    child: const Text('Nhận / Xem phần thưởng'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         _AchievementTabs(
           grants: grants,
           builder: (selected) => Column(
@@ -259,168 +333,43 @@ class RewardsView extends StatelessWidget {
               for (final grant in selected)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: AppCard(
-                    borderColor: rewardTierColor(grant['tier'])
-                        .withValues(alpha: .5),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            RewardVisual(item: grant, size: 64),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${grant['name']}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  RewardTierChip(tier: grant['tier']),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (grant['description'] != null)
-                          Text('${grant['description']}'),
-                        if (grant['message'] is String)
-                          Text('${grant['message']}'),
-                        if (grant['grantedAt'] != null)
-                          Text(
-                            'đã nhận ${'${grant['grantedAt']}'.split('T').first}',
-                          ),
-                        if ([
-                          'TITLE',
-                          'AVATAR_FRAME',
-                          'AVATAR_PICTURE',
-                        ].contains(grant['kind']))
-                          TextButton(
-                            onPressed: busy || onEquip == null
-                                ? null
-                                : () => onEquip!(
-                                    '${grant['_id']}',
-                                    grant['equipped'] != true,
-                                  ),
-                            child: Text(
-                              grant['equipped'] == true
-                                  ? 'Đang dùng · Tháo'
-                                  : 'Trang bị',
-                            ),
-                          ),
-                        if (grant['kind'] == 'VOUCHER_CODE') ...[
-                          if (codes['${grant['_id']}'] case final code?) ...[
-                            SelectableText(code),
-                            TextButton.icon(
-                              onPressed: () => onCopy(code),
-                              icon: const Icon(Icons.copy_outlined),
-                              label: const Text('Sao chép'),
-                            ),
-                          ] else
-                            TextButton(
-                              onPressed: busy
-                                  ? null
-                                  : () => onReveal('${grant['_id']}'),
-                              child: const Text('Xem mã ưu đãi'),
-                            ),
-                        ],
-                      ],
-                    ),
+                  child: RewardHeroCard(
+                    grant: grant,
+                    busy: busy,
+                    revealedCode: codes['${grant['_id']}'],
+                    onEquip: onEquip,
+                    onReveal: onReveal,
+                    onCopy: onCopy,
                   ),
                 ),
             ],
           ),
         ),
         if (grants.isEmpty)
-          const Text('Học đều mỗi ngày để nhận phần thưởng đầu tiên.'),
-        if (fresh > 0)
-          Semantics(
-            liveRegion: true,
-            child: AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Bạn đã nhận $fresh phần thưởng!'),
-                  TextButton(
-                    onPressed: busy ? null : onSeen,
-                    child: const Text('Nhận / Xem phần thưởng'),
-                  ),
-                ],
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Học đều mỗi ngày để nhận phần thưởng đầu tiên.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
             ),
           ),
-        const SizedBox(height: 16),
-        Text(
-          'Chuỗi hiện tại: $days ngày',
-          style: Theme.of(context).textTheme.titleMedium,
+        const SizedBox(height: 10),
+        StreakProgressStrip(
+          days: days,
+          nextName: nextName,
+          nextThreshold: threshold,
         ),
-        if (next != null && threshold > 0)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 52,
-                  height: 52,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      SizedBox.expand(
-                        child: CircularProgressIndicator(
-                          value: (days / threshold).clamp(0.0, 1.0),
-                          semanticsLabel: 'Tiến độ ${next['name']}',
-                        ),
-                      ),
-                      Text('$days'),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    'Còn ${(threshold - days).clamp(0, threshold)} ngày để nhận ${next['name']}',
-                  ),
-                ),
-              ],
-            ),
+        if (milestones.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          RewardRoadmapTimeline(
+            days: days,
+            milestones: milestones,
+            catalog: catalog,
+            nextThreshold: threshold,
           ),
-        if (milestones.isNotEmpty)
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            initiallyExpanded: true,
-            title: const Text('Hành trình một năm'),
-            children: [
-              for (final milestone in milestones)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    milestone <= days
-                        ? Icons.check_circle_outline
-                        : Icons.lock_outline,
-                  ),
-                  title: Text(
-                    milestone == 365 ? '1 năm · 365 ngày' : '$milestone ngày',
-                  ),
-                  subtitle: Text(
-                    milestone == threshold
-                        ? 'Còn ${(milestone - days).clamp(0, milestone)} ngày'
-                        : catalog
-                              .where(
-                                (r) =>
-                                    (r['criteria'] as Map?)?['threshold'] ==
-                                    milestone,
-                              )
-                              .map((r) => '${r['name']}')
-                              .join(' · '),
-                  ),
-                ),
-            ],
-          ),
+        ],
       ],
     );
   }
@@ -442,6 +391,7 @@ class _AchievementTabsState extends State<_AchievementTabs> {
     'AVATAR_FRAME': 'Khung',
     'AVATAR_PICTURE': 'Ảnh',
   };
+
   @override
   Widget build(BuildContext context) {
     final kind =
@@ -450,30 +400,74 @@ class _AchievementTabsState extends State<_AchievementTabs> {
             .where((g) => kinds.containsKey(g['kind']))
             .firstOrNull?['kind'] ??
         'BADGE';
+    final scheme = Theme.of(context).colorScheme;
+    final filtered = widget.grants
+        .where((g) => g['kind'] == kind || g['kind'] == 'VOUCHER_CODE')
+        .toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Wrap(
-          spacing: 4,
-          runSpacing: 4,
+          spacing: 6,
+          runSpacing: 6,
           children: [
             for (final entry in kinds.entries)
-              ChoiceChip(
-                label: Text(entry.value),
-                selected: kind == entry.key,
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-                onSelected: (_) => setState(() => selected = entry.key),
+              Builder(
+                builder: (context) {
+                  final count = widget.grants
+                      .where((g) => g['kind'] == entry.key)
+                      .length;
+                  final isSelected = kind == entry.key;
+                  return ChoiceChip(
+                    selected: isSelected,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    showCheckmark: false,
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(entry.value),
+                        if (count > 0) ...[
+                          const SizedBox(width: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? scheme.primary.withValues(alpha: .2)
+                                  : scheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '$count',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    onSelected: (_) => setState(() => selected = entry.key),
+                  );
+                },
               ),
           ],
         ),
-        const SizedBox(height: 12),
-        if (!widget.grants.any((g) => g['kind'] == kind))
-          const Text('Chưa có thành tựu loại này. Tiếp tục học để mở khóa.'),
-        widget.builder(
-          widget.grants
-              .where((g) => g['kind'] == kind || g['kind'] == 'VOUCHER_CODE')
-              .toList(),
-        ),
+        const SizedBox(height: 10),
+        if (!widget.grants.any((g) => g['kind'] == kind) &&
+            widget.grants.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Chưa có thành tựu loại này. Tiếp tục học để mở khóa.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+        widget.builder(filtered),
       ],
     );
   }

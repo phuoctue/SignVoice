@@ -17,6 +17,7 @@ import {
 	Gift,
 	History,
 	Info,
+	LoaderCircle,
 	Plus,
 	RefreshCw,
 	RotateCcw,
@@ -36,11 +37,17 @@ import {
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { ListSkeleton } from "../../../../components/ui-app/list-skeleton";
 import { record } from "../../../../lib/auth-session";
+import { ApiError } from "../../../../lib/app-session";
+import { notify } from "../../../../lib/notify";
 import { useLearningPage } from "../tu-dien/use-learning-page";
 import { AdminAccessDenied, AdminBadge, AdminSection } from "./admin-ui";
 import { decodeAdminAuth } from "./quan-tri-data";
 import {
 	buildDefinitionPayload,
+	bulkGrantFeedback,
+	decodeBulkGrantResult,
+	mergeManualSelection,
+	rewardToastOptions,
 	createEmptyRewardDraft,
 	decodeDefinitions,
 	decodeGrants,
@@ -124,9 +131,12 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 		useState<RewardDefinitionItem | null>(null);
 
 	// Manual grant / revoke state
-	const [manualRewardId, setManualRewardId] = useState("");
-	const [student, setStudent] = useState<RewardStudentItem | null>(null);
-	const [user, setUser] = useState("");
+	const [manualRewardIds, setManualRewardIds] = useState<string[]>([]);
+	const [manualRewardSearch, setManualRewardSearch] = useState("");
+	const [manualStudentIds, setManualStudentIds] = useState<string[]>([]);
+	const [studentSearchKey, setStudentSearchKey] = useState(0);
+	const studentPickerRef = useRef<HTMLFieldSetElement>(null);
+	const [selectionMessage, setSelectionMessage] = useState("");
 	const [reasonSegment, setReasonSegment] =
 		useState<ManualReasonSegment>("Thưởng thêm");
 	const [reason, setReason] = useState<string>("Thưởng thêm");
@@ -151,6 +161,8 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 	const [knownStudents, setKnownStudents] = useState<
 		Map<string, RewardStudentItem>
 	>(() => new Map());
+	const user = manualStudentIds.length === 1 ? manualStudentIds[0] : "";
+	const student = knownStudents.get(user);
 
 	// Global feedback
 	const [busy, setBusy] = useState(false);
@@ -159,6 +171,21 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 		"info",
 	);
 	const [copiedId, setCopiedId] = useState<string | null>(null);
+	const submittingRef = useRef(false);
+
+	useEffect(() => {
+		if (studentSearchKey)
+			studentPickerRef.current?.querySelector("input")?.focus();
+	}, [studentSearchKey]);
+
+	useEffect(() => {
+		if (!message) return;
+		const { role, ...options } = rewardToastOptions(messageTone);
+		notify(messageTone, "", {
+			...options,
+			description: <span role={role}>{message}</span>,
+		});
+	}, [message, messageTone]);
 
 	const studentGrants = useLearningPage(
 		`/api/v1/admin/rewards/grants?user=${user || "000000000000000000000000"}`,
@@ -189,6 +216,35 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 		() => new Map(allDefinitions.map((item) => [item._id, item])),
 		[allDefinitions],
 	);
+
+	const filteredManualRewards = filterDefinitions(activeDefinitions, {
+		kind: "",
+		search: manualRewardSearch,
+		tier: "",
+		status: "active",
+	});
+
+	function selectManualRewards(ids: string[]) {
+		const next = mergeManualSelection(manualRewardIds, ids, 20);
+		setManualRewardIds(next.ids);
+		setSelectionMessage(
+			next.limited ? "Mỗi lần có thể chọn tối đa 20 phần thưởng." : "",
+		);
+	}
+
+	function selectManualStudent(value: RewardStudentItem | null) {
+		if (!value || submittingRef.current) return;
+		rememberStudents([value]);
+		const next = mergeManualSelection(manualStudentIds, [value._id], 50);
+		setManualStudentIds(next.ids);
+		setSelectionMessage(
+			next.limited
+				? "Bạn đã chọn 50 học viên. Hãy cấp lượt này trước khi chọn thêm."
+				: "",
+		);
+		setStudentSearchKey((key) => key + 1);
+		setRevokeId("");
+	}
 
 	const kindCounts = useMemo(() => {
 		const counts = new Map<string, number>();
@@ -262,15 +318,22 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 		action: () => Promise<void>,
 		fallbackError = "Chưa thực hiện được. Kiểm tra dữ liệu, quyền hoặc kho phần thưởng.",
 	) {
+		if (submittingRef.current) return;
+		submittingRef.current = true;
 		setBusy(true);
 		setMessage("");
 		try {
 			await action();
 			reloadAll();
-		} catch {
+		} catch (error) {
 			setMessageTone("error");
-			setMessage(fallbackError);
+			setMessage(
+				error instanceof ApiError && error.serverMessage
+					? error.serverMessage
+					: fallbackError,
+			);
 		} finally {
+			submittingRef.current = false;
 			setBusy(false);
 		}
 	}
@@ -350,20 +413,36 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 	}
 
 	async function handleManualGrant() {
-		if (!manualRewardId || !user || reason.trim().length < 3) return;
-		const rewardName = definitionById.get(manualRewardId)?.name;
+		if (
+			!manualRewardIds.length ||
+			!manualStudentIds.length ||
+			reason.trim().length < 3
+		)
+			return;
 		await act(async () => {
-			await request(
-				`/api/v1/admin/rewards/${manualRewardId}/grant`,
-				(value) => record(value),
-				{ method: "POST", body: { userId: user, reason: reason.trim() } },
+			const result = await request(
+				"/api/v1/admin/rewards/grant-bulk",
+				decodeBulkGrantResult,
+				{
+					method: "POST",
+					timeoutMs: 60_000,
+					body: {
+						rewardIds: manualRewardIds,
+						userIds: manualStudentIds,
+						reason: reason.trim(),
+					},
+				},
 			);
-			setMessageTone("success");
-			setMessage(
-				rewardName && student
-					? `Đã cấp "${rewardName}" cho ${student.displayName}.`
-					: `Đã cấp phần thưởng cho ${student?.displayName ?? "học viên"}.`,
-			);
+			const feedback = bulkGrantFeedback(result, manualStudentIds.length);
+			setMessageTone(feedback.tone);
+			setMessage(feedback.message);
+			if (!result.failed.length) {
+				setManualRewardIds([]);
+				setManualStudentIds([]);
+				setManualRewardSearch("");
+				setSelectionMessage("");
+				setStudentSearchKey((key) => key + 1);
+			}
 		});
 	}
 
@@ -913,53 +992,149 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 					</p>
 
 					<div className="ra-manual-grid">
-						<RewardCombobox
-							items={activeDefinitions}
-							value={manualRewardId}
-							onChange={setManualRewardId}
+						<fieldset className="ra-multi-rewards" disabled={busy}>
+							<legend className="ra-field-label">
+								1 · Chọn phần thưởng ({manualRewardIds.length}/20)
+							</legend>
+							<label className="ra-field">
+								<span className="sr-only">Tìm phần thưởng để cấp</span>
+								<input
+									className="ra-input"
+									value={manualRewardSearch}
+									onChange={(event) =>
+										setManualRewardSearch(event.target.value)
+									}
+									placeholder="Tìm phần thưởng…"
+								/>
+							</label>
+							<div className="ra-multi-tools">
+								<button
+									type="button"
+									className="qt-btn qt-btn-outline qt-btn-sm"
+									onClick={() =>
+										selectManualRewards(
+											filteredManualRewards.map((item) => item._id),
+										)
+									}
+								>
+									Chọn tất cả đang lọc
+								</button>
+								<button
+									type="button"
+									className="qt-btn qt-btn-ghost qt-btn-sm"
+									onClick={() => {
+										setManualRewardIds([]);
+										setSelectionMessage("");
+									}}
+								>
+									Bỏ chọn
+								</button>
+							</div>
+							<div className="ra-reward-checklist">
+								{filteredManualRewards.map((item) => (
+									<label key={item._id} className="ra-reward-check-row">
+										<input
+											type="checkbox"
+											checked={manualRewardIds.includes(item._id)}
+											onChange={(event) => {
+												if (event.target.checked)
+													selectManualRewards([item._id]);
+												else {
+													setManualRewardIds((ids) =>
+														ids.filter((id) => id !== item._id),
+													);
+													setSelectionMessage("");
+												}
+											}}
+										/>
+										<span>{item.name}</span>
+									</label>
+								))}
+								{!filteredManualRewards.length && (
+									<p>Không có phần thưởng phù hợp.</p>
+								)}
+							</div>
+							<ul
+								className="ra-selection-chips"
+								aria-label="Phần thưởng đã chọn"
+							>
+								{manualRewardIds.map((id) => (
+									<li key={id}>
+										<span>{definitionById.get(id)?.name || "Phần thưởng"}</span>
+										<button
+											type="button"
+											aria-label={`Bỏ phần thưởng ${definitionById.get(id)?.name || "đã chọn"}`}
+											onClick={() => {
+												setManualRewardIds((ids) =>
+													ids.filter((value) => value !== id),
+												);
+												setSelectionMessage("");
+											}}
+										>
+											<X size={16} aria-hidden="true" />
+										</button>
+									</li>
+								))}
+							</ul>
+						</fieldset>
+						<fieldset
+							ref={studentPickerRef}
+							className="ra-manual-student-col ra-multi-rewards"
 							disabled={busy}
-							label="1 · Chọn phần thưởng"
-						/>
-
-						<div className="ra-manual-student-col">
+						>
+							<legend className="ra-field-label">
+								2 · Chọn người nhận ({manualStudentIds.length}/50)
+							</legend>
 							<StudentSearchCombobox
-								label="2 · Chọn người nhận"
+								key={studentSearchKey}
+								label="Tìm để thêm học viên"
 								placeholder="Tìm học viên theo tên hoặc email…"
-								selectedStudent={student}
-								onSelect={(value) => {
-									setStudent(value);
-									setUser(value?._id || "");
-									setRevokeId("");
-									if (value) rememberStudents([value]);
-								}}
+								onSelect={selectManualStudent}
 								onResults={rememberStudents}
 							/>
-							{student && (
-								<div className="ra-selected-student-pill">
-									<span className="ra-student-avatar" aria-hidden="true">
-										{student.avatarUrl?.startsWith("/user-media/avatars/") ? (
-											// biome-ignore lint/performance/noImgElement: Account-scoped avatar served by SignVoice.
-											<img
-												src={student.avatarUrl}
-												alt=""
-												width={32}
-												height={32}
-											/>
-										) : (
-											(student.displayName.trim()[0] || "H").toLocaleUpperCase(
-												"vi",
-											)
-										)}
-									</span>
-									<span className="ra-selected-student-copy">
-										<strong>{student.displayName}</strong>
-										<small>{student.email}</small>
-									</span>
-									<AdminBadge variant="blue">Đã chọn</AdminBadge>
-								</div>
-							)}
-						</div>
+							<ul className="ra-selection-chips" aria-label="Học viên đã chọn">
+								{manualStudentIds.map((id) => {
+									const selected = knownStudents.get(id);
+									return (
+										<li key={id}>
+											<span>
+												{selected?.displayName}
+												<small>{selected?.email}</small>
+											</span>
+											<button
+												type="button"
+												aria-label={`Bỏ học viên ${selected?.displayName || "đã chọn"}`}
+												onClick={() => {
+													setManualStudentIds((ids) =>
+														ids.filter((value) => value !== id),
+													);
+													setRevokeId("");
+													setSelectionMessage("");
+												}}
+											>
+												<X size={16} aria-hidden="true" />
+											</button>
+										</li>
+									);
+								})}
+							</ul>
+							<p className="qt-section-desc">
+								Tối đa 50 học viên mỗi lần. Để thu hồi, chọn một học viên rồi
+								chọn lượt cấp.
+							</p>
+						</fieldset>
 					</div>
+					<p role="status" className="ra-selection-summary">
+						Sẽ cấp {manualRewardIds.length} phần thưởng cho{" "}
+						{manualStudentIds.length} học viên ({manualRewardIds.length}×
+						{manualStudentIds.length} ={" "}
+						{manualRewardIds.length * manualStudentIds.length} lượt)
+					</p>
+					{selectionMessage && (
+						<p role="status" className="ra-selection-limit">
+							{selectionMessage}
+						</p>
+					)}
 
 					<div className="ra-reason-block">
 						<span className="ra-field-label">3 · Lý do cấp / thu hồi</span>
@@ -1008,12 +1183,23 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							type="button"
 							className="qt-btn qt-btn-primary"
 							disabled={
-								busy || !manualRewardId || !user || reason.trim().length < 3
+								busy ||
+								!manualRewardIds.length ||
+								!manualStudentIds.length ||
+								reason.trim().length < 3
 							}
 							onClick={() => void handleManualGrant()}
 						>
-							<Gift size={16} aria-hidden="true" />
-							Cấp phần thưởng
+							{busy ? (
+								<LoaderCircle
+									size={16}
+									className="ra-grant-spinner"
+									aria-hidden="true"
+								/>
+							) : (
+								<Gift size={16} aria-hidden="true" />
+							)}
+							{busy ? "Đang cấp..." : "Cấp phần thưởng"}
 						</button>
 						<button
 							type="button"

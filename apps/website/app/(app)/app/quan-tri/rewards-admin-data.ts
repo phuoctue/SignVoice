@@ -595,6 +595,83 @@ export function isLikelyObjectId(value?: string): boolean {
 	return typeof value === "string" && /^[a-f\d]{24}$/i.test(value.trim());
 }
 
+export function mergeManualSelection(
+	selected: readonly string[],
+	additions: readonly string[],
+	limit: number,
+) {
+	const ids = [...new Set([...selected, ...additions])];
+	return { ids: ids.slice(0, limit), limited: ids.length > limit };
+}
+
+export type BulkGrantResult = {
+	granted: number;
+	skipped: { userId: string; rewardId: string; reason: string }[];
+	failed: { userId: string; rewardId: string; error: string }[];
+};
+
+export function decodeBulkGrantResult(
+	value: unknown,
+): BulkGrantResult | undefined {
+	const row = record(value);
+	if (
+		!row ||
+		!Number.isSafeInteger(row.granted) ||
+		(row.granted as number) < 0 ||
+		!Array.isArray(row.skipped) ||
+		!Array.isArray(row.failed)
+	)
+		return undefined;
+	for (const [items, field] of [
+		[row.skipped, "reason"],
+		[row.failed, "error"],
+	] as const) {
+		if (
+			!items.every((item: unknown) => {
+				const pair = record(item);
+				return (
+					pair &&
+					typeof pair.userId === "string" &&
+					typeof pair.rewardId === "string" &&
+					typeof pair[field] === "string"
+				);
+			})
+		)
+			return undefined;
+	}
+	return row as BulkGrantResult;
+}
+
+export function bulkGrantFeedback(
+	result: BulkGrantResult,
+	learners: number,
+): {
+	tone: "success" | "info" | "error";
+	message: string;
+} {
+	let message = `Đã cấp ${result.granted} lượt cho ${learners} học viên`;
+	if (result.skipped.length)
+		message += `, bỏ qua ${result.skipped.length} vì đã có`;
+	if (result.failed.length) {
+		const reasons = [...new Set(result.failed.map((pair) => pair.error))].join(
+			" ",
+		);
+		return {
+			tone: "error",
+			message: `${result.granted ? "Một phần thành công. " : ""}${message}. ${result.failed.length} lượt thất bại: ${reasons}`,
+		};
+	}
+	return { tone: result.granted ? "success" : "info", message };
+}
+
+export function rewardToastOptions(tone: "success" | "info" | "error") {
+	return {
+		duration: tone === "error" ? 10000 : 6000,
+		closeButton: true,
+		role: tone === "error" ? ("alert" as const) : ("status" as const),
+	};
+}
+
 export function resolveGrantLearnerDisplay(
 	grant: RewardGrantItem,
 	knownStudents: ReadonlyMap<string, RewardStudentItem>,

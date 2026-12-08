@@ -49,6 +49,70 @@ class AdminWorkspaceService {
     (await _api.post('/admin/rewards/$id/$action', body: body))['data'] as Map,
   );
 
+  /// Bulk-grants [rewardIds] to [userIds] via `POST /admin/rewards/grant-bulk`,
+  /// falling back to looping the single-grant endpoint if the bulk route is
+  /// absent (HTTP 404).
+  Future<AdminRecord> grantRewardsBulk({
+    required List<String> rewardIds,
+    required List<String> userIds,
+    required String reason,
+  }) async {
+    try {
+      final response = await _api.post(
+        '/admin/rewards/grant-bulk',
+        body: {'rewardIds': rewardIds, 'userIds': userIds, 'reason': reason},
+      );
+      final data = AdminRecord.from(response['data'] as Map);
+      return {
+        'granted': (data['granted'] as num?)?.toInt() ?? 0,
+        'skipped': ((data['skipped'] as List?) ?? const [])
+            .whereType<Map>()
+            .map(AdminRecord.from)
+            .toList(),
+        'failed': ((data['failed'] as List?) ?? const [])
+            .whereType<Map>()
+            .map(AdminRecord.from)
+            .toList(),
+      };
+    } on NotFoundException {
+      var granted = 0;
+      final skipped = <AdminRecord>[];
+      final failed = <AdminRecord>[];
+      for (final rewardId in rewardIds) {
+        for (final userId in userIds) {
+          try {
+            await rewardAction(rewardId, 'grant', {
+              'userId': userId,
+              'reason': reason,
+            });
+            granted++;
+          } on ApiException catch (error) {
+            if (error.code == 'REWARD_ALREADY_OWNED') {
+              skipped.add({
+                'userId': userId,
+                'rewardId': rewardId,
+                'reason': error.message,
+              });
+            } else {
+              failed.add({
+                'userId': userId,
+                'rewardId': rewardId,
+                'error': error.message,
+              });
+            }
+          } catch (error) {
+            failed.add({
+              'userId': userId,
+              'rewardId': rewardId,
+              'error': '$error',
+            });
+          }
+        }
+      }
+      return {'granted': granted, 'skipped': skipped, 'failed': failed};
+    }
+  }
+
   Future<AdminRecord> scoringReports({
     int page = 1,
     String status = 'OPEN',

@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../features/rewards/reward_editor.dart';
+import '../../features/rewards/reward_visual.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/admin/admin_workspace_service.dart';
 import '../../services/api/user_error.dart';
 import '../../widgets/ui.dart';
-import '../../widgets/user_avatar.dart';
-import 'admin_ui.dart';
-
-import '../../features/rewards/reward_editor.dart';
-import '../../features/rewards/reward_visual.dart';
+import 'admin_rewards_filter_sheet.dart';
+import 'admin_rewards_grant_sheet.dart';
 
 class AdminRewardsScreen extends StatefulWidget {
   const AdminRewardsScreen({super.key});
@@ -18,28 +17,22 @@ class AdminRewardsScreen extends StatefulWidget {
 }
 
 class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
-  List<AdminRecord> _items = [], _students = [];
-  AdminRecord? _student;
-  int? _epoch;
-  int _searchVersion = 0;
-  String? _notice;
+  List<AdminRecord> _items = [];
   List<AdminRecord> _history = [];
   AdminRecord _stats = {};
-  String _catalogSearch = '', _kind = '', _tier = '', _status = '';
+  AdminRewardsFilter _filter = const AdminRewardsFilter();
+  String _catalogSearch = '';
+  final TextEditingController _searchCtrl = TextEditingController();
+  int? _epoch;
+  String? _notice;
   int _historyPage = 1, _historyTotal = 0, _historyVersion = 0;
-  String _historyReward = '';
   bool _historyLoaded = false, _historyLoading = false;
   String? _historyError;
-  String _rewardId = '', _reason = '', _search = '';
-  bool _loading = true,
-      _busy = false,
-      _manual = false,
-      _enabled = true,
-      _searching = false;
-  final _studentText = TextEditingController();
-  final _reasonText = TextEditingController();
+  bool _loading = true, _busy = false, _enabled = true;
+
   AuthProvider get _auth => context.read<AuthProvider>();
   AdminWorkspaceService get _service => context.read<AdminWorkspaceService>();
+
   bool _current(int? epoch) =>
       mounted &&
       _auth.accountEpoch == epoch &&
@@ -53,24 +46,17 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
     if (_epoch != auth.accountEpoch) {
       _epoch = auth.accountEpoch;
       _items = [];
-      _students = [];
-      _student = null;
       _history = [];
       _stats = {};
+      _filter = const AdminRewardsFilter();
+      _catalogSearch = '';
+      _searchCtrl.clear();
       _historyLoaded = false;
       _historyLoading = false;
       _historyError = null;
       _historyPage = 1;
-      _manual = false;
-      _rewardId = '';
-      _reason = '';
-      _reasonText.clear();
-      _historyReward = '';
       _historyVersion++;
       _notice = null;
-      _studentText.clear();
-      _search = '';
-      _searchVersion++;
       _busy = false;
       _loading = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -81,9 +67,32 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
 
   @override
   void dispose() {
-    _studentText.dispose();
-    _reasonText.dispose();
+    _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    final scheme = Theme.of(context).colorScheme;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: isError ? scheme.errorContainer : null,
+          content: Text(
+            message,
+            style: isError ? TextStyle(color: scheme.onErrorContainer) : null,
+          ),
+          action: SnackBarAction(
+            label: 'Đóng',
+            textColor: isError ? scheme.onErrorContainer : null,
+            onPressed: messenger.hideCurrentSnackBar,
+          ),
+        ),
+      );
   }
 
   Future<void> _load({bool preserveNotice = false}) async {
@@ -96,15 +105,13 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
     try {
       final data = await _service.rewards();
       if (!_current(epoch)) return;
-      if (_current(epoch)) {
-        setState(() {
-          _items = (data['items'] as List)
-              .map((e) => AdminRecord.from(e as Map))
-              .where((e) => e['kind'] != 'GOAL')
-              .toList();
-          _enabled = data['enabled'] == true;
-        });
-      }
+      setState(() {
+        _items = (data['items'] as List)
+            .map((e) => AdminRecord.from(e as Map))
+            .where((e) => e['kind'] != 'GOAL')
+            .toList();
+        _enabled = data['enabled'] == true;
+      });
       try {
         final stats = await _service.rewardData('stats');
         if (_current(epoch)) setState(() => _stats = stats);
@@ -121,6 +128,7 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
   Future<void> _act(
     Future<String> Function() action, {
     bool write = true,
+    bool toast = false,
   }) async {
     final epoch = _epoch;
     if (!_current(epoch) || _busy || (write && !_auth.can('rewards:write'))) {
@@ -134,40 +142,55 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
       final message = await action();
       if (_current(epoch)) {
         setState(() => _notice = message);
+        if (toast) _showSnack(message);
         await _load(preserveNotice: true);
         if (_current(epoch) && _historyLoaded) await _loadHistory();
       }
     } catch (error) {
-      if (_current(epoch)) setState(() => _notice = userError(error));
+      if (_current(epoch)) {
+        final mapped = userError(error);
+        setState(() => _notice = mapped);
+        if (toast) _showSnack(mapped, isError: true);
+      }
     } finally {
       if (_current(epoch)) setState(() => _busy = false);
     }
   }
 
-  Future<void> _findStudents() async {
-    final epoch = _epoch, version = ++_searchVersion, query = _search.trim();
-    if (query.length < 2 || query.length > 80 || !_current(epoch)) return;
-    setState(() {
-      _searching = true;
-      _students = [];
-      _notice = null;
-    });
-    try {
-      final rows = await _service.rewardStudents(query);
-      if (_current(epoch) && version == _searchVersion) {
-        setState(() {
-          _students = rows;
-          if (rows.isEmpty) _notice = 'Không tìm thấy học viên.';
-        });
-      }
-    } catch (error) {
-      if (_current(epoch) && version == _searchVersion) {
-        setState(() => _notice = userError(error));
-      }
-    } finally {
-      if (_current(epoch) && version == _searchVersion) {
-        setState(() => _searching = false);
-      }
+  Future<void> _openFilterSheet() async {
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+    final next = await showAdminRewardsFilterSheet(context, initial: _filter);
+    if (next != null && mounted) {
+      setState(() => _filter = next);
+    }
+  }
+
+  Future<void> _openBulkGrant() async {
+    final owner = _epoch;
+    if (!_current(owner) || !_auth.can('rewards:write') || _busy) return;
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+    final outcome = await showAdminBulkGrantFlow(
+      context,
+      rewards: _items,
+      enabled: _enabled,
+      onSearchLearners: (query) => _service.rewardStudents(query),
+      onGrantBulk: ({required rewardIds, required userIds, required reason}) {
+        if (!_current(owner) || !_auth.can('rewards:write')) {
+          throw StateError('Session changed');
+        }
+        return _service.grantRewardsBulk(
+          rewardIds: rewardIds,
+          userIds: userIds,
+          reason: reason,
+        );
+      },
+    );
+    if (outcome != null && _current(owner)) {
+      final summary = outcome.summaryMessage();
+      setState(() => _notice = summary);
+      _showSnack(summary);
+      await _load(preserveNotice: true);
+      if (_current(owner) && _historyLoaded) await _loadHistory();
     }
   }
 
@@ -247,11 +270,34 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
     });
   }
 
-  Future<void> _loadHistory({int? page, String? reward}) async {
+  Future<void> _revokeGrant(
+    AdminRecord grant,
+    String rewardName,
+    String learnerName,
+  ) async {
+    final owner = _epoch;
+    if (!_current(owner) || _busy || !_auth.can('rewards:write')) return;
+    final reason = await showAdminRevokeGrantDialog(
+      context,
+      rewardName: rewardName,
+      learnerName: learnerName,
+    );
+    if (reason == null || !_current(owner)) return;
+    await _act(
+      () async {
+        await _service.rewardAction('grants/${grant['_id']}', 'revoke', {
+          'reason': reason,
+        });
+        return 'Đã thu hồi phần thưởng.';
+      },
+      toast: true,
+    );
+  }
+
+  Future<void> _loadHistory({int? page}) async {
     final owner = _epoch;
     if (!_current(owner) || _historyLoading) return;
     final version = ++_historyVersion;
-    if (reward != null) _historyReward = reward;
     setState(() {
       _historyLoading = true;
       _historyError = null;
@@ -259,11 +305,7 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
     try {
       final data = await _service.rewardData(
         'grants',
-        query: {
-          'page': '${page ?? _historyPage}',
-          if (_student != null) 'user': '${_student!['_id']}',
-          if (_historyReward.isNotEmpty) 'reward': _historyReward,
-        },
+        query: {'page': '${page ?? _historyPage}'},
       );
       if (!_current(owner) || version != _historyVersion) return;
       setState(() {
@@ -297,23 +339,28 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
     final items = _items
         .where(
           (r) =>
-              (_kind.isEmpty || r['kind'] == _kind) &&
-              (_tier.isEmpty || (r['tier'] ?? 'COMMON') == _tier) &&
-              (_status.isEmpty ||
-                  (r['active'] == true) == (_status == 'active')) &&
+              (_filter.kind.isEmpty || r['kind'] == _filter.kind) &&
+              (_filter.tier.isEmpty || (r['tier'] ?? 'COMMON') == _filter.tier) &&
+              (_filter.status.isEmpty ||
+                  (r['active'] == true) == (_filter.status == 'active')) &&
               '${r['name']}'.toLowerCase().contains(
                 _catalogSearch.toLowerCase(),
               ),
         )
         .toList();
+    final activeCount = _items.where((r) => r['active'] == true).length;
     final longest = _items.fold<int>(0, (v, r) {
       final d = (r['criteria']?['threshold'] as num?)?.toInt() ?? 0;
       return r['criteria']?['type'] == 'STREAK_DAYS' && d > v ? d : v;
     });
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return AppPage(
       title: 'Phần thưởng',
       tabIndex: 4,
       scroll: false,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       actions: [
         if (write)
           IconButton(
@@ -334,211 +381,271 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  Chip(label: Text('${_items.length} phần thưởng')),
-                  Chip(
-                    label: Text(
-                      '${_items.where((r) => r['active'] == true).length} đang bật',
+              // 1. Single compact row of stat tiles (horizontal scroll)
+              SingleChildScrollView(
+                key: const Key('admin-rewards-stats-row'),
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _StatTile(
+                      value: '${_items.length}',
+                      label: 'Phần thưởng',
+                      accent: scheme.primary,
                     ),
-                  ),
-                  Chip(
-                    label: Text(
-                      '${_stats['grantedThisWeek'] ?? '—'} lượt cấp / 7 ngày',
+                    const SizedBox(width: 8),
+                    _StatTile(
+                      value: '$activeCount',
+                      label: 'Đang bật',
+                      accent: const Color(0xff16a34a),
                     ),
-                  ),
-                  Chip(label: Text('Mốc dài nhất: $longest ngày')),
-                ],
-              ),
-              if (!_enabled)
-                const Text(
-                  'Hệ thống đang tắt cấp thưởng. Cấu hình vẫn được lưu.',
+                    const SizedBox(width: 8),
+                    _StatTile(
+                      value: '${_stats['grantedThisWeek'] ?? '—'}',
+                      label: 'Cấp 7 ngày',
+                      accent: const Color(0xffd97706),
+                    ),
+                    const SizedBox(width: 8),
+                    _StatTile(
+                      value: '$longest ngày',
+                      label: 'Mốc dài nhất',
+                      accent: const Color(0xff7c3aed),
+                    ),
+                  ],
                 ),
-              if (_loading || _busy) const LinearProgressIndicator(),
-              if (_notice != null && !_manual)
+              ),
+              if (!_enabled) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.errorContainer.withValues(alpha: .55),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'Hệ thống đang tắt cấp thưởng. Cấu hình vẫn được lưu.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onErrorContainer,
+                    ),
+                  ),
+                ),
+              ],
+              if (_loading || _busy) ...[
+                const SizedBox(height: 8),
+                const LinearProgressIndicator(),
+              ],
+              if (_notice != null) ...[
+                const SizedBox(height: 8),
                 Semantics(
                   liveRegion: true,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(_notice!),
-                  ),
-                ),
-              const SizedBox(height: 12),
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: 'Tìm phần thưởng',
-                  prefixIcon: Icon(Icons.search),
-                ),
-                onChanged: (v) => setState(() => _catalogSearch = v),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: [
-                  ChoiceChip(
-                    label: const Text('Tất cả'),
-                    selected: _kind.isEmpty,
-                    onSelected: (_) => setState(() => _kind = ''),
-                  ),
-                  for (final entry in rewardKinds.entries)
-                    ChoiceChip(
-                      label: Text(entry.value),
-                      selected: _kind == entry.key,
-                      onSelected: (_) => setState(() => _kind = entry.key),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
                     ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ExpansionTile(
-                title: const Text('Lọc danh mục'),
-                tilePadding: EdgeInsets.zero,
-                children: [
-                  AdminSelectField(
-                    label: 'Độ hiếm',
-                    value: _tier,
-                    options: const {'': 'Tất cả độ hiếm', ...rewardTiers},
-                    onChanged: (v) => setState(() => _tier = v),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest.withValues(alpha: .6),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(_notice!, style: theme.textTheme.bodySmall),
                   ),
-                  const SizedBox(height: 8),
-                  AdminSelectField(
-                    label: 'Trạng thái',
-                    value: _status,
-                    options: const {
-                      '': 'Tất cả trạng thái',
-                      'active': 'Đang bật',
-                      'inactive': 'Đang tắt',
-                    },
-                    onChanged: (v) => setState(() => _status = v),
-                  ),
-                ],
+                ),
+              ],
+              const SizedBox(height: 10),
+              // 2. Search + Filter button
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final stacked =
+                      MediaQuery.textScalerOf(context).scale(1) >= 1.6 &&
+                      constraints.maxWidth < 360;
+                  final searchField = TextField(
+                    key: const Key('admin-rewards-search'),
+                    controller: _searchCtrl,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      labelText: 'Tìm phần thưởng',
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      suffixIcon: _catalogSearch.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Xóa từ khóa',
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _catalogSearch = '');
+                              },
+                              icon: const Icon(Icons.close, size: 18),
+                            ),
+                    ),
+                    onChanged: (v) => setState(() => _catalogSearch = v),
+                  );
+                  final filterBtn = Semantics(
+                    button: true,
+                    label: _filter.isEmpty
+                        ? 'Mở bộ lọc phần thưởng'
+                        : 'Mở bộ lọc phần thưởng, đang bật ${_filter.activeCount} bộ lọc',
+                    child: FilledButton.tonalIcon(
+                      key: const Key('admin-rewards-filter-btn'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      onPressed: _openFilterSheet,
+                      icon: const Icon(Icons.tune_rounded, size: 18),
+                      label: Text(
+                        _filter.isEmpty
+                            ? 'Lọc'
+                            : 'Lọc (${_filter.activeCount})',
+                      ),
+                    ),
+                  );
+                  if (stacked) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        searchField,
+                        const SizedBox(height: 8),
+                        Align(alignment: Alignment.centerRight, child: filterBtn),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: searchField),
+                      const SizedBox(width: 8),
+                      filterBtn,
+                    ],
+                  );
+                },
               ),
-              const SizedBox(height: 12),
+              if (!_filter.isEmpty) ...[
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  key: const Key('admin-rewards-active-filters'),
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      if (_filter.kind.isNotEmpty) ...[
+                        InputChip(
+                          label: Text(
+                            'Loại: ${rewardKinds[_filter.kind] ?? _filter.kind}',
+                          ),
+                          onDeleted: () => setState(
+                            () => _filter = _filter.copyWith(kind: ''),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      if (_filter.tier.isNotEmpty) ...[
+                        InputChip(
+                          label: Text(
+                            'Độ hiếm: ${rewardTiers[_filter.tier] ?? _filter.tier}',
+                          ),
+                          onDeleted: () => setState(
+                            () => _filter = _filter.copyWith(tier: ''),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      if (_filter.status.isNotEmpty) ...[
+                        InputChip(
+                          label: Text(
+                            'Trạng thái: ${adminRewardStatuses[_filter.status] ?? _filter.status}',
+                          ),
+                          onDeleted: () => setState(
+                            () => _filter = _filter.copyWith(status: ''),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      ActionChip(
+                        label: const Text('Xóa lọc'),
+                        onPressed: () => setState(
+                          () => _filter = const AdminRewardsFilter(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (write) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Danh sách (${items.length})',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    FilledButton.icon(
+                      key: const Key('admin-rewards-grant-btn'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      onPressed: _busy || _loading ? null : _openBulkGrant,
+                      icon: const Icon(Icons.card_giftcard_rounded, size: 18),
+                      label: const Text('Cấp thưởng'),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 8),
               if (!_loading && items.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(16),
                   child: Text('Chưa có phần thưởng.'),
                 ),
-              for (final item in items)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        InkWell(
-                          onTap: _busy ? null : () => _showEditor(item),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                RewardDefinitionPreview(item: item),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${item['name']}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium,
-                                      ),
-                                      RewardTierChip(tier: item['tier']),
-                                      Text(
-                                        item['criteria']?['type'] ==
-                                                'STREAK_DAYS'
-                                            ? '${item['criteria']['threshold']} ngày liên tục'
-                                            : '${rewardConditions[item['criteria']?['type']] ?? 'Điều kiện'} · ${item['criteria']?['threshold'] ?? ''}',
-                                      ),
-                                      Text(
-                                        'Đã cấp ${item['grantedCount'] ?? 0}',
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        Wrap(
-                          alignment: WrapAlignment.end,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(item['active'] == true ? 'Bật' : 'Tắt'),
-                            SizedBox(
-                              width: 64,
-                              height: 48,
-                              child: Semantics(
-                                label: 'Bật phần thưởng ${item['name']}',
-                                toggled: item['active'] == true,
-                                child: Switch(
-                                  value: item['active'] == true,
-                                  onChanged: !write || _busy
-                                      ? null
-                                      : (value) => _act(() async {
-                                          await _service.save('rewards', {
-                                            'active': value,
-                                          }, id: item['_id']);
-                                          return value
-                                              ? 'Đã bật phần thưởng.'
-                                              : 'Đã tắt phần thưởng.';
-                                        }),
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Sửa ${item['name']}',
-                              onPressed: _busy ? null : () => _showEditor(item),
-                              icon: const Icon(Icons.edit_outlined),
-                            ),
-                            if (write)
-                              IconButton(
-                                tooltip: 'Xóa ${item['name']}',
-                                onPressed: _busy ? null : () => _delete(item),
-                                icon: const Icon(Icons.delete_outline),
-                              ),
-                          ],
-                        ),
-                      ],
+              for (final item in items) _rewardCard(context, item, write),
+              const SizedBox(height: 16),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    'Lịch sử cấp thưởng',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                ),
-              if (write)
-                OutlinedButton.icon(
-                  onPressed: _busy
-                      ? null
-                      : () => setState(() => _manual = !_manual),
-                  icon: const Icon(Icons.card_giftcard),
-                  label: const Text('Cấp thủ công'),
-                ),
-              if (_manual && write) _manualGrant(),
-              const SizedBox(height: 16),
-              Text(
-                'Lịch sử cấp thưởng',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              TextButton.icon(
-                onPressed: _historyLoading || _busy
-                    ? null
-                    : () => _loadHistory(page: 1, reward: ''),
-                icon: const Icon(Icons.history),
-                label: Text(
-                  _student == null
-                      ? 'Xem lịch sử'
-                      : 'Xem lịch sử của ${_student!['displayName']}',
-                ),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: _historyLoading || _busy
+                        ? null
+                        : () => _loadHistory(page: 1),
+                    icon: const Icon(Icons.history, size: 18),
+                    label: const Text('Xem lịch sử'),
+                  ),
+                ],
               ),
               if (_historyLoading) const LinearProgressIndicator(),
               if (_historyError != null)
                 Semantics(liveRegion: true, child: Text(_historyError!)),
               if (_historyLoaded && _history.isEmpty)
-                const Text('Chưa có lượt cấp.'),
-              for (final grant in _history) _historyCard(grant, write),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text('Chưa có lượt cấp.'),
+                ),
+              for (final grant in _history)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _historyCard(grant, write),
+                ),
               if (_historyLoaded)
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
@@ -569,7 +676,146 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
     );
   }
 
+  Widget _rewardCard(BuildContext context, AdminRecord item, bool write) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final kindLabel = rewardKinds[item['kind']];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: AppCard(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: _busy ? null : () => _showEditor(item),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RewardVisual(item: item, size: 48),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${item['name']}',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              RewardTierChip(
+                                tier: item['tier'],
+                                compact: true,
+                              ),
+                              if (kindLabel != null)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: scheme.surfaceContainerHighest
+                                        .withValues(alpha: .7),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    kindLabel,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 2,
+                            children: [
+                              Text(
+                                item['criteria']?['type'] == 'STREAK_DAYS'
+                                    ? '${item['criteria']['threshold']} ngày liên tục'
+                                    : '${rewardConditions[item['criteria']?['type']] ?? 'Điều kiện'} · ${item['criteria']?['threshold'] ?? ''}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                              Text(
+                                'Đã cấp ${item['grantedCount'] ?? 0}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  item['active'] == true ? 'Bật' : 'Tắt',
+                  style: theme.textTheme.labelMedium,
+                ),
+                SizedBox(
+                  width: 64,
+                  height: 48,
+                  child: Semantics(
+                    label: 'Bật phần thưởng ${item['name']}',
+                    toggled: item['active'] == true,
+                    child: Switch(
+                      value: item['active'] == true,
+                      onChanged: !write || _busy
+                          ? null
+                          : (value) => _act(() async {
+                              await _service.save('rewards', {
+                                'active': value,
+                              }, id: item['_id']);
+                              return value
+                                  ? 'Đã bật phần thưởng.'
+                                  : 'Đã tắt phần thưởng.';
+                            }),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Sửa ${item['name']}',
+                  onPressed: _busy ? null : () => _showEditor(item),
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+                if (write)
+                  IconButton(
+                    tooltip: 'Xóa ${item['name']}',
+                    onPressed: _busy ? null : () => _delete(item),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _historyCard(AdminRecord grant, bool write) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final learner = grant['learner'] is Map
         ? grant['learner'] as Map
         : grant['user'] is Map
@@ -577,222 +823,180 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
         : const {};
     final reward = grant['reward'] is Map ? grant['reward'] as Map : grant;
     final name = '${reward['name'] ?? grant['name'] ?? 'Phần thưởng'}';
+    final learnerName =
+        '${learner['displayName'] ?? grant['displayName'] ?? 'Học viên'}';
+    final email = learner['email'] ?? grant['email'];
+    final revoked = grant['status'] == 'REVOKED';
+
     return AppCard(
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '${learner['displayName'] ?? grant['displayName'] ?? 'Học viên'}',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          if ((learner['email'] ?? grant['email']) != null)
-            Text('${learner['email'] ?? grant['email']}'),
           Row(
             children: [
-              RewardVisual(item: reward, size: 48),
+              RewardVisual(item: reward, size: 42),
               const SizedBox(width: 10),
-              Expanded(child: Text(name)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      learnerName,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (email != null)
+                      Text(
+                        '$email',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: revoked
+                      ? scheme.errorContainer
+                      : const Color(0xff16a34a).withValues(alpha: .16),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  revoked ? 'Đã thu hồi' : 'Đã cấp',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: revoked
+                        ? scheme.onErrorContainer
+                        : const Color(0xff16a34a),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             ],
           ),
-          Text(
-            '${grant['grantedAt'] ?? ''}'
-                .replaceFirst('T', ' ')
-                .split('.')
-                .first,
+          const SizedBox(height: 6),
+          if (grant['reason'] != null)
+            Text('Lý do: ${grant['reason']}', style: theme.textTheme.bodySmall),
+          Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${grant['grantedAt'] ?? ''}'
+                        .replaceFirst('T', ' ')
+                        .split('.')
+                        .first,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (grant['grantedBy'] is Map)
+                    Text(
+                      'Người cấp: ${(grant['grantedBy'] as Map)['displayName'] ?? 'Hệ thống'}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+              if (write && !revoked)
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    foregroundColor: scheme.error,
+                    side: BorderSide(color: scheme.error.withValues(alpha: .5)),
+                  ),
+                  onPressed: _busy
+                      ? null
+                      : () => _revokeGrant(grant, name, learnerName),
+                  icon: const Icon(Icons.undo_rounded, size: 18),
+                  label: const Text('Thu hồi'),
+                ),
+            ],
           ),
-          Text(grant['status'] == 'REVOKED' ? 'Đã thu hồi' : 'Đã cấp'),
-          if (grant['reason'] != null) Text('${grant['reason']}'),
-          if (grant['grantedBy'] is Map)
-            Text(
-              'Người cấp: ${(grant['grantedBy'] as Map)['displayName'] ?? 'Hệ thống'}',
-            ),
-          if (write && grant['status'] != 'REVOKED')
-            TextButton(
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      final owner = _epoch;
-                      if (_reason.trim().length < 3) {
-                        setState(() {
-                          _manual = true;
-                          _notice = 'Nhập lý do thu hồi (ít nhất 3 ký tự) trong thẻ cấp thủ công.';
-                        });
-                        return;
-                      }
-                      if (!await _confirm(
-                            'Thu hồi $name?',
-                            'Lý do: ${_reason.trim()}',
-                          ) ||
-                          !_current(owner)) {
-                        return;
-                      }
-                      await _act(() async {
-                        await _service.rewardAction(
-                          'grants/${grant['_id']}',
-                          'revoke',
-                          {'reason': _reason.trim()},
-                        );
-                        return 'Đã thu hồi phần thưởng.';
-                      });
-                    },
-              child: const Text('Thu hồi'),
-            ),
         ],
       ),
     );
   }
+}
 
-  Widget _manualGrant() => AppCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Cấp / thu hồi thủ công',
-          style: Theme.of(context).textTheme.titleMedium,
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.value,
+    required this.label,
+    required this.accent,
+  });
+
+  final String value;
+  final String label;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      label: '$value $label',
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 96),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: scheme.outlineVariant),
         ),
-        const SizedBox(height: 12),
-        AdminSelectField(
-          key: const Key('reward-grant-reward'),
-          label: 'Phần thưởng',
-          value: _rewardId,
-          options: {
-            for (final item in _items.where((e) => e['active'] == true))
-              item['_id'] as String: item['name'] as String,
-          },
-          onChanged: _busy
-              ? null
-              : (value) => setState(() => _rewardId = value),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          key: const Key('reward-student-search'),
-          controller: _studentText,
-          maxLength: 80,
-          enabled: !_busy,
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            labelText: 'Tìm học viên theo tên / email',
-            helperText: 'Nhập ít nhất 2 ký tự, rồi bấm tìm.',
-            suffixIcon: IconButton(
-              tooltip: 'Tìm học viên',
-              onPressed: _busy || _searching ? null : _findStudents,
-              icon: const Icon(Icons.search),
-            ),
-          ),
-          onSubmitted: (_) => _findStudents(),
-          onChanged: (value) => setState(() {
-            _search = value;
-            _student = null;
-            _students = [];
-            _historyVersion++;
-            _historyLoading = false;
-            _historyLoaded = false;
-            _history = [];
-            _searchVersion++;
-            _searching = false;
-          }),
-        ),
-        if (_searching) const LinearProgressIndicator(),
-        for (final student in _students)
-          ListTile(
-            leading: UserAvatar(
-              name: '${student['displayName']}',
-              url: '${student['avatarUrl'] ?? ''}',
-              color: Theme.of(context).colorScheme.primary,
-              radius: 20,
-              accountId: '${student['_id']}',
-            ),
-            title: Text(student['displayName']),
-            subtitle: Text(student['email']),
-            onTap: () => setState(() {
-              _student = student;
-              _students = [];
-              _historyVersion++;
-              _historyLoading = false;
-              _historyLoaded = false;
-              _history = [];
-              _studentText.text =
-                  '${student['displayName']} · ${student['email']}';
-              _searchVersion++;
-            }),
-          ),
-        if (_student != null) Text('Người nhận: ${_student!['displayName']}'),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            for (final reason in [
-              'Thưởng thêm',
-              'Bù lỗi hệ thống',
-              'Sự kiện',
-              'Khác',
-            ])
-              ChoiceChip(
-                label: Text(reason),
-                selected: _reason == reason,
-                onSelected: _busy
-                    ? null
-                    : (_) => setState(() {
-                        _reason = reason;
-                        _reasonText.text = reason;
-                      }),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  value,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
+            ),
           ],
         ),
-        TextField(
-          key: const Key('reward-grant-reason'),
-          controller: _reasonText,
-          maxLength: 500,
-          enabled: !_busy,
-          decoration: const InputDecoration(
-            labelText: 'Lý do cấp',
-            helperText: 'Bắt buộc từ 3 ký tự để lưu lịch sử.',
-          ),
-          onChanged: (value) => setState(() => _reason = value),
-        ),
-        const Text(
-          'Lời nhắn gửi cho học viên lấy từ cấu hình phần thưởng. Có thể sửa trong dòng phần thưởng trước khi cấp.',
-        ),
-        const SizedBox(height: 8),
-        if (_notice != null) Semantics(liveRegion: true, child: Text(_notice!)),
-        FilledButton(
-          onPressed:
-              _busy ||
-                  !_enabled ||
-                  _student == null ||
-                  _rewardId.isEmpty ||
-                  _reason.trim().length < 3
-              ? null
-              : () {
-                  final student = AdminRecord.from(_student!),
-                      id = _rewardId,
-                      reason = _reason.trim();
-                  _act(() async {
-                    await _service.rewardAction(id, 'grant', {
-                      'userId': student['_id'],
-                      'reason': reason,
-                    });
-                    return 'Đã cấp phần thưởng cho ${student['displayName']}.';
-                  });
-                },
-          child: const Text('Cấp phần thưởng'),
-        ),
-        OutlinedButton.icon(
-          onPressed: _busy || _student == null || _rewardId.isEmpty
-              ? null
-              : () async {
-                  await _loadHistory(page: 1, reward: _rewardId);
-                  if (mounted) {
-                    setState(
-                      () => _notice = 'Chọn lượt cấp trong lịch sử bên dưới để xác nhận thu hồi.',
-                    );
-                  }
-                },
-          icon: const Icon(Icons.undo),
-          label: const Text('Chọn lượt để thu hồi'),
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }

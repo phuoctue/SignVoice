@@ -932,6 +932,101 @@
 	min-width: 0;
 }
 
+.ra-multi-rewards {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.ra-multi-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-block: 8px;
+}
+.ra-reward-checklist {
+	max-height: 240px;
+	overflow-y: auto;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	padding: 4px;
+}
+.ra-reward-check-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 48px;
+	padding: 8px;
+	cursor: pointer;
+}
+.ra-reward-check-row span {
+	overflow-wrap: anywhere;
+}
+.ra-reward-check-row input {
+	width: 18px;
+	height: 18px;
+	flex-shrink: 0;
+}
+.ra-selection-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	list-style: none;
+	margin: 10px 0;
+	padding: 0;
+}
+.ra-selection-chips li {
+	display: flex;
+	align-items: center;
+	max-width: 100%;
+	gap: 4px;
+	padding-left: 12px;
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	background: var(--qt-surface-muted);
+	color: var(--ui-foreground);
+}
+.ra-selection-chips li > span {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.ra-selection-chips small {
+	display: block;
+	font-size: 12px;
+}
+.ra-selection-chips button {
+	display: grid;
+	place-items: center;
+	width: 48px;
+	min-width: 48px;
+	height: 48px;
+	background: transparent;
+	border: 0;
+	border-radius: 10px;
+	color: inherit;
+	cursor: pointer;
+}
+.ra-selection-summary {
+	margin-top: 16px;
+	font-weight: 600;
+}
+.ra-selection-limit {
+	color: var(--destructive);
+}
+.ra-grant-spinner {
+	animation: ra-grant-spin 1s linear infinite;
+}
+@keyframes ra-grant-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.ra-grant-spinner {
+		animation: none;
+	}
+}
+
 .ra-selected-student-pill {
 	display: flex;
 	align-items: center;
