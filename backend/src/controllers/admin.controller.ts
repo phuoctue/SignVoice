@@ -342,25 +342,25 @@ export async function getSystemStats(
   res: Response,
   next: NextFunction
 ): Promise<void> {
+  const unavailableGroups: string[] = [];
+  // Optional aggregates must finish before the browser's 15-second request deadline.
+  async function optional<T>(group: string, pending: Promise<T>): Promise<T | null> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([pending, new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Stats deadline')), 5000);
+      })]);
+    } catch {
+      unavailableGroups.push(group);
+      return null;
+    } finally { clearTimeout(timer); }
+  }
   try {
     const now = new Date();
     const granted = req.user!.permissions;
     const accountAccess = granted.includes('admin:access') && granted.includes('users:read');
     const sessionAccess = granted.includes('admin:access') && granted.includes('sessions:read');
     const contentAccess = granted.includes('dictionary:read');
-    const unavailableGroups: string[] = [];
-    // Optional aggregates must finish before the browser's 15-second request deadline.
-    async function optional<T>(group: string, pending: Promise<T>): Promise<T | null> {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        return await Promise.race([pending, new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error('Stats deadline')), 5000);
-        })]);
-      } catch {
-        unavailableGroups.push(group);
-        return null;
-      } finally { clearTimeout(timer); }
-    }
     const [users, content, activeSessions, reports, learning] = await Promise.all([
       accountAccess ? accountStats(now) : null,
       contentAccess ? contentStats() : null,

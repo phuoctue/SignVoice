@@ -15,6 +15,7 @@ import {SignCollection} from '../models/SignCollection.model';
 import {ownedCollection} from './sign-collection.service';
 import {entryAnswerMask, type AnswerMaskKind} from './answer-mask';
 import { assertCameraProgress, withCameraProgressBatch } from './camera-practice.service';
+import {assertCameraAttemptAllowed, assertCameraMetrics} from './learning-attempt-guards';
 
 type ContentSource = 'AI_DRAFT' | 'HUMAN' | null;
 type MaskFields = { answerMaskKind?: AnswerMaskKind | null; answerMasked?: boolean };
@@ -25,7 +26,7 @@ function maskDto(media: MaskFields) {
 type Question = MaskFields & { contentSource?: ContentSource; entryId: string; word: string; aliases: string[]; videoUrl: string; thumbnailUrl: string; imageUrls: string[];
   topicId?:string;topicName?:string;
   options?: (MaskFields & { contentSource?: ContentSource; value: string; label: string; videoUrl?: string; thumbnailUrl?: string })[]; correctOptionId?: string; definition?: string; usageExample?: string };
-type Capture = { entryId: string; recognizedLabel: string };
+type Capture = { entryId: string; recognizedLabel: string; capturedAt?: Date; rewardedCaptures?: Date[] };
 type RecallResponse = {entryId:string;answer:string;usedHint:boolean;match:'EXACT'|'CLOSE'|'DIFFERENT'|'SKIPPED';assessment:'SAME_MEANING'|'REVIEW'|null};
 type QuizResult = {items: Array<Record<string, unknown>>; [key: string]: unknown};
 type QuizPreview = Omit<ReturnType<typeof dto>, 'status' | 'kind' | 'result'> & (
@@ -260,8 +261,10 @@ async function startVideoReviewQuiz(userId: Types.ObjectId, topicId: Types.Objec
   }
 }
 
-export async function saveReviewCapture(userId: Types.ObjectId, id: Types.ObjectId, entryId: string, recognizedLabel: string) {
+export async function saveReviewCapture(userId: Types.ObjectId, id: Types.ObjectId, entryId: string, recognizedLabel: string,
+  metrics: {score?: unknown; quality?: unknown; durationMs?: unknown} = {}) {
   const label = z.string().trim().max(200).parse(recognizedLabel);
+  assertCameraMetrics(userId, 'QUIZ_CAMERA', metrics);
   await userTransaction(userId, async session => {
     const quiz = await ReviewQuiz.findOne({ _id: id, userId }).session(session).lean() as unknown as Attempt | null;
     if (!quiz) throw missingQuiz();
@@ -270,8 +273,19 @@ export async function saveReviewCapture(userId: Types.ObjectId, id: Types.Object
     if (quiz.gradingUntil && quiz.gradingUntil > new Date()) throw new AppError('Bài đang được lưu kết quả.', 409, 'QUIZ_GRADING');
     const question = quiz.questions.find(q => q.entryId === entryId);
     if (!question) throw new AppError('Từ này không thuộc bài ôn tập.', 400, 'INVALID_QUIZ_WORD');
+    if (quiz.captures?.some(c => c.entryId === entryId && c.recognizedLabel === label)) return;
+    const now = new Date();
+    // Legacy web/Android send only a label; server elapsed time is the available sanity bound.
+    if (label) assertCameraMetrics(userId, 'QUIZ_CAMERA', {durationMs: Math.min(120000, +now - +quiz.createdAt)});
+    await assertCameraAttemptAllowed(userId, new Types.ObjectId(entryId), 'QUIZ_CAMERA', !!label, session, now);
+    const previous = quiz.captures?.find(c => c.entryId === entryId);
+    const day = new Date(now); day.setUTCHours(0, 0, 0, 0);
+    // Keep today's receipts when a label is replaced or cleared; the shared quota bounds their size.
+    const rewardedCaptures = (previous?.rewardedCaptures ?? (previous?.recognizedLabel && previous.capturedAt ? [previous.capturedAt] : []))
+      .filter(at => at >= day);
+    if (label) rewardedCaptures.push(now);
     const captures = (quiz.captures || []).filter(c => c.entryId !== entryId);
-    captures.push({ entryId, recognizedLabel: label });
+    captures.push({ entryId, recognizedLabel: label, capturedAt: now, rewardedCaptures });
     await ReviewQuiz.updateOne({ _id: id, userId }, { $set: { captures } }, { session });
   });
   return getReviewQuiz(userId, id);

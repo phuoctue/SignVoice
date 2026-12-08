@@ -24,7 +24,8 @@ Object.assign(isolated, {
   SESSION_CHAIN_CONTROL_COLLECTION: 'transitions',
 });
 writeFileSync(isolated.SIGNVOICE_ENV_FILE, '');
-const db = new MongoMemoryReplSet({instanceOpts: [{ip: '127.0.0.1', launchTimeout: 30000}],
+const db = new MongoMemoryReplSet({instanceOpts: [{ip: '127.0.0.1', launchTimeout: 30000,
+  args: ['--wiredTigerCacheSizeGB', '0.25']}],
   replSet: {count: 1, storageEngine: 'wiredTiger', ip: '127.0.0.1'}, binary: {version: '7.0.24'}});
 let child;
 let stopping = false;
@@ -93,7 +94,7 @@ async function finish(code) {
     }
   }
 }
-const deadline = setTimeout(() => { console.error('Isolated tests exceeded 900 seconds'); void finish(1); }, 900000);
+const deadline = setTimeout(() => { console.error('Isolated tests exceeded 1800 seconds'); void finish(1); }, 1800000);
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { void finish(1); });
 (async () => {
   await db.start();

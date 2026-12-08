@@ -1,8 +1,8 @@
-import mongoose, {ClientSession, InferSchemaType, Types} from 'mongoose';
+import mongoose, {ClientSession, InferSchemaType, PipelineStage, Types} from 'mongoose';
 import {RewardDefinition, RewardEvaluation, RewardGrant, RewardVoucher, avatarKeys} from '../models/Reward.model';
 import {WordProgress} from '../models/Learning.model';
 import {DictionaryEntry} from '../models/DictionaryEntry.model';
-import {learningGoalMetrics} from './learning-retention.service';
+import {learningGoalMetrics, retentionTimezone, rewardStreaks} from './learning-retention.service';
 import {User} from '../models/User.model';
 import {AuditAction, AuditLog} from '../models/AuditLog.model';
 import {AppError} from '../common/errors/AppError';
@@ -12,6 +12,10 @@ import {createRewardNotification, rewardNotificationValues} from './notification
 import {UserNotification} from '../models/Notification.model';
 import {ensureRewardIndexes} from './reward-indexes.service';
 import {fillRewardMessage, rewardSeedCatalog} from './reward-catalog';
+import {LearningEvent} from '../models/LearningEvent.model';
+import {ReviewQuiz} from '../models/ReviewQuiz.model';
+import {UserSettings} from '../models/UserSettings.model';
+import {learningAnomaly} from './learning-attempt-guards';
 
 export const rewardsEnabled = () => process.env.STREAK_REWARDS_ENABLED !== 'false';
 export type RewardStreak = {days: number; startDate: string; endDate?: string; sourceStart?: Date; sourceEnd?: Date};
@@ -79,6 +83,43 @@ function grantAuditValues(grant: {userId: Types.ObjectId; definitionId: Types.Ob
   return {action: AuditAction.REWARD_GRANT, resourceType: 'RewardDefinition', resourceId: grant.definitionId, userId: grant.grantedBy,
     details: {grantId: String(grant._id), recipientId: String(grant.userId), streakDays: grant.streakDays, reason: grant.reason || 'AUTO'}, success: true};
 }
+
+/** External codes can have monetary value. Only server-graded achievements may allocate them automatically. */
+async function verifiedVoucherEligible(userId: Types.ObjectId, condition: string, threshold: number,
+  streak: RewardStreak, now: Date, session: ClientSession) {
+  if (condition !== 'STREAK_DAYS' && condition !== 'WORDS_REMEMBERED') return false;
+  const pipeline: PipelineStage[] = [
+    {$match: {userId, applied: true, score: 10, entryId: {$ne: null}, createdAt: {$lte: now},
+      $or: [{kind: 'PRACTICE', practiceId: /^session:[a-f0-9]{24}$/}, {kind: 'QUIZ_REVIEWED'}]}},
+    {$lookup: {from: ReviewQuiz.collection.name, localField: 'quizId', foreignField: '_id', pipeline: [
+      {$match: {userId, status: 'COMPLETED', kind: {$in: ['VIDEO_CHOICE', 'VIDEO_RECALL']}}}, {$project: {_id: 1}},
+    ], as: 'verifiedQuiz'}},
+    // The session: namespace is written only by completePracticeSession, and survives session TTL cleanup.
+    {$match: {$or: [{kind: 'PRACTICE'}, {'verifiedQuiz.0': {$exists: true}}]}},
+  ];
+  if (condition === 'WORDS_REMEMBERED') {
+    pipeline.push(
+      {$group: {_id: '$entryId'}},
+      {$lookup: {from: WordProgress.collection.name, localField: '_id', foreignField: 'entryId', pipeline: [
+        {$match: {userId, stage: {$in: ['REMEMBERED', 'REVIEW']}}}, {$limit: 1}, {$project: {_id: 1}},
+      ], as: 'remembered'}},
+      {$match: {'remembered.0': {$exists: true}}}, {$limit: threshold}, {$count: 'count'},
+    );
+    const [result] = await LearningEvent.aggregate<{count: number}>(pipeline).session(session).option({maxTimeMS: 1000});
+    return (result?.count || 0) >= threshold;
+  }
+  const evaluation = await RewardEvaluation.findOne({userId}).select('timezone').session(session).maxTimeMS(1000).lean();
+  const settings = evaluation?.timezone ? null : await UserSettings.findOne({userId}).select('studyReminder.timezone').session(session).maxTimeMS(1000).lean();
+  const timezone = retentionTimezone(evaluation?.timezone || settings?.studyReminder?.timezone);
+  pipeline.push(
+    {$project: {date: {$dateToString: {date: '$createdAt', format: '%Y-%m-%d', timezone}}}},
+    {$match: {date: {$gte: streak.startDate, $lte: streak.endDate || streak.startDate}}}, {$group: {_id: '$date'}},
+  );
+  const days = await LearningEvent.aggregate<{_id: string}>(pipeline).session(session).option({maxTimeMS: 1000});
+  return rewardStreaks(days.map(row => ({date: row._id, words: 1, minutes: 0, newWords: 0, reviewed: 0})))
+    .some(verified => verified.days >= threshold);
+}
+
 export async function grantReward(userId: Types.ObjectId, definitionId: Types.ObjectId, streak: RewardStreak,
   now = new Date(), manual?: ManualGrant, deadline = Date.now() + 8000, condition = 'STREAK_DAYS') {
   if (!rewardsEnabled()) return null;
@@ -98,6 +139,10 @@ export async function grantReward(userId: Types.ObjectId, definitionId: Types.Ob
         await RewardGrant.updateOne({_id: existing._id}, {$set: {period, legacyPeriod: existing.period, sourceStart: streak.sourceStart,
           sourceEnd: streak.sourceEnd || streak.sourceStart}}, {session, maxTimeMS: 1000});
       }
+      return null;
+    }
+    if (!manual && definition.kind === 'VOUCHER_CODE' && !await verifiedVoucherEligible(userId, condition, definition.criteria!.threshold!, streak, now, session)) {
+      learningAnomaly(userId, 'VOUCHER_REWARD', 'SERVER_VERIFIED_ACTIVITY_REQUIRED');
       return null;
     }
     const stock = await RewardDefinition.updateOne({_id: definitionId,
@@ -231,7 +276,8 @@ async function evaluateOwner(userId: Types.ObjectId, now: Date): Promise<RewardM
   outer: for (const definition of definitions.slice(0, 50)) {
     const condition=definition.criteria!.type || 'STREAK_DAYS';
     const streaks = condition === 'STREAK_DAYS' ? metrics.rewardStreaks.filter(streak => streak.days >= definition.criteria!.threshold!) : (goals[condition] >= definition.criteria!.threshold! ? [{days:goals[condition],startDate:now.toISOString().slice(0,10)}] : []);
-    const eligible = definition.oncePerUser ? streaks.sort((a, b) => b.days - a.days).slice(0, 1) : streaks;
+    // A longer self-rated streak may fail voucher verification; keep trying within the work budget.
+    const eligible = definition.oncePerUser && definition.kind !== 'VOUCHER_CODE' ? streaks.sort((a, b) => b.days - a.days).slice(0, 1) : streaks;
     for (const streak of eligible) {
       if (offset < metrics.workOffset) {offset++; continue;}
       if (work >= 50 || Date.now() >= deadline) {stopped = true; break outer;}
