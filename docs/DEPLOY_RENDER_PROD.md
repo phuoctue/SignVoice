@@ -154,6 +154,27 @@ db.learning_events.createIndex({topicId:1,kind:1,entryId:1,createdAt:-1},{name:'
 db.learning_review_quizzes.createIndex({userId:1,reviewScope:1},{name:'draft_review_queue_scope',unique:true,partialFilterExpression:{status:'DRAFT',reviewScope:{$exists:true}}})
 ```
 
+### 4.2. Đối chiếu dictionary production với media bake (DICT1, chỉ owner chạy)
+
+Từ `backend/` của checkout có dependencies và đúng bộ media dùng để build image:
+
+```powershell
+npm run db:check-dictionary-media:prod -- --env-file "E:\WorkSpace\SignVoice\SignVoice\backend\.env.production.local" --media-dir "E:\WorkSpace\SignVoice\SignVoice-dict\deploy\sign-library-media" --out "E:\WorkSpace\SignVoice\DICT1-media-summary.json"
+```
+
+Script chỉ đọc file env được chọn (mặc định `backend/.env.production.local`, không trộn shell/`.env`),
+pin SRV/TLS cluster production + DB `signvoice` như IDX1; chỉ `find` với projection, batch 50,
+không ghi DB/tạo index/collection và không in URI/lỗi driver. `--out` bắt buộc; đường dẫn tương đối
+tính từ thư mục chạy. Không có `--media-dir` thì dùng `<repo>/.runtime/sign-library-media` như server;
+checkout dùng `deploy/sign-library-media` qua override trên. Console và JSON cùng thống kê,
+mỗi nhóm thiếu media liệt kê tối đa 50 từ; `references` là số tham chiếu thiếu, `entries` là số entry ảnh hưởng.
+Video trống/URL không hợp lệ/ngoài `/sign-media/` tính là thiếu; thumbnail vắng và imageUrls vắng/rỗng
+là tùy chọn. Không tải URL ngoài; URL có query/hash không khớp đường dẫn server được tính là thiếu.
+`publishedMissingVideo` dùng điều kiện PUBLISHED theo yêu cầu kiểm tra, chưa kiểm category/quyền khác.
+Exit 0 nghĩa là đã xuất báo cáo (vẫn có thể thiếu media); exit 1 là lỗi guard/đọc DB/media/ghi file.
+Đây là kiểm tra tồn tại file, không xác minh nội dung/hash/codec hay nghiệm thu HTTP production;
+xem [DICT1-report.md](../DICT1-report.md) về URL localhost và điều kiện phục vụ.
+
 ## 5. Tạo service và nghiệm thu trước DNS
 
 1. Render New Blueprint → repo GitLab nhánh **dev**, path **render.prod.yaml**. Review chỉ service **signvoice**, Dockerfile.prod, Singapore, **plan free**, domain signvoice.id.vn, autoDeploy:false, health `/health/live`. Apex tự thêm www redirect về apex; không tạo service trùng với test.
