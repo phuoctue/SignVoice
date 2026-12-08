@@ -1,5 +1,17 @@
 import type { createAppSession } from "../../../../../lib/app-session.ts";
 import {
+	type AdminHardWordsPage,
+	type AdminLearningExportType,
+	type AdminTopicFunnel,
+	buildAdminHardWordsUrl,
+	buildAdminLearningExportUrl,
+	buildAdminTopicFunnelUrl,
+	decodeAdminHardWordsPage,
+	decodeAdminTopicFunnel,
+	HARD_WORDS_DEFAULT_PAGE_SIZE,
+	parseCsvDownloadFilename,
+} from "../../../../../lib/learning-admin-analytics.ts";
+import {
 	buildLearningLearnerDetailUrl,
 	buildLearningLearnersUrl,
 	buildLearningOverviewUrl,
@@ -23,6 +35,18 @@ import {
 } from "./learning-admin-data.ts";
 
 export type LearningAdminRequest = ReturnType<typeof createAppSession>["request"];
+export type LearningAdminTextRequest = ReturnType<typeof createAppSession>["requestText"];
+
+export type AdminHardWordsQuery = {
+	topicId?: string;
+	page?: number;
+	pageSize?: number;
+};
+
+export type AdminCsvExportResult = {
+	text: string;
+	filename: string;
+};
 
 export type LearningAdminClient = {
 	getOverview: (signal?: AbortSignal) => Promise<LearningOverview>;
@@ -43,6 +67,18 @@ export type LearningAdminClient = {
 		userId: string,
 		signal?: AbortSignal,
 	) => Promise<LearningLearnerDetail>;
+	getTopicFunnel: (
+		topicId: string,
+		signal?: AbortSignal,
+	) => Promise<AdminTopicFunnel>;
+	listHardWords: (
+		query?: AdminHardWordsQuery,
+		signal?: AbortSignal,
+	) => Promise<AdminHardWordsPage>;
+	exportCsv: (
+		type: AdminLearningExportType,
+		signal?: AbortSignal,
+	) => Promise<AdminCsvExportResult>;
 };
 
 /**
@@ -53,6 +89,7 @@ export const USE_LEARNING_ADMIN_FIXTURES = false;
 
 export function createLiveLearningAdminClient(
 	request: LearningAdminRequest,
+	requestText?: LearningAdminTextRequest,
 ): LearningAdminClient {
 	return {
 		getOverview(signal) {
@@ -91,6 +128,31 @@ export function createLiveLearningAdminClient(
 				(raw) => decodeLearningLearnerDetail(raw) ?? undefined,
 				{ signal },
 			);
+		},
+		getTopicFunnel(topicId, signal) {
+			return request(
+				buildAdminTopicFunnelUrl(topicId),
+				decodeAdminTopicFunnel,
+				{ signal },
+			);
+		},
+		listHardWords(query = {}, signal) {
+			const pageSize = query.pageSize ?? HARD_WORDS_DEFAULT_PAGE_SIZE;
+			return request(
+				buildAdminHardWordsUrl({ ...query, pageSize }),
+				decodeAdminHardWordsPage,
+				{ signal },
+			);
+		},
+		async exportCsv(type, signal) {
+			if (!requestText) {
+				throw new Error("Không hỗ trợ tải tệp CSV trong phiên hiện tại.");
+			}
+			const res = await requestText(buildAdminLearningExportUrl(type), { signal });
+			return {
+				text: res.text,
+				filename: parseCsvDownloadFilename(res.contentDisposition, type),
+			};
 		},
 	};
 }
@@ -497,14 +559,113 @@ export function createFixtureLearningAdminClient(
 				topics: found.topics.map((topic) => ({ ...topic })),
 			};
 		},
+
+		async getTopicFunnel(topicId) {
+			const found = topics.find((item) => item.id === topicId);
+			if (!found) {
+				const err = Object.assign(new Error("Chủ đề không tồn tại."), {
+					status: 404,
+					code: "NOT_FOUND",
+				});
+				throw err;
+			}
+			const enrolled = found.learners;
+			const started = Math.round(enrolled * 0.85);
+			const remembered = Math.round(started * 0.72);
+			const completed = Math.round(enrolled * found.completionRate);
+			const safeDrop = (prev: number, next: number) => ({
+				count: Math.max(0, prev - next),
+				rate: prev > 0 ? Math.round((Math.max(0, prev - next) / prev) * 10000) / 10000 : 0,
+			});
+			return {
+				topicId: found.id,
+				topicTitle: found.title,
+				wordCount: found.wordCount,
+				enrolled,
+				started,
+				remembered,
+				completed,
+				dropOff: {
+					enrolledToStarted: safeDrop(enrolled, started),
+					startedToRemembered: safeDrop(started, remembered),
+					rememberedToCompleted: safeDrop(remembered, completed),
+				},
+			};
+		},
+
+		async listHardWords(query = {}) {
+			const fixtureRows = [
+				{
+					entryId: "665000000000000000000301",
+					word: "Xin lỗi",
+					topicId: topics[0]?.id ?? "665000000000000000000101",
+					topicTitle: topics[0]?.title ?? "Chào hỏi & Giao tiếp cơ bản",
+					attempts: 40,
+					wrong: 18,
+					wrongRate: 0.45,
+					cameraAttempts: 24,
+					cameraFailures: 9,
+					cameraFailureRate: 0.375,
+					topCameraReasons: [
+						{ reason: "NO_HANDS", count: 5 },
+						{ reason: "LOW_LIGHT", count: 3 },
+					],
+				},
+				{
+					entryId: "665000000000000000000302",
+					word: "Bà ngoại",
+					topicId: topics[1]?.id ?? "665000000000000000000102",
+					topicTitle: topics[1]?.title ?? "Gia đình & Người thân",
+					attempts: 25,
+					wrong: 10,
+					wrongRate: 0.4,
+					cameraAttempts: 20,
+					cameraFailures: 8,
+					cameraFailureRate: 0.4,
+					topCameraReasons: [
+						{ reason: "POSE_MISMATCH", count: 4 },
+						{ reason: "MOTION_BLUR", count: 2 },
+					],
+				},
+			];
+			const filtered = query.topicId
+				? fixtureRows.filter((row) => row.topicId === query.topicId)
+				: fixtureRows;
+			const page = Math.max(1, Math.trunc(query.page ?? 1));
+			const pageSize = Math.max(1, Math.min(50, Math.trunc(query.pageSize ?? HARD_WORDS_DEFAULT_PAGE_SIZE)));
+			const start = (page - 1) * pageSize;
+			return {
+				items: filtered.slice(start, start + pageSize),
+				pagination: {
+					page,
+					pageSize,
+					total: filtered.length,
+					totalPages: filtered.length > 0 ? Math.ceil(filtered.length / pageSize) : 0,
+				},
+			};
+		},
+
+		async exportCsv(type) {
+			const header =
+				type === "funnel"
+					? '"Mã chủ đề","Chủ đề","Số từ","Đăng ký","Bắt đầu","Đã nhớ","Hoàn thành"'
+					: type === "hard-words"
+						? '"Mã từ","Từ","Chủ đề","Lượt trả lời","Lượt sai","Tỷ lệ sai","Lượt camera","Camera thất bại","Tỷ lệ camera thất bại","Lý do camera"'
+						: '"Mã học viên","Tên hiển thị","Chủ đề đã đăng ký","Từ đã nhớ"';
+			return {
+				text: `\uFEFF${header}\r\n`,
+				filename: `hoc-tap-${type}.csv`,
+			};
+		},
 	};
 }
 
 export function createLearningAdminClient(
 	request: LearningAdminRequest,
 	useFixtures = USE_LEARNING_ADMIN_FIXTURES,
+	requestText?: LearningAdminTextRequest,
 ): LearningAdminClient {
 	return useFixtures
 		? createFixtureLearningAdminClient()
-		: createLiveLearningAdminClient(request);
+		: createLiveLearningAdminClient(request, requestText);
 }

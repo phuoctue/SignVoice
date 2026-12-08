@@ -1,0 +1,467 @@
+"use client";
+
+import {
+	AlertCircle,
+	ArrowLeft,
+	ArrowRight,
+	BookMarked,
+	BookOpen,
+	CheckCircle2,
+	Clock,
+	Keyboard,
+	ListChecks,
+	MessageSquareText,
+	Play,
+	RefreshCw,
+	RotateCcw,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { AppLink } from "../../../../../../components/app-link";
+import { useAppAccount } from "../../../../../../components/app-session-guard";
+import { Button } from "../../../../../../components/ui-app/button";
+import { ApiError } from "../../../../../../lib/app-session";
+import {
+	mistakesNotebookRoute,
+	reviewPlaceholderRoute,
+	studyingRoute,
+} from "../../../../../../lib/app-routes";
+import {
+	estimateSessionQuestions,
+	fetchReviewQueue,
+	mapReviewQueueError,
+	REVIEW_DURATION_OPTIONS,
+	type ReviewQueueData,
+	type ReviewStartFormat,
+	type ReviewStartMinutes,
+	startTodayReview,
+	summarizeReviewQueue,
+} from "../../../../../../lib/learning-review-queue";
+import { sentenceReviewHref } from "../../../../../../lib/sentence-api";
+import { LearningError, LearningRefresh } from "../../learn-controls";
+import "../review-quiz.css";
+import "./today-review.css";
+
+const SKELETON_ROWS = ["tr-sk-1", "tr-sk-2", "tr-sk-3"] as const;
+
+export function TodayReviewScreen() {
+	const { request } = useAppAccount();
+	const router = useRouter();
+
+	const [queue, setQueue] = useState<ReviewQueueData>();
+	const [loading, setLoading] = useState(true);
+	const [loadError, setLoadError] = useState("");
+	const [revision, setRevision] = useState(0);
+
+	const [minutes, setMinutes] = useState<ReviewStartMinutes>(5);
+	const [format, setFormat] = useState<ReviewStartFormat>("VIDEO_CHOICE");
+	const [starting, setStarting] = useState(false);
+	const [startError, setStartError] = useState("");
+	const [startErrorCode, setStartErrorCode] = useState("");
+
+	const startAbort = useRef<AbortController | null>(null);
+	const headingRef = useRef<HTMLHeadingElement>(null);
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly triggers reload.
+	useEffect(() => {
+		const controller = new AbortController();
+		setLoading(true);
+		setLoadError("");
+		void fetchReviewQueue(request, controller.signal)
+			.then((data) => {
+				if (controller.signal.aborted) return;
+				setQueue(data);
+			})
+			.catch((error: unknown) => {
+				if (controller.signal.aborted) return;
+				setLoadError(
+					mapReviewQueueError(
+						error,
+						"Chưa tải được hàng đợi ôn hôm nay. Hãy kiểm tra mạng và thử lại.",
+					),
+				);
+			})
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false);
+			});
+		return () => controller.abort();
+	}, [request, revision]);
+
+	useEffect(() => () => startAbort.current?.abort(), []);
+
+	async function handleStart(chosenFormat: ReviewStartFormat = format) {
+		if (startAbort.current) return;
+		const controller = new AbortController();
+		startAbort.current = controller;
+		setStarting(true);
+		setStartError("");
+		setStartErrorCode("");
+		try {
+			const quiz = await startTodayReview(
+				request,
+				{ format: chosenFormat, minutes },
+				controller.signal,
+			);
+			if (!controller.signal.aborted) {
+				router.push(`${reviewPlaceholderRoute.next}/${quiz.id}?source=today`);
+			}
+		} catch (error: unknown) {
+			if (controller.signal.aborted) return;
+			if (error instanceof ApiError && typeof error.code === "string") {
+				setStartErrorCode(error.code);
+			}
+			setStartError(
+				mapReviewQueueError(
+					error,
+					"Chưa tạo được lượt ôn hôm nay. Hãy kiểm tra mạng và thử lại.",
+				),
+			);
+		} finally {
+			if (!controller.signal.aborted) {
+				startAbort.current = null;
+				setStarting(false);
+			}
+		}
+	}
+
+	const summary = queue ? summarizeReviewQueue(queue) : null;
+	const wordItems = queue?.items.filter((item) => item.type === "WORD") ?? [];
+	const sentenceItems = queue?.items.filter((item) => item.type === "SENTENCE") ?? [];
+	const estimatedCount = summary
+		? estimateSessionQuestions(minutes, summary.remaining, summary.wordItemCount)
+		: 0;
+
+	return (
+		<div className="app-learning-hub review-quiz-page today-review-page" data-testid="today-review-page">
+			<LearningRefresh
+				title="Ôn hôm nay"
+				refresh={() => setRevision((v) => v + 1)}
+				busy={loading || starting}
+				toolbar={false}
+			/>
+
+			<div className="today-review-topbar">
+				<AppLink href="/app" className="review-back-link">
+					<ArrowLeft size={18} aria-hidden="true" />
+					Về trang chủ
+				</AppLink>
+				<div className="today-review-topbar-links">
+					<Button variant="outline" size="sm" asChild>
+						<AppLink href={mistakesNotebookRoute.next} data-testid="today-review-mistakes-link">
+							<BookMarked size={15} aria-hidden="true" />
+							Sổ lỗi
+						</AppLink>
+					</Button>
+					<Button variant="ghost" size="sm" asChild>
+						<AppLink href={reviewPlaceholderRoute.next}>Ôn theo chủ đề</AppLink>
+					</Button>
+				</div>
+			</div>
+
+			<section className="review-hero" aria-labelledby="today-review-heading">
+				<div className="review-hero-head">
+					<div className="review-hero-title">
+						<h1 id="today-review-heading" ref={headingRef} tabIndex={-1}>
+							Ôn hôm nay
+						</h1>
+						<p>
+							{queue?.message ||
+								"Chọn thời lượng và hình thức để ôn nhanh các ký hiệu đến hạn trong ngày."}
+						</p>
+					</div>
+					<Button
+						type="button"
+						variant="outline"
+						disabled={loading || starting}
+						onClick={() => setRevision((v) => v + 1)}
+						data-testid="today-review-refresh"
+					>
+						<RefreshCw size={15} aria-hidden="true" />
+						Làm mới
+					</Button>
+				</div>
+
+				{summary && summary.stubbornWordCount > 0 && (
+					<div className="today-review-badges">
+						<span className="today-review-stubborn-pill" data-testid="today-review-stubborn-badge">
+							{summary.stubbornWordCount} từ hay sai được ưu tiên ôn trước
+						</span>
+					</div>
+				)}
+
+				{queue && summary && (
+					<dl className="today-review-summary-strip" aria-label="Tổng quan hàng đợi ôn hôm nay">
+						<div className="today-review-stat">
+							<dt>Từ đến hạn</dt>
+							<dd data-testid="today-review-due-words">
+								{summary.dueWords === null ? "—" : summary.dueWords}
+							</dd>
+						</div>
+						<div className="today-review-stat">
+							<dt>Câu đến hạn</dt>
+							<dd data-testid="today-review-due-sentences">
+								{summary.dueSentences === null ? "—" : summary.dueSentences}
+							</dd>
+						</div>
+						<div className="today-review-stat">
+							<dt>Thời gian ước tính</dt>
+							<dd data-testid="today-review-est-minutes">
+								{summary.estimatedMinutes} phút
+							</dd>
+						</div>
+						<div className="today-review-stat" data-tone={summary.remaining === 0 ? "warn" : undefined}>
+							<dt>Tiến độ ngày</dt>
+							<dd data-testid="today-review-daily-progress">
+								{summary.reviewedToday === null || summary.dailyLimit === null
+									? "—"
+									: `${summary.reviewedToday}/${summary.dailyLimit}`}
+							</dd>
+						</div>
+					</dl>
+				)}
+			</section>
+
+			{loading && !queue && (
+				<div className="review-skeleton-grid" role="status" aria-label="Đang tải hàng đợi ôn hôm nay">
+					{SKELETON_ROWS.map((key) => (
+						<div className="review-skeleton-card" key={key}>
+							<span className="app-skeleton-line app-skeleton-title" />
+							<span className="app-skeleton-line app-skeleton-mid" />
+						</div>
+					))}
+				</div>
+			)}
+
+			{loadError && !loading && (
+				<LearningError message={loadError} retry={() => setRevision((v) => v + 1)} />
+			)}
+
+			{queue?.degraded && (
+				<div className="today-review-notice" role="status" data-testid="today-review-degraded">
+					<span className="today-review-notice-copy">
+						<AlertCircle size={18} aria-hidden="true" />
+						<span>
+							{queue.message || "Một phần dữ liệu hàng đợi tạm thời không khả dụng."}
+						</span>
+					</span>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						disabled={loading || starting}
+						onClick={() => setRevision((v) => v + 1)}
+					>
+						Thử lại
+					</Button>
+				</div>
+			)}
+
+			{startError && (
+				<div className="review-alert" role="alert" data-testid="today-review-start-error">
+					<p>{startError}</p>
+					<div className="review-alert-actions">
+						{startErrorCode === "QUIZ_MEDIA_UNAVAILABLE" && format !== "RECALL" && (
+							<Button
+								type="button"
+								variant="outline"
+								disabled={starting}
+								onClick={() => {
+									setFormat("RECALL");
+									void handleStart("RECALL");
+								}}
+							>
+								Chuyển sang Nhớ lại
+							</Button>
+						)}
+						{(startErrorCode === "EMPTY_REVIEW" || startErrorCode === "REVIEW_DAILY_LIMIT") && (
+							<Button
+								type="button"
+								variant="outline"
+								disabled={loading || starting}
+								onClick={() => setRevision((v) => v + 1)}
+							>
+								Tải lại hàng đợi
+							</Button>
+						)}
+					</div>
+				</div>
+			)}
+
+			{!loading && !loadError && queue && summary && (summary.mode === "caught_up" || summary.mode === "limit_reached") && (
+				<section className="review-empty-card" role="status" data-testid="today-review-empty">
+					<CheckCircle2 size={44} aria-hidden="true" />
+					<h2>Bạn đã ôn xong hôm nay</h2>
+					<p>
+						{queue.message ||
+							"Không còn ký hiệu nào đến hạn trong mục tiêu hôm nay. Bạn có thể học bài mới hoặc luyện lại các từ hay sai."}
+					</p>
+					<div className="review-empty-actions">
+						<Button asChild>
+							<AppLink href={studyingRoute.next}>
+								<BookOpen size={16} aria-hidden="true" />
+								Tiếp tục học
+							</AppLink>
+						</Button>
+						<Button variant="outline" asChild>
+							<AppLink href={mistakesNotebookRoute.next}>
+								<BookMarked size={16} aria-hidden="true" />
+								Mở Sổ lỗi
+							</AppLink>
+						</Button>
+						<Button variant="ghost" asChild>
+							<AppLink href={reviewPlaceholderRoute.next}>Ôn theo chủ đề</AppLink>
+						</Button>
+					</div>
+				</section>
+			)}
+
+			{!loading && !loadError && queue && summary?.canStartWordSession && (
+				<section className="today-review-card-section" aria-labelledby="today-review-config-heading">
+					<div className="today-review-card-head">
+						<h2 id="today-review-config-heading">Thiết lập lượt ôn từ</h2>
+						{summary.remaining !== null && (
+							<span className="today-review-chip">Còn {summary.remaining} lượt hôm nay</span>
+						)}
+					</div>
+
+					<fieldset className="review-mode-fieldset" disabled={starting}>
+						<legend>Chọn thời lượng ôn</legend>
+						<div className="today-review-duration-grid" data-testid="today-review-duration-picker">
+							{REVIEW_DURATION_OPTIONS.map((option) => {
+								const countForDuration = estimateSessionQuestions(
+									option,
+									summary.remaining,
+									summary.wordItemCount,
+								);
+								return (
+									<button
+										key={option}
+										type="button"
+										className="today-review-duration-btn"
+										aria-pressed={minutes === option}
+										data-testid={`today-duration-${option}`}
+										onClick={() => setMinutes(option)}
+									>
+										<strong>
+											<Clock size={16} aria-hidden="true" />
+											{option} phút
+										</strong>
+										<span>Tối đa {countForDuration} từ</span>
+									</button>
+								);
+							})}
+						</div>
+					</fieldset>
+
+					<fieldset className="review-mode-fieldset" disabled={starting}>
+						<legend>Chọn hình thức ôn</legend>
+						<div className="review-mode-grid" data-testid="today-review-format-picker">
+							<button
+								type="button"
+								className="review-mode-card"
+								aria-pressed={format === "VIDEO_CHOICE"}
+								data-testid="today-format-choice"
+								onClick={() => setFormat("VIDEO_CHOICE")}
+							>
+								<strong>
+									<ListChecks size={17} aria-hidden="true" />
+									Chọn video
+								</strong>
+								<span>Xem video ký hiệu đã che đáp án và chọn nghĩa đúng trong 4 lựa chọn.</span>
+							</button>
+							<button
+								type="button"
+								className="review-mode-card"
+								aria-pressed={format === "RECALL"}
+								data-testid="today-format-recall"
+								onClick={() => setFormat("RECALL")}
+							>
+								<strong>
+									<Keyboard size={17} aria-hidden="true" />
+									Nhớ lại
+								</strong>
+								<span>Tự nhớ và gõ nghĩa của ký hiệu; có thể mở gợi ý khi cần.</span>
+							</button>
+						</div>
+					</fieldset>
+
+					<div className="today-review-start-row">
+						<p className="review-prompt-hint">
+							Phiên ôn gồm các từ đến hạn (ưu tiên từ hay sai trước). Câu đến hạn được ôn ở mục bên dưới.
+						</p>
+						<Button
+							type="button"
+							className="today-review-start-btn"
+							disabled={starting || estimatedCount === 0}
+							onClick={() => void handleStart()}
+							data-testid="today-review-start-btn"
+						>
+							<Play size={17} aria-hidden="true" />
+							{starting
+								? "Đang tạo lượt ôn…"
+								: `Bắt đầu ôn (${estimatedCount} từ)`}
+						</Button>
+					</div>
+				</section>
+			)}
+
+			{!loading && !loadError && sentenceItems.length > 0 && (
+				<section className="today-review-card-section" aria-labelledby="today-sentences-heading">
+					<div className="today-review-card-head">
+						<h2 id="today-sentences-heading">Câu đến hạn ({sentenceItems.length})</h2>
+						<Button variant="outline" asChild>
+							<AppLink href={sentenceReviewHref} data-testid="today-review-sentences-cta">
+								<MessageSquareText size={16} aria-hidden="true" />
+								Ôn câu đến hạn
+								<ArrowRight size={15} aria-hidden="true" />
+							</AppLink>
+						</Button>
+					</div>
+					<ul className="today-review-queue-list" data-testid="today-review-sentence-list">
+						{sentenceItems.map((item) => (
+							<li key={item.unitId} className="today-review-queue-item">
+								<div className="today-review-queue-copy">
+									<strong>{item.word}</strong>
+									<span>{item.topicTitle}</span>
+								</div>
+								<div className="today-review-item-chips">
+									<span className="today-review-chip" data-tone="sentence">Câu cần ôn</span>
+								</div>
+							</li>
+						))}
+					</ul>
+				</section>
+			)}
+
+			{!loading && !loadError && wordItems.length > 0 && (
+				<section className="today-review-card-section" aria-labelledby="today-words-heading">
+					<div className="today-review-card-head">
+						<h2 id="today-words-heading">Hàng đợi từ hôm nay ({wordItems.length})</h2>
+						<span className="today-review-chip">
+							<RotateCcw size={13} aria-hidden="true" />
+							Xếp ưu tiên từ hay sai
+						</span>
+					</div>
+					<ul className="today-review-queue-list" data-testid="today-review-word-list">
+						{wordItems.map((item) => (
+							<li key={item.entryId} className="today-review-queue-item">
+								<div className="today-review-queue-copy">
+									<strong>{item.word}</strong>
+									<span>{item.topicTitle}</span>
+								</div>
+								<div className="today-review-item-chips">
+									{item.stubborn && (
+										<span className="today-review-chip" data-tone="stubborn">Hay sai</span>
+									)}
+									<span className="today-review-chip">
+										{item.stage === "REMEMBERED" ? "Đến lịch ôn" : "Cần ôn"}
+									</span>
+								</div>
+							</li>
+						))}
+					</ul>
+				</section>
+			)}
+		</div>
+	);
+}

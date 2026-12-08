@@ -21,6 +21,11 @@ import { appIntros, signCollectionsRoute, speechToSignPath, topicHref } from "..
 import { record } from "../../../lib/auth-session";
 import { lazyDateFormat } from "../../../lib/lazy-date-format";
 import {
+	fetchReviewQueue,
+	mapReviewQueueError,
+	type ReviewQueueData,
+} from "../../../lib/learning-review-queue";
+import {
 	buildHomeReviewModel,
 	decodeEnrolledTopics,
 	fetchLearningHomeData,
@@ -354,6 +359,62 @@ function useLearningHome(enabled: boolean): LearningHomeState {
 	return { ...state, reviewModel, offline, load };
 }
 
+type ReviewQueueState = {
+	data?: ReviewQueueData;
+	busy: boolean;
+	error?: string;
+	load: () => Promise<void>;
+};
+
+/** Independent fetch for F1 daily review queue with catch isolation so Home never breaks. */
+function useReviewQueue(enabled: boolean): ReviewQueueState {
+	const { request } = useAppAccount();
+	const [state, setState] = useState<{
+		data?: ReviewQueueData;
+		busy: boolean;
+		error?: string;
+	}>({ busy: enabled });
+	const pending = useRef<AbortController | null>(null);
+
+	const load = useCallback(async () => {
+		if (!enabled) return;
+		if (pending.current) return;
+		const controller = new AbortController();
+		pending.current = controller;
+		setState((previous) => ({ ...previous, busy: true, error: undefined }));
+		try {
+			const data = await fetchReviewQueue(request, controller.signal);
+			if (controller.signal.aborted) return;
+			setState({ data, busy: false, error: undefined });
+		} catch (error: unknown) {
+			if (controller.signal.aborted) return;
+			setState((previous) => ({
+				...previous,
+				busy: false,
+				error: mapReviewQueueError(error, "Tạm thời chưa tải được hàng đợi ôn hôm nay."),
+			}));
+		} finally {
+			if (pending.current === controller) pending.current = null;
+		}
+	}, [enabled, request]);
+
+	useEffect(() => {
+		if (!enabled) {
+			pending.current?.abort();
+			pending.current = null;
+			setState({ busy: false });
+			return;
+		}
+		void load();
+		return () => {
+			pending.current?.abort();
+			pending.current = null;
+		};
+	}, [enabled, load]);
+
+	return { ...state, load };
+}
+
 function Progress({ label, testId }: { label: string; testId: string }) {
 	return (
 		<div
@@ -381,9 +442,11 @@ function Retry({ onRetry }: { onRetry: () => void }) {
 function DashboardHeading({
 	name,
 	learning,
+	reviewQueue,
 }: {
 	name: string;
 	learning: LearningHomeState;
+	reviewQueue: ReviewQueueState;
 }) {
 	const focusTarget = useRef<HTMLElement>(null);
 	const insights = learning.data?.insights;
@@ -403,6 +466,7 @@ function DashboardHeading({
 	const retryLearning = () => {
 		focusTarget.current?.focus({ preventScroll: true });
 		void learning.load({ force: true });
+		void reviewQueue.load();
 	};
 	return (
 		<>
@@ -411,8 +475,11 @@ function DashboardHeading({
 					type="button"
 					variant="ghost"
 					className="home-text-button"
-					disabled={learning.busy}
-					onClick={() => void learning.load({ force: true })}
+					disabled={learning.busy || reviewQueue.busy}
+					onClick={() => {
+						void learning.load({ force: true });
+						void reviewQueue.load();
+					}}
 					data-testid="home-refresh"
 				>
 					<MaterialIcon name="refresh" className="size-[18px]" /> Làm mới
@@ -466,6 +533,10 @@ function DashboardHeading({
 					offline={learning.offline}
 					staleFromCache={learning.staleFromCache}
 					onRetry={retryLearning}
+					reviewQueue={reviewQueue.data}
+					reviewQueueBusy={reviewQueue.busy}
+					reviewQueueError={reviewQueue.error}
+					onRetryReviewQueue={() => void reviewQueue.load()}
 				/>
 				{learning.busy && !learning.data && (
 					<div
@@ -582,10 +653,12 @@ function GuestHeading() {
 function MobileGreeting({
 	name,
 	learning,
+	reviewQueue,
 	showReviewCard,
 }: {
 	name: string;
 	learning: LearningHomeState;
+	reviewQueue: ReviewQueueState;
 	showReviewCard: boolean;
 }) {
 	const hour = new Date().getHours();
@@ -610,7 +683,14 @@ function MobileGreeting({
 						error={learning.error}
 						offline={learning.offline}
 						staleFromCache={learning.staleFromCache}
-						onRetry={() => void learning.load({ force: true })}
+						onRetry={() => {
+							void learning.load({ force: true });
+							void reviewQueue.load();
+						}}
+						reviewQueue={reviewQueue.data}
+						reviewQueueBusy={reviewQueue.busy}
+						reviewQueueError={reviewQueue.error}
+						onRetryReviewQueue={() => void reviewQueue.load()}
 					/>
 				</div>
 			)}
@@ -824,15 +904,16 @@ export default function AppHome() {
 	const { displayName, isGuest } = useAppAccount();
 	const desktop = useDesktopLayout();
 	const learning = useLearningHome(!isGuest);
+	const reviewQueue = useReviewQueue(!isGuest);
 	return (
 		<div className="app-home" data-testid="app-home">
 			{isGuest && <GuestPanel compact dismissible />}
 			{desktop && isGuest ? (
 				<GuestHeading />
 			) : desktop ? (
-				<DashboardHeading name={displayName} learning={learning} />
+				<DashboardHeading name={displayName} learning={learning} reviewQueue={reviewQueue} />
 			) : (
-				<MobileGreeting name={displayName} learning={learning} showReviewCard={!isGuest} />
+				<MobileGreeting name={displayName} learning={learning} reviewQueue={reviewQueue} showReviewCard={!isGuest} />
 			)}
 			<Dictionary />
 			<RecentHistory desktop={desktop} />

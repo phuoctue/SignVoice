@@ -1,6 +1,8 @@
 # Q2 - Chỉ mục Atlas cho "Quản trị học tập"
 
-Chủ dự án tạo tay trên Atlas (code Q2 không tự tạo index). Chạy trong `mongosh` đã `use <tên database>`.
+Chủ dự án tạo tay trên Atlas bằng `mongosh` sau khi `use <tên database>`.
+FBE đã khai báo ba index dưới đây và index camera tùy chọn trong model; `npm run db:indexes -- --apply` cũng thêm chúng.
+Lệnh này giữ hành vi sửa index cũ của script nên chủ dự án phải xem dry-run trước; FBE không chạy script trên Atlas.
 Nếu không tạo, API vẫn đúng nhưng `overview` và thống kê chủ đề phải quét toàn bộ collection (chậm khi dữ liệu lớn);
 mọi truy vấn đều có `maxTimeMS` 5 giây nên sẽ trả lỗi thay vì treo.
 

@@ -3,17 +3,14 @@ import { AppError } from '../common/errors/AppError';
 import { LearningEvent } from '../models/LearningEvent.model';
 import { ReviewQuiz } from '../models/ReviewQuiz.model';
 import { UserSettings } from '../models/UserSettings.model';
-import { DictionaryEntry } from '../models/DictionaryEntry.model';
 import { Category } from '../models/Category.model';
-import { TopicEnrollment } from '../models/Learning.model';
-import { pagination, PAGE_SIZE, withAvailableMedia } from './learning.service';
+import { pagination, PAGE_SIZE } from './learning.service';
 import {learningRetention} from './learning-retention.service';
+import {learningMistakes} from './learning-mistakes.service';
 
 const DAY = 86400000, VN_OFFSET = 7 * 3600000;
 /** Self ratings, plus practice runs that actually promoted a word. */
 const LEARNED_EVENTS = [{ kind: 'SELF_RATED' }, { kind: 'PRACTICE', applied: true }];
-interface WeakWord extends Record<string, unknown> { _id: Types.ObjectId; missRate: number }
-interface WeakFacet { items: WeakWord[]; count: { total: number }[] }
 export function learningCalendar(days: 1 | 7 | 30, now = new Date()) {
   const localDate = new Date(now.getTime() + VN_OFFSET).toISOString().slice(0, 10);
   const midnight = Date.parse(`${localDate}T00:00:00Z`);
@@ -98,43 +95,15 @@ export function fillLearningDays(period: ReturnType<typeof learningCalendar>, st
 
 export async function learningInsights(userId: Types.ObjectId, days: 7 | 30, page = 1, now = new Date()) {
   const period = learningCalendar(days, now);
-  const weakPeriod = learningCalendar(30, now);
-  const quizFilter = (start: Date) => ({ userId, status: 'COMPLETED', 'result.source': { $in: ['sign-ai-camera', 'video-choice', 'video-recall'] }, completedAt: { $gte: start, $lte: now } });
   const [studies, reviews, weak, settings] = await Promise.all([
     LearningEvent.aggregate(studyStages(userId, period.start, now)),
     ReviewQuiz.aggregate(reviewStages(userId, period.start, now)),
-    ReviewQuiz.aggregate<WeakFacet>([
-      { $match: quizFilter(weakPeriod.start) }, { $unwind: '$result.items' },
-      { $match: { 'result.items.score': { $in: [0, 10] } } },
-      { $set: { entryObjectId: { $convert: { input: '$result.items.entryId', to: 'objectId', onError: null, onNull: null } } } },
-      { $match: { entryObjectId: { $ne: null } } },
-      { $sort: { completedAt: -1, _id: -1 } },
-      { $group: { _id: '$entryObjectId', attempts: { $sum: 1 }, misses: { $sum: { $cond: [{ $eq: ['$result.items.score', 0] }, 1, 0] } },
-        lastScore: { $first: '$result.items.score' }, lastReviewedAt: { $first: '$completedAt' } } },
-      { $match: { misses: { $gt: 0 } } },
-      { $lookup: { from: DictionaryEntry.collection.name, localField: '_id', foreignField: '_id', as: 'entry' } },
-      { $unwind: '$entry' }, { $match: { 'entry.status': 'PUBLISHED' } },
-      { $lookup: { from: Category.collection.name, localField: 'entry.categoryId', foreignField: '_id', as: 'topic' } },
-      { $unwind: '$topic' }, { $match: { 'topic.status': 'ACTIVE' } },
-      { $lookup: { from: TopicEnrollment.collection.name, let: { topic: '$entry.categoryId' }, pipeline: [
-        { $match: { userId, $expr: { $eq: ['$topicId', '$$topic'] } } }, { $limit: 1 },
-      ], as: 'enrollment' } },
-      { $match: { 'enrollment.0': { $exists: true } } },
-      { $project: { _id: 1, attempts: 1, misses: 1, lastReviewedAt: 1,
-        latestMatched: { $eq: ['$lastScore', 10] }, missRate: { $multiply: [{ $divide: ['$misses', '$attempts'] }, 100] },
-        word: '$entry.word', definition: '$entry.definition', usageExample: '$entry.usageExample', notes: '$entry.notes',
-        thumbnailUrl: '$entry.thumbnailUrl', imageUrls: '$entry.imageUrls', videoUrl: '$entry.videoUrl',
-        topicId: '$entry.categoryId', topicName: '$topic.name' } },
-      { $sort: { misses: -1, missRate: -1, lastReviewedAt: -1, _id: 1 } },
-      { $facet: { count: [{ $count: 'total' }], items: [{ $skip: (page - 1) * PAGE_SIZE }, { $limit: PAGE_SIZE }] } },
-    ]),
+    learningMistakes(userId, page, PAGE_SIZE, 30, now),
     UserSettings.findOne({ userId }).select('learningGoals').lean(),
   ]);
   const activity = fillLearningDays(period, studies, reviews);
   const goals = savedGoals(settings);
-  const weakData = weak[0];
   return { retention: await learningRetention(userId, now), timeZone: 'Asia/Ho_Chi_Minh', days, startDate: period.startDate, endDate: period.endDate,
     activity, today: activity[activity.length - 1], goals, lastQuizAt: reviews.find(row => row._id === period.endDate)?.lastQuizAt || null,
-    weakWords: { items: (weakData?.items || []).map(item => ({ ...withAvailableMedia(item), entryId: String(item._id), missRate: Math.round(item.missRate) })),
-      pagination: pagination(page, weakData?.count[0]?.total || 0) } };
+    weakWords: {items: weak.items, pagination: pagination(page, weak.counts.total)} };
 }

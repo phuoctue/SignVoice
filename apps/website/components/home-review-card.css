@@ -91,6 +91,48 @@
   font-weight: 600;
 }
 
+.home-review-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-media-surface);
+  color: var(--ui-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-review-stubborn-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-warning-soft);
+  color: var(--ui-warning-text);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-home .home-review-budget-note {
+  margin: 0;
+  color: var(--ui-muted-foreground);
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-home .home-review-budget-note strong {
+  color: var(--ui-foreground);
+  font-weight: 700;
+}
+
+.home-review-grid-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .app-home .home-review-heading {
   margin: 0;
   color: var(--ui-foreground);
@@ -479,6 +521,10 @@
   .home-review-grid {
     grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.95fr);
     gap: 24px;
+  }
+
+  .home-review-grid.home-review-grid-single {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

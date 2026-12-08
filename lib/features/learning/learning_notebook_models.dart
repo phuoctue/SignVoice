@@ -1,0 +1,352 @@
+import 'practice_model.dart';
+
+/// Strict readers for the notebook endpoints; unknown additive fields are allowed.
+class NotebookJson {
+  static Never invalid() =>
+      throw const FormatException('Dữ liệu học tập không hợp lệ.');
+  static Map<String, dynamic> object(Object? value) =>
+      value is Map<String, dynamic> ? value : invalid();
+  static List<dynamic> list(Object? value) => value is List ? value : invalid();
+  static String text(Object? value) => value is String ? value : invalid();
+  static String id(Object? value) {
+    final result = text(value);
+    if (!RegExp(r'^[a-fA-F0-9]{24}$').hasMatch(result)) invalid();
+    return result;
+  }
+
+  static int integer(Object? value, {int min = 0, int? max}) =>
+      value is int && value >= min && (max == null || value <= max)
+      ? value
+      : invalid();
+  static bool boolean(Object? value) => value is bool ? value : invalid();
+  static DateTime date(Object? value) {
+    final raw = text(value);
+    final result = DateTime.tryParse(raw);
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$')
+            .hasMatch(raw) ||
+        result == null ||
+        result.toUtc().toIso8601String().substring(0, 19) !=
+            raw.substring(0, 19)) {
+      invalid();
+    }
+    return result;
+  }
+
+  static double rate(Object? value) =>
+      value is num && value.isFinite && value >= 0 && value <= 1
+      ? value.toDouble()
+      : invalid();
+}
+
+class NotebookPagination {
+  NotebookPagination.decode(Object? value) {
+    final json = NotebookJson.object(value);
+    page = NotebookJson.integer(json['page'], min: 1, max: 10000);
+    pageSize = NotebookJson.integer(json['pageSize'], min: 1, max: 50);
+    total = NotebookJson.integer(json['total']);
+    totalPages = NotebookJson.integer(json['totalPages']);
+    if (totalPages != (total / pageSize).ceil()) NotebookJson.invalid();
+  }
+  late final int page, pageSize, total, totalPages;
+}
+
+class ReviewQueue {
+  ReviewQueue.decode(Object? value) {
+    final json = NotebookJson.object(value),
+        counts = NotebookJson.object(json['counts']);
+    degraded = NotebookJson.boolean(json['degraded']);
+    int? count(String key) {
+      if (!counts.containsKey(key)) NotebookJson.invalid();
+      return counts[key] == null && degraded
+          ? null
+          : NotebookJson.integer(counts[key]);
+    }
+
+    words = count('words');
+    sentences = count('sentences');
+    total = count('total');
+    reviewedToday = count('reviewedToday');
+    remaining = count('remaining');
+    if (words != null && sentences != null && total != words! + sentences!) {
+      NotebookJson.invalid();
+    }
+    dailyLimit = json['dailyLimit'] == null && degraded
+        ? null
+        : NotebookJson.integer(json['dailyLimit'], min: 1, max: 200);
+    for (final key in ['dailyLimit', 'timeZone', 'date']) {
+      if (!json.containsKey(key)) NotebookJson.invalid();
+    }
+    if (json['timeZone'] != null) {
+      if (NotebookJson.text(json['timeZone']).isEmpty) NotebookJson.invalid();
+    } else if (!degraded) {
+      NotebookJson.invalid();
+    }
+    if (json['date'] != null) {
+      final raw = NotebookJson.text(json['date']);
+      if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(raw)) NotebookJson.invalid();
+      NotebookJson.date('${raw}T00:00:00Z');
+    } else if (!degraded) {
+      NotebookJson.invalid();
+    }
+    estimatedMinutes = NotebookJson.integer(json['estimatedMinutes']);
+    message = NotebookJson.text(json['message']);
+    items = NotebookJson.list(json['items'])
+        .map((raw) {
+          final row = Map<String, dynamic>.from(NotebookJson.object(raw));
+          if (!['WORD', 'SENTENCE'].contains(row['type']) ||
+              !['REVIEW', 'REMEMBERED'].contains(row['stage'])) {
+            NotebookJson.invalid();
+          }
+          NotebookJson.id(row['topicId']);
+          NotebookJson.text(row['topicTitle']);
+          NotebookJson.text(row['word']);
+          final stubborn = NotebookJson.boolean(row['stubborn']);
+          if (row['type'] == 'WORD') {
+            NotebookJson.id(row['entryId']);
+          } else {
+            if (!row.containsKey('entryId') ||
+                row['entryId'] != null ||
+                stubborn) {
+              NotebookJson.invalid();
+            }
+            NotebookJson.id(row['unitId']);
+          }
+          if (!row.containsKey('dueAt')) NotebookJson.invalid();
+          if (row['dueAt'] != null) NotebookJson.date(row['dueAt']);
+          return row;
+        })
+        .toList(growable: false);
+    if (estimatedMinutes != (items.length / 2).ceil() ||
+        (remaining != null && items.length > remaining!) ||
+        (dailyLimit != null &&
+            reviewedToday != null &&
+            remaining !=
+                (dailyLimit! - reviewedToday!).clamp(0, dailyLimit!))) {
+      NotebookJson.invalid();
+    }
+  }
+  late final List<Map<String, dynamic>> items;
+  late final int? words, sentences, total, reviewedToday, remaining, dailyLimit;
+  late final int estimatedMinutes;
+  late final bool degraded;
+  late final String message;
+  int get stubborn => items.where((row) => row['stubborn'] == true).length;
+  bool get hasWords => items.any((row) => row['type'] == 'WORD');
+}
+
+class MistakesPage {
+  MistakesPage.decode(Object? value) {
+    final json = NotebookJson.object(value),
+        counts = NotebookJson.object(json['counts']);
+    windowDays = NotebookJson.integer(json['windowDays'], min: 1);
+    total = NotebookJson.integer(counts['total']);
+    unresolved = NotebookJson.integer(counts['unresolved']);
+    resolved = NotebookJson.integer(counts['resolved']);
+    if (total != unresolved + resolved) NotebookJson.invalid();
+    pagination = NotebookPagination.decode(json['pagination']);
+    if (pagination.total != total) NotebookJson.invalid();
+    items = NotebookJson.list(json['items'])
+        .map((raw) {
+          final row = Map<String, dynamic>.from(NotebookJson.object(raw));
+          if (NotebookJson.id(row['_id']) != NotebookJson.id(row['entryId'])) {
+            NotebookJson.invalid();
+          }
+          NotebookJson.id(row['topicId']);
+          NotebookJson.text(row['word']);
+          NotebookJson.text(row['topicName']);
+          final attempts = NotebookJson.integer(row['attempts'], min: 1);
+          NotebookJson.integer(row['misses'], min: 1, max: attempts);
+          NotebookJson.integer(row['missRate'], max: 100);
+          if (NotebookJson.boolean(row['resolved']) !=
+              NotebookJson.boolean(row['latestMatched'])) {
+            NotebookJson.invalid();
+          }
+          NotebookJson.date(row['lastWrongAt']);
+          NotebookJson.date(row['lastReviewedAt']);
+          for (final key in [
+            'definition',
+            'usageExample',
+            'notes',
+            'videoUrl',
+            'thumbnailUrl',
+          ]) {
+            if (row.containsKey(key)) NotebookJson.text(row[key]);
+          }
+          if (row.containsKey('imageUrls')) {
+            for (final url in NotebookJson.list(row['imageUrls'])) {
+              NotebookJson.text(url);
+            }
+          }
+          for (final key in ['cameraExempt', 'mediaUnavailable']) {
+            if (row.containsKey(key)) NotebookJson.boolean(row[key]);
+          }
+          if (row['signTemplate'] != null) {
+            NotebookJson.object(row['signTemplate']);
+          }
+          return row;
+        })
+        .toList(growable: false);
+    if (items.length > pagination.pageSize) NotebookJson.invalid();
+  }
+  late final List<Map<String, dynamic>> items;
+  late final int windowDays, total, unresolved, resolved;
+  late final NotebookPagination pagination;
+}
+
+Map<String, dynamic> decodeTodayQuiz(Object? value, String format) {
+  final json = Map<String, dynamic>.from(NotebookJson.object(value));
+  NotebookJson.id(json['_id']);
+  if (json['status'] != 'DRAFT' ||
+      json['kind'] != (format == 'RECALL' ? 'VIDEO_RECALL' : 'VIDEO_CHOICE')) {
+    NotebookJson.invalid();
+  }
+  NotebookJson.boolean(json['libraryChanged']);
+  NotebookJson.boolean(json['grading']);
+  NotebookJson.date(json['createdAt']);
+  if (!json.containsKey('result') || json['result'] != null) {
+    NotebookJson.invalid();
+  }
+  final questions = NotebookJson.list(json['questions']),
+      answers = NotebookJson.list(json['answers']);
+  if (questions.isEmpty ||
+      questions.length > 20 ||
+      answers.length != questions.length) {
+    NotebookJson.invalid();
+  }
+  for (final answer in answers) {
+    NotebookJson.text(answer);
+  }
+  for (final raw in questions) {
+    final q = NotebookJson.object(raw);
+    NotebookJson.id(q['entryId']);
+    NotebookJson.id(q['topicId']);
+    NotebookJson.text(q['prompt']);
+    if (!['AI_DRAFT', 'HUMAN', null].contains(q['contentSource'])) {
+      NotebookJson.invalid();
+    }
+    for (final key in ['videoUrl', 'thumbnailUrl']) {
+      NotebookJson.text(q[key]);
+    }
+    for (final image in NotebookJson.list(q['imageUrls'])) {
+      NotebookJson.text(image);
+    }
+    if (![
+      'QIPEDC_TOP_RIGHT',
+      'VIESIGN_BOTTOM_RIGHT',
+      null,
+    ].contains(q['answerMaskKind'])) {
+      NotebookJson.invalid();
+    }
+    NotebookJson.boolean(q['answerMasked']);
+    if (format == 'VIDEO_CHOICE') {
+      final options = NotebookJson.list(q['options']);
+      if (options.length != 4) NotebookJson.invalid();
+      final ids = <String>{};
+      for (final raw in options) {
+        final option = NotebookJson.object(raw);
+        if (!ids.add(NotebookJson.text(option['value'])) ||
+            option['value'] == '') {
+          NotebookJson.invalid();
+        }
+        NotebookJson.text(option['label']);
+        NotebookJson.boolean(option['answerMasked']);
+        if (![
+          'QIPEDC_TOP_RIGHT',
+          'VIESIGN_BOTTOM_RIGHT',
+          null,
+        ].contains(option['answerMaskKind'])) {
+          NotebookJson.invalid();
+        }
+      }
+    } else {
+      if (!q.containsKey('hint') || !q.containsKey('response')) {
+        NotebookJson.invalid();
+      }
+      if (q['hint'] != null) NotebookJson.text(q['hint']);
+      if (q['response'] != null) NotebookJson.object(q['response']);
+    }
+  }
+  return json;
+}
+
+class HardWordsPage {
+  HardWordsPage.decode(Object? value) {
+    final json = NotebookJson.object(value);
+    pagination = NotebookPagination.decode(json['pagination']);
+    items = NotebookJson.list(json['items'])
+        .map((raw) {
+          final row = Map<String, dynamic>.from(NotebookJson.object(raw));
+          NotebookJson.id(row['entryId']);
+          NotebookJson.id(row['topicId']);
+          NotebookJson.text(row['word']);
+          NotebookJson.text(row['topicTitle']);
+          final attempts = NotebookJson.integer(row['attempts']);
+          NotebookJson.integer(row['wrong'], max: attempts);
+          final cameras = NotebookJson.integer(row['cameraAttempts']);
+          NotebookJson.integer(row['cameraFailures'], max: cameras);
+          NotebookJson.rate(row['wrongRate']);
+          NotebookJson.rate(row['cameraFailureRate']);
+          final reasons = NotebookJson.list(row['topCameraReasons']);
+          if (reasons.length > 5) NotebookJson.invalid();
+          for (final raw in reasons) {
+            final reason = NotebookJson.object(raw);
+            NotebookJson.text(reason['reason']);
+            NotebookJson.integer(reason['count'], min: 1);
+          }
+          return row;
+        })
+        .toList(growable: false);
+    if (items.length > pagination.pageSize) NotebookJson.invalid();
+  }
+  late final List<Map<String, dynamic>> items;
+  late final NotebookPagination pagination;
+}
+
+PracticeSession decodeMistakesPractice(Object? value) {
+  final json = NotebookJson.object(value);
+  NotebookJson.id(json['sessionId']);
+  if (json['status'] != 'OPEN' || json['cameraRequired'] != false) {
+    NotebookJson.invalid();
+  }
+  NotebookJson.integer(json['page'], min: 1, max: 1);
+  NotebookJson.date(json['expiresAt']);
+  NotebookJson.integer(json['remaining'], min: 1, max: 20);
+  final questions = NotebookJson.list(json['questions']);
+  if (questions.isEmpty || questions.length > 20) NotebookJson.invalid();
+  final questionIds = <String>{};
+  for (final raw in questions) {
+    final q = NotebookJson.object(raw);
+    final id = NotebookJson.text(q['questionId']);
+    if (id.isEmpty ||
+        !questionIds.add(id) ||
+        !['WORD_TO_VIDEO', 'VIDEO_TO_MEANING'].contains(q['direction'])) {
+      NotebookJson.invalid();
+    }
+    NotebookJson.integer(q['attempts'], max: 5);
+    for (final key in ['solved', 'exhausted']) {
+      NotebookJson.boolean(q[key]);
+    }
+    if (!q.containsKey('lastCorrect')) NotebookJson.invalid();
+    if (q['lastCorrect'] != null) NotebookJson.boolean(q['lastCorrect']);
+    final prompt = NotebookJson.object(q['prompt']);
+    NotebookJson.text(
+      prompt[q['direction'] == 'WORD_TO_VIDEO' ? 'label' : 'videoUrl'],
+    );
+    final options = NotebookJson.list(q['options']);
+    if (options.length != 4) NotebookJson.invalid();
+    final ids = <String>{};
+    for (final raw in options) {
+      final option = NotebookJson.object(raw);
+      final id = NotebookJson.text(option['optionId']);
+      if (id.isEmpty || !ids.add(id)) NotebookJson.invalid();
+      NotebookJson.text(
+        option[q['direction'] == 'WORD_TO_VIDEO' ? 'videoUrl' : 'label'],
+      );
+    }
+  }
+  try {
+    return PracticeSession.fromJson(json);
+  } catch (_) {
+    NotebookJson.invalid();
+  }
+}

@@ -80,6 +80,14 @@ export const reviewPlaceholderRoute = {
   id: "review", label: "Ôn tập", next: "/app/tu-dien/on-tap",
 } as const satisfies AppRoute;
 
+export const todayReviewRoute = {
+  id: "review-today", label: "Ôn hôm nay", next: "/app/tu-dien/on-tap/hom-nay",
+} as const satisfies AppRoute;
+
+export const mistakesNotebookRoute = {
+  id: "mistakes", label: "Sổ lỗi", next: "/app/tu-dien/so-loi",
+} as const satisfies AppRoute;
+
 export function saveToCollectionHref(entryId: string) {
   return `${signCollectionsRoute.next}/them/${entryId}`;
 }
@@ -145,6 +153,8 @@ export function appTitle(path: string, desktop: boolean) {
   if (path === privacyPath) return "Quyền riêng tư";
   if (path === guestConvertPath) return "Chuyển thành tài khoản";
   if (path === profileRoute.next && desktop) return "Hồ sơ";
+  if (path === todayReviewRoute.next) return todayReviewRoute.label;
+  if (path === mistakesNotebookRoute.next) return mistakesNotebookRoute.label;
   if (path === reviewPlaceholderRoute.next || path.startsWith(`${reviewPlaceholderRoute.next}/`)) return reviewPlaceholderRoute.label;
   if (path === collectionDiscoverPath) return "Bộ sưu tập công khai";
   if (/^\/app\/tu-dien\/bo-suu-tap\/chia-se\/[a-f0-9]{32}$/.test(path)) return "Bộ được chia sẻ";

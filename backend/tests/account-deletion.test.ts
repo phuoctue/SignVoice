@@ -43,4 +43,3 @@ describe('Account deletion', () => {
     await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${b.tokens.accessToken}`).expect(200);
   });
 });
-});

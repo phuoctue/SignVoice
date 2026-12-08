@@ -7,6 +7,7 @@ import { connectDatabase, disconnectDatabase } from '../src/config/database';
 import { User, UserSettings, Favorite, Conversation, SearchHistory, Category, DictionaryEntry, AuthSession } from '../src/models';
 import {NotificationDevice, UserNotification} from '../src/models/Notification.model';
 import {deliverNotificationBatch, refreshNotifications} from '../src/services/notification.service';
+import {ContentReport} from '../src/models/ContentReport.model';
 
 let app: Awaited<ReturnType<typeof createApp>>;
 const password = 'Verification2026!';
@@ -163,14 +164,25 @@ describe('Persisted user data', () => {
     await x.patch('/users/settings', {notificationsEnabled: false}).expect(200);
     await x.post('/users/notifications/test', {}).expect(409);
   });
-  it('account deletion cannot leave notifications or device registrations behind a concurrent refresh', async () => {
+  it('self-delete keeps notifications during concurrent refresh, revokes sessions and admin purge clears data', async () => {
     const a = await account(), x = client(a);
     await entry(a);
     await x.post('/users/notification-devices', {token: 'account-delete-notification-device', platform: 'android'}).expect(200);
     await x.get('/users/notifications').expect(200);
+    const notifications = await UserNotification.countDocuments({userId: a.user.id});
+    expect(notifications).toBeGreaterThan(0);
     const [feed, deleted] = await Promise.all([x.get('/users/notifications'), x.delete('/users/account', {confirm: true})]);
     expect([200, 401, 404]).toContain(feed.status);
     expect(deleted.status).toBe(200);
+    expect((await User.findById(a.user.id))!.status).toBe('DELETED');
+    expect(await UserNotification.countDocuments({userId: a.user.id})).toBe(notifications);
+    expect(await NotificationDevice.countDocuments({userId: a.user.id})).toBe(1);
+    expect(await AuthSession.countDocuments({userId: a.user.id})).toBe(0);
+    await x.get('/auth/me').expect(401);
+    const admin = await account();
+    await User.updateOne({_id: admin.user.id}, {$set: {role: 'ADMIN'}});
+    await client(admin).delete('/admin/users/' + a.user.id).expect(200);
+    await User.updateOne({_id: admin.user.id}, {$set: {role: 'USER'}});
     expect(await UserNotification.countDocuments({userId: a.user.id})).toBe(0);
     expect(await NotificationDevice.countDocuments({userId: a.user.id})).toBe(0);
   });
@@ -229,6 +241,12 @@ describe('Persisted user data', () => {
     await x.delete('/favorites/' + item.id).expect(200);
     expect((await y.get('/favorites')).body.data).toHaveLength(1);
     await y.delete('/users/account', {confirm: true}).expect(200);
+    expect((await User.findById(b.user.id))!.status).toBe('DELETED');
+    expect(await Favorite.countDocuments({userId: b.user.id, entryId: item.id})).toBe(1);
+    expect((await DictionaryEntry.findById(item.id))!.favoriteCount).toBe(1);
+    await User.updateOne({_id: a.user.id}, {$set: {role: 'ADMIN'}});
+    await x.delete('/admin/users/' + b.user.id).expect(200);
+    await User.updateOne({_id: a.user.id}, {$set: {role: 'USER'}});
     expect((await DictionaryEntry.findById(item.id))!.favoriteCount).toBe(0);
   });
   it('rejects draft favorites and filters archived categories from favorites', async () => {
@@ -302,8 +320,13 @@ describe('Persisted user data', () => {
     expect(list.body.data.items.some((record: any) => record._id === item.id)).toBe(true);
     expect((await x.get('/staff/stats')).body.data.content).toBeDefined();
     await x.get('/staff/content?page[x]=1').expect(400);
-    await x.get('/staff/reports').expect(501);
-    await x.patch('/staff/reports/' + item.id, {status: 'RESOLVED'}).expect(501);
+    const report = await ContentReport.create({entryId: item._id, reporterId: b.user.id, reason: 'INCORRECT_CONTENT'});
+    const reports = (await x.get('/staff/reports').expect(200)).body.data.items;
+    expect(reports).toEqual(expect.arrayContaining([expect.objectContaining({_id: report.id, status: 'OPEN'})]));
+    await x.patch('/staff/reports/' + item.id, {status: 'RESOLVED', resolutionNote: 'Đã kiểm tra'}).expect(404);
+    const resolved = await x.patch('/staff/reports/' + report.id, {status: 'RESOLVED', resolutionNote: 'Đã kiểm tra'}).expect(200);
+    expect(resolved.body.data).toMatchObject({_id: report.id, status: 'RESOLVED', handledBy: a.user.id});
+    expect((await ContentReport.findById(report.id))!.status).toBe('RESOLVED');
   });
   it('category deletion and content creation cannot leave a dangling reference', async () => {
     const a = await account();

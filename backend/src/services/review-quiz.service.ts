@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { Types } from 'mongoose';
+import { ClientSession, Types } from 'mongoose';
 import { z } from 'zod';
 import { ReviewQuiz } from '../models/ReviewQuiz.model';
 import { WordProgress, TopicEnrollment } from '../models/Learning.model';
@@ -35,7 +35,7 @@ type QuizPreview = Omit<ReturnType<typeof dto>, 'status' | 'kind' | 'result'> & 
   {status: 'DRAFT' | 'ABANDONED'; kind?: string; result: null});
 type Attempt = { _id: Types.ObjectId; userId: Types.ObjectId; topicId?: Types.ObjectId;collectionId?:Types.ObjectId;collectionName?:string;
   status: string; kind?: string; questions: Question[]; answers?: string[]; captures?: Capture[]; result: QuizResult | null;
-  libraryChanged?:boolean;
+  libraryChanged?:boolean; reviewScope?: 'TODAY';
   hintedEntries?:string[];recallResponses?:RecallResponse[];
   gradingToken?: string; gradingUntil?: Date | null; createdAt: Date };
 const missingQuiz = () => new AppError('Không tìm thấy bài ôn tập của bạn.', 404, 'QUIZ_NOT_FOUND');
@@ -99,6 +99,56 @@ async function previewDto(quiz: Attempt) {
   return value as QuizPreview;
 }
 export async function getReviewQuiz(userId: Types.ObjectId, id: Types.ObjectId) { return previewDto(await owned(userId, id)); }
+
+/** Snapshot đa chủ đề giữ đáp án, mặt nạ và guard nộp bài như quiz bộ sưu tập. */
+export async function createQueueReviewQuiz(userId: Types.ObjectId, entryIds: string[], kind: 'VIDEO_CHOICE' | 'VIDEO_RECALL', session: ClientSession) {
+  const budget = 1500;
+  const previous = await ReviewQuiz.findOne({userId, reviewScope: 'TODAY', status: 'DRAFT'}).maxTimeMS(budget).session(session).lean() as unknown as Attempt | null;
+  if (previous?.kind === kind && previous.questions.every(q => entryIds.includes(q.entryId))) return previewDto(previous);
+  const fields = 'word aliases categoryId videoUrl thumbnailUrl imageUrls definition usageExample notes contentSource';
+  const entries = await DictionaryEntry.find({_id: {$in: entryIds}, status: 'PUBLISHED'})
+    .select(fields).maxTimeMS(budget).session(session).lean();
+  const topicIds = [...new Set(entries.map(e => String(e.categoryId)))];
+  const topics = await Category.find({_id: {$in: topicIds}, status: 'ACTIVE'}).select('name').maxTimeMS(budget).session(session).lean();
+  const enrollments = await TopicEnrollment.find({userId, topicId: {$in: topics.map(t => t._id)}}).maxTimeMS(budget).session(session).lean();
+  const names = new Map(topics.map(t => [String(t._id), t.name]));
+  const enrolled = new Set(enrollments.map(e => String(e.topicId)));
+  const extraTopics = kind === 'VIDEO_CHOICE' ? await Category.find({status: 'ACTIVE'}).select('_id').sort({_id: 1})
+    .limit(100).maxTimeMS(budget).session(session).lean() : [];
+  const poolTopics = [...new Set([...topics, ...extraTopics].map(t => String(t._id)))];
+  const pool = kind === 'VIDEO_CHOICE' ? await DictionaryEntry.find({status: 'PUBLISHED', categoryId: {$in: poolTopics}})
+    .select(fields).limit(500).maxTimeMS(budget).session(session).lean() : [];
+  const byId = new Map(entries.filter(e => enrolled.has(String(e.categoryId))).map(e => [String(e._id), e]));
+  const questions: Question[] = [];
+  await withLearningAssets(entries, () => {
+    for (const id of entryIds) {
+      const entry = byId.get(id); if (!entry) continue;
+      const media = withAvailableMedia(entry as unknown as Record<string, unknown>);
+      if (media.mediaUnavailable || !normalizeRecall(entry.word)) continue;
+      const q: Question = {entryId: id, topicId: String(entry.categoryId), topicName: names.get(String(entry.categoryId)),
+        word: entry.word, aliases: entry.aliases || [], contentSource: entry.contentSource ?? null, ...entryAnswerMask(entry.notes || ''),
+        videoUrl: String(media.videoUrl || ''), thumbnailUrl: String(media.thumbnailUrl || ''), imageUrls: media.imageUrls,
+        definition: entry.definition, usageExample: entry.usageExample || ''};
+      if (kind === 'VIDEO_CHOICE') {
+        const labels = new Set([entry.word, ...(entry.aliases || [])].map(normalize));
+        const options = [{value: randomUUID(), label: entry.word}]; q.correctOptionId = options[0].value;
+        for (const other of shuffled(pool)) {
+          const aliases = [other.word, ...(other.aliases || [])].map(normalize);
+          if (aliases.some(label => labels.has(label)) || other.videoUrl && other.videoUrl === entry.videoUrl) continue;
+          options.push({value: randomUUID(), label: other.word}); aliases.forEach(label => labels.add(label));
+          if (options.length === 4) break;
+        }
+        if (options.length !== 4) continue;
+        q.options = shuffled(options);
+      }
+      questions.push(q);
+    }
+  });
+  if (!questions.length) throw new AppError('Chưa đủ mẫu ký hiệu và đáp án để tạo bài ôn.', 409, 'QUIZ_MEDIA_UNAVAILABLE');
+  if (previous) await ReviewQuiz.updateOne({_id: previous._id, userId}, {$set: {status: 'ABANDONED'}}, {session});
+  const [quiz] = await ReviewQuiz.create([{userId, reviewScope: 'TODAY', kind, questions, answers: questions.map(() => '')}], {session});
+  return previewDto(quiz.toObject() as unknown as Attempt);
+}
 
 export async function startCollectionQuiz(userId:Types.ObjectId,collectionId:Types.ObjectId) {
   const collection=await ownedCollection(userId,collectionId);
@@ -420,6 +470,11 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
     const completed = await userTransaction(userId, session => withCameraProgressBatch(async () => {
       const current = await ReviewQuiz.findOne({ _id: id, userId, status: 'DRAFT', gradingToken: token }).session(session);
       if (!current) throw missingQuiz();
+      if (quiz.reviewScope === 'TODAY') {
+        const day = await (await import('./learning-review-queue.service')).reviewDayBudget(userId);
+        if (quiz.questions.some(q => day.reviewedWordIds.includes(q.entryId)) || day.reviewedToday + quiz.questions.length > day.dailyLimit)
+          throw new AppError('Mục tiêu ôn hôm nay đã thay đổi. Hãy mở lại Ôn hôm nay để tạo phiên phù hợp.', 409, 'REVIEW_DAILY_LIMIT');
+      }
       const output = [];
       const entryIds=quiz.questions.map(question=>new Types.ObjectId(question.entryId));
       const progresses=await WordProgress.find({userId,entryId:{$in:entryIds}}).session(session).lean();
@@ -428,6 +483,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
       const progressMap=new Map(progresses.map(row=>[String(row.entryId),row]));
       const entriesMap=new Map(publishedEntries.map(row=>[String(row._id),row]));
       const topicsMap=new Map(topics.map(row=>[String(row._id),row]));
+      const queueEnrollments = quiz.reviewScope ? new Set((await TopicEnrollment.find({userId, topicId: {$in: topics.map(t => t._id)}}).session(session).lean()).map(e => String(e.topicId))) : null;
       const collection=quiz.collectionId?await SignCollection.findOne({_id:quiz.collectionId,userId}).session(session).lean():null;
       const members=new Set(collection?.entryIds.map(String) || []);
       const progressWrites:Parameters<typeof WordProgress.bulkWrite>[0]=[];
@@ -449,7 +505,8 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
         const stillReview = progress && (progress.stage === 'REVIEW' ||
           progress.stage === 'REMEMBERED' && progress.nextReviewAt && progress.nextReviewAt <= new Date());
         const published=entriesMap.get(question.entryId)?.categoryId.equals(topicId);
-        const eligible=quiz.collectionId?members.has(question.entryId) && topic?.status==='ACTIVE' && (!previous || !!progress):stillReview;
+        const eligible=quiz.collectionId?members.has(question.entryId) && topic?.status==='ACTIVE' && (!previous || !!progress):
+          stillReview && (!queueEnrollments || topic?.status === 'ACTIVE' && queueEnrollments.has(String(topicId)));
         let applied = !!(eligible && published && (!progress?.reviewedAt || progress.reviewedAt <= quiz.createdAt));
         const stage = matched ? 'REMEMBERED' : 'REVIEW';
         const reviewStep=matched?stepAfterCorrect(progress?.reviewStep):stepAfterWrong(progress?.reviewStep);

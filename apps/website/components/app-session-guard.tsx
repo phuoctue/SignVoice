@@ -32,6 +32,7 @@ type AppAccount = {
   sessionCutoffAt: string | null;
   request: ReturnType<typeof createAppSession>["request"];
   requestBlob: ReturnType<typeof createAppSession>["requestBlob"];
+  requestText: ReturnType<typeof createAppSession>["requestText"];
   logout: (destination?: "/" | "/dang-nhap" | "/dang-nhap?reason=account-deleted") => Promise<void>;
   /** Drops a session the server already ended and leaves no protected history entry. */
   end: (destination: string) => void;
@@ -189,7 +190,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
         // A transition renders the shell in short slices; cover() is urgent and still replaces it at once.
         startTransition(() => setView({ status: "ready", logout, account: {
           id, displayName: isGuest ? "Khách" : result.displayName, email, isGuest, sessionCutoffAt, permissions: result.permissions,
-          request: session.request, requestBlob: session.requestBlob, logout, end, switchUser, expireWith,
+          request: session.request, requestBlob: session.requestBlob, requestText: session.requestText, logout, end, switchUser, expireWith,
         } }));
         void session.restoreDisplayPrefs(isGuest, () => active && !leaving && !sessionChanged());
       } else if (result.status === "unavailable") {

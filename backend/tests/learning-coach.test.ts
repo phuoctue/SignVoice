@@ -26,7 +26,8 @@ beforeEach(() => {
   testClock += 60001;
   vi.spyOn(Date, 'now').mockReturnValue(testClock);
   for (const key of ['SIGNVOICE_LM_STUDIO_URL', 'SIGNVOICE_LM_STUDIO_MODEL', 'SIGNVOICE_LM_STUDIO_API_KEY',
-    'LM_STUDIO_URL', 'LM_STUDIO_MODEL', 'LM_STUDIO_API_KEY']) vi.stubEnv(key, '');
+    'LM_STUDIO_URL', 'LM_STUDIO_MODEL', 'LM_STUDIO_API_KEY', 'SIGNVOICE_CF_ACCOUNT_ID', 'SIGNVOICE_CF_API_TOKEN']) vi.stubEnv(key, '');
+  vi.stubEnv('SIGNVOICE_LM_STUDIO_URL', 'http://127.0.0.1:1235/v1');
   vi.mocked(enrolledTopics).mockResolvedValue({ items: [], summary, pagination: { page: 1, pageSize: 10, total: 1, pages: 1 } });
   vi.spyOn(TopicEnrollment, 'find').mockReturnValue(query([{ topicId }]) as never);
   vi.spyOn(WordProgress, 'find').mockReturnValue(query([]) as never);
@@ -69,13 +70,21 @@ describe('SignVoice coach connection', () => {
     expect(result.advice).not.toMatch(/LM Studio|\d+ từ cần ôn|chưa kết nối/);
     expect(result.advice.length).toBeLessThan(600);
   });
-  it('defaults to port 1235 and Qwen3 rather than selecting the first listed model', async () => {
+  it('uses Qwen3 for an explicitly configured provider without a model override', async () => {
     const fetchMock = vi.fn().mockResolvedValue(response());
     vi.stubGlobal('fetch', fetchMock);
     expect((await learningAdvice(userId)).source).toBe('lm-studio');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe('http://127.0.0.1:1235/v1/chat/completions');
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe('qwen3-4b-instruct-2507');
+  });
+
+  it('uses rules without contacting a provider when no provider URL is configured', async () => {
+    vi.stubEnv('SIGNVOICE_LM_STUDIO_URL', '');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await learningAdvice(userId)).toMatchObject({ source: 'rules', summary });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('falls back within 3 seconds when the model is slow', async () => {
@@ -91,8 +100,11 @@ describe('SignVoice coach connection', () => {
       setTimeout(() => controller.abort(), ms);
       return controller.signal;
     });
-    const result = learningAdvice(userId);
-    await vi.advanceTimersByTimeAsync(45000);
+    let settled = false;
+    const result = learningAdvice(userId).then(value => { settled = true; return value; });
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
     expect((await result).source).toBe('rules');
     expect(signalTimeout).toHaveBeenCalledWith(3000);
   });

@@ -30,7 +30,7 @@ beforeAll(async () => {
     await WordProgress.create({userId:owner,topicId:topic,entryId:row._id,stage:i<2?'REVIEW':'LEARNING',reviewedAt:new Date(Date.now()-60000)});
   }
 });
-afterEach(()=>vi.restoreAllMocks());
+afterEach(()=>{vi.restoreAllMocks();vi.unstubAllEnvs();});
 afterAll(async()=>{
   await DictionaryEntry.deleteMany({categoryId:topic}); await Category.deleteOne({_id:topic});
   for(const userId of [owner,other]) for(const model of [ReviewQuiz,TopicEnrollment,WordProgress,LearningEvent,AuthSession,UserSettings,User]) {
@@ -127,6 +127,8 @@ describe('Video-choice quiz',()=>{
   });
 
   it('returns AI feedback through short private jobs without changing scores or sending account identifiers',async()=>{
+    vi.stubEnv('SIGNVOICE_LM_STUDIO_URL','http://127.0.0.1:1235/v1');
+    vi.stubEnv('SIGNVOICE_LM_STUDIO_MODEL','test-video');
     let resolve!: (value:Response)=>void;
     const pending=new Promise<Response>(done=>{resolve=done;});
     const mocked=vi.spyOn(globalThis,'fetch').mockReturnValue(pending);
@@ -135,14 +137,15 @@ describe('Video-choice quiz',()=>{
     expect(start.body.data.state).toBe('pending');
     const job='/api/v1/learning/ai-jobs/'+start.body.data.id;
     await request(app).get(job).set('Authorization',otherAuth).expect(404);
-    for(let i=0;i<30 && !mocked.mock.calls.length;i++) await new Promise(done=>setTimeout(done,10));
+    await vi.waitFor(()=>expect(mocked).toHaveBeenCalledTimes(1),{timeout:5000,interval:20});
     const body=JSON.parse(mocked.mock.calls[0][1]!.body as string);
     expect(JSON.stringify(body)).not.toContain(String(owner)); expect(JSON.stringify(body)).not.toContain(String(other));
     expect(body.messages.find((message: {role: string; content: string}) => message.role === 'user').content).toContain('Định nghĩa đã lưu');
     resolve(new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content:'Hãy xem lại video từ trả lời sai và ôn trong 5 phút.'}}]})));
-    let result:any;
-    for(let i=0;i<30;i++) {result=(await request(app).get(job).set('Authorization',auth)).body.data; if(result.state==='completed')break; await new Promise(done=>setTimeout(done,10));}
-    expect(result).toMatchObject({state:'completed',result:{source:'lm-studio'}});
+    await vi.waitFor(async()=>{
+      const result=(await request(app).get(job).set('Authorization',auth).expect(200)).body.data;
+      expect(result).toMatchObject({state:'completed',result:{source:'lm-studio'}});
+    },{timeout:5000,interval:20});
     expect((await ReviewQuiz.findById(id))!.result.score).toBe(5);
   });
 

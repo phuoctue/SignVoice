@@ -33,7 +33,11 @@ export const WordProgress = model('WordProgress', new Schema({
   reviewStep: { type: Number, default: 0, min: 0, max: 4 },
   camera: { type: cameraSchema, default: () => ({}) },
 }, { timestamps: true, collection: 'learning_word_progress' })
-  .index({ userId: 1, entryId: 1 }, { unique: true }).index({ userId: 1, topicId: 1 }));
+  .index({ userId: 1, entryId: 1 }, { unique: true }).index({ userId: 1, topicId: 1 })
+  .index({userId: 1, stage: 1, nextReviewAt: 1}, {name: 'learning_review_due'})
+  .index({stage: 1, userId: 1}, {name: 'admin_learning_stage_user'})
+  .index({topicId: 1, stage: 1, userId: 1}, {name: 'admin_learning_topic_stage_user'})
+  .index({userId: 1}, {name: 'admin_learning_camera_attempted', partialFilterExpression: {'camera.attempts': {$gt: 0}}}));
 
 export const PersonalWord = model('PersonalWord', new Schema({
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },

@@ -515,6 +515,10 @@ export function quizErrorMessage(error: unknown, fallback: string): string {
 		switch (error.code) {
 			case "EMPTY_REVIEW":
 				return "Chủ đề này hiện không còn từ nào đến hạn ôn tập.";
+			case "REVIEW_DAILY_LIMIT":
+				return "Bạn đã đạt mục tiêu ôn tập hôm nay. Hãy mở lại Ôn hôm nay để xem tiến độ mới nhất.";
+			case "REVIEW_QUEUE_UNAVAILABLE":
+				return "Tạm thời chưa tải được hàng đợi ôn hôm nay. Hãy thử lại sau ít giây.";
 			case "NOT_ENROLLED":
 				return "Bạn cần bắt đầu học chủ đề này trước khi làm bài ôn tập.";
 			case "QUIZ_MEDIA_UNAVAILABLE":

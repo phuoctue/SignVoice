@@ -15,6 +15,7 @@ import '../../features/learning/camera_practice/template.dart';
 import '../api/api_config.dart';
 
 import '../../features/learning/practice_model.dart';
+import '../../features/learning/learning_notebook_models.dart';
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../media/managed_media.dart';
@@ -567,6 +568,64 @@ class LearningService {
     _quizHandoff.clear();
     _quizHandoff['${quiz['_id']}'] = (quiz: quiz, saved: DateTime.now());
     return LearningRecord.from(quiz);
+  }
+
+  Future<ReviewQueue> reviewQueue() async =>
+      ReviewQueue.decode(await _practiceRequest('/learning/review/queue'));
+
+  Future<LearningRecord> startReview({
+    required String format,
+    required int minutes,
+  }) async {
+    if (!['VIDEO_CHOICE', 'RECALL'].contains(format) ||
+        ![5, 10, 15].contains(minutes)) {
+      throw ArgumentError('Hình thức hoặc thời lượng ôn không hợp lệ.');
+    }
+    _checkCacheOwner();
+    final quiz = decodeTodayQuiz(
+      await _practiceRequest(
+        '/learning/review/start',
+        body: {'format': format, 'minutes': minutes},
+      ),
+      format,
+    );
+    _quizHandoff.clear();
+    _quizHandoff[quiz['_id'] as String] = (quiz: quiz, saved: DateTime.now());
+    return quiz;
+  }
+
+  Future<MistakesPage> mistakes({int page = 1}) async {
+    if (page < 1 || page > 10000) throw ArgumentError('Trang không hợp lệ.');
+    final epoch = _client.sessionEpoch;
+    final response = await _client.get(
+      '/learning/mistakes',
+      queryParameters: {'page': '$page', 'pageSize': '20'},
+    );
+    _client.checkSession(epoch);
+    return MistakesPage.decode(response['data']);
+  }
+
+  Future<PracticeSession> startMistakesPractice({
+    List<String>? entryIds,
+    int limit = 10,
+  }) async {
+    if (limit < 1 ||
+        limit > 20 ||
+        (entryIds != null &&
+            (entryIds.isEmpty ||
+                entryIds.length > 20 ||
+                entryIds.toSet().length > limit ||
+                entryIds.any(
+                  (id) => !RegExp(r'^[a-fA-F0-9]{24}$').hasMatch(id),
+                )))) {
+      throw ArgumentError('Danh sách luyện tập không hợp lệ.');
+    }
+    return decodeMistakesPractice(
+      await _practiceRequest(
+        '/learning/mistakes/practice',
+        body: {'entryIds': ?entryIds, 'limit': limit},
+      ),
+    );
   }
 
   String collectionKey(String path, {int page = 1, String search = ''}) => Uri(

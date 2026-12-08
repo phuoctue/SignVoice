@@ -8,11 +8,12 @@ export interface SessionOption extends PracticeMedia { optionId: string; entryId
 export interface SessionAttempt { optionId: string; correct: boolean; remaining: number }
 export interface SessionQuestion extends PracticeMedia {
   questionId: string; direction: PracticeDirection | 'CAMERA'; required?: boolean; targetEntryId: Types.ObjectId; word: string;
+  topicId?: Types.ObjectId; topicName?: string;
   options: SessionOption[]; attempts: SessionAttempt[];
 }
 export interface PracticeCompletion { summary: { score: number; total: number }; updated: PracticeUpdate[] }
 export interface StoredPracticeSession {
-  userId: Types.ObjectId; topicId: Types.ObjectId; page: number; topicName: string;
+  userId: Types.ObjectId; topicId?: Types.ObjectId; source?: 'MISTAKES'; page: number; topicName: string;
   questions: SessionQuestion[]; firstAttemptCorrectByEntry: Map<string, boolean>;
   createdAt: Date; status: 'OPEN' | 'COMPLETED' | 'EXPIRED'; expiresAt: Date; completion?: PracticeCompletion | null; __v: number;
 }
@@ -28,6 +29,7 @@ const attempt = new Schema<SessionAttempt>({ optionId: { type: String, required:
 const question = new Schema<SessionQuestion>({ ...media, questionId: { type: String, required: true },
   direction: { type: String, enum: ['WORD_TO_VIDEO', 'VIDEO_TO_MEANING', 'CAMERA'], required: true },
   required: { type: Boolean, default: false },
+  topicId: {type: Schema.Types.ObjectId}, topicName: {type: String},
   targetEntryId: { type: Schema.Types.ObjectId, required: true }, word: { type: String, required: true },
   options: { type: [option], required: true, validate: function(this: SessionQuestion, options: SessionOption[]) { return options.length === (this.direction === 'CAMERA' ? 0 : 4); } },
   attempts: { type: [attempt], default: [], validate: function(this: SessionQuestion, attempts: SessionAttempt[]) { return this.direction === 'CAMERA' || attempts.length <= 5; } },
@@ -39,7 +41,8 @@ const completion = new Schema<PracticeCompletion>({
     nextReviewAt: { type: Date, default: null }, promoted: { type: Boolean, required: true } }, { _id: false })], required: true },
 }, { _id: false });
 export const PracticeSession = model<StoredPracticeSession>('PracticeSession', new Schema<StoredPracticeSession>({
-  userId: { type: Schema.Types.ObjectId, required: true }, topicId: { type: Schema.Types.ObjectId, required: true },
+  userId: { type: Schema.Types.ObjectId, required: true }, topicId: { type: Schema.Types.ObjectId, required: function(this: StoredPracticeSession) {return this.source !== 'MISTAKES';} },
+  source: {type: String, enum: ['MISTAKES']},
   page: { type: Number, required: true, min: 1 }, topicName: { type: String, required: true },
   questions: { type: [question], required: true }, firstAttemptCorrectByEntry: { type: Map, of: Boolean, default: {} },
   status: { type: String, enum: ['OPEN', 'COMPLETED', 'EXPIRED'], required: true, default: 'OPEN' },

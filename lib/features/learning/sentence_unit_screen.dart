@@ -27,10 +27,12 @@ class SentenceUnitScreen extends StatefulWidget {
     super.key,
     this.topicId = '',
     this.reviewOnly = false,
+    this.initialUnitId,
   });
 
   final String topicId;
   final bool reviewOnly;
+  final String? initialUnitId;
 
   @override
   State<SentenceUnitScreen> createState() => _SentenceUnitScreenState();
@@ -157,6 +159,8 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           _activeUnitId != null &&
               result.units.any((u) => u.id == _activeUnitId)
           ? _activeUnitId
+          : result.units.any((u) => u.id == widget.initialUnitId)
+          ? widget.initialUnitId
           : pickInitialSentenceUnitId(result.units);
       SentenceUnitItem? nextUnit;
       if (nextUnitId != null) {

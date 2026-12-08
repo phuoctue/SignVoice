@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/navigation.dart';
 import '../../services/api/user_error.dart';
+import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
 import '../../services/media/sign_video_prefetch.dart';
 import '../../widgets/ui.dart';
@@ -11,8 +12,13 @@ import 'learning_copy.dart';
 
 /// Video comprehension quiz. Camera recognition remains a separate feature.
 class ReviewQuizScreen extends StatefulWidget {
-  const ReviewQuizScreen({super.key, required this.quizId});
+  const ReviewQuizScreen({
+    super.key,
+    required this.quizId,
+    this.todayReview = false,
+  });
   final String quizId;
+  final bool todayReview;
   @override
   State<ReviewQuizScreen> createState() => _ReviewQuizScreenState();
 }
@@ -23,6 +29,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   int index = 0;
   bool loading = true, busy = false, adviceBusy = false, submitFailed = false;
   String? error, adviceError;
+  bool dailyLimit = false;
   final prefetch = SignVideoPrefetch();
   final scroll = ScrollController();
   LearningService get service => context.read<LearningService>();
@@ -167,6 +174,10 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       if (mounted) {
         setState(() {
           submitFailed = true;
+          dailyLimit =
+              widget.todayReview &&
+              e is ApiException &&
+              e.code == 'REVIEW_DAILY_LIMIT';
           error = message(
             e,
             'Chưa nộp được bài. Lựa chọn được giữ lại; hãy thử nộp lại.',
@@ -556,9 +567,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                 }
               },
         footer: ready
-            ? (completed || !supported || question == null
+            ? (completed || !supported || question == null || dailyLimit
                   ? AppButton(
-                      'Về chủ đề',
+                      widget.todayReview ? 'Về Ôn hôm nay' : 'Về chủ đề',
                       icon: Icons.arrow_back,
                       onPressed: () {
                         if (Navigator.of(context).canPop()) {
@@ -566,7 +577,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                         } else {
                           replaceAppRoute(
                             context,
-                            '/learn/topic/${quiz!['topicId']}?stage=REVIEW',
+                            widget.todayReview
+                                ? '/learn'
+                                : '/learn/topic/${quiz!['topicId']}?stage=REVIEW',
                           );
                         }
                       },
@@ -612,7 +625,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                 Notice(error!),
                 if (quiz == null)
                   TextButton(onPressed: load, child: const Text('Thử lại'))
-                else if (submitFailed)
+                else if (submitFailed && !dailyLimit)
                   TextButton(
                     onPressed: busy ? null : submit,
                     child: const Text('Thử lại'),

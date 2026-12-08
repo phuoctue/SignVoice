@@ -1,0 +1,319 @@
+import {
+	decodeReviewQuiz,
+	type ReviewQuizData,
+} from "../app/(app)/app/tu-dien/on-tap/review-quiz-model.ts";
+import { isObjectId } from "../app/(app)/app/tu-dien/library.ts";
+import { ApiError, type ApiPath, type createAppSession } from "./app-session.ts";
+import { sessionExpired } from "./auth-rules.ts";
+import { record } from "./auth-session.ts";
+
+export type SessionRequest = ReturnType<typeof createAppSession>["request"];
+
+export const LEARNING_REVIEW_QUEUE_PATH: ApiPath = "/api/v1/learning/review/queue";
+export const LEARNING_REVIEW_START_PATH: ApiPath = "/api/v1/learning/review/start";
+
+export const REVIEW_DURATION_OPTIONS = [5, 10, 15] as const;
+export type ReviewStartMinutes = (typeof REVIEW_DURATION_OPTIONS)[number];
+export type ReviewStartFormat = "VIDEO_CHOICE" | "RECALL";
+
+export const REVIEW_MAX_SESSION_QUESTIONS = 20;
+
+export type ReviewQueueWordItem = {
+	type: "WORD";
+	entryId: string;
+	topicId: string;
+	topicTitle: string;
+	word: string;
+	stage: string;
+	dueAt: string | null;
+	stubborn: boolean;
+};
+
+export type ReviewQueueSentenceItem = {
+	type: "SENTENCE";
+	entryId: null;
+	unitId: string;
+	topicId: string;
+	topicTitle: string;
+	word: string;
+	stage: string;
+	dueAt: string | null;
+	stubborn: false;
+};
+
+export type ReviewQueueItem = ReviewQueueWordItem | ReviewQueueSentenceItem;
+
+export type ReviewQueueCounts = {
+	words: number | null;
+	sentences: number | null;
+	total: number | null;
+	reviewedToday: number | null;
+	remaining: number | null;
+};
+
+export type ReviewQueueData = {
+	items: ReviewQueueItem[];
+	counts: ReviewQueueCounts;
+	dailyLimit: number | null;
+	timeZone: string | null;
+	date: string | null;
+	estimatedMinutes: number;
+	degraded: boolean;
+	message: string;
+};
+
+export type ReviewQueueSummaryMode = "degraded" | "due" | "limit_reached" | "caught_up";
+
+export type ReviewQueueSummary = {
+	mode: ReviewQueueSummaryMode;
+	dueTotal: number | null;
+	dueWords: number | null;
+	dueSentences: number | null;
+	wordItemCount: number;
+	sentenceItemCount: number;
+	stubbornWordCount: number;
+	estimatedMinutes: number;
+	reviewedToday: number | null;
+	dailyLimit: number | null;
+	remaining: number | null;
+	canStartWordSession: boolean;
+	hasSentenceItems: boolean;
+};
+
+const ISO_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function isNonNegativeInt(value: unknown): value is number {
+	return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isNullableNonNegativeInt(value: unknown): value is number | null {
+	return value === null || isNonNegativeInt(value);
+}
+
+function isNullableIsoDate(value: unknown): value is string | null {
+	if (value === null) return true;
+	return typeof value === "string" && value.length > 0 && Number.isFinite(Date.parse(value));
+}
+
+function decodeQueueItem(value: unknown): ReviewQueueItem | undefined {
+	const raw = record(value);
+	if (!raw) return undefined;
+	if (!isObjectId(raw.topicId)) return undefined;
+	if (typeof raw.topicTitle !== "string") return undefined;
+	if (typeof raw.word !== "string" || !raw.word.trim()) return undefined;
+	if (typeof raw.stage !== "string" || !raw.stage.trim()) return undefined;
+	if (!isNullableIsoDate(raw.dueAt)) return undefined;
+	if (typeof raw.stubborn !== "boolean") return undefined;
+
+	if (raw.type === "WORD") {
+		if (!isObjectId(raw.entryId)) return undefined;
+		return {
+			type: "WORD",
+			entryId: raw.entryId.toLowerCase(),
+			topicId: raw.topicId.toLowerCase(),
+			topicTitle: raw.topicTitle.trim(),
+			word: raw.word.trim(),
+			stage: raw.stage.trim(),
+			dueAt: raw.dueAt,
+			stubborn: raw.stubborn,
+		};
+	}
+
+	if (raw.type === "SENTENCE") {
+		if (raw.entryId !== null || !isObjectId(raw.unitId)) return undefined;
+		return {
+			type: "SENTENCE",
+			entryId: null,
+			unitId: raw.unitId.toLowerCase(),
+			topicId: raw.topicId.toLowerCase(),
+			topicTitle: raw.topicTitle.trim(),
+			word: raw.word.trim(),
+			stage: raw.stage.trim(),
+			dueAt: raw.dueAt,
+			stubborn: false,
+		};
+	}
+
+	return undefined;
+}
+
+/**
+ * Strictly decodes GET /api/v1/learning/review/queue payload.
+ * Preserves nullable counts on degraded responses (never converts null to 0).
+ * Rejects malformed payloads by returning undefined.
+ */
+export function decodeReviewQueue(value: unknown): ReviewQueueData | undefined {
+	const data = record(value);
+	if (!data || !Array.isArray(data.items)) return undefined;
+
+	const rawCounts = record(data.counts);
+	if (!rawCounts) return undefined;
+	if (
+		!isNullableNonNegativeInt(rawCounts.words) ||
+		!isNullableNonNegativeInt(rawCounts.sentences) ||
+		!isNullableNonNegativeInt(rawCounts.total) ||
+		!isNullableNonNegativeInt(rawCounts.reviewedToday) ||
+		!isNullableNonNegativeInt(rawCounts.remaining)
+	) {
+		return undefined;
+	}
+
+	if (data.dailyLimit !== null && (!isNonNegativeInt(data.dailyLimit) || data.dailyLimit < 1)) {
+		return undefined;
+	}
+	if (data.timeZone !== null && (typeof data.timeZone !== "string" || !data.timeZone.trim())) {
+		return undefined;
+	}
+	if (data.date !== null && (typeof data.date !== "string" || !ISO_DAY_PATTERN.test(data.date))) {
+		return undefined;
+	}
+	if (!isNonNegativeInt(data.estimatedMinutes)) return undefined;
+	if (typeof data.degraded !== "boolean") return undefined;
+	if (typeof data.message !== "string") return undefined;
+
+	const items: ReviewQueueItem[] = [];
+	for (const entry of data.items) {
+		const decoded = decodeQueueItem(entry);
+		if (!decoded) return undefined;
+		items.push(decoded);
+	}
+
+	return {
+		items,
+		counts: {
+			words: rawCounts.words,
+			sentences: rawCounts.sentences,
+			total: rawCounts.total,
+			reviewedToday: rawCounts.reviewedToday,
+			remaining: rawCounts.remaining,
+		},
+		dailyLimit: data.dailyLimit,
+		timeZone: data.timeZone === null ? null : data.timeZone.trim(),
+		date: data.date,
+		estimatedMinutes: data.estimatedMinutes,
+		degraded: data.degraded,
+		message: data.message.trim(),
+	};
+}
+
+export function countStubbornWords(items: readonly ReviewQueueItem[]): number {
+	let count = 0;
+	for (const item of items) {
+		if (item.type === "WORD" && item.stubborn) count += 1;
+	}
+	return count;
+}
+
+export function estimateSessionQuestions(
+	minutes: ReviewStartMinutes,
+	remaining: number | null,
+	availableWords: number,
+): number {
+	const capByDuration = Math.min(minutes * 2, REVIEW_MAX_SESSION_QUESTIONS);
+	const capByRemaining = remaining === null ? capByDuration : Math.max(0, remaining);
+	return Math.max(0, Math.min(capByDuration, capByRemaining, Math.max(0, availableWords)));
+}
+
+export function summarizeReviewQueue(queue: ReviewQueueData): ReviewQueueSummary {
+	let wordItemCount = 0;
+	let sentenceItemCount = 0;
+	let stubbornWordCount = 0;
+	for (const item of queue.items) {
+		if (item.type === "WORD") {
+			wordItemCount += 1;
+			if (item.stubborn) stubbornWordCount += 1;
+		} else {
+			sentenceItemCount += 1;
+		}
+	}
+
+	const wordsUnavailable = queue.degraded && queue.counts.words === null && wordItemCount === 0;
+	const limitReached =
+		!wordsUnavailable &&
+		queue.counts.remaining === 0 &&
+		queue.items.length === 0;
+	const hasAnyQueueItem = queue.items.length > 0;
+	const hasDueCount =
+		(queue.counts.total !== null && queue.counts.total > 0) ||
+		(queue.counts.words !== null && queue.counts.words > 0) ||
+		(queue.counts.sentences !== null && queue.counts.sentences > 0);
+
+	const mode: ReviewQueueSummaryMode = wordsUnavailable
+		? "degraded"
+		: limitReached
+			? "limit_reached"
+			: hasAnyQueueItem || hasDueCount
+				? "due"
+				: "caught_up";
+
+	return {
+		mode,
+		dueTotal: queue.counts.total,
+		dueWords: queue.counts.words,
+		dueSentences: queue.counts.sentences,
+		wordItemCount,
+		sentenceItemCount,
+		stubbornWordCount,
+		estimatedMinutes: queue.estimatedMinutes,
+		reviewedToday: queue.counts.reviewedToday,
+		dailyLimit: queue.dailyLimit,
+		remaining: queue.counts.remaining,
+		canStartWordSession: wordItemCount > 0 && (queue.counts.remaining === null || queue.counts.remaining > 0),
+		hasSentenceItems: sentenceItemCount > 0,
+	};
+}
+
+export function fetchReviewQueue(
+	request: SessionRequest,
+	signal?: AbortSignal,
+): Promise<ReviewQueueData> {
+	return request(LEARNING_REVIEW_QUEUE_PATH, decodeReviewQueue, { signal });
+}
+
+export function startTodayReview(
+	request: SessionRequest,
+	payload: { format: ReviewStartFormat; minutes: ReviewStartMinutes },
+	signal?: AbortSignal,
+): Promise<ReviewQuizData> {
+	return request(LEARNING_REVIEW_START_PATH, decodeReviewQuiz, {
+		method: "POST",
+		body: { format: payload.format, minutes: payload.minutes },
+		signal,
+	});
+}
+
+function safeApiMessage(value: string | undefined): string | undefined {
+	if (!value) return undefined;
+	const trimmed = value.replace(/\s+/g, " ").trim();
+	if (!trimmed || trimmed.length > 240 || /<[a-z!/]/i.test(trimmed)) return undefined;
+	return trimmed;
+}
+
+export function mapReviewQueueError(error: unknown, fallback: string): string {
+	if (error instanceof Error && error.message === sessionExpired) return sessionExpired;
+	if (error instanceof ApiError) {
+		if (error.status === 401) return sessionExpired;
+		if (error.status === 429) return "Bạn thao tác hơi nhanh. Vui lòng đợi vài giây rồi thử lại.";
+		switch (error.code) {
+			case "EMPTY_REVIEW":
+				return "Bạn đã ôn xong hôm nay hoặc chưa có từ nào đến hạn.";
+			case "REVIEW_DAILY_LIMIT":
+				return "Bạn đã đạt mục tiêu ôn tập hôm nay. Hãy mở lại Ôn hôm nay để xem trạng thái mới nhất.";
+			case "QUIZ_MEDIA_UNAVAILABLE":
+				return "Chưa đủ video cho chế độ Chọn video. Hãy thử chuyển sang chế độ Nhớ lại.";
+			case "REVIEW_QUEUE_UNAVAILABLE":
+				return "Tạm thời chưa tải được hàng đợi ôn tập hôm nay. Vui lòng thử lại.";
+			case "GUEST_TRIAL_EXPIRED":
+			case "GUEST_DATA_EXPIRED":
+				return "Phiên dùng thử đã hết hạn. Hãy đăng ký hoặc đăng nhập để tiếp tục ôn tập.";
+			case "INVALID_LEARNING_INPUT":
+				return "Lựa chọn thời lượng hoặc hình thức ôn chưa hợp lệ. Hãy chọn lại và thử lại.";
+			default: {
+				const msg = safeApiMessage(error.serverMessage);
+				if (msg) return msg;
+				if (error.status >= 500) return "Máy chủ đang bận hoặc mất kết nối. Vui lòng thử lại.";
+			}
+		}
+	}
+	return fallback;
+}

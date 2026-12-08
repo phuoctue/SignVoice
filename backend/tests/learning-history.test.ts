@@ -104,7 +104,7 @@ describe('Personal learning history', () => {
     expect(await WordProgress.findOne({ userId: userA, entryId: entries[1] }).lean()).toEqual(previous);
   });
 
-  it('exports owned history and removes it with reset/deletion without touching another user', async () => {
+  it('exports and resets owned history, preserves it on self-delete and removes it on admin purge', async () => {
     const exported = await request(app).get('/api/v1/users/data/export').set('Authorization', a).expect(200);
     expect(exported.body.data.learningHistory.length).toBeGreaterThan(0);
     expect(exported.body.data.learningHistory.every((event: { userId?: string }) => event.userId === undefined)).toBe(true);
@@ -114,6 +114,13 @@ describe('Personal learning history', () => {
     await request(app).patch(`/api/v1/learning/words/${entries[1]}/progress`).set('Authorization', b).send({ stage: 'REMEMBERED' }).expect(200);
     expect(await LearningEvent.countDocuments({ userId: userB })).toBe(1);
     await request(app).delete('/api/v1/users/account').set('Authorization', b).send({ confirm: true, currentPassword: 'Learning2026!' }).expect(200);
+    expect((await User.findById(userB))!.status).toBe('DELETED');
+    expect(await LearningEvent.countDocuments({ userId: userB })).toBe(1);
+    await request(app).get('/api/v1/learning/history').set('Authorization', b).expect(401);
+    await User.updateOne({ _id: userA }, { $set: { role: 'ADMIN' } });
+    await request(app).delete(`/api/v1/admin/users/${userB}`).set('Authorization', a).expect(200);
     expect(await LearningEvent.countDocuments({ userId: userB })).toBe(0);
+    expect(await User.exists({ _id: userB })).toBeNull();
+    expect((await User.findById(userA))!.status).toBe('ACTIVE');
   });
 });
