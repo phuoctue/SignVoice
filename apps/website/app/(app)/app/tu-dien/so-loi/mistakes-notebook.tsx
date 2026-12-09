@@ -189,6 +189,7 @@ export function MistakesNotebookScreen() {
 		return (
 			<div className="app-learning-hub mistakes-page mistakes-practice-shell" data-testid="mistakes-practice-view">
 				<AppHeaderContent title="Luyện tập Sổ lỗi" />
+				<h1 className="sr-only">Luyện tập Sổ lỗi</h1>
 				<div className="mistakes-topbar">
 					<Button type="button" variant="ghost" onClick={exitPractice}>
 						<ArrowLeft size={18} aria-hidden="true" />

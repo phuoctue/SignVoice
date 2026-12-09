@@ -10,6 +10,7 @@ import "./shared-collection.css";
 // The collection's name stays out of the metadata: people with the link see it, link previews and indexes do not.
 export const metadata: Metadata = {
   title: "Bộ sưu tập được chia sẻ | SignVoice",
+  description: "Xem bộ sưu tập từ vựng ngôn ngữ ký hiệu được chia sẻ trên SignVoice.",
   robots: { index: false, follow: false },
 };
 
