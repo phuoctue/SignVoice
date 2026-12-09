@@ -76,6 +76,8 @@ export function loadIndexModels(connection: Connection) {
   return Object.values(mongoose.models).map(source => {
     if (connection.models[source.modelName]) return connection.models[source.modelName];
     const schema = source.schema.clone();
+    // Optional read index: provision explicitly without adding a sentence readiness prerequisite.
+    if (source.modelName === 'SentenceExercise') schema.index({userId: 1, mode: 1, answeredAt: 1}, {name: 'review_day_sentence_budget'});
     schema.set('autoCreate', false);
     schema.set('autoIndex', false);
     return connection.model(source.modelName, schema, source.collection.name);
