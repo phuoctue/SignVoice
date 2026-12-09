@@ -1,23 +1,26 @@
 "use client";
 
-import { Bell, BookOpen, Clock, GraduationCap, Info } from "lucide-react";
+import { Bell, BookOpen, Clock, GraduationCap, Info, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import {NotificationContext} from "../../../../components/app-notifications";
+import {DeleteAllNotifications} from "../../../../components/notification-delete-all";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { Button } from "../../../../components/ui-app/button";
 import { ListSkeleton } from "../../../../components/ui-app/list-skeleton";
 import { studyingRoute } from "../../../../lib/app-routes";
 import { record } from "../../../../lib/auth-session";
-import { decodeInbox, type Notice } from "../../../../lib/notifications";
+import type { Notice } from "../../../../lib/notifications";
 import { AccountLoading, decodeAccountSettings } from "../ho-so/account-ui";
 import { LearningError, LearningRefresh } from "../tu-dien/learn-controls";
 import { useLearningPage } from "../tu-dien/use-learning-page";
 
 export default function NotificationsPage() {
   const router = useRouter();
-  const { request } = useAppAccount();
-  const inbox = useLearningPage("/api/v1/users/notifications", decodeInbox);
+  const { request, isGuest } = useAppAccount();
+  const shared = useContext(NotificationContext);
+  const inbox = {data: shared?.items ?? (isGuest ? [] : undefined), busy: !isGuest && !shared?.items && !shared?.failed, failed: shared?.failed, reload: () => shared?.reload?.()};
   const settings = useLearningPage("/api/v1/users/settings", decodeAccountSettings);
   const [acknowledged, setAcknowledged] = useState<Set<string>>(() => new Set());
   const [pending, setPending] = useState(false);
@@ -42,7 +45,8 @@ export default function NotificationsPage() {
 
   function open(item: Notice) {
     if (item.read || acknowledged.has(item.id)) {
-      if (item.learning) router.push(studyingRoute.next);
+      if (item.reward) router.push("/app/phan-thuong");
+      else if (item.learning) router.push(studyingRoute.next);
       return;
     }
     void write(async (signal) => {
@@ -50,7 +54,8 @@ export default function NotificationsPage() {
       if (signal.aborted) return;
       setAcknowledged((previous) => new Set([...previous, item.id]));
       window.dispatchEvent(new Event("signvoice:notifications-read"));
-      if (item.learning) router.push(studyingRoute.next);
+      if (item.reward) router.push("/app/phan-thuong");
+      else if (item.learning) router.push(studyingRoute.next);
     }, "Chưa mở được thông báo. Hãy thử lại.");
   }
 
@@ -90,6 +95,7 @@ export default function NotificationsPage() {
       <Bell size={52} strokeWidth={1.6} aria-hidden="true" />
       <h2>Chưa có thông báo</h2><p>Từ mới và lời nhắc ôn tập sẽ xuất hiện tại đây.</p>
     </div>}
+    <div className="notification-list-actions"><DeleteAllNotifications count={shared?.total ?? inbox.data?.length ?? 0} disabled={pending || shared?.deleting || !inbox.data} onConfirm={shared?.clear} /></div>
     {inbox.data?.map((item) => {
       const read = item.read || acknowledged.has(item.id);
       const ItemIcon = item.review ? GraduationCap : BookOpen;
@@ -97,9 +103,10 @@ export default function NotificationsPage() {
         <ItemIcon size={22} strokeWidth={1.85} aria-hidden="true" />
         <span><strong>{item.title}</strong><span>{item.body}</span><small>{read ? "Đã đọc" : "Chưa đọc"}</small></span>
       </>;
-      return read && !item.learning
-        ? <article key={item.id} className="account-card account-notification" data-read="true">{content}</article>
-        : <button type="button" key={item.id} className="account-card account-notification" data-read={read} disabled={pending} onClick={() => open(item)}>{content}</button>;
+      return <div key={item.id} className="account-card notification-row">
+        <button type="button" className="account-notification" data-read={read} disabled={pending || shared?.deleting} onClick={() => open(item)}>{content}</button>
+        <button type="button" className="notification-delete" title="Xóa thông báo" aria-label="Xóa thông báo" disabled={pending || shared?.deleting} onClick={() => shared?.remove?.(item.id)}><Trash2 size={20} aria-hidden="true" /></button>
+      </div>;
     })}
   </div>;
 }

@@ -2,13 +2,15 @@
 
 import {RewardAchievements} from './reward-achievements';
 import { clsx } from "clsx";
-import { Bell } from "lucide-react";
+import { Bell, Trash2, X } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { notificationsRoute, studyingRoute } from "../lib/app-routes";
 import { record } from "../lib/auth-session";
 import { decodeInbox, type Notice } from "../lib/notifications";
 import { notify } from "../lib/notify";
 import {showBrowserReminders} from '../lib/browser-reminders';
+import { stageNotificationDelete } from "../lib/notification-delete";
+import { DeleteAllNotifications } from "./notification-delete-all";
 import { AppLink } from "./app-link";
 import { useAppAccount } from "./app-session-guard";
 import { useDismiss } from "./ui-app/use-dismiss";
@@ -18,26 +20,9 @@ const NOTIFICATION_VISIBILITY_AGE = 30_000;
 const NOTIFICATION_MAX_BACKOFF = 300_000;
 const NOTIFICATION_PREVIEW = 5;
 
-type Group = Notice & { ids: string[]; count: number };
+type Inbox = { unread: number; total?: number; items?: Notice[]; failed?: boolean; deleting?: boolean;
+  remove?: (id: string) => void; clear?: () => Promise<void>; reload?: () => void };
 
-/** Same title and body means the same message again (for example one study reminder per day): show it once with a count. */
-function groupNotices(items: Notice[]): Group[] {
-  const groups = new Map<string, Group>();
-  for (const item of items) {
-    const key = `${item.title}
-${item.body}`;
-    const group = groups.get(key);
-    if (!group) groups.set(key, { ...item, ids: item.read ? [] : [item.id], count: 1 });
-    else {
-      group.count += 1;
-      group.read &&= item.read;
-      if (!item.read) group.ids.push(item.id);
-    }
-  }
-  return [...groups.values()];
-}
-
-type Inbox = { unread: number; items?: Notice[]; failed?: boolean };
 
 /** Null for guests, who have no inbox. */
 export const NotificationContext = createContext<Inbox | null>(null);
@@ -45,9 +30,18 @@ export const NotificationContext = createContext<Inbox | null>(null);
 export function useNotifications(): Inbox | null {
   const { request, isGuest, id: accountId } = useAppAccount();
   const [inbox, setInbox] = useState<Inbox>({ unread: 0 });
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
+  const [deleting, setDeleting] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const writing = useRef(false);
+  const revision = useRef(0);
+  const lifetime = useRef<AbortController | null>(null);
   useEffect(() => {
+    setInbox({unread: 0}); setHidden(new Set());
+    setDeleting(false); setClearing(false); writing.current = false;
     if (isGuest) return;
     const controller = new AbortController();
+    lifetime.current = controller;
     let timer: number | undefined;
     let busy = false;
     let lastStarted = -Infinity;
@@ -66,12 +60,13 @@ export function useNotifications(): Inbox | null {
       if (busy || document.hidden || controller.signal.aborted) return;
       busy = true;
       lastStarted = Date.now();
+      const readRevision = revision.current;
       try {
         const next = await request("/api/v1/users/notifications", (value) => {
           const unread = record(value)?.unread;
-          if (typeof unread === "number" && Number.isSafeInteger(unread) && unread >= 0) return { unread, items: decodeInbox(value) ?? [] };
+          if (typeof unread === "number" && Number.isSafeInteger(unread) && unread >= 0) return { unread, total: typeof record(value)?.total === "number" ? Number(record(value)?.total) : undefined, items: decodeInbox(value) ?? [] };
         }, { signal: controller.signal });
-        if (!controller.signal.aborted) {setInbox(next); showBrowserReminders(accountId, next.items);}
+        if (!controller.signal.aborted && readRevision === revision.current) {setInbox(next); showBrowserReminders(accountId, next.items);}
         delay = NOTIFICATION_INTERVAL;
       } catch {
         // Keep the last known badge and list when the inbox cannot be refreshed.
@@ -111,7 +106,40 @@ export function useNotifications(): Inbox | null {
       window.removeEventListener("signvoice:notifications-read", onRead);
     };
   }, [request, isGuest, accountId]);
-  return isGuest ? null : inbox;
+  const reload = () => window.dispatchEvent(new Event("signvoice:notifications-read"));
+  const remove = (id: string) => {
+    const signal = lifetime.current?.signal;
+    if (writing.current || !signal || signal.aborted) return;
+    writing.current = true; setDeleting(true);
+    const staged = stageNotificationDelete({signal,
+      hide: () => setHidden(last => new Set([...last, id])),
+      restore: () => setHidden(last => {const next = new Set(last); next.delete(id); return next;}),
+      commit: async () => {
+        await request(`/api/v1/users/notifications/${id}`, record, {method: "DELETE", signal});
+        revision.current++; reload();
+      },
+    });
+    notify.success("Đã xóa thông báo", {duration: 5000, action: {label: "Hoàn tác", onClick: staged.undo}});
+    void staged.done.catch(() => {if (!signal.aborted) notify.error("Chưa xóa được thông báo. Hãy thử lại.");})
+      .finally(() => {if (!signal.aborted) {writing.current = false; setDeleting(false);}});
+  };
+  const clear = async () => {
+    const signal = lifetime.current?.signal;
+    if (writing.current || !signal || signal.aborted) return;
+    writing.current = true; revision.current++; setDeleting(true); setClearing(true);
+    try {
+      await request("/api/v1/users/notifications", record, {method: "DELETE", signal});
+      if (!signal.aborted) {revision.current++; setInbox({unread: 0, total: 0, items: []}); reload();}
+    } catch {
+      if (!signal.aborted) notify.error("Chưa xóa được thông báo. Hãy thử lại.");
+    } finally {
+      if (!signal.aborted) {writing.current = false; setDeleting(false); setClearing(false);}
+    }
+  };
+  const removedUnread = (inbox.items ?? []).filter(item => hidden.has(item.id) && !item.read).length;
+  return isGuest ? null : {...inbox, items: clearing ? [] : inbox.items?.filter(item => !hidden.has(item.id)),
+    total: clearing ? 0 : Math.max(0, (inbox.total ?? inbox.items?.length ?? 0) - (inbox.items ?? []).filter(item => hidden.has(item.id)).length),
+    unread: clearing ? 0 : Math.max(0, inbox.unread - removedUnread), deleting, remove, clear, reload};
 }
 
 /** The bell with its popover, placed inside a positioned header. */
@@ -119,6 +147,7 @@ export function NotificationBell() {
   const inbox = useContext(NotificationContext);
   const { request } = useAppAccount();
   const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -128,18 +157,18 @@ export function NotificationBell() {
     if (returnFocus) trigger.current?.focus();
   }
 
-  useDismiss(root, open, (by) => close(by === "escape"));
+  useDismiss(root, open && !confirming, (by) => close(by === "escape"));
   useEffect(() => { if (open) panel.current?.focus(); }, [open]);
 
   if (!inbox) return null;
   const { unread, items, failed } = inbox;
   const label = unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo";
 
-  function markRead({ ids, read }: Group) {
+  function markRead({ id, read }: Notice) {
     if (read) return;
     // A read notice is no longer a button, so focus stays in the popover.
     panel.current?.focus();
-    Promise.all(ids.map((id) => request(`/api/v1/users/notifications/${id}`, record, { method: "PATCH", body: { read: true } })))
+    request(`/api/v1/users/notifications/${id}`, record, { method: "PATCH", body: { read: true } })
       .then(() => window.dispatchEvent(new Event("signvoice:notifications-read")))
       .catch(() => notify.error("Chưa đánh dấu được thông báo. Hãy thử lại."));
   }
@@ -171,17 +200,18 @@ export function NotificationBell() {
         <div ref={panel} role="dialog" aria-label="Thông báo" tabIndex={-1} className="app-notifications-panel" data-testid="app-notifications-panel">
           <div className="app-notifications-head">
             <h2>Thông báo</h2>
-            <button type="button" onClick={() => close(true)}>Đóng</button>
+            <DeleteAllNotifications count={inbox.total ?? items?.length ?? 0} disabled={inbox.deleting || !items} onConfirm={inbox.clear} onOpenChange={setConfirming} />
+            <button type="button" aria-label="Đóng thông báo" title="Đóng thông báo" onClick={() => close(true)}><X size={18} aria-hidden="true" /></button>
           </div>
           {items?.length ? (
             <ul>
-              {groupNotices(items).slice(0, NOTIFICATION_PREVIEW).map((item) => {
+              {items.slice(0, NOTIFICATION_PREVIEW).map((item) => {
                 const content = <>
                   <span className={clsx("app-notice-dot", item.read && "invisible")} aria-hidden="true" />
-                  <span><strong>{item.title}{item.count > 1 && <span className="app-notice-count"> ×{item.count}</span>}</strong><span className="app-notice-body">{item.body}</span>{!item.read && <span className="sr-only">Chưa đọc</span>}</span>
+                  <span><strong>{item.title}</strong><span className="app-notice-body">{item.body}</span>{!item.read && <span className="sr-only">Chưa đọc</span>}</span>
                 </>;
                 return (
-                  <li key={item.id}>
+                  <li key={item.id} className="notification-row">
                     {item.reward
                       ? <AppLink href="/app/phan-thuong" className="app-notice" onClick={() => { markRead(item); close(false); }}>{content}</AppLink>
                       : item.learning
@@ -189,6 +219,7 @@ export function NotificationBell() {
                       : item.read
                         ? <div className="app-notice">{content}</div>
                         : <button type="button" className="app-notice" onClick={() => markRead(item)}>{content}</button>}
+                    <button type="button" className="notification-delete" aria-label="Xóa thông báo" title="Xóa thông báo" disabled={inbox.deleting} onClick={() => {panel.current?.focus(); inbox.remove?.(item.id);}}><Trash2 size={18} aria-hidden="true" /></button>
                   </li>
                 );
               })}
