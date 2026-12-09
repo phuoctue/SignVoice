@@ -22,8 +22,9 @@ check. Never silently downgrade an atomic operation to partially applied indepen
   `shareUsageData`; add `highContrast:boolean`, `speechSpeed/speechPitch:0.5..2`,
   `autoSpeak:boolean`, `avatarColor:0..3`. Defaults are existing server defaults plus
   highContrast=false,speed/pitch=1,autoSpeak=false,avatarColor=0.
-- GET `/users/data/export`: owned safe profile,settings,favorites,conversations,searchHistory
-  and exportedAt. No tokens/passwords or other user's records. Frontend downloads JSON.
+- GET `/users/data/export`: owned JSON export v2, including sentence progress and retained
+  exercise receipts. Existing envelope/keys remain compatible; answer keys and grading tokens
+  are excluded. Streamed with bounded batches and a deadline; see [export contract](USER_DATA_EXPORT.md).
 - DELETE `/users/data`: clear current user's favorites, conversation/search history and reset
   preferences; retain account identity and return truthful counts. Requires explicit UI confirm.
 - DELETE `/users/account`: verified current password for LOCAL; explicit confirmation for

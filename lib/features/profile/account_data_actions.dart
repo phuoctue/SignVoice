@@ -137,6 +137,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
         IconTile(
           icon: Icons.download_outlined,
           title: 'Xuất dữ liệu cá nhân',
+          subtitle: 'Gồm tiến độ và bài tập câu. Dữ liệu lớn có thể mất thời gian; hãy thử lại nếu bị gián đoạn.',
           onTap: busy
               ? null
               : () => _run((state, epoch) async {

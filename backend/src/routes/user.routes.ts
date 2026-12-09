@@ -5,18 +5,11 @@ import { z } from 'zod';
 import { User, AccountType } from '../models/User.model';
 import { UserSettings } from '../models/UserSettings.model';
 import { AuthSession, SessionType } from '../models/AuthSession.model';
-import { Favorite } from '../models/Favorite.model';
-import { Conversation } from '../models/Conversation.model';
-import { SearchHistory } from '../models/SearchHistory.model';
-import { LearningEvent } from '../models/LearningEvent.model';
-import { WordProgress,PersonalWord,TopicEnrollment } from '../models/Learning.model';
-import {ReviewQuiz} from '../models/ReviewQuiz.model';
-import {PracticeSession} from '../models/PracticeSession.model';
-import {SignCollection,SignNote} from '../models/SignCollection.model';
 import { requireAuth } from '../common/middlewares/auth.middleware';
 import { validate } from '../common/middlewares/validate.middleware';
 import { AppError } from '../common/errors/AppError';
-import { clearOwnedData, conversationDto, missing, provePassword, safeUser, userTransaction } from '../services/user-data.service';
+import { clearOwnedData, missing, provePassword, safeUser, userTransaction } from '../services/user-data.service';
+import {streamUserExport} from '../services/user-export.service';
 import { deleteAccountBody, idParams, profileBody, settingsBody } from '../validation/user-data.validation';
 import {saveAvatarImage} from '../services/avatar-media.service';
 import {userBootstrap} from '../services/user-bootstrap.service';
@@ -100,27 +93,7 @@ router.patch('/settings', validate(z.object({body: settingsBody})), async (req, 
 });
 router.get('/data/export', async (req, res, next) => {
   try {
-    const data = await userTransaction(req.user!.id, async session => {
-      const userId = req.user!.id;
-      const user = await User.findById(userId).session(session);
-      if (!user) throw missing();
-      const settings = await UserSettings.findOne({userId}).session(session);
-      const favorites = await Favorite.find({userId}).select('entryId notes createdAt updatedAt').session(session);
-      const conversations = await Conversation.find({userId}).sort({createdAt: -1}).session(session);
-      const searchHistory = await SearchHistory.find({userId}).select('entryId viewedAt').session(session);
-      const learningHistory = await LearningEvent.find({userId}).select('-userId -__v').sort({createdAt: -1, _id: -1}).session(session);
-      const learningProgress = await WordProgress.find({userId}).select('-userId -__v').session(session);
-      const signCollections = await SignCollection.find({userId}).select('-userId -__v').session(session);
-      const signNotes = await SignNote.find({userId}).select('-userId -__v').session(session);
-      const personalWords = await PersonalWord.find({userId}).select('-userId -__v').session(session);
-      const enrollments = await TopicEnrollment.find({userId}).select('-userId -__v').session(session);
-      const reviews = await ReviewQuiz.find({userId}).select('-userId -__v').session(session);
-      const practiceSessions = await PracticeSession.find({userId}).select('-userId -__v').session(session);
-      const rewards = await RewardGrant.find({userId}).select('name description icon kind status grantedAt claimedAt equipped avatarKey frameStyle message').session(session);
-      return {profile: await safeUser(user), settings, favorites, conversations: conversations.map(conversationDto), searchHistory,
-        learningHistory, learningProgress, signCollections, signNotes, personalWords, enrollments, reviews, practiceSessions, rewards, exportedAt: new Date().toISOString()};
-    }, undefined, true);
-    res.json({success: true, data});
+    await streamUserExport(req.user!.id, res);
   } catch (error) { next(error); }
 });
 router.delete('/data', validate(z.object({body: z.object({confirm: z.literal(true)}).strict()})), async (req, res, next) => {
