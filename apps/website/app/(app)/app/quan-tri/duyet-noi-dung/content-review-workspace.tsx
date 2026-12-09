@@ -76,6 +76,7 @@ import {
 	priorityReasonMeta,
 	provenanceSourceMeta,
 	QUEUE_TABS,
+	shouldShowPriorityReason,
 } from "./content-review-state";
 import { ReviewConflictDialog } from "./review-conflict-dialog";
 import { ReviewDiffSummary } from "./review-diff-view";
@@ -1114,12 +1115,19 @@ export function ContentReviewWorkspace() {
 														<AdminBadge variant={reviewMeta.variant}>
 															{reviewMeta.label}
 														</AdminBadge>
-														<span className="cr-row-dot" aria-hidden="true">
-															·
-														</span>
-														<AdminBadge variant={reasonMeta.variant}>
-															{reasonMeta.label}
-														</AdminBadge>
+														{shouldShowPriorityReason(
+															item.editorialReview.status,
+															item.priorityReason,
+														) && (
+															<>
+																<span className="cr-row-dot" aria-hidden="true">
+																	·
+																</span>
+																<AdminBadge variant={reasonMeta.variant}>
+																	{reasonMeta.label}
+																</AdminBadge>
+															</>
+														)}
 													</div>
 													<div className="cr-row-meta">
 														<span>{item.categoryName}</span>
@@ -1278,13 +1286,18 @@ export function ContentReviewWorkspace() {
 													.label
 											}
 										</AdminBadge>
-										<AdminBadge
-											variant={
-												priorityReasonMeta(selectedItem.priorityReason).variant
-											}
-										>
-											Ưu tiên: {priorityReasonMeta(selectedItem.priorityReason).label}
-										</AdminBadge>
+										{shouldShowPriorityReason(
+											selectedItem.editorialReview.status,
+											selectedItem.priorityReason,
+										) && (
+											<AdminBadge
+												variant={
+													priorityReasonMeta(selectedItem.priorityReason).variant
+												}
+											>
+												Ưu tiên: {priorityReasonMeta(selectedItem.priorityReason).label}
+											</AdminBadge>
+										)}
 										<AdminBadge variant={adminStatusTone(selectedItem.status)}>
 											{adminStatusLabels[selectedItem.status] ?? selectedItem.status}
 										</AdminBadge>

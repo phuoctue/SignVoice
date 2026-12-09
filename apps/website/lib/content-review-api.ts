@@ -1,5 +1,6 @@
 import type { ApiPath, createAppSession } from "./app-session.ts";
 import { record } from "./auth-session.ts";
+import { normalizePreviewMediaUrl } from "./preview-media-url.ts";
 
 export type SessionRequest = ReturnType<typeof createAppSession>["request"];
 
@@ -272,25 +273,7 @@ function optionalIsoString(value: unknown): string | null {
 }
 
 export function isSafePreviewMediaUrl(raw: unknown): string {
-	if (typeof raw !== "string") return "";
-	const trimmed = raw.trim();
-	if (!trimmed) return "";
-	if (/^\/sign-media\/(?!.*(?:\.\.|%2e|%2f|%5c))[^\s"'<>\\]+$/i.test(trimmed)) {
-		return trimmed;
-	}
-	try {
-		const parsed = new URL(trimmed);
-		if (
-			(parsed.protocol === "https:" || parsed.protocol === "http:") &&
-			parsed.hostname.length > 0 &&
-			!/[\s"'<>\\]/.test(trimmed)
-		) {
-			return trimmed;
-		}
-	} catch {
-		return "";
-	}
-	return "";
+	return normalizePreviewMediaUrl(raw);
 }
 
 export function formatSafeEvidenceUrl(raw: unknown): string | null {
