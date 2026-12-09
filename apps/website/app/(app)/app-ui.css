@@ -493,7 +493,7 @@
 
 .app-notifications-head h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: normal; }
 
-.app-ui-scope :is(.app-notifications-head button, .app-notifications-all) {
+.app-ui-scope :is(.app-notifications-head > button, .app-notifications-all) {
   display: inline-flex;
   min-height: var(--touch-min);
   align-items: center;
@@ -509,7 +509,7 @@
 }
 
 .app-ui-scope .app-notifications-panel .app-notifications-all { position: sticky; bottom: 0; display: flex; min-height: 56px; border-radius: 0; background: var(--ui-popover); }
-.app-ui-scope :is(.app-notifications-head button, .app-notifications-all):hover { text-decoration: underline; }
+.app-ui-scope :is(.app-notifications-head > button, .app-notifications-all):hover { text-decoration: underline; }
 .app-notifications-panel > p { margin: 0; padding: 16px; border-radius: 12px; background: var(--ui-media-surface); color: var(--ui-muted-foreground); }
 .app-notifications-panel ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 
@@ -744,3 +744,21 @@
 /* Reserve the same action row as the verified learning page. */
 .app-session-preview .app-preview-refresh { width: 118px; min-height: var(--touch-min); }
 .app-session-preview .app-brand small { display: block; }
+
+/* Notification actions stay separate from the item navigation target. */
+.notification-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.notification-row > :first-child { flex: 1; min-width: 0; }
+.app-ui-scope .notification-delete { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 44px; min-height: 44px; padding: 8px; border: 0; background: transparent; cursor: pointer; color: var(--ui-muted-foreground); border-radius: 8px; }
+.app-ui-scope .notification-delete:hover { color: var(--ui-foreground); background: var(--ui-muted); }
+.app-ui-scope .notification-delete:disabled, .app-ui-scope .notification-delete-all:disabled { opacity: .5; cursor: default; }
+.notification-list-actions { display: flex; justify-content: flex-end; }
+.app-ui-scope .notification-delete-all { min-height: 44px; padding: 8px 12px; }
+.notification-delete-dialog { max-width: min(420px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--ui-border); border-radius: 16px; background: var(--ui-popover); color: var(--ui-foreground); }
+.notification-delete-dialog::backdrop { background: rgb(0 0 0 / .55); }
+.notification-delete-dialog h2 { margin: 0 0 12px; font-size: 20px; }
+.notification-delete-dialog > div { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+.notification-delete-dialog button { min-height: 44px; padding: 8px 12px; }
+
+.app-ui-scope .account-card.notification-row { padding: 0 8px 0 0; overflow: hidden; }
+.app-ui-scope .notification-row > .account-notification { border: 0; border-inline-start: 4px solid transparent; padding: 16px; }
+.app-ui-scope .notification-row > .account-notification[data-read="false"] { border-inline-start-color: var(--ui-primary); }

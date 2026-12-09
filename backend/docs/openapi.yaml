@@ -7043,6 +7043,16 @@ paths:
         '401':
           description: Chưa xác thực
   /api/v1/users/notifications:
+    delete:
+      tags: [Users]
+      summary: Xóa tất cả thông báo của chính tài khoản
+      description: Xóa cứng nội dung; giữ khóa lần xuất hiện có TTL để không tạo lại cùng ngày. Giới hạn 60 lần/phút/tài khoản dùng chung cho hai tiền tố URL.
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: 'Đã xóa, data.deleted là số mục bị xóa; xóa tất cả lặp lại trả 0'}
+        '400': {description: Dữ liệu không hợp lệ}
+        '401': {description: Chưa đăng nhập}
+        '429': {description: Quá giới hạn ghi}
     get:
       tags: [Users]
       summary: Thông báo từ mới và ôn tập của tài khoản
@@ -7050,10 +7060,26 @@ paths:
       security: [{bearerAuth: []}]
       responses:
         '200':
-          description: data gồm items, unread, pushConfigured
+          description: data gồm items (tối đa 50), total và unread của toàn bộ hộp thư còn hạn, pushConfigured
         '401':
           description: Chưa đăng nhập
   /api/v1/users/notifications/{id}:
+    delete:
+      tags: [Users]
+      summary: Xóa một thông báo của chính tài khoản
+      description: Xóa cứng nội dung; giữ khóa lần xuất hiện có TTL để không tạo lại cùng ngày. Giới hạn 60 lần/phút/tài khoản dùng chung cho hai tiền tố URL.
+      security: [{bearerAuth: []}]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+      responses:
+        '200': {description: 'Đã xóa, data.deleted là số mục bị xóa; xóa tất cả lặp lại trả 0'}
+        '400': {description: Dữ liệu không hợp lệ}
+        '401': {description: Chưa đăng nhập}
+        '404': {description: Không có thông báo thuộc tài khoản hoặc đã xóa}
+        '429': {description: Quá giới hạn ghi}
     patch:
       tags: [Users]
       summary: Đánh dấu thông báo của chính tài khoản là đã đọc
@@ -7077,6 +7103,34 @@ paths:
         '200': {description: Đã đọc}
         '400': {description: Dữ liệu không hợp lệ}
         '404': {description: Không có thông báo thuộc tài khoản}
+  /api/v1/notifications:
+    delete:
+      tags: [Users]
+      summary: Xóa tất cả thông báo của chính tài khoản
+      description: Xóa cứng nội dung; giữ khóa lần xuất hiện có TTL để không tạo lại cùng ngày. Giới hạn 60 lần/phút/tài khoản dùng chung cho hai tiền tố URL.
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: 'Đã xóa, data.deleted là số mục bị xóa; xóa tất cả lặp lại trả 0'}
+        '400': {description: Dữ liệu không hợp lệ}
+        '401': {description: Chưa đăng nhập}
+        '429': {description: Quá giới hạn ghi}
+  /api/v1/notifications/{id}:
+    delete:
+      tags: [Users]
+      summary: Xóa một thông báo của chính tài khoản
+      description: Xóa cứng nội dung; giữ khóa lần xuất hiện có TTL để không tạo lại cùng ngày. Giới hạn 60 lần/phút/tài khoản dùng chung cho hai tiền tố URL.
+      security: [{bearerAuth: []}]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+      responses:
+        '200': {description: 'Đã xóa, data.deleted là số mục bị xóa; xóa tất cả lặp lại trả 0'}
+        '400': {description: Dữ liệu không hợp lệ}
+        '401': {description: Chưa đăng nhập}
+        '404': {description: Không có thông báo thuộc tài khoản hoặc đã xóa}
+        '429': {description: Quá giới hạn ghi}
   /api/v1/users/notifications/test:
     post:
       tags: [Users]

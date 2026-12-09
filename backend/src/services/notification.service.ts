@@ -5,9 +5,9 @@ import {UserSettings} from '../models/UserSettings.model';
 import {Category} from '../models/Category.model';
 import {DictionaryEntry} from '../models/DictionaryEntry.model';
 import {WordProgress} from '../models/Learning.model';
-import {NotificationDevice, UserNotification} from '../models/Notification.model';
+import {NotificationDevice, NotificationDismissal, UserNotification} from '../models/Notification.model';
 import {AuthSession} from '../models/AuthSession.model';
-import {userTransaction} from './user-data.service';
+import {missing, userTransaction} from './user-data.service';
 import {dueStudyReminder} from './study-reminder-notice';
 import {loadSessionUser, sessionEpoch} from './session-fence.service';
 import {assertSessionChain, loadChainTransition} from './session-chain.service';
@@ -26,6 +26,23 @@ export function rewardNotificationValues(userId: Types.ObjectId, grantId: Types.
 export async function createRewardNotification(userId: Types.ObjectId, grantId: Types.ObjectId, streakDays: number, name: string, now: Date, session: ClientSession, message = '') {
   await UserNotification.updateOne({userId, key: `REWARD:${grantId}`}, {$setOnInsert: rewardNotificationValues(userId, grantId, streakDays, name, now, message)}, {upsert: true, session});
 }
+export async function deleteNotifications(userId: Types.ObjectId, id?: string) {
+  return userTransaction(userId, async session => {
+    const filter = {userId, ...(id ? {_id: id} : {})};
+    const items = await UserNotification.find(filter).select('kind key expiresAt').session(session).lean();
+    if (id && !items.length) throw missing();
+    if (items.length) {
+      const recurring = items.filter(item => ['NEW_WORDS', 'REVIEW', 'STUDY_REMINDER'].includes(item.kind));
+      if (recurring.length) await NotificationDismissal.bulkWrite(recurring.map(item => ({updateOne: {
+        filter: {userId, key: item.key.replace(/^(STUDY_REMINDER:\d{4}-\d{2}-\d{2}).*$/, '$1')},
+        update: {$max: {expiresAt: item.expiresAt}}, upsert: true,
+      }})), {session});
+      await UserNotification.deleteMany(filter, {session});
+    }
+    return items.length;
+  });
+}
+
 export const pushConfigured = () => !!process.env.GOOGLE_APPLICATION_CREDENTIALS && !!process.env.FIREBASE_PROJECT_ID;
 export async function refreshNotifications(userId: Types.ObjectId, now = new Date()) {
   const [user, settings] = await Promise.all([User.findById(userId).lean(), UserSettings.findOne({userId}).lean()]);
@@ -36,6 +53,7 @@ export async function refreshNotifications(userId: Types.ObjectId, now = new Dat
   if (completed) await UserNotification.deleteMany({userId, kind: 'STUDY_REMINDER', read: false, key: {$regex: `^STUDY_REMINDER:${progress.date}`}});
   if (due) {
     await userTransaction(userId, async session => {
+      if (await NotificationDismissal.exists({userId, key: due.key, expiresAt: {$gt: now}}).session(session)) return;
       // Adopt legacy time/timezone keys without resetting the occurrence's read state.
       const existing = await UserNotification.findOne({userId, kind: 'STUDY_REMINDER',
         key: {$regex: `^${due.key}(:|$)`}}).sort({key: 1}).session(session).lean();
@@ -52,9 +70,12 @@ export async function refreshNotifications(userId: Types.ObjectId, now = new Dat
   const categoryIds = categories.map(item => item._id);
   const write = async (kind: string, title: string, body: string, route: string) => {
     const key = `${kind}:${date}`;
-    await userTransaction(userId, async session => UserNotification.updateOne({userId, key}, {$setOnInsert: {
+    await userTransaction(userId, async session => {
+      if (await NotificationDismissal.exists({userId, key, expiresAt: {$gt: now}}).session(session)) return;
+      return UserNotification.updateOne({userId, key}, {$setOnInsert: {
       userId, key, kind, title, body, route, read: false, expiresAt: new Date(+now + 30 * day),
-    }}, {upsert: true, session}).exec());
+    }}, {upsert: true, session}).exec();
+    });
   };
   if (settings?.notificationPreferences?.newWords !== false) {
     const since = new Date(Math.max(+new Date(user.createdAt), +now - day));
