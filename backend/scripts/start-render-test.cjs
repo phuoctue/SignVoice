@@ -33,6 +33,9 @@ function renderTestEnvironment(source) {
     TRUST_PROXY: source.TRUST_PROXY || '1',
     // Owner 2026-12-09: guest trial removed from web/app; keep new grants paused on TEST too.
     GUEST_GRANTS_PAUSED: source.GUEST_GRANTS_PAUSED ?? 'true',
+    // TEST only: public operator info so /privacy and /data-deletion render (same values as production pages).
+    PRIVACY_OPERATOR_NAME: source.PRIVACY_OPERATOR_NAME || 'SignVoice — Phạm Phước Tuệ (bản thử nghiệm)',
+    SUPPORT_EMAIL: source.SUPPORT_EMAIL || 'phuoctue0312@gmail.com',
     // Public deployment: keep production-strength auth limits even though NODE_ENV=test.
     AUTH_RATE_LIMIT_ENFORCE_IN_TEST: 'true',
     // The ~1.4 GB Python AI service does not fit Render Free; /sign-ai answers 503 instead.

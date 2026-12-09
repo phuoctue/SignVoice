@@ -2,31 +2,70 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import request from 'supertest';
 import { afterEach, describe, it, expect, vi } from 'vitest';
+import { createApp } from '../src/app';
 import { safePublicReturn, servePublicInformation } from '../src/public-information';
 
 afterEach(() => vi.unstubAllEnvs());
+
 describe('Public privacy information', () => {
-  it('marks missing operator/contact configuration as a draft', async () => {
-    vi.stubEnv('PRIVACY_OPERATOR_NAME', ''); vi.stubEnv('SUPPORT_EMAIL', '');
-    const app = express(); servePublicInformation(app);
-    const response = await request(app).get('/privacy').expect(503);
-    expect(response.text).toContain('<script src="/public-assets/learning-session.js" defer></script>');
-    expect(response.text).toContain('BẢN NHÁP');
+  it('marks missing operator/contact configuration as a draft with 503 on both pages', async () => {
+    vi.stubEnv('PRIVACY_OPERATOR_NAME', '');
+    vi.stubEnv('SUPPORT_EMAIL', '');
+    const app = express();
+    servePublicInformation(app);
+    for (const path of ['/privacy', '/data-deletion']) {
+      const response = await request(app).get(path).expect(503);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.text).toContain('<script src="/public-assets/learning-session.js" defer></script>');
+      expect(response.text).toContain('BẢN NHÁP');
+      expect(response.text).toContain('role="alert"');
+    }
   });
-  it('serves public readable HTML without login and escapes operator information', async () => {
+
+  it('returns 503 when SUPPORT_EMAIL is invalid', async () => {
+    vi.stubEnv('PRIVACY_OPERATOR_NAME', 'SignVoice');
+    vi.stubEnv('SUPPORT_EMAIL', 'not-an-email');
+    const app = express();
+    servePublicInformation(app);
+    await request(app).get('/privacy').expect(503);
+    await request(app).get('/data-deletion').expect(503);
+  });
+
+  it('serves public readable HTML without login, matches brand design, and escapes operator information', async () => {
     vi.stubEnv('PRIVACY_OPERATOR_NAME', '<script>alert(1)</script>');
     vi.stubEnv('SUPPORT_EMAIL', 'support@example.com');
-    const app = express(); servePublicInformation(app);
+    const app = express();
+    servePublicInformation(app);
     for (const path of ['/privacy', '/data-deletion']) {
       const response = await request(app).get(path).expect(200);
       expect(response.headers['content-type']).toContain('text/html');
+      expect(response.headers['cache-control']).toBe('no-store');
       expect(response.text).toContain('<script src="/public-assets/learning-session.js" defer></script>');
       expect(response.text).not.toContain('<script>');
       expect(response.text).toContain('&lt;script&gt;');
       expect(response.text).toContain('support@example.com');
       expect(response.text).not.toContain('Quay lại Cài đặt');
+      // Brand assets, navigation, accessibility landmarks, and last updated date
+      expect(response.text).toContain('/website-assets/signvoice-mark.svg');
+      expect(response.text).toContain('/website-assets/be-vietnam-pro-400.woff2');
+      expect(response.text).toContain('/website-assets/be-vietnam-pro-600.woff2');
+      expect(response.text).toContain('/website-assets/be-vietnam-pro-800.woff2');
+      expect(response.text).toContain('prefers-color-scheme: dark');
+      expect(response.text).toContain('href="#noi-dung"');
+      expect(response.text).toContain('Trang chủ');
+      expect(response.text).toContain('Từ điển');
+      expect(response.text).toContain('Quyền riêng tư');
+      expect(response.text).toContain('Xóa dữ liệu');
+      expect(response.text).toContain('Tóm tắt nhanh');
+      expect(response.text).toContain('Mục lục');
+      expect(response.text).toContain('09/12/2026');
     }
+    const privacy = await request(app).get('/privacy').expect(200);
+    expect(privacy.text).toContain('href="/privacy" aria-current="page"');
+    const deletion = await request(app).get('/data-deletion').expect(200);
+    expect(deletion.text).toContain('href="/data-deletion" aria-current="page"');
   });
+
   it('renders and propagates safe /app/ho-so return links and shows back link for signed-in visitors', async () => {
     vi.stubEnv('PRIVACY_OPERATOR_NAME', 'SignVoice');
     vi.stubEnv('SUPPORT_EMAIL', 'support@example.com');
@@ -44,30 +83,70 @@ describe('Public privacy information', () => {
     const deletion = await request(app).get(`/data-deletion?from=${encoded}`).expect(200);
     expect(deletion.text).toContain(`href="${from}"`);
     expect(deletion.text).toContain(`href="/privacy?from=${encoded}"`);
-
   });
-  it('describes self-service permanent deletion with re-auth, seven days and cancellation', async () => {
+
+  it('reflects accurate 2026-12-09 privacy disclosures, processors, backups, and permanent deletion', async () => {
     vi.stubEnv('PRIVACY_OPERATOR_NAME', 'SignVoice');
     vi.stubEnv('SUPPORT_EMAIL', 'privacy@example.test');
-    const app = express(); servePublicInformation(app);
+    const app = express();
+    servePublicInformation(app);
+
+    const privacy = await request(app).get('/privacy').expect(200);
+    expect(privacy.text).toContain('Render (Singapore)');
+    expect(privacy.text).toContain('MongoDB Atlas');
+    expect(privacy.text).toContain('Cloudflare');
+    expect(privacy.text).toContain('Brevo');
+    expect(privacy.text).toContain('Google Sign-In');
+    expect(privacy.text).toContain('có thể có bản sao lưu mã hóa lưu tối đa 30 ngày');
+    expect(privacy.text).toContain('Không cung cấp đăng nhập Facebook');
+    expect(privacy.text).toContain('Không còn chế độ dùng thử cho khách');
+    expect(privacy.text).toContain('Không lưu bản ghi camera hay microphone');
+    expect(privacy.text).toContain('dịch vụ AI camera phía máy chủ hiện đang tắt');
+    expect(privacy.text).toContain('Xuất dữ liệu cá nhân');
+    expect(privacy.text).toContain('opaque IDs/hashes');
+    expect(privacy.text).not.toContain('Conveyor');
+    expect(privacy.text).not.toContain('Meta xử lý đăng nhập');
+
     for (const path of ['/privacy', '/data-deletion']) {
       const response = await request(app).get(path).expect(200);
       expect(response.text).not.toContain('Đóng tài khoản');
       expect(response.text).not.toContain('quản trị viên có thể mở lại');
       expect(response.text).toContain('yêu cầu xóa vĩnh viễn');
+      expect(response.text).toContain('Xóa vĩnh viễn tài khoản');
       expect(response.text).toContain('href="mailto:privacy@example.test"');
       expect(response.text).toContain('7 ngày chờ');
       expect(response.text).toContain('Hủy yêu cầu');
       expect(response.text).toContain('10 phút');
     }
+
     const deletion = await request(app).get('/data-deletion').expect(200);
+    expect(deletion.text).toContain('Lộ trình xóa vĩnh viễn 7 ngày');
+    expect(deletion.text).toContain('Hướng dẫn từng bước trên Web');
+    expect(deletion.text).toContain('Hướng dẫn từng bước trên ứng dụng Android');
+    expect(deletion.text).toContain('href="/dang-nhap"');
     expect(deletion.text).toContain('xác minh quyền sở hữu');
     expect(deletion.text).toContain('Không gửi mật khẩu, mã OTP hoặc access token');
+    expect(deletion.text).not.toContain('Facebook');
   });
+
+  it('preserves Express Helmet CSP headers unchanged on /privacy and /data-deletion', async () => {
+    vi.stubEnv('PRIVACY_OPERATOR_NAME', 'SignVoice');
+    vi.stubEnv('SUPPORT_EMAIL', 'privacy@example.test');
+    const app = await createApp();
+    const baseline = await request(app).get('/health/live').expect(200);
+    for (const path of ['/privacy', '/data-deletion']) {
+      const res = await request(app).get(path).expect(200);
+      expect(res.headers['content-security-policy']).toBe(baseline.headers['content-security-policy']);
+      expect(res.headers['content-security-policy']).toContain("font-src 'self' data:");
+      expect(res.headers['content-security-policy']).toContain("style-src 'self' 'unsafe-inline'");
+    }
+  });
+
   it('rejects open redirects, traversal, schemes, non-settings paths, and XSS in ?from=', async () => {
     vi.stubEnv('PRIVACY_OPERATOR_NAME', 'SignVoice');
     vi.stubEnv('SUPPORT_EMAIL', 'support@example.com');
-    const app = express(); servePublicInformation(app);
+    const app = express();
+    servePublicInformation(app);
 
     const invalid = [
       'https://evil.example/app/ho-so',
