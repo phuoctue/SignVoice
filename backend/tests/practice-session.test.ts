@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { Types } from 'mongoose';
@@ -8,7 +9,6 @@ import { TopicEnrollment, WordProgress } from '../src/models/Learning.model';
 import { LearningEvent } from '../src/models/LearningEvent.model';
 import { PracticeSession } from '../src/models/PracticeSession.model';
 import { answerPracticeSession, completePracticeSession, getPracticeSession, startPracticeSession } from '../src/services/practice-session.service';
-import { guestGrantBody } from './guest-fixture';
 import { clearOwnedData, userTransaction } from '../src/services/user-data.service';
 import {recordCameraAttempt} from '../src/services/camera-practice.service';
 
@@ -28,8 +28,8 @@ async function answerAll(id: string) {
 beforeAll(async () => {
   await connectDatabase(); app = await createApp();
   await Promise.all([PracticeSession.init(), TopicEnrollment.init(), WordProgress.init(), LearningEvent.init()]);
-  const first = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
-  const second = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const first = await legacyGuestResponse();
+  const second = await legacyGuestResponse();
   auth = `Bearer ${first.body.data.tokens.accessToken}`;
   user = new Types.ObjectId(first.body.data.user.id); other = new Types.ObjectId(second.body.data.user.id);
   topic = (await Category.create({ name: 'Server practice', slug: 'server-practice', status: 'ACTIVE' }))._id;

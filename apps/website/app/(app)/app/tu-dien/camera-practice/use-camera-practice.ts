@@ -20,7 +20,6 @@ import {
 	type SignTemplateRef,
 	submitCameraAttempt,
 } from "../../../../../lib/camera-practice-api";
-import { guestDeniedEvent } from "../../../../../lib/guest";
 import type {
 	AttemptResult,
 	CameraSession,
@@ -416,15 +415,9 @@ export function useCameraPractice({
 		const handleVisibility = () => {
 			if (document.hidden) handleHiddenOrExit();
 		};
-		const handleGuestDenied = () => {
-			lifetime.abort();
-			stopCapture();
-			submitAbortRef.current?.abort();
-		};
 
 		document.addEventListener("visibilitychange", handleVisibility);
 		window.addEventListener("pagehide", handleHiddenOrExit);
-		window.addEventListener(guestDeniedEvent, handleGuestDenied);
 
 		return () => {
 			mountedRef.current = false;
@@ -435,7 +428,6 @@ export function useCameraPractice({
 			clearCooldownTimer();
 			document.removeEventListener("visibilitychange", handleVisibility);
 			window.removeEventListener("pagehide", handleHiddenOrExit);
-			window.removeEventListener(guestDeniedEvent, handleGuestDenied);
 		};
 	}, [clearCooldownTimer, hasTemplate, stopCapture]);
 

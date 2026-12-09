@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {User} from '../src/models/User.model';
-import {createGuestAccount, grantGuestAccount} from '../src/services/auth.service';
+import {createGuestAccount} from './guest-fixture';
 import {guestTrialStatus} from '../src/services/guest-trial.service';
 import {authClock} from '../src/services/auth-clock';
 import {GuestCleanupControl} from '../src/models/GuestCleanupControl.model';
@@ -22,7 +22,6 @@ import {runGuestCleanup, startGuestCleanup} from '../src/services/guest-cleanup.
 import {syntheticCanaryRegistry} from '../src/services/synthetic-canary.service';
 import * as chainService from '../src/services/session-chain.service';
 import * as avatarMedia from '../src/services/avatar-media.service';
-import {discardGuest, pinGuestAuthority} from '../src/services/guest-data.service';
 import {convertGuestToPermanent} from '../src/services/auth.service';
 import {hashToken} from '../src/utils/jwt.util';
 import {changeCleanupControl, waitForCleanupDrain} from '../scripts/guest-cleanup-control';
@@ -56,7 +55,6 @@ it('shows a durable activation plus seven days without granting legacy trial acc
   const expired = await guestTrialStatus(id);
   expect(expired.dataState).toBe('expired');
   expect(expired.allowedActions).not.toContain('convert');
-  expect(expired.allowedActions).toContain('discard');
   await mongoose.connection.collection('guest_retention_activation').deleteMany({});
 });
 
@@ -380,7 +378,8 @@ it('retries failed durable media jobs, alerts on persistent failure and keeps th
   const a = await expiredGuest();
   vi.spyOn(avatarMedia, 'removeOwnedAvatars').mockRejectedValue(new Error('disk unavailable'));
   const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  await discardGuest(a.id, a.sessionId, 0);
+  expect((await run()).deleted).toBe(1);
+  await run();
   expect((await GuestMediaCleanup.findById(String(a.id)).lean())?.attempts).toBe(3);
   await run();
   expect((await GuestMediaCleanup.findById(String(a.id)).lean())?.attempts).toBe(6);
@@ -480,18 +479,6 @@ it('cleanup wins when a paused conversion crosses the deadline; no conversion or
   } finally {hold.resume.release(); await pending; hold.restore();}
 });
 
-it.each(['cleanup', 'discard'])('serializes a paused %s against the other deletion with exactly one event', async loser => {
-  const a = await expiredGuest(), hold = holdUserRead(true);
-  const action = (name: string) => name === 'cleanup' ? run() : discardGuest(a.id, a.sessionId, 0);
-  const pending = action(loser).catch(error => error);
-  try {
-    await hold.reached.promise;
-    await action(loser === 'cleanup' ? 'discard' : 'cleanup');
-    hold.resume.release(); await pending;
-    expect(await User.exists({_id: a.id})).toBeNull();
-    expect(await GuestLifecycleOutbox.countDocuments({kind: {$in: ['DISCARDED', 'EXPIRED_CLEANED']}})).toBe(1);
-  } finally {hold.resume.release(); await pending; hold.restore();}
-});
 
 it('a pause between selection and deletion drains the lease without touching the candidate', async () => {
   const a = await expiredGuest(), hold = holdUserRead(false), pending = run(), db = mongoose.connection.db!;
@@ -571,21 +558,6 @@ it('cleanup permanently disables a shared legacy fallback while preserving its c
   expect((await GuestTrial.findById(trial._id).lean())?.startedAt).toEqual(startedAt);
 });
 
-it('activation expiry never adds trial rights to an unknown legacy binding', async () => {
-  const a = await createGuestAccount({}), id = new Types.ObjectId(a.user.id), startedAt = new Date(Date.now() - 8 * day);
-  const deviceKey = 'expired-legacy-device-key-'.repeat(3);
-  const trial = await GuestTrial.create({deviceHash: createHash('sha256').update(deviceKey).digest('hex'), startedAt, lastGrantRequestHash: 'e'.repeat(64)});
-  await User.updateOne({_id: id}, {$set: {guestTrialId: trial._id}});
-  await mongoose.connection.collection('guest_retention_activation').insertOne({_id: 'legacy-retention' as any, activatedAt: startedAt});
-  const status = await guestTrialStatus(id);
-  expect(status.dataState).toBe('expired');
-  expect(status.allowedActions).toEqual(['status', 'auth_me', 'refresh', 'logout', 'discard']);
-  const caller = (await AuthSession.findOne({userId: id, sessionType: 'ACCESS'}))!;
-  const authority = await pinGuestAuthority(id, caller._id);
-  await expect(grantGuestAccount({}, {deviceKey, requestKey: 'f'.repeat(64), expectedLastGrantAt: startedAt.toISOString()},
-    {authority, expectedDataVersion: 0})).rejects.toMatchObject({statusCode: 409, code: 'GUEST_LEGACY_REPLACEMENT_DENIED'});
-  expect(await User.exists({_id: id})).not.toBeNull();
-});
 
 it('rotates past 25 unactivated legacy guests so they cannot starve ordinary expiry', async () => {
   await User.insertMany(Array.from({length: 26}, () => ({displayName: 'legacy', isGuest: true, accountType: 'GUEST'})));

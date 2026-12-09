@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
-import '../../widgets/guest_data_panel.dart';
 import '../../services/auth/auth_service.dart';
 import '../../services/auth/google_sign_in_native.dart';
 import '../../services/api/api_exception.dart';
@@ -292,11 +291,6 @@ class _AuthScreenState extends State<AuthScreen> {
   late bool registering = widget.register;
   Map<String, bool>? oauth;
   String? oauthError;
-  bool _submittingConversion = false;
-  bool get conversionMode =>
-      registering &&
-      (_submittingConversion ||
-          context.read<AuthProvider>().guestAllows('convert'));
   String? formMessage;
   final fieldErrors = <String, String>{};
   @override
@@ -390,75 +384,28 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> submit() async {
     if (busy) return;
     final auth = context.read<AuthProvider>();
-    if (registering && _needsGuestStatus(auth)) {
-      setState(
-        () => formMessage = 'Hãy kiểm tra trạng thái khách trước khi đăng ký để tránh bỏ qua dữ liệu có thể giữ lại.',
-      );
-      return;
-    }
     if (!form.currentState!.validate()) return;
     if (registering && !accepted) {
       toast(context, 'Vui lòng đồng ý với điều khoản để tiếp tục.');
       return;
     }
     final creatingAccount = registering;
-    final converting = creatingAccount && conversionMode;
     setState(() {
       busy = true;
-      _submittingConversion = converting;
       formMessage = null;
       fieldErrors.clear();
     });
     final success = registering
-        ? converting
-              ? await auth.convertGuest(
-                  email: email.text.trim(),
-                  password: password.text,
-                  displayName: name.text.trim(),
-                )
-              : await auth.register(
-                  email: email.text.trim(),
-                  password: password.text,
-                  displayName: name.text.trim(),
-                )
+        ? await auth.register(
+            email: email.text.trim(),
+            password: password.text,
+            displayName: name.text.trim(),
+          )
         : await auth.login(email: email.text.trim(), password: password.text);
     if (!mounted) return;
     setState(() {
       busy = false;
-      _submittingConversion = false;
     });
-    if (converting) {
-      password.clear();
-      repeatPassword.clear();
-      if (success || auth.conversionNeedsLogin) {
-        setState(() {
-          registering = false;
-          formMessage = success
-              ? 'Chuyển tài khoản thành công. Đăng nhập bằng email vừa tạo để tiếp tục.'
-              : 'Nếu bạn đã tạo tài khoản, hãy đăng nhập bằng email này.';
-        });
-      } else {
-        final error = auth.conversionError;
-        setState(() {
-          if (error?.code == 'AUTH_EMAIL_ALREADY_EXISTS') {
-            fieldErrors['email'] = 'Email đã được dùng.';
-          } else if (error?.code == 'VALIDATION_ERROR') {
-            final message = error!.message;
-            if (message.contains('displayName:')) {
-              fieldErrors['name'] = 'Tên cần từ 2 đến 50 ký tự.';
-            }
-            if (message.contains('email:')) {
-              fieldErrors['email'] = 'Email không hợp lệ.';
-            }
-            if (message.contains('password:')) {
-              fieldErrors['password'] = 'Mật khẩu chưa đáp ứng yêu cầu.';
-            }
-          }
-          formMessage = auth.errorMessage;
-        });
-      }
-      return;
-    }
     if (success) {
       if (creatingAccount) {
         password.clear();
@@ -478,24 +425,12 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
     final formContent = Form(
       key: form,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (registering && _needsGuestStatus(auth)) ...[
-            const Notice(
-              'Chưa xác minh được trạng thái dữ liệu khách. Kiểm tra lại trước khi đăng ký.',
-            ),
-            TextButton(
-              onPressed: busy || auth.trialLoading
-                  ? null
-                  : auth.reconcileGuestOperation,
-              child: const Text('Kiểm tra trạng thái khách'),
-            ),
-          ],
           if (widget.notice != null)
             Semantics(liveRegion: true, child: Notice(widget.notice!)),
           if (formMessage == null &&
@@ -507,37 +442,9 @@ class _AuthScreenState extends State<AuthScreen> {
               liveRegion: true,
               child: Notice(context.watch<AuthProvider>().errorMessage!),
             ),
-          if (context.watch<AuthProvider>().user == null &&
-              context.watch<AuthProvider>().guestOperationMessage != null)
-            Semantics(
-              liveRegion: true,
-              child: Notice(
-                context.watch<AuthProvider>().guestOperationMessage!,
-              ),
-            ),
-          if (!registering &&
-              context.watch<AuthProvider>().user?.isGuest == true)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 16),
-              child: Text(guestLoginNotice),
-            ),
-          if (registering &&
-              !conversionMode &&
-              context.watch<AuthProvider>().user?.isGuest == true)
-            const Text(
-              'Tài khoản mới này không khôi phục hay nhận dữ liệu khách. Dữ liệu khách không tự bị xóa; bỏ dữ liệu cần xác nhận riêng.',
-            ),
           if (formMessage != null) ...[
             Semantics(liveRegion: true, child: Notice(formMessage!)),
             const SizedBox(height: 16),
-          ],
-          if (registering && conversionMode) ...[
-            const Heading('Chuyển thành tài khoản', center: true),
-            const SizedBox(height: 12),
-            const Text(
-              'Giữ lại bài học, tiến độ, từ cá nhân, bộ sưu tập và yêu thích của bạn. Sau khi chuyển, hãy đăng nhập bằng email vừa tạo.',
-            ),
-            const SizedBox(height: 20),
           ],
           if (!registering) ...[
             const Center(child: Logo(size: 58)),
@@ -560,9 +467,6 @@ class _AuthScreenState extends State<AuthScreen> {
                 onChanged: (_) => setState(() => fieldErrors.remove('name')),
                 validator: (v) => v == null || v.trim().isEmpty
                     ? 'Vui lòng nhập họ và tên.'
-                    : conversionMode &&
-                          (v.trim().length < 2 || v.trim().length > 50)
-                    ? 'Tên cần từ 2 đến 50 ký tự.'
                     : null,
               ),
             ),
@@ -731,41 +635,16 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
               child: const Text('Chưa có tài khoản? Đăng ký'),
             ),
-            if (auth.user?.isGuest == true)
-              TextButton(
-                onPressed: busy
-                    ? null
-                    : () async {
-                        if (!await confirmGuestLogout(context) ||
-                            !context.mounted) {
-                          return;
-                        }
-                        await auth.logout();
-                        if (context.mounted) openRoot(context, 'S05');
-                      },
-                child: const Text('Đăng xuất phiên khách'),
-              ),
           ],
         ],
       ),
     );
     return AppPage(
-      title: registering
-          ? conversionMode
-                ? 'Chuyển thành tài khoản'
-                : 'Tạo tài khoản'
-          : 'Đăng nhập',
+      title: registering ? 'Tạo tài khoản' : 'Đăng nhập',
       showBack: registering || widget.returnRoute != null,
       child: formContent,
     );
   }
-
-  bool _needsGuestStatus(AuthProvider auth) =>
-      auth.user?.isGuest == true &&
-      (auth.trial == null ||
-          auth.trialLoading ||
-          auth.trialError != null ||
-          auth.guestOperationUnknown);
 
   Widget _field(String label, Widget input) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,

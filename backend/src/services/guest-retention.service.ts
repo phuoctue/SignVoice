@@ -6,8 +6,7 @@ import {AppError} from '../common/errors/AppError';
 import {authClock} from './auth-clock';
 
 export const GUEST_TRIAL_SECONDS = 600;
-export const GUEST_COOLDOWN_MS = 86400000;
-export const GUEST_RETENTION_MS = 7 * GUEST_COOLDOWN_MS;
+export const GUEST_RETENTION_MS = 7 * 86400000;
 export async function guestRetentionStatus(userId: Types.ObjectId, transaction?: ClientSession, at?: Date) {
   const user = await User.findById(userId).select('isGuest status dataVersion createdAt +guestTrialId +guestGrantedAt').session(transaction ?? null);
   if (!user) throw new AppError('Phiên không còn hợp lệ.', 401, 'AUTH_USER_NOT_FOUND');
@@ -29,17 +28,14 @@ export async function guestRetentionStatus(userId: Types.ObjectId, transaction?:
   if (activation && (!(activation.activatedAt instanceof Date) || !Number.isFinite(+activation.activatedAt))) throw new Error('Invalid legacy activation');
   const dataRetainedUntil = startedAt ? new Date(+startedAt + GUEST_RETENTION_MS)
     : activation ? new Date(+activation.activatedAt + GUEST_RETENTION_MS) : null;
-  const nextTrialAvailableAt = trial?.startedAt ? new Date(+trial.startedAt + GUEST_COOLDOWN_MS) : null;
   const remainingSeconds = expiresAt ? Math.max(0, Math.ceil((+expiresAt - +now) / 1000)) : 0;
   const dataState = dataRetainedUntil && +now >= +dataRetainedUntil ? 'expired' : !startedAt ? 'legacy_unknown'
     : remainingSeconds > 0 ? 'trial_active' : 'retained';
   const allowedActions = ['status', 'auth_me', 'refresh', 'logout'];
   if (dataState !== 'expired') allowedActions.push('convert');
-  allowedActions.push('discard');
-  if (startedAt && nextTrialAvailableAt && +nextTrialAvailableAt <= +now) allowedActions.push('new_trial');
   return {accountActive: user.isActive(), state: remainingSeconds > 0 ? 'active' : 'expired', serverNow: now, startedAt, expiresAt,
     durationSeconds: GUEST_TRIAL_SECONDS, remainingSeconds,
-    nextTrialAvailableAt, dataRetainedUntil, dataState, dataVersion: user.dataVersion, allowedActions};
+    dataRetainedUntil, dataState, dataVersion: user.dataVersion, allowedActions};
 }
 export async function guestTrialStatus(userId: Types.ObjectId, transaction?: ClientSession, at?: Date) {
   const {accountActive, ...status} = await guestRetentionStatus(userId, transaction, at);

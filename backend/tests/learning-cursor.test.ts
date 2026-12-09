@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import {beforeAll, afterAll, beforeEach, afterEach, it, expect, vi} from 'vitest';
 import request from 'supertest';
 import {Types} from 'mongoose';
@@ -6,7 +7,6 @@ import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {Category, DictionaryEntry} from '../src/models';
 import {TopicEnrollment, WordProgress} from '../src/models/Learning.model';
 import {LearningEvent} from '../src/models/LearningEvent.model';
-import {guestGrantBody} from './guest-fixture';
 import * as rewards from '../src/services/rewards.service';
 
 let app: Awaited<ReturnType<typeof createApp>>, auth: string, other: string, userId: Types.ObjectId;
@@ -15,8 +15,8 @@ const url = () => `/api/v1/learning/topics/${topicId}/cursor`;
 beforeAll(async () => {
   await connectDatabase(); app = await createApp();
   await TopicEnrollment.init();
-  const a = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
-  const b = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const a = await legacyGuestResponse();
+  const b = await legacyGuestResponse();
   auth = `Bearer ${a.body.data.tokens.accessToken}`; other = `Bearer ${b.body.data.tokens.accessToken}`;
   userId = new Types.ObjectId(a.body.data.user.id);
 });
@@ -90,7 +90,7 @@ it('uses compare-and-swap, returns latest cursor on conflicts and replays duplic
   await request(app).patch(url()).set('Authorization', auth).send({entryId: ids[2], expectedVersion: 0}).expect(409);
 });
 it('has an owner-specific write limit independent of other learning endpoints', async () => {
-  const learner = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const learner = await legacyGuestResponse();
   const token = `Bearer ${learner.body.data.tokens.accessToken}`;
   await TopicEnrollment.create({userId: learner.body.data.user.id, topicId});
   for (let i = 0; i < 60; i++) await request(app).patch(url()).set('Authorization', token)

@@ -7,12 +7,10 @@ import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/core/password_reset_link.dart';
 import 'package:sign_voice/features/auth/auth_screens.dart';
-import 'package:sign_voice/features/library/library_screens.dart';
 import 'package:sign_voice/features/profile/profile_screens.dart';
 import 'package:sign_voice/models/user_model.dart';
 import 'package:sign_voice/providers/auth_provider.dart';
 import 'package:sign_voice/services/api/api_exception.dart';
-import 'package:sign_voice/widgets/guest_data_panel.dart';
 
 import 'auth_fixtures.dart';
 import 'toast_fixtures.dart';
@@ -20,14 +18,8 @@ import 'toast_fixtures.dart';
 class RetryAuth extends FakeAuthService {
   Completer<void>? pending;
   bool reject = true;
-  UserModel? _guest;
   @override
   Future<UserModel?> restoreSession() async => null;
-  @override
-  Future<UserModel> loginAsGuest() async => _guest = await super.loginAsGuest();
-  @override
-  Future<UserModel> getCurrentUser() async =>
-      _guest ?? await super.getCurrentUser();
   @override
   Future<UserModel> login({
     required String email,
@@ -35,7 +27,6 @@ class RetryAuth extends FakeAuthService {
   }) async {
     await pending?.future;
     if (reject) throw ApiException(message: 'Mật khẩu không đúng.');
-    _guest = null;
     return testUser();
   }
 }
@@ -84,80 +75,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(auth.isAuthenticated, isTrue);
         if (start == 'S25') expect(find.byType(ProfileScreen), findsOneWidget);
-        await tester.pumpWidget(const SizedBox());
-        auth.dispose();
-        state.dispose();
-      },
-    );
-  }
-  for (final target in ['S25', 'S24', 'S20']) {
-    testWidgets(
-      'US_002_004 guest returns to $target, Back and failed retry preserve destination',
-      (tester) async {
-        final service = RetryAuth();
-        final auth = AuthProvider(authService: service);
-        await auth.loginAsGuest();
-        final state = AppState();
-        await tester.pumpWidget(
-          SignVoiceApp(
-            auth: auth,
-            state: state,
-            adminService: DemoDictionaryService(),
-            initialScreen: target,
-          ),
-        );
-        await tester.pumpAndSettle();
-        final login = find.byKey(const ValueKey('guest-login'));
-        expect(find.text(guestLoginNotice), findsOneWidget);
-        await tester.ensureVisible(login);
-        await tester.pumpAndSettle();
-        await tester.tap(login);
-        await tester.pumpAndSettle();
-        expect(
-          tester.widget<AuthScreen>(find.byType(AuthScreen)).returnRoute,
-          target,
-        );
-        await tester.tap(find.byTooltip('Quay lại'));
-        await tester.pumpAndSettle();
-        if (target == 'S25') {
-          expect(find.byType(ProfileScreen), findsOneWidget);
-        } else {
-          expect(find.text('Cần tài khoản cá nhân'), findsOneWidget);
-        }
-        expect(auth.user!.isGuest, isTrue);
-        await tester.ensureVisible(login);
-        await tester.pumpAndSettle();
-        await tester.tap(login);
-        await tester.pumpAndSettle();
-        final fields = find.byType(TextFormField);
-        await tester.enterText(fields.at(0), 'user@example.com');
-        await tester.enterText(fields.at(1), 'WrongPassword2026');
-        await tester.ensureVisible(find.byKey(const ValueKey('auth-submit')));
-        await tester.tap(find.byKey(const ValueKey('auth-submit')));
-        await tester.pumpAndSettle();
-        expect(find.text('Mật khẩu không đúng.'), findsOneWidget);
-        expect(
-          tester.widget<AuthScreen>(find.byType(AuthScreen)).returnRoute,
-          target,
-        );
-        expect(auth.user!.isGuest, isTrue);
-        await dismissTestToasts(tester);
-        service.reject = false;
-        await tester.enterText(fields.at(1), 'CorrectPassword2026');
-        await tester.ensureVisible(find.byKey(const ValueKey('auth-submit')));
-        await tester.tap(find.byKey(const ValueKey('auth-submit')));
-        await tester.pumpAndSettle();
-        expect(auth.user!.isGuest, isFalse);
-        if (target == 'S25') expect(find.byType(ProfileScreen), findsOneWidget);
-        if (target == 'S24') {
-          expect(
-            tester
-                .widget<DictionaryScreen>(find.byType(DictionaryScreen))
-                .favoritesOnly,
-            isTrue,
-          );
-        }
-        if (target == 'S20') expect(find.byType(HistoryScreen), findsOneWidget);
         await tester.pumpWidget(const SizedBox());
         auth.dispose();
         state.dispose();

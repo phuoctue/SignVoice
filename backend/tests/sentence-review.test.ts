@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import {beforeAll, beforeEach, afterAll, it, expect} from 'vitest';
 import {Types} from 'mongoose';
 import {createApp} from '../src/app';
@@ -8,13 +9,12 @@ import {WordProgress, TopicEnrollment} from '../src/models/Learning.model';
 import {SentenceUnit} from '../src/models/SentenceUnit.model';
 import {SentenceExercise, SentenceProgress} from '../src/models/SentenceProgress.model';
 import {startSentenceExercise, answerSentence, sentenceTopics} from '../src/services/sentence-learning.service';
-import {guestGrantBody} from './guest-fixture';
 
 let userId: Types.ObjectId, topicId: Types.ObjectId, unitId: Types.ObjectId, ids: Types.ObjectId[];
 beforeAll(async () => {
   await connectDatabase(); const app = await createApp();
   await Promise.all([SentenceUnit.init(), SentenceExercise.init(), SentenceProgress.init(), WordProgress.init()]);
-  const guest = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const guest = await legacyGuestResponse();
   userId = new Types.ObjectId(guest.body.data.user.id);
   topicId = (await Category.create({name: 'Câu rà soát', slug: `review-${Date.now()}`, status: 'ACTIVE'}))._id;
   ids = (await DictionaryEntry.create(['A', 'B'].map(word => ({word, definition: 'Định nghĩa kiểm thử', categoryId: topicId,

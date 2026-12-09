@@ -11,14 +11,11 @@ import { clearSessionHint, isMemberHint, readSessionHints, rememberMember } from
 import { readCommunicateDraft, writeCommunicateDraft } from "../lib/communicate-draft";
 import { clearDisplayPrefs } from "../lib/display-prefs";
 import { clearLearningCache } from "../lib/learning-today";
-import { guestDeniedEvent } from "../lib/guest";
 import { SessionPreview } from "./app-session-preview";
 import { AppShell, desktopQuery } from "./app-shell";
 import { FirstRunGate } from "./first-run-gate";
 import {AccountDeletionBanner} from './account-deletion-banner';
 
-// Guest code loads only for guest sessions; children wait for it, so the gate cannot be skipped.
-const GuestArea = dynamic(() => import("./guest-area").then((module) => module.GuestArea), { ssr: false });
 const RewardCelebrationHost = dynamic(
   () => import("../app/(app)/app/ho-so/celebration-dialog").then((module) => module.RewardCelebrationHost),
   { ssr: false },
@@ -91,7 +88,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       clearLearningCache();
       clearHints();
       purgeAppHistory(authUrl("login", currentReturnPath(), notice));
-    }, undefined, () => window.dispatchEvent(new Event(guestDeniedEvent)));
+    });
 
     function end(destination: string) {
       if (!active || leaving) return;
@@ -167,8 +164,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       if (result.status === "ready") {
         const { id, email, isGuest, sessionCutoffAt } = result;
         if (hints.id !== JSON.stringify(id)) clearLearningCache();
-        if (isGuest) notice = "guest-expired";
-        else if (id) {
+        if (id) {
           try {
             rememberMember(window.localStorage, id);
           } catch { /* The hint only speeds up the next visit. */ }
@@ -176,7 +172,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
         readCommunicateDraft(id);
         // A transition renders the shell in short slices; cover() is urgent and still replaces it at once.
         startTransition(() => setView({ status: "ready", logout, account: {
-          id, displayName: isGuest ? "Khách" : result.displayName, email, isGuest, sessionCutoffAt, permissions: result.permissions,
+          id, displayName: result.displayName, email, isGuest, sessionCutoffAt, permissions: result.permissions,
           request: session.request, requestBlob: session.requestBlob, requestText: session.requestText, logout, end, expireWith,
         } }));
         void session.restoreDisplayPrefs(isGuest, () => active && !leaving && !sessionChanged());
@@ -202,7 +198,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
 
   if (view.status === "ready") {
     return <AccountContext.Provider value={view.account}>
-      {view.account.isGuest ? <GuestArea>{children}</GuestArea> : <AppShell onLogout={view.logout}><AccountDeletionBanner />{children}<FirstRunGate /><RewardCelebrationHost /></AppShell>}
+      <AppShell onLogout={view.logout}><AccountDeletionBanner />{children}<FirstRunGate /><RewardCelebrationHost /></AppShell>
     </AccountContext.Provider>;
   }
   if (view.status === "unavailable") {

@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import {afterAll, beforeAll, expect, it} from 'vitest';
 import request from 'supertest';
 import {Types} from 'mongoose';
@@ -7,11 +8,10 @@ import {Category, DictionaryEntry} from '../src/models';
 import {TopicEnrollment, WordProgress} from '../src/models/Learning.model';
 import {ReviewQuiz} from '../src/models/ReviewQuiz.model';
 import {deleteOwnAccount} from '../src/services/account-deletion.service';
-import {guestGrantBody} from './guest-fixture';
 let app: Awaited<ReturnType<typeof createApp>>, user: Types.ObjectId, topic: Types.ObjectId, auth: string;
 beforeAll(async () => {
   await connectDatabase(); app = await createApp();
-  const response = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const response = await legacyGuestResponse();
   user = new Types.ObjectId(response.body.data.user.id); auth = `Bearer ${response.body.data.tokens.accessToken}`;
   topic = (await Category.create({name: 'V102 thirteen', slug: 'v102-thirteen', status: 'ACTIVE'}))._id;
   await TopicEnrollment.create({userId: user, topicId: topic});

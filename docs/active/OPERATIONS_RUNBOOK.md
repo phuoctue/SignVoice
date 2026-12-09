@@ -12,9 +12,11 @@ Mốc **2026-12-09**. Trạng thái hạ tầng do owner/Lead cung cấp; chưa 
 
 ## Ngừng cấp tài khoản khách
 
-Quyết định owner ngày 2026-12-09: web và Android ngừng cung cấp chế độ khách/dùng thử. Giữ **`GUEST_GRANTS_PAUSED=true`** trong production (`render.prod.yaml`); launcher mặc định `true` và truyền giá trị vào API. `POST /api/v1/auth/guest` trả **503 / `GUEST_GRANTS_PAUSED`**, cả cấp mới và thay lượt. Chỉ owner được chủ động mở lại bằng `false`; không thay đổi Dashboard hay deploy trong task mã nguồn.
+Quyết định owner ngày 2026-12-09: đã gỡ `POST /api/v1/auth/guest`, `GET /api/v1/guest-trial/status`, `POST /api/v1/guest-trial/start`, `POST /api/v1/guest-data/discard` và logic cấp/thay lượt. Các route trả 404; không còn cờ `GUEST_GRANTS_PAUSED` hay device cookie mới. Ticket AI của tài khoản dùng `POST /api/v1/ai/stream-ticket`; giữ `/api/v1/guest-trial/ai-ticket` làm alias có cùng xác thực cho APK cũ của tài khoản thường, không phục hồi API guest khác. Web/Android bỏ phiên guest lưu cũ và đưa về đăng nhập, không tự gửi yêu cầu xóa dữ liệu máy chủ.
 
-Không xóa endpoints/models guest, cleanup hoặc `convert-guest`: phiên guest cũ vẫn có thể mở trang đăng ký/chuyển dữ liệu theo quyền và hạn máy chủ. Website hiển thị thông báo ngừng hỗ trợ cùng đăng ký/đăng xuất; từ điển công khai giữ nguyên. Đăng nhập, đăng ký và phiên người dùng thường không đổi.
+Giữ `POST /api/v1/auth/convert-guest` cho client legacy còn quyền và còn hạn retention: không có bằng chứng rằng mọi guest đang hoạt động đã được dọn; không truy vấn DB thật để suy đoán. Chuyển đổi giữ nguyên ID/dữ liệu, kiểm tra quyền và hạn máy chủ, thu hồi phiên rồi yêu cầu đăng nhập. UI mới không khôi phục guest. Không có purge/migration mới ở startup.
+
+Giữ nguyên schema/dữ liệu `guest_trials`, ledger/outbox chỉ ghi thêm và exporter/verifier/replay để đáp ứng ngoại lệ DEL2; không xóa hoặc reset allowance cũ. Giữ cleanup có lease, pause/control, dry-run, activation retention, registry synthetic và durable media retry. Owner tiếp tục dùng quy trình cleanup có sẵn và chứng nhận tiến trình trước khi bỏ lease; GCLEAN không bật job, không chạy cleanup, không sửa index hoặc DB thật.
 
 ## DNS và thời lượng Free
 

@@ -8,9 +8,8 @@ import {User} from '../src/models/User.model';
 import {AuthSession} from '../src/models/AuthSession.model';
 import {GuestCleanupControl} from '../src/models/GuestCleanupControl.model';
 import {SentenceProgress, SentenceExercise} from '../src/models/SentenceProgress.model';
-import {createGuestAccount} from '../src/services/auth.service';
+import {createGuestAccount} from './guest-fixture';
 import {clearOwnedData, userTransaction} from '../src/services/user-data.service';
-import {discardGuest} from '../src/services/guest-data.service';
 import {runGuestCleanup} from '../src/services/guest-cleanup.service';
 import {hashToken} from '../src/utils/jwt.util';
 
@@ -72,11 +71,6 @@ it('rolls back all sentence deletion if receipt storage fails', async () => {
   await expect(userTransaction(a.id, session => clearOwnedData(a.id, session))).rejects.toThrow('sentence receipt deletion failed');
   expect(await SentenceProgress.countDocuments({userId: a.id})).toBe(2);
   expect(await SentenceExercise.countDocuments({userId: a.id})).toBe(1);
-});
-it('clears sentence data during authenticated guest discard', async () => {
-  const a = await guest();
-  await discardGuest(a.id, a.sessionId, 0);
-  await assertDeleted(a.id); expect(await User.exists({_id: a.id})).toBeNull();
 });
 it('clears sentence data through routine expired guest cleanup', async () => {
   const a = await guest();

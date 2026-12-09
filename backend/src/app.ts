@@ -168,8 +168,9 @@ export async function createApp(): Promise<Application> {
   // API routes
   servePublicInformation(app);
   app.use('/api/v1/auth', (await import('./routes/auth.routes')).default);
-  app.use('/api/v1/guest-trial', (await import('./routes/guest-trial.routes')).default);
-  app.use('/api/v1/guest-data', (await import('./routes/guest-data.routes')).default);
+  const aiAccess = await import('./routes/ai-access.routes');
+  app.use('/api/v1/ai', aiAccess.default);
+  app.use('/api/v1/guest-trial', aiAccess.legacyAiTicketRoutes);
   app.use('/api/v1/scoring-reports', (await import('./routes/scoring-reports.routes')).default);
   app.use('/api/v1/demo-recordings', (await import('./routes/demo-recording.routes')).default);
   app.use('/api/v1/dictionary', (await import('./routes/dictionary.routes')).default);

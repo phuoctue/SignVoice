@@ -72,7 +72,7 @@ test("private media keeps JSON API errors, including missing samples", async () 
 });
 
 test("only verified member permissions control the demo navigation", async () => {
-  for (const isGuest of [false, true]) {
+  for (const isGuest of [false]) {
     const session = createAppSession(() => assert.fail(), request(path => path.endsWith("/refresh")
       ? tokens("fixture") : success({ ...user, isGuest, permissions: ["demo:record", 12] })));
     const result = await session.restore(true);
@@ -424,7 +424,7 @@ test("uses the requested account menu links for registered users and guests", ()
 
 test("guard only fetches with a hint and returns verified account or guest details", async () => {
   const paths: string[] = [];
-  const fixture = (isGuest: boolean) => createAppSession(() => assert.fail("unexpected expiry"), request((path, init) => {
+  const fixture = (isGuest: boolean) => createAppSession(() => {}, request((path, init) => {
     paths.push(path);
     assert.equal(init?.cache, "no-store");
     assert.equal(init?.credentials, "same-origin");
@@ -443,9 +443,7 @@ test("guard only fetches with a hint and returns verified account or guest detai
     status: "ready", id: user.id, displayName: user.displayName, email: user.email, isGuest: false, sessionCutoffAt: null, permissions: [],
   });
   assert.deepEqual(paths, ["/api/v1/auth/refresh", "/api/v1/auth/me"]);
-  assert.deepEqual(await fixture(true).restore(true), {
-    status: "ready", id: user.id, displayName: user.displayName, email: user.email, isGuest: true, sessionCutoffAt: null, permissions: [],
-  });
+  assert.deepEqual(await fixture(true).restore(true), {status: "expired"});
 });
 
 test("guard fails closed on temporary failures and ends rejected refreshes", async () => {
@@ -490,17 +488,6 @@ test("restores verified account display settings in the background and ignores a
   assert.equal((await session.restore(true)).status, "ready");
 });
 
-test("does not request display settings for a verified guest", async () => {
-  const paths: string[] = [];
-  const session = createAppSession(() => assert.fail("unexpected expiry"), request((path) => {
-    paths.push(path);
-    return path.endsWith("/refresh") ? tokens("fixture") : success({ ...user, isGuest: true });
-  }));
-  const result = await session.restore(true);
-  assert.equal(result.status, "ready");
-  await session.restoreDisplayPrefs(result.isGuest, () => true);
-  assert.deepEqual(paths, ["/api/v1/auth/refresh", "/api/v1/auth/me"]);
-});
 
 test("a late display settings response cannot repopulate preferences after switching accounts", async (t) => {
   const { store, styles, dataset } = displayFixture(t);
@@ -662,7 +649,7 @@ test("early reads are canceled and dropped when /me does not verify the account"
   }
 });
 
-test("a guest discards early reads, a failed one falls back, and logout ends them", async () => {
+test("failed early reads fall back and logout ends them", async () => {
   const run = async (isGuest: boolean, fail = false) => {
     let reads = 0;
     const session = createAppSession(() => assert.fail("unexpected expiry"), request((path) => {
@@ -674,7 +661,6 @@ test("a guest discards early reads, a failed one falls back, and logout ends the
     assert.equal((await session.restore(true, ["/api/v1/private"])).status, "ready");
     return session;
   };
-  assert.deepEqual(await (await run(true)).request("/api/v1/private", readObject), { read: 2 });
   assert.deepEqual(await (await run(false, true)).request("/api/v1/private", readObject), { read: 2 });
   const session = await run(false);
   const pending = session.request("/api/v1/private", readObject);
@@ -792,7 +778,7 @@ test("tabs take turns refreshing and share one rotation", async (t) => {
       }
       assert.equal(new Headers(init?.headers).get("Authorization"), `Bearer ${jwtFor(account, "rotated-1")}`);
       return success(user);
-    }), undefined, { locks, channel: new BroadcastChannel("signvoice-test-tabs") });
+    }), { locks, channel: new BroadcastChannel("signvoice-test-tabs") });
     t.after(() => session.close());
     return session;
   };
@@ -811,7 +797,7 @@ test("a tab ignores an access token that belongs to another account", async (t) 
     if (path.endsWith("/refresh")) return tokens(own);
     seen.push(new Headers(init?.headers).get("Authorization"));
     return success(user);
-  }), undefined, { channel });
+  }), { channel });
   t.after(() => session.close());
   await session.restore(true);
   sender.postMessage({ accessToken: jwtFor("b".repeat(24), "other") });
@@ -848,7 +834,7 @@ test("a tab waiting for the refresh lock is released when the holder is rejected
     const session = createAppSession(() => { ended.push(name); }, request((path) => {
       if (!path.endsWith("/refresh")) return success(user);
       return answer(++refreshCalls);
-    }), undefined, { locks, channel: new BroadcastChannel("signvoice-test-rejected") });
+    }), { locks, channel: new BroadcastChannel("signvoice-test-rejected") });
     t.after(() => session.close());
     return session;
   };
@@ -881,10 +867,10 @@ test("closing the page while a refresh is in flight never posts on the closed ch
       if (closed) throw new DOMException("The channel is closed", "InvalidStateError");
       posted.push(message);
     },
-  } as unknown as NonNullable<Parameters<typeof createAppSession>[3]>["channel"];
+  } as unknown as NonNullable<Parameters<typeof createAppSession>[2]>["channel"];
   const reply = Promise.withResolvers<Response>();
   const session = createAppSession(() => assert.fail("unexpected expiry"), request((path) =>
-    path.endsWith("/refresh") ? reply.promise : success(user)), undefined, { locks: mutexLocks(), channel });
+    path.endsWith("/refresh") ? reply.promise : success(user)), { locks: mutexLocks(), channel });
   const restoring = session.restore(true);
   await new Promise((resolve) => setTimeout(resolve, 20));
   session.close();
@@ -896,7 +882,7 @@ test("closing the page while a refresh is in flight never posts on the closed ch
   // Control: an open page does announce its new access token to the other tabs.
   closed = false;
   const live = createAppSession(() => assert.fail("unexpected expiry"), request((path) =>
-    path.endsWith("/refresh") ? tokens(jwtFor("a".repeat(24), "live")) : success(user)), undefined, { locks: mutexLocks(), channel });
+    path.endsWith("/refresh") ? tokens(jwtFor("a".repeat(24), "live")) : success(user)), { locks: mutexLocks(), channel });
   assert.equal((await live.restore(true)).status, "ready");
   assert.deepEqual(posted, [{ accessToken: jwtFor("a".repeat(24), "live") }]);
   live.close();

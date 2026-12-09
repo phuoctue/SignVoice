@@ -22,20 +22,13 @@ Returns: { success, data: { user, accessToken, refreshToken } }
 Access: Public
 ```
 
-### Guest Login
-```
-POST /auth/guest
-Returns: { success, data: { user, accessToken, refreshToken } }
-Access: Public
-```
-
-### Convert Guest
+### Convert Legacy Guest (retained recovery only)
 ```
 POST /auth/convert-guest
 Headers: Authorization: Bearer {token}
-Body: { email, password }
-Returns: { success, data: { user, accessToken, refreshToken } }
-Access: Private (Guest only)
+Body: { email, password, displayName, requireLogin: true }
+Returns: { success, data: { user, loginRequired: true } }
+Access: Private (legacy guest only, within retention)
 ```
 
 ### Refresh Token

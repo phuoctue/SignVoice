@@ -14,8 +14,6 @@ services:
     autoDeploy: false
     healthCheckPath: /health/live
     envVars:
-      - key: GUEST_GRANTS_PAUSED
-        value: "true"
       # API only; launcher explicitly caps the credential-free Next child at 128 MiB.
       # Combined heap caps do not guarantee the two processes fit 512 MB RSS.
       - key: NODE_OPTIONS

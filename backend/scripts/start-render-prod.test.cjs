@@ -42,13 +42,6 @@ test('proxy admission settings default safely and preserve explicit production v
   ]) assert.doesNotThrow(() => renderProdEnvironment({ ...base, ...overrides }));
 });
 
-test('production pauses guest grants by default and preserves an explicit operator override', () => {
-  const { renderProdEnvironment } = require('./start-render-prod.cjs');
-  assert.equal(renderProdEnvironment(base).values.GUEST_GRANTS_PAUSED, 'true');
-  for (const value of ['true', 'false']) {
-    assert.equal(renderProdEnvironment({ ...base, GUEST_GRANTS_PAUSED: value }).values.GUEST_GRANTS_PAUSED, value);
-  }
-});
 
 for (const [key, invalid] of [
   ['NEXT_PROXY_MAX_ACTIVE', ['0', '17', '1.5', '4x', '', 'Infinity']],

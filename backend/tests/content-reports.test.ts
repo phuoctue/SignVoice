@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import request from 'supertest';
 import {beforeAll, afterAll, describe, it, expect} from 'vitest';
 import {createApp} from '../src/app';
@@ -6,11 +7,10 @@ import {Category, DictionaryEntry, User} from '../src/models';
 import {AuditLog} from '../src/models/AuditLog.model';
 import {Role} from '../src/models/Role.model';
 import {createReportSchema,updateReportSchema,reportInput} from '../src/services/content-reports.service';
-import {guestGrantBody} from './guest-fixture';
 let app: Awaited<ReturnType<typeof createApp>>, user: string, staff: string, admin: string, entryId: string;
 const root = '/api/v1';
 async function account(role?: string) {
-  const r = await request(app).post(root+'/auth/guest').send(guestGrantBody()).expect(201);
+  const r = await legacyGuestResponse();
   if (role) await User.updateOne({_id:r.body.data.user.id}, {$set:{role,isGuest:false}});
   return `Bearer ${r.body.data.tokens.accessToken}`;
 }
@@ -79,7 +79,7 @@ describe('content reports and scoped statistics', () => {
     const created=await request(app).post(root+'/reports').set('Authorization',reporter).send({entryId:String(entry._id),reason:'OTHER',description:'QA'}).expect(201);
     const id=created.body.data.report._id;
     const role=await Role.create({name:'Reader',key:'REPORT_READER',permissions:['staff:access','dictionary:read']});
-    const guest=await request(app).post(root+'/auth/guest').send(guestGrantBody()).expect(201);
+    const guest=await legacyGuestResponse();
     await User.updateOne({_id:guest.body.data.user.id},{$set:{isGuest:false,customRoleId:role._id}});
     const reader=`Bearer ${guest.body.data.tokens.accessToken}`;
     await request(app).get(root+'/staff/reports').set('Authorization',reader).expect(403);
