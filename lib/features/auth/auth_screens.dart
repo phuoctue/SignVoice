@@ -57,7 +57,14 @@ class _SplashScreenState extends State<SplashScreen> {
       if (!mounted) return;
       scheduled = false;
       if (!auth!.isLoading && auth!.state != AuthState.initial) {
-        openRoot(context, auth!.isAuthenticated ? 'S08' : 'S02');
+        openRoot(
+          context,
+          auth!.user?.isGuest == true
+              ? 'S05'
+              : auth!.isAuthenticated
+              ? 'S08'
+              : 'S02',
+        );
       }
     });
   }
@@ -268,7 +275,12 @@ class OnboardingScreen extends StatelessWidget {
 }
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key, this.register = false, this.returnRoute, this.notice});
+  const AuthScreen({
+    super.key,
+    this.register = false,
+    this.returnRoute,
+    this.notice,
+  });
   final String? notice;
   final String? returnRoute;
   final bool register;
@@ -464,55 +476,6 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Future<void> enterGuest({bool separate = false}) async {
-    if (busy) return;
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        constraints: const BoxConstraints(maxWidth: 520),
-        scrollable: true,
-        title: Text(
-          separate
-              ? 'Bắt đầu một yêu cầu riêng mới?'
-              : 'Dùng thử SignVoice trong 10 phút',
-        ),
-        content: Text(
-          separate
-              ? 'Bạn đang bỏ việc thử lại yêu cầu cũ chưa rõ kết quả. Yêu cầu mới không khôi phục, chuyển hay xóa dữ liệu của khách cũ và vẫn phải chờ đủ thời gian máy chủ quy định. $guestTrialConsent'
-              : guestTrialConsent,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Để sau'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Vào dùng thử'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || accepted != true) return;
-    setState(() {
-      busy = true;
-      formMessage = null;
-    });
-    final auth = context.read<AuthProvider>();
-    final success = separate
-        ? await auth.startSeparateGuestTrial()
-        : await auth.loginAsGuest();
-    if (!mounted) return;
-    setState(() => busy = false);
-    if (success) {
-      finishLogin();
-    } else {
-      setState(
-        () => formMessage = auth.errorMessage ?? 'Chưa xác nhận được lượt thử. Hãy kiểm tra kết nối và thử lại cùng yêu cầu.',
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
@@ -533,7 +496,8 @@ class _AuthScreenState extends State<AuthScreen> {
               child: const Text('Kiểm tra trạng thái khách'),
             ),
           ],
-          if (widget.notice != null) Semantics(liveRegion: true, child: Notice(widget.notice!)),
+          if (widget.notice != null)
+            Semantics(liveRegion: true, child: Notice(widget.notice!)),
           if (formMessage == null &&
               context.watch<AuthProvider>().state ==
                   AuthState.unauthenticated &&
@@ -767,19 +731,19 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
               child: const Text('Chưa có tài khoản? Đăng ký'),
             ),
-            TextButton(
-              onPressed: busy || context.watch<AuthProvider>().user != null
-                  ? null
-                  : () => enterGuest(),
-              child: const Text('Dùng thử không cần tài khoản'),
-            ),
-            if (formMessage != null &&
-                context.watch<AuthProvider>().user == null)
+            if (auth.user?.isGuest == true)
               TextButton(
-                onPressed: busy ? null : () => enterGuest(separate: true),
-                child: const Text(
-                  'Bắt đầu yêu cầu riêng mới (không khôi phục dữ liệu cũ)',
-                ),
+                onPressed: busy
+                    ? null
+                    : () async {
+                        if (!await confirmGuestLogout(context) ||
+                            !context.mounted) {
+                          return;
+                        }
+                        await auth.logout();
+                        if (context.mounted) openRoot(context, 'S05');
+                      },
+                child: const Text('Đăng xuất phiên khách'),
               ),
           ],
         ],

@@ -19,6 +19,7 @@ import 'auth_fixtures.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
 import 'package:sign_voice/features/learning/learning_hub.dart';
+import 'package:sign_voice/features/auth/auth_screens.dart';
 
 import 'media_permissions_test.dart' show FakeSpeech, FakeCamera;
 
@@ -85,7 +86,7 @@ Widget harness(
 );
 void main() {
   testWidgets(
-    'restored guest keeps the same allowance without a new-grant prompt',
+    'restored guest opens login and keeps conversion access without a new grant',
     (tester) async {
       final service = TrialService()..expired = true;
       final auth = AuthProvider(authService: service);
@@ -93,12 +94,46 @@ void main() {
       final previous = auth.user!.id;
       final state = AppState();
       await tester.pumpWidget(
-        SignVoiceApp(auth: auth, state: state, initialScreen: 'S10'),
+        SignVoiceApp(auth: auth, state: state, initialScreen: 'S01'),
       );
       await tester.pumpAndSettle();
+      expect(find.byType(AuthScreen), findsOneWidget);
+      expect(find.text('Chưa có tài khoản? Đăng ký'), findsOneWidget);
+      expect(find.text('Đăng xuất phiên khách'), findsOneWidget);
+      expect(find.text('Dùng thử không cần tài khoản'), findsNothing);
       expect(find.text('Tạo khách mới · 10 phút'), findsNothing);
       expect(auth.user!.id, previous);
       expect(auth.trialExpired, isTrue);
+      expect(service.grantCalls, 0);
+      final register = find.text('Chưa có tài khoản? Đăng ký');
+      await tester.ensureVisible(register);
+      await tester.tap(register);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<AuthScreen>(find.byType(AuthScreen)).register,
+        isTrue,
+      );
+      expect(
+        find.text(
+          'Giữ lại bài học, tiến độ, từ cá nhân, bộ sưu tập và yêu thích của bạn. Sau khi chuyển, hãy đăng nhập bằng email vừa tạo.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Quay lại'));
+      await tester.pumpAndSettle();
+      final logout = find.text('Đăng xuất phiên khách');
+      await tester.ensureVisible(logout);
+      await tester.tap(logout);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ở lại'));
+      await tester.pumpAndSettle();
+      expect(auth.user!.id, previous);
+      await tester.tap(logout);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Đăng xuất'));
+      await tester.pumpAndSettle();
+      expect(auth.isAuthenticated, isFalse);
+      expect(find.byType(AuthScreen), findsOneWidget);
       expect(service.grantCalls, 0);
       await tester.pumpWidget(const SizedBox());
       auth.dispose();

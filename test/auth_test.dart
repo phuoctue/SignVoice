@@ -27,6 +27,51 @@ http.Response expired() => http.Response(
 );
 
 void main() {
+  test(
+    'fresh startup clears local state without an expired-session banner',
+    () async {
+      final store = MemoryTokenStore();
+      var requests = 0;
+      final api = ApiClient(
+        tokenStorage: store,
+        client: MockClient((_) async {
+          requests++;
+          return expired();
+        }),
+      );
+      final auth = AuthProvider(
+        authService: AuthService(apiClient: api, tokenStorage: store),
+      );
+      addTearDown(auth.dispose);
+      addTearDown(api.dispose);
+      await auth.initialize();
+      expect(auth.state, AuthState.unauthenticated);
+      expect(auth.isRestoringSession, isFalse);
+      expect(auth.errorMessage, isNull);
+      expect(requests, 0);
+    },
+  );
+
+  test('startup still reports a rejected stored refresh token', () async {
+    final store = MemoryTokenStore()..refreshToken = 'stale-refresh';
+    final api = ApiClient(
+      tokenStorage: store,
+      client: MockClient((request) async {
+        expect(request.url.path, '/api/v1/auth/refresh');
+        return expired();
+      }),
+    );
+    final auth = AuthProvider(
+      authService: AuthService(apiClient: api, tokenStorage: store),
+    );
+    addTearDown(auth.dispose);
+    addTearDown(api.dispose);
+    await auth.initialize();
+    expect(auth.state, AuthState.unauthenticated);
+    expect(auth.errorMessage, 'Expired');
+    expect(store.refreshToken, isNull);
+  });
+
   test('login reads the nested token pair and maps the API user id', () async {
     final store = MemoryTokenStore();
     final api = ApiClient(
