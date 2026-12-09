@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
@@ -9,7 +10,6 @@ import { DictionaryEntry } from '../src/models/DictionaryEntry.model';
 import { User } from '../src/models/User.model';
 import { Favorite } from '../src/models/Favorite.model';
 import { SearchHistory } from '../src/models/SearchHistory.model';
-import { guestGrantBody } from './guest-fixture';
 
 let app: Application;
 let entryId: Types.ObjectId;
@@ -104,7 +104,7 @@ describe('Dictionary API', () => {
     let owner = userId;
     let token = userToken;
     if (account === 'guest') {
-      const guest = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+      const guest = await legacyGuestResponse();
       owner = guest.body.data.user.id;
       token = guest.body.data.tokens.accessToken;
     }

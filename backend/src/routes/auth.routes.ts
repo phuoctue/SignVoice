@@ -2,9 +2,8 @@ import { Router } from 'express';
 import * as authController from '../controllers/auth.controller';
 import * as oauthController from '../controllers/oauth.controller';
 import { validate } from '../common/middlewares/validate.middleware';
-import { requireAuth, authenticateGuestReplacement } from '../common/middlewares/auth.middleware';
+import { requireAuth } from '../common/middlewares/auth.middleware';
 import {
-  guestLimiter,
   loginIpLimiter,
   loginLimiter,
   refreshLimiter,
@@ -23,7 +22,6 @@ import {
   resetPasswordSchema,
   changePasswordSchema,
   setPasswordSchema,
-  guestGrantSchema,
 } from '../validation/auth.validation';
 
 const router = Router();
@@ -66,13 +64,6 @@ router.post('/register', requireProxyClientIp, registerLimiter, validate(registe
  * @access Public
  */
 router.post('/login', requireProxyClientIp, loginIpLimiter, loginLimiter, validate(loginSchema), authController.login);
-
-/**
- * @route POST /api/v1/auth/guest
- * @desc Create guest account
- * @access Public
- */
-router.post('/guest', requireProxyClientIp, guestLimiter, validate(guestGrantSchema), authenticateGuestReplacement, authController.createGuest);
 
 /**
  * @route POST /api/v1/auth/convert-guest

@@ -70,5 +70,4 @@ export const loginLimiter = createLimiter(WINDOW_15_MIN, 10, req => {
 /** Login: overall per-IP cap to slow credential stuffing across many emails. */
 export const loginIpLimiter = createLimiter(WINDOW_15_MIN, 100);
 export const registerLimiter = createLimiter(WINDOW_1_HOUR, 20);
-export const guestLimiter = createLimiter(WINDOW_1_HOUR, 30);
 export const refreshLimiter = createLimiter(WINDOW_15_MIN, 120);

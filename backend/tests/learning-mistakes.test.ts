@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import {afterAll, beforeAll, beforeEach, expect, it, vi} from 'vitest';
 import request from 'supertest';
 import {Query, Types} from 'mongoose';
@@ -8,7 +9,6 @@ import {TopicEnrollment, WordProgress} from '../src/models/Learning.model';
 import {ReviewQuiz} from '../src/models/ReviewQuiz.model';
 import {PracticeSession} from '../src/models/PracticeSession.model';
 import {LearningEvent} from '../src/models/LearningEvent.model';
-import {guestGrantBody} from './guest-fixture';
 import {startMistakesPractice} from '../src/services/learning-mistakes.service';
 import {startQueueReview} from '../src/services/learning-review-queue.service';
 let app: Awaited<ReturnType<typeof createApp>>, auth: string, user: Types.ObjectId, other: string;
@@ -16,9 +16,9 @@ const base = '/api/v1/learning/mistakes';
 let entries: InstanceType<typeof DictionaryEntry>[];
 beforeAll(async () => {
   await connectDatabase(); app = await createApp();
-  const res = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const res = await legacyGuestResponse();
   auth = `Bearer ${res.body.data.tokens.accessToken}`; user = new Types.ObjectId(res.body.data.user.id);
-  const second = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const second = await legacyGuestResponse();
   other = `Bearer ${second.body.data.tokens.accessToken}`;
 });
 beforeEach(async () => {

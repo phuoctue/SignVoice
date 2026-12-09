@@ -196,7 +196,6 @@ void main() {
           isA<ApiException>().having((e) => e.code, 'code', 'SESSION_CHANGED'),
         ),
       );
-      expect(client.guestTrialExpired.value, 0);
     },
   );
 }

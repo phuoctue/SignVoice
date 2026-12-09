@@ -1,5 +1,7 @@
 # Phiên dùng thử của khách — 24/10/2026
 
+> **Tài liệu lịch sử — ngừng chế độ khách ngày 09/12/2026.** Hướng dẫn cấp/thay lượt, status/start, discard và UI bên dưới đã được thay thế bởi [Operations runbook](OPERATIONS_RUNBOOK.md#ngừng-cấp-tài-khoản-khách). Giữ tài liệu để đối chiếu ledger/retention và khôi phục; không dùng để mở lại endpoint đã gỡ.
+
 > **Policy v1 — trạng thái ngày 24/11/2026.** Backend đã triển khai cấp lượt, trạng thái và guard (`4d6a15b`), discard/chuyển tài khoản/lượt mới (`9f8e666`) và job dọn dữ liệu hết hạn (`e708f52`). Khu vực khách trên Next đã có đồng hồ, màn khóa, thẻ dữ liệu trong Hồ sơ và form chuyển sang tài khoản mới tại `/app/ho-so/chuyen-tai-khoan`. Báo cáo đối chiếu là `NEXT-PORT-13_GUEST_REPORT.md` (artifact bàn giao ngoài repo).
 
 ## Căn cứ và thời hạn đã chốt

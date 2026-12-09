@@ -58,11 +58,6 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
 }
 
 /** Replacement authenticates ownership without admitting trial tools or touching stale-request metadata. */
-export async function authenticateGuestReplacement(req: Request, res: Response, next: NextFunction): Promise<void> {
-  if (req.headers.authorization === undefined && req.body.confirmDiscard !== true) return next();
-  return authenticateRequest(req, res, next, false, false);
-}
-
 async function authenticateRequest(req: Request, _res: Response, next: NextFunction, enforceGuestPolicy: boolean, recordUsage = true): Promise<void> {
   try {
     const token = extractBearerToken(req);

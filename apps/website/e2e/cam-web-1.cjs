@@ -95,7 +95,7 @@ async function setUp(context, { switchSources = false } = {}) {
     }
     if (api.endsWith("/auth/refresh")) return reply({ accessToken: "fixture-access" });
     if (api.endsWith("/auth/me")) return reply(user);
-    if (api.endsWith("/guest-trial/ai-ticket")) { fixture.tickets++; return reply({ ticket }); }
+    if (api.endsWith("/ai/stream-ticket")) { fixture.tickets++; return reply({ ticket }); }
     if (api.endsWith("/conversations") && route.request().method() === "POST") {
       const body = route.request().postDataJSON();
       fixture.saved.push(body);

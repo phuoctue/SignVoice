@@ -6,9 +6,7 @@ import {
   authMessage, type AuthMode, authUrl, type FieldErrors, oauthReturnKey, signedInDestination,
   validateAuth,
 } from "../lib/auth-rules";
-import { guestConvertPath } from "../lib/app-routes";
-import { clearGuestLogin, clearSessionHint, guestLoginAllowed, hasSessionHint, publishSession } from "../lib/auth-session";
-import { guestLoginNotice } from "../lib/guest";
+import { clearSessionHint, hasSessionHint, publishSession } from "../lib/auth-session";
 
 const headings = { login: "Đăng nhập", register: "Tạo tài khoản", forgot: "Quên mật khẩu?" };
 const panelTitles: Record<AuthMode, string> = {
@@ -103,7 +101,6 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
   const [notice, setNotice] = useState(initialNotice);
   const [providers, setProviders] = useState<Awaited<ReturnType<typeof oauthProviders>>>();
   const [providerError, setProviderError] = useState(false);
-  const [guestLogin, setGuestLogin] = useState(false);
 
   const form = useRef<HTMLFormElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -164,14 +161,12 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
       } catch { /* The OAuth return hint is optional. */ }
     }
     try {
-      const overGuest = initialMode === "login" && guestLoginAllowed(window.localStorage, window.sessionStorage);
-      setGuestLogin(overGuest);
       if (oauthResult !== undefined && window.sessionStorage.getItem(oauthReturnKey) === (returnTo ?? "")) {
         window.sessionStorage.removeItem(oauthReturnKey);
         window.history.replaceState(null, "", authUrl("login", returnTo));
         void completeOAuth(oauthResult);
-      } else if (hasSessionHint(window.localStorage) && !overGuest) {
-        window.location.replace(initialMode === "login" ? signedInDestination(returnTo) : guestConvertPath);
+      } else if (hasSessionHint(window.localStorage)) {
+        window.location.replace(signedInDestination(returnTo));
         return;
       }
     } catch {
@@ -282,20 +277,14 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
     frameRef.current = requestAnimationFrame(step);
   }
 
-  function continueExistingSession(next: "login" | "register") {
-    if (!hasSessionHint(window.localStorage) ||
-        (next === "login" && guestLoginAllowed(window.localStorage, window.sessionStorage))) return false;
-    window.location.replace(next === "login" ? signedInDestination(returnTo) : guestConvertPath);
+  function continueExistingSession() {
+    if (!hasSessionHint(window.localStorage)) return false;
+    window.location.replace(signedInDestination(returnTo));
     return true;
   }
 
   function switchMode(next: "login" | "register") {
     if (next === mode && !moving) return;
-    if (next === "register" && guestLogin) {
-      // Registering over a guest session keeps its data only through conversion.
-      window.location.assign(guestConvertPath);
-      return;
-    }
     window.history.replaceState(null, "", authUrl(next, returnTo));
     document.title = `${headings[next]} | SignVoice`;
     setMode(next);
@@ -337,7 +326,6 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
     try {
       window.sessionStorage.removeItem(collectionReturnKey);
       window.sessionStorage.removeItem(oauthReturnKey);
-      clearGuestLogin(window.sessionStorage);
     } catch { /* Optional OAuth return hints. */ }
     window.location.replace(signedInDestination(returnTo));
     return true;
@@ -362,7 +350,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
     }
     if (!begin()) return;
     try {
-      if (mode !== "forgot" && continueExistingSession(mode)) return;
+      if (mode !== "forgot" && continueExistingSession()) return;
       const data = await requestAuth(mode, result.body);
       if (departing.current) return;
       if (mode === "login") {
@@ -396,7 +384,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
     }
     if (!begin()) return;
     try {
-      if (continueExistingSession(isRegistration ? "register" : "login")) return;
+      if (continueExistingSession()) return;
       try {
         window.sessionStorage.setItem(oauthReturnKey, returnTo ?? "");
       } catch { /* Without session storage the callback returns to the sign-in page. */ }
@@ -422,7 +410,6 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
       >
         <section className="auth-form-panel" aria-labelledby="auth-heading" inert={moving}>
           <div className="auth-form-inner">
-            {guestLogin && <p className="auth-guest-notice" role="note" data-testid="auth-guest-notice">{guestLoginNotice}</p>}
             <div className="auth-form-head">
               {!showingRegistration && (
                 <span className="auth-logo-badge" aria-hidden="true">

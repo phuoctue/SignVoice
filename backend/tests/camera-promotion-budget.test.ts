@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import {beforeAll, afterAll, it, expect} from 'vitest';
 import mongoose, {Types} from 'mongoose';
 import request from 'supertest';
@@ -5,11 +6,10 @@ import {createApp} from '../src/app';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {Category, DictionaryEntry} from '../src/models';
 import {TopicEnrollment} from '../src/models/Learning.model';
-import {guestGrantBody} from './guest-fixture';
 let app: Awaited<ReturnType<typeof createApp>>, token: string, topicId: Types.ObjectId, words: Types.ObjectId[];
 beforeAll(async () => {
   await connectDatabase(); app = await createApp();
-  const guest = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const guest = await legacyGuestResponse();
   token = `Bearer ${guest.body.data.tokens.accessToken}`;
   const userId = new Types.ObjectId(guest.body.data.user.id);
   topicId = (await Category.create({name: 'Promotion budget', slug: 'promotion-budget', status: 'ACTIVE'}))._id;

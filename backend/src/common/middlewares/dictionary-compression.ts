@@ -3,7 +3,7 @@ import {brotliCompress, constants, gzip} from 'node:zlib';
 
 /** Compress ordinary JSON/text asynchronously; credentials and byte ranges stay excluded. */
 export const dictionaryCompression: RequestHandler = (req, res, next) => {
-  if (/^(?:\/api\/v1)?\/(?:auth|guest-trial)(?:\/|$)/.test(req.path) || req.headers.range) return next();
+  if (/^(?:\/api\/v1)?\/(?:auth|ai|guest-trial)(?:\/|$)/.test(req.path) || req.headers.range) return next();
   res.vary('Accept-Encoding');
   const encoding = req.headers['accept-encoding'] && req.acceptsEncodings('br', 'gzip', 'identity');
   if (encoding !== 'br' && encoding !== 'gzip') return next();

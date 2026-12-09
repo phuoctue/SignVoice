@@ -52,10 +52,6 @@ describe('auth endpoint rate limits', () => {
     expect(blocked.status).toBe(429);
   });
 
-  it('limits guest creation per IP', async () => {
-    const blocked = await exhaust('/api/v1/auth/guest', { invalid: true }, 30);
-    expect(blocked.status).toBe(429);
-  });
 
   it('limits refresh per IP', async () => {
     const blocked = await exhaust('/api/v1/auth/refresh', { invalid: true }, 120);
@@ -165,7 +161,7 @@ describe('production loopback guard route scope', () => {
     productionApp.set('trust proxy', previousTrust);
   });
 
-  it.each(['login', 'register', 'guest', 'refresh'])('blocks %s without a forwarded client IP', async route => {
+  it.each(['login', 'register', 'refresh'])('blocks %s without a forwarded client IP', async route => {
     const response = await request(productionApp).post(`/api/v1/auth/${route}`).send({});
     expect(response.status).toBe(503);
     expect(response.body.error.code).toBe('PROXY_CLIENT_IP_UNAVAILABLE');

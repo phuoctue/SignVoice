@@ -1,3 +1,4 @@
+import {createGuestAccount} from './guest-fixture';
 import {randomUUID} from 'node:crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
@@ -25,7 +26,7 @@ const collections = ['favorites', 'conversations', 'search_history', 'learning_e
   'learning_personal_words', 'learning_review_quizzes', 'learning_events', 'learning_sign_collections', 'learning_sign_notes',
   'collection_reports', 'notification_devices', 'user_notifications', 'guest_trials'];
 async function fixture(legacy = true) {
-  const result = await auth.createGuestAccount();
+  const result = await createGuestAccount();
   const row = (await AuthSession.findOne({tokenHash: jwt.hashToken(result.tokens.accessToken)}))!;
   if (legacy) await SessionChain.collection.updateOne({userId: row.userId, chainId: row.chainId}, {$set: {legacyDerived: true}});
   for (const name of collections) await mongoose.connection.db!.collection(name).insertOne({userId: row.userId,

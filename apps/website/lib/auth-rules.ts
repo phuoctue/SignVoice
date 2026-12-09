@@ -97,12 +97,6 @@ export const sessionExpired = "Phiên đăng nhập đã hết hạn. Vui lòng 
 export const authNotices = {
   "account-deleted": "Tài khoản đã được đóng. Dữ liệu vẫn được giữ.",
   expired: sessionExpired,
-  "guest-expired": "Phiên đăng nhập đã hết hạn. Với tài khoản khách, dữ liệu có thể vẫn còn, nhưng không thể xác minh quyền để giữ hoặc xóa dữ liệu lúc này. Vui lòng đăng nhập lại.",
-  "guest-discarded": "Đã xóa dữ liệu khách theo xác nhận của máy chủ.",
-  "guest-discard-unknown": "Chưa xác nhận được việc xóa dữ liệu. Mất phiên không chứng minh dữ liệu đã được xóa.",
-  "guest-replace-unknown": "Chưa xác nhận được lượt mới. Không thể kết luận dữ liệu khách cũ đã bị xóa.",
-  "guest-converted": "Chuyển tài khoản thành công. Đăng nhập bằng email vừa tạo để tiếp tục.",
-  "guest-convert-unknown": "Nếu bạn đã tạo tài khoản, hãy đăng nhập bằng email này.",
   registered: "Tạo tài khoản thành công. Hãy đăng nhập để tiếp tục.",
 } as const;
 export type AuthNotice = keyof typeof authNotices;

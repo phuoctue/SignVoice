@@ -58,7 +58,6 @@ function tokenUser(token: string) {
 export function createAppSession(
   onExpired: () => void,
   fetchApi: typeof fetch = fetch,
-  onGuestDenied?: () => void,
   coordination: RefreshCoordination = typeof window === "undefined" ? {} : browserCoordination(),
 ) {
   let access: string | undefined;
@@ -232,7 +231,6 @@ export function createAppSession(
         return result;
       } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 401 || error.code === 'REAUTH_REQUIRED') {
-          if (error instanceof ApiError && (error.code === "GUEST_TRIAL_EXPIRED" || error.code === "GUEST_DATA_EXPIRED")) onGuestDenied?.();
           throw error;
         }
         if (signingOut && !duringLogout) throw new Error(sessionExpired);
@@ -319,7 +317,6 @@ export function createAppSession(
         return result;
       } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 401) {
-          if (error instanceof ApiError && (error.code === "GUEST_TRIAL_EXPIRED" || error.code === "GUEST_DATA_EXPIRED")) onGuestDenied?.();
           throw error;
         }
         if (signingOut) throw new Error(sessionExpired);
@@ -342,10 +339,10 @@ export function createAppSession(
         early.set(path, { startedAt: Date.now(), token: access, data });
       }
       const user = record(await authorized("/api/v1/auth/me"));
+      if (user?.isGuest === true) expire();
       const id = typeof user?.id === "string" && user.id ? user.id : null;
       if (typeof user?.isGuest === "boolean" && (id || !user.isGuest) && typeof user.displayName === "string" && user.displayName.trim()) {
         verified = true;
-        if (user.isGuest) early.clear();
         return {
           status: "ready", id, displayName: user.displayName,
           email: typeof user.email === "string" ? user.email : "", isGuest: user.isGuest,

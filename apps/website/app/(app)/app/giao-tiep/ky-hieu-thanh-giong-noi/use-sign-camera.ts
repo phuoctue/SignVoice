@@ -127,7 +127,7 @@ export function useSignCamera(showHands: boolean) {
     openCameraStream({
       mode: nextMode,
       signal: controller.signal,
-      issueTicket: (signal) => request("/api/v1/guest-trial/ai-ticket", (value) => {
+      issueTicket: (signal) => request("/api/v1/ai/stream-ticket", (value) => {
         const ticket = record(value)?.ticket;
         return typeof ticket === "string" && ticket ? ticket : undefined;
       }, { method: "POST", body: {}, signal }),

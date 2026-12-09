@@ -8,12 +8,9 @@ export async function enforceGuestAccess(req: Request): Promise<void> {
   const path = (req.baseUrl + req.path).toLowerCase().replace(/\/+$/, '');
   const operation = req.method + ' ' + path;
   if (req.method === 'DELETE' && ['/api/v1/users/account', '/api/v1/users/data'].includes(path)) {
-    throw new AppError('Hãy dùng thao tác xóa dữ liệu khách có xác nhận.', 403, 'GUEST_USE_DISCARD');
+    throw new AppError('Đăng nhập bằng tài khoản cá nhân để thực hiện thao tác này.', 403, 'AUTH_FORBIDDEN');
   }
-  // RS2: installed clients still POST start; it is the same read-only status operation.
-  if (['GET /api/v1/guest-trial/status', 'POST /api/v1/guest-trial/start',
-    'GET /api/v1/auth/me', 'POST /api/v1/auth/refresh', 'POST /api/v1/auth/logout',
-    'POST /api/v1/guest-data/discard'].includes(operation)) return;
+  if (['GET /api/v1/auth/me', 'POST /api/v1/auth/refresh', 'POST /api/v1/auth/logout'].includes(operation)) return;
   if (operation === 'POST /api/v1/auth/convert-guest') {
     await assertGuestDataRetained(req.user.id);
     return;

@@ -19,7 +19,6 @@ The runner copies the workspace to the system temp folder, builds the backend an
 | --- | --- | --- |
 | `dictionary-metadata` | Meta description inside the initial head | Next with a stub dictionary API |
 | `next-port-3`, `next-port-8`, `next-port-10-collections-staff`, `port7-quan-tri-stage2`, `port9-lich-hoc-thong-tin` | Collections, account, reset password, speech, admin, study reminder | Next with intercepted APIs |
-| `next-port-13-guest` | Legacy guest retirement, public browsing and account conversion | Next with intercepted APIs |
 | `cam-web-1` | Camera, ticket handshake and permissions policy through the proxy source | Next with intercepted APIs |
 | `port4-hoi-thoai-giao-tiep`, `port5-quan-tri` | Conversations, communicate, staff area | Own Express, MongoDB and Next |
 | `library` | Dictionary screens and `learning-hub.cjs` | Own Express, MongoDB and Next |

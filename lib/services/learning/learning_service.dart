@@ -396,8 +396,7 @@ class LearningService {
 
   int get cameraSessionEpoch => _client.sessionEpoch;
   void checkCameraSession(int epoch) => _client.checkSession(epoch);
-  Listenable get cameraSessionSignals =>
-      Listenable.merge([_client.sessionInvalidated, _client.guestTrialExpired]);
+  Listenable get cameraSessionSignals => _client.sessionInvalidated;
 
   Future<CameraPolicy> getCameraPolicy() async {
     try {

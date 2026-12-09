@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import {afterAll, beforeAll, beforeEach, expect, it, vi} from 'vitest';
 import request from 'supertest';
 import {Types} from 'mongoose';
@@ -9,13 +10,12 @@ import {UserSettings} from '../src/models/UserSettings.model';
 import {ReviewQuiz} from '../src/models/ReviewQuiz.model';
 import {LearningEvent} from '../src/models/LearningEvent.model';
 import * as sentences from '../src/services/sentence-learning.service';
-import {guestGrantBody} from './guest-fixture';
 
 let app: Awaited<ReturnType<typeof createApp>>, auth: string, user: Types.ObjectId;
 const base = '/api/v1/learning/review';
 beforeAll(async () => {
   await connectDatabase(); app = await createApp();
-  const res = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const res = await legacyGuestResponse();
   auth = `Bearer ${res.body.data.tokens.accessToken}`; user = new Types.ObjectId(res.body.data.user.id);
 });
 beforeEach(async () => {

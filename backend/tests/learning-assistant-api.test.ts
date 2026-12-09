@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import {afterAll,beforeAll,expect,it,vi} from 'vitest';
 import request from 'supertest';
 import {Types} from 'mongoose';
@@ -6,13 +7,12 @@ import {connectDatabase,disconnectDatabase} from '../src/config/database';
 import {Category,DictionaryEntry} from '../src/models';
 import {TopicEnrollment,WordProgress} from '../src/models/Learning.model';
 import {LearningEvent} from '../src/models/LearningEvent.model';
-import {guestGrantBody} from './guest-fixture';
 
 let app:Awaited<ReturnType<typeof createApp>>, auth:string, other:string, userId:Types.ObjectId, topicId:Types.ObjectId, entryId:Types.ObjectId;
 beforeAll(async () => {
   await connectDatabase(); app=await createApp();
-  const a=await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
-  const b=await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const a=await legacyGuestResponse();
+  const b=await legacyGuestResponse();
   auth=`Bearer ${a.body.data.tokens.accessToken}`; other=`Bearer ${b.body.data.tokens.accessToken}`;
   userId=new Types.ObjectId(a.body.data.user.id);
   const topic=await Category.create({name:'Chào hỏi',slug:`assistant-${Date.now()}`,status:'ACTIVE'}); topicId=topic._id;

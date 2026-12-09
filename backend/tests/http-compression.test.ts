@@ -15,7 +15,8 @@ app.get('/auth/token', (_req, res) => res.json({text}));
 app.get('/private', (_req, res) => res.set('Cache-Control', 'no-store').json({text}));
 app.get('/small', (_req, res) => res.json({ok: true}));
 app.post('/api/v1/learning/fixture', (_req, res) => res.set('Cache-Control', 'no-store').json({text}));
-app.post('/api/v1/guest-trial/ticket', (_req, res) => res.json({text}));
+app.post('/api/v1/ai/stream-ticket', (_req, res) => res.json({text}));
+app.post('/api/v1/guest-trial/ai-ticket', (_req, res) => res.json({text}));
 let server: Server, origin: string;
 beforeAll(async () => {
   server = app.listen(0, '127.0.0.1');
@@ -44,12 +45,13 @@ it.each(['gzip', 'br'])('compresses JSON and text with %s, retains validators an
     await request(app).get(url).set('Accept-Encoding', encoding).set('If-None-Match', res.headers.etag!).expect(304);
   }
 });
-it('compresses large learning POST responses while excluding trial-ticket secrets', async () => {
+it('compresses large learning POST responses while excluding AI ticket secrets', async () => {
   const res = await raw('/api/v1/learning/fixture', 'br', 'POST');
   expect(res.headers['content-encoding']).toBe('br');
   expect(JSON.parse(brotliDecompressSync(res.body).toString())).toEqual({text});
   expect(res.headers['cache-control']).toBe('no-store');
-  expect((await raw('/api/v1/guest-trial/ticket', 'br', 'POST')).headers['content-encoding']).toBeUndefined();
+  expect((await raw('/api/v1/ai/stream-ticket', 'br', 'POST')).headers['content-encoding']).toBeUndefined();
+  expect((await raw('/api/v1/guest-trial/ai-ticket', 'br', 'POST')).headers['content-encoding']).toBeUndefined();
 });
 it('honors quality negotiation, HEAD, exclusions and Range without double compression', async () => {
   expect((await request(app).get('/json').set('Accept-Encoding', 'br;q=0.3, gzip;q=1')).headers['content-encoding']).toBe('gzip');

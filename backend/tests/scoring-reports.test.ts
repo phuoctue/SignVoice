@@ -1,9 +1,9 @@
+import {legacyGuestResponse} from './guest-fixture';
 import request from 'supertest';
 import {beforeAll, afterAll, describe, it, expect} from 'vitest';
 import {createApp} from '../src/app';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {Category, DictionaryEntry, User} from '../src/models';
-import {guestGrantBody} from './guest-fixture';
 import {ScoringReport} from '../src/models/ScoringReport.model';
 import {clearOwnedData, userTransaction} from '../src/services/user-data.service';
 import {Types} from 'mongoose';
@@ -13,7 +13,7 @@ const hash = 'a'.repeat(64), endpoint = '/api/v1/scoring-reports';
 const payload = () => ({entryId, templateHash: hash, templateVersion: '1', verdict: 'FAIL', score: .4,
   quality: .8, reasons: ['SCORE_TOO_LOW'], client: 'web', appVersion: '0.0.0'});
 async function account(role?: string) {
-  const r = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const r = await legacyGuestResponse();
   if (role) await User.updateOne({_id: r.body.data.user.id}, {$set: {role, isGuest: false}});
   return `Bearer ${r.body.data.tokens.accessToken}`;
 }
@@ -75,7 +75,7 @@ describe('scoring reports', () => {
     await DictionaryEntry.updateOne({_id:entryId}, {$set:{status:'PUBLISHED'}});
   });
   it('enforces guest expiry and clears owned report metadata on data deletion', async () => {
-    const guest = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+    const guest = await legacyGuestResponse();
     const token = `Bearer ${guest.body.data.tokens.accessToken}`;
     const userId = new Types.ObjectId(guest.body.data.user.id);
     await request(app).post(endpoint).set('Authorization',token).send(payload()).expect(201);

@@ -1,4 +1,4 @@
-import {guestGrantBody} from './guest-fixture';
+import {legacyGuestResponse} from './guest-fixture';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import request from 'supertest';
 import {Types} from 'mongoose';
@@ -19,8 +19,9 @@ beforeAll(async () => {
 });
 afterAll(async () => { await disconnectDatabase(); });
 async function account(local = true) {
-  const response = await request(app).post('/api/v1/auth/' + (local ? 'register' : 'guest'))
-    .send(local ? {email: `completion-${Date.now()}-${sequence++}@example.com`, password, displayName: 'Verification User'} : guestGrantBody()).expect(201);
+  if (!local) return (await legacyGuestResponse()).body.data;
+  const response = await request(app).post('/api/v1/auth/register')
+    .send({email: `completion-${Date.now()}-${sequence++}@example.com`, password, displayName: 'Verification User'}).expect(201);
   return response.body.data;
 }
 function client(user: any) {

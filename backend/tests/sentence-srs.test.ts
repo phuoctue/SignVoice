@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import { beforeAll, afterAll, it, expect } from 'vitest';
 import request from 'supertest';
 import { Types } from 'mongoose';
@@ -8,7 +9,6 @@ import { WordProgress } from '../src/models/Learning.model';
 import { SentenceUnit } from '../src/models/SentenceUnit.model';
 import { SentenceExercise, SentenceProgress } from '../src/models/SentenceProgress.model';
 import {startSentenceExercise, answerSentence, sentenceReviewDue, sentenceReviewCount} from '../src/services/sentence-learning.service';
-import { guestGrantBody } from './guest-fixture';
 
 let app: Awaited<ReturnType<typeof createApp>>;
 let auth: string, other: string, userId: Types.ObjectId, topicId: Types.ObjectId;
@@ -17,8 +17,8 @@ const base = '/api/v1/learning';
 beforeAll(async () => {
   await connectDatabase(); app = await createApp();
   await Promise.all([SentenceUnit.init(), SentenceProgress.init(), SentenceExercise.init(), WordProgress.init()]);
-  const a = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
-  const b = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const a = await legacyGuestResponse();
+  const b = await legacyGuestResponse();
   auth = `Bearer ${a.body.data.tokens.accessToken}`; other = `Bearer ${b.body.data.tokens.accessToken}`;
   userId = new Types.ObjectId(a.body.data.user.id);
   const topic = await Category.create({ name: 'Câu kiểm thử', slug: `sentence-${Date.now()}`, status: 'ACTIVE' });

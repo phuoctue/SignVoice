@@ -5,7 +5,6 @@ const userIdKey = "flutter.user_id";
 const userRoleKey = "flutter.user_role";
 // Same value as userIdKey once the server has said that this id is not a guest.
 const memberKey = "signvoice.member";
-const guestLoginKey = "signvoice.guest-login";
 
 export function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -106,19 +105,4 @@ export function publishSession(store: BrowserPreferences, value: unknown) {
     try { clearSessionHint(store); } catch { /* Browser storage is unavailable. */ }
     return false;
   }
-}
-
-/** Lets this tab open the login form over the current guest session; ignored once another account signs in. */
-export function allowGuestLogin(store: BrowserPreferences, tab: BrowserPreferences) {
-  const id = store.getItem(userIdKey);
-  if (id !== null) tab.setItem(guestLoginKey, id);
-}
-
-export function guestLoginAllowed(store: BrowserPreferences, tab: BrowserPreferences) {
-  const id = store.getItem(userIdKey);
-  return id !== null && id === tab.getItem(guestLoginKey);
-}
-
-export function clearGuestLogin(tab: BrowserPreferences) {
-  tab.removeItem(guestLoginKey);
 }
