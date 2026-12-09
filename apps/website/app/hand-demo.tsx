@@ -19,21 +19,43 @@ type Subscriber = {
 
 const initialPaths = buildHandPaths(XIN_CHAO_KEYFRAMES[XIN_CHAO_STATIC_POSE_INDEX]);
 const subscribers = new Set<Subscriber>();
+const FRAME_INTERVAL_MS = 42; // ~24fps keeps 24-keyframe skeleton smooth while cutting SVG repaint cost >60%.
+const STARTUP_DEFER_MS = 500;
 let sharedFrameId = 0;
 let sharedStartedAt = 0;
+let lastRenderAt = 0;
+let startupReady = false;
+let startupTimer = 0;
+let startupIdleId = 0;
 let motionQuery: MediaQueryList | null = null;
 let visibilityObserver: IntersectionObserver | null = null;
+
+function isMotionPaused() {
+  if (typeof document === "undefined") return true;
+  if (document.hidden) return true;
+  const pauseInput = document.querySelector<HTMLInputElement>(".motion-strip-pause input");
+  return Boolean(pauseInput?.checked);
+}
+
+function stopLoop() {
+  if (sharedFrameId) {
+    cancelAnimationFrame(sharedFrameId);
+    sharedFrameId = 0;
+  }
+}
 
 function syncSharedLoop() {
   const reduced = motionQuery?.matches ?? false;
   if (reduced) {
-    if (sharedFrameId) {
-      cancelAnimationFrame(sharedFrameId);
-      sharedFrameId = 0;
-    }
+    stopLoop();
     for (const sub of subscribers) {
       sub.update(initialPaths, XIN_CHAO_STATIC_POSE_INDEX, false);
     }
+    return;
+  }
+
+  if (!startupReady || isMotionPaused()) {
+    stopLoop();
     return;
   }
 
@@ -46,28 +68,58 @@ function syncSharedLoop() {
   }
 
   if (!anyVisible) {
-    if (sharedFrameId) {
-      cancelAnimationFrame(sharedFrameId);
-      sharedFrameId = 0;
-    }
+    stopLoop();
     return;
   }
 
   if (!sharedFrameId) {
     if (!sharedStartedAt) sharedStartedAt = performance.now();
+    lastRenderAt = 0;
     const tick = (now: number) => {
-      const progress = ((now - sharedStartedAt) % XIN_CHAO_LOOP_MS) / XIN_CHAO_LOOP_MS;
-      const poseIndex = Math.floor(progress * XIN_CHAO_KEYFRAMES.length) % XIN_CHAO_KEYFRAMES.length;
-      const paths = buildHandPaths(interpolateXinChaoPose(progress));
-      let stillVisible = false;
-      for (const sub of subscribers) {
-        if (!sub.visible) continue;
-        stillVisible = true;
-        sub.update(paths, poseIndex, true);
+      if (motionQuery?.matches || isMotionPaused()) {
+        sharedFrameId = 0;
+        return;
       }
-      sharedFrameId = stillVisible ? requestAnimationFrame(tick) : 0;
+      if (!lastRenderAt || now - lastRenderAt >= FRAME_INTERVAL_MS) {
+        lastRenderAt = now;
+        const progress = ((now - sharedStartedAt) % XIN_CHAO_LOOP_MS) / XIN_CHAO_LOOP_MS;
+        const poseIndex = Math.floor(progress * XIN_CHAO_KEYFRAMES.length) % XIN_CHAO_KEYFRAMES.length;
+        const paths = buildHandPaths(interpolateXinChaoPose(progress));
+        let stillVisible = false;
+        for (const sub of subscribers) {
+          if (!sub.visible) continue;
+          stillVisible = true;
+          sub.update(paths, poseIndex, true);
+        }
+        if (!stillVisible) {
+          sharedFrameId = 0;
+          return;
+        }
+      }
+      sharedFrameId = requestAnimationFrame(tick);
     };
     sharedFrameId = requestAnimationFrame(tick);
+  }
+}
+
+function scheduleStartup() {
+  if (startupReady || startupTimer || startupIdleId) return;
+  const begin = () => {
+    startupTimer = 0;
+    startupIdleId = 0;
+    startupReady = true;
+    syncSharedLoop();
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    startupIdleId = window.requestIdleCallback(begin, { timeout: STARTUP_DEFER_MS });
+  } else {
+    startupTimer = window.setTimeout(begin, STARTUP_DEFER_MS);
+  }
+}
+
+function handlePauseInputChange(event: Event) {
+  if (event.target instanceof HTMLInputElement && event.target.closest(".motion-strip-pause")) {
+    syncSharedLoop();
   }
 }
 
@@ -75,6 +127,8 @@ function registerSubscriber(sub: Subscriber): () => void {
   if (!motionQuery) {
     motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     motionQuery.addEventListener("change", syncSharedLoop);
+    document.addEventListener("visibilitychange", syncSharedLoop);
+    document.addEventListener("change", handlePauseInputChange);
   }
   if (!visibilityObserver && "IntersectionObserver" in window) {
     visibilityObserver = new IntersectionObserver((entries) => {
@@ -90,20 +144,38 @@ function registerSubscriber(sub: Subscriber): () => void {
   }
 
   subscribers.add(sub);
-  visibilityObserver?.observe(sub.element);
-  syncSharedLoop();
+  if (visibilityObserver) {
+    visibilityObserver.observe(sub.element);
+  } else {
+    sub.visible = true;
+  }
+  if (motionQuery.matches) {
+    syncSharedLoop();
+  } else {
+    scheduleStartup();
+    syncSharedLoop();
+  }
 
   return () => {
     visibilityObserver?.unobserve(sub.element);
     subscribers.delete(sub);
     if (subscribers.size === 0) {
-      if (sharedFrameId) {
-        cancelAnimationFrame(sharedFrameId);
-        sharedFrameId = 0;
+      stopLoop();
+      if (startupTimer) {
+        window.clearTimeout(startupTimer);
+        startupTimer = 0;
       }
+      if (startupIdleId && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(startupIdleId);
+        startupIdleId = 0;
+      }
+      startupReady = false;
       sharedStartedAt = 0;
+      lastRenderAt = 0;
       if (motionQuery) {
         motionQuery.removeEventListener("change", syncSharedLoop);
+        document.removeEventListener("visibilitychange", syncSharedLoop);
+        document.removeEventListener("change", handlePauseInputChange);
         motionQuery = null;
       }
       visibilityObserver?.disconnect();
@@ -135,7 +207,7 @@ export function SignSimulationSvg({
     if (!svg) return;
     return registerSubscriber({
       element: svg,
-      visible: true,
+      visible: false,
       update(paths, poseIndex, animating) {
         palmRef.current?.setAttribute("d", paths.palm);
         bonesRef.current?.setAttribute("d", paths.bones);
