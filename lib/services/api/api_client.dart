@@ -11,9 +11,11 @@ import '../storage/secure_token_storage.dart';
 import '../storage/token_store.dart';
 import 'http_client_factory.dart';
 import '../learning/offline_topic_store.dart';
+import '../learning/learning_metrics.dart';
 
 /// HTTP client with authentication and error handling
 class ApiClient {
+  final _learningMetrics = LearningMetrics(log: kDebugMode ? debugPrint : null);
   static ApiClient? _instance;
   final http.Client _client;
   final TokenStore _tokenStorage;
@@ -127,6 +129,7 @@ class ApiClient {
   }
 
   int beginAuthentication() {
+    _learningMetrics.clear();
     _revokeOfflineSession();
     _invalidateReads();
     _refreshing = null;
@@ -282,6 +285,7 @@ class ApiClient {
 
   Future<void> _invalidateSession({int? expectedEpoch}) async {
     if (expectedEpoch != null && expectedEpoch != _sessionEpoch) return;
+    _learningMetrics.clear();
     _revokeOfflineSession();
     final epoch = ++_sessionEpoch;
     _invalidateReads();
@@ -459,6 +463,27 @@ class ApiClient {
   }
 
   Future<dynamic> _request(
+    String method,
+    String endpoint, {
+    Map<String, String>? queryParameters,
+    dynamic body,
+    bool requiresAuth = true,
+    Duration? timeout,
+  }) => _learningMetrics.request(
+    endpoint,
+    method,
+    body,
+    () => _transport(
+      method,
+      endpoint,
+      queryParameters: queryParameters,
+      body: body,
+      requiresAuth: requiresAuth,
+      timeout: timeout,
+    ),
+  );
+
+  Future<dynamic> _transport(
     String method,
     String endpoint, {
     Map<String, String>? queryParameters,

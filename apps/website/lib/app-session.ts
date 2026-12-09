@@ -3,6 +3,7 @@ import { sessionExpired } from "./auth-rules.ts";
 import { record } from "./auth-session.ts";
 import { loadDisplayPrefs } from "./display-prefs.ts";
 import { apiErrorMessage } from "./api-errors.ts";
+import { LearningMetrics } from "./learning-metrics.ts";
 
 export type ApiPath = `/api/v1/${string}`;
 export type RawTextResponse = { text: string; contentType: string; contentDisposition: string | null };
@@ -64,6 +65,7 @@ export function createAppSession(
   let refreshing: Promise<void> | undefined;
   let signingOut = false;
   let verified = false;
+  const learningMetrics = new LearningMetrics(Date.now, typeof window === 'undefined' ? undefined : line => console.debug(line));
   const early = new Map<string, { startedAt: number; token: string | undefined; data: Promise<unknown> }>();
   const lifetime = new AbortController();
   const summaryLifetime = new AbortController();
@@ -80,6 +82,7 @@ export function createAppSession(
   });
 
   function close() {
+    learningMetrics.clear();
     access = undefined;
     early.clear();
     summaryLifetime.abort();
@@ -255,11 +258,13 @@ export function createAppSession(
   }
 
   async function request<T>(path: ApiPath, decode: (value: unknown) => T | undefined, options?: ApiOptions): Promise<T> {
-    const value = await takeEarly(path, options);
-    if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
-    const data = decode(value);
-    if (data === undefined) throw new Error("Phản hồi máy chủ không hợp lệ.");
-    return data;
+    return learningMetrics.request(path, options?.method ?? 'GET', options?.body, async () => {
+      const value = await takeEarly(path, options);
+      if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      const data = decode(value);
+      if (data === undefined) throw new Error("Phản hồi máy chủ không hợp lệ.");
+      return data;
+    });
   }
 
   async function requestBlob(path: ApiPath, options?: { signal?: AbortSignal }): Promise<Blob> {
