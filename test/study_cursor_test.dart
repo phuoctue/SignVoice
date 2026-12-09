@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -64,7 +67,89 @@ class CursorService extends WholeTopicService {
   }
 }
 
+class DelayedCursorService extends CursorService {
+  final response = Completer<StudyCursor?>();
+  @override
+  Future<StudyCursor?> studyCursor(String topicId, {String? entryId}) =>
+      response.future;
+}
+
 void main() {
+  testWidgets(
+    'offline selection survives reopening and explicitly continues after conflict',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final auth = await authenticatedProvider();
+      addTearDown(auth.dispose);
+      final key =
+          'signvoice.study.v1:${auth.user!.id}:${DemoLearningService.topicId}';
+      final service = CursorService();
+      tester.view.physicalSize = const Size(1440, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      Widget screen() => MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>.value(value: auth),
+          Provider<LearningService>.value(value: service),
+        ],
+        child: const MaterialApp(
+          home: TopicLearningScreen(
+            topicId: DemoLearningService.topicId,
+            study: true,
+          ),
+        ),
+      );
+      await tester.pumpWidget(screen());
+      await tester.pumpAndSettle();
+      service.offline = true;
+      final next = find.text('Bài tiếp theo').first;
+      await tester.ensureVisible(next);
+      await tester.tap(next);
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getStringList('$key:position'), ['2', 'w-21']);
+      expect(prefs.getBool('$key:cursorPending'), isTrue);
+      expect(find.text('Thử đồng bộ lại'), findsOneWidget);
+      expect(service.writes, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      service.offline = false;
+      service.remote = cursor('w-22', 2);
+      await tester.pumpWidget(screen());
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Vị trí đã thay đổi trên thiết bị khác'),
+        findsOneWidget,
+      );
+      expect(service.writes, isEmpty);
+      final continueHere = find.text('Tiếp tục từ đây');
+      await tester.ensureVisible(continueHere);
+      await tester.tap(continueHere);
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+      expect(service.writes, ['w-21']);
+      expect(service.remote.version, 3);
+      expect(prefs.getBool('$key:cursorPending'), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(screen());
+      await tester.pumpAndSettle();
+      expect(find.text('Vị trí đã thay đổi trên thiết bị khác'), findsNothing);
+      expect(service.writes, ['w-21']);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  test('late cursor read cannot restore a disposed account or send its pending write', () async {
+    final service = DelayedCursorService();
+    final sync = StudyCursorSync(service, DemoLearningService.topicId);
+    final pending = sync.save('w-21');
+    sync.dispose();
+    service.response.complete(cursor('w-20', 1));
+    await pending;
+    expect(sync.current, isNull);
+    expect(service.writes, isEmpty);
+  });
   for (final pending in [false, true]) {
     testWidgets(
       'Android resumes exact word and preserves pending=$pending across reload',
