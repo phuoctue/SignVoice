@@ -774,6 +774,46 @@
   font-size: 13px;
 }
 
+.review-today-queue-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+  font-size: 13.5px;
+}
+
+.review-today-queue-box[data-tone="cap"] {
+  border-color: light-dark(#e7c68b, #5e4722);
+  background: light-dark(#fef9ee, #261e12);
+  color: light-dark(#6b4100, #ffd89b);
+}
+
+.review-today-queue-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.review-today-queue-copy strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.review-today-queue-sub {
+  font-size: 13px;
+  color: var(--ui-muted-foreground);
+}
+
+.review-today-queue-box[data-tone="cap"] .review-today-queue-sub {
+  color: inherit;
+}
+
 .review-result-actions {
   display: flex;
   flex-wrap: wrap;

@@ -7,6 +7,7 @@ import '../../core/navigation.dart';
 import '../../services/learning/learning_service.dart';
 import '../../services/learning/sentence_service.dart';
 import '../../widgets/ui.dart';
+import 'learning_notebook_models.dart';
 import 'learning_widgets.dart';
 import 'sentence_widgets.dart';
 
@@ -27,11 +28,13 @@ class SentenceUnitScreen extends StatefulWidget {
     super.key,
     this.topicId = '',
     this.reviewOnly = false,
+    this.fromTodayReview = false,
     this.initialUnitId,
   });
 
   final String topicId;
   final bool reviewOnly;
+  final bool fromTodayReview;
   final String? initialUnitId;
 
   @override
@@ -78,6 +81,14 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
   int _submitGen = 0;
 
   final _completedReviews = <String, SentenceAnswerVerdict>{};
+  final _sessionVerdicts = <String, SentenceAnswerVerdict>{};
+  final _submittedExerciseIds = <String>{};
+  ReviewQueue? _todayQueue;
+
+  bool get _dailyCapReached =>
+      widget.fromTodayReview &&
+      _todayQueue != null &&
+      _todayQueue!.remaining == 0;
 
   bool get _validTopicId =>
       widget.reviewOnly && widget.topicId.isEmpty ||
@@ -130,6 +141,20 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
     super.dispose();
   }
 
+  Future<ReviewQueue?> _refreshTodayQueue() async {
+    final learning = _learningService;
+    if (!widget.reviewOnly || !widget.fromTodayReview || learning == null) {
+      return null;
+    }
+    try {
+      final queue = await learning.reviewQueue();
+      if (mounted) setState(() => _todayQueue = queue);
+      return queue;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _loadUnits({
     required bool silent,
     bool invalidateExercise = false,
@@ -149,12 +174,19 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
     }
     try {
       if (widget.reviewOnly && silent) return;
-      final result = widget.reviewOnly
-          ? await _service.reviewDue(
+      final resultFuture = widget.reviewOnly
+          ? _service.reviewDue(
               topicId: widget.topicId.isEmpty ? null : widget.topicId,
             )
-          : await _service.listTopicSentences(_normalizedTopicId);
+          : _service.listTopicSentences(_normalizedTopicId);
+      final queueFuture = widget.reviewOnly && widget.fromTodayReview
+          ? _refreshTodayQueue()
+          : Future<ReviewQueue?>.value(null);
+      final result = await resultFuture;
+      final queueData = await queueFuture;
       _completedReviews.clear();
+      _sessionVerdicts.clear();
+      _submittedExerciseIds.clear();
       if (!mounted || gen != _loadGen) return;
       final nextUnitId =
           _activeUnitId != null &&
@@ -179,6 +211,11 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           !nextUnit.availableExerciseTypes.contains(nextMode)) {
         nextMode = nextUnit.availableExerciseTypes.first;
       }
+      final hitDailyCap =
+          widget.fromTodayReview &&
+          queueData != null &&
+          queueData.remaining == 0 &&
+          result.units.isNotEmpty;
       setState(() {
         if (!silent) {
           _exerciseCache.clear();
@@ -188,7 +225,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           _pendingSubmission = null;
           _selectedChoiceId = '';
           _arrangedIds = const [];
-          _showCompletion = false;
+          _showCompletion = hitDailyCap;
         }
         _data = result;
         _activeUnitId = nextUnitId;
@@ -293,6 +330,8 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           _data = TopicSentencesData(
             units: List.unmodifiable(updatedUnits),
             summary: current.summary.copyWith(seen: seenCount),
+            totalDue: current.totalDue,
+            batchLimit: current.batchLimit,
           );
         }
       });
@@ -339,7 +378,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
       _submitting = false;
       _submitError = null;
       _pendingSubmission = null;
-      _verdict = widget.reviewOnly ? _completedReviews[unitId] : null;
+      _verdict = widget.reviewOnly
+          ? (_sessionVerdicts[unitId] ?? _completedReviews[unitId])
+          : null;
       _selectedChoiceId = '';
       _arrangedIds = const [];
       _arrangeAnnouncement = null;
@@ -359,7 +400,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
       _exerciseError = null;
       _submitError = null;
       _pendingSubmission = null;
-      _verdict = widget.reviewOnly ? _completedReviews[current?.id] : null;
+      _verdict = widget.reviewOnly
+          ? (_sessionVerdicts[current?.id] ?? _completedReviews[current?.id])
+          : null;
       _selectedChoiceId = '';
       _arrangedIds = const [];
       _arrangeAnnouncement = null;
@@ -372,7 +415,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
     SentenceExerciseData exercise,
     SentenceAnswerPayload payload,
   ) async {
-    if (_submitting) return;
+    if (_submitting || _submittedExerciseIds.contains(exercise.exerciseId)) {
+      return;
+    }
     final gen = ++_submitGen;
     final key = _cacheKey(unit.id, exercise.type);
     setState(() {
@@ -380,12 +425,27 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
       _submitError = null;
     });
     try {
-      final result = await _service.submitAnswer(unit.id, payload);
+      final raw = await _service.submitAnswer(unit.id, payload);
       if (!mounted || gen != _submitGen) return;
+      final previous = _sessionVerdicts[unit.id];
+      final result = raw.replayed && previous != null
+          ? SentenceAnswerVerdict(
+              correct: raw.correct,
+              firstTry: raw.firstTry,
+              replayed: raw.replayed,
+              vietnameseMeaning:
+                  raw.vietnameseMeaning ?? previous.vietnameseMeaning,
+              signGloss: raw.signGloss ?? previous.signGloss,
+            )
+          : raw;
+      _submittedExerciseIds.add(exercise.exerciseId);
       setState(() {
         _verdict = result;
-        if (widget.reviewOnly && result.correct) {
-          _completedReviews[unit.id] = result;
+        if (widget.reviewOnly) {
+          _sessionVerdicts[unit.id] = result;
+          if (result.correct) {
+            _completedReviews[unit.id] = result;
+          }
         }
         _pendingSubmission = null;
         _submitting = false;
@@ -394,6 +454,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
         }
       });
       unawaited(_loadUnits(silent: true));
+      if (widget.reviewOnly && widget.fromTodayReview) {
+        unawaited(_refreshTodayQueue());
+      }
     } catch (error) {
       if (!mounted || gen != _submitGen) return;
       final info = classifySentenceError(error, exerciseContext: true);
@@ -516,7 +579,13 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
   Widget _buildTopSummaryBar(TopicSentencesData data) {
     final scheme = Theme.of(context).colorScheme;
     final s = data.summary;
-    final fraction = s.total > 0 ? (s.meaningCorrect / s.total).clamp(0.0, 1.0) : 0.0;
+    final batchTotalDue = data.totalDue ?? data.units.length;
+    final hasOverflow = widget.reviewOnly && batchTotalDue > data.units.length;
+    final batchLimit = data.batchLimit ?? ReviewQueue.sentenceBatchLimit;
+    final todayQueue = _todayQueue;
+    final fraction = widget.reviewOnly
+        ? (s.total > 0 ? (_tally.answered / s.total).clamp(0.0, 1.0) : 0.0)
+        : (s.total > 0 ? (s.meaningCorrect / s.total).clamp(0.0, 1.0) : 0.0);
     return AppCard(
       key: const ValueKey('sentence-top-stats'),
       padding: const EdgeInsets.all(14),
@@ -530,14 +599,16 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
             runSpacing: 6,
             children: [
               Text(
-                _topicName,
+                widget.fromTodayReview ? 'Ôn hôm nay · Câu' : _topicName,
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               Text(
-                'Đã hiểu ${s.meaningCorrect}/${s.total} câu · Mở khóa ${s.unlocked}/${s.total}',
+                widget.reviewOnly
+                    ? 'Đợt này ${s.total}${hasOverflow ? '/$batchTotalDue' : ''} câu · Đã ôn ${_tally.correct}/${_tally.answered}'
+                    : 'Đã hiểu ${s.meaningCorrect}/${s.total} câu · Mở khóa ${s.unlocked}/${s.total}',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -546,10 +617,59 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
               ),
             ],
           ),
+          if (widget.reviewOnly && (widget.fromTodayReview || hasOverflow)) ...[
+            const SizedBox(height: 8),
+            Container(
+              key: const ValueKey('sentence-today-context'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: _dailyCapReached
+                    ? scheme.errorContainer.withValues(alpha: .4)
+                    : scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: _dailyCapReached
+                      ? scheme.error
+                      : scheme.outlineVariant,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (todayQueue != null)
+                    Text(
+                      _dailyCapReached
+                          ? 'Ôn hôm nay: Đã đạt mục tiêu (${todayQueue.reviewedToday ?? 0}/${todayQueue.dailyLimit ?? 0})'
+                          : todayQueue.reviewedToday != null &&
+                                todayQueue.dailyLimit != null
+                          ? 'Ôn hôm nay: ${todayQueue.reviewedToday}/${todayQueue.dailyLimit} · Còn ${todayQueue.remaining ?? 0} lượt'
+                          : 'Ôn hôm nay · Hàng đợi câu đến hạn',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: _dailyCapReached
+                            ? scheme.error
+                            : scheme.onSurface,
+                      ),
+                    ),
+                  if (hasOverflow)
+                    Text(
+                      key: const ValueKey('sentence-batch-overflow-note'),
+                      'Đợt này ${data.units.length}/$batchTotalDue câu đến hạn (tối đa $batchLimit câu/đợt).',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Semantics(
-            label:
-                'Đã hiểu ${s.meaningCorrect} trên ${s.total} bài học câu, đã mở khóa ${s.unlocked} trên ${s.total} câu',
+            label: widget.reviewOnly
+                ? 'Đã ôn ${_tally.answered} trên ${s.total} câu trong đợt này'
+                : 'Đã hiểu ${s.meaningCorrect} trên ${s.total} bài học câu, đã mở khóa ${s.unlocked} trên ${s.total} câu',
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: LinearProgressIndicator(
@@ -1327,7 +1447,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
               runSpacing: 10,
               children: verdict.correct
                   ? [
-                      if (nextId != null)
+                      if (nextId != null && !_dailyCapReached)
                         FilledButton.icon(
                           key: const ValueKey('sentence-next-unit-btn'),
                           style: FilledButton.styleFrom(
@@ -1346,7 +1466,11 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                           onPressed: () =>
                               setState(() => _showCompletion = true),
                           icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                          label: const Text('Xem tổng kết'),
+                          label: Text(
+                            _dailyCapReached
+                                ? 'Xem tổng kết & về Ôn hôm nay'
+                                : 'Xem tổng kết',
+                          ),
                         ),
                       OutlinedButton.icon(
                         key: const ValueKey('sentence-retry-new-btn'),
@@ -1358,9 +1482,12 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                                 (widget.reviewOnly &&
                                     _completedReviews.containsKey(unit.id))
                             ? null
-                            : () => unawaited(
-                                _startFreshExercise(unit, _activeMode),
-                              ),
+                            : () {
+                                _sessionVerdicts.remove(unit.id);
+                                unawaited(
+                                  _startFreshExercise(unit, _activeMode),
+                                );
+                              },
                         icon: const Icon(Icons.replay_rounded, size: 18),
                         label: const Text('Luyện lại câu này'),
                       ),
@@ -1373,16 +1500,20 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                         ),
                         onPressed:
                             _exerciseBusy ||
+                                _dailyCapReached ||
                                 (widget.reviewOnly &&
                                     _completedReviews.containsKey(unit.id))
                             ? null
-                            : () => unawaited(
-                                _startFreshExercise(unit, _activeMode),
-                              ),
+                            : () {
+                                _sessionVerdicts.remove(unit.id);
+                                unawaited(
+                                  _startFreshExercise(unit, _activeMode),
+                                );
+                              },
                         icon: const Icon(Icons.replay_rounded, size: 18),
                         label: const Text('Thử lại với lượt mới'),
                       ),
-                      if (nextId != null)
+                      if (nextId != null && !_dailyCapReached)
                         OutlinedButton.icon(
                           key: const ValueKey('sentence-next-unit-btn'),
                           style: OutlinedButton.styleFrom(
@@ -1400,7 +1531,11 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                           ),
                           onPressed: () =>
                               setState(() => _showCompletion = true),
-                          child: const Text('Xem tổng kết'),
+                          child: Text(
+                            _dailyCapReached
+                                ? 'Xem tổng kết & về Ôn hôm nay'
+                                : 'Xem tổng kết',
+                          ),
                         ),
                     ],
             ),
@@ -1796,12 +1931,18 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
             title: widget.reviewOnly
                 ? 'Chưa có câu đến hạn ôn'
                 : 'Chủ đề này chưa có bài học câu đã xuất bản',
-            description: 'Các bài học câu chỉ xuất hiện khi đã có video người ký thật và được duyệt đầy đủ. Hãy tiếp tục học và ôn các từ trong chủ đề này trước nhé.',
+            description: widget.fromTodayReview
+                ? 'Không còn bài học câu nào đến hạn trong hàng đợi. Quay về Ôn hôm nay để xem tiến độ ngày.'
+                : 'Các bài học câu chỉ xuất hiện khi đã có video người ký thật và được duyệt đầy đủ. Hãy tiếp tục học và ôn các từ trong chủ đề này trước nhé.',
             icon: Icons.chat_bubble_outline_rounded,
             action: FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: _openWordList,
-              child: const Text('Quay lại danh sách từ'),
+              child: Text(
+                widget.fromTodayReview
+                    ? 'Về Ôn hôm nay'
+                    : 'Quay lại danh sách từ',
+              ),
             ),
           ),
         ],
@@ -1819,6 +1960,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
               topicName: _topicName,
               data: data,
               tally: _tally,
+              reviewOnly: widget.reviewOnly,
+              fromTodayReview: widget.fromTodayReview,
+              todayQueue: _todayQueue,
               onRestart: () {
                 if (widget.reviewOnly) {
                   _exerciseCache.clear();
@@ -1919,21 +2063,25 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
         ],
       );
     }
-    return AppPage(
-      title: widget.reviewOnly ? 'Ôn tập câu' : 'Câu của chủ đề',
-      contentMaxWidth: 1080,
-      scroll: false,
-      padding: EdgeInsets.zero,
-      actions: [
-        IconButton(
-          tooltip: 'Làm mới',
-          onPressed: _loading || _exerciseBusy || _submitting
-              ? null
-              : () => unawaited(_loadUnits(silent: false)),
-          icon: const Icon(Icons.refresh),
-        ),
-      ],
-      child: body,
+    return PopScope<Object?>(
+      canPop: !_submitting,
+      child: AppPage(
+        title: widget.reviewOnly ? 'Ôn tập câu' : 'Câu của chủ đề',
+        contentMaxWidth: 1080,
+        scroll: false,
+        padding: EdgeInsets.zero,
+        backEnabled: !_submitting,
+        actions: [
+          IconButton(
+            tooltip: 'Làm mới',
+            onPressed: _loading || _exerciseBusy || _submitting
+                ? null
+                : () => unawaited(_loadUnits(silent: false)),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        child: body,
+      ),
     );
   }
 }

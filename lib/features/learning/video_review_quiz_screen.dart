@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +9,7 @@ import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
 import '../../services/media/sign_video_prefetch.dart';
 import '../../widgets/ui.dart';
+import 'learning_notebook_models.dart';
 import 'learning_widgets.dart';
 import 'learning_copy.dart';
 
@@ -30,6 +33,8 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   bool loading = true, busy = false, adviceBusy = false, submitFailed = false;
   String? error, adviceError;
   bool dailyLimit = false;
+  ReviewQueue? todayQueueAfter;
+  bool todayQueueLoading = false, todayQueueFailed = false;
   final prefetch = SignVideoPrefetch();
   final scroll = ScrollController();
   LearningService get service => context.read<LearningService>();
@@ -75,6 +80,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       final unanswered = answers.indexOf('');
       index = unanswered < 0 ? 0 : unanswered;
       warm();
+      if (widget.todayReview && completed) {
+        unawaited(_refreshTodayQueueAfter());
+      }
     } catch (e) {
       if (mounted) error = message(e, 'Chưa tải được bài ôn tập. Hãy thử lại.');
     } finally {
@@ -127,8 +135,24 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     }
   }
 
+  Future<void> _refreshTodayQueueAfter() async {
+    if (!widget.todayReview || !mounted) return;
+    setState(() {
+      todayQueueLoading = true;
+      todayQueueFailed = false;
+    });
+    try {
+      final queue = await service.reviewQueue();
+      if (mounted) setState(() => todayQueueAfter = queue);
+    } catch (_) {
+      if (mounted) setState(() => todayQueueFailed = true);
+    } finally {
+      if (mounted) setState(() => todayQueueLoading = false);
+    }
+  }
+
   Future<void> submit() async {
-    if (busy) return;
+    if (busy || completed) return;
     final missing = answers.indexOf('');
     if (missing >= 0) {
       setState(() {
@@ -157,7 +181,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         ],
       ),
     );
-    if (accepted != true || !mounted || busy) return;
+    if (accepted != true || !mounted || busy || completed) return;
     setState(() {
       busy = true;
       error = null;
@@ -170,6 +194,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       setState(() => quiz = result);
       prefetch.warm([]);
       top();
+      if (widget.todayReview && completed) {
+        unawaited(_refreshTodayQueueAfter());
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -358,6 +385,60 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     return null;
   }
 
+  Widget _todayQueueStatusCard() {
+    final queue = todayQueueAfter;
+    final scheme = Theme.of(context).colorScheme;
+    final capReached = queue?.remaining == 0;
+    return Semantics(
+      liveRegion: true,
+      child: AppCard(
+        key: const ValueKey('review-today-queue-status'),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (todayQueueLoading && queue == null)
+              const BodyText('Đang cập nhật hàng đợi Ôn hôm nay…')
+            else if (queue != null) ...[
+              Text(
+                capReached
+                    ? 'Bạn đã đạt mục tiêu hôm nay (${queue.reviewedToday ?? 0}/${queue.dailyLimit ?? 0})'
+                    : queue.reviewedToday != null && queue.dailyLimit != null
+                    ? 'Tiến độ hôm nay: ${queue.reviewedToday}/${queue.dailyLimit} · Còn ${queue.remaining ?? 0} lượt'
+                    : 'Hàng đợi Ôn hôm nay tạm thời chưa đầy đủ.',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: capReached ? scheme.error : scheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 6),
+              BodyText(
+                queue.canStartSentenceSession
+                    ? 'Bước tiếp theo: còn ${queue.sentenceBatchCount} câu đến hạn${queue.totalDueSentences > queue.sentenceBatchCount ? ' (tổng ${queue.totalDueSentences} câu)' : ''}${queue.canStartWordSession ? ' và ${queue.wordItemCount} từ' : ''}.'
+                    : queue.canStartWordSession
+                    ? 'Còn ${queue.wordItemCount} từ đến hạn trong mục tiêu hôm nay.'
+                    : queue.message,
+              ),
+            ] else
+              const BodyText(
+                'Kết quả đã được lưu. Quay về Ôn hôm nay để xem hàng đợi mới nhất.',
+              ),
+            if (todayQueueFailed || queue?.degraded == true) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: todayQueueLoading ? null : _refreshTodayQueueAfter,
+                  child: const Text('Cập nhật hàng đợi'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget resultView() {
     final result = LearningRecord.from(quiz!['result'] as Map);
     final items = (result['items'] as List? ?? [])
@@ -368,6 +449,10 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Heading('Kết quả ôn tập', size: 24),
+        if (widget.todayReview) ...[
+          const SizedBox(height: 12),
+          _todayQueueStatusCard(),
+        ],
         const SizedBox(height: 12),
         AppCard(
           child: Column(
@@ -568,22 +653,62 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
               },
         footer: ready
             ? (completed || !supported || question == null || dailyLimit
-                  ? AppButton(
-                      widget.todayReview ? 'Về Ôn hôm nay' : 'Về chủ đề',
-                      icon: Icons.arrow_back,
-                      onPressed: () {
-                        if (Navigator.of(context).canPop()) {
-                          Navigator.pop(context);
-                        } else {
-                          replaceAppRoute(
-                            context,
-                            widget.todayReview
-                                ? '/learn'
-                                : '/learn/topic/${quiz!['topicId']}?stage=REVIEW',
-                          );
-                        }
-                      },
-                    )
+                  ? (widget.todayReview &&
+                            completed &&
+                            !dailyLimit &&
+                            todayQueueAfter?.canStartSentenceSession == true
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              AppButton(
+                                'Ôn tiếp câu đến hạn (${todayQueueAfter!.sentenceBatchCount} câu)',
+                                key: const ValueKey(
+                                  'review-continue-sentences-btn',
+                                ),
+                                icon: Icons.arrow_forward,
+                                onPressed: () {
+                                  if (Navigator.of(context).canPop()) {
+                                    Navigator.pop(
+                                      context,
+                                      'continue_sentences',
+                                    );
+                                  } else {
+                                    replaceAppRoute(context, '/learn');
+                                  }
+                                },
+                              ),
+                              const SizedBox(height: 8),
+                              AppButton(
+                                'Về Ôn hôm nay',
+                                outlined: true,
+                                icon: Icons.arrow_back,
+                                onPressed: () {
+                                  if (Navigator.of(context).canPop()) {
+                                    Navigator.pop(context);
+                                  } else {
+                                    replaceAppRoute(context, '/learn');
+                                  }
+                                },
+                              ),
+                            ],
+                          )
+                        : AppButton(
+                            widget.todayReview ? 'Về Ôn hôm nay' : 'Về chủ đề',
+                            icon: Icons.arrow_back,
+                            onPressed: () {
+                              if (Navigator.of(context).canPop()) {
+                                Navigator.pop(context);
+                              } else {
+                                replaceAppRoute(
+                                  context,
+                                  widget.todayReview
+                                      ? '/learn'
+                                      : '/learn/topic/${quiz!['topicId']}?stage=REVIEW',
+                                );
+                              }
+                            },
+                          ))
                   : Row(
                       children: [
                         IconButton(

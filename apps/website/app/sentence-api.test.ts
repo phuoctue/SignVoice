@@ -4,6 +4,7 @@ import { ApiError } from "../lib/app-session.ts";
 import { sessionExpired } from "../lib/auth-rules.ts";
 import {
 	classifySentenceError,
+	clearSentenceSessionSnapshot,
 	decodeSentenceReviewDue,
 	fetchSentenceReviewDue,
 	sentencePublicationLabels,
@@ -17,14 +18,18 @@ import {
 	isCompleteArrangement,
 	isExerciseExpired,
 	isFirstTryCorrectVerdict,
+	mergeReplayedVerdict,
 	moveArrangedItem,
 	pickInitialSentenceUnitId,
 	pickPracticeSentenceUnits,
+	readSentenceSessionSnapshot,
 	remainingWordsToUnlock,
+	sentenceSessionStorageKey,
 	type SessionRequest,
 	startSentenceExercise,
 	submitSentenceAnswer,
 	topicSentencesHref,
+	writeSentenceSessionSnapshot,
 } from "../lib/sentence-api.ts";
 
 const TOPIC_ID = "1123456789abcdef01234567";
@@ -434,6 +439,8 @@ test("due batch is bounded, decoded without answer fields and requests the revie
 		limit: 30,
 	});
 	assert.equal(data?.units.length, 1);
+	assert.equal(data?.totalDue, 200);
+	assert.equal(data?.batchLimit, 30);
 	assert.ok(data);
 	assert.equal(Reflect.get(data.units[0], "correctOptionId"), undefined);
 	assert.equal(
@@ -487,4 +494,84 @@ test("pickPracticeSentenceUnits selects up to 5 unlocked WATCH_AND_PICK_MEANING 
 		[4, 5, 7, 8, 2],
 	);
 	assert.deepEqual(pickPracticeSentenceUnits([makeUnit(1, { locked: true })]), []);
+});
+
+test("N4 sentence session snapshot preserves verdicts across reload, blocks expiry, and merges replayed meaning/gloss", () => {
+	const backing = new Map<string, string>();
+	const storage = {
+		getItem: (key: string) => backing.get(key) ?? null,
+		setItem: (key: string, value: string) => {
+			backing.set(key, value);
+		},
+		removeItem: (key: string) => {
+			backing.delete(key);
+		},
+	};
+	const key = sentenceSessionStorageKey({
+		accountKey: "u1",
+		reviewOnly: true,
+		fromTodayReview: true,
+	});
+	const savedAt = 1_700_000_000_000;
+	writeSentenceSessionSnapshot(
+		key,
+		{
+			savedAt,
+			activeUnitId: UNIT_1,
+			showCompletion: false,
+			tally: { answered: 1, correct: 1, firstTryCorrect: 1 },
+			verdictsByUnit: {
+				[UNIT_1]: {
+					exerciseId: EX_ID,
+					verdict: {
+						correct: true,
+						firstTry: true,
+						replayed: false,
+						vietnameseMeaning: "Xin chào, bạn khỏe không?",
+						signGloss: "XIN-CHÀO · BẠN-KHỎE-KHÔNG",
+					},
+				},
+			},
+			submittedExerciseIds: [EX_ID],
+		},
+		storage,
+	);
+	const restored = readSentenceSessionSnapshot(key, savedAt + 5_000, storage);
+	assert.ok(restored);
+	assert.equal(restored.activeUnitId, UNIT_1);
+	assert.deepEqual(restored.submittedExerciseIds, [EX_ID]);
+	assert.equal(
+		restored.verdictsByUnit[UNIT_1]?.verdict.vietnameseMeaning,
+		"Xin chào, bạn khỏe không?",
+	);
+
+	// Replayed receipt preserves previously revealed meaning & gloss
+	const merged = mergeReplayedVerdict(
+		{ correct: true, firstTry: true, replayed: true },
+		restored.verdictsByUnit[UNIT_1]?.verdict,
+	);
+	assert.equal(merged.replayed, true);
+	assert.equal(merged.vietnameseMeaning, "Xin chào, bạn khỏe không?");
+	assert.equal(merged.signGloss, "XIN-CHÀO · BẠN-KHỎE-KHÔNG");
+
+	// Expired snapshot (>30 min) is purged automatically
+	assert.equal(
+		readSentenceSessionSnapshot(key, savedAt + 31 * 60 * 1000, storage),
+		undefined,
+	);
+	assert.equal(backing.has(key), false);
+
+	// Clear helper removes snapshot explicitly
+	writeSentenceSessionSnapshot(
+		key,
+		{
+			savedAt,
+			tally: { answered: 0, correct: 0, firstTryCorrect: 0 },
+			verdictsByUnit: {},
+			submittedExerciseIds: [],
+		},
+		storage,
+	);
+	clearSentenceSessionSnapshot(key, storage);
+	assert.equal(backing.has(key), false);
 });
