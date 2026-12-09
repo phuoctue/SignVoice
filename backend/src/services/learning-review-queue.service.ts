@@ -7,7 +7,7 @@ import {ReviewQuiz} from '../models/ReviewQuiz.model';
 import {SentenceExercise} from '../models/SentenceProgress.model';
 import {UserSettings} from '../models/UserSettings.model';
 import {sentenceReviewDue} from './sentence-learning.service';
-import {retentionDay, retentionTimezone} from './learning-retention.service';
+import {learningDay as retentionDay, learningTimezone as retentionTimezone, learningDayRange} from './learning-day';
 import {learningAnomaly} from './learning-attempt-guards';
 import {AppError} from '../common/errors/AppError';
 import {createQueueReviewQuiz} from './review-quiz.service';
@@ -20,16 +20,15 @@ export async function reviewDayBudget(userId: Types.ObjectId, now = new Date()) 
   const settings = await UserSettings.findOne({userId}).select('learningGoals studyReminder.timezone').maxTimeMS(budget).lean();
   const timeZone = retentionTimezone(settings?.studyReminder?.timezone);
   const date = retentionDay(now, timeZone);
-  const dayMatch = (field: string) => ({$expr: {$eq: [{$dateToString: {date: `$${field}`, format: '%Y-%m-%d', timezone: timeZone}}, date]}});
-  const since = new Date(+now - 48 * 3600000);
+  const since = learningDayRange(date, timeZone).start;
   const [reviewed, sentencesDone] = await Promise.all([
     ReviewQuiz.aggregate<{total: number; ids: string[]}>([
       {$match: {userId, status: 'COMPLETED', kind: {$in: ['VIDEO_CHOICE', 'VIDEO_RECALL']}, completedAt: {$gte: since, $lte: now}}},
-      {$match: dayMatch('completedAt')}, {$unwind: '$result.items'},
+      {$unwind: '$result.items'},
       {$group: {_id: '$result.items.entryId'}}, {$group: {_id: null, total: {$sum: 1}, ids: {$push: '$_id'}}},
     ]).option({maxTimeMS: budget}),
     SentenceExercise.aggregate<{total: number; ids: Types.ObjectId[]}>([
-      {$match: {userId, mode: 'REVIEW', answeredAt: {$gte: since, $lte: now}}}, {$match: dayMatch('answeredAt')},
+      {$match: {userId, mode: 'REVIEW', answeredAt: {$gte: since, $lte: now}}},
       {$group: {_id: '$unitId'}}, {$group: {_id: null, total: {$sum: 1}, ids: {$push: '$_id'}}},
     ]).option({maxTimeMS: budget}),
   ]);

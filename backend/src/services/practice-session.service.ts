@@ -14,6 +14,9 @@ import { userTransaction } from './user-data.service';
 import { isCameraExempt } from './camera-exemption';
 import { signTemplateForVideo, withSignTemplates } from './sign-template.service';
 import { assertCameraProgress, cameraPolicy, withCameraProgressBatch } from './camera-practice.service';
+import {LEARNING_READ_OPTIONS, MAX_PRACTICE_WORDS} from './learning-query';
+
+const practiceWindow = (page: number) => ({skip: Math.max(0, page * TOPIC_PAGE_SIZE - MAX_PRACTICE_WORDS), limit: Math.min(page * TOPIC_PAGE_SIZE, MAX_PRACTICE_WORDS)});
 
 const MAX_ATTEMPTS = 5;
 const expired = () => new AppError('Phiên luyện tập đã hết hạn.', 410, 'PRACTICE_SESSION_EXPIRED');
@@ -57,7 +60,7 @@ function assertOpen(s: StoredPracticeSession) {
   if (s.status === 'EXPIRED' || s.expiresAt <= new Date()) throw expired();
 }
 async function ownedSession(userId: Types.ObjectId, id: Types.ObjectId, session: ClientSession | null = null) {
-  const s = await PracticeSession.findOne({ _id: id, userId }).session(session);
+  const s = await PracticeSession.findOne({ _id: id, userId }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session);
   if (!s) throw new AppError('Không tìm thấy phiên luyện tập.', 404, 'PRACTICE_SESSION_NOT_FOUND');
   if (s.status !== 'COMPLETED' && (s.status === 'EXPIRED' || s.expiresAt <= new Date())) {
     await PracticeSession.updateOne({ _id: id, userId, status: 'OPEN', expiresAt: { $lte: new Date() } }, { $set: { status: 'EXPIRED' } }, { session: session ?? undefined });
@@ -69,22 +72,23 @@ async function ownedSession(userId: Types.ObjectId, id: Types.ObjectId, session:
 /** One active snapshot per owner/topic/page. The account transaction also fences reset and deletion. */
 export async function startPracticeSession(userId: Types.ObjectId, topicId: Types.ObjectId, input: { page: number; review?: boolean; seedSalt?: string }) {
   return userTransaction(userId, async session => {
-    const topic = await Category.findOne({ _id: topicId, status: 'ACTIVE' }).session(session).lean();
+    const topic = await Category.findOne({ _id: topicId, status: 'ACTIVE' }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean();
     if (!topic) throw new AppError('Chủ đề không còn khả dụng.', 404, 'TOPIC_NOT_FOUND');
-    if (!await TopicEnrollment.exists({ userId, topicId }).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
+    if (!await TopicEnrollment.exists({ userId, topicId }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
     await PracticeSession.updateMany({ userId, topicId, page: input.page, status: 'OPEN', expiresAt: { $lte: new Date() } }, { $set: { status: 'EXPIRED' } }, { session });
-    const open = await PracticeSession.findOne({ userId, topicId, page: input.page, status: 'OPEN' }).session(session);
+    const open = await PracticeSession.findOne({ userId, topicId, page: input.page, status: 'OPEN' }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session);
+    const window = practiceWindow(input.page);
     const entries = await DictionaryEntry.find({ categoryId: topicId, status: 'PUBLISHED' })
-      .select('word aliases videoUrl thumbnailUrl notes').sort({ word: 1, _id: 1 }).limit(input.page * TOPIC_PAGE_SIZE).session(session).lean();
+      .select('word aliases videoUrl thumbnailUrl notes').sort({ word: 1, _id: 1 }).skip(window.skip).limit(window.limit).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean();
     if (open) {
       const targets = new Set(open.questions.map(q => String(q.targetEntryId)));
-      if (entries.every(entry => targets.has(String(entry._id)))) return sessionDto(open);
+      if (targets.size <= MAX_PRACTICE_WORDS && open.questions.length <= MAX_PRACTICE_WORDS * 2 && entries.every(entry => targets.has(String(entry._id)))) return sessionDto(open);
       await PracticeSession.updateOne({_id: open._id, userId}, {$set: {status: 'EXPIRED'}}, {session});
     }
     return withLearningAssets(entries as unknown as Record<string, unknown>[], async () => {
-      const pageEntries = entries.slice((input.page - 1) * TOPIC_PAGE_SIZE, input.page * TOPIC_PAGE_SIZE);
+      const pageEntries = entries.slice((input.page - 1) * TOPIC_PAGE_SIZE - window.skip);
       if (!pageEntries.length) throw new AppError('Trang học không tồn tại.', 404, 'PRACTICE_PAGE_NOT_FOUND');
-      const progress = new Map((await WordProgress.find({ userId, entryId: {$in: entries.map(entry => entry._id)} }).select('entryId stage nextReviewAt').session(session).lean()).map(p => [String(p.entryId), p]));
+      const progress = new Map((await WordProgress.find({ userId, entryId: {$in: entries.map(entry => entry._id)} }).select('entryId stage nextReviewAt').maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean()).map(p => [String(p.entryId), p]));
       // One indexed latest receipt per relevant word, never materialize the owner's full practice history.
       const prior = input.review === false ? [] : await DictionaryEntry.aggregate<{_id: Types.ObjectId; score?: number | null}>([
         {$match: {_id: {$in: entries.map(entry => entry._id)}}},
@@ -93,14 +97,14 @@ export async function startPracticeSession(userId: Types.ObjectId, topicId: Type
           {$sort: {createdAt: -1, _id: -1}}, {$limit: 1}, {$project: {score: 1}},
         ], as: 'latest'}},
         {$project: {score: {$first: '$latest.score'}}},
-      ]).session(session);
+      ]).option(LEARNING_READ_OPTIONS).session(session);
       const missed = prior.filter(row => row.score === 0).map(row => String(row._id));
       const now = new Date();
       const words = entries.map(entry => ({ id: String(entry._id), word: entry.word, aliases: entry.aliases,
         videoPath: withAvailableMedia({ videoUrl: entry.videoUrl }).videoUrl,
         stage: isReviewDue(progress.get(String(entry._id)), now) ? 'REVIEW' : progress.get(String(entry._id))?.stage ?? 'LEARNING',
       }));
-      // The round covers every completed study page, including earlier pages.
+      // Keep cumulative coverage in a bounded window ending at the requested page.
       const pageWords = words;
       const previous: typeof words = [];
       // Random server entropy prevents known page content + client salt from predicting the correct option order.
@@ -137,10 +141,11 @@ export async function startPracticeSession(userId: Types.ObjectId, topicId: Type
 export async function getPracticeSession(userId: Types.ObjectId, id: Types.ObjectId) {
   const stored = await ownedSession(userId, id);
   if (stored.status === 'OPEN' && stored.source !== 'MISTAKES') {
+    const window = practiceWindow(stored.page);
     const entries = await DictionaryEntry.find({categoryId: stored.topicId, status: 'PUBLISHED'})
-      .select('_id').sort({word: 1, _id: 1}).limit(stored.page * TOPIC_PAGE_SIZE).lean();
+      .select('_id').sort({word: 1, _id: 1}).skip(window.skip).limit(window.limit).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).lean();
     const targets = new Set(stored.questions.map(q => String(q.targetEntryId)));
-    if (entries.some(entry => !targets.has(String(entry._id)))) {
+    if (targets.size > MAX_PRACTICE_WORDS || stored.questions.length > MAX_PRACTICE_WORDS * 2 || entries.some(entry => !targets.has(String(entry._id)))) {
       await PracticeSession.updateOne({_id: stored._id, userId, status: 'OPEN'}, {$set: {status: 'EXPIRED'}});
       throw expired();
     }

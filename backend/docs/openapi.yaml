@@ -570,6 +570,45 @@ components:
         needsReview: {type: boolean}
         reviewedAt: {type: string, format: date-time}
         reviewedBy: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+    EditorialProvenance:
+      type: object
+      readOnly: true
+      required: [originalSource]
+      description: Immutable origin; legacy values are derived without writes from explicit tags, Nguồn notes and contentSource. Legacy importedAt is the existing createdAt (record insertion time), omitted when unavailable. Generation date and model version are never guessed.
+      properties:
+        originalSource: {type: string, maxLength: 100}
+        sourceRef: {type: string, maxLength: 2000}
+        importedAt: {type: string, format: date-time}
+        generatedAt: {type: string, format: date-time}
+        modelVersion: {type: string, maxLength: 200}
+    EditorialChecklist:
+      type: object
+      additionalProperties: false
+      required: [meaning, example, videoMatch, rights]
+      properties:
+        meaning: {type: boolean}
+        example: {type: boolean}
+        videoMatch: {type: boolean}
+        rights: {type: boolean}
+    EditorialReview:
+      type: object
+      readOnly: true
+      required: [status, version, checklist]
+      properties:
+        status: {type: string, enum: [UNREVIEWED, CHANGES_REQUESTED, APPROVED]}
+        version: {type: integer, minimum: 0}
+        reviewerId: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+        reviewedAt: {type: string, format: date-time}
+        checklist: {$ref: '#/components/schemas/EditorialChecklist'}
+        note: {type: string, maxLength: 1000}
+    EditorialMediaRights:
+      type: object
+      additionalProperties: false
+      required: [state]
+      description: OWNER_APPROVED records an explicit owner waiver, not independently cleared rights. APPROVED requires OWNER_APPROVED or CLEARED and a nonempty evidenceRef. License reference files alone do not grant permission.
+      properties:
+        state: {type: string, enum: [UNKNOWN, OWNER_APPROVED, CLEARED, RESTRICTED]}
+        evidenceRef: {type: string, minLength: 1, maxLength: 2000}
     AdminContentReviewEntry:
       type: object
       description: Full management dictionary entry, including optional editorial metadata. Category is populated with name and slug.
@@ -589,14 +628,23 @@ components:
             slug: {type: string}
         contentSource: {$ref: '#/components/schemas/ContentSource'}
         contentReview: {$ref: '#/components/schemas/ContentReview'}
+        provenance: {$ref: '#/components/schemas/EditorialProvenance'}
+        editorialReview: {$ref: '#/components/schemas/EditorialReview'}
+        mediaRights: {$ref: '#/components/schemas/EditorialMediaRights'}
+        priority: {type: integer, minimum: 0, maximum: 4}
+        priorityReason: {type: string, enum: [REPORTED, HARD_WORD, UNREVIEWED, UNKNOWN_SOURCE, OTHER]}
     AdminContentUpdate:
       type: object
       additionalProperties: false
       minProperties: 1
-      description: Trimmed plain text only; HTML, encoded HTML, control characters and URLs are rejected. At least one text field or markReviewed=true is required. Any submitted text edit or markReviewed=true sets HUMAN, needsReview=false and server-owned reviewer/time; markReviewed=false alone is invalid. No publication status change.
+      description: Text and note use trimmed plain text without HTML, URLs or controls. expectedVersion is optional for old clients; present stale values return 409 and absent values create an unversionedWrite audit flag. Every successful save increments version. markReviewed=true aliases APPROVED and uses the same approval checks. All four checklist values, a nonmissing video, resolved rights and evidenceRef are required to approve. Editing approved text without explicit reapproval resets review to UNREVIEWED with an empty checklist. Legacy contentSource becomes HUMAN and contentReview.needsReview=false for compatibility; provenance remains immutable. No publication status change.
       anyOf:
         - required: [definition]
         - required: [usageExample]
+        - required: [status]
+        - required: [checklist]
+        - required: [note]
+        - required: [mediaRights]
         - required: [markReviewed]
           properties:
             markReviewed: {enum: [true]}
@@ -604,6 +652,11 @@ components:
         definition: {type: string, minLength: 5, maxLength: 300}
         usageExample: {type: string, maxLength: 200}
         markReviewed: {type: boolean}
+        expectedVersion: {type: integer, minimum: 0, maximum: 9007199254740990}
+        status: {type: string, enum: [UNREVIEWED, CHANGES_REQUESTED, APPROVED]}
+        checklist: {$ref: '#/components/schemas/EditorialChecklist'}
+        note: {type: string, maxLength: 1000}
+        mediaRights: {$ref: '#/components/schemas/EditorialMediaRights'}
     ContentReviewCounts:
       type: object
       required: [byContentSource, byNeedsReview]
@@ -640,6 +693,12 @@ components:
           $ref: '#/components/schemas/ContentSource'
         contentReview:
           $ref: '#/components/schemas/ContentReview'
+        provenance:
+          $ref: '#/components/schemas/EditorialProvenance'
+        editorialReview:
+          $ref: '#/components/schemas/EditorialReview'
+        mediaRights:
+          $ref: '#/components/schemas/EditorialMediaRights'
         videoUrl:
           type: string
           example: "https://example.com/videos/xin-chao.mp4"
@@ -4387,12 +4446,14 @@ paths:
       tags: [Dictionary]
       summary: Owned learning timeline including labeled last-state records from older progress
       operationId: getPersonalLearningHistory
+      description: Optional cursor=start begins keyset pagination; continue with nextCursor and page=1, retaining filters. Each query has a 1500ms database budget. Camera fingerprints are never returned. Counts are separate exact reads and can change during concurrent writes.
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: query, name: pageSize, schema: { type: integer, enum: [10, 20, 50], default: 10 } }
         - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
         - { in: query, name: search, schema: { type: string, maxLength: 80 } }
         - { in: query, name: entryId, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
+        - { in: query, name: cursor, schema: { type: string, maxLength: 200 }, description: start or the preceding nextCursor; requires page=1 }
       responses:
         '200':
           description: Newest owned records with bounded page size, filtered before pagination; no userId in records
@@ -4406,6 +4467,7 @@ paths:
                     type: object
                     properties:
                       pagination: { type: object }
+                      nextCursor: { type: string, nullable: true, description: Position for the next page; null at the end }
                       items:
                         type: array
                         items:
@@ -5935,7 +5997,7 @@ paths:
       tags: [Admin]
       operationId: listDictionaryContentReview
       summary: List dictionary editorial review queue and counts
-      description: Requires management access (admin:access or staff:access) and dictionary:read. All filters are optional and combined. Counts and total cover all filtered rows before pagination, including all publication statuses. UNKNOWN matches null or missing contentSource. needsReview=false includes absent review metadata. Search is a literal case-insensitive word substring. Sort is updatedAt descending, then _id descending.
+      description: Requires management access and dictionary:read. Filters combine with AND; counts cover all filtered rows before pagination. Legacy contentSource UNKNOWN matches null/missing; needsReview=false includes missing metadata. Search is a literal case-insensitive word substring. Default priority sorts active OPEN/IN_REVIEW reports first, then real-learner failed practice/quiz/camera words, UNREVIEWED, UNKNOWN origin and other entries; ties use _id ascending. Optional updatedAt sorts descending with _id ascending. Opaque keyset cursors bind filters and sort; do not combine cursor with page greater than 1. Queue updates can change priority; refresh from page 1 after saves. Metadata is derived lazily without writes; no publish gating or legacy publication changes.
       security:
         - bearerAuth: []
       x-permissions: [dictionary:read]
@@ -5947,6 +6009,24 @@ paths:
           name: contentSource
           schema: {type: string, enum: [AI_DRAFT, HUMAN, UNKNOWN]}
         - in: query
+          name: reviewStatus
+          schema: {type: string, enum: [UNREVIEWED, CHANGES_REQUESTED, APPROVED]}
+        - in: query
+          name: rights
+          schema: {type: string, enum: [UNKNOWN, OWNER_APPROVED, CLEARED, RESTRICTED]}
+        - in: query
+          name: source
+          schema: {type: string, enum: [VSL400, VIESIGN_10K, DICTNEW, LEGACY_NOTES, AI_DRAFT, HUMAN, UNKNOWN]}
+        - in: query
+          name: sort
+          schema: {type: string, enum: [priority, updatedAt], default: priority}
+        - in: query
+          name: pageSize
+          schema: {type: integer, minimum: 1, maximum: 50}
+        - in: query
+          name: cursor
+          schema: {type: string, maxLength: 1000}
+        - in: query
           name: category
           schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
         - in: query
@@ -5957,7 +6037,7 @@ paths:
           schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}
         - in: query
           name: limit
-          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
       responses:
         '200':
           description: Filtered entries and counts (no default needsReview filter)
@@ -5975,6 +6055,7 @@ paths:
                       items:
                         type: array
                         items: {$ref: '#/components/schemas/AdminContentReviewEntry'}
+                      nextCursor: {type: string, nullable: true}
                       pagination:
                         type: object
                         required: [page, limit, total, pages]
@@ -6021,6 +6102,8 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Missing management/write permission or existing content editing guard denied}
         '404': {description: Dictionary entry not found}
+        '409': {description: CONTENT_REVIEW_CONFLICT; expectedVersion is stale, reload before saving}
+        '422': {description: CONTENT_REVIEW_INVALID; approval checklist, video or rights incomplete, or conflicting markReviewed and status}
   /api/v1/admin/dictionary/{id}:
     patch:
       tags:

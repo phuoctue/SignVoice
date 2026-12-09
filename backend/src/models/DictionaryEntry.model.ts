@@ -1,5 +1,6 @@
 import { Schema, model, Document, Types } from 'mongoose';
 import type { FilterQuery } from 'mongoose';
+import {REVIEW_STATUSES, RIGHTS_STATES, Provenance, EditorialReview, MediaRights} from '../services/editorial-metadata';
 
 /**
  * Entry status
@@ -41,6 +42,9 @@ export interface IDictionaryEntry extends Document {
   definition: string; // Explanation
   contentSource?: 'AI_DRAFT' | 'HUMAN' | null;
   contentReview?: { needsReview: boolean; reviewedAt?: Date; reviewedBy?: Types.ObjectId };
+  provenance?: Provenance;
+  editorialReview?: EditorialReview;
+  mediaRights?: MediaRights;
   
   // Media
   videoUrl: string; // Primary demo video (required)
@@ -93,6 +97,20 @@ const DictionaryEntrySchema = new Schema<IDictionaryEntry>(
     moderationDecision: {type: String, enum: ['APPROVED', 'REJECTED']},
     referenceMissing:{type:Boolean,default:false},
     contentSource: { type: String, enum: ['AI_DRAFT', 'HUMAN', null], default: null },
+    provenance: {type: new Schema({
+      originalSource: {type: String, required: true, maxlength: 100}, sourceRef: {type: String, maxlength: 2000},
+      importedAt: Date, generatedAt: Date, modelVersion: {type: String, maxlength: 200},
+    }, {_id: false}), default: undefined},
+    editorialReview: {type: new Schema({
+      status: {type: String, enum: REVIEW_STATUSES, required: true, default: 'UNREVIEWED'},
+      version: {type: Number, min: 0, required: true, default: 0, validate: Number.isSafeInteger},
+      reviewerId: {type: Schema.Types.ObjectId, ref: 'User'}, reviewedAt: Date,
+      checklist: {meaning: {type: Boolean, default: false}, example: {type: Boolean, default: false},
+        videoMatch: {type: Boolean, default: false}, rights: {type: Boolean, default: false}},
+      note: {type: String, maxlength: 1000},
+    }, {_id: false}), default: undefined},
+    mediaRights: {type: new Schema({state: {type: String, enum: RIGHTS_STATES, required: true},
+      evidenceRef: {type: String, maxlength: 2000}}, {_id: false}), default: undefined},
     contentReview: {
       type: new Schema({
         needsReview: { type: Boolean, required: true },

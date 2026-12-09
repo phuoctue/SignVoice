@@ -45,6 +45,34 @@ afterAll(async () => {
 });
 
 describe('Personal learning history', () => {
+  it('pages with a validated cursor, isolates owners and strips internal camera fingerprints', async () => {
+    const owner = new Types.ObjectId(), entryId = new Types.ObjectId();
+    const at = new Date('2026-12-09T16:59:00Z');
+    await LearningEvent.collection.insertMany(Array.from({length: 23}, (_, i) => ({userId: owner, entryId, topicId,
+      word: `Cursor ${i}`, topicName: 'History', kind: 'CAMERA', createdAt: at, camera: {attemptId: `perf1_attempt_${i}`, fingerprint: 'private-fingerprint', outcome: 'FAIL'}})));
+    await WordProgress.insertMany(Array.from({length: 7}, () => ({userId: owner, topicId, entryId: new Types.ObjectId(), stage: 'REVIEW', reviewedAt: at})));
+    await LearningEvent.collection.insertOne({userId: userA, entryId, topicId, word: 'Other owner', topicName: 'History', kind: 'SELF_RATED', createdAt: at});
+    const {learningHistory} = await import('../src/services/learning-history.service');
+    let cursor: string | undefined = 'start';
+    const seen: string[] = [];
+    while (cursor) {
+      const result = await learningHistory(owner, 1, '', undefined, 10, cursor);
+      expect(result.pagination.total).toBe(30);
+      expect(result.items.length).toBeLessThanOrEqual(10);
+      expect(JSON.stringify(result)).not.toMatch(/private-fingerprint|fingerprint|userId|Other owner/);
+      seen.push(...result.items.map(item => String(item._id)));
+      cursor = result.nextCursor || undefined;
+    }
+    expect(seen).toHaveLength(30); expect(new Set(seen).size).toBe(30);
+    await expect(learningHistory(owner, 2, '', undefined, 10, 'start')).rejects.toMatchObject({statusCode: 400});
+    for (const value of ['bad', 'x'.repeat(201), Buffer.from('["invalid","bad"]').toString('base64url')]) {
+      await request(app).get(`/api/v1/learning/history?cursor=${value}`).set('Authorization', a).expect(400);
+    }
+    await request(app).get('/api/v1/learning/history?cursor=start').set('Authorization', b).expect(200);
+    await LearningEvent.deleteMany({userId: owner});
+    await WordProgress.deleteMany({userId: owner});
+    await LearningEvent.deleteMany({userId: userA, entryId});
+  });
   it('requires auth, validates filters and presents actual legacy review time', async () => {
     await request(app).get('/api/v1/learning/history').expect(401);
     await request(app).get('/api/v1/learning/history?page=-1').set('Authorization', a).expect(400);
@@ -123,5 +151,15 @@ describe('Personal learning history', () => {
     expect(await LearningEvent.countDocuments({ userId: userB })).toBe(0);
     expect(await User.exists({ _id: userB })).toBeNull();
     expect((await User.findById(userA))!.status).toBe('ACTIVE');
+  });
+  it('preserves topic-start snapshots and goal mutations but skips personal words and rejected mutations', async () => {
+    const rewards = await import('../src/services/rewards.service');
+    const evaluate = vi.spyOn(rewards, 'evaluateRewards').mockResolvedValue(undefined);
+    await request(app).post(`/api/v1/learning/topics/${topicId}/start`).set('Authorization', a).send({}).expect(200);
+    await request(app).post('/api/v1/learning/my-words').set('Authorization', a).send({word: 'PERF1 private word', definition: 'No learning event.'}).expect(201);
+    await request(app).patch('/api/v1/learning/GOALS').set('Authorization', a).send({newWords: 7, reviewWords: 12}).expect(200);
+    await request(app).patch('/api/v1/learning/goals').set('Authorization', a).send({newWords: 0, reviewWords: 12}).expect(400);
+    await vi.waitFor(() => expect(evaluate).toHaveBeenCalledTimes(2));
+    expect(evaluate).toHaveBeenCalledWith(userA);
   });
 });
