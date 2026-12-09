@@ -69,7 +69,7 @@ router.get('/admin', wrap(async (req, res) => {
 }));
 router.patch('/admin/:entryId/resolve', wrap(async (req, res) => {
   const entryId = parse(id, req.params.entryId);
-  const {through} = parse(z.object({through: z.string().datetime()}).strict(), req.body);
+  const {through} = parse(z.object({through: z.iso.datetime()}).strict(), req.body);
   if (+new Date(through) > Date.now()) throw new AppError('Mốc thời gian chưa hợp lệ.', 400, 'INVALID_SCORING_REPORT');
   const result = await ScoringReport.updateMany({entryId: new Types.ObjectId(entryId), resolvedAt: null,
     createdAt: {$lte: new Date(through)}}, {$set: {resolvedAt: new Date()}});

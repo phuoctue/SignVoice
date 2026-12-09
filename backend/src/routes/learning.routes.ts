@@ -296,9 +296,15 @@ const personalSchema = z.object({
   definition: z.string().trim().min(1).max(2000),
   usageExample: z.string().trim().max(1000).default(''),
   notes: z.string().trim().max(2000).default(''),
-  imageUrl: z.string().max(1500000).default('').refine(value => safeMedia(value) || /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(value)),
-  videoUrl: z.string().max(2000).default('').refine(safeMedia),
+  imageUrl: z.string().max(1500000).refine(value => safeMedia(value) || /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(value)).default(''),
+  videoUrl: z.string().max(2000).refine(safeMedia).default(''),
 }).strict();
+const personalPatchSchema = personalSchema.partial().extend({
+  usageExample: personalSchema.shape.usageExample.removeDefault().optional(),
+  notes: personalSchema.shape.notes.removeDefault().optional(),
+  imageUrl: personalSchema.shape.imageUrl.removeDefault().optional(),
+  videoUrl: personalSchema.shape.videoUrl.removeDefault().optional(),
+});
 
 router.get('/my-words', wrap(async (req, res) => {
   const { page, search } = parse(querySchema, req.query);
@@ -318,7 +324,7 @@ router.post('/my-words', wrap(async (req, res) => {
   return res.status(201).json({ success: true, data: word });
 }));
 router.patch('/my-words/:id', wrap(async (req, res) => {
-  const body = parse(personalSchema.partial(), req.body);
+  const body = parse(personalPatchSchema, req.body);
   const id = objectId(req.params.id);
   const word = await userTransaction(req.user!.id, async session => PersonalWord.findOneAndUpdate({ _id: id, userId: req.user!.id }, { $set: body }, { new: true, runValidators: true, session }));
   if (!word) throw new AppError('Không tìm thấy từ của bạn.', 404, 'PERSONAL_WORD_NOT_FOUND');

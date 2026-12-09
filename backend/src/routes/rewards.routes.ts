@@ -26,7 +26,7 @@ const id = z.string().regex(/^[a-f\d]{24}$/i);
 const objectId = (value: unknown) => new Types.ObjectId(parse(id, value));
 const empty = z.object({}).strict();
 const reason = z.string().trim().min(3).max(500);
-const instant = z.string().datetime({offset: true}).transform(value => new Date(value)).nullable().default(null);
+const instant = z.iso.datetime({offset: true}).transform(value => new Date(value)).nullable().default(null);
 const definitionSchema = z.object({name: z.string().trim().min(1).max(100), description: z.string().trim().max(500).default(''),
   message: z.string().trim().max(160).default(''), avatarKey: z.string().refine(v=>avatarKeys.includes(v)).optional(),
   icon: z.string().trim().max(100).default('🏅'), kind: z.enum(creatableRewardKinds), frameStyle: z.enum(frameStyles).optional(), tier: z.enum(rewardTierKeys).optional(),
@@ -184,7 +184,7 @@ adminRewardsRouter.post('/', requirePermission('rewards:write'), wrap(async (req
   return res.status(201).json({success: true, data: item});
 }));
 adminRewardsRouter.get('/grants', requirePermission('rewards:read'), wrap(async (req, res) => {
-  const query = parse(z.object({reward: id.optional(), user: id.optional(), from: z.string().datetime({offset: true}).optional(), to: z.string().datetime({offset: true}).optional(),
+  const query = parse(z.object({reward: id.optional(), user: id.optional(), from: z.iso.datetime({offset: true}).optional(), to: z.iso.datetime({offset: true}).optional(),
     page: z.coerce.number().int().min(1).max(100000).default(1), limit: z.coerce.number().int().min(1).max(50).default(50), export: z.enum(['csv']).optional()}).strict(), req.query);
   const filter = {...(query.reward ? {definitionId: objectId(query.reward)} : {}), ...(query.user ? {userId: objectId(query.user)} : {}),
     ...(query.from || query.to ? {grantedAt: {...(query.from ? {$gte: new Date(query.from)} : {}), ...(query.to ? {$lte: new Date(query.to)} : {})}} : {})};

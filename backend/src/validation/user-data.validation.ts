@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid ID');
 export const httpUrl = z.string().url().refine(value => /^https?:\/\//i.test(value), 'Only HTTP/HTTPS URLs are allowed');
 const integer = (fallback: number, max: number, min = 0) =>
-  z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(min).max(max)).default(String(fallback));
+  z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(min).max(max)).prefault(String(fallback));
 export const offsetQuery = z.object({ limit: integer(20, 100, 1), skip: integer(0, 100000) }).strict();
 export const idParams = z.object({ id: objectId });
 export const profileBody = z.object({
@@ -39,7 +39,10 @@ export const conversationBody = z.object({
   direction: z.enum(['TEXT', 'SIGN_TO_SPEECH', 'SPEECH_TO_TEXT']).default('TEXT'),
   favorite: z.boolean().default(false),
 }).strict();
-export const conversationPatch = conversationBody.partial().strict().refine(value => Object.keys(value).length > 0, 'No changes provided');
+export const conversationPatch = conversationBody.partial().extend({
+  direction: conversationBody.shape.direction.removeDefault().optional(),
+  favorite: conversationBody.shape.favorite.removeDefault().optional(),
+}).strict().refine(value => Object.keys(value).length > 0, 'No changes provided');
 export const conversationQuery = z.object({
   page: integer(1, 100000, 1), limit: integer(20, 100, 1),
   search: z.string().trim().max(200).optional(),
