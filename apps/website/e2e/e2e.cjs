@@ -8,7 +8,7 @@ const { createRequire } = require("node:module");
 const { connect, createServer: createTcpServer } = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
-const { checkBrowserHistory, checkGuestLogoutHistory } = require("./browser-history.cjs");
+const { checkBrowserHistory } = require("./browser-history.cjs");
 
 const { chromium } = require(process.env.W3_PLAYWRIGHT || "playwright");
 const root = path.resolve(__dirname, "../../..");
@@ -214,16 +214,16 @@ async function checkSite(browser) {
   assert.equal((await visit(page, "/")).headers()["permissions-policy"], "camera=(), microphone=()");
   assert.match(await page.locator("h1").innerText(), /Hiểu nhau hơn/);
   const heroActions = page.locator(".hero .actions");
-  assert.equal(await heroActions.getByRole("link", { name: "Dùng thử tài khoản khách" }).count(), 0);
+  assert.equal(await heroActions.getByRole("link", { name: "Đăng ký tài khoản" }).count(), 0);
   assert.equal(await heroActions.getByRole("link", { name: "Tra từ điển", exact: true }).count(), 1);
   const apk = heroActions.getByRole("link", { name: "Tải ứng dụng Android (tệp APK)" });
   assert.equal(await apk.count(), 1);
   assert.equal(await apk.getAttribute("href"), "https://github.com/phuoctue/SignVoice/releases/download/android-test/signvoice-test.apk");
   assert.equal(await apk.getAttribute("rel"), "noopener noreferrer");
-  assert.equal(await page.locator(".last-cta .actions").getByRole("link", { name: "Dùng thử tài khoản khách" }).count(), 1);
-  assert.equal(await page.locator("main .actions").getByRole("link", { name: "Dùng thử tài khoản khách" }).count(), 1);
-  for (const link of await page.getByRole("link", { name: "Dùng thử tài khoản khách" }).all()) {
-    assert.equal(await link.getAttribute("href"), "/dang-nhap");
+  assert.equal(await page.locator(".last-cta .actions").getByRole("link", { name: "Đăng ký tài khoản" }).count(), 1);
+  assert.equal(await page.locator("main .actions").getByRole("link", { name: "Đăng ký tài khoản" }).count(), 1);
+  for (const link of await page.getByRole("link", { name: "Đăng ký tài khoản" }).all()) {
+    assert.equal(await link.getAttribute("href"), "/dang-ky");
   }
   for (const link of await page.getByRole("link", { name: "Tra từ điển", exact: true }).all()) {
     assert.equal(await link.getAttribute("href"), "/tu-dien");
@@ -370,13 +370,11 @@ async function checkLegacyLinks(browser, width = 1440) {
   const page = await context.newPage();
   if (localSite) await visit(page, "/");
   else await checkHandDemo(page);
-  const widget = page.getByRole("link", { name: "Dùng thử tài khoản khách" }).first();
-  assert.equal(await widget.getAttribute("href"), "/dang-nhap");
+  const widget = page.getByRole("link", { name: "Đăng ký tài khoản" }).first();
+  assert.equal(await widget.getAttribute("href"), "/dang-ky");
   await widget.click();
-  await page.waitForURL(site + "/dang-nhap");
-  await page.getByTestId("auth-guest").click();
-  await page.getByTestId("auth-confirm-guest").waitFor();
-  await page.getByRole("button", { name: "Để sau", exact: true }).click();
+  await page.waitForURL(site + "/dang-ky");
+  await page.getByTestId("auth-form").waitFor();
 
   // Links shared by the Android app and old bookmarks open Next screens; unknown ones never leave the site.
   const code = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
@@ -730,12 +728,6 @@ async function checkLocalLauncher() {
     const history = await browser.newPage();
     await checkBrowserHistory(history, site);
     await history.context().close();
-    for (const fromDictionary of [false, true]) {
-      const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-      try { await checkGuestLogoutHistory(await context.newPage(), site, fromDictionary); }
-      finally { await context.close(); }
-    }
-    console.log("PASS guest logout via account menu and guest panel, Back ×1/×2 and restored protected page");
     for (const [width, height] of [[1440, 960], [768, 1024], [390, 844]]) {
       for (const colorScheme of ["light", "dark"]) {
         const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce", colorScheme });
@@ -825,7 +817,7 @@ async function checkLocalLauncher() {
     }
     if (realDictionary) await checkRealDictionary(browser, total);
     assert.deepEqual(deferred, []);
-    console.log("PASS local launcher, one Back, layout and console at 1440/768/390, guest consent and old Flutter links");
+    console.log("PASS local launcher, one Back, layout and console at 1440/768/390, registration CTA and old Flutter links");
   } finally {
     await browser.close();
   }

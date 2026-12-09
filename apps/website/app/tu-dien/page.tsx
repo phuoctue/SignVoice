@@ -1,6 +1,6 @@
 import type { DictionaryPage } from "@signvoice/api-client";
 import { redirect } from "next/navigation";
-import { ActionLink, guestEntry, guestLabel } from "../../components/ui/action-link";
+import { ActionLink } from "../../components/ui/action-link";
 import { DictionaryRetry } from "../../components/ui/dictionary-state";
 import { EntryCards } from "../../components/ui/entry-cards";
 import { Arrow } from "../../components/ui/icon";
@@ -48,7 +48,7 @@ export default async function Catalog({ searchParams }: CatalogProps) {
         <div className="split catalog-heading">
           <div><h1>Từ điển ký hiệu</h1>
             <p className="intro">Tra từ trong đời sống, theo chủ đề hoặc bằng tên mục từ.</p></div>
-          <ActionLink href={guestEntry} arrow="out">{guestLabel}</ActionLink>
+          <ActionLink href="/dang-ky" arrow="out">Đăng ký tài khoản</ActionLink>
         </div>
         <CatalogToolbar query={query} categories={categories} total={result?.pagination.total} />
       </div>

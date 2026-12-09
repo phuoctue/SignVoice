@@ -10,6 +10,12 @@ Mốc **2026-12-09**. Trạng thái hạ tầng do owner/Lead cung cấp; chưa 
 - **Sync một chiều dev → deploy/render-test:** tích hợp thay đổi dev đã review vào test, giải quyết conflict để giữ config/guard/demo riêng của test, kiểm tra diff trước commit. Không merge cả nhánh test ngược dev; chức năng chung cần đưa về dev bằng task/diff riêng.
 - **Blueprint Sync áp dụng env `value:` của YAML**, kể cả khi không autoDeploy. Soát diff cấu hình và Environment trước Apply; Dashboard mail/queue có thể bị YAML đưa về giá trị cũ. Secrets `sync:false` nhập riêng; không đưa secret vào YAML. Giữ JWT, TTL, session-chain và `PRODUCTION_REWARD_SEED=false`.
 
+## Ngừng cấp tài khoản khách
+
+Quyết định owner ngày 2026-12-09: web và Android ngừng cung cấp chế độ khách/dùng thử. Giữ **`GUEST_GRANTS_PAUSED=true`** trong production (`render.prod.yaml`); launcher mặc định `true` và truyền giá trị vào API. `POST /api/v1/auth/guest` trả **503 / `GUEST_GRANTS_PAUSED`**, cả cấp mới và thay lượt. Chỉ owner được chủ động mở lại bằng `false`; không thay đổi Dashboard hay deploy trong task mã nguồn.
+
+Không xóa endpoints/models guest, cleanup hoặc `convert-guest`: phiên guest cũ vẫn có thể mở trang đăng ký/chuyển dữ liệu theo quyền và hạn máy chủ. Website hiển thị thông báo ngừng hỗ trợ cùng đăng ký/đăng xuất; từ điển công khai giữ nguyên. Đăng nhập, đăng ký và phiên người dùng thường không đổi.
+
 ## DNS và thời lượng Free
 
 Cloudflare quản lý zone: **CNAME `@` và `www` → `signvoice-vdd0.onrender.com`, DNS only**; apex flattening, www redirect apex trên Render. Giữ nguyên Brevo DKIM/DMARC/brand CNAMEs ở DNS only; TXT/MX/SPF/verification giữ đúng type/value đã xác minh. Không proxy CNAME xác thực, không tạo hai SPF cùng tên, không đổi DNS ở nhà đăng ký. [Cloudflare/Render](https://render.com/docs/configure-cloudflare-dns).

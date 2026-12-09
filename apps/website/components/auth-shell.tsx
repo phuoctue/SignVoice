@@ -7,8 +7,8 @@ import {
   validateAuth,
 } from "../lib/auth-rules";
 import { guestConvertPath } from "../lib/app-routes";
-import { clearGuestLogin, clearSessionHint, finishGuestOperation, guestLoginAllowed, guestOperation, hasSessionHint, publishSession } from "../lib/auth-session";
-import { guestConsent, guestLoginNotice } from "../lib/guest";
+import { clearGuestLogin, clearSessionHint, guestLoginAllowed, hasSessionHint, publishSession } from "../lib/auth-session";
+import { guestLoginNotice } from "../lib/guest";
 
 const headings = { login: "Đăng nhập", register: "Tạo tài khoản", forgot: "Quên mật khẩu?" };
 const panelTitles: Record<AuthMode, string> = {
@@ -89,15 +89,6 @@ function BrandHandMark() {
   );
 }
 
-function ExploreIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="9.5" />
-      <polygon points="15.5 8.5 13.7 13.7 8.5 15.5 10.3 10.3 15.5 8.5" />
-    </svg>
-  );
-}
-
 export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResult }: AuthShellProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [displayMode, setDisplayMode] = useState<AuthMode>(initialMode);
@@ -112,12 +103,9 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
   const [notice, setNotice] = useState(initialNotice);
   const [providers, setProviders] = useState<Awaited<ReturnType<typeof oauthProviders>>>();
   const [providerError, setProviderError] = useState(false);
-  const [guestFailed, setGuestFailed] = useState(false);
-  const [separate, setSeparate] = useState(false);
   const [guestLogin, setGuestLogin] = useState(false);
 
   const form = useRef<HTMLFormElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
   const departing = useRef(false);
@@ -314,7 +302,6 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
     setErrors({});
     setMessage("");
     setNotice("");
-    setGuestFailed(false);
     runTransition(next);
   }
 
@@ -416,54 +403,6 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
       window.location.assign(`/api/v1/auth/oauth/${provider}/start`);
     } catch {
       setMessage("Không mở được trang đăng nhập. Vui lòng thử lại.");
-      end();
-    }
-  }
-
-  function openGuest(newOperation: boolean) {
-    if (submitting.current) return;
-    setSeparate(newOperation);
-    dialog.current?.showModal();
-  }
-
-  async function startGuest() {
-    dialog.current?.close();
-    if (!begin()) return;
-    setGuestFailed(false);
-    try {
-      const store = window.localStorage;
-      // A new guest over a current one needs the app's own discard consent, even when login over it is allowed.
-      if (hasSessionHint(store)) {
-        window.location.replace(signedInDestination(returnTo));
-        return;
-      }
-      let operation: ReturnType<typeof guestOperation>;
-      try {
-        operation = guestOperation(store, separate);
-      } catch {
-        // The separate-request button below asks for the consent that may abandon the pending request.
-        setMessage("Chưa xác minh được yêu cầu dùng thử đang chờ. Hãy xác nhận một yêu cầu riêng mới.");
-        setGuestFailed(true);
-        return;
-      }
-      try {
-        const data = await requestAuth("guest", operation);
-        if (departing.current) return;
-        finishGuestOperation(store, operation.requestKey);
-        handoff(data.user);
-      } catch (error) {
-        if (departing.current) return;
-        if (error instanceof AuthRequestError && error.status === 409) {
-          finishGuestOperation(store, operation.requestKey, error.data?.nextTrialAvailableAt);
-        }
-        throw error;
-      }
-    } catch (error) {
-      if (!departing.current) {
-        setGuestFailed(true);
-        setMessage(error instanceof AuthRequestError ? error.message : authMessage("guest", 0));
-      }
-    } finally {
       end();
     }
   }
@@ -691,7 +630,6 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
             {isForgot ? (
               <a className="auth-link auth-forgot-back" href={authUrl("login", returnTo)}>Về trang đăng nhập</a>
             ) : (
-              <>
                 <p className="auth-mobile-text-switch">
                   <span>{showingRegistration ? "Đã có tài khoản?" : "Chưa có tài khoản?"}</span>{" "}
                   <button
@@ -704,37 +642,6 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                     {showingRegistration ? "Đăng nhập" : "Đăng ký"}
                   </button>
                 </p>
-                <div className="auth-secondary-actions" hidden={showingRegistration}>
-                  <button
-                    type="button"
-                    className="button secondary auth-guest-btn"
-                    disabled={busy || guestLogin}
-                    data-testid="auth-guest"
-                    onClick={() => openGuest(false)}
-                  >
-                    <ExploreIcon />
-                    <span>Khám phá bản dùng thử</span>
-                  </button>
-                  {guestFailed && (
-                    <button type="button" className="auth-text-btn" disabled={busy} onClick={() => openGuest(true)}>
-                      Bắt đầu yêu cầu riêng mới (không khôi phục dữ liệu cũ)
-                    </button>
-                  )}
-                </div>
-                <dialog ref={dialog} className="auth-dialog" aria-labelledby="auth-guest-heading" aria-describedby="auth-guest-consent">
-                  <h2 id="auth-guest-heading">
-                    {separate ? "Bắt đầu một yêu cầu riêng mới?" : "Dùng thử SignVoice trong 10 phút"}
-                  </h2>
-                  <p id="auth-guest-consent">
-                    {separate && "Bạn đang bỏ việc thử lại yêu cầu cũ chưa rõ kết quả. Yêu cầu mới không khôi phục, chuyển hay xóa dữ liệu của khách cũ và vẫn phải chờ đủ thời gian máy chủ quy định. "}
-                    {guestConsent}
-                  </p>
-                  <div className="auth-dialog-actions">
-                    <button type="button" className="button secondary" onClick={() => dialog.current?.close()}>Để sau</button>
-                    <button type="button" className="button primary" onClick={startGuest} data-testid="auth-confirm-guest">Vào dùng thử</button>
-                  </div>
-                </dialog>
-              </>
             )}
           </div>
         </section>
