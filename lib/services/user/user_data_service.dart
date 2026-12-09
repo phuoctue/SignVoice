@@ -64,6 +64,14 @@ class UserDataService {
       record((await api.get('/users/settings'))['data']);
   Future<UserRecord> notifications() async =>
       record((await api.get('/users/notifications'))['data']);
+  Future<void> deleteNotification(String id) async {
+    await api.delete('/users/notifications/${Uri.encodeComponent(id)}');
+  }
+
+  Future<void> clearNotifications() async {
+    await api.delete('/users/notifications');
+  }
+
   Future<UserRecord> testPush() async =>
       record((await api.post('/users/notifications/test', body: {}))['data']);
   Future<void> readNotification(String id) async {

@@ -14,6 +14,15 @@ export const UserNotification = model('UserNotification', new Schema({
   .index({userId: 1, createdAt: -1})
   .index({expiresAt: 1}, {expireAfterSeconds: 0}));
 
+// Only occurrence keys survive a hard delete, until the original notice expires.
+export const NotificationDismissal = model('NotificationDismissal', new Schema({
+  userId: {type: Schema.Types.ObjectId, required: true, ref: 'User'},
+  key: {type: String, required: true},
+  expiresAt: {type: Date, required: true},
+}, {collection: 'notification_dismissals'})
+  .index({userId: 1, key: 1}, {unique: true})
+  .index({expiresAt: 1}, {expireAfterSeconds: 0}));
+
 export const NotificationDevice = model('NotificationDevice', new Schema({
   userId: {type: Schema.Types.ObjectId, required: true, ref: 'User'},
   token: {type: String, required: true, unique: true},
