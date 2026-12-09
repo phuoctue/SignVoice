@@ -61,17 +61,17 @@ it.each([sentenceReviewCount, sentenceReviewDue])('bounds aggregate time and map
   expect(await sentenceReviewCount(userId)).toBe(9);
 });
 
-it('shares one in-flight budget per user across count and due, then releases it', async () => {
+it('shares one in-flight snapshot per user across count and due, then releases it', async () => {
   let release!: () => void, entered!: () => void;
   const gate = new Promise<void>(r => {release = r;});
   const started = new Promise<void>(r => {entered = r;});
   vi.spyOn(Aggregate.prototype, 'exec').mockImplementationOnce(async () => {entered(); await gate; return [];});
   const first = sentenceReviewCount(userId);
   await started;
-  // Observe settlement without hanging when the guard is missing.
-  const overlap = await sentenceReviewDue(userId).then(() => null, e => e);
-  release(); await first;
-  expect(overlap).toMatchObject({statusCode: 429, code: 'SENTENCE_REVIEW_BUSY'});
+  const overlap = sentenceReviewDue(userId);
+  release();
+  expect(await first).toBe(0);
+  expect(await overlap).toMatchObject({units: [], summary: {due: 0}});
   expect(await sentenceReviewCount(userId)).toBe(9);
 });
 

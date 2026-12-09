@@ -443,7 +443,9 @@ async function run() {
 	}
 }
 
-run().catch((err) => {
+module.exports = {createMockContext, runAxe, assertNoHorizontalOverflow, shot, chromium, chromePath, site, SCENARIOS};
+
+if (require.main === module) run().catch((err) => {
 	console.error(err);
 	process.exit(1);
 });

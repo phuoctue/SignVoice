@@ -35,6 +35,7 @@ class LearningPage {
     this.topic = const {},
     this.enrolled = false,
     this.resumePage,
+    this.degraded = false,
   });
   factory LearningPage.fromJson(LearningRecord data) {
     final pagination = data['pagination'] as Map? ?? {};
@@ -63,6 +64,7 @@ class LearningPage {
     primeImagePreviews(items);
     return LearningPage(
       items: items,
+      degraded: data['degraded'] == true,
       page: (pagination['page'] as num? ?? 1).toInt(),
       pages: (pagination['pages'] as num? ?? 1).toInt(),
       total: (pagination['total'] as num? ?? 0).toInt(),
@@ -76,7 +78,7 @@ class LearningPage {
   final List<LearningRecord> items;
   final int page, pages, total, pageSize;
   final LearningRecord summary, topic;
-  final bool enrolled;
+  final bool enrolled, degraded;
   final int? resumePage;
 }
 
@@ -183,7 +185,9 @@ class LearningService {
     final page = LearningPage.fromJson(
       LearningRecord.from(response['data'] as Map),
     );
-    if (cacheable) {
+    if (cacheable &&
+        !(path == 'progress' &&
+            (page.degraded || page.summary['sentenceReview'] == null))) {
       _pages.remove(key);
       while (_pages.length >= 8) {
         _pages.remove(_pages.keys.first);

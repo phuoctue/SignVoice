@@ -26,6 +26,32 @@ http.Response pageResponse(String word) => http.Response.bytes(
 );
 
 void main() {
+  test('retry fetches fresh progress after a degraded response instead of caching it', () async {
+    var reads = 0;
+    final client = ApiClient(
+      tokenStorage: MemoryTokenStore(),
+      client: MockClient((request) async {
+        reads++;
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'items': [],
+              'degraded': reads == 1,
+              'summary': {'review': 0, 'sentenceReview': reads == 1 ? null : 2},
+            },
+          }),
+          200,
+        );
+      }),
+    );
+    addTearDown(client.dispose);
+    final service = LearningService(client: client);
+    expect((await service.progress()).degraded, isTrue);
+    final recovered = await service.progress();
+    expect(recovered.degraded, isFalse);
+    expect(recovered.summary['sentenceReview'], 2);
+    expect(reads, 2);
+  });
   test(
     'server cursor invalidates stale topic pages after content reorder',
     () async {

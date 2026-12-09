@@ -12,9 +12,11 @@ class TodayReviewCard extends StatefulWidget {
     super.key,
     required this.service,
     this.enabled = true,
+    this.queueUnknown = false,
   });
   final LearningService service;
   final bool enabled;
+  final bool queueUnknown;
 
   @override
   State<TodayReviewCard> createState() => _TodayReviewCardState();
@@ -60,11 +62,20 @@ class _TodayReviewCardState extends State<TodayReviewCard>
         try {
           // Server summary includes REMEMBERED words whose review date is due.
           final result = await widget.service.progress(stage: 'REVIEW');
+          if (!mounted || current != request) return;
+          setState(() {
+            progress = result;
+            loading = false;
+          });
           LearningRecord? next;
           if (count(result.summary, 'review') == 0 &&
               count(result.summary, 'total') > 0) {
-            final learning = await widget.service.progress(stage: 'LEARNING');
-            if (learning.items.isNotEmpty) next = learning.items.first;
+            try {
+              final learning = await widget.service.progress(stage: 'LEARNING');
+              if (learning.items.isNotEmpty) next = learning.items.first;
+            } catch (_) {
+              // Optional continuation must not hide a ready review summary.
+            }
           }
           if (!mounted || current != request) return;
           setState(() {
@@ -238,6 +249,12 @@ class _TodayReviewCardState extends State<TodayReviewCard>
     final sentenceDue = data == null
         ? 0
         : count(data.summary, 'sentenceReview');
+    final reviewUnknown =
+        data != null &&
+        (widget.queueUnknown ||
+            data.degraded ||
+            data.summary['sentenceReview'] == null ||
+            error != null);
     final totalEnrolled = data == null ? 0 : count(data.summary, 'total');
     final firstDue = data == null || data.items.isEmpty
         ? null
@@ -297,7 +314,10 @@ class _TodayReviewCardState extends State<TodayReviewCard>
           if (loading && data == null)
             _loadingSkeleton(scheme)
           else if (!widget.enabled ||
-              (data != null && totalEnrolled == 0 && sentenceDue == 0)) ...[
+              (data != null &&
+                  !reviewUnknown &&
+                  totalEnrolled == 0 &&
+                  sentenceDue == 0)) ...[
             const SizedBox(height: 6),
             Text(
               'Bắt đầu với vài ký hiệu quen thuộc.',
@@ -385,7 +405,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                 child: Text('Học tiếp: ${topic(continuation!)['name']}'),
               ),
             ],
-          ] else if (data != null) ...[
+          ] else if (data != null && !reviewUnknown) ...[
             const SizedBox(height: 6),
             const Text(
               'Bạn đã ôn đủ lúc này!',
@@ -406,6 +426,19 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                     : 'Học tiếp: ${topic(continuation!)['name']}',
               ),
             ),
+          ],
+          if (reviewUnknown) ...[
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              child: const Text('Chưa tải đủ lịch ôn tập.'),
+            ),
+            if (error == null && insightError == null)
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: refreshing ? null : load,
+                child: const Text('Thử lại'),
+              ),
           ],
           if (error != null || insightError != null) ...[
             const SizedBox(height: 12),

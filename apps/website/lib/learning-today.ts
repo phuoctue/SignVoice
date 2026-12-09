@@ -70,12 +70,13 @@ export type StudyStreakSummary = {
 	recentDays: readonly RecentStudyDay[];
 };
 
-export type HomeReviewMode = "due" | "caught_up" | "new_learner";
+export type HomeReviewMode = "due" | "caught_up" | "new_learner" | "unknown";
 
 export type HomeReviewViewModel = {
 	mode: HomeReviewMode;
 	dueTotal: number;
-	sentenceDue?: number;
+	sentenceDue?: number | null;
+	reviewUnknown?: boolean;
 	dueTopicCount: number;
 	largestDueTopic: EnrolledTopicProgress | null;
 	continueSuggestion: ContinueLessonSuggestion | null;
@@ -442,10 +443,14 @@ export function buildHomeReviewModel({
 		goals.newWordsDone > 0 ||
 		goals.reviewedDone > 0;
 
-	const sentenceDue = nonNegativeInt(record(progress?.summary)?.sentenceReview);
+	const rawSentenceDue = record(progress?.summary)?.sentenceReview;
+	const sentenceDue = typeof rawSentenceDue === 'number' && Number.isFinite(rawSentenceDue) && rawSentenceDue >= 0
+		? Math.trunc(rawSentenceDue) : null;
+	const reviewUnknown = progress?.degraded === true || sentenceDue === null;
 	const mode: HomeReviewMode =
-		dueTotal + sentenceDue > 0
+		dueTotal + (sentenceDue ?? 0) > 0
 			? "due"
+			: reviewUnknown ? "unknown"
 			: hasStartedLearning
 				? "caught_up"
 				: "new_learner";
@@ -458,6 +463,7 @@ export function buildHomeReviewModel({
 
 	return {
 		mode,
+		reviewUnknown,
 		sentenceDue,
 		dueTotal,
 		dueTopicCount: Math.max(dueTopicCount, dueTotal > 0 ? 1 : 0),
@@ -621,6 +627,7 @@ export function fetchLearningToday(request: SessionRequest, signal?: AbortSignal
 export async function fetchLearningHomeData(
 	request: SessionRequest,
 	signal?: AbortSignal,
+	onCoreData?: (payload: LearningHomePayload) => void,
 ): Promise<LearningHomePayload> {
 	const [insights, progress] = await Promise.all([
 		request(insightsRead, record, { signal }).then((result) => {
@@ -634,6 +641,7 @@ export async function fetchLearningHomeData(
 
 	const payload: LearningHomePayload = { insights, progress };
 	if (signal?.aborted) return payload;
+	onCoreData?.({...payload});
 
 	const initialStreak = computeStudyStreak(
 		decodeActivityDays(insights.activity),
