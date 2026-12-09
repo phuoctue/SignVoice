@@ -1,5 +1,7 @@
 # Dictionary editorial review API — REV1
 
+> **Superseding update, 2026-12-10 / dbea8731:** the owner-run bulk script described below now exists. The original REV1 statement that no automatic bulk approval was performed remains a historical result; it does not mean tooling is absent. Current cross-feature contracts: [N13 snapshot](CONTRACT_SNAPSHOT_20261210.md).
+
 UI handoff for Neon, 2026-12-09. Both existing endpoints are extended; there is
 no second queue endpoint. Auth uses the current bearer token and management
 access (`admin:access` or `staff:access`). Public dictionary DTOs do not expose
@@ -188,3 +190,9 @@ silently repaired. No production or test Atlas invocation was made by REV1.
 New `LearningEvent` index `editorial_hard_word_events` is declared on the model;
 LearningEvent is already imported by create-prod-indexes.ts. Owner provisions
 it using the existing guarded index tool; no index DDL was run here.
+
+## Owner-run bulk approval (supersedes REV1 tooling status)
+
+[approve-all-editorial.ts](../../backend/scripts/approve-all-editorial.ts) is an operational script, not a bulk HTTP endpoint. Package commands `db:approve-all-editorial:test` and `db:approve-all-editorial:prod` reuse explicit env/target/confirmation guards from the backfill and require `--reviewer-id` referencing an existing ACTIVE ADMIN in that database. Default is a database-reading dry-run; apply requires `--apply --confirm` with the pinned target database. Do not run either mode without owner operational authorization.
+
+The script scans existing entries in batches of50, considers PUBLISHED/DRAFT, skips ARCHIVED, active OPEN/IN_REVIEW content reports and already APPROVED entries. Apply uses a snapshot transaction and summary audit; it sets APPROVED, increments version, records reviewer/time and all four checklist flags. Missing provenance is filled from existing metadata; UNKNOWN rights becomes OWNER_APPROVED with `owner-decision-2026-12-09`, preserving known rights states. Entry publication status is unchanged. Concurrent reports require an owner-controlled quiescent maintenance window; this script is not a replacement for a specialist checking each sign or evidence of cleared media rights. No dry-run/apply against a real database was performed for N13, and existing approvals are not inferred from the script's presence.

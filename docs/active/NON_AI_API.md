@@ -1,5 +1,7 @@
 # Non-AI integration contracts
 
+> **Superseding update, 2026-12-10 / dbea8731.** Guest grant/status/start/discard and the new-client guest UI have been retired; the guest/export/deletion paragraph below is historical, not current permission to export/delete as guest. Legacy conversion and retention fences remain; see [operations](OPERATIONS_RUNBOOK.md#ngừng-cấp-tài-khoản-khách). Current learning/page-size/daily-cap, export and runtime contracts are collected in the [snapshot](CONTRACT_SNAPSHOT_20261210.md); this does not change historical test results.
+
 All responses use `{success:true,data:<resource>}` or the existing typed error envelope.
 All private ownership comes from the verified JWT, never from JSON input. Schema validation
 rejects unknown mutation fields, object/array query values, invalid IDs, invalid ranges and

@@ -1,5 +1,7 @@
 # Khôi phục mật khẩu qua Gmail SMTP
 
+> **Lịch sử — superseded cho vận hành Render ngày 10/12/2026.** Dùng [runbook none → brevo](OPERATIONS_RUNBOOK.md#bật-mail-none--brevo) và [snapshot hiện hành](CONTRACT_SNAPSHOT_20261210.md#các-hướng-dẫn-đã-superseded-và-trạng-thái-sản-phẩm). Tại dbea8731 blueprint vẫn `MAIL_PROVIDER=none`; SMTP adapter vẫn tồn tại nhưng cấu hình Gmail dưới đây không phải mail production đã bật. Resend mới là đề xuất, chưa có adapter. Không chạy verify/gửi thư hay đổi DNS từ tài liệu lịch sử này.
+
 Luồng: Đăng nhập → Quên mật khẩu → nhập email → mở liên kết trong thư → đặt mật khẩu mới.
 Chỉ tài khoản LOCAL đang hoạt động có thể nhận thư. Địa chỉ email cần là hộp thư thật bạn truy cập được.
 Tài khoản demo `admin@signvoice.com` không phải Gmail của bạn; muốn nhận thư cho tài khoản này cần có quyền truy cập hộp thư đó.

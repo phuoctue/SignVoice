@@ -1,5 +1,7 @@
 # Hợp đồng tiến độ chủ đề (V23)
 
+> **Cập nhật superseding V23 — 10/12/2026 tại dbea8731.** Topic kể cả UNSEEN hiện **20 từ/trang**. Progress summary mặc định **25**, đầu ra tối đa **50**, có `pagination.maxPageSize:50`; route schema nhận1–200 nhưng service clamp50. Client phải đọc `pagination.pageSize/pages` trả về; ví dụ100 ở ghi chú V23 dưới đây không bảo đảm100 dòng. [Snapshot và source](CONTRACT_SNAPSHOT_20261210.md#phân-trang-và-lịch-ôn) thay các con số10/100/200 cũ ở phần lịch sử sau đây; semantics đếm UNSEEN vẫn giữ.
+
 `GET /api/v1/learning/topics/:id` bổ sung `summary.unseen` và `items[].displayStage`.
 `UNSEEN` nghĩa là từ đã xuất bản chưa có `WordProgress` của tài khoản hiện tại;
 lịch sử chỉ lưu trên thiết bị chưa tạo progress không được server biết đến.

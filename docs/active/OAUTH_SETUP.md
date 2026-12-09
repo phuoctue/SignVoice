@@ -1,5 +1,7 @@
 # Google/Facebook OAuth setup
 
+> **Historical setup, superseded for operations on 2026-12-10.** Use the [current Google runbook](OPERATIONS_RUNBOOK.md#google-oauth-testing--production) and [snapshot](CONTRACT_SNAPSHOT_20261210.md#các-hướng-dẫn-đã-superseded-và-trạng-thái-sản-phẩm). New guest creation is removed; email/password remains. Facebook instructions below are retained history, not activation guidance: at dbea8731 the backend still accepts provider `facebook`, exposes availability and retains conditional UI buttons, so complete Facebook retirement is **not implemented at this SHA**. Do not infer production provider availability or enable credentials from this guide.
+
 This implementation supports the Next.js **web** app in the same browser that starts login,
 and Google sign-in on **Android** through Credential Manager.
 It uses Node.js + Express + TypeScript and the existing SignVoice JWT/AuthSession database.

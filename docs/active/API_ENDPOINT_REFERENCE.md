@@ -1,5 +1,7 @@
 # SignVoice API Endpoint Reference
 
+> **Current contract pointer (N13, 2026-12-10 / dbea8731):** use the [snapshot](CONTRACT_SNAPSHOT_20261210.md) for learning pagination/SRS/Today budgets, retired guest endpoints, mail/provider status and current specialized contracts. This older reference is not an exhaustive inventory of the latest routes; source route/schema links in the snapshot take precedence.
+
 **Base URL:** `http://localhost:3000/api/v1`
 
 ---
