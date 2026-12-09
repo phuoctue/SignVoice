@@ -64,6 +64,7 @@ function liveSummaryText({
 	if (!model && offline) return "Bạn đang ngoại tuyến. Kết nối lại mạng để cập nhật lịch ôn tập.";
 	if (!model && error) return "Chưa tải được lịch ôn tập hôm nay.";
 	if (!model) return "";
+	if (model.mode === "unknown") return "Ôn hôm nay: chưa tải đủ lịch ôn tập.";
 	if (model.mode === "due") {
 		const sentenceDue = model.sentenceDue ?? 0;
 		if (model.dueTotal > 0 && sentenceDue > 0) {
@@ -209,8 +210,13 @@ export function HomeReviewCard({
 	reviewQueueError,
 	onRetryReviewQueue,
 }: HomeReviewCardProps) {
-	const liveText = liveSummaryText({ model, busy, error, offline, reviewQueue });
 	const queueSummary = reviewQueue ? summarizeReviewQueue(reviewQueue) : null;
+	const queueUnknown = queueSummary && (reviewQueue?.degraded === true ||
+		queueSummary.dueWords === null || queueSummary.dueSentences === null || queueSummary.dueTotal === null);
+	const reviewUnknown = queueSummary
+		? queueUnknown || queueSummary.mode === "degraded" || !!reviewQueueError || offline
+		: model?.reviewUnknown || model?.mode === "unknown" || !!reviewQueueError || !!error || offline || staleFromCache;
+	const liveText = reviewUnknown ? "Ôn hôm nay: chưa tải đủ lịch ôn tập." : liveSummaryText({ model, busy, error, offline, reviewQueue });
 
 	if (busy && !model && !reviewQueue) {
 		return (
@@ -317,13 +323,14 @@ export function HomeReviewCard({
 			: `Học tiếp: bài ${suggestion.lessonNumber}`
 		: "Khám phá chủ đề mới";
 
-	const effectiveMode = queueSummary
+	const fallbackMode = queueSummary
 		? queueSummary.mode === "due"
 			? "due"
 			: queueSummary.mode === "degraded"
-				? (model?.mode ?? "caught_up")
+				? (model?.mode ?? "unknown")
 				: "caught_up"
-		: (model?.mode ?? "caught_up");
+		: (model?.mode ?? "unknown");
+	const effectiveMode = reviewUnknown && fallbackMode !== "due" ? "unknown" : fallbackMode;
 
 	const displayDueWords =
 		queueSummary && queueSummary.dueWords !== null
@@ -388,6 +395,13 @@ export function HomeReviewCard({
 						)}
 					</div>
 
+					{effectiveMode === "unknown" && (
+						<>
+							<h2 id="home-review-heading" className="home-review-heading">Chưa tải đủ lịch ôn tập</h2>
+							<p className="home-review-desc">Số mục đến hạn chưa xác định. Vui lòng thử lại.</p>
+							<Button onClick={() => {onRetry(); onRetryReviewQueue?.();}} disabled={busy || reviewQueueBusy}>Thử lại lịch ôn</Button>
+						</>
+					)}
 					{effectiveMode === "due" && (() => {
 						const hasWords = displayDueWords > 0 || (queueSummary?.wordItemCount ?? 0) > 0;
 						const hasSentences = displaySentenceDue > 0 || (queueSummary?.sentenceItemCount ?? 0) > 0;
@@ -523,11 +537,11 @@ export function HomeReviewCard({
 				{model && <StreakAndGoalsAside model={model} />}
 			</div>
 
-			{(reviewQueueError || queueSummary?.mode === "degraded") && onRetryReviewQueue && (
+			{(reviewQueueError || queueUnknown || queueSummary?.mode === "degraded") && onRetryReviewQueue && (
 				<div className="home-review-stale" data-testid="home-review-queue-soft-error" role="status">
 					<span className="home-review-stale-msg">
 						<AlertCircle size={15} aria-hidden="true" />
-						{queueSummary?.mode === "degraded" && reviewQueue?.message
+						{queueUnknown && reviewQueue?.message
 							? reviewQueue.message
 							: reviewQueueError || "Tạm thời chưa tải được hàng đợi ôn hôm nay."}
 					</span>
@@ -543,7 +557,7 @@ export function HomeReviewCard({
 				</div>
 			)}
 
-			{(offline || error || staleFromCache) && (
+			{(offline || error || staleFromCache || model?.reviewUnknown) && (
 				<div className="home-review-stale" data-testid="home-review-stale" role="status">
 					<span className="home-review-stale-msg">
 						{offline ? (
@@ -553,7 +567,7 @@ export function HomeReviewCard({
 						)}
 						{offline
 							? "Đang ngoại tuyến · Hiển thị dữ liệu đã lưu trong phiên."
-							: "Chưa cập nhật được dữ liệu mới · Đang giữ số liệu gần nhất."}
+							: model?.reviewUnknown ? "Chưa tải đủ lịch ôn tập. Số câu đến hạn chưa xác định." : "Chưa cập nhật được dữ liệu mới · Đang giữ số liệu gần nhất."}
 					</span>
 					<Button
 						type="button"

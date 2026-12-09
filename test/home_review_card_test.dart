@@ -2,6 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sign_voice/app.dart';
+import 'package:sign_voice/core/app_state.dart';
+import 'package:sign_voice/providers/auth_provider.dart';
+import 'package:sign_voice/services/learning/first_run_store.dart';
+import 'package:sign_voice/features/learning/learning_notebook_models.dart';
 import 'package:sign_voice/features/home/today_review_card.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
 
@@ -10,19 +16,35 @@ import 'auth_fixtures.dart';
 class HomeLearningService extends DemoLearningService {
   int due = 3, enrolledWords = 12, reads = 0;
   int? topicDue;
+  int? sentenceDue = 0;
+  bool degraded = false;
+  bool failQueue = false;
   bool fail = false;
   bool failInsights = false, failQuiz = false, emptyToday = false;
   Completer<void>? pending;
   Completer<void>? pendingInsights;
+  Completer<void>? pendingContinuation;
   String? quizTopic;
+  @override
+  Future<ReviewQueue> reviewQueue() async {
+    if (failQueue) throw Exception('queue unavailable');
+    return super.reviewQueue();
+  }
+
   @override
   Future<LearningPage> progress({int page = 1, String stage = 'ALL'}) async {
     reads++;
     await pending?.future;
+    if (stage == 'LEARNING') await pendingContinuation?.future;
     if (fail) throw Exception('offline');
     return LearningPage(
       total: enrolledWords == 0 || (stage == 'REVIEW' && due == 0) ? 0 : 1,
-      summary: {'review': due, 'total': enrolledWords},
+      summary: {
+        'review': due,
+        'total': enrolledWords,
+        'sentenceReview': sentenceDue,
+      },
+      degraded: degraded,
       items: enrolledWords == 0 || (stage == 'REVIEW' && due == 0)
           ? []
           : [
@@ -103,6 +125,98 @@ Future<void> showCard(
 }
 
 void main() {
+  testWidgets(
+    'Home queue failure prevents a second card claiming completion and recovers on retry',
+    (tester) async {
+      final user = testUser();
+      SharedPreferences.setMockInitialValues({firstRunKey(user.id): 'done'});
+      final auth = AuthProvider(
+        authService: FakeAuthService(restoredUser: user),
+      );
+      await auth.initialize();
+      addTearDown(auth.dispose);
+      final service = HomeLearningService()
+        ..due = 0
+        ..failQueue = true;
+      await tester.pumpWidget(
+        SignVoiceApp(
+          initialScreen: 'S08',
+          state: AppState(),
+          auth: auth,
+          learningService: service,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Thử lại lịch ôn'), findsOneWidget);
+      expect(find.text('Bạn đã ôn đủ lúc này!'), findsNothing);
+      service.failQueue = false;
+      await tester.ensureVisible(find.text('Thử lại lịch ôn'));
+      await tester.tap(find.text('Thử lại lịch ôn'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bạn đã ôn đủ lúc này!'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets('unknown sentence reviews keep a retry instead of completion', (
+    tester,
+  ) async {
+    final service = HomeLearningService()
+      ..due = 0
+      ..sentenceDue = null;
+    await showCard(tester, service);
+    expect(find.text('Bạn đã ôn đủ lúc này!'), findsNothing);
+    expect(find.text('Chưa tải đủ lịch ôn tập.'), findsOneWidget);
+    service.sentenceDue = 0;
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(service.reads, greaterThan(1));
+    expect(find.text('Bạn đã ôn đủ lúc này!'), findsOneWidget);
+  });
+
+  testWidgets('degraded known zero still warns and retries at large text', (
+    tester,
+  ) async {
+    await showCard(
+      tester,
+      HomeLearningService()
+        ..due = 0
+        ..degraded = true,
+      scale: 2,
+    );
+    expect(find.text('Bạn đã ôn đủ lúc này!'), findsNothing);
+    expect(find.text('Chưa tải đủ lịch ôn tập.'), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'sentence-only review remains actionable without word enrollment',
+    (tester) async {
+      await showCard(
+        tester,
+        HomeLearningService()
+          ..due = 0
+          ..enrolledWords = 0
+          ..sentenceDue = 3,
+      );
+      expect(find.text('3 câu đến hạn ôn tập'), findsOneWidget);
+      expect(find.text('Ôn 3 câu'), findsOneWidget);
+      expect(find.text('Bạn đã ôn đủ lúc này!'), findsNothing);
+    },
+  );
+
+  testWidgets('optional continuation does not retain the review skeleton', (
+    tester,
+  ) async {
+    final service = HomeLearningService()
+      ..due = 0
+      ..pendingContinuation = Completer<void>();
+    await showCard(tester, service);
+    expect(find.text('Đang tải lịch ôn…'), findsNothing);
+    expect(find.text('Bạn đã ôn đủ lúc này!'), findsOneWidget);
+    service.pendingContinuation!.complete();
+    await tester.pumpAndSettle();
+  });
   testWidgets('total due and topic batch are clearly distinguished', (
     tester,
   ) async {
@@ -148,24 +262,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'weekly goal precedes daily summary and edit opens settings',
-    (tester) async {
-      final routes = <String>[];
-      await showCard(tester, HomeLearningService(), routes: routes);
-      expect(
-        tester.getTopLeft(find.text('Mục tiêu tuần')).dy,
-        lessThan(tester.getTopLeft(find.text('Hôm nay')).dy),
-      );
-      expect(find.text('Asia/Ho_Chi_Minh'), findsNothing);
-      expect(find.text('Tiếp tục học'), findsNothing);
-      expect(find.text('Khám phá chủ đề của bạn'), findsNothing);
-      expect(find.text('Mỗi lần học đều là một bước tiến.'), findsOneWidget);
-      await tester.tap(find.text('Sửa'));
-      await tester.pumpAndSettle();
-      expect(routes, contains('/study-reminder'));
-    },
-  );
+  testWidgets('weekly goal precedes daily summary and edit opens settings', (
+    tester,
+  ) async {
+    final routes = <String>[];
+    await showCard(tester, HomeLearningService(), routes: routes);
+    expect(
+      tester.getTopLeft(find.text('Mục tiêu tuần')).dy,
+      lessThan(tester.getTopLeft(find.text('Hôm nay')).dy),
+    );
+    expect(find.text('Asia/Ho_Chi_Minh'), findsNothing);
+    expect(find.text('Tiếp tục học'), findsNothing);
+    expect(find.text('Khám phá chủ đề của bạn'), findsNothing);
+    expect(find.text('Mỗi lần học đều là một bước tiến.'), findsOneWidget);
+    await tester.tap(find.text('Sửa'));
+    await tester.pumpAndSettle();
+    expect(routes, contains('/study-reminder'));
+  });
   testWidgets('slow insights do not disable ready review', (tester) async {
     final service = HomeLearningService()..pendingInsights = Completer<void>();
     await showCard(tester, service);

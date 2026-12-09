@@ -253,7 +253,9 @@ function useLearningHome(enabled: boolean): LearningHomeState {
 			pending.current = controller;
 			setState((previous) => ({ ...previous, busy: true, error: undefined }));
 			try {
-				const data = await fetchLearningHomeData(request, controller.signal);
+				const data = await fetchLearningHomeData(request, controller.signal, data => {
+					if (!controller.signal.aborted) setState({data, loadedAt: new Date(), busy: false, staleFromCache: false});
+				});
 				if (controller.signal.aborted) return;
 				const now = Date.now();
 				lastLoaded.current = now;

@@ -1,7 +1,7 @@
 import {legacyGuestResponse} from './guest-fixture';
 import {afterAll, beforeAll, beforeEach, expect, it, vi} from 'vitest';
 import request from 'supertest';
-import {Types} from 'mongoose';
+import {Aggregate, Types} from 'mongoose';
 import {createApp} from '../src/app';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {Category, DictionaryEntry} from '../src/models';
@@ -10,6 +10,8 @@ import {UserSettings} from '../src/models/UserSettings.model';
 import {ReviewQuiz} from '../src/models/ReviewQuiz.model';
 import {LearningEvent} from '../src/models/LearningEvent.model';
 import * as sentences from '../src/services/sentence-learning.service';
+import {SentenceProgress} from '../src/models/SentenceProgress.model';
+import {SentenceUnit} from '../src/models/SentenceUnit.model';
 
 let app: Awaited<ReturnType<typeof createApp>>, auth: string, user: Types.ObjectId;
 const base = '/api/v1/learning/review';
@@ -21,7 +23,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   vi.restoreAllMocks();
   await Promise.all([Category.deleteMany({}), DictionaryEntry.deleteMany({}), TopicEnrollment.deleteMany({}),
-    WordProgress.deleteMany({}), ReviewQuiz.deleteMany({}), LearningEvent.deleteMany({}), UserSettings.deleteMany({})]);
+    WordProgress.deleteMany({}), ReviewQuiz.deleteMany({}), LearningEvent.deleteMany({}), UserSettings.deleteMany({}),
+    SentenceProgress.deleteMany({}), SentenceUnit.deleteMany({})]);
 });
 afterAll(disconnectDatabase);
 async function seed() {
@@ -32,6 +35,44 @@ async function seed() {
   await WordProgress.create(entries.map((e, i) => ({userId: user, entryId: e._id, topicId: e.categoryId, stage: 'REVIEW', nextReviewAt: new Date(Date.now() - (i + 1) * 86400000)})));
   return {topics, entries};
 }
+it.each([false, true])('overlapping Home reads avoid false degradation and isolate sentence data (queue first: %s)', async queueFirst => {
+  const {topics, entries} = await seed();
+  const unit = await SentenceUnit.create({topicId: topics[0]._id, order: 1, title: 'Fixture', vietnameseMeaning: 'Private sentence',
+    constituentEntryIds: [entries[0]._id], type: 'SENTENCE', reviewStatus: 'OWNER_APPROVED', status: 'PUBLISHED',
+    license: 'MIT', videoUrl: 'https://example.org/sentence.mp4'});
+  await SentenceProgress.create({userId: user, unitId: unit._id, contentVersion: 1,
+    unlockedAt: new Date(), firstTryCorrect: 1, stage: 'REVIEW'});
+  let release!: () => void, entered!: () => void;
+  const gate = new Promise<void>(resolve => {release = resolve;});
+  const started = new Promise<void>(resolve => {entered = resolve;});
+  const original = Aggregate.prototype.exec;
+  let held = false;
+  const spy = vi.spyOn(Aggregate.prototype, 'exec').mockImplementation(async function(this: Aggregate<unknown[]>) {
+    if (this.model().modelName === SentenceProgress.modelName && !held) {
+      held = true; entered(); await gate;
+    }
+    return original.call(this);
+  });
+  try {
+    const progressPath = '/api/v1/learning/progress', queuePath = `${base}/queue`;
+    const first = request(app).get(queueFirst ? queuePath : progressPath).set('Authorization', auth).then(res => res);
+    await started;
+    const second = request(app).get(queueFirst ? progressPath : queuePath).set('Authorization', auth).then(res => res);
+    const other = await legacyGuestResponse();
+    const otherQueue = await request(app).get(`${base}/queue`)
+      .set('Authorization', `Bearer ${other.body.data.tokens.accessToken}`).expect(200);
+    expect(otherQueue.body.data.counts.words).toBe(0);
+    expect(otherQueue.body.data.counts.sentences).toBe(0);
+    release();
+    const results = await Promise.all([first, second]);
+    for (const res of results) {
+      expect(res.status).toBe(200);
+      expect(res.body.data.degraded).not.toBe(true);
+    }
+    expect(results[queueFirst ? 1 : 0].body.data.summary.sentenceReview).toBe(1);
+    expect(results[queueFirst ? 0 : 1].body.data.counts).toMatchObject({words: 6, sentences: 1});
+  } finally {release(); spy.mockRestore();}
+});
 it('yêu cầu xác thực cho cả hai route và từ chối CAMERA/thời lượng sai', async () => {
   await request(app).get(`${base}/queue`).expect(401);
   await request(app).post(`${base}/start`).send({format: 'RECALL', minutes: 5}).expect(401);

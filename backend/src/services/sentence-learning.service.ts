@@ -133,14 +133,27 @@ async function reviewAggregate(userId: Types.ObjectId, pipeline: PipelineStage[]
   } finally {reviewUsers.delete(owner); reviewInFlight--;}
 }
 export async function sentenceReviewCount(userId: Types.ObjectId, topicId?: Types.ObjectId) {
-  const rows = await reviewAggregate(userId, [...dueStages(userId, topicId), {$count: 'count'}]);
-  return rows[0]?.count ?? 0;
+  const result = await reviewSnapshot(userId, topicId);
+  return result.count[0]?.total ?? 0;
+}
+type ReviewSnapshot = {count: {total: number}[]; items: {unitId: Types.ObjectId; topicId: Types.ObjectId}[]};
+const reviewSnapshots = new Map<string, Promise<ReviewSnapshot>>();
+function reviewSnapshot(userId: Types.ObjectId, topicId?: Types.ObjectId) {
+  const key = `${userId}:${topicId ?? 'all'}`;
+  const pending = reviewSnapshots.get(key);
+  if (pending) return pending;
+  // Share only concurrent reads; never retain a snapshot after learning mutations.
+  const snapshot = reviewAggregate(userId, [...dueStages(userId, topicId), {$facet: {
+    count: [{$count: 'total'}], items: [{$sort: {nextReviewAt: 1, _id: 1}}, {$limit: 200},
+      {$project: {unitId: 1, topicId: '$unit.topicId'}}],
+  }}]).then(rows => (rows[0] ?? {count: [], items: []}) as ReviewSnapshot)
+    .finally(() => {reviewSnapshots.delete(key);});
+  reviewSnapshots.set(key, snapshot);
+  return snapshot;
 }
 export async function sentenceReviewDue(userId: Types.ObjectId, limit = 30, topicId?: Types.ObjectId) {
-  const [result] = await reviewAggregate(userId, [...dueStages(userId, topicId), {$facet: {
-    count: [{$count: 'total'}], items: [{$sort: {nextReviewAt: 1, _id: 1}}, {$limit: limit},
-      {$project: {unitId: 1, topicId: '$unit.topicId'}}],
-  }}]);
+  const snapshot = await reviewSnapshot(userId, topicId);
+  const result = {...snapshot, items: snapshot.items.slice(0, limit)};
   const ids = new Set<string>(result.items.map((r: {unitId: Types.ObjectId}) => String(r.unitId)));
   const topicIds = [...new Set<string>(result.items.map((r: {topicId: Types.ObjectId}) => String(r.topicId)))];
   const units = topicIds.length ? await userTransaction(userId, async session => {
