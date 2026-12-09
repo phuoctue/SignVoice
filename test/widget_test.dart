@@ -5,7 +5,6 @@ import 'package:sign_voice/features/library/library_screens.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/core/navigation.dart';
-import 'package:sign_voice/features/home/home_screen.dart';
 import 'package:sign_voice/features/learning/learning_widgets.dart';
 import 'package:sign_voice/providers/auth_provider.dart';
 import 'package:sign_voice/screens/admin/admin_ui.dart';
@@ -287,7 +286,9 @@ void main() {
     expect(find.text('Mật khẩu cần ít nhất 8 ký tự.'), findsOneWidget);
   });
 
-  testWidgets('dùng thử mở trang chủ và điều hướng học tập', (tester) async {
+  testWidgets('login offers account registration without guest entry', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -302,29 +303,16 @@ void main() {
         learningService: DemoLearningService(),
       ),
     );
-    final guest = find.text('Dùng thử không cần tài khoản');
-    await tester.ensureVisible(guest);
-    await tester.tap(guest);
     await tester.pumpAndSettle();
-    expect(find.text('Dùng thử SignVoice trong 10 phút'), findsOneWidget);
-    expect(find.byType(HomeScreen), findsNothing);
-    await tester.tap(find.text('Để sau'));
-    await tester.pumpAndSettle();
+    expect(find.text('Dùng thử không cần tài khoản'), findsNothing);
+    expect(find.text('Vào dùng thử'), findsNothing);
     expect(auth.isAuthenticated, isFalse);
-    await tester.ensureVisible(guest);
-    await tester.tap(guest);
+    final register = find.text('Chưa có tài khoản? Đăng ký');
+    await tester.ensureVisible(register);
+    await tester.tap(register);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Vào dùng thử'));
-    await tester.pumpAndSettle();
-    expect(find.byType(HomeScreen), findsOneWidget);
-    await tester.tap(find.descendant(
-      of: find.byType(NavigationBar),
-      matching: find.text('Học tập'),
-    ));
-    await tester.pumpAndSettle();
-    expect(find.text('Khám phá ký hiệu'), findsOneWidget);
-    expect(find.text('Khám phá'), findsOneWidget);
-    expect(find.text('Chào hỏi'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNWidgets(4));
+    expect(find.text('Dùng thử không cần tài khoản'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     auth.dispose();
   });

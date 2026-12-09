@@ -15,12 +15,8 @@ import 'package:sign_voice/widgets/guest_data_panel.dart';
 import 'auth_fixtures.dart';
 import 'guest_v1_service_test.dart' show envelope, trialStatus;
 
-const approvedStart =
-    'Bạn được dùng thử 10 phút. Đóng ứng dụng không làm dừng hay đặt lại thời gian. Dữ liệu khách được giữ 7 ngày; muốn giữ lâu hơn, hãy tạo tài khoản. Mỗi thiết bị được thử lại sau 24 giờ.';
 const approvedPrivacy =
     'Dữ liệu khách được giữ 7 ngày. Sau đó bạn không xem hay chuyển được nữa, nhưng vẫn có thể tự xóa. Bản sao lưu dùng để khôi phục sự cố có thể còn dữ liệu tới khoảng 3 tháng.';
-const ambiguousGrant =
-    'Chưa xác nhận được lượt thử. Hãy kiểm tra kết nối và thử lại cùng yêu cầu.';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -30,7 +26,6 @@ void main() {
       WidgetTester tester, {
       bool guest = true,
       bool offlineStatus = false,
-      bool rejectGrant = false,
       Map<String, dynamic>? status,
       Widget child = const GuestDataPanel(),
     }) async {
@@ -51,12 +46,7 @@ void main() {
             return envelope(testUser(guest: true).toJson());
           }
           if (r.method == 'POST') {
-            if (!rejectGrant) throw http.ClientException('lost response');
-            return http.Response(
-              '{"error":{"code":"CONFLICT","message":"known rejection"},'
-              '"data":{"nextTrialAvailableAt":"2026-11-18T00:00:00Z"}}',
-              409,
-            );
+            throw http.ClientException('lost response');
           }
           if (offlineStatus) throw http.ClientException('offline');
           return envelope(status ?? trialStatus('retained'));
@@ -230,42 +220,27 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    for (final reject in [false, true]) {
+    for (final registering in [false, true]) {
       testWidgets(
-        '$layout concise start and ${reject ? 'known rejection' : 'ambiguous guidance'}',
+        '$layout ${registering ? 'registration' : 'login'} has no guest trial entry',
         (tester) async {
-          final semantics = tester.ensureSemantics();
           await mount(
             tester,
             guest: false,
-            rejectGrant: reject,
-            child: const AuthScreen(),
+            child: AuthScreen(register: registering),
           );
-          final start = find.text('Dùng thử không cần tài khoản');
-          await tester.ensureVisible(start);
-          await tester.tap(start);
-          await tester.pumpAndSettle();
-          expect(find.text(approvedStart), findsOneWidget);
-          expect(find.textContaining('cùng yêu cầu'), findsNothing);
+          expect(find.text('Dùng thử không cần tài khoản'), findsNothing);
+          expect(find.text('Vào dùng thử'), findsNothing);
           expect(
-            tester
-                .getSemantics(find.text(approvedStart))
-                .getSemanticsData()
-                .label,
-            approvedStart,
+            find.textContaining('Bắt đầu yêu cầu riêng mới'),
+            findsNothing,
           );
-          await tester.ensureVisible(find.text('Vào dùng thử'));
-          await tester.tap(find.text('Vào dùng thử'));
-          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('auth-submit')), findsOneWidget);
           expect(
-            find.text(ambiguousGrant),
-            reject ? findsNothing : findsOneWidget,
+            find.byType(TextFormField),
+            findsNWidgets(registering ? 4 : 2),
           );
-          if (reject) {
-            expect(find.textContaining('Thử lại lúc'), findsOneWidget);
-          }
           expect(tester.takeException(), isNull);
-          semantics.dispose();
         },
       );
     }

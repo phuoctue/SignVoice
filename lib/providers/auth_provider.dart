@@ -153,6 +153,8 @@ class AuthProvider extends ChangeNotifier {
 
   void _sessionExpired() {
     if (_logout != null) return;
+    // Restore handles its own result, including cleanup when no session exists.
+    if (_restoringSession && _user == null) return;
     // Guest conversion and discard can invalidate the session before their result arrives.
     _restoringSession = false;
     _clearTrial();
@@ -244,6 +246,10 @@ class AuthProvider extends ChangeNotifier {
       _restoringSession = false;
       _user = null;
       _state = AuthState.unauthenticated;
+      if (error is UnauthorizedException) {
+        _sessionExpired();
+        return;
+      }
       _errorMessage = _message(error);
       _notify();
     }

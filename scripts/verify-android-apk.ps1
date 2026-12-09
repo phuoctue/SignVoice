@@ -1,6 +1,6 @@
 param(
   [Parameter(Mandatory=$true)][string]$ApkPath,
-  [ValidateSet('android-arm64','android-arm,android-arm64,android-x64')]
+  [ValidateSet('android-arm64','android-x64','android-arm,android-arm64,android-x64')]
   [string]$TargetPlatform = 'android-arm64'
 )
 $ErrorActionPreference = 'Stop'
@@ -20,6 +20,19 @@ try {
         throw "Incomplete APK: lib/$abi/$library is missing."
       }
     }
+  }
+  $hasRegistrant = $false
+  foreach ($dex in @($archive.Entries | Where-Object { $_.FullName -match '^classes[0-9]*\.dex$' })) {
+    $reader = [IO.StreamReader]::new($dex.Open(), [Text.Encoding]::UTF8)
+    try {
+      if ($reader.ReadToEnd().Contains('Lio/flutter/plugins/GeneratedPluginRegistrant;')) {
+        $hasRegistrant = $true
+        break
+      }
+    } finally { $reader.Dispose() }
+  }
+  if (-not $hasRegistrant) {
+    throw 'APK is missing GeneratedPluginRegistrant. Rebuild with plugin generation enabled (omit --no-pub); do not delete the generated registrant.'
   }
   Write-Output "Verified complete Flutter libraries for: $($expected -join ', ')"
 } finally { $archive.Dispose() }
