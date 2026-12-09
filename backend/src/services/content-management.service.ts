@@ -6,6 +6,7 @@ import { SearchHistory } from '../models/SearchHistory.model';
 import { AuditLog, AuditAction } from '../models/AuditLog.model';
 import { AppError } from '../common/errors/AppError';
 import {validateManagedMedia} from './managed-media-validation.service';
+import {Checklist, editorialMetadata, emptyChecklist, MediaRights, REVIEW_STATUSES} from './editorial-metadata';
 type Actor = {id: Types.ObjectId; role: string; permissions: readonly string[]};
 const missing = () => new AppError('Không tìm thấy nội dung.', 404, 'NOT_FOUND');
 async function categories(session: ClientSession, ids: string[], requiredActive?: string) {
@@ -20,8 +21,8 @@ async function counts(session: ClientSession, ids: string[]) {
     await Category.updateOne({_id: id}, {$set: {wordCount}}, {session});
   }
 }
-async function audit(session: ClientSession, actor: Actor, id: Types.ObjectId, action: AuditAction) {
-  await AuditLog.create([{userId: actor.id, actorRole: actor.role, action, resourceType: 'DictionaryEntry', resourceId: id}], {session});
+async function audit(session: ClientSession, actor: Actor, id: Types.ObjectId, action: AuditAction, details?: Record<string, unknown>) {
+  await AuditLog.create([{userId: actor.id, actorRole: actor.role, action, resourceType: 'DictionaryEntry', resourceId: id, details}], {session});
 }
 export async function writeContent(actor: Actor, body: Record<string, unknown>, id?: string, decision = false) {
   await validateManagedMedia(body);
@@ -41,6 +42,17 @@ export async function writeContent(actor: Actor, body: Record<string, unknown>, 
       throw new AppError('Mục từ đã được xử lý. Hãy tải lại trạng thái mới.', 409, 'CONTENT_DECISION_CONFLICT');
     }
     const oldCategory = existing ? String(existing.categoryId) : undefined;
+    const reviewFields = ['word', 'definition', 'usageExample', 'instructionText', 'learningGoal', 'socialUse', 'videoUrl', 'thumbnailUrl', 'imageUrls', 'notes', 'tags', 'categoryId'];
+    const contentChanged = existing && reviewFields.some(key => body[key] !== undefined &&
+      JSON.stringify(body[key]) !== JSON.stringify(existing.get(key)));
+    const reviewInvalidated = Boolean(contentChanged && existing?.editorialReview?.status === 'APPROVED');
+    if (existing && contentChanged) {
+      const metadata = editorialMetadata(existing);
+      existing.provenance = metadata.provenance;
+      existing.mediaRights = metadata.mediaRights;
+      existing.editorialReview = {...metadata.editorialReview, version: metadata.editorialReview.version + 1,
+        ...(reviewInvalidated ? {status: 'UNREVIEWED', checklist: emptyChecklist()} : {})};
+    }
     const category = String(body.categoryId ?? existing?.categoryId);
     const ids = oldCategory ? [oldCategory, category] : [category];
     await categories(session, ids, category);
@@ -48,6 +60,7 @@ export async function writeContent(actor: Actor, body: Record<string, unknown>, 
     if (existing && decision) {
       result = await DictionaryEntry.findOneAndUpdate({_id: existing._id, status: EntryStatus.DRAFT,
         moderationDecision: {$ne: 'REJECTED'}}, {$set: {...body, lastModifiedBy: actor.id,
+        ...(contentChanged ? {provenance: existing.provenance, editorialReview: existing.editorialReview, mediaRights: existing.mediaRights} : {}),
         contentReview: {...existing.contentReview, needsReview: status !== EntryStatus.PUBLISHED, reviewedAt: new Date(), reviewedBy: actor.id},
         moderationDecision: status === EntryStatus.PUBLISHED ? 'APPROVED' : 'REJECTED',
         ...(status === EntryStatus.PUBLISHED ? {publishedAt: new Date()} : {})}}, {new: true, runValidators: true, session});
@@ -63,7 +76,8 @@ export async function writeContent(actor: Actor, body: Record<string, unknown>, 
       [result] = await DictionaryEntry.create([{...body, status, createdBy: actor.id, lastModifiedBy: actor.id}], {session});
     }
     await counts(session, ids);
-    await audit(session, actor, result._id, id ? AuditAction.ENTRY_UPDATE : AuditAction.ENTRY_CREATE);
+    await audit(session, actor, result._id, id ? AuditAction.ENTRY_UPDATE : AuditAction.ENTRY_CREATE,
+      contentChanged ? {unversionedWrite: true, reviewInvalidated, ...(reviewInvalidated ? {reason: 'CONTENT_CHANGED'} : {})} : undefined);
     return result;
   });
 }
@@ -86,7 +100,8 @@ export async function removeContent(actor: Actor, id: string) {
   });
 }
 
-export async function reviewContent(actor: Actor, id: string, body: {definition?: string; usageExample?: string; markReviewed?: boolean}) {
+export async function reviewContent(actor: Actor, id: string, body: {definition?: string; usageExample?: string; markReviewed?: boolean;
+  expectedVersion?: number; status?: typeof REVIEW_STATUSES[number]; checklist?: Checklist; note?: string; mediaRights?: MediaRights}) {
   return mongoose.connection.transaction(async session => {
     const entry = await DictionaryEntry.findById(id).session(session);
     if (!entry) throw missing();
@@ -95,15 +110,39 @@ export async function reviewContent(actor: Actor, id: string, body: {definition?
         (!actor.permissions.includes('admin:access') && (String(entry.createdBy) !== String(actor.id) || entry.status !== EntryStatus.DRAFT)))) {
       throw new AppError('Not authorized to edit this content.', 403, 'AUTH_FORBIDDEN');
     }
+    const metadata = editorialMetadata(entry);
+    const previous = metadata.editorialReview;
+    if (body.expectedVersion !== undefined && body.expectedVersion !== previous.version) {
+      throw new AppError('Content review changed. Reload before saving.', 409, 'CONTENT_REVIEW_CONFLICT');
+    }
     const fields: string[] = [];
+    const changed = body.definition !== undefined && body.definition !== entry.definition ||
+      body.usageExample !== undefined && body.usageExample !== entry.usageExample;
+    const reviewInvalidated = changed && previous.status === 'APPROVED';
+    if (body.markReviewed && body.status && body.status !== 'APPROVED') {
+      throw new AppError('Conflicting review decisions.', 422, 'CONTENT_REVIEW_INVALID');
+    }
+    const status = body.markReviewed ? 'APPROVED' : body.status ?? (reviewInvalidated ? 'UNREVIEWED' : previous.status);
+    const checklist = body.checklist ?? (reviewInvalidated ? emptyChecklist() : previous.checklist);
+    const mediaRights = body.mediaRights ?? metadata.mediaRights;
+    if (status === 'APPROVED' && (!Object.values(checklist).every(Boolean) || !entry.videoUrl || entry.referenceMissing ||
+        !['OWNER_APPROVED', 'CLEARED'].includes(mediaRights.state) || !mediaRights.evidenceRef?.trim())) {
+      throw new AppError('Approval requires four checks, video and resolved rights with an evidence reference.', 422, 'CONTENT_REVIEW_INVALID');
+    }
     if (body.definition !== undefined) { entry.definition = body.definition; fields.push('definition'); }
     if (body.usageExample !== undefined) { entry.usageExample = body.usageExample; fields.push('usageExample'); }
     entry.contentSource = 'HUMAN';
     entry.contentReview = {needsReview: false, reviewedAt: new Date(), reviewedBy: actor.id};
+    entry.provenance = metadata.provenance;
+    entry.mediaRights = mediaRights;
+    entry.editorialReview = {status, version: previous.version + 1, reviewerId: actor.id, reviewedAt: new Date(), checklist,
+      note: body.note ?? previous.note};
     entry.lastModifiedBy = actor.id;
     await entry.save({session});
     await AuditLog.create([{userId: actor.id, actorRole: actor.role, action: AuditAction.ENTRY_UPDATE,
-      resourceType: 'DictionaryEntry', resourceId: entry._id, details: {contentReview: true, fields}}], {session});
+      resourceType: 'DictionaryEntry', resourceId: entry._id, details: {contentReview: true, fields, previousVersion: previous.version,
+        version: entry.editorialReview.version, status, unversionedWrite: body.expectedVersion === undefined,
+        reviewInvalidated, ...(reviewInvalidated ? {reason: 'CONTENT_CHANGED'} : {})}}], {session});
     return entry;
   });
 }

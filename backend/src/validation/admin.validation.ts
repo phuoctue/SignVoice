@@ -4,6 +4,7 @@ import { CategoryStatus } from '../models/Category.model';
 import { DifficultyLevel, EntryStatus } from '../models/DictionaryEntry.model';
 import { permissions } from '../models/Role.model';
 import { httpUrl } from './user-data.validation';
+import {REVIEW_STATUSES, RIGHTS_STATES, ORIGINAL_SOURCES} from '../services/editorial-metadata';
 
 const objectId = z.string().regex(/^[a-f0-9]{24}$/i, 'Invalid ID');
 const email = z.string().trim().toLowerCase().email();
@@ -73,11 +74,22 @@ export const adminReviewContentSchema = z.object({
     definition: plainContent(300, 5).optional(),
     usageExample: plainContent(200).optional(),
     markReviewed: z.boolean().optional(),
-  }).strict().refine(body => body.definition !== undefined || body.usageExample !== undefined || body.markReviewed === true, 'No changes provided'),
+    expectedVersion: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - 1).optional(),
+    status: z.enum(REVIEW_STATUSES).optional(),
+    checklist: z.object({meaning: z.boolean(), example: z.boolean(), videoMatch: z.boolean(), rights: z.boolean()}).strict().optional(),
+    note: plainContent(1000).optional(),
+    mediaRights: z.object({state: z.enum(RIGHTS_STATES), evidenceRef: z.string().trim().min(1).max(2000).optional()}).strict().optional(),
+  }).strict().refine(body => Object.keys(body).some(key => !['expectedVersion', 'markReviewed'].includes(key)) || body.markReviewed === true, 'No changes provided'),
 });
 export const adminContentReviewListSchema = z.object({query: z.object({
   page: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(1000000)).default('1'),
-  limit: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(100)).default('20'),
+  limit: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(50)).default('20'),
+  pageSize: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(50)).optional(),
+  cursor: z.string().min(1).max(1000).optional(),
+  reviewStatus: z.enum(REVIEW_STATUSES).optional(),
+  rights: z.enum(RIGHTS_STATES).optional(),
+  source: z.enum(ORIGINAL_SOURCES).optional(),
+  sort: z.enum(['priority', 'updatedAt']).default('priority'),
   needsReview: z.enum(['true', 'false']).optional(),
   contentSource: z.enum(['AI_DRAFT', 'HUMAN', 'UNKNOWN']).optional(),
   category: objectId.optional(),
