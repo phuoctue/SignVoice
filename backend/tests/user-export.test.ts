@@ -135,25 +135,33 @@ it('streams a large owned dataset to a slow HTTP consumer with bounded peak memo
   server.get('/', (_req, res, next) => { void streamUserExport(largeOwner, res).catch(next); });
   const listener = server.listen(0, '127.0.0.1');
   await once(listener, 'listening');
-  const baseline = process.memoryUsage(), startRss = baseline.rss;
-  let peakRss = startRss, peakHeap = baseline.heapUsed, bytes = 0, tail = '', halfwayRss = 0;
-  const sample = setInterval(() => { const memory = process.memoryUsage(); peakRss = Math.max(peakRss, memory.rss); peakHeap = Math.max(peakHeap, memory.heapUsed); }, 5);
+  expect(global.gc).toBeTypeOf('function');
+  global.gc!();
+  const baseline = process.memoryUsage(), startMemory = baseline.heapUsed + baseline.arrayBuffers;
+  let peakMemory = startMemory, peakRss = baseline.rss, bytes = 0, tail = '';
+  const sampleMemory = () => {
+    const memory = process.memoryUsage();
+    peakMemory = Math.max(peakMemory, memory.heapUsed + memory.arrayBuffers);
+    peakRss = Math.max(peakRss, memory.rss);
+  };
+  const sample = setInterval(sampleMemory, 5);
   try {
     const port = (listener.address() as import('node:net').AddressInfo).port;
     const response = await new Promise<import('node:http').IncomingMessage>((resolve, reject) => { get(`http://127.0.0.1:${port}/`, resolve).once('error', reject); });
     expect(response.statusCode).toBe(200);
     for await (const chunk of response) {
       bytes += chunk.length;
-      if (!halfwayRss && bytes >= 120 * 1024 * 1024) halfwayRss = process.memoryUsage().rss;
       tail = (tail + chunk.toString()).slice(-200);
+      sampleMemory();
       await delay(1);
     }
-    console.log('N9_EXPORT_MEMORY', JSON.stringify({documents: count, bytes, baselineRss: startRss, halfwayRss, peakRss, deltaRss: peakRss - startRss, baselineHeap: baseline.heapUsed, peakHeap}));
+    sampleMemory();
+    console.log('N9_EXPORT_MEMORY', JSON.stringify({documents: count, bytes, baselineRss: baseline.rss, peakRss, baselineMemory: startMemory, peakMemory, deltaMemory: peakMemory - startMemory, gcExposed: typeof global.gc === 'function'}));
     expect(bytes).toBeGreaterThan(240 * 1024 * 1024);
     expect(tail).toMatch(/"exportedAt":"[^"]+"}}$/);
-    // V8 grows its heap under allocation churn; a second 120 MiB must not retain another export-sized buffer.
-    expect(peakRss - startRss).toBeLessThan(192 * 1024 * 1024);
-    expect(peakRss - halfwayRss).toBeLessThan(64 * 1024 * 1024);
+    // Allow allocation churn, but heap + Buffer backing stores must grow by <96 MiB (<40% of this >240 MiB export).
+    // RSS includes allocator reservations and other workers, so it is diagnostic only; do not GC during streaming.
+    expect(peakMemory - startMemory).toBeLessThan(96 * 1024 * 1024);
   } finally {
     clearInterval(sample);
     await new Promise<void>((resolve, reject) => listener.close(error => error ? reject(error) : resolve()));
