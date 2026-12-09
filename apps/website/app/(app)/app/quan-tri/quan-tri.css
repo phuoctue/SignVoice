@@ -311,6 +311,10 @@
 }
 
 .qt-crumb-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: 28px;
+	padding-block: 2px;
 	color: var(--ui-muted-foreground);
 	font-weight: 500;
 	text-decoration: none;

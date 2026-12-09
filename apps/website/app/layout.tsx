@@ -12,6 +12,7 @@ const headingFont = new URL("../public/website-assets/be-vietnam-pro-600.woff2",
 
 export const metadata: Metadata = {
   title: "SignVoice",
+  description: "Tra cứu từ điển, xem video mẫu và luyện giao tiếp ngôn ngữ ký hiệu Việt Nam cùng SignVoice.",
   icons: "/website-assets/signvoice-mark.svg",
 };
 

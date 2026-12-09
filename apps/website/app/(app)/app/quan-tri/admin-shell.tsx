@@ -220,6 +220,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
 	const modules = auth?.isStaff ? buildAdminModules(auth) : [];
 	const role = resolveRoleBadge(auth);
 	const crumb = resolveRouteCrumb(path);
+	useEffect(() => {
+		document.title = `${crumb.currentLabel} · Quản trị | SignVoice`;
+	}, [crumb.currentLabel]);
 	const closeMenu = () => setMenuOpen(false);
 
 	const brand = (

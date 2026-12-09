@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { SiteFrame } from "../components/ui/site-frame";
 import { loadLandingDictionary } from "../lib/public-dictionary";
-import { pageMetadata } from "../lib/site-metadata";
+import { pageMetadata, serializeJsonLd, websiteJsonLd } from "../lib/site-metadata";
 import { Landing } from "./landing";
 import { legacyRootScript } from "./legacy-root";
 
@@ -18,6 +18,8 @@ export default async function Home() {
   return <>
     {/* biome-ignore lint/security/noDangerouslySetInnerHtml: The fixed script redirects before hydration and never interpolates input. */}
     <script nonce={nonce} dangerouslySetInnerHTML={{ __html: legacyRootScript }} />
+    {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Static schema.org WebSite JSON-LD escaped by serializeJsonLd. */}
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(websiteJsonLd()) }} />
     <SiteFrame current="home"><Landing samples={samples} total={total} topics={topics} greeting={greeting} observe={observe} /></SiteFrame>
   </>;
 }

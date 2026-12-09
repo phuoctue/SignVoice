@@ -135,7 +135,11 @@ export const appRoutes: readonly AppRoute[] = [
 
 export function appTitle(path: string, desktop: boolean) {
   if (path === "/app/tu-dien") return "Khám phá ký hiệu";
+  if (path === "/app/phan-thuong") return "Phần thưởng";
   if (isCommunicatePath(path)) return appIntros.communicateTitle;
+  if (path === "/app/quan-tri/duyet-noi-dung") return "Duyệt nội dung";
+  if (path === "/app/quan-tri/hoc-tap") return "Quản trị học tập";
+  if (path === "/app/quan-tri/phan-thuong") return "Quản trị phần thưởng";
   if (path === staffContentPath || path.startsWith(`${staffContentPath}/`)) return "Quản lý nội dung";
   if (path === staffUsersPath || path.startsWith(`${staffUsersPath}/`)) return "Người dùng";
   if (path === adminUsersPath) return "Tài khoản";

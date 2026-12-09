@@ -12,7 +12,7 @@ const descriptions: Record<string, string> = {
 
 export function authMetadata(title: string): Metadata {
   return {
-    title,
+    title: `${title} | SignVoice`,
     description: descriptions[title] ?? "Tài khoản SignVoice – Học ngôn ngữ ký hiệu Việt Nam.",
     robots: { index: false, follow: false },
   };
