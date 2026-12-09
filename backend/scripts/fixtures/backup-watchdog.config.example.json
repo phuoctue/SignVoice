@@ -1,0 +1,6 @@
+{
+  "watchId": "qa-backup",
+  "statusFile": "status.json",
+  "stateFile": "state.json",
+  "sinkFile": "alerts.jsonl"
+}

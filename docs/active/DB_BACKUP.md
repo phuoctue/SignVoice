@@ -70,3 +70,7 @@ Non-scratch restores are refused before any connection unless **both** `--force-
 From `backend/`: `node --test scripts/db-backup.test.cjs`. Uses only `mongodb-memory-server-core` with loopback MongoDB 7.0.24, no app config or live DB credentials. Tests cover BSON round trip, options/index/control data, wrong key, tampering/truncation, manifest rejection, production guard and occupied-target/artifact preservation. Lead runs the full backend suite separately.
 
 Owner sign-off is still required for shared-runner availability, the read-only Atlas principal, protected CI variables, compute/storage budget, schedule activation, artifact retention settings and an actual isolated restore drill. Do not treat these instructions as evidence that production backup is enabled.
+
+## 6. Independent overdue/failure signal
+
+The [local backup watchdog](BACKUP_WATCHDOG.md) checks sanitized job/artifact observations, reports stale backups after 26h, failed uploads and unknown collector health, and dedupes alerts through a local fixture sink. Run its scheduler independently of the backup pipeline so a schedule that never runs can be detected. Its local tests do not establish live collector/notification delivery; owner activation remains pending. Keep the daily manual artifact check above until independent collection, notification delivery and watchdog heartbeat monitoring are demonstrated.
