@@ -1,6 +1,6 @@
 import type { PublicDictionaryEntry } from "@signvoice/api-client";
 import type { ReactNode } from "react";
-import { ActionLink, androidApkLabel, androidApkUrl, guestEntry, guestLabel } from "../components/ui/action-link";
+import { ActionLink, androidApkLabel, androidApkUrl } from "../components/ui/action-link";
 import { EntryArtwork, EntryCards } from "../components/ui/entry-cards";
 import { Arrow, Icon } from "../components/ui/icon";
 import { entryDescription } from "../lib/dictionary-query";
@@ -18,7 +18,7 @@ const useCases = [
 
 const questions: [string, ReactNode][] = [
   ["Tra từ điển có cần đăng nhập không?", "Bạn có thể tìm và đọc các mục từ công khai mà không cần tài khoản."],
-  ["Làm sao để dùng thử bằng tài khoản khách?", <>Chọn <a href={guestEntry} style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>{guestLabel}</a> để mở trang đăng nhập, bấm “Khám phá bản dùng thử” rồi đọc và xác nhận điều kiện dùng thử. Phiên khách kéo dài 10 phút kể từ lúc xác nhận.</>],
+  ["Làm sao để bắt đầu học?", <>Tạo tài khoản tại <a href="/dang-ky">trang đăng ký</a> để lưu tiến độ học và sử dụng các công cụ giao tiếp.</>],
   ["Khi nào ứng dụng dùng camera?", "Ứng dụng chỉ yêu cầu quyền camera khi bạn mở công cụ nhận diện. Bạn vẫn có thể đọc từ điển nếu từ chối cấp quyền."],
   ["Tôi có thể học khi mất mạng không?", "Bạn có thể xem lại nội dung đã lưu trong bộ nhớ đệm ở những màn hình có hỗ trợ. Tra cứu mục từ mới và nhận diện qua máy chủ cần kết nối mạng."],
 ];
@@ -107,7 +107,7 @@ function LandingActions({ hero = false }: { hero?: boolean }) {
   return <div className="actions">
     {hero
       ? <ActionLink href={androidApkUrl} primary arrow="down" external label={`${androidApkLabel} (tệp APK)`}>{androidApkLabel}</ActionLink>
-      : <ActionLink href={guestEntry} primary arrow="out">{guestLabel}</ActionLink>}
+      : <ActionLink href="/dang-ky" primary arrow="out">Đăng ký tài khoản</ActionLink>}
     <ActionLink href="/tu-dien">Tra từ điển</ActionLink>
   </div>;
 }
@@ -182,10 +182,10 @@ export function Landing({ samples, total, topics, greeting, observe }: {
     </section>
 
     <div className="wrap proof-wrap">
-      <ul className="proof" aria-label="Từ điển và phiên dùng thử" data-reveal-group>
+      <ul className="proof" aria-label="Từ điển và học tập" data-reveal-group>
         <li><Icon name="book" /><div><ProofCount value={total} fallback="Từ điển mở" /><p>{total === undefined ? "Tra cứu công khai" : "Ký hiệu công khai"}</p></div></li>
         <li><Icon name="layers" /><div><ProofCount value={topics} fallback="Theo chủ đề" /><p>{topics === undefined ? "Duyệt theo nhóm từ" : "Chủ đề tra cứu"}</p></div></li>
-        <li><Icon name="clock" /><div><strong>10 phút</strong><p>Dùng thử, không cần đăng ký</p></div></li>
+        <li><Icon name="clock" /><div><strong>Theo nhịp của bạn</strong><p>Học và lưu tiến độ với tài khoản</p></div></li>
       </ul>
     </div>
 
@@ -234,7 +234,7 @@ export function Landing({ samples, total, topics, greeting, observe }: {
             <div className="step-icon"><Icon name="cards" /></div>
           </div>
           <div><h3>Luyện tập</h3><p>Thử nhớ nghĩa của từ và đối chiếu với mẫu trong bài ôn tập.</p>
-            <a href={guestEntry}>{guestLabel} <span className="step-arrow" aria-hidden="true"><Arrow name="out" /></span></a></div>
+            <a href="/dang-ky">Đăng ký tài khoản <span className="step-arrow" aria-hidden="true"><Arrow name="out" /></span></a></div>
         </article>
       </div>
     </section>
@@ -266,7 +266,7 @@ export function Landing({ samples, total, topics, greeting, observe }: {
               <Icon name="camera" />
               <h3>Nhận diện qua camera</h3>
               <p>Mở camera khi bạn sẵn sàng để hệ thống đọc khung hình qua máy chủ AI và trả về từ ký hiệu nhận diện được.</p>
-              <a href={guestEntry}>Dùng thử camera <span aria-hidden="true"><Arrow name="out" /></span></a>
+              <a href="/dang-ky">Đăng ký để dùng camera <span aria-hidden="true"><Arrow name="out" /></span></a>
             </div>
             <CameraMockup />
           </article>
@@ -277,7 +277,7 @@ export function Landing({ samples, total, topics, greeting, observe }: {
               <Icon name="cards" />
               <h3>Nhớ từ qua bài ôn tập</h3>
               <p>Xem lại video mẫu, chọn đáp án đúng và kiểm tra độ ghi nhớ từng từ bạn đang theo học.</p>
-              <a href={guestEntry}>Thử bài ôn tập <span aria-hidden="true"><Arrow name="out" /></span></a>
+              <a href="/dang-ky">Đăng ký để ôn tập <span aria-hidden="true"><Arrow name="out" /></span></a>
             </div>
           </article>
 
@@ -285,8 +285,8 @@ export function Landing({ samples, total, topics, greeting, observe }: {
             <div className="feature-copy"><Icon name="download" /><h3>Xem lại nội dung đã lưu</h3>
               <p>Xem lại nội dung đã lưu trong bộ nhớ đệm ở những màn hình có hỗ trợ khi kết nối gián đoạn; tra cứu mục từ mới và nhận diện camera cần kết nối mạng.</p>
             </div>
-            <div className="feature-copy"><Icon name="clock" /><h3>Dùng thử 10 phút với tài khoản khách</h3>
-              <p>Mở ứng dụng, xác nhận điều kiện dùng thử và trải nghiệm phiên khách 10 phút mà không cần đăng ký tài khoản.</p>
+            <div className="feature-copy"><Icon name="clock" /><h3>Lưu hành trình học của bạn</h3>
+              <p>Đăng ký tài khoản để lưu bài học, theo dõi tiến độ và tiếp tục học trên các thiết bị.</p>
             </div>
           </article>
         </div>
@@ -318,7 +318,7 @@ export function Landing({ samples, total, topics, greeting, observe }: {
     <section className="wrap band faq-band" id="hoi-dap" aria-labelledby="faq-title" tabIndex={-1}>
       <div className="section-head" data-reveal>
         <h2 id="faq-title">Câu hỏi thường gặp</h2>
-        <p>Thông tin về tra cứu công khai, phiên dùng thử khách và quyền riêng tư.</p>
+        <p>Thông tin về tra cứu công khai, tài khoản và quyền riêng tư.</p>
       </div>
       <div className="faq-grid" data-reveal-group>
         {questions.map(([question, answer]) => <details key={question}>

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { guestEntry, guestLabel } from "./action-link";
 import { SiteNavigation, ThemeToggle } from "./site-navigation";
 
 function Brand() {
@@ -36,7 +35,7 @@ export function SiteFrame({ children, current, mainId = "noi-dung" }: {
             <h2>Khám phá</h2>
             <a href="/tu-dien">Từ điển ký hiệu</a>
             <a href="/#cach-bat-dau">Cách bắt đầu</a>
-            <a href={guestEntry}>{guestLabel}</a>
+            <a href="/dang-ky">Đăng ký tài khoản</a>
           </div>
           <div>
             <h2>Hỗ trợ &amp; dữ liệu</h2>

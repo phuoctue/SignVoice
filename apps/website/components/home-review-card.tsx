@@ -313,7 +313,7 @@ export function HomeReviewCard({
 	const suggestion = model?.continueSuggestion ?? null;
 	const continueLabel = suggestion
 		? suggestion.topicName
-			? `Học tiếp: ${suggestion.topicName}, bài ${suggestion.lessonNumber}`
+			? `Học tiếp: ${suggestion.topicName}, bài ${suggestion.lessonNumber}${suggestion.word ? ` — ${suggestion.word}` : ''}`
 			: `Học tiếp: bài ${suggestion.lessonNumber}`
 		: "Khám phá chủ đề mới";
 

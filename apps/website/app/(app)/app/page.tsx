@@ -40,7 +40,6 @@ import {
 } from "../../../lib/learning-today";
 import "./home.css";
 
-const GuestPanel = dynamic(() => import("../../../components/guest-area").then((module) => module.GuestPanel));
 const Activity = dynamic(() => import("./learning-summary").then((module) => module.Activity));
 const DailyGoals = dynamic(() => import("./learning-summary").then((module) => module.DailyGoals));
 
@@ -352,6 +351,7 @@ function useLearningHome(enabled: boolean): LearningHomeState {
 			progress: state.data.progress,
 			reviewProgress: state.data.reviewProgress,
 			streakActivity: state.data.streakActivity,
+			continueCursor: state.data.continueCursor,
 			savedPages,
 		});
 	}, [accountId, state.data]);
@@ -617,39 +617,6 @@ function Shortcuts() {
 	);
 }
 
-/** Learning progress belongs to an account, so a guest never requests it here. */
-function GuestHeading() {
-	return (
-		<>
-			<div className="home-toolbar">
-				<Button type="button" variant="ghost" className="home-text-button" disabled>
-					<MaterialIcon name="refresh" className="size-[18px]" /> Làm mới
-				</Button>
-			</div>
-			<div className="home-intro">
-				<div>
-					<p>{date().format(new Date())}</p>
-					<h1>
-						Xin chào, <span data-testid="app-display-name">bạn</span>
-					</h1>
-					<p>Mỗi ký hiệu mới là một cách để kết nối.</p>
-				</div>
-				<Button asChild className="home-continue">
-					<AppLink href="/app/tu-dien" data-testid="home-continue">
-						<MaterialIcon name="school_outlined" className="size-[18px]" />
-						Khám phá bài học
-					</AppLink>
-				</Button>
-			</div>
-			<p className="home-notice home-guest-notice" data-testid="home-guest-notice">
-				<MaterialIcon name="info_outline" className="size-[19px]" />
-				Đăng ký tài khoản để lưu và theo dõi tiến độ trên các thiết bị.
-			</p>
-			<Shortcuts />
-		</>
-	);
-}
-
 function MobileGreeting({
 	name,
 	learning,
@@ -901,19 +868,16 @@ function RecentHistory({ desktop }: { desktop: boolean }) {
 }
 
 export default function AppHome() {
-	const { displayName, isGuest } = useAppAccount();
+	const { displayName } = useAppAccount();
 	const desktop = useDesktopLayout();
-	const learning = useLearningHome(!isGuest);
-	const reviewQueue = useReviewQueue(!isGuest);
+	const learning = useLearningHome(true);
+	const reviewQueue = useReviewQueue(true);
 	return (
 		<div className="app-home" data-testid="app-home">
-			{isGuest && <GuestPanel compact dismissible />}
-			{desktop && isGuest ? (
-				<GuestHeading />
-			) : desktop ? (
+			{desktop ? (
 				<DashboardHeading name={displayName} learning={learning} reviewQueue={reviewQueue} />
 			) : (
-				<MobileGreeting name={displayName} learning={learning} reviewQueue={reviewQueue} showReviewCard={!isGuest} />
+				<MobileGreeting name={displayName} learning={learning} reviewQueue={reviewQueue} showReviewCard={true} />
 			)}
 			<Dictionary />
 			<RecentHistory desktop={desktop} />

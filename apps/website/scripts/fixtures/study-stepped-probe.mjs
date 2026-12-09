@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { loadBindings, transformSync } from "next/dist/build/swc/index.js";
+import {ApiError} from '../../lib/app-session.ts';
 
 // Production TopicStudy TSX; only React scheduling and leaf UI/router surfaces are stubbed.
 let context;
@@ -104,12 +105,15 @@ const postedAttempts = [];
 const requestedTopicPages = [];
 let word1Passed = false;
 const isDeeplinkMode = mode.startsWith("deeplink-");
+const isCursorMode = mode.startsWith('cursor-');
+const cursorWrites = [];
+let cursorRemote = {entryId: '000000000000000000000015', version: 1, page: 2, ordinal: 21, pageSize: 20};
 
 const request = async (url, decode, options = {}) => {
 	if (url.endsWith("camera-policy")) {
 		return decode({
-			enabled: true,
-			requiredForProgress: true,
+			enabled: !isCursorMode,
+			requiredForProgress: !isCursorMode,
 			thresholds: { score: 0.5, quality: 0.8 },
 			scorerVersion: "landmark-dtw-v1",
 			bypassReasons: ["NO_TEMPLATE"],
@@ -120,13 +124,39 @@ const request = async (url, decode, options = {}) => {
 		postedAttempts.push(options.body);
 		return decode({ passed: false, bypass: true, bestScore: null, unlocked: true });
 	}
+	if (/\/cursor(?:\?|$)/.test(url)) {
+		if (isCursorMode) {
+			const requestedId = new URL(url, 'http://fixture.test').searchParams.get('entryId');
+			if (requestedId) {
+				const ordinal = parseInt(requestedId, 16);
+				return decode({...cursorRemote, entryId: requestedId, ordinal, page: Math.floor((ordinal - 1) / 20) + 1});
+			}
+			if (options.method === 'PATCH') {
+				cursorWrites.push(options.body);
+				if (mode === 'cursor-offline') throw new Error('offline');
+				if (options.body.expectedVersion !== cursorRemote.version) throw new ApiError(409, 'CURSOR_CONFLICT', cursorRemote);
+				cursorRemote = {...cursorRemote, entryId: options.body.entryId, version: cursorRemote.version + 1};
+			}
+			return decode(cursorRemote);
+		}
+		const entryId = new URL(url, 'http://fixture.test').searchParams.get('entryId');
+		let id = WORD_1, page = 1, ordinal = 1, pageSize = 10;
+		if (mode.startsWith('v105-')) {
+			const index = entryId ? parseInt(entryId, 16) - 1 : 0;
+			id = entryId ?? '000000000000000000000001';
+			ordinal = index + 1; page = Math.floor(index / 20) + 1; pageSize = 20;
+		} else if (entryId === WORD_PAGE2 && mode !== 'deeplink-locked') {
+			id = WORD_PAGE2; page = 2; ordinal = 12;
+		}
+		return decode({entryId: id, version: options.method === 'PATCH' ? 1 : 0, page, ordinal, pageSize});
+	}
 	const pageMatch = /[?&]page=(\d+)/.exec(url);
 	const reqPage = pageMatch ? Number(pageMatch[1]) : 1;
 	requestedTopicPages.push(reqPage);
-	if (mode.startsWith("v105-")) {
+	if (mode.startsWith("v105-") || isCursorMode) {
 		const items = Array.from({ length: 23 }, (_, index) => ({
 			_id: (index + 1).toString(16).padStart(24, "0"),
-			word: `V105 word ${index + 1}`, stage: "REVIEW", cameraExempt: true, unlocked: true,
+			word: `V105 word ${index + 1}`, stage: isCursorMode ? 'LEARNING' : "REVIEW", cameraExempt: true, unlocked: true,
 			videoUrl: `/sign-media/${HASH}.mp4`, imageUrls: [], definition: "V105 fixture",
 		}));
 		return decode({
@@ -266,6 +296,11 @@ registerHooks({
 });
 
 const memStore = new Map();
+if (mode === 'cursor-pending') {
+	memStore.set(`signvoice.study.position.v1:user-1:${TOPIC_ID}`, JSON.stringify({accountId: 'user-1', page: 2,
+		wordId: '000000000000000000000016', pageSize: 20, pending: true}));
+	memStore.set(`signvoice.study.seen.v1:user-1:${TOPIC_ID}`, JSON.stringify(['000000000000000000000015']));
+}
 if (mode === "v105-saved" || mode === "v105-saved-later") {
 	memStore.set(`signvoice.study.position.v1:user-1:${TOPIC_ID}`, JSON.stringify({
 		accountId: "user-1", page: mode === "v105-saved" ? 2 : 9,
@@ -348,6 +383,38 @@ function text(n) {
 flush();
 await settle();
 
+if (isCursorMode) {
+	const positionKey = `signvoice.study.position.v1:user-1:${TOPIC_ID}`;
+	if (mode === 'cursor-pending') {
+		assert.equal(JSON.parse(memStore.get(positionKey)).wordId, '000000000000000000000016');
+		assert.ok(text(tree).includes('Vị trí đã thay đổi trên thiết bị khác'));
+		assert.equal(cursorWrites.length, 0, 'pending offline cursor must survive reload until an explicit choice');
+		process.stdout.write(JSON.stringify({ok: true, mode})); process.exit(0);
+	}
+	assert.equal(JSON.parse(memStore.get(positionKey)).wordId, cursorRemote.entryId);
+	assert.deepEqual(requestedTopicPages, [1, 2]);
+	assert.equal(cursorWrites.length, 0, 'restoring the server position must not write');
+	assert.equal(memStore.get(`signvoice.study.seen.v1:user-1:${TOPIC_ID}`), undefined, 'restore must not mark preceding lessons seen');
+	const next = nodes(tree).find(n => n.type === 'button' && text(n).includes('Bài tiếp theo'));
+	assert.ok(next && !next.props.disabled, 'restored word must remain usable');
+	if (mode === 'cursor-conflict') cursorRemote = {...cursorRemote, entryId: '000000000000000000000017', ordinal: 23, version: 2};
+	await next.props.onClick(); flush(); await settle();
+	await new Promise(resolve => setTimeout(resolve, 650)); flush(); await settle();
+	assert.equal(cursorWrites.length, 1);
+	assert.equal(JSON.parse(memStore.get(positionKey)).wordId, '000000000000000000000016');
+	if (mode === 'cursor-conflict') {
+		assert.ok(text(tree).includes('Vị trí đã thay đổi trên thiết bị khác'));
+		assert.ok(nodes(tree).some(n => n.type === 'button' && text(n) === 'Tiếp tục từ đây'));
+		const useSaved = nodes(tree).find(n => n.type === 'button' && text(n) === 'Dùng vị trí đã lưu');
+		useSaved.props.onClick(); flush(); await settle();
+		assert.equal(JSON.parse(memStore.get(positionKey)).wordId, cursorRemote.entryId);
+		assert.equal(cursorWrites.length, 1, 'adopting remote cursor must not overwrite it');
+	} else if (mode === 'cursor-offline') {
+		assert.ok(text(tree).includes('vị trí đang chờ đồng bộ'));
+	} else assert.ok(text(tree).includes('Đã lưu vị trí'));
+	process.stdout.write(JSON.stringify({ok: true, mode})); process.exit(0);
+}
+
 if (mode.startsWith("v105-")) {
 	const expectedWord = mode === "v105-saved-later" ? "000000000000000000000015" : "00000000000000000000000b";
 	const saved = JSON.parse(memStore.get(`signvoice.study.position.v1:user-1:${TOPIC_ID}`));
@@ -359,7 +426,7 @@ if (mode.startsWith("v105-")) {
 }
 
 if (mode === "deeplink-page2") {
-	assert.deepEqual(requestedTopicPages, [1, 2], "must scan page 1 then page 2 once without duplicate fetches");
+	assert.deepEqual(requestedTopicPages, [1, 2], "must fetch the server-resolved target page once");
 	assert.ok(
 		nodes(tree).some((n) => n.props?.["data-testid"] === "study-camera-step"),
 		"page 2 deeplink must open study-camera-step",
@@ -377,7 +444,7 @@ if (mode === "deeplink-page2") {
 }
 
 if (mode === "deeplink-unresolved" || mode === "deeplink-locked") {
-	assert.deepEqual(requestedTopicPages, [1, 2]);
+	assert.deepEqual(requestedTopicPages, [1]);
 	assert.ok(
 		!nodes(tree).some((n) => n.type === "CameraPracticePanel"),
 		"unresolved/locked deeplink must NEVER open another word's camera step",

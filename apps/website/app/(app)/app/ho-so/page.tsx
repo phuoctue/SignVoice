@@ -1,7 +1,6 @@
 "use client";
 
 import { Award, BellRing, ChevronRight, Info, type LucideIcon, LogOut, Palette, RefreshCw, Shield, User, Volume2 } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { useAppAccount } from "../../../../components/app-session-guard";
@@ -21,14 +20,12 @@ import { SyncPanel } from "./panels/sync-panel";
 import { VoicePanel } from "./panels/voice-panel";
 import { ProfileRewardsSection } from "./profile-rewards";
 
-const GuestPanel = dynamic(() => import("../../../../components/guest-area").then((module) => module.GuestPanel));
-
 type Section = "ho-so" | "phan-thuong" | "giong-doc" | "giao-dien" | "lich-hoc" | "dong-bo" | "quyen-rieng-tu" | "thong-tin";
-const sections: readonly { id: Section; title: string; hint: string; icon: LucideIcon; guest?: true }[] = [
+const sections: readonly { id: Section; title: string; hint: string; icon: LucideIcon }[] = [
   { id: "ho-so", title: "Hồ sơ", hint: "Thông tin tài khoản và vai trò sử dụng", icon: User },
   { id: "phan-thuong", title: "Phần thưởng", hint: "Huy hiệu, danh hiệu và mốc học liên tục", icon: Award },
-  { id: "giong-doc", title: "Giọng đọc", hint: "Tốc độ, cao độ và tự động phát âm thanh", icon: Volume2, guest: true },
-  { id: "giao-dien", title: "Giao diện & Trợ năng", hint: "Chế độ tối, cỡ chữ và độ tương phản cao", icon: Palette, guest: true },
+  { id: "giong-doc", title: "Giọng đọc", hint: "Tốc độ, cao độ và tự động phát âm thanh", icon: Volume2 },
+  { id: "giao-dien", title: "Giao diện & Trợ năng", hint: "Chế độ tối, cỡ chữ và độ tương phản cao", icon: Palette },
   { id: "lich-hoc", title: "Lịch nhắc học", hint: "Giờ và ngày nhắc học", icon: BellRing },
   { id: "dong-bo", title: "Đồng bộ", hint: "Trạng thái sao lưu từ điển & hội thoại", icon: RefreshCw },
   { id: "quyen-rieng-tu", title: "Quyền riêng tư", hint: "Chính sách, phiên đăng nhập và dữ liệu cá nhân", icon: Shield },
@@ -37,30 +34,29 @@ const sections: readonly { id: Section; title: string; hint: string; icon: Lucid
 // Old routes redirect here with ?muc=<old section>; the password form used to be a separate screen inside the profile section.
 const legacy: Record<string, { section: Section; password?: true }> = { "mat-khau": { section: "ho-so", password: true } };
 
-function readSection(value: string, guest: boolean) {
+function readSection(value: string) {
   const target = legacy[value] ?? { section: value as Section };
-  const found = sections.find((item) => item.id === target.section && (!guest || item.guest));
+  const found = sections.find((item) => item.id === target.section);
   return found ? { section: found.id, password: target.password === true } : undefined;
 }
 
-type View = { guest: boolean; name: string; color: number; image?: string; line: string; synced: boolean; top?: ReactNode; renderProfile: (passwordStart: boolean) => ReactNode };
+type View = { name: string; color: number; image?: string; line: string; synced: boolean; top?: ReactNode; renderProfile: (passwordStart: boolean) => ReactNode };
 
-function HubView({ guest, name, color, image, line, synced, top, renderProfile }: View) {
+function HubView({ name, color, image, line, synced, top, renderProfile }: View) {
   const { logout } = useAppAccount();
   const desktop = useDesktopLayout();
   const muc = useSearchParams().get("muc") ?? "";
-  const initial = readSection(muc, guest);
+  const initial = readSection(muc);
   const [open, setOpen] = useState<Section | undefined>(initial?.section);
   const [password, setPassword] = useState(initial?.password ?? false);
-  const items = sections.filter((item) => !guest || item.guest);
-  // A trial guest reads nothing until a section is opened.
-  const active = open ?? (desktop && !guest ? items[0].id : undefined);
+  const items = sections;
+  const active = open ?? (desktop ? items[0].id : undefined);
 
   useEffect(() => {
-    const target = readSection(muc, guest);
+    const target = readSection(muc);
     setOpen(target?.section);
     setPassword(target?.password ?? false);
-  }, [guest, muc]);
+  }, [muc]);
 
   function choose(id: Section) {
     const next = !desktop && active === id ? undefined : id;
@@ -93,14 +89,13 @@ function HubView({ guest, name, color, image, line, synced, top, renderProfile }
       <h2>Cá nhân &amp; Cài đặt</h2>
       <p>Quản lý tài khoản, giọng đọc tiếng Việt, giao diện trợ năng và quyền riêng tư.</p>
     </header>
-    {!guest && <FirstRunReset />}
+    <FirstRunReset />
     <section className="account-hub-identity" aria-label="Tài khoản">
       <ProfileAvatar name={name} color={color} image={image} />
       <div className="account-hub-who">
         <div className="account-hub-name"><h3>{name}</h3>{synced && <span className="account-badge">Đã đồng bộ</span>}</div>
         <p className="account-muted">{line}</p>
       </div>
-      {guest && <div className="account-hub-guest"><GuestPanel /></div>}
     </section>
     <div className="account-split">
       <nav className="account-menu" aria-label="Mục cài đặt">
@@ -116,7 +111,7 @@ function HubView({ guest, name, color, image, line, synced, top, renderProfile }
           </div>;
         })}
         <Button variant="ghost" className="account-danger" style={{ order: items.length * 2 + 2 }} onClick={() => void logout()}>
-          <LogOut size={20} strokeWidth={1.85} aria-hidden="true" />{guest && !desktop ? "Kết thúc dùng thử" : "Đăng xuất"}
+          <LogOut size={20} strokeWidth={1.85} aria-hidden="true" />Đăng xuất
         </Button>
       </nav>
       {/* One panel in one place: CSS puts it beside the list (desktop) or right under its item (mobile accordion), so a layout flip never remounts it. */}
@@ -126,13 +121,6 @@ function HubView({ guest, name, color, image, line, synced, top, renderProfile }
       </section>}
     </div>
   </div>;
-}
-
-/** Reads only the trial status: profile and settings are closed once the trial ends. */
-function GuestHub() {
-  const { displayName } = useAppAccount();
-  return <HubView guest name={displayName} color={0} line="Người dùng · Dùng thử" synced={false}
-    renderProfile={() => null} />;
 }
 
 function AccountHub() {
@@ -146,7 +134,7 @@ function AccountHub() {
     return () => window.removeEventListener("signvoice:profile-saved", reloadProfile);
   }, [reloadProfile]);
   const failed = profile.failed || settings.failed;
-  return <HubView guest={false} name={profile.data?.name ?? displayName} color={settings.data?.color ?? 0} image={profile.data?.avatar}
+  return <HubView name={profile.data?.name ?? displayName} color={settings.data?.color ?? 0} image={profile.data?.avatar}
     synced={Boolean(profile.data) && !profile.failed}
     line={`${profile.data?.email ?? email}${profile.data ? ` • ${profile.data.roleLabel}` : ""}`}
     top={failed ? <LearningError message="Chưa tải được hồ sơ. Hãy thử lại." retry={reload} /> : undefined}
@@ -156,5 +144,5 @@ function AccountHub() {
 }
 
 export default function ProfilePage() {
-  return useAppAccount().isGuest ? <GuestHub /> : <AccountHub />;
+  return <AccountHub />;
 }

@@ -25,11 +25,12 @@ import {SUMMARY_DEFAULT_PAGE_SIZE} from '../services/learning-progress-summary.s
 import {learningRetention} from '../services/learning-retention.service';
 import reviewQueueRouter from './learning-review-queue.routes';
 import mistakesRouter from './learning-mistakes.routes';
+import {readStudyCursor, updateStudyCursor} from '../services/learning-cursor.service';
 
 const router = Router();
 router.use(requireAuth);
 router.use((req, res, next) => {
-  if (req.method !== 'GET') res.once('finish', () => {
+  if (req.method !== 'GET' && !/^\/topics\/[a-f0-9]{24}\/cursor\/?$/i.test(req.path)) res.once('finish', () => {
     if (res.statusCode < 400 && !req.user!.isGuest) void import('../services/rewards.service')
       .then(service => service.evaluateRewards(req.user!.id)).catch(() => console.warn('Rewards evaluation deferred.'));
   });
@@ -137,6 +138,18 @@ const ownerKey = (req: Request) => String(req.user!.id);
 const sessionRateLimit = (limit: number) => rateLimit({ windowMs: 60000, limit, keyGenerator: ownerKey,
   message: { success: false, error: { code: 'TOO_MANY_REQUESTS', message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.' } } });
 const practiceSessionLimit = sessionRateLimit(20);
+const cursorWriteLimit = sessionRateLimit(60);
+router.get('/topics/:id/cursor', sessionRateLimit(120), wrap(async (req, res) => {
+  const query = parse(z.object({entryId: z.string().regex(/^[a-f0-9]{24}$/i).optional()}).strict(), req.query);
+  return res.json({success: true, data: await readStudyCursor(req.user!.id, objectId(req.params.id), query.entryId?.toLowerCase())});
+}));
+router.patch('/topics/:id/cursor', cursorWriteLimit, wrap(async (req, res) => {
+  parse(z.object({}).strict(), req.query);
+  const body = parse(z.object({entryId: z.string().regex(/^[a-f0-9]{24}$/i), expectedVersion: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - 1)}).strict(), req.body);
+  const result = await updateStudyCursor(req.user!.id, objectId(req.params.id), objectId(body.entryId), body.expectedVersion);
+  return res.status(result.conflict ? 409 : 200).json({success: !result.conflict, data: result.cursor,
+    ...(result.conflict ? {error: {code: 'CURSOR_CONFLICT', message: 'Vị trí đã thay đổi trên thiết bị khác.'}} : {})});
+}));
 router.post('/topics/:id/camera-attempts', sessionRateLimit(60), wrap(async (req, res) => {
   parse(z.object({}).strict(), req.query);
   return res.json({ success: true, data: await recordCameraAttempt(req.user!.id, objectId(req.params.id), req.body) });

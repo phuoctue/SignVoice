@@ -19,11 +19,11 @@ The runner copies the workspace to the system temp folder, builds the backend an
 | --- | --- | --- |
 | `dictionary-metadata` | Meta description inside the initial head | Next with a stub dictionary API |
 | `next-port-3`, `next-port-8`, `next-port-10-collections-staff`, `port7-quan-tri-stage2`, `port9-lich-hoc-thong-tin` | Collections, account, reset password, speech, admin, study reminder | Next with intercepted APIs |
-| `next-port-13-guest` | Guest area, including the camera and stream stopping with the trial | Next with intercepted APIs |
+| `next-port-13-guest` | Legacy guest retirement, public browsing and account conversion | Next with intercepted APIs |
 | `cam-web-1` | Camera, ticket handshake and permissions policy through the proxy source | Next with intercepted APIs |
 | `port4-hoi-thoai-giao-tiep`, `port5-quan-tri` | Conversations, communicate, staff area | Own Express, MongoDB and Next |
 | `library` | Dictionary screens and `learning-hub.cjs` | Own Express, MongoDB and Next |
-| `app-shell`, `auth` | Session guard, logout, Back, OAuth, guest login | `stack.cjs`: Express, replica set and Next behind the real proxy |
+| `app-shell`, `auth` | Session guard, logout, Back, OAuth, member login | `stack.cjs`: Express, replica set and Next behind the real proxy |
 | `next-port-16-shared` | Public page of a shared collection, old share links, sign-in return | `stack.cjs` |
 | `auth-ui` | Sign-in layout matrix, landing and dictionary pages | Own Express, MongoDB and Next |
 | `e2e` | Public site without JavaScript, ingress, slow database, sitemap | Own Express, MongoDB and Next |
@@ -44,7 +44,7 @@ $env:W3_OUTPUT_DIR = Join-Path (Get-Location) 'output/playwright'
 npm run test:e2e --workspace @signvoice/website
 ```
 
-Set `W3_REAL_DICTIONARY=1` for the restored-data checks, including sample thumbnails, search, filtering and HTTP 206 video playback. Set `W3_LOCAL_SKIP_AI=1` when the launcher was started with `-SkipAi`. The local run opens guest sessions, so use it only with a database you can discard.
+Set `W3_REAL_DICTIONARY=1` for the restored-data checks, including sample thumbnails, search, filtering and HTTP 206 video playback. Set `W3_LOCAL_SKIP_AI=1` when the launcher was started with `-SkipAi`. Use a database you can discard for the local run.
 
 Default `/tu-dien` ordering (when `search` and `sort` are unset) presents a curated set of everyday starter words first (such as `xin chào`, `cảm ơn`, `tạm biệt`, `xin lỗi`), followed by alphabetical (`word_asc`) entries, without changing backend API contracts.
 

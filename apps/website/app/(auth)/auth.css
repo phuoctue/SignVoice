@@ -395,51 +395,6 @@
   }
 }
 
-.auth-secondary-actions {
-  display: grid;
-  gap: 8px;
-  justify-items: center;
-}
-
-.auth-shell .auth-guest-btn {
-  /* Fixed tracks reserve label width before HTML streaming finishes, keeping the icon stationary. */
-  display: grid;
-  grid-template-columns: 18px min(12.2em, calc(100% - 28px));
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: var(--press-target);
-  font-size: .9rem;
-}
-
-.auth-guest-btn svg {
-  width: 18px;
-  height: 18px;
-  display: block;
-  flex: none;
-}
-
-.auth-guest-btn span {
-  text-align: start;
-}
-
-.auth-text-btn {
-  min-height: 44px;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--primary-hover);
-  font-size: .84rem;
-  font-weight: 600;
-  text-align: center;
-}
-
-.auth-text-btn:hover:not(:disabled) {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
 .auth-forgot-back {
   justify-self: center;
 }
@@ -650,51 +605,11 @@
   opacity: .7;
 }
 
-/* Guest consent dialog */
-.auth-guest-btn:disabled {
-  opacity: .5;
-}
-
 .auth-guest-notice {
   margin-bottom: 16px;
   font-size: .9rem;
   line-height: 1.45;
   color: var(--ink);
-}
-
-.auth-dialog {
-  width: min(calc(100% - 28px), 440px);
-  padding: clamp(20px, 3vw, 28px);
-  border-radius: var(--radius-card);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--card-glow), 0 24px 56px rgba(2, 5, 20, .42);
-}
-
-.auth-dialog::backdrop {
-  background: rgba(5, 7, 26, .68);
-}
-
-.auth-dialog h2 {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.auth-dialog p {
-  margin-top: 10px;
-  font-size: .92rem;
-  line-height: 1.55;
-  color: var(--muted);
-}
-
-.auth-dialog-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 20px;
 }
 
 /* Minimal footer */
@@ -817,13 +732,6 @@
     display: none;
   }
 
-  .auth-dialog-actions {
-    flex-direction: column-reverse;
-  }
-
-  .auth-dialog-actions .button {
-    width: 100%;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

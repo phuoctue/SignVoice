@@ -152,6 +152,7 @@ function renderProdEnvironment(source) {
   }
   return { port, nextPort, publicOrigin, values: {
     NODE_ENV: 'production', PORT: String(port), PUBLIC_ORIGIN: publicOrigin, ...origins, ...callbacks, ...proxy,
+    GUEST_GRANTS_PAUSED: source.GUEST_GRANTS_PAUSED ?? 'true',
     CORS_ALLOWED_ORIGINS: [...new Set([...cors, publicOrigin])].join(','), TRUST_PROXY: trustProxy,
     AI_PUBLIC_PROXY: 'false', SWAGGER_ENABLED: 'false', NEXT_PROXY_ENABLED: 'true', NEXT_PROXY_ORIGIN: nextOrigin(nextPort),
     SESSION_CHAIN_MODE: mode, SESSION_CHAIN_CONTROL_DB: controlDb, SESSION_CHAIN_CONTROL_COLLECTION: controlCollection,

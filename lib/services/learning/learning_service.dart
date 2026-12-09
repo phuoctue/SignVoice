@@ -1,3 +1,5 @@
+import 'study_cursor.dart';
+
 import 'dart:convert';
 import 'dart:async';
 
@@ -313,6 +315,32 @@ class LearningService {
 
   Future<LearningPage> topic(String id, {int page = 1, String stage = 'ALL'}) =>
       _page('topics/$id', _topicQuery(page, stage));
+
+  Future<StudyCursor?> studyCursor(String topicId, {String? entryId}) async {
+    final response = await _client.get(
+      '/learning/topics/$topicId/cursor',
+      queryParameters: {'entryId': ?entryId},
+    );
+    // The target page must use the same current order as the server cursor.
+    invalidatePages();
+    return StudyCursor.fromJson(
+      Map<String, dynamic>.from(response['data'] as Map),
+    );
+  }
+
+  Future<StudyCursor> saveStudyCursor(
+    String topicId,
+    String entryId,
+    int expectedVersion,
+  ) async {
+    final response = await _client.patch(
+      '/learning/topics/$topicId/cursor',
+      body: {'entryId': entryId, 'expectedVersion': expectedVersion},
+    );
+    return StudyCursor.fromJson(
+      Map<String, dynamic>.from(response['data'] as Map),
+    );
+  }
 
   LearningPage? cachedTopic(
     String id, {

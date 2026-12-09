@@ -1,3 +1,4 @@
+import '../../services/learning/study_cursor.dart';
 import '../../services/api/user_error.dart';
 
 import 'dart:async';
@@ -50,6 +51,40 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   late final LearningPageController controller;
   late final LearningService service;
   late final String? accountId;
+  late final AuthProvider? auth;
+  late final StudyCursorSync cursorSync;
+  Timer? cursorTimer;
+  String? resumeAnchor;
+
+  void accountChanged() {
+    if (auth?.user?.id != accountId) {
+      cursorTimer?.cancel();
+      cursorSync.dispose();
+      unawaited(
+        localWrite((store) => store.remove('$storageKey:cursorPending')),
+      );
+    }
+  }
+
+  void cursorChanged() {
+    if (cursorSync.status == 'Đã lưu vị trí' &&
+        cursorSync.current?.entryId == selectedId) {
+      unawaited(
+        localWrite((store) => store.remove('$storageKey:cursorPending')),
+      );
+    }
+    if (mounted) setState(() {});
+  }
+
+  void scheduleCursor(String id) {
+    cursorTimer?.cancel();
+    if (auth?.user?.id != accountId || accountId == null) return;
+    cursorTimer = Timer(
+      const Duration(milliseconds: 600),
+      () => cursorSync.save(id),
+    );
+  }
+
   final scroll = ScrollController();
   final seen = <String>{};
   SharedPreferences? prefs;
@@ -141,7 +176,11 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   void initState() {
     super.initState();
     service = context.read<LearningService>();
-    accountId = context.read<AuthProvider?>()?.user?.id;
+    auth = context.read<AuthProvider?>();
+    accountId = auth?.user?.id;
+    auth?.addListener(accountChanged);
+    cursorSync = StudyCursorSync(service, widget.topicId)
+      ..addListener(cursorChanged);
     controller = LearningPageController(
       cachedPage: (page) =>
           service.cachedTopic(widget.topicId, page: page, stage: stage),
@@ -156,6 +195,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
 
   @override
   void dispose() {
+    cursorTimer?.cancel();
+    auth?.removeListener(accountChanged);
+    cursorSync.removeListener(cursorChanged);
+    cursorSync.dispose();
     controller.dispose();
     scroll.dispose();
     super.dispose();
@@ -190,12 +233,32 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       }
     }
     if (!mounted) return;
+    final remote = await cursorSync.load();
+    if (!mounted) return;
+    if (widget.initialWordId == null &&
+        widget.initialPage == null &&
+        remote != null &&
+        remote.version > 0) {
+      if (prefs?.getBool('$storageKey:cursorPending') == true &&
+          position?.length == 2 &&
+          position![1] != remote.entryId) {
+        cursorSync.conflict = remote;
+      } else {
+        position = ['${remote.page}', remote.entryId ?? ''];
+        resumeAnchor = remote.entryId;
+      }
+    }
     final requestedPage = widget.initialPage;
     if (requestedPage != null &&
         requestedPage >= 1 &&
         requestedPage <= 10000 &&
         RegExp(r'^[a-fA-F0-9]{24}$').hasMatch(widget.initialWordId ?? '')) {
       position = ['$requestedPage', widget.initialWordId!];
+    } else if (requestedPage != null &&
+        requestedPage >= 1 &&
+        requestedPage <= 10000 &&
+        widget.initialWordId == null) {
+      position = ['$requestedPage'];
     }
     pendingPosition = position;
     final storedPage = int.tryParse(position?.firstOrNull ?? '');
@@ -221,7 +284,11 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           cameraPolicy != null) {
         restoringPosition = false;
         final word = data.items[selectedIndex(data.items)];
-        choose(word);
+        choose(word, saveCursor: false);
+        if (prefs?.getBool('$storageKey:cursorPending') == true &&
+            cursorSync.conflict == null) {
+          scheduleCursor('${word['_id']}');
+        }
         if (widget.initialCameraStep &&
             word['_id'] == widget.initialWordId &&
             _hasCameraPath(word)) {
@@ -243,17 +310,26 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         selectedId = id;
         return;
       }
-      final initialPage = page;
-      for (var candidate = 1; candidate <= initialData.pages; candidate++) {
-        if (candidate == initialPage) continue;
-        await controller.load(page: candidate);
-        if (!mounted || controller.error != null) return;
-        if (controller.data!.items.any((word) => word['_id'] == id)) {
-          selectedId = id;
-          return;
+      // Resolve identity on the server; never scan every topic page.
+      try {
+        final location = await service.studyCursor(widget.topicId, entryId: id);
+        if (!mounted) return;
+        if (location?.entryId != null) {
+          if (location!.page != page) {
+            await controller.load(page: location.page);
+          }
+          if (!mounted || controller.error != null) return;
+          if (controller.data!.items.any(
+            (word) => word['_id'] == location.entryId,
+          )) {
+            selectedId = location.entryId;
+            resumeAnchor = location.entryId;
+            return;
+          }
         }
+      } catch (_) {
+        /* Keep the cached page available offline. */
       }
-      // A deleted word must not move the learner to a later page.
       if (page != 1) await controller.load(page: 1);
       return;
     }
@@ -313,7 +389,12 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       return prev['unlocked'] == true &&
           (!_hasCameraPath(prev) || receipt.passed);
     }
-    return isSeen(words[index]) || words.take(index).every(isSeen);
+    final anchor = words.indexWhere((word) => word['_id'] == resumeAnchor);
+    return isSeen(words[index]) ||
+        words.take(index).every(isSeen) ||
+        (anchor >= 0 &&
+            index >= anchor &&
+            words.skip(anchor).take(index - anchor).every(isSeen));
   }
 
   int selectedIndex(List<LearningRecord> words) {
@@ -321,7 +402,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     return index >= 0 && unlocked(words, index) ? index : firstUnseen(words);
   }
 
-  void choose(LearningRecord word) {
+  void choose(LearningRecord word, {bool saveCursor = true}) {
     if (widget.study && restoringPosition) return;
     final id = '${word['_id']}';
     setState(() {
@@ -335,6 +416,12 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         (store) => store.setStringList('$storageKey:position', ['$page', id]),
       ),
     );
+    if (saveCursor) {
+      unawaited(
+        localWrite((store) => store.setBool('$storageKey:cursorPending', true)),
+      );
+      scheduleCursor(id);
+    }
     scrollToTop();
   }
 
@@ -1202,6 +1289,100 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                                       : changePage(page),
                                 ),
                               ],
+                              if (widget.study &&
+                                  !preparing &&
+                                  data?.enrolled == true)
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        cursorSync.conflict != null
+                                            ? 'Vị trí đã thay đổi trên thiết bị khác'
+                                            : cursorSync.status,
+                                      ),
+                                      if (cursorSync.conflict != null)
+                                        Wrap(
+                                          spacing: 8,
+                                          children: [
+                                            TextButton(
+                                              style: TextButton.styleFrom(
+                                                minimumSize: const Size(48, 48),
+                                              ),
+                                              onPressed: () async {
+                                                cursorTimer?.cancel();
+                                                final saved = cursorSync
+                                                    .useSaved();
+                                                if (saved == null) return;
+                                                resumeAnchor = saved.entryId;
+                                                selectedId = saved.entryId;
+                                                if (saved.page != page) {
+                                                  await controller.load(
+                                                    page: saved.page,
+                                                  );
+                                                }
+                                                if (mounted) {
+                                                  final words =
+                                                      controller.data?.items ??
+                                                      [];
+                                                  final index = words
+                                                      .indexWhere(
+                                                        (word) =>
+                                                            word['_id'] ==
+                                                            saved.entryId,
+                                                      );
+                                                  if (index >= 0) {
+                                                    choose(
+                                                      words[index],
+                                                      saveCursor: false,
+                                                    );
+                                                  }
+                                                  await localWrite(
+                                                    (store) => store.remove(
+                                                      '$storageKey:cursorPending',
+                                                    ),
+                                                  );
+                                                }
+                                              },
+                                              child: const Text(
+                                                'Dùng vị trí đã lưu',
+                                              ),
+                                            ),
+                                            TextButton(
+                                              style: TextButton.styleFrom(
+                                                minimumSize: const Size(48, 48),
+                                              ),
+                                              onPressed: () {
+                                                cursorSync.continueHere();
+                                                if (selectedId != null) {
+                                                  scheduleCursor(selectedId!);
+                                                }
+                                              },
+                                              child: const Text(
+                                                'Tiếp tục từ đây',
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      else if (cursorSync.status.contains(
+                                        'đồng bộ',
+                                      ))
+                                        TextButton(
+                                          style: TextButton.styleFrom(
+                                            minimumSize: const Size(48, 48),
+                                          ),
+                                          onPressed: () {
+                                            if (selectedId != null) {
+                                              scheduleCursor(selectedId!);
+                                            }
+                                          },
+                                          child: const Text('Thử đồng bộ lại'),
+                                        ),
+                                    ],
+                                  ),
+                                ),
                               if (!preparing &&
                                   !controller.loading &&
                                   data != null)

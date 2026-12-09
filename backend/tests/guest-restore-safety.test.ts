@@ -53,6 +53,8 @@ it('the restore grant gate blocks fresh identities and atomically rolls back con
   const authority = await pinGuestAuthority(id, caller._id);
   const users = await User.countDocuments(), events = await GuestLifecycleOutbox.countDocuments();
   env.GUEST_GRANTS_PAUSED = true;
+  const denied = await request(app).post('/api/v1/auth/guest').send(input()).expect(503);
+  expect(denied.body.error.code).toBe('GUEST_GRANTS_PAUSED');
   await expect(grantGuestAccount({}, input())).rejects.toMatchObject({statusCode: 503, code: 'GUEST_GRANTS_PAUSED'});
   await expect(grantGuestAccount({}, {...input(), deviceKey: oldInput.deviceKey, expectedLastGrantAt: previous.toISOString()},
     {authority, expectedDataVersion: 0})).rejects.toMatchObject({statusCode: 503, code: 'GUEST_GRANTS_PAUSED'});

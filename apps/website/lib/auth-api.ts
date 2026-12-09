@@ -2,9 +2,9 @@
 import { record } from "./auth-session.ts";
 import { markNewAccount } from "./first-run.ts";
 
-type Operation = AuthMode | "guest" | "oauth";
+type Operation = AuthMode | "oauth";
 const endpoints: Record<Operation, string> = {
-  login: "login", register: "register", forgot: "forgot-password", guest: "guest", oauth: "oauth/complete",
+  login: "login", register: "register", forgot: "forgot-password", oauth: "oauth/complete",
 };
 
 export class AuthRequestError extends Error {

@@ -21,6 +21,12 @@ const cameraSchema = new Schema({
 export const TopicEnrollment = model('TopicEnrollment', new Schema({
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   topicId: { type: Schema.Types.ObjectId, ref: 'Category', required: true },
+  studyCursor: {type: new Schema({
+    entryId: {type: Schema.Types.ObjectId, ref: 'DictionaryEntry', required: true},
+    version: {type: Number, required: true, min: 1},
+    contentVersion: {type: String, required: true},
+    updatedAt: {type: Date, required: true},
+  }, {_id: false})},
 }, { timestamps: true, collection: 'learning_enrollments' }).index({ userId: 1, topicId: 1 }, { unique: true }).index({ topicId: 1 }));
 
 export const WordProgress = model('WordProgress', new Schema({

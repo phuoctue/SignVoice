@@ -1,7 +1,7 @@
 ﻿import assert from "node:assert/strict";
 import { test } from "node:test";
 import { authMessage, authUrl, safeReturn, signedInDestination, validateAuth } from "../lib/auth-rules.ts";
-import { clearSessionHint, finishGuestOperation, guestOperation, publishSession } from "../lib/auth-session.ts";
+import { clearSessionHint, publishSession } from "../lib/auth-session.ts";
 
 const form = { email: " A+b@Example.COM ", password: "longpass1", displayName: " Tên ", confirmation: "longpass1", accepted: true };
 const memory = () => {
@@ -213,23 +213,6 @@ test("removes partial restoration hints when writing the role fails", () => {
   } }, { id: "a".repeat(24), role: "USER" }), false);
   assert.equal(store.entries.size, 0);
 });
-
-test("reuses the Flutter grant operation and records a confirmed conflict observation", () => {
-  const store = memory();
-  const first = guestOperation(store);
-  assert.match(first.deviceKey, /^[a-f0-9]{64}$/);
-  assert.match(first.requestKey, /^[a-f0-9]{64}$/);
-  assert.equal(first.expectedLastGrantAt, null);
-  assert.deepEqual(guestOperation(store), first);
-  finishGuestOperation(store, first.requestKey, "2026-11-21T09:30:00.000Z");
-  const next = guestOperation(store);
-  assert.equal(next.deviceKey, first.deviceKey);
-  assert.notEqual(next.requestKey, first.requestKey);
-  assert.equal(next.expectedLastGrantAt, "2026-11-20T09:30:00.000Z");
-  store.setItem("flutter.signvoice_guest_grant_pending", JSON.stringify(JSON.stringify({ confirmDiscard: true })));
-  assert.throws(() => guestOperation(store));
-});
-
 
 test("session hint removal and account publication purge previous learning snapshots", () => {
   const local = memory();
