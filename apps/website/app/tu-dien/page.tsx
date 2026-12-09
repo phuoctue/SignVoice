@@ -9,7 +9,7 @@ import {
   type CatalogQuery, dictionaryHref, dictionaryPath, maxPage, pageSize, readDictionaryQuery, readPageCount, type SearchParams,
 } from "../../lib/dictionary-query";
 import { loadCatalogDefaultPage, pageDictionary } from "../../lib/public-dictionary";
-import { pageMetadata } from "../../lib/site-metadata";
+import { pageMetadata, serializeJsonLd, websiteJsonLd } from "../../lib/site-metadata";
 import { CatalogPageLink, CatalogToolbar } from "./catalog-toolbar";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +42,10 @@ export default async function Catalog({ searchParams }: CatalogProps) {
     ).catch(() => null),
   ]);
 
-  return <div className="dictionary-loaded"><SiteFrame current="dictionary">
+  return <div className="dictionary-loaded">
+    {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Static schema.org WebSite + SearchAction JSON-LD escaped by serializeJsonLd. */}
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(websiteJsonLd()) }} />
+    <SiteFrame current="dictionary">
     <section className="catalog-intro">
       <div className="wrap">
         <div className="split catalog-heading">

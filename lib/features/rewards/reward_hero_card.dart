@@ -117,8 +117,6 @@ class _RewardHeroCardState extends State<RewardHeroCard> {
                       const SizedBox(height: 6),
                       Text(
                         description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -202,11 +200,12 @@ class _RewardHeroCardState extends State<RewardHeroCard> {
           spacing: 8,
           runSpacing: 6,
           children: [
-            SelectableText(
-              code,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: .6,
+            Semantics(
+              liveRegion: true,
+              child: SelectableText(
+                code,
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700, letterSpacing: .6),
               ),
             ),
             FilledButton.tonalIcon(
@@ -302,7 +301,7 @@ class _QuoteMessage extends StatelessWidget {
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
-                        visualDensity: VisualDensity.compact,
+                        visualDensity: VisualDensity.standard,
                       ),
                       onPressed: onToggle,
                       child: Text(expanded ? 'Thu gọn' : 'Xem thêm'),
