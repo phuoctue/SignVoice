@@ -7,7 +7,7 @@ import { purgeAppHistory } from "../lib/app-history";
 import { earlyReads } from "../lib/app-reads";
 import { createAppSession } from "../lib/app-session";
 import { type AuthNotice, authUrl, safeReturn } from "../lib/auth-rules";
-import { clearSessionHint, isMemberHint, publishSession, readSessionHints, rememberMember } from "../lib/auth-session";
+import { clearSessionHint, isMemberHint, readSessionHints, rememberMember } from "../lib/auth-session";
 import { readCommunicateDraft, writeCommunicateDraft } from "../lib/communicate-draft";
 import { clearDisplayPrefs } from "../lib/display-prefs";
 import { clearLearningCache } from "../lib/learning-today";
@@ -35,8 +35,6 @@ type AppAccount = {
   logout: (destination?: "/" | "/dang-nhap" | "/dang-nhap?reason=account-deleted") => Promise<void>;
   /** Drops a session the server already ended and leaves no protected history entry. */
   end: (destination: string) => void;
-  /** Reloads the app as the guest who replaced this one. */
-  switchUser: (user: unknown) => void;
   /** Chooses the login notice used if the next request finds the session gone. */
   expireWith: (reason: AuthNotice) => void;
 };
@@ -102,18 +100,6 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       clearLearningCache();
       clearHints();
       purgeAppHistory(destination);
-    }
-
-    function switchUser(user: unknown) {
-      if (!active || leaving) return;
-      leaving = true;
-      hide();
-      writeCommunicateDraft(null, "");
-      clearDisplayPrefs();
-      clearLearningCache();
-      // Another tab may have signed in meanwhile; never overwrite its identity.
-      if (!sessionChanged()) publishSession(window.localStorage, user);
-      purgeAppHistory("/app");
     }
 
     function expireWith(reason: AuthNotice) {
@@ -189,7 +175,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
         // A transition renders the shell in short slices; cover() is urgent and still replaces it at once.
         startTransition(() => setView({ status: "ready", logout, account: {
           id, displayName: isGuest ? "Khách" : result.displayName, email, isGuest, sessionCutoffAt, permissions: result.permissions,
-          request: session.request, requestText: session.requestText, logout, end, switchUser, expireWith,
+          request: session.request, requestText: session.requestText, logout, end, expireWith,
         } }));
         void session.restoreDisplayPrefs(isGuest, () => active && !leaving && !sessionChanged());
       } else if (result.status === "unavailable") {

@@ -116,8 +116,6 @@ a.home-card:hover { background: color-mix(in srgb, var(--ui-primary) 6%, var(--u
   border-radius: 20px;
   background: color-mix(in srgb, var(--ui-primary) 6%, transparent);
 }
-.app-home > .guest-panel { margin-bottom: 16px; }
-.app-home .home-guest-notice { margin-block: 32px; color: var(--ui-foreground); }
 .home-notice svg { flex: none; color: var(--ui-primary); }
 
 .app-home .home-mobile-prompt { margin: 24px 0 15px; font-size: 18px; }

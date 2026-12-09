@@ -552,22 +552,9 @@ async function run() {
     assert.equal(await page.getByTestId("app-display-name").count(), 0);
     assert.equal(await page.evaluate(() => localStorage.getItem("flutter.user_role")), null);
 
-    step = "guest login and app visits stay in Next behind the trial gate";
-    const guestContext = await browser.newContext({ reducedMotion: "reduce" });
-    const guestPage = track(await guestContext.newPage());
-    await guestPage.goto(login);
-    await guestPage.getByTestId("auth-guest").click();
-    const [guest] = await Promise.all([responseFor(guestPage, "guest"), guestPage.getByTestId("auth-confirm-guest").click()]);
-    assert.equal(guest.status(), 201);
-    console.log("Created 1 disposable guest");
-    await guestPage.waitForURL(app);
-    await guestPage.getByTestId("guest-banner").waitFor();
-    await guestPage.goto(app + "/hoi-thoai");
-    await guestPage.locator('[data-testid="guest-lock"][data-access="account"]').waitFor();
-
     step = "browser diagnostics";
     assert.deepEqual(errors, []);
-    console.log(`PASS app guard, login, logout, Back, rejected session and guest; 0 uncaught/console errors, ${rejectedRequests} expected HTTP rejection diagnostics`);
+    console.log(`PASS app guard, login, logout, Back, rejected session; 0 uncaught/console errors, ${rejectedRequests} expected HTTP rejection diagnostics`);
   } catch (error) {
     console.error(`FAIL ${step}`, error);
     throw error;

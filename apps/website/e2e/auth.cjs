@@ -5,7 +5,7 @@ const { checkRegisteredLogoutHistory } = require("./browser-history.cjs");
 
 const site = process.env.W3_LOCAL_ORIGIN;
 assert.match(site ?? "", /^http:\/\/127\.0\.0\.1:\d+$/, "Use the isolated standard local launcher");
-assert.equal(process.env.WEB_AUTH_DISPOSABLE_DATABASE, "1", "This test creates one user and one guest in a disposable database");
+assert.equal(process.env.WEB_AUTH_DISPOSABLE_DATABASE, "1", "This test creates one user in a disposable database");
 let step;
 
 const authResponse = (page, endpoint, action) => Promise.all([
@@ -169,25 +169,7 @@ async function run() {
       await oauthContext.close();
     }
 
-    step = "guest consent and Next handoff";
-    const guestContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-    const guestPage = await guestContext.newPage();
-    await guestPage.goto(site + "/dang-nhap");
-    await guestPage.getByTestId("auth-guest").click();
-    await guestPage.getByRole("dialog", { name: "Dùng thử SignVoice trong 10 phút" }).waitFor();
-    await guestPage.getByRole("button", { name: "Để sau" }).click();
-    assert.equal(await guestPage.evaluate(() => localStorage.getItem("flutter.signvoice_guest_grant_pending")), null);
-    await guestPage.getByTestId("auth-guest").click();
-    const guest = await authResponse(guestPage, "guest", () => guestPage.getByTestId("auth-confirm-guest").click());
-    assert.equal(guest.status(), 201);
-    console.log("Created 1 disposable guest");
-    await guestPage.waitForURL(site + "/app");
-    await guestPage.getByTestId("app-account-menu").click();
-    await guestPage.getByText("Dữ liệu khách và thời hạn", { exact: true }).click();
-    await guestPage.waitForURL(site + "/app/ho-so");
-    await guestPage.getByTestId("guest-remaining").waitFor();
-    assert.equal(await guestPage.evaluate(() => localStorage.getItem("flutter.signvoice_guest_grant_pending")), null);
-    console.log("PASS mode history, forgot password, registration, signed-in landing, OAuth completion, Flutter returns, logout, expiry and Back, guest consent");
+    console.log("PASS mode history, forgot password, registration, signed-in landing, OAuth completion, Flutter returns, logout, expiry and Back");
   } finally {
     await browser.close();
   }

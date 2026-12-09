@@ -129,7 +129,6 @@ async function measureContrast(page) {
       ["forgotLink", ".auth-forgot-row a"],
       ["submitBtn", '[data-testid="auth-submit"]'],
       ["mobileTextSwitch", '[data-testid="auth-mobile-text-switch"]'],
-      ["guestBtn", '[data-testid="auth-guest"]'],
       ["switchTitle", ".auth-switch-title"],
       ["switchBtn", '[data-testid="auth-switch"]'],
     ];
@@ -355,10 +354,6 @@ async function runTransitionAndInteractiveChecks(browser, site) {
       await page.getByRole("button", { name: "Chế độ tối" }).click();
       await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
       assert.equal(await page.locator("body").evaluate((b) => getComputedStyle(b).backgroundColor), "rgb(248, 250, 252)");
-
-      await page.getByTestId("auth-guest").click();
-      await page.getByRole("dialog", { name: "Dùng thử SignVoice trong 10 phút" }).waitFor();
-      await page.getByRole("button", { name: "Để sau" }).click();
 
       assert.deepEqual(errors, []);
     } finally {
