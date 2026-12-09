@@ -34,9 +34,10 @@ import {
 	topicHref,
 } from "../../../../../lib/app-routes";
 import {
+	buildTodayReviewPlan,
 	fetchReviewQueue,
 	type ReviewQueueData,
-	summarizeReviewQueue,
+	SENTENCE_REVIEW_TODAY_HREF,
 } from "../../../../../lib/learning-review-queue";
 import {
 	assessRecallAnswer,
@@ -521,6 +522,8 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	const [topicName, setTopicName] = useState("");
 	const [remainingDue, setRemainingDue] = useState<number | null>(null);
 	const [todayQueueAfter, setTodayQueueAfter] = useState<ReviewQueueData | null>(null);
+	const [todayQueueLoading, setTodayQueueLoading] = useState(false);
+	const [todayQueueError, setTodayQueueError] = useState(false);
 
 	const [index, setIndex] = useState(0);
 	const [loading, setLoading] = useState(true);
@@ -533,9 +536,35 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	const [saveStatus, setSaveStatus] = useState("");
 
 	const activeOp = useRef<AbortController | null>(null);
+	const queueOp = useRef<AbortController | null>(null);
 	const questionHeadingRef = useRef<HTMLHeadingElement>(null);
 	const feedbackRef = useRef<HTMLDivElement>(null);
 	const resultHeadingRef = useRef<HTMLHeadingElement>(null);
+
+	const refreshTodayQueueAfter = useCallback(
+		(externalSignal?: AbortSignal) => {
+			queueOp.current?.abort();
+			const controller = new AbortController();
+			queueOp.current = controller;
+			const signal = externalSignal ?? controller.signal;
+			setTodayQueueLoading(true);
+			setTodayQueueError(false);
+			void fetchReviewQueue(request, signal)
+				.then((queue) => {
+					if (!signal.aborted) setTodayQueueAfter(queue);
+				})
+				.catch(() => {
+					if (!signal.aborted) setTodayQueueError(true);
+				})
+				.finally(() => {
+					if (!signal.aborted) {
+						if (queueOp.current === controller) queueOp.current = null;
+						setTodayQueueLoading(false);
+					}
+				});
+		},
+		[request],
+	);
 
 	const applyQuiz = useCallback((next: ReviewQuizData, keepDraft = false) => {
 		setQuiz(next);
@@ -560,13 +589,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 						setRemainingDue(meta.reviewCount);
 					});
 				} else if (data.status === "COMPLETED" && (sourceTodayParam || (!data.topicId && !data.collectionId))) {
-					void fetchReviewQueue(request, controller.signal)
-						.then((queue) => {
-							if (!controller.signal.aborted) setTodayQueueAfter(queue);
-						})
-						.catch(() => {
-							// Keep result view intact even if follow-up queue check fails.
-						});
+					refreshTodayQueueAfter(controller.signal);
 				}
 			})
 			.catch((error: unknown) => {
@@ -577,9 +600,15 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 				if (!controller.signal.aborted) setLoading(false);
 			});
 		return () => controller.abort();
-	}, [id, loadRevision, request, applyQuiz]);
+	}, [id, loadRevision, request, applyQuiz, refreshTodayQueueAfter, sourceTodayParam]);
 
-	useEffect(() => () => activeOp.current?.abort(), []);
+	useEffect(
+		() => () => {
+			activeOp.current?.abort();
+			queueOp.current?.abort();
+		},
+		[],
+	);
 
 	const isDirty = answers.length === savedAnswers.length && answers.some((val, i) => val !== savedAnswers[i]);
 	const question: QuizQuestion | undefined = quiz?.questions[index];
@@ -718,6 +747,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 
 	function handleSubmit() {
 		if (!quiz || busy) return;
+		if (quiz.status !== "DRAFT") return;
 		if (!isQuizComplete(quiz)) {
 			const missing = firstUnansweredIndex(quiz);
 			setActionError(`Vui lòng hoàn thành câu ${missing + 1} trước khi nộp bài.`);
@@ -742,13 +772,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 					if (meta.topicName) setTopicName(meta.topicName);
 				}
 			} else if (sourceTodayParam || !completed.collectionId) {
-				void fetchReviewQueue(request, signal)
-					.then((queue) => {
-						if (!signal.aborted) setTodayQueueAfter(queue);
-					})
-					.catch(() => {
-						// Optional follow-up summary must never disrupt completed result view.
-					});
+				refreshTodayQueueAfter();
 			}
 			window.requestAnimationFrame(() => resultHeadingRef.current?.focus());
 		});
@@ -834,20 +858,25 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 		const isRecall = quiz.kind === "VIDEO_RECALL";
 		const isTodaySession = sourceTodayParam || (!quiz.topicId && !quiz.collectionId);
 		const canContinue = Boolean(quiz.topicId && remainingDue !== null && remainingDue > 0);
-		const todayAfterSummary = todayQueueAfter ? summarizeReviewQueue(todayQueueAfter) : null;
-		const hasMoreToday = Boolean(
-			todayAfterSummary && (todayAfterSummary.canStartWordSession || todayAfterSummary.hasSentenceItems),
-		);
-		const todayNextHref = hasMoreToday
-			? todayReviewRoute.next
-			: buckets.review > 0
-				? mistakesNotebookRoute.next
-				: studyingRoute.next;
-		const todayNextLabel = hasMoreToday
-			? "Ôn tiếp hôm nay"
-			: buckets.review > 0
-				? "Luyện từ sai trong Sổ lỗi"
-				: "Tiếp tục học";
+		const todayAfterPlan = todayQueueAfter ? buildTodayReviewPlan(todayQueueAfter) : null;
+		const todayAfterSummary = todayAfterPlan?.summary ?? null;
+		const canContinueSentences = Boolean(todayAfterPlan?.canStartSentenceSession);
+		const canContinueWords = Boolean(todayAfterPlan?.canStartWordSession);
+		const todayNextHref = canContinueSentences
+			? SENTENCE_REVIEW_TODAY_HREF
+			: canContinueWords
+				? todayReviewRoute.next
+				: todayAfterSummary
+					? todayReviewRoute.next
+					: buckets.review > 0
+						? mistakesNotebookRoute.next
+						: todayReviewRoute.next;
+		const todayNextLabel =
+			canContinueSentences && todayAfterPlan
+				? `Ôn tiếp câu đến hạn (${todayAfterPlan.sentenceBatchCount} câu)`
+				: canContinueWords && todayAfterSummary
+					? `Ôn tiếp từ hôm nay (${todayAfterSummary.wordItemCount} từ)`
+					: "Về Ôn hôm nay";
 
 		return (
 			<div className="app-learning-hub review-quiz-page" data-testid="review-quiz-result">
@@ -905,6 +934,59 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 						</span>
 					</div>
 
+					{isTodaySession && (
+						<div
+							className="review-today-queue-box"
+							data-tone={todayAfterSummary?.mode === "limit_reached" ? "cap" : undefined}
+							role="status"
+							aria-live="polite"
+							data-testid="review-today-queue-status"
+						>
+							<div className="review-today-queue-copy">
+								{todayQueueLoading && !todayAfterSummary ? (
+									<strong>Đang cập nhật hàng đợi Ôn hôm nay…</strong>
+								) : todayAfterSummary ? (
+									<>
+										<strong>
+											{todayAfterSummary.mode === "limit_reached"
+												? `Bạn đã đạt mục tiêu hôm nay (${todayAfterSummary.reviewedToday ?? 0}/${todayAfterSummary.dailyLimit ?? 0})`
+												: todayAfterSummary.reviewedToday !== null && todayAfterSummary.dailyLimit !== null
+													? `Tiến độ hôm nay: ${todayAfterSummary.reviewedToday}/${todayAfterSummary.dailyLimit} · Còn ${todayAfterSummary.remaining ?? 0} lượt`
+													: "Hàng đợi Ôn hôm nay tạm thời chưa đầy đủ"}
+										</strong>
+										<span className="review-today-queue-sub">
+											{canContinueSentences && todayAfterPlan
+												? `Bước tiếp theo trong Ôn hôm nay: còn ${todayAfterPlan.sentenceBatchCount} câu đến hạn${todayAfterPlan.totalDueSentences > todayAfterPlan.sentenceBatchCount ? ` (tổng ${todayAfterPlan.totalDueSentences} câu)` : ""}${canContinueWords ? ` và ${todayAfterSummary.wordItemCount} từ` : ""}.`
+												: canContinueWords
+													? `Còn ${todayAfterSummary.wordItemCount} từ đến hạn trong mục tiêu hôm nay.`
+													: todayQueueAfter?.message || "Bạn đã hoàn tất hàng đợi ôn hôm nay."}
+										</span>
+									</>
+								) : (
+									<>
+										<strong>Kết quả lượt ôn đã được lưu.</strong>
+										<span className="review-today-queue-sub">
+											{todayQueueError
+												? "Chưa cập nhật được phần còn lại của hàng đợi hôm nay. Bạn có thể thử lại hoặc mở Ôn hôm nay."
+												: "Quay về Ôn hôm nay để xem phần còn lại và mục tiêu ngày mới nhất."}
+										</span>
+									</>
+								)}
+							</div>
+							{(todayQueueError || todayQueueAfter?.degraded) && (
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={todayQueueLoading}
+									onClick={() => refreshTodayQueueAfter()}
+								>
+									Cập nhật hàng đợi
+								</Button>
+							)}
+						</div>
+					)}
+
 					{actionError && (
 						<p className="review-alert" role="alert">
 							{actionError}
@@ -921,13 +1003,18 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 									</AppLink>
 								</Button>
 								{todayNextHref !== todayReviewRoute.next && (
-									<Button variant="outline" asChild>
+									<Button variant="outline" asChild data-testid="review-today-back-queue">
 										<AppLink href={todayReviewRoute.next}>Về Ôn hôm nay</AppLink>
 									</Button>
 								)}
-								{todayNextHref !== mistakesNotebookRoute.next && (
+								{buckets.review > 0 && todayNextHref !== mistakesNotebookRoute.next && (
 									<Button variant="outline" asChild>
-										<AppLink href={mistakesNotebookRoute.next}>Sổ lỗi</AppLink>
+										<AppLink href={mistakesNotebookRoute.next}>Luyện từ sai trong Sổ lỗi</AppLink>
+									</Button>
+								)}
+								{buckets.review === 0 && !canContinueSentences && !canContinueWords && (
+									<Button variant="outline" asChild>
+										<AppLink href={studyingRoute.next}>Tiếp tục học</AppLink>
 									</Button>
 								)}
 								<Button variant="ghost" asChild>

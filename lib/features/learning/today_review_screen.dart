@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../services/api/user_error.dart';
@@ -21,11 +23,33 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
   bool loading = true, starting = false;
   String? error, startError;
   int minutes = 5, request = 0;
-  String format = 'RECALL';
+  String format = ReviewQueue.mobileDefaultReviewFormat;
+  bool formatRemembered = false;
+  bool _userChangedFormat = false;
+
   @override
   void initState() {
     super.initState();
+    unawaited(_loadPreferredFormat());
     load();
+  }
+
+  Future<void> _loadPreferredFormat() async {
+    final pref = await readPreferredReviewFormat();
+    if (!mounted || _userChangedFormat) return;
+    setState(() {
+      format = pref.format;
+      formatRemembered = pref.remembered;
+    });
+  }
+
+  void _selectFormat(String nextFormat) {
+    _userChangedFormat = true;
+    setState(() {
+      format = nextFormat;
+      formatRemembered = true;
+    });
+    unawaited(writePreferredReviewFormat(nextFormat));
   }
 
   Future<void> load() async {
@@ -57,14 +81,15 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
       starting = true;
       startError = null;
     });
+    String? nextAction;
     try {
       final quiz = await widget.service.startReview(
         format: format,
         minutes: minutes,
       );
       if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
+      nextAction = await Navigator.of(context).push<String>(
+        MaterialPageRoute<String>(
           builder: (_) => format == 'RECALL'
               ? recall.ReviewQuizScreen(
                   quizId: quiz['_id'] as String,
@@ -89,18 +114,23 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
     } finally {
       if (mounted) setState(() => starting = false);
     }
+    if (mounted &&
+        nextAction == 'continue_sentences' &&
+        queue?.canStartSentenceSession == true) {
+      await openSentenceBatch();
+    }
   }
 
-  Future<void> openSentence(Map<String, dynamic> item) async {
+  Future<void> openSentenceBatch({String? initialUnitId}) async {
     if (starting) return;
     setState(() => starting = true);
     try {
-      await Navigator.of(context).push(
+      await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) => SentenceUnitScreen(
-            topicId: item['topicId'] as String,
             reviewOnly: true,
-            initialUnitId: item['unitId'] as String,
+            fromTodayReview: true,
+            initialUnitId: initialUnitId,
           ),
         ),
       );
@@ -110,9 +140,209 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
     }
   }
 
+  Widget _buildStatTile(
+    BuildContext context, {
+    required String label,
+    required String value,
+    bool highlightWarn = false,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: highlightWarn ? scheme.error : scheme.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCapAndPlanCard(BuildContext context, ReviewQueue data) {
+    final scheme = Theme.of(context).colorScheme;
+    final reviewed = data.reviewedToday;
+    final limit = data.dailyLimit;
+    final remaining = data.remaining;
+    final progressText = reviewed != null && limit != null
+        ? '$reviewed/$limit'
+        : '—';
+    final remainingText = remaining != null ? '$remaining lượt' : '—';
+    final capReached = remaining == 0;
+
+    final stepWords = data.estimateWordQuestions(minutes);
+    final stepSentences = data.sentenceStepCount(minutes);
+
+    return AppCard(
+      key: const ValueKey('today-review-cap-card'),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(data.message),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final twoCols = constraints.maxWidth >= 260;
+              final tiles = [
+                _buildStatTile(
+                  context,
+                  label: 'Từ đến hạn',
+                  value: data.words == null ? '—' : '${data.words}',
+                ),
+                _buildStatTile(
+                  context,
+                  label: 'Câu đến hạn',
+                  value: data.sentences == null ? '—' : '${data.sentences}',
+                ),
+                _buildStatTile(
+                  context,
+                  label: 'Tiến độ ngày',
+                  value: progressText,
+                  highlightWarn: capReached,
+                ),
+                _buildStatTile(
+                  context,
+                  label: 'Còn lại hôm nay',
+                  value: remainingText,
+                  highlightWarn: capReached,
+                ),
+              ];
+              if (!twoCols) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < tiles.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      tiles[i],
+                    ],
+                  ],
+                );
+              }
+              return Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: tiles[0]),
+                      const SizedBox(width: 8),
+                      Expanded(child: tiles[1]),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: tiles[2]),
+                      const SizedBox(width: 8),
+                      Expanded(child: tiles[3]),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+          if (data.stubborn > 0) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: Text(
+                '${data.stubborn} từ hay sai được ưu tiên ôn trước',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSecondaryContainer,
+                ),
+              ),
+            ),
+          ],
+          if (data.isMixed || data.isWordsOnly || data.isSentencesOnly) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const ValueKey('today-review-plan-card'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer.withValues(alpha: .45),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: scheme.primary.withValues(alpha: .35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    data.isMixed
+                        ? stepSentences > 0
+                            ? 'Lộ trình gộp hôm nay: Bước 1 ôn từ ($stepWords) · Bước 2 ôn câu ($stepSentences)'
+                            : 'Lộ trình gộp hôm nay: Bước 1 ôn từ ($stepWords) · Hết mục tiêu sau bước 1'
+                        : data.isSentencesOnly
+                        ? 'Lộ trình hôm nay: Ôn ${data.sentenceBatchCount} câu đến hạn'
+                        : 'Lộ trình hôm nay: Ôn $stepWords từ đến hạn',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    data.isMixed
+                        ? 'Từ và câu dùng chung mục tiêu ngày. Xong lượt ôn từ, bạn có thể chuyển thẳng sang ôn câu hoặc về hàng đợi mới nhất.'
+                        : 'Hoàn tất lượt ôn sẽ cập nhật ngay phần còn lại trong mục tiêu hôm nay.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (data.hasSentenceOverflowBeyondBatch ||
+                      data.sentenceCappedByDailyGoal) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      key: const ValueKey('today-review-sentence-cap-note'),
+                      'Hiện có ${data.totalDueSentences} câu đến hạn. Mỗi đợt tối đa ${ReviewQueue.sentenceBatchLimit} câu và nằm trong mục tiêu còn lại hôm nay; câu còn lại tiếp tục ở đợt sau.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = queue;
+    final scheme = Theme.of(context).colorScheme;
+    final sentenceItems = data == null
+        ? const <Map<String, dynamic>>[]
+        : data.items.where((item) => item['type'] == 'SENTENCE').toList();
+
     return AppPage(
       title: 'Ôn hôm nay',
       child: Column(
@@ -127,17 +357,17 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
           else if (error != null)
             NotebookError(message: error!, onRetry: load)
           else if (data != null) ...[
-            Text(data.message),
+            _buildCapAndPlanCard(context, data),
             if (data.degraded)
               TextButton(
                 style: notebookButtonStyle,
                 onPressed: starting ? null : load,
                 child: const Text('Cập nhật lịch ôn'),
               ),
-            if (data.hasWords) ...[
+            if (data.canStartWordSession) ...[
               const SizedBox(height: 16),
               Text(
-                'Thời lượng',
+                data.isMixed ? 'Bước 1 · Thời lượng ôn từ' : 'Thời lượng',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
@@ -175,16 +405,25 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                       materialTapTargetSize: MaterialTapTargetSize.padded,
                       onSelected: starting
                           ? null
-                          : (_) => setState(() => format = value.$1),
+                          : (_) => _selectFormat(value.$1),
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'Mỗi lượt tối đa 20 từ và trong mục tiêu còn lại hôm nay. Bài ôn câu được mở riêng bên dưới.',
+              const SizedBox(height: 8),
+              Text(
+                key: const ValueKey('today-review-format-note'),
+                formatRemembered
+                    ? 'Đang dùng hình thức bạn đã chọn trước đó (${format == 'RECALL' ? 'Tự nhớ nghĩa' : 'Chọn nghĩa đúng'}). Lựa chọn mới sẽ được nhớ cho lần ôn sau.'
+                    : 'Mặc định trên điện thoại là Tự nhớ nghĩa (luyện nhớ chủ động). Bạn có thể đổi sang Chọn nghĩa đúng và lựa chọn sẽ được nhớ.',
+                style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Lượt này ước tính tối đa ${data.estimateWordQuestions(minutes)} từ (tối đa 20 từ/lượt và trong mục tiêu còn lại hôm nay).',
               ),
               const SizedBox(height: 16),
               FilledButton(
+                key: const ValueKey('today-review-start-btn'),
                 style: notebookButtonStyle,
                 onPressed: starting ? null : start,
                 child: Text(starting ? 'Đang mở lượt ôn…' : 'Bắt đầu ôn'),
@@ -199,15 +438,43 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                 child: const Text('Cập nhật lịch ôn'),
               ),
             ],
-            for (final item in data.items.where(
-              (item) => item['type'] == 'SENTENCE',
-            )) ...[
-              const SizedBox(height: 12),
-              OutlinedButton(
-                style: notebookButtonStyle,
-                onPressed: starting ? null : () => openSentence(item),
-                child: Text('Ôn câu: ${item['word']} · ${item['topicTitle']}'),
+            if (data.canStartSentenceSession) ...[
+              const SizedBox(height: 20),
+              Text(
+                data.isMixed
+                    ? 'Bước 2 · Ôn câu đến hạn (${data.sentenceStepCount(minutes)})'
+                    : 'Ôn câu đến hạn (${data.sentenceBatchCount})',
+                style: Theme.of(context).textTheme.titleMedium,
               ),
+              const SizedBox(height: 10),
+              if (data.isSentencesOnly)
+                FilledButton.icon(
+                  key: const ValueKey('today-review-sentences-primary-btn'),
+                  style: notebookButtonStyle,
+                  onPressed: starting ? null : () => openSentenceBatch(),
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                  label: Text('Ôn câu đến hạn (${data.sentenceBatchCount} câu)'),
+                )
+              else
+                OutlinedButton.icon(
+                  key: const ValueKey('today-review-sentences-primary-btn'),
+                  style: notebookButtonStyle,
+                  onPressed: starting ? null : () => openSentenceBatch(),
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                  label: Text('Ôn ngay ${data.sentenceBatchCount} câu đến hạn'),
+                ),
+              for (final item in sentenceItems) ...[
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  style: notebookButtonStyle,
+                  onPressed: starting
+                      ? null
+                      : () => openSentenceBatch(
+                          initialUnitId: item['unitId'] as String?,
+                        ),
+                  child: Text('Ôn câu: ${item['word']} · ${item['topicTitle']}'),
+                ),
+              ],
             ],
           ],
         ],

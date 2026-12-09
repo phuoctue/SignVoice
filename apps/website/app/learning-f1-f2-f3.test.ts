@@ -32,13 +32,18 @@ import {
 	toggleMistakeSelection,
 } from "../lib/learning-mistakes.ts";
 import {
+	buildTodayReviewPlan,
 	countStubbornWords,
 	decodeReviewQueue,
 	estimateSessionQuestions,
 	fetchReviewQueue,
 	mapReviewQueueError,
+	readPreferredReviewFormat,
+	SENTENCE_REVIEW_TODAY_HREF,
 	startTodayReview,
 	summarizeReviewQueue,
+	WEB_DEFAULT_REVIEW_FORMAT,
+	writePreferredReviewFormat,
 } from "../lib/learning-review-queue.ts";
 import { createFixtureLearningAdminClient } from "./(app)/app/quan-tri/hoc-tap/learning-admin-api.ts";
 import { quizErrorMessage } from "./(app)/app/tu-dien/on-tap/review-quiz-model.ts";
@@ -258,6 +263,152 @@ test("estimateSessionQuestions and F1 API helpers enforce exact contract and err
 	assert.ok(mapReviewQueueError(new ApiError(503, "REVIEW_QUEUE_UNAVAILABLE"), "fallback").includes("hàng đợi"));
 	assert.equal(mapReviewQueueError(new ApiError(401, "UNAUTHORIZED"), "fallback"), sessionExpired);
 	assert.ok(quizErrorMessage(new ApiError(409, "REVIEW_DAILY_LIMIT"), "fallback").includes("Ôn hôm nay"));
+});
+
+test("N4 buildTodayReviewPlan distinguishes words-only, sentences-only, mixed, >30 sentences, and daily cap + remembers format", () => {
+	const wordItem = {
+		type: "WORD" as const,
+		entryId: entryA,
+		topicId: topicA,
+		topicTitle: "Gia đình",
+		word: "Mẹ",
+		stage: "REVIEW",
+		dueAt: null,
+		stubborn: true,
+	};
+	const sentenceItem = (idx: number) => ({
+		type: "SENTENCE" as const,
+		entryId: null,
+		unitId: `33333333333333333333${String(idx).padStart(4, "0")}`,
+		topicId: topicA,
+		topicTitle: "Gia đình",
+		word: `Bài học câu ${idx}`,
+		stage: "REVIEW",
+		dueAt: null,
+		stubborn: false as const,
+	});
+	const base = {
+		dailyLimit: 50,
+		timeZone: "Asia/Ho_Chi_Minh",
+		date: "2026-12-10",
+		estimatedMinutes: 5,
+		degraded: false,
+		message: "Chọn thời lượng để ôn.",
+	};
+
+	const wordsOnly = buildTodayReviewPlan({
+		...base,
+		items: [wordItem],
+		counts: { words: 1, sentences: 0, total: 1, reviewedToday: 2, remaining: 8 },
+		dailyLimit: 10,
+	});
+	assert.equal(wordsOnly.flowKind, "words_only");
+	assert.equal(wordsOnly.canStartWordSession, true);
+	assert.equal(wordsOnly.canStartSentenceSession, false);
+
+	const sentencesOnly = buildTodayReviewPlan({
+		...base,
+		items: [sentenceItem(1), sentenceItem(2), sentenceItem(3)],
+		counts: { words: 0, sentences: 3, total: 3, reviewedToday: 2, remaining: 8 },
+		dailyLimit: 10,
+	});
+	assert.equal(sentencesOnly.flowKind, "sentences_only");
+	assert.equal(sentencesOnly.canStartWordSession, false);
+	assert.equal(sentencesOnly.canStartSentenceSession, true);
+	assert.equal(sentencesOnly.sentenceBatchCount, 3);
+	assert.equal(SENTENCE_REVIEW_TODAY_HREF, "/app/tu-dien/on-tap/cau?source=today");
+
+	const over30 = buildTodayReviewPlan({
+		...base,
+		items: [wordItem, ...Array.from({ length: 35 }, (_, i) => sentenceItem(i + 1))],
+		counts: { words: 1, sentences: 42, total: 43, reviewedToday: 5, remaining: 45 },
+		dailyLimit: 50,
+	});
+	assert.equal(over30.flowKind, "mixed");
+	assert.equal(over30.wordStepCount, 1);
+	assert.equal(over30.sentenceStepCount, 30);
+	assert.equal(over30.sentenceBatchCount, 30);
+	assert.equal(over30.totalDueSentences, 42);
+	assert.equal(over30.hasSentenceOverflowBeyondBatch, true);
+	assert.equal(over30.sentenceCappedByDailyGoal, false);
+
+	// Shared allocation parity with Flutter: 4 due words, 42 due sentences, 7 remaining, 5 phút -> 4 words + 3 sentences
+	const shared4and7 = buildTodayReviewPlan(
+		{
+			...base,
+			items: [wordItem, ...Array.from({ length: 6 }, (_, i) => sentenceItem(i + 1))],
+			counts: { words: 4, sentences: 42, total: 46, reviewedToday: 3, remaining: 7 },
+			dailyLimit: 10,
+		},
+		5,
+	);
+	assert.equal(shared4and7.flowKind, "mixed");
+	assert.equal(shared4and7.availableWordsForSession, 4);
+	assert.equal(shared4and7.wordStepCount, 4);
+	assert.equal(shared4and7.remainingAfterWords, 3);
+	assert.equal(shared4and7.sentenceStepCount, 3);
+
+	// Duration-bounded allocation: 12 words, 42 sentences, 15 remaining -> 10+5 at 5 min, 12+3 at 10 min
+	const sharedDurationQueue = {
+		...base,
+		items: [
+			...Array.from({ length: 12 }, (_, i) => ({
+				...wordItem,
+				entryId: `11111111111111111111${String(i + 1).padStart(4, "0")}`,
+			})),
+			...Array.from({ length: 3 }, (_, i) => sentenceItem(i + 1)),
+		],
+		counts: { words: 12, sentences: 42, total: 54, reviewedToday: 5, remaining: 15 },
+		dailyLimit: 20,
+	};
+	const at5Min = buildTodayReviewPlan(sharedDurationQueue, 5);
+	assert.equal(at5Min.wordStepCount, 10);
+	assert.equal(at5Min.sentenceStepCount, 5);
+	const at10Min = buildTodayReviewPlan(sharedDurationQueue, 10);
+	assert.equal(at10Min.wordStepCount, 12);
+	assert.equal(at10Min.sentenceStepCount, 3);
+
+	const cappedByDay = buildTodayReviewPlan({
+		...base,
+		items: Array.from({ length: 4 }, (_, i) => sentenceItem(i + 1)),
+		counts: { words: 0, sentences: 12, total: 12, reviewedToday: 6, remaining: 4 },
+		dailyLimit: 10,
+	});
+	assert.equal(cappedByDay.flowKind, "sentences_only");
+	assert.equal(cappedByDay.sentenceBatchCount, 4);
+	assert.equal(cappedByDay.sentenceCappedByDailyGoal, true);
+
+	const limitHit = buildTodayReviewPlan({
+		...base,
+		items: [],
+		counts: { words: 2, sentences: 4, total: 6, reviewedToday: 10, remaining: 0 },
+		dailyLimit: 10,
+	});
+	assert.equal(limitHit.flowKind, "limit_reached");
+	assert.equal(limitHit.canStartWordSession, false);
+	assert.equal(limitHit.canStartSentenceSession, false);
+
+	// Format preference persistence per account
+	const backing = new Map<string, string>();
+	const storage = {
+		getItem: (key: string) => backing.get(key) ?? null,
+		setItem: (key: string, value: string) => {
+			backing.set(key, value);
+		},
+	};
+	assert.deepEqual(readPreferredReviewFormat("user-a", storage), {
+		format: WEB_DEFAULT_REVIEW_FORMAT,
+		remembered: false,
+	});
+	writePreferredReviewFormat("RECALL", "user-a", storage);
+	assert.deepEqual(readPreferredReviewFormat("user-a", storage), {
+		format: "RECALL",
+		remembered: true,
+	});
+	assert.deepEqual(readPreferredReviewFormat("user-b", storage), {
+		format: WEB_DEFAULT_REVIEW_FORMAT,
+		remembered: false,
+	});
 });
 
 /* ==================== F2: Sổ lỗi ==================== */
