@@ -34,7 +34,10 @@ for (const [name, total, startPage, position, expectedPage, expectedWord] of [
 ] as const) {
   test(`V105 locate ${name}`, async () => {
     const load = fixture(total);
-    const located = await locateStudyPosition(position, startPage, load(startPage), async (page) => load(page));
+    const located = await locateStudyPosition(position, startPage, load(startPage), async (page) => load(page), async wordId => {
+      const index = Number(wordId.slice(2));
+      return {entryId: index >= 0 && index < total ? wordId : null, page: Math.floor(index / 20) + 1};
+    });
     assert.equal(located?.page, expectedPage);
     assert.equal(located?.wordId, expectedWord);
     assert.ok(located?.topic.items.some((item) => item.id === expectedWord));
@@ -50,7 +53,7 @@ for (const position of [{}, { wordId: "deleted" }, { legacyPage: 9999 }, { legac
 
 test("V105 failed identity lookup propagates failure instead of selecting a later word", async () => {
   const load = fixture(43);
-  await assert.rejects(locateStudyPosition({ wordId: "w-40" }, 1, load(1), async () => { throw new Error("offline"); }), /offline/);
+  await assert.rejects(locateStudyPosition({ wordId: "w-40" }, 1, load(1), async () => { throw new Error("offline"); }, async () => ({entryId: 'w-40', page: 3})), /offline/);
 });
 
 test("V105 empty topic has no migration target", async () => {

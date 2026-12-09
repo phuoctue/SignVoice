@@ -352,6 +352,7 @@ function useLearningHome(enabled: boolean): LearningHomeState {
 			progress: state.data.progress,
 			reviewProgress: state.data.reviewProgress,
 			streakActivity: state.data.streakActivity,
+			continueCursor: state.data.continueCursor,
 			savedPages,
 		});
 	}, [accountId, state.data]);

@@ -26,6 +26,41 @@ http.Response pageResponse(String word) => http.Response.bytes(
 );
 
 void main() {
+  test(
+    'server cursor invalidates stale topic pages after content reorder',
+    () async {
+      var topicReads = 0;
+      final client = ApiClient(
+        tokenStorage: MemoryTokenStore(),
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/cursor')) {
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'entryId': 'target',
+                  'version': 1,
+                  'page': 2,
+                  'ordinal': 21,
+                  'pageSize': 20,
+                },
+              }),
+              200,
+            );
+          }
+          return pageResponse('read-${++topicReads}');
+        }),
+      );
+      addTearDown(client.dispose);
+      final service = LearningService(client: client);
+      await service.topic('topic', page: 2);
+      expect(service.cachedTopic('topic', page: 2, stage: 'ALL'), isNotNull);
+      final cursor = await service.studyCursor('topic');
+      expect(service.cachedTopic('topic', page: 2, stage: 'ALL'), isNull);
+      final page = await service.topic('topic', page: cursor!.page);
+      expect(page.items.single['word'], 'read-2');
+    },
+  );
+
   test('topic reads resumePage with lightweight thumbnails and matches its cache key', () async {
     final client = ApiClient(
       tokenStorage: MemoryTokenStore(),

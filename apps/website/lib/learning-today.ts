@@ -3,6 +3,7 @@ import { reviewPlaceholderRoute, topicHref } from "./app-routes.ts";
 import type { createAppSession } from "./app-session.ts";
 import { record } from "./auth-session.ts";
 import {decodeRetention} from './learning-retention.ts';
+import {readStudyCursor, type StudyCursor} from './study-cursor.ts';
 
 export type SessionRequest = ReturnType<typeof createAppSession>["request"];
 
@@ -50,6 +51,7 @@ export type ContinueLessonSuggestion = {
 	rememberedCount: number;
 	totalCount: number;
 	href: string;
+	word?: string;
 };
 
 export type RecentStudyDay = {
@@ -90,6 +92,7 @@ export type LearningHomePayload = {
 	progress: Record<string, unknown>;
 	streakActivity?: Record<string, unknown>[];
 	reviewProgress?: Record<string, unknown>;
+	continueCursor?: StudyCursor & {topicId: string};
 };
 
 export type LearningHomeCacheEntry = {
@@ -319,6 +322,7 @@ export function pickLargestDueTopic(topics: readonly EnrolledTopicProgress[]): {
 export function pickContinueSuggestion(
 	topics: readonly EnrolledTopicProgress[],
 	savedPages?: Readonly<Record<string, number>>,
+	cursor?: StudyCursor & {topicId: string},
 ): ContinueLessonSuggestion | null {
 	const active = topics.find((topic) => topic.learningCount > 0);
 	if (!active) return null;
@@ -331,7 +335,9 @@ export function pickContinueSuggestion(
 			? (savedPage - 1) * STUDY_PAGE_SIZE + 1
 			: 1;
 	const candidate = Math.max(1, progressed + 1, fromSavedPage);
-	const lessonNumber = total > 0 ? Math.min(total, candidate) : candidate;
+	const serverPosition = cursor?.topicId === active.id && cursor.version > 0 && cursor.ordinal > 0;
+	const lessonNumber = serverPosition ? cursor.ordinal
+		: total > 0 ? Math.min(total, candidate) : candidate;
 
 	return {
 		topicId: active.id,
@@ -340,6 +346,7 @@ export function pickContinueSuggestion(
 		rememberedCount: active.rememberedCount,
 		totalCount: total,
 		href: topicHref(active.id, true),
+		...(serverPosition && cursor.word ? {word: cursor.word} : {}),
 	};
 }
 
@@ -377,6 +384,7 @@ export function buildHomeReviewModel({
 	reviewProgress,
 	streakActivity,
 	savedPages,
+	continueCursor,
 }: {
 	insights?: Record<string, unknown>;
 	today?: Record<string, unknown>;
@@ -384,6 +392,7 @@ export function buildHomeReviewModel({
 	reviewProgress?: Record<string, unknown>;
 	streakActivity?: readonly Record<string, unknown>[];
 	savedPages?: Readonly<Record<string, number>>;
+	continueCursor?: StudyCursor & {topicId: string};
 }): HomeReviewViewModel {
 	const goals = decodeGoalsSummary(insights, today);
 	const rawActivity = streakActivity?.length
@@ -423,7 +432,7 @@ export function buildHomeReviewModel({
 		allProgress.totalEnrolledTopics,
 		dueOnlyProgress?.totalEnrolledTopics ?? 0,
 	);
-	const continueSuggestion = pickContinueSuggestion(allProgress.items, savedPages);
+	const continueSuggestion = pickContinueSuggestion(allProgress.items, savedPages, continueCursor);
 
 	const hasStartedLearning =
 		totalEnrolledTopics > 0 ||
@@ -484,7 +493,9 @@ export function readSavedStudyPages(
 				Number.isSafeInteger(parsed.page) &&
 				parsed.page >= 1
 			) {
-				result[topicId] = parsed.page;
+				// Normalize API-sized pages to the legacy ten-word coordinate used by savedPages.
+				const size = typeof parsed.pageSize === 'number' && Number.isSafeInteger(parsed.pageSize) && parsed.pageSize > 0 ? parsed.pageSize : 10;
+				result[topicId] = Math.floor((parsed.page - 1) * size / 10) + 1;
 			}
 		} catch {
 			// Ignore malformed or restricted storage entries.
@@ -631,6 +642,10 @@ export async function fetchLearningHomeData(
 	const decodedProgress = decodeEnrolledTopics(progress);
 
 	const enrichments: Promise<void>[] = [];
+	const active = decodedProgress.items.find(topic => topic.learningCount > 0);
+	if (active) enrichments.push(readStudyCursor(request, active.id, signal).then(cursor => {
+		payload.continueCursor = {...cursor, topicId: active.id};
+	}).catch(() => { /* Keep local/legacy fallback when the cursor service is unavailable. */ }));
 
 	// If the 7-day window is fully active, query 30-day insights so streaks longer than 7 days stay accurate.
 	if (initialStreak.capped && initialStreak.windowDays <= 7) {

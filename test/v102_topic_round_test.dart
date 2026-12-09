@@ -6,6 +6,7 @@ import 'package:sign_voice/features/learning/topic_learning_screen.dart';
 import 'package:sign_voice/features/learning/practice_model.dart';
 import 'package:sign_voice/providers/auth_provider.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
+import 'package:sign_voice/services/learning/study_cursor.dart';
 
 import 'auth_fixtures.dart';
 
@@ -15,6 +16,20 @@ class WholeTopicService extends DemoLearningService {
   }
   final int count;
   int? practicedPage;
+  @override
+  Future<StudyCursor?> studyCursor(String topicId, {String? entryId}) async {
+    if (entryId == null) return null;
+    final index = words.indexWhere((word) => word['_id'] == entryId);
+    if (index < 0) return null;
+    return StudyCursor.fromJson({
+      'entryId': entryId,
+      'version': 0,
+      'page': index ~/ 20 + 1,
+      'ordinal': index + 1,
+      'pageSize': 20,
+    });
+  }
+
   @override
   List<LearningRecord> get words => List.generate(
     count,
