@@ -73,7 +73,7 @@ export interface IDictionaryEntry extends Document {
   favoriteCount: number;
   
   // Authorship
-  createdBy: Types.ObjectId; // Staff/Admin who created
+  createdBy: Types.ObjectId | null; // Null after permanent author deletion.
   lastModifiedBy?: Types.ObjectId;
   publishedAt?: Date;
   
@@ -252,7 +252,7 @@ const DictionaryEntrySchema = new Schema<IDictionaryEntry>(
     createdBy: {
       type: Schema.Types.ObjectId,
       ref: 'User',
-      required: [true, 'Creator is required'],
+      required: function(this: IDictionaryEntry) {return this.isNew;},
       index: true,
     },
     

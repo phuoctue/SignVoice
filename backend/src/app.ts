@@ -195,6 +195,9 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/reports', (await import('./routes/content-reports.routes')).default);
   app.use('/api/v1/admin/collections', (await import('./routes/collection-moderation.routes')).default);
   app.use('/api/v1/admin/rewards', (await import('./routes/rewards.routes')).adminRewardsRouter);
+  const deletionRoutes = await import('./routes/account-deletion.routes');
+  app.use('/api/v1/users/me/deletion-request', deletionRoutes.accountDeletionRouter);
+  app.use('/api/v1/admin/account-deletions', deletionRoutes.adminAccountDeletionRouter);
   app.use('/api/v1/admin', (await import('./routes/admin.routes')).default);
 
   // Browsers with an old registration need an update that unregisters it.

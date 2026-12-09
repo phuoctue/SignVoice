@@ -11,6 +11,7 @@ import {loadChainTransition} from './services/session-chain.service';
 import {startGuestLedgerExporter} from './services/guest-ledger.service';
 import {startGuestCleanup} from './services/guest-cleanup.service';
 import { warmNextDocuments } from './next-document-warmup';
+import {startAccountDeletionJob} from './services/account-deletion-request.service';
 
 /**
  * Start the server
@@ -34,6 +35,7 @@ async function startServer(): Promise<void> {
     if (!env.isLocalAtlas) await ensureLearningIndexes();
     await ensureSentenceIndexes({provision: !env.isLocalAtlas && !env.isProduction});
     await initializeRewards();
+    const stopAccountDeletions = await startAccountDeletionJob();
 
     // Create Express app
     const app = await createApp();
@@ -73,6 +75,7 @@ async function startServer(): Promise<void> {
         try {
           await jobs?.guestCleanup.stop();
           await jobs?.guestLedger.stop();
+          await stopAccountDeletions();
           await disconnectDatabase();
           console.log('✅ Database disconnected');
           process.exit(0);

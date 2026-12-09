@@ -29,7 +29,7 @@ export async function createRewardNotification(userId: Types.ObjectId, grantId: 
 export const pushConfigured = () => !!process.env.GOOGLE_APPLICATION_CREDENTIALS && !!process.env.FIREBASE_PROJECT_ID;
 export async function refreshNotifications(userId: Types.ObjectId, now = new Date()) {
   const [user, settings] = await Promise.all([User.findById(userId).lean(), UserSettings.findOne({userId}).lean()]);
-  if (!user || user.status !== 'ACTIVE' || user.isGuest) return;
+    if (!user || user.status !== 'ACTIVE' || user.isGuest || user.deletionPendingAt) return;
   const progress = settings?.studyReminder?.enabled ? await learningRetention(userId, now) : null;
   const completed = progress?.dailyGoalCompleted;
   const due = settings?.notificationsEnabled !== false && !completed ? dueStudyReminder(settings?.studyReminder, now, settings?.studyReminderConfiguredAt) : null;

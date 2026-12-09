@@ -5,12 +5,12 @@ import { AppError } from '../common/errors/AppError';
 
 async function activeAdministrators(session: ClientSession) {
   const roles = await Role.find({permissions: 'admin:access'}).distinct('_id').session(session);
-  return User.countDocuments({status: 'ACTIVE', $or: [
+  return User.countDocuments({status: 'ACTIVE', deletionPendingAt: {$exists: false}, $or: [
     {customRoleId: {$in: roles}}, {role: 'ADMIN', customRoleId: null},
   ]}).session(session);
 }
 /** Shared by self deletion and administrative role/account mutations. */
-export async function administratorTransaction<T>(operation: (session: ClientSession) => Promise<T>, options?: mongo.TransactionOptions): Promise<T> {
+export async function administratorTransaction<T>(operation: (session: ClientSession) => Promise<T>, options?: mongo.TransactionOptions & {timeoutMS?: number}): Promise<T> {
   const locks = mongoose.connection.db!.collection<{_id: string; version: number}>('account_operation_locks');
   try { await locks.updateOne({_id: 'administrators'}, {$setOnInsert: {version: 0}}, {upsert: true}); }
   catch (error: unknown) { if ((error as {code?: unknown}).code !== 11000) throw error; }

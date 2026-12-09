@@ -164,7 +164,7 @@ describe('Persisted user data', () => {
     await x.patch('/users/settings', {notificationsEnabled: false}).expect(200);
     await x.post('/users/notifications/test', {}).expect(409);
   });
-  it('self-delete keeps notifications during concurrent refresh, revokes sessions and admin purge clears data', async () => {
+  it('retired self-close keeps the account and notifications; admin purge still clears data', async () => {
     const a = await account(), x = client(a);
     await entry(a);
     await x.post('/users/notification-devices', {token: 'account-delete-notification-device', platform: 'android'}).expect(200);
@@ -173,15 +173,13 @@ describe('Persisted user data', () => {
     expect(notifications).toBeGreaterThan(0);
     const [feed, deleted] = await Promise.all([x.get('/users/notifications'), x.delete('/users/account', {confirm: true})]);
     expect([200, 401, 404]).toContain(feed.status);
-    expect(deleted.status).toBe(200);
-    expect(deleted.body.data.message).toContain('Đã đóng tài khoản');
-    expect(deleted.body.data.message).toContain('Dữ liệu vẫn được giữ');
-    expect(deleted.body.data.message).toContain('/data-deletion');
-    expect((await User.findById(a.user.id))!.status).toBe('DELETED');
+    expect(deleted.status).toBe(410);
+    expect(deleted.body.error.code).toBe('USE_DELETION_REQUEST');
+    expect((await User.findById(a.user.id))!.status).toBe('ACTIVE');
     expect(await UserNotification.countDocuments({userId: a.user.id})).toBe(notifications);
     expect(await NotificationDevice.countDocuments({userId: a.user.id})).toBe(1);
-    expect(await AuthSession.countDocuments({userId: a.user.id})).toBe(0);
-    await x.get('/auth/me').expect(401);
+    expect(await AuthSession.countDocuments({userId: a.user.id})).toBeGreaterThan(0);
+    await x.get('/auth/me').expect(200);
     const admin = await account();
     await User.updateOne({_id: admin.user.id}, {$set: {role: 'ADMIN'}});
     await client(admin).delete('/admin/users/' + a.user.id).expect(200);
@@ -243,8 +241,8 @@ describe('Persisted user data', () => {
     expect((await DictionaryEntry.findById(item.id))!.favoriteCount).toBe(1);
     await x.delete('/favorites/' + item.id).expect(200);
     expect((await y.get('/favorites')).body.data).toHaveLength(1);
-    await y.delete('/users/account', {confirm: true}).expect(200);
-    expect((await User.findById(b.user.id))!.status).toBe('DELETED');
+    await y.delete('/users/account', {confirm: true}).expect(410);
+    expect((await User.findById(b.user.id))!.status).toBe('ACTIVE');
     expect(await Favorite.countDocuments({userId: b.user.id, entryId: item.id})).toBe(1);
     expect((await DictionaryEntry.findById(item.id))!.favoriteCount).toBe(1);
     await User.updateOne({_id: a.user.id}, {$set: {role: 'ADMIN'}});
@@ -277,10 +275,10 @@ describe('Persisted user data', () => {
   it('requires deletion confirmation and protects the last administrator', async () => {
     const a = await account(true), x = client(a);
     await x.delete('/users/account').expect(400);
-    await x.delete('/users/account', {confirm: true, currentPassword: 'wrong'}).expect(400);
+    await x.delete('/users/account', {confirm: true, currentPassword: 'wrong'}).expect(410);
     await x.get('/auth/me').expect(200);
     await User.updateOne({_id: a.user.id}, {$set: {role: 'ADMIN'}});
-    await x.delete('/users/account', {confirm: true, currentPassword: password}).expect(409);
+    await x.delete('/users/account', {confirm: true, currentPassword: password}).expect(410);
     await x.get('/auth/me').expect(200);
   });
   it('revokes only an owned session family and reports the current device', async () => {
@@ -353,11 +351,11 @@ describe('Persisted user data', () => {
       const a = await account(true), b = await account(true);
       await User.updateMany({_id: {$in: [a.user.id, b.user.id]}}, {$set: {role: 'ADMIN'}});
       const responses = await Promise.all([
-        client(a).delete('/users/account', {confirm: true, currentPassword: password}),
-        client(b).delete('/users/account', {confirm: true, currentPassword: password}),
+        client(a).post('/users/me/deletion-request', {currentPassword: password}),
+        client(b).post('/users/me/deletion-request', {currentPassword: password}),
       ]);
       expect(responses.map(response => response.status).sort()).toEqual([200, 409]);
-      expect(await User.countDocuments({_id: {$in: [a.user.id, b.user.id]}, status: 'ACTIVE'})).toBe(1);
+      expect(await User.countDocuments({_id: {$in: [a.user.id, b.user.id]}, status: 'ACTIVE', deletionPendingAt: {$exists: false}})).toBe(1);
     } finally { await User.updateMany({_id: {$in: existing}}, {$set: {status: 'ACTIVE'}}); }
   });
 

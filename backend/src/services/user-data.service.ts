@@ -19,6 +19,7 @@ import {SignCollection,SignNote,CollectionReport} from '../models/SignCollection
 import {CollectionImport} from '../models/CollectionImport.model';
 import {RewardGrant, RewardEvaluation, RewardVoucher} from '../models/Reward.model';
 import {assertTrialActive} from './guest-trial.service';
+import {deletionLocked, getDeletionStatus} from './account-deletion-request.service';
 
 export const missing = () => new AppError('Không tìm thấy dữ liệu.', 404, 'NOT_FOUND');
 export async function safeUser(user: IUser) {
@@ -26,6 +27,7 @@ export async function safeUser(user: IUser) {
     _id: user.id, id: user.id, email: user.email, displayName: user.displayName,
     avatarUrl: user.avatarUrl ?? '', accountType: user.accountType, isGuest: user.isGuest,
     status: user.status, createdAt: user.createdAt, updatedAt: user.updatedAt,
+    deletionRequest: user.deletionPendingAt ? await getDeletionStatus(user._id) : null,
     ...await authorizationFor(user),
   };
 }
@@ -36,10 +38,11 @@ export async function provePassword(user: IUser, password?: string) {
   }
 }
 /** The account write makes concurrent save/reset/deletion conflict instead of leaving orphan data. */
-export async function userTransaction<T>(userId: Types.ObjectId, operation: (session: ClientSession) => Promise<T>, deadline?: number): Promise<T> {
+export async function userTransaction<T>(userId: Types.ObjectId, operation: (session: ClientSession) => Promise<T>, deadline?: number, readOnly = false): Promise<T> {
   return mongoose.connection.transaction(async session => {
     const checkDeadline = () => {if (deadline && Date.now() >= deadline) throw new AppError('Phần thưởng sẽ được kiểm tra lại sau.', 503, 'REWARD_DEADLINE');};
     checkDeadline();
+    if (!readOnly && await User.exists({_id: userId, deletionPendingAt: {$exists: true}}).session(session)) throw deletionLocked();
     const lock = await User.updateOne({_id: userId, status: AccountStatus.ACTIVE}, {$inc: {dataVersion: 1}}, {session}).maxTimeMS(deadline ? 1000 : 0);
     if (!lock.matchedCount) throw missing();
     const user = await User.findById(userId).select('isGuest').session(session).maxTimeMS(deadline ? 1000 : 0);

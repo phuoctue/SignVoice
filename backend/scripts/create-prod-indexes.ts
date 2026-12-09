@@ -4,6 +4,7 @@ import path from 'node:path';
 import {parse} from 'dotenv';
 import mongoose, {Connection, IndexDefinition, IndexOptions} from 'mongoose';
 import '../src/models';
+import '../src/models/AccountDeletion.model';
 import '../src/models/CollectionImport.model';
 import '../src/models/ContentReport.model';
 import '../src/models/GuestCleanupControl.model';

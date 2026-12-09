@@ -11,6 +11,7 @@ import { assertSessionEpoch, loadSessionUser } from '../../services/session-fenc
 import { assertSessionChain } from '../../services/session-chain.service';
 import { authClock } from '../../services/auth-clock';
 import {enforceGuestAccess} from './guest-trial.middleware';
+import {deletionLocked} from '../../services/account-deletion-request.service';
 
 /**
  * Extend Express Request with user info
@@ -130,6 +131,9 @@ async function authenticateRequest(req: Request, _res: Response, next: NextFunct
     };
     req.authenticatedUser = user;
     req.sessionId = session._id;
+    const path = req.originalUrl.split('?')[0];
+    if (user.deletionPendingAt && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
+        path !== '/api/v1/users/me/deletion-request' && path !== '/api/v1/auth/logout') throw deletionLocked();
     if (enforceGuestPolicy) await enforceGuestAccess(req);
     // Rejected private requests must not touch even session metadata.
     if (recordUsage) await AuthSession.updateOne({ _id: session._id }, { $set: { lastUsedAt: new Date() } });

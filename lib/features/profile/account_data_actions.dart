@@ -11,6 +11,7 @@ import '../../providers/auth_provider.dart';
 import '../../widgets/ui.dart';
 import 'session_format.dart';
 import 'account_data_reset_dialog.dart';
+import 'permanent_account_deletion.dart';
 import '../../services/user/data_export.dart';
 import '../../services/api/user_error.dart';
 import '../../widgets/load_error_notice.dart';
@@ -254,7 +255,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
         const SizedBox(height: 8),
         IconTile(
           icon: Icons.person_remove_outlined,
-          title: 'Xóa tài khoản',
+          title: 'Xóa vĩnh viễn tài khoản',
           color: AppColors.red,
           onTap: busy
               ? null
@@ -262,16 +263,17 @@ class _AccountDataActionsState extends State<AccountDataActions> {
                   final epoch = state.accountEpoch;
                   await showDialog<bool>(
                     context: context,
-                    builder: (_) => _DeleteAccountDialog(
+                    builder: (_) => PermanentDeletionDialog(
                       local: state.accountType == 'LOCAL',
                       submit: (password) async {
                         if (!state.isCurrent(epoch)) {
                           throw StateError('Tài khoản đã thay đổi.');
                         }
-                        await state.service!.deleteAccount(password: password);
+                        final status = await state.service!.requestDeletion(
+                          password: password,
+                        );
                         if (!context.mounted || !state.isCurrent(epoch)) return;
-                        await context.read<AuthProvider>().logout();
-                        if (context.mounted) openRoot(context, 'S05?reason=account-deleted');
+                        state.setDeletionRequest(status);
                       },
                     ),
                   );
@@ -418,98 +420,4 @@ class _SessionCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DeleteAccountDialog extends StatefulWidget {
-  const _DeleteAccountDialog({required this.local, required this.submit});
-  final bool local;
-  final Future<void> Function(String?) submit;
-  @override
-  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
-}
-
-class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
-  final password = TextEditingController();
-  bool busy = false;
-  String? error;
-  @override
-  void dispose() {
-    password.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !busy,
-    child: AlertDialog(
-      title: const Text('Xóa tài khoản?'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Tài khoản sẽ bị đóng và bạn bị đăng xuất. Dữ liệu vẫn được giữ; quản trị viên có thể mở lại tài khoản cho bạn. '
-              'Để yêu cầu xóa vĩnh viễn, liên hệ email hỗ trợ trong Hướng dẫn xóa dữ liệu (Mở bản web).',
-            ),
-            if (widget.local) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: password,
-                obscureText: true,
-                enabled: !busy,
-                decoration: const InputDecoration(
-                  labelText: 'Mật khẩu hiện tại',
-                ),
-              ),
-            ],
-            if (error != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: busy ? null : () => Navigator.pop(context, false),
-          child: const Text('Hủy'),
-        ),
-        FilledButton(
-          onPressed: busy
-              ? null
-              : () async {
-                  if (widget.local && password.text.isEmpty) {
-                    setState(() => error = 'Vui lòng nhập mật khẩu.');
-                    return;
-                  }
-                  setState(() {
-                    busy = true;
-                    error = null;
-                  });
-                  try {
-                    await widget.submit(widget.local ? password.text : null);
-                    if (context.mounted) Navigator.pop(context, true);
-                  } catch (failure) {
-                    if (context.mounted) {
-                      setState(() {
-                        error = userError(failure);
-                        busy = false;
-                      });
-                    }
-                  }
-                },
-          child: Text(
-            busy
-                ? 'Đang xóa...'
-                : error != null
-                ? 'Thử lại'
-                : 'Xóa tài khoản',
-          ),
-        ),
-      ],
-    ),
-  );
 }
