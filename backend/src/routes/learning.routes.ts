@@ -28,10 +28,15 @@ import mistakesRouter from './learning-mistakes.routes';
 import {readStudyCursor, updateStudyCursor} from '../services/learning-cursor.service';
 
 const router = Router();
+const rewardMutations = new Set([
+  'POST /topics/:id/start', 'PATCH /words/:id/progress', 'POST /topics/:id/practice-results',
+  'POST /practice-sessions/:id/complete', 'POST /quizzes/:id/submit', 'PATCH /weekly-goal', 'PATCH /goals',
+]);
 router.use(requireAuth);
 router.use((req, res, next) => {
-  if (req.method !== 'GET' && !/^\/topics\/[a-f0-9]{24}\/cursor\/?$/i.test(req.path)) res.once('finish', () => {
-    if (res.statusCode < 400 && !req.user!.isGuest) void import('../services/rewards.service')
+  if (req.method !== 'GET') res.once('finish', () => {
+    // Topic start also captures pending eligible history; use matched routes to preserve URL variants.
+    if (res.statusCode < 400 && !req.user!.isGuest && rewardMutations.has(`${req.method} ${req.route?.path}`)) void import('../services/rewards.service')
       .then(service => service.evaluateRewards(req.user!.id)).catch(() => console.warn('Rewards evaluation deferred.'));
   });
   next();
@@ -90,9 +95,9 @@ router.patch('/goals', wrap(async (req, res) => {
 }));
 
 router.get('/history', wrap(async (req, res) => {
-  const query = parse(querySchema.extend({ entryId: z.string().regex(/^[a-f0-9]{24}$/i).optional(), pageSize: z.coerce.number().int().refine(value => [10, 20, 50].includes(value)).default(10) }).strict(), req.query);
+  const query = parse(querySchema.extend({ entryId: z.string().regex(/^[a-f0-9]{24}$/i).optional(), pageSize: z.coerce.number().int().refine(value => [10, 20, 50].includes(value)).default(10), cursor: z.string().min(1).max(200).optional() }).strict(), req.query);
   return res.json({ success: true, data: await learningHistory(req.user!.id, query.page, query.search,
-    query.entryId ? objectId(query.entryId) : undefined, query.pageSize) });
+    query.entryId ? objectId(query.entryId) : undefined, query.pageSize, query.cursor) });
 }));
 
 router.get('/topics', wrap(async (req, res) => {

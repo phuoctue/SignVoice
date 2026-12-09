@@ -47,6 +47,21 @@ beforeEach(async () => {
 afterAll(async () => { await disconnectDatabase(); });
 
 describe('server issued practice sessions', () => {
+  it('bounds a late-page session to the latest 60 words and resumes its full bounded snapshot', async () => {
+    const extras = await DictionaryEntry.insertMany(Array.from({length: 87}, (_, i) => ({
+      word: `Word ${String(i + 13).padStart(2, '0')}`, definition: 'Bounded fixture', categoryId: topic,
+      createdBy: user, status: 'PUBLISHED', videoUrl: `https://example.com/${i + 13}.mp4`,
+    })));
+    try {
+      const result = await start(5, false);
+      const saved = await stored(result.sessionId);
+      expect(new Set(saved.questions.map(q => String(q.targetEntryId))).size).toBe(60);
+      expect(saved.questions.length).toBeLessThanOrEqual(120);
+      expect((await start(5, false)).sessionId).toBe(result.sessionId);
+      expect((await getPracticeSession(user, saved._id)).sessionId).toBe(result.sessionId);
+      expect(saved.questions.some(q => String(q.targetEntryId) === String(extras.at(-1)!._id))).toBe(true);
+    } finally {await DictionaryEntry.deleteMany({_id: {$in: extras.map(row => row._id)}});}
+  });
   it('resumes one OPEN session under concurrent creation and never serializes answer keys or raw source', async () => {
     const [a, b] = await Promise.all([start(), start()]);
     expect(a.sessionId).toBe(b.sessionId);

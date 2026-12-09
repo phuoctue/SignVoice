@@ -10,6 +10,8 @@ import {generateLearningText} from './learning-ai-text';
 import {retentionSummary,retentionTimezone} from './learning-retention.service';
 import {progressStages, TOPIC_PAGE_SIZE, withLearningAssets} from './learning.service';
 import {cameraPolicy, lessonUnlocks} from './camera-practice.service';
+import {learningDay, learningDayRange, mongoLearningDay, shiftLearningDay} from './learning-day';
+import {LEARNING_READ_OPTIONS} from './learning-query';
 
 interface AssistantWord {id:string; topicId:string; word:string; stage:string; unlocked:boolean; lesson:number; page:number; score?:number; attempts:number}
 interface Stats {done:number; previous:number; target:number; unit:'words'|'minutes'; due:number; remembered:number; total:number; cameraAttempts:number}
@@ -71,11 +73,11 @@ export async function learningAssistant(userId:Types.ObjectId) {
   const now = new Date();
   const enrolled = await TopicEnrollment.find({userId}).select('topicId').lean();
   const topics = await Category.find({_id:{$in:enrolled.map(row => row.topicId)},status:'ACTIVE'}).sort({sortOrder:1,name:1,_id:1}).select('_id').lean();
-  const settings = await UserSettings.findOne({userId}).select('weeklyGoal studyReminder.timezone').lean();
+  const settings = await UserSettings.findOne({userId}).select('weeklyGoal studyReminder.timezone').maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).lean();
   const timeZone = retentionTimezone(settings?.studyReminder?.timezone);
   // Read only 14 days for comparable elapsed weeks; never invoke reward evaluation for a historical date.
-  const since = new Date(now.getTime()-14*86400000);
-  const day = (field:string) => ({$dateToString:{date:field,format:'%Y-%m-%d',timezone:timeZone}});
+  const since = learningDayRange(shiftLearningDay(learningDay(now, timeZone), -14), timeZone).start;
+  const day = (field:string) => mongoLearningDay(field, timeZone);
   const minute = (field:string) => ({$dateToString:{date:field,format:'%Y-%m-%dT%H:%M',timezone:'UTC'}});
   const [rows,activity,lastEvent,lastQuiz] = await Promise.all([
     DictionaryEntry.aggregate<{
@@ -96,13 +98,13 @@ export async function learningAssistant(userId:Types.ObjectId) {
       ]}},
       {$group:{_id:'$date',words:{$addToSet:'$entry'},minutes:{$addToSet:'$minute'}}},
       {$project:{_id:0,date:'$_id',words:{$size:'$words'},minutes:{$size:'$minutes'}}},
-    ]),
-    LearningEvent.findOne({userId}).sort({createdAt:-1,_id:-1}).select('_id createdAt').lean(),
-    ReviewQuiz.findOne({userId}).sort({updatedAt:-1,_id:-1}).select('_id updatedAt').lean(),
+    ]).option(LEARNING_READ_OPTIONS),
+    LearningEvent.findOne({userId}).sort({createdAt:-1,_id:-1}).select('_id createdAt').maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).lean(),
+    ReviewQuiz.findOne({userId}).sort({updatedAt:-1,_id:-1}).select('_id updatedAt').maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).lean(),
   ]);
   const goal = settings?.weeklyGoal || {unit:'words' as const,target:35};
   const current = retentionSummary(activity,now,timeZone,goal);
-  const previous = retentionSummary(activity,new Date(now.getTime()-7*86400000),timeZone,goal);
+  const previous = retentionSummary(activity,learningDayRange(shiftLearningDay(current.date, -7), timeZone).start,timeZone,goal);
   const words:AssistantWord[] = [];
   await withLearningAssets(rows,() => {
     for (const topic of topics) {

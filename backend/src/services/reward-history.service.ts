@@ -3,11 +3,11 @@ import {LearningEvent} from '../models/LearningEvent.model';
 import {ReviewQuiz} from '../models/ReviewQuiz.model';
 import {UserSettings} from '../models/UserSettings.model';
 import {RewardEvaluation} from '../models/Reward.model';
-import {retentionDay, retentionTimezone} from './learning-retention.service';
+import {learningDay as retentionDay, learningTimezone as retentionTimezone, shiftLearningDay, mongoLearningDay} from './learning-day';
 import type {RewardStreak} from './rewards.service';
 
 const DAY = 86400000;
-const shift = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
+const shift = (date: string) => shiftLearningDay(date, 1);
 /** One bounded page, read-only for previews; evaluator commits its checkpoint only after processing it. */
 export async function rewardHistoryPage(userId: Types.ObjectId, now: Date) {
   const state = await RewardEvaluation.findOne({userId}).maxTimeMS(1000).lean();
@@ -25,7 +25,7 @@ export async function rewardHistoryPage(userId: Types.ObjectId, now: Date) {
     from = new Date(Math.min(event?.createdAt?.getTime() ?? +now, quiz?.completedAt?.getTime() ?? +now));
   }
   const to = new Date(Math.min(+from + 512 * DAY, +now + 1));
-  const project = (field: string) => ({date: {$dateToString: {date: field, format: '%Y-%m-%d', timezone}}, instant: field});
+  const project = (field: string) => ({date: mongoLearningDay(field, timezone), instant: field});
   const rows = await LearningEvent.aggregate<{_id: string; sourceStart: Date; sourceEnd: Date}>([
     {$match: {...eventFilter, createdAt: {$gte: from, $lt: to}}}, {$project: project('$createdAt')},
     {$unionWith: {coll: ReviewQuiz.collection.name, pipeline: [
