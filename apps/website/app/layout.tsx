@@ -26,6 +26,21 @@ const themeScript = `try {
     if (Number.isFinite(size) && size >= 12 && size <= 24) root.style.setProperty("--app-font-scale", String(size / 16));
   }
   if (localStorage.getItem("signvoice-contrast") === "high") root.dataset.contrast = "high";
+  const motion = localStorage.getItem("signvoice-motion");
+  if (motion === "reduce") root.dataset.motion = "reduce";
+  const reduceMotion = motion === "reduce" || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const path = location.pathname.replace(/\\/+$/, "") || "/";
+  const scope = path === "/" ? "home" : path === "/dang-nhap" ? "login" : "";
+  if (scope && !reduceMotion) {
+    const key = scope === "home" ? "signvoice:intro:home" : "signvoice:intro:login";
+    let seen = false;
+    try { seen = sessionStorage.getItem(key) === "1"; } catch { seen = true; }
+    if (!seen) {
+      root.dataset.intro = scope;
+      root.dataset.introStart = String(Date.now());
+      try { sessionStorage.setItem(key, "1"); } catch {}
+    }
+  }
 } catch {}`;
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

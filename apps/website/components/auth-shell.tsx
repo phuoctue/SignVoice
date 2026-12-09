@@ -201,7 +201,8 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
       const scaled = rootSize / 16 >= 1.6;
       setTextScaled(scaled);
       const desktop = window.innerWidth >= 900 && !scaled;
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        document.documentElement.dataset.motion === "reduce";
       if (frameRef.current && (!desktop || reduced)) stopTransition(modeRef.current);
     };
     checkViewportAndMotion();
@@ -224,7 +225,8 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
   function runTransition(next: "login" | "register") {
     const rootSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const desktop = window.innerWidth >= 900 && rootSize / 16 < 1.6;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      document.documentElement.dataset.motion === "reduce";
     if (!desktop || reduced) {
       stopTransition(next);
       return;

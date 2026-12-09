@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Icon } from "./icon";
+export { DisplaySettings } from "./display-settings";
 
 const homeSections = [
   ["gioi-thieu", "Giới thiệu"],
@@ -135,43 +135,4 @@ export function SiteNavigation({ current }: { current?: "home" | "dictionary" | 
       </nav>
     </details>
   </>;
-}
-
-export function ThemeToggle() {
-  const [dark, setDark] = useState<boolean>();
-
-  useEffect(() => {
-    const scheme = matchMedia("(prefers-color-scheme: dark)");
-    function sync() {
-      const theme = document.documentElement.dataset.theme;
-      setDark(theme ? theme === "dark" : scheme.matches);
-    }
-    sync();
-    scheme.addEventListener("change", sync);
-    window.addEventListener("signvoice:theme-change", sync);
-    return () => {
-      scheme.removeEventListener("change", sync);
-      window.removeEventListener("signvoice:theme-change", sync);
-    };
-  }, []);
-
-  return <button
-    className="mast-icon theme-toggle"
-    type="button"
-    aria-label="Chế độ tối"
-    aria-pressed={dark}
-    onClick={() => {
-      const root = document.documentElement;
-      const next = getComputedStyle(root).colorScheme === "dark" ||
-        (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches) ? "light" : "dark";
-      // Switch theme tokens instantaneously to prevent gradient/background contrast flash.
-      root.dataset.theme = next;
-      setDark(next === "dark");
-      try { localStorage.setItem("signvoice-theme", next); } catch { /* The current page still updates. */ }
-      window.dispatchEvent(new Event("signvoice:theme-change"));
-    }}
-  >
-    <span className="theme-sun"><Icon name="sun" /></span>
-    <span className="theme-moon"><Icon name="moon" /></span>
-  </button>;
 }

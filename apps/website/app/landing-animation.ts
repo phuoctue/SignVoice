@@ -1,5 +1,7 @@
+import { isMotionReduced } from "../lib/display-prefs";
+
 export function animateCounters(root: HTMLElement) {
-  if (!matchMedia("(prefers-reduced-motion: no-preference)").matches) return () => {};
+  if (isMotionReduced() || !matchMedia("(prefers-reduced-motion: no-preference)").matches) return () => {};
   const counters = Array.from(root.querySelectorAll<HTMLElement>("[data-count]"))
     .map((node) => ({ node, target: Number(node.dataset.count), original: node.textContent ?? "", last: "" }))
     .filter(({ target }) => Number.isFinite(target) && target > 0);

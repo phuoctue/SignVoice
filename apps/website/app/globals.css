@@ -7,8 +7,9 @@
 
 * { box-sizing: border-box; }
 html { scroll-padding-top: calc(var(--mast-size) + 16px); background: var(--page); }
+html:not(:has(.app-ui-scope)) { font-size: calc(100% * var(--app-font-scale, 1)); }
 html:has(.app-ui-scope) { scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
-body { margin: 0; font: 400 16px/1.6 var(--font); color: var(--ink); background: var(--page); }
+body { margin: 0; font: 400 1rem/1.6 var(--font); color: var(--ink); background: var(--page); }
 img { display: block; max-width: 100%; height: auto; }
 .arrow { vertical-align: -.125em; }
 a { color: var(--primary-hover); }
@@ -38,7 +39,7 @@ main { overflow-wrap: anywhere; }
   --mast-actions-w: calc(var(--mast-icon-w) + var(--mast-actions-gap) + var(--mast-login-w));
   --nav-gap: clamp(14px, 1.8vw, 28px);
   --auth-link-w: 92px;
-  position: sticky; z-index: 6; top: 0; min-height: var(--mast-size); isolation: isolate;
+  position: sticky; z-index: 6; top: 0; min-height: var(--mast-size);
 }
 .site-header::before {
   content: ""; position: absolute; z-index: -1; inset: 0;
@@ -116,13 +117,7 @@ main { overflow-wrap: anywhere; }
     grid-template-columns: minmax(var(--mast-actions-w), auto) minmax(0, 1fr) minmax(var(--mast-actions-w), auto);
   }
 }
-.theme-sun, .mobile-navigation { display: none; }
-:root[data-theme="dark"] .theme-moon { display: none; }
-:root[data-theme="dark"] .theme-sun { display: contents; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .theme-moon { display: none; }
-  :root:not([data-theme="light"]) .theme-sun { display: contents; }
-}
+.mobile-navigation { display: none; }
 @media (max-width: 1023px) {
   :root { --mast-size: 68px; }
   .site-header {
@@ -479,7 +474,32 @@ main { overflow-wrap: anywhere; }
   .mast .brand img { width: 22px; height: 22px; }
   .mast-login { padding-inline: 6px; font-size: .74rem; }
 }
+:where(img[data-reveal="waiting"]) { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) :where(img[data-reveal="shown"]) {
+    animation: 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0s 1 normal backwards running image-in;
+  }
+}
+@keyframes image-in {
+  0% { opacity: 0; filter: blur(8px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .button, .entry { transition-property: background-color, color, border-color; }
+  :where(img[data-reveal="waiting"]) { opacity: 1; }
+}
+:root[data-motion="reduce"] {
+  scroll-behavior: auto;
+}
+:root[data-motion="reduce"] :where(img[data-reveal="waiting"]) {
+  opacity: 1;
+}
+:root[data-motion="reduce"] .button,
+:root[data-motion="reduce"] .entry,
+:root[data-motion="reduce"] .step,
+:root[data-motion="reduce"] .feature,
+:root[data-motion="reduce"] .use-case {
+  transition-property: background-color, color, border-color;
+  transform: none;
 }
