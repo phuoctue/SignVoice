@@ -4387,12 +4387,14 @@ paths:
       tags: [Dictionary]
       summary: Owned learning timeline including labeled last-state records from older progress
       operationId: getPersonalLearningHistory
+      description: Optional cursor=start begins keyset pagination; continue with nextCursor and page=1, retaining filters. Each query has a 1500ms database budget. Camera fingerprints are never returned. Counts are separate exact reads and can change during concurrent writes.
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: query, name: pageSize, schema: { type: integer, enum: [10, 20, 50], default: 10 } }
         - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
         - { in: query, name: search, schema: { type: string, maxLength: 80 } }
         - { in: query, name: entryId, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
+        - { in: query, name: cursor, schema: { type: string, maxLength: 200 }, description: start or the preceding nextCursor; requires page=1 }
       responses:
         '200':
           description: Newest owned records with bounded page size, filtered before pagination; no userId in records
@@ -4406,6 +4408,7 @@ paths:
                     type: object
                     properties:
                       pagination: { type: object }
+                      nextCursor: { type: string, nullable: true, description: Position for the next page; null at the end }
                       items:
                         type: array
                         items:

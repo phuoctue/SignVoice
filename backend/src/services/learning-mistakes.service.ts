@@ -12,14 +12,15 @@ import {userTransaction} from './user-data.service';
 import {generatePracticeQuestions} from './practice-generator';
 import {entryAnswerMask} from './answer-mask';
 import {getPracticeSession} from './practice-session.service';
+import {UserSettings} from '../models/UserSettings.model';
+import {DEFAULT_LEARNING_TIMEZONE, learningDay, learningDayRange, learningTimezone, shiftLearningDay} from './learning-day';
 
 const budget = 1500;
 type MistakeWord = Record<string, unknown> & {_id: Types.ObjectId; entryId: string; topicId: Types.ObjectId; topicName: string;
   word: string; attempts: number; misses: number; resolved: boolean; lastWrongAt: Date; lastReviewedAt: Date; missRate: number};
 /** Dùng chung cho Insights 30 ngày và sổ lỗi 90 ngày, không đếm trùng sự kiện quiz. */
-export function mistakeStages(userId: Types.ObjectId, days: number, now: Date): PipelineStage[] {
-  const localDate = new Date(+now + 7 * 3600000).toISOString().slice(0, 10);
-  const start = days === 30 ? new Date(Date.parse(`${localDate}T00:00:00Z`) - 29 * 86400000 - 7 * 3600000)
+export function mistakeStages(userId: Types.ObjectId, days: number, now: Date, timeZone = DEFAULT_LEARNING_TIMEZONE): PipelineStage[] {
+  const start = days === 30 ? learningDayRange(shiftLearningDay(learningDay(now, timeZone), -29), timeZone).start
     : new Date(+now - days * 86400000);
   return [
     {$match: {userId, status: 'COMPLETED', 'result.source': {$in: ['sign-ai-camera', 'video-choice', 'video-recall']}, completedAt: {$gte: start, $lte: now}}},
@@ -49,9 +50,10 @@ export function mistakeStages(userId: Types.ObjectId, days: number, now: Date): 
     {$sort: {...(days === 90 ? {resolved: 1 as const} : {}), misses: -1, missRate: -1, lastReviewedAt: -1, _id: 1}},
   ];
 }
-export async function learningMistakes(userId: Types.ObjectId, page = 1, pageSize = 20, days = 90, now = new Date()) {
+export async function learningMistakes(userId: Types.ObjectId, page = 1, pageSize = 20, days = 90, now = new Date(), timeZone?: string) {
+  if (!timeZone) timeZone = learningTimezone((await UserSettings.findOne({userId}).select('studyReminder.timezone').maxTimeMS(budget).lean())?.studyReminder?.timezone);
   const [result] = await ReviewQuiz.aggregate<{items: MistakeWord[]; counts: {total: number; resolved: number; unresolved: number}[]}>([
-    ...mistakeStages(userId, days, now), {$facet: {
+    ...mistakeStages(userId, days, now, timeZone), {$facet: {
       items: [{$skip: (page - 1) * pageSize}, {$limit: pageSize}],
       counts: [{$group: {_id: null, total: {$sum: 1}, resolved: {$sum: {$cond: ['$resolved', 1, 0]}}, unresolved: {$sum: {$cond: ['$resolved', 0, 1]}}}}],
     }},

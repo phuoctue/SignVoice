@@ -2,22 +2,14 @@ import {Types} from 'mongoose';
 import {LearningEvent} from '../models/LearningEvent.model';
 import {ReviewQuiz} from '../models/ReviewQuiz.model';
 import {UserSettings} from '../models/UserSettings.model';
+import {learningDay as retentionDay, learningTimezone as retentionTimezone, shiftLearningDay as shift, mongoLearningDay} from './learning-day';
+export {learningDay as retentionDay, learningTimezone as retentionTimezone, DEFAULT_LEARNING_TIMEZONE as DEFAULT_RETENTION_TIMEZONE} from './learning-day';
 
 const DAY = 86400000;
 /** History read per request. Streaks longer than this are reported with capped:true instead of scanning all history. */
 export const RETENTION_WINDOW_DAYS = 400;
-export const DEFAULT_RETENTION_TIMEZONE = 'Asia/Ho_Chi_Minh';
 export type WeeklyGoal = {unit: 'words' | 'minutes'; target: number};
 type Activity = {date: string; words: number; minutes: number; newWords?: number; reviewed?: number};
-export function retentionTimezone(value?: string) {
-  try { new Intl.DateTimeFormat('en', {timeZone: value || DEFAULT_RETENTION_TIMEZONE}).format(); return value || DEFAULT_RETENTION_TIMEZONE; }
-  catch { return DEFAULT_RETENTION_TIMEZONE; }
-}
-export function retentionDay(now: Date, timezone: string) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en', {timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(now).map(part => [part.type, part.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
-const shift = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 
 /** Calendar days, no freezes: yesterday survives until today's end; a full missed day resets. */
 export function retentionSummary(rows: Activity[], now: Date, timeZone: string, goal: WeeklyGoal) {
@@ -73,7 +65,7 @@ export const learningGoalMetrics = (userId: Types.ObjectId, now: Date) => comput
 async function computeRetention(userId: Types.ObjectId, now: Date, evaluate = true) {
   const settings = await UserSettings.findOne({userId}).select('studyReminder.timezone weeklyGoal learningGoals').maxTimeMS(1000).lean();
   const timeZone = retentionTimezone(settings?.studyReminder?.timezone);
-  const day = (field: string) => ({$dateToString: {date: field, format: '%Y-%m-%d', timezone: timeZone}});
+  const day = (field: string) => mongoLearningDay(field, timeZone);
   const minute = (field: string) => ({$dateToString: {date: field, format: '%Y-%m-%dT%H:%M', timezone: 'UTC'}});
   const since = new Date(now.getTime() - (RETENTION_WINDOW_DAYS + 1) * DAY);
   const rows = await LearningEvent.aggregate<Activity>([

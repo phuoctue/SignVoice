@@ -8,11 +8,13 @@ import {AuditLog, AuditAction} from '../models/AuditLog.model';
 import {AppError} from '../common/errors/AppError';
 import {ErrorCodes} from '../common/errors/errorCodes';
 import {literalSearch} from '../validation/user-data.validation';
+import {UserSettings} from '../models/UserSettings.model';
+import {ReviewQuiz} from '../models/ReviewQuiz.model';
+import {DEFAULT_LEARNING_TIMEZONE, learningDay, learningTimezone, mongoLearningDay, shiftLearningDay} from './learning-day';
 
 const budget = 5000;
 const DAY = 86400000;
 const STREAK_WINDOW_DAYS = 90;
-const TIMEZONE = 'Asia/Ho_Chi_Minh';
 const OVERVIEW_TTL = 60000;
 const round = (value: number) => Math.round(value * 1000) / 1000;
 const ratio = (part: number, whole: number) => whole > 0 ? round(Math.min(1, part / whole)) : 0;
@@ -159,35 +161,52 @@ export async function updateAdminTopic(id: string, patch: TopicPatch, actor: {id
 }
 
 // ---------------------------------------------------------------- learners
-const dayOf = (date: Date) => new Intl.DateTimeFormat('en-CA', {timeZone: TIMEZONE}).format(date);
-const shiftDay = (day: string, delta: number) => new Date(Date.parse(`${day}T00:00:00Z`) + delta * DAY).toISOString().slice(0, 10);
 /** Consecutive active calendar days ending today (or yesterday: today may not be studied yet). Capped by the 90-day window. */
-export function streakFromDays(days: Iterable<string>, now: Date) {
-  const set = new Set(days), today = dayOf(now);
-  let cursor = set.has(today) ? today : shiftDay(today, -1), streak = 0;
-  while (set.has(cursor) && streak <= STREAK_WINDOW_DAYS) { streak++; cursor = shiftDay(cursor, -1); }
+export function streakFromDays(days: Iterable<string>, now: Date, timeZone = DEFAULT_LEARNING_TIMEZONE) {
+  const set = new Set(days), today = learningDay(now, timeZone);
+  let cursor = set.has(today) ? today : shiftLearningDay(today, -1), streak = 0;
+  while (set.has(cursor) && streak <= STREAK_WINDOW_DAYS) { streak++; cursor = shiftLearningDay(cursor, -1); }
   return Math.min(streak, STREAK_WINDOW_DAYS);
 }
 
+/** Two queries for the whole page; normalize legacy timezone values before passing them to Mongo. */
+async function learnerStreaks(ids: Types.ObjectId[], now: Date) {
+  const result = new Map<string, number>();
+  if (!ids.length) return result;
+  const settings = await UserSettings.find({userId: {$in: ids}}).select('userId studyReminder.timezone').maxTimeMS(budget).lean();
+  const zones = new Map(settings.map(row => [String(row.userId), learningTimezone(row.studyReminder?.timezone)]));
+  const timezone = {$switch: {branches: ids.map(id => ({case: {$eq: ['$userId', id]}, then: zones.get(String(id)) || DEFAULT_LEARNING_TIMEZONE})), default: DEFAULT_LEARNING_TIMEZONE}};
+  const since = new Date(+now - (STREAK_WINDOW_DAYS + 1) * DAY);
+  const rows = await LearningEvent.aggregate<{_id: {user: Types.ObjectId; day: string}}>([
+    {$match: {userId: {$in: ids}, entryId: {$ne: null}, createdAt: {$gte: since, $lte: now},
+      $or: [{kind: 'SELF_RATED'}, {kind: 'PRACTICE', applied: true}]}},
+    {$project: {userId: 1, date: mongoLearningDay('$createdAt', timezone)}},
+    {$unionWith: {coll: ReviewQuiz.collection.name, pipeline: [
+      {$match: {userId: {$in: ids}, status: 'COMPLETED', completedAt: {$gte: since, $lte: now},
+        'result.source': {$in: ['sign-ai-camera', 'video-choice', 'video-recall']},
+        'result.items': {$elemMatch: {entryId: {$type: 'string'}, score: {$in: [0, 10]}}}}},
+      {$project: {userId: 1, date: mongoLearningDay('$completedAt', timezone)}},
+    ]}},
+    {$group: {_id: {user: '$userId', day: '$date'}}},
+  ]).option({maxTimeMS: budget});
+  for (const id of ids) result.set(String(id), streakFromDays(rows.filter(row => row._id.user.equals(id)).map(row => row._id.day), now, zones.get(String(id))));
+  return result;
+}
+
 /** Per-user lookups that only ever run for the already-paged ids: no N+1 from Node. */
-function learnerEnrichment(now: Date): PipelineStage.FacetPipelineStage[] {
-  const since = new Date(now.getTime() - STREAK_WINDOW_DAYS * DAY);
+function learnerEnrichment(): PipelineStage.FacetPipelineStage[] {
   return [
     {$lookup: {from: WordProgress.collection.name, let: {uid: '$_id'}, pipeline: [
       {$match: {$expr: {$eq: ['$userId', '$$uid']}, stage: 'REMEMBERED'}},
       {$group: {_id: '$topicId', count: {$sum: 1}}}], as: '_remembered'}},
     {$lookup: {from: LearningEvent.collection.name, let: {uid: '$_id'}, pipeline: [
       {$match: {$expr: {$eq: ['$userId', '$$uid']}}}, {$sort: {createdAt: -1}}, {$limit: 1}, {$project: {createdAt: 1}}], as: '_last'}},
-    {$lookup: {from: LearningEvent.collection.name, let: {uid: '$_id'}, pipeline: [
-      {$match: {$expr: {$eq: ['$userId', '$$uid']}, entryId: {$ne: null}, createdAt: {$gte: since, $lte: now},
-        $or: [{kind: 'SELF_RATED'}, {kind: 'PRACTICE', applied: true}]}},
-      {$group: {_id: {$dateToString: {date: '$createdAt', format: '%Y-%m-%d', timezone: TIMEZONE}}}}], as: '_days'}},
-    {$project: {displayName: 1, email: 1, _remembered: 1, _last: 1, _days: 1}},
+    {$project: {displayName: 1, email: 1, _remembered: 1, _last: 1}},
   ];
 }
 
 type LearnerRow = {_id: Types.ObjectId; displayName: string; email?: string; _remembered: {_id: Types.ObjectId; count: number}[];
-  _last: {createdAt: Date}[]; _days: {_id: string}[]};
+  _last: {createdAt: Date}[]};
 export async function listAdminLearners(query: {search?: string; page: number; limit: number}, now = new Date()) {
   const match: Record<string, unknown> = {...learnerFilter};
   if (query.search) {
@@ -201,15 +220,15 @@ export async function listAdminLearners(query: {search?: string; page: number; l
     {$match: {_enrolled: {$ne: []}}},
     {$sort: {lastLoginAt: -1, _id: -1}},
     {$facet: {
-      items: [{$skip: (query.page - 1) * query.limit}, {$limit: query.limit}, ...learnerEnrichment(now)],
+      items: [{$skip: (query.page - 1) * query.limit}, {$limit: query.limit}, ...learnerEnrichment()],
       count: [{$count: 'total'}],
     }},
   ]).option({maxTimeMS: budget});
   const rows = result?.items ?? [];
-  const completed = await completedTopics(rows.flatMap(row => row._remembered));
+  const [completed, streaks] = await Promise.all([completedTopics(rows.flatMap(row => row._remembered)), learnerStreaks(rows.map(row => row._id), now)]);
   const items = rows.map(row => ({userId: String(row._id), displayName: row.displayName, email: row.email ?? null,
     wordsRemembered: row._remembered.reduce((sum, topic) => sum + topic.count, 0),
-    streak: streakFromDays(row._days.map(day => day._id), now), lastActiveAt: row._last[0]?.createdAt ?? null,
+    streak: streaks.get(String(row._id)) || 0, lastActiveAt: row._last[0]?.createdAt ?? null,
     topicsCompleted: row._remembered.filter(topic => completed.has(String(topic._id)) && topic.count >= completed.get(String(topic._id))!).length}));
   return {items, total: result?.count[0]?.total ?? 0, page: query.page, limit: query.limit};
 }
@@ -244,11 +263,7 @@ export async function adminLearnerDetail(userId: string, now = new Date()) {
     ]).option({maxTimeMS: budget}),
     LearningEvent.find({userId: id}).sort({createdAt: -1}).limit(1).select('createdAt').maxTimeMS(budget).lean(),
   ]);
-  const days = await LearningEvent.aggregate<{_id: string}>([
-    {$match: {userId: id, entryId: {$ne: null}, createdAt: {$gte: new Date(now.getTime() - STREAK_WINDOW_DAYS * DAY), $lte: now},
-      $or: [{kind: 'SELF_RATED'}, {kind: 'PRACTICE', applied: true}]}},
-    {$group: {_id: {$dateToString: {date: '$createdAt', format: '%Y-%m-%d', timezone: TIMEZONE}}}},
-  ]).option({maxTimeMS: budget});
+  const streaks = await learnerStreaks([id], now);
   const byTopic = new Map(progress.map(row => [String(row._id), row]));
   const ids = [...new Map([...enrollments.map(row => row.topicId), ...progress.map(row => row._id)].map(topic => [String(topic), topic])).values()];
   const [categories, stats] = await Promise.all([
@@ -261,7 +276,7 @@ export async function adminLearnerDetail(userId: string, now = new Date()) {
       completed: wordCount > 0 && remembered >= wordCount, enrolledAt: enrolledAt.get(key) ?? null};
   });
   return {learner: {userId: String(user._id), displayName: user.displayName, email: user.email ?? null,
-    wordsRemembered: progress.reduce((sum, row) => sum + row.remembered, 0), streak: streakFromDays(days.map(day => day._id), now),
+    wordsRemembered: progress.reduce((sum, row) => sum + row.remembered, 0), streak: streaks.get(String(id)) || 0,
     lastActiveAt: last[0]?.createdAt ?? null,
     topicsCompleted: topics.filter(topic => topic.completed && topic.status === 'PUBLISHED').length}, topics};
 }

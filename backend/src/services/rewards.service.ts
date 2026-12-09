@@ -17,6 +17,7 @@ import {LearningEvent} from '../models/LearningEvent.model';
 import {ReviewQuiz} from '../models/ReviewQuiz.model';
 import {UserSettings} from '../models/UserSettings.model';
 import {learningAnomaly} from './learning-attempt-guards';
+import {learningDay, mongoLearningDay} from './learning-day';
 
 export const rewardsEnabled = () => process.env.STREAK_REWARDS_ENABLED !== 'false';
 export type RewardStreak = {days: number; startDate: string; endDate?: string; sourceStart?: Date; sourceEnd?: Date};
@@ -114,7 +115,7 @@ async function verifiedVoucherEligible(userId: Types.ObjectId, condition: string
   const settings = evaluation?.timezone ? null : await UserSettings.findOne({userId}).select('studyReminder.timezone').session(session).maxTimeMS(1000).lean();
   const timezone = retentionTimezone(evaluation?.timezone || settings?.studyReminder?.timezone);
   pipeline.push(
-    {$project: {date: {$dateToString: {date: '$createdAt', format: '%Y-%m-%d', timezone}}}},
+    {$project: {date: mongoLearningDay('$createdAt', timezone)}},
     {$match: {date: {$gte: streak.startDate, $lte: streak.endDate || streak.startDate}}}, {$group: {_id: '$date'}},
   );
   const days = await LearningEvent.aggregate<{_id: string}>(pipeline).session(session).option({maxTimeMS: 1000});
@@ -167,7 +168,8 @@ export async function grantManualReward(userId: Types.ObjectId, definitionId: Ty
   actor: Types.ObjectId, reason: string, now = new Date()) {
   if (actor.equals(userId)) throw new AppError('Không thể tự cấp phần thưởng.', 403, 'REWARD_SELF_ACTION');
   const metrics = await learningRewardRetention(userId, now);
-  const streak = metrics.rewardStreaks.at(-1) || {days: 0, startDate: now.toISOString().slice(0, 10)};
+  // Empty manual grants keep their legacy UTC period key; no learning day is inferred from zero activity.
+  const streak = metrics.rewardStreaks.at(-1) || {days: 0, startDate: learningDay(now, 'UTC')};
   const grant = await grantReward(userId, definitionId, streak, now, {actor, reason});
   if (!grant) throw new AppError('Đã cấp, đã hết hoặc ngoài thời hạn.', 409, 'REWARD_UNAVAILABLE');
   return grant;
@@ -186,7 +188,7 @@ export async function grantRewardsBulk(rewardIds: Types.ObjectId[], userIds: Typ
       if (actor.equals(userId) || !rewardsEnabled()) return;
       try {
         const metrics = await learningRewardRetention(userId, now);
-        streaks.set(String(userId), metrics.rewardStreaks.at(-1) || {days: 0, startDate: now.toISOString().slice(0, 10)});
+        streaks.set(String(userId), metrics.rewardStreaks.at(-1) || {days: 0, startDate: learningDay(now, 'UTC')});
       } catch (error) {metricErrors.set(String(userId), failureMessage(error));}
     }));
   }
@@ -277,7 +279,7 @@ async function evaluateOwner(userId: Types.ObjectId, now: Date): Promise<RewardM
   let offset = 0, work = 0, stopped = false;
   outer: for (const definition of definitions.slice(0, 50)) {
     const condition=definition.criteria!.type || 'STREAK_DAYS';
-    const streaks = condition === 'STREAK_DAYS' ? metrics.rewardStreaks.filter(streak => streak.days >= definition.criteria!.threshold!) : (goals[condition] >= definition.criteria!.threshold! ? [{days:goals[condition],startDate:now.toISOString().slice(0,10)}] : []);
+    const streaks = condition === 'STREAK_DAYS' ? metrics.rewardStreaks.filter(streak => streak.days >= definition.criteria!.threshold!) : (goals[condition] >= definition.criteria!.threshold! ? [{days:goals[condition],startDate:learningDay(now, metrics.timezone)}] : []);
     // A longer self-rated streak may fail voucher verification; keep trying within the work budget.
     const eligible = definition.oncePerUser && definition.kind !== 'VOUCHER_CODE' ? streaks.sort((a, b) => b.days - a.days).slice(0, 1) : streaks;
     for (const streak of eligible) {
