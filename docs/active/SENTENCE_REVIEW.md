@@ -1,5 +1,7 @@
 # Ôn tập câu theo lịch giãn cách
 
+> **Cập nhật N4/N13 — 10/12/2026.** [Home/Ôn hôm nay hiện hành](CONTRACT_SNAPSHOT_20261210.md#home-và-ôn-hôm-nay-n1n4n7) supersedes câu “chưa có luồng từ/câu” trong ghi chú client bên dưới. Today nối hai bước, không tạo mixed server receipt; planner chia chung ngân sách review mặc định10 (1–200) với từ, batch câu tối đa30. Màn câu vẫn gọi due default30 và dùng queue để dừng ở remaining0; server sentence start/answer không có hard daily-cap validator. Guest trial đã retire cho cấp mới, các guard legacy còn giữ; xem [runbook](OPERATIONS_RUNBOOK.md#ngừng-cấp-tài-khoản-khách). SRS/API câu bên dưới vẫn dùng tại SHA dbea8731.
+
 Câu dùng SentenceProgress và SentenceExercise hiện có; không đưa unitId vào WordProgress hay tạo hệ thống lịch thứ hai. Dùng learning-schedule.service.ts với bậc ngày [1,3,7,14,30], lần đầu nhớ ở bậc 1 (+3 ngày).
 
 - Đúng một submission đầu tiên của lượt LEARN: firstTryCorrect > 0 xác nhận đã đạt; stage REMEMBERED, reviewStep=1 và nextReviewAt. Chỉ xem video hoặc trả lời sai khi chưa từng đạt không đưa câu vào hàng ôn.
