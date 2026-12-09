@@ -62,6 +62,24 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
   test(
+    'logout away from study discards only the old account pending cursors',
+    () async {
+      const own = 'signvoice.study.v1:old:topic';
+      const other = 'signvoice.study.v1:other:topic';
+      SharedPreferences.setMockInitialValues({
+        'user_id': 'old',
+        '$own:position': ['2', 'word21'],
+        '$own:cursorPending': true,
+        '$other:cursorPending': true,
+      });
+      await SecureTokenStorage(secureStorage: ControlledStore()).clearAll();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('$own:cursorPending'), isNull);
+      expect(prefs.getStringList('$own:position'), ['2', 'word21']);
+      expect(prefs.getBool('$other:cursorPending'), isTrue);
+    },
+  );
+  test(
     'native API requests read Keystore once and rotations remain durable',
     () async {
       final disk = ControlledStore();
