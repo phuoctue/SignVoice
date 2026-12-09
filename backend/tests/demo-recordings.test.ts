@@ -7,7 +7,6 @@ import {env, parseDemoRecorders} from '../src/config/env';
 import {User} from '../src/models';
 import {DemoRecording} from '../src/models/DemoRecording.model';
 import {Role} from '../src/models/Role.model';
-import {guestGrantBody} from './guest-fixture';
 
 let app: Awaited<ReturnType<typeof createApp>>;
 let allowed: string, other: string, guest: string, noPermission: string;
@@ -16,8 +15,12 @@ const endpoint = '/api/v1/demo-recordings';
 const webm = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(200, 7)]).toString('base64');
 const body = (extra = {}) => ({takeId: randomUUID(), word: 'ô tô', mimeType: 'video/webm', durationMs: 3000, video: webm, ...extra});
 async function account(email?: string, grant = false) {
-  const r = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
-  if (email) await User.updateOne({_id: r.body.data.user.id}, {$set: {isGuest: false, email, ...(grant ? {customRoleId: demoRoleId} : {})}});
+  // Guest trial was removed (GCLEAN); build fixtures through normal registration instead.
+  const address = email ?? `guest-${randomUUID()}@example.test`;
+  const r = await request(app).post('/api/v1/auth/register').send({email: address, password: 'Fixture123!', displayName: 'Demo fixture'}).expect(201);
+  const id = r.body.data.user.id;
+  if (!email) await User.updateOne({_id: id}, {$set: {isGuest: true}});
+  else if (grant) await User.updateOne({_id: id}, {$set: {customRoleId: demoRoleId}});
   return `Bearer ${r.body.data.tokens.accessToken}`;
 }
 const driveReply = (reply: unknown) => vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify(reply)));
