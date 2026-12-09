@@ -2,18 +2,18 @@ import {Schema, model} from 'mongoose';
 import {z} from 'zod';
 
 const id = z.string().regex(/^[a-f0-9]{24}$/), hash = z.string().regex(/^[a-f0-9]{64}$/);
-const base = {eventId: z.string().uuid(), streamEpoch: z.string().uuid(), sequence: z.number().int().positive().safe(), committedAt: z.string().datetime()};
+const base = {eventId: z.string().uuid(), streamEpoch: z.string().uuid(), sequence: z.number().int().positive().safe(), committedAt: z.iso.datetime()};
 export const lifecycleEventSchema = z.discriminatedUnion('kind', [
-  z.object({...base, kind: z.literal('EXPIRED_CLEANED'), payload: z.object({guestUserId: id, deadline: z.string().datetime(),
-    deletedAt: z.string().datetime(), reason: z.enum(['ordinary_expired', 'legacy_unknown']),
+  z.object({...base, kind: z.literal('EXPIRED_CLEANED'), payload: z.object({guestUserId: id, deadline: z.iso.datetime(),
+    deletedAt: z.iso.datetime(), reason: z.enum(['ordinary_expired', 'legacy_unknown']),
     dataVersion: z.number().int().nonnegative().safe()}).strict()}).strict(),
-  z.object({...base, kind: z.literal('DISCARDED'), payload: z.object({guestUserId: id, guestGrantedAt: z.string().datetime().nullable(),
-    dataVersion: z.number().int().nonnegative().safe(), committedAt: z.string().datetime()}).strict()}).strict(),
-  z.object({...base, kind: z.literal('CONVERTED'), payload: z.object({sameUserId: id, guestGrantedAt: z.string().datetime().nullable(),
-    newEpoch: z.number().int().nonnegative().safe(), convertedAt: z.string().datetime()}).strict()}).strict(),
-  z.object({...base, kind: z.literal('GRANTED'), payload: z.object({deviceHash: hash, lastGrantedAt: z.string().datetime(),
+  z.object({...base, kind: z.literal('DISCARDED'), payload: z.object({guestUserId: id, guestGrantedAt: z.iso.datetime().nullable(),
+    dataVersion: z.number().int().nonnegative().safe(), committedAt: z.iso.datetime()}).strict()}).strict(),
+  z.object({...base, kind: z.literal('CONVERTED'), payload: z.object({sameUserId: id, guestGrantedAt: z.iso.datetime().nullable(),
+    newEpoch: z.number().int().nonnegative().safe(), convertedAt: z.iso.datetime()}).strict()}).strict(),
+  z.object({...base, kind: z.literal('GRANTED'), payload: z.object({deviceHash: hash, lastGrantedAt: z.iso.datetime(),
     guestUserId: id, requestHash: hash}).strict()}).strict(),
-  z.object({...base, kind: z.literal('BARRIER'), payload: z.object({coveredAt: z.string().datetime()}).strict()}).strict(),
+  z.object({...base, kind: z.literal('BARRIER'), payload: z.object({coveredAt: z.iso.datetime()}).strict()}).strict(),
 ]);
 
 export type LifecyclePayload =

@@ -3,12 +3,11 @@ import mongoose, {ClientSession, InferSchemaType, PipelineStage, Types} from 'mo
 import {RewardDefinition, RewardEvaluation, RewardGrant, RewardVoucher, avatarKeys} from '../models/Reward.model';
 import {WordProgress} from '../models/Learning.model';
 import {DictionaryEntry} from '../models/DictionaryEntry.model';
-import {learningGoalMetrics, retentionTimezone, rewardStreaks} from './learning-retention.service';
-import {User} from '../models/User.model';
+import {User, AccountStatus} from '../models/User.model';
 import {AuditAction, AuditLog} from '../models/AuditLog.model';
 import {AppError} from '../common/errors/AppError';
 import {userTransaction} from './user-data.service';
-import {learningRewardRetention} from './learning-retention.service';
+import {learningRewardRetention, learningGoalMetrics, retentionTimezone, rewardStreaks} from './learning-retention.service';
 import {createRewardNotification, rewardNotificationValues} from './notification.service';
 import {UserNotification} from '../models/Notification.model';
 import {ensureRewardIndexes} from './reward-indexes.service';
@@ -38,7 +37,7 @@ export function rewardedStreak(streak: RewardStreak, oncePerUser: boolean) {
   return {$or: alternatives};
 }
 export function rewardValidity(now: Date) {
-  return {active: true, archivedAt: null, kind: {$ne: 'EMOJI'}, $and: [{$or: [{validFrom: null}, {validFrom: {$lte: now}}]}, {$or: [{validTo: null}, {validTo: {$gte: now}}]}]};
+  return {active: true, archivedAt: null, kind: {$ne: 'EMOJI' as const}, $and: [{$or: [{validFrom: null}, {validFrom: {$lte: now}}]}, {$or: [{validTo: null}, {validTo: {$gte: now}}]}]};
 }
 export async function rewardAudit(action: AuditAction, resourceId: Types.ObjectId, userId: Types.ObjectId | undefined,
   details: Record<string, unknown>, session?: ClientSession) {
@@ -128,7 +127,7 @@ export async function grantReward(userId: Types.ObjectId, definitionId: Types.Ob
   if (!rewardsEnabled()) return null;
   if (manual?.actor.equals(userId)) throw new AppError('Không thể tự cấp phần thưởng.', 403, 'REWARD_SELF_ACTION');
   return userTransaction(userId, async session => {
-    const owner = await User.findOne({_id: userId, status: 'ACTIVE', isGuest: {$ne: true}}).session(session).maxTimeMS(1000);
+    const owner = await User.findOne({_id: userId, status: AccountStatus.ACTIVE, isGuest: {$ne: true}}).session(session).maxTimeMS(1000);
     if (!owner) throw new AppError('Tài khoản không đủ điều kiện.', 404, 'REWARD_USER_NOT_FOUND');
     const definition = await RewardDefinition.findOne({_id: definitionId, ...rewardValidity(now)}).session(session).maxTimeMS(1000);
     if (!definition || (!manual && (definition.criteria!.type !== condition || streak.days < definition.criteria!.threshold!))) return null;
@@ -153,7 +152,7 @@ export async function grantReward(userId: Types.ObjectId, definitionId: Types.Ob
     if (!stock.modifiedCount) return null;
     let code: string | undefined;
     if (definition.kind === 'VOUCHER_CODE') {
-      const voucher = await RewardVoucher.findOneAndUpdate({definitionId, allocatedTo: null}, {$set: {allocatedTo: userId}}, {new: true, session, maxTimeMS: 1000}).select('+code');
+      const voucher = await RewardVoucher.findOneAndUpdate({definitionId, allocatedTo: null}, {$set: {allocatedTo: userId}}, {returnDocument: 'after', session, maxTimeMS: 1000}).select('+code');
       if (!voucher) throw new AppError('Kho mã đã hết.', 409, 'REWARD_NO_VOUCHER');
       code = voucher.code;
     }
@@ -195,7 +194,7 @@ export async function grantRewardsBulk(rewardIds: Types.ObjectId[], userIds: Typ
   try {
     return await mongoose.connection.transaction(async session => {
       const result = emptyResult();
-      const recipients = {_id: {$in: userIds, $ne: actor}, status: 'ACTIVE', isGuest: {$ne: true}};
+      const recipients = {_id: {$in: userIds, $ne: actor}, status: AccountStatus.ACTIVE, isGuest: {$ne: true}};
       // Same dataVersion fence as userTransaction: account reset/deletion and all grant paths conflict here.
       await User.updateMany(recipients, {$inc: {dataVersion: 1}}, {session, maxTimeMS: 1000});
       const owners = new Map((await User.find(recipients).select('_id displayName').session(session).maxTimeMS(1000).lean()).map(owner => [String(owner._id), owner]));
@@ -264,7 +263,7 @@ export function evaluateRewards(userId: Types.ObjectId, now = new Date()) {
 }
 async function evaluateOwner(userId: Types.ObjectId, now: Date): Promise<RewardMetrics | undefined> {
   const deadline = Date.now() + 8000;
-  if (!rewardsEnabled() || !await User.exists({_id: userId, status: 'ACTIVE', isGuest: {$ne: true}}).maxTimeMS(1000)) return;
+  if (!rewardsEnabled() || !await User.exists({_id: userId, status: AccountStatus.ACTIVE, isGuest: {$ne: true}}).maxTimeMS(1000)) return;
   if (!await RewardDefinition.exists(rewardValidity(now)).maxTimeMS(1000)) return;
   const metrics = await learningRewardRetention(userId, now);
   // Pin the first reward calendar before granting, under the same reset/deletion fence.
@@ -304,7 +303,7 @@ async function evaluateOwner(userId: Types.ObjectId, now: Date): Promise<RewardM
 export async function runRewardsBatch(now = new Date(), after?: Types.ObjectId) {
   if (!rewardsEnabled()) return undefined;
   const deadline = Date.now() + 45000;
-  const users = await User.find({status: 'ACTIVE', isGuest: {$ne: true}, ...(after ? {_id: {$gt: after}} : {})}).select('_id').sort({_id: 1}).limit(50).maxTimeMS(1000).lean();
+  const users = await User.find({status: AccountStatus.ACTIVE, isGuest: {$ne: true}, ...(after ? {_id: {$gt: after}} : {})}).select('_id').sort({_id: 1}).limit(50).maxTimeMS(1000).lean();
   let processed = 0;
   for (const user of users) {
     if (Date.now() >= deadline) break;

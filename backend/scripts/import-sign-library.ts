@@ -7,7 +7,7 @@ import mongoose, {Types} from 'mongoose';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {DictionaryEntry, EntryStatus} from '../src/models/DictionaryEntry.model';
 import {Category} from '../src/models/Category.model';
-import {User} from '../src/models/User.model';
+import {User, AccountStatus, UserRole} from '../src/models/User.model';
 import {env} from '../src/config/env';
 import {LibraryRevision} from '../src/models/LibraryRevision.model';
 import {ReviewQuiz} from '../src/models/ReviewQuiz.model';
@@ -74,9 +74,9 @@ export async function importReferenceRows(rows: ReferenceRow[], origin: string, 
     const categoryIds = new Map<string, Types.ObjectId>();
     for (const [sortOrder, name] of referenceCategories.entries()) {
       const category = await Category.findOneAndUpdate({slug: 'tham-khao-' + referenceSlug(name)}, {
-        $set: {name, sortOrder, status: 'ACTIVE', description: 'Chủ đề của kho ảnh/video ký hiệu tham khảo.'},
+        $set: {name, sortOrder, status: AccountStatus.ACTIVE, description: 'Chủ đề của kho ảnh/video ký hiệu tham khảo.'},
         $inc: {mutationVersion: 1},
-      }, {session, new: true, upsert: true, setDefaultsOnInsert: true});
+      }, {session, returnDocument: 'after', upsert: true, setDefaultsOnInsert: true});
       categoryIds.set(name, category._id);
     }
     const existing = await DictionaryEntry.find().session(session).lean();
@@ -117,7 +117,7 @@ export async function importReferenceRows(rows: ReferenceRow[], origin: string, 
       if(enrollments.size)await TopicEnrollment.bulkWrite([...enrollments.values()].map(row=>({updateOne:{filter:{userId:row.userId,topicId:row.topicId},update:{$setOnInsert:{userId:row.userId,topicId:row.topicId}},upsert:true}})),{session});
     }
     // Recount rather than increment so repeated imports cannot inflate category counts.
-    const counts = await DictionaryEntry.aggregate([{$match: {status: 'PUBLISHED'}}, {$group: {_id: '$categoryId', count: {$sum: 1}}}]).session(session);
+    const counts = await DictionaryEntry.aggregate([{$match: {status: EntryStatus.PUBLISHED}}, {$group: {_id: '$categoryId', count: {$sum: 1}}}]).session(session);
     await Category.updateMany({}, {$set: {wordCount: 0}}, {session});
     for (const item of counts) await Category.updateOne({_id: item._id}, {$set: {wordCount: item.count}}, {session});
     if(changedIds.length)await ReviewQuiz.updateMany({status:'DRAFT','questions.entryId':{$in:changedIds.map(String)}},{$set:{status:'ABANDONED',libraryChanged:true}},{session});
@@ -141,9 +141,9 @@ async function main() {
   for (const row of rows) { const name = referenceCategory(row.word); categories[name] = (categories[name] || 0) + 1; }
   await connectDatabase();
   try {
-    const author = await User.findOne({email: env.ADMIN_EMAIL, role: 'ADMIN', status: 'ACTIVE'}).select('_id');
+    const author = await User.findOne({email: env.ADMIN_EMAIL, role: UserRole.ADMIN, status: AccountStatus.ACTIVE}).select('_id');
     if (!author) throw new Error('Configured active admin not found');
-    console.log(JSON.stringify({dryRun: !values.apply, catalogEntries: rows.length, existingPublished: await DictionaryEntry.countDocuments({status: 'PUBLISHED'}), origin, categories}));
+    console.log(JSON.stringify({dryRun: !values.apply, catalogEntries: rows.length, existingPublished: await DictionaryEntry.countDocuments({status: EntryStatus.PUBLISHED}), origin, categories}));
     if (!values.apply) return;
     const backup = await DictionaryEntry.find({tags: /^svlib:/}).lean();
     const previousCategories = await Category.find().lean();
@@ -155,7 +155,7 @@ async function main() {
       updated: ledger.filter(row => row.action === 'updated_managed_entry').length,
       kept: ledger.filter(row => row.action === 'kept_manual_or_unpublished').length,
       archived: ledger.filter(row => row.action === 'archived_missing_reference').length,
-      publishedTotal: await DictionaryEntry.countDocuments({status: 'PUBLISHED'})}));
+      publishedTotal: await DictionaryEntry.countDocuments({status: EntryStatus.PUBLISHED})}));
   } finally { await disconnectDatabase(); }
 }
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });

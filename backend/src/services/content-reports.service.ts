@@ -1,7 +1,7 @@
 import mongoose, {Types} from 'mongoose';
 import {z} from 'zod';
 import {ContentReport, REPORT_REASONS, REPORT_STATUSES} from '../models/ContentReport.model';
-import {DictionaryEntry} from '../models/DictionaryEntry.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import {User} from '../models/User.model';
 import {AuditLog, AuditAction} from '../models/AuditLog.model';
 import {AppError} from '../common/errors/AppError';
@@ -27,7 +27,7 @@ export const updateReportSchema = z.object({status:z.enum(REPORT_STATUSES),expec
 
 export async function createReport(reporterId:Types.ObjectId,body:z.output<typeof createReportSchema>) {
   return userTransaction(reporterId,async session=> {
-    if (!await DictionaryEntry.exists({_id:body.entryId,status:'PUBLISHED'}).session(session)) {
+    if (!await DictionaryEntry.exists({_id:body.entryId,status:EntryStatus.PUBLISHED}).session(session)) {
       throw new AppError('Mục từ không còn khả dụng.',404,'WORD_NOT_FOUND');
     }
     // User lock serializes duplicate submissions even before maintenance provisions the unique index.
@@ -69,7 +69,7 @@ export async function updateReport(reportId:string,actor:{id:Types.ObjectId;role
     }
     const report=await ContentReport.findOneAndUpdate({_id:reportId,status:current.status,active:true},{$set:{
       status:body.status,active:body.status==='IN_REVIEW',handledBy:actor.id,handledAt:new Date(),resolutionNote:body.resolutionNote,
-    }},{new:true,runValidators:true,session});
+    }},{returnDocument: 'after',runValidators:true,session});
     if (!report) throw new AppError('Báo cáo đã được xử lý. Hãy tải lại.',409,'REPORT_CONFLICT');
     await AuditLog.create([{userId:actor.id,actorRole:actor.role,action:AuditAction.CONTENT_REPORT_UPDATE,
       resourceType:'ContentReport',resourceId:report._id,details:{from:current.status,to:report.status,note:report.resolutionNote},

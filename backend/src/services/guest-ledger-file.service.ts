@@ -21,7 +21,7 @@ const mac = (key: string, text: string) => createHmac('sha256', key).update(text
 const validMac = (key: string, text: string, signature: string) => timingSafeEqual(Buffer.from(signature, 'hex'), Buffer.from(mac(key, text), 'hex'));
 const recordSchema = z.object({event: lifecycleEventSchema, previousHash: hashSchema, hash: hashSchema, hmac: hashSchema}).strict();
 const checkpointSchema = z.object({streamEpoch: z.string().uuid(), sequence: z.number().int().nonnegative().safe(), hash: hashSchema,
-  coveredAt: z.string().datetime().optional(), offset: z.number().int().nonnegative().safe(), lastRecordOffset: z.number().int().nonnegative().safe(),
+  coveredAt: z.iso.datetime().optional(), offset: z.number().int().nonnegative().safe(), lastRecordOffset: z.number().int().nonnegative().safe(),
   recent: z.array(z.object({sequence: z.number().int().positive().safe(), fingerprint: hashSchema}).strict()).max(replayWindow),
 }).strict();
 type StoredCheckpoint = z.infer<typeof checkpointSchema>;
@@ -96,7 +96,7 @@ async function writeCheckpoint(filename: string, key: string, checkpoint: Stored
 }
 const lockOwnerSchema = z.object({pid: z.number().int().positive().max(2147483647), hostname: z.string().min(1).max(255),
   // Older owner records may still include processStart.
-  processStart: z.string().datetime().optional(), token: z.string().uuid(), acquiredAt: z.string().datetime()}).strict();
+  processStart: z.iso.datetime().optional(), token: z.string().uuid(), acquiredAt: z.iso.datetime()}).strict();
 interface LedgerLock {file: FileHandle; token: string}
 function refuseLock(reason: 'alive' | 'foreign-host' | 'unparsable' | 'contended'): never {
   console.warn('Guest ledger lock refused: ' + reason);

@@ -5,7 +5,7 @@ import {z} from 'zod';
 import {requireAuth, requireRole} from '../common/middlewares/auth.middleware';
 import {UserRole} from '../models/User.model';
 import {AppError} from '../common/errors/AppError';
-import {DictionaryEntry} from '../models/DictionaryEntry.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import {CAMERA_REASONS} from '../models/Learning.model';
 import {ScoringReport} from '../models/ScoringReport.model';
 import {userTransaction} from '../services/user-data.service';
@@ -32,7 +32,7 @@ router.post('/', rateLimit({windowMs: 60000, limit: 60, keyGenerator: req => Str
   if (Buffer.byteLength(JSON.stringify(req.body) ?? '') > 4096) throw new AppError('Báo cáo quá lớn.', 413, 'REPORT_TOO_LARGE');
   const body = parse(bodySchema, req.body);
   parse(z.object({}).strict(), req.query);
-  const entry = await DictionaryEntry.findOne({_id: body.entryId, status: 'PUBLISHED'}).select('videoUrl').lean();
+  const entry = await DictionaryEntry.findOne({_id: body.entryId, status: EntryStatus.PUBLISHED}).select('videoUrl').lean();
   if (!entry) throw new AppError('Từ không còn khả dụng.', 404, 'WORD_NOT_FOUND');
   // The checksum identifies the captured revision; the media id binds it to a published word.
   if (body.templateHash !== null && !entry.videoUrl.endsWith(`/sign-media/${body.templateId ?? body.templateHash}.mp4`)) {
@@ -69,7 +69,7 @@ router.get('/admin', wrap(async (req, res) => {
 }));
 router.patch('/admin/:entryId/resolve', wrap(async (req, res) => {
   const entryId = parse(id, req.params.entryId);
-  const {through} = parse(z.object({through: z.string().datetime()}).strict(), req.body);
+  const {through} = parse(z.object({through: z.iso.datetime()}).strict(), req.body);
   if (+new Date(through) > Date.now()) throw new AppError('Mốc thời gian chưa hợp lệ.', 400, 'INVALID_SCORING_REPORT');
   const result = await ScoringReport.updateMany({entryId: new Types.ObjectId(entryId), resolvedAt: null,
     createdAt: {$lte: new Date(through)}}, {$set: {resolvedAt: new Date()}});

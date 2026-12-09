@@ -22,6 +22,17 @@ beforeAll(async () => {
 }, 90000);
 afterEach(() => vi.restoreAllMocks());
 afterAll(disconnectDatabase);
+it('cancels a stalled sentence read and releases its slot with the same 503', async () => {
+  vi.spyOn(Aggregate.prototype, 'exec').mockImplementationOnce(function(this: Aggregate<unknown[]>) {
+    const signal = this.options.signal as AbortSignal | undefined;
+    return new Promise((_, reject) => {
+      if (!signal) return reject(new Error('No cancellation deadline'));
+      signal.addEventListener('abort', () => reject(signal.reason), {once: true});
+    });
+  });
+  await expect(sentenceReviewCount(userId)).rejects.toMatchObject({statusCode: 503, code: 'SENTENCE_REVIEW_TIMEOUT'});
+  expect(await sentenceReviewCount(userId)).toBe(9);
+});
 
 it('examines constituent IDs rather than all published words for each due sentence', async () => {
   let pipeline: PipelineStage[] = [];

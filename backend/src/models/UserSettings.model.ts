@@ -173,7 +173,7 @@ UserSettingsSchema.statics.updateForUser = async function(
   return await this.findOneAndUpdate(
     { userId },
     { $set: updates },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 };
 

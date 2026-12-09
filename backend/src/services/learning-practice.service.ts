@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import { AppError } from '../common/errors/AppError';
-import { DictionaryEntry } from '../models/DictionaryEntry.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import { TopicEnrollment, WordProgress } from '../models/Learning.model';
 import { LearningEvent } from '../models/LearningEvent.model';
 import { topicOrFail } from './learning.service';
@@ -17,7 +17,7 @@ export async function recordPracticeResults(userId: Types.ObjectId, topicId: Typ
   const topic = await topicOrFail(topicId);
   const submittedByEntry = practicePassedByEntry(rows);
   const ids = [...submittedByEntry.keys()].map(id => new Types.ObjectId(id));
-  const entries = await DictionaryEntry.find({ _id: { $in: ids }, categoryId: topicId, status: 'PUBLISHED' }).select('word videoUrl').lean();
+  const entries = await DictionaryEntry.find({ _id: { $in: ids }, categoryId: topicId, status: EntryStatus.PUBLISHED }).select('word videoUrl').lean();
   if (entries.length !== ids.length) throw new AppError('Từ không thuộc chủ đề hoặc không còn khả dụng.', 400, 'INVALID_PRACTICE_ENTRY');
   const words = new Map(entries.map(entry => [String(entry._id), entry.word]));
   return userTransaction(userId, session => withCameraProgressBatch(async () => {

@@ -13,9 +13,9 @@ export async function rewardHistoryPage(userId: Types.ObjectId, now: Date) {
   const state = await RewardEvaluation.findOne({userId}).maxTimeMS(1000).lean();
   const settings = await UserSettings.findOne({userId}).select('studyReminder.timezone').maxTimeMS(1000).lean();
   const timezone = retentionTimezone(state?.timezone || settings?.studyReminder?.timezone);
-  const eventFilter = {userId, entryId: {$ne: null}, $or: [{kind: 'SELF_RATED'}, {kind: 'PRACTICE', applied: true}]};
-  const quizFilter = {userId, status: 'COMPLETED', 'result.source': {$in: ['sign-ai-camera', 'video-choice', 'video-recall']},
-    'result.items': {$elemMatch: {entryId: {$type: 'string'}, score: {$in: [0, 10]}}}};
+  const eventFilter = {userId, entryId: {$ne: null}, $or: [{kind: 'SELF_RATED' as const}, {kind: 'PRACTICE' as const, applied: true}]};
+  const quizFilter = {userId, status: 'COMPLETED' as const, 'result.source': {$in: ['sign-ai-camera', 'video-choice', 'video-recall']},
+    'result.items': {$elemMatch: {entryId: {$type: 'string' as const}, score: {$in: [0, 10]}}}};
   let from = state?.scanFrom;
   if (!from) {
     const [event, quiz] = await Promise.all([

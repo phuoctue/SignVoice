@@ -1,4 +1,4 @@
-import mongoose, { Types, ClientSession, FilterQuery } from 'mongoose';
+import mongoose, { Types, ClientSession, QueryFilter } from 'mongoose';
 import { User, IUser, AccountType, AccountStatus, UserRole } from '../models/User.model';
 import { AuthSession, IAuthSession, SessionType, SessionStatus } from '../models/AuthSession.model';
 import { UserSettings } from '../models/UserSettings.model';
@@ -500,7 +500,7 @@ export async function refreshTokens(
 const refreshAlreadyUsed = 'Refresh token already used';
 
 /** Removes the sealed pair of one rotated row (last use, window over, or the replay turned out invalid). */
-async function dropGrace(filter: FilterQuery<IAuthSession>): Promise<void> {
+async function dropGrace(filter: QueryFilter<IAuthSession>): Promise<void> {
   await AuthSession.updateMany({ ...filter, graceReplay: { $exists: true } }, { $unset: { graceReplay: 1 } });
 }
 
@@ -537,7 +537,7 @@ async function replayRotatedRefresh(
     _id: sessionId, tokenHash, sessionType: SessionType.REFRESH, status: SessionStatus.REVOKED,
     'graceReplay.ctx': graceContext(meta), 'graceReplay.until': { $gt: now },
     'graceReplay.replays': { $lt: REFRESH_GRACE_MAX_REPLAYS },
-  }, { $inc: { 'graceReplay.replays': 1 } }, { new: true }).select('+graceReplay');
+  }, { $inc: { 'graceReplay.replays': 1 } }, { returnDocument: 'after' }).select('+graceReplay');
   if (!row?.graceReplay) {
     await dropGrace({ _id: sessionId, 'graceReplay.until': { $lte: now } });
     return undefined;

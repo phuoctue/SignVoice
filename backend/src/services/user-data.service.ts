@@ -24,7 +24,7 @@ import {deletionLocked, getDeletionStatus} from './account-deletion-request.serv
 export const missing = () => new AppError('Không tìm thấy dữ liệu.', 404, 'NOT_FOUND');
 export async function safeUser(user: IUser) {
   return {
-    _id: user.id, id: user.id, email: user.email, displayName: user.displayName,
+    _id: String(user._id), id: String(user._id), email: user.email, displayName: user.displayName,
     avatarUrl: user.avatarUrl ?? '', accountType: user.accountType, isGuest: user.isGuest,
     status: user.status, createdAt: user.createdAt, updatedAt: user.updatedAt,
     deletionRequest: user.deletionPendingAt ? await getDeletionStatus(user._id) : null,

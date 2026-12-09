@@ -29,7 +29,7 @@ export async function readOperatorUri() {
 }
 export async function operatorDatabase(uri: string, allowCopy?: string, mutation = true) {
   const target = assertOperatorTarget(uri, allowCopy, mutation);
-  const client = new mongo.MongoClient(uri, {serverSelectionTimeoutMS: 5000, connectTimeoutMS: 5000, timeoutMS: 30000});
+  const client = new mongo.MongoClient(uri, {serverSelectionTimeoutMS: 5000, connectTimeoutMS: 5000, waitQueueTimeoutMS: 30000, socketTimeoutMS: 30000});
   try {
     await client.connect();
     const db = client.db(target.database);

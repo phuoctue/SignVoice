@@ -9,7 +9,7 @@ import {RewardDefinition, RewardEvaluation, RewardGrant, RewardVoucher, rewardKi
 import {AuditAction, AuditLog} from '../models/AuditLog.model';
 import {UserSettings} from '../models/UserSettings.model';
 import {literalSearch} from '../validation/user-data.validation';
-import {User} from '../models/User.model';
+import {User, UserRole, AccountStatus} from '../models/User.model';
 import {UserNotification} from '../models/Notification.model';
 import {userTransaction} from '../services/user-data.service';
 import {evaluateRewards, grantManualReward, grantRewardsBulk, rewardAudit, rewardGoalValues, rewardedStreak, rewardsEnabled, rewardValidity} from '../services/rewards.service';
@@ -26,7 +26,7 @@ const id = z.string().regex(/^[a-f\d]{24}$/i);
 const objectId = (value: unknown) => new Types.ObjectId(parse(id, value));
 const empty = z.object({}).strict();
 const reason = z.string().trim().min(3).max(500);
-const instant = z.string().datetime({offset: true}).transform(value => new Date(value)).nullable().default(null);
+const instant = z.iso.datetime({offset: true}).transform(value => new Date(value)).nullable().default(null);
 const definitionSchema = z.object({name: z.string().trim().min(1).max(100), description: z.string().trim().max(500).default(''),
   message: z.string().trim().max(160).default(''), avatarKey: z.string().refine(v=>avatarKeys.includes(v)).optional(),
   icon: z.string().trim().max(100).default('🏅'), kind: z.enum(creatableRewardKinds), frameStyle: z.enum(frameStyles).optional(), tier: z.enum(rewardTierKeys).optional(),
@@ -172,7 +172,7 @@ adminRewardsRouter.get('/', requirePermission('rewards:read'), wrap(async (req, 
 adminRewardsRouter.get('/students', requirePermission('rewards:read'), wrap(async(req,res)=>{
   const {q}=parse(z.object({q:z.string().trim().min(2).max(80)}).strict(),req.query);
   const pattern=new RegExp(literalSearch(q),'i');
-  const items=await User.find({status:'ACTIVE',isGuest:{$ne:true},role:'USER',_id:{$ne:req.user!.id},$or:[{displayName:pattern},{email:pattern}]}).select('_id displayName email avatarUrl').sort({displayName:1,_id:1}).limit(8).maxTimeMS(1000).lean();
+  const items=await User.find({status:AccountStatus.ACTIVE,isGuest:{$ne:true},role:UserRole.USER,_id:{$ne:req.user!.id},$or:[{displayName:pattern},{email:pattern}]}).select('_id displayName email avatarUrl').sort({displayName:1,_id:1}).limit(8).maxTimeMS(1000).lean();
   return res.json({success:true,data:{items}});
 }));
 adminRewardsRouter.post('/', requirePermission('rewards:write'), wrap(async (req, res) => {
@@ -184,7 +184,7 @@ adminRewardsRouter.post('/', requirePermission('rewards:write'), wrap(async (req
   return res.status(201).json({success: true, data: item});
 }));
 adminRewardsRouter.get('/grants', requirePermission('rewards:read'), wrap(async (req, res) => {
-  const query = parse(z.object({reward: id.optional(), user: id.optional(), from: z.string().datetime({offset: true}).optional(), to: z.string().datetime({offset: true}).optional(),
+  const query = parse(z.object({reward: id.optional(), user: id.optional(), from: z.iso.datetime({offset: true}).optional(), to: z.iso.datetime({offset: true}).optional(),
     page: z.coerce.number().int().min(1).max(100000).default(1), limit: z.coerce.number().int().min(1).max(50).default(50), export: z.enum(['csv']).optional()}).strict(), req.query);
   const filter = {...(query.reward ? {definitionId: objectId(query.reward)} : {}), ...(query.user ? {userId: objectId(query.user)} : {}),
     ...(query.from || query.to ? {grantedAt: {...(query.from ? {$gte: new Date(query.from)} : {}), ...(query.to ? {$lte: new Date(query.to)} : {})}} : {})};
@@ -226,7 +226,7 @@ adminRewardsRouter.delete('/:id', requirePermission('rewards:write'), wrap(async
   const definitionId = objectId(req.params.id);
   const result = await userTransaction(req.user!.id, async session => {
     // A definition write conflicts with grants' stock fence, including grants by another admin.
-    const item = await RewardDefinition.findOneAndUpdate({_id: definitionId}, {$inc: {__v: 1}}, {new: true, session});
+    const item = await RewardDefinition.findOneAndUpdate({_id: definitionId}, {$inc: {__v: 1}}, {returnDocument: 'after', session});
     if (!item) throw new AppError('Không tìm thấy phần thưởng.', 404, 'REWARD_NOT_FOUND');
     // Keep seeded keys reserved so startup cannot recreate a deleted catalogue entry.
     const archived = !!item.seedKey || item.grantedCount > 0 || !!await RewardGrant.exists({definitionId}).session(session);
@@ -270,7 +270,7 @@ adminRewardsRouter.post('/:id/preview', requirePermission('rewards:read'), limit
   if (!definition) throw new AppError('Không tìm thấy phần thưởng.', 404, 'REWARD_NOT_FOUND');
   const now = new Date(), deadline = Date.now() + 8000; let eligible = 0, wouldReceive = 0, sampled = 0, partial = false;
   let nextCursor: string | null = null;
-  const users = await User.find({status: 'ACTIVE', isGuest: {$ne: true}, ...(cursor ? {_id: {$gt: objectId(cursor)}} : {})})
+  const users = await User.find({status: AccountStatus.ACTIVE, isGuest: {$ne: true}, ...(cursor ? {_id: {$gt: objectId(cursor)}} : {})})
     .select('_id').sort({_id: 1}).limit(51).maxTimeMS(1000).lean();
   let capacity = definition.maxGrants == null ? Infinity : Math.max(0, definition.maxGrants - definition.grantedCount);
   if (definition.kind === 'VOUCHER_CODE') capacity = Math.min(capacity, await RewardVoucher.countDocuments({definitionId, allocatedTo: null}).maxTimeMS(1000));
@@ -315,7 +315,7 @@ adminRewardsRouter.post('/grants/:id/revoke', requirePermission('rewards:write')
   if (!found) throw new AppError('Không tìm thấy lượt cấp.', 404, 'REWARD_NOT_FOUND');
   if (found.userId.equals(req.user!.id)) throw new AppError('Không thể tự thu hồi phần thưởng.', 403, 'REWARD_SELF_ACTION');
   await userTransaction(found.userId, async session => {
-    const grant = await RewardGrant.findOneAndUpdate({_id: grantId, status: {$ne: 'REVOKED'}}, {$set: {status: 'REVOKED', equipped: false, revokedAt: new Date(), reason: body.reason}}, {new: true, session});
+    const grant = await RewardGrant.findOneAndUpdate({_id: grantId, status: {$ne: 'REVOKED'}}, {$set: {status: 'REVOKED', equipped: false, revokedAt: new Date(), reason: body.reason}}, {returnDocument: 'after', session});
     if (grant) {
       await rewardAudit(AuditAction.REWARD_REVOKE, grant.definitionId, req.user!.id, {grantId: String(grantId), reason: body.reason}, session);
       await UserNotification.deleteOne({userId: found.userId, key: `REWARD:${grantId}`}, {session});

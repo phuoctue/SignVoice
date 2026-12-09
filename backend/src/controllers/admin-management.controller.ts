@@ -4,7 +4,6 @@ import {contentReviewQueue} from '../services/content-review-queue.service';
 import { Request, Response, NextFunction } from 'express';
 import { User, AccountType, UserRole, AccountStatus } from '../models/User.model';
 import { Role } from '../models/Role.model';
-import { builtInPermissions, roleForPermissions, assertCanGrant } from '../services/authorization.service';
 import { UserSettings } from '../models/UserSettings.model';
 import { Category } from '../models/Category.model';
 import { DictionaryEntry } from '../models/DictionaryEntry.model';
@@ -13,7 +12,7 @@ import { AppError } from '../common/errors/AppError';
 import { ErrorCodes } from '../common/errors/errorCodes';
 import { AuthSession, SessionStatus } from '../models/AuthSession.model';
 import { AuditLog, AuditAction, AuditSeverity } from '../models/AuditLog.model';
-import { authorizationFor } from '../services/authorization.service';
+import {authorizationFor, builtInPermissions, roleForPermissions, assertCanGrant} from '../services/authorization.service';
 import { assertSessionEpoch, sessionEpoch, userEpochFilter } from '../services/session-fence.service';
 import { assertSessionChain, assertChainDeadline, loadChainTransition } from '../services/session-chain.service';
 
@@ -113,7 +112,7 @@ export async function updateRole(req: Request, res: Response, next: NextFunction
        ['admin:access','roles:write'].some(permission=>!req.body.permissions.includes(permission))) {
       throw new AppError('Không thể bỏ quyền truy cập/quản lý role của chính mình.',400,ErrorCodes.VALIDATION_ERROR);
     }
-    const role=await Role.findByIdAndUpdate(req.params.id,{$set:req.body},{new:true,runValidators:true,session});
+    const role=await Role.findByIdAndUpdate(req.params.id,{$set:req.body},{returnDocument: 'after',runValidators:true,session});
     if(!role) throw notFound();
       return role;
     });

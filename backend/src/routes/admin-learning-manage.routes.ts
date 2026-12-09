@@ -16,7 +16,7 @@ const reset = z.object({params: user, body: z.object({scope: z.enum(['ALL', 'TOP
   .refine(body => body.scope === 'TOPIC' ? !!body.topicId && !body.includeRewards : !body.topicId,
     'Chọn chủ đề cho TOPIC; phần thưởng chỉ áp dụng khi xóa ALL.')});
 const patch = z.object({params: word, body: z.object({stage: z.enum(['LEARNING', 'REVIEW', 'REMEMBERED']),
-  reviewStep: z.number().int().min(0).max(4).optional(), nextReviewAt: z.string().datetime({offset: true})
+  reviewStep: z.number().int().min(0).max(4).optional(), nextReviewAt: z.iso.datetime({offset: true})
     .transform(value => new Date(value)).nullable().optional()}).strict()});
 const limit = rateLimit({windowMs: 60000, limit: 60, keyGenerator: req => String(req.user!.id), standardHeaders: 'draft-8', legacyHeaders: false,
   message: {success: false, error: {code: 'RATE_LIMITED', message: 'Quá nhiều thao tác. Vui lòng chờ một phút.'}}});

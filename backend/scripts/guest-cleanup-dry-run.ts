@@ -8,7 +8,7 @@ if (require.main === module) {
     const uri = await readOperatorUri(), target = assertOperatorTarget(uri, values['allow-copy']);
     // No application config import or dotenv, and no model auto-creation/index writes.
     mongoose.set('autoCreate', false); mongoose.set('autoIndex', false);
-    await mongoose.connect(uri, {autoCreate: false, autoIndex: false, serverSelectionTimeoutMS: 5000, connectTimeoutMS: 5000, timeoutMS: 120000});
+    await mongoose.connect(uri, {autoCreate: false, autoIndex: false, serverSelectionTimeoutMS: 5000, connectTimeoutMS: 5000, waitQueueTimeoutMS: 120000, socketTimeoutMS: 120000});
     try {
       if (!target.local) {
         const status = await mongoose.connection.db!.command({connectionStatus: 1});

@@ -37,7 +37,7 @@ it.each([undefined, 'development', 'production'])('accepts local-run NODE_ENV %s
 
 it.each(['absolute', 'relative'])('runs the offline CLI with an explicit %s env file', kind => {
   const file = kind === 'absolute' ? fixtureFile : path.relative(process.cwd(), fixtureFile);
-  const result = spawnSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', '--', 'scripts/create-prod-indexes.ts',
+  const result = spawnSync(process.execPath, ['--require', 'tsx/cjs', '--', 'scripts/create-prod-indexes.ts',
     '--env-file', file, '--dry-run'], {encoding: 'utf8', timeout: 15000});
   expect(result.status).toBe(0);
   expect(result.stdout).toContain('Production indexes: dry-run');
@@ -46,7 +46,7 @@ it.each(['absolute', 'relative'])('runs the offline CLI with an explicit %s env 
 });
 
 it('refuses a missing explicit env file with no path or credentials in output', () => {
-  const result = spawnSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', '--', 'scripts/create-prod-indexes.ts',
+  const result = spawnSync(process.execPath, ['--require', 'tsx/cjs', '--', 'scripts/create-prod-indexes.ts',
     '--env-file', path.join(fixtureDirectory, 'private-missing.env'), '--dry-run'], {encoding: 'utf8', timeout: 15000});
   expect(result.status).toBe(1);
   expect(result.stderr).toContain('env file');

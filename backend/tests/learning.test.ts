@@ -124,7 +124,9 @@ describe('Dictionary learning', () => {
     expect((await request(app).get('/api/v1/learning/my-words').set('Authorization', foreignAuth)).body.data.items).toHaveLength(0);
     await request(app).patch(`/api/v1/learning/my-words/${id}`).set('Authorization', foreignAuth).send({ definition: 'Xâm nhập' }).expect(404);
     await request(app).delete(`/api/v1/learning/my-words/${id}`).set('Authorization', foreignAuth).expect(404);
-    await request(app).patch(`/api/v1/learning/my-words/${id}`).set('Authorization', ownAuth).send({ definition: 'Đã sửa' }).expect(200);
+    const patched = await request(app).patch(`/api/v1/learning/my-words/${id}`).set('Authorization', ownAuth).send({ definition: 'Đã sửa' }).expect(200);
+    expect(patched.body.data).toMatchObject({definition: 'Đã sửa', usageExample: 'Ví dụ của tôi', imageUrl: 'https://example.com/sign.jpg'});
+    await request(app).patch(`/api/v1/learning/my-words/${id}`).set('Authorization', ownAuth).send({videoUrl: 'javascript:alert(1)'}).expect(400);
     await request(app).post('/api/v1/learning/my-words').set('Authorization', ownAuth).send({ word: 'Sai', definition: 'Sai', videoUrl: 'javascript:alert(1)' }).expect(400);
     await request(app).delete(`/api/v1/learning/my-words/${id}`).set('Authorization', a).expect(403);
     await request(app).patch(`/api/v1/learning/my-words/${id}`).set('Authorization', a).send({ definition: 'Forbidden' }).expect(403);

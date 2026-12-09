@@ -82,8 +82,8 @@ export const adminReviewContentSchema = z.object({
   }).strict().refine(body => Object.keys(body).some(key => !['expectedVersion', 'markReviewed'].includes(key)) || body.markReviewed === true, 'No changes provided'),
 });
 export const adminContentReviewListSchema = z.object({query: z.object({
-  page: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(1000000)).default('1'),
-  limit: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(50)).default('20'),
+  page: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(1000000)).prefault('1'),
+  limit: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(50)).prefault('20'),
   pageSize: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(50)).optional(),
   cursor: z.string().min(1).max(1000).optional(),
   reviewStatus: z.enum(REVIEW_STATUSES).optional(),

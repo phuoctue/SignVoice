@@ -1,16 +1,15 @@
 import {sentenceReviewCount} from './sentence-learning.service';
 import { isCameraExempt } from './camera-exemption';
 import { PipelineStage, Types } from 'mongoose';
-import { Category } from '../models/Category.model';
-import { DictionaryEntry } from '../models/DictionaryEntry.model';
+import {Category, CategoryStatus} from '../models/Category.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import { TopicEnrollment, WordProgress } from '../models/Learning.model';
 import { AppError } from '../common/errors/AppError';
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import {addInlineThumbnails} from './sign-media-preview.service';
 import { cameraPolicy, cameraStatus, lessonUnlocks } from './camera-practice.service';
-import { signTemplateForVideo } from './sign-template.service';
-import {withSignTemplates} from './sign-template.service';
+import {withSignTemplates, signTemplateForVideo} from './sign-template.service';
 import {access} from 'node:fs/promises';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {learningAnomaly} from './learning-attempt-guards';
@@ -29,7 +28,7 @@ const projectedEntry = { word: 1, aliases: 1, definition: 1, categoryId: 1, thum
 const mediaRoot = path.resolve(__dirname, '../../../.runtime/sign-library-media');
 const preparedFiles = new AsyncLocalStorage<Map<string, boolean>>();
 let lastMediaWarningAt = 0;
-export async function withLearningAssets<T>(entries: Record<string, unknown>[], operation: () => T | Promise<T>): Promise<T> {
+export async function withLearningAssets<T>(entries: {videoUrl?: unknown; thumbnailUrl?: unknown; imageUrls?: unknown}[], operation: () => T | Promise<T>): Promise<T> {
   const names = new Set<string>();
   for (const entry of entries) {
     for (const value of [entry.videoUrl, entry.thumbnailUrl, ...(Array.isArray(entry.imageUrls) ? entry.imageUrls : [])]) {
@@ -95,7 +94,7 @@ export async function topicImages(topicIds: Types.ObjectId[]) {
   const missing = topicIds.filter(id => (topicCoverCache.get(String(id))?.expires || 0) <= now);
   if (missing.length) {
     // Batch projected covers together so cache refreshes avoid sequential Mongo round trips.
-    const entries = await DictionaryEntry.find({categoryId: {$in: missing}, status: 'PUBLISHED'})
+    const entries = await DictionaryEntry.find({categoryId: {$in: missing}, status: EntryStatus.PUBLISHED})
       .select('categoryId thumbnailUrl imageUrls videoUrl').sort({_id:1}).batchSize(4_000).lean();
     const images = new Map<string,string>();
     for (const entry of entries) {
@@ -138,7 +137,7 @@ export function withAvailableMedia(word: Record<string, unknown>) {
 }
 
 export async function topicOrFail(id: Types.ObjectId) {
-  const topic = await Category.findOne({ _id: id, status: 'ACTIVE' }).lean();
+  const topic = await Category.findOne({ _id: id, status: CategoryStatus.ACTIVE }).lean();
   if (!topic) throw new AppError('Chủ đề không còn khả dụng.', 404, 'TOPIC_NOT_FOUND');
   return topic;
 }

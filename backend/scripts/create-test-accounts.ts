@@ -1,4 +1,5 @@
 #!/usr/bin/env tsx
+import {UserRole, AccountType, AccountStatus} from '../src/models/User.model';
 import {randomBytes} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
@@ -139,8 +140,8 @@ export async function runCreateTestAccounts(args: string[], log = console.log) {
           log(`${account.role}: updated metadata.`);
         } else log(`${account.role}: exists; skipped.`);
       } else {
-        await users.create({...account, passwordHash: await argon2.hash(password!),
-          status: 'ACTIVE', accountType: 'LOCAL', isGuest: false});
+        await users.create({...account, role: account.role as UserRole, passwordHash: await argon2.hash(password!),
+          status: AccountStatus.ACTIVE, accountType: AccountType.LOCAL, isGuest: false});
         log(`${account.role}: created.`);
       }
     }

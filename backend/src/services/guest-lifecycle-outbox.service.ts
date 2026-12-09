@@ -29,7 +29,7 @@ async function initializeGuestOutbox() {
 }
 export async function appendGuestEvent(kind: LifecycleEvent['kind'], payload: LifecyclePayload, session: ClientSession) {
   const counter = await GuestLifecycleCounter.findOneAndUpdate({_id: 'lifecycle', sequence: {$lt: Number.MAX_SAFE_INTEGER}},
-    {$inc: {sequence: 1}}, {new: true, session});
+    {$inc: {sequence: 1}}, {returnDocument: 'after', session});
   if (!counter) throw new Error('Guest lifecycle counter unavailable or exhausted');
   const event: LifecycleEvent = {eventId: randomUUID(), streamEpoch: counter.streamEpoch, sequence: counter.sequence,
     kind, committedAt: authClock.now().toISOString(), payload};

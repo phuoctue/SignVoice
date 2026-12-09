@@ -129,7 +129,7 @@ export async function updateContent(
         ...updates,
         updatedBy: req.user!.id,
       },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
 
     if (!item) {

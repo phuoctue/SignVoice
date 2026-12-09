@@ -8,6 +8,7 @@ import {User, AuthSession, DictionaryEntry, Category, Favorite, RewardVoucher, A
 import * as avatarMedia from '../src/services/avatar-media.service';
 import {AccountDeletionRequest, AccountDeletionTombstone} from '../src/models/AccountDeletion.model';
 import {deletionOwnedCollections, sweepAccountDeletions} from '../src/services/account-deletion-request.service';
+import {administratorTransaction} from '../src/services/administrator-transaction.service';
 
 let app: Awaited<ReturnType<typeof createApp>>;
 const password = 'Deletion2026!';
@@ -21,6 +22,15 @@ async function account() {
   return {data: result.body.data, auth: `Bearer ${result.body.data.tokens.accessToken}`};
 }
 describe('permanent account deletion', () => {
+  it('rolls back administrator writes when the purge deadline expires before commit', async () => {
+    const collection = mongoose.connection.db!.collection('purge_deadline_fixture');
+    const id = new Types.ObjectId();
+    await expect(administratorTransaction(async session => {
+      await collection.insertOne({_id: id}, {session});
+      await new Promise(resolve => setTimeout(resolve, 1100));
+    }, {deadline: Date.now() + 1000, maxCommitTimeMS: 1000})).rejects.toThrow();
+    expect(await collection.findOne({_id: id})).toBeNull();
+  });
   it('requires password proof, schedules seven days, is idempotent and cancels the write lock', async () => {
     const {auth} = await account();
     const path = '/api/v1/users/me/deletion-request';

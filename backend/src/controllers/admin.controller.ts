@@ -4,7 +4,7 @@ import { User, UserRole, AccountStatus } from '../models/User.model';
 import { AuthSession } from '../models/AuthSession.model';
 import {listAdminSessions} from '../services/admin-session-list.service';
 import { effectiveSessions, revokeSessionChain } from '../services/session-chain.service';
-import { DictionaryEntry } from '../models/DictionaryEntry.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import { purgeAccount, removeAccountAvatars } from '../services/account-deletion.service';
 import { AppError } from '../common/errors/AppError';
 import { ErrorCodes } from '../common/errors/errorCodes';
@@ -180,7 +180,7 @@ export async function updateUser(
     const user = await User.findByIdAndUpdate(
       id,
       updates,
-      { new: true, runValidators: true, session }
+      { returnDocument: 'after', runValidators: true, session }
     ).select('-passwordHash');
 
     if (!user) {
@@ -269,7 +269,7 @@ export async function suspendUser(
         status: AccountStatus.SUSPENDED,
         suspensionReason: reason,
       },
-      { new: true, session }
+      { returnDocument: 'after', session }
     ).select('-passwordHash');
 
     if (!user) {
@@ -313,7 +313,7 @@ export async function activateUser(
         status: AccountStatus.ACTIVE,
         $unset: { suspensionReason: 1 },
       },
-      { new: true }
+      { returnDocument: 'after' }
     ).select('-passwordHash');
 
     if (!user) {
@@ -402,13 +402,13 @@ export async function getPendingContent(
     const skip = (Number(page) - 1) * Number(limit);
 
     const [items, total] = await Promise.all([
-      DictionaryEntry.find({ status: 'DRAFT' })
+      DictionaryEntry.find({ status: EntryStatus.DRAFT })
         .populate('categoryId', 'name slug')
         .populate('createdBy', 'displayName email')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(Number(limit)),
-      DictionaryEntry.countDocuments({ status: 'DRAFT' }),
+      DictionaryEntry.countDocuments({ status: EntryStatus.DRAFT }),
     ]);
 
     res.status(200).json({

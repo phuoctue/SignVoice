@@ -1,5 +1,5 @@
 import {Types} from 'mongoose';
-import {Category} from '../models/Category.model';
+import {Category, CategoryStatus} from '../models/Category.model';
 import {DictionaryEntry} from '../models/DictionaryEntry.model';
 import {TopicEnrollment, WordProgress} from '../models/Learning.model';
 import {AppError} from '../common/errors/AppError';
@@ -21,13 +21,14 @@ export async function topicProgressSummary(userId: Types.ObjectId, page = 1, req
   if (inFlightUsers.has(owner) || inFlight >= 4) throw new AppError('Đang xử lý tiến độ. Vui lòng thử lại sau.', 429, 'PROGRESS_SUMMARY_BUSY');
   inFlightUsers.add(owner); inFlight++;
   const deadline = performance.now() + TIME_BUDGET_MS;
+  const signal = AbortSignal.timeout(TIME_BUDGET_MS);
   const budget = () => {
     const remaining = Math.ceil(deadline - performance.now());
     if (remaining <= 0) throw timeout();
-    return {maxTimeMS: remaining, timeoutMS: remaining};
+    return {maxTimeMS: remaining, signal};
   };
   try {
-    if (parentId && !await Category.findOne({_id: parentId, status: 'ACTIVE'}).select('_id').setOptions(budget()).lean()) {
+    if (parentId && !await Category.findOne({_id: parentId, status: CategoryStatus.ACTIVE}).select('_id').setOptions(budget()).lean()) {
       throw new AppError('Chủ đề không còn khả dụng.', 404, 'TOPIC_NOT_FOUND');
     }
     const pageSize = Math.min(SUMMARY_MAX_PAGE_SIZE, Math.max(1, requestedPageSize));
@@ -76,7 +77,7 @@ export async function topicProgressSummary(userId: Types.ObjectId, page = 1, req
     }), pagination};
   } catch (error) {
     const failure = error as {code?: unknown; name?: string};
-    if (failure.code === 50 || failure.name === 'MongoOperationTimeoutError' || failure.name === 'MongoNetworkTimeoutError') throw timeout();
+    if (signal.aborted || failure.code === 50 || failure.name === 'MongoOperationTimeoutError' || failure.name === 'MongoNetworkTimeoutError') throw timeout();
     throw error;
   } finally {inFlightUsers.delete(owner); inFlight--;}
 }

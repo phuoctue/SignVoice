@@ -1,3 +1,4 @@
+import {UserRole} from '../src/models/User.model';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {User, AuthSession, AuditLog} from '../src/models';
 import {clearOwnedData, userTransaction} from '../src/services/user-data.service';
@@ -6,7 +7,7 @@ async function main() {
   await connectDatabase();
   try {
     const ids = process.argv.slice(2).filter(value => /^[a-f0-9]{24}$/.test(value));
-    const filter = {email: /^qa-fcm-[a-f0-9]+@example\.test$/, displayName: 'Kiểm thử thông báo', role: 'USER',
+    const filter = {email: /^qa-fcm-[a-f0-9]+@example\.test$/, displayName: 'Kiểm thử thông báo', role: UserRole.USER,
       isGuest: false, createdAt: {$gte: new Date(Date.now() - 2 * 3600000)}, ...(ids.length ? {_id: {$in: ids}} : {})};
     const users = await User.find(filter).select('_id email createdAt').lean();
     console.log(JSON.stringify(users, null, 2));
