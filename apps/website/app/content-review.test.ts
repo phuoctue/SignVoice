@@ -8,6 +8,7 @@ import {
 	formatAiProvenanceNotice,
 	isDraftDirty,
 	QUEUE_TABS,
+	shouldShowPriorityReason,
 } from "./(app)/app/quan-tri/duyet-noi-dung/content-review-state.ts";
 import { decodeLibraryEntry } from "./(app)/app/tu-dien/library.ts";
 import {
@@ -32,7 +33,39 @@ import {
 	validateReviewFields,
 } from "../lib/content-review-api.ts";
 
+import { normalizePreviewMediaUrl } from "../lib/preview-media-url.ts";
+
 const idA = "51a110ca1d1c700000000001";
+
+test("REVFIX normalizes local media previews and rejects unsafe paths before URL parsing", () => {
+	for (const origin of ["http://localhost:3000", "http://localhost:3003", "https://signvoice.id.vn", ""]) {
+		for (const file of ["x.mp4", "thumb.jpg", "image.png"]) {
+			assert.equal(isSafePreviewMediaUrl(`${origin}/sign-media/${file}`), `/sign-media/${file}`);
+			assert.equal(normalizePreviewMediaUrl(`${origin}/sign-media/${file}`), `/sign-media/${file}`);
+		}
+	}
+	assert.equal(isSafePreviewMediaUrl("https://cdn.example.org/video.mp4"), "https://cdn.example.org/video.mp4");
+	for (const path of ["../secret", "%2e%2e/secret", "x%2fy.mp4", "x%5cy.mp4", "x\\y.mp4", "%252e%252e/secret"]) {
+		for (const origin of ["", "http://localhost:3003"]) {
+			assert.equal(isSafePreviewMediaUrl(`${origin}/sign-media/${path}`), "", path);
+		}
+	}
+	for (const value of ["javascript:alert(1)", "//evil.test/sign-media/x.mp4", "data:video/mp4,x", "/sign-media/", "", null]) {
+		assert.equal(isSafePreviewMediaUrl(value), "");
+	}
+	const entry = decodeContentReviewItem({ _id: idA, videoUrl: "http://localhost:3003/sign-media/x.mp4", thumbnailUrl: "http://localhost:3000/sign-media/x.jpg" });
+	assert.equal(entry?.videoUrl, "/sign-media/x.mp4");
+	assert.equal(entry?.thumbnailUrl, "/sign-media/x.jpg");
+});
+
+test("REVFIX shows priority badges only when distinct from editorial status", () => {
+	assert.equal(shouldShowPriorityReason("UNREVIEWED", "UNREVIEWED"), false);
+	for (const reason of ["REPORTED", "HARD_WORD", "UNKNOWN_SOURCE", "OTHER"] as const) {
+		assert.equal(shouldShowPriorityReason("UNREVIEWED", reason), true);
+	}
+	assert.equal(shouldShowPriorityReason("APPROVED", "UNREVIEWED"), true);
+	assert.equal(shouldShowPriorityReason("CHANGES_REQUESTED", "UNREVIEWED"), true);
+});
 const idB = "51a110ca1d1c700000000002";
 const idC = "51a110ca1d1c700000000003";
 const idCat = "51a110ca1d1c700000000021";
