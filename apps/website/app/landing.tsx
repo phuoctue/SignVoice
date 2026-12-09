@@ -17,10 +17,30 @@ const useCases = [
 ] as const;
 
 const questions: [string, ReactNode][] = [
-  ["Tra từ điển có cần đăng nhập không?", "Bạn có thể tìm và đọc các mục từ công khai mà không cần tài khoản."],
-  ["Làm sao để bắt đầu học?", <>Tạo tài khoản tại <a href="/dang-ky">trang đăng ký</a> để lưu tiến độ học và sử dụng các công cụ giao tiếp.</>],
-  ["Khi nào ứng dụng dùng camera?", "Ứng dụng chỉ yêu cầu quyền camera khi bạn mở công cụ nhận diện. Bạn vẫn có thể đọc từ điển nếu từ chối cấp quyền."],
-  ["Tôi có thể học khi mất mạng không?", "Bạn có thể xem lại nội dung đã lưu trong bộ nhớ đệm ở những màn hình có hỗ trợ. Tra cứu mục từ mới và nhận diện qua máy chủ cần kết nối mạng."],
+  [
+    "Tra từ điển có cần đăng nhập không?",
+    "Không. Bạn có thể tra cứu, xem video mẫu và đọc toàn bộ từ điển công khai mà không cần đăng nhập. SignVoice không còn chế độ dùng thử cho khách; để lưu tiến độ, dùng Ôn hôm nay, Sổ lỗi hay bộ sưu tập cá nhân, bạn cần tạo tài khoản.",
+  ],
+  [
+    "Làm sao để bắt đầu học?",
+    <>Tạo tài khoản bằng email hoặc đăng nhập Google tại <a href="/dang-ky">trang đăng ký</a> (SignVoice không hỗ trợ đăng nhập Facebook). Tiến độ học, hàng đợi Ôn hôm nay, Sổ lỗi và Phần thưởng sẽ tự đồng bộ giữa web và ứng dụng Android.</>,
+  ],
+  [
+    "Khi nào ứng dụng dùng camera?",
+    "Camera chỉ được mở khi bạn chủ động chọn phần luyện tập động tác, xử lý trực tiếp 21 khớp tay ngay trên thiết bị và không lưu video lên máy chủ. Dịch vụ AI nhận diện ký hiệu phía máy chủ hiện đang tắt. Bạn vẫn có thể tra từ điển và ôn tập bình thường nếu không cấp quyền camera.",
+  ],
+  [
+    "Tôi có thể học khi mất mạng không?",
+    "Bạn có thể xem lại một số nội dung đã lưu trong bộ nhớ đệm ở những màn hình có hỗ trợ. Để tra cứu mục từ mới và đồng bộ tiến độ giữa các thiết bị, bạn cần kết nối mạng.",
+  ],
+  [
+    "Làm sao để xuất dữ liệu hoặc xóa vĩnh viễn tài khoản?",
+    <>Trong mục <strong>Cá nhân → Quyền riêng tư</strong>, bạn có thể xuất dữ liệu cá nhân dạng JSON hoặc gửi yêu cầu xóa vĩnh viễn tài khoản. Mọi yêu cầu xóa đều có <strong>7 ngày chờ</strong> để bạn hủy bất cứ lúc nào trước khi hệ thống tự xóa. Xem chi tiết tại <a href="/data-deletion">hướng dẫn xóa dữ liệu</a> và <a href="/privacy">chính sách quyền riêng tư</a>.</>,
+  ],
+  [
+    "Ứng dụng Android và web có đồng bộ bài đang học không?",
+    "Có. Khi đăng nhập cùng một tài khoản SignVoice trên web và ứng dụng Android, hệ thống lưu lại vị trí đang học dở để bạn tiếp tục liền mạch cùng tiến độ, Sổ lỗi và Phần thưởng.",
+  ],
 ];
 
 function DictionaryMockup({ topics }: { topics?: number }) {
@@ -55,12 +75,9 @@ function CameraMockup() {
   return <div className="feature-art feature-mockup" aria-hidden="true">
     <div className="feature-mockup-inner mockup-camera">
       <div className="mockup-bar">
-        <span className="mockup-status"><i /> Camera · Sẵn sàng</span>
+        <span className="mockup-status"><i /> Luyện tập trên thiết bị</span>
         <span className="mockup-conf">
           <span>Xin chào</span>
-          <span className="mockup-conf-values">
-            <span>88%</span><span>92%</span><span>96%</span>
-          </span>
           <span className="mockup-demo-tag">Minh họa</span>
         </span>
       </div>
@@ -79,8 +96,8 @@ function QuizMockup() {
   return <div className="feature-art feature-mockup" aria-hidden="true">
     <div className="feature-mockup-inner mockup-quiz">
       <div className="mockup-bar">
-        <span className="mockup-quiz-title">Ký hiệu này có nghĩa là gì?</span>
-        <span className="mockup-quiz-pass">Chính xác</span>
+        <span className="mockup-quiz-title">Ôn hôm nay · Ký hiệu này có nghĩa gì?</span>
+        <span className="mockup-quiz-pass">Minh họa</span>
       </div>
       <div className="mockup-quiz-body">
         <div className="mockup-quiz-preview">
@@ -149,15 +166,15 @@ export function Landing({ samples, total, topics, greeting, observe }: {
             <div className="stage-side">
               <div className="stage-card stage-recognition" aria-hidden="true">
                 <div className="stage-card-head">
-                  <span className="mockup-status"><i /> Nhận diện ký hiệu</span>
+                  <span className="mockup-status"><i /> Luyện ký hiệu trên thiết bị</span>
                   <span className="stage-demo-pill">Minh họa</span>
                 </div>
                 <div className="stage-rec-row">
                   <strong>Xin chào</strong>
-                  <span className="stage-score">96%</span>
+                  <span className="stage-score-pill">Đạt mẫu</span>
                 </div>
                 <div className="mockup-meter"><span /></div>
-                <p className="stage-note">Khớp 21 điểm bàn tay qua camera · Giá trị minh họa</p>
+                <p className="stage-note">Đối chiếu 21 khớp bàn tay trực tiếp trên thiết bị · Không lưu video</p>
               </div>
               <div className="stage-card stage-quick-dict">
                 <div className="stage-card-head">
@@ -183,9 +200,9 @@ export function Landing({ samples, total, topics, greeting, observe }: {
 
     <div className="wrap proof-wrap">
       <ul className="proof" aria-label="Từ điển và học tập" data-reveal-group>
-        <li><Icon name="book" /><div><ProofCount value={total} fallback="Từ điển mở" /><p>{total === undefined ? "Tra cứu công khai" : "Ký hiệu công khai"}</p></div></li>
+        <li><Icon name="book" /><div><ProofCount value={total} fallback="~3.800 từ" /><p>{total === undefined ? "Kho ký hiệu công khai" : "Ký hiệu công khai"}</p></div></li>
         <li><Icon name="layers" /><div><ProofCount value={topics} fallback="Theo chủ đề" /><p>{topics === undefined ? "Duyệt theo nhóm từ" : "Chủ đề tra cứu"}</p></div></li>
-        <li><Icon name="clock" /><div><strong>Theo nhịp của bạn</strong><p>Học và lưu tiến độ với tài khoản</p></div></li>
+        <li><Icon name="monitor" /><div><strong>Web &amp; Android</strong><p>Tiếp tục bài học xuyên thiết bị</p></div></li>
       </ul>
     </div>
 
@@ -256,7 +273,7 @@ export function Landing({ samples, total, topics, greeting, observe }: {
             <div className="feature-copy">
               <Icon name="book" />
               <h3>Từ điển theo chủ đề</h3>
-              <p>Duyệt từ vựng theo từng chủ đề đời sống, đọc nghĩa, xem 5 ảnh theo thứ tự thời gian và phát video ký hiệu.</p>
+              <p>Tra cứu {total ? `${total.toLocaleString("vi-VN")} mục từ công khai` : "khoảng 3.800 mục từ công khai"} (gồm các từ bổ sung từ VSL400) theo chủ đề đời sống, đọc nghĩa, xem chuỗi ảnh động tác và phát video ký hiệu.</p>
               <a href="/tu-dien">Khám phá từ điển <span aria-hidden="true"><Arrow name="out" /></span></a>
             </div>
           </article>
@@ -264,9 +281,9 @@ export function Landing({ samples, total, topics, greeting, observe }: {
           <article className="feature feature-row feature-camera" data-reveal>
             <div className="feature-copy">
               <Icon name="camera" />
-              <h3>Nhận diện qua camera</h3>
-              <p>Mở camera khi bạn sẵn sàng để hệ thống đọc khung hình qua máy chủ AI và trả về từ ký hiệu nhận diện được.</p>
-              <a href="/dang-ky">Đăng ký để dùng camera <span aria-hidden="true"><Arrow name="out" /></span></a>
+              <h3>Luyện tập ký hiệu qua camera</h3>
+              <p>Thực hành động tác trực tiếp trên thiết bị với mô hình theo dõi 21 khớp bàn tay và đối chiếu cùng video mẫu. Video camera không được lưu lên máy chủ; tính năng nhận diện AI máy chủ hiện đang tắt.</p>
+              <a href="/dang-ky">Đăng ký để luyện tập <span aria-hidden="true"><Arrow name="out" /></span></a>
             </div>
             <CameraMockup />
           </article>
@@ -275,18 +292,18 @@ export function Landing({ samples, total, topics, greeting, observe }: {
             <QuizMockup />
             <div className="feature-copy">
               <Icon name="cards" />
-              <h3>Nhớ từ qua bài ôn tập</h3>
-              <p>Xem lại video mẫu, chọn đáp án đúng và kiểm tra độ ghi nhớ từng từ bạn đang theo học.</p>
+              <h3>Ôn hôm nay &amp; Sổ lỗi</h3>
+              <p>Hàng đợi Ôn hôm nay nhắc đúng các từ đến hạn theo lịch ngắt quãng, còn Sổ lỗi gom riêng những ký hiệu bạn dễ nhầm để luyện lại đến khi nhớ vững.</p>
               <a href="/dang-ky">Đăng ký để ôn tập <span aria-hidden="true"><Arrow name="out" /></span></a>
             </div>
           </article>
 
           <article className="feature small-feature" data-reveal>
-            <div className="feature-copy"><Icon name="download" /><h3>Xem lại nội dung đã lưu</h3>
-              <p>Xem lại nội dung đã lưu trong bộ nhớ đệm ở những màn hình có hỗ trợ khi kết nối gián đoạn; tra cứu mục từ mới và nhận diện camera cần kết nối mạng.</p>
+            <div className="feature-copy"><Icon name="monitor" /><h3>Tiếp tục học xuyên thiết bị</h3>
+              <p>Đăng nhập bằng email hoặc Google để lưu vị trí bài học đang dở, tiến độ và bộ sưu tập cá nhân — mở lại liền mạch giữa trình duyệt web và ứng dụng Android.</p>
             </div>
-            <div className="feature-copy"><Icon name="clock" /><h3>Lưu hành trình học của bạn</h3>
-              <p>Đăng ký tài khoản để lưu bài học, theo dõi tiến độ và tiếp tục học trên các thiết bị.</p>
+            <div className="feature-copy"><Icon name="shield" /><h3>Phần thưởng &amp; quyền kiểm soát dữ liệu</h3>
+              <p>Giữ chuỗi ngày học để mở khóa huy hiệu và khung ảnh trong mục Phần thưởng, đồng thời dễ dàng xuất dữ liệu JSON hoặc yêu cầu xóa vĩnh viễn tài khoản với 7 ngày chờ.</p>
             </div>
           </article>
         </div>
