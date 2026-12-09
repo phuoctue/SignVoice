@@ -290,7 +290,10 @@ class AppPage extends StatelessWidget {
     final titled = Title(
       title: '$title · SignVoice',
       color: Theme.of(context).colorScheme.primary,
-      child: page,
+      child: FocusTraversalGroup(
+        policy: ReadingOrderTraversalPolicy(),
+        child: page,
+      ),
     );
     return workspace && !WebWorkspaceScope.contains(context)
         ? WebWorkspace(child: titled)

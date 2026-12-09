@@ -34,7 +34,14 @@ class RewardVisual extends StatelessWidget {
   final Map item;
   final double size;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Semantics(
+    image: true,
+    label: 'Minh họa phần thưởng ${item['name'] ?? 'mới'}',
+    excludeSemantics: true,
+    child: _visual(context),
+  );
+
+  Widget _visual(BuildContext context) {
     if (item['kind'] == 'AVATAR_PICTURE') {
       return RewardAvatarPicture(
         avatarKey: '${item['avatarKey'] ?? 'avatar-01'}',

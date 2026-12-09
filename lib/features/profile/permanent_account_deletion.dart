@@ -83,6 +83,7 @@ class _PermanentDeletionDialogState extends State<PermanentDeletionDialog> {
       ),
       actions: [
         TextButton(
+          autofocus: true,
           onPressed: busy ? null : () => Navigator.pop(context),
           child: const Text('Hủy'),
         ),
