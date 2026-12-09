@@ -1,5 +1,5 @@
 import {beforeAll, afterAll, it, expect} from 'vitest';
-import {Types} from 'mongoose';
+import mongoose, {Types} from 'mongoose';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {Category, DictionaryEntry} from '../src/models';
 import {WordProgress, TopicEnrollment} from '../src/models/Learning.model';
@@ -50,6 +50,23 @@ it('F7 reads all 200 children / 20000 words through bounded pages in under two s
   expect(actualPageSize).toBeLessThanOrEqual(50);
   }
 }, 60000);
+it('F7 reads a bounded page of progress without repeated cursor round trips', async () => {
+  const db = mongoose.connection.db!;
+  await db.command({profile: 2});
+  try {
+    const result = await topicProgressSummary(userId, 1, 50, parentId);
+    expect(result.items).toHaveLength(50);
+    expect(result.items.every(row => row.summary.total === 100 && row.summary.review === 50)).toBe(true);
+    const reads = await db.collection('system.profile').find({
+      ns: `${db.databaseName}.${WordProgress.collection.name}`, op: 'getmore',
+    }).project({op: 1}).toArray();
+    const commands = reads.map(row => row.op);
+    console.log('SUMMARY_WIRE', JSON.stringify(commands));
+    expect(commands).toEqual([]);
+  } finally {
+    await db.command({profile: 0});
+  }
+}, 10000);
 it('F7 retains indexed batch access and isolates summaries from other users', async () => {
   const other = await topicProgressSummary(new Types.ObjectId(), 1, 200, parentId);
   expect(other.items).toHaveLength(50);

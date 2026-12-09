@@ -55,8 +55,9 @@ export async function topicProgressSummary(userId: Types.ObjectId, page = 1, req
       summary.total = row.entryIds.length; summary.unseen = row.entryIds.length;
       for (const id of row.entryIds) topicByEntry.set(String(id), key);
     }
+    // This bounded result is consumed in full; avoid repeated default-size cursor batches.
     const progress = entryIds.length ? await WordProgress.find({userId, entryId: {$in: entryIds}})
-      .select('entryId stage nextReviewAt -_id').setOptions(budget()).lean() : [];
+      .select('entryId stage nextReviewAt -_id').batchSize(MAX_WORDS_PER_PAGE).setOptions(budget()).lean() : [];
     const now = new Date();
     for (const row of progress) {
       const key = topicByEntry.get(String(row.entryId));
