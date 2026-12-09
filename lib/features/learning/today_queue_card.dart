@@ -8,9 +8,15 @@ import 'today_review_screen.dart';
 import 'mistakes_screen.dart';
 
 class TodayQueueCard extends StatefulWidget {
-  const TodayQueueCard({super.key, required this.service, this.enabled = true});
+  const TodayQueueCard({
+    super.key,
+    required this.service,
+    this.enabled = true,
+    this.onAvailabilityChanged,
+  });
   final LearningService service;
   final bool enabled;
+  final ValueChanged<bool>? onAvailabilityChanged;
   @override
   State<TodayQueueCard> createState() => _TodayQueueCardState();
 }
@@ -63,8 +69,14 @@ class _TodayQueueCardState extends State<TodayQueueCard>
         queue = value;
         failed = value.words == null || value.remaining == null;
       });
+      widget.onAvailabilityChanged?.call(
+        !value.degraded && value.total != null,
+      );
     } catch (_) {
-      if (mounted && ticket == request) setState(() => failed = true);
+      if (mounted && ticket == request) {
+        setState(() => failed = true);
+        widget.onAvailabilityChanged?.call(false);
+      }
     } finally {
       if (mounted && ticket == request) setState(() => loading = false);
     }

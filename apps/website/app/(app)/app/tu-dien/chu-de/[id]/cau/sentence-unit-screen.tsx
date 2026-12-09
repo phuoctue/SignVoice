@@ -30,17 +30,26 @@ import {
 import { AppLink } from "../../../../../../../components/app-link";
 import { useAppAccount } from "../../../../../../../components/app-session-guard";
 import { Button } from "../../../../../../../components/ui-app/button";
-import { topicHref } from "../../../../../../../lib/app-routes";
+import { todayReviewRoute, topicHref } from "../../../../../../../lib/app-routes";
+import {
+	buildTodayReviewPlan,
+	fetchReviewQueue,
+	REVIEW_SENTENCE_BATCH_LIMIT,
+	type ReviewQueueData,
+} from "../../../../../../../lib/learning-review-queue";
 import {
 	classifySentenceError,
+	clearSentenceSessionSnapshot,
 	fetchTopicSentences,
 	fetchSentenceReviewDue,
 	findNextUnlockedUnitId,
 	isCompleteArrangement,
 	isExerciseExpired,
 	isFirstTryCorrectVerdict,
+	mergeReplayedVerdict,
 	moveArrangedItem,
 	pickInitialSentenceUnitId,
+	readSentenceSessionSnapshot,
 	remainingWordsToUnlock,
 	SENTENCE_EXERCISE_TYPE_LABELS,
 	SENTENCE_UNIT_TYPE_LABELS,
@@ -49,12 +58,21 @@ import {
 	type SentenceErrorInfo,
 	type SentenceExerciseData,
 	type SentenceExerciseType,
+	type SentenceSessionVerdictEntry,
 	type SentenceUnitItem,
 	sentencePublicationLabels,
+	sentenceSessionStorageKey,
 	startSentenceExercise,
 	submitSentenceAnswer,
 	type TopicSentencesData,
+	writeSentenceSessionSnapshot,
 } from "../../../../../../../lib/sentence-api";
+import {
+	classifyVideoMediaError,
+	classifyVideoPlayRejection,
+	reloadAndPlayVideo,
+	type VideoPlaybackError,
+} from "../../../../../../../lib/video-playback";
 import { LearningError, LearningRefresh } from "../../../learn-controls";
 import { decodeTopic, topicPageUrl } from "../../../learn-data";
 import type { StudyWord } from "../../../study-model";
@@ -102,9 +120,22 @@ function SentenceVideoPlayer({
 	title: string;
 }) {
 	const videoRef = useRef<HTMLVideoElement>(null);
+	const replayBtnRef = useRef<HTMLButtonElement>(null);
+	const retryBtnRef = useRef<HTMLButtonElement>(null);
+	const attemptRef = useRef(0);
 	const [rate, setRate] = useState<(typeof PLAYBACK_RATES)[number]>(1);
 	const [loop, setLoop] = useState(false);
-	const [failed, setFailed] = useState(false);
+	const [error, setError] = useState<VideoPlaybackError | null>(null);
+	const [retrying, setRetrying] = useState(false);
+	const [statusText, setStatusText] = useState("");
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: Reset playback error state when video source changes.
+	useEffect(() => {
+		attemptRef.current += 1;
+		setError(null);
+		setRetrying(false);
+		setStatusText("");
+	}, [src]);
 
 	useEffect(() => {
 		const video = videoRef.current;
@@ -116,19 +147,75 @@ function SentenceVideoPlayer({
 	function handleRateChange(nextRate: (typeof PLAYBACK_RATES)[number]) {
 		setRate(nextRate);
 		if (videoRef.current) videoRef.current.playbackRate = nextRate;
+		setStatusText(`Tốc độ phát ${nextRate}×.`);
 	}
 
-	function handleReplay() {
+	async function runPlayback({
+		forceReload,
+		restoreFocusToPlayer,
+	}: {
+		forceReload: boolean;
+		restoreFocusToPlayer: boolean;
+	}) {
 		const video = videoRef.current;
 		if (!video) return;
-		setFailed(false);
-		video.currentTime = 0;
-		void video.play().catch(() => {});
+		const attempt = ++attemptRef.current;
+		const shouldReload =
+			forceReload || Boolean(error) || Boolean(video.error) || video.readyState === 0;
+		setRetrying(true);
+		setStatusText(
+			shouldReload ? "Đang tải lại video ký hiệu…" : "Đang phát lại video ký hiệu…",
+		);
+		try {
+			await reloadAndPlayVideo(video, {
+				forceReload: shouldReload,
+				rate,
+				loop,
+			});
+			if (attempt !== attemptRef.current) return;
+			if (video.error) {
+				setError(classifyVideoMediaError(video.error));
+				setRetrying(false);
+				setStatusText("");
+				return;
+			}
+			setError(null);
+			setRetrying(false);
+			setStatusText(
+				shouldReload ? "Đã tải lại video ký hiệu." : "Đang phát lại video ký hiệu.",
+			);
+			if (restoreFocusToPlayer) {
+				window.requestAnimationFrame(() => {
+					(videoRef.current ?? replayBtnRef.current)?.focus();
+				});
+			}
+		} catch (err: unknown) {
+			if (attempt !== attemptRef.current) return;
+			setRetrying(false);
+			setStatusText("");
+			setError((prev) => {
+				const next = classifyVideoPlayRejection(err, video.error);
+				if (
+					prev &&
+					!video.error &&
+					next.kind === "play_rejected" &&
+					(prev.kind === "network" ||
+						prev.kind === "decode" ||
+						prev.kind === "unsupported")
+				) {
+					return prev;
+				}
+				return next;
+			});
+			window.requestAnimationFrame(() => retryBtnRef.current?.focus());
+		}
 	}
+
+	const showMediaErrorState = Boolean(error && !retrying);
 
 	return (
 		<section className="sentence-media" aria-label={`Video ký hiệu: ${title}`}>
-			<div className="sentence-video-stage">
+			<div className={`sentence-video-stage${showMediaErrorState ? " is-error" : ""}`}>
 				<span className="sentence-media-tag">Video người ký thật</span>
 				{/* biome-ignore lint/a11y/useMediaCaption: Sentence clips are visual VSL recordings; meaning is deliberately withheld before submission. */}
 				<video
@@ -136,16 +223,42 @@ function SentenceVideoPlayer({
 					className="sentence-video"
 					src={src}
 					aria-label={`Video ${title}`}
-					controls
+					controls={!showMediaErrorState}
 					playsInline
 					preload="metadata"
 					loop={loop}
 					onLoadedMetadata={({ currentTarget }) => {
 						currentTarget.playbackRate = rate;
+						currentTarget.loop = loop;
 					}}
-					onPlay={() => setFailed(false)}
-					onError={() => setFailed(true)}
+					onLoadedData={({ currentTarget }) => {
+						if (!currentTarget.error) {
+							setError(null);
+							setRetrying(false);
+						}
+					}}
+					onPlaying={({ currentTarget }) => {
+						if (!currentTarget.error) {
+							setError(null);
+							setRetrying(false);
+						}
+					}}
+					onError={({ currentTarget }) => {
+						setRetrying(false);
+						setStatusText("");
+						setError(classifyVideoMediaError(currentTarget.error));
+					}}
 				/>
+				{showMediaErrorState && (
+					<div className="sentence-video-fallback" aria-hidden="true" data-testid="sentence-video-fallback">
+						<span className="sentence-video-fallback-icon">
+							<AlertTriangle size={26} />
+						</span>
+						<span className="sentence-video-fallback-title">
+							Không phát được video ký hiệu
+						</span>
+					</div>
+				)}
 			</div>
 
 			<div className="sentence-video-controls">
@@ -172,23 +285,74 @@ function SentenceVideoPlayer({
 						type="button"
 						className="sentence-ctrl-btn"
 						aria-pressed={loop}
-						onClick={() => setLoop((prev) => !prev)}
+						onClick={() =>
+							setLoop((prev) => {
+								const next = !prev;
+								setStatusText(next ? "Đã bật lặp lại video." : "Đã tắt lặp lại video.");
+								return next;
+							})
+						}
 					>
 						<Repeat size={14} aria-hidden="true" />
 						<span>Lặp lại</span>
 					</button>
-					<button type="button" className="sentence-ctrl-btn" onClick={handleReplay}>
+					<button
+						ref={replayBtnRef}
+						type="button"
+						className="sentence-ctrl-btn"
+						disabled={retrying}
+						onClick={() =>
+							void runPlayback({
+								forceReload: Boolean(error),
+								restoreFocusToPlayer: false,
+							})
+						}
+						data-testid="sentence-video-replay-btn"
+					>
 						<RotateCcw size={14} aria-hidden="true" />
-						<span>Xem lại</span>
+						<span>{retrying ? "Đang tải…" : "Xem lại"}</span>
 					</button>
 				</div>
 			</div>
 
-			{failed && (
-				<p className="sentence-video-error" role="alert">
-					Không phát được video ký hiệu. Vui lòng kiểm tra kết nối rồi bấm “Xem lại”.
-				</p>
+			{error && (
+				<div
+					className="sentence-video-error"
+					role="alert"
+					data-testid="sentence-video-error"
+					data-error-kind={error.kind}
+				>
+					<div className="sentence-video-error-copy">
+						<AlertTriangle size={16} aria-hidden="true" />
+						<span>{error.message}</span>
+					</div>
+					<button
+						ref={retryBtnRef}
+						type="button"
+						className="sentence-ctrl-btn sentence-video-retry-btn"
+						disabled={retrying}
+						onClick={() =>
+							void runPlayback({
+								forceReload: true,
+								restoreFocusToPlayer: true,
+							})
+						}
+						data-testid="sentence-video-retry-btn"
+					>
+						<RotateCcw size={14} aria-hidden="true" />
+						<span>{retrying ? "Đang tải lại…" : "Thử tải lại"}</span>
+					</button>
+				</div>
 			)}
+
+			<p
+				className="sr-only"
+				role="status"
+				aria-live="polite"
+				data-testid="sentence-video-status"
+			>
+				{statusText}
+			</p>
 		</section>
 	);
 }
@@ -332,6 +496,9 @@ function SentenceCompletionView({
 	topicName,
 	data,
 	tally,
+	reviewOnly = false,
+	fromTodayReview = false,
+	todayQueue,
 	onRestart,
 	onSelectUnit,
 }: {
@@ -339,12 +506,28 @@ function SentenceCompletionView({
 	topicName: string;
 	data: TopicSentencesData;
 	tally: SessionTally;
+	reviewOnly?: boolean;
+	fromTodayReview?: boolean;
+	todayQueue?: ReviewQueueData;
 	onRestart: () => void;
 	onSelectUnit: (unitId: string) => void;
 }) {
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const lockedCount = data.summary.total - data.summary.unlocked;
 	const allUnderstood = data.summary.total > 0 && data.summary.meaningCorrect >= data.summary.total;
+	const todayPlan = todayQueue ? buildTodayReviewPlan(todayQueue) : null;
+	const todaySummary = todayPlan?.summary ?? null;
+	const dailyCapReached = Boolean(
+		fromTodayReview && todaySummary && todaySummary.remaining === 0,
+	);
+	const batchTotalDue = data.totalDue ?? data.units.length;
+	const remainingBeyondBatch = Math.max(0, batchTotalDue - data.units.length);
+	const hasMoreSentences =
+		!dailyCapReached &&
+		(remainingBeyondBatch > 0 ||
+			Boolean(todayPlan?.canStartSentenceSession) ||
+			tally.answered > tally.correct);
+	const returnToToday = fromTodayReview;
 
 	useEffect(() => {
 		window.requestAnimationFrame(() => headingRef.current?.focus());
@@ -361,21 +544,69 @@ function SentenceCompletionView({
 					<Trophy size={30} />
 				</span>
 				<h1 id="sentence-completion-heading" ref={headingRef} tabIndex={-1}>
-					{allUnderstood ? "Hoàn thành phần học câu!" : "Hoàn thành các câu đã mở khóa!"}
+					{reviewOnly
+						? dailyCapReached
+							? "Bạn đã đạt mục tiêu ôn hôm nay!"
+							: "Hoàn tất đợt ôn câu!"
+						: allUnderstood
+							? "Hoàn thành phần học câu!"
+							: "Hoàn thành các câu đã mở khóa!"}
 				</h1>
 				<p>
-					{topicName ? `Chủ đề: ${topicName}. ` : ""}
-					{lockedCount > 0
-						? `Bạn đã luyện xong các câu hiện mở khóa. Còn ${lockedCount} câu đang khóa chờ bạn ghi nhớ thêm từ trong chủ đề.`
-						: "Bạn đã hoàn tất toàn bộ bài học câu trong chủ đề này. Lịch ôn tập ngắt quãng cho câu được theo dõi độc lập với tiến độ từng từ."}
+					{reviewOnly ? (
+						dailyCapReached && todaySummary ? (
+							`Tiến độ hôm nay đã đạt ${todaySummary.reviewedToday ?? 0}/${todaySummary.dailyLimit ?? 0}. Quay về Ôn hôm nay để xem trạng thái hàng đợi mới nhất.`
+						) : (
+							<>
+								Bạn đã hoàn tất đợt ôn gồm {data.units.length} câu
+								{remainingBeyondBatch > 0
+									? ` (tổng ${batchTotalDue} câu đến hạn; còn ${remainingBeyondBatch} câu ở đợt tiếp theo). `
+									: ". "}
+								{todaySummary &&
+								todaySummary.reviewedToday !== null &&
+								todaySummary.dailyLimit !== null
+									? `Tiến độ hôm nay: ${todaySummary.reviewedToday}/${todaySummary.dailyLimit} · Còn ${todaySummary.remaining ?? 0} lượt.`
+									: "Lịch ôn giãn cách cho câu được cập nhật độc lập với tiến độ từng từ."}
+							</>
+						)
+					) : (
+						<>
+							{topicName ? `Chủ đề: ${topicName}. ` : ""}
+							{lockedCount > 0
+								? `Bạn đã luyện xong các câu hiện mở khóa. Còn ${lockedCount} câu đang khóa chờ bạn ghi nhớ thêm từ trong chủ đề.`
+								: "Bạn đã hoàn tất toàn bộ bài học câu trong chủ đề này. Lịch ôn tập ngắt quãng cho câu được theo dõi độc lập với tiến độ từng từ."}
+						</>
+					)}
 				</p>
 			</div>
 
+			{reviewOnly && todaySummary && (
+				<div
+					className="sentence-today-context"
+					data-tone={dailyCapReached ? "cap" : undefined}
+					data-testid="sentence-completion-today-status"
+					role="status"
+				>
+					<span>
+						{dailyCapReached
+							? `Đã đạt giới hạn mục tiêu hôm nay: ${todaySummary.reviewedToday ?? 0}/${todaySummary.dailyLimit ?? 0}`
+							: todaySummary.reviewedToday !== null && todaySummary.dailyLimit !== null
+								? `Ôn hôm nay: ${todaySummary.reviewedToday}/${todaySummary.dailyLimit} · Còn ${todaySummary.remaining ?? 0} lượt`
+								: "Hàng đợi Ôn hôm nay chưa đầy đủ; mở Ôn hôm nay để tải lại."}
+					</span>
+					{!dailyCapReached && todayPlan?.canStartWordSession && (
+						<span>Còn {todaySummary.wordItemCount} từ đến hạn trong Ôn hôm nay</span>
+					)}
+				</div>
+			)}
+
 			<dl className="sentence-completion-stats" aria-label="Thống kê bài học câu">
 				<div className="sentence-stat-box is-accent">
-					<dt>Câu đã hiểu</dt>
+					<dt>{reviewOnly ? "Đúng trong phiên" : "Câu đã hiểu"}</dt>
 					<dd>
-						{data.summary.meaningCorrect}/{data.summary.total}
+						{reviewOnly
+							? `${tally.correct}/${tally.answered}`
+							: `${data.summary.meaningCorrect}/${data.summary.total}`}
 					</dd>
 				</div>
 				<div className="sentence-stat-box">
@@ -385,9 +616,13 @@ function SentenceCompletionView({
 					</dd>
 				</div>
 				<div className="sentence-stat-box">
-					<dt>Câu đã mở khóa</dt>
+					<dt>{reviewOnly ? "Số câu đợt này" : "Câu đã mở khóa"}</dt>
 					<dd>
-						{data.summary.unlocked}/{data.summary.total}
+						{reviewOnly
+							? remainingBeyondBatch > 0
+								? `${data.units.length}/${batchTotalDue}`
+								: `${data.units.length}`
+							: `${data.summary.unlocked}/${data.summary.total}`}
 					</dd>
 				</div>
 			</dl>
@@ -426,27 +661,59 @@ function SentenceCompletionView({
 			</ul>
 
 			<div className="sentence-completion-actions">
-				{lockedCount > 0 ? (
-					<Button className="sentence-action-btn" asChild>
-						<AppLink href={topicHref(topicId)}>
-							<BookOpen size={16} aria-hidden="true" />
-							<span>Học thêm từ để mở khóa câu còn lại</span>
-						</AppLink>
-					</Button>
+				{returnToToday ? (
+					<>
+						<Button className="sentence-action-btn" asChild data-testid="sentence-return-today-btn">
+							<AppLink href={todayReviewRoute.next}>
+								<ArrowLeft size={16} aria-hidden="true" />
+								<span>
+									{!dailyCapReached && todayPlan?.canStartWordSession
+										? `Về Ôn hôm nay (${todaySummary?.wordItemCount ?? 0} từ còn lại)`
+										: "Về Ôn hôm nay"}
+								</span>
+							</AppLink>
+						</Button>
+						{hasMoreSentences && (
+							<Button
+								variant="outline"
+								className="sentence-action-btn"
+								onClick={onRestart}
+								data-testid="sentence-next-batch-btn"
+							>
+								<RotateCcw size={16} aria-hidden="true" />
+								<span>
+									{remainingBeyondBatch > 0
+										? `Ôn đợt câu tiếp theo (còn ${remainingBeyondBatch} câu)`
+										: "Tải đợt câu đến hạn tiếp theo"}
+								</span>
+							</Button>
+						)}
+					</>
 				) : (
-					<Button className="sentence-action-btn" asChild>
-						<AppLink href={topicHref(topicId)}>Quay lại chủ đề</AppLink>
-					</Button>
+					<>
+						{lockedCount > 0 ? (
+							<Button className="sentence-action-btn" asChild>
+								<AppLink href={topicHref(topicId)}>
+									<BookOpen size={16} aria-hidden="true" />
+									<span>Học thêm từ để mở khóa câu còn lại</span>
+								</AppLink>
+							</Button>
+						) : (
+							<Button className="sentence-action-btn" asChild>
+								<AppLink href={topicHref(topicId)}>Quay lại chủ đề</AppLink>
+							</Button>
+						)}
+						{data.summary.unlocked > 0 && (
+							<Button variant="outline" className="sentence-action-btn" onClick={onRestart}>
+								<RotateCcw size={16} aria-hidden="true" />
+								<span>{reviewOnly ? "Ôn đợt câu tiếp theo" : "Luyện lại từ đầu"}</span>
+							</Button>
+						)}
+						<Button variant="outline" className="sentence-action-btn" asChild>
+							<AppLink href="/app/tu-dien">Khám phá từ điển</AppLink>
+						</Button>
+					</>
 				)}
-				{data.summary.unlocked > 0 && (
-					<Button variant="outline" className="sentence-action-btn" onClick={onRestart}>
-						<RotateCcw size={16} aria-hidden="true" />
-						<span>Luyện lại từ đầu</span>
-					</Button>
-				)}
-				<Button variant="outline" className="sentence-action-btn" asChild>
-					<AppLink href="/app/tu-dien">Khám phá từ điển</AppLink>
-				</Button>
 			</div>
 		</section>
 	);
@@ -455,14 +722,33 @@ function SentenceCompletionView({
 function SentenceUnitScreen({
 	topicId: requestedTopicId = "",
 	reviewOnly = false,
+	fromTodayReview = false,
 }: {
 	topicId?: string;
 	reviewOnly?: boolean;
+	fromTodayReview?: boolean;
 }) {
-	const { request } = useAppAccount();
+	const account = useAppAccount();
+	const request = account.request;
+	const accountKey = account.id ?? "default";
+	const sessionKey = useMemo(
+		() =>
+			sentenceSessionStorageKey({
+				accountKey,
+				topicId: requestedTopicId,
+				reviewOnly,
+				fromTodayReview,
+			}),
+		[accountKey, fromTodayReview, requestedTopicId, reviewOnly],
+	);
 
 	const [data, setData] = useState<TopicSentencesData>();
+	const [todayQueue, setTodayQueue] = useState<ReviewQueueData>();
+	const [restoredFeedback, setRestoredFeedback] = useState<SentenceAnswerVerdict>();
 	const completedReviews = useRef(new Map<string, SentenceAnswerVerdict>());
+	const sessionVerdicts = useRef(new Map<string, SentenceSessionVerdictEntry>());
+	const submittedExercises = useRef(new Set<string>());
+	const clearSessionOnNextLoad = useRef(false);
 	const [topicContext, setTopicContext] = useState<TopicWordsContext>();
 	const [loading, setLoading] = useState(true);
 	const [loadError, setLoadError] = useState<SentenceErrorInfo>();
@@ -481,16 +767,63 @@ function SentenceUnitScreen({
 
 	const [selectedChoiceId, setSelectedChoiceId] = useState<string>("");
 	const [arrangedIds, setArrangedIds] = useState<string[]>([]);
+	const [arrangeAnnouncement, setArrangeAnnouncement] = useState("");
 	const [submitting, setSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState<SentenceErrorInfo>();
 	const [pendingSubmission, setPendingSubmission] = useState<PendingSubmission>();
 	const [verdict, setVerdict] = useState<SentenceAnswerVerdict>();
 	const [tally, setTally] = useState<SessionTally>({ answered: 0, correct: 0, firstTryCorrect: 0 });
+	const tallyRef = useRef<SessionTally>(tally);
+	tallyRef.current = tally;
 
 	const exerciseControllerRef = useRef<AbortController | null>(null);
 	const submitControllerRef = useRef<AbortController | null>(null);
+	const queueControllerRef = useRef<AbortController | null>(null);
 	const feedbackRef = useRef<HTMLDivElement>(null);
+	const unitHeadingRef = useRef<HTMLHeadingElement>(null);
+	const arrangeSlotsRef = useRef<HTMLElement>(null);
 	const sidebarId = useId();
+
+	const persistSession = useCallback(
+		(overrides?: { activeUnitId?: string; showCompletion?: boolean; tally?: SessionTally }) => {
+			if (!reviewOnly) return;
+			const verdictsByUnit: Record<string, SentenceSessionVerdictEntry> = {};
+			for (const [uid, entry] of sessionVerdicts.current.entries()) {
+				verdictsByUnit[uid] = entry;
+			}
+			writeSentenceSessionSnapshot(sessionKey, {
+				savedAt: Date.now(),
+				activeUnitId: overrides?.activeUnitId ?? activeUnitId,
+				showCompletion: overrides?.showCompletion ?? showCompletion,
+				tally: overrides?.tally ?? tallyRef.current,
+				verdictsByUnit,
+				submittedExerciseIds: [...submittedExercises.current],
+			});
+		},
+		[activeUnitId, reviewOnly, sessionKey, showCompletion],
+	);
+
+	const refreshTodayQueue = useCallback(
+		(externalSignal?: AbortSignal) => {
+			if (!reviewOnly || !fromTodayReview) return Promise.resolve<ReviewQueueData | undefined>(undefined);
+			queueControllerRef.current?.abort();
+			const controller = new AbortController();
+			queueControllerRef.current = controller;
+			const signal = externalSignal ?? controller.signal;
+			return fetchReviewQueue(request, signal)
+				.then((queueData) => {
+					if (!signal.aborted) setTodayQueue(queueData);
+					return queueData;
+				})
+				.catch(() => undefined)
+				.finally(() => {
+					if (queueControllerRef.current === controller) {
+						queueControllerRef.current = null;
+					}
+				});
+		},
+		[fromTodayReview, request, reviewOnly],
+	);
 
 	const loadUnits = useCallback(
 		async (signal?: AbortSignal, silent = false) => {
@@ -501,24 +834,76 @@ function SentenceUnitScreen({
 				setSubmitError(undefined);
 				setExerciseError(undefined);
 				setShowCompletion(false);
+				setRestoredFeedback(undefined);
 				setLoading(true);
 				setLoadError(undefined);
 			}
 			try {
 				if (reviewOnly && silent) return;
-				const result = reviewOnly
-					? await fetchSentenceReviewDue(
-							request,
-							requestedTopicId || undefined,
-							signal,
-						)
-					: await fetchTopicSentences(request, requestedTopicId, signal);
-				completedReviews.current.clear();
+				const [result, queueData] = await Promise.all([
+					reviewOnly
+						? fetchSentenceReviewDue(
+								request,
+								requestedTopicId || undefined,
+								signal,
+							)
+						: fetchTopicSentences(request, requestedTopicId, signal),
+					reviewOnly && fromTodayReview ? refreshTodayQueue(signal) : Promise.resolve(undefined),
+				]);
 				if (signal?.aborted) return;
+
+				const shouldResetSession = clearSessionOnNextLoad.current || !reviewOnly;
+				clearSessionOnNextLoad.current = false;
+				if (shouldResetSession) {
+					completedReviews.current.clear();
+					sessionVerdicts.current.clear();
+					submittedExercises.current.clear();
+					if (reviewOnly) clearSentenceSessionSnapshot(sessionKey);
+				}
+
+				const snapshot =
+					reviewOnly && !shouldResetSession ? readSentenceSessionSnapshot(sessionKey) : undefined;
+				if (snapshot) {
+					sessionVerdicts.current.clear();
+					completedReviews.current.clear();
+					submittedExercises.current.clear();
+					for (const [uid, entry] of Object.entries(snapshot.verdictsByUnit)) {
+						sessionVerdicts.current.set(uid, entry);
+						if (entry.verdict.correct) completedReviews.current.set(uid, entry.verdict);
+					}
+					for (const exId of snapshot.submittedExerciseIds) {
+						submittedExercises.current.add(exId);
+					}
+					setTally(snapshot.tally);
+				}
+
 				setData(result);
-				setActiveUnitId((prev) =>
-					prev && result.units.some((u) => u.id === prev) ? prev : pickInitialSentenceUnitId(result.units),
-				);
+				const nextUnitId =
+					snapshot?.activeUnitId && result.units.some((u) => u.id === snapshot.activeUnitId)
+						? snapshot.activeUnitId
+						: activeUnitId && result.units.some((u) => u.id === activeUnitId)
+							? activeUnitId
+							: pickInitialSentenceUnitId(result.units);
+				setActiveUnitId(nextUnitId);
+
+				if (snapshot && reviewOnly) {
+					const savedForNext = nextUnitId ? sessionVerdicts.current.get(nextUnitId)?.verdict : undefined;
+					if (savedForNext) {
+						setVerdict(savedForNext);
+					} else if (snapshot.activeUnitId && snapshot.verdictsByUnit[snapshot.activeUnitId]) {
+						setRestoredFeedback(snapshot.verdictsByUnit[snapshot.activeUnitId].verdict);
+					}
+					if (snapshot.showCompletion && result.units.length > 0) {
+						setShowCompletion(true);
+					}
+				} else if (
+					fromTodayReview &&
+					queueData &&
+					queueData.counts.remaining === 0 &&
+					result.units.length > 0
+				) {
+					setShowCompletion(true);
+				}
 			} catch (error: unknown) {
 				if (signal?.aborted) return;
 				if (!silent) setLoadError(classifySentenceError(error));
@@ -526,15 +911,15 @@ function SentenceUnitScreen({
 				if (!signal?.aborted && !silent) setLoading(false);
 			}
 		},
-		[request, requestedTopicId, reviewOnly],
+		[activeUnitId, fromTodayReview, refreshTodayQueue, request, requestedTopicId, reviewOnly, sessionKey],
 	);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: reloadSeq triggers explicit user retry/refresh.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reloadSeq triggers explicit user retry/refresh; activeUnitId should not re-trigger GET.
 	useEffect(() => {
 		const controller = new AbortController();
 		void loadUnits(controller.signal, false);
 		return () => controller.abort();
-	}, [loadUnits, reloadSeq]);
+	}, [request, requestedTopicId, reviewOnly, fromTodayReview, sessionKey, reloadSeq]);
 
 	// Non-blocking topic read: gives us the topic title and unremembered words list for locked units.
 	useEffect(() => {
@@ -561,6 +946,7 @@ function SentenceUnitScreen({
 		return () => {
 			exerciseControllerRef.current?.abort();
 			submitControllerRef.current?.abort();
+			queueControllerRef.current?.abort();
 		};
 	}, []);
 
@@ -620,6 +1006,7 @@ function SentenceUnitScreen({
 						return { ...u, progress: { ...base, seen: true } };
 					});
 					return {
+						...prev,
 						units: updatedUnits,
 						summary: {
 							...prev.summary,
@@ -697,42 +1084,67 @@ function SentenceUnitScreen({
 			setExerciseError(undefined);
 			setSubmitError(undefined);
 			setPendingSubmission(undefined);
-			setVerdict(reviewOnly ? completedReviews.current.get(unitId) : undefined);
+			setRestoredFeedback(undefined);
+			setVerdict(
+				reviewOnly
+					? sessionVerdicts.current.get(unitId)?.verdict ??
+							completedReviews.current.get(unitId)
+					: undefined,
+			);
 			setSelectedChoiceId("");
 			setArrangedIds([]);
+			setArrangeAnnouncement("");
 			const target = data?.units.find((u) => u.id === unitId);
 			if (target && !target.locked && target.availableExerciseTypes.length > 0) {
 				setActiveMode(target.availableExerciseTypes[0]);
 			}
+			persistSession({ activeUnitId: unitId, showCompletion: false });
+			window.requestAnimationFrame(() => unitHeadingRef.current?.focus());
 		},
-		[cacheKey, data?.units, verdict, reviewOnly],
+		[cacheKey, data?.units, persistSession, verdict, reviewOnly],
 	);
 
 	const executeSubmit = useCallback(
 		async (unit: SentenceUnitItem, exercise: SentenceExerciseData, payload: SentenceAnswerPayload) => {
-			if (submitControllerRef.current) return;
+			if (submitControllerRef.current || submittedExercises.current.has(exercise.exerciseId)) return;
 			const controller = new AbortController();
 			submitControllerRef.current = controller;
 			setSubmitting(true);
 			setSubmitError(undefined);
 			const key = `${unit.id}:${exercise.type}`;
 			try {
-				const result = await submitSentenceAnswer(request, unit.id, payload, controller.signal);
+				const rawResult = await submitSentenceAnswer(request, unit.id, payload, controller.signal);
 				if (controller.signal.aborted) return;
+				const previous = sessionVerdicts.current.get(unit.id)?.verdict;
+				const result = mergeReplayedVerdict(rawResult, previous);
+				submittedExercises.current.add(exercise.exerciseId);
+				if (reviewOnly) {
+					sessionVerdicts.current.set(unit.id, {
+						exerciseId: exercise.exerciseId,
+						verdict: result,
+					});
+					if (result.correct) completedReviews.current.set(unit.id, result);
+				}
 				setVerdict(result);
-				if (reviewOnly && result.correct)
-					completedReviews.current.set(unit.id, result);
+				setRestoredFeedback(undefined);
 				setPendingSubmission(undefined);
+				let nextTally = tallyRef.current;
 				// Only count newly processed submissions (not idempotent replays) in session tally.
 				if (!result.replayed) {
-					setTally((prev) => ({
-						answered: prev.answered + 1,
-						correct: prev.correct + (result.correct ? 1 : 0),
-						firstTryCorrect: prev.firstTryCorrect + (isFirstTryCorrectVerdict(result) ? 1 : 0),
-					}));
+					nextTally = {
+						answered: tallyRef.current.answered + 1,
+						correct: tallyRef.current.correct + (result.correct ? 1 : 0),
+						firstTryCorrect:
+							tallyRef.current.firstTryCorrect + (isFirstTryCorrectVerdict(result) ? 1 : 0),
+					};
+					setTally(nextTally);
 				}
-				// Refresh unit progress & summary from server in background so SRS/counts stay authoritative.
+				persistSession({ activeUnitId: unit.id, showCompletion: false, tally: nextTally });
+				// Refresh authoritative unit progress / daily cap queue in background.
 				void loadUnits(undefined, true);
+				if (reviewOnly && fromTodayReview) {
+					void refreshTodayQueue();
+				}
 				window.requestAnimationFrame(() => feedbackRef.current?.focus());
 			} catch (error: unknown) {
 				if (controller.signal.aborted) return;
@@ -761,7 +1173,7 @@ function SentenceUnitScreen({
 				}
 			}
 		},
-		[loadUnits, request, reviewOnly],
+		[fromTodayReview, loadUnits, persistSession, refreshTodayQueue, request, reviewOnly],
 	);
 
 	const handleSubmitWatch = useCallback(() => {
@@ -871,51 +1283,140 @@ function SentenceUnitScreen({
 	const topicName = topicContext?.name ?? "Chủ đề ký hiệu";
 	const summary = data?.summary;
 	const videoSrc = activeExercise?.videoUrl ?? activeUnit?.videoUrl;
+	const returnToToday = fromTodayReview;
+	const todaySummary = todayQueue ? buildTodayReviewPlan(todayQueue).summary : null;
+	const dailyCapReached = Boolean(
+		fromTodayReview && todaySummary && todaySummary.remaining === 0,
+	);
+	const batchTotalDue = data?.totalDue ?? data?.units.length ?? 0;
+	const hasOverflowBeyondBatch =
+		reviewOnly && data != null && batchTotalDue > data.units.length;
+	const batchLimit = data?.batchLimit ?? REVIEW_SENTENCE_BATCH_LIMIT;
+
+	const openCompletion = useCallback(() => {
+		setShowCompletion(true);
+		persistSession({ showCompletion: true });
+	}, [persistSession]);
 
 	return (
 		<div className="sentence-page" data-testid="sentence-unit-page">
 			<LearningRefresh
 				title={reviewOnly ? "Ôn tập câu" : "Câu của chủ đề"}
-				refresh={() => setReloadSeq((n) => n + 1)}
+				refresh={() => {
+					clearSessionOnNextLoad.current = true;
+					setReloadSeq((n) => n + 1);
+				}}
 				busy={loading || exerciseBusy || submitting}
 				toolbar={false}
 			/>
 
 			<div className="sentence-topbar">
 				<AppLink
-					href={topicId ? topicHref(topicId) : "/app/tu-dien"}
+					href={returnToToday ? todayReviewRoute.next : topicId ? topicHref(topicId) : "/app/tu-dien"}
 					className="sentence-back"
 					data-testid="sentence-back-link"
 				>
 					<ArrowLeft size={18} aria-hidden="true" />
-					<span className="sentence-back-name">{topicName}</span>
+					<span className="sentence-back-name">
+						{returnToToday ? "Về Ôn hôm nay" : topicName}
+					</span>
 				</AppLink>
 				{summary && summary.total > 0 && (
 					<div className="sentence-top-stats" data-testid="sentence-top-stats">
-						<span>
-							Đã hiểu{" "}
-							<strong>
-								{summary.meaningCorrect}/{summary.total}
-							</strong>{" "}
-							câu
-						</span>
-						<span aria-hidden="true">·</span>
-						<span>
-							Mở khóa{" "}
-							<strong>
-								{summary.unlocked}/{summary.total}
-							</strong>
-						</span>
+						{reviewOnly ? (
+							<>
+								<span>
+									Đợt này{" "}
+									<strong>
+										{summary.total}
+										{hasOverflowBeyondBatch ? `/${batchTotalDue}` : ""}
+									</strong>{" "}
+									câu
+								</span>
+								<span aria-hidden="true">·</span>
+								<span>
+									Đã ôn phiên này{" "}
+									<strong>
+										{tally.correct}/{tally.answered}
+									</strong>
+								</span>
+							</>
+						) : (
+							<>
+								<span>
+									Đã hiểu{" "}
+									<strong>
+										{summary.meaningCorrect}/{summary.total}
+									</strong>{" "}
+									câu
+								</span>
+								<span aria-hidden="true">·</span>
+								<span>
+									Mở khóa{" "}
+									<strong>
+										{summary.unlocked}/{summary.total}
+									</strong>
+								</span>
+							</>
+						)}
 					</div>
 				)}
 			</div>
 
+			{reviewOnly && (fromTodayReview || hasOverflowBeyondBatch) && (
+				<div
+					className="sentence-today-context"
+					data-tone={dailyCapReached ? "cap" : undefined}
+					data-testid="sentence-today-context"
+					role="status"
+				>
+					<span>
+						{todaySummary
+							? dailyCapReached
+								? `Ôn hôm nay: Đã đạt mục tiêu (${todaySummary.reviewedToday ?? 0}/${todaySummary.dailyLimit ?? 0})`
+								: todaySummary.reviewedToday !== null && todaySummary.dailyLimit !== null
+									? `Ôn hôm nay: ${todaySummary.reviewedToday}/${todaySummary.dailyLimit} · Còn ${todaySummary.remaining ?? 0} lượt`
+									: "Ôn hôm nay · Đang dùng danh sách câu đến hạn"
+							: "Ôn tập câu theo lịch giãn cách"}
+					</span>
+					{hasOverflowBeyondBatch && (
+						<span data-testid="sentence-batch-overflow-note">
+							Đợt này {data?.units.length ?? 0}/{batchTotalDue} câu đến hạn (tối đa {batchLimit} câu/đợt)
+						</span>
+					)}
+				</div>
+			)}
+
+			{restoredFeedback && !showCompletion && (
+				<div
+					className="sentence-restored-feedback"
+					role="status"
+					data-testid="sentence-restored-feedback"
+				>
+					<strong>
+						{restoredFeedback.correct
+							? "Kết quả câu vừa ôn trước khi tải lại: Chính xác!"
+							: "Kết quả câu vừa ôn trước khi tải lại: Chưa đúng"}
+					</strong>
+					{restoredFeedback.vietnameseMeaning && (
+						<span>Nghĩa đúng: {restoredFeedback.vietnameseMeaning}</span>
+					)}
+					{restoredFeedback.signGloss && (
+						<span>Mô tả ký hiệu: {restoredFeedback.signGloss}</span>
+					)}
+				</div>
+			)}
+
 			{summary && summary.total > 0 && (
 				<progress
 					className="sentence-top-track"
-					value={summary.meaningCorrect}
+					value={reviewOnly ? Math.min(summary.total, tally.answered) : summary.meaningCorrect}
 					max={summary.total}
-					aria-label={`Đã hiểu ${summary.meaningCorrect} trên ${summary.total} bài học câu`}
+					aria-label={
+						reviewOnly
+							? `Đã ôn ${Math.min(summary.total, tally.answered)} trên ${summary.total} câu trong đợt này`
+							: `Đã hiểu ${summary.meaningCorrect} trên ${summary.total} bài học câu`
+					}
 				/>
 			)}
 
@@ -941,12 +1442,22 @@ function SentenceUnitScreen({
 							: "Chủ đề này chưa có bài học câu đã xuất bản"}
 					</h1>
 					<p>
-						Các bài học câu chỉ xuất hiện khi đã có video người ký thật và được duyệt đầy đủ. Hãy tiếp tục học và ôn các
-						từ trong chủ đề này trước nhé.
+						{reviewOnly
+							? "Không còn bài học câu nào đến hạn trong hàng đợi. Quay về Ôn hôm nay để xem tiến độ ngày và các từ cần ôn."
+							: "Các bài học câu chỉ xuất hiện khi đã có video người ký thật và được duyệt đầy đủ. Hãy tiếp tục học và ôn các từ trong chủ đề này trước nhé."}
 					</p>
 					<Button className="sentence-action-btn" asChild>
-						<AppLink href={topicId ? topicHref(topicId) : "/app/tu-dien"}>
-							Quay lại danh sách từ
+						<AppLink
+							href={
+								returnToToday
+									? todayReviewRoute.next
+									: topicId
+										? topicHref(topicId)
+										: "/app/tu-dien"
+							}
+							data-testid="sentence-empty-back-btn"
+						>
+							{returnToToday ? "Về Ôn hôm nay" : "Quay lại danh sách từ"}
 						</AppLink>
 					</Button>
 				</section>
@@ -958,10 +1469,15 @@ function SentenceUnitScreen({
 					topicName={topicName}
 					data={data}
 					tally={tally}
+					reviewOnly={reviewOnly}
+					fromTodayReview={fromTodayReview}
+					todayQueue={todayQueue}
 					onRestart={() => {
 						if (reviewOnly) {
+							clearSessionOnNextLoad.current = true;
 							setShowCompletion(false);
 							setVerdict(undefined);
+							setRestoredFeedback(undefined);
 							setTally({ answered: 0, correct: 0, firstTryCorrect: 0 });
 							setExerciseCache({});
 							setReloadSeq((n) => n + 1);
@@ -981,7 +1497,7 @@ function SentenceUnitScreen({
 				<div className="sentence-layout">
 					<div className="sentence-main">
 						<header className="sentence-unit-head">
-							<h1>{activeUnit.title}</h1>
+							<h1 ref={unitHeadingRef} tabIndex={-1}>{activeUnit.title}</h1>
 							<div className="sentence-badges">
 								<span className="sentence-pill tone-type">
 									{SENTENCE_UNIT_TYPE_LABELS[activeUnit.type]}
@@ -1167,7 +1683,12 @@ function SentenceUnitScreen({
 										</div>
 
 										<div className="sentence-arrange-zone">
-											<section className="sentence-arrange-slots" aria-label="Thứ tự ký hiệu bạn đã chọn">
+											<section
+												ref={arrangeSlotsRef}
+												tabIndex={-1}
+												className="sentence-arrange-slots"
+												aria-label="Thứ tự ký hiệu bạn đã chọn"
+											>
 												{arrangedIds.length === 0 ? (
 													<p className="sentence-arrange-placeholder">
 														Chọn các thẻ ký hiệu bên dưới để xếp thành câu hoàn chỉnh. Dùng nút mũi tên lên/xuống để đổi thứ tự.
@@ -1194,7 +1715,10 @@ function SentenceUnitScreen({
 																		className="sentence-icon-btn"
 																		disabled={lockedControls || idx === 0}
 																		aria-label={`Di chuyển “${label}” lên trước`}
-																		onClick={() => setArrangedIds((prev) => moveArrangedItem(prev, idx, -1))}
+																		onClick={() => {
+																			setArrangedIds((prev) => moveArrangedItem(prev, idx, -1));
+																			setArrangeAnnouncement(`Đã chuyển “${label}” lên vị trí ${idx}.`);
+																		}}
 																	>
 																		<ChevronUp size={16} aria-hidden="true" />
 																	</button>
@@ -1203,7 +1727,10 @@ function SentenceUnitScreen({
 																		className="sentence-icon-btn"
 																		disabled={lockedControls || idx === arrangedIds.length - 1}
 																		aria-label={`Di chuyển “${label}” xuống sau`}
-																		onClick={() => setArrangedIds((prev) => moveArrangedItem(prev, idx, 1))}
+																		onClick={() => {
+																			setArrangedIds((prev) => moveArrangedItem(prev, idx, 1));
+																			setArrangeAnnouncement(`Đã chuyển “${label}” xuống vị trí ${idx + 2}.`);
+																		}}
 																	>
 																		<ChevronDown size={16} aria-hidden="true" />
 																	</button>
@@ -1212,7 +1739,11 @@ function SentenceUnitScreen({
 																		className="sentence-icon-btn"
 																		disabled={lockedControls}
 																		aria-label={`Bỏ “${label}” khỏi thứ tự`}
-																		onClick={() => setArrangedIds((prev) => prev.filter((item) => item !== entryId))}
+																		onClick={() => {
+																			setArrangedIds((prev) => prev.filter((item) => item !== entryId));
+																			setArrangeAnnouncement(`Đã bỏ “${label}” khỏi thứ tự.`);
+																			window.requestAnimationFrame(() => arrangeSlotsRef.current?.focus());
+																		}}
 																	>
 																		<X size={16} aria-hidden="true" />
 																	</button>
@@ -1233,13 +1764,39 @@ function SentenceUnitScreen({
 															type="button"
 															className="sentence-bank-chip"
 															disabled={submitting || !!verdict || !!pendingSubmission}
-															onClick={() => setArrangedIds((prev) => [...prev, opt.id])}
+															onClick={() => {
+																const nextCount = arrangedIds.length + 1;
+																const remainingAfter = activeExercise.options.filter(
+																	(item) => item.id !== opt.id && !arrangedIds.includes(item.id),
+																);
+																setArrangedIds((prev) => [...prev, opt.id]);
+																setArrangeAnnouncement(`Đã thêm “${opt.text}” vào vị trí ${nextCount}.`);
+																window.requestAnimationFrame(() => {
+																	if (typeof document !== "undefined" && typeof document.querySelector === "function") {
+																		const nextTarget = remainingAfter.length > 0
+																			? document.querySelector<HTMLButtonElement>(
+																					`[data-testid="sentence-bank-${remainingAfter[0].id}"]`,
+																				)
+																			: document.querySelector<HTMLButtonElement>(
+																					'[data-testid="sentence-arrange-submit-btn"]',
+																				);
+																		if (nextTarget) {
+																			nextTarget.focus();
+																			return;
+																		}
+																	}
+																	arrangeSlotsRef.current?.focus();
+																});
+															}}
 															data-testid={`sentence-bank-${opt.id}`}
 														>
 															{opt.text}
 														</button>
 													))}
 											</fieldset>
+											<p className="sr-only" role="status" aria-live="polite" data-testid="sentence-arrange-status">
+												{arrangeAnnouncement}
+											</p>
 										</div>
 
 										{!verdict && !pendingSubmission && (
@@ -1249,7 +1806,11 @@ function SentenceUnitScreen({
 													variant="outline"
 													className="sentence-action-btn"
 													disabled={arrangedIds.length === 0 || submitting}
-													onClick={() => setArrangedIds([])}
+													onClick={() => {
+														setArrangedIds([]);
+														setArrangeAnnouncement("Đã xóa toàn bộ thứ tự để xếp lại.");
+														window.requestAnimationFrame(() => arrangeSlotsRef.current?.focus());
+													}}
 												>
 													Xếp lại
 												</Button>
@@ -1370,7 +1931,7 @@ function SentenceUnitScreen({
 										<div className="sentence-feedback-actions">
 											{verdict.correct ? (
 												<>
-													{nextUnlockedId ? (
+													{nextUnlockedId && !dailyCapReached ? (
 														<Button
 															type="button"
 															className="sentence-action-btn"
@@ -1384,10 +1945,14 @@ function SentenceUnitScreen({
 														<Button
 															type="button"
 															className="sentence-action-btn"
-															onClick={() => setShowCompletion(true)}
+															onClick={openCompletion}
 															data-testid="sentence-finish-btn"
 														>
-															<span>Xem tổng kết</span>
+															<span>
+																{dailyCapReached
+																	? "Xem tổng kết & về Ôn hôm nay"
+																	: "Xem tổng kết"}
+															</span>
 															<ArrowRight size={16} aria-hidden="true" />
 														</Button>
 													)}
@@ -1400,9 +1965,10 @@ function SentenceUnitScreen({
 															(reviewOnly &&
 																completedReviews.current.has(activeUnit.id))
 														}
-														onClick={() =>
-															void startFreshExercise(activeUnit, activeMode)
-														}
+														onClick={() => {
+															sessionVerdicts.current.delete(activeUnit.id);
+															void startFreshExercise(activeUnit, activeMode);
+														}}
 														data-testid="sentence-retry-new-btn"
 													>
 														<RotateCcw size={15} aria-hidden="true" />
@@ -1416,18 +1982,20 @@ function SentenceUnitScreen({
 														className="sentence-action-btn"
 														disabled={
 															exerciseBusy ||
+															dailyCapReached ||
 															(reviewOnly &&
 																completedReviews.current.has(activeUnit.id))
 														}
-														onClick={() =>
-															void startFreshExercise(activeUnit, activeMode)
-														}
+														onClick={() => {
+															sessionVerdicts.current.delete(activeUnit.id);
+															void startFreshExercise(activeUnit, activeMode);
+														}}
 														data-testid="sentence-retry-new-btn"
 													>
 														<RotateCcw size={15} aria-hidden="true" />
 														<span>Thử lại với lượt mới</span>
 													</Button>
-													{nextUnlockedId ? (
+													{nextUnlockedId && !dailyCapReached ? (
 														<Button
 															type="button"
 															variant="outline"
@@ -1443,10 +2011,14 @@ function SentenceUnitScreen({
 															type="button"
 															variant="outline"
 															className="sentence-action-btn"
-															onClick={() => setShowCompletion(true)}
+															onClick={openCompletion}
 															data-testid="sentence-finish-btn"
 														>
-															<span>Xem tổng kết</span>
+															<span>
+																{dailyCapReached
+																	? "Xem tổng kết & về Ôn hôm nay"
+																	: "Xem tổng kết"}
+															</span>
 														</Button>
 													)}
 												</>

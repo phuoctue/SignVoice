@@ -23,6 +23,31 @@ const topicA = "51a110ca1d1c700000000001";
 const topicB = "51a110ca1d1c700000000002";
 const topicC = "51a110ca1d1c700000000003";
 
+test("unknown sentence reviews never become caught up or zero", () => {
+	for (const sentenceReview of [null, undefined]) {
+		const model = buildHomeReviewModel({progress: {degraded: true,
+			summary: {total: 10, review: 0, sentenceReview}, items: []}});
+		assert.equal(model.mode, "unknown");
+		assert.equal(model.sentenceDue, null);
+	}
+});
+
+test("core Home data is published while optional cursor is stalled", async () => {
+	let release!: (value: unknown) => void;
+	const cursor = new Promise(resolve => {release = resolve;});
+	const request = (async (path: string) => path.endsWith('/cursor') ? cursor
+		: path.includes('/insights') ? {activity: []}
+		: {summary: {review: 0, sentenceReview: 0}, items: [
+			{topic: {_id: topicA}, summary: {learning: 1, total: 1}},
+		]}) as unknown as SessionRequest;
+	let published = false;
+	const pending = fetchLearningHomeData(request, undefined, () => {published = true;});
+	await new Promise(resolve => setImmediate(resolve));
+	assert.equal(published, true);
+	release({entryId: null, version: 0, page: 1, ordinal: 0, pageSize: 20});
+	await pending;
+});
+
 function dayRow(date: string, learned = 0, reviewed = 0, newWords = learned) {
 	return { date, learned, newWords, reviewed };
 }
@@ -187,7 +212,7 @@ test("buildHomeReviewModel produces due, caught_up, and new_learner modes accura
 			activity: [dayRow("2026-11-29", 5, 10)],
 		},
 		progress: {
-			summary: { total: 20, learning: 14, remembered: 6, review: 0 },
+			summary: { total: 20, learning: 14, remembered: 6, review: 0, sentenceReview: 0 },
 			items: [
 				{ topic: { _id: topicB, name: "Giao tiếp" }, summary: { total: 20, learning: 14, remembered: 6, review: 0 } },
 			],
@@ -207,7 +232,7 @@ test("buildHomeReviewModel produces due, caught_up, and new_learner modes accura
 			activity: [dayRow("2026-11-29", 0, 0)],
 		},
 		progress: {
-			summary: { total: 0, learning: 0, remembered: 0, review: 0 },
+			summary: { total: 0, learning: 0, remembered: 0, review: 0, sentenceReview: 0 },
 			items: [],
 			pagination: { page: 1, pages: 1, total: 0 },
 		},

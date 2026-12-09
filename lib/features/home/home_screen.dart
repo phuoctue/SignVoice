@@ -24,6 +24,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   Timer? _dictionaryWarmup;
+  String? _reviewQueueOwner;
+  bool _reviewQueueKnown = false;
   @override
   void initState() {
     super.initState();
@@ -58,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final auth = context.watch<AuthProvider>();
+    final reviewOwner = '${auth.user?.id}:${auth.accountEpoch}';
     final name = state.guest ? 'Khách' : state.name;
     final hour = DateTime.now().hour;
     final greeting = hour < 12
@@ -100,12 +103,21 @@ class _HomeScreenState extends State<HomeScreen> {
             key: ValueKey('home-queue:${auth.user?.id}:${auth.accountEpoch}'),
             service: context.read<LearningService>(),
             enabled: auth.isAuthenticated && auth.user?.isGuest == false,
+            onAvailabilityChanged: (known) {
+              if (!mounted) return;
+              setState(() {
+                _reviewQueueOwner = reviewOwner;
+                _reviewQueueKnown = known;
+              });
+            },
           ),
           const SizedBox(height: 12),
           TodayReviewCard(
             key: ValueKey('home-review:${auth.user?.id}:${auth.accountEpoch}'),
             service: context.read<LearningService>(),
             enabled: auth.isAuthenticated && auth.user?.isGuest == false,
+            queueUnknown:
+                _reviewQueueOwner != reviewOwner || !_reviewQueueKnown,
           ),
           const SizedBox(height: 24),
           const Heading('Giao tiếp', size: 18),

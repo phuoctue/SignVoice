@@ -2,6 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type AnswerMask, answerMaskRectsForKind } from "../../lib/learning-text";
+import {
+  classifyVideoMediaError,
+  classifyVideoPlayRejection,
+  reloadAndPlayVideo,
+  type VideoPlaybackError,
+} from "../../lib/video-playback";
 import { Button } from "../ui-app/button";
 import {
   type AnswerMaskBox,
@@ -20,7 +26,9 @@ export function SignVideo({ src, poster, label, describedBy, maskAnswer = false,
   maskAnswer?: AnswerMask;
   answerMask?: AnswerMaskBox;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<VideoPlaybackError | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [statusText, setStatusText] = useState("");
   const [frame, setFrame] = useState<{
     box: VideoMaskRect;
     media: { width: number; height: number };
@@ -31,7 +39,19 @@ export function SignVideo({ src, poster, label, describedBy, maskAnswer = false,
   const [playing, setPlaying] = useState(false);
   const [playback, setPlayback] = useState({ position: 0, duration: 0 });
   const videoRef = useRef<HTMLVideoElement>(null);
+  const retryBtnRef = useRef<HTMLButtonElement>(null);
+  const attemptRef = useRef(0);
   const posterSizeRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reset playback error state when video source changes.
+  useEffect(() => {
+    attemptRef.current += 1;
+    setError(null);
+    setRetrying(false);
+    setStatusText("");
+    setPlaying(false);
+    setPlayback({ position: 0, duration: 0 });
+  }, [src]);
 
   const updateMask = useCallback(() => {
     if (!maskAnswer) {
@@ -87,6 +107,51 @@ export function SignVideo({ src, poster, label, describedBy, maskAnswer = false,
     if (hasBottomMask) setPlayback({ position: video.currentTime, duration: video.duration || 0 });
   }
 
+  async function retryVideo(restoreFocus: boolean) {
+    const video = videoRef.current;
+    if (!video) return;
+    const attempt = ++attemptRef.current;
+    const shouldReload = Boolean(error) || Boolean(video.error) || video.readyState === 0;
+    setRetrying(true);
+    setStatusText("Đang tải lại video ký hiệu…");
+    try {
+      await reloadAndPlayVideo(video, { forceReload: shouldReload });
+      if (attempt !== attemptRef.current) return;
+      if (video.error) {
+        setError(classifyVideoMediaError(video.error));
+        setRetrying(false);
+        setStatusText("");
+        return;
+      }
+      setError(null);
+      setRetrying(false);
+      setStatusText("Đã tải lại video ký hiệu.");
+      updateMask();
+      if (hasBottomMask) setPlaying(true);
+      if (restoreFocus) {
+        window.requestAnimationFrame(() => videoRef.current?.focus());
+      }
+    } catch (err: unknown) {
+      if (attempt !== attemptRef.current) return;
+      setRetrying(false);
+      setStatusText("");
+      if (hasBottomMask) setPlaying(false);
+      setError((prev) => {
+        const next = classifyVideoPlayRejection(err, video.error);
+        if (
+          prev &&
+          !video.error &&
+          next.kind === "play_rejected" &&
+          (prev.kind === "network" || prev.kind === "decode" || prev.kind === "unsupported")
+        ) {
+          return prev;
+        }
+        return next;
+      });
+      window.requestAnimationFrame(() => retryBtnRef.current?.focus());
+    }
+  }
+
   return <>
     <div className="video-player" style={maskAnswer ? { position: "relative" } : undefined}>
       {/* biome-ignore lint/a11y/useMediaCaption: The approved DTO has no caption track; editorial movement instructions come from the entry. */}
@@ -103,10 +168,29 @@ export function SignVideo({ src, poster, label, describedBy, maskAnswer = false,
         controlsList={maskAnswer ? "nofullscreen nodownload" : undefined}
         disablePictureInPicture={Boolean(maskAnswer) || undefined}
         onLoadedMetadata={({ currentTarget }) => { updateMask(); updatePlayback(currentTarget); }}
+        onLoadedData={({ currentTarget }) => {
+          if (!currentTarget.error) {
+            setError(null);
+            setRetrying(false);
+          }
+        }}
         onTimeUpdate={({ currentTarget }) => updatePlayback(currentTarget)}
         onResize={updateMask}
-        onError={() => setFailed(true)}
-        onPlay={() => { setFailed(false); updateMask(); if (hasBottomMask) setPlaying(true); }}
+        onError={({ currentTarget }) => {
+          setRetrying(false);
+          setStatusText("");
+          if (hasBottomMask) setPlaying(false);
+          setError(classifyVideoMediaError(currentTarget.error));
+        }}
+        onPlaying={({ currentTarget }) => {
+          if (!currentTarget.error) {
+            setError(null);
+            setRetrying(false);
+          }
+          updateMask();
+          if (hasBottomMask) setPlaying(true);
+        }}
+        onPlay={() => { updateMask(); if (hasBottomMask) setPlaying(true); }}
         onPause={() => { if (hasBottomMask) setPlaying(false); }}
       />
       {masks.map((mask) => {
@@ -140,13 +224,28 @@ export function SignVideo({ src, poster, label, describedBy, maskAnswer = false,
     </div>
     {hasBottomMask && (
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <Button type="button" size="sm" variant="outline" onClick={() => {
+        <Button type="button" size="sm" variant="outline" disabled={retrying} onClick={() => {
           const video = videoRef.current;
           if (!video) return;
-          if (video.paused) void video.play().catch(() => setFailed(true));
-          else video.pause();
+          if (error || video.error || video.readyState === 0) {
+            void retryVideo(false);
+            return;
+          }
+          if (video.paused) {
+            const attempt = ++attemptRef.current;
+            void video.play().then(() => {
+              if (attempt !== attemptRef.current) return;
+              if (!video.error) setError(null);
+            }).catch((err: unknown) => {
+              if (attempt !== attemptRef.current) return;
+              setPlaying(false);
+              setError(classifyVideoPlayRejection(err, video.error));
+            });
+          } else {
+            video.pause();
+          }
         }}>
-          {playing ? "Tạm dừng" : "Phát video"}
+          {retrying ? "Đang tải…" : playing ? "Tạm dừng" : "Phát video"}
         </Button>
         <input type="range" aria-label="Vị trí phát video" min={0} max={playback.duration || 1}
           step={0.1} value={playback.position} disabled={!playback.duration} style={{ minWidth: 0, flex: 1 }}
@@ -159,6 +258,28 @@ export function SignVideo({ src, poster, label, describedBy, maskAnswer = false,
         />
       </div>
     )}
-    {failed && <p className="video-error" role="alert">Không phát được video. Vui lòng thử lại.</p>}
+    {error && (
+      <div
+        className="video-error"
+        role="alert"
+        data-testid="sign-video-error"
+        data-error-kind={error.kind}
+      >
+        <span className="video-error-text">{error.message}</span>
+        <button
+          ref={retryBtnRef}
+          type="button"
+          className="video-error-retry"
+          disabled={retrying}
+          onClick={() => void retryVideo(true)}
+          data-testid="sign-video-retry-btn"
+        >
+          {retrying ? "Đang tải lại…" : "Thử tải lại"}
+        </button>
+      </div>
+    )}
+    <p className="sr-only" role="status" aria-live="polite" data-testid="sign-video-status">
+      {statusText}
+    </p>
   </>;
 }

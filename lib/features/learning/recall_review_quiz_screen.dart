@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +11,7 @@ import '../../services/learning/learning_service.dart';
 import '../../services/media/sign_video_prefetch.dart';
 import '../../services/media/managed_media.dart';
 import '../../widgets/ui.dart';
+import 'learning_notebook_models.dart';
 import 'learning_widgets.dart';
 import 'learning_copy.dart';
 import 'quiz_practice_sheet.dart';
@@ -45,6 +48,8 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       submitFailed = false;
   bool showFrames = false, practiceOpen = false, exitConfirmed = false;
   bool dailyLimit = false;
+  ReviewQueue? todayQueueAfter;
+  bool todayQueueLoading = false, todayQueueFailed = false;
   LearningService get service => context.read<LearningService>();
   bool get busy => pending != null;
   bool get dirty => !listEquals(answers, saved);
@@ -140,6 +145,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       index = first < 0 ? 0 : first;
       syncInput();
       warm();
+      if (widget.todayReview && completed) {
+        unawaited(_refreshTodayQueueAfter());
+      }
     } catch (e) {
       if (mounted) error = message(e, 'Chưa tải được bài ôn tập. Hãy thử lại.');
     } finally {
@@ -293,8 +301,24 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     }
   }
 
+  Future<void> _refreshTodayQueueAfter() async {
+    if (!widget.todayReview || !mounted) return;
+    setState(() {
+      todayQueueLoading = true;
+      todayQueueFailed = false;
+    });
+    try {
+      final queue = await service.reviewQueue();
+      if (mounted) setState(() => todayQueueAfter = queue);
+    } catch (_) {
+      if (mounted) setState(() => todayQueueFailed = true);
+    } finally {
+      if (mounted) setState(() => todayQueueLoading = false);
+    }
+  }
+
   Future<void> submit() async {
-    if (busy) return;
+    if (busy || completed) return;
     final missing = questions.indexWhere((q) => !done(q));
     if (missing >= 0) {
       await move(missing);
@@ -311,6 +335,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       if (mounted) setState(() => apply(value));
       prefetch.warm([]);
       top();
+      if (widget.todayReview && mounted && completed) {
+        unawaited(_refreshTodayQueueAfter());
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -364,12 +391,12 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     if (await prepareExit() && mounted) backOrHome(context);
   }
 
-  Future<void> returnToday() async {
+  Future<void> returnToday([String? nextAction]) async {
     setState(() => exitConfirmed = true);
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     if (Navigator.of(context).canPop()) {
-      Navigator.pop(context);
+      Navigator.pop(context, nextAction);
     } else {
       replaceAppRoute(context, '/learn');
     }
@@ -684,6 +711,60 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     return null;
   }
 
+  Widget _todayQueueStatusCard() {
+    final queue = todayQueueAfter;
+    final scheme = Theme.of(context).colorScheme;
+    final capReached = queue?.remaining == 0;
+    return Semantics(
+      liveRegion: true,
+      child: AppCard(
+        key: const ValueKey('review-today-queue-status'),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (todayQueueLoading && queue == null)
+              const BodyText('Đang cập nhật hàng đợi Ôn hôm nay…')
+            else if (queue != null) ...[
+              Text(
+                capReached
+                    ? 'Bạn đã đạt mục tiêu hôm nay (${queue.reviewedToday ?? 0}/${queue.dailyLimit ?? 0})'
+                    : queue.reviewedToday != null && queue.dailyLimit != null
+                    ? 'Tiến độ hôm nay: ${queue.reviewedToday}/${queue.dailyLimit} · Còn ${queue.remaining ?? 0} lượt'
+                    : 'Hàng đợi Ôn hôm nay tạm thời chưa đầy đủ.',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: capReached ? scheme.error : scheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 6),
+              BodyText(
+                queue.canStartSentenceSession
+                    ? 'Bước tiếp theo: còn ${queue.sentenceBatchCount} câu đến hạn${queue.totalDueSentences > queue.sentenceBatchCount ? ' (tổng ${queue.totalDueSentences} câu)' : ''}${queue.canStartWordSession ? ' và ${queue.wordItemCount} từ' : ''}.'
+                    : queue.canStartWordSession
+                    ? 'Còn ${queue.wordItemCount} từ đến hạn trong mục tiêu hôm nay.'
+                    : queue.message,
+              ),
+            ] else
+              const BodyText(
+                'Kết quả đã được lưu. Quay về Ôn hôm nay để xem hàng đợi mới nhất.',
+              ),
+            if (todayQueueFailed || queue?.degraded == true) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: todayQueueLoading ? null : _refreshTodayQueueAfter,
+                  child: const Text('Cập nhật hàng đợi'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget results() {
     final result = LearningRecord.from(quiz!['result'] as Map);
     final items = (result['items'] as List? ?? [])
@@ -698,6 +779,10 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         const BodyText(
           'Kết quả ghi nhớ được lưu. Bạn có thể xem lại từng từ và luyện thêm bất cứ lúc nào.',
         ),
+        if (widget.todayReview) ...[
+          const SizedBox(height: 12),
+          _todayQueueStatusCard(),
+        ],
         const SizedBox(height: 16),
         if (summary != null)
           AppCard(
@@ -1029,7 +1114,34 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   Widget? footer() {
     if (loading || quiz == null) return null;
     if (widget.todayReview && (dailyLimit || completed)) {
-      return AppButton('Về Ôn hôm nay', onPressed: busy ? null : returnToday);
+      final canContinueSentences =
+          completed &&
+          !dailyLimit &&
+          todayQueueAfter?.canStartSentenceSession == true;
+      if (canContinueSentences) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppButton(
+              'Ôn tiếp câu đến hạn (${todayQueueAfter!.sentenceBatchCount} câu)',
+              key: const ValueKey('review-continue-sentences-btn'),
+              icon: Icons.arrow_forward,
+              onPressed: busy ? null : () => returnToday('continue_sentences'),
+            ),
+            const SizedBox(height: 8),
+            AppButton(
+              'Về Ôn hôm nay',
+              outlined: true,
+              onPressed: busy ? null : () => returnToday(),
+            ),
+          ],
+        );
+      }
+      return AppButton(
+        'Về Ôn hôm nay',
+        onPressed: busy ? null : () => returnToday(),
+      );
     }
     if (quiz!['libraryChanged'] == true && quiz!['status'] == 'ABANDONED') {
       return AppButton(

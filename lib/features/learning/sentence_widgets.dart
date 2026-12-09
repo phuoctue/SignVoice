@@ -11,6 +11,7 @@ import '../../services/media/sign_video_source.dart';
 import '../../services/media/video_source.dart';
 import '../../widgets/sign_video_surface.dart';
 import '../../widgets/ui.dart';
+import 'learning_notebook_models.dart';
 
 Color sentenceSuccessColor(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
@@ -262,10 +263,31 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
   VideoSource? _source;
   int _generation = 0;
   bool _loading = false;
+  bool _retrying = false;
   bool _foreground = true;
   bool _loop = false;
   double _rate = 1.0;
   String? _error;
+  String? _statusAnnouncement;
+
+  String _classifyVideoError(Object? error, String? platformDescription) {
+    final text = '${platformDescription ?? ''} ${error ?? ''}'.toLowerCase();
+    if (text.contains('decode') ||
+        text.contains('codec') ||
+        text.contains('format') ||
+        text.contains('media_err_decode')) {
+      return 'Không giải mã được video ký hiệu. Hãy bấm “Thử tải lại” hoặc thử thiết bị khác.';
+    }
+    if (text.contains('socket') ||
+        text.contains('network') ||
+        text.contains('timeout') ||
+        text.contains('http') ||
+        text.contains('connection') ||
+        text.contains('host')) {
+      return 'Không tải được video ký hiệu do lỗi kết nối mạng. Hãy kiểm tra mạng rồi bấm “Thử tải lại”.';
+    }
+    return 'Không phát được video ký hiệu. Vui lòng kiểm tra kết nối rồi bấm “Thử tải lại”.';
+  }
 
   @override
   void initState() {
@@ -297,7 +319,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
     }
   }
 
-  void _disposeVideo() {
+  void _disposeVideo({bool clearError = true}) {
     _generation++;
     _controller?.removeListener(_onVideoTick);
     _controller?.dispose();
@@ -305,11 +327,43 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
     _controller = null;
     _source = null;
     _loading = false;
-    _error = null;
+    _retrying = false;
+    if (clearError) {
+      _error = null;
+      _statusAnnouncement = null;
+    }
   }
 
   void _onVideoTick() {
-    if (mounted) setState(() {});
+    final controller = _controller;
+    if (!mounted || controller == null) return;
+    if (controller.value.hasError) {
+      final message = _classifyVideoError(
+        null,
+        controller.value.errorDescription,
+      );
+      final gen = _generation;
+      setState(() {
+        _error = message;
+        _statusAnnouncement = null;
+      });
+      unawaited(_cleanupBrokenController(controller, gen));
+      return;
+    }
+    setState(() {});
+  }
+
+  Future<void> _cleanupBrokenController(
+    VideoPlayerController broken,
+    int gen,
+  ) async {
+    if (!mounted || gen != _generation || _controller != broken) return;
+    broken.removeListener(_onVideoTick);
+    _controller = null;
+    _source?.dispose();
+    _source = null;
+    await broken.dispose();
+    if (mounted && gen == _generation) setState(() {});
   }
 
   @override
@@ -322,23 +376,61 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
   Future<void> _togglePlay() async {
     if (_loading || !_foreground || widget.pauseVideo) return;
     final current = _controller;
-    if (current != null && current.value.isInitialized) {
-      if (current.value.isPlaying) {
-        await current.pause();
-      } else {
-        await current.play();
+    if (current != null &&
+        current.value.isInitialized &&
+        !current.value.hasError) {
+      try {
+        if (current.value.isPlaying) {
+          await current.pause();
+        } else {
+          await current.play();
+        }
+        if (!mounted) return;
+        if (current.value.hasError) {
+          setState(
+            () => _error = _classifyVideoError(
+              null,
+              current.value.errorDescription,
+            ),
+          );
+          unawaited(_cleanupBrokenController(current, _generation));
+        } else {
+          setState(() => _error = null);
+        }
+      } catch (err) {
+        if (mounted) {
+          setState(
+            () => _error = _classifyVideoError(
+              err,
+              current.value.errorDescription,
+            ),
+          );
+        }
       }
-      if (mounted) setState(() {});
+      return;
+    }
+    if (_error != null || current?.value.hasError == true) {
+      await _retry();
       return;
     }
     await _loadAndPlay();
   }
 
-  Future<void> _loadAndPlay() async {
+  Future<void> _retry() async {
+    if (_loading || !_foreground || widget.pauseVideo) return;
+    _disposeVideo(clearError: false);
+    await _loadAndPlay(keepExistingError: true);
+  }
+
+  Future<void> _loadAndPlay({bool keepExistingError = false}) async {
     final gen = ++_generation;
     setState(() {
       _loading = true;
-      _error = null;
+      _retrying = keepExistingError;
+      if (!keepExistingError) _error = null;
+      _statusAnnouncement = keepExistingError
+          ? 'Đang tải lại video ký hiệu...'
+          : null;
     });
     VideoPlayerController? created;
     try {
@@ -352,6 +444,9 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
       _controller = created;
       await created.initialize().timeout(const Duration(seconds: 20));
       if (!mounted || gen != _generation) return;
+      if (created.value.hasError) {
+        throw StateError(created.value.errorDescription ?? 'decode error');
+      }
       created.addListener(_onVideoTick);
       await created.setVolume(0);
       await created.setLooping(_loop);
@@ -362,19 +457,33 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
       if (_foreground && !widget.pauseVideo) {
         await created.play();
       }
-    } catch (_) {
+      if (!mounted || gen != _generation) return;
+      if (created.value.hasError) {
+        throw StateError(created.value.errorDescription ?? 'playback error');
+      }
+      _error = null;
+      if (keepExistingError) {
+        _statusAnnouncement = 'Đã tải lại video ký hiệu.';
+      }
+    } catch (err) {
       if (mounted && gen == _generation) {
-        _error =
-            'Không phát được video ký hiệu. Vui lòng kiểm tra kết nối rồi bấm “Xem lại”.';
+        _error = _classifyVideoError(err, created?.value.errorDescription);
+        _statusAnnouncement = null;
         created?.removeListener(_onVideoTick);
-        await created?.dispose();
+        // Never await dispose() here: video_player's dispose() hangs forever if createWithOptions threw.
+        if (created != null) {
+          unawaited(created.dispose().catchError((_) {}));
+        }
         _source?.dispose();
         _source = null;
         _controller = null;
       }
     } finally {
       if (mounted && gen == _generation) {
-        setState(() => _loading = false);
+        setState(() {
+          _loading = false;
+          _retrying = false;
+        });
       }
     }
   }
@@ -382,7 +491,11 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
   Future<void> _setRate(double nextRate) async {
     setState(() => _rate = nextRate);
     final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) return;
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        controller.value.hasError) {
+      return;
+    }
     try {
       await controller.setPlaybackSpeed(nextRate);
       if (mounted) setState(() => _error = null);
@@ -400,7 +513,9 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
     final next = !_loop;
     setState(() => _loop = next);
     final controller = _controller;
-    if (controller != null && controller.value.isInitialized) {
+    if (controller != null &&
+        controller.value.isInitialized &&
+        !controller.value.hasError) {
       try {
         await controller.setLooping(next);
       } catch (_) {}
@@ -410,20 +525,36 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
   Future<void> _replay() async {
     if (_loading || !_foreground || widget.pauseVideo) return;
     final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) {
-      await _loadAndPlay();
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        controller.value.hasError ||
+        _error != null) {
+      await _retry();
       return;
     }
     try {
-      setState(() => _error = null);
       await controller.seekTo(Duration.zero);
       if (!mounted || !_foreground || widget.pauseVideo) return;
       await controller.play();
-    } catch (_) {
+      if (!mounted) return;
+      if (controller.value.hasError) {
+        setState(
+          () => _error = _classifyVideoError(
+            null,
+            controller.value.errorDescription,
+          ),
+        );
+        unawaited(_cleanupBrokenController(controller, _generation));
+      } else {
+        setState(() => _error = null);
+      }
+    } catch (err) {
       if (mounted) {
         setState(
-          () => _error =
-              'Không phát được video ký hiệu. Vui lòng kiểm tra kết nối rồi bấm “Xem lại”.',
+          () => _error = _classifyVideoError(
+            err,
+            controller.value.errorDescription,
+          ),
         );
       }
     }
@@ -438,7 +569,11 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ready = _controller?.value.isInitialized == true;
+    final danger = sentenceDangerColor(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ready =
+        _controller?.value.isInitialized == true &&
+        _controller?.value.hasError != true;
     final playing = ready && _controller!.value.isPlaying;
 
     return Semantics(
@@ -473,7 +608,10 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                                 height: _controller!.value.size.height > 0
                                     ? _controller!.value.size.height
                                     : 720,
-                                child: SignVideoSurface(_controller!),
+                                child: SignVideoSurface(
+                                  _controller!,
+                                  label: 'Video ký hiệu ${widget.title}',
+                                ),
                               ),
                             ),
                             Positioned(
@@ -544,7 +682,9 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                               children: [
                                 if (_loading)
                                   Semantics(
-                                    label: 'Đang tải video ký hiệu',
+                                    label: _retrying
+                                        ? 'Đang tải lại video ký hiệu'
+                                        : 'Đang tải video ký hiệu',
                                     child: const CircularProgressIndicator(
                                       color: Colors.white,
                                     ),
@@ -552,26 +692,34 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                                 else
                                   Semantics(
                                     button: true,
-                                    label: 'Phát video ${widget.title}',
+                                    label: _error != null
+                                        ? 'Thử tải lại video ${widget.title}'
+                                        : 'Phát video ${widget.title}',
                                     child: InkWell(
-                                      onTap: _togglePlay,
+                                      onTap: _error != null
+                                          ? _retry
+                                          : _togglePlay,
                                       borderRadius: BorderRadius.circular(40),
                                       child: Container(
                                         width: 64,
                                         height: 64,
                                         decoration: BoxDecoration(
-                                          color: Colors.white.withValues(
-                                            alpha: .16,
-                                          ),
+                                          color: (_error != null
+                                                  ? const Color(0xFFEF4444)
+                                                  : Colors.white)
+                                              .withValues(alpha: .18),
                                           shape: BoxShape.circle,
                                           border: Border.all(
-                                            color: Colors.white.withValues(
-                                              alpha: .4,
-                                            ),
+                                            color: (_error != null
+                                                    ? const Color(0xFFFCA5A5)
+                                                    : Colors.white)
+                                                .withValues(alpha: .5),
                                           ),
                                         ),
-                                        child: const Icon(
-                                          Icons.play_arrow_rounded,
+                                        child: Icon(
+                                          _error != null
+                                              ? Icons.refresh_rounded
+                                              : Icons.play_arrow_rounded,
                                           color: Colors.white,
                                           size: 36,
                                         ),
@@ -581,7 +729,11 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                                 const SizedBox(height: 10),
                                 Text(
                                   _loading
-                                      ? 'Đang tải video người ký...'
+                                      ? (_retrying
+                                            ? 'Đang tải lại video người ký...'
+                                            : 'Đang tải video người ký...')
+                                      : _error != null
+                                      ? 'Không phát được video ký hiệu'
                                       : 'Chạm để xem video ký hiệu',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
@@ -672,8 +824,74 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
             ),
             if (_error != null) ...[
               const SizedBox(height: 10),
-              Semantics(liveRegion: true, child: Notice(_error!)),
-            ],
+              Semantics(
+                liveRegion: true,
+                container: true,
+                child: Container(
+                  key: const ValueKey('sentence-video-error'),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: danger.withValues(alpha: dark ? .16 : .08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: danger.withValues(alpha: dark ? .5 : .38),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ExcludeSemantics(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Icon(
+                                Icons.warning_amber_rounded,
+                                color: danger,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _error!,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                height: 1.45,
+                                fontWeight: FontWeight.w600,
+                                color: danger,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FilledButton.icon(
+                          key: const ValueKey('sentence-video-retry-btn'),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: _loading ? null : _retry,
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: Text(
+                            _retrying ? 'Đang tải lại...' : 'Thử tải lại',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ] else if (_statusAnnouncement != null)
+              Semantics(
+                liveRegion: true,
+                label: _statusAnnouncement,
+                child: const SizedBox.shrink(),
+              ),
           ],
         ),
       ),
@@ -1015,6 +1233,9 @@ class SentenceCompletionView extends StatelessWidget {
     required this.onSelectUnit,
     required this.onBackToTopic,
     required this.onExploreDictionary,
+    this.reviewOnly = false,
+    this.fromTodayReview = false,
+    this.todayQueue,
   });
 
   final String topicName;
@@ -1024,6 +1245,9 @@ class SentenceCompletionView extends StatelessWidget {
   final ValueChanged<String> onSelectUnit;
   final VoidCallback onBackToTopic;
   final VoidCallback onExploreDictionary;
+  final bool reviewOnly;
+  final bool fromTodayReview;
+  final ReviewQueue? todayQueue;
 
   @override
   Widget build(BuildContext context) {
@@ -1034,6 +1258,15 @@ class SentenceCompletionView extends StatelessWidget {
     final allUnderstood =
         data.summary.total > 0 &&
         data.summary.meaningCorrect >= data.summary.total;
+    final dailyCapReached =
+        fromTodayReview && todayQueue != null && todayQueue!.remaining == 0;
+    final batchTotalDue = data.totalDue ?? data.units.length;
+    final remainingBeyondBatch = math.max(0, batchTotalDue - data.units.length);
+    final hasMoreSentences =
+        !dailyCapReached &&
+        (remainingBeyondBatch > 0 ||
+            todayQueue?.canStartSentenceSession == true ||
+            tally.answered > tally.correct);
 
     Widget statBox({
       required String label,
@@ -1100,16 +1333,24 @@ class SentenceCompletionView extends StatelessWidget {
           Semantics(
             header: true,
             child: Text(
-              allUnderstood
-                  ? 'Hoàn thành phần học câu!'
-                  : 'Hoàn thành các câu đã mở khóa!',
+              reviewOnly
+                  ? (dailyCapReached
+                        ? 'Bạn đã đạt mục tiêu ôn hôm nay!'
+                        : 'Hoàn tất đợt ôn câu!')
+                  : (allUnderstood
+                        ? 'Hoàn thành phần học câu!'
+                        : 'Hoàn thành các câu đã mở khóa!'),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            'Chủ đề: $topicName. ${lockedCount > 0 ? 'Bạn đã luyện xong các câu hiện mở khóa. Còn $lockedCount câu đang khóa chờ bạn ghi nhớ thêm từ trong chủ đề.' : 'Bạn đã hoàn tất toàn bộ bài học câu trong chủ đề này. Lịch ôn tập ngắt quãng cho câu được theo dõi độc lập với tiến độ từng từ.'}',
+            reviewOnly
+                ? (dailyCapReached && todayQueue != null
+                      ? 'Tiến độ hôm nay đã đạt ${todayQueue!.reviewedToday ?? 0}/${todayQueue!.dailyLimit ?? 0}. Quay về Ôn hôm nay để xem trạng thái hàng đợi mới nhất.'
+                      : 'Bạn đã hoàn tất đợt ôn gồm ${data.units.length} câu${remainingBeyondBatch > 0 ? ' (tổng $batchTotalDue câu đến hạn; còn $remainingBeyondBatch câu ở đợt tiếp theo).' : '.'}${todayQueue?.reviewedToday != null && todayQueue?.dailyLimit != null ? ' Tiến độ hôm nay: ${todayQueue!.reviewedToday}/${todayQueue!.dailyLimit} · Còn ${todayQueue!.remaining ?? 0} lượt.' : ' Lịch ôn giãn cách cho câu được cập nhật độc lập với tiến độ từng từ.'}')
+                : 'Chủ đề: $topicName. ${lockedCount > 0 ? 'Bạn đã luyện xong các câu hiện mở khóa. Còn $lockedCount câu đang khóa chờ bạn ghi nhớ thêm từ trong chủ đề.' : 'Bạn đã hoàn tất toàn bộ bài học câu trong chủ đề này. Lịch ôn tập ngắt quãng cho câu được theo dõi độc lập với tiến độ từng từ.'}',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
@@ -1117,13 +1358,41 @@ class SentenceCompletionView extends StatelessWidget {
               color: scheme.onSurfaceVariant,
             ),
           ),
+          if (reviewOnly && todayQueue != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const ValueKey('sentence-completion-today-status'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: dailyCapReached
+                    ? scheme.errorContainer.withValues(alpha: .4)
+                    : scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: dailyCapReached ? scheme.error : scheme.outlineVariant,
+                ),
+              ),
+              child: Text(
+                dailyCapReached
+                    ? 'Đã đạt mục tiêu ôn hôm nay (${todayQueue!.reviewedToday ?? 0}/${todayQueue!.dailyLimit ?? 0}).'
+                    : 'Ôn hôm nay: ${todayQueue!.reviewedToday ?? 0}/${todayQueue!.dailyLimit ?? 0} · Còn ${todayQueue!.remaining ?? 0} lượt${todayQueue!.canStartWordSession ? ' · Còn ${todayQueue!.wordItemCount} từ đến hạn' : ''}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: dailyCapReached ? scheme.error : scheme.onSurface,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           LayoutBuilder(
             builder: (context, constraints) {
               final stats = [
                 statBox(
-                  label: 'Câu đã hiểu',
-                  value: '${data.summary.meaningCorrect}/${data.summary.total}',
+                  label: reviewOnly ? 'Đúng trong phiên' : 'Câu đã hiểu',
+                  value: reviewOnly
+                      ? '${tally.correct}/${tally.answered}'
+                      : '${data.summary.meaningCorrect}/${data.summary.total}',
                   accent: true,
                 ),
                 statBox(
@@ -1131,8 +1400,12 @@ class SentenceCompletionView extends StatelessWidget {
                   value: '${tally.firstTryCorrect}/${tally.answered}',
                 ),
                 statBox(
-                  label: 'Câu đã mở khóa',
-                  value: '${data.summary.unlocked}/${data.summary.total}',
+                  label: reviewOnly ? 'Số câu đợt này' : 'Câu đã mở khóa',
+                  value: reviewOnly
+                      ? (remainingBeyondBatch > 0
+                            ? '${data.units.length}/$batchTotalDue'
+                            : '${data.units.length}')
+                      : '${data.summary.unlocked}/${data.summary.total}',
                 ),
               ];
               if (constraints.maxWidth >= 560) {
@@ -1222,31 +1495,82 @@ class SentenceCompletionView extends StatelessWidget {
             spacing: 10,
             runSpacing: 10,
             children: [
-              FilledButton.icon(
-                key: const ValueKey('sentence-completion-back-btn'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
+              if (fromTodayReview) ...[
+                FilledButton.icon(
+                  key: const ValueKey('sentence-completion-back-btn'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                  onPressed: onBackToTopic,
+                  icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                  label: Text(
+                    !dailyCapReached && todayQueue?.canStartWordSession == true
+                        ? 'Về Ôn hôm nay (${todayQueue!.wordItemCount} từ còn lại)'
+                        : 'Về Ôn hôm nay',
                   ),
                 ),
-                onPressed: onBackToTopic,
-                icon: Icon(
-                  lockedCount > 0
-                      ? Icons.menu_book_outlined
-                      : Icons.arrow_back_rounded,
-                  size: 18,
+                if (hasMoreSentences)
+                  OutlinedButton.icon(
+                    key: const ValueKey('sentence-completion-restart-btn'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
+                    onPressed: onRestart,
+                    icon: const Icon(Icons.replay_rounded, size: 18),
+                    label: Text(
+                      remainingBeyondBatch > 0
+                          ? 'Ôn đợt câu tiếp theo (còn $remainingBeyondBatch câu)'
+                          : 'Tải đợt câu tiếp theo',
+                    ),
+                  ),
+              ] else ...[
+                FilledButton.icon(
+                  key: const ValueKey('sentence-completion-back-btn'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                  onPressed: onBackToTopic,
+                  icon: Icon(
+                    lockedCount > 0
+                        ? Icons.menu_book_outlined
+                        : Icons.arrow_back_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    lockedCount > 0
+                        ? 'Học thêm từ để mở khóa câu còn lại'
+                        : 'Quay lại chủ đề',
+                  ),
                 ),
-                label: Text(
-                  lockedCount > 0
-                      ? 'Học thêm từ để mở khóa câu còn lại'
-                      : 'Quay lại chủ đề',
-                ),
-              ),
-              if (data.summary.unlocked > 0)
-                OutlinedButton.icon(
-                  key: const ValueKey('sentence-completion-restart-btn'),
+                if (data.summary.unlocked > 0)
+                  OutlinedButton.icon(
+                    key: const ValueKey('sentence-completion-restart-btn'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
+                    onPressed: onRestart,
+                    icon: const Icon(Icons.replay_rounded, size: 18),
+                    label: Text(
+                      reviewOnly ? 'Ôn đợt câu tiếp theo' : 'Luyện lại từ đầu',
+                    ),
+                  ),
+                OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(
@@ -1254,21 +1578,10 @@ class SentenceCompletionView extends StatelessWidget {
                       vertical: 12,
                     ),
                   ),
-                  onPressed: onRestart,
-                  icon: const Icon(Icons.replay_rounded, size: 18),
-                  label: const Text('Luyện lại từ đầu'),
+                  onPressed: onExploreDictionary,
+                  child: const Text('Khám phá từ điển'),
                 ),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                ),
-                onPressed: onExploreDictionary,
-                child: const Text('Khám phá từ điển'),
-              ),
+              ],
             ],
           ),
         ],

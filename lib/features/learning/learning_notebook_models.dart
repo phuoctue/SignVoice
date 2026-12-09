@@ -1,3 +1,7 @@
+import 'dart:math' as math;
+
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'practice_model.dart';
 
 /// Strict readers for the notebook endpoints; unknown additive fields are allowed.
@@ -131,7 +135,91 @@ class ReviewQueue {
   late final bool degraded;
   late final String message;
   int get stubborn => items.where((row) => row['stubborn'] == true).length;
-  bool get hasWords => items.any((row) => row['type'] == 'WORD');
+  int get wordItemCount => items.where((row) => row['type'] == 'WORD').length;
+  int get sentenceItemCount =>
+      items.where((row) => row['type'] == 'SENTENCE').length;
+  bool get hasWords => wordItemCount > 0;
+  bool get hasSentences => sentenceItemCount > 0;
+  bool get remainingAllowsReview => remaining == null || remaining! > 0;
+  bool get canStartWordSession => hasWords && remainingAllowsReview;
+  bool get canStartSentenceSession => hasSentences && remainingAllowsReview;
+  bool get isLimitReached =>
+      !degraded && words != null && remaining == 0 && items.isEmpty;
+  bool get isMixed => canStartWordSession && canStartSentenceSession;
+  bool get isSentencesOnly => !canStartWordSession && canStartSentenceSession;
+  bool get isWordsOnly => canStartWordSession && !canStartSentenceSession;
+  int get totalDueSentences => sentences ?? sentenceItemCount;
+
+  static const int sentenceBatchLimit = 30;
+  static const String mobileDefaultReviewFormat = 'RECALL';
+
+  int get availableWordsForSession {
+    if (!canStartWordSession) return 0;
+    if (remaining != null && items.length >= remaining! && words != null) {
+      return math.max(wordItemCount, math.min(words!, remaining!));
+    }
+    return wordItemCount;
+  }
+
+  int estimateWordQuestions(int minutes) {
+    if (!canStartWordSession) return 0;
+    final byMinutes = math.min(minutes * 2, 20);
+    final byRemaining = remaining ?? byMinutes;
+    return math.max(
+      0,
+      math.min(byMinutes, math.min(byRemaining, availableWordsForSession)),
+    );
+  }
+
+  int? remainingAfterWords(int minutes) {
+    if (remaining == null) return null;
+    return math.max(0, remaining! - estimateWordQuestions(minutes));
+  }
+
+  int get sentenceBatchCount {
+    if (!canStartSentenceSession) return 0;
+    final cap = remaining ?? sentenceBatchLimit;
+    final pool = math.max(sentenceItemCount, totalDueSentences);
+    return math.min(sentenceBatchLimit, math.min(cap, pool));
+  }
+
+  int sentenceStepCount(int minutes) {
+    if (!canStartSentenceSession) return 0;
+    if (!canStartWordSession) return sentenceBatchCount;
+    final cap = remainingAfterWords(minutes) ?? sentenceBatchLimit;
+    final pool = math.max(sentenceItemCount, totalDueSentences);
+    return math.min(sentenceBatchLimit, math.min(cap, pool));
+  }
+
+  bool get hasSentenceOverflowBeyondBatch =>
+      totalDueSentences > sentenceBatchLimit;
+  bool get sentenceCappedByDailyGoal =>
+      remaining != null && totalDueSentences > remaining!;
+}
+
+const String _todayReviewFormatPrefsKey = 'signvoice_today_review_format';
+
+Future<({String format, bool remembered})> readPreferredReviewFormat() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getString(_todayReviewFormatPrefsKey);
+    if (stored != null && (stored == 'RECALL' || stored == 'VIDEO_CHOICE')) {
+      return (format: stored, remembered: true);
+    }
+  } catch (_) {
+    // Keep default format when SharedPreferences is unavailable (e.g. unit tests).
+  }
+  return (format: ReviewQueue.mobileDefaultReviewFormat, remembered: false);
+}
+
+Future<void> writePreferredReviewFormat(String format) async {
+  if (format != 'RECALL' && format != 'VIDEO_CHOICE') return;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_todayReviewFormatPrefsKey, format);
+  } catch (_) {
+    // Ignore storage failures cleanly.
+  }
 }
 
 class MistakesPage {

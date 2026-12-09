@@ -151,6 +151,15 @@ class SecureTokenStorage implements TokenStore {
   Future<void> clearAll() async {
     await clearTokens();
     await init();
+    final owner = _prefs!.getString(ApiConfig.userIdKey);
+    if (owner != null) {
+      final prefix = 'signvoice.study.v1:$owner:';
+      for (final key in _prefs!.getKeys().where(
+        (key) => key.startsWith(prefix) && key.endsWith(':cursorPending'),
+      )) {
+        await _prefs!.remove(key);
+      }
+    }
     await _prefs!.remove(ApiConfig.userIdKey);
     await _prefs!.remove(ApiConfig.userRoleKey);
   }

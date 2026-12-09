@@ -55,8 +55,21 @@ export function errorHandler(
   else if (err.code === 11000) {
     statusCode = 409;
     errorCode = ErrorCodes.CONFLICT;
-    const field = Object.keys(err.keyPattern!)[0];
-    message = `${field} already exists`;
+    const field = Object.keys(err.keyPattern ?? {})[0];
+    message = field ? `${field} already exists` : 'Resource already exists';
+  }
+  // Driver availability/deadline failures can be retried; never expose database details.
+  else if (isMongoError && (
+    [50, 91, 112, 189, 262, 11600, 11602, 10107, 13435, 13436].includes(Number(err.code)) ||
+    err instanceof mongo.MongoNetworkError || err instanceof mongo.MongoServerSelectionError ||
+    err instanceof mongo.MongoOperationTimeoutError ||
+    ['MongoWaitQueueTimeoutError', 'MongooseServerSelectionError'].includes(err.name) ||
+    (err instanceof mongo.MongoError && (err.hasErrorLabel('RetryableWriteError') || err.hasErrorLabel('TransientTransactionError')))
+  )) {
+    statusCode = 503;
+    errorCode = 'DATABASE_UNAVAILABLE';
+    message = 'Dữ liệu tạm thời chưa khả dụng. Vui lòng thử lại sau.';
+    res.setHeader('Retry-After', '1');
   }
   // Handle Mongoose cast errors (invalid ObjectId)
   else if (err instanceof MongooseError.CastError) {
