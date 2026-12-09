@@ -1,6 +1,6 @@
 import { clearLearningCache, reconcileLearningSnapshotOwner } from "./learning-today.ts";
 
-type BrowserPreferences = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+type BrowserPreferences = Pick<Storage, "getItem" | "setItem" | "removeItem"> & Partial<Pick<Storage, 'length' | 'key'>>;
 const userIdKey = "flutter.user_id";
 const userRoleKey = "flutter.user_role";
 // Same value as userIdKey once the server has said that this id is not a guest.
@@ -55,6 +55,18 @@ export function watchLearningSession() {
 
 export function clearSessionHint(store: BrowserPreferences) {
   clearLearningCache();
+  try {
+    const owner: unknown = JSON.parse(store.getItem(userIdKey) ?? 'null');
+    if (typeof owner === 'string' && store.key) {
+      const prefix = `signvoice.study.position.v1:${owner}:`;
+      for (let i = (store.length ?? 0) - 1; i >= 0; i--) {
+        const key = store.key(i);
+        if (!key?.startsWith(prefix)) continue;
+        const position = record(JSON.parse(store.getItem(key) ?? 'null'));
+        if (position?.pending) store.setItem(key, JSON.stringify({...position, pending: false}));
+      }
+    }
+  } catch { /* Discard queued writes even if local storage is unavailable. */ }
   store.removeItem(userRoleKey);
   store.removeItem(userIdKey);
   store.removeItem(memberKey);

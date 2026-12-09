@@ -75,6 +75,29 @@ components:
       description: JWT access token nhận được từ endpoint đăng nhập
 
   schemas:
+    StudyCursorResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: {type: boolean}
+        error:
+          type: object
+          properties:
+            code: {type: string}
+            message: {type: string}
+        data:
+          type: object
+          required: [entryId, version, contentVersion, updatedAt, page, ordinal, pageSize]
+          properties:
+            entryId: {type: string, nullable: true}
+            word: {type: string, nullable: true}
+            version: {type: integer, minimum: 0}
+            contentVersion: {type: string, nullable: true}
+            updatedAt: {type: string, format: date-time, nullable: true}
+            page: {type: integer, minimum: 1}
+            ordinal: {type: integer, minimum: 0}
+            pageSize: {type: integer, enum: [20]}
+            fallbackReason: {type: string, enum: [NO_CURSOR, ENTRY_UNAVAILABLE, ENTRY_LOCKED]}
     LearningQueueItem:
       type: object
       required: [type, entryId, topicId, topicTitle, word, stage, dueAt, stubborn]
@@ -3797,7 +3820,7 @@ paths:
   /api/v1/learning/topics/{id}:
     get:
       tags: [Dictionary]
-      summary: Read ten topic words with images, videos and personal progress
+      summary: Read twenty topic words with images, videos and personal progress
       operationId: getLearningTopic
       security: [{ bearerAuth: [] }]
       parameters:
@@ -3835,6 +3858,61 @@ paths:
                             signTemplate:
                               $ref: '#/components/schemas/SignTemplate'
         '404': { description: Topic unavailable }
+  /api/v1/learning/topics/{id}/cursor:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+    get:
+      tags: [Dictionary]
+      operationId: getLearningStudyCursor
+      summary: Resolve the owner's saved study word in the current published order
+      description: 'Requires an existing enrollment and active topic/trial. Never creates enrollment. Ordered by word,_id; returns pageSize 20 and one-based ordinal/page. Optional entryId locates a legacy local identity without changing storage. An unavailable or locked identity falls back to the first accessible LEARNING word, then the first accessible word; empty topics return entryId null and ordinal 0. Read limit 120/minute/owner; no-store.'
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: entryId, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+      responses:
+        '200':
+          description: Resolved cursor; version zero means no saved cursor
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StudyCursorResponse'}
+        '400': {description: Invalid identifier or unexpected query field}
+        '401': {description: Authentication required}
+        '403': {description: Trial inactive or expired}
+        '404': {description: Active topic or owner enrollment missing}
+        '429': {description: Owner read limit reached}
+    patch:
+      tags: [Dictionary]
+      operationId: updateLearningStudyCursor
+      summary: Save navigation position with optimistic concurrency
+      description: 'Owner enrollment only. Validates ACTIVE topic, PUBLISHED entry in that topic and existing lesson unlocks. No enrollment, progress, event, score or reward evaluation is created. Version increments and updatedAt are server generated; contentVersion records entry updatedAt. Same-entry duplicate with the expected version or expectedVersion+1 is idempotent. A stale different position returns 409 CURSOR_CONFLICT with latest resolved cursor in data. Separate limit 60/minute/owner. No userId or client timestamps accepted; no-store.'
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [entryId, expectedVersion]
+              properties:
+                entryId: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+                expectedVersion: {type: integer, minimum: 0, maximum: 9007199254740990}
+      responses:
+        '200':
+          description: Saved cursor or identical retry
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StudyCursorResponse'}
+        '400': {description: Invalid body, query or identifier}
+        '401': {description: Authentication required}
+        '403': {description: Trial inactive or expired}
+        '404': {description: Owner enrollment, topic or published entry missing}
+        '409':
+          description: 'CURSOR_ENTRY_LOCKED or CURSOR_CONFLICT; only CURSOR_CONFLICT includes latest cursor in data'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StudyCursorResponse'}
+        '429': {description: Owner write limit reached}
   /api/v1/learning/topics/{id}/start:
     post:
       tags: [Dictionary]

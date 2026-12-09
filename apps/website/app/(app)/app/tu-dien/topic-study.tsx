@@ -28,6 +28,7 @@ import { AppHeaderContent } from "../../../../components/app-shell";
 import { ImageLightbox, type LightboxImage, safeLightboxImageSrc } from "../../../../components/ui-app/image-lightbox";
 import { SignVideo } from "../../../../components/ui/sign-video";
 import { record } from "../../../../lib/auth-session";
+import {readStudyCursor, saveStudyCursor, type StudyCursor} from '../../../../lib/study-cursor';
 import {
 	buildBypassAttemptPayload,
 	type CameraAttemptVerdict,
@@ -152,6 +153,13 @@ function TopicStudySession({
 	const [finished, setFinished] = useState(false);
 	const [busy, setBusy] = useState(true);
 	const [error, setError] = useState("");
+	const cursorRef = useRef<StudyCursor | null>(null);
+	const cursorLoaded = useRef(false);
+	const resumeAnchor = useRef<string | null>(null);
+	const [cursorConflict, setCursorConflict] = useState<StudyCursor | null>(null);
+	const [cursorStatus, setCursorStatus] = useState('');
+	const [cursorRetry, setCursorRetry] = useState(0);
+	const cursorSave = useRef<AbortController | null>(null);
 	useOnlineRetry(Boolean(error), () => setRevision(value => value + 1));
 	const [unresolvedWordMessage, setUnresolvedWordMessage] = useState("");
 	const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -176,7 +184,7 @@ function TopicStudySession({
 	const seenIdsRef = useRef(seenIds);
 	seenIdsRef.current = seenIds;
 
-	useEffect(() => () => refreshAbortRef.current?.abort(), []);
+	useEffect(() => () => {refreshAbortRef.current?.abort(); cursorSave.current?.abort();}, []);
 
 	useEffect(() => {
 		if (busy || !data?.items.length) return;
@@ -248,6 +256,30 @@ function TopicStudySession({
 
 			setCameraPolicy(loadedPolicy);
 			const gateRequired = loadedPolicy.requiredForProgress;
+			if (!cursorLoaded.current && topic.enrolled) {
+				try {
+					const cursor = await readStudyCursor(request, id, controller.signal);
+					if (controller.signal.aborted) return;
+					cursorRef.current = cursor;
+					resumeAnchor.current = cursor.entryId;
+					cursorLoaded.current = true;
+					// Server identity wins over stale account-local storage on normal resume.
+					if (resume.current && cursor.version > 0) {
+						const local = savedPositionPending.current;
+						if (local?.pending && local.wordId !== cursor.entryId) {
+							setCursorConflict(cursor);
+						} else {
+						savedPositionPending.current = undefined;
+						resume.current = false;
+						initialWordPending.current = cursor.entryId ?? undefined;
+						if (cursor.page !== page) {setPage(cursor.page); return;}
+						}
+					}
+				} catch {
+					if (controller.signal.aborted) return;
+					setCursorStatus('Chưa đồng bộ vị trí. Vị trí trên máy vẫn được giữ.');
+				}
+			}
 
 			for (const item of topic.items) {
 				cachedWordsRef.current.set(item.id, item);
@@ -259,6 +291,7 @@ function TopicStudySession({
 				const located = await locateStudyPosition(
 					saved ? { wordId: saved.wordId } : { legacyPage }, page, topic,
 					(candidatePage) => request(topicPageUrl(id, candidatePage, "ALL"), decodeTopic, { signal: controller.signal }),
+					wordId => readStudyCursor(request, id, controller.signal, wordId),
 				);
 				if (controller.signal.aborted) return;
 				legacyPagePending.current = undefined;
@@ -321,20 +354,13 @@ function TopicStudySession({
 			if (requestedWord) {
 				const requestedIdx = topic.items.findIndex((item) => item.id === requestedWord);
 				if (requestedIdx < 0) {
-					for (let candidatePage = 1; candidatePage <= topic.pages; candidatePage += 1) {
-						if (candidatePage === page) continue;
-						const candidate = await request(topicPageUrl(id, candidatePage, "ALL"), decodeTopic, {
-							signal: controller.signal,
-						});
-						if (controller.signal.aborted) return;
-						for (const item of candidate.items) {
-							cachedWordsRef.current.set(item.id, item);
-						}
-						if (candidate.items.some((item) => item.id === requestedWord)) {
-							prefetchedTopicRef.current = { page: candidatePage, topic: candidate, policy: loadedPolicy };
-							setPage(candidatePage);
-							return;
-						}
+					const located = await locateStudyPosition({wordId: requestedWord}, page, topic,
+						candidatePage => request(topicPageUrl(id, candidatePage, 'ALL'), decodeTopic, {signal: controller.signal}),
+						wordId => readStudyCursor(request, id, controller.signal, wordId));
+					if (controller.signal.aborted) return;
+					if (located && located.page !== page) {
+						prefetchedTopicRef.current = {page: located.page, topic: located.topic, policy: loadedPolicy};
+						setPage(located.page); return;
 					}
 					setData(topic);
 					setSelected("");
@@ -355,7 +381,7 @@ function TopicStudySession({
 					);
 					return;
 				}
-				if (!isLessonUnlockedForPolicy(topic.items, requestedIdx, currentSeen, gateRequired, loadedPolicy)) {
+				if (cursorRef.current?.entryId !== requestedWord && !isLessonUnlockedForPolicy(topic.items, requestedIdx, currentSeen, gateRequired, loadedPolicy)) {
 					setData(topic);
 					setSelected("");
 					previousPage.current = false;
@@ -449,8 +475,44 @@ function TopicStudySession({
 			accountId: accountId || "anon",
 			page,
 			wordId: selected,
+			pageSize: data.pageSize,
+			pending: cursorRef.current?.entryId !== selected,
 		});
 	}, [accountId, busy, data, finished, page, positionKey, selected]);
+
+	useEffect(() => {
+		if (busy || !data?.enrolled || !selected || finished || cursorConflict) return;
+		if (cursorRef.current?.entryId === selected && cursorRef.current.version > 0 && !cursorRetry) return;
+		const controller = new AbortController();
+		cursorSave.current = controller;
+		const timer = setTimeout(() => {
+			setCursorStatus('Đang lưu vị trí…');
+			void (async () => {
+				if (!cursorLoaded.current) {
+					const latest = await readStudyCursor(request, id, controller.signal);
+					if (controller.signal.aborted) return;
+					cursorRef.current = latest; cursorLoaded.current = true;
+					if (latest.version > 0 && latest.entryId !== selected) {setCursorConflict(latest); setCursorStatus(''); return;}
+				}
+				const result = await saveStudyCursor(request, id, selected, cursorRef.current?.version ?? 0, controller.signal);
+				if (controller.signal.aborted) return;
+				if (result.conflict) {setCursorConflict(result.cursor); setCursorStatus('');}
+				else {
+					cursorRef.current = result.cursor; setCursorStatus('Đã lưu vị trí');
+					writeStudyPosition(positionKey, {accountId: accountId || 'anon', page, wordId: selected, pageSize: data.pageSize});
+				}
+			})().catch(() => {
+				if (!controller.signal.aborted) setCursorStatus('Chưa đồng bộ · vị trí đang chờ đồng bộ.');
+			});
+		}, 600);
+		return () => {clearTimeout(timer); controller.abort();};
+	}, [accountId, page, positionKey, busy, data, finished, selected, id, request, cursorConflict, cursorRetry]);
+
+	useEffect(() => {
+		const retry = () => setCursorRetry(value => value + 1);
+		window.addEventListener('online', retry);
+		return () => window.removeEventListener('online', retry);
+	}, []);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: focusTick intentionally moves focus after DOM transitions commit.
 	useEffect(() => {
@@ -468,8 +530,14 @@ function TopicStudySession({
 	const requiredForProgress = cameraPolicy.requiredForProgress;
 	const scoreThresholdPoints = Math.round(cameraPolicy.thresholds.score * 100);
 	const hasPractice = words.length > 0 && page === data?.pages && !unavailablePages.has(page);
+	function canOpenLesson(position: number, seen: ReadonlySet<string> = seenIds) {
+		if (isLessonUnlockedForPolicy(words, position, seen, requiredForProgress, cameraPolicy)) return true;
+		const anchor = words.findIndex(item => item.id === resumeAnchor.current);
+		return !requiredForProgress && anchor >= 0 && position >= anchor && position < words.length &&
+			words.slice(anchor, position).every(item => isWordSeen(item, seen));
+	}
 	const wordUnlocked = Boolean(
-		word && isLessonUnlockedForPolicy(words, index, seenIds, requiredForProgress, cameraPolicy),
+		word && canOpenLesson(index),
 	);
 	const hasCameraPath = Boolean(word && hasCameraPracticeStep(word, cameraPolicy));
 	const wordCameraCleared = Boolean(word && isWordCameraCleared(word, cameraPolicy));
@@ -496,7 +564,7 @@ function TopicStudySession({
 			(lessonStep === "CAMERA" ||
 				!(
 					(index === 0 && page === 1) ||
-					(index > 0 && !isLessonUnlockedForPolicy(words, index - 1, seenIds, requiredForProgress, cameraPolicy))
+					(index > 0 && !canOpenLesson(index - 1))
 				)),
 	);
 	const complete = data?.summary.remembered ?? 0;
@@ -539,7 +607,7 @@ function TopicStudySession({
 
 	function choose(wordId: string) {
 		const targetIndex = words.findIndex((item) => item.id === wordId);
-		if (!isLessonUnlockedForPolicy(words, targetIndex, seenIds, requiredForProgress, cameraPolicy)) return;
+		if (!canOpenLesson(targetIndex)) return;
 		initialWordPending.current = undefined;
 		initialStepPending.current = undefined;
 		setUnresolvedWordMessage("");
@@ -633,7 +701,7 @@ function TopicStudySession({
 	}
 
 	async function handleNextLesson() {
-		if (!word || !isLessonUnlockedForPolicy(words, index, seenIds, requiredForProgress, cameraPolicy)) return;
+		if (!word || !canOpenLesson(index)) return;
 		if (lessonStep === "WATCH" && needsCameraStep) {
 			markWordSeen(word);
 			setLessonStep("CAMERA");
@@ -643,7 +711,7 @@ function TopicStudySession({
 		const nextSeen = markWordSeen(word);
 		let unlockedNext =
 			index + 1 < words.length &&
-			isLessonUnlockedForPolicy(words, index + 1, nextSeen, requiredForProgress, cameraPolicy);
+			canOpenLesson(index + 1, nextSeen);
 		if (
 			!hasCameraPath &&
 			!word.cameraExempt &&
@@ -893,6 +961,21 @@ function TopicStudySession({
 				</div>
 			</header>
 			<progress className="study-top-track" value={complete} max={total || 1} aria-label="Tiến độ ghi nhớ chủ đề" />
+			{!busy && data?.enrolled && <section className="study-panel" aria-label="Vị trí học">
+				<p role="status" aria-atomic="true">{cursorConflict ? 'Vị trí đã thay đổi trên thiết bị khác' : cursorStatus}</p>
+				{cursorConflict ? <div className="study-footer">
+					<button type="button" className="study-button" style={{minHeight: 44}} onClick={() => {
+						cursorRef.current = cursorConflict; resumeAnchor.current = cursorConflict.entryId;
+						initialWordPending.current = cursorConflict.entryId ?? undefined;
+						setCursorConflict(null); setCursorStatus('Đã dùng vị trí đã lưu');
+						setPage(cursorConflict.page); setRevision(value => value + 1); setFocusTick(value => value + 1);
+					}}>Dùng vị trí đã lưu</button>
+					<button type="button" className="study-button" style={{minHeight: 44}} onClick={() => {
+						cursorRef.current = cursorConflict; resumeAnchor.current = cursorConflict.entryId; setCursorConflict(null); setCursorRetry(value => value + 1);
+					}}>Tiếp tục từ đây</button>
+				</div> : cursorStatus.includes('đồng bộ') && <button type="button" className="study-button" style={{minHeight: 44}}
+					onClick={() => setCursorRetry(value => value + 1)}>Thử đồng bộ lại</button>}
+			</section>}
 			{busy && (
 				<div className="study-layout" role="status" aria-label="Đang tải bài học">
 					<div className="study-content">
@@ -1420,7 +1503,7 @@ function TopicStudySession({
 							<progress value={complete} max={total || 1} aria-label="Ký hiệu đã ghi nhớ" />
 							<nav aria-label="Các bài trong chủ đề">
 								{words.map((item, position) => {
-									const unlocked = isLessonUnlockedForPolicy(words, position, seenIds, requiredForProgress, cameraPolicy);
+									const unlocked = canOpenLesson(position);
 									const seen = !requiredForProgress && item.stage === "LEARNING" && seenIds.has(item.id);
 									const isActive = !practice && !finished && word?.id === item.id;
 									return (

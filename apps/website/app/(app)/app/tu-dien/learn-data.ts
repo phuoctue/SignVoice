@@ -111,6 +111,8 @@ export type StudyPosition = {
 	accountId: string;
 	page: number;
 	wordId: string;
+	pageSize?: number;
+	pending?: boolean;
 };
 
 export function studyPositionKey(accountId: string | null | undefined, topicId: string) {
@@ -127,7 +129,9 @@ export function decodeStudyPosition(
 	if (data.accountId !== expected) return undefined;
 	if (typeof data.page !== "number" || !Number.isSafeInteger(data.page) || data.page < 1) return undefined;
 	if (!validIdString(data.wordId)) return undefined;
-	return { accountId: expected, page: data.page, wordId: data.wordId };
+	return { accountId: expected, page: data.page, wordId: data.wordId,
+		...(data.pending === true ? {pending: true} : {}),
+		...(typeof data.pageSize === 'number' && Number.isSafeInteger(data.pageSize) && data.pageSize > 0 ? {pageSize: data.pageSize} : {}) };
 }
 
 export function readStudyPosition(
@@ -158,25 +162,24 @@ export type ResumeDecision =
 	| { action: "select"; wordId: string }
 	| { action: "redirect"; page: number };
 
-type StudyPage = { items: readonly StudyWord[]; pages: number; pageSize: number; total: number };
+type StudyPage = { items: readonly {id: string}[]; pages: number; pageSize: number; total: number };
 
 export async function locateStudyPosition<T extends StudyPage>(
 	position: { wordId?: string; legacyPage?: number },
 	page: number,
 	topic: T,
 	loadPage: (page: number) => Promise<T>,
+	locateWord?: (wordId: string) => Promise<{page: number; entryId: string | null}>,
 ): Promise<{ page: number; topic: T; wordId: string } | undefined> {
 	if (position.wordId) {
 		const local = topic.items.find((item) => item.id === position.wordId);
 		if (local) return { page, topic, wordId: local.id };
-		for (let candidatePage = 1; candidatePage <= topic.pages; candidatePage++) {
-			if (candidatePage === page) continue;
-			const candidate = await loadPage(candidatePage);
-			if (candidate.items.some((item) => item.id === position.wordId)) {
-				return { page: candidatePage, topic: candidate, wordId: position.wordId };
-			}
-		}
-		return;
+		if (!locateWord) return;
+		const location = await locateWord(position.wordId);
+		if (location.entryId !== position.wordId) return;
+		const candidate = location.page === page ? topic : await loadPage(location.page);
+		return candidate.items.some(item => item.id === position.wordId)
+			? {page: location.page, topic: candidate, wordId: position.wordId} : undefined;
 	}
 	const legacyPage = position.legacyPage;
 	if (!Number.isSafeInteger(legacyPage) || !legacyPage || legacyPage < 1 || legacyPage > 10000) return;

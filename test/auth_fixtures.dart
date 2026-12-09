@@ -1,3 +1,4 @@
+import 'package:sign_voice/services/learning/study_cursor.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
 import 'package:sign_voice/features/learning/learning_notebook_models.dart';
 import 'package:http/http.dart' as http;
@@ -13,6 +14,22 @@ import 'package:sign_voice/services/learning/learning_service.dart';
 import 'package:sign_voice/services/auth/guest_trial_access.dart';
 
 class DemoLearningService extends LearningService {
+  @override
+  Future<StudyCursor?> studyCursor(String topicId, {String? entryId}) async =>
+      null;
+  @override
+  Future<StudyCursor> saveStudyCursor(
+    String topicId,
+    String entryId,
+    int expectedVersion,
+  ) async => StudyCursor.fromJson({
+    'entryId': entryId,
+    'version': expectedVersion + 1,
+    'page': 1,
+    'ordinal': 1,
+    'pageSize': 20,
+  });
+
   @override
   Future<ReviewQueue> reviewQueue() async => ReviewQueue.decode({
     'items': <dynamic>[],
