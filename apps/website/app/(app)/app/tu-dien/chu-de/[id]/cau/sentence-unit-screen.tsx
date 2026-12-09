@@ -199,9 +199,11 @@ function SentenceVideoPlayer({
 		}
 	}
 
+	const showMediaErrorState = Boolean(error && !retrying);
+
 	return (
 		<section className="sentence-media" aria-label={`Video ký hiệu: ${title}`}>
-			<div className="sentence-video-stage">
+			<div className={`sentence-video-stage${showMediaErrorState ? " is-error" : ""}`}>
 				<span className="sentence-media-tag">Video người ký thật</span>
 				{/* biome-ignore lint/a11y/useMediaCaption: Sentence clips are visual VSL recordings; meaning is deliberately withheld before submission. */}
 				<video
@@ -209,7 +211,7 @@ function SentenceVideoPlayer({
 					className="sentence-video"
 					src={src}
 					aria-label={`Video ${title}`}
-					controls
+					controls={!showMediaErrorState}
 					playsInline
 					preload="metadata"
 					loop={loop}
@@ -235,6 +237,16 @@ function SentenceVideoPlayer({
 						setError(classifyVideoMediaError(currentTarget.error));
 					}}
 				/>
+				{showMediaErrorState && (
+					<div className="sentence-video-fallback" aria-hidden="true" data-testid="sentence-video-fallback">
+						<span className="sentence-video-fallback-icon">
+							<AlertTriangle size={26} />
+						</span>
+						<span className="sentence-video-fallback-title">
+							Không phát được video ký hiệu
+						</span>
+					</div>
+				)}
 			</div>
 
 			<div className="sentence-video-controls">

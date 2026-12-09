@@ -374,6 +374,8 @@ if (mode === "sentence-network-retry") {
 	assert.equal(errBox.props["data-error-kind"], "network");
 	assert.ok(textOf(errBox).includes("kết nối mạng"));
 	assert.ok(byId("sentence-video-retry-btn"), "retry button rendered");
+	assert.equal(findVideo().props.controls, false, "native controls hidden during error state");
+	assert.ok(byId("sentence-video-fallback"), "static error stage shown instead of dead spinner");
 
 	// Retry while network is STILL down -> play rejects -> error MUST remain visible!
 	activeVideo.nextPlay = () =>
@@ -402,6 +404,8 @@ if (mode === "sentence-network-retry") {
 
 	assert.equal(activeVideo.loadCalls, 3);
 	assert.equal(byId("sentence-video-error"), undefined, "error cleared after recovery");
+	assert.equal(findVideo().props.controls, true, "native controls restored after recovery");
+	assert.equal(byId("sentence-video-fallback"), undefined, "error fallback removed after recovery");
 	assert.ok(textOf(byId("sentence-video-status")).includes("Đã tải lại"));
 	assert.equal(focused.at(-1), "video", "focus returned to video after recovery");
 } else if (mode === "sentence-decode-and-play-reject") {
