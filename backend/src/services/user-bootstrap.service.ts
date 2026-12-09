@@ -16,7 +16,7 @@ export async function userBootstrap(userId: Types.ObjectId) {
   ]);
   if (!user) throw missing();
   const settings = savedSettings ?? await userTransaction(userId, session => UserSettings.findOneAndUpdate(
-    {userId}, {$setOnInsert: {userId}}, {session, upsert: true, new: true, setDefaultsOnInsert: true}).exec());
+    {userId}, {$setOnInsert: {userId}}, {session, upsert: true, new: true, setDefaultsOnInsert: true}).exec(), undefined, true);
   return {profile: await safeUser(user), settings,
     conversations: {items: items.map(conversationDto), total, page: 1, pages: Math.ceil(total / 20)},
     favorites: favorites.flatMap(item => {

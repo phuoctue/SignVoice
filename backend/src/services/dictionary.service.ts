@@ -220,7 +220,7 @@ export async function updateDraftEntry(
   }
   
   // Check ownership for STAFF (ADMIN can edit any)
-  if (userRole === 'STAFF' && !entry.createdBy.equals(userId)) {
+  if (userRole === 'STAFF' && !entry.createdBy?.equals(userId)) {
     throw new AppError('Not authorized to edit this entry', 403, ErrorCodes.AUTH_FORBIDDEN);
   }
   

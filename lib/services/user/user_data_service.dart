@@ -167,4 +167,17 @@ class UserDataService {
     );
     await api.clearSession(expectedEpoch: epoch);
   }
+
+  Future<UserRecord> deletionStatus() async =>
+      record((await api.get('/users/me/deletion-request'))['data']);
+
+  Future<UserRecord> requestDeletion({String? password}) async => record(
+    (await api.post(
+      '/users/me/deletion-request',
+      body: {'currentPassword': ?password},
+    ))['data'],
+  );
+
+  Future<UserRecord> cancelDeletion() async =>
+      record((await api.delete('/users/me/deletion-request'))['data']);
 }

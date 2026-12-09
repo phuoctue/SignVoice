@@ -236,6 +236,9 @@ class ApiClient {
     // Throw appropriate exception
     switch (statusCode) {
       case 401:
+        if (code == 'REAUTH_REQUIRED') {
+          throw ApiException(message: message, code: code, statusCode: 401);
+        }
         if (code == 'TOKEN_EXPIRED' || code == 'AUTH_TOKEN_EXPIRED') {
           throw TokenExpiredException(message: message);
         }

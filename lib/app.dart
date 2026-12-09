@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'features/profile/permanent_account_deletion.dart';
 import 'package:flutter/services.dart';
 
 import 'dart:async';
@@ -348,7 +349,9 @@ if (route.uri.path == '/reset-password') {
           media.textScaler.scale(1) * state.fontScale,
         ),
       ),
-      child: navigator!,
+      child: state.deletionRequest == null ? navigator! : Column(children: [
+        DeletionStatusBanner(state: state), Expanded(child: navigator!),
+      ]),
     );
     return LayoutBuilder(
       builder: (context, constraints) {

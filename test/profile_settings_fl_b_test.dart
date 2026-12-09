@@ -162,12 +162,13 @@ void main() {
       expect(find.text('Hướng dẫn xóa dữ liệu'), findsOneWidget);
       expect(find.text('Phiên đăng nhập'), findsOneWidget);
       expect(find.text('Xóa lịch sử hội thoại'), findsOneWidget);
-      expect(find.text('Xóa tài khoản'), findsOneWidget);
-      await tester.ensureVisible(find.text('Xóa tài khoản'));
-      await tester.tap(find.text('Xóa tài khoản'));
+      expect(find.text('Xóa tài khoản'), findsNothing);
+      expect(find.text('Xóa vĩnh viễn tài khoản'), findsOneWidget);
+      await tester.ensureVisible(find.text('Xóa vĩnh viễn tài khoản'));
+      await tester.tap(find.text('Xóa vĩnh viễn tài khoản'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Dữ liệu vẫn được giữ'), findsOneWidget);
-      expect(find.textContaining('yêu cầu xóa vĩnh viễn'), findsOneWidget);
+      expect(find.textContaining('Sau 7 ngày'), findsOneWidget);
+      expect(find.textContaining('Không thể khôi phục'), findsOneWidget);
       await tester.tap(find.text('Hủy'));
       await tester.pumpAndSettle();
 
@@ -176,8 +177,8 @@ void main() {
       await tester.tap(find.text('Chính sách quyền riêng tư'));
       await tester.pumpAndSettle();
       expect(find.byType(PrivacyPolicyScreen), findsOneWidget);
-      expect(find.textContaining('Dữ liệu vẫn được giữ'), findsOneWidget);
-      expect(find.textContaining('Thời hạn lưu dữ liệu và bản sao lưu chưa được người vận hành xác nhận'), findsOneWidget);
+      expect(find.textContaining('7 ngày chờ'), findsOneWidget);
+      expect(find.textContaining('Thời hạn xóa bản sao lưu chưa được người vận hành xác nhận'), findsOneWidget);
       await tester.tap(find.byTooltip('Quay lại'));
       await tester.pumpAndSettle();
       expect(find.byType(PrivacyScreen), findsOneWidget);
@@ -186,10 +187,10 @@ void main() {
       await tester.tap(find.text('Hướng dẫn xóa dữ liệu'));
       await tester.pumpAndSettle();
       expect(find.byType(DataDeletionGuideScreen), findsOneWidget);
-      expect(find.textContaining('Dữ liệu vẫn được giữ'), findsOneWidget);
-      expect(find.textContaining('yêu cầu xóa vĩnh viễn'), findsWidgets);
+      expect(find.textContaining('Các phiên khác bị thu hồi'), findsOneWidget);
+      expect(find.textContaining('yêu cầu xóa sau 7 ngày'), findsOneWidget);
       expect(find.textContaining('email hỗ trợ trên trang web /data-deletion'), findsOneWidget);
-      expect(find.textContaining('xác nhận xóa vĩnh viễn'), findsNothing);
+      expect(find.textContaining('snapshot khôi phục'), findsOneWidget);
       await tester.tap(find.byTooltip('Quay lại'));
       await tester.pumpAndSettle();
       expect(find.byType(PrivacyScreen), findsOneWidget);

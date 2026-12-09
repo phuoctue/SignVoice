@@ -29,17 +29,33 @@ describe('Account deletion', () => {
   it('requires authentication', async () => {
     await request(app).delete('/api/v1/users/account').expect(401);
   });
-  it('marks only the authenticated user DELETED, keeps data and invalidates old sessions', async () => {
+  it('retires self-close without changing either account, data or current sessions', async () => {
     const a = await permanent(), b = await permanent();
     const userId = new User({ _id: a.user.id })._id;
     await Conversation.create({ userId, messages: [{ role: 'USER', content: 'private text' }] });
     await request(app).delete('/api/v1/users/account')
-      .set('Authorization', `Bearer ${a.tokens.accessToken}`).send({ confirm: true, currentPassword: 'Delete2026!' }).expect(200);
-    expect((await User.findById(a.user.id))!.status).toBe('DELETED');
+      .set('Authorization', `Bearer ${a.tokens.accessToken}`).send({ confirm: true, currentPassword: 'Delete2026!' }).expect(410);
+    expect((await User.findById(a.user.id))!.status).toBe('ACTIVE');
     expect(await User.exists({ _id: b.user.id })).not.toBeNull();
     expect(await Conversation.countDocuments({ userId })).toBe(1);
-    expect(await AuthSession.collection.countDocuments({ userId })).toBe(0);
-    await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${a.tokens.accessToken}`).expect(401);
+    expect(await AuthSession.collection.countDocuments({ userId })).toBeGreaterThan(0);
+    await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${a.tokens.accessToken}`).expect(200);
     await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${b.tokens.accessToken}`).expect(200);
+  });
+  it('keeps administrator close/reopen, retained data and session revocation working', async () => {
+    const a = await permanent(), admin = await permanent();
+    const userId = new User({_id: a.user.id})._id;
+    await Conversation.create({userId, messages: [{role: 'USER', content: 'retained text'}]});
+    await User.updateOne({_id: admin.user.id}, {$set: {role: 'ADMIN'}});
+    const authorization = `Bearer ${admin.tokens.accessToken}`;
+    await request(app).patch(`/api/v1/admin/users/${userId}`).set('Authorization', authorization).send({status: 'DELETED'}).expect(200);
+    expect((await User.findById(userId))!.status).toBe('DELETED');
+    expect(await Conversation.countDocuments({userId})).toBe(1);
+    expect(await AuthSession.countDocuments({userId, status: 'ACTIVE'})).toBe(0);
+    await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${a.tokens.accessToken}`).expect(401);
+    await request(app).patch(`/api/v1/admin/users/${userId}`).set('Authorization', authorization).send({status: 'ACTIVE'}).expect(200);
+    const fresh = await request(app).post('/api/v1/auth/login').send({email: a.user.email, password: 'Delete2026!'}).expect(200);
+    await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${fresh.body.data.tokens.accessToken}`).expect(200);
+    expect(await Conversation.countDocuments({userId})).toBe(1);
   });
 });

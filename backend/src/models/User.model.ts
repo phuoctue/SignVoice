@@ -65,6 +65,7 @@ export interface IUser extends Document {
   passwordVersion: number;
   sessionRevocationEpoch?: number;
   dataVersion: number;
+  deletionPendingAt?: Date;
   passwordResetTokenHash?: string;
   passwordResetExpiresAt?: Date;
   passwordResetRequestedAt?: Date;
@@ -140,6 +141,7 @@ const UserSchema = new Schema<IUser>(
     passwordVersion: { type: Number, default: 0, select: true },
     sessionRevocationEpoch: { type: Number, min: 0, select: false },
     dataVersion: { type: Number, default: 0, select: false },
+    deletionPendingAt: {type: Date},
     customRoleId: { type: Schema.Types.ObjectId, ref: 'Role', index: true },
     passwordResetTokenHash: { type: String, select: false },
     passwordResetExpiresAt: { type: Date, select: false },

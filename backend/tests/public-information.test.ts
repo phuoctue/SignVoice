@@ -46,19 +46,19 @@ describe('Public privacy information', () => {
     expect(deletion.text).toContain(`href="/privacy?from=${encoded}"`);
 
   });
-  it('distinguishes account closure from a verified permanent deletion request', async () => {
+  it('describes self-service permanent deletion with re-auth, seven days and cancellation', async () => {
     vi.stubEnv('PRIVACY_OPERATOR_NAME', 'SignVoice');
     vi.stubEnv('SUPPORT_EMAIL', 'privacy@example.test');
     const app = express(); servePublicInformation(app);
     for (const path of ['/privacy', '/data-deletion']) {
       const response = await request(app).get(path).expect(200);
-      expect(response.text).toContain('Dữ liệu vẫn được giữ');
-      expect(response.text).toContain('quản trị viên có thể mở lại');
+      expect(response.text).not.toContain('Đóng tài khoản');
+      expect(response.text).not.toContain('quản trị viên có thể mở lại');
       expect(response.text).toContain('yêu cầu xóa vĩnh viễn');
       expect(response.text).toContain('href="mailto:privacy@example.test"');
-      expect(response.text).toContain('Thời hạn lưu dữ liệu và bản sao lưu chưa được người vận hành xác nhận');
-      expect(response.text).not.toContain('xác nhận xóa vĩnh viễn');
-      expect(response.text).not.toContain('được xóa khỏi database đang hoạt động');
+      expect(response.text).toContain('7 ngày chờ');
+      expect(response.text).toContain('Hủy yêu cầu');
+      expect(response.text).toContain('10 phút');
     }
     const deletion = await request(app).get('/data-deletion').expect(200);
     expect(deletion.text).toContain('xác minh quyền sở hữu');

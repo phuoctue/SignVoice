@@ -16,7 +16,6 @@ import {SignCollection,SignNote} from '../models/SignCollection.model';
 import { requireAuth } from '../common/middlewares/auth.middleware';
 import { validate } from '../common/middlewares/validate.middleware';
 import { AppError } from '../common/errors/AppError';
-import { deleteOwnAccount } from '../services/account-deletion.service';
 import { clearOwnedData, conversationDto, missing, provePassword, safeUser, userTransaction } from '../services/user-data.service';
 import { deleteAccountBody, idParams, profileBody, settingsBody } from '../validation/user-data.validation';
 import {saveAvatarImage} from '../services/avatar-media.service';
@@ -68,7 +67,7 @@ router.patch('/profile', validate(z.object({body: profileBody})), async (req, re
 router.get('/settings', async (req, res, next) => {
   try {
     const settings = await userTransaction(req.user!.id, session => UserSettings.findOneAndUpdate(
-      {userId: req.user!.id}, {$setOnInsert: {userId: req.user!.id}}, {session, upsert: true, new: true, setDefaultsOnInsert: true}).exec());
+      {userId: req.user!.id}, {$setOnInsert: {userId: req.user!.id}}, {session, upsert: true, new: true, setDefaultsOnInsert: true}).exec(), undefined, true);
     res.json({success: true, data: settings});
   } catch (error) { next(error); }
 });
@@ -120,7 +119,7 @@ router.get('/data/export', async (req, res, next) => {
       const rewards = await RewardGrant.find({userId}).select('name description icon kind status grantedAt claimedAt equipped avatarKey frameStyle message').session(session);
       return {profile: await safeUser(user), settings, favorites, conversations: conversations.map(conversationDto), searchHistory,
         learningHistory, learningProgress, signCollections, signNotes, personalWords, enrollments, reviews, practiceSessions, rewards, exportedAt: new Date().toISOString()};
-    });
+    }, undefined, true);
     res.json({success: true, data});
   } catch (error) { next(error); }
 });
@@ -145,11 +144,9 @@ router.delete('/sessions/:id', validate(z.object({params: idParams})), async (re
     res.json({success: true, data: {revokedCurrent}});
   } catch (error) { next(error); }
 });
-router.delete('/account', validate(z.object({body: deleteAccountBody})), async (req, res, next) => {
+router.delete('/account', validate(z.object({body: deleteAccountBody})), async (_req, _res, next) => {
   try {
-    await deleteOwnAccount(req.user!.id, req.body.currentPassword);
-    res.clearCookie('signvoice_refresh', {path: '/api/v1/auth'});
-    res.json({success: true, data: {message: 'Đã đóng tài khoản và đăng xuất. Dữ liệu vẫn được giữ; quản trị viên có thể mở lại tài khoản. Để yêu cầu xóa vĩnh viễn, xem email hỗ trợ tại /data-deletion.'}});
+    throw new AppError('Vui lòng cập nhật ứng dụng hoặc mở Quyền riêng tư trên website để yêu cầu xóa vĩnh viễn với 7 ngày chờ và quyền hủy.', 410, 'USE_DELETION_REQUEST');
   } catch (error) { next(error); }
 });
 export default router;

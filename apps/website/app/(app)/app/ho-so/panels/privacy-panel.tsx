@@ -1,6 +1,7 @@
 "use client";
 
-import { CircleHelp, Download, History, Laptop, Shield, Trash2, UserMinus } from "lucide-react";
+import { CircleHelp, Download, History, Laptop, Shield, Trash2 } from "lucide-react";
+import {PermanentAccountDeletion} from '../../../../../components/permanent-account-deletion';
 import { useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
@@ -27,7 +28,6 @@ type Session = NonNullable<ReturnType<typeof decodeSessions>>[number];
 const confirmations = {
   data: {title: "Xóa dữ liệu học tập và cá nhân?", message: "Xóa yêu thích, hội thoại, lịch sử tra cứu, tiến độ học, ghi chú, bộ sưu tập, thông báo và cài đặt. Không thể hoàn tác. Tài khoản và đăng nhập được giữ; phần thưởng trọn đời được giữ để tránh cấp trùng.", label: "Xóa dữ liệu"},
   history: { title: "Xóa lịch sử?", message: "Chỉ toàn bộ hội thoại của tài khoản này bị xóa trên máy chủ; các dữ liệu khác được giữ nguyên.", label: "Xóa lịch sử" },
-  account: { title: "Xóa tài khoản?", message: "Tài khoản sẽ bị đóng và bạn bị đăng xuất. Dữ liệu vẫn được giữ; quản trị viên có thể mở lại tài khoản cho bạn. Để yêu cầu xóa vĩnh viễn, liên hệ email hỗ trợ trong Hướng dẫn xóa dữ liệu.", label: "Xóa tài khoản" },
   session: { title: "Thu hồi phiên?", message: "Thiết bị này sẽ phải đăng nhập lại.", label: "Thu hồi" },
 } as const;
 type Intent = keyof typeof confirmations;
@@ -39,7 +39,6 @@ export function PrivacyPanel() {
   const [sessions, setSessions] = useState<Session[]>();
   const [sessionsOpen, setSessionsOpen] = useState(false);
   const [panel, setPanel] = useState<{ intent: Intent; id?: string }>();
-  const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -47,7 +46,6 @@ export function PrivacyPanel() {
   const action = useRef<AbortController>(null);
   useEffect(() => () => action.current?.abort(), []);
   const active = panel && confirmations[panel.intent];
-  const needsPassword = panel?.intent === "account" && profile.data?.accountType === "LOCAL";
 
   async function run(operation: (signal: AbortSignal) => Promise<void>, fallback: string) {
     if (action.current) return;
@@ -69,13 +67,11 @@ export function PrivacyPanel() {
     setConfirmation("");
     setError("");
     setMessage("");
-    setPassword("");
     setPanel({ intent, id });
   }
 
   function close() {
     setPanel(undefined);
-    setPassword("");
     setError("");
   }
 
@@ -111,12 +107,6 @@ export function PrivacyPanel() {
     } else if (panel?.intent === "history") {
       await request("/api/v1/conversations", record, { method: "DELETE", signal });
       if (!signal.aborted) setMessage("Đã xóa lịch sử hội thoại.");
-    } else if (panel?.intent === "account" && profile.data) {
-      await request("/api/v1/users/account", record, {
-        method: "DELETE", signal, body: { confirm: true, ...(needsPassword ? { currentPassword: password } : {}) },
-      });
-      if (!signal.aborted) { close(); await logout("/dang-nhap?reason=account-deleted"); }
-      return;
     } else if (panel?.intent === "session" && panel.id) {
       const response = await request(`/api/v1/users/sessions/${panel.id}`, record, { method: "DELETE", signal });
       if (signal.aborted) return;
@@ -166,7 +156,7 @@ export function PrivacyPanel() {
       <AccountTile icon={Download} label="Xuất dữ liệu cá nhân" onClick={() => void run(exportData, "Chưa xuất được dữ liệu. Hãy thử lại.")} disabled={pending} />
       <AccountTile icon={Trash2} label="Xóa dữ liệu học tập và cá nhân" tone="danger" onClick={() => open("data")} disabled={pending} />
       <AccountTile icon={History} label="Xóa lịch sử hội thoại" onClick={() => open("history")} disabled={pending} />
-      <AccountTile icon={UserMinus} label="Xóa tài khoản" tone="danger" onClick={() => open("account")} disabled={pending || !profile.data || profile.busy} />
+      {profile.data && <PermanentAccountDeletion needsPassword={profile.data.accountType === 'LOCAL'} />}
     </div>
     {(profile.busy || pending) && <AccountLoading />}
     {profile.failed && <LearningError message="Chưa tải được thông tin tài khoản. Hãy thử lại." retry={profile.reload} />}
@@ -181,8 +171,6 @@ export function PrivacyPanel() {
       }}>
         <p>{active.message}</p>
         {panel?.intent === "data" && <label>Nhập XÓA để xác nhận<input value={confirmation} required readOnly={pending} autoComplete="off" onChange={event => setConfirmation(event.currentTarget.value)} /></label>}
-        {needsPassword && <label>Mật khẩu hiện tại<input type="password" autoComplete="current-password" value={password}
-          readOnly={pending} required maxLength={128} onChange={(event) => setPassword(event.currentTarget.value)} /></label>}
         {error && <p role="alert" className="hub-error">{error}</p>}
         <div className="learn-dialog-actions">
           <Button variant="ghost" type="button" onClick={close} disabled={pending}>Hủy</Button>

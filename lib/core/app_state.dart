@@ -114,6 +114,17 @@ class AppState extends ChangeNotifier {
   bool _ready = false;
   bool guest = false;
   String name = '', email = '', avatarUrl = '', accountType = 'LOCAL';
+  Map<String, dynamic>? deletionRequest;
+
+  void setDeletionRequest(Map<String, dynamic> value) {
+    update(() {
+      _revision++;
+      deletionRequest = ['PENDING', 'PURGE_FAILED'].contains(value['status'])
+          ? value
+          : null;
+    });
+  }
+
   final List<String> sentence = [];
   final Set<String> favorites = {};
   final List<Conversation> history = [];
@@ -257,6 +268,7 @@ class AppState extends ChangeNotifier {
   }) {
     final changed = _accountId != accountId;
     if (changed) {
+      deletionRequest = null;
       _epoch++;
       _loadEpoch++;
       _revision++;
@@ -306,6 +318,7 @@ class AppState extends ChangeNotifier {
     _loadEpoch++;
     _revision++;
     _accountId = null;
+    deletionRequest = null;
     _reset();
     name = '';
     email = '';
@@ -386,6 +399,8 @@ class AppState extends ChangeNotifier {
         email = '${profile['email'] ?? ''}';
         avatarUrl = '${profile['avatarUrl'] ?? ''}';
         accountType = '${profile['accountType']}';
+        deletionRequest = (profile['deletionRequest'] as Map?)
+            ?.cast<String, dynamic>();
         _applySettings(settings);
         final conversations = data.conversations;
         history

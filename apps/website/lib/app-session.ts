@@ -231,7 +231,7 @@ export function createAppSession(
         if (lifetime.signal.aborted || (signingOut && !duringLogout)) throw new Error(sessionExpired);
         return result;
       } catch (error) {
-        if (!(error instanceof ApiError) || error.status !== 401) {
+        if (!(error instanceof ApiError) || error.status !== 401 || error.code === 'REAUTH_REQUIRED') {
           if (error instanceof ApiError && (error.code === "GUEST_TRIAL_EXPIRED" || error.code === "GUEST_DATA_EXPIRED")) onGuestDenied?.();
           throw error;
         }
