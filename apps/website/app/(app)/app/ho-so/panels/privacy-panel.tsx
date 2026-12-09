@@ -118,7 +118,7 @@ export function PrivacyPanel() {
   }
 
   async function exportData(signal: AbortSignal) {
-    const data = await request("/api/v1/users/data/export", record, {signal});
+    const data = await request("/api/v1/users/data/export", record, {signal, timeoutMs: 65000});
     if (signal.aborted) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: "application/json"}));
     const link = document.createElement("a");
@@ -153,7 +153,8 @@ export function PrivacyPanel() {
           </div>;
         })}
       </div>}
-      <AccountTile icon={Download} label="Xuất dữ liệu cá nhân" onClick={() => void run(exportData, "Chưa xuất được dữ liệu. Hãy thử lại.")} disabled={pending} />
+      <AccountTile icon={Download} label="Xuất dữ liệu cá nhân" onClick={() => void run(exportData, "Chưa xuất được dữ liệu. Dữ liệu lớn hoặc kết nối bị gián đoạn; hãy thử lại.")} disabled={pending} />
+      <p className="account-hint-note">Tệp JSON gồm tiến độ và bài tập câu. Dữ liệu lớn có thể mất thời gian; chỉ lưu khi tải xong.</p>
       <AccountTile icon={Trash2} label="Xóa dữ liệu học tập và cá nhân" tone="danger" onClick={() => open("data")} disabled={pending} />
       <AccountTile icon={History} label="Xóa lịch sử hội thoại" onClick={() => open("history")} disabled={pending} />
       {profile.data && <PermanentAccountDeletion needsPassword={profile.data.accountType === 'LOCAL'} />}
