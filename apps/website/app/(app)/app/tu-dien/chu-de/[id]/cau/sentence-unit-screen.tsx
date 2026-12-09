@@ -55,6 +55,12 @@ import {
 	submitSentenceAnswer,
 	type TopicSentencesData,
 } from "../../../../../../../lib/sentence-api";
+import {
+	classifyVideoMediaError,
+	classifyVideoPlayRejection,
+	reloadAndPlayVideo,
+	type VideoPlaybackError,
+} from "../../../../../../../lib/video-playback";
 import { LearningError, LearningRefresh } from "../../../learn-controls";
 import { decodeTopic, topicPageUrl } from "../../../learn-data";
 import type { StudyWord } from "../../../study-model";
@@ -102,9 +108,22 @@ function SentenceVideoPlayer({
 	title: string;
 }) {
 	const videoRef = useRef<HTMLVideoElement>(null);
+	const replayBtnRef = useRef<HTMLButtonElement>(null);
+	const retryBtnRef = useRef<HTMLButtonElement>(null);
+	const attemptRef = useRef(0);
 	const [rate, setRate] = useState<(typeof PLAYBACK_RATES)[number]>(1);
 	const [loop, setLoop] = useState(false);
-	const [failed, setFailed] = useState(false);
+	const [error, setError] = useState<VideoPlaybackError | null>(null);
+	const [retrying, setRetrying] = useState(false);
+	const [statusText, setStatusText] = useState("");
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: Reset playback error state when video source changes.
+	useEffect(() => {
+		attemptRef.current += 1;
+		setError(null);
+		setRetrying(false);
+		setStatusText("");
+	}, [src]);
 
 	useEffect(() => {
 		const video = videoRef.current;
@@ -116,14 +135,68 @@ function SentenceVideoPlayer({
 	function handleRateChange(nextRate: (typeof PLAYBACK_RATES)[number]) {
 		setRate(nextRate);
 		if (videoRef.current) videoRef.current.playbackRate = nextRate;
+		setStatusText(`Tốc độ phát ${nextRate}×.`);
 	}
 
-	function handleReplay() {
+	async function runPlayback({
+		forceReload,
+		restoreFocusToPlayer,
+	}: {
+		forceReload: boolean;
+		restoreFocusToPlayer: boolean;
+	}) {
 		const video = videoRef.current;
 		if (!video) return;
-		setFailed(false);
-		video.currentTime = 0;
-		void video.play().catch(() => {});
+		const attempt = ++attemptRef.current;
+		const shouldReload =
+			forceReload || Boolean(error) || Boolean(video.error) || video.readyState === 0;
+		setRetrying(true);
+		setStatusText(
+			shouldReload ? "Đang tải lại video ký hiệu…" : "Đang phát lại video ký hiệu…",
+		);
+		try {
+			await reloadAndPlayVideo(video, {
+				forceReload: shouldReload,
+				rate,
+				loop,
+			});
+			if (attempt !== attemptRef.current) return;
+			if (video.error) {
+				setError(classifyVideoMediaError(video.error));
+				setRetrying(false);
+				setStatusText("");
+				return;
+			}
+			setError(null);
+			setRetrying(false);
+			setStatusText(
+				shouldReload ? "Đã tải lại video ký hiệu." : "Đang phát lại video ký hiệu.",
+			);
+			if (restoreFocusToPlayer) {
+				window.requestAnimationFrame(() => {
+					(videoRef.current ?? replayBtnRef.current)?.focus();
+				});
+			}
+		} catch (err: unknown) {
+			if (attempt !== attemptRef.current) return;
+			setRetrying(false);
+			setStatusText("");
+			setError((prev) => {
+				const next = classifyVideoPlayRejection(err, video.error);
+				if (
+					prev &&
+					!video.error &&
+					next.kind === "play_rejected" &&
+					(prev.kind === "network" ||
+						prev.kind === "decode" ||
+						prev.kind === "unsupported")
+				) {
+					return prev;
+				}
+				return next;
+			});
+			window.requestAnimationFrame(() => retryBtnRef.current?.focus());
+		}
 	}
 
 	return (
@@ -142,9 +215,25 @@ function SentenceVideoPlayer({
 					loop={loop}
 					onLoadedMetadata={({ currentTarget }) => {
 						currentTarget.playbackRate = rate;
+						currentTarget.loop = loop;
 					}}
-					onPlay={() => setFailed(false)}
-					onError={() => setFailed(true)}
+					onLoadedData={({ currentTarget }) => {
+						if (!currentTarget.error) {
+							setError(null);
+							setRetrying(false);
+						}
+					}}
+					onPlaying={({ currentTarget }) => {
+						if (!currentTarget.error) {
+							setError(null);
+							setRetrying(false);
+						}
+					}}
+					onError={({ currentTarget }) => {
+						setRetrying(false);
+						setStatusText("");
+						setError(classifyVideoMediaError(currentTarget.error));
+					}}
 				/>
 			</div>
 
@@ -172,23 +261,74 @@ function SentenceVideoPlayer({
 						type="button"
 						className="sentence-ctrl-btn"
 						aria-pressed={loop}
-						onClick={() => setLoop((prev) => !prev)}
+						onClick={() =>
+							setLoop((prev) => {
+								const next = !prev;
+								setStatusText(next ? "Đã bật lặp lại video." : "Đã tắt lặp lại video.");
+								return next;
+							})
+						}
 					>
 						<Repeat size={14} aria-hidden="true" />
 						<span>Lặp lại</span>
 					</button>
-					<button type="button" className="sentence-ctrl-btn" onClick={handleReplay}>
+					<button
+						ref={replayBtnRef}
+						type="button"
+						className="sentence-ctrl-btn"
+						disabled={retrying}
+						onClick={() =>
+							void runPlayback({
+								forceReload: Boolean(error),
+								restoreFocusToPlayer: false,
+							})
+						}
+						data-testid="sentence-video-replay-btn"
+					>
 						<RotateCcw size={14} aria-hidden="true" />
-						<span>Xem lại</span>
+						<span>{retrying ? "Đang tải…" : "Xem lại"}</span>
 					</button>
 				</div>
 			</div>
 
-			{failed && (
-				<p className="sentence-video-error" role="alert">
-					Không phát được video ký hiệu. Vui lòng kiểm tra kết nối rồi bấm “Xem lại”.
-				</p>
+			{error && (
+				<div
+					className="sentence-video-error"
+					role="alert"
+					data-testid="sentence-video-error"
+					data-error-kind={error.kind}
+				>
+					<div className="sentence-video-error-copy">
+						<AlertTriangle size={16} aria-hidden="true" />
+						<span>{error.message}</span>
+					</div>
+					<button
+						ref={retryBtnRef}
+						type="button"
+						className="sentence-ctrl-btn sentence-video-retry-btn"
+						disabled={retrying}
+						onClick={() =>
+							void runPlayback({
+								forceReload: true,
+								restoreFocusToPlayer: true,
+							})
+						}
+						data-testid="sentence-video-retry-btn"
+					>
+						<RotateCcw size={14} aria-hidden="true" />
+						<span>{retrying ? "Đang tải lại…" : "Thử tải lại"}</span>
+					</button>
+				</div>
 			)}
+
+			<p
+				className="sr-only"
+				role="status"
+				aria-live="polite"
+				data-testid="sentence-video-status"
+			>
+				{statusText}
+			</p>
 		</section>
 	);
 }
@@ -481,6 +621,7 @@ function SentenceUnitScreen({
 
 	const [selectedChoiceId, setSelectedChoiceId] = useState<string>("");
 	const [arrangedIds, setArrangedIds] = useState<string[]>([]);
+	const [arrangeAnnouncement, setArrangeAnnouncement] = useState("");
 	const [submitting, setSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState<SentenceErrorInfo>();
 	const [pendingSubmission, setPendingSubmission] = useState<PendingSubmission>();
@@ -490,6 +631,8 @@ function SentenceUnitScreen({
 	const exerciseControllerRef = useRef<AbortController | null>(null);
 	const submitControllerRef = useRef<AbortController | null>(null);
 	const feedbackRef = useRef<HTMLDivElement>(null);
+	const unitHeadingRef = useRef<HTMLHeadingElement>(null);
+	const arrangeSlotsRef = useRef<HTMLElement>(null);
 	const sidebarId = useId();
 
 	const loadUnits = useCallback(
@@ -700,10 +843,12 @@ function SentenceUnitScreen({
 			setVerdict(reviewOnly ? completedReviews.current.get(unitId) : undefined);
 			setSelectedChoiceId("");
 			setArrangedIds([]);
+			setArrangeAnnouncement("");
 			const target = data?.units.find((u) => u.id === unitId);
 			if (target && !target.locked && target.availableExerciseTypes.length > 0) {
 				setActiveMode(target.availableExerciseTypes[0]);
 			}
+			window.requestAnimationFrame(() => unitHeadingRef.current?.focus());
 		},
 		[cacheKey, data?.units, verdict, reviewOnly],
 	);
@@ -981,7 +1126,7 @@ function SentenceUnitScreen({
 				<div className="sentence-layout">
 					<div className="sentence-main">
 						<header className="sentence-unit-head">
-							<h1>{activeUnit.title}</h1>
+							<h1 ref={unitHeadingRef} tabIndex={-1}>{activeUnit.title}</h1>
 							<div className="sentence-badges">
 								<span className="sentence-pill tone-type">
 									{SENTENCE_UNIT_TYPE_LABELS[activeUnit.type]}
@@ -1167,7 +1312,12 @@ function SentenceUnitScreen({
 										</div>
 
 										<div className="sentence-arrange-zone">
-											<section className="sentence-arrange-slots" aria-label="Thứ tự ký hiệu bạn đã chọn">
+											<section
+												ref={arrangeSlotsRef}
+												tabIndex={-1}
+												className="sentence-arrange-slots"
+												aria-label="Thứ tự ký hiệu bạn đã chọn"
+											>
 												{arrangedIds.length === 0 ? (
 													<p className="sentence-arrange-placeholder">
 														Chọn các thẻ ký hiệu bên dưới để xếp thành câu hoàn chỉnh. Dùng nút mũi tên lên/xuống để đổi thứ tự.
@@ -1194,7 +1344,10 @@ function SentenceUnitScreen({
 																		className="sentence-icon-btn"
 																		disabled={lockedControls || idx === 0}
 																		aria-label={`Di chuyển “${label}” lên trước`}
-																		onClick={() => setArrangedIds((prev) => moveArrangedItem(prev, idx, -1))}
+																		onClick={() => {
+																			setArrangedIds((prev) => moveArrangedItem(prev, idx, -1));
+																			setArrangeAnnouncement(`Đã chuyển “${label}” lên vị trí ${idx}.`);
+																		}}
 																	>
 																		<ChevronUp size={16} aria-hidden="true" />
 																	</button>
@@ -1203,7 +1356,10 @@ function SentenceUnitScreen({
 																		className="sentence-icon-btn"
 																		disabled={lockedControls || idx === arrangedIds.length - 1}
 																		aria-label={`Di chuyển “${label}” xuống sau`}
-																		onClick={() => setArrangedIds((prev) => moveArrangedItem(prev, idx, 1))}
+																		onClick={() => {
+																			setArrangedIds((prev) => moveArrangedItem(prev, idx, 1));
+																			setArrangeAnnouncement(`Đã chuyển “${label}” xuống vị trí ${idx + 2}.`);
+																		}}
 																	>
 																		<ChevronDown size={16} aria-hidden="true" />
 																	</button>
@@ -1212,7 +1368,11 @@ function SentenceUnitScreen({
 																		className="sentence-icon-btn"
 																		disabled={lockedControls}
 																		aria-label={`Bỏ “${label}” khỏi thứ tự`}
-																		onClick={() => setArrangedIds((prev) => prev.filter((item) => item !== entryId))}
+																		onClick={() => {
+																			setArrangedIds((prev) => prev.filter((item) => item !== entryId));
+																			setArrangeAnnouncement(`Đã bỏ “${label}” khỏi thứ tự.`);
+																			window.requestAnimationFrame(() => arrangeSlotsRef.current?.focus());
+																		}}
 																	>
 																		<X size={16} aria-hidden="true" />
 																	</button>
@@ -1233,13 +1393,39 @@ function SentenceUnitScreen({
 															type="button"
 															className="sentence-bank-chip"
 															disabled={submitting || !!verdict || !!pendingSubmission}
-															onClick={() => setArrangedIds((prev) => [...prev, opt.id])}
+															onClick={() => {
+																const nextCount = arrangedIds.length + 1;
+																const remainingAfter = activeExercise.options.filter(
+																	(item) => item.id !== opt.id && !arrangedIds.includes(item.id),
+																);
+																setArrangedIds((prev) => [...prev, opt.id]);
+																setArrangeAnnouncement(`Đã thêm “${opt.text}” vào vị trí ${nextCount}.`);
+																window.requestAnimationFrame(() => {
+																	if (typeof document !== "undefined" && typeof document.querySelector === "function") {
+																		const nextTarget = remainingAfter.length > 0
+																			? document.querySelector<HTMLButtonElement>(
+																					`[data-testid="sentence-bank-${remainingAfter[0].id}"]`,
+																				)
+																			: document.querySelector<HTMLButtonElement>(
+																					'[data-testid="sentence-arrange-submit-btn"]',
+																				);
+																		if (nextTarget) {
+																			nextTarget.focus();
+																			return;
+																		}
+																	}
+																	arrangeSlotsRef.current?.focus();
+																});
+															}}
 															data-testid={`sentence-bank-${opt.id}`}
 														>
 															{opt.text}
 														</button>
 													))}
 											</fieldset>
+											<p className="sr-only" role="status" aria-live="polite" data-testid="sentence-arrange-status">
+												{arrangeAnnouncement}
+											</p>
 										</div>
 
 										{!verdict && !pendingSubmission && (
@@ -1249,7 +1435,11 @@ function SentenceUnitScreen({
 													variant="outline"
 													className="sentence-action-btn"
 													disabled={arrangedIds.length === 0 || submitting}
-													onClick={() => setArrangedIds([])}
+													onClick={() => {
+														setArrangedIds([]);
+														setArrangeAnnouncement("Đã xóa toàn bộ thứ tự để xếp lại.");
+														window.requestAnimationFrame(() => arrangeSlotsRef.current?.focus());
+													}}
 												>
 													Xếp lại
 												</Button>

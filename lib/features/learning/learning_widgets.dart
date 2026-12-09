@@ -435,6 +435,7 @@ class _LearningWordContentState extends State<LearningWordContent>
   }
 
   bool _loadingVideo = false;
+  bool _retryingVideo = false;
   bool _showVideo = false;
   String? _videoError;
   int _frame = 0;
@@ -443,6 +444,57 @@ class _LearningWordContentState extends State<LearningWordContent>
       !widget.pauseVideo &&
       (WidgetsBinding.instance.lifecycleState == null ||
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed);
+
+  String _classifyWordVideoError(Object? error, String? platformDescription) {
+    final text = '${platformDescription ?? ''} ${error ?? ''}'.toLowerCase();
+    if (text.contains('decode') ||
+        text.contains('codec') ||
+        text.contains('format')) {
+      return 'Không giải mã được video ký hiệu. Hãy bấm “Thử tải lại” hoặc xem chuỗi ảnh bên dưới.';
+    }
+    if (text.contains('socket') ||
+        text.contains('network') ||
+        text.contains('timeout') ||
+        text.contains('http') ||
+        text.contains('connection') ||
+        text.contains('host')) {
+      return 'Không tải được video do lỗi kết nối mạng. Hãy kiểm tra mạng rồi bấm “Thử tải lại”.';
+    }
+    return 'Chưa tải được video. Hãy bấm “Thử tải lại” hoặc xem chuỗi ảnh bên dưới.';
+  }
+
+  void _onVideoTick() {
+    final controller = _video;
+    if (!mounted || controller == null) return;
+    if (controller.value.hasError) {
+      final message = _classifyWordVideoError(
+        null,
+        controller.value.errorDescription,
+      );
+      final gen = _generation;
+      setState(() {
+        _videoError = message;
+        _showVideo = false;
+      });
+      unawaited(_cleanupBrokenVideo(controller, gen));
+      return;
+    }
+    setState(() {});
+  }
+
+  Future<void> _cleanupBrokenVideo(
+    VideoPlayerController broken,
+    int gen,
+  ) async {
+    if (!mounted || gen != _generation || _video != broken) return;
+    broken.removeListener(_onVideoTick);
+    _video = null;
+    _source?.dispose();
+    _source = null;
+    await broken.dispose();
+    if (mounted && gen == _generation) setState(() {});
+  }
+
   @override
   void didUpdateWidget(covariant LearningWordContent oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -456,11 +508,13 @@ class _LearningWordContentState extends State<LearningWordContent>
             widget.word['entryId'] ??
             widget.word['videoUrl'])) {
       _generation++;
+      _video?.removeListener(_onVideoTick);
       _video?.dispose();
       _source?.dispose();
       _source = null;
       _video = null;
       _loadingVideo = false;
+      _retryingVideo = false;
       _showVideo = false;
       _videoError = null;
       _frame = _previewFrame(widget.word);
@@ -474,28 +528,61 @@ class _LearningWordContentState extends State<LearningWordContent>
     _generation++;
     _framesScroll.dispose();
     WidgetsBinding.instance.removeObserver(this);
+    _video?.removeListener(_onVideoTick);
     _video?.dispose();
     _source?.dispose();
     super.dispose();
   }
 
-  Future<void> _play() async {
+  Future<void> _retryVideo() async {
+    if (_loadingVideo) return;
+    _generation++;
+    final old = _video;
+    old?.removeListener(_onVideoTick);
+    _video = null;
+    _source?.dispose();
+    _source = null;
+    await old?.dispose();
+    if (!mounted) return;
+    await _play(keepExistingError: true);
+  }
+
+  Future<void> _play({bool keepExistingError = false}) async {
     if (_loadingVideo) return;
     if (_video != null) {
       final controller = _video!;
+      if (controller.value.hasError || !controller.value.isInitialized) {
+        await _retryVideo();
+        return;
+      }
       final pause = controller.value.isPlaying && _showVideo;
       setState(() => _showVideo = true);
-      if (pause) {
-        await controller.pause();
-      } else if (_canPlay) {
-        await controller.play();
+      try {
+        if (pause) {
+          await controller.pause();
+        } else if (_canPlay) {
+          await controller.play();
+        }
+        if (mounted && !controller.value.hasError) {
+          setState(() => _videoError = null);
+        }
+      } catch (err) {
+        if (mounted) {
+          setState(
+            () => _videoError = _classifyWordVideoError(
+              err,
+              controller.value.errorDescription,
+            ),
+          );
+        }
       }
       return;
     }
     setState(() {
       _loadingVideo = true;
+      _retryingVideo = keepExistingError;
       _showVideo = true;
-      _videoError = null;
+      if (!keepExistingError) _videoError = null;
     });
     final generation = ++_generation;
     VideoPlayerController? controller;
@@ -510,6 +597,10 @@ class _LearningWordContentState extends State<LearningWordContent>
       _video = controller;
       await controller.initialize().timeout(const Duration(seconds: 20));
       if (!mounted || _video != controller) return;
+      if (controller.value.hasError) {
+        throw StateError(controller.value.errorDescription ?? 'decode error');
+      }
+      controller.addListener(_onVideoTick);
       await controller.setVolume(0);
       await controller.setLooping(true);
       if (widget.quizControls && _speed != 1) {
@@ -519,18 +610,32 @@ class _LearningWordContentState extends State<LearningWordContent>
       if (_showVideo && _canPlay) {
         await controller.play();
       }
-    } catch (_) {
+      if (!mounted || generation != _generation) return;
+      if (controller.value.hasError) {
+        throw StateError(controller.value.errorDescription ?? 'playback error');
+      }
+      _videoError = null;
+    } catch (err) {
       if (mounted && generation == _generation) {
-        _videoError =
-            'Chưa tải được video. Bạn vẫn có thể học bằng chuỗi ảnh bên dưới.';
-        await controller?.dispose();
+        _videoError = _classifyWordVideoError(
+          err,
+          controller?.value.errorDescription,
+        );
+        controller?.removeListener(_onVideoTick);
+        // Never await dispose() here: video_player's dispose() hangs forever if createWithOptions threw.
+        if (controller != null) {
+          unawaited(controller.dispose().catchError((_) {}));
+        }
         _source?.dispose();
         _source = null;
         _video = null;
       }
     } finally {
       if (mounted && generation == _generation) {
-        setState(() => _loadingVideo = false);
+        setState(() {
+          _loadingVideo = false;
+          _retryingVideo = false;
+        });
       }
     }
   }
@@ -556,8 +661,11 @@ class _LearningWordContentState extends State<LearningWordContent>
 
   Future<void> _replay() async {
     final generation = _generation, controller = _video;
-    if (controller == null) {
-      await _play();
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        controller.value.hasError ||
+        _videoError != null) {
+      await _retryVideo();
       return;
     }
     try {
@@ -567,9 +675,17 @@ class _LearningWordContentState extends State<LearningWordContent>
         return;
       }
       await controller.play();
-    } catch (_) {
+      if (mounted && generation == _generation && !controller.value.hasError) {
+        setState(() => _videoError = null);
+      }
+    } catch (err) {
       if (mounted && generation == _generation) {
-        setState(() => _videoError = 'Chưa phát lại được video. Hãy thử lại.');
+        setState(
+          () => _videoError = _classifyWordVideoError(
+            err,
+            controller.value.errorDescription,
+          ),
+        );
       }
     }
   }
@@ -661,6 +777,7 @@ class _LearningWordContentState extends State<LearningWordContent>
                       label: widget.showMeaning
                           ? 'Video ký hiệu $name'
                           : 'Video ký hiệu câu hỏi',
+                      onRetry: _retryVideo,
                     ),
                   ),
                 ),
@@ -670,7 +787,7 @@ class _LearningWordContentState extends State<LearningWordContent>
         else
           SignPhoto(
             image as String?,
-            word: name,
+            word: widget.showMeaning ? name : 'câu hỏi',
             height: widget.previewHeight,
             frameOverlay: _photoOverlay,
           ),
@@ -692,7 +809,35 @@ class _LearningWordContentState extends State<LearningWordContent>
             ),
           ),
         ],
-        if (_videoError != null) Notice(_videoError!),
+        if (_videoError != null) ...[
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            container: true,
+            child: Column(
+              key: const ValueKey('learning-video-error'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Notice(_videoError!),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.icon(
+                    key: const ValueKey('learning-video-retry-btn'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: _loadingVideo ? null : _retryVideo,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(
+                      _retryingVideo ? 'Đang tải lại...' : 'Thử tải lại',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         if (widget.quizControls && '${word['videoUrl'] ?? ''}'.isNotEmpty)
           Wrap(
             spacing: 8,
@@ -759,7 +904,9 @@ class _LearningWordContentState extends State<LearningWordContent>
                               images[i],
                               width: 66,
                               height: 68,
-                              word: '$name, bước ${i + 1}',
+                              word: widget.showMeaning
+                                  ? '$name, bước ${i + 1}'
+                                  : 'câu hỏi, bước ${i + 1}',
                               frameOverlay: _photoOverlay,
                             ),
                           ),

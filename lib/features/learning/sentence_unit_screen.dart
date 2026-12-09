@@ -66,6 +66,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
 
   String _selectedChoiceId = '';
   List<String> _arrangedIds = const [];
+  String? _arrangeAnnouncement;
   bool _submitting = false;
   SentenceErrorInfo? _submitError;
   _PendingSubmission? _pendingSubmission;
@@ -260,6 +261,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
       _verdict = null;
       _selectedChoiceId = '';
       _arrangedIds = const [];
+      _arrangeAnnouncement = null;
     });
     try {
       final created = widget.reviewOnly
@@ -340,6 +342,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
       _verdict = widget.reviewOnly ? _completedReviews[unitId] : null;
       _selectedChoiceId = '';
       _arrangedIds = const [];
+      _arrangeAnnouncement = null;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
     _maybeAutoStartExercise();
@@ -359,6 +362,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
       _verdict = widget.reviewOnly ? _completedReviews[current?.id] : null;
       _selectedChoiceId = '';
       _arrangedIds = const [];
+      _arrangeAnnouncement = null;
     });
     _maybeAutoStartExercise();
   }
@@ -691,7 +695,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                     button: true,
                     selected: isSelected,
                     enabled: !lockedControls,
-                    label: 'Đáp án $keyText: ${opt.text}',
+                    excludeSemantics: true,
+                    label:
+                        'Đáp án $keyText: ${opt.text}${showCorrect ? ', đáp án đúng' : showWrong ? ', chưa đúng' : ''}',
                     child: Material(
                       color: bgColor,
                       shape: RoundedRectangleBorder(
@@ -885,112 +891,165 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                     children: [
                       for (var i = 0; i < _arrangedIds.length; i++) ...[
                         if (i > 0) const SizedBox(height: 8),
-                        Container(
-                          key: ValueKey('sentence-arranged-$i'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scheme.surface,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: scheme.outlineVariant),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 26,
-                                height: 26,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: scheme.primaryContainer,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Text(
-                                  '${i + 1}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: scheme.onPrimaryContainer,
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final itemLabel =
+                                labelMap[_arrangedIds[i]] ?? _arrangedIds[i];
+                            final compact =
+                                constraints.maxWidth < 340 ||
+                                MediaQuery.textScalerOf(context).scale(1) >=
+                                    1.5;
+                            final titleRow = Semantics(
+                              label: 'Vị trí ${i + 1}: $itemLabel',
+                              excludeSemantics: true,
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 26,
+                                    height: 26,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: scheme.primaryContainer,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Text(
+                                      '${i + 1}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: scheme.onPrimaryContainer,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  labelMap[_arrangedIds[i]] ?? _arrangedIds[i],
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      itemLabel,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                                   ),
+                                ],
+                              ),
+                            );
+                            final actions = Wrap(
+                              spacing: 2,
+                              runSpacing: 2,
+                              children: [
+                                IconButton(
+                                  key: ValueKey('sentence-arrange-up-$i'),
+                                  tooltip:
+                                      'Di chuyển “$itemLabel” lên trước',
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  onPressed: lockedControls || i == 0
+                                      ? null
+                                      : () => setState(() {
+                                          _arrangedIds = moveArrangedItem(
+                                            _arrangedIds,
+                                            i,
+                                            -1,
+                                          );
+                                          _arrangeAnnouncement =
+                                              'Đã chuyển “$itemLabel” lên vị trí $i.';
+                                        }),
+                                  icon: const Icon(Icons.keyboard_arrow_up),
+                                ),
+                                IconButton(
+                                  key: ValueKey('sentence-arrange-down-$i'),
+                                  tooltip:
+                                      'Di chuyển “$itemLabel” xuống sau',
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  onPressed:
+                                      lockedControls ||
+                                          i == _arrangedIds.length - 1
+                                      ? null
+                                      : () => setState(() {
+                                          _arrangedIds = moveArrangedItem(
+                                            _arrangedIds,
+                                            i,
+                                            1,
+                                          );
+                                          _arrangeAnnouncement =
+                                              'Đã chuyển “$itemLabel” xuống vị trí ${i + 2}.';
+                                        }),
+                                  icon: const Icon(Icons.keyboard_arrow_down),
+                                ),
+                                IconButton(
+                                  key: ValueKey('sentence-arrange-remove-$i'),
+                                  tooltip:
+                                      'Bỏ “$itemLabel” khỏi thứ tự',
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  onPressed: lockedControls
+                                      ? null
+                                      : () => setState(() {
+                                          _arrangedIds = _arrangedIds
+                                              .where(
+                                                (id) => id != _arrangedIds[i],
+                                              )
+                                              .toList();
+                                          _arrangeAnnouncement =
+                                              'Đã bỏ “$itemLabel” khỏi thứ tự.';
+                                        }),
+                                  icon: const Icon(Icons.close, size: 18),
+                                ),
+                              ],
+                            );
+                            return Container(
+                              key: ValueKey('sentence-arranged-$i'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: scheme.surface,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: scheme.outlineVariant,
                                 ),
                               ),
-                              IconButton(
-                                key: ValueKey('sentence-arrange-up-$i'),
-                                tooltip:
-                                    'Di chuyển “${labelMap[_arrangedIds[i]] ?? ''}” lên trước',
-                                constraints: const BoxConstraints(
-                                  minWidth: 48,
-                                  minHeight: 48,
-                                ),
-                                onPressed: lockedControls || i == 0
-                                    ? null
-                                    : () => setState(
-                                        () => _arrangedIds = moveArrangedItem(
-                                          _arrangedIds,
-                                          i,
-                                          -1,
+                              child: compact
+                                  ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        titleRow,
+                                        const SizedBox(height: 4),
+                                        Align(
+                                          alignment: Alignment.centerRight,
+                                          child: actions,
                                         ),
-                                      ),
-                                icon: const Icon(Icons.keyboard_arrow_up),
-                              ),
-                              IconButton(
-                                key: ValueKey('sentence-arrange-down-$i'),
-                                tooltip:
-                                    'Di chuyển “${labelMap[_arrangedIds[i]] ?? ''}” xuống sau',
-                                constraints: const BoxConstraints(
-                                  minWidth: 48,
-                                  minHeight: 48,
-                                ),
-                                onPressed:
-                                    lockedControls ||
-                                        i == _arrangedIds.length - 1
-                                    ? null
-                                    : () => setState(
-                                        () => _arrangedIds = moveArrangedItem(
-                                          _arrangedIds,
-                                          i,
-                                          1,
-                                        ),
-                                      ),
-                                icon: const Icon(Icons.keyboard_arrow_down),
-                              ),
-                              IconButton(
-                                key: ValueKey('sentence-arrange-remove-$i'),
-                                tooltip:
-                                    'Bỏ “${labelMap[_arrangedIds[i]] ?? ''}” khỏi thứ tự',
-                                constraints: const BoxConstraints(
-                                  minWidth: 48,
-                                  minHeight: 48,
-                                ),
-                                onPressed: lockedControls
-                                    ? null
-                                    : () => setState(
-                                        () => _arrangedIds = _arrangedIds
-                                            .where(
-                                              (id) => id != _arrangedIds[i],
-                                            )
-                                            .toList(),
-                                      ),
-                                icon: const Icon(Icons.close, size: 18),
-                              ),
-                            ],
-                          ),
+                                      ],
+                                    )
+                                  : Row(
+                                      children: [
+                                        Expanded(child: titleRow),
+                                        actions,
+                                      ],
+                                    ),
+                            );
+                          },
                         ),
                       ],
                     ],
                   ),
           ),
+          if (_arrangeAnnouncement != null)
+            Semantics(
+              liveRegion: true,
+              label: _arrangeAnnouncement,
+              child: const SizedBox.shrink(),
+            ),
           if (remaining.isNotEmpty) ...[
             const SizedBox(height: 12),
             Wrap(
@@ -1009,9 +1068,11 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                     ),
                     onPressed: lockedControls
                         ? null
-                        : () => setState(
-                            () => _arrangedIds = [..._arrangedIds, opt.id],
-                          ),
+                        : () => setState(() {
+                            _arrangedIds = [..._arrangedIds, opt.id];
+                            _arrangeAnnouncement =
+                                'Đã thêm “${opt.text}” vào vị trí ${_arrangedIds.length}.';
+                          }),
                     child: Text(opt.text),
                   ),
               ],
@@ -1029,7 +1090,11 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                   ),
                   onPressed: _arrangedIds.isEmpty || _submitting
                       ? null
-                      : () => setState(() => _arrangedIds = const []),
+                      : () => setState(() {
+                          _arrangedIds = const [];
+                          _arrangeAnnouncement =
+                              'Đã xóa toàn bộ thứ tự để xếp lại.';
+                        }),
                   child: const Text('Xếp lại'),
                 ),
                 FilledButton(
@@ -1397,6 +1462,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                 child: Semantics(
                   button: true,
                   selected: unit.id == activeUnit.id,
+                  excludeSemantics: true,
                   label:
                       '${unit.title}${unit.locked ? ', chưa mở khóa' : unit.progress?.meaningCorrect == true ? ', đã hiểu' : ''}',
                   child: Material(
