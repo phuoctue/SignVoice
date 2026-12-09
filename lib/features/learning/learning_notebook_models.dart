@@ -153,22 +153,48 @@ class ReviewQueue {
   static const int sentenceBatchLimit = 30;
   static const String mobileDefaultReviewFormat = 'RECALL';
 
+  int get availableWordsForSession {
+    if (!canStartWordSession) return 0;
+    if (remaining != null && items.length >= remaining! && words != null) {
+      return math.max(wordItemCount, math.min(words!, remaining!));
+    }
+    return wordItemCount;
+  }
+
+  int estimateWordQuestions(int minutes) {
+    if (!canStartWordSession) return 0;
+    final byMinutes = math.min(minutes * 2, 20);
+    final byRemaining = remaining ?? byMinutes;
+    return math.max(
+      0,
+      math.min(byMinutes, math.min(byRemaining, availableWordsForSession)),
+    );
+  }
+
+  int? remainingAfterWords(int minutes) {
+    if (remaining == null) return null;
+    return math.max(0, remaining! - estimateWordQuestions(minutes));
+  }
+
   int get sentenceBatchCount {
     if (!canStartSentenceSession) return 0;
     final cap = remaining ?? sentenceBatchLimit;
-    return math.min(sentenceBatchLimit, math.min(cap, sentenceItemCount));
+    final pool = math.max(sentenceItemCount, totalDueSentences);
+    return math.min(sentenceBatchLimit, math.min(cap, pool));
+  }
+
+  int sentenceStepCount(int minutes) {
+    if (!canStartSentenceSession) return 0;
+    if (!canStartWordSession) return sentenceBatchCount;
+    final cap = remainingAfterWords(minutes) ?? sentenceBatchLimit;
+    final pool = math.max(sentenceItemCount, totalDueSentences);
+    return math.min(sentenceBatchLimit, math.min(cap, pool));
   }
 
   bool get hasSentenceOverflowBeyondBatch =>
       totalDueSentences > sentenceBatchLimit;
   bool get sentenceCappedByDailyGoal =>
       remaining != null && totalDueSentences > remaining!;
-
-  int estimateWordQuestions(int minutes) {
-    final byMinutes = math.min(minutes * 2, 20);
-    final byRemaining = remaining ?? byMinutes;
-    return math.max(0, math.min(byMinutes, math.min(byRemaining, wordItemCount)));
-  }
 }
 
 const String _todayReviewFormatPrefsKey = 'signvoice_today_review_format';

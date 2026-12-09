@@ -186,6 +186,9 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
     final remainingText = remaining != null ? '$remaining lượt' : '—';
     final capReached = remaining == 0;
 
+    final stepWords = data.estimateWordQuestions(minutes);
+    final stepSentences = data.sentenceStepCount(minutes);
+
     return AppCard(
       key: const ValueKey('today-review-cap-card'),
       padding: const EdgeInsets.all(14),
@@ -289,10 +292,12 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                 children: [
                   Text(
                     data.isMixed
-                        ? 'Lộ trình gộp hôm nay: Bước 1 ôn từ (${data.wordItemCount}) · Bước 2 ôn câu (${data.sentenceBatchCount})'
+                        ? stepSentences > 0
+                            ? 'Lộ trình gộp hôm nay: Bước 1 ôn từ ($stepWords) · Bước 2 ôn câu ($stepSentences)'
+                            : 'Lộ trình gộp hôm nay: Bước 1 ôn từ ($stepWords) · Hết mục tiêu sau bước 1'
                         : data.isSentencesOnly
                         ? 'Lộ trình hôm nay: Ôn ${data.sentenceBatchCount} câu đến hạn'
-                        : 'Lộ trình hôm nay: Ôn ${data.wordItemCount} từ đến hạn',
+                        : 'Lộ trình hôm nay: Ôn $stepWords từ đến hạn',
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
@@ -437,7 +442,7 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
               const SizedBox(height: 20),
               Text(
                 data.isMixed
-                    ? 'Bước 2 · Ôn câu đến hạn (${data.sentenceBatchCount})'
+                    ? 'Bước 2 · Ôn câu đến hạn (${data.sentenceStepCount(minutes)})'
                     : 'Ôn câu đến hạn (${data.sentenceBatchCount})',
                 style: Theme.of(context).textTheme.titleMedium,
               ),

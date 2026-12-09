@@ -325,10 +325,48 @@ test("N4 buildTodayReviewPlan distinguishes words-only, sentences-only, mixed, >
 		dailyLimit: 50,
 	});
 	assert.equal(over30.flowKind, "mixed");
+	assert.equal(over30.wordStepCount, 1);
+	assert.equal(over30.sentenceStepCount, 30);
 	assert.equal(over30.sentenceBatchCount, 30);
 	assert.equal(over30.totalDueSentences, 42);
 	assert.equal(over30.hasSentenceOverflowBeyondBatch, true);
 	assert.equal(over30.sentenceCappedByDailyGoal, false);
+
+	// Shared allocation parity with Flutter: 4 due words, 42 due sentences, 7 remaining, 5 phút -> 4 words + 3 sentences
+	const shared4and7 = buildTodayReviewPlan(
+		{
+			...base,
+			items: [wordItem, ...Array.from({ length: 6 }, (_, i) => sentenceItem(i + 1))],
+			counts: { words: 4, sentences: 42, total: 46, reviewedToday: 3, remaining: 7 },
+			dailyLimit: 10,
+		},
+		5,
+	);
+	assert.equal(shared4and7.flowKind, "mixed");
+	assert.equal(shared4and7.availableWordsForSession, 4);
+	assert.equal(shared4and7.wordStepCount, 4);
+	assert.equal(shared4and7.remainingAfterWords, 3);
+	assert.equal(shared4and7.sentenceStepCount, 3);
+
+	// Duration-bounded allocation: 12 words, 42 sentences, 15 remaining -> 10+5 at 5 min, 12+3 at 10 min
+	const sharedDurationQueue = {
+		...base,
+		items: [
+			...Array.from({ length: 12 }, (_, i) => ({
+				...wordItem,
+				entryId: `11111111111111111111${String(i + 1).padStart(4, "0")}`,
+			})),
+			...Array.from({ length: 3 }, (_, i) => sentenceItem(i + 1)),
+		],
+		counts: { words: 12, sentences: 42, total: 54, reviewedToday: 5, remaining: 15 },
+		dailyLimit: 20,
+	};
+	const at5Min = buildTodayReviewPlan(sharedDurationQueue, 5);
+	assert.equal(at5Min.wordStepCount, 10);
+	assert.equal(at5Min.sentenceStepCount, 5);
+	const at10Min = buildTodayReviewPlan(sharedDurationQueue, 10);
+	assert.equal(at10Min.wordStepCount, 12);
+	assert.equal(at10Min.sentenceStepCount, 3);
 
 	const cappedByDay = buildTodayReviewPlan({
 		...base,

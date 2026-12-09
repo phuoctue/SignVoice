@@ -142,13 +142,11 @@ export function TodayReviewScreen() {
 		}
 	}
 
-	const plan = queue ? buildTodayReviewPlan(queue) : null;
+	const plan = queue ? buildTodayReviewPlan(queue, minutes) : null;
 	const summary = plan?.summary ?? null;
 	const wordItems = queue?.items.filter((item) => item.type === "WORD") ?? [];
 	const sentenceItems = queue?.items.filter((item) => item.type === "SENTENCE") ?? [];
-	const estimatedCount = summary
-		? estimateSessionQuestions(minutes, summary.remaining, summary.wordItemCount)
-		: 0;
+	const estimatedCount = plan?.wordStepCount ?? 0;
 	const remainingCopy =
 		summary && summary.reviewedToday !== null && summary.dailyLimit !== null
 			? summary.remaining === 0
@@ -275,7 +273,13 @@ export function TodayReviewScreen() {
 										<span className="today-review-step-num" aria-hidden="true">
 											1
 										</span>
-										<span>Ôn từ ({summary.wordItemCount} từ trong hàng đợi)</span>
+										<span>
+											Ôn từ ({plan.wordStepCount} từ
+											{plan.availableWordsForSession > plan.wordStepCount
+												? ` / ${plan.availableWordsForSession} từ đến hạn`
+												: ""}
+											)
+										</span>
 									</li>
 								)}
 								{plan.canStartSentenceSession && (
@@ -287,11 +291,13 @@ export function TodayReviewScreen() {
 											{plan.canStartWordSession ? 2 : 1}
 										</span>
 										<span>
-											Ôn câu ({plan.sentenceBatchCount} câu đợt này
-											{plan.totalDueSentences > plan.sentenceBatchCount
-												? ` / ${plan.totalDueSentences} câu đến hạn`
-												: ""}
-											)
+											{plan.flowKind === "mixed" && plan.sentenceStepCount === 0
+												? `Ôn câu (0 lượt còn sau bước 1 · hoặc ôn ngay ${plan.sentenceBatchCount} câu)`
+												: `Ôn câu (${plan.sentenceStepCount} câu đợt này${
+														plan.totalDueSentences > plan.sentenceStepCount
+															? ` / ${plan.totalDueSentences} câu đến hạn`
+															: ""
+													})`}
 										</span>
 									</li>
 								)}
@@ -430,7 +436,7 @@ export function TodayReviewScreen() {
 								const countForDuration = estimateSessionQuestions(
 									option,
 									summary.remaining,
-									summary.wordItemCount,
+									plan.availableWordsForSession,
 								);
 								return (
 									<button
@@ -492,7 +498,9 @@ export function TodayReviewScreen() {
 					<div className="today-review-start-row">
 						<p className="review-prompt-hint">
 							{plan.flowKind === "mixed"
-								? `Ưu tiên từ hay sai trước. Sau khi nộp bài, bạn có thể tiếp tục ngay ${plan.sentenceBatchCount} câu đến hạn trong cùng mục tiêu hôm nay.`
+								? plan.sentenceStepCount > 0
+									? `Ưu tiên từ hay sai trước. Sau khi nộp bài, bạn có thể tiếp tục ngay ${plan.sentenceStepCount} câu đến hạn trong cùng mục tiêu hôm nay.`
+									: `Ưu tiên từ hay sai trước. Bước 1 đã đủ mục tiêu còn lại hôm nay; bạn vẫn có thể chọn ôn ngay ${plan.sentenceBatchCount} câu ở bước 2.`
 								: "Phiên ôn gồm các từ đến hạn (ưu tiên từ hay sai trước) trong mục tiêu còn lại hôm nay."}
 						</p>
 						<Button
@@ -524,7 +532,7 @@ export function TodayReviewScreen() {
 					<div className="today-review-card-head">
 						<h2 id="today-sentences-heading">
 							{plan.flowKind === "mixed"
-								? `Bước 2 · Ôn câu đến hạn (${plan.sentenceBatchCount})`
+								? `Bước 2 · Ôn câu đến hạn (${plan.sentenceStepCount})`
 								: `Ôn câu hôm nay (${plan.sentenceBatchCount} câu)`}
 						</h2>
 						<Button

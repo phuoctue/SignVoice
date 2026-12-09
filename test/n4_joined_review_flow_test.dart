@@ -58,16 +58,21 @@ class _N4LearningService extends LearningService {
     final remaining = (dailyLimit - reviewedToday).clamp(0, dailyLimit);
     final items = <Map<String, dynamic>>[];
     if (remaining > 0 && wordsDue > 0) {
-      items.add({
-        'type': 'WORD',
-        'entryId': '111111111111111111111111',
-        'topicId': kSentenceTopicId,
-        'topicTitle': 'Gia đình',
-        'word': 'Mẹ',
-        'stage': 'REVIEW',
-        'dueAt': null,
-        'stubborn': true,
-      });
+      final capWords = remaining.clamp(0, wordsDue);
+      for (var i = 0; i < capWords && i < 20; i++) {
+        items.add({
+          'type': 'WORD',
+          'entryId': i == 0
+              ? '111111111111111111111111'
+              : '11111111111111111111${(i + 1).toString().padLeft(4, '0')}',
+          'topicId': kSentenceTopicId,
+          'topicTitle': 'Gia đình',
+          'word': i == 0 ? 'Mẹ' : 'Từ ôn ${i + 1}',
+          'stage': 'REVIEW',
+          'dueAt': null,
+          'stubborn': i == 0,
+        });
+      }
     }
     if (remaining > 0 && sentencesDue > 0) {
       final capSentences = (remaining - items.length).clamp(0, sentencesDue);
@@ -424,6 +429,134 @@ void main() {
         find.byKey(const ValueKey('sentence-completion-restart-btn')),
         findsNothing,
       );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'mixed allocation gives words up to due/duration/cap and sentences the remainder (4 words, 42 sentences, 7 remaining -> 4 + 3)',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      // Pure model checks matching Web buildTodayReviewPlan shared rules:
+      // 1) 4 due words, 42 due sentences, remaining 7, 5 phút -> Step 1 = 4, Step 2 = 3
+      final interleavedQueue = ReviewQueue.decode({
+        'items': [
+          {
+            'type': 'WORD',
+            'entryId': '111111111111111111111111',
+            'topicId': kSentenceTopicId,
+            'topicTitle': 'Gia đình',
+            'word': 'Mẹ',
+            'stage': 'REVIEW',
+            'dueAt': null,
+            'stubborn': true,
+          },
+          for (var i = 0; i < 6; i++)
+            {
+              'type': 'SENTENCE',
+              'entryId': null,
+              'unitId': '75000000000000000000${(i + 1).toString().padLeft(4, '0')}',
+              'topicId': kSentenceTopicId,
+              'topicTitle': 'Gia đình',
+              'word': 'Bài học câu ${i + 1}',
+              'stage': 'REVIEW',
+              'dueAt': null,
+              'stubborn': false,
+            },
+        ],
+        'counts': {
+          'words': 4,
+          'sentences': 42,
+          'total': 46,
+          'reviewedToday': 3,
+          'remaining': 7,
+        },
+        'dailyLimit': 10,
+        'timeZone': 'Asia/Ho_Chi_Minh',
+        'date': '2026-12-10',
+        'estimatedMinutes': 4,
+        'degraded': false,
+        'message': 'Chọn thời lượng để ôn các từ và câu đến hạn.',
+      });
+      expect(interleavedQueue.availableWordsForSession, 4);
+      expect(interleavedQueue.estimateWordQuestions(5), 4);
+      expect(interleavedQueue.remainingAfterWords(5), 3);
+      expect(interleavedQueue.sentenceStepCount(5), 3);
+
+      // 2) Duration-bounded: 12 words, 42 sentences, remaining 15
+      // 5 phút (cap 10) -> 10 words + 5 sentences; 10 phút (cap 20) -> 12 words + 3 sentences
+      final durationQueue = ReviewQueue.decode({
+        'items': [
+          for (var i = 0; i < 12; i++)
+            {
+              'type': 'WORD',
+              'entryId': '11111111111111111111${(i + 1).toString().padLeft(4, '0')}',
+              'topicId': kSentenceTopicId,
+              'topicTitle': 'Gia đình',
+              'word': 'Từ ${i + 1}',
+              'stage': 'REVIEW',
+              'dueAt': null,
+              'stubborn': i == 0,
+            },
+          for (var i = 0; i < 3; i++)
+            {
+              'type': 'SENTENCE',
+              'entryId': null,
+              'unitId': '75000000000000000000${(i + 1).toString().padLeft(4, '0')}',
+              'topicId': kSentenceTopicId,
+              'topicTitle': 'Gia đình',
+              'word': 'Bài học câu ${i + 1}',
+              'stage': 'REVIEW',
+              'dueAt': null,
+              'stubborn': false,
+            },
+        ],
+        'counts': {
+          'words': 12,
+          'sentences': 42,
+          'total': 54,
+          'reviewedToday': 5,
+          'remaining': 15,
+        },
+        'dailyLimit': 20,
+        'timeZone': 'Asia/Ho_Chi_Minh',
+        'date': '2026-12-10',
+        'estimatedMinutes': 8,
+        'degraded': false,
+        'message': 'Chọn thời lượng để ôn các từ và câu đến hạn.',
+      });
+      expect(durationQueue.estimateWordQuestions(5), 10);
+      expect(durationQueue.sentenceStepCount(5), 5);
+      expect(durationQueue.estimateWordQuestions(10), 12);
+      expect(durationQueue.sentenceStepCount(10), 3);
+
+      // 3) UI rendering with 4 due words, 42 due sentences, 3/10 (7 remaining), 5 phút selected
+      final learning = _N4LearningService()
+        ..wordsDue = 4
+        ..sentencesDue = 42
+        ..reviewedToday = 3
+        ..dailyLimit = 10;
+      await tester.pumpWidget(
+        Provider<LearningService>.value(
+          value: learning,
+          child: MaterialApp(
+            theme: makeTheme(dark: false, highContrast: false),
+            home: TodayReviewScreen(service: learning),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Lộ trình gộp hôm nay: Bước 1 ôn từ (4) · Bước 2 ôn câu (3)'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Lượt này ước tính tối đa 4 từ'), findsOneWidget);
+      expect(find.text('Bước 2 · Ôn câu đến hạn (3)'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

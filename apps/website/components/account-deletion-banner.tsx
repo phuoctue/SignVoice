@@ -40,9 +40,9 @@ export function AccountDeletionBanner() {
     finally {setBusy(false);}
   }
   if (!status?.pending && !error) return null;
-  return <section aria-label="Trạng thái xóa tài khoản" className="account-card">
-    {status?.pending && <><p role="status">{deletionMessage(status)}</p>
+  return <section aria-label="Trạng thái xóa tài khoản" className="account-card app-deletion-banner" data-tone={error ? 'error' : 'warning'}>
+    {status?.pending && <><p className="app-deletion-banner-text" role="status">{deletionMessage(status)}</p>
       <Button type="button" variant="outline" disabled={busy} onClick={() => void cancel()}>{busy ? 'Đang hủy…' : 'Hủy yêu cầu'}</Button></>}
-    {error && <><p role="alert">{error}</p><Button type="button" variant="outline" onClick={() => window.dispatchEvent(new Event(deletionChangedEvent))}>Thử lại</Button></>}
+    {error && <><p className="app-deletion-banner-text" role="alert">{error}</p><Button type="button" variant="outline" onClick={() => window.dispatchEvent(new Event(deletionChangedEvent))}>Thử lại</Button></>}
   </section>;
 }

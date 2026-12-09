@@ -280,22 +280,51 @@ export type TodayReviewPlan = {
 	flowKind: TodayReviewFlowKind;
 	canStartWordSession: boolean;
 	canStartSentenceSession: boolean;
+	availableWordsForSession: number;
+	wordStepCount: number;
+	remainingAfterWords: number | null;
+	sentenceStepCount: number;
 	sentenceBatchCount: number;
 	totalDueSentences: number;
 	hasSentenceOverflowBeyondBatch: boolean;
 	sentenceCappedByDailyGoal: boolean;
 };
 
-export function buildTodayReviewPlan(queue: ReviewQueueData): TodayReviewPlan {
+export function buildTodayReviewPlan(
+	queue: ReviewQueueData,
+	minutes: ReviewStartMinutes = 5,
+): TodayReviewPlan {
 	const summary = summarizeReviewQueue(queue);
 	const remainingAllows = summary.remaining === null || summary.remaining > 0;
 	const canStartWordSession = summary.canStartWordSession;
 	const canStartSentenceSession = summary.hasSentenceItems && remainingAllows;
 	const totalDueSentences = summary.dueSentences ?? summary.sentenceItemCount;
+	const availableWordsForSession = !canStartWordSession
+		? 0
+		: summary.remaining !== null &&
+				queue.items.length >= summary.remaining &&
+				summary.dueWords !== null
+			? Math.max(summary.wordItemCount, Math.min(summary.dueWords, summary.remaining))
+			: summary.wordItemCount;
+	const wordStepCount = canStartWordSession
+		? estimateSessionQuestions(minutes, summary.remaining, availableWordsForSession)
+		: 0;
+	const remainingAfterWords =
+		summary.remaining === null ? null : Math.max(0, summary.remaining - wordStepCount);
+	const sentencePool = Math.max(summary.sentenceItemCount, totalDueSentences);
 	const capByRemaining = summary.remaining === null ? REVIEW_SENTENCE_BATCH_LIMIT : summary.remaining;
 	const sentenceBatchCount = canStartSentenceSession
-		? Math.min(REVIEW_SENTENCE_BATCH_LIMIT, capByRemaining, summary.sentenceItemCount)
+		? Math.min(REVIEW_SENTENCE_BATCH_LIMIT, capByRemaining, sentencePool)
 		: 0;
+	const sentenceStepCount = !canStartSentenceSession
+		? 0
+		: canStartWordSession
+			? Math.min(
+					REVIEW_SENTENCE_BATCH_LIMIT,
+					remainingAfterWords ?? REVIEW_SENTENCE_BATCH_LIMIT,
+					sentencePool,
+				)
+			: sentenceBatchCount;
 
 	let flowKind: TodayReviewFlowKind;
 	if (summary.mode === "degraded") {
@@ -317,6 +346,10 @@ export function buildTodayReviewPlan(queue: ReviewQueueData): TodayReviewPlan {
 		flowKind,
 		canStartWordSession,
 		canStartSentenceSession,
+		availableWordsForSession,
+		wordStepCount,
+		remainingAfterWords,
+		sentenceStepCount,
 		sentenceBatchCount,
 		totalDueSentences,
 		hasSentenceOverflowBeyondBatch: totalDueSentences > REVIEW_SENTENCE_BATCH_LIMIT,

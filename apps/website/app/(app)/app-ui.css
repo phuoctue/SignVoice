@@ -762,3 +762,30 @@
 .app-ui-scope .account-card.notification-row { padding: 0 8px 0 0; overflow: hidden; }
 .app-ui-scope .notification-row > .account-notification { border: 0; border-inline-start: 4px solid transparent; padding: 16px; }
 .app-ui-scope .notification-row > .account-notification[data-read="false"] { border-inline-start-color: var(--ui-primary); }
+
+/* Global account deletion banner must stay styled outside /app/ho-so routes where account.css is not loaded. */
+.app-ui-scope .app-deletion-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: var(--ui-radius-card);
+  border: 1px solid color-mix(in srgb, var(--ui-warning) 45%, var(--ui-border));
+  background: var(--ui-warning-soft);
+  color: var(--ui-warning-text);
+}
+.app-ui-scope .app-deletion-banner[data-tone="error"] {
+  border-color: color-mix(in srgb, var(--ui-destructive) 45%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-destructive) 12%, var(--ui-card));
+  color: var(--ui-destructive-text);
+}
+.app-ui-scope .app-deletion-banner-text {
+  margin: 0;
+  flex: 1 1 240px;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  font-weight: 500;
+}
