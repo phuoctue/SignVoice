@@ -236,7 +236,8 @@ it('bounds replay and reopen I/O for a large ledger, with full history checked o
   const probe = await open(path.join(dir, 'probe'), 'a+');
   const readWhole = vi.spyOn(Object.getPrototypeOf(probe), 'readFile').mockRejectedValue(new Error('whole-file reads forbidden'));
   await probe.close();
-  const fs = await import('node:fs'), readStream = fs.createReadStream;
+  const fs = await import('node:fs');
+  const {createReadStream: readStream} = await vi.importActual<typeof import('node:fs')>('node:fs');
   let bytes = 0;
   const read = vi.spyOn(fs, 'createReadStream').mockImplementation((...args: any[]) => {
     const result = Reflect.apply(readStream, fs, args);
