@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
 import { Arrow, type ArrowName } from "./icon";
 
-export const guestEntry = "/dang-nhap";
-export const guestLabel = "Dùng thử tài khoản khách";
 export const androidApkUrl = "https://github.com/phuoctue/SignVoice/releases/download/android-test/signvoice-test.apk";
 export const androidApkLabel = "Tải ứng dụng Android";
 

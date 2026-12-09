@@ -4,12 +4,11 @@ import { appTitle, guestConvertPath } from "../lib/app-routes.ts";
 import { ApiError, createAppSession } from "../lib/app-session.ts";
 import { authNotice, authUrl, safeReturn, sessionExpired, signedInDestination } from "../lib/auth-rules.ts";
 import {
-  allowGuestLogin, clearGuestLogin, finishGuestOperation, guestLoginAllowed, guestOperation, guestReplacement, observeGuestGrant, publishSession,
+  allowGuestLogin, clearGuestLogin, guestLoginAllowed, publishSession,
 } from "../lib/auth-session.ts";
-import { conversionDeadline, decodeGuestTrial, elapsedMs, guestAccess, guestClock, guestDate } from "../lib/guest.ts";
+import { conversionDeadline, decodeGuestTrial, guestAccess } from "../lib/guest.ts";
 
 const id = "0123456789abcdef01234567";
-const pendingKey = "flutter.signvoice_guest_grant_pending";
 const memory = () => {
   const entries = new Map<string, string>();
   return {
@@ -25,29 +24,16 @@ const active = {
   dataVersion: 3, allowedActions: ["status", "convert", "discard", 7],
 };
 
-test("reads the remaining time only from the server's own clock", () => {
+test("reads the server retention state needed for legacy conversion", () => {
   const trial = decodeGuestTrial(active);
-  assert.equal(trial?.remainingMs, 300_000);
-  assert.equal(trial?.dataVersion, 3);
+  assert.equal(trial?.serverNow, Date.parse("2026-11-23T10:05:00.000Z"));
+  assert.equal(trial?.dataRetainedUntil, "2026-11-30T10:00:00.000Z");
   assert.deepEqual(trial?.actions, ["status", "convert", "discard"]);
-  assert.equal(decodeGuestTrial({ ...active, dataState: "retained" })?.remainingMs, 0);
-  assert.equal(decodeGuestTrial({ ...active, serverNow: "2026-11-23T11:00:00.000Z" })?.remainingMs, 0);
-  assert.equal(decodeGuestTrial({ ...active, dataState: "legacy_unknown", startedAt: undefined, expiresAt: undefined, dataRetainedUntil: null })?.remainingMs, 0);
+  assert.equal(decodeGuestTrial({ ...active, dataState: "legacy_unknown", dataRetainedUntil: null })?.dataRetainedUntil, null);
   for (const broken of [null, {}, { state: "unlimited" }, { ...active, dataState: "unlimited" }, { ...active, serverNow: "soon" },
-    { ...active, expiresAt: 5 }, { ...active, allowedActions: "convert" }]) {
+    { ...active, dataRetainedUntil: 5 }, { ...active, allowedActions: "convert" }]) {
     assert.equal(decodeGuestTrial(broken), undefined);
   }
-  assert.equal(decodeGuestTrial({ ...active, dataVersion: -1 })?.dataVersion, null);
-});
-
-test("a changed client clock never extends the trial", () => {
-  const since = { monotonic: 1000, wall: 5_000_000 };
-  assert.equal(elapsedMs(since, 61_000, 5_060_000), 60_000);
-  assert.equal(elapsedMs(since, 61_000, 1_000_000), 60_000);
-  assert.equal(elapsedMs(since, 2000, 5_600_000), 600_000);
-  assert.equal(elapsedMs(since, 0, 0), 0);
-  assert.equal(guestClock(501), "8:21");
-  assert.equal(guestClock(9), "0:09");
 });
 
 test("uses the earlier of the data deadline and the legacy session cutoff", () => {
@@ -56,21 +42,20 @@ test("uses the earlier of the data deadline and the legacy session cutoff", () =
   assert.equal(conversionDeadline(trial, "2026-11-25T00:00:00.000Z"), "2026-11-25T00:00:00.000Z");
   assert.equal(conversionDeadline(trial, "2026-12-25T00:00:00.000Z"), active.dataRetainedUntil);
   assert.equal(conversionDeadline(undefined, null), null);
-  assert.match(guestDate(active.startedAt), /^\d{2}:\d{2} \d{2}\/11\/2026$/);
-  assert.equal(guestDate(null), "chưa xác định từ máy chủ");
 });
 
 test("guest paths are denied unless listed", () => {
-  for (const path of ["/app/ho-so", guestConvertPath, "/app/tu-dien", "/app/tu-dien/kham-pha", `/app/tu-dien/${id}`, `/app/tu-dien/chu-de/${id}`,
+  for (const path of [guestConvertPath, "/app/tu-dien", "/app/tu-dien/kham-pha", `/app/tu-dien/${id}`, `/app/tu-dien/chu-de/${id}`,
     "/app/tu-dien/bo-suu-tap/kham-pha", `/app/tu-dien/bo-suu-tap/chia-se/${"a".repeat(32)}`]) {
     assert.equal(guestAccess(path, false), "public", path);
   }
   for (const path of ["/app", "/app/giao-tiep", "/app/giao-tiep/ky-hieu-thanh-giong-noi", "/app/giao-tiep/giong-noi-thanh-ky-hieu",
     "/app/ho-so/giong-doc", "/app/ho-so/giao-dien", "/app/tu-dien/dang-hoc", "/app/tu-dien/lich-su-hoc-tap", "/app/tu-dien/tien-do",
     "/app/tu-dien/on-tap", `/app/tu-dien/on-tap/${id}`]) {
-    assert.equal(guestAccess(path, false), "trial", path);
+    assert.equal(guestAccess(path, false), "account", path);
   }
-  assert.equal(guestAccess(`/app/tu-dien/chu-de/${id}`, true), "trial");
+  assert.equal(guestAccess(`/app/tu-dien/chu-de/${id}`, true), "account");
+  assert.equal(guestAccess("/app/ho-so", false), "account");
   for (const path of ["/app/hoi-thoai", `/app/hoi-thoai/${id}`, "/app/tu-dien/yeu-thich", "/app/tu-dien/bo-suu-tap", `/app/tu-dien/bo-suu-tap/${id}`,
     `/app/tu-dien/bo-suu-tap/them/${id}`, "/app/thong-bao", "/app/ho-so/chinh-sua", "/app/ho-so/mat-khau", "/app/ho-so/quyen-rieng-tu",
     "/app/ho-so/dong-bo", "/app/ho-so/lich-hoc", "/app/ho-so/thong-tin", "/app/quan-tri", "/app/quan-tri/tai-khoan", "/app/unknown",
@@ -91,28 +76,6 @@ test("the conversion screen is an anchored return and login notices come from a 
   assert.equal(authUrl("login", undefined, "guest-converted"), "/dang-nhap?reason=guest-converted");
   assert.equal(authUrl("register", undefined, "guest-converted"), "/dang-ky");
   for (const reason of ["<script>", "toString", "__proto__", "constructor", ["expired"], undefined]) assert.equal(authNotice(reason), undefined);
-});
-
-test("replacement keeps one request key per owner and needs separate consent to abandon", () => {
-  const store = memory();
-  observeGuestGrant(store, "2026-11-24T10:00:00.000Z");
-  const first = guestReplacement(store, id, 3);
-  assert.equal(first.expectedLastGrantAt, "2026-11-23T10:00:00.000Z");
-  assert.equal(first.confirmDiscard, true);
-  assert.equal("ownerId" in first, false);
-  // A retry after an unknown result must replay the same consent, not a newer data version.
-  assert.deepEqual(guestReplacement(store, id, 9), first);
-  assert.throws(() => guestReplacement(store, "f".repeat(24), 3));
-  assert.throws(() => guestOperation(store));
-  finishGuestOperation(store, "another-request-key");
-  assert.ok(store.entries.has(pendingKey));
-  const separate = guestOperation(store, true);
-  assert.notEqual(separate.requestKey, first.requestKey);
-  assert.equal("confirmDiscard" in separate, false);
-  assert.throws(() => guestReplacement(store, id, 3));
-  finishGuestOperation(store, separate.requestKey, null);
-  assert.equal(store.entries.has(pendingKey), false);
-  assert.equal(guestReplacement(store, id, 0).expectedLastGrantAt, null);
 });
 
 test("a tab may open login over its own guest session only", () => {
