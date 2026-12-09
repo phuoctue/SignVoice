@@ -683,6 +683,13 @@ export function editorialStatusMeta(status: EditorialReviewStatus): {
 	}
 }
 
+export function shouldShowPriorityReason(
+	status: EditorialReviewStatus,
+	reason: PriorityReason,
+): boolean {
+	return status !== reason;
+}
+
 export function priorityReasonMeta(reason: PriorityReason): {
 	label: string;
 	variant: AdminBadgeVariant;

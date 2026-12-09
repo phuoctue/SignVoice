@@ -1,4 +1,5 @@
 import type { DictionaryListQuery, PublicDictionaryEntry } from "@signvoice/api-client";
+import { normalizePreviewMediaUrl } from "./preview-media-url.ts";
 
 export const boilerplateDefinition = /^Mẫu ký hiệu tham khảo cho\s+[“"].+[”"],\s*theo nhãn trong dataset nguồn\.?$/iu;
 const difficultyLabels = { BEGINNER: "Cơ bản", INTERMEDIATE: "Trung cấp", ADVANCED: "Nâng cao" } as const;
@@ -6,7 +7,7 @@ const localOriginUrl = /https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(\
 const internalTags = new Set(["mau-tham-khao"]);
 
 function sanitizeLocalUrls(text: string): string {
-  return text.replace(localOriginUrl, (_match, path?: string) => (path?.startsWith("/sign-media/") ? path : ""));
+  return text.replace(localOriginUrl, (match, path?: string) => (path?.startsWith("/sign-media/") ? normalizePreviewMediaUrl(match) : ""));
 }
 
 function visibleTags(tags: readonly string[]): string[] {
