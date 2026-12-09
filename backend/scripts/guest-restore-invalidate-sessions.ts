@@ -7,7 +7,7 @@ export async function invalidateRestoredSessions(db: mongo.Db, confirm: boolean)
   if (confirm !== true) throw new Error('Explicit confirmation required');
   const sessions = db.collection('auth_sessions');
   const result = await sessions.updateMany({status: 'ACTIVE'}, {$set: {status: 'REVOKED'}, $currentDate: {revokedAt: true}},
-    {writeConcern: {w: 'majority', j: true}, timeoutMS: 30000});
+    {writeConcern: {w: 'majority', j: true, wtimeoutMS: 30000}, maxTimeMS: 30000});
   if (await sessions.countDocuments({status: 'ACTIVE'}, {maxTimeMS: 5000})) throw new Error('Active sessions remain; check all writers');
   return {revoked: result.modifiedCount};
 }

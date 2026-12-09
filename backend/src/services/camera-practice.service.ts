@@ -3,8 +3,8 @@ import {AsyncLocalStorage} from 'node:async_hooks';
 import { ClientSession, Types } from 'mongoose';
 import { z } from 'zod';
 import { AppError } from '../common/errors/AppError';
-import { Category } from '../models/Category.model';
-import { DictionaryEntry } from '../models/DictionaryEntry.model';
+import {Category, CategoryStatus} from '../models/Category.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import { CAMERA_BYPASS_REASONS, CAMERA_REASONS, TopicEnrollment, WordProgress } from '../models/Learning.model';
 import { LearningEvent } from '../models/LearningEvent.model';
 import { userTransaction } from './user-data.service';
@@ -85,7 +85,7 @@ async function topicUnlocks(userId: Types.ObjectId, topicId: Types.ObjectId, ses
   const existing = batch?.get(key);
   if (existing) return existing;
   const pending = (async () => {
-    const entries = await DictionaryEntry.find({categoryId: topicId, status: 'PUBLISHED'}).select('videoUrl word').sort({word: 1, _id: 1}).session(session).lean();
+    const entries = await DictionaryEntry.find({categoryId: topicId, status: EntryStatus.PUBLISHED}).select('videoUrl word').sort({word: 1, _id: 1}).session(session).lean();
     const progress = await WordProgress.find({userId, entryId: {$in: entries.map(e => e._id)}}).select('entryId stage camera').session(session).lean();
     const byId = new Map(progress.map(row => [String(row.entryId), row]));
     return withSignTemplates(entries.map(e => e.videoUrl), () => {
@@ -127,10 +127,10 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
   const fingerprint = createHash('sha256').update(JSON.stringify({ topicId: String(topicId), ...body })).digest('hex');
   const policy = cameraPolicy();
   return userTransaction(userId, async session => {
-    const topic = await Category.findOne({ _id: topicId, status: 'ACTIVE' }).session(session).lean();
+    const topic = await Category.findOne({ _id: topicId, status: CategoryStatus.ACTIVE }).session(session).lean();
     if (!topic) throw new AppError('Chủ đề không còn khả dụng.', 404, 'TOPIC_NOT_FOUND');
     if (!await TopicEnrollment.exists({ userId, topicId }).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
-    const entries = await DictionaryEntry.find({ categoryId: topicId, status: 'PUBLISHED' }).select('word videoUrl').sort({ word: 1, _id: 1 }).session(session).lean();
+    const entries = await DictionaryEntry.find({ categoryId: topicId, status: EntryStatus.PUBLISHED }).select('word videoUrl').sort({ word: 1, _id: 1 }).session(session).lean();
     return withSignTemplates(entries.map(entry => entry.videoUrl), async () => {
       const index = entries.findIndex(entry => String(entry._id) === body.entryId);
       if (index < 0) throw new AppError('Từ không thuộc chủ đề hoặc không còn khả dụng.', 400, 'INVALID_CAMERA_ENTRY');
@@ -169,7 +169,7 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
         $inc: { 'camera.attempts': 1 },
         $setOnInsert: { stage: 'LEARNING', reviewStep: 0, nextReviewAt: null, reviewedAt: null },
         ...(!bypass ? { $max: { 'camera.bestScore': body.score } } : {}),
-      }, { upsert: !previous, new: true, session, runValidators: true, setDefaultsOnInsert: false });
+      }, { upsert: !previous, returnDocument: 'after', session, runValidators: true, setDefaultsOnInsert: false });
       if (!saved) throw attemptConflict();
       const result = { passed, bypass, bestScore: saved.camera?.bestScore ?? null,
         unlocked: !policy.enabled || isCameraExempt(entries[index]) || !template || cameraStatus(saved, entries[index]) === 'PASSED' };

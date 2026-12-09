@@ -1,6 +1,6 @@
 import {createHash} from 'crypto';
 import {Types} from 'mongoose';
-import {Category} from '../models/Category.model';
+import {Category, CategoryStatus} from '../models/Category.model';
 import {DictionaryEntry} from '../models/DictionaryEntry.model';
 import {TopicEnrollment} from '../models/Learning.model';
 import {LearningEvent} from '../models/LearningEvent.model';
@@ -72,7 +72,7 @@ export async function weeklyAssistant(owner:string, week:string, fingerprint:str
 export async function learningAssistant(userId:Types.ObjectId) {
   const now = new Date();
   const enrolled = await TopicEnrollment.find({userId}).select('topicId').lean();
-  const topics = await Category.find({_id:{$in:enrolled.map(row => row.topicId)},status:'ACTIVE'}).sort({sortOrder:1,name:1,_id:1}).select('_id').lean();
+  const topics = await Category.find({_id:{$in:enrolled.map(row => row.topicId)},status:CategoryStatus.ACTIVE}).sort({sortOrder:1,name:1,_id:1}).select('_id').lean();
   const settings = await UserSettings.findOne({userId}).select('weeklyGoal studyReminder.timezone').maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).lean();
   const timeZone = retentionTimezone(settings?.studyReminder?.timezone);
   // Read only 14 days for comparable elapsed weeks; never invoke reward evaluation for a historical date.

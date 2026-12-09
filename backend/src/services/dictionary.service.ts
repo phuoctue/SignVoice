@@ -1,7 +1,7 @@
 import { isCameraExempt } from './camera-exemption';
 import { Types } from 'mongoose';
-import { DictionaryEntry, EntryStatus, IDictionaryEntry } from '../models/DictionaryEntry.model';
-import { Category } from '../models/Category.model';
+import { DictionaryEntry, DifficultyLevel, EntryStatus, IDictionaryEntry } from '../models/DictionaryEntry.model';
+import {Category, CategoryStatus} from '../models/Category.model';
 import { SearchHistory } from '../models/SearchHistory.model';
 import { AppError } from '../common/errors/AppError';
 import { ErrorCodes } from '../common/errors/errorCodes';
@@ -44,15 +44,15 @@ export async function getPublishedEntries(options: {
   limit?: number;
   skip?: number;
 }): Promise<{ entries: IDictionaryEntry[]; total: number }> {
-  const activeCategories = await Category.find({status: 'ACTIVE'}).distinct('_id');
-  const filter: import('mongoose').FilterQuery<IDictionaryEntry> = { status: EntryStatus.PUBLISHED, categoryId: {$in: activeCategories} };
+  const activeCategories = await Category.find({status: CategoryStatus.ACTIVE}).distinct('_id');
+  const filter: import('mongoose').QueryFilter<IDictionaryEntry> = { status: EntryStatus.PUBLISHED, categoryId: {$in: activeCategories} };
   
   if (options.categoryId) {
     filter.categoryId = {$in: activeCategories.filter(id => String(id) === options.categoryId)};
   }
   
   if (options.difficulty) {
-    filter.difficulty = options.difficulty;
+    filter.difficulty = options.difficulty as DifficultyLevel;
   }
   
   const limit = Math.min(options.limit || 20, 100);
@@ -141,7 +141,7 @@ export async function getEntryById(
  * Get popular entries
  */
 export async function getPopularEntries(limit: number = 10): Promise<IDictionaryEntry[]> {
-  const activeCategories = await Category.find({status: 'ACTIVE'}).distinct('_id');
+  const activeCategories = await Category.find({status: CategoryStatus.ACTIVE}).distinct('_id');
   return await DictionaryEntry.find({ status: EntryStatus.PUBLISHED, categoryId: {$in: activeCategories} })
     .sort({ viewCount: -1, publishedAt: -1 })
     .limit(Math.min(limit, 50))
@@ -180,6 +180,7 @@ export async function createDraftEntry(
   // Create draft
   const entry = await DictionaryEntry.create({
     ...data,
+    difficulty: data.difficulty as DifficultyLevel | undefined,
     status: EntryStatus.DRAFT,
     createdBy: userId,
     viewCount: 0,

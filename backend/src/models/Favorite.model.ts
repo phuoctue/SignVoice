@@ -75,7 +75,7 @@ FavoriteSchema.statics.addFavorite = async function(
   const favorite = await this.findOneAndUpdate(
     { userId, entryId },
     { $set: { notes } },
-    { upsert: true, new: true, runValidators: true }
+    { upsert: true, returnDocument: 'after', runValidators: true }
   );
   
   // Update favoriteCount on DictionaryEntry

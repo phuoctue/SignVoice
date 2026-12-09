@@ -8,7 +8,7 @@ const { mongo } = require('mongoose');
 
 class SetupError extends Error {}
 
-const options = { directConnection: true, serverSelectionTimeoutMS: 1500, timeoutMS: 2500 };
+const options = { directConnection: true, serverSelectionTimeoutMS: 1500, connectTimeoutMS: 2500, waitQueueTimeoutMS: 2500, socketTimeoutMS: 2500 };
 const setName = 'rs0';
 const isLoopback = host => host === 'localhost' || host === '::1' || (isIP(host ?? '') === 4 && host.startsWith('127.'));
 

@@ -1,6 +1,6 @@
 import {Types} from 'mongoose';
 import {AppError} from '../common/errors/AppError';
-import {DictionaryEntry} from '../models/DictionaryEntry.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import {TopicEnrollment, WordProgress} from '../models/Learning.model';
 import {cameraPolicy, cameraStatus, lessonUnlocks} from './camera-practice.service';
 import {TOPIC_PAGE_SIZE, topicOrFail} from './learning.service';
@@ -12,7 +12,7 @@ async function context(userId: Types.ObjectId, topicId: Types.ObjectId) {
   await topicOrFail(topicId);
   const enrollment = await TopicEnrollment.findOne({userId, topicId}).lean();
   if (!enrollment) throw new AppError('Bạn chưa tham gia chủ đề này.', 404, 'ENROLLMENT_NOT_FOUND');
-  const entries = await DictionaryEntry.find({categoryId: topicId, status: 'PUBLISHED'})
+  const entries = await DictionaryEntry.find({categoryId: topicId, status: EntryStatus.PUBLISHED})
     .select('word videoUrl updatedAt').sort({word: 1, _id: 1}).lean();
   const progress = await WordProgress.find({userId, entryId: {$in: entries.map(entry => entry._id)}})
     .select('entryId stage camera').lean();

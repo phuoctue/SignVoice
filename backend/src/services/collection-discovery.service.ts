@@ -6,8 +6,8 @@ import {AppError} from '../common/errors/AppError';
 import {SignCollection} from '../models/SignCollection.model';
 import {CollectionImport} from '../models/CollectionImport.model';
 import {User} from '../models/User.model';
-import {Category} from '../models/Category.model';
-import {DictionaryEntry} from '../models/DictionaryEntry.model';
+import {Category, CategoryStatus} from '../models/Category.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import {collectionDto,CollectionRow} from './sign-collection.service';
 import {regexLiteral} from './learning.service';
 import {addInlineThumbnails} from './sign-media-preview.service';
@@ -45,7 +45,7 @@ type Row=CollectionRow & {saveCount:number;importCount:number;score:number;avail
 export async function publicCollectionDiscovery(input:Query) {
   const cursor=input.cursor?decode(input.cursor,input):undefined;
   const at=cursor?.at ?? Date.now()-1,until=new Date(at),since=new Date(at-30*86400000);
-  const topics=await Category.find({status:'ACTIVE'}).select('name').sort({name:1,_id:1}).lean();
+  const topics=await Category.find({status:CategoryStatus.ACTIVE}).select('name').sort({name:1,_id:1}).lean();
   const active=topics.map(row=>row._id);
   const topic=input.topic?new Types.ObjectId(input.topic):undefined;
   const after=cursor?{$or:[
@@ -70,7 +70,7 @@ export async function publicCollectionDiscovery(input:Query) {
   }}]);
   const hasMore=result.items.length>input.limit,rows=result.items.slice(0,input.limit),last=rows.at(-1);
   // Topic filtering must not change a collection's displayed total or preview.
-  const allEntries=topic?await DictionaryEntry.find({_id:{$in:rows.flatMap(row=>row.entryIds)},status:'PUBLISHED',categoryId:{$in:active}}).select('thumbnailUrl').lean():[];
+  const allEntries=topic?await DictionaryEntry.find({_id:{$in:rows.flatMap(row=>row.entryIds)},status:EntryStatus.PUBLISHED,categoryId:{$in:active}}).select('thumbnailUrl').lean():[];
   const items=rows.map(row=>{
     const available=topic?allEntries.filter(entry=>row.entryIds.some(id=>id.equals(entry._id))):row.available;
     return {...collectionDto(row,false),shareCode:row.shareToken,wordCount:available.length,thumbnailUrl:String(available[0]?.thumbnailUrl || ''),saveCount:row.saveCount,importCount:row.importCount};

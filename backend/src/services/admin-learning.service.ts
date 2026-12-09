@@ -1,5 +1,5 @@
 import mongoose, {PipelineStage, Types} from 'mongoose';
-import {User} from '../models/User.model';
+import {AccountStatus, User} from '../models/User.model';
 import {Category, CategoryStatus} from '../models/Category.model';
 import {DictionaryEntry} from '../models/DictionaryEntry.model';
 import {TopicEnrollment, WordProgress} from '../models/Learning.model';
@@ -26,7 +26,7 @@ export const categoryStatus = (status: TopicStatus) => status === 'PUBLISHED' ? 
 const notFound = (what: string) => new AppError(`${what} không tồn tại.`, 404, ErrorCodes.NOT_FOUND);
 
 /** Real learners only: guests and DELETED accounts never count toward admin learning numbers. */
-export const learnerFilter = {isGuest: {$ne: true}, status: {$ne: 'DELETED'}} as const;
+export const learnerFilter = {isGuest: {$ne: true}, status: {$ne: AccountStatus.DELETED}} as const;
 /** Keeps rows whose `field` points at a real learner; one indexed _id lookup per row, no per-row queries from Node. */
 export function realLearnerStages(field = '$userId'): (PipelineStage.Lookup | PipelineStage.Match | PipelineStage.Project)[] {
   return [
@@ -145,7 +145,7 @@ export async function updateAdminTopic(id: string, patch: TopicPatch, actor: {id
     const before = await Category.findById(id).select('name description status sortOrder').session(session).lean();
     if (!before) throw notFound('Chủ đề');
     const after = await Category.findOneAndUpdate({_id: id}, {$set: set, $inc: {mutationVersion: 1}},
-      {new: true, runValidators: true, session}).select('name description status sortOrder updatedAt').lean();
+      {returnDocument: 'after', runValidators: true, session}).select('name description status sortOrder updatedAt').lean();
     if (!after) throw notFound('Chủ đề');
     const was: Record<string, unknown> = {name: before.name, description: before.description ?? '', status: before.status, sortOrder: before.sortOrder};
     const now: Record<string, unknown> = {name: after.name, description: after.description ?? '', status: after.status, sortOrder: after.sortOrder};

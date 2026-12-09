@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import mongoose, {Types, ClientSession} from 'mongoose';
 import {AccountDeletionRequest, AccountDeletionTombstone} from '../models/AccountDeletion.model';
-import {User} from '../models/User.model';
+import {User, AccountStatus} from '../models/User.model';
 import {AuthSession, SessionStatus} from '../models/AuthSession.model';
 import {SessionChain} from '../models/SessionChain.model';
 import {AuditLog, AuditAction} from '../models/AuditLog.model';
@@ -80,12 +80,12 @@ export async function requestAccountDeletion(userId: Types.ObjectId, sessionId: 
     const previous = await AccountDeletionRequest.findOne({userId}).session(session);
     if (previous && previous.status !== 'CANCELLED') return deletionStatus(previous);
     const requestedAt = authClock.now();
-    const lock = await User.updateOne({_id: userId, status: 'ACTIVE'}, {
+    const lock = await User.updateOne({_id: userId, status: AccountStatus.ACTIVE}, {
       $set: {deletionPendingAt: requestedAt}, $inc: {dataVersion: 1},
     }, {session});
     if (!lock.matchedCount) throw reauth();
     const row = await AccountDeletionRequest.findOneAndUpdate({userId}, {$set: {status: 'PENDING', requestedAt,
-      scheduledPurgeAt: new Date(+requestedAt + graceMs), attempts: 0}, $unset: {lastAttemptAt: 1}}, {upsert: true, new: true, session});
+      scheduledPurgeAt: new Date(+requestedAt + graceMs), attempts: 0}, $unset: {lastAttemptAt: 1}}, {upsert: true, returnDocument: 'after', session});
     const others = (await AuthSession.find({userId}).session(session)).filter(item => !sameSessionChain(caller, item) && !item._id.equals(caller._id));
     await AuthSession.updateMany({_id: {$in: others.map(item => item._id)}, userId},
       {$set: {status: SessionStatus.REVOKED, revokedAt: requestedAt}, $unset: {graceReplay: 1}}, {session});
@@ -98,10 +98,10 @@ export async function requestAccountDeletion(userId: Types.ObjectId, sessionId: 
 
 export async function cancelAccountDeletion(userId: Types.ObjectId) {
   return mongoose.connection.transaction(async session => {
-    const lock = await User.updateOne({_id: userId, status: 'ACTIVE'}, {$inc: {dataVersion: 1}, $unset: {deletionPendingAt: 1}}, {session});
+    const lock = await User.updateOne({_id: userId, status: AccountStatus.ACTIVE}, {$inc: {dataVersion: 1}, $unset: {deletionPendingAt: 1}}, {session});
     if (!lock.matchedCount) throw new AppError('Không tìm thấy tài khoản.', 404, 'NOT_FOUND');
     const row = await AccountDeletionRequest.findOneAndUpdate({userId, status: {$in: ['PENDING', 'PURGE_FAILED']}},
-      {$set: {status: 'CANCELLED'}}, {session, new: true});
+      {$set: {status: 'CANCELLED'}}, {session, returnDocument: 'after'});
     if (row) await AuditLog.create([{userId, action: AuditAction.USER_UPDATE, details: {phase: 'DELETION_CANCELLED'}}], {session});
     return deletionStatus(row ?? await AccountDeletionRequest.findOne({userId}).session(session));
   });
@@ -112,37 +112,44 @@ export function deletionOwnedCollections() {
   return [...new Set(Object.values(mongoose.models).filter(model => model.schema.path('userId') &&
     model !== AccountDeletionRequest && model !== AccountDeletionTombstone).map(model => model.collection.name))].sort();
 }
-async function purgeDue(userId: Types.ObjectId, now: Date, session: ClientSession) {
-  const due = await AccountDeletionRequest.findOne({userId, status: {$in: ['PENDING', 'PURGE_FAILED']}, scheduledPurgeAt: {$lte: now}}).session(session);
+async function purgeDue(userId: Types.ObjectId, now: Date, session: ClientSession, deadline: number) {
+  const budget = () => {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new Error('Account purge deadline exhausted');
+    return {maxTimeMS: remaining};
+  };
+  const due = await AccountDeletionRequest.findOne({userId, status: {$in: ['PENDING', 'PURGE_FAILED']}, scheduledPurgeAt: {$lte: now}}).session(session).setOptions(budget());
   if (!due) return false;
   // Cancel, restore, saves and this purge serialize on the same account document.
-  const lock = await User.updateOne({_id: userId, deletionPendingAt: {$exists: true}}, {$inc: {dataVersion: 1}}, {session});
+  const lock = await User.updateOne({_id: userId, deletionPendingAt: {$exists: true}}, {$inc: {dataVersion: 1}}, {session, ...budget()});
   // An earlier administrator purge may leave a due request and learning backups behind.
-  if (!lock.matchedCount && await User.exists({_id: userId}).session(session)) throw new Error('Deletion account fence missing');
+  if (!lock.matchedCount && await User.exists({_id: userId}).session(session).setOptions(budget())) throw new Error('Deletion account fence missing');
   await removeOwnedAvatars(String(userId));
   const counts: Record<string, number> = {};
-  const favoriteEntries = await Favorite.distinct('entryId', {userId}).session(session);
+  const favoriteEntries = await Favorite.distinct('entryId', {userId}).session(session).setOptions(budget());
   for (const name of deletionOwnedCollections()) {
-    counts[name] = (await mongoose.connection.db!.collection(name).deleteMany({userId}, {session})).deletedCount;
+    counts[name] = (await mongoose.connection.db!.collection(name).deleteMany({userId}, {session, ...budget()})).deletedCount;
   }
   for (const entryId of favoriteEntries) {
-    const favoriteCount = await Favorite.countDocuments({entryId}).session(session);
-    await DictionaryEntry.updateOne({_id: entryId}, {$set: {favoriteCount}}, {session});
+    const favoriteCount = await Favorite.countDocuments({entryId}).session(session).setOptions(budget());
+    await DictionaryEntry.updateOne({_id: entryId}, {$set: {favoriteCount}}, {session, ...budget()});
   }
   // Keep spent voucher stock unavailable; detach identity without returning codes to circulation.
   counts.voucherAllocations = (await RewardVoucher.updateMany({allocatedTo: userId},
-    {$set: {allocatedTo: new Types.ObjectId('000000000000000000000000')}}, {session})).modifiedCount;
-  counts.dictionaryAuthors = (await DictionaryEntry.collection.updateMany({createdBy: userId}, {$set: {createdBy: null}}, {session})).modifiedCount;
-  await DictionaryEntry.collection.updateMany({lastModifiedBy: userId}, {$set: {lastModifiedBy: null}}, {session});
-  counts.contentReports = (await ContentReport.deleteMany({reporterId: userId}, {session})).deletedCount;
-  await ContentReport.updateMany({handledBy: userId}, {$set: {handledBy: null}}, {session});
+    {$set: {allocatedTo: new Types.ObjectId('000000000000000000000000')}}, {session, ...budget()})).modifiedCount;
+  counts.dictionaryAuthors = (await DictionaryEntry.collection.updateMany({createdBy: userId}, {$set: {createdBy: null}}, {session, ...budget()})).modifiedCount;
+  await DictionaryEntry.collection.updateMany({lastModifiedBy: userId}, {$set: {lastModifiedBy: null}}, {session, ...budget()});
+  counts.contentReports = (await ContentReport.deleteMany({reporterId: userId}, {session, ...budget()})).deletedCount;
+  await ContentReport.updateMany({handledBy: userId}, {$set: {handledBy: null}}, {session, ...budget()});
   // Logs may identify the deleted account as target rather than actor.
-  await AuditLog.deleteMany({resourceType: 'User', resourceId: userId}, {session});
-  counts.users = (await User.deleteMany({_id: userId}, {session})).deletedCount;
+  await AuditLog.deleteMany({resourceType: 'User', resourceId: userId}, {session, ...budget()});
+  counts.users = (await User.deleteMany({_id: userId}, {session, ...budget()})).deletedCount;
   const hashedUserId = createHash('sha256').update(`signvoice-account-purge:${userId}`).digest('hex');
   await AccountDeletionTombstone.create([{hashedUserId, purgedAt: now, counts}], {session});
+  budget();
   await AuditLog.create([{action: AuditAction.USER_DELETE, details: {phase: 'PURGED', hashedUserId, counts}}], {session});
-  await AccountDeletionRequest.deleteMany({userId}, {session});
+  budget();
+  await AccountDeletionRequest.deleteMany({userId}, {session, ...budget()});
   return true;
 }
 
@@ -160,8 +167,8 @@ export function sweepAccountDeletions() {
       result.considered++;
       try {
         // Filesystem work is retryable while the request/account still exist; never drop failures.
-        const purged = await administratorTransaction(session => purgeDue(row.userId, now, session),
-          {timeoutMS: Math.max(1, deadline - Date.now()), maxCommitTimeMS: 3000});
+        const purged = await administratorTransaction(session => purgeDue(row.userId, now, session, deadline),
+          {deadline, maxCommitTimeMS: 3000});
         if (purged) result.purged++;
       } catch {
         result.failed++;

@@ -11,13 +11,13 @@ type Actor = {id: Types.ObjectId; role: string; permissions: readonly string[]};
 const missing = () => new AppError('Không tìm thấy nội dung.', 404, 'NOT_FOUND');
 async function categories(session: ClientSession, ids: string[], requiredActive?: string) {
   for (const id of [...new Set(ids)].sort()) {
-    const item = await Category.findOneAndUpdate({_id: id}, {$inc: {mutationVersion: 1}}, {session, new: true});
+    const item = await Category.findOneAndUpdate({_id: id}, {$inc: {mutationVersion: 1}}, {session, returnDocument: 'after'});
     if (!item || (id === requiredActive && item.status !== 'ACTIVE')) throw new AppError('Cần chọn danh mục đang hoạt động.', 400, 'CATEGORY_NOT_FOUND');
   }
 }
 async function counts(session: ClientSession, ids: string[]) {
   for (const id of [...new Set(ids)]) {
-    const wordCount = await DictionaryEntry.countDocuments({categoryId: id, status: 'PUBLISHED'}).session(session);
+    const wordCount = await DictionaryEntry.countDocuments({categoryId: id, status: EntryStatus.PUBLISHED}).session(session);
     await Category.updateOne({_id: id}, {$set: {wordCount}}, {session});
   }
 }
@@ -34,7 +34,7 @@ export async function writeContent(actor: Actor, body: Record<string, unknown>, 
         (String(existing.createdBy) !== String(actor.id) || existing.status !== 'DRAFT')) {
       throw new AppError('Bạn chỉ được sửa bản nháp do mình tạo.', 403, 'AUTH_FORBIDDEN');
     }
-    const status = body.status ?? existing?.status ?? EntryStatus.DRAFT;
+    const status = (body.status ?? existing?.status ?? EntryStatus.DRAFT) as EntryStatus;
     if (!publishes && (status === EntryStatus.PUBLISHED || existing?.status === EntryStatus.PUBLISHED)) {
       throw new AppError('Bạn không có quyền quản lý nội dung đã xuất bản.', 403, 'AUTH_FORBIDDEN');
     }
@@ -63,7 +63,7 @@ export async function writeContent(actor: Actor, body: Record<string, unknown>, 
         ...(contentChanged ? {provenance: existing.provenance, editorialReview: existing.editorialReview, mediaRights: existing.mediaRights} : {}),
         contentReview: {...existing.contentReview, needsReview: status !== EntryStatus.PUBLISHED, reviewedAt: new Date(), reviewedBy: actor.id},
         moderationDecision: status === EntryStatus.PUBLISHED ? 'APPROVED' : 'REJECTED',
-        ...(status === EntryStatus.PUBLISHED ? {publishedAt: new Date()} : {})}}, {new: true, runValidators: true, session});
+        ...(status === EntryStatus.PUBLISHED ? {publishedAt: new Date()} : {})}}, {returnDocument: 'after', runValidators: true, session});
       if (!result) throw new AppError('Mục từ đã được xử lý. Hãy tải lại trạng thái mới.', 409, 'CONTENT_DECISION_CONFLICT');
     } else if (existing) {
       const previousStatus = existing.status;
@@ -172,7 +172,7 @@ export async function writeCategory(body: Record<string, unknown>, id?: string) 
     }
     // Fence ancestor moves and parent deletion against this hierarchy write.
     if (visited.size) await categories(session, [...visited].sort());
-    if (id) return Category.findByIdAndUpdate(id, {$set: body}, {new: true, runValidators: true, session});
+    if (id) return Category.findByIdAndUpdate(id, {$set: body}, {returnDocument: 'after', runValidators: true, session});
     const [created] = await Category.create([body], {session});
     return created;
   });

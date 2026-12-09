@@ -3,8 +3,8 @@ import { ClientSession, Types } from 'mongoose';
 import { z } from 'zod';
 import { ReviewQuiz } from '../models/ReviewQuiz.model';
 import { WordProgress, TopicEnrollment } from '../models/Learning.model';
-import { DictionaryEntry } from '../models/DictionaryEntry.model';
-import { Category } from '../models/Category.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
+import {Category, CategoryStatus} from '../models/Category.model';
 import { LearningEvent } from '../models/LearningEvent.model';
 import { AppError } from '../common/errors/AppError';
 import { nextReviewAt, stepAfterCorrect, stepAfterWrong } from './learning-schedule.service';
@@ -89,8 +89,8 @@ async function dtoWithLegacyMasks(quiz: Attempt) {
 async function previewDto(quiz: Attempt) {
   const value = await dtoWithLegacyMasks(quiz);
   if(quiz.status==='COMPLETED') {
-    const entries=await DictionaryEntry.find({_id:{$in:quiz.questions.map(q=>q.entryId)},status:'PUBLISHED'}).select('categoryId videoUrl thumbnailUrl imageUrls notes').lean();
-    const active=new Set((await Category.find({_id:{$in:entries.map(row=>row.categoryId)},status:'ACTIVE'}).select('_id').lean()).map(row=>String(row._id)));
+    const entries=await DictionaryEntry.find({_id:{$in:quiz.questions.map(q=>q.entryId)},status:EntryStatus.PUBLISHED}).select('categoryId videoUrl thumbnailUrl imageUrls notes').lean();
+    const active=new Set((await Category.find({_id:{$in:entries.map(row=>row.categoryId)},status:CategoryStatus.ACTIVE}).select('_id').lean()).map(row=>String(row._id)));
     const media=await withLearningAssets(entries as unknown as Record<string, unknown>[], () => new Map(entries.filter(row=>active.has(String(row.categoryId))).map(row=>[String(row._id),withAvailableMedia(row as unknown as Record<string,unknown>)])));
     const masks=new Map(entries.map(row=>[String(row._id),entryAnswerMask(row.notes || '')]));
     value.questions=value.questions.map(q=>({...q,...masks.get(q.entryId),...(media.get(q.entryId)?{videoUrl:media.get(q.entryId)!.videoUrl,thumbnailUrl:media.get(q.entryId)!.thumbnailUrl,imageUrls:media.get(q.entryId)!.imageUrls}:{videoUrl:'',thumbnailUrl:'',imageUrls:[],mediaUnavailable:true})}));
@@ -106,17 +106,17 @@ export async function createQueueReviewQuiz(userId: Types.ObjectId, entryIds: st
   const previous = await ReviewQuiz.findOne({userId, reviewScope: 'TODAY', status: 'DRAFT'}).maxTimeMS(budget).session(session).lean() as unknown as Attempt | null;
   if (previous?.kind === kind && previous.questions.every(q => entryIds.includes(q.entryId))) return previewDto(previous);
   const fields = 'word aliases categoryId videoUrl thumbnailUrl imageUrls definition usageExample notes contentSource';
-  const entries = await DictionaryEntry.find({_id: {$in: entryIds}, status: 'PUBLISHED'})
+  const entries = await DictionaryEntry.find({_id: {$in: entryIds}, status: EntryStatus.PUBLISHED})
     .select(fields).maxTimeMS(budget).session(session).lean();
   const topicIds = [...new Set(entries.map(e => String(e.categoryId)))];
-  const topics = await Category.find({_id: {$in: topicIds}, status: 'ACTIVE'}).select('name').maxTimeMS(budget).session(session).lean();
+  const topics = await Category.find({_id: {$in: topicIds}, status: CategoryStatus.ACTIVE}).select('name').maxTimeMS(budget).session(session).lean();
   const enrollments = await TopicEnrollment.find({userId, topicId: {$in: topics.map(t => t._id)}}).maxTimeMS(budget).session(session).lean();
   const names = new Map(topics.map(t => [String(t._id), t.name]));
   const enrolled = new Set(enrollments.map(e => String(e.topicId)));
-  const extraTopics = kind === 'VIDEO_CHOICE' ? await Category.find({status: 'ACTIVE'}).select('_id').sort({_id: 1})
+  const extraTopics = kind === 'VIDEO_CHOICE' ? await Category.find({status: CategoryStatus.ACTIVE}).select('_id').sort({_id: 1})
     .limit(100).maxTimeMS(budget).session(session).lean() : [];
   const poolTopics = [...new Set([...topics, ...extraTopics].map(t => String(t._id)))];
-  const pool = kind === 'VIDEO_CHOICE' ? await DictionaryEntry.find({status: 'PUBLISHED', categoryId: {$in: poolTopics}})
+  const pool = kind === 'VIDEO_CHOICE' ? await DictionaryEntry.find({status: EntryStatus.PUBLISHED, categoryId: {$in: poolTopics}})
     .select(fields).limit(500).maxTimeMS(budget).session(session).lean() : [];
   const byId = new Map(entries.filter(e => enrolled.has(String(e.categoryId))).map(e => [String(e._id), e]));
   const questions: Question[] = [];
@@ -154,10 +154,10 @@ export async function startCollectionQuiz(userId:Types.ObjectId,collectionId:Typ
   const collection=await ownedCollection(userId,collectionId);
   const draft=await ReviewQuiz.findOne({userId,collectionId,status:'DRAFT'}).lean() as unknown as Attempt|null;
   if(draft)return previewDto(draft);
-  const topics=await Category.find({status:'ACTIVE'}).select('name').lean();
+  const topics=await Category.find({status:CategoryStatus.ACTIVE}).select('name').lean();
   const topicNames=new Map(topics.map(topic=>[String(topic._id),topic.name]));
   const [entries,progress,last]=await Promise.all([
-    DictionaryEntry.find({_id:{$in:collection.entryIds},status:'PUBLISHED',categoryId:{$in:topics.map(topic=>topic._id)}})
+    DictionaryEntry.find({_id:{$in:collection.entryIds},status:EntryStatus.PUBLISHED,categoryId:{$in:topics.map(topic=>topic._id)}})
       .select('word aliases categoryId videoUrl thumbnailUrl imageUrls definition usageExample notes contentSource').lean(),
     WordProgress.find({userId,entryId:{$in:collection.entryIds}}).select('entryId stage nextReviewAt').lean(),
     ReviewQuiz.findOne({userId,collectionId,status:'COMPLETED'}).sort({completedAt:-1}).select('questions').lean(),
@@ -209,7 +209,7 @@ export async function startReviewQuiz(userId: Types.ObjectId, topicId: Types.Obj
   }
   if (!selected.length) selected.push(...review.items);
   const ids = selected.map(w => new Types.ObjectId(String(w._id)));
-  const entries = await DictionaryEntry.find({ _id: { $in: ids }, categoryId: topicId, status: 'PUBLISHED' })
+  const entries = await DictionaryEntry.find({ _id: { $in: ids }, categoryId: topicId, status: EntryStatus.PUBLISHED })
     .select('word aliases notes contentSource').lean();
   const byId = new Map(entries.map(e => [String(e._id), e]));
   const questions = selected.flatMap(w => {
@@ -251,11 +251,11 @@ async function startVideoReviewQuiz(userId: Types.ObjectId, topicId: Types.Objec
     { stage: 'REVIEW' }, { stage: 'REMEMBERED', nextReviewAt: { $ne: null, $lte: new Date() } },
   ] }).select('entryId').lean();
   if (!due.length) throw new AppError('Chủ đề chưa có từ cần ôn tập.', 409, 'EMPTY_REVIEW');
-  const active = await Category.find({ status: 'ACTIVE' }).select('_id').lean();
+  const active = await Category.find({ status: CategoryStatus.ACTIVE }).select('_id').lean();
   const fields = 'word aliases videoUrl thumbnailUrl imageUrls definition usageExample notes contentSource';
   const [sameTopic, otherTopics, last] = await Promise.all([
-    DictionaryEntry.find({ categoryId: topicId, status: 'PUBLISHED' }).select(fields).limit(1000).lean(),
-    format==='VIDEO_CHOICE'?DictionaryEntry.find({ categoryId: { $in: active.map(c => c._id).filter(id => !id.equals(topicId)) }, status: 'PUBLISHED' }).select(fields).limit(500).lean():Promise.resolve([]),
+    DictionaryEntry.find({ categoryId: topicId, status: EntryStatus.PUBLISHED }).select(fields).limit(1000).lean(),
+    format==='VIDEO_CHOICE'?DictionaryEntry.find({ categoryId: { $in: active.map(c => c._id).filter(id => !id.equals(topicId)) }, status: EntryStatus.PUBLISHED }).select(fields).limit(500).lean():Promise.resolve([]),
     ReviewQuiz.findOne({ userId, topicId, kind: format, status: 'COMPLETED' }).sort({ completedAt: -1 }).select('questions').lean(),
   ]);
   const pool = [...shuffled(sameTopic), ...shuffled(otherTopics)];
@@ -478,8 +478,8 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
       const output = [];
       const entryIds=quiz.questions.map(question=>new Types.ObjectId(question.entryId));
       const progresses=await WordProgress.find({userId,entryId:{$in:entryIds}}).session(session).lean();
-      const publishedEntries=await DictionaryEntry.find({_id:{$in:entryIds},status:'PUBLISHED'}).select('categoryId videoUrl').session(session).lean();
-      const topics=await Category.find({_id:{$in:quiz.questions.map(q=>q.topicId || quiz.topicId).filter(Boolean)}}).select('name status').session(session).lean();
+      const publishedEntries=await DictionaryEntry.find({_id:{$in:entryIds},status:EntryStatus.PUBLISHED}).select('categoryId videoUrl').session(session).lean();
+      const topics=await Category.find({_id:{$in:quiz.questions.map(q=>q.topicId || quiz.topicId).filter((id): id is string | Types.ObjectId => Boolean(id))}}).select('name status').session(session).lean();
       const progressMap=new Map(progresses.map(row=>[String(row.entryId),row]));
       const entriesMap=new Map(publishedEntries.map(row=>[String(row._id),row]));
       const topicsMap=new Map(topics.map(row=>[String(row._id),row]));

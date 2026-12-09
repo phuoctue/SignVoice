@@ -1,8 +1,8 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { ClientSession, PipelineStage, Types } from 'mongoose';
 import { AppError } from '../common/errors/AppError';
-import { Category } from '../models/Category.model';
-import { DictionaryEntry } from '../models/DictionaryEntry.model';
+import {Category, CategoryStatus} from '../models/Category.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import { WordProgress } from '../models/Learning.model';
 import { SentenceUnit } from '../models/SentenceUnit.model';
 import { SentenceExercise, SentenceProgress } from '../models/SentenceProgress.model';
@@ -38,18 +38,18 @@ function orderingApproved(unit: InstanceType<typeof SentenceUnit>) {
     unit.allowedOrderings.every(row => row.length === ids.length && [...row].sort().join() === [...ids].sort().join());
 }
 async function topicAvailable(topicId: Types.ObjectId, session: ClientSession) {
-  if (!await Category.exists({ _id: topicId, status: 'ACTIVE' }).session(session)) throw fail('TOPIC_NOT_FOUND', 404);
+  if (!await Category.exists({ _id: topicId, status: CategoryStatus.ACTIVE }).session(session)) throw fail('TOPIC_NOT_FOUND', 404);
 }
 async function access(userId: Types.ObjectId, unit: InstanceType<typeof SentenceUnit>, session: ClientSession) {
   await topicAvailable(unit.topicId, session);
   const ids = [...new Set(unit.constituentEntryIds.map(String))];
-  const count = await DictionaryEntry.countDocuments({ _id: { $in: ids }, status: 'PUBLISHED' }).session(session);
+  const count = await DictionaryEntry.countDocuments({ _id: { $in: ids }, status: EntryStatus.PUBLISHED }).session(session);
   const remembered = await WordProgress.countDocuments({ userId, entryId: { $in: ids }, stage: { $in: ['REMEMBERED', 'REVIEW'] } }).session(session);
   const filter = { userId, unitId: unit._id, contentVersion: unit.contentVersion };
   let progress = await SentenceProgress.findOne(filter).session(session);
   const available = count === ids.length && ids.length > 0;
   if (available && !progress && sentenceThreshold(ids.length, remembered)) {
-    progress = await SentenceProgress.findOneAndUpdate(filter, { $setOnInsert: { ...filter, unlockedAt: new Date() } }, { upsert: true, new: true, session });
+    progress = await SentenceProgress.findOneAndUpdate(filter, { $setOnInsert: { ...filter, unlockedAt: new Date() } }, { upsert: true, returnDocument: 'after', session });
   }
   return { locked: !available || !progress, reason: !available ? 'CONTENT_UNAVAILABLE' : !progress ? 'WORDS_REQUIRED' : null,
     required: ids.length, remembered, threshold: Math.ceil(ids.length * .8), progress };
@@ -60,7 +60,7 @@ async function topicAccess(userId: Types.ObjectId, topicId: Types.ObjectId | Typ
     .sort({ order: 1, _id: 1 }).session(session);
   if (!units.length) return [];
   const ids = [...new Set(units.flatMap(unit => unit.constituentEntryIds.map(String)))];
-  const published = new Set((await DictionaryEntry.find({_id: {$in: ids}, status: 'PUBLISHED'})
+  const published = new Set((await DictionaryEntry.find({_id: {$in: ids}, status: EntryStatus.PUBLISHED})
     .select('_id').session(session).lean()).map(row => String(row._id)));
   const remembered = new Set((await WordProgress.find({userId, entryId: {$in: ids}, stage: {$in: ['REMEMBERED', 'REVIEW']}})
     .select('entryId -_id').session(session).lean()).map(row => String(row.entryId)));
@@ -121,11 +121,12 @@ async function reviewAggregate(userId: Types.ObjectId, pipeline: PipelineStage[]
     throw new AppError('Đang tải ôn tập câu. Vui lòng thử lại sau.', 429, 'SENTENCE_REVIEW_BUSY');
   }
   reviewUsers.add(owner); reviewInFlight++;
+  const signal = AbortSignal.timeout(1500);
   try {
-    return await SentenceProgress.aggregate(pipeline).option({maxTimeMS: 1500, timeoutMS: 1500});
+    return await SentenceProgress.aggregate(pipeline).option({maxTimeMS: 1500, signal});
   } catch (error) {
     const failure = error as {code?: unknown; name?: string};
-    if (failure.code === 50 || failure.name === 'MongoOperationTimeoutError' || failure.name === 'MongoNetworkTimeoutError') {
+    if (signal.aborted || failure.code === 50 || failure.name === 'MongoOperationTimeoutError' || failure.name === 'MongoNetworkTimeoutError') {
       throw new AppError('Tải ôn tập câu quá thời gian cho phép. Vui lòng thử lại.', 503, 'SENTENCE_REVIEW_TIMEOUT');
     }
     throw error;
@@ -143,7 +144,7 @@ export async function sentenceReviewDue(userId: Types.ObjectId, limit = 30, topi
   const ids = new Set<string>(result.items.map((r: {unitId: Types.ObjectId}) => String(r.unitId)));
   const topicIds = [...new Set<string>(result.items.map((r: {topicId: Types.ObjectId}) => String(r.topicId)))];
   const units = topicIds.length ? await userTransaction(userId, async session => {
-    const active = await Category.find({_id: {$in: topicIds}, status: 'ACTIVE'}).select('_id').session(session).lean();
+    const active = await Category.find({_id: {$in: topicIds}, status: CategoryStatus.ACTIVE}).select('_id').session(session).lean();
     const rows = await topicAccess(userId, active.map(topic => topic._id), session);
     return sentenceUnitDtos(rows, ids).filter(unit => !unit.locked);
   }) : [];
@@ -223,7 +224,7 @@ export async function startSentenceExercise(userId: Types.ObjectId, id: Types.Ob
       const ids = unit.constituentEntryIds.map(String);
       orderings = unit.allowedOrderings ?? [];
       if (!orderingApproved(unit)) throw fail('ORDER_NOT_APPROVED');
-      const words = await DictionaryEntry.find({ _id: { $in: ids }, status: 'PUBLISHED' }).session(session);
+      const words = await DictionaryEntry.find({ _id: { $in: ids }, status: EntryStatus.PUBLISHED }).session(session);
       options.push(...shuffle(words.map(word => ({ id: String(word._id), text: word.word }))));
     }
     const now = new Date();

@@ -1,8 +1,8 @@
 import { generateLearningText } from './learning-ai-text';
 import { Types } from 'mongoose';
 import { TopicEnrollment, WordProgress } from '../models/Learning.model';
-import { DictionaryEntry } from '../models/DictionaryEntry.model';
-import { Category } from '../models/Category.model';
+import { EntryStatus, DictionaryEntry } from '../models/DictionaryEntry.model';
+import {Category, CategoryStatus} from '../models/Category.model';
 import { enrolledTopics } from './learning.service';
 
 /** Advisory text only. This service never changes the learner's memory ratings. */
@@ -11,12 +11,12 @@ export async function learningAdvice(userId: Types.ObjectId) {
   const { total, learning, remembered, review } = overview.summary;
   const summary = { total, learning, remembered, review };
   const enrollments = await TopicEnrollment.find({ userId }).select('topicId').lean();
-  const topics = await Category.find({ _id: { $in: enrollments.map(e => e.topicId) }, status: 'ACTIVE' }).select('_id').lean();
+  const topics = await Category.find({ _id: { $in: enrollments.map(e => e.topicId) }, status: CategoryStatus.ACTIVE }).select('_id').lean();
   const topicIds = topics.map(topic => topic._id);
   const due = await WordProgress.find({ userId, topicId: { $in: topicIds }, $or: [
     { stage: 'REVIEW' }, { stage: 'REMEMBERED', nextReviewAt: { $lte: new Date() } },
   ] }).sort({ nextReviewAt: 1 }).limit(8).select('entryId').lean();
-  const filter = { status: 'PUBLISHED', categoryId: { $in: topicIds } };
+  const filter = { status: EntryStatus.PUBLISHED, categoryId: { $in: topicIds } };
   let practice = await DictionaryEntry.find({ ...filter, ...(due.length ? { _id: { $in: due.map(p => p.entryId) } } : {}) })
     .sort({ _id: 1 }).limit(8).select('word definition usageExample -_id').lean();
   // Stale review records must not hide available words in active enrolled topics.

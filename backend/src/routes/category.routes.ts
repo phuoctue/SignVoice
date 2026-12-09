@@ -1,6 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import {topicImages} from '../services/learning.service';
-import { Category } from '../models/Category.model';
+import {Category, CategoryStatus} from '../models/Category.model';
 import { requireAuth, requirePermission } from '../common/middlewares/auth.middleware';
 import {writeCategory} from '../services/content-management.service';
 import {validate} from '../common/middlewares/validate.middleware';
@@ -43,7 +43,7 @@ const catalogCache = (req: Request, res: Response, next: NextFunction) => {
  */
 router.get('/', catalogCache, async (_req: Request, res: Response, next: NextFunction) => {
   try {
-    const categories = await Category.find({ status: 'ACTIVE' })
+    const categories = await Category.find({ status: CategoryStatus.ACTIVE })
       .sort({ sortOrder: 1, name: 1 })
       .select('name slug description icon sortOrder wordCount parentId status createdAt updatedAt')
       .lean();
@@ -71,7 +71,7 @@ router.get('/:slug', catalogCache, async (req: Request, res: Response, next: Nex
   try {
     const category = await Category.findOne({
       slug: req.params.slug,
-      status: 'ACTIVE',
+      status: CategoryStatus.ACTIVE,
     }).exec();
     
     if (!category) {
@@ -87,7 +87,7 @@ router.get('/:slug', catalogCache, async (req: Request, res: Response, next: Nex
     
     let imageUrl = (await topicImages([category._id])).get(String(category._id)) || '';
     if (!imageUrl) {
-      const children = await Category.find({parentId:category._id,status:'ACTIVE'}).sort({sortOrder:1,_id:1}).select('_id').lean();
+      const children = await Category.find({parentId:category._id,status:CategoryStatus.ACTIVE}).sort({sortOrder:1,_id:1}).select('_id').lean();
       const images = await topicImages(children.map(child => child._id));
       imageUrl = children.map(child => images.get(String(child._id))).find(Boolean) || '';
     }

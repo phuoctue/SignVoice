@@ -1,13 +1,15 @@
 #!/usr/bin/env tsx
 /** Create a development/test admin from explicit environment credentials. */
-import {connectDatabase, disconnectDatabase} from '../src/config/database';
-import {env} from '../src/config/env';
-import {User} from '../src/models/User.model';
-import * as argon2 from 'argon2';
 import {createRequire} from 'node:module';
 
 async function createAdmin() {
-  const {validateAdminScriptEnvironment} = createRequire(__filename)('./admin-script-guard.cjs');
+  const scriptRequire = createRequire(__filename);
+  const {assertAdminScriptTarget, validateAdminScriptEnvironment} = scriptRequire('./admin-script-guard.cjs');
+  assertAdminScriptTarget(process.env);
+  const {connectDatabase, disconnectDatabase} = scriptRequire('../src/config/database') as typeof import('../src/config/database');
+  const {env} = scriptRequire('../src/config/env') as typeof import('../src/config/env');
+  const {User, AccountType, AccountStatus, UserRole} = scriptRequire('../src/models/User.model') as typeof import('../src/models/User.model');
+  const argon2 = scriptRequire('argon2') as typeof import('argon2');
   const {email, password} = validateAdminScriptEnvironment({...process.env, MONGODB_URI: env.MONGODB_URI}, process.argv.slice(2));
   await connectDatabase();
   try {
@@ -18,7 +20,7 @@ async function createAdmin() {
       return;
     }
     await User.create({email, passwordHash: await argon2.hash(password), displayName: 'System Administrator',
-      role: 'ADMIN', status: 'ACTIVE', accountType: 'LOCAL', isGuest: false});
+      role: UserRole.ADMIN, status: AccountStatus.ACTIVE, accountType: AccountType.LOCAL, isGuest: false});
     console.log('Development/test admin created; credentials are not logged.');
   } finally {await disconnectDatabase();}
 }

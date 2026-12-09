@@ -1,7 +1,7 @@
 import mongoose, {ClientSession, Types} from 'mongoose';
 import {User} from '../models/User.model';
 import {Category} from '../models/Category.model';
-import {DictionaryEntry} from '../models/DictionaryEntry.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import {TopicEnrollment, WordProgress} from '../models/Learning.model';
 import {LearningEvent} from '../models/LearningEvent.model';
 import {ReviewQuiz} from '../models/ReviewQuiz.model';
@@ -112,13 +112,13 @@ export async function restoreStudentLearning(userId: Types.ObjectId, backupId: T
 export async function upsertStudentWord(userId: Types.ObjectId, entryId: Types.ObjectId, patch: LearningWordPatch, actor: Actor) {
   const result = await userTransaction(userId, async session => {
     await target(userId, session);
-    const entry = await DictionaryEntry.findOne({_id: entryId, status: 'PUBLISHED'}).select('categoryId').session(session).maxTimeMS(budget).lean();
+    const entry = await DictionaryEntry.findOne({_id: entryId, status: EntryStatus.PUBLISHED}).select('categoryId').session(session).maxTimeMS(budget).lean();
     if (!entry) throw missing();
     await topic(entry.categoryId, session);
     const before = await WordProgress.findOne({userId, entryId}).session(session).maxTimeMS(budget).lean();
     const after = await WordProgress.findOneAndUpdate({userId, entryId}, {$set: {topicId: entry.categoryId, stage: patch.stage,
       reviewStep: patch.reviewStep ?? 0, nextReviewAt: patch.nextReviewAt ?? null, reviewedAt: null}},
-    {session, upsert: true, new: true, runValidators: true}).maxTimeMS(budget).lean();
+    {session, upsert: true, returnDocument: 'after', runValidators: true}).maxTimeMS(budget).lean();
     await audit(userId, actor, AuditAction.LEARNING_WORD_UPSERT, {entryId: String(entryId), before, after}, session);
     return {entryId: String(entryId), stage: after!.stage, reviewStep: after!.reviewStep, nextReviewAt: after!.nextReviewAt};
   });
@@ -148,7 +148,7 @@ export async function setStudentEnrollment(userId: Types.ObjectId, topicId: Type
 }
 export async function studentTopicWords(userId: Types.ObjectId, topicId: Types.ObjectId, page: number, limit: number) {
   await target(userId); await topic(topicId);
-  const filter = {categoryId: topicId, status: 'PUBLISHED'};
+  const filter = {categoryId: topicId, status: EntryStatus.PUBLISHED};
   const [entries, total] = await Promise.all([
     DictionaryEntry.find(filter).select('word').sort({_id: 1}).skip((page - 1) * limit).limit(limit).maxTimeMS(budget).lean(),
     DictionaryEntry.countDocuments(filter).maxTimeMS(budget),

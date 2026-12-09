@@ -10,7 +10,7 @@ export async function cleanupFileDatabases(uri: string, control: string, fileId:
     throw new Error('Refusing unsafe per-file database cleanup');
   }
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: timeoutMS, connectTimeoutMS: timeoutMS,
-    socketTimeoutMS: timeoutMS, timeoutMS, maxPoolSize: 1 });
+    socketTimeoutMS: timeoutMS, waitQueueTimeoutMS: timeoutMS, maxPoolSize: 1 });
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([

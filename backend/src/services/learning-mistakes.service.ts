@@ -2,8 +2,8 @@ import {randomUUID, randomBytes} from 'node:crypto';
 import {PipelineStage, Types} from 'mongoose';
 import {ReviewQuiz} from '../models/ReviewQuiz.model';
 import {LearningEvent} from '../models/LearningEvent.model';
-import {DictionaryEntry} from '../models/DictionaryEntry.model';
-import {Category} from '../models/Category.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
+import {Category, CategoryStatus} from '../models/Category.model';
 import {TopicEnrollment} from '../models/Learning.model';
 import {PracticeSession, SessionQuestion} from '../models/PracticeSession.model';
 import {AppError} from '../common/errors/AppError';
@@ -74,15 +74,15 @@ export async function startMistakesPractice(userId: Types.ObjectId, input: {entr
   const id = await userTransaction(userId, async session => {
     const topicIds = [...new Set(rows.map(row => String(row.topicId)))];
     if (await TopicEnrollment.countDocuments({userId, topicId: {$in: topicIds}}).maxTimeMS(budget).session(session) !== topicIds.length ||
-      await Category.countDocuments({_id: {$in: topicIds}, status: 'ACTIVE'}).maxTimeMS(budget).session(session) !== topicIds.length)
+      await Category.countDocuments({_id: {$in: topicIds}, status: CategoryStatus.ACTIVE}).maxTimeMS(budget).session(session) !== topicIds.length)
       throw new AppError('Chủ đề đã thay đổi. Hãy tải lại sổ lỗi.', 409, 'MISTAKES_CHANGED');
     const previous = await PracticeSession.findOne({userId, source: 'MISTAKES', status: 'OPEN'}).maxTimeMS(budget).session(session);
     if (previous) await PracticeSession.updateOne({_id: previous._id}, {$set: {status: 'EXPIRED'}}, {session});
-    const activeTopics = await Category.find({status: 'ACTIVE'}).select('_id').sort({_id: 1}).limit(100).maxTimeMS(budget).session(session).lean();
+    const activeTopics = await Category.find({status: CategoryStatus.ACTIVE}).select('_id').sort({_id: 1}).limit(100).maxTimeMS(budget).session(session).lean();
     const poolTopics = [...new Set([...topicIds, ...activeTopics.map(t => String(t._id))])];
-    const pool = await DictionaryEntry.find({status: 'PUBLISHED', categoryId: {$in: poolTopics}})
+    const pool = await DictionaryEntry.find({status: EntryStatus.PUBLISHED, categoryId: {$in: poolTopics}})
       .select('word aliases categoryId videoUrl thumbnailUrl notes').limit(500).maxTimeMS(budget).session(session).lean();
-    const targets = await DictionaryEntry.find({_id: {$in: rows.map(r => r._id)}, status: 'PUBLISHED'})
+    const targets = await DictionaryEntry.find({_id: {$in: rows.map(r => r._id)}, status: EntryStatus.PUBLISHED})
       .select('word aliases categoryId videoUrl thumbnailUrl notes').maxTimeMS(budget).session(session).lean();
     if (targets.length !== rows.length || targets.some(entry => !entry.categoryId.equals(rows.find(row => row._id.equals(entry._id))!.topicId)))
       throw new AppError('Nội dung đã thay đổi. Hãy tải lại sổ lỗi.', 409, 'MISTAKES_CHANGED');

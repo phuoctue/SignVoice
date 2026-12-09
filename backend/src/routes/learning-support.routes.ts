@@ -1,10 +1,10 @@
-﻿import {Router,Request,Response,NextFunction} from 'express';
+import {Router,Request,Response,NextFunction} from 'express';
 import {rateLimit} from 'express-rate-limit';
 import {requireAuth} from '../common/middlewares/auth.middleware';
 import {requireActiveTrial} from '../common/middlewares/guest-trial.middleware';
 import {AppError} from '../common/errors/AppError';
-import {DictionaryEntry} from '../models/DictionaryEntry.model';
-import {Category} from '../models/Category.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
+import {Category, CategoryStatus} from '../models/Category.model';
 import {coachAdvice,tutorAnswer,measurementSchema,tutorSchema} from '../services/learning-support.service';
 import {lookupTutorDictionary} from '../services/learning-tutor-dictionary';
 const router=Router();
@@ -20,13 +20,13 @@ router.post('/support/coach',globalLimit,userLimit,wrap(async(req,res)=>{
 router.post('/support/entries/:id/tutor',globalLimit,userLimit,wrap(async(req,res)=>{
  const parsed=tutorSchema.safeParse(req.body);
  if(!/^[a-f0-9]{24}$/i.test(req.params.id)||!parsed.success)throw new AppError('Câu hỏi không hợp lệ.',400,'INVALID_SUPPORT_INPUT');
- const entry=await DictionaryEntry.findOne({_id:req.params.id,status:'PUBLISHED'}).select('word definition usageExample categoryId notes aliases relatedWords').lean();
+ const entry=await DictionaryEntry.findOne({_id:req.params.id,status:EntryStatus.PUBLISHED}).select('word definition usageExample categoryId notes aliases relatedWords').lean();
  if(!entry)throw new AppError('Không tìm thấy từ.',404,'ENTRY_NOT_FOUND');
- const category=await Category.findOne({_id:entry.categoryId,status:'ACTIVE'}).select('name').lean();
+ const category=await Category.findOne({_id:entry.categoryId,status:CategoryStatus.ACTIVE}).select('name').lean();
  if(!category)throw new AppError('Không tìm thấy chủ đề.',404,'TOPIC_NOT_FOUND');
- const similar=await DictionaryEntry.find({categoryId:entry.categoryId,status:'PUBLISHED',_id:{$ne:entry._id}}).sort({word:1,_id:1}).limit(3).select('word definition').lean();
+ const similar=await DictionaryEntry.find({categoryId:entry.categoryId,status:EntryStatus.PUBLISHED,_id:{$ne:entry._id}}).sort({word:1,_id:1}).limit(3).select('word definition').lean();
  const refs=entry.relatedWords||[];
- const related=refs.length?await DictionaryEntry.find({_id:{$in:refs.map(v=>v.entryId)},status:'PUBLISHED'}).limit(4).select('word definition').lean():[];
+ const related=refs.length?await DictionaryEntry.find({_id:{$in:refs.map(v=>v.entryId)},status:EntryStatus.PUBLISHED}).limit(4).select('word definition').lean():[];
  const context={id:String(entry._id),word:entry.word.slice(0,100),definition:entry.definition.slice(0,1200),example:(entry.usageExample||'').slice(0,500),topic:category.name.slice(0,100),similar:similar.map(v=>v.word.slice(0,100)),siblings:similar.map(v=>({word:v.word,definition:v.definition||''})),notes:entry.notes,aliases:entry.aliases,related:related.map(v=>({word:v.word,definition:v.definition,relationshipType:refs.find(r=>String(r.entryId)===String(v._id))?.relationshipType||'RELATED'}))};
  return res.json({success:true,data:await tutorAnswer(String(req.user!.id),context,parsed.data,lookupTutorDictionary)});
 }));

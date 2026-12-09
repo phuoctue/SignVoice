@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Favorite } from '../models/Favorite.model';
-import { DictionaryEntry } from '../models/DictionaryEntry.model';
-import { Category } from '../models/Category.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
+import {Category, CategoryStatus} from '../models/Category.model';
 import { requireAuth, requirePermanentAccount } from '../common/middlewares/auth.middleware';
 import { validate } from '../common/middlewares/validate.middleware';
 import { objectId, offsetQuery } from '../validation/user-data.validation';
@@ -15,8 +15,8 @@ router.use((req, res, next) => ['POST', 'PATCH'].includes(req.method) ? requireP
 router.get('/', validate(z.object({query: offsetQuery})), async (req, res, next) => {
   try {
     const {limit, skip} = req.query as unknown as z.infer<typeof offsetQuery>;
-    const categories = await Category.find({status: 'ACTIVE'}).distinct('_id');
-    const entries = await DictionaryEntry.find({status: 'PUBLISHED', categoryId: {$in: categories}}).distinct('_id');
+    const categories = await Category.find({status: CategoryStatus.ACTIVE}).distinct('_id');
+    const entries = await DictionaryEntry.find({status: EntryStatus.PUBLISHED, categoryId: {$in: categories}}).distinct('_id');
     const filter = {userId: req.user!.id, entryId: {$in: entries}};
     const [items, total] = await Promise.all([
       Favorite.find(filter).sort({createdAt: -1}).skip(skip).limit(limit).populate<{entryId: import('../models/DictionaryEntry.model').IDictionaryEntry}>({path: 'entryId', populate: {path: 'categoryId', select: 'name slug'}}),
@@ -32,8 +32,8 @@ router.get('/', validate(z.object({query: offsetQuery})), async (req, res, next)
 router.post('/', validate(z.object({body: z.object({entryId: objectId, notes: z.string().max(1000).optional()}).strict()})), async (req, res, next) => {
   try {
     const favorite = await userTransaction(req.user!.id, async session => {
-      const entry = await DictionaryEntry.findOne({_id: req.body.entryId, status: 'PUBLISHED'}).session(session);
-      if (!entry || !await Category.exists({_id: entry.categoryId, status: 'ACTIVE'}).session(session)) throw missing();
+      const entry = await DictionaryEntry.findOne({_id: req.body.entryId, status: EntryStatus.PUBLISHED}).session(session);
+      if (!entry || !await Category.exists({_id: entry.categoryId, status: CategoryStatus.ACTIVE}).session(session)) throw missing();
       let item = await Favorite.findOne({userId: req.user!.id, entryId: entry._id}).session(session);
       if (!item) {
         [item] = await Favorite.create([{userId: req.user!.id, entryId: entry._id, notes: req.body.notes}], {session});

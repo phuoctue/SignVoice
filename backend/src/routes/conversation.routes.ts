@@ -12,7 +12,7 @@ router.use((req, res, next) => ['POST', 'PATCH', 'DELETE'].includes(req.method) 
 router.get('/', validate(z.object({query: conversationQuery})), async (req, res, next) => {
   try {
     const query = req.query as unknown as z.infer<typeof conversationQuery>;
-    const filter: import('mongoose').FilterQuery<import('../models/Conversation.model').IConversation> = {userId: req.user!.id};
+    const filter: import('mongoose').QueryFilter<import('../models/Conversation.model').IConversation> = {userId: req.user!.id};
     if (query.search) filter.content = {$regex: literalSearch(query.search), $options: 'i'};
     if (query.direction) filter.direction = query.direction;
     if (query.favorite !== undefined) filter.favorite = query.favorite;
@@ -42,7 +42,7 @@ router.post('/', validate(z.object({body: conversationBody})), async (req, res, 
 router.patch('/:id', validate(z.object({params: idParams, body: conversationPatch})), async (req, res, next) => {
   try {
     const item = await userTransaction(req.user!.id, async session => {
-      const updated = await Conversation.findOneAndUpdate({_id: req.params.id, userId: req.user!.id}, {$set: req.body}, {session, new: true, runValidators: true});
+      const updated = await Conversation.findOneAndUpdate({_id: req.params.id, userId: req.user!.id}, {$set: req.body}, {session, returnDocument: 'after', runValidators: true});
       if (!updated) throw missing();
       return updated;
     });

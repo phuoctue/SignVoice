@@ -4,7 +4,7 @@ import path from 'node:path';
 import {parseArgs} from 'node:util';
 import mongoose from 'mongoose';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
-import {DictionaryEntry} from '../src/models/DictionaryEntry.model';
+import {DictionaryEntry, EntryStatus} from '../src/models/DictionaryEntry.model';
 import {Category} from '../src/models/Category.model';
 import {referenceCategories, referenceSlug, reviewedReferenceCategories} from '../src/services/sign-library-categories';
 
@@ -22,7 +22,7 @@ export async function reclassifyReferenceEntries() {
         $setOnInsert: {name, status: 'ACTIVE', sortOrder: referenceCategories.indexOf(name),
           description: 'Chủ đề của kho ảnh/video ký hiệu tham khảo.'},
         $inc: {mutationVersion: 1},
-      }, {upsert: true, new: true, session, setDefaultsOnInsert: true});
+      }, {upsert: true, returnDocument: 'after', session, setDefaultsOnInsert: true});
       if (category.status !== 'ACTIVE') throw new Error('Destination category is not active: ' + name);
       destinations.set(name, category._id);
     }
@@ -39,7 +39,7 @@ export async function reclassifyReferenceEntries() {
       await Category.updateOne({_id: fallback._id}, {$inc: {mutationVersion: 1}}, {session});
       const affected = [fallback._id, ...destinations.values()];
       for (const categoryId of affected) {
-        const wordCount = await DictionaryEntry.countDocuments({categoryId, status: 'PUBLISHED'}).session(session);
+        const wordCount = await DictionaryEntry.countDocuments({categoryId, status: EntryStatus.PUBLISHED}).session(session);
         await Category.updateOne({_id: categoryId}, {$set: {wordCount}}, {session});
       }
     }

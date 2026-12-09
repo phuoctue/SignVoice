@@ -1,5 +1,5 @@
 import {DictionaryEntry} from '../models/DictionaryEntry.model';
-import {Category} from '../models/Category.model';
+import {Category, CategoryStatus} from '../models/Category.model';
 import {blockedTutorQuestion, currentTutorQuestion, tutorSearchPhrase, TutorFact} from './learning-support.service';
 
 const accents:Record<string,string>={a:'[aàáảãạăằắẳẵặâầấẩẫậ]',e:'[eèéẻẽẹêềếểễệ]',i:'[iìíỉĩị]',o:'[oòóỏõọôồốổỗộơờớởỡợ]',u:'[uùúủũụưừứửữự]',y:'[yỳýỷỹỵ]',d:'[dđ]'};
@@ -17,7 +17,7 @@ export async function lookupTutorDictionary(question:string):Promise<TutorFact[]
   if(term.length>=3&&!['xin','minh','toi','ban','voi','cho','nghia','nao','hoc'].includes(term)&&!terms.includes(term))terms.push(term);
  }
  const regex=`${pattern(phrase)}|(?:^|\\s)(?:${terms.slice(1).map(pattern).join('|')||pattern(phrase)})(?:\\s|$)`;
- const categories=await Category.find({status:'ACTIVE'}).select('_id name').maxTimeMS(1500).lean();
+ const categories=await Category.find({status:CategoryStatus.ACTIVE}).select('_id name').maxTimeMS(1500).lean();
  if(!categories.length)return [];
  const entries=await DictionaryEntry.aggregate([
   {$match:{status:'PUBLISHED',categoryId:{$in:categories.map(c=>c._id)},$or:[{word:{$regex:regex,$options:'i'}},{aliases:{$regex:regex,$options:'i'}}]}},

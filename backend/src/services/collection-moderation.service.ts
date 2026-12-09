@@ -2,7 +2,7 @@ import {Types} from 'mongoose';
 import {SignCollection,CollectionReport} from '../models/SignCollection.model';
 import {AuditLog,AuditAction} from '../models/AuditLog.model';
 import {User} from '../models/User.model';
-import {DictionaryEntry} from '../models/DictionaryEntry.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import {AppError} from '../common/errors/AppError';
 import {pagination,regexLiteral} from './learning.service';
 import {CollectionRow,collectionContents,snapshotOf,ownedCollection,activeCategoryIds,sharedCollection} from './sign-collection.service';
@@ -43,7 +43,7 @@ export async function moderationList(page:number,search:string,status:string) {
   const counts=new Map(reports.map(row=>[String(row._id),row.count]));
   const active=await activeCategoryIds();
   const ids=[...new Set(items.flatMap(row=>snapshot(row).entryIds.map(String)))].map(id=>new Types.ObjectId(id));
-  const available=await DictionaryEntry.find({_id:{$in:ids},status:'PUBLISHED',categoryId:{$in:active}}).select('_id').lean();
+  const available=await DictionaryEntry.find({_id:{$in:ids},status:EntryStatus.PUBLISHED,categoryId:{$in:active}}).select('_id').lean();
   const valid=new Set(available.map(row=>String(row._id)));
   return {items:items.map(row=>({...dto(row),wordCount:snapshot(row).entryIds.filter(id=>valid.has(String(id))).length,openReports:counts.get(String(row._id)) || 0})),pagination:pagination(page,rows[0]?.count[0]?.total || 0)};
 }
@@ -70,13 +70,13 @@ export async function moderateCollection(actorId:Types.ObjectId,actorRole:string
       }
     }
     const actor=await User.findById(actorId).select('displayName').session(session).lean();
-    const saved=await SignCollection.findOneAndUpdate({_id:id},{$set:{moderationState:state,moderationReason:reason,moderatedAt:new Date(),moderationSnapshot:snapshot(row)},$unset:{reviewRequestedAt:1},$inc:{moderationVersion:1}},{new:true,session}).select('+shareToken').lean();
+    const saved=await SignCollection.findOneAndUpdate({_id:id},{$set:{moderationState:state,moderationReason:reason,moderatedAt:new Date(),moderationSnapshot:snapshot(row)},$unset:{reviewRequestedAt:1},$inc:{moderationVersion:1}},{returnDocument: 'after',session}).select('+shareToken').lean();
     await AuditLog.create([{userId:actorId,actorRole,action:AuditAction.COLLECTION_MODERATION,resourceType:'SignCollection',resourceId:id,
       details:{actorName:actor?.displayName || 'Nhân viên',from:stateOf(row),to:state,reason},success:true}],{session});
     return dto(saved as unknown as CollectionRow);
   });
 }
-export async function reportCollection(userId:Types.ObjectId,code:string,category:string,details:string) {
+export async function reportCollection(userId:Types.ObjectId,code:string,category: NonNullable<InstanceType<typeof CollectionReport>['category']>,details:string) {
   return userTransaction(userId,async session=>{
     const row=await sharedCollection(code,session);
     if(row.userId.equals(userId))throw new AppError('Bạn có thể chỉnh sửa hoặc ngừng chia sẻ bộ của mình.',400,'COLLECTION_REPORT_OWN');
@@ -88,7 +88,7 @@ export async function reportCollection(userId:Types.ObjectId,code:string,categor
     return {received:true,alreadyReported:false};
   });
 }
-export async function collectionReports(id:Types.ObjectId,page:number,status:string) {
+export async function collectionReports(id:Types.ObjectId,page:number,status: NonNullable<InstanceType<typeof CollectionReport>['status']> | 'ALL') {
   await moderationRow(id);
   const filter={collectionId:id,...(status==='ALL'?{}:{status})};
   const [items,total]=await Promise.all([
@@ -101,7 +101,7 @@ export async function resolveCollectionReport(actorId:Types.ObjectId,actorRole:s
   return userTransaction(actorId,async session=>{
     const row=await SignCollection.findOne({_id:id,...scope}).session(session).lean();
     if(!row)throw missing();
-    const saved=await CollectionReport.findOneAndUpdate({_id:reportId,collectionId:id,status:'OPEN'},{$set:{status,resolution:reason,resolvedAt:new Date()}},{new:true,session}).lean();
+    const saved=await CollectionReport.findOneAndUpdate({_id:reportId,collectionId:id,status:'OPEN'},{$set:{status,resolution:reason,resolvedAt:new Date()}},{returnDocument: 'after',session}).lean();
     if(!saved)throw new AppError('Báo cáo đã được xử lý hoặc không còn khả dụng. Hãy tải lại.',409,'COLLECTION_REPORT_CONFLICT');
     await SignCollection.updateOne({_id:id},{$inc:{__v:1}},{session,timestamps:false});
     const actor=await User.findById(actorId).select('displayName').session(session).lean();
@@ -124,7 +124,7 @@ export async function requestCollectionReview(userId:Types.ObjectId,id:Types.Obj
     const row=await ownedCollection(userId,id,session);
     if(stateOf(row)==='CLEAR')throw new AppError('Bộ hiện không cần gửi lại kiểm duyệt.',409,'COLLECTION_REVIEW_NOT_NEEDED');
     if(row.reviewRequestedAt)throw new AppError('Bộ đã được gửi kiểm tra. Hãy chờ phản hồi.',409,'COLLECTION_REVIEW_PENDING');
-    const saved=await SignCollection.findByIdAndUpdate(id,{$set:{moderationSnapshot:snapshotOf(row),reviewRequestedAt:new Date()},$inc:{moderationVersion:1}},{new:true,session}).lean();
+    const saved=await SignCollection.findByIdAndUpdate(id,{$set:{moderationSnapshot:snapshotOf(row),reviewRequestedAt:new Date()},$inc:{moderationVersion:1}},{returnDocument: 'after',session}).lean();
     await AuditLog.create([{userId,actorRole:'OWNER',action:AuditAction.COLLECTION_REVIEW_REQUEST,resourceType:'SignCollection',resourceId:id,
       details:{actorName:'Chủ bộ',reason:'Chủ bộ gửi lại nội dung để kiểm tra.'},success:true}],{session});
     return {requested:true,reviewRequestedAt:saved!.reviewRequestedAt};

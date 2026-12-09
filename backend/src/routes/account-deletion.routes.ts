@@ -27,7 +27,7 @@ adminAccountDeletionRouter.use(requireAuth, requireRole(UserRole.ADMIN), require
 adminAccountDeletionRouter.get('/', validate(z.object({query: z.object({status: z.enum(deletionStatuses).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50)}).strict()})), async (req, res, next) => {
   try {
-    const {status, limit} = req.query;
+    const {status, limit} = req.query as {status?: typeof deletionStatuses[number]; limit?: string};
     const items = await AccountDeletionRequest.find(status ? {status} : {}).sort({scheduledPurgeAt: 1, _id: 1}).limit(Number(limit)).lean();
     res.json({success: true, data: {items}});
   } catch (error) {next(error);}
