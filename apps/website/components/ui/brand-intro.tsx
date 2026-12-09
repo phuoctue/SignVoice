@@ -5,9 +5,10 @@ import { DISPLAY_PREFS_EVENT, isMotionReduced } from "../../lib/display-prefs";
 import { consumeIntroForPath, type IntroScope } from "../../lib/intro-session";
 import "./brand-intro.css";
 
-const HANDOFF_DELAY_MS = 1920;
-const HANDOFF_DURATION_MS = 460;
-const MAX_BLOCK_MS = 2550;
+const FLIP_START_MS = 1780;
+const FLIP_DURATION_MS = 460;
+const VEIL_FADE_MS = 250;
+const MAX_BLOCK_MS = 2580;
 
 export function BrandIntro({ scope }: { scope: IntroScope }) {
   const lockupRef = useRef<HTMLDivElement>(null);
@@ -32,14 +33,16 @@ export function BrandIntro({ scope }: { scope: IntroScope }) {
     if (!active) return;
 
     let finished = false;
-    let handoffTimer = 0;
+    let flipTimer = 0;
+    let veilTimer = 0;
     let endTimer = 0;
     let failsafeTimer = 0;
 
     const cleanup = () => {
       if (finished) return;
       finished = true;
-      window.clearTimeout(handoffTimer);
+      window.clearTimeout(flipTimer);
+      window.clearTimeout(veilTimer);
       window.clearTimeout(endTimer);
       window.clearTimeout(failsafeTimer);
       delete root.dataset.intro;
@@ -49,6 +52,7 @@ export function BrandIntro({ scope }: { scope: IntroScope }) {
       if (lockup) {
         lockup.style.transition = "";
         lockup.style.transform = "";
+        lockup.style.opacity = "";
       }
       const veil = veilRef.current;
       if (veil) {
@@ -77,7 +81,7 @@ export function BrandIntro({ scope }: { scope: IntroScope }) {
     window.addEventListener(DISPLAY_PREFS_EVENT, onPrefsChange);
     motionMedia?.addEventListener("change", onPrefsChange);
 
-    const startHandoff = () => {
+    const startFlip = () => {
       if (finished) return;
       const lockup = lockupRef.current;
       const mark = markRef.current;
@@ -85,13 +89,7 @@ export function BrandIntro({ scope }: { scope: IntroScope }) {
       const targetBrand = document.querySelector<HTMLElement>("header.site-header .brand");
       const targetMark = targetBrand?.querySelector<HTMLElement>("img") ?? targetBrand;
 
-      root.dataset.introStage = "handoff";
-
-      if (veil) {
-        veil.style.pointerEvents = "none";
-        veil.style.transition = "opacity 420ms cubic-bezier(.22, 1, .36, 1) 40ms";
-        veil.style.opacity = "0";
-      }
+      root.dataset.introStage = "flight";
 
       if (lockup && mark && targetMark) {
         const fromLockup = lockup.getBoundingClientRect();
@@ -103,22 +101,33 @@ export function BrandIntro({ scope }: { scope: IntroScope }) {
           const markOffsetY = fromMark.top - fromLockup.top;
           const dx = toMark.left - fromLockup.left - markOffsetX * scale;
           const dy = toMark.top - fromLockup.top - markOffsetY * scale;
-          lockup.style.transition = `transform ${HANDOFF_DURATION_MS}ms cubic-bezier(.65, 0, .35, 1)`;
+          lockup.style.transition = `transform ${FLIP_DURATION_MS}ms cubic-bezier(.65, 0, .35, 1)`;
           lockup.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`;
         }
       }
 
-      endTimer = window.setTimeout(cleanup, HANDOFF_DURATION_MS + 40);
+      // Keep the veil fully opaque until the lockup lands on the header brand, then fade veil (~250ms) and reveal page.
+      veilTimer = window.setTimeout(() => {
+        if (finished) return;
+        root.dataset.introStage = "reveal";
+        if (lockup) lockup.style.opacity = "0";
+        if (veil) {
+          veil.style.pointerEvents = "none";
+          veil.style.transition = `opacity ${VEIL_FADE_MS}ms cubic-bezier(.22, 1, .36, 1)`;
+          veil.style.opacity = "0";
+        }
+        endTimer = window.setTimeout(cleanup, VEIL_FADE_MS + 20);
+      }, FLIP_DURATION_MS);
     };
 
     const startedAt = Number(root.dataset.introStart);
     const elapsed = Number.isFinite(startedAt) && startedAt > 0
-      ? Math.min(HANDOFF_DELAY_MS, Math.max(0, Date.now() - startedAt))
+      ? Math.min(FLIP_START_MS, Math.max(0, Date.now() - startedAt))
       : 0;
-    const handoffIn = Math.max(0, HANDOFF_DELAY_MS - elapsed);
-    const maxIn = Math.max(HANDOFF_DURATION_MS + 60, MAX_BLOCK_MS - elapsed);
+    const flipIn = Math.max(0, FLIP_START_MS - elapsed);
+    const maxIn = Math.max(FLIP_DURATION_MS + VEIL_FADE_MS + 80, MAX_BLOCK_MS - elapsed);
 
-    handoffTimer = window.setTimeout(startHandoff, handoffIn);
+    flipTimer = window.setTimeout(startFlip, flipIn);
     failsafeTimer = window.setTimeout(cleanup, maxIn);
 
     const veil = veilRef.current;
@@ -141,35 +150,27 @@ export function BrandIntro({ scope }: { scope: IntroScope }) {
         <div className="brand-intro-slide">
           <div className="brand-intro-mark" ref={markRef}>
             <svg className="brand-intro-layer" viewBox="0 0 128 128" fill="none" aria-hidden="true">
-              <path
-                className="brand-intro-shard brand-intro-shard-tl"
-                d="M32 0H64V64H0V32A32 32 0 0 1 32 0Z"
-                fill="#3B82F6"
-              />
-              <path
-                className="brand-intro-shard brand-intro-shard-tr"
-                d="M64 0H96A32 32 0 0 1 128 32V64H64Z"
-                fill="#2563EB"
-              />
-              <path
-                className="brand-intro-shard brand-intro-shard-bl"
-                d="M0 64H64V128H32A32 32 0 0 1 0 96Z"
-                fill="#1D4ED8"
-              />
-              <path
-                className="brand-intro-shard brand-intro-shard-br"
-                d="M64 64H128V96A32 32 0 0 1 96 128H64Z"
-                fill="#2563EB"
-              />
               <rect className="brand-intro-base" width="128" height="128" rx="32" fill="#2563EB" />
               <g stroke="#FFFFFF" strokeWidth="7" strokeLinecap="round">
-                <path className="brand-intro-line brand-intro-line-palm" pathLength={1} d="M38 84q0-18 18-30" />
-                <path className="brand-intro-line brand-intro-line-base" pathLength={1} d="M38 84q19 14 39 4" />
-                <path className="brand-intro-line brand-intro-line-f1" pathLength={1} d="M56 35v38" />
-                <path className="brand-intro-line brand-intro-line-f2" pathLength={1} d="M69 44v30" />
-                <path className="brand-intro-line brand-intro-line-f3" pathLength={1} d="M82 52v22" />
-                <path className="brand-intro-wave brand-intro-wave-1" d="M91 70q12 11 5 20" />
-                <path className="brand-intro-wave brand-intro-wave-2" d="M97 95q7 9 1 17" />
+                <g className="brand-intro-shard brand-intro-shard-1">
+                  <path className="brand-intro-line brand-intro-line-1" pathLength={1} d="M38 84q0-18 18-30" />
+                </g>
+                <g className="brand-intro-shard brand-intro-shard-2">
+                  <path className="brand-intro-line brand-intro-line-2" pathLength={1} d="M56 35v38" />
+                </g>
+                <g className="brand-intro-shard brand-intro-shard-3">
+                  <path className="brand-intro-line brand-intro-line-3" pathLength={1} d="M69 44v30" />
+                </g>
+                <g className="brand-intro-shard brand-intro-shard-4">
+                  <path className="brand-intro-line brand-intro-line-4" pathLength={1} d="M82 52v22" />
+                </g>
+                <g className="brand-intro-shard brand-intro-shard-5">
+                  <path className="brand-intro-line brand-intro-line-5" pathLength={1} d="M38 84q19 14 39 4" />
+                </g>
+                <g className="brand-intro-shard brand-intro-shard-6">
+                  <path className="brand-intro-line brand-intro-line-6" pathLength={1} d="M91 70q12 11 5 20" />
+                  <path className="brand-intro-wave brand-intro-wave-2" pathLength={1} d="M97 95q7 9 1 17" />
+                </g>
               </g>
             </svg>
           </div>

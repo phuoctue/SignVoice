@@ -25,9 +25,9 @@
   border: 0;
   border-radius: 1.25rem;
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(24px) saturate(1.6);
+  background: rgba(255, 255, 255, 0.92);
   -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
   box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08), 0 1.5rem 3rem -1rem rgba(15, 23, 42, 0.28);
   text-align: left;
 }
@@ -37,14 +37,14 @@
 }
 
 :root[data-theme="dark"] .settings-panel {
-  background: rgba(10, 14, 40, 0.88);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1.5rem 3rem -1rem rgba(0, 0, 0, 0.65);
+  background: rgba(10, 14, 40, 0.94);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1.5rem 3rem -1rem rgba(0, 0, 0, 0.72);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .settings-panel {
-    background: rgba(10, 14, 40, 0.88);
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1.5rem 3rem -1rem rgba(0, 0, 0, 0.65);
+    background: rgba(10, 14, 40, 0.94);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1.5rem 3rem -1rem rgba(0, 0, 0, 0.72);
   }
 }
 
@@ -63,19 +63,23 @@
 
 .settings-group {
   border: 0;
-  margin: 0.95rem 0 0;
+  margin: 1rem 0 0;
   padding: 0;
 }
 
 .settings-group legend {
-  margin-bottom: 0.45rem;
+  float: left;
+  width: 100%;
+  margin-bottom: 0.5rem;
   padding: 0;
   color: var(--muted);
   font-size: 0.78rem;
   font-weight: 600;
+  line-height: 1.25;
 }
 
 .settings-segment {
+  clear: both;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
@@ -190,7 +194,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduce"]) .settings-panel:not([hidden]) {
-    animation: settings-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: settings-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 }
 

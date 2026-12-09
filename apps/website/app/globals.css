@@ -39,7 +39,7 @@ main { overflow-wrap: anywhere; }
   --mast-actions-w: calc(var(--mast-icon-w) + var(--mast-actions-gap) + var(--mast-login-w));
   --nav-gap: clamp(14px, 1.8vw, 28px);
   --auth-link-w: 92px;
-  position: sticky; z-index: 6; top: 0; min-height: var(--mast-size); isolation: isolate;
+  position: sticky; z-index: 6; top: 0; min-height: var(--mast-size);
 }
 .site-header::before {
   content: ""; position: absolute; z-index: -1; inset: 0;
