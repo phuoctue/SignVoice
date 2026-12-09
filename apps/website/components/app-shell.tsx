@@ -7,7 +7,7 @@ import { cloneElement, createContext, type ComponentPropsWithRef, type ReactElem
 import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
 import { insightsRead } from "../lib/app-reads";
-import { appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, isCommunicatePath, learningHistoryRoute, learningInsightsRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, staffRoute, studyingRoute, topicPath } from "../lib/app-routes";
+import { appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, isCommunicatePath, learningHistoryRoute, learningInsightsRoute, mistakesNotebookRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, staffRoute, studyingRoute, todayReviewRoute, topicPath } from "../lib/app-routes";
 import { readSessionHints, record } from "../lib/auth-session";
 import { backLabelForPath, safeFromPath } from "../lib/back-target";
 import { syncDisplayPrefsFromStorage } from "../lib/display-prefs";
@@ -275,6 +275,10 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
     path === notificationsRoute.next || review || conversationDetail;
   const communicate = isCommunicatePath(path);
   const currentTitle = appTitle(path, desktop);
+  useEffect(() => {
+    if (path === staffRoute.next || path.startsWith(`${staffRoute.next}/`)) return;
+    document.title = currentTitle === "SignVoice" ? "SignVoice" : `${currentTitle} | SignVoice`;
+  }, [currentTitle, path]);
   const title = (
     <>
       <div ref={setHeaderTitle} className="app-page-title min-w-0" />
@@ -297,7 +301,9 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
     </div>
   );
 
-  const ownsMainHeading = path === "/app" || communicate || path === dictionary || path === studyingRoute.next || path === browse;
+  const ownsMainHeading = path === "/app" || communicate || path === dictionary || path === studyingRoute.next || path === browse
+    || path === todayReviewRoute.next || path === mistakesNotebookRoute.next || path === reviewPlaceholderRoute.next
+    || /^\/app\/tu-dien\/on-tap\/[a-f0-9]{24}$/i.test(path);
   const dictionarySubpage = path.startsWith(`${dictionary}/`);
   const collectionSubpage = path.startsWith(`${signCollectionsRoute.next}/`);
   const breadcrumbLink = "app-breadcrumb-home inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm no-underline hover:bg-foreground/[0.08]";
