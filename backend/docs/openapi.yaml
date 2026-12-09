@@ -1379,6 +1379,10 @@ paths:
         '400': { description: Không nhận bộ lọc }
         '401': { description: Chưa đăng nhập }
         '403': { description: Phiên dùng thử đã hết hạn }
+        '429':
+          description: TOO_MANY_REQUESTS; tối đa 60 lần/phút/người học, độc lập với start và người dùng cùng IP.
+          headers:
+            Retry-After: {description: Số giây trước khi thử lại, schema: {type: integer, minimum: 1}}
   /api/v1/learning/review/start:
     post:
       tags: [Dictionary]
@@ -1403,7 +1407,11 @@ paths:
         '401': { description: Chưa đăng nhập }
         '403': { description: Phiên dùng thử đã hết hạn }
         '409': { description: EMPTY_REVIEW hoặc QUIZ_MEDIA_UNAVAILABLE }
-        '503': { description: REVIEW_QUEUE_UNAVAILABLE, có thể thử lại }
+        '429':
+          description: TOO_MANY_REQUESTS; tối đa 15 lần/phút/người học, độc lập với queue và người dùng cùng IP.
+          headers:
+            Retry-After: {description: Số giây trước khi thử lại, schema: {type: integer, minimum: 1}}
+        '503': { description: REVIEW_QUEUE_UNAVAILABLE hoặc DATABASE_UNAVAILABLE, có thể thử lại; không tự động lặp mutation }
   /api/v1/learning/mistakes:
     get:
       tags: [Dictionary]
