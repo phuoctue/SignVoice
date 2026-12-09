@@ -553,7 +553,7 @@ async function checkHeader(browser) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: "light", reducedMotion: "reduce" });
     try {
       await visit(page, "/");
-      const mobile = width <= 640;
+      const mobile = width < 1024;
       const menu = page.locator(".mobile-navigation summary");
       const focus = async () => page.locator(":focus").evaluate(node => node.getAttribute("aria-label") || node.textContent.trim());
       await page.keyboard.press("Tab");

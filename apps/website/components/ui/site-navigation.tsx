@@ -30,20 +30,36 @@ export function SiteNavigation({ current }: { current?: "home" | "dictionary" | 
     let frame = 0;
     function update() {
       frame = 0;
-      const line = Math.max(110, window.innerHeight * 0.27);
+      const headerHeight = document.querySelector<HTMLElement>("header.site-header")?.getBoundingClientRect().height ?? 82;
+      const atBottom = window.scrollY > 40 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 24;
+      if (atBottom) {
+        const last = targets.findLast(Boolean);
+        if (last) {
+          setActive(last.id);
+          return;
+        }
+      }
+      const line = Math.max(headerHeight + 36, window.innerHeight * 0.27);
       const found = targets.findLast((target) => target && target.getBoundingClientRect().top <= line);
       setActive(found?.id ?? homeSections[0][0]);
     }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(update);
     }
+    function onHashChange() {
+      const id = window.location.hash.slice(1);
+      if (homeSections.some(([sectionId]) => sectionId === id)) setActive(id);
+      schedule();
+    }
     schedule();
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
+    window.addEventListener("hashchange", onHashChange);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
+      window.removeEventListener("hashchange", onHashChange);
     };
   }, [current]);
 
