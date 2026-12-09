@@ -77,7 +77,7 @@ SearchHistorySchema.statics.recordView = async function(
   const history = await this.findOneAndUpdate(
     { userId, entryId },
     { $set: { viewedAt: new Date() } },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
   
   return history;

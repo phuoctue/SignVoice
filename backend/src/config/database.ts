@@ -29,6 +29,7 @@ export async function connectDatabase(): Promise<void> {
           ...(env.isProduction ? {autoIndex: false, autoCreate: false} : {}),
           ...(env.isLocalAtlas && !env.isTest ? { dbName: 'signvoice' } : {}),
           maxPoolSize: 10,
+          waitQueueTimeoutMS: 15000,
           // Cold DNS/TLS through a tunnel/VPN can exceed five seconds even
           // when Atlas is reachable. Keep this bounded, below HTTP's 30s budget.
           serverSelectionTimeoutMS: 15000,

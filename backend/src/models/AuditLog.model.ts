@@ -1,5 +1,5 @@
 import { Schema, model, Document, Types, Model } from 'mongoose';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 
 /**
  * Action types for audit logging
@@ -79,7 +79,7 @@ export interface IAuditLog extends Document {
   _id: Types.ObjectId;
   
   // Who
-  userId?: Types.ObjectId; // Can be null for system actions
+  userId?: Types.ObjectId | null; // Can be null for system actions
   actorRole?: string; // Role at time of action
   
   // What
@@ -109,7 +109,7 @@ export interface IAuditLog extends Document {
  */
 export interface IAuditLogModel extends Model<IAuditLog> {
   log(params: {
-    userId?: Types.ObjectId;
+    userId?: Types.ObjectId | null;
     actorRole?: string;
     action: AuditAction;
     severity?: AuditSeverity;
@@ -234,7 +234,7 @@ AuditLogSchema.index(
  * Log an action
  */
 AuditLogSchema.statics.log = async function(params: {
-  userId?: Types.ObjectId;
+  userId?: Types.ObjectId | null;
   actorRole?: string;
   action: AuditAction;
   severity?: AuditSeverity;
@@ -299,10 +299,10 @@ AuditLogSchema.statics.getFailedActions = async function(
     since?: Date;
     limit?: number;
     ipAddress?: string;
-    userId?: Types.ObjectId;
+    userId?: Types.ObjectId | null;
   } = {}
 ): Promise<IAuditLog[]> {
-  const filter: FilterQuery<IAuditLog> = { success: false };
+  const filter: QueryFilter<IAuditLog> = { success: false };
   
   if (options.since) {
     filter.timestamp = { $gte: options.since };
@@ -328,7 +328,7 @@ AuditLogSchema.statics.getFailedActions = async function(
 AuditLogSchema.statics.getSecurityAlerts = async function(
   options: { since?: Date; limit?: number } = {}
 ): Promise<IAuditLog[]> {
-  const filter: FilterQuery<IAuditLog> = {
+  const filter: QueryFilter<IAuditLog> = {
     $or: [
       { severity: AuditSeverity.CRITICAL },
       { severity: AuditSeverity.ERROR },

@@ -2,9 +2,9 @@ import {randomBytes} from 'node:crypto';
 import {Types,PipelineStage} from 'mongoose';
 import {SignCollection,SignNote,CollectionReport} from '../models/SignCollection.model';
 import {CollectionImport} from '../models/CollectionImport.model';
-import {DictionaryEntry} from '../models/DictionaryEntry.model';
-import {Category} from '../models/Category.model';
-import {User} from '../models/User.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
+import {Category, CategoryStatus} from '../models/Category.model';
+import {User, AccountStatus} from '../models/User.model';
 import {WordProgress,PersonalWord} from '../models/Learning.model';
 import {ReviewQuiz} from '../models/ReviewQuiz.model';
 import {AppError} from '../common/errors/AppError';
@@ -28,7 +28,7 @@ export async function ownedCollection(userId:Types.ObjectId,id:Types.ObjectId,se
   const row=await query.lean() as unknown as CollectionRow|null;
   if(!row)throw notFound();return row;
 }
-export async function activeCategoryIds() {return (await Category.find({status:'ACTIVE'}).select('_id').lean()).map(row=>row._id);}
+export async function activeCategoryIds() {return (await Category.find({status:CategoryStatus.ACTIVE}).select('_id').lean()).map(row=>row._id);}
 export function collectionDto(row:CollectionRow,owner=true) {
   return {_id:String(row._id),name:row.name,description:row.description,avatarImage:row.avatarImage || '',wordCount:row.entryIds.length,
     ...(owner?{shared:!!row.shareToken && row.moderationState!=='BLOCKED',shareCode:row.shareToken || '',discoverable:row.discoverable===true && (!row.moderationState || row.moderationState==='CLEAR'),discoveryRequested:row.discoverable===true,
@@ -48,7 +48,7 @@ export async function listCollections(userId:Types.ObjectId,page:number,search:s
   ]);
   const collections=rows[0]?.items || [], ids=[...new Set(collections.flatMap(row=>row.entryIds.map(String)))].map(id=>new Types.ObjectId(id));
   const [entries,progress,privateCounts]=await Promise.all([
-    DictionaryEntry.find({_id:{$in:ids},status:'PUBLISHED',categoryId:{$in:active}}).select('thumbnailUrl').lean(),
+    DictionaryEntry.find({_id:{$in:ids},status:EntryStatus.PUBLISHED,categoryId:{$in:active}}).select('thumbnailUrl').lean(),
     WordProgress.find({userId,entryId:{$in:ids}}).select('entryId stage nextReviewAt').lean(),
     PersonalWord.aggregate< { _id:Types.ObjectId;count:number} >([{$match:{userId,collectionId:{$in:collections.map(row=>row._id)}}},{$group:{_id:'$collectionId',count:{$sum:1}}}]),
   ]);
@@ -86,7 +86,7 @@ export async function updateCollection(userId:Types.ObjectId,id:Types.ObjectId,i
   return userTransaction(userId,async session=>{
     const current=await ownedCollection(userId,id,session);
     const snapshot=current.discoverable && (!current.moderationState || current.moderationState==='CLEAR')?{moderationSnapshot:snapshotOf({...current,...input})}:{};
-    const row=await SignCollection.findOneAndUpdate({_id:id,userId},{$set:{...input,...snapshot},$unset:{reviewRequestedAt:1},$inc:{moderationVersion:1}},{new:true,runValidators:true,session}).select('+shareToken').lean();
+    const row=await SignCollection.findOneAndUpdate({_id:id,userId},{$set:{...input,...snapshot},$unset:{reviewRequestedAt:1},$inc:{moderationVersion:1}},{returnDocument: 'after',runValidators:true,session}).select('+shareToken').lean();
     return collectionDto(row as unknown as CollectionRow);
   });
 }
@@ -105,8 +105,8 @@ export async function deleteCollection(userId:Types.ObjectId,id:Types.ObjectId) 
 export async function addCollectionEntries(userId:Types.ObjectId,id:Types.ObjectId,entryIds:Types.ObjectId[]) {
   return userTransaction(userId,async session=>{
     const row=await ownedCollection(userId,id,session);
-    const active=(await Category.find({status:'ACTIVE'}).select('_id').session(session).lean()).map(item=>item._id);
-    const allowed=await DictionaryEntry.find({_id:{$in:entryIds},status:'PUBLISHED',categoryId:{$in:active}}).select('_id').session(session).lean();
+    const active=(await Category.find({status:CategoryStatus.ACTIVE}).select('_id').session(session).lean()).map(item=>item._id);
+    const allowed=await DictionaryEntry.find({_id:{$in:entryIds},status:EntryStatus.PUBLISHED,categoryId:{$in:active}}).select('_id').session(session).lean();
     if(allowed.length!==new Set(entryIds.map(String)).size)throw new AppError('Một số từ không còn công khai. Hãy tải lại danh sách.',409,'COLLECTION_ENTRY_UNAVAILABLE');
     const combined=[...new Set([...row.entryIds.map(String),...allowed.map(item=>String(item._id))])];
     const privateCount=await PersonalWord.countDocuments({userId,collectionId:id}).session(session);
@@ -185,7 +185,7 @@ export async function savePersonalWord(userId:Types.ObjectId,id:Types.ObjectId,i
   return userTransaction(userId,async session=>{
     const collection=await ownedCollection(userId,id,session);
     if(wordId) {
-      const updated=await PersonalWord.findOneAndUpdate({_id:wordId,userId,collectionId:id},{$set:input},{new:true,runValidators:true,session}).lean();
+      const updated=await PersonalWord.findOneAndUpdate({_id:wordId,userId,collectionId:id},{$set:input},{returnDocument: 'after',runValidators:true,session}).lean();
       if(!updated)throw new AppError('Không tìm thấy từ riêng trong bộ của bạn.',404,'PERSONAL_WORD_NOT_FOUND');
       await SignCollection.updateOne({_id:id,userId},{$set:{updatedAt:new Date()}},{session});
       return updated;
@@ -226,8 +226,8 @@ export async function deletePersonalWord(userId:Types.ObjectId,id:Types.ObjectId
 
 export async function saveSignNote(userId:Types.ObjectId,entryId:Types.ObjectId,text:string) {
   return userTransaction(userId,async session=>{
-    const entry=await DictionaryEntry.findOne({_id:entryId,status:'PUBLISHED'}).select('categoryId').session(session).lean();
-    if(!entry || !await Category.exists({_id:entry.categoryId,status:'ACTIVE'}).session(session))throw new AppError('Từ không còn khả dụng.',404,'WORD_NOT_FOUND');
+    const entry=await DictionaryEntry.findOne({_id:entryId,status:EntryStatus.PUBLISHED}).select('categoryId').session(session).lean();
+    if(!entry || !await Category.exists({_id:entry.categoryId,status:CategoryStatus.ACTIVE}).session(session))throw new AppError('Từ không còn khả dụng.',404,'WORD_NOT_FOUND');
     if(text)await SignNote.updateOne({userId,entryId},{$set:{text}},{upsert:true,runValidators:true,session});
     else await SignNote.deleteOne({userId,entryId},{session});
     return {entryId:String(entryId),text};
@@ -254,14 +254,14 @@ export async function publishCollection(userId:Types.ObjectId,id:Types.ObjectId,
     const row=await ownedCollection(userId,id,session);
     if(enabled && row.moderationState && row.moderationState!=='CLEAR')throw new AppError('Bộ đang được kiểm duyệt. Hãy chỉnh sửa và gửi lại để kiểm tra.',409,'COLLECTION_MODERATION_BLOCKED');
     if(enabled) {
-      const active=(await Category.find({status:'ACTIVE'}).select('_id').session(session).lean()).map(item=>item._id);
-      if(!await DictionaryEntry.exists({_id:{$in:row.entryIds},status:'PUBLISHED',categoryId:{$in:active}}).session(session)) {
+      const active=(await Category.find({status:CategoryStatus.ACTIVE}).select('_id').session(session).lean()).map(item=>item._id);
+      if(!await DictionaryEntry.exists({_id:{$in:row.entryIds},status:EntryStatus.PUBLISHED,categoryId:{$in:active}}).session(session)) {
         throw new AppError('Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.',409,'COLLECTION_EMPTY');
       }
     }
     const token=enabled?(row.shareToken || randomBytes(16).toString('hex')):row.shareToken;
     const update={discoverable:enabled,publishedAt:enabled?(row.publishedAt || new Date()):null,...(token?{shareToken:token}:{}),...(enabled || row.discoverable && !row.moderationSnapshot?{moderationSnapshot:snapshotOf(row)}:{})};
-    const saved=await SignCollection.findOneAndUpdate({_id:id,userId},{$set:update,$inc:{moderationVersion:1}},{new:true,session}).select('+shareToken').lean();
+    const saved=await SignCollection.findOneAndUpdate({_id:id,userId},{$set:update,$inc:{moderationVersion:1}},{returnDocument: 'after',session}).select('+shareToken').lean();
     return collectionDto(saved as unknown as CollectionRow);
   });
 }
@@ -278,7 +278,7 @@ export async function discoverCollections(page:number,search:string) {
     ]),activeCategoryIds(),
   ]);
   const collections=rows[0]?.items || [],ids=[...new Set(collections.flatMap(row=>row.entryIds.map(String)))].map(id=>new Types.ObjectId(id));
-  const entries=await DictionaryEntry.find({_id:{$in:ids},status:'PUBLISHED',categoryId:{$in:active}}).select('thumbnailUrl').lean();
+  const entries=await DictionaryEntry.find({_id:{$in:ids},status:EntryStatus.PUBLISHED,categoryId:{$in:active}}).select('thumbnailUrl').lean();
   const published=new Map(entries.map(item=>[String(item._id),item]));
   const items=collections.map(row=>{
     const available=row.entryIds.map(String).filter(id=>published.has(id));
@@ -289,7 +289,7 @@ export async function discoverCollections(page:number,search:string) {
 }
 export async function sharedCollection(code:string,session?:import('mongoose').ClientSession) {
   const row=await SignCollection.findOne({shareToken:code,moderationState:{$ne:'BLOCKED'}}).session(session || null).lean() as unknown as CollectionRow|null;
-  if(!row || !await User.exists({_id:row.userId,status:'ACTIVE',isGuest:false}).session(session || null)) {
+  if(!row || !await User.exists({_id:row.userId,status:AccountStatus.ACTIVE,isGuest:false}).session(session || null)) {
     throw new AppError('Mã chia sẻ không còn hiệu lực.',404,'COLLECTION_SHARE_NOT_FOUND');
   }
   return row;
@@ -303,8 +303,8 @@ export async function importCollection(userId:Types.ObjectId,code:string) {
     const existing=await SignCollection.findOne({userId,importedFrom:source._id}).session(session).lean() as unknown as CollectionRow|null;
     if(existing)return {...collectionDto(existing),alreadySaved:true};
     if(await SignCollection.countDocuments({userId}).session(session)>=COLLECTION_LIMIT)throw new AppError('Bạn đã có 100 bộ. Hãy xóa bớt trước khi lưu thêm.',409,'COLLECTION_LIMIT');
-    const active=(await Category.find({status:'ACTIVE'}).select('_id').session(session).lean()).map(row=>row._id);
-    const entries=await DictionaryEntry.find({_id:{$in:source.entryIds},status:'PUBLISHED',categoryId:{$in:active}}).select('_id').session(session).lean();
+    const active=(await Category.find({status:CategoryStatus.ACTIVE}).select('_id').session(session).lean()).map(row=>row._id);
+    const entries=await DictionaryEntry.find({_id:{$in:source.entryIds},status:EntryStatus.PUBLISHED,categoryId:{$in:active}}).select('_id').session(session).lean();
     if(!entries.length)throw new AppError('Bộ chưa có ký hiệu khả dụng để lưu. Hãy quay lại sau.',409,'COLLECTION_EMPTY');
     const [created]=await SignCollection.create([{userId,name:source.name,description:source.description,avatarImage:source.avatarImage || '',entryIds:entries.map(row=>row._id),importedFrom:source._id}],{session});
     await CollectionImport.updateOne({collectionId:source._id,userId},{$setOnInsert:{saveCount:1,importCount:1,createdAt:new Date()}},{upsert:true,session});

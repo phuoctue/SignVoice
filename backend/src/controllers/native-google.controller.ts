@@ -61,7 +61,7 @@ export async function link(req:Request,res:Response,next:NextFunction) {
     if(user.googleProvider?.providerId!==verified.subject) {
       const linked=await User.findOneAndUpdate({_id:user._id,status:AccountStatus.ACTIVE,email:verified.email,
         passwordVersion:user.passwordVersion,$or:[{'googleProvider.providerId':{$exists:false}}, {'googleProvider.providerId':verified.subject}]},
-        {$set:{googleProvider:{providerId:verified.subject}}},{new:true,runValidators:true});
+        {$set:{googleProvider:{providerId:verified.subject}}},{returnDocument: 'after',runValidators:true});
       if(!linked)throw new AppError('Tài khoản vừa thay đổi. Vui lòng thử lại.',409,'OAUTH_LINK_CONFLICT');
       await AuditLog.log({userId:user._id,actorRole:(await authorizationFor(linked)).role,action:AuditAction.USER_UPDATE,
         resourceType:'User',resourceId:user._id,details:{googleLinked:true},ipAddress:req.ip,userAgent:req.get('user-agent')});

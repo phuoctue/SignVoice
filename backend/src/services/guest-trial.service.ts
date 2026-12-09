@@ -1,7 +1,7 @@
 import {randomBytes} from 'node:crypto';
 import {ClientSession, Types} from 'mongoose';
 import jwt from 'jsonwebtoken';
-import {AuthSession} from '../models/AuthSession.model';
+import {AuthSession, SessionStatus} from '../models/AuthSession.model';
 import {AppError} from '../common/errors/AppError';
 import {env} from '../config/env';
 import {assertSessionEpoch, loadSessionUser} from './session-fence.service';
@@ -38,7 +38,7 @@ export async function authorizeAiTicket(ticket: string) {
     if (payload.purpose !== 'ai_stream' || !Types.ObjectId.isValid(payload.userId) || typeof payload.family !== 'string') throw new Error();
   } catch { throw new AppError('Kết nối AI cần phiên hợp lệ.', 401, 'AI_TICKET_INVALID'); }
   const userId = new Types.ObjectId(payload.userId);
-  const session = await AuthSession.findOne({userId, sessionFamily: payload.family, status: 'ACTIVE', expiresAt: {$gt: authClock.now()}});
+  const session = await AuthSession.findOne({userId, sessionFamily: payload.family, status: SessionStatus.ACTIVE, expiresAt: {$gt: authClock.now()}});
   if (!session) throw new AppError('Phiên không còn hợp lệ.', 401, 'AUTH_SESSION_INVALID');
   const user = await loadSessionUser(userId);
   if (!user || !user.isActive() || session.passwordVersion !== user.passwordVersion) throw new AppError('Phiên không còn hợp lệ.', 401, 'AUTH_SESSION_INVALID');

@@ -4,7 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import {requireActiveTrial} from '../common/middlewares/guest-trial.middleware';
 import { requireAuth, requirePermanentAccount } from '../common/middlewares/auth.middleware';
 import { AppError } from '../common/errors/AppError';
-import { DictionaryEntry } from '../models/DictionaryEntry.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import { PersonalWord, TopicEnrollment, WordProgress } from '../models/Learning.model';
 import { recordPracticeResults } from '../services/learning-practice.service';
 import { startPracticeSession, getPracticeSession, answerPracticeSession, answerCameraPracticeSession, completePracticeSession } from '../services/practice-session.service';
@@ -129,7 +129,7 @@ router.get('/topics/:id', wrap(async (req, res) => {
 router.post('/topics/:id/start', wrap(async (req, res) => {
   const topicId = objectId(req.params.id);
   const topic = await topicOrFail(topicId);
-  if (!await DictionaryEntry.exists({ categoryId: topicId, status: 'PUBLISHED' })) throw new AppError('Chủ đề chưa có từ để học.', 409, 'EMPTY_TOPIC');
+  if (!await DictionaryEntry.exists({ categoryId: topicId, status: EntryStatus.PUBLISHED })) throw new AppError('Chủ đề chưa có từ để học.', 409, 'EMPTY_TOPIC');
   try {
     await userTransaction(req.user!.id, async session => {
       const enrolled = await TopicEnrollment.updateOne({ userId: req.user!.id, topicId }, { $setOnInsert: { userId: req.user!.id, topicId } }, { upsert: true, session });
@@ -181,7 +181,7 @@ router.post('/practice-sessions/:id/complete', sessionRateLimit(20), wrap(async 
 }));
 router.patch('/words/:id/progress', sessionRateLimit(120), wrap(async (req, res) => {
   const { stage } = parse(z.object({ stage: stageSchema }).strict(), req.body);
-  const entry = await DictionaryEntry.findOne({ _id: objectId(req.params.id), status: 'PUBLISHED' }).select('categoryId word videoUrl').lean();
+  const entry = await DictionaryEntry.findOne({ _id: objectId(req.params.id), status: EntryStatus.PUBLISHED }).select('categoryId word videoUrl').lean();
   if (!entry) throw new AppError('Từ không còn khả dụng.', 404, 'WORD_NOT_FOUND');
   const topic = await topicOrFail(entry.categoryId);
   const progress = await userTransaction(req.user!.id, async session => {
@@ -199,7 +199,7 @@ router.patch('/words/:id/progress', sessionRateLimit(120), wrap(async (req, res)
     return WordProgress.findOneAndUpdate({ userId: req.user!.id, entryId: entry._id }, {
       $set: { topicId: entry.categoryId, stage, reviewedAt: now, nextReviewAt: stage === 'REMEMBERED' ? nextReviewAt(FIRST_REMEMBER_STEP, now) : null,
         ...(stage === 'REMEMBERED' ? { reviewStep: FIRST_REMEMBER_STEP } : stage === 'LEARNING' ? { reviewStep: 0 } : {}) },
-    }, { upsert: true, new: true, runValidators: true, session });
+    }, { upsert: true, returnDocument: 'after', runValidators: true, session });
   });
   return res.json({ success: true, data: progress });
 }));
@@ -296,9 +296,15 @@ const personalSchema = z.object({
   definition: z.string().trim().min(1).max(2000),
   usageExample: z.string().trim().max(1000).default(''),
   notes: z.string().trim().max(2000).default(''),
-  imageUrl: z.string().max(1500000).default('').refine(value => safeMedia(value) || /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(value)),
-  videoUrl: z.string().max(2000).default('').refine(safeMedia),
+  imageUrl: z.string().max(1500000).refine(value => safeMedia(value) || /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(value)).default(''),
+  videoUrl: z.string().max(2000).refine(safeMedia).default(''),
 }).strict();
+const personalPatchSchema = personalSchema.partial().extend({
+  usageExample: personalSchema.shape.usageExample.removeDefault().optional(),
+  notes: personalSchema.shape.notes.removeDefault().optional(),
+  imageUrl: personalSchema.shape.imageUrl.removeDefault().optional(),
+  videoUrl: personalSchema.shape.videoUrl.removeDefault().optional(),
+});
 
 router.get('/my-words', wrap(async (req, res) => {
   const { page, search } = parse(querySchema, req.query);
@@ -318,9 +324,9 @@ router.post('/my-words', wrap(async (req, res) => {
   return res.status(201).json({ success: true, data: word });
 }));
 router.patch('/my-words/:id', wrap(async (req, res) => {
-  const body = parse(personalSchema.partial(), req.body);
+  const body = parse(personalPatchSchema, req.body);
   const id = objectId(req.params.id);
-  const word = await userTransaction(req.user!.id, async session => PersonalWord.findOneAndUpdate({ _id: id, userId: req.user!.id }, { $set: body }, { new: true, runValidators: true, session }));
+  const word = await userTransaction(req.user!.id, async session => PersonalWord.findOneAndUpdate({ _id: id, userId: req.user!.id }, { $set: body }, { returnDocument: 'after', runValidators: true, session }));
   if (!word) throw new AppError('Không tìm thấy từ của bạn.', 404, 'PERSONAL_WORD_NOT_FOUND');
   return res.json({ success: true, data: word });
 }));

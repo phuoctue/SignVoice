@@ -2,11 +2,11 @@ import {GoogleAuth} from 'google-auth-library';
 import {ClientSession, Types} from 'mongoose';
 import {User} from '../models/User.model';
 import {UserSettings} from '../models/UserSettings.model';
-import {Category} from '../models/Category.model';
-import {DictionaryEntry} from '../models/DictionaryEntry.model';
+import {Category, CategoryStatus} from '../models/Category.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import {WordProgress} from '../models/Learning.model';
 import {NotificationDevice, NotificationDismissal, UserNotification} from '../models/Notification.model';
-import {AuthSession} from '../models/AuthSession.model';
+import {AuthSession, SessionType, SessionStatus} from '../models/AuthSession.model';
 import {missing, userTransaction} from './user-data.service';
 import {dueStudyReminder} from './study-reminder-notice';
 import {loadSessionUser, sessionEpoch} from './session-fence.service';
@@ -66,7 +66,7 @@ export async function refreshNotifications(userId: Types.ObjectId, now = new Dat
   }
   if (settings?.notificationsEnabled === false) return;
   const date = now.toISOString().slice(0, 10);
-  const categories = await Category.find({status: 'ACTIVE'}).select('_id').lean();
+  const categories = await Category.find({status: CategoryStatus.ACTIVE}).select('_id').lean();
   const categoryIds = categories.map(item => item._id);
   const write = async (kind: string, title: string, body: string, route: string) => {
     const key = `${kind}:${date}`;
@@ -79,14 +79,14 @@ export async function refreshNotifications(userId: Types.ObjectId, now = new Dat
   };
   if (settings?.notificationPreferences?.newWords !== false) {
     const since = new Date(Math.max(+new Date(user.createdAt), +now - day));
-    const count = await DictionaryEntry.countDocuments({status: 'PUBLISHED', categoryId: {$in: categoryIds}, publishedAt: {$gte: since, $lte: now}});
+    const count = await DictionaryEntry.countDocuments({status: EntryStatus.PUBLISHED, categoryId: {$in: categoryIds}, publishedAt: {$gte: since, $lte: now}});
     if (count) await write('NEW_WORDS', 'Có ký hiệu mới', `${count} từ mới trong từ điển đang chờ bạn khám phá.`, '/learn');
   }
   if (settings?.notificationPreferences?.favorites !== false) {
     const due = await WordProgress.find({userId, topicId: {$in: categoryIds}, $or: [
       {stage: 'REVIEW'}, {stage: 'REMEMBERED', nextReviewAt: {$ne: null, $lte: now}},
     ]}).select('entryId').lean();
-    const count = due.length ? await DictionaryEntry.countDocuments({_id: {$in: due.map(item => item.entryId)}, status: 'PUBLISHED'}) : 0;
+    const count = due.length ? await DictionaryEntry.countDocuments({_id: {$in: due.map(item => item.entryId)}, status: EntryStatus.PUBLISHED}) : 0;
     if (count) await write('REVIEW', 'Đến lúc ôn lại', `Bạn có ${count} từ cần ôn tập. Cùng củng cố ký hiệu đã học nhé.`, '/learn?tab=1');
   }
   return due?.key;
@@ -112,12 +112,12 @@ export async function deliverNotificationBatch(send = sendPush, onlyUser?: Types
   for (let i = 0; i < 20; i++) {
     const now = new Date();
     const device = await NotificationDevice.findOneAndUpdate({...(onlyUser ? {userId: onlyUser} : {}), expiresAt: {$gt: now}, leaseUntil: {$lte: now}, checkedAt: {$lt: onlyUser ? startedAt : new Date(+now - 60000)}},
-      {$set: {leaseUntil: new Date(+now + 120000), checkedAt: now}}, {new: true, sort: {checkedAt: 1}});
+      {$set: {leaseUntil: new Date(+now + 120000), checkedAt: now}}, {returnDocument: 'after', sort: {checkedAt: 1}});
     if (!device) break;
     try {
       const user = await loadSessionUser(device.userId);
       if (!user?.isActive() || user.isGuest) {await NotificationDevice.deleteOne({_id: device._id}); continue;}
-      const activeSession = await AuthSession.findOne({userId: device.userId, sessionFamily: device.sessionFamily, sessionType: 'REFRESH', status: 'ACTIVE', expiresAt: {$gt: authClock.now()}, passwordVersion: user.passwordVersion});
+      const activeSession = await AuthSession.findOne({userId: device.userId, sessionFamily: device.sessionFamily, sessionType: SessionType.REFRESH, status: SessionStatus.ACTIVE, expiresAt: {$gt: authClock.now()}, passwordVersion: user.passwordVersion});
       // Token refresh temporarily revokes the old family before transferring
       // the device. Preserve registration across that handoff window.
       if (!activeSession) continue;

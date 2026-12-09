@@ -123,7 +123,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { void fi
     child.once('exit', code => resolve(code ?? 1));
   });
   const audit = new MongoClient(isolated.TEST_MONGODB_URI, {serverSelectionTimeoutMS: 5000,
-    connectTimeoutMS: 5000, socketTimeoutMS: 5000, timeoutMS: 5000});
+    connectTimeoutMS: 5000, socketTimeoutMS: 5000, waitQueueTimeoutMS: 5000});
   try {
     const { databases } = await audit.db('admin').admin().listDatabases({nameOnly: true});
     const remaining = databases.map(database => database.name).filter(name => name.startsWith('signvoice_test_'));

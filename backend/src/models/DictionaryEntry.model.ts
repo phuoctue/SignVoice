@@ -1,5 +1,5 @@
 import { Schema, model, Document, Types } from 'mongoose';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import {REVIEW_STATUSES, RIGHTS_STATES, Provenance, EditorialReview, MediaRights} from '../services/editorial-metadata';
 
 /**
@@ -336,7 +336,7 @@ DictionaryEntrySchema.statics.search = async function(
     skip?: number;
   } = {}
 ): Promise<IDictionaryEntry[]> {
-  const filter: FilterQuery<IDictionaryEntry> = {
+  const filter: QueryFilter<IDictionaryEntry> = {
     status: EntryStatus.PUBLISHED,
     $text: { $search: query },
   };

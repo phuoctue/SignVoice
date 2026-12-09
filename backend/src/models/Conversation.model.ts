@@ -1,5 +1,5 @@
 import { Schema, model, Document, Types } from 'mongoose';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 
 /**
  * Individual message in a conversation
@@ -199,7 +199,7 @@ ConversationSchema.statics.getUserHistory = async function(
   userId: Types.ObjectId,
   options: { limit?: number; skip?: number; includeArchived?: boolean } = {}
 ): Promise<IConversation[]> {
-  const filter: FilterQuery<IConversation> = { userId };
+  const filter: QueryFilter<IConversation> = { userId };
   
   if (!options.includeArchived) {
     filter.status = ConversationStatus.ACTIVE;

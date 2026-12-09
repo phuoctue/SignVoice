@@ -55,7 +55,7 @@ router.post('/notifications/test', validate(z.object({body: z.object({}).strict(
 });
 router.patch('/notifications/:id', validate(z.object({params: idParams, body: z.object({read: z.literal(true)}).strict()})), async (req, res, next) => {
   try {
-    const item = await UserNotification.findOneAndUpdate({_id: req.params.id, userId: req.user!.id}, {$set: {read: true}}, {new: true});
+    const item = await UserNotification.findOneAndUpdate({_id: req.params.id, userId: req.user!.id}, {$set: {read: true}}, {returnDocument: 'after'});
     if (!item) throw missing();
     res.json({success: true, data: item});
   } catch (error) {next(error);}

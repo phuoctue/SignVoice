@@ -128,7 +128,7 @@ it.each(['driver', 'server'])('stops on a cursor write deadline without counting
   let cursorTimeout: number | undefined;
   vi.spyOn(collection, 'updateOne').mockImplementation((function(this: typeof collection, ...args: any[]) {
     if (args[1]?.$set?.cursor) {
-      cursorTimeout = args[2]?.timeoutMS;
+      cursorTimeout = args[2]?.maxTimeMS;
       return Promise.reject(failure);
     }
     return Reflect.apply(update, this, args);

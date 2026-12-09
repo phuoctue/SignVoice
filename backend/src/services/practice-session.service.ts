@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ClientSession, Types } from 'mongoose';
 import { AppError } from '../common/errors/AppError';
-import { Category } from '../models/Category.model';
-import { DictionaryEntry } from '../models/DictionaryEntry.model';
+import {Category, CategoryStatus} from '../models/Category.model';
+import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import { TopicEnrollment, WordProgress } from '../models/Learning.model';
 import { LearningEvent } from '../models/LearningEvent.model';
 import { PracticeSession, PracticeMedia, SessionQuestion, StoredPracticeSession, PracticeCompletion } from '../models/PracticeSession.model';
@@ -34,7 +34,7 @@ function mediaDto(media: PracticeMedia) {
 }
 async function sessionDto(s: StoredPracticeSession & { _id: Types.ObjectId }) {
   const cameraIds = s.questions.filter(q => q.direction === 'CAMERA').map(q => q.targetEntryId);
-  const current = cameraIds.length ? await DictionaryEntry.find({ _id: { $in: cameraIds }, categoryId: s.topicId, status: 'PUBLISHED' }).select('videoUrl').lean() : [];
+  const current = cameraIds.length ? await DictionaryEntry.find({ _id: { $in: cameraIds }, categoryId: s.topicId, status: EntryStatus.PUBLISHED }).select('videoUrl').lean() : [];
   return withLearningAssets(current, () => {
     const entryFor = (q: SessionQuestion) => current.find(entry => String(entry._id) === String(q.targetEntryId));
     const cleared = (q: SessionQuestion) => solved(q) || (q.direction === 'CAMERA' && isCameraExempt(entryFor(q)));
@@ -72,13 +72,13 @@ async function ownedSession(userId: Types.ObjectId, id: Types.ObjectId, session:
 /** One active snapshot per owner/topic/page. The account transaction also fences reset and deletion. */
 export async function startPracticeSession(userId: Types.ObjectId, topicId: Types.ObjectId, input: { page: number; review?: boolean; seedSalt?: string }) {
   return userTransaction(userId, async session => {
-    const topic = await Category.findOne({ _id: topicId, status: 'ACTIVE' }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean();
+    const topic = await Category.findOne({ _id: topicId, status: CategoryStatus.ACTIVE }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean();
     if (!topic) throw new AppError('Chủ đề không còn khả dụng.', 404, 'TOPIC_NOT_FOUND');
     if (!await TopicEnrollment.exists({ userId, topicId }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
     await PracticeSession.updateMany({ userId, topicId, page: input.page, status: 'OPEN', expiresAt: { $lte: new Date() } }, { $set: { status: 'EXPIRED' } }, { session });
     const open = await PracticeSession.findOne({ userId, topicId, page: input.page, status: 'OPEN' }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session);
     const window = practiceWindow(input.page);
-    const entries = await DictionaryEntry.find({ categoryId: topicId, status: 'PUBLISHED' })
+    const entries = await DictionaryEntry.find({ categoryId: topicId, status: EntryStatus.PUBLISHED })
       .select('word aliases videoUrl thumbnailUrl notes').sort({ word: 1, _id: 1 }).skip(window.skip).limit(window.limit).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean();
     if (open) {
       const targets = new Set(open.questions.map(q => String(q.targetEntryId)));
@@ -142,7 +142,7 @@ export async function getPracticeSession(userId: Types.ObjectId, id: Types.Objec
   const stored = await ownedSession(userId, id);
   if (stored.status === 'OPEN' && stored.source !== 'MISTAKES') {
     const window = practiceWindow(stored.page);
-    const entries = await DictionaryEntry.find({categoryId: stored.topicId, status: 'PUBLISHED'})
+    const entries = await DictionaryEntry.find({categoryId: stored.topicId, status: EntryStatus.PUBLISHED})
       .select('_id').sort({word: 1, _id: 1}).skip(window.skip).limit(window.limit).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).lean();
     const targets = new Set(stored.questions.map(q => String(q.targetEntryId)));
     if (targets.size > MAX_PRACTICE_WORDS || stored.questions.length > MAX_PRACTICE_WORDS * 2 || entries.some(entry => !targets.has(String(entry._id)))) {
@@ -178,7 +178,7 @@ export async function answerPracticeSession(userId: Types.ObjectId, id: Types.Ob
       s.firstAttemptCorrectByEntry.set(entryId, (s.firstAttemptCorrectByEntry.get(entryId) ?? true) && correct);
     }
     const saved = await PracticeSession.findOneAndUpdate({ _id: id, userId, status: 'OPEN', __v: s.__v, expiresAt: { $gt: new Date() } },
-      { $set: { questions: s.questions, firstAttemptCorrectByEntry: s.firstAttemptCorrectByEntry }, $inc: { __v: 1 } }, { session, new: true, runValidators: true });
+      { $set: { questions: s.questions, firstAttemptCorrectByEntry: s.firstAttemptCorrectByEntry }, $inc: { __v: 1 } }, { session, returnDocument: 'after', runValidators: true });
     if (!saved) { if (s.expiresAt <= new Date()) throw expired(); throw conflict(); }
     return answerDto(q, input.attempt);
   });
@@ -206,7 +206,7 @@ export async function answerCameraPracticeSession(userId: Types.ObjectId, id: Ty
     q.attempts.push({ optionId: input.attemptId, correct, remaining: 0 });
     q.attempts[q.attempts.length - 1].remaining = remaining(s);
     const saved = await PracticeSession.findOneAndUpdate({ _id: id, userId, status: 'OPEN', __v: s.__v, expiresAt: { $gt: new Date() } },
-      { $set: { questions: s.questions }, $inc: { __v: 1 } }, { session, new: true, runValidators: true });
+      { $set: { questions: s.questions }, $inc: { __v: 1 } }, { session, returnDocument: 'after', runValidators: true });
     if (!saved) throw conflict();
     return dto(q.attempts.length - 1);
   });
@@ -223,12 +223,12 @@ export async function completePracticeSession(userId: Types.ObjectId, id: Types.
     const topicIds = [...new Map(s.questions.map(q => {const topic = q.topicId ?? s.topicId!; return [String(topic), topic] as const;})).values()];
     if (await TopicEnrollment.countDocuments({userId, topicId: {$in: topicIds}}).session(session) !== topicIds.length)
       throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
-    if (await Category.countDocuments({_id: {$in: topicIds}, status: 'ACTIVE'}).session(session) !== topicIds.length)
+    if (await Category.countDocuments({_id: {$in: topicIds}, status: CategoryStatus.ACTIVE}).session(session) !== topicIds.length)
       throw new AppError('Chủ đề không còn khả dụng.', 404, 'TOPIC_NOT_FOUND');
     const passed = practicePassedByEntry(s.questions.filter(q => q.direction !== 'CAMERA').map(q => ({ entryId: String(q.targetEntryId), direction: q.direction as 'WORD_TO_VIDEO' | 'VIDEO_TO_MEANING',
       correct: q.attempts[0]?.correct ?? false, attempts: q.attempts.length === 1 ? 1 : Math.max(2, q.attempts.length) })));
     const ids = [...passed.keys()].map(id => new Types.ObjectId(id));
-    const entries = await DictionaryEntry.find({ _id: { $in: ids }, categoryId: {$in: topicIds}, status: 'PUBLISHED' }).select('videoUrl categoryId').session(session).lean();
+    const entries = await DictionaryEntry.find({ _id: { $in: ids }, categoryId: {$in: topicIds}, status: EntryStatus.PUBLISHED }).select('videoUrl categoryId').session(session).lean();
     if (entries.length !== ids.length || entries.some(e => !e.categoryId.equals(topicFor(String(e._id))))) {
       throw new AppError('Từ không thuộc chủ đề hoặc không còn khả dụng.', 400, 'INVALID_PRACTICE_ENTRY');
     }

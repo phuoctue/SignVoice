@@ -67,7 +67,7 @@ router.patch('/profile', validate(z.object({body: profileBody})), async (req, re
 router.get('/settings', async (req, res, next) => {
   try {
     const settings = await userTransaction(req.user!.id, session => UserSettings.findOneAndUpdate(
-      {userId: req.user!.id}, {$setOnInsert: {userId: req.user!.id}}, {session, upsert: true, new: true, setDefaultsOnInsert: true}).exec(), undefined, true);
+      {userId: req.user!.id}, {$setOnInsert: {userId: req.user!.id}}, {session, upsert: true, returnDocument: 'after', setDefaultsOnInsert: true}).exec(), undefined, true);
     res.json({success: true, data: settings});
   } catch (error) { next(error); }
 });
@@ -93,7 +93,7 @@ router.patch('/settings', validate(z.object({body: settingsBody})), async (req, 
         if (normalize(previous?.studyReminder) !== normalize(req.body.studyReminder)) changes.studyReminderConfiguredAt = new Date();
       }
       return UserSettings.findOneAndUpdate(
-        {userId: req.user!.id}, {$set: changes}, {session, upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true}).exec();
+        {userId: req.user!.id}, {$set: changes}, {session, upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true}).exec();
     });
     res.json({success: true, data: settings});
   } catch (error) { next(error); }
@@ -133,7 +133,7 @@ router.get('/sessions', async (req, res, next) => {
   try {
     const current = await AuthSession.findById(req.sessionId);
     const sessions = await effectiveSessions({userId: req.user!.id, sessionType: SessionType.REFRESH});
-    res.json({success: true, data: sessions.map(item => ({_id: item.id, deviceInfo: item.deviceInfo, ipAddress: item.ipAddress,
+    res.json({success: true, data: sessions.map(item => ({_id: String(item._id), deviceInfo: item.deviceInfo, ipAddress: item.ipAddress,
       createdAt: item.createdAt, lastUsedAt: item.lastUsedAt, expiresAt: item.expiresAt, current: !!current && sameSessionChain(item, current)}))});
   } catch (error) { next(error); }
 });

@@ -7,8 +7,8 @@ import { adminUpdateDictionarySchema, adminIdSchema } from '../validation/admin.
 import { z } from 'zod';
 import { objectId } from '../validation/user-data.validation';
 const listSchema = z.object({query: z.object({
-  page: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100000)).default('1'),
-  limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100)).default('20'),
+  page: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100000)).prefault('1'),
+  limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100)).prefault('20'),
   search: z.string().max(100).optional(), status: z.enum(['DRAFT','PUBLISHED','ARCHIVED','ACTIVE','SUSPENDED','DELETED']).optional(),
   category: objectId.optional(), role: z.enum(['USER','STAFF','ADMIN']).optional(),
   sortBy: z.enum(['createdAt','updatedAt','word']).optional(), order: z.enum(['asc','desc']).optional(),

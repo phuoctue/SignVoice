@@ -14,6 +14,18 @@ beforeAll(async () => {
 });
 afterEach(() => {vi.restoreAllMocks();});
 afterAll(async () => {await disconnectDatabase();});
+it('cancels a stalled aggregate and releases the summary slot with the same 503', async () => {
+  vi.spyOn(Aggregate.prototype, 'exec').mockImplementationOnce(function(this: Aggregate<unknown[]>) {
+    const signal = this.options.signal as AbortSignal | undefined;
+    return new Promise((_, reject) => {
+      if (!signal) return reject(new Error('No cancellation deadline'));
+      signal.addEventListener('abort', () => reject(signal.reason), {once: true});
+    });
+  });
+  const user = new Types.ObjectId();
+  await expect(topicProgressSummary(user)).rejects.toMatchObject({statusCode: 503, code: 'PROGRESS_SUMMARY_TIMEOUT'});
+  expect((await topicProgressSummary(user)).items).toHaveLength(1);
+});
 it('F7 rejects oversized word batches with 503 instead of returning partial counts', async () => {
   const oversized = {option: () => Promise.resolve([{_id: topicId, entryIds: Array.from({length: 20001}, () => new Types.ObjectId())}])};
   vi.spyOn(DictionaryEntry, 'aggregate').mockReturnValueOnce(oversized as unknown as ReturnType<typeof DictionaryEntry.aggregate>);

@@ -6,7 +6,7 @@ const { parse } = require('dotenv');
 const { mongo } = require('mongoose');
 const { ensureSrvResolvable, SrvResolutionError } = require('./test-dns-fallback.cjs');
 
-const connectionOptions = { serverSelectionTimeoutMS: 8000, connectTimeoutMS: 8000, timeoutMS: 9000 };
+const connectionOptions = { serverSelectionTimeoutMS: 8000, connectTimeoutMS: 8000, waitQueueTimeoutMS: 9000, socketTimeoutMS: 9000 };
 const allowedQueryOptions = new Set([
   'retrywrites', 'w', 'appname', 'authsource', 'maxpoolsize', 'readpreference',
   'wtimeoutms', 'serverselectiontimeoutms',

@@ -1,6 +1,6 @@
 import {afterEach, expect, it, vi} from 'vitest';
-vi.mock('../src/models/DictionaryEntry.model',()=>({DictionaryEntry:{aggregate:vi.fn()}}));
-vi.mock('../src/models/Category.model',()=>({Category:{find:vi.fn()}}));
+vi.mock('../src/models/DictionaryEntry.model',async importOriginal=>({...await importOriginal<typeof import('../src/models/DictionaryEntry.model')>(),DictionaryEntry:{aggregate:vi.fn()}}));
+vi.mock('../src/models/Category.model',async importOriginal=>({...await importOriginal<typeof import('../src/models/Category.model')>(),Category:{find:vi.fn()}}));
 import {DictionaryEntry} from '../src/models/DictionaryEntry.model';
 import {Category} from '../src/models/Category.model';
 import {lookupTutorDictionary} from '../src/services/learning-tutor-dictionary';

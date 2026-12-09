@@ -3,5 +3,5 @@ export const sentencePublicationFilter = {
   status: 'PUBLISHED',
   reviewStatus: {$in: ['OWNER_APPROVED', 'NEEDS_EXPERT_REVIEW']},
   license: {$in: ['MIT', 'THIRD_PARTY_UNCLEARED', 'OWNER_RECORDED']},
-  videoUrl: {$type: 'string', $regex: /\S/},
+  videoUrl: {$type: 'string' as const, $regex: /\S/},
 };

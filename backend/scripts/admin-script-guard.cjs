@@ -1,11 +1,14 @@
-const {mongo} = require('mongoose');
 const {isIP} = require('node:net');
 
 // Operator tools never provision production accounts; local non-test use needs an explicit opt-in.
-function validateAdminScriptEnvironment(source, args) {
+function assertAdminScriptTarget(source) {
   if (source.NODE_ENV === 'production' || source.DEPLOY_TARGET) throw new Error('Admin/seed scripts refuse production and cloud deployment targets.');
+}
+function validateAdminScriptEnvironment(source, args) {
+  assertAdminScriptTarget(source);
   let allowed = false;
   try {
+    const {mongo} = require('mongoose');
     const {dbName, hosts, srvHost, tls, proxyHost} = new mongo.MongoClient(source.MONGODB_URI).options;
     const loopback = !srvHost && hosts?.length && hosts.every(({host}) =>
       host === 'localhost' || host === '::1' || isIP(host) === 4 && host.startsWith('127.'));
@@ -23,4 +26,4 @@ function validateAdminScriptEnvironment(source, args) {
   }
   return {email, password};
 }
-module.exports = {validateAdminScriptEnvironment};
+module.exports = {assertAdminScriptTarget, validateAdminScriptEnvironment};
