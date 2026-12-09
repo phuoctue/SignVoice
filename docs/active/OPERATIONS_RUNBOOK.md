@@ -98,6 +98,54 @@ npm run db:reset-learning:prod -- --env-file $opsEnvFile --user-id $opsUserId --
 
 Reset nhiều collection không phải một transaction toàn cục. Nếu apply lỗi giữa chừng, giữ counts + backup.json, dừng retry và owner đối chiếu/restore BSON EJSON trên QA trước; không overwrite writes mới. Backup chứa dữ liệu cá nhân, phải bảo vệ/quản lý retention riêng.
 
+## Owner bulk editorial approval — quyết định 2026-12-09
+
+Từ `backend/`, chỉ owner chạy sau backup và duyệt dry-run. Script không tự chạy khi
+deploy. Dùng ADMIN **ACTIVE trong chính DB đích**, ID 24 ký tự hex. Env file được
+parse riêng, không lấy credentials từ process; production pin
+`cluster0.mkxvifd.mongodb.net/signvoice`, test pin `TEST_ATLAS_CLUSTER_HOST` khác
+production và DB `signvoice_test`. Không dùng URI local hay sửa guard để thử.
+
+```powershell
+# Các biến là đường dẫn env riêng và ADMIN của đúng môi trường.
+npm run db:approve-all-editorial:test -- --env-file $opsTestEnvFile --reviewer-id $opsTestAdminId --dry-run
+npm run db:approve-all-editorial:test -- --env-file $opsTestEnvFile --reviewer-id $opsTestAdminId --apply --confirm signvoice_test
+npm run db:approve-all-editorial:prod -- --env-file $opsProdEnvFile --reviewer-id $opsProdAdminId --dry-run
+npm run db:approve-all-editorial:prod -- --env-file $opsProdEnvFile --reviewer-id $opsProdAdminId --apply --confirm signvoice
+```
+
+Bỏ `--dry-run` vẫn chỉ đọc. Dry-run xác minh ADMIN, in `scanned`, `eligible`,
+`modified=0`, `archived`, `alreadyApproved`, `byStatus` (publication),
+`byReviewStatus` (editorial), `bySource` (nguồn gốc suy
+theo REV1), và `skippedReportIds`; không ghi entry/audit hoặc tạo index. `--apply`
+bắt buộc confirm đúng DB và không đi cùng `--dry-run`; lỗi exit 1, không in URI.
+
+Apply chỉ xét PUBLISHED/DRAFT chưa APPROVED; ARCHIVED và APPROVED giữ nguyên.
+Entry có báo sai active OPEN **hoặc IN_REVIEW** được bỏ qua và liệt kê ID để vẫn
+ở queue. Chạy trong cửa sổ dừng các writer dictionary/report/reviewer: transaction
+snapshot không bao gồm report được tạo sau snapshot. Không có writer đồng thời
+cũng tránh tự duyệt nội dung vừa được sửa hoặc user vừa bị hạ quyền.
+
+Mỗi entry đủ điều kiện được bổ sung provenance còn thiếu bằng quy tắc backfill
+REV1, rồi tăng editorial version một lần (thiếu metadata bắt đầu từ 0), ghi ADMIN,
+reviewedAt, bốn checklist true và note
+`Duyệt hàng loạt theo quyết định chủ dự án 2026-12-09`. UNKNOWN rights trở thành
+OWNER_APPROVED với `owner-decision-2026-12-09`; CLEARED/RESTRICTED/OWNER_APPROVED
+đã có giữ nguyên. Đây là ngoại lệ owner cho bulk, có thể APPROVED dù rights còn
+RESTRICTED hoặc thiếu video; không thay guard duyệt lẻ của API, không khẳng định
+đã xác minh chuyên môn hay quyền pháp lý. Text, contentSource, contentReview cũ,
+publication và timestamp nội dung giữ nguyên.
+
+Cập nhật theo batch 50 trong một transaction snapshot/majority cùng **một**
+AuditLog ENTRY_UPDATE tổng kết `APPROVE_ALL_EDITORIAL` có counts, reviewer và
+decision; không có audit từng entry. Rerun không sửa entry nào đã APPROVED,
+nhưng vẫn ghi một audit tổng kết với modified=0. Lỗi/version không hợp lệ/audit
+không ghi được làm rollback toàn run; không commit từng phần. Tôn trọng giới hạn
+transaction Atlas; nếu quá hạn, dừng và owner xem xét task vận hành riêng, không
+tự chia run ngoài transaction. Sau apply đối chiếu modified với eligible và
+skippedReportIds, chạy lại dry-run; nội dung mới/được sửa/bị báo sai về sau tiếp
+tục theo queue hiện có. Không có lần chạy Atlas thật nào trong task BULKAPP.
+
 ## Queue, health và xử lý sự cố
 
 Production: `NEXT_PROXY_MAX_ACTIVE=6`, `NEXT_PROXY_QUEUE_WAIT_MS=10000`, `NEXT_PROXY_QUEUE_MAX=32`: tối đa 6 request động active, 32 chờ FIFO tối đa 10s; chờ chưa mở kết nối Next, client hủy được gỡ queue. Đầy/hết hạn trả 503 + Retry-After: 1; static 32 và sitemap 1 slot riêng. Ngoài Blueprint mặc định 4 active, không chờ; một trong hai queue setting bằng 0 tắt chờ. Ranges active 1–16 / wait 0–30000 ms / queue 0–128, số nguyên. Queue không tăng deadline upstream/rate limit; không nâng queue/heap mù khi RAM 512 MB.
