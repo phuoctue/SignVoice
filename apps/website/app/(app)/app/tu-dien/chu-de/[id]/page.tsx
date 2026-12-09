@@ -44,7 +44,7 @@ import { usableDefinition } from "../../../../../../lib/learning-text";
 import { notify } from "../../../../../../lib/notify";
 import { LearningError, LearningRefresh } from "../../learn-controls";
 import { decodeTopic, type Stage, topicPageUrl } from "../../learn-data";
-import { LearningPhoto, WordPreview } from "../../learn-preview";
+import { LearningPhoto } from "../../learning-photo";
 import {
 	type CategoryTopicContext,
 	decodeTopicPage,
@@ -73,6 +73,8 @@ import {
 } from "../../library";
 import { isLessonUnlocked, isWordSeen, readSeenIds, seenStorageKey, type StudyWord } from "../../study-model";
 import { useLearningPage } from "../../use-learning-page";
+
+const WordPreview = dynamic(() => import("../../learn-preview").then((mod) => mod.WordPreview), { ssr: false });
 
 const TopicStudy = dynamic(() => import("../../topic-study"), {
 	ssr: false,
@@ -1600,7 +1602,7 @@ function Topic({ id }: { id: string }) {
 				</>
 			)}
 
-			<WordPreview word={preview} close={() => setPreview(undefined)} />
+			{preview && <WordPreview word={preview} close={() => setPreview(undefined)} />}
 		</div>
 	);
 }
