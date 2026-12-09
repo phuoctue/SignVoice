@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import {afterAll, beforeAll, afterEach, expect, it, vi} from 'vitest';
 import request from 'supertest';
 import {Types} from 'mongoose';
@@ -8,12 +9,11 @@ import {TopicEnrollment} from '../src/models/Learning.model';
 import {SentenceProgress} from '../src/models/SentenceProgress.model';
 import {AppError} from '../src/common/errors/AppError';
 import * as sentences from '../src/services/sentence-learning.service';
-import {guestGrantBody} from './guest-fixture';
 
 let app: Awaited<ReturnType<typeof createApp>>, auth: string;
 beforeAll(async () => {
   await connectDatabase(); app = await createApp();
-  const guest = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const guest = await legacyGuestResponse();
   auth = `Bearer ${guest.body.data.tokens.accessToken}`;
   const userId = new Types.ObjectId(guest.body.data.user.id);
   const topic = await Category.create({name: 'H1 progress', slug: 'h1-progress', status: 'ACTIVE'});

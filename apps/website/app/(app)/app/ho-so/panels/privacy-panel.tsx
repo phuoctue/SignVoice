@@ -170,8 +170,8 @@ export function PrivacyPanel() {
         void run(perform, "Chưa thực hiện được yêu cầu. Hãy thử lại.");
       }}>
         <p>{active.message}</p>
-        {panel?.intent === "data" && <label>Nhập XÓA để xác nhận<input value={confirmation} required readOnly={pending} autoComplete="off" onChange={event => setConfirmation(event.currentTarget.value)} /></label>}
-        {error && <p role="alert" className="hub-error">{error}</p>}
+        {panel?.intent === "data" && <label>Nhập XÓA để xác nhận<input value={confirmation} required readOnly={pending} autoComplete="off" aria-invalid={Boolean(error) || undefined} aria-describedby={error ? "privacy-confirm-error" : undefined} onChange={event => setConfirmation(event.currentTarget.value)} /></label>}
+        {error && <p id="privacy-confirm-error" role="alert" className="hub-error">{error}</p>}
         <div className="learn-dialog-actions">
           <Button variant="ghost" type="button" onClick={close} disabled={pending}>Hủy</Button>
           <Button variant="destructive" type="submit" disabled={pending || (panel?.intent === "data" && confirmation !== "XÓA")}>{pending ? "Đang xử lý…" : active.label}</Button>

@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 ﻿import {beforeAll,afterAll,it,expect} from 'vitest';
 import request from 'supertest';
 import {vi} from 'vitest';
@@ -10,7 +11,6 @@ import {Category} from '../src/models/Category.model';
 import {DictionaryEntry} from '../src/models/DictionaryEntry.model';
 import {SignCollection} from '../src/models/SignCollection.model';
 import {CollectionImport} from '../src/models/CollectionImport.model';
-import {guestGrantBody} from './guest-fixture';
 import {Types} from 'mongoose';
 import {clearOwnedData,userTransaction} from '../src/services/user-data.service';
 let app:Awaited<ReturnType<typeof createApp>>, owner:string, reader:string, readerId:string, topic:string, word:string;
@@ -20,7 +20,7 @@ beforeAll(async()=>{
   await CollectionImport.createCollection();await CollectionImport.createIndexes();
   const actors=[];
   for(let i=0;i<2;i++){
-    const row=(await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201)).body.data;
+    const row=(await legacyGuestResponse()).body.data;
     await User.updateOne({_id:row.user.id},{$set:{isGuest:false}});actors.push(row);
   }
   owner=actors[0].user.id;reader=actors[1].tokens.accessToken;readerId=actors[1].user.id;

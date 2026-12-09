@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import {beforeAll, afterAll, it, expect, vi} from 'vitest';
 import mongoose, {Types} from 'mongoose';
 import request from 'supertest';
@@ -10,7 +11,6 @@ import {SentenceProgress} from '../src/models/SentenceProgress.model';
 import {PracticeSession} from '../src/models/PracticeSession.model';
 import {ReviewQuiz} from '../src/models/ReviewQuiz.model';
 import {LearningEvent} from '../src/models/LearningEvent.model';
-import {guestGrantBody} from './guest-fixture';
 import {mkdtemp, writeFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -37,7 +37,7 @@ beforeAll(async () => {
   app.set('trust proxy', 'loopback');
   console.log('V47_STARTUP_MS', Math.round(performance.now() - started));
   await Promise.all([Category.init(), DictionaryEntry.init(), TopicEnrollment.init(), WordProgress.init(), SentenceUnit.init(), SentenceProgress.init(), ReviewQuiz.init(), PracticeSession.init(), LearningEvent.init()]);
-  const guest = await request(app).post('/api/v1/auth/guest').set('X-Forwarded-For', clientIp).send(guestGrantBody()).expect(201);
+  const guest = await legacyGuestResponse();
   auth = `Bearer ${guest.body.data.tokens.accessToken}`; userId = new Types.ObjectId(guest.body.data.user.id);
   await Category.collection.insertMany([...parents.map((_id, i) => ({_id, name: `Parent ${i}`, slug: `profile-parent-${i}`, status: 'ACTIVE', sortOrder: i})),
     ...topics.map((_id, i) => ({_id, name: `Topic ${i}`, slug: `profile-topic-${i}`, parentId: parents[i % 12], status: 'ACTIVE', sortOrder: i + 12}))]);
@@ -166,7 +166,7 @@ it('profiles realistic learning HTTP flows and bounds sentence batch query growt
   const originalAuth = auth, originalUser = userId;
   for (const format of ['VIDEO_CHOICE', 'VIDEO_RECALL'] as const) {
     clientIp = format === 'VIDEO_CHOICE' ? '192.0.2.2' : '192.0.2.3';
-    const guest = await request(app).post('/api/v1/auth/guest').set('X-Forwarded-For', clientIp).send(guestGrantBody()).expect(201);
+    const guest = await legacyGuestResponse();
     auth = `Bearer ${guest.body.data.tokens.accessToken}`; userId = new Types.ObjectId(guest.body.data.user.id);
     await TopicEnrollment.create({userId, topicId: topics[0]});
     await WordProgress.create(words.slice(0, 12).map(w => ({userId, topicId: topics[0], entryId: w._id, stage: 'REVIEW'})));

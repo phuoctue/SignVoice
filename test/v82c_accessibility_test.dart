@@ -99,6 +99,7 @@ void main() {
           'S07',
         ]) {
           final state = AppState()
+            ..bindAccount(auth.user!.id, asGuest: false)
             ..fontScale = 2
             ..themeMode = dark ? ThemeMode.dark : ThemeMode.light;
           LearningService service = DemoLearningService()..enrolled = true;

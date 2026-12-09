@@ -22,8 +22,14 @@ class NotificationService extends ChangeNotifier {
   NotificationService(this.state, {required this.onOpen});
   List<Map<String, dynamic>> inbox = [];
   bool inboxLoading = false;
+  bool deleting = false;
+  int? inboxTotal;
+  int? _unread;
+  VoidCallback? _undoDelete;
+  int? _inboxEpoch;
   String? inboxError;
-  int get unreadCount => inbox.where((item) => item['read'] != true).length;
+  int get unreadCount =>
+      _unread ?? inbox.where((item) => item['read'] != true).length;
   DateTime? _inboxLoadedAt;
   int _inboxGeneration = 0;
   final AppState state;
@@ -80,7 +86,8 @@ class NotificationService extends ChangeNotifier {
         !state.ready ||
         state.guest ||
         state.accountId == null ||
-        inboxLoading) {
+        inboxLoading ||
+        deleting) {
       return;
     }
     if (!force &&
@@ -100,6 +107,8 @@ class NotificationService extends ChangeNotifier {
           !state.isCurrent(epoch)) {
         return;
       }
+      inboxTotal = (result['total'] as num?)?.toInt();
+      _unread = (result['unread'] as num?)?.toInt();
       inbox = (result['items'] as List? ?? [])
           .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
@@ -118,11 +127,125 @@ class NotificationService extends ChangeNotifier {
     }
   }
 
+  ({VoidCallback undo, Future<bool> done}) deleteNotification(
+    Map<String, dynamic> item,
+  ) {
+    final done = Completer<bool>();
+    if (deleting || state.service == null) {
+      return (undo: () {}, done: Future.value(true));
+    }
+    final epoch = state.accountEpoch,
+        previous = [...inbox],
+        total = inboxTotal,
+        overflowUnread =
+            (unreadCount - inbox.where((row) => row['read'] != true).length)
+                .clamp(0, unreadCount);
+    final service = state.service!;
+    var waiting = true;
+    Timer? timer;
+    late VoidCallback onAccountChange;
+    void restore() {
+      if (!_disposed && state.isCurrent(epoch)) {
+        inbox = previous;
+        inboxTotal = total;
+        _unread =
+            overflowUnread +
+            previous.where((row) => row['read'] != true).length;
+      }
+    }
+
+    void undo() {
+      if (!waiting) return;
+      waiting = false;
+      timer?.cancel();
+      state.removeListener(onAccountChange);
+      _undoDelete = null;
+      restore();
+      deleting = false;
+      _notify();
+      done.complete(true);
+    }
+
+    onAccountChange = () {
+      if (!state.isCurrent(epoch)) undo();
+    };
+    state.addListener(onAccountChange);
+    _undoDelete = undo;
+    _inboxGeneration++;
+    inboxLoading = false;
+    deleting = true;
+    _unread = (unreadCount - (item['read'] == true ? 0 : 1)).clamp(
+      0,
+      unreadCount,
+    );
+    inbox = inbox.where((row) => row['_id'] != item['_id']).toList();
+    if (inboxTotal != null) {
+      inboxTotal = (inboxTotal! - 1).clamp(0, inboxTotal!);
+    }
+    _notify();
+    timer = Timer(const Duration(seconds: 5), () async {
+      waiting = false;
+      _undoDelete = null;
+      state.removeListener(onAccountChange);
+      var success = true;
+      try {
+        await service.deleteNotification('${item['_id']}');
+      } catch (_) {
+        success = false;
+        restore();
+      }
+      if (!_disposed && state.isCurrent(epoch)) {
+        deleting = false;
+        _notify();
+      }
+      done.complete(success);
+    });
+    return (undo: undo, done: done.future);
+  }
+
+  Future<bool> clearNotifications() async {
+    if (deleting || state.service == null) return false;
+    final epoch = state.accountEpoch,
+        previous = [...inbox],
+        total = inboxTotal,
+        overflowUnread =
+            (unreadCount - inbox.where((row) => row['read'] != true).length)
+                .clamp(0, unreadCount);
+    _inboxGeneration++;
+    inboxLoading = false;
+    deleting = true;
+    inbox = [];
+    inboxTotal = 0;
+    _unread = 0;
+    _notify();
+    try {
+      await state.service!.clearNotifications();
+      return true;
+    } catch (_) {
+      if (!_disposed && state.isCurrent(epoch)) {
+        inbox = previous;
+        inboxTotal = total;
+        _unread =
+            overflowUnread +
+            previous.where((row) => row['read'] != true).length;
+      }
+      return false;
+    } finally {
+      if (!_disposed && state.isCurrent(epoch)) {
+        deleting = false;
+        _notify();
+      }
+    }
+  }
+
   Future<bool> markRead(Map<String, dynamic> item) async {
     final epoch = state.accountEpoch;
     try {
       await state.service?.readNotification('${item['_id']}');
       if (_disposed || !state.isCurrent(epoch)) return false;
+      if (item['read'] != true && _unread != null) {
+        _unread = (_unread! - 1).clamp(0, _unread!);
+      }
       item['read'] = true;
       _notify();
       return true;
@@ -316,6 +439,18 @@ class NotificationService extends ChangeNotifier {
   }
 
   void refresh() {
+    if (_inboxEpoch != state.accountEpoch) {
+      _inboxEpoch = state.accountEpoch;
+      _undoDelete?.call();
+      _inboxGeneration++;
+      inbox = [];
+      inboxTotal = null;
+      _unread = null;
+      inboxLoading = false;
+      deleting = false;
+      _inboxLoadedAt = null;
+      _notify();
+    }
     if (!supported || !state.persisted || _disposed) return;
     final signature =
         '${state.accountId}:${state.ready}:${state.guest}:${state.notificationsEnabled}:${jsonEncode(state.studyReminder.toJson())}';
@@ -576,6 +711,7 @@ class NotificationService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _undoDelete?.call();
     _inboxGeneration++;
     _generation++;
     state.removeListener(refresh);

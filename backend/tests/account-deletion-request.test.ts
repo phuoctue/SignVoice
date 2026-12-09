@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import {beforeAll, afterAll, describe, it, expect, vi} from 'vitest';
 import mongoose, {Types} from 'mongoose';
 import request from 'supertest';
@@ -7,7 +8,6 @@ import {User, AuthSession, DictionaryEntry, Category, Favorite, RewardVoucher, A
 import * as avatarMedia from '../src/services/avatar-media.service';
 import {AccountDeletionRequest, AccountDeletionTombstone} from '../src/models/AccountDeletion.model';
 import {deletionOwnedCollections, sweepAccountDeletions} from '../src/services/account-deletion-request.service';
-import {guestGrantBody} from './guest-fixture';
 import {administratorTransaction} from '../src/services/administrator-transaction.service';
 
 let app: Awaited<ReturnType<typeof createApp>>;
@@ -64,7 +64,7 @@ describe('permanent account deletion', () => {
   it('denies guests and cannot target another account through body or query values', async () => {
     const owner = await account(), other = await account();
     const path = '/api/v1/users/me/deletion-request';
-    const guest = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+    const guest = await legacyGuestResponse();
     await request(app).post(path).set('Authorization', `Bearer ${guest.body.data.tokens.accessToken}`).send({}).expect(403);
     await request(app).post(path).set('Authorization', other.auth).send({userId: owner.data.user.id, currentPassword: password}).expect(400);
     const scheduled = await Promise.all([1, 2].map(() => request(app).post(path).set('Authorization', owner.auth).send({currentPassword: password}).expect(200)));

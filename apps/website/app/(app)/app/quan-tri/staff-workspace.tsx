@@ -442,7 +442,7 @@ export function StaffWorkspace({
 							data-testid="staff-workspace-empty"
 						>
 							<Hand size={44} className="qt-empty-icon" aria-hidden="true" />
-							<h3>Không có dữ liệu phù hợp</h3>
+							<h2>Không có dữ liệu phù hợp</h2>
 							<p>
 								Chưa có mục nào khớp với từ khóa hoặc trạng thái bạn đã chọn.
 							</p>

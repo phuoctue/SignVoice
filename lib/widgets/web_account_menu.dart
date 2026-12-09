@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../core/app_state.dart';
 import '../core/navigation.dart';
 import '../providers/auth_provider.dart';
-import 'guest_data_panel.dart';
 import 'user_avatar.dart';
 
 class WebAccountMenu extends StatelessWidget {
@@ -72,9 +71,6 @@ class WebAccountMenu extends StatelessWidget {
         onSelected: (path) async {
           if (path != 'logout') {
             openScreen(context, path);
-            return;
-          }
-          if (!await confirmGuestLogout(context)) {
             return;
           }
           if (!context.mounted) return;

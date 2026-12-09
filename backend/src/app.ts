@@ -168,8 +168,9 @@ export async function createApp(): Promise<Application> {
   // API routes
   servePublicInformation(app);
   app.use('/api/v1/auth', (await import('./routes/auth.routes')).default);
-  app.use('/api/v1/guest-trial', (await import('./routes/guest-trial.routes')).default);
-  app.use('/api/v1/guest-data', (await import('./routes/guest-data.routes')).default);
+  const aiAccess = await import('./routes/ai-access.routes');
+  app.use('/api/v1/ai', aiAccess.default);
+  app.use('/api/v1/guest-trial', aiAccess.legacyAiTicketRoutes);
   app.use('/api/v1/scoring-reports', (await import('./routes/scoring-reports.routes')).default);
   app.use('/api/v1/dictionary', (await import('./routes/dictionary.routes')).default);
   app.use('/api/v1/learning', (await import('./routes/learning-support.routes')).default);
@@ -190,6 +191,7 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/conversations', (await import('./routes/conversation.routes')).default);
   app.use('/api/v1/users', (await import('./routes/user.routes')).default);
   app.use('/api/v1/users', (await import('./routes/notification.routes')).default);
+  app.use('/api/v1', (await import('./routes/notification.routes')).notificationDeletionRouter);
   app.use('/api/v1/staff', (await import('./routes/staff.routes')).default);
   app.use('/api/v1/reports', (await import('./routes/content-reports.routes')).default);
   app.use('/api/v1/admin/collections', (await import('./routes/collection-moderation.routes')).default);

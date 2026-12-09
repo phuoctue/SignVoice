@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import {beforeAll, afterAll, it, expect} from 'vitest';
 import {mkdtempSync, writeFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -12,7 +13,6 @@ import {Category, DictionaryEntry} from '../src/models';
 import {SentenceUnit} from '../src/models/SentenceUnit.model';
 import {SentenceProgress, SentenceExercise} from '../src/models/SentenceProgress.model';
 import {WordProgress} from '../src/models/Learning.model';
-import {guestGrantBody} from './guest-fixture';
 
 let app: Awaited<ReturnType<typeof createApp>>, token: string, userId: Types.ObjectId, topicId: Types.ObjectId;
 let entryId: Types.ObjectId;
@@ -22,7 +22,7 @@ const units: InstanceType<typeof SentenceUnit>[] = [];
 beforeAll(async () => {
   await connectDatabase(); app = await createApp();
   await Promise.all([SentenceUnit.init(), SentenceProgress.init(), SentenceExercise.init(), WordProgress.init()]);
-  const guest = (await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201)).body.data;
+  const guest = (await legacyGuestResponse()).body.data;
   token = `Bearer ${guest.tokens.accessToken}`; userId = new Types.ObjectId(guest.user.id);
   topicId = (await Category.create({name: 'Nguồn câu', slug: `publication-${Date.now()}`}))._id;
   entryId = (await DictionaryEntry.create({word: 'Từ', definition: 'Từ mẫu', categoryId: topicId, createdBy: userId,

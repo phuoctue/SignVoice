@@ -4,7 +4,7 @@ import request from 'supertest';
 import {z} from 'zod';
 import {validate} from '../src/common/middlewares/validate.middleware';
 import {errorHandler} from '../src/common/middlewares/errorHandler';
-import {loginSchema, registerSchema, guestGrantSchema} from '../src/validation/auth.validation';
+import {loginSchema, registerSchema} from '../src/validation/auth.validation';
 import {conversationBody, conversationPatch, offsetQuery} from '../src/validation/user-data.validation';
 import {adminLearningTopicListSchema, adminLearningTopicPatchSchema} from '../src/validation/admin-learning.validation';
 import {adminContentReviewListSchema} from '../src/validation/admin.validation';
@@ -61,10 +61,4 @@ it('keeps localized admin errors', async () => {
   const invalidPatch = await request(app(adminLearningTopicPatchSchema)).post('/').send({unexpected: true}).timeout(3000);
   expect(invalidPatch.status).toBe(400);
   expect(invalidPatch.body.error.message).toContain('Chỉ được sửa title, description, status, order.');
-});
-
-it('accepts offset instants and rejects invalid grant timestamps', () => {
-  const body = {requestKey: 'request_key_123456', expectedLastGrantAt: '2026-12-09T10:00:00+07:00'};
-  expect(guestGrantSchema.parse({body}).body).toEqual(body);
-  expect(guestGrantSchema.safeParse({body: {...body, expectedLastGrantAt: 'not-a-date'}}).success).toBe(false);
 });

@@ -13,11 +13,9 @@ import { assertSessionEpoch, loadSessionUser, sessionEpoch, userEpochFilter } fr
 import { assertChainDeadline, assertSessionChain, chainWriteConcern, createFreshChain, loadChainTransition, revokeSessionChain, tombstoneChain } from './session-chain.service';
 import { SessionChain } from '../models/SessionChain.model';
 import { authClock } from './auth-clock';
-import {GuestTrial} from '../models/GuestTrial.model';
-import {assertGuestDataRetained, concurrentGrantConflict, grantTrial, GuestGrantInput} from './guest-trial.service';
+import {assertGuestDataRetained} from './guest-trial.service';
 import {appendGuestEvent, ensureGuestOutbox} from './guest-lifecycle-outbox.service';
-import {discardGuestInTransaction, guestDataVersionFilter, GuestAuthority} from './guest-data.service';
-import {retryGuestMediaCleanup} from './guest-media-cleanup.service';
+import {guestDataVersionFilter} from './guest-data.service';
 import {graceContext, openPair, REFRESH_GRACE_MAX_REPLAYS, REFRESH_GRACE_MS, REFRESH_GRACE_SWEEP_MS, sealPair} from './auth-refresh-grace';
 
 /**
@@ -248,88 +246,6 @@ export async function loginUser(
       displayName: user.displayName,
       avatarUrl: user.avatarUrl,
       isGuest: user.isGuest,
-      accountType: user.accountType,
-      status: user.status,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-      ...await authorizationFor(user),
-    },
-    tokens,
-  };
-}
-
-/**
- * Create guest account
- */
-export async function grantGuestAccount(meta: IRequestMeta, input: GuestGrantInput,
-  replacement?: {authority: GuestAuthority; expectedDataVersion: number}): Promise<IAuthResponse> {
-  await GuestTrial.init();
-  await ensureGuestOutbox();
-  try {
-    const result = await mongoose.connection.transaction(async transaction => {
-      const finalDiscardFence = replacement ? await discardGuestInTransaction(replacement.authority, replacement.expectedDataVersion, transaction, true) : undefined;
-      const trial = await grantTrial(input, transaction);
-      const result = await createGuestAccount(meta, trial._id, transaction, trial.startedAt);
-      await appendGuestEvent('GRANTED', {deviceHash: trial.deviceHash, lastGrantedAt: trial.startedAt!.toISOString(),
-        guestUserId: result.user.id, requestHash: trial.lastGrantRequestHash!}, transaction);
-      await finalDiscardFence?.();
-      return result;
-    }, {writeConcern: chainWriteConcern});
-    if (replacement) await retryGuestMediaCleanup(String(replacement.authority.userId));
-    return result;
-  } catch (error) {
-    // Concurrent first inserts can hit the unique device index before Mongo retries.
-    if ((error as {code?: number; keyPattern?: {deviceHash?: number}}).code === 11000 &&
-        (error as {keyPattern?: {deviceHash?: number}}).keyPattern?.deviceHash) return concurrentGrantConflict(input);
-    throw error;
-  }
-}
-export async function createGuestAccount(meta: IRequestMeta = {}, guestTrialId?: Types.ObjectId,
-  transaction?: ClientSession, guestGrantedAt?: Date): Promise<IAuthResponse> {
-  await loadChainTransition();
-  // Generate random display name
-  const displayName = `Guest_${Date.now().toString(36)}`;
-
-  // Create guest user
-  const [user] = await User.create([{
-    displayName,
-    accountType: AccountType.GUEST,
-    sessionRevocationEpoch: 0,
-    guestTrialId,
-    guestGrantedAt,
-    role: UserRole.USER,
-    isGuest: true,
-    lastLoginAt: new Date(),
-    lastLoginIp: meta.ipAddress,
-  }], {session: transaction});
-
-  // Create default settings
-  await UserSettings.create([{ userId: user._id }], {session: transaction});
-
-  // Generate tokens
-  const tokens = generateTokenPair(user._id, user.role);
-
-  // Create auth sessions
-  await persistFreshPair(user, tokens, meta, transaction);
-
-  // Audit log
-  await AuditLog.create([{
-    userId: user._id,
-    actorRole: user.role,
-    action: AuditAction.USER_REGISTER,
-    severity: AuditSeverity.INFO,
-    resourceType: 'User',
-    resourceId: user._id,
-    details: { accountType: 'GUEST' },
-    ipAddress: meta.ipAddress,
-    userAgent: meta.userAgent,
-  }], {session: transaction});
-
-  return {
-    user: {
-      id: user._id.toString(),
-      displayName: user.displayName,
-      isGuest: true,
       accountType: user.accountType,
       status: user.status,
       createdAt: user.createdAt,

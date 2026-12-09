@@ -6,9 +6,6 @@ import { env } from '../config/env';
 import { ITokenPair } from '../utils/jwt.util';
 import * as passwordResetService from '../services/password-reset.service';
 import { authorizationFor } from '../services/authorization.service';
-import {GuestGrantConflict} from '../services/guest-trial.service';
-import {guestDeviceKey, setGuestDeviceCookie} from '../services/guest-device.service';
-import {pinGuestAuthority} from '../services/guest-data.service';
 
 export async function forgotPassword(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -112,39 +109,6 @@ export async function login(req: Request, res: Response, next: NextFunction): Pr
       data: result,
     });
   } catch (error) {
-    next(error);
-  }
-}
-
-/**
- * Create guest account
- * POST /api/v1/auth/guest
- */
-export async function createGuest(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    res.setHeader('Cache-Control', 'no-store');
-    let replacement;
-    if (req.headers.authorization !== undefined || req.body.confirmDiscard === true) {
-      if (!req.user || !req.sessionId) throw new AppError('Current guest session required.', 401, 'AUTH_REQUIRED');
-      if (!req.user.isGuest || req.body.confirmDiscard !== true || req.body.expectedDataVersion === undefined) {
-        throw new AppError('Confirm the current guest data before replacement.', 409, 'GUEST_DATA_CHANGED');
-      }
-      replacement = {authority: await pinGuestAuthority(req.user.id, req.sessionId), expectedDataVersion: req.body.expectedDataVersion};
-    }
-    const deviceKey = guestDeviceKey(req);
-    const result = await authService.grantGuestAccount(getRequestMeta(req), {...req.body, deviceKey}, replacement);
-    setGuestDeviceCookie(res, deviceKey);
-    setRefreshCookie(res, result.tokens);
-    
-    res.status(201).json({
-      success: true,
-      data: result,
-    });
-  } catch (error) {
-    if (error instanceof GuestGrantConflict) {
-      res.status(409).json({success: false, error: {code: error.code, message: error.message}, data: error.data});
-      return;
-    }
     next(error);
   }
 }

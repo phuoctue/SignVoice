@@ -1,3 +1,4 @@
+import {createGuestAccount} from './guest-fixture';
 import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
@@ -532,7 +533,7 @@ it.each(['missing', 'explicit'] as const)('refresh claim rejects a changed %s im
 });
 
 async function activeGuestFixture() {
-  const guest = await authService.createGuestAccount();
+  const guest = await createGuestAccount();
   await User.collection.updateOne({_id: new mongoose.Types.ObjectId(guest.user.id)}, {$set: {guestGrantedAt: authClock.now()}});
   return guest;
 }

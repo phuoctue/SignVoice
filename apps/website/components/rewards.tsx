@@ -47,12 +47,12 @@ function RewardsContent() {
     } catch {setMessage('Chưa trang bị được. Hãy thử lại.');} finally {setEquipping(false);}
   }
   return <section className="rewards" aria-label="Phần thưởng">
-    <header className="rewards-heading"><Award aria-hidden="true" /><div><h3>Phần thưởng</h3><p>Chuỗi hiện tại: {data.streakDays} ngày</p></div></header>
+    <header className="rewards-heading"><Award aria-hidden="true" /><div><h2>Phần thưởng</h2><p>Chuỗi hiện tại: {data.streakDays} ngày</p></div></header>
     {message && <p role="status">{message}</p>}
     {data.next && <div className="reward-next"><div className="reward-ring" role="progressbar" aria-label={`Tiến độ ${data.next.name}`} aria-valuemin={0} aria-valuemax={data.next.threshold} aria-valuenow={Math.min(data.streakDays, data.next.threshold)}>
       <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" /><circle cx="24" cy="24" r="20" pathLength="100" strokeDasharray={`${progress.ratio * 100} 100`} /></svg><strong>{data.streakDays}</strong>
     </div><p>Còn <strong>{progress.remaining} ngày</strong> để nhận {data.next.name}</p></div>}
-    {catalog.length > 0 && <div className="reward-roadmap"><h3>Hành trình một năm</h3><p>Mỗi mốc mở thêm huy hiệu, danh hiệu, khung và ảnh đại diện.</p><ol>{Array.from(new Set(catalog.map(item => item.threshold))).sort((a,b) => a-b).map(days => {
+    {catalog.length > 0 && <div className="reward-roadmap"><h2>Hành trình một năm</h2><p>Mỗi mốc mở thêm huy hiệu, danh hiệu, khung và ảnh đại diện.</p><ol>{Array.from(new Set(catalog.map(item => item.threshold))).sort((a,b) => a-b).map(days => {
       const items=catalog.filter(item => item.threshold === days);
       const earned=items.filter(item => data.grants.some(grant => grant.definitionId === item.id));
       const next=items.some(item => item.id === data.next?.id);
@@ -61,7 +61,7 @@ function RewardsContent() {
         <div className="reward-milestone-items">{items.map(item => <span key={item.id} title={item.name}><FramePreview styleKey={item.frameStyle} icon={item.icon} avatarKey={item.avatarKey} /><span>{item.name}</span></span>)}</div>
       </li>;
     })}</ol></div>}
-    <h3>Bộ sưu tập của bạn · {data.grants.length}</h3>
+    <h2>Bộ sưu tập của bạn · {data.grants.length}</h2>
     {data.grants.length ? <ul className="reward-grid">{data.grants.map(grant => <li key={grant.id} className="reward-earned">
       <FramePreview styleKey={grant.frameStyle} icon={grant.icon} avatarKey={grant.avatarKey} /><strong>{grant.name}</strong><p>{grant.description}</p><p>{grant.message}</p>
       {['TITLE','AVATAR_FRAME','AVATAR_PICTURE'].includes(grant.kind) && <Button variant={grant.equipped ? 'default' : 'outline'} disabled={equipping} aria-pressed={grant.equipped === true} onClick={() => void equip(grant)}>{grant.equipped ? 'Đang dùng · Tháo' : 'Trang bị'}</Button>}{grant.kind === 'VOUCHER_CODE' && <Voucher grant={grant} />}

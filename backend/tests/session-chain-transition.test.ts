@@ -1,3 +1,4 @@
+import {createGuestAccount} from './guest-fixture';
 import {randomUUID} from 'node:crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
@@ -36,7 +37,7 @@ const access = (token: string) => request(app).get('/api/v1/auth/me').set('Autho
 const refresh = (token: string) => request(app).post('/api/v1/auth/refresh').send({refreshToken: token});
 async function fixture(guest = false) {
   vi.spyOn(authClock, 'now').mockReturnValue(new Date(+manifest.sunsetAt - 300001));
-  const result = guest ? await auth.createGuestAccount() : await auth.registerUser({email: `chain-${randomUUID()}@example.com`, password: 'ChainTest123!', displayName: 'Fixture'});
+  const result = guest ? await createGuestAccount() : await auth.registerUser({email: `chain-${randomUUID()}@example.com`, password: 'ChainTest123!', displayName: 'Fixture'});
   const row = (await AuthSession.findOne({tokenHash: hashToken(result.tokens.accessToken)}))!;
   return {result, row};
 }

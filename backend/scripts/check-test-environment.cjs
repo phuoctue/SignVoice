@@ -1,7 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
 const { readTestAtlasConfig } = require('./test-atlas-target.cjs');
 const { ensureSrvResolvable } = require('./test-dns-fallback.cjs');
 const { testOrigin: origin, testWebsitePort, checkTestWebsite } = require('./test-website.cjs');
@@ -36,17 +35,6 @@ async function api(route, {token, body, method} = {}) {
     assert.equal((await api('/auth/logout', {token: login.body.data.tokens.accessToken, method: 'POST'})).status, 200);
     console.log('PASS ' + account.role + ' login/logout');
   }
-  const deviceKey = crypto.randomBytes(32).toString('hex');
-  for (let index = 0; index < 2; index++) {
-    const guest = await api('/auth/guest', {body: {deviceKey, newGuest: true}});
-    assert.equal(guest.status, 201);
-    const token = guest.body.data.tokens.accessToken;
-    const status = await api('/guest-trial/status', {token});
-    assert.ok(status.body.data.remainingSeconds > 580);
-    assert.equal((await api('/auth/logout', {token, method: 'POST'})).status, 200);
-    assert.equal((await api('/auth/me', {token})).status, 401);
-  }
-  console.log('PASS fresh guest allowance and revoked access after logout');
   assert.equal((await (await fetch(origin + '/sign-ai/health')).json()).ready, true);
   console.log('PASS AI proxy');
 })().catch(error => { console.error(error.message); process.exitCode = 1; });

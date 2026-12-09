@@ -11,7 +11,6 @@ import 'package:sign_voice/services/storage/token_store.dart';
 import 'package:sign_voice/services/admin/admin_workspace_service.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
-import 'package:sign_voice/services/auth/guest_trial_access.dart';
 
 class DemoLearningService extends LearningService {
   @override
@@ -269,22 +268,6 @@ UserModel testUser({UserRole role = UserRole.user, bool guest = false}) =>
     );
 
 class FakeAuthService extends AuthService {
-  @override
-  Future<GuestTrialAccess> guestTrial() async => GuestTrialAccess.fromJson({
-    'state': 'active',
-    'dataState': 'trial_active',
-    'dataVersion': 0,
-    'allowedActions': [
-      'status',
-      'auth_me',
-      'refresh',
-      'logout',
-      'convert',
-      'discard',
-    ],
-    'serverNow': '2026-10-24T00:00:00Z',
-    'expiresAt': '2026-10-24T00:10:00Z',
-  });
   FakeAuthService({this.restoredUser, this.role = UserRole.user})
     : super(
         apiClient: ApiClient(
@@ -317,8 +300,6 @@ class FakeAuthService extends AuthService {
     required String displayName,
   }) async =>
       testUser(role: role).copyWith(displayName: displayName, email: email);
-  @override
-  Future<UserModel> loginAsGuest() async => testUser(guest: true);
   @override
   Future<void> logout() async {}
 }

@@ -209,7 +209,9 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
                       ),
                       AnimatedRotation(
                         turns: expanded ? .5 : 0,
-                        duration: const Duration(milliseconds: 180),
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
                         child: const Icon(Icons.expand_more),
                       ),
                     ],
@@ -218,11 +220,7 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
               ),
             ),
           ),
-          AnimatedSize(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 200),
-            alignment: Alignment.topCenter,
+          _AssistantExpansion(
             child: expanded
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -230,11 +228,13 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            weekly['source'] == 'ai'
-                                ? 'Nhận xét có AI hỗ trợ'
-                                : 'Tổng hợp từ dữ liệu học tập',
-                            style: small,
+                          Expanded(
+                            child: Text(
+                              weekly['source'] == 'ai'
+                                  ? 'Nhận xét có AI hỗ trợ'
+                                  : 'Tổng hợp từ dữ liệu học tập',
+                              style: small,
+                            ),
                           ),
                           IconButton(
                             tooltip: 'Cập nhật',
@@ -452,4 +452,19 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
       ),
     );
   }
+}
+
+class _AssistantExpansion extends StatelessWidget {
+  const _AssistantExpansion({required this.child});
+  final Widget child;
+
+  @override
+  // Zero-duration AnimatedSize can invalidate its own layout during expansion.
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+      ? child
+      : AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          alignment: Alignment.topCenter,
+          child: child,
+        );
 }

@@ -8,6 +8,7 @@ import '../../services/notifications/notification_service.dart';
 import '../../services/notifications/study_reminder.dart';
 import '../../widgets/ui.dart';
 import '../../widgets/notification_updates_switch.dart';
+import '../../widgets/notification_delete.dart';
 import '../learning/learning_retention.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -17,7 +18,8 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  List<Map<String, dynamic>> items = [];
+  List<Map<String, dynamic>> get items =>
+      context.read<NotificationService>().inbox;
   bool loading = true;
   bool testingPush = false;
   int? inboxRevision;
@@ -39,15 +41,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       error = null;
     });
     try {
-      final result = await state.service?.notifications();
+      final inbox = context.read<NotificationService>();
+      await inbox.loadInbox(force: true);
       if (mounted &&
           generation == loadGeneration &&
           (!state.persisted || state.isCurrent(epoch))) {
-        setState(
-          () => items = (result?['items'] as List? ?? [])
-              .map((item) => Map<String, dynamic>.from(item))
-              .toList(),
-        );
+        setState(() => error = inbox.inboxError);
       }
     } catch (_) {
       if (mounted && generation == loadGeneration) {
@@ -64,7 +63,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final state = AppScope.of(context),
         epoch = AppScope.of(context).accountEpoch;
     try {
-      await state.service?.readNotification('${item['_id']}');
+      if (!await context.read<NotificationService>().markRead(item)) {
+        throw StateError('Notification read failed');
+      }
       if (!mounted || (state.persisted && !state.isCurrent(epoch))) return;
       setState(() => item['read'] = true);
       final route = item['route'];
@@ -198,6 +199,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 onPressed: () => pushAppRoute(context, '/learn'),
               ),
             ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: loading || device.deleting || items.isEmpty
+                  ? null
+                  : () => clearInboxNotifications(context),
+              child: const Text('Xóa tất cả'),
+            ),
+          ),
           for (final item in items)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -234,6 +244,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           ),
                         ],
                       ),
+                    ),
+                    IconButton(
+                      tooltip: 'Xóa thông báo',
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      onPressed: device.deleting
+                          ? null
+                          : () => deleteInboxNotification(context, item),
+                      icon: const Icon(Icons.delete_outline),
                     ),
                   ],
                 ),

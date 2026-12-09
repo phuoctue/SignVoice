@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import {beforeAll, afterAll, it, expect} from 'vitest';
 import mongoose, {Types} from 'mongoose';
 import request from 'supertest';
@@ -8,11 +9,10 @@ import {WordProgress} from '../src/models/Learning.model';
 import {SentenceUnit} from '../src/models/SentenceUnit.model';
 import {SentenceProgress} from '../src/models/SentenceProgress.model';
 import {sentenceReviewDue} from '../src/services/sentence-learning.service';
-import {guestGrantBody} from './guest-fixture';
 let userId: Types.ObjectId;
 beforeAll(async () => {
   await connectDatabase(); const app = await createApp();
-  const guest = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const guest = await legacyGuestResponse();
   userId = new Types.ObjectId(guest.body.data.user.id);
   const topics = await Category.create(Array.from({length: 8}, (_, i) => ({name: `Batch ${i}`, slug: `batch-${i}`, status: 'ACTIVE'})));
   for (const [i, topic] of topics.entries()) {

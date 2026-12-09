@@ -31,7 +31,6 @@ const suites = {
   "dictionary-metadata": { kind: "next" },
   "next-port-3": { kind: "next" },
   "next-port-8": { kind: "next" },
-  "next-port-13-guest": { kind: "next" },
   "port7-quan-tri-stage2": { kind: "next", origin: "PORT7_ORIGIN" },
   "port9-lich-hoc-thong-tin": { kind: "next", origin: "PORT9_ORIGIN" },
   "next-port-10-collections-staff": { kind: "next", origin: "PORT10_ORIGIN" },

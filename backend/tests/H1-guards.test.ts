@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import {createHash} from 'node:crypto';
 import {mkdtempSync, writeFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -15,7 +16,6 @@ import {PracticeSession} from '../src/models/PracticeSession.model';
 import {RewardDefinition, RewardVoucher, RewardGrant} from '../src/models/Reward.model';
 import {evaluateRewards, grantReward} from '../src/services/rewards.service';
 import {learningAnomaly} from '../src/services/learning-attempt-guards';
-import {guestGrantBody} from './guest-fixture';
 
 const folder = mkdtempSync(path.join(tmpdir(), 'signvoice-h1-'));
 const mediaId = createHash('sha256').update('H1 template').digest('hex');
@@ -36,7 +36,7 @@ beforeAll(async () => {
     templateFile: `${mediaId}.json`, templateSha256: createHash('sha256').update(bytes).digest('hex')}}}));
 });
 beforeEach(async () => {
-  const guest = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const guest = await legacyGuestResponse();
   userId = new Types.ObjectId(guest.body.data.user.id); auth = `Bearer ${guest.body.data.tokens.accessToken}`;
   topicId = (await Category.create({name: 'H1 guards', slug: `h1-${userId}`, status: 'ACTIVE'}))._id;
   entryId = (await DictionaryEntry.create({word: 'Xin chào', definition: 'Lời chào', categoryId: topicId, createdBy: userId, status: 'PUBLISHED',

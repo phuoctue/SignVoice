@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import { beforeAll, afterAll, it, expect } from 'vitest';
 import request from 'supertest';
 import { Types } from 'mongoose';
@@ -5,7 +6,6 @@ import { createApp } from '../src/app';
 import { connectDatabase, disconnectDatabase } from '../src/config/database';
 import { Category, DictionaryEntry, User } from '../src/models';
 import { TopicEnrollment, WordProgress } from '../src/models/Learning.model';
-import { guestGrantBody } from './guest-fixture';
 
 let app: Awaited<ReturnType<typeof createApp>>;
 let auth: string, otherAuth: string, userId: Types.ObjectId;
@@ -16,8 +16,8 @@ beforeAll(async () => {
   await connectDatabase();
   app = await createApp();
   await Promise.all([TopicEnrollment.init(), WordProgress.init()]);
-  const own = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
-  const other = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const own = await legacyGuestResponse();
+  const other = await legacyGuestResponse();
   auth = `Bearer ${own.body.data.tokens.accessToken}`;
   otherAuth = `Bearer ${other.body.data.tokens.accessToken}`;
   userId = new Types.ObjectId(own.body.data.user.id);

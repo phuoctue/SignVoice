@@ -1,5 +1,3 @@
-import '../../widgets/guest_data_panel.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -94,7 +92,6 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (state.guest) const GuestDataPanel(compact: true),
           Heading(name, size: 20),
           const SizedBox(height: 2),
           BodyText('${greeting.replaceAll(',', '')}. Cùng học vài phút nhé.'),

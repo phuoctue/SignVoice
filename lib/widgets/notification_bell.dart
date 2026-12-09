@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../core/navigation.dart';
 import 'user_avatar.dart';
+import 'notification_delete.dart';
 import '../services/notifications/notification_service.dart';
 
 Future<void> showNotificationInbox(BuildContext context) async {
@@ -328,6 +329,18 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
                   ],
                 ),
               ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed:
+                      inbox.deleting ||
+                          inbox.inboxLoading ||
+                          inbox.inbox.isEmpty
+                      ? null
+                      : () => clearInboxNotifications(context),
+                  child: const Text('Xóa tất cả'),
+                ),
+              ),
               const Divider(height: 1),
               if (inbox.inboxLoading)
                 const LinearProgressIndicator(
@@ -432,6 +445,24 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
                                             ),
                                       ),
                                     ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Xóa thông báo',
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  onPressed: marking || inbox.deleting
+                                      ? null
+                                      : () => deleteInboxNotification(
+                                          context,
+                                          item,
+                                          closePopover: true,
+                                        ),
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    size: 20,
                                   ),
                                 ),
                                 const SizedBox(width: 8),

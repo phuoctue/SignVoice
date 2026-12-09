@@ -21,18 +21,15 @@ info:
 
     Role tùy chỉnh lưu trong collection roles và được gán bằng customRoleId. API lấy permissions từ database ở mỗi request. ADMIN là alias để tương thích JWT; custom role chỉ được cấp bộ quyền đã chọn, không tự kế thừa quyền ADMIN. Không thể cấp hoặc quản lý quyền cao hơn quyền của người gọi.
 
-    ## Chế độ Guest
+    ## Chế độ khách đã ngừng cung cấp
 
-    Người dùng có thể tạo tài khoản guest tạm thời mà không cần email/password.
-    Guest có thể chuyển đổi thành tài khoản vĩnh viễn sau này.
-    Khách được xem kho công khai và một phiên thử 10 phút, tự động bắt đầu khi POST /api/v1/auth/guest thành công sau xác nhận dùng thử.
-    Máy chủ giữ hạn dùng qua refresh token và các lần vào Khách trên cùng định danh bản cài đặt.
-    Lưu hội thoại/yêu thích, bộ sưu tập riêng và đồng bộ cá nhân yêu cầu tài khoản chính thức.
-    Hết hạn chặn cả học tập/đang học/quiz; chỉ còn đọc từ điển và xem trước chủ đề công khai.
+    Chế độ dùng thử cho khách đã ngừng cung cấp. Từ điển công khai không cần đăng nhập; chức năng cá nhân yêu cầu tài khoản.
+    Chỉ giữ convert-guest để bảo toàn dữ liệu của phiên legacy còn quyền và còn hạn retention.
+    Ledger, allowance lịch sử và cleanup có kiểm soát được giữ lại; không cấp hoặc thay lượt mới.
 
     ## Giới hạn
 
-    - **AI Recognition**: Gateway /sign-ai chuyển tiếp tới service AI riêng; inference yêu cầu xác thực và phiên thử còn hạn với khách. WebSocket dùng ticket ngắn hạn từ /api/v1/guest-trial/ai-ticket.
+    - **AI Recognition**: Gateway /sign-ai chuyển tiếp tới service AI riêng; inference yêu cầu xác thực và phiên thử còn hạn với khách. WebSocket dùng ticket ngắn hạn từ /api/v1/ai/stream-ticket.
     - **OAuth**: Google/Facebook web authorization-code login; provider flags are disabled until server credentials/origins are configured. See docs/active/OAUTH_SETUP.md.
     - **Email**: Xác thực email chưa được kích hoạt
 
@@ -394,29 +391,6 @@ components:
         notes: {type: string, maxLength: 2000, default: ''}
         imageUrl: {type: string, maxLength: 1500000, default: '', description: 'HTTPS image URL or JPEG/PNG/WebP base64 data URL'}
         videoUrl: {type: string, maxLength: 2000, default: '', description: 'HTTPS URL or empty'}
-    GuestTrialStatus:
-      type: object
-      required: [state, serverNow, durationSeconds, remainingSeconds]
-      properties:
-        state:
-          type: string
-          enum: [available, active, expired, unlimited]
-        serverNow:
-          type: string
-          format: date-time
-        startedAt:
-          type: string
-          format: date-time
-        expiresAt:
-          type: string
-          format: date-time
-        durationSeconds:
-          type: integer
-          enum: [600]
-        remainingSeconds:
-          type: integer
-          nullable: true
-          minimum: 0
     TokenPair:
       type: object
       required: [ accessToken, refreshToken, accessTokenExpiresAt, refreshTokenExpiresAt ]
@@ -2264,7 +2238,7 @@ paths:
         '429': { description: Too many requests }
         '503':
           {
-            description: OAUTH_DISABLED or OAUTH_CONFIGURATION_INVALID; email and guest
+            description: OAUTH_DISABLED or OAUTH_CONFIGURATION_INVALID; email
               unaffected
           }
   /api/v1/auth/oauth/{provider}/callback:
@@ -2547,40 +2521,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-  /api/v1/auth/guest:
-    post:
-      tags:
-        - Authentication
-      summary: Tạo tài khoản guest
-      description: Tạo tài khoản guest tạm thời không cần email/password
-      operationId: createGuest
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                newGuest:
-                  type: boolean
-                  description: Tạo tài khoản khách với hạn mức 10 phút mới; khôi phục phiên cũ vẫn giữ thời hạn đã cấp.
-                deviceKey:
-                  type: string
-                  pattern: '^[a-f0-9]{64}$'
-                  description: Mã ngẫu nhiên bền vững của bản cài đặt native; trình duyệt còn dùng cookie HttpOnly signvoice_guest_device.
-      responses:
-        '201':
-          description: Tài khoản guest được tạo thành công
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  data:
-                    $ref: '#/components/schemas/AuthData'
   /api/v1/auth/convert-guest:
     post:
       tags:
@@ -3801,7 +3741,7 @@ paths:
         day per owner across both lanes; nonempty pending quiz captures reserve budget. Exact retries
         return their receipt without consuming budget. These sanity checks do not verify client recognition.
         Camera never changes stage, reviewStep or schedule. Evidence and receipts are removed by
-        owner reset/account deletion/guest discard. No images, video, landmarks, file or URL accepted.
+        owner reset/account deletion/legacy guest cleanup. No images, video, landmarks, file or URL accepted.
         Body and query are redacted in debug logs. No query fields accepted.
       parameters:
         - { in: path, name: id, required: true, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
@@ -6980,69 +6920,17 @@ paths:
         "404":
           description: File không tồn tại hoặc không có tham chiếu được xuất bản
 
-  /api/v1/guest-trial/status:
-    get:
-      tags: [Authentication]
-      summary: Xem trạng thái phiên dùng thử, không bắt đầu tính giờ
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: deviceKey
-          in: query
-          required: false
-          schema:
-            type: string
-            pattern: '^[a-f0-9]{64}$'
-          description: Định danh hạn dùng của bản cài đặt, dùng khi gắn tài khoản khách cũ; không phải token đăng nhập.
-      responses:
-        '200':
-          description: Thời điểm máy chủ và trạng thái hạn dùng; tài khoản chính thức có state unlimited
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  data:
-                    $ref: '#/components/schemas/GuestTrialStatus'
-        '401':
-          description: Chưa xác thực
-  /api/v1/guest-trial/start:
-    post:
-      tags: [Authentication]
-      summary: Bắt đầu một phiên thử 600 giây hoặc trả lại hạn cũ
-      description: Bắt đầu nguyên tử trên máy chủ; gọi lại, refresh hoặc tải lại trang không gia hạn. Phiên đã hết vẫn trả expired.
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                deviceKey:
-                  type: string
-                  pattern: '^[a-f0-9]{64}$'
-      responses:
-        '200':
-          description: Trạng thái phiên thử
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  data:
-                    $ref: '#/components/schemas/GuestTrialStatus'
-        '400':
-          description: Không chấp nhận thời hạn hoặc trường ngoài schema từ client
-        '401':
-          description: Chưa xác thực
   /api/v1/users/notifications:
+    delete:
+      tags: [Users]
+      summary: Xóa tất cả thông báo của chính tài khoản
+      description: Xóa cứng nội dung; giữ khóa lần xuất hiện có TTL để không tạo lại cùng ngày. Giới hạn 60 lần/phút/tài khoản dùng chung cho hai tiền tố URL.
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: 'Đã xóa, data.deleted là số mục bị xóa; xóa tất cả lặp lại trả 0'}
+        '400': {description: Dữ liệu không hợp lệ}
+        '401': {description: Chưa đăng nhập}
+        '429': {description: Quá giới hạn ghi}
     get:
       tags: [Users]
       summary: Thông báo từ mới và ôn tập của tài khoản
@@ -7050,10 +6938,26 @@ paths:
       security: [{bearerAuth: []}]
       responses:
         '200':
-          description: data gồm items, unread, pushConfigured
+          description: data gồm items (tối đa 50), total và unread của toàn bộ hộp thư còn hạn, pushConfigured
         '401':
           description: Chưa đăng nhập
   /api/v1/users/notifications/{id}:
+    delete:
+      tags: [Users]
+      summary: Xóa một thông báo của chính tài khoản
+      description: Xóa cứng nội dung; giữ khóa lần xuất hiện có TTL để không tạo lại cùng ngày. Giới hạn 60 lần/phút/tài khoản dùng chung cho hai tiền tố URL.
+      security: [{bearerAuth: []}]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+      responses:
+        '200': {description: 'Đã xóa, data.deleted là số mục bị xóa; xóa tất cả lặp lại trả 0'}
+        '400': {description: Dữ liệu không hợp lệ}
+        '401': {description: Chưa đăng nhập}
+        '404': {description: Không có thông báo thuộc tài khoản hoặc đã xóa}
+        '429': {description: Quá giới hạn ghi}
     patch:
       tags: [Users]
       summary: Đánh dấu thông báo của chính tài khoản là đã đọc
@@ -7077,6 +6981,34 @@ paths:
         '200': {description: Đã đọc}
         '400': {description: Dữ liệu không hợp lệ}
         '404': {description: Không có thông báo thuộc tài khoản}
+  /api/v1/notifications:
+    delete:
+      tags: [Users]
+      summary: Xóa tất cả thông báo của chính tài khoản
+      description: Xóa cứng nội dung; giữ khóa lần xuất hiện có TTL để không tạo lại cùng ngày. Giới hạn 60 lần/phút/tài khoản dùng chung cho hai tiền tố URL.
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: 'Đã xóa, data.deleted là số mục bị xóa; xóa tất cả lặp lại trả 0'}
+        '400': {description: Dữ liệu không hợp lệ}
+        '401': {description: Chưa đăng nhập}
+        '429': {description: Quá giới hạn ghi}
+  /api/v1/notifications/{id}:
+    delete:
+      tags: [Users]
+      summary: Xóa một thông báo của chính tài khoản
+      description: Xóa cứng nội dung; giữ khóa lần xuất hiện có TTL để không tạo lại cùng ngày. Giới hạn 60 lần/phút/tài khoản dùng chung cho hai tiền tố URL.
+      security: [{bearerAuth: []}]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+      responses:
+        '200': {description: 'Đã xóa, data.deleted là số mục bị xóa; xóa tất cả lặp lại trả 0'}
+        '400': {description: Dữ liệu không hợp lệ}
+        '401': {description: Chưa đăng nhập}
+        '404': {description: Không có thông báo thuộc tài khoản hoặc đã xóa}
+        '429': {description: Quá giới hạn ghi}
   /api/v1/users/notifications/test:
     post:
       tags: [Users]
@@ -7149,10 +7081,38 @@ paths:
       responses:
         '200': {description: Ảnh JPG/PNG/WebP}
         '404': {description: Không có ảnh hoặc ảnh đã được thay thế}
-  /api/v1/guest-trial/ai-ticket:
+  /api/v1/ai/stream-ticket:
     post:
       tags: [Authentication]
       summary: Cấp ticket 30 giây để mở WebSocket AI
+      description: Kết nối tới /sign-ai/v1/stream?ticket=...; gateway bỏ ticket trước khi chuyển tới AI và đóng kết nối khách tại expiresAt. Không ghi ticket vào log.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Ticket chỉ dùng cho kết nối AI, không thay access token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      ticket:
+                        type: string
+        '401':
+          description: Phiên xác thực không còn hợp lệ
+        '403':
+          description: Phiên thử chưa bắt đầu hoặc đã hết hạn
+
+  /api/v1/guest-trial/ai-ticket:
+    post:
+      deprecated: true
+      tags: [Authentication]
+      summary: Vé AI tương thích cho client tài khoản thường cũ
       description: Kết nối tới /sign-ai/v1/stream?ticket=...; gateway bỏ ticket trước khi chuyển tới AI và đóng kết nối khách tại expiresAt. Không ghi ticket vào log.
       security:
         - bearerAuth: []

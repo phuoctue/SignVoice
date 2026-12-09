@@ -90,7 +90,6 @@ class ApiClient {
   Future<void> prepareOfflineAccount(String? userId) =>
       _purgeOfflineOwner(nextUserId: userId);
   final ValueNotifier<int> sessionInvalidated = ValueNotifier(0);
-  final ValueNotifier<int> guestTrialExpired = ValueNotifier(0);
   final ValueNotifier<int> libraryChanged = ValueNotifier(0);
   final ValueNotifier<int> learningChanged = ValueNotifier(0);
   String? _libraryRevision;
@@ -244,7 +243,6 @@ class ApiClient {
         }
         throw UnauthorizedException(message: message);
       case 403:
-        if (code == 'GUEST_TRIAL_EXPIRED') guestTrialExpired.value++;
         throw ForbiddenException(
           message: message,
           code: code ?? 'FORBIDDEN',
@@ -488,15 +486,6 @@ class ApiClient {
           epoch: requiresAuth ? epoch : null,
         );
         if (requiresAuth) checkSession(epoch);
-        if ((endpoint == '${ApiConfig.authEndpoint}/convert-guest' ||
-                endpoint == '/guest-data/discard') &&
-            response.statusCode != 200) {
-          throw ApiException(
-            message: endpoint == '/guest-data/discard'
-                ? 'Chưa xác nhận được việc xóa dữ liệu khách.'
-                : 'Chưa xác nhận được kết quả chuyển tài khoản.',
-          );
-        }
         return result;
       } on TokenExpiredException {
         checkSession(epoch);
@@ -624,7 +613,6 @@ class ApiClient {
     _invalidateReads();
     _client.close();
     sessionInvalidated.dispose();
-    guestTrialExpired.dispose();
     libraryChanged.dispose();
     learningChanged.dispose();
   }

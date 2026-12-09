@@ -1,3 +1,4 @@
+import {legacyGuestResponse} from './guest-fixture';
 import fs from 'node:fs';
 import {access} from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -21,7 +22,6 @@ import { recordPracticeResults } from '../src/services/learning-practice.service
 import { clearOwnedData, userTransaction } from '../src/services/user-data.service';
 import { requestLogger } from '../src/common/middlewares/requestLogger';
 import { env } from '../src/config/env';
-import { guestGrantBody } from './guest-fixture';
 import { isCameraExempt } from '../src/services/camera-exemption';
 import { cameraPolicy, isLessonUnlocked, recordCameraAttempt } from '../src/services/camera-practice.service';
 import { startCollectionQuiz, getReviewQuiz, checkReviewRecall, submitReviewQuiz } from '../src/services/review-quiz.service';
@@ -72,8 +72,8 @@ async function finishCameras(sessionId: Types.ObjectId) {
 beforeAll(async () => {
   await connectDatabase(); app = await createApp();
   await Promise.all([TopicEnrollment.init(), WordProgress.init(), LearningEvent.init(), PracticeSession.init()]);
-  const a = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
-  const b = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const a = await legacyGuestResponse();
+  const b = await legacyGuestResponse();
   auth = `Bearer ${a.body.data.tokens.accessToken}`; otherAuth = `Bearer ${b.body.data.tokens.accessToken}`;
   user = new Types.ObjectId(a.body.data.user.id); other = new Types.ObjectId(b.body.data.user.id);
   topic = (await Category.create({ name: 'Camera fixture', slug: 'camera-fixture', status: 'ACTIVE' }))._id;
@@ -82,7 +82,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   // Each case gets its own production limiter bucket, including reset/race cases.
-  const owner = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+  const owner = await legacyGuestResponse();
   auth = `Bearer ${owner.body.data.tokens.accessToken}`;
   user = new Types.ObjectId(owner.body.data.user.id);
   vi.stubEnv('CAMERA_GATE_ENABLED', 'true');
@@ -612,16 +612,6 @@ describe('camera evidence and server lesson gate', () => {
     expect(await LearningEvent.countDocuments({ userId: owner, kind: 'CAMERA' })).toBe(0);
     expect(await User.exists({ _id: owner })).toBeNull();
   });
-  it('removes camera progress and receipts through guest discard after trial expiry', async () => {
-    const created = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
-    const owner = new Types.ObjectId(created.body.data.user.id), token = `Bearer ${created.body.data.tokens.accessToken}`;
-    await TopicEnrollment.create({ userId: owner, topicId: topic }); await post({}, token).expect(200);
-    await User.collection.updateOne({ _id: owner }, { $set: { guestGrantedAt: new Date(Date.now() - 601000) } });
-    const current = (await User.findById(owner).select('+dataVersion'))!;
-    await request(app).post('/api/v1/guest-data/discard').set('Authorization', token).send({ expectedDataVersion: current.dataVersion, confirmDiscard: true }).expect(200);
-    expect(await WordProgress.countDocuments({ userId: owner })).toBe(0);
-    expect(await LearningEvent.countDocuments({ userId: owner, kind: 'CAMERA' })).toBe(0);
-  });
   it('redacts camera body even under debug logging and rejects sensitive extras without logging them', async () => {
     const previous = env.LOG_LEVEL; env.LOG_LEVEL = 'debug';
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -635,7 +625,7 @@ describe('camera evidence and server lesson gate', () => {
   });
   it('denies expired guest writes including direct service transactions', async () => {
     // Own guest: the shared owner may already have spent its per-minute camera quota in this file.
-    const created = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+    const created = await legacyGuestResponse();
     const guest = new Types.ObjectId(created.body.data.user.id);
     const guestAuth = `Bearer ${created.body.data.tokens.accessToken}`;
     await TopicEnrollment.create({ userId: guest, topicId: topic });
@@ -647,7 +637,7 @@ describe('camera evidence and server lesson gate', () => {
     expect(await LearningEvent.countDocuments({ userId: guest, kind: 'CAMERA' })).toBe(1);
   });
   it('limits submissions to sixty per minute per owner including replay', async () => {
-    const created = await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+    const created = await legacyGuestResponse();
     const rateOwner = new Types.ObjectId(created.body.data.user.id);
     const rateAuth = `Bearer ${created.body.data.tokens.accessToken}`;
     await TopicEnrollment.create({ userId: rateOwner, topicId: topic });

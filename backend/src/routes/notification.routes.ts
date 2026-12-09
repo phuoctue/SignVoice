@@ -1,23 +1,35 @@
 import {Router} from 'express';
+import {rateLimit} from 'express-rate-limit';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {requireAuth} from '../common/middlewares/auth.middleware';
 import {validate} from '../common/middlewares/validate.middleware';
 import {idParams} from '../validation/user-data.validation';
 import {NotificationDevice, UserNotification} from '../models/Notification.model';
-import {pushConfigured, refreshNotifications, deliverNotificationBatch} from '../services/notification.service';
+import {pushConfigured, refreshNotifications, deliverNotificationBatch, deleteNotifications} from '../services/notification.service';
 import {UserSettings} from '../models/UserSettings.model';
 import {missing, userTransaction} from '../services/user-data.service';
 import {AppError} from '../common/errors/AppError';
 import {AuthSession} from '../models/AuthSession.model';
 
+export const notificationDeletionRouter = Router();
+const deleteLimit = rateLimit({windowMs: 60000, limit: 60, keyGenerator: req => String(req.user!.id),
+  standardHeaders: 'draft-8', legacyHeaders: false,
+  message: {success: false, error: {code: 'NOTIFICATION_RATE_LIMITED', message: 'Bạn hãy chờ một chút rồi thử lại.'}}});
+notificationDeletionRouter.delete(['/notifications', '/notifications/:id'], requireAuth, deleteLimit,
+  validate(z.object({params: idParams.partial(), query: z.object({}).strict(), body: z.object({}).strict().optional()})), async (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {res.json({success: true, data: {deleted: await deleteNotifications(req.user!.id, req.params.id)}});}
+    catch (error) {next(error);}
+  });
 const router = Router();
+router.use(notificationDeletionRouter);
 router.use(requireAuth, (_req, res, next) => {res.setHeader('Cache-Control', 'no-store'); next();});
 router.get('/notifications', async (req, res, next) => {
   try {
     const reminderKey = await refreshNotifications(req.user!.id);
     const items = await UserNotification.find({userId: req.user!.id, expiresAt: {$gt: new Date()}}).sort({createdAt: -1, _id: -1}).limit(50).lean();
-    res.json({success: true, data: {items: items.map(item => ({...item, ...(reminderKey && item.key === reminderKey ? {browserReminder: true} : {})})), unread: items.filter(item => !item.read).length, pushConfigured: pushConfigured()}});
+    res.json({success: true, data: {items: items.map(item => ({...item, ...(reminderKey && item.key === reminderKey ? {browserReminder: true} : {})})), total: await UserNotification.countDocuments({userId: req.user!.id, expiresAt: {$gt: new Date()}}), unread: await UserNotification.countDocuments({userId: req.user!.id, expiresAt: {$gt: new Date()}, read: false}), pushConfigured: pushConfigured()}});
   } catch (error) {next(error);}
 });
 router.post('/notifications/test', validate(z.object({body: z.object({}).strict()})), async (req, res, next) => {

@@ -9,7 +9,7 @@ import { SignVideo } from "../../../components/ui/sign-video";
 import { SiteFrame } from "../../../components/ui/site-frame";
 import { dictionaryId, entryDescription, splitEntryNotes } from "../../../lib/dictionary-query";
 import { pageDictionary, publicDictionary } from "../../../lib/public-dictionary";
-import { pageMetadata } from "../../../lib/site-metadata";
+import { definedTermJsonLd, pageMetadata, serializeJsonLd } from "../../../lib/site-metadata";
 import MissingSign from "./not-found";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +30,9 @@ export async function generateMetadata({ params }: DetailProps) {
   const entry = id ? await readEntry(id) : null;
   if (!entry) return {
     title: entry === null ? "Không tìm thấy ký hiệu | SignVoice" : "Từ điển ký hiệu | SignVoice",
+    description: entry === null
+      ? "Ký hiệu này không tồn tại hoặc đã bị gỡ khỏi từ điển công khai SignVoice."
+      : "Tra cứu từ vựng và video mẫu ngôn ngữ ký hiệu Việt Nam trên SignVoice.",
     robots: { index: false },
   };
   const definition = entryDescription(entry).trim().replace(/\s+/g, " ");
@@ -69,12 +72,24 @@ export default async function Detail({ params }: DetailProps) {
   const gallery = galleryImages.length > 0 && <div className="sign-gallery">
     {galleryImages.map((src, index) =>
       // biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
-      <img src={src} alt={`Ảnh minh họa ${index + 1} cho ký hiệu ${entry.word}`} loading="lazy" key={src} />)}
+      <img src={src} alt={`Ảnh minh họa ${index + 1} cho ký hiệu ${entry.word}`} width={320} height={180} loading="lazy" decoding="async" key={src} />)}
   </div>;
   const { guidance, technical, licensePaths } = splitEntryNotes(entry.notes);
   const hasSourceInfo = Boolean(technical || licensePaths.length);
+  const entrySummary = entryDescription(entry);
+  const videoDescribedBy = guidance ? "entry-definition entry-guidance" : "entry-definition";
+  const structuredData = definedTermJsonLd({
+    id: entry.id,
+    word: entry.word,
+    description: entrySummary,
+    categoryName: entry.category.name,
+    imagePath: entry.posterPath ?? entry.imagePaths[0],
+  });
 
-  return <div className="dictionary-loaded"><SiteFrame current="detail">
+  return <div className="dictionary-loaded">
+    {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Schema.org DefinedTerm JSON-LD escaped by serializeJsonLd. */}
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
+    <SiteFrame current="detail">
     <div className="wrap detail">
       <nav className="crumb" aria-label="Đường dẫn trang">
         <a href="/tu-dien">Từ điển ký hiệu</a>
@@ -92,7 +107,7 @@ export default async function Detail({ params }: DetailProps) {
         <section className="media-panel" aria-labelledby="video-title">
           <h2 id="video-title">{entry.videoPath ? "Video ký hiệu" : "Mẫu ký hiệu"}</h2>
           {entry.videoPath ? (
-            <SignVideo src={entry.videoPath} poster={entry.posterPath} label={`Video ký hiệu ${entry.word}`} />
+            <SignVideo src={entry.videoPath} poster={entry.posterPath} label={`Video ký hiệu ${entry.word}`} describedBy={videoDescribedBy} />
           ) : <>
             <EntryArtwork entry={entry} detail />
             <p className="video-missing">Mục từ này chưa có video</p>
@@ -100,9 +115,9 @@ export default async function Detail({ params }: DetailProps) {
           {gallery}
         </section>
         <div className="definition">
-          <section><h2>Nghĩa</h2><p>{entryDescription(entry)}</p></section>
+          <section><h2>Nghĩa</h2><p id="entry-definition">{entrySummary}</p></section>
           {entry.usageExample?.trim() && <section><h2>Ví dụ sử dụng</h2><blockquote>{entry.usageExample}</blockquote></section>}
-          {guidance && <section><h2>Hướng dẫn</h2><p className="entry-notes">{guidance}</p></section>}
+          {guidance && <section><h2>Hướng dẫn</h2><p id="entry-guidance" className="entry-notes">{guidance}</p></section>}
           {hasSourceInfo && (
             <details className="source-details">
               <summary>

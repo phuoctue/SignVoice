@@ -14,7 +14,7 @@ import { TopicEnrollment, WordProgress, PersonalWord } from '../models/Learning.
 import { LearningEvent } from '../models/LearningEvent.model';
 import { PracticeSession } from '../models/PracticeSession.model';
 import {SentenceProgress, SentenceExercise} from '../models/SentenceProgress.model';
-import {NotificationDevice, UserNotification} from '../models/Notification.model';
+import {NotificationDevice, NotificationDismissal, UserNotification} from '../models/Notification.model';
 import {SignCollection,SignNote,CollectionReport} from '../models/SignCollection.model';
 import {CollectionImport} from '../models/CollectionImport.model';
 import {RewardGrant, RewardEvaluation, RewardVoucher} from '../models/Reward.model';
@@ -66,6 +66,7 @@ export async function clearOwnedData(userId: Types.ObjectId, session: ClientSess
   const conversations = await Conversation.deleteMany({userId}, {session});
   const history = await SearchHistory.deleteMany({userId}, {session});
   const settings = await UserSettings.deleteOne({userId}, {session});
+  await NotificationDismissal.collection.deleteMany({userId}, {session});
   if (deletingAccount) {
     await RewardGrant.deleteMany({userId}, {session});
     await RewardEvaluation.deleteOne({userId}, {session});

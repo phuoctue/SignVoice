@@ -35,8 +35,6 @@ import 'features/library/library_screens.dart';
 import 'features/profile/profile_screens.dart';
 import 'features/system/system_screens.dart';
 import 'features/recognition/live_camera_screen.dart';
-import 'widgets/guest_access_gate.dart';
-import 'widgets/guest_data_panel.dart' show confirmGuestLogout;
 import 'widgets/ui.dart';
 import 'features/learning/learning_hub.dart';
 import 'features/learning/learning_history_screen.dart';
@@ -222,7 +220,7 @@ class _SignVoiceAppState extends State<SignVoiceApp>
       _libraryTimer?.cancel();
     }
     if (_notificationsStarted && lifecycle == AppLifecycleState.resumed) {
-      auth.refreshUser().then((_) => auth.loadGuestTrial());
+      auth.refreshUser();
       notifications.refreshInbox();
       notifications.retry();
     }
@@ -405,9 +403,7 @@ class AccessGate extends StatelessWidget {
   const AccessGate({
     super.key,
     required this.screenId,
-    this.guestChecked = false,
   });
-  final bool guestChecked;
   final String screenId;
 
   @override
@@ -441,13 +437,7 @@ class AccessGate extends StatelessWidget {
       return AuthScreen(returnRoute: screenId);
     }
     final state = AppScope.of(context);
-    final guestStatusOnly =
-        auth.user?.isGuest == true &&
-        (auth.trial?.dataState != 'trial_active' ||
-            auth.trialExpired ||
-            auth.trialLoading ||
-            auth.trialError != null);
-    if (state.persisted && !state.ready && !guestStatusOnly) {
+    if (state.persisted && !state.ready) {
       return Scaffold(
         appBar: AppBar(title: const Text('Dữ liệu tài khoản')),
         body: Center(
@@ -466,10 +456,6 @@ class AccessGate extends StatelessWidget {
                     ),
                     TextButton(
                       onPressed: () async {
-                        if (auth.user?.isGuest == true &&
-                            !await confirmGuestLogout(context)) {
-                          return;
-                        }
                         await auth.logout();
                       },
                       child: const Text('Đăng xuất'),
@@ -478,48 +464,6 @@ class AccessGate extends StatelessWidget {
                 ),
         ),
       );
-    }
-    if (auth.user?.isGuest == true && !guestChecked) {
-      final uri = Uri.parse(screenId);
-      final publicCatalog =
-          const {
-            'S22',
-            'S23',
-            'catalog',
-            'S27',
-            'S28',
-            'S25',
-          }.contains(screenId) ||
-          screenId.startsWith('/dictionary/') ||
-          (uri.path.startsWith('/learn/topic/') &&
-              uri.queryParameters['study'] != '1' &&
-              uri.queryParameters['sentences'] != '1');
-      if (!publicCatalog) {
-        final permanent =
-            const {
-              'S20',
-              'S21',
-              'S24',
-              'S25',
-              'S26',
-              'S27',
-              'S28',
-              'S29',
-              'S30',
-              'S31',
-              '/study-reminder',
-              '/notifications',
-              '/rewards',
-              '/learn/personal',
-            }.contains(screenId) ||
-            screenId.startsWith('/collections/') ||
-            uri.path == '/learn' && uri.queryParameters['tab'] == '2';
-        return GuestAccessGate(
-          permanentOnly: permanent,
-          returnRoute: screenId,
-          child: AccessGate(screenId: screenId, guestChecked: true),
-        );
-      }
     }
     final isAdminRoute = screenId == 'admin' || screenId.startsWith('/admin/');
     final resource = screenId.startsWith('/admin/collections/')
@@ -603,13 +547,7 @@ class AccessGate extends StatelessWidget {
       final page = screenId == '/rewards' ? const RewardsScreen() : screenId == '/notifications'
           ? const NotificationsScreen()
           : const StudyReminderScreen();
-      return auth.user?.isGuest == true
-          ? GuestAccessGate(
-              permanentOnly: true,
-              returnRoute: screenId,
-              child: page,
-            )
-          : page;
+      return page;
     }
     if (screenId.startsWith('/staff/')) {
       return StaffWorkspaceScreen(path: screenId);
@@ -670,13 +608,7 @@ class AccessGate extends StatelessWidget {
     }
     if (screenId.startsWith('/conversations/')) {
       final child = HistoryDetailScreen(id: screenId.split('/').last);
-      return auth.user?.isGuest == true
-          ? GuestAccessGate(
-              permanentOnly: true,
-              returnRoute: screenId,
-              child: child,
-            )
-          : child;
+      return child;
     }
     final page = screenFor(screenId);
     return page;

@@ -11,7 +11,6 @@ import '../../models/user_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/auth/google_sign_in_native.dart';
 import '../../services/user/avatar_picker.dart';
-import '../../widgets/guest_data_panel.dart';
 import '../../widgets/ui.dart';
 import '../../services/api/user_error.dart';
 import '../../widgets/user_avatar.dart';
@@ -36,7 +35,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         final auth = context.read<AuthProvider>();
-        auth.refreshUser().then((_) => auth.loadGuestTrial());
+        auth.refreshUser();
       }
     });
   }
@@ -97,7 +96,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           SignVoiceBadge(_roleLabel(auth)),
           if (state.guest) ...[
             const SizedBox(height: 12),
-            const GuestDataPanel(returnRoute: 'S25'),
+            const Notice('Vui lòng đăng nhập để tiếp tục.'),
           ],
         ],
       ),
@@ -175,12 +174,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           title: state.guest ? 'Kết thúc dùng thử' : 'Đăng xuất',
           color: AppColors.red,
           onTap: () async {
-            final epoch = auth.accountEpoch;
-            if (await confirmGuestLogout(context)) {
-              if (!context.mounted || auth.accountEpoch != epoch) return;
-              await auth.logout();
-              if (context.mounted) openRoot(context, 'S05');
-            }
+            await auth.logout();
+            if (context.mounted) openRoot(context, 'S05');
           },
         ),
       ],
@@ -274,7 +269,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (state.guest)
-            const GuestDataPanel(returnRoute: 'S25')
+            const Notice('Vui lòng đăng nhập để tiếp tục.')
           else
             AppCard(
               padding: const EdgeInsets.all(16),
@@ -376,12 +371,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             title: state.guest ? 'Kết thúc dùng thử' : 'Đăng xuất',
             color: AppColors.red,
             onTap: () async {
-              final epoch = auth.accountEpoch;
-              if (await confirmGuestLogout(context)) {
-                if (!context.mounted || auth.accountEpoch != epoch) return;
-                await auth.logout();
-                if (context.mounted) openRoot(context, 'S05');
-              }
+              await auth.logout();
+              if (context.mounted) openRoot(context, 'S05');
             },
           ),
         ],

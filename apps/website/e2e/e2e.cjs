@@ -553,7 +553,7 @@ async function checkHeader(browser) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: "light", reducedMotion: "reduce" });
     try {
       await visit(page, "/");
-      const mobile = width <= 640;
+      const mobile = width < 1024;
       const menu = page.locator(".mobile-navigation summary");
       const focus = async () => page.locator(":focus").evaluate(node => node.getAttribute("aria-label") || node.textContent.trim());
       await page.keyboard.press("Tab");
@@ -699,12 +699,12 @@ async function checkLocalLauncher() {
   assert.match(site, /^http:\/\/127\.0\.0\.1:\d+$/, "W3_LOCAL_ORIGIN must be a loopback HTTP origin");
   const ready = await fetch(site + "/health/ready");
   assert.equal(ready.status, 200);
-  const guestPreflight = await fetch(site + "/api/v1/auth/guest", { method: "OPTIONS", headers: {
+  const loginPreflight = await fetch(site + "/api/v1/auth/login", { method: "OPTIONS", headers: {
     Origin: site, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type",
   } });
-  assert.equal(guestPreflight.status, 204);
-  assert.equal(guestPreflight.headers.get("access-control-allow-origin"), site);
-  assert.equal(guestPreflight.headers.get("access-control-allow-credentials"), "true");
+  assert.equal(loginPreflight.status, 204);
+  assert.equal(loginPreflight.headers.get("access-control-allow-origin"), site);
+  assert.equal(loginPreflight.headers.get("access-control-allow-credentials"), "true");
   assert.match(await (await fetch(site + "/app")).text(), /\/_next\/static\//, "/app is served by Next");
   assert.doesNotMatch(await (await fetch(site + "/app/future")).text(), /\/_next\/static\//, "unlisted app paths never reach Next");
   if (process.env.W3_LOCAL_SKIP_AI !== "1") {

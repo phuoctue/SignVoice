@@ -8,8 +8,7 @@ import request from 'supertest';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {createApp} from '../src/app';
 import {LifecycleEvent, GuestLifecycleOutbox, GuestLifecycleCounter} from '../src/models/GuestLifecycle.model';
-import {appendCoverageBarrier, ensureGuestOutbox} from '../src/services/guest-lifecycle-outbox.service';
-import {guestGrantBody} from './guest-fixture';
+import {appendGuestEvent, appendCoverageBarrier, ensureGuestOutbox} from '../src/services/guest-lifecycle-outbox.service';
 import {authClock} from '../src/services/auth-clock';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -125,10 +124,10 @@ it('exports barriers through the shared counter, checkpoints only contiguous dur
   } finally {await sink.close();}
 });
 
-it('never waits for an unreachable external sink before acknowledging discard, and retries with backoff', async () => {
+it('keeps committing outbox events while the external sink is unreachable, and retries with backoff', async () => {
   const {GuestLedgerExporter} = await import('../src/services/guest-ledger.service');
   const app = await createApp();
-  const a = (await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201)).body.data;
+  await ensureGuestOutbox();
   const counter = (await GuestLifecycleCounter.findById('lifecycle'))!;
   const exporter = new GuestLedgerExporter({streamEpoch: counter.streamEpoch,
     checkpoint: async () => {throw new Error('offline');}, append: async () => {throw new Error('offline');}, close: async () => {}});
@@ -136,10 +135,8 @@ it('never waits for an unreachable external sink before acknowledging discard, a
   expect(exporter.status).toMatchObject({degraded: true, retryMs: 2000});
   await expect(exporter.exportOnce()).rejects.toThrow('offline');
   expect(exporter.status.retryMs).toBe(4000);
-  const status = await request(app).get('/api/v1/guest-trial/status').set('Authorization', 'Bearer ' + a.tokens.accessToken).expect(200);
-  await request(app).post('/api/v1/guest-data/discard').set('Authorization', 'Bearer ' + a.tokens.accessToken)
-    .send({confirmDiscard: true, expectedDataVersion: status.body.data.dataVersion}).expect(200);
-  expect(await GuestLifecycleOutbox.countDocuments({kind: 'DISCARDED', 'payload.guestUserId': a.user.id})).toBe(1);
+  await appendCoverageBarrier();
+  expect(await GuestLifecycleOutbox.countDocuments({kind: 'BARRIER'})).toBeGreaterThan(0);
 });
 
 it('disables exporter without a configured external location and never chooses a repository default', async () => {
@@ -282,7 +279,10 @@ it('starts, ticks and stops the real exporter without idle barrier flooding, the
     await scheduled[9].callback();
     expect(await GuestLifecycleOutbox.countDocuments({kind: 'BARRIER'})).toBe(2);
     const app = await createApp();
-    await request(app).post('/api/v1/auth/guest').send(guestGrantBody()).expect(201);
+    await mongoose.connection.transaction(async transaction => {
+      await appendGuestEvent('EXPIRED_CLEANED', {guestUserId: 'a'.repeat(24), deadline: now.toISOString(),
+        dataVersion: 0, reason: 'ordinary_expired', deletedAt: now.toISOString()}, transaction);
+    });
     await scheduled[10].callback();
     expect(await GuestLifecycleOutbox.countDocuments({kind: 'BARRIER'})).toBe(3);
     const counter = (await GuestLifecycleCounter.findById('lifecycle'))!;

@@ -3,7 +3,7 @@ import mongoose, {Types} from 'mongoose';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {User} from '../src/models/User.model';
 import {GuestCleanupControl} from '../src/models/GuestCleanupControl.model';
-import {createGuestAccount} from '../src/services/auth.service';
+import {createGuestAccount} from './guest-fixture';
 import {GuestLifecycleOutbox} from '../src/models/GuestLifecycle.model';
 import {setLegacyActivation} from '../scripts/guest-retention-activate';
 import {changeCleanupControl, clearStaleCleanupLease, waitForCleanupDrain} from '../scripts/guest-cleanup-control';
