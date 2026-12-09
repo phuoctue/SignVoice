@@ -13,7 +13,7 @@ const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) =>
   (req: Request, res: Response, next: NextFunction) => {void fn(req, res).catch(next);};
 const words = vocab as string[];
 const MAX_BYTES = 8 * 1024 * 1024;
-const savedOnly = {driveFileId: {$type: 'string', $ne: ''}};
+const savedOnly = {driveFileId: {$type: 'string' as const, $ne: ''}};
 const bodySchema = z.object({
   takeId: z.string().uuid().transform(value => value.toLowerCase()),
   word: z.enum(words as [string, ...string[]]),
