@@ -171,10 +171,21 @@ class SentenceUnitItem {
 }
 
 class TopicSentencesData {
-  const TopicSentencesData({required this.units, required this.summary});
+  const TopicSentencesData({
+    required this.units,
+    required this.summary,
+    this.totalDue,
+    this.batchLimit,
+  });
 
   final List<SentenceUnitItem> units;
   final SentenceUnitSummary summary;
+
+  /// Authoritative total due sentences before server batch limit (e.g. >30).
+  final int? totalDue;
+
+  /// Server batch size limit returned by /learning/sentences/review-due (default 30).
+  final int? batchLimit;
 }
 
 class SentenceExerciseOption {
@@ -907,7 +918,12 @@ TopicSentencesData? decodeSentenceReviewDue(Object? value) {
     },
   });
   if (decoded == null || decoded.units.any((u) => u.locked)) return null;
-  return decoded;
+  return TopicSentencesData(
+    units: decoded.units,
+    summary: decoded.summary,
+    totalDue: due,
+    batchLimit: _positiveInt(value['limit']),
+  );
 }
 
 class SentenceService {

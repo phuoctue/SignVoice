@@ -64,6 +64,10 @@ export function sentencePublicationLabels(unit: Pick<SentenceUnitItem, "reviewSt
 export type TopicSentencesData = {
 	units: SentenceUnitItem[];
 	summary: SentenceUnitSummary;
+	/** Authoritative total due sentences before server batch limit (e.g. >30). */
+	totalDue?: number;
+	/** Server batch size limit returned by /sentences/review-due (default 30). */
+	batchLimit?: number;
 };
 
 export type SentenceExerciseOption = {
@@ -538,7 +542,7 @@ export function decodeSentenceReviewDue(
 		return undefined;
 	const units = raw.units.map(decodeSentenceUnit);
 	if (units.some((u) => !u || u.locked)) return undefined;
-	return decodeTopicSentences({
+	const decoded = decodeTopicSentences({
 		units: raw.units,
 		summary: {
 			total: units.length,
@@ -548,6 +552,12 @@ export function decodeSentenceReviewDue(
 			meaningCorrect: units.filter((u) => u?.progress?.meaningCorrect).length,
 		},
 	});
+	if (!decoded) return undefined;
+	return {
+		...decoded,
+		totalDue: summary.due,
+		...(isPositiveInt(raw.limit) ? { batchLimit: raw.limit } : {}),
+	};
 }
 export function fetchSentenceReviewDue(
 	request: SessionRequest,
@@ -698,3 +708,134 @@ export const SENTENCE_EXERCISE_TYPE_LABELS: Record<SentenceExerciseType, string>
 	WATCH_AND_PICK_MEANING: "Xem video · Chọn nghĩa",
 	ARRANGE_SIGNS: "Sắp xếp ký hiệu",
 };
+
+const SENTENCE_SESSION_TTL_MS = 30 * 60 * 1000;
+const SENTENCE_SESSION_PREFIX = "signvoice:sentence-review-session:";
+
+export type SentenceSessionVerdictEntry = {
+	exerciseId: string;
+	verdict: SentenceAnswerVerdict;
+};
+
+export type SentenceReviewSessionSnapshot = {
+	savedAt: number;
+	activeUnitId?: string;
+	showCompletion?: boolean;
+	tally: { answered: number; correct: number; firstTryCorrect: number };
+	verdictsByUnit: Record<string, SentenceSessionVerdictEntry>;
+	submittedExerciseIds: string[];
+};
+
+export function sentenceSessionStorageKey(scope: {
+	accountKey?: string;
+	topicId?: string;
+	reviewOnly: boolean;
+	fromTodayReview?: boolean;
+}): string {
+	return `${SENTENCE_SESSION_PREFIX}${scope.accountKey || "default"}:${scope.reviewOnly ? "review" : "learn"}:${scope.fromTodayReview ? "today" : "direct"}:${scope.topicId || "all"}`;
+}
+
+/** Preserves previously revealed meaning/gloss when a retry returns an idempotent replay receipt. */
+export function mergeReplayedVerdict(
+	incoming: SentenceAnswerVerdict,
+	previous?: SentenceAnswerVerdict,
+): SentenceAnswerVerdict {
+	if (!incoming.replayed || !previous) return incoming;
+	return {
+		...incoming,
+		...(incoming.vietnameseMeaning
+			? {}
+			: previous.vietnameseMeaning
+				? { vietnameseMeaning: previous.vietnameseMeaning }
+				: {}),
+		...(incoming.signGloss
+			? {}
+			: previous.signGloss
+				? { signGloss: previous.signGloss }
+				: {}),
+	};
+}
+
+export function readSentenceSessionSnapshot(
+	key: string,
+	nowMs = Date.now(),
+	storage?: Pick<Storage, "getItem" | "removeItem">,
+): SentenceReviewSessionSnapshot | undefined {
+	try {
+		const target = storage ?? (typeof window !== "undefined" ? window.sessionStorage : undefined);
+		const rawText = target?.getItem(key);
+		if (!rawText) return undefined;
+		const parsed = record(JSON.parse(rawText));
+		if (!parsed || typeof parsed.savedAt !== "number" || nowMs - parsed.savedAt > SENTENCE_SESSION_TTL_MS) {
+			target?.removeItem(key);
+			return undefined;
+		}
+		const rawTally = record(parsed.tally);
+		if (
+			!rawTally ||
+			!isNonNegativeInt(rawTally.answered) ||
+			!isNonNegativeInt(rawTally.correct) ||
+			!isNonNegativeInt(rawTally.firstTryCorrect)
+		) {
+			return undefined;
+		}
+		const verdictsByUnit: Record<string, SentenceSessionVerdictEntry> = {};
+		const rawVerdicts = record(parsed.verdictsByUnit);
+		if (rawVerdicts) {
+			for (const [unitId, entry] of Object.entries(rawVerdicts)) {
+				const rawEntry = record(entry);
+				const decodedVerdict = decodeSentenceAnswerVerdict(rawEntry?.verdict);
+				if (isObjectId(unitId) && isObjectId(rawEntry?.exerciseId) && decodedVerdict) {
+					verdictsByUnit[unitId.toLowerCase()] = {
+						exerciseId: rawEntry.exerciseId.toLowerCase(),
+						verdict: decodedVerdict,
+					};
+				}
+			}
+		}
+		const submittedExerciseIds = Array.isArray(parsed.submittedExerciseIds)
+			? parsed.submittedExerciseIds
+					.filter((id): id is string => isObjectId(id))
+					.map((id) => id.toLowerCase())
+			: [];
+		return {
+			savedAt: parsed.savedAt,
+			...(isObjectId(parsed.activeUnitId) ? { activeUnitId: parsed.activeUnitId.toLowerCase() } : {}),
+			...(typeof parsed.showCompletion === "boolean" ? { showCompletion: parsed.showCompletion } : {}),
+			tally: {
+				answered: rawTally.answered,
+				correct: rawTally.correct,
+				firstTryCorrect: rawTally.firstTryCorrect,
+			},
+			verdictsByUnit,
+			submittedExerciseIds: [...new Set(submittedExerciseIds)],
+		};
+	} catch {
+		return undefined;
+	}
+}
+
+export function writeSentenceSessionSnapshot(
+	key: string,
+	snapshot: SentenceReviewSessionSnapshot,
+	storage?: Pick<Storage, "setItem">,
+): void {
+	try {
+		const target = storage ?? (typeof window !== "undefined" ? window.sessionStorage : undefined);
+		target?.setItem(key, JSON.stringify(snapshot));
+	} catch {
+		// Ignore unavailable/full sessionStorage.
+	}
+}
+
+export function clearSentenceSessionSnapshot(
+	key: string,
+	storage?: Pick<Storage, "removeItem">,
+): void {
+	try {
+		const target = storage ?? (typeof window !== "undefined" ? window.sessionStorage : undefined);
+		target?.removeItem(key);
+	} catch {
+		// Ignore unavailable sessionStorage.
+	}
+}

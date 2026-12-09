@@ -27,17 +27,21 @@ import {
 	studyingRoute,
 } from "../../../../../../lib/app-routes";
 import {
+	buildTodayReviewPlan,
 	estimateSessionQuestions,
 	fetchReviewQueue,
 	mapReviewQueueError,
+	readPreferredReviewFormat,
 	REVIEW_DURATION_OPTIONS,
+	REVIEW_SENTENCE_BATCH_LIMIT,
 	type ReviewQueueData,
 	type ReviewStartFormat,
 	type ReviewStartMinutes,
+	SENTENCE_REVIEW_TODAY_HREF,
 	startTodayReview,
-	summarizeReviewQueue,
+	WEB_DEFAULT_REVIEW_FORMAT,
+	writePreferredReviewFormat,
 } from "../../../../../../lib/learning-review-queue";
-import { sentenceReviewHref } from "../../../../../../lib/sentence-api";
 import { LearningError, LearningRefresh } from "../../learn-controls";
 import "../review-quiz.css";
 import "./today-review.css";
@@ -45,7 +49,8 @@ import "./today-review.css";
 const SKELETON_ROWS = ["tr-sk-1", "tr-sk-2", "tr-sk-3"] as const;
 
 export function TodayReviewScreen() {
-	const { request } = useAppAccount();
+	const { request, id: accountId } = useAppAccount();
+	const accountKey = accountId ?? "default";
 	const router = useRouter();
 
 	const [queue, setQueue] = useState<ReviewQueueData>();
@@ -54,13 +59,26 @@ export function TodayReviewScreen() {
 	const [revision, setRevision] = useState(0);
 
 	const [minutes, setMinutes] = useState<ReviewStartMinutes>(5);
-	const [format, setFormat] = useState<ReviewStartFormat>("VIDEO_CHOICE");
+	const [format, setFormat] = useState<ReviewStartFormat>(WEB_DEFAULT_REVIEW_FORMAT);
+	const [formatRemembered, setFormatRemembered] = useState(false);
 	const [starting, setStarting] = useState(false);
 	const [startError, setStartError] = useState("");
 	const [startErrorCode, setStartErrorCode] = useState("");
 
 	const startAbort = useRef<AbortController | null>(null);
 	const headingRef = useRef<HTMLHeadingElement>(null);
+
+	useEffect(() => {
+		const pref = readPreferredReviewFormat(accountKey);
+		setFormat(pref.format);
+		setFormatRemembered(pref.remembered);
+	}, [accountKey]);
+
+	function selectFormat(nextFormat: ReviewStartFormat) {
+		setFormat(nextFormat);
+		setFormatRemembered(true);
+		writePreferredReviewFormat(nextFormat, accountKey);
+	}
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly triggers reload.
 	useEffect(() => {
@@ -124,12 +142,17 @@ export function TodayReviewScreen() {
 		}
 	}
 
-	const summary = queue ? summarizeReviewQueue(queue) : null;
+	const plan = queue ? buildTodayReviewPlan(queue, minutes) : null;
+	const summary = plan?.summary ?? null;
 	const wordItems = queue?.items.filter((item) => item.type === "WORD") ?? [];
 	const sentenceItems = queue?.items.filter((item) => item.type === "SENTENCE") ?? [];
-	const estimatedCount = summary
-		? estimateSessionQuestions(minutes, summary.remaining, summary.wordItemCount)
-		: 0;
+	const estimatedCount = plan?.wordStepCount ?? 0;
+	const remainingCopy =
+		summary && summary.reviewedToday !== null && summary.dailyLimit !== null
+			? summary.remaining === 0
+				? `Đã đạt mục tiêu hôm nay (${summary.reviewedToday}/${summary.dailyLimit})`
+				: `Đã ôn ${summary.reviewedToday}/${summary.dailyLimit} · Còn ${summary.remaining} lượt hôm nay`
+			: null;
 
 	return (
 		<div className="app-learning-hub review-quiz-page today-review-page" data-testid="today-review-page">
@@ -166,7 +189,7 @@ export function TodayReviewScreen() {
 						</h1>
 						<p>
 							{queue?.message ||
-								"Chọn thời lượng và hình thức để ôn nhanh các ký hiệu đến hạn trong ngày."}
+								"Gộp từ và câu đến hạn trong cùng mục tiêu ngày; hoàn tất mỗi lượt sẽ cập nhật ngay hàng đợi mới nhất."}
 						</p>
 					</div>
 					<Button
@@ -203,12 +226,6 @@ export function TodayReviewScreen() {
 								{summary.dueSentences === null ? "—" : summary.dueSentences}
 							</dd>
 						</div>
-						<div className="today-review-stat">
-							<dt>Thời gian ước tính</dt>
-							<dd data-testid="today-review-est-minutes">
-								{summary.estimatedMinutes} phút
-							</dd>
-						</div>
 						<div className="today-review-stat" data-tone={summary.remaining === 0 ? "warn" : undefined}>
 							<dt>Tiến độ ngày</dt>
 							<dd data-testid="today-review-daily-progress">
@@ -217,8 +234,85 @@ export function TodayReviewScreen() {
 									: `${summary.reviewedToday}/${summary.dailyLimit}`}
 							</dd>
 						</div>
+						<div className="today-review-stat" data-tone={summary.remaining === 0 ? "warn" : undefined}>
+							<dt>Còn lại hôm nay</dt>
+							<dd data-testid="today-review-remaining">
+								{summary.remaining === null ? "—" : `${summary.remaining} lượt`}
+							</dd>
+						</div>
 					</dl>
 				)}
+
+				{plan &&
+					summary &&
+					(plan.flowKind === "mixed" ||
+						plan.flowKind === "words_only" ||
+						plan.flowKind === "sentences_only") && (
+						<div
+							className="today-review-plan"
+							data-testid="today-review-plan"
+							data-flow={plan.flowKind}
+						>
+							<div className="today-review-plan-head">
+								<span className="today-review-plan-title">
+									{plan.flowKind === "mixed"
+										? "Lộ trình ôn gộp hôm nay (từ → câu)"
+										: plan.flowKind === "words_only"
+											? "Lộ trình hôm nay: Ôn từ đến hạn"
+											: "Lộ trình hôm nay: Ôn câu đến hạn"}
+								</span>
+								{summary.estimatedMinutes > 0 && (
+									<span className="today-review-chip" data-testid="today-review-est-minutes">
+										Ước tính {summary.estimatedMinutes} phút
+									</span>
+								)}
+							</div>
+							<ol className="today-review-plan-steps">
+								{plan.canStartWordSession && (
+									<li className="today-review-plan-step" data-active="true">
+										<span className="today-review-step-num" aria-hidden="true">
+											1
+										</span>
+										<span>
+											Ôn từ ({plan.wordStepCount} từ
+											{plan.availableWordsForSession > plan.wordStepCount
+												? ` / ${plan.availableWordsForSession} từ đến hạn`
+												: ""}
+											)
+										</span>
+									</li>
+								)}
+								{plan.canStartSentenceSession && (
+									<li
+										className="today-review-plan-step"
+										data-active={plan.flowKind === "sentences_only" ? "true" : "false"}
+									>
+										<span className="today-review-step-num" aria-hidden="true">
+											{plan.canStartWordSession ? 2 : 1}
+										</span>
+										<span>
+											{plan.flowKind === "mixed" && plan.sentenceStepCount === 0
+												? `Ôn câu (0 lượt còn sau bước 1 · hoặc ôn ngay ${plan.sentenceBatchCount} câu)`
+												: `Ôn câu (${plan.sentenceStepCount} câu đợt này${
+														plan.totalDueSentences > plan.sentenceStepCount
+															? ` / ${plan.totalDueSentences} câu đến hạn`
+															: ""
+													})`}
+										</span>
+									</li>
+								)}
+							</ol>
+							<p className="today-review-plan-note">
+								{plan.flowKind === "mixed"
+									? "Từ và câu dùng chung mục tiêu ngày. Hoàn tất lượt ôn từ sẽ hiện nút chuyển thẳng sang ôn câu hoặc quay lại hàng đợi mới nhất."
+									: plan.flowKind === "sentences_only"
+										? "Hôm nay chỉ còn bài học câu đến hạn. Hoàn tất đợt ôn sẽ quay về hàng đợi mới nhất theo mục tiêu ngày."
+										: "Hôm nay chỉ có từ đến hạn. Hoàn tất lượt ôn sẽ cập nhật ngay phần còn lại trong mục tiêu ngày."}
+								{plan.hasSentenceOverflowBeyondBatch &&
+									` Mỗi đợt câu tối đa ${REVIEW_SENTENCE_BATCH_LIMIT} câu; các câu còn lại tiếp tục ở đợt sau.`}
+							</p>
+						</div>
+					)}
 			</section>
 
 			{loading && !queue && (
@@ -266,7 +360,7 @@ export function TodayReviewScreen() {
 								variant="outline"
 								disabled={starting}
 								onClick={() => {
-									setFormat("RECALL");
+									selectFormat("RECALL");
 									void handleStart("RECALL");
 								}}
 							>
@@ -290,11 +384,20 @@ export function TodayReviewScreen() {
 			{!loading && !loadError && queue && summary && (summary.mode === "caught_up" || summary.mode === "limit_reached") && (
 				<section className="review-empty-card" role="status" data-testid="today-review-empty">
 					<CheckCircle2 size={44} aria-hidden="true" />
-					<h2>Bạn đã ôn xong hôm nay</h2>
+					<h2>
+						{summary.mode === "limit_reached"
+							? "Bạn đã đạt mục tiêu ôn hôm nay"
+							: "Bạn đã ôn xong hôm nay"}
+					</h2>
 					<p>
 						{queue.message ||
 							"Không còn ký hiệu nào đến hạn trong mục tiêu hôm nay. Bạn có thể học bài mới hoặc luyện lại các từ hay sai."}
 					</p>
+					{remainingCopy && (
+						<p className="today-review-plan-note" data-testid="today-review-empty-cap">
+							{remainingCopy}
+						</p>
+					)}
 					<div className="review-empty-actions">
 						<Button asChild>
 							<AppLink href={studyingRoute.next}>
@@ -315,10 +418,12 @@ export function TodayReviewScreen() {
 				</section>
 			)}
 
-			{!loading && !loadError && queue && summary?.canStartWordSession && (
+			{!loading && !loadError && queue && plan && summary?.canStartWordSession && (
 				<section className="today-review-card-section" aria-labelledby="today-review-config-heading">
 					<div className="today-review-card-head">
-						<h2 id="today-review-config-heading">Thiết lập lượt ôn từ</h2>
+						<h2 id="today-review-config-heading">
+							{plan.flowKind === "mixed" ? "Bước 1 · Ôn từ đến hạn" : "Thiết lập lượt ôn từ"}
+						</h2>
 						{summary.remaining !== null && (
 							<span className="today-review-chip">Còn {summary.remaining} lượt hôm nay</span>
 						)}
@@ -331,7 +436,7 @@ export function TodayReviewScreen() {
 								const countForDuration = estimateSessionQuestions(
 									option,
 									summary.remaining,
-									summary.wordItemCount,
+									plan.availableWordsForSession,
 								);
 								return (
 									<button
@@ -361,7 +466,7 @@ export function TodayReviewScreen() {
 								className="review-mode-card"
 								aria-pressed={format === "VIDEO_CHOICE"}
 								data-testid="today-format-choice"
-								onClick={() => setFormat("VIDEO_CHOICE")}
+								onClick={() => selectFormat("VIDEO_CHOICE")}
 							>
 								<strong>
 									<ListChecks size={17} aria-hidden="true" />
@@ -374,7 +479,7 @@ export function TodayReviewScreen() {
 								className="review-mode-card"
 								aria-pressed={format === "RECALL"}
 								data-testid="today-format-recall"
-								onClick={() => setFormat("RECALL")}
+								onClick={() => selectFormat("RECALL")}
 							>
 								<strong>
 									<Keyboard size={17} aria-hidden="true" />
@@ -383,11 +488,20 @@ export function TodayReviewScreen() {
 								<span>Tự nhớ và gõ nghĩa của ký hiệu; có thể mở gợi ý khi cần.</span>
 							</button>
 						</div>
+						<p className="today-review-format-note" data-testid="today-review-format-note">
+							{formatRemembered
+								? `Đang dùng hình thức bạn đã chọn trước đó (${format === "RECALL" ? "Nhớ lại" : "Chọn video"}). Lựa chọn mới sẽ được tự động nhớ trên thiết bị này.`
+								: "Mặc định trên web là Chọn video (hỗ trợ phím tắt 1–4 nhanh). Bạn có thể chuyển sang Nhớ lại và lựa chọn sẽ được nhớ cho lần ôn sau."}
+						</p>
 					</fieldset>
 
 					<div className="today-review-start-row">
 						<p className="review-prompt-hint">
-							Phiên ôn gồm các từ đến hạn (ưu tiên từ hay sai trước). Câu đến hạn được ôn ở mục bên dưới.
+							{plan.flowKind === "mixed"
+								? plan.sentenceStepCount > 0
+									? `Ưu tiên từ hay sai trước. Sau khi nộp bài, bạn có thể tiếp tục ngay ${plan.sentenceStepCount} câu đến hạn trong cùng mục tiêu hôm nay.`
+									: `Ưu tiên từ hay sai trước. Bước 1 đã đủ mục tiêu còn lại hôm nay; bạn vẫn có thể chọn ôn ngay ${plan.sentenceBatchCount} câu ở bước 2.`
+								: "Phiên ôn gồm các từ đến hạn (ưu tiên từ hay sai trước) trong mục tiêu còn lại hôm nay."}
 						</p>
 						<Button
 							type="button"
@@ -405,18 +519,45 @@ export function TodayReviewScreen() {
 				</section>
 			)}
 
-			{!loading && !loadError && sentenceItems.length > 0 && (
-				<section className="today-review-card-section" aria-labelledby="today-sentences-heading">
+			{!loading && !loadError && plan?.canStartSentenceSession && (
+				<section
+					className="today-review-card-section"
+					aria-labelledby="today-sentences-heading"
+					data-testid={
+						plan.flowKind === "sentences_only"
+							? "today-review-sentence-primary"
+							: "today-review-sentence-section"
+					}
+				>
 					<div className="today-review-card-head">
-						<h2 id="today-sentences-heading">Câu đến hạn ({sentenceItems.length})</h2>
-						<Button variant="outline" asChild>
-							<AppLink href={sentenceReviewHref} data-testid="today-review-sentences-cta">
+						<h2 id="today-sentences-heading">
+							{plan.flowKind === "mixed"
+								? `Bước 2 · Ôn câu đến hạn (${plan.sentenceStepCount})`
+								: `Ôn câu hôm nay (${plan.sentenceBatchCount} câu)`}
+						</h2>
+						<Button
+							variant={plan.flowKind === "sentences_only" ? "default" : "outline"}
+							className="today-review-sentence-cta"
+							asChild
+						>
+							<AppLink href={SENTENCE_REVIEW_TODAY_HREF} data-testid="today-review-sentences-cta">
 								<MessageSquareText size={16} aria-hidden="true" />
-								Ôn câu đến hạn
+								{plan.flowKind === "sentences_only"
+									? `Bắt đầu ôn câu (${plan.sentenceBatchCount} câu)`
+									: `Ôn ngay ${plan.sentenceBatchCount} câu`}
 								<ArrowRight size={15} aria-hidden="true" />
 							</AppLink>
 						</Button>
 					</div>
+					{(plan.hasSentenceOverflowBeyondBatch || plan.sentenceCappedByDailyGoal) && (
+						<p className="today-review-plan-note" data-testid="today-review-sentence-cap-note">
+							Hiện có <strong>{plan.totalDueSentences} câu</strong> đến hạn.{" "}
+							{plan.sentenceCappedByDailyGoal && summary?.remaining !== null
+								? `Hôm nay còn ${summary?.remaining} lượt trong mục tiêu ngày`
+								: `Mỗi đợt ôn tối đa ${REVIEW_SENTENCE_BATCH_LIMIT} câu`}
+							; các câu còn lại sẽ tiếp tục ở đợt sau mà không thay đổi lịch SRS.
+						</p>
+					)}
 					<ul className="today-review-queue-list" data-testid="today-review-sentence-list">
 						{sentenceItems.map((item) => (
 							<li key={item.unitId} className="today-review-queue-item">

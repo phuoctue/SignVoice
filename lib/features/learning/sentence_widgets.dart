@@ -11,6 +11,7 @@ import '../../services/media/sign_video_source.dart';
 import '../../services/media/video_source.dart';
 import '../../widgets/sign_video_surface.dart';
 import '../../widgets/ui.dart';
+import 'learning_notebook_models.dart';
 
 Color sentenceSuccessColor(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
@@ -1232,6 +1233,9 @@ class SentenceCompletionView extends StatelessWidget {
     required this.onSelectUnit,
     required this.onBackToTopic,
     required this.onExploreDictionary,
+    this.reviewOnly = false,
+    this.fromTodayReview = false,
+    this.todayQueue,
   });
 
   final String topicName;
@@ -1241,6 +1245,9 @@ class SentenceCompletionView extends StatelessWidget {
   final ValueChanged<String> onSelectUnit;
   final VoidCallback onBackToTopic;
   final VoidCallback onExploreDictionary;
+  final bool reviewOnly;
+  final bool fromTodayReview;
+  final ReviewQueue? todayQueue;
 
   @override
   Widget build(BuildContext context) {
@@ -1251,6 +1258,15 @@ class SentenceCompletionView extends StatelessWidget {
     final allUnderstood =
         data.summary.total > 0 &&
         data.summary.meaningCorrect >= data.summary.total;
+    final dailyCapReached =
+        fromTodayReview && todayQueue != null && todayQueue!.remaining == 0;
+    final batchTotalDue = data.totalDue ?? data.units.length;
+    final remainingBeyondBatch = math.max(0, batchTotalDue - data.units.length);
+    final hasMoreSentences =
+        !dailyCapReached &&
+        (remainingBeyondBatch > 0 ||
+            todayQueue?.canStartSentenceSession == true ||
+            tally.answered > tally.correct);
 
     Widget statBox({
       required String label,
@@ -1317,16 +1333,24 @@ class SentenceCompletionView extends StatelessWidget {
           Semantics(
             header: true,
             child: Text(
-              allUnderstood
-                  ? 'Hoàn thành phần học câu!'
-                  : 'Hoàn thành các câu đã mở khóa!',
+              reviewOnly
+                  ? (dailyCapReached
+                        ? 'Bạn đã đạt mục tiêu ôn hôm nay!'
+                        : 'Hoàn tất đợt ôn câu!')
+                  : (allUnderstood
+                        ? 'Hoàn thành phần học câu!'
+                        : 'Hoàn thành các câu đã mở khóa!'),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            'Chủ đề: $topicName. ${lockedCount > 0 ? 'Bạn đã luyện xong các câu hiện mở khóa. Còn $lockedCount câu đang khóa chờ bạn ghi nhớ thêm từ trong chủ đề.' : 'Bạn đã hoàn tất toàn bộ bài học câu trong chủ đề này. Lịch ôn tập ngắt quãng cho câu được theo dõi độc lập với tiến độ từng từ.'}',
+            reviewOnly
+                ? (dailyCapReached && todayQueue != null
+                      ? 'Tiến độ hôm nay đã đạt ${todayQueue!.reviewedToday ?? 0}/${todayQueue!.dailyLimit ?? 0}. Quay về Ôn hôm nay để xem trạng thái hàng đợi mới nhất.'
+                      : 'Bạn đã hoàn tất đợt ôn gồm ${data.units.length} câu${remainingBeyondBatch > 0 ? ' (tổng $batchTotalDue câu đến hạn; còn $remainingBeyondBatch câu ở đợt tiếp theo).' : '.'}${todayQueue?.reviewedToday != null && todayQueue?.dailyLimit != null ? ' Tiến độ hôm nay: ${todayQueue!.reviewedToday}/${todayQueue!.dailyLimit} · Còn ${todayQueue!.remaining ?? 0} lượt.' : ' Lịch ôn giãn cách cho câu được cập nhật độc lập với tiến độ từng từ.'}')
+                : 'Chủ đề: $topicName. ${lockedCount > 0 ? 'Bạn đã luyện xong các câu hiện mở khóa. Còn $lockedCount câu đang khóa chờ bạn ghi nhớ thêm từ trong chủ đề.' : 'Bạn đã hoàn tất toàn bộ bài học câu trong chủ đề này. Lịch ôn tập ngắt quãng cho câu được theo dõi độc lập với tiến độ từng từ.'}',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
@@ -1334,13 +1358,41 @@ class SentenceCompletionView extends StatelessWidget {
               color: scheme.onSurfaceVariant,
             ),
           ),
+          if (reviewOnly && todayQueue != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const ValueKey('sentence-completion-today-status'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: dailyCapReached
+                    ? scheme.errorContainer.withValues(alpha: .4)
+                    : scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: dailyCapReached ? scheme.error : scheme.outlineVariant,
+                ),
+              ),
+              child: Text(
+                dailyCapReached
+                    ? 'Đã đạt mục tiêu ôn hôm nay (${todayQueue!.reviewedToday ?? 0}/${todayQueue!.dailyLimit ?? 0}).'
+                    : 'Ôn hôm nay: ${todayQueue!.reviewedToday ?? 0}/${todayQueue!.dailyLimit ?? 0} · Còn ${todayQueue!.remaining ?? 0} lượt${todayQueue!.canStartWordSession ? ' · Còn ${todayQueue!.wordItemCount} từ đến hạn' : ''}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: dailyCapReached ? scheme.error : scheme.onSurface,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           LayoutBuilder(
             builder: (context, constraints) {
               final stats = [
                 statBox(
-                  label: 'Câu đã hiểu',
-                  value: '${data.summary.meaningCorrect}/${data.summary.total}',
+                  label: reviewOnly ? 'Đúng trong phiên' : 'Câu đã hiểu',
+                  value: reviewOnly
+                      ? '${tally.correct}/${tally.answered}'
+                      : '${data.summary.meaningCorrect}/${data.summary.total}',
                   accent: true,
                 ),
                 statBox(
@@ -1348,8 +1400,12 @@ class SentenceCompletionView extends StatelessWidget {
                   value: '${tally.firstTryCorrect}/${tally.answered}',
                 ),
                 statBox(
-                  label: 'Câu đã mở khóa',
-                  value: '${data.summary.unlocked}/${data.summary.total}',
+                  label: reviewOnly ? 'Số câu đợt này' : 'Câu đã mở khóa',
+                  value: reviewOnly
+                      ? (remainingBeyondBatch > 0
+                            ? '${data.units.length}/$batchTotalDue'
+                            : '${data.units.length}')
+                      : '${data.summary.unlocked}/${data.summary.total}',
                 ),
               ];
               if (constraints.maxWidth >= 560) {
@@ -1439,31 +1495,82 @@ class SentenceCompletionView extends StatelessWidget {
             spacing: 10,
             runSpacing: 10,
             children: [
-              FilledButton.icon(
-                key: const ValueKey('sentence-completion-back-btn'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
+              if (fromTodayReview) ...[
+                FilledButton.icon(
+                  key: const ValueKey('sentence-completion-back-btn'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                  onPressed: onBackToTopic,
+                  icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                  label: Text(
+                    !dailyCapReached && todayQueue?.canStartWordSession == true
+                        ? 'Về Ôn hôm nay (${todayQueue!.wordItemCount} từ còn lại)'
+                        : 'Về Ôn hôm nay',
                   ),
                 ),
-                onPressed: onBackToTopic,
-                icon: Icon(
-                  lockedCount > 0
-                      ? Icons.menu_book_outlined
-                      : Icons.arrow_back_rounded,
-                  size: 18,
+                if (hasMoreSentences)
+                  OutlinedButton.icon(
+                    key: const ValueKey('sentence-completion-restart-btn'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
+                    onPressed: onRestart,
+                    icon: const Icon(Icons.replay_rounded, size: 18),
+                    label: Text(
+                      remainingBeyondBatch > 0
+                          ? 'Ôn đợt câu tiếp theo (còn $remainingBeyondBatch câu)'
+                          : 'Tải đợt câu tiếp theo',
+                    ),
+                  ),
+              ] else ...[
+                FilledButton.icon(
+                  key: const ValueKey('sentence-completion-back-btn'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                  onPressed: onBackToTopic,
+                  icon: Icon(
+                    lockedCount > 0
+                        ? Icons.menu_book_outlined
+                        : Icons.arrow_back_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    lockedCount > 0
+                        ? 'Học thêm từ để mở khóa câu còn lại'
+                        : 'Quay lại chủ đề',
+                  ),
                 ),
-                label: Text(
-                  lockedCount > 0
-                      ? 'Học thêm từ để mở khóa câu còn lại'
-                      : 'Quay lại chủ đề',
-                ),
-              ),
-              if (data.summary.unlocked > 0)
-                OutlinedButton.icon(
-                  key: const ValueKey('sentence-completion-restart-btn'),
+                if (data.summary.unlocked > 0)
+                  OutlinedButton.icon(
+                    key: const ValueKey('sentence-completion-restart-btn'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
+                    onPressed: onRestart,
+                    icon: const Icon(Icons.replay_rounded, size: 18),
+                    label: Text(
+                      reviewOnly ? 'Ôn đợt câu tiếp theo' : 'Luyện lại từ đầu',
+                    ),
+                  ),
+                OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(
@@ -1471,21 +1578,10 @@ class SentenceCompletionView extends StatelessWidget {
                       vertical: 12,
                     ),
                   ),
-                  onPressed: onRestart,
-                  icon: const Icon(Icons.replay_rounded, size: 18),
-                  label: const Text('Luyện lại từ đầu'),
+                  onPressed: onExploreDictionary,
+                  child: const Text('Khám phá từ điển'),
                 ),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                ),
-                onPressed: onExploreDictionary,
-                child: const Text('Khám phá từ điển'),
-              ),
+              ],
             ],
           ),
         ],
