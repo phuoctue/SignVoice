@@ -25,6 +25,8 @@
     "db:indexes": "tsx scripts/repair-indexes.ts",
     "db:create-indexes:prod": "tsx -- scripts/create-prod-indexes.ts",
     "db:import-vsl400:test": "tsx -- scripts/import-vsl400-words-test.ts",
+    "db:backfill-editorial:prod": "tsx -- scripts/backfill-editorial-metadata.ts --target production",
+    "db:backfill-editorial:test": "tsx -- scripts/backfill-editorial-metadata.ts --target test",
     "db:reset-learning:prod": "tsx -- scripts/reset-user-learning.ts --target production",
     "db:reset-learning:test": "tsx -- scripts/reset-user-learning.ts --target test",
     "db:check-dictionary-media:prod": "tsx -- scripts/check-prod-dictionary-media.ts",

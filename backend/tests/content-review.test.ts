@@ -9,6 +9,8 @@ import { User } from '../src/models/User.model';
 import { Role } from '../src/models/Role.model';
 import { AuditLog } from '../src/models/AuditLog.model';
 import { publicDictionaryEntry } from '../src/services/dictionary.service';
+import { ContentReport } from '../src/models/ContentReport.model';
+import { LearningEvent } from '../src/models/LearningEvent.model';
 
 let app: Awaited<ReturnType<typeof createApp>>;
 let admin: string, reader: string, writer: string, user: string, actor: string;
@@ -16,6 +18,7 @@ let category: string, ai: string, draft: string;
 const queue = '/api/v1/admin/dictionary/content-review';
 const content = (id = ai) => `/api/v1/admin/dictionary/${id}/content`;
 const auth = (token = admin) => ({ Authorization: `Bearer ${token}` });
+const checklist = {meaning: true, example: true, videoMatch: true, rights: true};
 
 beforeAll(async () => {
   await connectDatabase();
@@ -116,7 +119,8 @@ describe('dictionary content review', () => {
   });
   it('marks reviewed without text edits and permits writers on drafts', async () => {
     const before = await DictionaryEntry.findById(draft);
-    const response = await request(app).patch(content(draft)).set(auth(writer)).send({markReviewed: true}).expect(200);
+    const response = await request(app).patch(content(draft)).set(auth(writer)).send({markReviewed: true, checklist,
+      mediaRights: {state: 'OWNER_APPROVED', evidenceRef: 'Owner decision review fixture'}}).expect(200);
     expect(response.body.data).toMatchObject({definition: before!.definition, status: 'DRAFT', contentSource: 'HUMAN', contentReview: {needsReview: false}});
   });
   it('rolls back the content edit if its audit write fails', async () => {
@@ -125,6 +129,93 @@ describe('dictionary content review', () => {
     try {
       await request(app).patch(content()).set(auth()).send({definition: 'Must not persist.'}).expect(500);
     } finally { audit.mockRestore(); }
-    expect((await DictionaryEntry.findById(ai))!.definition).toBe(before!.definition);
+    const after = await DictionaryEntry.findById(ai);
+    expect(after!.definition).toBe(before!.definition);
+    expect(after!.editorialReview).toEqual(before!.editorialReview);
+    expect(after!.provenance).toEqual(before!.provenance);
+  });
+  it('derives legacy provenance without writes and sorts reported, hard, unreviewed, unknown source', async () => {
+    const base = {definition: 'Queue fixture meaning.', videoUrl: 'https://example.test/sign.mp4', categoryId: category, createdBy: actor};
+    const rows = await DictionaryEntry.create([
+      {...base, word: 'Priority report', tags: ['vsl400'], contentSource: 'AI_DRAFT'},
+      {...base, word: 'Priority hard', tags: ['viesign-10k']},
+      {...base, word: 'Priority unreviewed', contentSource: 'HUMAN'},
+      {...base, word: 'Priority unknown', editorialReview: {status: 'CHANGES_REQUESTED', version: 2}},
+    ]);
+    await ContentReport.create({entryId: rows[0]._id, reporterId: actor, reason: 'INCORRECT_VIDEO'});
+    await LearningEvent.create({entryId: rows[1]._id, userId: actor, topicId: category, topicName: 'Review', kind: 'PRACTICE', score: 0});
+    const first = await request(app).get(queue).set(auth()).query({search: 'Priority', pageSize: 2}).expect(200);
+    expect(first.body.data.items.map((row: {word: string}) => row.word)).toEqual(['Priority report', 'Priority hard']);
+    expect(first.body.data.items[0]).toMatchObject({provenance: {originalSource: 'VSL400'}, editorialReview: {status: 'UNREVIEWED', version: 0},
+      mediaRights: {state: 'UNKNOWN', evidenceRef: 'docs/licenses/VSL400.md'}, priorityReason: 'REPORTED'});
+    expect((await DictionaryEntry.collection.findOne({_id: rows[0]._id}))?.provenance).toBeUndefined();
+    const second = await request(app).get(queue).set(auth()).query({search: 'Priority', pageSize: 2, cursor: first.body.data.nextCursor}).expect(200);
+    expect(second.body.data.items.map((row: {word: string}) => row.word)).toEqual(['Priority unreviewed', 'Priority unknown']);
+    expect(second.body.data.nextCursor).toBeNull();
+    const filtered = await request(app).get(queue).set(auth()).query({search: 'Priority', reviewStatus: 'UNREVIEWED', rights: 'UNKNOWN', source: 'VSL400'}).expect(200);
+    expect(filtered.body.data.items.map((row: {word: string}) => row.word)).toEqual(['Priority report']);
+    for (const query of [{pageSize: 51}, {limit: 51}, {cursor: 'bad'}, {rights: 'ALLOWED'}, {reviewStatus: 'DONE'},
+      {search: 'different', cursor: first.body.data.nextCursor}]) await request(app).get(queue).set(auth()).query(query).expect(400);
+  });
+  it('approves with evidence and checklist, preserves original source and rejects stale reviewer writes', async () => {
+    const entry = await DictionaryEntry.create({word: 'Versioned review', definition: 'Original meaning.', videoUrl: 'https://example.test/sign.mp4',
+      categoryId: category, createdBy: actor, tags: ['vsl400'], contentSource: 'AI_DRAFT'});
+    const id = String(entry._id);
+    await request(app).patch(content(id)).set(auth()).send({expectedVersion: 0, status: 'APPROVED', checklist}).expect(422);
+    const response = await request(app).patch(content(id)).set(auth()).send({expectedVersion: 0, status: 'APPROVED', checklist,
+      mediaRights: {state: 'OWNER_APPROVED', evidenceRef: 'Owner waiver fixture'}, note: 'Checked by reviewer'}).expect(200);
+    expect(response.body.data).toMatchObject({provenance: {originalSource: 'VSL400'}, editorialReview: {status: 'APPROVED', version: 1,
+      reviewerId: actor, reviewedAt: expect.any(String), checklist, note: 'Checked by reviewer'}});
+    await request(app).patch(content(id)).set(auth()).send({expectedVersion: 0, note: 'Stale second reviewer'}).expect(409);
+    await request(app).patch(content(id)).set(auth()).send({expectedVersion: 1, definition: 'Edited after approval.'}).expect(200);
+    const saved = await DictionaryEntry.findById(id);
+    expect(saved?.toObject()).toMatchObject({provenance: {originalSource: 'VSL400'}, editorialReview: {status: 'UNREVIEWED', version: 2}});
+    const logs = await AuditLog.find({resourceId: id}).sort({timestamp: 1});
+    expect(logs).toHaveLength(2);
+    expect(logs[1].details).toMatchObject({reviewInvalidated: true, reason: 'CONTENT_CHANGED'});
+    await request(app).patch(content(id)).set(auth()).send({reviewerId: actor, expectedVersion: 2, note: 'spoof'}).expect(400);
+  });
+  it('allows only one concurrent versioned writer and flags compatibility writes', async () => {
+    const entry = await DictionaryEntry.create({word: 'Concurrent review', definition: 'Concurrent meaning.', videoUrl: 'https://example.test/sign.mp4', categoryId: category, createdBy: actor});
+    const results = await Promise.all(['First review', 'Second review'].map((note, index) => request(app).patch(content(String(entry._id)))
+      .set(auth(index ? writer : admin)).send({expectedVersion: 0, note})));
+    expect(results.map(row => row.status).sort()).toEqual([200, 409]);
+    await request(app).patch(content(String(entry._id))).set(auth()).send({note: 'Old client write'}).expect(200);
+    expect((await AuditLog.findOne({resourceId: entry._id, 'details.unversionedWrite': true}))?.details).toMatchObject({unversionedWrite: true});
+  });
+  it('invalidates approval on existing admin and staff media/text edit paths without erasing provenance', async () => {
+    for (const prefix of ['/api/v1/admin/dictionary', '/api/v1/staff/content', '/api/v1/dictionary']) {
+      const entry = await DictionaryEntry.create({word: 'Existing write path', definition: 'Before media edit.', videoUrl: 'https://example.test/old.mp4',
+        categoryId: category, createdBy: actor, contentSource: 'AI_DRAFT', tags: ['dictnew'], editorialReview: {status: 'APPROVED', version: 3, checklist},
+        provenance: {originalSource: 'VSL400', sourceRef: 'Preserved origin'}, mediaRights: {state: 'CLEARED', evidenceRef: 'License fixture'}});
+      await request(app).patch(`${prefix}/${entry._id}`).set(auth()).send({videoUrl: 'https://example.test/changed.mp4'}).expect(200);
+      const result = await DictionaryEntry.findById(entry._id);
+      expect(result?.toObject()).toMatchObject({provenance: {originalSource: 'VSL400', sourceRef: 'Preserved origin'},
+        editorialReview: {status: 'UNREVIEWED', version: 4, checklist: {meaning: false, example: false, videoMatch: false, rights: false}}});
+      expect((await AuditLog.findOne({resourceId: entry._id}))?.details).toMatchObject({reviewInvalidated: true, reason: 'CONTENT_CHANGED'});
+    }
+  });
+  it('rejects incomplete approval and handles updatedAt cursor ties without duplicate rows', async () => {
+    const entry = await DictionaryEntry.create({word: 'Approval safeguards', definition: 'Approval fixture meaning.', videoUrl: 'https://example.test/sign.mp4',
+      categoryId: category, createdBy: actor, referenceMissing: true});
+    const mediaRights = {state: 'CLEARED', evidenceRef: 'License fixture'};
+    await request(app).patch(content(String(entry._id))).set(auth()).send({expectedVersion: 0, status: 'APPROVED', checklist, mediaRights}).expect(422);
+    await DictionaryEntry.updateOne({_id: entry._id}, {$set: {referenceMissing: false}});
+    for (const body of [{status: 'APPROVED', checklist: {...checklist, videoMatch: false}, mediaRights},
+      {markReviewed: true}, {markReviewed: true, status: 'CHANGES_REQUESTED', checklist, mediaRights},
+      {status: 'APPROVED', checklist, mediaRights: {state: 'RESTRICTED', evidenceRef: 'License fixture'}}]) {
+      await request(app).patch(content(String(entry._id))).set(auth()).send({...body, expectedVersion: 0}).expect(422);
+    }
+    const tied = await DictionaryEntry.create([1, 2, 3].map(index => ({word: `Tied queue ${index}`, definition: 'Tie cursor meaning.',
+      videoUrl: 'https://example.test/sign.mp4', categoryId: category, createdBy: actor})));
+    await DictionaryEntry.collection.updateMany({_id: {$in: tied.map(row => row._id)}}, {$set: {updatedAt: new Date('2026-01-01T00:00:00Z')}});
+    let cursor: string | undefined;
+    const seen: string[] = [];
+    do {
+      const response = await request(app).get(queue).set(auth()).query({search: 'Tied queue', pageSize: 1, sort: 'updatedAt', ...(cursor ? {cursor} : {})}).expect(200);
+      seen.push(response.body.data.items[0]._id);
+      cursor = response.body.data.nextCursor;
+    } while (cursor);
+    expect(seen).toEqual(tied.map(row => String(row._id)));
   });
 });

@@ -35,6 +35,7 @@ export const LearningEvent = model('LearningEvent', new Schema({
 }, { timestamps: { createdAt: true, updatedAt: false }, collection: 'learning_events' })
   .index({ userId: 1, createdAt: -1, _id: -1 })
   .index({createdAt: -1}, {name: 'admin_learning_events_recent'})
+  .index({entryId: 1, kind: 1, score: 1, 'camera.outcome': 1}, {name: 'editorial_hard_word_events'})
   .index({topicId: 1, kind: 1, entryId: 1, createdAt: -1}, {name: 'admin_learning_topic_attempts'})
   .index({ userId: 1, entryId: 1, createdAt: -1 })
   .index({ userId: 1, entryId: 1, topicId: 1, kind: 1, createdAt: -1, _id: -1 })
