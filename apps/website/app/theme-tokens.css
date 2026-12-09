@@ -135,6 +135,29 @@
   }
 }
 
+/* High contrast mode across public website, auth, and app */
+:root[data-contrast="high"] {
+  --ink: light-dark(#020617, #ffffff);
+  --page: light-dark(#ffffff, #000000);
+  --canvas: light-dark(#f1f5f9, #050816);
+  --surface: light-dark(#ffffff, #080c24);
+  --surface-elevated: light-dark(#ffffff, #0d1333);
+  --muted: light-dark(#1e293b, #e2e8f0);
+  --media-muted: light-dark(#1e293b, #e2e8f0);
+  --primary-hover: light-dark(#1e3a8a, #a5c4ff);
+  --blue: light-dark(#1d4ed8, #2563eb);
+  --focus: light-dark(#020617, #ffffff);
+  --border: light-dark(#475569, rgba(255, 255, 255, .48));
+  --border-subtle: light-dark(#475569, rgba(255, 255, 255, .48));
+  --control-border: light-dark(#1e293b, rgba(255, 255, 255, .68));
+  --border-strong: light-dark(#0f172a, rgba(255, 255, 255, .82));
+  --hover-border: light-dark(#0f172a, #93b4ff);
+  --tag-bg: light-dark(#e2e8f0, #16214d);
+  --tag-border: light-dark(#334155, rgba(255, 255, 255, .52));
+  --tag-ink: light-dark(#0f172a, #ffffff);
+  --card-glow: none;
+}
+
 @supports not (color: light-dark(#000, #fff)) {
   :root {
     --ink: #0f172a;

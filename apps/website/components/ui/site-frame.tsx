@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { SiteNavigation, ThemeToggle } from "./site-navigation";
+import { DisplaySettings, SiteNavigation } from "./site-navigation";
 
 function Brand() {
   return <a className="brand" href="/">
@@ -18,7 +18,7 @@ export function SiteFrame({ children, current, mainId = "noi-dung" }: {
         <Brand />
         <SiteNavigation current={current} />
         <div className="mast-actions">
-          <ThemeToggle />
+          <DisplaySettings />
           <a className="mast-login" href="/dang-nhap">Đăng nhập</a>
         </div>
       </div>

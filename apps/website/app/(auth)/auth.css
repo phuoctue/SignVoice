@@ -748,6 +748,18 @@
   }
 }
 
+:root[data-motion="reduce"] .auth-spinner {
+  animation: none;
+  border-style: dashed;
+}
+
+:root[data-motion="reduce"] .auth-provider-btn,
+:root[data-motion="reduce"] .auth-switch-btn,
+:root[data-motion="reduce"] .auth-mobile-tab,
+:root[data-motion="reduce"] .auth-field input:not([type="checkbox"]) {
+  transition: none;
+}
+
 .reset-icon {
   display: grid;
   place-items: center;

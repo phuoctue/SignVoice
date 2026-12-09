@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { DISPLAY_PREFS_EVENT, isMotionReduced } from "../lib/display-prefs";
 import {
   buildHandPaths,
   interpolateXinChaoPose,
@@ -45,7 +46,7 @@ function stopLoop() {
 }
 
 function syncSharedLoop() {
-  const reduced = motionQuery?.matches ?? false;
+  const reduced = (motionQuery?.matches ?? false) || isMotionReduced();
   if (reduced) {
     stopLoop();
     for (const sub of subscribers) {
@@ -76,7 +77,7 @@ function syncSharedLoop() {
     if (!sharedStartedAt) sharedStartedAt = performance.now();
     lastRenderAt = 0;
     const tick = (now: number) => {
-      if (motionQuery?.matches || isMotionPaused()) {
+      if (motionQuery?.matches || isMotionReduced() || isMotionPaused()) {
         sharedFrameId = 0;
         return;
       }
@@ -127,6 +128,7 @@ function registerSubscriber(sub: Subscriber): () => void {
   if (!motionQuery) {
     motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     motionQuery.addEventListener("change", syncSharedLoop);
+    window.addEventListener(DISPLAY_PREFS_EVENT, syncSharedLoop);
     document.addEventListener("visibilitychange", syncSharedLoop);
     document.addEventListener("change", handlePauseInputChange);
   }
@@ -174,6 +176,7 @@ function registerSubscriber(sub: Subscriber): () => void {
       lastRenderAt = 0;
       if (motionQuery) {
         motionQuery.removeEventListener("change", syncSharedLoop);
+        window.removeEventListener(DISPLAY_PREFS_EVENT, syncSharedLoop);
         document.removeEventListener("visibilitychange", syncSharedLoop);
         document.removeEventListener("change", handlePauseInputChange);
         motionQuery = null;

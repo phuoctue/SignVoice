@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ThemeToggle } from "../../components/ui/site-navigation";
+import { DisplaySettings } from "../../components/ui/site-navigation";
 import "./auth.css";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
@@ -16,7 +16,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </a>
           <div className="mast-actions">
             <a className="auth-nav-link" href="/tu-dien">Từ điển</a>
-            <ThemeToggle />
+            <DisplaySettings />
           </div>
         </div>
       </header>
