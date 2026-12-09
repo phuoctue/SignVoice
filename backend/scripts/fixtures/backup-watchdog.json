@@ -1,0 +1,9 @@
+{
+  "fresh": {"expected":"ok","snapshot":{"version":1,"watchId":"qa-backup","observedAt":"2026-12-10T12:00:00Z","monitorSince":"2026-12-01T00:00:00Z","sourceStatus":"ok","jobs":[{"id":"101","status":"success","finishedAt":"2026-12-10T10:00:00Z","artifact":{"available":true,"bytes":1234,"expiresAt":"2027-01-09T10:00:00Z"}}]}},
+  "stale": {"expected":"stale","snapshot":{"version":1,"watchId":"qa-backup","observedAt":"2026-12-10T12:00:00Z","monitorSince":"2026-12-01T00:00:00Z","sourceStatus":"ok","jobs":[]}},
+  "failed": {"expected":"failed","snapshot":{"version":1,"watchId":"qa-backup","observedAt":"2026-12-10T12:00:00Z","monitorSince":"2026-12-01T00:00:00Z","sourceStatus":"ok","jobs":[{"id":"102","status":"failed","finishedAt":"2026-12-10T11:00:00Z"}]}},
+  "upload_missing": {"expected":"failed","snapshot":{"version":1,"watchId":"qa-backup","observedAt":"2026-12-10T12:00:00Z","monitorSince":"2026-12-01T00:00:00Z","sourceStatus":"ok","jobs":[{"id":"103","status":"success","finishedAt":"2026-12-10T11:00:00Z","artifact":{"available":false,"bytes":0,"expiresAt":null}}]}},
+  "restored_old_job": {"expected":"stale","snapshot":{"version":1,"watchId":"qa-backup","observedAt":"2026-12-10T12:00:00Z","monitorSince":"2026-12-01T00:00:00Z","sourceStatus":"ok","jobs":[{"id":"100","status":"success","finishedAt":"2026-12-08T10:00:00Z","artifact":{"available":true,"bytes":1234,"expiresAt":"2027-01-07T10:00:00Z"}}]}},
+  "auth_error": {"expected":"unknown","snapshot":{"version":1,"watchId":"qa-backup","observedAt":"2026-12-10T12:00:00Z","monitorSince":"2026-12-01T00:00:00Z","sourceStatus":"auth_error","jobs":[]}},
+  "source_error": {"expected":"unknown","snapshot":{"version":1,"watchId":"qa-backup","observedAt":"2026-12-10T12:00:00Z","monitorSince":"2026-12-01T00:00:00Z","sourceStatus":"error","jobs":[]}}
+}
