@@ -118,6 +118,7 @@ it('confirmed provisioning creates all declared indexes and is idempotent', asyn
     ['learning_review_quizzes', ['draft_review_queue_scope']],
     ['reward_grants', ['userId_1_definitionId_1_period_1']],
     ['sentence_progress', ['userId_1_unitId_1_contentVersion_1']],
+    ['sentence_exercises', ['review_day_sentence_budget']],
   ] as const) {
     expect(before.get(collection).map((index: {name: string}) => index.name)).toEqual(expect.arrayContaining([...names]));
   }

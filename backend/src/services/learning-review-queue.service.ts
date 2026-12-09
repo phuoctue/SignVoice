@@ -17,7 +17,18 @@ type QueueWord = {type: 'WORD'; entryId: string; topicId: string; topicTitle: st
   stage: 'REVIEW'; dueAt: Date | null; stubborn: boolean};
 const budget = 1500;
 export async function reviewDayBudget(userId: Types.ObjectId, now = new Date()) {
-  const settings = await UserSettings.findOne({userId}).select('learningGoals studyReminder.timezone').maxTimeMS(budget).lean();
+  const signal = AbortSignal.timeout(budget);
+  try {return await dayBudgetRead(userId, now, signal);}
+  catch (error) {
+    const failure = error as {code?: unknown; name?: string};
+    if (signal.aborted || failure.code === 50 || failure.name === 'MongoOperationTimeoutError' || failure.name === 'MongoNetworkTimeoutError') {
+      throw new AppError('Chưa tải được hàng đợi. Vui lòng thử lại.', 503, 'REVIEW_QUEUE_UNAVAILABLE');
+    }
+    throw error;
+  }
+}
+async function dayBudgetRead(userId: Types.ObjectId, now: Date, signal: AbortSignal) {
+  const settings = await UserSettings.findOne({userId}).select('learningGoals studyReminder.timezone').setOptions({signal}).maxTimeMS(budget).lean();
   const timeZone = retentionTimezone(settings?.studyReminder?.timezone);
   const date = retentionDay(now, timeZone);
   const since = learningDayRange(date, timeZone).start;
@@ -26,11 +37,11 @@ export async function reviewDayBudget(userId: Types.ObjectId, now = new Date()) 
       {$match: {userId, status: 'COMPLETED', kind: {$in: ['VIDEO_CHOICE', 'VIDEO_RECALL']}, completedAt: {$gte: since, $lte: now}}},
       {$unwind: '$result.items'},
       {$group: {_id: '$result.items.entryId'}}, {$group: {_id: null, total: {$sum: 1}, ids: {$push: '$_id'}}},
-    ]).option({maxTimeMS: budget}),
+    ]).option({maxTimeMS: budget, signal}),
     SentenceExercise.aggregate<{total: number; ids: Types.ObjectId[]}>([
       {$match: {userId, mode: 'REVIEW', answeredAt: {$gte: since, $lte: now}}},
       {$group: {_id: '$unitId'}}, {$group: {_id: null, total: {$sum: 1}, ids: {$push: '$_id'}}},
-    ]).option({maxTimeMS: budget}),
+    ]).option({maxTimeMS: budget, signal}),
   ]);
   return {reviewedWordIds: reviewed[0]?.ids ?? [], reviewedSentenceIds: (sentencesDone[0]?.ids ?? []).map(String),
     reviewedToday: (reviewed[0]?.total ?? 0) + (sentencesDone[0]?.total ?? 0),
@@ -55,12 +66,13 @@ async function queueData(userId: Types.ObjectId, now: Date) {
         stubborn: {$gte: [{$ifNull: [{$first: '$wrong.total'}, 0]}, 3]}}},
       {$sort: {stubborn: -1, dueAt: 1, entryId: 1}},
       {$facet: {items: [{$match: {entryId: {$nin: day.reviewedWordIds}}}, {$limit: 200}], count: [{$count: 'total'}]}},
-    ]).option({maxTimeMS: budget});
+    ]).option({maxTimeMS: budget, signal: AbortSignal.timeout(budget)});
   return {...day, words: words[0]?.items ?? [], wordCount: words[0]?.count[0]?.total ?? 0};
 }
 export async function reviewQueue(userId: Types.ObjectId, now = new Date()) {
   const [wordResult, sentenceResult] = await Promise.allSettled([queueData(userId, now), sentenceReviewDue(userId, 200).then(async result => {
-    const topics = result.units.length ? await Category.find({_id: {$in: result.units.map(unit => unit.topicId)}}).select('name').maxTimeMS(budget).lean() : [];
+    const topics = result.units.length ? await Category.find({_id: {$in: result.units.map(unit => unit.topicId)}}).select('name')
+      .setOptions({signal: AbortSignal.timeout(budget)}).maxTimeMS(budget).lean() : [];
     const names = new Map(topics.map(topic => [String(topic._id), topic.name]));
     return {...result, units: result.units.map(unit => ({...unit, topicTitle: names.get(unit.topicId) ?? 'Chủ đề'}))};
   })]);
