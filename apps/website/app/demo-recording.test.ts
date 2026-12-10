@@ -5,8 +5,8 @@ import { createAppSession } from "../lib/app-session.ts";
 import { nextHandsFreeWord } from "../lib/demo-recording.ts";
 import { LruCache, optimisticCounts, samplePrefetchWords, autoSaveEnabled, blobToBase64, countStatus, nextMissingWord, nextRecordingWord, recordingMimeType, recordingShortcut } from "../lib/demo-recording.ts";
 
-test("upload retries reuse the take UUID and keep waiting while its save is in progress", async t => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+test("upload retries reuse the take UUID and keep waiting while its save is in progress", { timeout: 10_000 }, async t => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const sent: unknown[] = [];
   const session = createAppSession(() => assert.fail("unexpected expiry"), async (path, init) => {
     if (String(path).endsWith("/refresh")) return Response.json({ success: true, data: { accessToken: "fixture" } });
@@ -16,6 +16,7 @@ test("upload retries reuse the take UUID and keep waiting while its save is in p
     if (sent.length === 5) throw new TypeError("response lost");
     return Response.json({ success: true, data: { id: "saved", counts: { a: 1 } } });
   });
+  t.after(() => session.close());
   await session.restore(true);
   const body = { takeId: "38e0d01b-b7d4-4f13-96b2-f0652d468fb2", word: "a", mimeType: "video/webm", durationMs: 3000, video: "GkXfow==" };
   try {

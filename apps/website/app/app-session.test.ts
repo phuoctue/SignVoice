@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test, type TestContext } from "node:test";
+import { test as nodeTest, type TestContext, type TestFn } from "node:test";
 import { accountMenuLinks } from "../lib/app-account-menu.ts";
 import { conversationsRead, earlyReads, topicsRead, progressSummaryRead } from "../lib/app-reads.ts";
 import { appRoutes, appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes, visibleDesktopRoutes } from "../lib/app-routes.ts";
@@ -16,9 +16,18 @@ const success = (data: unknown) => Response.json({ success: true, data });
 const rejected = (status: number, code: string) => Response.json({ success: false, error: { code } }, { status });
 const tokens = (accessToken: string) => success({ accessToken, refreshToken: "unused-fixture" });
 const readObject = (value: unknown) => value && typeof value === "object" ? value : undefined;
+const test = (name: string, run: TestFn) => nodeTest(name, { timeout: 10_000 }, run);
 
 test("demo upload can wait 90 seconds while other requests retain the 15 second timeout", async t => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const now = Date.now;
+  let firstRead = true;
+  t.mock.method(Date, "now", () => {
+    const time = now();
+    // Reproduce descheduling between refresh's clock reads, even when this file runs alone.
+    if (firstRead) { firstRead = false; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5); }
+    return time;
+  });
   const signals: AbortSignal[] = [];
   const session = createAppSession(() => assert.fail(), request((path, init) => {
     if (path.endsWith("/refresh")) return tokens("fixture");
@@ -27,6 +36,7 @@ test("demo upload can wait 90 seconds while other requests retain the 15 second 
     signals.push(signal);
     return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
   }));
+  t.after(() => session.close());
   await session.restore(true);
   const long = session.request("/api/v1/demo-recordings", readObject, { method: "POST", timeoutMs: 90_000 });
   const normal = session.request("/api/v1/demo-recordings", readObject);
@@ -87,7 +97,7 @@ test("only verified member permissions control the demo navigation", async () =>
 
 for (const [timeoutMs, budget] of [[undefined, 15000], [60000, 60000]] as const) {
   test(`request timeout ${timeoutMs ?? "default"} respects its own budget and still aborts`, async (t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
+    t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
     let signal: AbortSignal | null | undefined;
     const session = createAppSession(() => assert.fail(), request((path, init) => {
       if (path.endsWith("/refresh")) return tokens("fixture");
