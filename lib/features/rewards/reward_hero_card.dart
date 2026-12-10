@@ -483,7 +483,7 @@ class StreakProgressStrip extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          context.l10n.restDays,
+                          context.l10n.restStreakDayUnit(days),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
                             fontWeight: FontWeight.w600,

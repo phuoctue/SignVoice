@@ -23,7 +23,9 @@ class LoadErrorNotice extends StatelessWidget {
         liveRegion: true,
         child: Notice(
           context.l10n.learnP0P1(
-            localizedUserError(context, error),
+            error is String
+                ? error as String
+                : localizedUserError(context, error),
             cached ? ' ${context.l10n.restCachedData}' : '',
           ),
         ),
