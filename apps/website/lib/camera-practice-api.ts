@@ -115,10 +115,16 @@ export type CameraErrorInfo = {
 	code?: string;
 };
 
+/**
+ * The matcher this bundle was built with. Submissions carry THIS value, never the server policy's: the server compares it with its own
+ * scorerVersion and answers 409 CAMERA_SCORER_MISMATCH ("reload") to a client whose scorer is out of date. Bump it with the matcher and with CAMERA_SCORER_VERSION.
+ */
+export const CAMERA_SCORER_VERSION = "landmark-dtw-v2";
+
 export const DEFAULT_CAMERA_POLICY: Readonly<CameraPolicy> = Object.freeze({
 	enabled: false,
 	thresholds: { score: 0.5, quality: 0.8 },
-	scorerVersion: "landmark-dtw-v2",
+	scorerVersion: CAMERA_SCORER_VERSION,
 	requiredForProgress: false,
 	bypassReasons: [...CAMERA_BYPASS_REASONS],
 	allowedTemplateStatuses: ["READY"] as CameraTemplateStatus[],
@@ -284,9 +290,6 @@ export function buildScoredAttemptPayload(params: {
 	const reasons = normalizeCameraReasons(params.reasons);
 	const durationMs = Math.max(0, Math.min(120_000, Math.round(Number.isFinite(params.durationMs) ? params.durationMs : 0)));
 	const templateVersion = isValidVersionToken(params.templateVersion) ? params.templateVersion : "1";
-	const scorerVersion = isValidVersionToken(params.policy.scorerVersion)
-		? params.policy.scorerVersion
-		: DEFAULT_CAMERA_POLICY.scorerVersion;
 	const passesLocally =
 		params.quality.usable &&
 		score >= params.policy.thresholds.score &&
@@ -298,7 +301,7 @@ export function buildScoredAttemptPayload(params: {
 		quality: qualityScalar,
 		reasons,
 		templateVersion,
-		scorerVersion,
+		scorerVersion: CAMERA_SCORER_VERSION,
 		durationMs,
 		outcome: passesLocally ? "PASS" : "FAIL",
 	};
@@ -312,9 +315,6 @@ export function buildBypassAttemptPayload(params: {
 	policy: CameraPolicy;
 }): CameraAttemptPayload {
 	const templateVersion = isValidVersionToken(params.templateVersion) ? params.templateVersion : "none";
-	const scorerVersion = isValidVersionToken(params.policy.scorerVersion)
-		? params.policy.scorerVersion
-		: DEFAULT_CAMERA_POLICY.scorerVersion;
 	return {
 		attemptId: params.attemptId,
 		entryId: params.entryId.toLowerCase(),
@@ -322,7 +322,7 @@ export function buildBypassAttemptPayload(params: {
 		quality: 0,
 		reasons: [],
 		templateVersion,
-		scorerVersion,
+		scorerVersion: CAMERA_SCORER_VERSION,
 		durationMs: 0,
 		outcome: "BYPASS",
 		bypassReason: params.bypassReason,

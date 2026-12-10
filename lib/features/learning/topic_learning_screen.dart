@@ -25,6 +25,7 @@ import 'learning_support_widgets.dart';
 import 'topic_practice_screen.dart';
 import 'camera_practice/camera_api_model.dart';
 import 'camera_practice/camera_practice_panel.dart';
+import 'camera_practice/matcher.dart' show cameraScorerVersion;
 
 class TopicLearningScreen extends StatefulWidget {
   const TopicLearningScreen({
@@ -502,7 +503,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           'quality': 0.0,
           'reasons': <String>[],
           'templateVersion': 'none',
-          'scorerVersion': policy.scorerVersion,
+          'scorerVersion': cameraScorerVersion,
           'durationMs': 0,
           'outcome': 'BYPASS',
           'bypassReason': 'NO_TEMPLATE',

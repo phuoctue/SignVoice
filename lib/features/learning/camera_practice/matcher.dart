@@ -12,6 +12,11 @@ const _minJointEvidence = .33;
 const _minCroppedJointEvidence = .45;
 const _stillWindowMotion = .15;
 const _stillWindowMinShape = .6;
+/// The matcher this build ships. Submissions carry THIS value, never the server
+/// policy's: the server answers 409 CAMERA_SCORER_MISMATCH ("reload") to a client
+/// whose scorer is out of date. Bump with the matcher and CAMERA_SCORER_VERSION.
+const cameraScorerVersion = 'landmark-dtw-v2';
+
 // One-handed signs (mirrors apps/website matcher.ts): the signing hand carries
 // all the evidence, so it must match well and be where the template makes it.
 const signingSpaceY = .65;
@@ -26,6 +31,11 @@ const _oneHandMaxHeightOffset = .3;
 const _oneHandActiveMotion = .08;
 const _oneHandStillShape = .9;
 const _oneHandStillRef = .05;
+// A static sign (the whole template barely moves; a still phase of a moving
+// sign does not count) has no raise to prove intent: with a
+// proven height and a held pose a fair shape is enough (real learners .8-.85).
+const _oneHandStaticShape = .8;
+const _oneHandStaticHoldMs = 600;
 const _oneHandMinMotionRatio = .5;
 // Height needs frames in which the pose model saw the person; with too few,
 // only a near-perfect shape may stand in for it.
@@ -843,6 +853,7 @@ MatchResult matchSign(
     NormalizedClip? observed,
     NormalizedClip? bridged,
     QualityPolicy? policy,
+    bool staticSign = false,
   }) {
     final oneHand = hand != null;
     final full =
@@ -864,6 +875,7 @@ MatchResult matchSign(
       observed: evidence,
       bridged: bridged ?? q,
       slot: hand,
+      staticSign: staticSign,
       minJoint: minJoint,
       minShape: minShape,
       band: band,
@@ -900,6 +912,7 @@ MatchResult matchSign(
   // First-to-last displacement of a cropped window says little about the sign.
   final oneHandPolicy = qualityPolicy.withoutPhaseChecks();
   bool clean(MatchResult r) => r.quality.usable && r.reasons.isEmpty;
+  final staticSign = motionEnergy(keptObserved) < _oneHandActiveMotion;
   MatchResult? best;
   for (final attempt in [query, mirrorClip(query)]) {
     final own = keepHand(attempt, active);
@@ -911,6 +924,7 @@ MatchResult matchSign(
       observed: keptObserved,
       bridged: trimToHand(fillHandGaps(own, active), active),
       policy: oneHandPolicy,
+      staticSign: staticSign,
     );
     if (best == null ||
         (clean(current) && !clean(best)) ||
@@ -930,6 +944,7 @@ MatchResult _scoreAgainst(
   required NormalizedClip observed,
   required NormalizedClip bridged,
   required int? slot,
+  required bool staticSign,
   required double minJoint,
   required double minShape,
   required int band,
@@ -992,6 +1007,11 @@ MatchResult _scoreAgainst(
       : assessment.quality.motion;
   final stillHand = oneHand && activity < _oneHandActiveMotion;
   final blind = oneHand && height is! double;
+  final heldStatic =
+      stillHand &&
+      !blind &&
+      staticSign &&
+      query.capture.durationMs >= _oneHandStaticHoldMs;
   // A moving sign needs a moving hand: jitter clears the old 0.2 x template motion floor.
   final tooLittleMotion =
       stillHand &&
@@ -1003,7 +1023,11 @@ MatchResult _scoreAgainst(
             hand <
                 math.max(
                   minShape,
-                  stillHand || blind ? _oneHandStillShape : 0.0,
+                  heldStatic
+                      ? _oneHandStaticShape
+                      : stillHand || blind
+                      ? _oneHandStillShape
+                      : 0.0,
                 ) ||
             // A hand held far below (or above) where the sign is made is not the sign.
             (oneHand &&

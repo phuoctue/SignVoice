@@ -216,9 +216,10 @@ test("CAMHANDB a lowered hand fails whatever the pose coverage, so the height gu
 	for (const fraction of [0, 0.3, 0.5, 0.8, 1]) {
 		const frames = loseShoulders(lowered, fraction);
 		assert.equal(run(frames).passed(0.5), false, `shoulders lost in ${fraction * 100}% of the frames`);
-		// A salute lowered to the chest is simply another chest-height sign for the few templates made there; the ceiling keeps it that way.
+		// A salute lowered to the chest is simply another chest-height sign for the few templates made there (3 of the 18 with the pose, 0 without it);
+		// the ceiling sits at that measurement, so a fourth lookalike fails the test.
 		const list = accepted(frames);
-		assert.ok(list.length <= Math.ceil(panel.length * 0.2), `panel, shoulders lost in ${fraction * 100}%: ${list.join(", ")}`);
+		assert.ok(list.length <= 3, `panel, shoulders lost in ${fraction * 100}%: ${list.join(", ")}`);
 	}
 });
 
@@ -244,6 +245,63 @@ test("CAMHANDB a moving sign cannot be answered with a still hand", () => {
 
 test("CAMHANDB the owner's 'chào' accepts only a small share of the other one-handed templates", () => {
 	const list = [...accepted(owner.frames), ...accepted(flip(owner.frames))];
-	// Measured on 407 sampled one-handed templates of the full dictionary: 19 (4.7%); before CAMHANDB 70 (17%), before CAMHAND 12 (2.9%).
-	assert.ok(list.length <= Math.ceil(panel.length * 2 * 0.15), `${list.length}/${panel.length * 2}: ${list.join(", ")}`);
+	// Measured: 0 of the 36 panel cases (the full dictionary, 413 sampled one-handed templates: 18 = 4.4%; before CAMHANDB 17%, before CAMHAND 3.6%).
+	// The ceiling sits just above that (one case), so one more lookalike fails the test instead of hiding under a 15% allowance.
+	assert.ok(list.length <= 1, `${list.length}/${panel.length * 2}: ${list.join(", ")}`);
+});
+
+/** Static signs of the panel (the template barely moves): a held number. */
+const staticPanel = panel.filter(({ template }) => matchSign(decodeTemplate(template), template).quality.referenceMotion < 0.08);
+let heldSeed = 7;
+const heldGauss = () => {
+	heldSeed = (heldSeed * 1103515245 + 12345) & 0x7fffffff;
+	const u = (heldSeed + 1) / 0x80000000;
+	heldSeed = (heldSeed * 1103515245 + 12345) & 0x7fffffff;
+	return Math.sqrt(-2 * Math.log(u)) * Math.cos((2 * Math.PI * heldSeed) / 0x80000000);
+};
+/** A learner who holds the template's sign with a constant per-clip finger error and the wrist `dy` shoulder widths off. */
+const heldSign = (template: Awaited<ReturnType<typeof adaptD1Template>>, fingerError: number, dy = 0, options: { durationMs?: number; blind?: boolean } = {}): NormalizedClip => {
+	const clip = decodeTemplate(template);
+	const offset = Float64Array.from({ length: 126 }, () => fingerError * heldGauss());
+	const features = Float64Array.from(clip.features);
+	const mask = clip.mask.slice();
+	for (let t = 0; t < clip.frames; t++) {
+		for (let d = 0; d < 126; d++) features[t * 134 + d] += offset[d];
+		for (let d = 126; d < 130; d++) if (d % 2 === 1) features[t * 134 + d] += dy * 0.65;
+		if (options.blind) mask[t * 134 + 130] = mask[t * 134 + 131] = 0;
+	}
+	const stretch = (options.durationMs ?? clip.capture.durationMs) / clip.capture.durationMs;
+	return {
+		...clip,
+		features,
+		mask,
+		timestampsMs: clip.timestampsMs.map((t) => t * stretch),
+		capture: { ...clip.capture, durationMs: clip.capture.durationMs * stretch, poseCoverage: options.blind ? 0 : clip.capture.poseCoverage },
+	};
+};
+
+test("CAMSF a held static sign passes at the hand shape real learners reach (.8-.85), not only at .9", () => {
+	assert.ok(staticPanel.length >= 2, String(staticPanel.length));
+	for (const { name, template } of staticPanel) {
+		for (const fingerError of [0, 0.02, 0.03]) {
+			for (const dy of [0, 0.15, -0.15]) {
+				const result = matchSign(heldSign(template, fingerError, dy), template);
+				assert.equal(result.passed(0.5), true, `${name} error ${fingerError} dy ${dy}: ${JSON.stringify(result.components)} ${result.reasons}`);
+				if (fingerError === 0.03) assert.ok((result.components?.handShape ?? 1) < 0.9, `${name}: the shape must sit in the band the rule opens`);
+			}
+		}
+		// A hand that no longer looks like the sign still fails.
+		assert.equal(matchSign(heldSign(template, 0.12), template).passed(0.5), false, name);
+	}
+});
+
+test("CAMSF a held static sign still needs the height, the hold and a measurable pose for the relaxed shape", () => {
+	for (const { name, template } of staticPanel) {
+		assert.equal(matchSign(heldSign(template, 0.03, 0.4), template).passed(0.5), false, `${name}: too low or high`);
+		assert.equal(matchSign(heldSign(template, 0.03, -0.4), template).passed(0.5), false, `${name}: too low or high`);
+		assert.equal(matchSign(heldSign(template, 0.03, 0, { durationMs: 500 }), template).passed(0.5), false, `${name}: flash, not a hold`);
+		assert.equal(matchSign(heldSign(template, 0.03, 0, { blind: true }), template).passed(0.5), false, `${name}: no pose, the height cannot be proven`);
+		// The old near-perfect shape keeps passing in every one of those cases that the pose can prove.
+		assert.equal(matchSign(heldSign(template, 0, 0, { durationMs: 500 }), template).passed(0.5), true, `${name}: perfect shape`);
+	}
 });
