@@ -78,6 +78,76 @@ void main() {
       }
     }
   });
+  test('CAMFIX2 window motion agrees with web', () {
+    for (final row in vectors['motion']) {
+      final window = row['window'] as List;
+      expect(
+        windowMotion(reference, window[0], window[1]),
+        closeTo(row['value'], 1e-12),
+      );
+    }
+  });
+  test('CAMFIX2 D1 loader QC decisions agree with web for every flag mix', () {
+    final owner = jsonDecode(
+      File('apps/website/lib/sign-practice/__fixtures__/ban-khoe-khong.json')
+          .readAsStringSync(),
+    ) as Map<String, dynamic>;
+    expect(vectors['qc'], hasLength(48));
+    var usable = 0;
+    for (final row in vectors['qc']) {
+      final packed = jsonDecode(jsonEncode(owner)) as Map<String, dynamic>;
+      packed['quality'] = {
+        ...packed['quality'],
+        'qcFlags': row['flags'],
+        'quantizationClippedValues': row['clipped'],
+      };
+      final adapted = adaptD1Template(
+        packed,
+        TemplateReview(
+          dominantHand: 'right',
+          motion: 'dynamic',
+          reviewed: row['reviewed'],
+          policyAllowed: row['policyAllowed'],
+        ),
+      );
+      expect(adapted.usable, row['usable'], reason: jsonEncode(row));
+      if (adapted.usable) usable++;
+    }
+    expect(usable, greaterThan(0));
+  });
+  test('CAMFIX2 the owner template is usable end to end through the loader', () {
+    final owner = jsonDecode(
+      File('apps/website/lib/sign-practice/__fixtures__/ban-khoe-khong.json')
+          .readAsStringSync(),
+    ) as Map<String, dynamic>;
+    // Real flags of the owner's asset: the old loader rejected it as unusable.
+    expect(owner['quality']['qcFlags'], contains('HAND_NEAR_FRAME_EDGE'));
+    const policy = TemplateReview(
+      dominantHand: 'right',
+      motion: 'dynamic',
+      reviewed: true,
+      policyAllowed: true,
+    );
+    final adapted = adaptD1Template(owner, policy);
+    expect(adapted.usable, isTrue);
+    final result = matchSign(clipFrom(vectors['queries']['owner']), adapted);
+    expect(result.quality.usable, isTrue);
+    expect(result.passed(.5), isTrue);
+    // Without the backend policy the strict gate still rejects it.
+    final strict = adaptD1Template(
+      owner,
+      const TemplateReview(
+        dominantHand: 'right',
+        motion: 'dynamic',
+        reviewed: true,
+      ),
+    );
+    expect(strict.usable, isFalse);
+    expect(
+      matchSign(clipFrom(vectors['queries']['owner']), strict).passed(.5),
+      isFalse,
+    );
+  });
   test('CAMSCORE tracking dropouts never justify trimming', () {
     final dropout = decodeTemplate(
       templateFrom(vectors['templates']['wrong5']),

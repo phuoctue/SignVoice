@@ -1,4 +1,4 @@
-// Export with Node 24 against CAMSCORE commit 93f3dc7a's apps/website directory.
+// Export with Node 24 against the CAMFIX2 web matcher's apps/website directory.
 // The checked-in vectors let Flutter test the same features without another checkout.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -49,6 +49,20 @@ for (const [i, item] of negatives.entries()) {
 const reference = matcher.decodeTemplate(template);
 const windows = matcher.signingWindows?.(reference);
 const crops = windows?.map(window => ({ window, clip: matcher.cropReference(reference, window) }));
+const motion = windows?.map(window => ({ window, value: matcher.windowMotion(reference, window[0], window[1]) }));
+// D1 loader QC decisions on the owner's real template: web is the source of truth.
+const originalFlags = fixture('ban-khoe-khong.json').quality.qcFlags;
+const qc = [];
+for (const flags of [originalFlags, ['MANUAL_QC_REQUIRED', 'UNCALIBRATED_POLICY'], ['HAND_NEAR_FRAME_EDGE'],
+  ['LOW_HAND_COVERAGE', 'MISSING_ACTIVE_HAND_SAMPLES', 'MISSING_ACTIVE_POSE_SAMPLES', 'LOW_POSE_COVERAGE', 'INCOMPLETE_VIDEO_DECODE'],
+  ['MANUAL_QC_REQUIRED', 'NOT_A_KNOWN_FLAG'], []])
+  for (const [reviewed, policyAllowed] of [[false, false], [true, false], [false, true], [true, true]])
+    for (const clipped of [0, 1]) {
+      const packed = fixture('ban-khoe-khong.json');
+      packed.quality = { ...packed.quality, qcFlags: flags, quantizationClippedValues: clipped };
+      const adapted = await matcher.adaptD1Template(packed, { ...review, reviewed, policyAllowed });
+      qc.push({ flags, clipped, reviewed, policyAllowed, usable: adapted.quality.usable });
+    }
 // Existing parity tests generate features with the local website scripts. Pin
 // their expectations to the fixed web matcher even before CAMSCORE is merged.
 const { scoringVectors } = await import(pathToFileURL(`${website}/scripts/X1-vectors.mjs`));
@@ -63,8 +77,9 @@ add('wrong sign with weak joint shape/path evidence', 'jointFloor', 'jointFloor'
 const speedFixture = JSON.parse(readFileSync(`${website}/scripts/fixtures/V115-speed-corpus.json`, 'utf8'));
 const speedTemplates = new Map(await Promise.all(speedFixture.corpus.map(async ({ id, packed }) => [id, await matcher.adaptD1Template(packed, review)])));
 const speed = [];
-for (const target of speedFixture.targets.slice(0, 4)) for (const rate of [1, 2.5]) for (const variant of variants) {
-  for (const source of [target.id, target.impostors[0]]) {
+for (const [index, target] of speedFixture.targets.slice(0, 4).entries()) for (const rate of [1, 2.5]) for (const variant of variants) {
+  // Target 0 (phòng máy tính, a still pose) is checked against all its impostors for CAMFIX2.
+  for (const source of [target.id, ...(index === 0 ? target.impostors : [target.impostors[0]])]) {
     const { query } = attempt(speedTemplates.get(source), rate, variant);
     const r = matcher.matchSign(query, speedTemplates.get(target.id));
     speed.push({ name: `${target.id}/${source}/${rate}/${variant}`, result: { score: r.score, reasons: r.reasons, passed: r.passed(.5) } });
@@ -72,5 +87,5 @@ for (const target of speedFixture.targets.slice(0, 4)) for (const rate of [1, 2.
 }
 const regressions = { x1: results(x1), x2: results(x2Vectors()), speed: results(speed) };
 const sourceCommit = execFileSync('git', ['-C', website, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-process.stdout.write(JSON.stringify({ sourceCommit, queries, templates, cases, windows, crops, regressions },
+process.stdout.write(JSON.stringify({ sourceCommit, queries, templates, cases, windows, crops, motion, qc, regressions },
   (_key, value) => ArrayBuffer.isView(value) ? Array.from(value) : value));

@@ -74,8 +74,9 @@ void main() {
       await process.stdin.close();
       expect(await process.exitCode, 0, reason: await errors);
       final vectors = (jsonDecode(await output) as Map)['generated'] as List;
-      expect(vectors.length, 64);
-      // CAMSCORE commit 93f3dc7a; local web may still predate that fix.
+      // 4 targets x 2 speeds x 4 variants x (genuine + 1 impostor), plus the
+      // other two impostors of the still-pose target (CAMFIX2).
+      expect(vectors.length, 80);
       final expectedResults = jsonDecode(
         File('test/camera_practice/fixtures/camscore-vectors.json')
             .readAsStringSync(),

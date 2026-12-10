@@ -477,6 +477,7 @@ class LearningService {
             dominantHand: 'right',
             motion: 'dynamic',
             reviewed: true,
+            policyAllowed: true,
           ),
         );
       }
@@ -500,13 +501,15 @@ class LearningService {
         throw const FormatException('Template checksum mismatch');
       }
       final packed = LearningRecord.from(jsonDecode(utf8.decode(bytes)) as Map);
-      // D1 has no linguistic metadata: same pilot review convention as web.
+      // D1 has no linguistic metadata: same pilot review convention as web. The
+      // practice session only offers templates the backend published (web's policyAllowed).
       return adaptD1Template(
         packed,
         const TemplateReview(
           dominantHand: 'right',
           motion: 'dynamic',
           reviewed: true,
+          policyAllowed: true,
         ),
       );
     } finally {

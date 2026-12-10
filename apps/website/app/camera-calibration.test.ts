@@ -12,7 +12,7 @@ import {
 	windowMotion,
 } from "../lib/sign-practice/matcher.ts";
 import { attempt as speedAttempt, evaluate as speedEvaluate, speeds, variants } from "../scripts/V115-speed-benchmark.mjs";
-import type { LandmarkFrame } from "../lib/sign-practice/types.ts";
+import type { LandmarkFrame, NormalizedClip } from "../lib/sign-practice/types.ts";
 
 const fixture = (name: string) =>
 	JSON.parse(readFileSync(new URL(`../lib/sign-practice/__fixtures__/${name}`, import.meta.url), "utf8"));
@@ -104,7 +104,7 @@ test("CAMFIX2 a cropped reference needs stronger evidence: still two-hand poses 
 
 test("CAMFIX2 weak shape/path joint evidence against a cropped reference is capped below the pass bar", () => {
 	const target = speed.targets[0];
-	const query = speedAttempt(speedTemplates.get(target.impostors[0])!, 1, "fast-start").query;
+	const query = speedAttempt(speedTemplates.get(target.impostors[0])!, 1, "fast-start").query as NormalizedClip;
 	const result = matchSign(query, speedTemplates.get(target.id)!);
 	assert.ok(Math.sqrt(result.components!.handShape * result.components!.pathShape) < 0.45);
 	assert.ok(result.score <= 0.49 + 1e-9, JSON.stringify(result.components));
@@ -112,7 +112,7 @@ test("CAMFIX2 weak shape/path joint evidence against a cropped reference is capp
 
 test("CAMFIX2 a template with a single signing frame has no usable window and falls back to the uncropped reference", () => {
 	const base = template;
-	const features = Int16Array.from(base.features), mask = base.mask.slice();
+	const features = Int16Array.from(base.features), mask = Array.from(base.mask);
 	for (let t = 0; t < base.frames; t++)
 		for (const h of [0, 1]) {
 			const i = t * 134 + 126 + h * 2 + 1;

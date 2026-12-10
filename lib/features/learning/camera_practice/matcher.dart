@@ -7,6 +7,11 @@ const defaultScoreScale = .24;
 const restWristY = .75;
 const _minRestGap = 4;
 const _minJointEvidence = .33;
+// Dropping rest frames also drops their protection against wrong signs, so a
+// cropped comparison needs stronger evidence (mirrors apps/website matcher.ts).
+const _minCroppedJointEvidence = .45;
+const _stillWindowMotion = .15;
+const _stillWindowMinShape = .6;
 
 /// Observed wrists below seated signing space; detector dropouts are not rest.
 bool hasRestPose(NormalizedClip clip) {
@@ -72,6 +77,27 @@ List<(int, int)>? signingWindows(NormalizedClip reference) {
   return windows.length == 1 && windows[0].$2 - windows[0].$1 + 1 > .9 * n
       ? null
       : windows;
+}
+
+/// RMS spread of the observed wrist coordinates in frames a..b (inclusive).
+double windowMotion(NormalizedClip clip, int a, int b) {
+  var sum = 0.0, count = 0;
+  for (var h = 0; h < 2; h++) {
+    for (var d = 0; d < 2; d++) {
+      final values = <double>[
+        for (var t = a; t <= b; t++)
+          if (clip.mask[t * 134 + 126 + h * 2 + d] == 1)
+            clip.features[t * 134 + 126 + h * 2 + d],
+      ];
+      if (values.length < 3) continue;
+      final mean = values.reduce((x, y) => x + y) / values.length;
+      sum +=
+          values.fold<double>(0, (acc, v) => acc + (v - mean) * (v - mean)) /
+          values.length;
+      count++;
+    }
+  }
+  return count == 0 ? 0 : math.sqrt(sum / count);
 }
 
 /// Resample a window without inventing observations across masked coordinates.
@@ -553,10 +579,16 @@ MatchResult matchSign(
           query.capture.durationMs >= .8 * reference.capture.durationMs
       ? null
       : signingWindows(reference);
-  MatchResult score(NormalizedClip r) => _scoreAgainst(
+  MatchResult score(
+    NormalizedClip r, {
+    double minJoint = _minJointEvidence,
+    double minShape = 0,
+  }) => _scoreAgainst(
     query,
     r,
     template,
+    minJoint: minJoint,
+    minShape: minShape,
     band: band,
     maxRun: maxRun,
     scoreScale: scoreScale,
@@ -566,7 +598,13 @@ MatchResult matchSign(
   if (windows == null || windows.isEmpty) return score(reference);
   MatchResult? best;
   for (final window in windows) {
-    final current = score(cropReference(reference, window));
+    final still =
+        windowMotion(reference, window.$1, window.$2) < _stillWindowMotion;
+    final current = score(
+      cropReference(reference, window),
+      minJoint: _minCroppedJointEvidence,
+      minShape: still ? _stillWindowMinShape : 0,
+    );
     if (best == null || current.score > best.score) best = current;
   }
   return best!;
@@ -576,6 +614,8 @@ MatchResult _scoreAgainst(
   NormalizedClip query,
   NormalizedClip reference,
   SignTemplate template, {
+  required double minJoint,
+  required double minShape,
   required int band,
   required int maxRun,
   required double scoreScale,
@@ -621,7 +661,8 @@ MatchResult _scoreAgainst(
   final cap = math.min(
     math.min(phaseCap, assessment.quality.scoreCap),
     hand < .2 ||
-            math.sqrt(hand * path) < _minJointEvidence ||
+            hand < minShape ||
+            math.sqrt(hand * path) < minJoint ||
             (components['visibility'] as double) < .5
         ? .49
         : 1.0,
