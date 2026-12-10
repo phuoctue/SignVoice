@@ -1,24 +1,29 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useLocale } from "next-intl";
+import { useT } from "../../lib/i18n/client";
+import { localePath } from "../../lib/i18n/types";
 export { DisplaySettings } from "./display-settings";
 
 const homeSections = [
-  ["gioi-thieu", "Giới thiệu"],
-  ["cach-bat-dau", "Cách học"],
-  ["tinh-nang", "Tính năng"],
-  ["tu-dien-mau", "Mẫu từ"],
-  ["hoi-dap", "Hỏi đáp"],
+  ["gioi-thieu", "about"],
+  ["cach-bat-dau", "howToLearn"],
+  ["tinh-nang", "features"],
+  ["tu-dien-mau", "sampleSigns"],
+  ["hoi-dap", "faq"],
 ] as const;
 
 const subpageLinks = [
-  ["/", "Giới thiệu"],
-  ["/#cach-bat-dau", "Cách học"],
-  ["/#tinh-nang", "Tính năng"],
-  ["/#hoi-dap", "Hỏi đáp"],
+  ["/", "about"],
+  ["/#cach-bat-dau", "howToLearn"],
+  ["/#tinh-nang", "features"],
+  ["/#hoi-dap", "faq"],
 ] as const;
 
 export function SiteNavigation({ current }: { current?: "home" | "dictionary" | "detail" }) {
+  const t = useT("shell");
+  const locale = useLocale();
   const [active, setActive] = useState<string>(homeSections[0][0]);
   const menu = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
@@ -89,19 +94,19 @@ export function SiteNavigation({ current }: { current?: "home" | "dictionary" | 
       {current === "home"
         ? homeSections.map(([id, label]) => (
             <a key={id} href={`#${id}`} aria-current={active === id ? "location" : undefined} onClick={onClick}>
-              {label}
+              {t(label)}
             </a>
           ))
         : subpageLinks.map(([href, label]) => (
-            <a key={href} href={href} onClick={onClick}>{label}</a>
+            <a key={href} href={localePath(href, locale)} onClick={onClick}>{t(label)}</a>
           ))}
       <a
-        href="/tu-dien"
+        href={localePath("/tu-dien", locale)}
         className={dictionaryClass}
         aria-current={current === "dictionary" ? "page" : undefined}
         onClick={onClick}
       >
-        Từ điển
+        {t("dictionary")}
       </a>
     </>;
   };
@@ -110,7 +115,7 @@ export function SiteNavigation({ current }: { current?: "home" | "dictionary" | 
     <nav
       className="section-navigation desktop-navigation"
       data-nav-count={current === "home" ? "6" : "5"}
-      aria-label="Điều hướng chính"
+      aria-label={t("primaryNavigation")}
     >
       {renderLinks(false)}
     </nav>
@@ -125,12 +130,12 @@ export function SiteNavigation({ current }: { current?: "home" | "dictionary" | 
         }
       }}
     >
-      <summary className="mast-icon" aria-label={menuOpen ? "Đóng menu điều hướng" : "Mở menu điều hướng"} ref={trigger}>
+      <summary className="mast-icon" aria-label={t(menuOpen ? "closeMenu" : "openMenu")} ref={trigger}>
         <svg width={21} height={21} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
           <path d="M4 6h16M4 12h16M4 18h16" />
         </svg>
       </summary>
-      <nav className="section-navigation" aria-label="Điều hướng di động">
+      <nav className="section-navigation" aria-label={t("mobileNavigation")}>
         {renderLinks(true)}
       </nav>
     </details>

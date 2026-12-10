@@ -1,21 +1,26 @@
 import type { ReactNode } from "react";
 import { DisplaySettings } from "../../components/ui/site-navigation";
 import "./auth.css";
+import { getLocale, getT } from "../../lib/i18n/server";
+import { localePath } from "../../lib/i18n/types";
 
-export default function AuthLayout({ children }: { children: ReactNode }) {
+export default async function AuthLayout({ children }: { children: ReactNode }) {
+  const locale = await getLocale();
+  const t = await getT("shell");
+  const href = (path: string) => localePath(path, locale);
   return (
     <div className="auth-viewport">
       <div className="auth-backdrop-glow" aria-hidden="true" />
-      <a className="skip" href="#noi-dung">Đến nội dung chính</a>
+      <a className="skip" href="#noi-dung">{t("skipContent")}</a>
       <header className="site-header auth-header">
         <div className="wrap mast">
-          <a className="brand" href="/">
+          <a className="brand" href={href("/")}>
             {/* biome-ignore lint/performance/noImgElement: A tiny local SVG already fits its delivery format. */}
             <img src="/website-assets/signvoice-mark.svg" width={38} height={38} alt="" />
             <span>SignVoice</span>
           </a>
           <div className="mast-actions">
-            <a className="auth-nav-link" href="/tu-dien">Từ điển</a>
+            <a className="auth-nav-link" href={href("/tu-dien")}>{t("dictionary")}</a>
             <DisplaySettings />
           </div>
         </div>
@@ -24,13 +29,13 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <footer className="auth-footer">
         <div className="wrap auth-footer-inner">
           <div className="auth-footer-copy">
-            <span>SignVoice · Học ngôn ngữ ký hiệu Việt Nam.</span>
-            <p className="footer-sources">Nguồn video tham khảo: QIPEDC, KhangCN/Video_VSL (Apache 2.0) và namwu/ViSignLanguage-Video (CC BY 4.0).</p>
+            <span>{t("tagline")}</span>
+            <p className="footer-sources">{t("videoSources")}</p>
           </div>
-          <nav className="auth-footer-links" aria-label="Liên kết hỗ trợ">
-            <a href="/tu-dien">Từ điển</a>
-            <a href="/privacy">Quyền riêng tư</a>
-            <a href="/data-deletion">Xóa dữ liệu</a>
+          <nav className="auth-footer-links" aria-label={t("supportLinks")}>
+            <a href={href("/tu-dien")}>{t("dictionary")}</a>
+            <a href={href("/privacy")}>{t("privacy")}</a>
+            <a href={href("/data-deletion")}>{t("dataDeletion")}</a>
           </nav>
         </div>
       </footer>

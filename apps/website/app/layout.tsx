@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { SessionLearningReconciler } from "../components/session-learning-reconciler";
+import { LocaleProvider } from "../lib/i18n/client";
+import { getLocale, getMessages } from "../lib/i18n/server";
 
 // The Express ingress supplies a different script nonce for each HTML response.
 export const dynamic = "force-dynamic";
@@ -18,6 +20,8 @@ export const metadata: Metadata = {
 
 const themeScript = `try {
   const root = document.documentElement;
+  delete root.dataset.motion;
+  try { localStorage.removeItem("signvoice-motion"); } catch {}
   const theme = localStorage.getItem("signvoice-theme");
   if (theme === "light" || theme === "dark") root.dataset.theme = theme;
   const rawSize = localStorage.getItem("signvoice-font-size");
@@ -26,10 +30,8 @@ const themeScript = `try {
     if (Number.isFinite(size) && size >= 12 && size <= 24) root.style.setProperty("--app-font-scale", String(size / 16));
   }
   if (localStorage.getItem("signvoice-contrast") === "high") root.dataset.contrast = "high";
-  const motion = localStorage.getItem("signvoice-motion");
-  if (motion === "reduce") root.dataset.motion = "reduce";
-  const reduceMotion = motion === "reduce" || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const path = location.pathname.replace(/\\/+$/, "") || "/";
+  const reduceMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const path = (location.pathname.replace(/^\\/en(?=\\/|$)/, "").replace(/\\/+$/, "")) || "/";
   const scope = path === "/" ? "home" : path === "/dang-nhap" ? "login" : "";
   if (scope) {
     const isHandoff = scope === "login" && localStorage.getItem("flutter.user_role") !== null && !/[?&]oauth=/.test(location.search || "");
@@ -51,7 +53,9 @@ const themeScript = `try {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
-  return <html lang="vi" suppressHydrationWarning>
+  const locale = await getLocale();
+  const messages = await getMessages();
+  return <html lang={locale} suppressHydrationWarning>
     <head>
       <meta name="color-scheme" content="light dark" />
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Fixed, nonce-bearing script applies the stored scheme before first paint. */}
@@ -59,6 +63,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <link rel="preload" href={bodyFont.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
       <link rel="preload" href={headingFont.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
     </head>
-    <body><SessionLearningReconciler />{children}</body>
+    <body><LocaleProvider locale={locale} messages={{ shell: messages.shell }}><SessionLearningReconciler />{children}</LocaleProvider></body>
   </html>;
 }

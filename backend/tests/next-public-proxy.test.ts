@@ -828,6 +828,43 @@ describe('opt-in Next public routing', () => {
     expect(response.headers.location).toBe('/app/quan-tri/phien-dang-nhap');
     await request(enabled).post('/admin/sessions').expect(404);
   });
+  it('forwards only an allowlisted locale cookie, never auth or spoofed locale headers', async () => {
+    const { default: express } = await import('express');
+    const { createNextPublicProxy } = await import('../src/next-public-proxy');
+    const app = express();
+    app.use(createNextPublicProxy(new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`), [previewOrigin]));
+    for (const locale of ['vi', 'en']) {
+      const page = await request(app).get('/en').set('Cookie', `auth=secret; signvoice-locale=${locale}; signvoice_refresh=secret`)
+        .set('X-Next-Intl-Locale', 'fr').set('X-Forwarded-Host', 'evil.example').expect(200);
+      expect(hits.at(-1)?.headers.cookie).toBe(`signvoice-locale=${locale}`);
+      expect(hits.at(-1)?.headers['x-next-intl-locale']).toBeUndefined();
+      expect(hits.at(-1)?.headers['x-forwarded-host']).toBeUndefined();
+      expect(page.headers['content-security-policy']).toMatch(/script-src 'self' 'nonce-[^']+';/);
+      expect(page.headers['set-cookie']).toBeUndefined();
+    }
+    for (const cookie of ['signvoice-locale=fr', 'signvoice-locale=', 'signvoice-locale=EN', 'signvoice-locale=en%3Bsecret', 'signvoice-locale=en; signvoice-locale=vi']) {
+      await request(app).get('/en').set('Cookie', cookie).expect(200);
+      expect(hits.at(-1)?.headers.cookie).toBeUndefined();
+    }
+  });
+
+  it('admits only English equivalents of public and auth documents, not English app or assets', async () => {
+    const { default: express } = await import('express');
+    const { createNextPublicProxy } = await import('../src/next-public-proxy');
+    const app = express();
+    app.use(createNextPublicProxy(new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`), [previewOrigin]));
+    for (const path of ['/en', '/en/', '/en/tu-dien', '/en/tu-dien/0123456789abcdef01234567', ...authPaths.map(path => `/en${path}`)]) {
+      await request(app).get(path).expect(200, /Next shell/).expect('Cache-Control', 'no-store');
+      expect(hits.at(-1)?.url).toBe(path);
+      await request(app).head(path).expect(200);
+      await request(app).post(path).expect(405);
+    }
+    const count = hits.length;
+    for (const path of ['/en/app', '/en/app/ho-so', '/en/api/v1/users/settings', '/en/_next/static/x.js', '/en/dang-nhap/x', '/EN', '/en-extra', '/en//', '/en/robots.txt']) {
+      await request(app).get(path).expect(404);
+    }
+    expect(hits).toHaveLength(count);
+  });
 });
 
 describe('Next proxy admission queue', () => {
@@ -968,4 +1005,7 @@ describe('Next header deadline on a slow host', () => {
       await close(late);
     }
   }, 15_000);
+
+
+
 });

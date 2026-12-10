@@ -491,20 +491,15 @@ main:has(.motion-strip :checked) :is(
   .small-feature > div + div { margin-top: 14px; padding: 14px 0 0; border-inline-start: 0; border-top: 1px solid var(--border); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-copy .eyebrow, .hero-line > span, .hero .intro, .hero .actions, .hero-stage, .reveal-enter { animation: none; }
+  :is(
+    .hero-copy .eyebrow, .hero-line > span, .hero .intro, .hero .actions, .hero-stage, .reveal-enter,
+    .eyebrow span, .demo-heading :where(p) span, .motion-strip-track,
+    .step-find::after, .step-practice::after,
+    .mockup-status i, .mockup-scanline, .mockup-corner, .mockup-conf, .mockup-meter span,
+    .mockup-option-first, .mockup-option-answer, .mockup-option-answer svg, .mockup-quiz-pass
+  ) { animation: none; }
   .motion-strip-pause { display: none; }
   .motion-strip-track { width: auto; }
   .motion-strip-group { min-width: 0; width: 100%; justify-content: center; flex-wrap: wrap; gap: 4px 20px; padding-inline: 12px; }
   .motion-strip-group[aria-hidden] { display: none; }
 }
-:root[data-motion="reduce"] :is(
-  .hero-copy .eyebrow, .hero-line > span, .hero .intro, .hero .actions, .hero-stage, .reveal-enter,
-  .eyebrow span, .demo-heading :where(p) span, .motion-strip-track,
-  .step-find::after, .step-practice::after,
-  .mockup-status i, .mockup-scanline, .mockup-corner, .mockup-conf, .mockup-meter span,
-  .mockup-option-first, .mockup-option-answer, .mockup-option-answer svg, .mockup-quiz-pass
-) { animation: none; }
-:root[data-motion="reduce"] .motion-strip-pause { display: none; }
-:root[data-motion="reduce"] .motion-strip-track { width: auto; }
-:root[data-motion="reduce"] .motion-strip-group { min-width: 0; width: 100%; justify-content: center; flex-wrap: wrap; gap: 4px 20px; padding-inline: 12px; }
-:root[data-motion="reduce"] .motion-strip-group[aria-hidden] { display: none; }

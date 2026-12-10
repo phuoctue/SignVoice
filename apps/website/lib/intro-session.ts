@@ -22,7 +22,7 @@ export const INTRO_TIMINGS = {
 export type IntroScope = keyof typeof INTRO_KEYS;
 
 export function normalizePathname(pathname: string): string {
-  const trimmed = pathname.replace(/\/+$/, "");
+  const trimmed = pathname.replace(/^\/en(?=\/|$)/, "").replace(/\/+$/, "");
   return trimmed || "/";
 }
 

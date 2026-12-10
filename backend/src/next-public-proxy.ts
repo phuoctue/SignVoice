@@ -17,9 +17,11 @@ const practiceAsset = /^\/sign-practice\/(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,190}\.
 const isAppDocument = (path: string) => authPath.test(path) || migratedAppPath.test(path);
 /** Read-only page for a shared collection; the code is a capability, so it is never indexed. */
 const sharedCollectionPath = /^\/bo-suu-tap\/chia-se\/[a-f0-9]{32}$/;
-const isNextPath = (path: string) => allowedPath.test(path) || avatarAsset.test(path) || rewardAsset.test(path) || practiceAsset.test(path) || isAppDocument(path) || sharedCollectionPath.test(path);
+const englishPublicPath = /^\/en(?:\/?|\/(?:dang-nhap|dang-ky|quen-mat-khau|dat-lai-mat-khau)\/?|\/tu-dien(?:\/.*)?|\/bo-suu-tap\/chia-se\/[a-f0-9]{32})$/;
+const withoutLocale = (path: string) => path === '/en' ? '/' : path.startsWith('/en/') ? path.slice(3) : path;
+const isNextPath = (path: string) => englishPublicPath.test(path) || allowedPath.test(path) || avatarAsset.test(path) || rewardAsset.test(path) || practiceAsset.test(path) || isAppDocument(path) || sharedCollectionPath.test(path);
 const isAppPath = (path: string) => path === '/app' || path.startsWith('/app/');
-const isDictionaryPath = (path: string) => path === '/tu-dien' || path.startsWith('/tu-dien/');
+const isDictionaryPath = (path: string) => withoutLocale(path) === '/tu-dien' || withoutLocale(path).startsWith('/tu-dien/');
 const legacyDictionaryPath = /^\/dictionary(?:\/(browse|[a-fA-F\d]{24}))?\/?$/;
 const legacySharedPath = /^\/collections\/shared\/([a-f0-9]{32})\/?$/;
 const requestHeaders = [
@@ -38,6 +40,11 @@ function keepHeaders(headers: IncomingHttpHeaders, allowed: string[]): IncomingH
   const hopHeaders = new Set(headers.connection?.toLowerCase().split(',').map(value => value.trim()));
   return Object.fromEntries(allowed.filter(name => headers[name] !== undefined && !hopHeaders.has(name))
     .map(name => [name, headers[name]]));
+}
+
+function localeCookie(raw: string | undefined): string | undefined {
+  const values = raw?.split(';').map(value => value.trim()).filter(value => value.split('=')[0] === 'signvoice-locale') ?? [];
+  return values.length === 1 && /^signvoice-locale=(?:vi|en)$/.test(values[0]) ? values[0] : undefined;
 }
 
 function safePath(path: string): boolean {
@@ -113,7 +120,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
   function forward(req: Request, res: Response, nonce: string, path: string, requestTarget: string): void {
     const isStatic = path.startsWith('/_next/static/') || path.startsWith('/website-assets/') || avatarAsset.test(path) || rewardAsset.test(path) || practiceAsset.test(path);
     const isSitemap = path === '/sitemap.xml';
-    const isDetail = /^\/tu-dien\/[^/]+\/?$/.test(path);
+    const isDetail = /^\/tu-dien\/[^/]+\/?$/.test(withoutLocale(path));
     const isDictionaryDocument = isDictionaryPath(path) && req.get('RSC') !== '1';
     if ((isStatic && activeStatic >= 32) || (isSitemap && activeSitemap >= 1)) {
       busy(res);
@@ -142,11 +149,13 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       res.once('close', cleanup);
       return;
     }
+    const cookie = localeCookie(req.headers.cookie);
     const upstream = request(target, {
       method: req.method,
       path: requestTarget,
       headers: {
         ...keepHeaders(req.headers, requestHeaders),
+        ...(cookie ? { cookie } : {}),
         // Next applies the ingress nonce to its framework scripts during SSR.
         'Content-Security-Policy': res.get('Content-Security-Policy'),
         'X-Nonce': nonce,
@@ -270,7 +279,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
         // Speech uses client-side navigation, so microphone access remains scoped to /app documents.
         'Permissions-Policy': `camera=(), microphone=${isAppPath(path) ? '(self)' : '()'}`,
       }).vary('Origin');
-      if (sharedCollectionPath.test(path)) res.set('X-Robots-Tag', 'noindex, nofollow');
+      if (sharedCollectionPath.test(withoutLocale(path)) || englishPublicPath.test(path)) res.set('X-Robots-Tag', 'noindex, nofollow');
       if (!safePath(path)) { res.sendStatus(400); return; }
       // cors() ends any OPTIONS request, so restrict preflights before calling it.
       if (req.method === 'OPTIONS' && (!req.headers.origin || !origins.includes(req.headers.origin))) {
@@ -283,7 +292,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
           return;
         }
 
-        res.locals.limitNextHtml = path === '/' || isDictionaryPath(path) || isAppDocument(path) || sharedCollectionPath.test(path);
+        res.locals.limitNextHtml = path === '/' || englishPublicPath.test(path) || isDictionaryPath(path) || isAppDocument(path) || sharedCollectionPath.test(path);
         void limitHtml(req, res, error => {
           if (error) { next(error); return; }
           if (!res.destroyed) forward(req, res, nonce, path, requestTarget);

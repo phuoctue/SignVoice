@@ -1,4 +1,8 @@
-export default {
+import createNextIntlPlugin from "next-intl/plugin";
+
+const withNextIntl = createNextIntlPlugin("./lib/i18n/request.ts");
+
+const nextConfig = {
   agentRules: false,
   poweredByHeader: false,
   // Docker image only (Dockerfile sets it); local `next start` keeps the normal build.
@@ -13,3 +17,5 @@ export default {
     }));
   },
 };
+
+export default { ...withNextIntl(nextConfig), redirects: nextConfig.redirects };

@@ -4,6 +4,24 @@
   place-items: center;
 }
 
+.locale-notice {
+  position: fixed;
+  inset: auto 1rem 1rem;
+  z-index: 60;
+  width: fit-content;
+  max-width: calc(100vw - 2rem);
+  margin-inline: auto;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-segment label > span { transition: none; }
+}
+
 .settings-toggle[aria-expanded="true"] {
   border-color: var(--hover-border);
   background: var(--canvas);
@@ -20,6 +38,8 @@
   right: 0;
   z-index: 30;
   width: min(19rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - var(--mast-size, 5rem) - 2rem);
+  overflow-y: auto;
   margin: 0;
   padding: 1.1rem;
   border: 0;
@@ -122,7 +142,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.28rem;
-  min-height: 2.6rem;
+  min-height: 2.75rem;
   padding: 0.42rem 0.3rem;
   border-radius: 0.7rem;
   color: var(--muted);
@@ -136,6 +156,11 @@
 .settings-theme label > span,
 .settings-text label > span {
   min-height: 3.45rem;
+}
+
+.settings-theme {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
 }
 
 .settings-segment svg {
@@ -172,9 +197,6 @@
   outline-offset: 1px;
 }
 
-:root[data-motion="reduce"] .settings-segment label > span {
-  transition: none;
-}
 
 :root[data-theme="dark"] .settings-segment input:checked + span {
   background: #1a2452;
@@ -193,7 +215,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="reduce"]) .settings-panel:not([hidden]) {
+  :root .settings-panel:not([hidden]) {
     animation: settings-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 }
