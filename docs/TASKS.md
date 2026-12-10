@@ -1,5 +1,13 @@
 # SignVoice — Task board
 
+## N13 — Đồng bộ hợp đồng tại dbea8731 (10/12/2026)
+
+DOCS ONLY, branch `docs/contract-sync`, nguồn đối chiếu `dbea87310bc5c920607525b0a5c780af47004659`. [Snapshot hiện hành](active/CONTRACT_SNAPSHOT_20261210.md) supersedes các mô tả cũ bên dưới về W6 placeholder, topic10, summary100, SRS cố định3 ngày, guest trial và SMTP; các kết quả lịch sử giữ nguyên, không phải kiểm chứng mới.
+
+Code đã có N1 Home unknown/degraded, N4 luồng Today từ → câu và phân bổ chung daily cap, N5 retry video, N7 queue budgets/rate limits, N8 watchdog local, N9 export v2 streaming, N10 dynamic topic study/preview, INTRO1 intro/popover hiển thị, Mongoose9/Zod4 và editorial review/bulk script. Snapshot nêu rõ default summary25/output max50 (query vẫn nhận tới200), topic20/legacy10, SRS1–3–7–14–30 và daily goals5/10, review cap1–200. [Sentence](active/SENTENCE_REVIEW.md), [queue](active/REVIEW_QUEUE_BUDGETS.md), [export](active/USER_DATA_EXPORT.md), [watchdog](active/BACKUP_WATCHDOG.md), [editorial](active/CONTENT_REVIEW_API.md) là hợp đồng chi tiết.
+
+Guest grant/status/start/discard đã gỡ; conversion legacy/AI-ticket alias còn giữ. Facebook setup cũ superseded cho ops, **provider/route/UI Facebook vẫn còn tại SHA**, chưa thể ghi đã retire hoàn toàn. SMTP vẫn được backend hỗ trợ nhưng blueprint giữ `MAIL_PROVIDER=none`; VI-first/noindex không đổi. Xem [các trạng thái superseded](active/CONTRACT_SNAPSHOT_20261210.md#các-hướng-dẫn-đã-superseded-và-trạng-thái-sản-phẩm). Không suy ra production mail, backup activation/drill, expert approval, performance hay device acceptance từ việc code đã có. Checks N13: markdown links/anchors nội bộ của changed docs, README guard và `git diff --check`; kết quả trong report bàn giao, không chạy suites source cho docs-only.
+
 ## WEB-TOPIC-STUDY-20261126 — Học ký hiệu theo chủ đề
 
 Answer-video follow-up: owner requested sidebar label “Luyện tập” and selected/dropped video displayed inside the answer area. Scope: topic-study.tsx/CSS and existing browser checks. Answer region is a labeled section with independent SignVideo controls; changing selection remounts the correct source, and checked answers remain playable. No API/backend change. Scoped lint, build/typecheck, diff check, fresh read-only review and browser selection A→B/native drop C source checks PASS; existing topic/mobile/dark flows PASS. Local updated, AI disabled; token telemetry unavailable.
