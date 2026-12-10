@@ -1173,7 +1173,6 @@ function Topic({ id }: { id: string }) {
 				title={isParentOverview ? categoryContext.parent.name : (topicMeta?.name ?? t("signTopic"))}
 				refresh={reload}
 				busy={disabled}
-				toolbar={false}
 			/>
 
 			{writeError && (

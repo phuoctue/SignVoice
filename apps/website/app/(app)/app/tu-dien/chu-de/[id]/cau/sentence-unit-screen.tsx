@@ -1323,7 +1323,6 @@ function SentenceUnitScreen({
 					setReloadSeq((n) => n + 1);
 				}}
 				busy={loading || exerciseBusy || submitting}
-				toolbar={false}
 			/>
 
 			<div className="sentence-topbar">

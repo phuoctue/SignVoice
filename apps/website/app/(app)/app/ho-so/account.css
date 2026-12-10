@@ -188,6 +188,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
+.account-inbox .hub-toolbar { margin: -8px 0 0; }
 .account-inbox .account-card > :where(p) { margin-block: 8px 0; }
 .account-inbox .account-card > a { min-height: var(--touch-min); margin-top: 4px; }
 .account-note-inline {

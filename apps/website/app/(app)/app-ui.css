@@ -7,6 +7,7 @@
 
 @source "./";
 @source "../../components/app-shell.tsx";
+@source "../../components/app-language-switch.tsx";
 @source "../../components/app-account-menu.tsx";
 @source "../../components/app-notifications.tsx";
 @source "../../components/ui-app";
@@ -215,6 +216,7 @@
 }
 
 .app-header {
+  container-type: inline-size;
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -256,6 +258,82 @@
   opacity: .45;
 }
 
+.app-ui-scope .app-lang-switch {
+  display: inline-flex;
+  min-width: 0;
+  margin: 0;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-chip);
+}
+
+.app-ui-scope .app-lang-option {
+  display: inline-flex;
+  min-width: 34px;
+  min-height: 38px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border: 0;
+  border-radius: calc(var(--ui-radius-control) - 3px);
+  background: transparent;
+  color: var(--ui-muted-foreground);
+  font: 600 0.75rem/1 var(--font);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.app-ui-scope .app-lang-option:hover:not(:disabled):not([aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--ui-foreground) 7%, transparent);
+  color: var(--ui-foreground);
+}
+
+.app-ui-scope .app-lang-option[aria-pressed="true"] {
+  background: var(--ui-primary);
+  color: var(--ui-primary-foreground);
+  font-weight: 700;
+}
+
+.app-ui-scope .app-lang-option:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+:root[data-contrast="high"] .app-ui-scope .app-lang-switch {
+  border-color: var(--ui-input);
+}
+
+.app-account-lang-overflow {
+  display: none;
+}
+
+@container (max-width: 21.5em) {
+  .app-header-actions .app-lang-switch {
+    display: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .app-account-lang-overflow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px 10px;
+  }
+  .app-account-lang-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ui-foreground);
+  }
+}
+
 .app-dictionary-text,
 .app-account-label { display: none; }
 
@@ -280,6 +358,7 @@
 }
 
 .app-page-title:not(:empty) + .app-page-title-fallback { display: none; }
+.app-page-title :is(h1, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-page-title :is(h1, span),
 .app-page-title-fallback { font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: normal; }
 @media (min-width: 900px) {
@@ -342,7 +421,8 @@
   color: #fff;
 }
 
-.app-header .app-brand { gap: 8px; }
+.app-header .app-brand { gap: 8px; min-width: 0; overflow: hidden; }
+.app-header .app-brand strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-header .app-brand-mark { width: 32px; height: 32px; border-radius: 12px; }
 
 .app-ui-scope nav[data-testid="app-nav"] ul {

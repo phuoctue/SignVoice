@@ -13,7 +13,7 @@ import { cloneElement, createContext, type ComponentPropsWithRef, type ReactElem
 import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
 import { insightsRead } from "../lib/app-reads";
-import { appTitle, collectionHref, visibleDesktopRoutes, dictionaryBrowseRoute, favoritesRoute, isCommunicatePath, learningHistoryRoute, learningInsightsRoute, mistakesNotebookRoute, visibleMobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, staffRoute, studyingRoute, todayReviewRoute, topicPath } from "../lib/app-routes";
+import { appTitle, collectionHref, visibleDesktopRoutes, dictionaryBrowseRoute, favoritesRoute, hasHeaderFavoritesAction, isCommunicatePath, learningHistoryRoute, learningInsightsRoute, mistakesNotebookRoute, visibleMobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, staffRoute, studyingRoute, todayReviewRoute, topicPath } from "../lib/app-routes";
 import { readSessionHints, record, rememberDisplayName } from "../lib/auth-session";
 import { backLabelForPath, safeFromPath } from "../lib/back-target";
 import { syncDisplayPrefsFromStorage } from "../lib/display-prefs";
@@ -22,10 +22,13 @@ import { onIdle } from "../lib/on-idle";
 import { AvatarWithFrame } from "./avatar-with-frame";
 import { useMemberCosmetics } from "./reward-cosmetics";
 import type { AccountMenu, AccountMenuProps } from "./app-account-menu";
+import { AppLanguageSwitch } from "./app-language-switch";
 import { AppLink } from "./app-link";
 import { NotificationBell, NotificationContext, useNotifications } from "./app-notifications";
 import { useAppAccount } from "./app-session-guard";
 import { MaterialIcon, type MaterialIconName } from "./ui-app/material-icon";
+
+export { AppLanguageSwitch };
 
 export const desktopQuery = "(min-width: 900px)";
 const dictionary = "/app/tu-dien";
@@ -274,7 +277,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const avatarInitial = trimmedName ? Array.from(trimmedName)[0].toUpperCase() : "S";
   const isCurrentRoute = (href: string) =>
     href === "/app" ? path === "/app" : path === href || path.startsWith(`${href}/`);
-  const hub = path === dictionary || path === studyingRoute.next;
+  const showFavorites = hasHeaderFavoritesAction(path);
   const list = path === browse || path === favoritesRoute.next;
   const dictionaryDetail = /^\/app\/tu-dien\/[a-fA-F0-9]{24}$/.test(path);
   const savingEntry = /^\/app\/tu-dien\/bo-suu-tap\/them\/([a-fA-F0-9]{24})$/.exec(path)?.[1];
@@ -308,7 +311,11 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const actions = (
     <div className="app-header-actions">
       <div className="flex items-center" ref={setHeaderActions} />
-      {(hub || path === browse) && <HeaderLink href={favoritesRoute.next} label={label(favoritesRoute.label)} icon="favorite_border" />}
+      {showFavorites ? (
+        <HeaderLink href={favoritesRoute.next} label={label(favoritesRoute.label)} icon="favorite_border" />
+      ) : (
+        <AppLanguageSwitch />
+      )}
       <AppDictionaryLink />
       <NotificationBell />
       <AppAccountMenu />
@@ -393,7 +400,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
         {banner}
         <header
           data-testid="app-header"
-          className={desktop ? "app-header sticky top-0 z-10 h-16 gap-4 px-8" : "app-header sticky top-0 z-10 h-[57px] gap-1 px-3"}
+          className={desktop ? "app-header sticky top-0 z-10 min-h-16 gap-4 px-8" : "app-header sticky top-0 z-10 min-h-[57px] gap-1 px-3"}
         >
           {desktop ? (
             <div className="flex min-w-0 items-center">

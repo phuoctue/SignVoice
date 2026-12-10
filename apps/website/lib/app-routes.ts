@@ -112,6 +112,12 @@ export function isCommunicatePath(path: string) {
   return path === "/app/giao-tiep" || path === signToSpeechPath || path === speechToSignPath;
 }
 
+/** Learning hub and dictionary browse already show the favorites link beside the dictionary shortcut. */
+export function hasHeaderFavoritesAction(path: string) {
+  const normalized = path.replace(/^\/en(?=\/|$)/, "") || "/";
+  return normalized === "/app/tu-dien" || normalized === studyingRoute.next || normalized === dictionaryBrowseRoute.next;
+}
+
 export function topicHref(id: string, study = false) {
   return `${topicPath}/${id}${study ? "?study=1" : ""}`;
 }
