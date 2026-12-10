@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -81,18 +83,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final queueKnownForOwner =
         _reviewQueueOwner == reviewOwner && _reviewQueueKnown;
     final hideEmptyQueue =
-        queueKnownForOwner &&
-        _newLearnerOwner == reviewOwner &&
-        _isNewLearner;
-    final name = state.guest ? 'Khách' : state.name;
+        queueKnownForOwner && _newLearnerOwner == reviewOwner && _isNewLearner;
+    final name = state.guest ? context.l10n.guest : state.name;
     final hour = DateTime.now().hour;
     final greeting = hour < 12
-        ? 'Chào buổi sáng,'
+        ? context.l10n.restGoodMorning
         : hour < 18
-        ? 'Chào buổi chiều,'
-        : 'Chào buổi tối,';
+        ? context.l10n.restGoodAfternoon
+        : context.l10n.restGoodEvening;
     return AppPage(
-      title: 'Trang chủ',
+      title: context.l10n.home,
       padding: const EdgeInsets.all(16),
       showBack: false,
       tabIndex: 0,
@@ -101,7 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Padding(
           padding: const EdgeInsets.only(right: 14),
           child: IconButton(
-            tooltip: 'Mở trang cá nhân',
+            tooltip: context.l10n.restOpenProfile,
             onPressed: () => openRoot(context, 'S25'),
             icon: ExcludeSemantics(
               child: UserAvatar(
@@ -120,7 +120,11 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Heading(name, size: 20),
           const SizedBox(height: 2),
-          BodyText('${greeting.replaceAll(',', '')}. Cùng học vài phút nhé.'),
+          BodyText(
+            context.l10n.restP0LetSLearnForAFewMinutes(
+              greeting.replaceAll(',', ''),
+            ),
+          ),
           if (_postTourBannerOwner == reviewOwner) ...[
             const SizedBox(height: 12),
             AppCard(
@@ -131,8 +135,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Semantics(
                     liveRegion: true,
-                    child: const Text(
-                      'Bạn đã bỏ qua hướng dẫn — vẫn có thể bắt đầu bài học đầu tiên ngay mà không cần camera.',
+                    child: Text(
+                      context.l10n.restYouSkippedTheTourYouCanStillStart,
                       style: TextStyle(fontSize: 13.5, height: 1.4),
                     ),
                   ),
@@ -151,7 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           pushAppRoute(context, '/learn');
                         },
                         icon: const Icon(Icons.menu_book_outlined, size: 18),
-                        label: const Text('Chọn bài học đầu tiên'),
+                        label: Text(context.l10n.restChooseYourFirstLesson),
                       ),
                       TextButton(
                         style: TextButton.styleFrom(
@@ -159,7 +163,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         onPressed: () =>
                             setState(() => _postTourBannerOwner = null),
-                        child: const Text('Đóng'),
+                        child: Text(context.l10n.learnClose),
                       ),
                     ],
                   ),
@@ -174,7 +178,9 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: TodayQueueCard(
-                key: ValueKey('home-queue:${auth.user?.id}:${auth.accountEpoch}'),
+                key: ValueKey(
+                  'home-queue:${auth.user?.id}:${auth.accountEpoch}',
+                ),
                 service: context.read<LearningService>(),
                 enabled: auth.isAuthenticated && auth.user?.isGuest == false,
                 onAvailabilityChanged: (known) {
@@ -205,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
           const SizedBox(height: 24),
-          const Heading('Giao tiếp', size: 18),
+          Heading(context.l10n.restCommunicate, size: 18),
           const SizedBox(height: 16),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -221,10 +227,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   SizedBox(
                     width: width,
                     child: _FeatureCard(
-                      title: 'Ký hiệu → Giọng nói',
+                      title: context.l10n.restSignSpeech,
                       description:
-                          'Chuyển ký hiệu tay thành văn bản và lời nói.',
-                      label: 'Bắt đầu nhận diện',
+                          context.l10n.restTurnHandSignsIntoTextAndSpeech,
+                      label: context.l10n.restStartRecognition,
                       color: AppColors.blue,
                       icon: Icons.back_hand_outlined,
                       onTap: () => openScreen(context, 'S10'),
@@ -233,10 +239,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   SizedBox(
                     width: width,
                     child: _FeatureCard(
-                      title: 'Giọng nói → Hình ảnh',
+                      title: context.l10n.restSpeechImages,
                       description:
-                          'Nói hoặc nhập văn bản để xem ảnh và video ký hiệu.',
-                      label: 'Nói hoặc nhập văn bản',
+                          context.l10n.restSpeakOrTypeVietnameseToSeeSignImages,
+                      label: context.l10n.restSpeakOrType,
                       color: AppColors.teal,
                       icon: Icons.mic_none,
                       onTap: () => openScreen(context, 'S15'),
@@ -247,8 +253,13 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
           const SizedBox(height: 24),
-          _SectionTitle('Khám phá từ điển', () => openRoot(context, 'S22')),
+          _SectionTitle(
+            context.l10n.restExploreTheDictionary,
+            () => openRoot(context, 'S22'),
+          ),
           const SizedBox(height: 10),
+          if (context.l10n.localeName == 'en')
+            Text(context.l10n.learnVietnameseContent),
           const FeaturedDictionary(),
         ],
       ),
@@ -264,7 +275,7 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(child: Heading(title, size: 17)),
-      TextButton(onPressed: onTap, child: const Text('Xem tất cả')),
+      TextButton(onPressed: onTap, child: Text(context.l10n.restViewAll)),
     ],
   );
 }

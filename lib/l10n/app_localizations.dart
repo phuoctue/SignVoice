@@ -7997,6 +7997,306 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chưa có từ hoặc câu đến hạn ôn tập.'**
   String get learnQueueNoDueItems;
+
+  /// No description provided for @restP0P1WordsPerSessionUpTo10.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0}: {p1} từ/lượt · tối đa 10 từ.'**
+  String restP0P1WordsPerSessionUpTo10(Object? p0, Object? p1);
+
+  /// No description provided for @restUnableToOpenTheReviewPleaseRetry.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa mở được bài ôn. Hãy thử lại.'**
+  String get restUnableToOpenTheReviewPleaseRetry;
+
+  /// No description provided for @restP0SentencesDueForReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} câu đến hạn ôn tập'**
+  String restP0SentencesDueForReview(Object? p0);
+
+  /// No description provided for @restP0WordsDueForReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} từ đến hạn ôn tập'**
+  String restP0WordsDueForReview(Object? p0);
+
+  /// No description provided for @restChooseAToolYourCameraAndMicrophoneTurn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn công cụ phù hợp. Camera và microphone chỉ bật khi bạn cho phép.'**
+  String get restChooseAToolYourCameraAndMicrophoneTurn;
+
+  /// No description provided for @restOpenProfile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở trang cá nhân'**
+  String get restOpenProfile;
+
+  /// No description provided for @restP0LetSLearnForAFewMinutes.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0}. Cùng học vài phút nhé.'**
+  String restP0LetSLearnForAFewMinutes(Object? p0);
+
+  /// No description provided for @restRefreshReviews.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cập nhật lịch ôn'**
+  String get restRefreshReviews;
+
+  /// No description provided for @restYouReAllCaughtUp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đã ôn đủ lúc này!'**
+  String get restYouReAllCaughtUp;
+
+  /// No description provided for @restUnableToLoadReviewsRetryWhenConnected.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa tải được lịch ôn. Hãy thử lại khi có kết nối.'**
+  String get restUnableToLoadReviewsRetryWhenConnected;
+
+  /// No description provided for @restSpeechSign.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giọng nói → Ký hiệu'**
+  String get restSpeechSign;
+
+  /// No description provided for @restTodaySGoalP0P1P2.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mục tiêu hôm nay: {p0}/{p1} {p2}'**
+  String restTodaySGoalP0P1P2(Object? p0, Object? p1, Object? p2);
+
+  /// No description provided for @restViewTheQuickGuide.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem hướng dẫn nhanh'**
+  String get restViewTheQuickGuide;
+
+  /// No description provided for @restSpeakOrTypeVietnameseToSeeTheCorresponding.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nói hoặc nhập văn bản để xem ký hiệu tương ứng.'**
+  String get restSpeakOrTypeVietnameseToSeeTheCorresponding;
+
+  /// No description provided for @restPreviouslyLoadedDataMayBeOutOfDate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dữ liệu lần tải trước, có thể chưa cập nhật.'**
+  String get restPreviouslyLoadedDataMayBeOutOfDate;
+
+  /// No description provided for @restExploreANewTopic.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khám phá chủ đề mới'**
+  String get restExploreANewTopic;
+
+  /// No description provided for @restEveryLearningSessionIsAStepForward.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mỗi lần học đều là một bước tiến.'**
+  String get restEveryLearningSessionIsAStepForward;
+
+  /// No description provided for @restHowWouldYouLikeToCommunicate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn muốn giao tiếp theo cách nào?'**
+  String get restHowWouldYouLikeToCommunicate;
+
+  /// No description provided for @restTodaySReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ôn tập hôm nay'**
+  String get restTodaySReview;
+
+  /// No description provided for @restGoodMorning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chào buổi sáng,'**
+  String get restGoodMorning;
+
+  /// No description provided for @restStartWithAFewFamiliarSigns.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bắt đầu với vài ký hiệu quen thuộc.'**
+  String get restStartWithAFewFamiliarSigns;
+
+  /// No description provided for @restContinueP0.
+  ///
+  /// In vi, this message translates to:
+  /// **'Học tiếp: {p0}'**
+  String restContinueP0(Object? p0);
+
+  /// No description provided for @restLoadingReviews.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang tải lịch ôn…'**
+  String get restLoadingReviews;
+
+  /// No description provided for @restSpeechImages.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giọng nói → Hình ảnh'**
+  String get restSpeechImages;
+
+  /// No description provided for @restStatsGoals.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thống kê & mục tiêu'**
+  String get restStatsGoals;
+
+  /// No description provided for @restUseTheCameraToRecognizeSignsAndTurn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dùng camera nhận diện ký hiệu và chuyển thành lời nói.'**
+  String get restUseTheCameraToRecognizeSignsAndTurn;
+
+  /// No description provided for @restP0P1WordsRemembered.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã nhớ {p0}/{p1} từ'**
+  String restP0P1WordsRemembered(Object? p0, Object? p1);
+
+  /// No description provided for @restOpeningReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang mở bài ôn…'**
+  String get restOpeningReview;
+
+  /// No description provided for @restStartRecognition.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bắt đầu nhận diện'**
+  String get restStartRecognition;
+
+  /// No description provided for @restLearnNowP0P1Words.
+  ///
+  /// In vi, this message translates to:
+  /// **'Học ngay: {p0} ({p1} từ)'**
+  String restLearnNowP0P1Words(Object? p0, Object? p1);
+
+  /// No description provided for @restCommunicate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giao tiếp'**
+  String get restCommunicate;
+
+  /// No description provided for @restViewAll.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem tất cả'**
+  String get restViewAll;
+
+  /// No description provided for @restNoPublishedSignsYet.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có ký hiệu được xuất bản.'**
+  String get restNoPublishedSignsYet;
+
+  /// No description provided for @restToday.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hôm nay'**
+  String get restToday;
+
+  /// No description provided for @restSignSpeech.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ký hiệu → Giọng nói'**
+  String get restSignSpeech;
+
+  /// No description provided for @restSomeReviewsCouldNotBeLoaded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa tải đủ lịch ôn tập.'**
+  String get restSomeReviewsCouldNotBeLoaded;
+
+  /// No description provided for @restSpeakOrType.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nói hoặc nhập văn bản'**
+  String get restSpeakOrType;
+
+  /// No description provided for @restReviewP0Sentences.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ôn {p0} câu'**
+  String restReviewP0Sentences(Object? p0);
+
+  /// No description provided for @restP0WordsInProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} từ đang học'**
+  String restP0WordsInProgress(Object? p0);
+
+  /// No description provided for @restExploreTheDictionary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khám phá từ điển'**
+  String get restExploreTheDictionary;
+
+  /// No description provided for @restWordSentenceReviews.
+  ///
+  /// In vi, this message translates to:
+  /// **'lượt ôn từ/câu'**
+  String get restWordSentenceReviews;
+
+  /// No description provided for @restTurnHandSignsIntoTextAndSpeech.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chuyển ký hiệu tay thành văn bản và lời nói.'**
+  String get restTurnHandSignsIntoTextAndSpeech;
+
+  /// No description provided for @restGoodEvening.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chào buổi tối,'**
+  String get restGoodEvening;
+
+  /// No description provided for @restWatchTheVideoAndChooseTheCorrectMeaning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem video và chọn nghĩa đúng.'**
+  String get restWatchTheVideoAndChooseTheCorrectMeaning;
+
+  /// No description provided for @restChooseYourFirstLesson.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn bài học đầu tiên'**
+  String get restChooseYourFirstLesson;
+
+  /// No description provided for @restUnableToUpdateYourGoalsAndLearningStreak.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa cập nhật được mục tiêu và chuỗi ngày học.'**
+  String get restUnableToUpdateYourGoalsAndLearningStreak;
+
+  /// No description provided for @restSpeakOrTypeVietnameseToSeeSignImages.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nói hoặc nhập văn bản để xem ảnh và video ký hiệu.'**
+  String get restSpeakOrTypeVietnameseToSeeSignImages;
+
+  /// No description provided for @restGoodAfternoon.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chào buổi chiều,'**
+  String get restGoodAfternoon;
+
+  /// No description provided for @restChooseAPublishedTopicToWatchExampleVideos.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn một chủ đề đang xuất bản để xem video mẫu — có thể học không cần camera.'**
+  String get restChooseAPublishedTopicToWatchExampleVideos;
+
+  /// No description provided for @restYouSkippedTheTourYouCanStillStart.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đã bỏ qua hướng dẫn — vẫn có thể bắt đầu bài học đầu tiên ngay mà không cần camera.'**
+  String get restYouSkippedTheTourYouCanStillStart;
 }
 
 class _AppLocalizationsDelegate

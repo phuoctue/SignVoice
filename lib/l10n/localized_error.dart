@@ -1,7 +1,19 @@
 import 'package:flutter/widgets.dart';
 
 import '../services/api/api_exception.dart';
+import '../services/api/user_error.dart';
 import 'l10n.dart';
+
+/// Legacy AppState failures retain only text, so English uses a safe fallback.
+String? localizedStoredError(AppLocalizations copy, String? error) =>
+    error == null || copy.localeName != 'en' ? error : copy.genericError;
+
+String localizedUserError(BuildContext context, Object error) =>
+    context.l10n.localeName == 'en'
+    ? error is ApiException
+          ? localizedError(context, error)
+          : context.l10n.genericError
+    : userError(error);
 
 /// Translate stable API codes; unknown provider messages stay out of the UI.
 String localizedError(BuildContext context, Object? error) {

@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -109,7 +111,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
           if (mounted && current == request) {
             setState(() {
               loading = false;
-              error = 'Chưa tải được lịch ôn. Hãy thử lại khi có kết nối.';
+              error = context.l10n.restUnableToLoadReviewsRetryWhenConnected;
             });
             widget.onNewLearnerChanged?.call(false);
           }
@@ -123,7 +125,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
           if (mounted && current == request) {
             setState(
               () => insightError =
-                  'Chưa cập nhật được mục tiêu và chuỗi ngày học.',
+                  context.l10n.restUnableToUpdateYourGoalsAndLearningStreak,
             );
           }
         }
@@ -157,7 +159,9 @@ class _TodayReviewCardState extends State<TodayReviewCard>
       await navigate('/learn/quiz/${quiz['_id']}');
     } catch (_) {
       if (mounted) {
-        setState(() => quizError = 'Chưa mở được bài ôn. Hãy thử lại.');
+        setState(
+          () => quizError = context.l10n.restUnableToOpenTheReviewPleaseRetry,
+        );
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -192,7 +196,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
         ),
         const SizedBox(height: 10),
         Text(
-          'Đang tải lịch ôn…',
+          context.l10n.restLoadingReviews,
           style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
         ),
       ],
@@ -214,7 +218,11 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             value: ratio,
             minHeight: 5,
             borderRadius: BorderRadius.circular(8),
-            semanticsLabel: 'Mục tiêu hôm nay: $done/$target $label',
+            semanticsLabel: context.l10n.restTodaySGoalP0P1P2(
+              done,
+              target,
+              label,
+            ),
             semanticsValue: '${(ratio * 100).round()}%',
           ),
         ],
@@ -227,9 +235,17 @@ class _TodayReviewCardState extends State<TodayReviewCard>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final item in [
-          (Icons.menu_book_outlined, 'Từ điển', '/dictionary/browse'),
-          (Icons.history_rounded, 'Lịch sử', '/history'),
-          (Icons.bar_chart_rounded, 'Thống kê & mục tiêu', '/learn/insights'),
+          (
+            Icons.menu_book_outlined,
+            context.l10n.learnDictionary,
+            '/dictionary/browse',
+          ),
+          (Icons.history_rounded, context.l10n.history, '/history'),
+          (
+            Icons.bar_chart_rounded,
+            context.l10n.restStatsGoals,
+            '/learn/insights',
+          ),
         ])
           Expanded(
             child: Padding(
@@ -284,23 +300,23 @@ class _TodayReviewCardState extends State<TodayReviewCard>
     final learning = count(stats, 'learning');
     final total = count(stats, 'total');
     final subtitle = total > 0
-        ? 'Đã nhớ $remembered/$total từ'
+        ? context.l10n.restP0P1WordsRemembered(remembered, total)
         : learning > 0
-        ? '$learning từ đang học'
+        ? context.l10n.restP0WordsInProgress(learning)
         : null;
     final semanticLabel = topicName.isEmpty
-        ? 'Học tiếp'
-        : 'Học tiếp: $topicName';
+        ? context.l10n.learnContinueLearningVariant2
+        : context.l10n.restContinueP0(topicName);
     final buttonChild = Semantics(
       label: semanticLabel,
       excludeSemantics: true,
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Flexible(
             child: Text(
-              'Học tiếp',
+              context.l10n.learnContinueLearningVariant2,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -437,13 +453,13 @@ class _TodayReviewCardState extends State<TodayReviewCard>
               Expanded(
                 child: Semantics(
                   header: true,
-                  label: 'Ôn tập hôm nay',
-                  child: const Heading('Hôm nay', size: 18),
+                  label: context.l10n.restTodaySReview,
+                  child: Heading(context.l10n.restToday, size: 18),
                 ),
               ),
               if (widget.enabled)
                 IconButton(
-                  tooltip: 'Cập nhật lịch ôn',
+                  tooltip: context.l10n.restRefreshReviews,
                   onPressed: refreshing || busy ? null : load,
                   icon: const Icon(Icons.refresh),
                 ),
@@ -453,13 +469,13 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             Row(
               children: [
                 dailyProgress(
-                  'từ mới',
+                  context.l10n.learnNewWords,
                   count(today, 'newWords'),
                   count(goals, 'newWords'),
                 ),
                 const SizedBox(width: 20),
                 dailyProgress(
-                  'lượt ôn từ/câu',
+                  context.l10n.restWordSentenceReviews,
                   count(today, 'reviewed'),
                   count(goals, 'reviewWords'),
                 ),
@@ -476,7 +492,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                   sentenceDue == 0)) ...[
             const SizedBox(height: 6),
             Text(
-              'Bắt đầu với vài ký hiệu quen thuộc.',
+              context.l10n.restStartWithAFewFamiliarSigns,
               style: TextStyle(
                 fontSize: 14,
                 height: 1.45,
@@ -485,7 +501,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             ),
             const SizedBox(height: 4),
             Text(
-              'Chọn một chủ đề đang xuất bản để xem video mẫu — có thể học không cần camera.',
+              context.l10n.restChooseAPublishedTopicToWatchExampleVideos,
               style: TextStyle(
                 fontSize: 13,
                 height: 1.4,
@@ -497,7 +513,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
               style: buttonStyle,
               onPressed: () => navigate('/learn'),
               icon: const Icon(Icons.play_arrow_rounded, size: 20),
-              label: const Text('Bắt đầu học'),
+              label: Text(context.l10n.learnStartLearning),
             ),
             if (widget.enabled && starterTopic != null) ...[
               const SizedBox(height: 10),
@@ -507,7 +523,10 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                 onPressed: () => navigate('/learn/topic/${starterTopic!.id}'),
                 icon: const Icon(Icons.menu_book_outlined, size: 18),
                 label: Text(
-                  'Học ngay: ${starterTopic!.name} (${starterTopic!.wordCount} từ)',
+                  context.l10n.restLearnNowP0P1Words(
+                    starterTopic!.name,
+                    starterTopic!.wordCount,
+                  ),
                 ),
               ),
             ],
@@ -520,20 +539,23 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: () => openFirstRun(context),
                   icon: const Icon(Icons.explore_outlined, size: 18),
-                  label: const Text('Xem hướng dẫn nhanh'),
+                  label: Text(context.l10n.restViewTheQuickGuide),
                 ),
               ),
             ],
           ] else if (data != null && due > 0) ...[
             const SizedBox(height: 6),
             Text(
-              '$due từ đến hạn ôn tập',
+              context.l10n.restP0WordsDueForReview(due),
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
             if (firstDue != null) ...[
               const SizedBox(height: 6),
               Text(
-                '${topic(firstDue)['name']}: $batch từ/lượt · tối đa 10 từ.',
+                context.l10n.restP0P1WordsPerSessionUpTo10(
+                  topic(firstDue)['name'],
+                  batch,
+                ),
                 style: TextStyle(
                   fontSize: 13.5,
                   height: 1.45,
@@ -545,7 +567,11 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                 style: buttonStyle,
                 onPressed: busy || loading ? null : () => review(firstDue),
                 icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                label: Text(busy ? 'Đang mở bài ôn…' : 'Ôn tập'),
+                label: Text(
+                  busy
+                      ? context.l10n.restOpeningReview
+                      : context.l10n.learnReviewVariant2,
+                ),
               ),
             ],
             if (sentenceDue > 0) ...[
@@ -557,18 +583,20 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                     ? null
                     : () => navigate(sentenceReviewRoute()),
                 icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                label: Text('Ôn $sentenceDue câu đến hạn'),
+                label: Text(
+                  context.l10n.learnReviewP0DueSentences(sentenceDue),
+                ),
               ),
             ],
           ] else if (data != null && sentenceDue > 0) ...[
             const SizedBox(height: 6),
             Text(
-              '$sentenceDue câu đến hạn ôn tập',
+              context.l10n.restP0SentencesDueForReview(sentenceDue),
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
             Text(
-              'Xem video và chọn nghĩa đúng.',
+              context.l10n.restWatchTheVideoAndChooseTheCorrectMeaning,
               style: TextStyle(
                 fontSize: 13.5,
                 height: 1.45,
@@ -583,7 +611,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                   ? null
                   : () => navigate(sentenceReviewRoute()),
               icon: const Icon(Icons.play_arrow_rounded, size: 20),
-              label: Text('Ôn $sentenceDue câu'),
+              label: Text(context.l10n.restReviewP0Sentences(sentenceDue)),
             ),
             if (continuation != null) ...[
               const SizedBox(height: 10),
@@ -595,8 +623,8 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             ],
           ] else if (data != null && !reviewUnknown) ...[
             const SizedBox(height: 6),
-            const Text(
-              'Bạn đã ôn đủ lúc này!',
+            Text(
+              context.l10n.restYouReAllCaughtUp,
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 14),
@@ -605,7 +633,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                 style: buttonStyle,
                 onPressed: () => navigate('/learn'),
                 icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                label: const Text('Khám phá chủ đề mới'),
+                label: Text(context.l10n.restExploreANewTopic),
               )
             else
               _continueSection(scheme, primary: true, style: buttonStyle),
@@ -614,13 +642,13 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             const SizedBox(height: 12),
             Semantics(
               liveRegion: true,
-              child: const Text('Chưa tải đủ lịch ôn tập.'),
+              child: Text(context.l10n.restSomeReviewsCouldNotBeLoaded),
             ),
             if (error == null && insightError == null)
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: refreshing ? null : load,
-                child: const Text('Thử lại'),
+                child: Text(context.l10n.retry),
               ),
           ],
           if (error != null || insightError != null) ...[
@@ -642,7 +670,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                   if (data != null || insights != null) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'Dữ liệu lần tải trước, có thể chưa cập nhật.',
+                      context.l10n.restPreviouslyLoadedDataMayBeOutOfDate,
                       style: TextStyle(
                         fontSize: 12,
                         color: scheme.onSurfaceVariant,
@@ -656,7 +684,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                     onPressed: refreshing ? null : load,
-                    child: const Text('Thử lại'),
+                    child: Text(context.l10n.retry),
                   ),
                 ],
               ),
@@ -683,7 +711,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
         reviewCard,
         const SizedBox(height: 8),
         Text(
-          'Mỗi lần học đều là một bước tiến.',
+          context.l10n.restEveryLearningSessionIsAStepForward,
           style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 8),

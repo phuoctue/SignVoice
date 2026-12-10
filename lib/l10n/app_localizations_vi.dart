@@ -4933,4 +4933,189 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get learnQueueNoDueItems => 'Chưa có từ hoặc câu đến hạn ôn tập.';
+
+  @override
+  String restP0P1WordsPerSessionUpTo10(Object? p0, Object? p1) {
+    return '$p0: $p1 từ/lượt · tối đa 10 từ.';
+  }
+
+  @override
+  String get restUnableToOpenTheReviewPleaseRetry =>
+      'Chưa mở được bài ôn. Hãy thử lại.';
+
+  @override
+  String restP0SentencesDueForReview(Object? p0) {
+    return '$p0 câu đến hạn ôn tập';
+  }
+
+  @override
+  String restP0WordsDueForReview(Object? p0) {
+    return '$p0 từ đến hạn ôn tập';
+  }
+
+  @override
+  String get restChooseAToolYourCameraAndMicrophoneTurn =>
+      'Chọn công cụ phù hợp. Camera và microphone chỉ bật khi bạn cho phép.';
+
+  @override
+  String get restOpenProfile => 'Mở trang cá nhân';
+
+  @override
+  String restP0LetSLearnForAFewMinutes(Object? p0) {
+    return '$p0. Cùng học vài phút nhé.';
+  }
+
+  @override
+  String get restRefreshReviews => 'Cập nhật lịch ôn';
+
+  @override
+  String get restYouReAllCaughtUp => 'Bạn đã ôn đủ lúc này!';
+
+  @override
+  String get restUnableToLoadReviewsRetryWhenConnected =>
+      'Chưa tải được lịch ôn. Hãy thử lại khi có kết nối.';
+
+  @override
+  String get restSpeechSign => 'Giọng nói → Ký hiệu';
+
+  @override
+  String restTodaySGoalP0P1P2(Object? p0, Object? p1, Object? p2) {
+    return 'Mục tiêu hôm nay: $p0/$p1 $p2';
+  }
+
+  @override
+  String get restViewTheQuickGuide => 'Xem hướng dẫn nhanh';
+
+  @override
+  String get restSpeakOrTypeVietnameseToSeeTheCorresponding =>
+      'Nói hoặc nhập văn bản để xem ký hiệu tương ứng.';
+
+  @override
+  String get restPreviouslyLoadedDataMayBeOutOfDate =>
+      'Dữ liệu lần tải trước, có thể chưa cập nhật.';
+
+  @override
+  String get restExploreANewTopic => 'Khám phá chủ đề mới';
+
+  @override
+  String get restEveryLearningSessionIsAStepForward =>
+      'Mỗi lần học đều là một bước tiến.';
+
+  @override
+  String get restHowWouldYouLikeToCommunicate =>
+      'Bạn muốn giao tiếp theo cách nào?';
+
+  @override
+  String get restTodaySReview => 'Ôn tập hôm nay';
+
+  @override
+  String get restGoodMorning => 'Chào buổi sáng,';
+
+  @override
+  String get restStartWithAFewFamiliarSigns =>
+      'Bắt đầu với vài ký hiệu quen thuộc.';
+
+  @override
+  String restContinueP0(Object? p0) {
+    return 'Học tiếp: $p0';
+  }
+
+  @override
+  String get restLoadingReviews => 'Đang tải lịch ôn…';
+
+  @override
+  String get restSpeechImages => 'Giọng nói → Hình ảnh';
+
+  @override
+  String get restStatsGoals => 'Thống kê & mục tiêu';
+
+  @override
+  String get restUseTheCameraToRecognizeSignsAndTurn =>
+      'Dùng camera nhận diện ký hiệu và chuyển thành lời nói.';
+
+  @override
+  String restP0P1WordsRemembered(Object? p0, Object? p1) {
+    return 'Đã nhớ $p0/$p1 từ';
+  }
+
+  @override
+  String get restOpeningReview => 'Đang mở bài ôn…';
+
+  @override
+  String get restStartRecognition => 'Bắt đầu nhận diện';
+
+  @override
+  String restLearnNowP0P1Words(Object? p0, Object? p1) {
+    return 'Học ngay: $p0 ($p1 từ)';
+  }
+
+  @override
+  String get restCommunicate => 'Giao tiếp';
+
+  @override
+  String get restViewAll => 'Xem tất cả';
+
+  @override
+  String get restNoPublishedSignsYet => 'Chưa có ký hiệu được xuất bản.';
+
+  @override
+  String get restToday => 'Hôm nay';
+
+  @override
+  String get restSignSpeech => 'Ký hiệu → Giọng nói';
+
+  @override
+  String get restSomeReviewsCouldNotBeLoaded => 'Chưa tải đủ lịch ôn tập.';
+
+  @override
+  String get restSpeakOrType => 'Nói hoặc nhập văn bản';
+
+  @override
+  String restReviewP0Sentences(Object? p0) {
+    return 'Ôn $p0 câu';
+  }
+
+  @override
+  String restP0WordsInProgress(Object? p0) {
+    return '$p0 từ đang học';
+  }
+
+  @override
+  String get restExploreTheDictionary => 'Khám phá từ điển';
+
+  @override
+  String get restWordSentenceReviews => 'lượt ôn từ/câu';
+
+  @override
+  String get restTurnHandSignsIntoTextAndSpeech =>
+      'Chuyển ký hiệu tay thành văn bản và lời nói.';
+
+  @override
+  String get restGoodEvening => 'Chào buổi tối,';
+
+  @override
+  String get restWatchTheVideoAndChooseTheCorrectMeaning =>
+      'Xem video và chọn nghĩa đúng.';
+
+  @override
+  String get restChooseYourFirstLesson => 'Chọn bài học đầu tiên';
+
+  @override
+  String get restUnableToUpdateYourGoalsAndLearningStreak =>
+      'Chưa cập nhật được mục tiêu và chuỗi ngày học.';
+
+  @override
+  String get restSpeakOrTypeVietnameseToSeeSignImages =>
+      'Nói hoặc nhập văn bản để xem ảnh và video ký hiệu.';
+
+  @override
+  String get restGoodAfternoon => 'Chào buổi chiều,';
+
+  @override
+  String get restChooseAPublishedTopicToWatchExampleVideos =>
+      'Chọn một chủ đề đang xuất bản để xem video mẫu — có thể học không cần camera.';
+
+  @override
+  String get restYouSkippedTheTourYouCanStillStart =>
+      'Bạn đã bỏ qua hướng dẫn — vẫn có thể bắt đầu bài học đầu tiên ngay mà không cần camera.';
 }

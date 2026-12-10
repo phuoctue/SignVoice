@@ -3643,5 +3643,140 @@
   "learnPositionSaved": "Position saved",
   "learnLoadingContent": "Loading content…",
   "learnQueueChooseDuration": "Choose a duration to review due words and sentences.",
-  "learnQueueNoDueItems": "No words or sentences are due for review."
+  "learnQueueNoDueItems": "No words or sentences are due for review.",
+  "restP0P1WordsPerSessionUpTo10": "{p0}: {p1} words per session · up to 10 words.",
+  "@restP0P1WordsPerSessionUpTo10": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restUnableToOpenTheReviewPleaseRetry": "Unable to open the review. Please retry.",
+  "restP0SentencesDueForReview": "{p0} sentences due for review",
+  "@restP0SentencesDueForReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restP0WordsDueForReview": "{p0} words due for review",
+  "@restP0WordsDueForReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restChooseAToolYourCameraAndMicrophoneTurn": "Choose a tool. Your camera and microphone turn on only with your permission.",
+  "restOpenProfile": "Open profile",
+  "restP0LetSLearnForAFewMinutes": "{p0}. Let’s learn for a few minutes.",
+  "@restP0LetSLearnForAFewMinutes": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restRefreshReviews": "Refresh reviews",
+  "restYouReAllCaughtUp": "You’re all caught up!",
+  "restUnableToLoadReviewsRetryWhenConnected": "Unable to load reviews. Retry when connected.",
+  "restSpeechSign": "Speech → Sign",
+  "restTodaySGoalP0P1P2": "Today’s goal: {p0}/{p1} {p2}",
+  "@restTodaySGoalP0P1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restViewTheQuickGuide": "View the quick guide",
+  "restSpeakOrTypeVietnameseToSeeTheCorresponding": "Speak or type Vietnamese to see the corresponding signs.",
+  "restPreviouslyLoadedDataMayBeOutOfDate": "Previously loaded data may be out of date.",
+  "restExploreANewTopic": "Explore a new topic",
+  "restEveryLearningSessionIsAStepForward": "Every learning session is a step forward.",
+  "restHowWouldYouLikeToCommunicate": "How would you like to communicate?",
+  "restTodaySReview": "Today’s review",
+  "restGoodMorning": "Good morning,",
+  "restStartWithAFewFamiliarSigns": "Start with a few familiar signs.",
+  "restContinueP0": "Continue: {p0}",
+  "@restContinueP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restLoadingReviews": "Loading reviews…",
+  "restSpeechImages": "Speech → Images",
+  "restStatsGoals": "Stats & goals",
+  "restUseTheCameraToRecognizeSignsAndTurn": "Use the camera to recognize signs and turn them into speech.",
+  "restP0P1WordsRemembered": "{p0}/{p1} words remembered",
+  "@restP0P1WordsRemembered": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restOpeningReview": "Opening review…",
+  "restStartRecognition": "Start recognition",
+  "restLearnNowP0P1Words": "Learn now: {p0} ({p1} words)",
+  "@restLearnNowP0P1Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restCommunicate": "Communicate",
+  "restViewAll": "View all",
+  "restNoPublishedSignsYet": "No published signs yet.",
+  "restToday": "Today",
+  "restSignSpeech": "Sign → Speech",
+  "restSomeReviewsCouldNotBeLoaded": "Some reviews could not be loaded.",
+  "restSpeakOrType": "Speak or type",
+  "restReviewP0Sentences": "Review {p0} sentences",
+  "@restReviewP0Sentences": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restP0WordsInProgress": "{p0} words in progress",
+  "@restP0WordsInProgress": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restExploreTheDictionary": "Explore the dictionary",
+  "restWordSentenceReviews": "word/sentence reviews",
+  "restTurnHandSignsIntoTextAndSpeech": "Turn hand signs into text and speech.",
+  "restGoodEvening": "Good evening,",
+  "restWatchTheVideoAndChooseTheCorrectMeaning": "Watch the video and choose the correct meaning.",
+  "restChooseYourFirstLesson": "Choose your first lesson",
+  "restUnableToUpdateYourGoalsAndLearningStreak": "Unable to update your goals and learning streak.",
+  "restSpeakOrTypeVietnameseToSeeSignImages": "Speak or type Vietnamese to see sign images and videos.",
+  "restGoodAfternoon": "Good afternoon,",
+  "restChooseAPublishedTopicToWatchExampleVideos": "Choose a published topic to watch example videos. You can learn without a camera.",
+  "restYouSkippedTheTourYouCanStillStart": "You skipped the tour. You can still start your first lesson without a camera."
 }

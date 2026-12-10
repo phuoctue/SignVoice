@@ -4949,4 +4949,190 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get learnQueueNoDueItems =>
       'No words or sentences are due for review.';
+
+  @override
+  String restP0P1WordsPerSessionUpTo10(Object? p0, Object? p1) {
+    return '$p0: $p1 words per session · up to 10 words.';
+  }
+
+  @override
+  String get restUnableToOpenTheReviewPleaseRetry =>
+      'Unable to open the review. Please retry.';
+
+  @override
+  String restP0SentencesDueForReview(Object? p0) {
+    return '$p0 sentences due for review';
+  }
+
+  @override
+  String restP0WordsDueForReview(Object? p0) {
+    return '$p0 words due for review';
+  }
+
+  @override
+  String get restChooseAToolYourCameraAndMicrophoneTurn =>
+      'Choose a tool. Your camera and microphone turn on only with your permission.';
+
+  @override
+  String get restOpenProfile => 'Open profile';
+
+  @override
+  String restP0LetSLearnForAFewMinutes(Object? p0) {
+    return '$p0. Let’s learn for a few minutes.';
+  }
+
+  @override
+  String get restRefreshReviews => 'Refresh reviews';
+
+  @override
+  String get restYouReAllCaughtUp => 'You’re all caught up!';
+
+  @override
+  String get restUnableToLoadReviewsRetryWhenConnected =>
+      'Unable to load reviews. Retry when connected.';
+
+  @override
+  String get restSpeechSign => 'Speech → Sign';
+
+  @override
+  String restTodaySGoalP0P1P2(Object? p0, Object? p1, Object? p2) {
+    return 'Today’s goal: $p0/$p1 $p2';
+  }
+
+  @override
+  String get restViewTheQuickGuide => 'View the quick guide';
+
+  @override
+  String get restSpeakOrTypeVietnameseToSeeTheCorresponding =>
+      'Speak or type Vietnamese to see the corresponding signs.';
+
+  @override
+  String get restPreviouslyLoadedDataMayBeOutOfDate =>
+      'Previously loaded data may be out of date.';
+
+  @override
+  String get restExploreANewTopic => 'Explore a new topic';
+
+  @override
+  String get restEveryLearningSessionIsAStepForward =>
+      'Every learning session is a step forward.';
+
+  @override
+  String get restHowWouldYouLikeToCommunicate =>
+      'How would you like to communicate?';
+
+  @override
+  String get restTodaySReview => 'Today’s review';
+
+  @override
+  String get restGoodMorning => 'Good morning,';
+
+  @override
+  String get restStartWithAFewFamiliarSigns =>
+      'Start with a few familiar signs.';
+
+  @override
+  String restContinueP0(Object? p0) {
+    return 'Continue: $p0';
+  }
+
+  @override
+  String get restLoadingReviews => 'Loading reviews…';
+
+  @override
+  String get restSpeechImages => 'Speech → Images';
+
+  @override
+  String get restStatsGoals => 'Stats & goals';
+
+  @override
+  String get restUseTheCameraToRecognizeSignsAndTurn =>
+      'Use the camera to recognize signs and turn them into speech.';
+
+  @override
+  String restP0P1WordsRemembered(Object? p0, Object? p1) {
+    return '$p0/$p1 words remembered';
+  }
+
+  @override
+  String get restOpeningReview => 'Opening review…';
+
+  @override
+  String get restStartRecognition => 'Start recognition';
+
+  @override
+  String restLearnNowP0P1Words(Object? p0, Object? p1) {
+    return 'Learn now: $p0 ($p1 words)';
+  }
+
+  @override
+  String get restCommunicate => 'Communicate';
+
+  @override
+  String get restViewAll => 'View all';
+
+  @override
+  String get restNoPublishedSignsYet => 'No published signs yet.';
+
+  @override
+  String get restToday => 'Today';
+
+  @override
+  String get restSignSpeech => 'Sign → Speech';
+
+  @override
+  String get restSomeReviewsCouldNotBeLoaded =>
+      'Some reviews could not be loaded.';
+
+  @override
+  String get restSpeakOrType => 'Speak or type';
+
+  @override
+  String restReviewP0Sentences(Object? p0) {
+    return 'Review $p0 sentences';
+  }
+
+  @override
+  String restP0WordsInProgress(Object? p0) {
+    return '$p0 words in progress';
+  }
+
+  @override
+  String get restExploreTheDictionary => 'Explore the dictionary';
+
+  @override
+  String get restWordSentenceReviews => 'word/sentence reviews';
+
+  @override
+  String get restTurnHandSignsIntoTextAndSpeech =>
+      'Turn hand signs into text and speech.';
+
+  @override
+  String get restGoodEvening => 'Good evening,';
+
+  @override
+  String get restWatchTheVideoAndChooseTheCorrectMeaning =>
+      'Watch the video and choose the correct meaning.';
+
+  @override
+  String get restChooseYourFirstLesson => 'Choose your first lesson';
+
+  @override
+  String get restUnableToUpdateYourGoalsAndLearningStreak =>
+      'Unable to update your goals and learning streak.';
+
+  @override
+  String get restSpeakOrTypeVietnameseToSeeSignImages =>
+      'Speak or type Vietnamese to see sign images and videos.';
+
+  @override
+  String get restGoodAfternoon => 'Good afternoon,';
+
+  @override
+  String get restChooseAPublishedTopicToWatchExampleVideos =>
+      'Choose a published topic to watch example videos. You can learn without a camera.';
+
+  @override
+  String get restYouSkippedTheTourYouCanStillStart =>
+      'You skipped the tour. You can still start your first lesson without a camera.';
 }

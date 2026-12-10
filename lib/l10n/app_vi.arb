@@ -4222,5 +4222,140 @@
   "learnPositionSaved": "Đã lưu vị trí",
   "learnLoadingContent": "Đang tải nội dung…",
   "learnQueueChooseDuration": "Chọn thời lượng để ôn các từ và câu đến hạn.",
-  "learnQueueNoDueItems": "Chưa có từ hoặc câu đến hạn ôn tập."
+  "learnQueueNoDueItems": "Chưa có từ hoặc câu đến hạn ôn tập.",
+  "restP0P1WordsPerSessionUpTo10": "{p0}: {p1} từ/lượt · tối đa 10 từ.",
+  "@restP0P1WordsPerSessionUpTo10": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restUnableToOpenTheReviewPleaseRetry": "Chưa mở được bài ôn. Hãy thử lại.",
+  "restP0SentencesDueForReview": "{p0} câu đến hạn ôn tập",
+  "@restP0SentencesDueForReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restP0WordsDueForReview": "{p0} từ đến hạn ôn tập",
+  "@restP0WordsDueForReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restChooseAToolYourCameraAndMicrophoneTurn": "Chọn công cụ phù hợp. Camera và microphone chỉ bật khi bạn cho phép.",
+  "restOpenProfile": "Mở trang cá nhân",
+  "restP0LetSLearnForAFewMinutes": "{p0}. Cùng học vài phút nhé.",
+  "@restP0LetSLearnForAFewMinutes": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restRefreshReviews": "Cập nhật lịch ôn",
+  "restYouReAllCaughtUp": "Bạn đã ôn đủ lúc này!",
+  "restUnableToLoadReviewsRetryWhenConnected": "Chưa tải được lịch ôn. Hãy thử lại khi có kết nối.",
+  "restSpeechSign": "Giọng nói → Ký hiệu",
+  "restTodaySGoalP0P1P2": "Mục tiêu hôm nay: {p0}/{p1} {p2}",
+  "@restTodaySGoalP0P1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restViewTheQuickGuide": "Xem hướng dẫn nhanh",
+  "restSpeakOrTypeVietnameseToSeeTheCorresponding": "Nói hoặc nhập văn bản để xem ký hiệu tương ứng.",
+  "restPreviouslyLoadedDataMayBeOutOfDate": "Dữ liệu lần tải trước, có thể chưa cập nhật.",
+  "restExploreANewTopic": "Khám phá chủ đề mới",
+  "restEveryLearningSessionIsAStepForward": "Mỗi lần học đều là một bước tiến.",
+  "restHowWouldYouLikeToCommunicate": "Bạn muốn giao tiếp theo cách nào?",
+  "restTodaySReview": "Ôn tập hôm nay",
+  "restGoodMorning": "Chào buổi sáng,",
+  "restStartWithAFewFamiliarSigns": "Bắt đầu với vài ký hiệu quen thuộc.",
+  "restContinueP0": "Học tiếp: {p0}",
+  "@restContinueP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restLoadingReviews": "Đang tải lịch ôn…",
+  "restSpeechImages": "Giọng nói → Hình ảnh",
+  "restStatsGoals": "Thống kê & mục tiêu",
+  "restUseTheCameraToRecognizeSignsAndTurn": "Dùng camera nhận diện ký hiệu và chuyển thành lời nói.",
+  "restP0P1WordsRemembered": "Đã nhớ {p0}/{p1} từ",
+  "@restP0P1WordsRemembered": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restOpeningReview": "Đang mở bài ôn…",
+  "restStartRecognition": "Bắt đầu nhận diện",
+  "restLearnNowP0P1Words": "Học ngay: {p0} ({p1} từ)",
+  "@restLearnNowP0P1Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restCommunicate": "Giao tiếp",
+  "restViewAll": "Xem tất cả",
+  "restNoPublishedSignsYet": "Chưa có ký hiệu được xuất bản.",
+  "restToday": "Hôm nay",
+  "restSignSpeech": "Ký hiệu → Giọng nói",
+  "restSomeReviewsCouldNotBeLoaded": "Chưa tải đủ lịch ôn tập.",
+  "restSpeakOrType": "Nói hoặc nhập văn bản",
+  "restReviewP0Sentences": "Ôn {p0} câu",
+  "@restReviewP0Sentences": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restP0WordsInProgress": "{p0} từ đang học",
+  "@restP0WordsInProgress": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restExploreTheDictionary": "Khám phá từ điển",
+  "restWordSentenceReviews": "lượt ôn từ/câu",
+  "restTurnHandSignsIntoTextAndSpeech": "Chuyển ký hiệu tay thành văn bản và lời nói.",
+  "restGoodEvening": "Chào buổi tối,",
+  "restWatchTheVideoAndChooseTheCorrectMeaning": "Xem video và chọn nghĩa đúng.",
+  "restChooseYourFirstLesson": "Chọn bài học đầu tiên",
+  "restUnableToUpdateYourGoalsAndLearningStreak": "Chưa cập nhật được mục tiêu và chuỗi ngày học.",
+  "restSpeakOrTypeVietnameseToSeeSignImages": "Nói hoặc nhập văn bản để xem ảnh và video ký hiệu.",
+  "restGoodAfternoon": "Chào buổi chiều,",
+  "restChooseAPublishedTopicToWatchExampleVideos": "Chọn một chủ đề đang xuất bản để xem video mẫu — có thể học không cần camera.",
+  "restYouSkippedTheTourYouCanStillStart": "Bạn đã bỏ qua hướng dẫn — vẫn có thể bắt đầu bài học đầu tiên ngay mà không cần camera."
 }
