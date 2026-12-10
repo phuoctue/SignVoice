@@ -35,6 +35,7 @@
     "db:reset-learning:test": "tsx -- scripts/reset-user-learning.ts --target test",
     "db:check-dictionary-media:prod": "tsx -- scripts/check-prod-dictionary-media.ts",
     "db:export-dictionary-words:prod": "tsx -- scripts/export-dictionary-words.ts",
+    "db:sync-prod-entries-to-test": "tsx -- scripts/sync-prod-entries-to-test.ts",
     "db:reward-indexes": "tsx scripts/reward-indexes.ts",
     "db:clean": "tsx scripts/cleanup.ts",
     "db:create-admin": "tsx scripts/create-admin.ts",
