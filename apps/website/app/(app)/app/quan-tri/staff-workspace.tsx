@@ -1,5 +1,11 @@
 "use client";
 
+import { AdminWordMeaning } from "../../../../lib/i18n/admin-word-meaning";
+import { StudyVslNote } from "../../../../components/study-word-meaning";
+import { decodeMeaningEn } from "@signvoice/api-client/dictionary-meaning";
+
+import { useAdminCopy } from "../../../../lib/i18n/admin-client";
+
 import {
 	ArrowLeft,
 	Check,
@@ -57,6 +63,7 @@ export function StaffWorkspace({
 	id?: string;
 	initialStatus?: string;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const { request } = useAppAccount();
 	const [auth, setAuth] = useState<AdminAuth | null>(null);
 	const [input, setInput] = useState("");
@@ -102,7 +109,7 @@ export function StaffWorkspace({
 			abortRef.current = controller;
 			const version = ++versionRef.current;
 			if (!validId) {
-				setError("Không tìm thấy bản ghi.");
+				setError(adminT("recordNotFound"));
 				setBusy(false);
 				return;
 			}
@@ -164,7 +171,7 @@ export function StaffWorkspace({
 				setError(
 					mapAdminApiError(
 						err,
-						"Không thể tải dữ liệu nhân viên.",
+						adminT("couldnTLoadStaffData"),
 						"staff",
 					),
 				);
@@ -174,7 +181,7 @@ export function StaffWorkspace({
 				}
 			}
 		},
-		[request, isAuthorized, id, validId, resource, page, search, statusFilter],
+		[request, isAuthorized, id, validId, resource, page, search, statusFilter, adminT],
 	);
 
 	useEffect(() => {
@@ -194,10 +201,10 @@ export function StaffWorkspace({
 				{ method: "POST" },
 			);
 			setConfirmApprove(false);
-			notify.success("Đã xuất bản nội dung.");
+			notify.success(adminT("contentPublished"));
 			await load();
 		} catch (err) {
-			notify.error(mapAdminApiError(err, "Thao tác thất bại.", "staff"));
+			notify.error(mapAdminApiError(err, adminT("actionFailed"), "staff"));
 		} finally {
 			setSubmitting(false);
 		}
@@ -223,10 +230,10 @@ export function StaffWorkspace({
 			);
 			setRejectDialogOpen(false);
 			setRejectReason("");
-			notify.success("Đã chuyển mục từ về trạng thái chưa xuất bản.");
+			notify.success(adminT("entryChangedToUnpublished"));
 			await load();
 		} catch (err) {
-			setRejectError(mapAdminApiError(err, "Thao tác thất bại.", "staff"));
+			setRejectError(mapAdminApiError(err, adminT("actionFailed"), "staff"));
 		} finally {
 			setSubmitting(false);
 		}
@@ -236,7 +243,7 @@ export function StaffWorkspace({
 		return (
 			<AdminAccessDenied
 				testId="staff-workspace-unauthorized"
-				routeLabel={resource === "users" ? "Người dùng" : "Duyệt nội dung"}
+				routeLabel={resource === "users" ? adminT("users") : adminT("contentReview")}
 				canBackOverview={auth.isStaff}
 			/>
 		);
@@ -245,15 +252,15 @@ export function StaffWorkspace({
 	const title =
 		resource === "users"
 			? id
-				? "Chi tiết người dùng"
-				: "Tra cứu người dùng"
+				? adminT("userDetails")
+				: adminT("userLookup")
 			: id
-				? "Chi tiết mục từ điển"
-				: "Quản lý nội dung từ điển";
+				? adminT("dictionaryEntryDetails")
+				: adminT("dictionaryContentManagement");
 	const subtitle =
 		resource === "users"
-			? "Tra cứu thông tin tài khoản người dùng phục vụ hỗ trợ."
-			: "Xem trước ký hiệu, chỉnh sửa hoặc thay đổi trạng thái xuất bản theo quyền được cấp.";
+			? adminT("lookUpUserAccountDetailsForSupport")
+			: adminT("previewSignsEditEntriesOrChangePublicationStatus");
 	const canPublish = Boolean(auth?.can("content:publish"));
 
 	const statusUpper = contentDetail?.status.toUpperCase() ?? "";
@@ -285,12 +292,12 @@ export function StaffWorkspace({
 				record={contentDetail.rawRecord}
 				auth={auth}
 				saveEndpoint={`/api/v1/staff/content/${id}`}
-				backLabel="Quay lại chi tiết"
+				backLabel={adminT("backToDetails")}
 				confirmOnSave
 				onCancel={() => setEditingContent(false)}
 				onSaved={async () => {
 					setEditingContent(false);
-					notify.success("Đã lưu thay đổi nội dung.");
+					notify.success(adminT("contentChangesSaved"));
 					await load();
 				}}
 			/>
@@ -304,8 +311,9 @@ export function StaffWorkspace({
 		>
 			<div className="qt-page-header">
 				<div className="qt-page-heading">
-					<h1>{title}</h1>
-					<p>{subtitle}</p>
+            {resource === "content" && <StudyVslNote />}
+					<h1>{adminLabel(title)}</h1>
+					<p>{adminLabel(subtitle)}</p>
 				</div>
 				<div className="qt-page-actions">
 					{id && (
@@ -319,7 +327,7 @@ export function StaffWorkspace({
 						>
 							<ArrowLeft size={16} aria-hidden="true" />
 							<span>
-								{resource === "users" ? "Quay lại danh sách" : "Quay lại từ điển"}
+								{resource === "users" ? adminT("backToList") : adminT("backToDictionary")}
 							</span>
 						</AppLink>
 					)}
@@ -331,7 +339,7 @@ export function StaffWorkspace({
 						data-testid="staff-workspace-refresh"
 					>
 						<RefreshCw size={16} aria-hidden="true" />
-						<span>Làm mới</span>
+						<span>{adminT("refresh")}</span>
 					</button>
 				</div>
 			</div>
@@ -341,7 +349,7 @@ export function StaffWorkspace({
 					<div
 						className="qt-progress"
 						role="progressbar"
-						aria-label="Đang tải dữ liệu nhân viên"
+						aria-label={adminT("loadingStaffData")}
 						data-testid="staff-workspace-loading"
 					/>
 				</div>
@@ -351,15 +359,14 @@ export function StaffWorkspace({
 				<div className="qt-error-card" data-testid="staff-workspace-error">
 					<div className="qt-error-msg" role="alert">
 						<MaterialIcon name="info_outline" className="size-5" />
-						<span>{error}</span>
+						<span>{adminLabel(error)}</span>
 					</div>
 					<button
 						type="button"
 						className="qt-btn qt-btn-outline qt-btn-sm"
 						onClick={() => void load()}
 					>
-						Thử lại
-					</button>
+						{adminT("tryAgain")}</button>
 				</div>
 			)}
 
@@ -388,17 +395,17 @@ export function StaffWorkspace({
 								value={input}
 								placeholder={
 									resource === "users"
-										? "Tìm theo tên hoặc email"
-										: "Tìm kiếm mục từ"
+										? adminT("searchByNameOrEmail")
+										: adminT("searchEntries1241")
 								}
-								aria-label="Tìm kiếm"
+								aria-label={adminT("search")}
 								data-testid="staff-workspace-search"
 								onChange={(event) => setInput(event.currentTarget.value)}
 							/>
 							<button
 								type="submit"
 								className="qt-search-btn"
-								aria-label="Thực hiện tìm kiếm"
+								aria-label={adminT("runSearch")}
 								data-testid="staff-workspace-search-submit"
 							>
 								<MaterialIcon name="search" className="size-5" />
@@ -409,7 +416,7 @@ export function StaffWorkspace({
 					{resource === "content" && (
 						<fieldset
 							className="qt-filters-row"
-							aria-label="Lọc trạng thái nội dung"
+							aria-label={adminT("filterContentStatus")}
 						>
 							{contentStatusFilters.map((filter) => {
 								const selected = statusFilter === filter.id;
@@ -426,7 +433,7 @@ export function StaffWorkspace({
 										}}
 									>
 										{selected && <Check size={15} aria-hidden="true" />}
-										<span>{filter.label}</span>
+										<span>{adminLabel(filter.label)}</span>
 									</button>
 								);
 							})}
@@ -442,10 +449,9 @@ export function StaffWorkspace({
 							data-testid="staff-workspace-empty"
 						>
 							<Hand size={44} className="qt-empty-icon" aria-hidden="true" />
-							<h2>Không có dữ liệu phù hợp</h2>
+							<h2>{adminT("noMatchingData")}</h2>
 							<p>
-								Chưa có mục nào khớp với từ khóa hoặc trạng thái bạn đã chọn.
-							</p>
+								{adminT("noEntriesMatchYourSearchOrSelectedStatus")}</p>
 						</div>
 					)}
 
@@ -455,8 +461,8 @@ export function StaffWorkspace({
 								className="qt-list"
 								aria-label={
 									resource === "users"
-										? "Danh sách người dùng"
-										: "Danh sách nội dung"
+										? adminT("users1246")
+										: adminT("contentList")
 								}
 								data-testid="staff-workspace-items"
 							>
@@ -490,17 +496,17 @@ export function StaffWorkspace({
 															<AdminBadge
 																variant={adminStatusTone(item.status)}
 															>
-																{resource === "content"
+																{adminLabel(resource === "content"
 																	? item.subtitle
 																	: item.status === "ACTIVE"
 																		? "Hoạt động"
-																		: item.status}
+																		: item.status)}
 															</AdminBadge>
 														)}
 													</span>
 													{resource === "users" && (
 														<span className="qt-list-subtitle">
-															{item.subtitle}
+															{adminLabel(item.subtitle)}
 														</span>
 													)}
 												</span>
@@ -508,8 +514,8 @@ export function StaffWorkspace({
 											<span className="qt-list-cta">
 												<span>
 													{resource === "users"
-														? "Xem chi tiết"
-														: "Xem trước & Duyệt"}
+														? adminT("viewDetails")
+														: adminT("previewReview")}
 												</span>
 												<ChevronRight size={16} aria-hidden="true" />
 											</span>
@@ -520,12 +526,11 @@ export function StaffWorkspace({
 
 							<nav
 								className="qt-pager"
-								aria-label="Phân trang danh sách"
+								aria-label={adminT("listPagination")}
 								data-testid="staff-workspace-pager"
 							>
 								<span className="qt-pager-info">
-									Trang {page} / {listPage.pages} ({listPage.total} mục)
-								</span>
+									{adminT("pageLabel")}{page} / {listPage.pages} ({listPage.total} {" "}{adminT("items259")}</span>
 								<div className="qt-pager-btns">
 									<button
 										type="button"
@@ -535,7 +540,7 @@ export function StaffWorkspace({
 										onClick={() => setPage((p) => Math.max(1, p - 1))}
 									>
 										<ChevronLeft size={16} aria-hidden="true" />
-										<span>Trước</span>
+										<span>{adminT("previous")}</span>
 									</button>
 									<button
 										type="button"
@@ -546,7 +551,7 @@ export function StaffWorkspace({
 											setPage((p) => Math.min(listPage.pages, p + 1))
 										}
 									>
-										<span>Sau</span>
+										<span>{adminT("nextLabel")}</span>
 										<ChevronRight size={16} aria-hidden="true" />
 									</button>
 								</div>
@@ -559,7 +564,7 @@ export function StaffWorkspace({
 			{id && resource === "content" && contentDetail && (
 				<section
 					className="qt-detail-grid"
-					aria-label="Chi tiết nội dung"
+					aria-label={adminT("contentDetails")}
 					data-testid="staff-content-detail"
 				>
 					<div className="qt-detail-media-card">
@@ -571,43 +576,42 @@ export function StaffWorkspace({
 								<>
 									<ImageOff size={28} aria-hidden="true" />
 									<span className="text-sm font-bold">
-										Chưa có video xem trước
-									</span>
+										{adminT("noPreviewVideoYet")}</span>
 								</>
 							)}
 						</div>
 						<div className="qt-detail-media-foot">
-							<span>Trạng thái hiện tại</span>
+							<span>{adminT("currentStatus")}</span>
 							<AdminBadge variant={adminStatusTone(contentDetail.status)}>
-								{contentDetail.statusLabel}
+								{adminLabel(contentDetail.statusLabel)}
 							</AdminBadge>
 						</div>
 					</div>
 
 					<div className="qt-detail-card">
 						<p className="qt-detail-row font-bold text-lg">
-							Từ / cụm từ: {contentDetail.word}
+							{adminT("wordPhrase1251")}{" "}<span lang="vi">{contentDetail.word}</span>
 						</p>
 						<p className="qt-detail-row">
-							Định nghĩa: {contentDetail.definition}
+							{adminT("definition1252")}{" "}<AdminWordMeaning meaning={decodeMeaningEn(contentDetail.rawRecord.meaningEn)} definition={contentDetail.definition} />
 						</p>
 						<p className="qt-detail-row">
-							Trạng thái: {contentDetail.statusLabel}
+							{adminT("status1253")}{" "}{adminLabel(contentDetail.statusLabel)}
 						</p>
 						<div className="qt-detail-example">
-							Ví dụ sử dụng: {contentDetail.examples}
+							{adminT("usageExample1254")}{" "}<span lang="vi">{contentDetail.examples}</span>
 						</div>
 						<p className="qt-detail-row">
-							Hướng dẫn: {contentDetail.instructions}
+							{adminT("instructions")}{" "}<span lang="vi">{contentDetail.instructions}</span>
 						</p>
 						<p className="qt-detail-row text-sm text-muted-foreground">
-							Video ký hiệu: {contentDetail.videoUrl}
+							{adminT("signVideo")}{" "}{contentDetail.videoUrl}
 						</p>
 
-						<p className="qt-detail-row">Người tạo: {contentDetail.creatorName} · Ngày tạo: {contentDetail.createdAt ? new Date(contentDetail.createdAt).toLocaleString('vi-VN') : 'Chưa rõ'}</p>
-						<p className="qt-detail-row">Người xử lý: {handler ? `${String(handler.displayName ?? 'Chưa rõ')} · ${String(handledAt ?? '')}` : 'Chưa có quyết định'}</p>
-            {typeof contentDetail.rawRecord.rejectionReason === "string" && (contentDetail.rawRecord.moderationDecision === "REJECTED" || statusUpper === "ARCHIVED") && <p className="qt-detail-row">Lý do: {contentDetail.rawRecord.rejectionReason}</p>}
-            {!canPublish && auth?.can("dictionary:write") && <p role="status">Nội dung cần được người có quyền kiểm duyệt duyệt trước khi xuất bản.</p>}
+						<p className="qt-detail-row">{adminT("createdBy")}{" "}{contentDetail.creatorName} {" "}{adminT("createdOn")}{" "}{contentDetail.createdAt ? new Date(contentDetail.createdAt).toLocaleString('vi-VN') : adminT("unknown")}</p>
+						<p className="qt-detail-row">{adminT("handledBy")}{" "}{handler ? adminT("valueValue", { v0: String(String(handler.displayName ?? 'Chưa rõ')), v1: String(String(handledAt ?? '')) }) : adminT("noDecisionYet")}</p>
+            {typeof contentDetail.rawRecord.rejectionReason === "string" && (contentDetail.rawRecord.moderationDecision === "REJECTED" || statusUpper === "ARCHIVED") && <p className="qt-detail-row">{adminT("reason1260")}{" "}{contentDetail.rawRecord.rejectionReason}</p>}
+            {!canPublish && auth?.can("dictionary:write") && <p role="status">{adminT("aReviewerMustApproveThisContentBeforePublication")}</p>}
             <div className="qt-detail-actions">
 							{showEditAction && (
 								<button
@@ -618,7 +622,7 @@ export function StaffWorkspace({
 									onClick={() => setEditingContent(true)}
 								>
 									<Edit3 size={16} aria-hidden="true" />
-									<span>Chỉnh sửa</span>
+									<span>{adminT("edit87")}</span>
 								</button>
 							)}
 							{showPublishAction && (
@@ -630,7 +634,7 @@ export function StaffWorkspace({
 									onClick={() => setConfirmApprove(true)}
 								>
 									<Send size={16} aria-hidden="true" />
-									<span>Duyệt</span>
+									<span>{adminT("approve")}</span>
 								</button>
 							)}
 							{showRejectAction && (
@@ -644,7 +648,7 @@ export function StaffWorkspace({
 										setRejectDialogOpen(true);
 									}}
 								>
-									{statusUpper === "PUBLISHED" ? "Ẩn mục từ" : "Từ chối"}
+									{statusUpper === "PUBLISHED" ? adminT("hideEntry") : adminT("reject")}
 								</button>
 							)}
 						</div>
@@ -655,15 +659,15 @@ export function StaffWorkspace({
 			{id && resource === "users" && userDetail && (
 				<section
 					className="qt-detail-card"
-					aria-label="Chi tiết người dùng"
+					aria-label={adminT("userDetails")}
 					data-testid="staff-user-detail"
 				>
 					<p className="qt-detail-row font-bold text-lg">
-						Họ và tên: {userDetail.displayName}
+						{adminT("fullName")}{" "}{userDetail.displayName}
 					</p>
 					<p className="qt-detail-row">Email: {userDetail.email}</p>
-					<p className="qt-detail-row">Vai trò: {userDetail.role}</p>
-					<p className="qt-detail-row">Trạng thái: {userDetail.statusLabel}</p>
+					<p className="qt-detail-row">{adminT("role1265")}{" "}{userDetail.role}</p>
+					<p className="qt-detail-row">{adminT("status1253")}{" "}{adminLabel(userDetail.statusLabel)}</p>
 				</section>
 			)}
 
@@ -674,12 +678,12 @@ export function StaffWorkspace({
 						if (!submitting) setConfirmApprove(false);
 					}}
 					canClose={!submitting}
-					ariaLabel="Xuất bản nội dung?"
+					ariaLabel={adminT("publishContent")}
 					testId="staff-approve-dialog"
 					panelClassName="qt-dialog"
 				>
-					<h2>Xuất bản nội dung?</h2>
-					<p>Mục từ này sẽ xuất hiện trong từ điển công khai.</p>
+					<h2>{adminT("publishContent")}</h2>
+					<p>{adminT("thisEntryWillAppearInThePublicDictionary")}</p>
 					<div className="qt-dialog-actions">
 						<button
 							type="button"
@@ -687,8 +691,7 @@ export function StaffWorkspace({
 							disabled={submitting}
 							onClick={() => setConfirmApprove(false)}
 						>
-							Hủy
-						</button>
+							{adminT("cancel")}</button>
 						<button
 							type="button"
 							className="qt-btn qt-btn-primary"
@@ -696,8 +699,7 @@ export function StaffWorkspace({
 							data-testid="staff-approve-confirm"
 							onClick={() => void handleApprove()}
 						>
-							Xuất bản
-						</button>
+							{adminT("publish")}</button>
 					</div>
 				</ModalDialog>
 			)}
@@ -709,11 +711,11 @@ export function StaffWorkspace({
 						if (!submitting) setRejectDialogOpen(false);
 					}}
 					canClose={!submitting}
-					ariaLabel="Lý do từ chối"
+					ariaLabel={adminT("rejectionReason")}
 					testId="staff-reject-dialog"
 					panelClassName="qt-dialog"
 				>
-					<h2>Lý do từ chối</h2>
+					<h2>{adminT("rejectionReason")}</h2>
 					<div className="qt-field">
 						<textarea
 							className="qt-dialog-textarea"
@@ -721,8 +723,8 @@ export function StaffWorkspace({
 							required aria-required="true"
 							maxLength={500}
 							value={rejectReason}
-							placeholder="Nhập lý do để lưu lịch sử kiểm duyệt"
-							aria-label="Lý do từ chối"
+							placeholder={adminT("enterAReasonForTheModerationHistory")}
+							aria-label={adminT("rejectionReason")}
 							data-testid="staff-reject-reason"
 							onChange={(event) => {
 								setRejectReason(event.currentTarget.value);
@@ -739,7 +741,7 @@ export function StaffWorkspace({
 							role="alert"
 							data-testid="staff-reject-error"
 						>
-							{rejectError}
+							{adminLabel(rejectError)}
 						</div>
 					)}
 					<div className="qt-dialog-actions">
@@ -749,8 +751,7 @@ export function StaffWorkspace({
 							disabled={submitting}
 							onClick={() => setRejectDialogOpen(false)}
 						>
-							Hủy
-						</button>
+							{adminT("cancel")}</button>
 						<button
 							type="button"
 							className="qt-btn qt-btn-primary"
@@ -758,7 +759,7 @@ export function StaffWorkspace({
 							data-testid="staff-reject-confirm"
 							onClick={() => void handleReject()}
 						>
-							{submitting ? "Đang gửi..." : "Xác nhận"}
+							{submitting ? adminT("sending") : adminT("confirm")}
 						</button>
 					</div>
 				</ModalDialog>
