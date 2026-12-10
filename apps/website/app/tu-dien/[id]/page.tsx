@@ -2,19 +2,21 @@ import { DictionaryApiError, type PublicDictionaryEntry } from "@signvoice/api-c
 import { notFound } from "next/navigation";
 import { cache, type ReactNode, Suspense } from "react";
 import { ActionLink } from "../../../components/ui/action-link";
+import { EnglishMeaningSection, VslDisclaimer } from "../../../components/ui/dictionary-meaning";
 import { DictionaryRetry } from "../../../components/ui/dictionary-state";
 import { EntryArtwork, EntryCards } from "../../../components/ui/entry-cards";
 import { MediaCredit } from "../../../components/ui/media-credit";
 import { SignVideo } from "../../../components/ui/sign-video";
 import { SiteFrame } from "../../../components/ui/site-frame";
 import { dictionaryId, entryDescription, splitEntryNotes } from "../../../lib/dictionary-query";
+import { getLocale, getT } from "../../../lib/i18n/server";
+import { type Locale, localePath } from "../../../lib/i18n/types";
 import { pageDictionary, publicDictionary } from "../../../lib/public-dictionary";
 import { definedTermJsonLd, pageMetadata, serializeJsonLd } from "../../../lib/site-metadata";
 import MissingSign from "./not-found";
 
 export const dynamic = "force-dynamic";
 type DetailProps = { params: Promise<{ id: string }> };
-const difficulties = { BEGINNER: "Cơ bản", INTERMEDIATE: "Trung cấp", ADVANCED: "Nâng cao" };
 
 const readEntry = cache(async (id: string) => {
   try {
@@ -26,58 +28,81 @@ const readEntry = cache(async (id: string) => {
 });
 
 export async function generateMetadata({ params }: DetailProps) {
-  const id = dictionaryId((await params).id);
+  const [locale, t, resolvedParams] = await Promise.all([getLocale(), getT("dictionary"), params]);
+  const id = dictionaryId(resolvedParams.id);
   const entry = id ? await readEntry(id) : null;
   if (!entry) return {
-    title: entry === null ? "Không tìm thấy ký hiệu | SignVoice" : "Từ điển ký hiệu | SignVoice",
-    description: entry === null
-      ? "Ký hiệu này không tồn tại hoặc đã bị gỡ khỏi từ điển công khai SignVoice."
-      : "Tra cứu từ vựng và video mẫu ngôn ngữ ký hiệu Việt Nam trên SignVoice.",
+    title: entry === null ? t("notFoundMetaTitle") : t("metaTitle"),
+    description: entry === null ? t("notFoundMetaDescription") : t("detailFallbackDescription"),
     robots: { index: false },
   };
-  const definition = entryDescription(entry).trim().replace(/\s+/g, " ");
-  const description = definition.length > 155 ? `${definition.slice(0, 154).replace(/\s+\S*$/, "").toWellFormed()}…`
-    : definition || `Tra cứu ký hiệu ${entry.word} trong từ điển SignVoice.`;
-  return pageMetadata(`/tu-dien/${entry.id}`, `${entry.word} – Ký hiệu | SignVoice`, description);
+  const preferredText = locale === "en" && entry.meaningEn?.text.trim()
+    ? entry.meaningEn.text.trim()
+    : entryDescription(entry).trim();
+  const normalized = preferredText.replace(/\s+/g, " ");
+  const description = normalized.length > 155
+    ? `${normalized.slice(0, 154).replace(/\s+\S*$/, "").toWellFormed()}…`
+    : normalized || t("detailMetaDescription", { word: entry.word });
+  return pageMetadata(
+    localePath(`/tu-dien/${entry.id}`, locale),
+    t("detailMetaTitle", { word: entry.word }),
+    description,
+  );
 }
 
-async function RelatedSigns({ entry, fallback }: { entry: PublicDictionaryEntry; fallback: ReactNode }) {
+async function RelatedSigns({ entry, fallback, locale }: {
+  entry: PublicDictionaryEntry; fallback: ReactNode; locale: Locale;
+}) {
   try {
     const { entries } = await publicDictionary(undefined, undefined, { timeoutMs: 2_000 })
       .list({ categoryId: entry.category.id, limit: 4 });
     const related = entries.filter(({ id }) => id !== entry.id).slice(0, 3);
-    return related.length ? <EntryCards entries={related} /> : fallback;
+    return related.length ? <EntryCards entries={related} locale={locale} /> : fallback;
   } catch {
     return fallback;
   }
 }
 
 export default async function Detail({ params }: DetailProps) {
-  const id = dictionaryId((await params).id);
+  const [locale, t, resolvedParams] = await Promise.all([getLocale(), getT("dictionary"), params]);
+  const id = dictionaryId(resolvedParams.id);
   if (!id) notFound();
+
+  const difficulties = {
+    BEGINNER: t("difficultyBeginner"),
+    INTERMEDIATE: t("difficultyIntermediate"),
+    ADVANCED: t("difficultyAdvanced"),
+  };
 
   // Keep the initial HTML pending while generateMetadata reads the same entry.
   const entry = await readEntry(id);
   if (entry === null) return <div className="dictionary-loaded"><MissingSign /></div>;
   if (!entry) return <div className="dictionary-loaded"><SiteFrame current="detail">
     <section className="wrap band">
-      <h1>Từ điển ký hiệu</h1>
-      <DictionaryRetry href={`/tu-dien/${id}`} title="Không tải được ký hiệu" />
+      <h1>{t("heading")}</h1>
+      <DictionaryRetry href={localePath(`/tu-dien/${id}`, locale)} title={t("loadSignFailed")} retryLabel={t("retry")} />
     </section>
   </SiteFrame></div>;
-  const subjectHref = `/tu-dien?categoryId=${entry.category.id}`;
-  const relatedFallback = <ActionLink href={subjectHref}>Xem tất cả ký hiệu trong chủ đề</ActionLink>;
+
+  const dictionaryRoot = localePath("/tu-dien", locale);
+  const subjectHref = localePath(`/tu-dien?categoryId=${entry.category.id}`, locale);
+  const relatedFallback = <ActionLink href={subjectHref}>{t("viewAllInTopic")}</ActionLink>;
   const leadImage = entry.videoPath ? undefined : entry.posterPath ?? entry.imagePaths[0];
   const galleryImages = [...new Set(entry.imagePaths)].filter(src => src !== leadImage);
   const gallery = galleryImages.length > 0 && <div className="sign-gallery">
     {galleryImages.map((src, index) =>
       // biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
-      <img src={src} alt={`Ảnh minh họa ${index + 1} cho ký hiệu ${entry.word}`} width={320} height={180} loading="lazy" decoding="async" key={src} />)}
+      <img src={src} alt={t("galleryAlt", { index: index + 1, word: entry.word })} width={320} height={180} loading="lazy" decoding="async" key={src} />)}
   </div>;
   const { guidance, technical, licensePaths } = splitEntryNotes(entry.notes);
   const hasSourceInfo = Boolean(technical || licensePaths.length);
   const entrySummary = entryDescription(entry);
   const videoDescribedBy = guidance ? "entry-definition entry-guidance" : "entry-definition";
+  const meaningLabels = {
+    label: t("englishMeaningLabel"),
+    machineTranslated: t("machineTranslated"),
+    unavailable: t("englishMeaningUnavailable"),
+  };
   const structuredData = definedTermJsonLd({
     id: entry.id,
     word: entry.word,
@@ -91,59 +116,78 @@ export default async function Detail({ params }: DetailProps) {
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
     <SiteFrame current="detail">
     <div className="wrap detail">
-      <nav className="crumb" aria-label="Đường dẫn trang">
-        <a href="/tu-dien">Từ điển ký hiệu</a>
-        <span aria-hidden="true">/</span><a href={subjectHref}>{entry.category.name}</a>
-        <span aria-hidden="true">/</span><span aria-current="page">{entry.word}</span>
+      <nav className="crumb" aria-label={t("breadcrumbLabel")}>
+        <a href={dictionaryRoot}>{t("heading")}</a>
+        <span aria-hidden="true">/</span><a href={subjectHref} lang="vi">{entry.category.name}</a>
+        <span aria-hidden="true">/</span><span lang="vi" aria-current="page">{entry.word}</span>
       </nav>
       <div className="detail-title">
-        <h1>{entry.word}</h1>
+        {locale === "en" && <p className="detail-term-eyebrow">{t("vietnameseTermLabel")}</p>}
+        <h1 lang="vi">{entry.word}</h1>
         <div className="tags">
-          <span className="tag">{entry.category.name}</span>
+          <span className="tag" lang="vi">{entry.category.name}</span>
           {entry.difficulty && <span className="tag tag-positive">{difficulties[entry.difficulty]}</span>}
         </div>
       </div>
+      <VslDisclaimer locale={locale} />
       <div className="detail-grid">
         <section className="media-panel" aria-labelledby="video-title">
-          <h2 id="video-title">{entry.videoPath ? "Video ký hiệu" : "Mẫu ký hiệu"}</h2>
+          <h2 id="video-title">{entry.videoPath ? t("signVideoLabel") : t("signSampleLabel")}</h2>
           {entry.videoPath ? (
-            <SignVideo src={entry.videoPath} poster={entry.posterPath} label={`Video ký hiệu ${entry.word}`} describedBy={videoDescribedBy} />
+            <SignVideo src={entry.videoPath} poster={entry.posterPath} label={t("signVideoAria", { word: entry.word })} describedBy={videoDescribedBy} />
           ) : <>
-            <EntryArtwork entry={entry} detail />
-            <p className="video-missing">Mục từ này chưa có video</p>
+            <EntryArtwork entry={entry} detail locale={locale} />
+            <p className="video-missing">{t("videoMissing")}</p>
           </>}
           {gallery}
         </section>
         <div className="definition">
-          <section><h2>Nghĩa</h2><p id="entry-definition">{entrySummary}</p></section>
-          {entry.usageExample?.trim() && <section><h2>Ví dụ sử dụng</h2><blockquote>{entry.usageExample}</blockquote></section>}
-          {guidance && <section><h2>Hướng dẫn</h2><p id="entry-guidance" className="entry-notes">{guidance}</p></section>}
+          {locale === "en" && (
+            <EnglishMeaningSection meaning={entry.meaningEn} locale={locale} labels={meaningLabels} />
+          )}
+          <section>
+            <h2>{t("vietnameseDefinitionLabel")}</h2>
+            <p id="entry-definition" lang="vi">{entrySummary}</p>
+          </section>
+          {locale === "vi" && (
+            <EnglishMeaningSection meaning={entry.meaningEn} locale={locale} labels={meaningLabels} />
+          )}
+          {entry.usageExample?.trim() && <section><h2>{t("usageExample")}</h2><blockquote lang="vi">{entry.usageExample}</blockquote></section>}
+          {guidance && <section><h2>{t("guidance")}</h2><p id="entry-guidance" className="entry-notes" lang="vi">{guidance}</p></section>}
           {hasSourceInfo && (
             <details className="source-details">
               <summary>
-                <span>Thông tin nguồn &amp; giấy phép</span>
+                <span>{t("sourceAndLicense")}</span>
                 <svg className="faq-plusminus" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor"
                   strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <path d="M5 12h14" /><path className="plus-vertical" d="M12 5v14" />
                 </svg>
               </summary>
               <div className="source-details-body">
-                <MediaCredit notes={entry.notes} licensePaths={licensePaths} />
-                {technical && <p className="entry-notes source-technical">{technical}</p>}
+                <MediaCredit
+                  notes={entry.notes}
+                  licensePaths={licensePaths}
+                  labels={{
+                    sourceDataset: t("sourceDataset"),
+                    licenseLabel: t("licenseLabel"),
+                    licenseTextLabel: t("licenseTextLabel"),
+                  }}
+                />
+                {technical && <p className="entry-notes source-technical" lang="vi">{technical}</p>}
               </div>
             </details>
           )}
         </div>
       </div>
       <section className="related" aria-labelledby="related-title">
-        <h2 id="related-title">Ký hiệu cùng chủ đề</h2>
+        <h2 id="related-title">{t("relatedSignsHeading")}</h2>
         <Suspense fallback={relatedFallback}>
-          <RelatedSigns entry={entry} fallback={relatedFallback} />
+          <RelatedSigns entry={entry} fallback={relatedFallback} locale={locale} />
         </Suspense>
       </section>
       <aside className="more" aria-labelledby="more-title">
-        <div><h2 id="more-title">Tra thêm ký hiệu</h2><p>Tìm từ khác hoặc duyệt theo chủ đề.</p></div>
-        <ActionLink href="/tu-dien">Quay lại từ điển</ActionLink>
+        <div><h2 id="more-title">{t("moreHeading")}</h2><p>{t("moreBody")}</p></div>
+        <ActionLink href={dictionaryRoot}>{t("backToDictionary")}</ActionLink>
       </aside>
     </div>
   </SiteFrame></div>;

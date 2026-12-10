@@ -374,6 +374,48 @@ main { overflow-wrap: anywhere; }
 .entry :where(h3) a:is(:hover, :focus-visible) { color: var(--primary-hover); text-decoration: underline; text-underline-offset: 4px; }
 .entry :where(h3 a) span { font-size: 1rem; color: var(--primary-hover); }
 .entry p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: .9rem; }
+.entry-meaning-en {
+  margin-top: 6px; padding: 8px 10px; border-radius: var(--radius-control);
+  border: 1px solid var(--tag-border); background: var(--tag-bg);
+}
+.entry-meaning-en.is-secondary {
+  border-color: var(--border); background: var(--canvas);
+}
+.entry-meaning-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+}
+.entry-meaning-label {
+  font-size: .72rem; font-weight: 700; letter-spacing: .02em; color: var(--tag-ink);
+}
+.entry-meaning-en.is-secondary .entry-meaning-label { color: var(--muted); }
+.entry-meaning-text {
+  margin-top: 3px; color: var(--ink); font-size: .92rem; font-weight: 600; line-height: 1.45;
+  -webkit-line-clamp: 2;
+}
+.entry-meaning-en.is-secondary .entry-meaning-text {
+  color: var(--muted); font-weight: 500; font-size: .86rem;
+}
+.entry-desc { margin-top: 8px; -webkit-line-clamp: 2; }
+.meaning-note {
+  display: inline-flex; align-items: center; max-width: 100%; padding: 2px 8px;
+  border-radius: 999px; border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
+  background: var(--warning-soft); color: var(--warning-text);
+  font-size: .72rem; font-weight: 600; line-height: 1.35;
+}
+.vsl-disclaimer {
+  display: flex; align-items: flex-start; gap: 10px;
+  margin-top: 16px; padding: 12px 15px;
+  border: 1px solid var(--tag-border); border-left: 3px solid var(--accent);
+  border-radius: var(--radius-control); background: var(--tag-bg); color: var(--tag-ink);
+  font-size: .88rem; line-height: 1.5;
+}
+.vsl-disclaimer svg { flex: none; margin-top: 2px; color: var(--primary-hover); }
+.vsl-disclaimer p { color: var(--tag-ink); margin: 0; }
+.detail .vsl-disclaimer { margin-top: 0; margin-bottom: 20px; }
+.detail-term-eyebrow {
+  font-size: .8rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
+  color: var(--primary-hover); margin-bottom: 4px;
+}
 .results .entry:nth-child(n + 4) { content-visibility: auto; contain-intrinsic-block-size: auto 295px; }
 
 /* Detail page */
@@ -434,6 +476,25 @@ main { overflow-wrap: anywhere; }
 .sign-gallery img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% 18%; border-radius: var(--radius-control); background: var(--canvas); }
 .related { margin-top: 34px; }
 .related h2 { margin-bottom: 16px; }
+.english-meaning-section {
+  padding: 14px 16px; border: 1px solid var(--tag-border); border-radius: var(--radius-media);
+  background: var(--tag-bg);
+}
+.english-meaning-section.is-secondary {
+  border-color: var(--border); background: var(--canvas);
+}
+.english-meaning-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+}
+.english-meaning-section h2 { font-size: 1.05rem; color: var(--tag-ink); }
+.english-meaning-section.is-secondary h2 { color: var(--ink); }
+.english-meaning-text {
+  margin-top: 8px; color: var(--ink); font-size: 1.08rem; font-weight: 600; line-height: 1.55;
+}
+.english-meaning-section.is-secondary .english-meaning-text {
+  font-size: .98rem; font-weight: 500;
+}
+.meaning-unavailable { margin-top: 8px; color: var(--muted); font-size: .92rem; }
 .video-error {
   margin-top: 10px;
   display: flex;
@@ -532,6 +593,9 @@ main { overflow-wrap: anywhere; }
   .entry-art span { font-size: .65rem; margin-top: 4px; }
   .entry-copy { padding: 10px 11px 13px; }
   .entry p { font-size: .8rem; }
+  .entry-meaning-en { padding: 6px 8px; }
+  .entry-meaning-text { font-size: .82rem; }
+  .meaning-note { font-size: .68rem; padding: 2px 6px; }
 }
 @media (max-width: 380px) {
   :root { --gutter: 12px; }

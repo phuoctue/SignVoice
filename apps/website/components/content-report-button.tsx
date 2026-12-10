@@ -2,10 +2,20 @@
 import { useRef, useState } from "react";
 import { ModalDialog } from "../app/(app)/app/tu-dien/library-controls";
 import { contentReportReasons } from "../lib/content-reports";
+import { useT } from "../lib/i18n/client";
 import { notify } from "../lib/notify";
 import { useAppAccount } from "./app-session-guard";
 import "../app/(app)/app/quan-tri/content-reports.css";
+
+const reportReasonKeys = {
+	INCORRECT_CONTENT: "reportReasonIncorrect",
+	INCORRECT_VIDEO: "reportReasonIncorrectVideo",
+	INAPPROPRIATE: "reportReasonInappropriate",
+	OTHER: "reportReasonOther",
+} as const satisfies Record<keyof typeof contentReportReasons, string>;
+
 export function ContentReportButton({ entryId }: { entryId: string }) {
+	const t = useT("dictionary");
 	const { request } = useAppAccount();
 	const trigger = useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = useState(false),
@@ -24,11 +34,11 @@ export function ContentReportButton({ entryId }: { entryId: string }) {
 					raw && typeof raw === "object" && "report" in raw ? true : undefined,
 				{ method: "POST", body: { entryId, reason, description } },
 			);
-			notify.success("Đã nhận báo cáo nội dung. Cảm ơn bạn!");
+			notify.success(t("reportSuccess"));
 			setOpen(false);
 			setDescription("");
 		} catch {
-			setError("Chưa gửi được báo cáo. Vui lòng thử lại.");
+			setError(t("reportFailed"));
 		} finally {
 			setBusy(false);
 		}
@@ -44,33 +54,33 @@ export function ContentReportButton({ entryId }: { entryId: string }) {
 					setOpen(true);
 				}}
 			>
-				Báo cáo nội dung
+				{t("reportButton")}
 			</button>
 			<ModalDialog
 				open={open}
 				onClose={() => setOpen(false)}
 				canClose={!busy}
-				ariaLabel="Báo cáo nội dung"
+				ariaLabel={t("reportButton")}
 				returnFocusRef={trigger}
 			>
 				<form onSubmit={submit} className="content-report-form">
-					<h2>Báo cáo nội dung</h2>
+					<h2>{t("reportButton")}</h2>
 					<label>
-						Lý do
+						{t("reportReason")}
 						<select
 							value={reason}
 							onChange={(e) => setReason(e.target.value)}
 							disabled={busy}
 						>
-							{Object.entries(contentReportReasons).map(([value, label]) => (
+							{(Object.keys(contentReportReasons) as Array<keyof typeof contentReportReasons>).map((value) => (
 								<option value={value} key={value}>
-									{label}
+									{t(reportReasonKeys[value])}
 								</option>
 							))}
 						</select>
 					</label>
 					<label>
-						Mô tả thêm (tối đa 1000 ký tự)
+						{t("reportDescription")}
 						<textarea
 							value={description}
 							maxLength={1000}
@@ -81,7 +91,7 @@ export function ContentReportButton({ entryId }: { entryId: string }) {
 					</label>
 					{error && <p role="alert">{error}</p>}
 					<button type="submit" className="lib-action-btn" disabled={busy}>
-						{busy ? "Đang gửi…" : "Gửi báo cáo"}
+						{busy ? t("reportSending") : t("reportSubmit")}
 					</button>
 					<button
 						type="button"
@@ -89,7 +99,7 @@ export function ContentReportButton({ entryId }: { entryId: string }) {
 						disabled={busy}
 						onClick={() => setOpen(false)}
 					>
-						Hủy
+						{t("cancel")}
 					</button>
 				</form>
 			</ModalDialog>
