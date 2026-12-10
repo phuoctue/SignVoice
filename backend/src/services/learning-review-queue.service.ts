@@ -1,3 +1,4 @@
+import {publicMeaningEn, type MeaningEn} from './dictionary-meaning';
 import {Types} from 'mongoose';
 import {WordProgress, TopicEnrollment} from '../models/Learning.model';
 import {Category} from '../models/Category.model';
@@ -14,7 +15,7 @@ import {createQueueReviewQuiz} from './review-quiz.service';
 import {userTransaction} from './user-data.service';
 
 type QueueWord = {type: 'WORD'; entryId: string; topicId: string; topicTitle: string; word: string;
-  stage: 'REVIEW'; dueAt: Date | null; stubborn: boolean};
+  meaningEn?: MeaningEn; stage: 'REVIEW'; dueAt: Date | null; stubborn: boolean};
 const budget = 1500;
 export async function reviewDayBudget(userId: Types.ObjectId, now = new Date()) {
   const signal = AbortSignal.timeout(budget);
@@ -69,12 +70,12 @@ async function queueData(userId: Types.ObjectId, now: Date) {
         {$match: {userId, kind: {$in: ['PRACTICE', 'QUIZ_REVIEWED']}, score: 0, $expr: {$eq: ['$entryId', '$$entry']}}},
         {$limit: 3}, {$count: 'total'}], as: 'wrong'}},
       {$project: {_id: 0, type: {$literal: 'WORD'}, entryId: {$toString: '$entryId'}, topicId: {$toString: '$topicId'},
-        topicTitle: '$topic.name', word: '$entry.word', stage: {$literal: 'REVIEW'}, dueAt: '$nextReviewAt',
+        topicTitle: '$topic.name', word: '$entry.word', meaningEn: '$entry.meaningEn', stage: {$literal: 'REVIEW'}, dueAt: '$nextReviewAt',
         stubborn: {$gte: [{$ifNull: [{$first: '$wrong.total'}, 0]}, 3]}}},
       {$sort: {stubborn: -1, dueAt: 1, entryId: 1}},
       {$facet: {items: [{$match: {entryId: {$nin: day.reviewedWordIds}}}, {$limit: 200}], count: [{$count: 'total'}]}},
     ]).option({maxTimeMS: budget, signal: AbortSignal.timeout(budget)});
-  return {...day, words: words[0]?.items ?? [], wordCount: words[0]?.count[0]?.total ?? 0};
+  return {...day, words: (words[0]?.items ?? []).map(item => ({...item, meaningEn: publicMeaningEn(item.meaningEn)})), wordCount: words[0]?.count[0]?.total ?? 0};
 }
 export async function reviewQueue(userId: Types.ObjectId, now = new Date()) {
   const [wordResult, sentenceResult] = await Promise.allSettled([queueData(userId, now), sentenceReviewDue(userId, 200).then(async result => {

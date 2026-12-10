@@ -1,4 +1,6 @@
 export default {
+  englishMeaningLabel: "Nghĩa tiếng Anh",
+  englishMeaningUnavailable: "Chưa có nghĩa tiếng Anh",
   retry: "Thử lại",
   errSessionExpired: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
   close: "Đóng",

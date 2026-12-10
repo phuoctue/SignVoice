@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {decodeLearningMeaningEn} from "@signvoice/api-client/dictionary-meaning";
+import {ReviewWordMeaning} from "../../../../../components/review-word-meaning";
 import { AppLink } from "../../../../../components/app-link";
 import { VslDisclaimer } from "../../../../../components/ui/dictionary-meaning";
 import { useAppAccount } from "../../../../../components/app-session-guard";
@@ -219,11 +221,12 @@ export default function LearningInsights() {
         </div>}
         {locale === "en" && entries.length > 0 && <VslDisclaimer locale="en" variant="app" />}
         {entries.map((row) => {
-          const word = decodeLibraryEntry(row);
+          const word = decodeLibraryEntry({...row, meaningEn: decodeLearningMeaningEn(row.meaningEn)});
           if (!word) return null;
           const matched = row.latestMatched === true;
           return <article className="learn-panel" key={word.id}>
             <h3 lang="vi">{word.word}</h3>
+            <ReviewWordMeaning meaning={word.meaningEn} />
             <p lang="vi">{text(row.topicName)}</p>
             <p>{t("insMissLine", { misses: count(row.misses), attempts: count(row.attempts), rate: count(row.missRate) })}</p>
             <p>{t("insLatest", { state: matched ? t("insMatched") : t("insNotMatched") })}</p>
