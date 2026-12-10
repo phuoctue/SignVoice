@@ -12,6 +12,7 @@ import { createNextPublicProxy } from './next-public-proxy';
 import { servePublicInformation } from './public-information';
 import {createAvatarMediaRouter} from './services/avatar-media.service';
 import {scoringReportBody} from './common/middlewares/scoring-report-body.middleware';
+import {requestBody} from './common/middlewares/request-body.middleware';
 import {dictionaryCompression} from './common/middlewares/dictionary-compression';
 import {servePasswordResetLinks} from './password-reset-links';
 import {ensureSentenceIndexes} from './services/sentence-indexes.service';
@@ -81,6 +82,7 @@ export async function createApp(): Promise<Application> {
   };
   app.use('/sign-ai', aiCorsError);
 
+  app.use(addRequestId);
   if (process.env.AI_PUBLIC_PROXY !== 'false') {
     const proxy = attachAiPublicProxy(app, {
       target: process.env.AI_PROXY_TARGET || 'http://127.0.0.1:8001',
@@ -98,16 +100,14 @@ export async function createApp(): Promise<Application> {
     });
   }
 
-  // Body parsing middleware (allow up to 50mb for high-res camera pictures)
+  // Dedicated report budget runs before the general API and image budgets.
   app.use('/api/v1/scoring-reports', scoringReportBody);
-  app.use(express.json({ limit: '50mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+  app.use(requestBody);
   app.use(cookieParser());
   app.use(dictionaryCompression);
   servePasswordResetLinks(app);
 
   // Request tracking
-  app.use(addRequestId);
   app.use(requestLogger);
 
   // Swagger API Documentation (development only by default)

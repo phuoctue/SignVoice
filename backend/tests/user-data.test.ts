@@ -67,6 +67,13 @@ describe('study reminder inbox', () => {
   });
 });
 describe('Persisted user data', () => {
+  it('accepts the existing 512 KiB decoded avatar budget through the request parser', async () => {
+    const x = client(await account());
+    const bytes = Buffer.alloc(512 * 1024);
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(bytes);
+    await x.patch('/users/profile', {avatarImage: 'data:image/png;base64,' + bytes.toString('base64')}).expect(200);
+    await x.patch('/users/profile', {avatarUrl: ''}).expect(200);
+  });
   it('bootstraps only the signed-in account and excludes unpublished favorites', async () => {
     const a = await account(), b = await account(), x = client(a), y = client(b);
     await x.post('/conversations', {content: 'Own startup history'}).expect(201);

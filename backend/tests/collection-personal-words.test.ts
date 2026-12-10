@@ -31,6 +31,17 @@ afterAll(async()=>{
 async function create(name='Bộ riêng',extra={}) {
   return (await request(app).post(base).set('Authorization',auth).send({name,...extra}).expect(201)).body.data._id as string;
 }
+it('preserves large personal image writes on both legacy and collection endpoints',async()=>{
+  const imageUrl='data:image/png;base64,'+'A'.repeat(1499976);
+  const body={...word,imageUrl,definition:'Nghĩa '.repeat(300)};
+  const legacy=(await request(app).post('/api/v1/learning/my-words').set('Authorization',auth).send(body).expect(201)).body.data;
+  await request(app).patch('/api/v1/learning/my-words/'+legacy._id).set('Authorization',auth).send(body).expect(200);
+  const id=await create('Ảnh lớn');
+  const path=base+'/'+id+'/personal-words';
+  const saved=(await request(app).post(path).set('Authorization',auth).send(body).expect(201)).body.data;
+  await request(app).patch(path+'/'+saved._id).set('Authorization',auth).send(body).expect(200);
+  expect((await PersonalWord.findById(saved._id))!.imageUrl).toBe(imageUrl);
+});
 it('validates collection avatars, preserves omitted images, clears and copies an explicitly shared avatar',async()=>{
   await request(app).post(base).set('Authorization',auth).send({name:'Ảnh lỗi',avatarImage:'https://example.com/photo.jpg'}).expect(400);
   const large=Buffer.alloc(74000);Buffer.from([137,80,78,71,13,10,26,10]).copy(large);
