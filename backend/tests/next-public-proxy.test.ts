@@ -144,7 +144,7 @@ describe('opt-in Next public routing', () => {
   it('serves the self-hosted reconciler on every Express public document without changing CSP', async () => {
     for (const app of [disabled, enabled]) {
       const baseline = await request(app).get('/health/live');
-      for (const url of ['/privacy', '/data-deletion', '/auth/reset-password']) {
+      for (const url of ['/privacy', '/data-deletion', '/en/privacy', '/en/data-deletion', '/auth/reset-password']) {
         const page = await request(app).get(url).expect(200);
         expect(page.text).toContain('<script src="/public-assets/learning-session.js" defer></script>');
         expect(page.headers['content-security-policy']).toBe(baseline.headers['content-security-policy']);

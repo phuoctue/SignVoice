@@ -8,12 +8,46 @@ import { safePublicReturn, servePublicInformation } from '../src/public-informat
 afterEach(() => vi.unstubAllEnvs());
 
 describe('Public privacy information', () => {
+  it('serves English legal chrome by URL while preserving the Vietnamese legal body', async () => {
+    vi.stubEnv('PRIVACY_OPERATOR_NAME', 'SignVoice');
+    vi.stubEnv('SUPPORT_EMAIL', 'support@example.com');
+    const app = express();
+    servePublicInformation(app);
+    for (const [path, title] of [['/privacy', 'Privacy policy'], ['/data-deletion', 'Data deletion']]) {
+      const viPage = await request(app).get(path).set('Cookie', 'signvoice-locale=en').expect(200);
+      const enPage = await request(app).get(`/en${path}`).set('Cookie', 'signvoice-locale=vi').expect(200);
+      expect(viPage.text).toContain('<html lang="vi">');
+      expect(enPage.text).toContain('<html lang="en">');
+      expect(enPage.text).toContain(`<title>${title} · SignVoice</title>`);
+      expect(enPage.text).toContain(`<h1 id="page-title">${title}</h1>`);
+      expect(enPage.text).toContain('Legal text is currently available in Vietnamese');
+      expect(enPage.text).toContain('class="doc-main" lang="vi"');
+      expect(enPage.text).toContain('href="/en/privacy"');
+      expect(enPage.text).toContain('href="/en/data-deletion"');
+      expect(enPage.text).toContain('href="/en/tu-dien"');
+      const legalBody = (html: string) => html.split('<div class="doc-main" lang="vi">')[1]?.split('\n    </div>')[0];
+      expect(legalBody(enPage.text)).toBeTruthy();
+      expect(legalBody(enPage.text)).toBe(legalBody(viPage.text));
+      for (const page of [viPage, enPage]) {
+        expect(page.headers['x-robots-tag']).toBe('noindex, nofollow');
+        expect(page.text).toContain('<meta name="robots" content="noindex, nofollow">');
+      }
+    }
+    const from = '/app/ho-so?muc=quyen-rieng-tu';
+    const enReturn = await request(app).get(`/en/privacy?from=${encodeURIComponent(from)}`).expect(200);
+    expect(enReturn.text).toContain(`href="${from}"`);
+    expect(enReturn.text).toContain('Back to settings');
+    expect(enReturn.text).toContain(`href="/en/data-deletion?from=${encodeURIComponent(from)}"`);
+    const unsafe = await request(app).get('/en/privacy?from=https://evil.example').expect(200);
+    expect(unsafe.text).not.toContain('Back to settings');
+  });
+
   it('marks missing operator/contact configuration as a draft with 503 on both pages', async () => {
     vi.stubEnv('PRIVACY_OPERATOR_NAME', '');
     vi.stubEnv('SUPPORT_EMAIL', '');
     const app = express();
     servePublicInformation(app);
-    for (const path of ['/privacy', '/data-deletion']) {
+    for (const path of ['/privacy', '/data-deletion', '/en/privacy', '/en/data-deletion']) {
       const response = await request(app).get(path).expect(503);
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.text).toContain('<script src="/public-assets/learning-session.js" defer></script>');
@@ -29,6 +63,8 @@ describe('Public privacy information', () => {
     servePublicInformation(app);
     await request(app).get('/privacy').expect(503);
     await request(app).get('/data-deletion').expect(503);
+    await request(app).get('/en/privacy').expect(503);
+    await request(app).get('/en/data-deletion').expect(503);
   });
 
   it('serves public readable HTML without login, matches brand design, and escapes operator information', async () => {
@@ -134,7 +170,7 @@ describe('Public privacy information', () => {
     vi.stubEnv('SUPPORT_EMAIL', 'privacy@example.test');
     const app = await createApp();
     const baseline = await request(app).get('/health/live').expect(200);
-    for (const path of ['/privacy', '/data-deletion']) {
+    for (const path of ['/privacy', '/data-deletion', '/en/privacy', '/en/data-deletion']) {
       const res = await request(app).get(path).expect(200);
       expect(res.headers['content-security-policy']).toBe(baseline.headers['content-security-policy']);
       expect(res.headers['content-security-policy']).toContain("font-src 'self' data:");
