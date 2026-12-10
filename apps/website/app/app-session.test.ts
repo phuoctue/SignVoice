@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test, type TestContext } from "node:test";
+import { test as nodeTest, type TestContext, type TestFn } from "node:test";
 import { accountMenuLinks } from "../lib/app-account-menu.ts";
 import { conversationsRead, earlyReads, topicsRead, progressSummaryRead } from "../lib/app-reads.ts";
 import { appRoutes, appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes } from "../lib/app-routes.ts";
@@ -16,6 +16,7 @@ const success = (data: unknown) => Response.json({ success: true, data });
 const rejected = (status: number, code: string) => Response.json({ success: false, error: { code } }, { status });
 const tokens = (accessToken: string) => success({ accessToken, refreshToken: "unused-fixture" });
 const readObject = (value: unknown) => value && typeof value === "object" ? value : undefined;
+const test = (name: string, run: TestFn) => nodeTest(name, { timeout: 10_000 }, run);
 
 test("only verified members receive server permissions", async () => {
   for (const isGuest of [false]) {
@@ -32,7 +33,7 @@ test("only verified members receive server permissions", async () => {
 
 for (const [timeoutMs, budget] of [[undefined, 15000], [60000, 60000]] as const) {
   test(`request timeout ${timeoutMs ?? "default"} respects its own budget and still aborts`, async (t) => {
-    t.mock.timers.enable({ apis: ["setTimeout"] });
+    t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
     let signal: AbortSignal | null | undefined;
     const session = createAppSession(() => assert.fail(), request((path, init) => {
       if (path.endsWith("/refresh")) return tokens("fixture");

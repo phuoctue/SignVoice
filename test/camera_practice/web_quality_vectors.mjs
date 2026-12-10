@@ -13,8 +13,8 @@ if (generateSpeedVectors) {
   const fixture = JSON.parse(readFileSync(new URL('../../apps/website/scripts/fixtures/V115-speed-corpus.json', import.meta.url), 'utf8'));
   const templates = new Map(await Promise.all(fixture.corpus.map(async ({ id, packed }) => [id,
     await adaptD1Template(packed, { dominantHand: 'right', motion: 'dynamic', reviewed: false, policyAllowed: true })])));
-  for (const target of fixture.targets.slice(0, 4)) for (const speed of [1, 2.5]) for (const variant of variants) {
-    for (const source of [target.id, target.impostors[0]]) {
+  for (const [index, target] of fixture.targets.slice(0, 4).entries()) for (const speed of [1, 2.5]) for (const variant of variants) {
+    for (const source of [target.id, ...(index === 0 ? target.impostors : [target.impostors[0]])]) {
       const template = templates.get(target.id), { query } = attempt(templates.get(source), speed, variant);
       const result = matchSign(query, template);
       generated.push({ name: `${target.id}/${source}/${speed}/${variant}`, query, template,
