@@ -5,6 +5,8 @@ const userIdKey = "flutter.user_id";
 const userRoleKey = "flutter.user_role";
 // Same value as userIdKey once the server has said that this id is not a guest.
 const memberKey = "signvoice.member";
+// Tab-only display name hint bound to userIdKey for the signed-in login hand-off.
+const displayNameHintKey = "signvoice.session.name";
 
 export function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -52,8 +54,52 @@ export function watchLearningSession() {
   };
 }
 
+export function clearDisplayNameHint(sessionStore?: Pick<Storage, "removeItem"> | null) {
+  const target = sessionStore ?? (typeof window !== "undefined" ? window.sessionStorage : undefined);
+  if (!target) return;
+  try {
+    target.removeItem(displayNameHintKey);
+  } catch { /* Optional display name hint. */ }
+}
+
+export function rememberDisplayName(
+  localStore: BrowserPreferences,
+  id: string,
+  displayName: string,
+  sessionStore?: Pick<Storage, "setItem"> | null,
+) {
+  const target = sessionStore ?? (typeof window !== "undefined" ? window.sessionStorage : undefined);
+  const trimmed = displayName.trim();
+  if (!target || !trimmed || trimmed.length > 80) return;
+  try {
+    if (localStore.getItem(userIdKey) !== JSON.stringify(id)) return;
+    target.setItem(displayNameHintKey, JSON.stringify({ id, name: trimmed }));
+  } catch { /* Optional display name hint. */ }
+}
+
+export function readDisplayNameHint(
+  localStore: Pick<Storage, "getItem">,
+  sessionStore?: Pick<Storage, "getItem"> | null,
+): string | null {
+  const target = sessionStore ?? (typeof window !== "undefined" ? window.sessionStorage : undefined);
+  if (!target) return null;
+  try {
+    const rawId = localStore.getItem(userIdKey);
+    const rawHint = target.getItem(displayNameHintKey);
+    if (!rawId || !rawHint) return null;
+    const currentId: unknown = JSON.parse(rawId);
+    const parsed = record(JSON.parse(rawHint));
+    if (typeof currentId !== "string" || parsed?.id !== currentId || typeof parsed.name !== "string") return null;
+    const trimmed = parsed.name.trim();
+    return trimmed && trimmed.length <= 80 ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
+
 export function clearSessionHint(store: BrowserPreferences) {
   clearLearningCache();
+  clearDisplayNameHint();
   try {
     const owner: unknown = JSON.parse(store.getItem(userIdKey) ?? 'null');
     if (typeof owner === 'string' && store.key) {

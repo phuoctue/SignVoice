@@ -6,7 +6,9 @@ import {
   authMessage, type AuthMode, authUrl, type FieldErrors, oauthReturnKey, signedInDestination,
   validateAuth,
 } from "../lib/auth-rules";
-import { clearSessionHint, hasSessionHint, publishSession } from "../lib/auth-session";
+import { clearSessionHint, hasSessionHint, publishSession, record, rememberDisplayName } from "../lib/auth-session";
+import { isMotionReduced } from "../lib/display-prefs";
+import { INTRO_TIMINGS } from "../lib/intro-session";
 
 const headings = { login: "Đăng nhập", register: "Tạo tài khoản", forgot: "Quên mật khẩu?" };
 const panelTitles: Record<AuthMode, string> = {
@@ -148,16 +150,64 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
         window.sessionStorage.removeItem(oauthReturnKey);
       } catch { /* The OAuth return hint is optional. */ }
     }
+    const root = document.documentElement;
+    const clearHandoffState = () => {
+      if (root.dataset.intro === "handoff") {
+        delete root.dataset.intro;
+        delete root.dataset.introStart;
+      }
+    };
     try {
       if (oauthResult !== undefined && window.sessionStorage.getItem(oauthReturnKey) === (returnTo ?? "")) {
+        clearHandoffState();
         window.sessionStorage.removeItem(oauthReturnKey);
         window.history.replaceState(null, "", authUrl("login", returnTo));
         void completeOAuth(oauthResult);
       } else if (hasSessionHint(window.localStorage)) {
-        window.location.replace(signedInDestination(returnTo));
-        return;
+        const destination = signedInDestination(returnTo);
+        if (initialMode !== "login") {
+          window.location.replace(destination);
+          return;
+        }
+        if (root.dataset.intro !== "handoff") {
+          root.dataset.intro = "handoff";
+          root.dataset.introStart = String(Date.now());
+        }
+        let navigated = false;
+        let handoffTimer = 0;
+        const navigateNow = () => {
+          if (navigated) return;
+          navigated = true;
+          window.clearTimeout(handoffTimer);
+          departing.current = true;
+          window.location.replace(destination);
+        };
+        const reduced = isMotionReduced();
+        const startedAt = Number(root.dataset.introStart);
+        const elapsed = Number.isFinite(startedAt) && startedAt > 0
+          ? Math.max(0, Date.now() - startedAt)
+          : 0;
+        const targetMs = reduced ? INTRO_TIMINGS.handoffReducedMs : INTRO_TIMINGS.handoffMs;
+        const minVisibleMs = reduced ? 0 : Math.min(450, Math.max(0, 1400 - elapsed));
+        const waitMs = Math.max(minVisibleMs, targetMs - elapsed);
+        handoffTimer = window.setTimeout(navigateNow, waitMs);
+
+        const onKeyDown = (event: KeyboardEvent) => {
+          if (event.key === "Escape") navigateNow();
+        };
+        const handoffEl = document.querySelector<HTMLElement>(".brand-handoff");
+        window.addEventListener("keydown", onKeyDown);
+        handoffEl?.addEventListener("click", navigateNow);
+        return () => {
+          window.clearTimeout(handoffTimer);
+          window.removeEventListener("keydown", onKeyDown);
+          handoffEl?.removeEventListener("click", navigateNow);
+        };
+      } else {
+        clearHandoffState();
       }
     } catch {
+      clearHandoffState();
       setMessage("Trình duyệt không cho phép lưu phiên. Hãy cho phép trang này lưu dữ liệu rồi tải lại.");
     }
     const controller = new AbortController();
@@ -312,6 +362,10 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
     if (!publishSession(window.localStorage, user)) {
       setMessage("Không thể lưu phiên đăng nhập. Hãy cho phép trang này lưu dữ liệu rồi thử lại.");
       return false;
+    }
+    const userRecord = record(user);
+    if (typeof userRecord?.id === "string" && typeof userRecord?.displayName === "string") {
+      rememberDisplayName(window.localStorage, userRecord.id, userRecord.displayName);
     }
     try {
       window.sessionStorage.removeItem(collectionReturnKey);

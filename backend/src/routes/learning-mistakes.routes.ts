@@ -2,8 +2,14 @@ import {Router, Request, Response, NextFunction} from 'express';
 import {z} from 'zod';
 import {AppError} from '../common/errors/AppError';
 import {learningMistakes, startMistakesPractice} from '../services/learning-mistakes.service';
+import {sentenceMistakes} from '../services/sentence-mistakes.service';
 const router = Router();
 const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => {void fn(req, res).catch(next);};
+router.get('/sentences', wrap(async (req, res) => {
+  const query = z.object({page: z.coerce.number().int().min(1).max(10000).default(1), pageSize: z.coerce.number().int().min(1).max(50).default(20)}).strict().safeParse(req.query);
+  if (!query.success) throw new AppError('Trang hoặc số câu mỗi trang chưa hợp lệ (tối đa 50).', 400, 'INVALID_LEARNING_INPUT');
+  return res.json({success: true, data: await sentenceMistakes(req.user!.id, query.data.page, query.data.pageSize)});
+}));
 router.get('/', wrap(async (req, res) => {
   const query = z.object({page: z.coerce.number().int().min(1).max(10000).default(1), pageSize: z.coerce.number().int().min(1).max(50).default(20)}).strict().safeParse(req.query);
   if (!query.success) throw new AppError('Trang hoặc số từ mỗi trang chưa hợp lệ (tối đa 50).', 400, 'INVALID_LEARNING_INPUT');

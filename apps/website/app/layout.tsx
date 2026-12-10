@@ -31,14 +31,20 @@ const themeScript = `try {
   const reduceMotion = motion === "reduce" || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   const path = location.pathname.replace(/\\/+$/, "") || "/";
   const scope = path === "/" ? "home" : path === "/dang-nhap" ? "login" : "";
-  if (scope && !reduceMotion) {
-    const key = scope === "home" ? "signvoice:intro:home" : "signvoice:intro:login";
-    let seen = false;
-    try { seen = sessionStorage.getItem(key) === "1"; } catch { seen = true; }
-    if (!seen) {
-      root.dataset.intro = scope;
+  if (scope) {
+    const isHandoff = scope === "login" && localStorage.getItem("flutter.user_role") !== null && !/[?&]oauth=/.test(location.search || "");
+    if (isHandoff) {
+      root.dataset.intro = "handoff";
       root.dataset.introStart = String(Date.now());
-      try { sessionStorage.setItem(key, "1"); } catch {}
+    } else if (!reduceMotion) {
+      const key = scope === "home" ? "signvoice:intro:home" : "signvoice:intro:login";
+      let seen = false;
+      try { seen = sessionStorage.getItem(key) === "1"; } catch { seen = true; }
+      if (!seen) {
+        root.dataset.intro = scope;
+        root.dataset.introStart = String(Date.now());
+        try { sessionStorage.setItem(key, "1"); } catch {}
+      }
     }
   }
 } catch {}`;

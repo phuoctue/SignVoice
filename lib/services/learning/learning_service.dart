@@ -636,6 +636,17 @@ class LearningService {
     return MistakesPage.decode(response['data']);
   }
 
+  Future<SentenceMistakesPage> sentenceMistakes({int page = 1}) async {
+    if (page < 1 || page > 10000) throw ArgumentError('Trang không hợp lệ.');
+    final epoch = _client.sessionEpoch;
+    final response = await _client.get(
+      '/learning/mistakes/sentences',
+      queryParameters: {'page': '$page', 'pageSize': '20'},
+    );
+    _client.checkSession(epoch);
+    return SentenceMistakesPage.decode(response['data']);
+  }
+
   Future<PracticeSession> startMistakesPractice({
     List<String>? entryIds,
     int limit = 10,

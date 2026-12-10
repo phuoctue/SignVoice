@@ -52,6 +52,12 @@ Map<String, dynamic> queueData() => queueFixture()
   ..['estimatedMinutes'] = 1;
 
 class NotebookService extends LearningService {
+  @override
+  Future<SentenceMistakesPage> sentenceMistakes({int page = 1}) async => SentenceMistakesPage.decode({
+    'windowDays': 7, 'items': [],
+    'counts': {'total': 0, 'resolved': 0, 'unresolved': 0, 'unavailable': 0},
+    'pagination': {'page': page, 'pageSize': 20, 'total': 0, 'totalPages': 0},
+  });
   String state = 'data';
   final queueGate = Completer<ReviewQueue>();
   final mistakesGate = Completer<MistakesPage>();

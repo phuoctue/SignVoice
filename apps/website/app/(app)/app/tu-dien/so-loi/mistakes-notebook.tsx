@@ -43,6 +43,7 @@ import type { StudyWord } from "../study-model";
 import VideoPractice from "../video-practice";
 import "../on-tap/review-quiz.css";
 import "./mistakes-notebook.css";
+import { SentenceMistakes } from "./sentence-mistakes";
 
 const SKELETON_ROWS = ["mk-sk-1", "mk-sk-2", "mk-sk-3", "mk-sk-4"] as const;
 
@@ -292,7 +293,7 @@ export function MistakesNotebookScreen() {
 							Sổ lỗi
 						</h1>
 						<p>
-							Tổng hợp các ký hiệu bạn từng trả lời sai trong {data?.windowDays ?? 90} ngày gần nhất để luyện tập lại có trọng tâm.
+							Lỗi từ trong {data?.windowDays ?? 90} ngày; lỗi câu trong 7 ngày gần nhất.
 						</p>
 					</div>
 				</div>
@@ -560,6 +561,7 @@ export function MistakesNotebookScreen() {
 				</>
 			)}
 
+			<SentenceMistakes key={accountId} revision={revision} />
 			<WordPreview word={preview} close={() => setPreview(undefined)} />
 		</div>
 	);
