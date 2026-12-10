@@ -30,7 +30,7 @@ info:
     ## Giới hạn
 
     - **AI Recognition**: Gateway /sign-ai chuyển tiếp tới service AI riêng; inference yêu cầu xác thực và phiên thử còn hạn với khách. WebSocket dùng ticket ngắn hạn từ /api/v1/ai/stream-ticket.
-    - **OAuth**: Google/Facebook web authorization-code login; provider flags are disabled until server credentials/origins are configured. See docs/active/OAUTH_SETUP.md.
+    - **OAuth**: Google web authorization-code login; provider flags are disabled until server credentials/origins are configured. See docs/active/OAUTH_SETUP.md.
     - **Email**: Xác thực email chưa được kích hoạt
 
   contact:
@@ -495,6 +495,7 @@ components:
         accountType:
           type: string
           enum: [ LOCAL, GOOGLE, FACEBOOK, GUEST ]
+          description: FACEBOOK is a legacy stored account type only; Facebook login is retired.
           example: "LOCAL"
         avatarUrl:
           type: string
@@ -1431,6 +1432,63 @@ paths:
         '400': { description: Phân trang không hợp lệ }
         '401': { description: Chưa đăng nhập }
         '403': { description: Phiên dùng thử đã hết hạn }
+  /api/v1/learning/mistakes/sentences:
+    get:
+      tags: [Dictionary]
+      summary: Lỗi câu trong receipts còn giữ của 7 ngày gần nhất
+      description: 'Read-only, không ghi history/schema. Chỉ receipts của chính người dùng có answeredAt trong 7 ngày, purgeAt chưa hết hạn, correct boolean do server chấm; không dùng camera self-report. Nhóm unitId/contentVersion/type rồi gộp unit/version; resolved khi lần cuối đúng ở mọi dạng bài từng sai trong cửa sổ này. attempts/misses chỉ gồm các dạng từng sai. Nội dung cũ/archived/thiếu từ hoặc progress bị reset vẫn hiện unavailable, nhãn trung tính cho mục không khả dụng; chỉ mục khả dụng đúng version trả nghĩa câu và chủ đề, không trả options/gloss/answer keys/media. counts.total = resolved + unresolved chỉ đếm mục khả dụng; pagination.total cộng cả unavailable. Không cần enrollment cho câu; publication, chủ đề ACTIVE, từ thành phần PUBLISHED và progress đúng version vẫn được kiểm. Không cam kết lịch sử 30/90 ngày; TTL có thể xóa receipts sớm hơn answeredAt + 7 ngày. Trả tối đa 50 mục, query budget 1500ms.'
+      operationId: getSentenceMistakes
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Danh sách có thể trống; query chỉ chấp nhận page/pageSize
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  data:
+                    type: object
+                    required: [items, windowDays, counts, pagination]
+                    properties:
+                      windowDays: { type: integer, enum: [7] }
+                      pagination: { $ref: '#/components/schemas/LearningFeaturePagination' }
+                      counts:
+                        type: object
+                        required: [total, resolved, unresolved, unavailable]
+                        properties:
+                          total: { type: integer, minimum: 0 }
+                          resolved: { type: integer, minimum: 0 }
+                          unresolved: { type: integer, minimum: 0 }
+                          unavailable: { type: integer, minimum: 0 }
+                      items:
+                        type: array
+                        maxItems: 50
+                        items:
+                          type: object
+                          required: [unitId, topicId, contentVersion, title, topicName, exerciseTypes, available, unavailableReason, resolved, attempts, misses, lastWrongAt, lastReviewedAt]
+                          properties:
+                            unitId: { type: string, pattern: '^[a-f0-9]{24}$' }
+                            topicId: { type: string, nullable: true }
+                            contentVersion: { type: integer, minimum: 1 }
+                            title: { type: string, description: Nghĩa tiếng Việt của câu khả dụng đúng version; nhãn trung tính cho mục không khả dụng }
+                            topicName: { type: string }
+                            exerciseTypes: { type: array, minItems: 1, uniqueItems: true, items: { type: string, enum: [WATCH_AND_PICK_MEANING, ARRANGE_SIGNS] } }
+                            available: { type: boolean }
+                            unavailableReason: { type: string, nullable: true, enum: [VERSION_CHANGED, CONTENT_UNAVAILABLE, PROGRESS_RESET, null] }
+                            resolved: { type: boolean }
+                            attempts: { type: integer, minimum: 1 }
+                            misses: { type: integer, minimum: 1 }
+                            lastWrongAt: { type: string, format: date-time }
+                            lastReviewedAt: { type: string, format: date-time }
+        '400': { description: INVALID_LEARNING_INPUT }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Phiên dùng thử đã hết hạn }
   /api/v1/learning/mistakes/practice:
     post:
       tags: [Dictionary]
@@ -2221,11 +2279,10 @@ paths:
                   success: { type: boolean }
                   data:
                     type: object
-                    required: [ google, facebook ]
+                    required: [ google ]
                     additionalProperties: false
                     properties:
                       google: { type: boolean }
-                      facebook: { type: boolean }
   /api/v1/auth/oauth/{provider}/start:
     get:
       tags: [ Authentication ]
@@ -2235,7 +2292,7 @@ paths:
         - name: provider
           in: path
           required: true
-          schema: { type: string, enum: [ google, facebook ] }
+          schema: { type: string, enum: [ google ] }
       responses:
         '302':
           {
@@ -2252,11 +2309,10 @@ paths:
   /api/v1/auth/oauth/{provider}/callback:
     get:
       tags: [ Authentication ]
-      summary: Fixed Google/Facebook callback; atomically consume browser-bound state
+      summary: Fixed Google callback; atomically consume browser-bound state
         and verify identity server-side
       description: >-
-        Concrete registered callbacks are /api/v1/auth/oauth/google/callback and
-        /api/v1/auth/oauth/facebook/callback. Creates normal persisted JWT
+        The registered callback is /api/v1/auth/oauth/google/callback. Creates normal persisted JWT
         sessions, sets HttpOnly refresh cookie, and redirects only to configured
         frontend /#/oauth-complete. Redirects carry no tokens, only an
         allowlisted error code on failure.
@@ -2264,7 +2320,7 @@ paths:
         - name: provider
           in: path
           required: true
-          schema: { type: string, enum: [ google, facebook ] }
+          schema: { type: string, enum: [ google ] }
         - name: state
           in: query
           schema: { type: string }
@@ -2276,6 +2332,7 @@ paths:
           schema: { type: string }
       responses:
         '303': { description: Success or sanitized OAuth error to configured frontend }
+        '404': { description: Unknown or retired provider }
         '503': { description: Provider configuration unavailable }
   /api/v1/auth/oauth/complete:
     post:

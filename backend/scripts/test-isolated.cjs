@@ -115,7 +115,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { void fi
   if (stopping) return;
   isolated.TEST_MONGODB_URI = db.getUri(`signvoice_test_app_${id}`);
   child = spawn(process.execPath, [path.join(root, 'node_modules/vitest/vitest.mjs'), 'run',
-    '--maxWorkers=2', '--minWorkers=1', '--no-cache',
+    '--maxWorkers=2', '--no-cache',
     '--config', path.join(root, 'tests/database-cleanup.config.ts'), ...process.argv.slice(2)],
   {cwd: root, stdio: 'inherit', env: isolated, detached: process.platform !== 'win32'});
   const code = await new Promise((resolve, reject) => {

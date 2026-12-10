@@ -26,7 +26,7 @@ Owner nhập qua Render Environment từ nguồn bí mật tin cậy; không đ�
 | --- | --- |
 | **Secret:** `MONGODB_URI` | URI SRV/TLS production đúng host pin và `/signvoice`; không dbName/TLS/proxy override. Test dùng credential/cluster/DB riêng. |
 | **Secret:** `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Giữ giá trị production hiện có; khác nhau, mỗi giá trị ≥32 ký tự. Không generateValue/rotate khi deploy. |
-| **Secret:** `GOOGLE_CLIENT_SECRET`, `FACEBOOK_APP_SECRET` | Chỉ backend; ID/secret phải cùng có hoặc cùng vắng. Facebook hiện tắt; chỉ bật sau owner duyệt. |
+| **Secret:** `GOOGLE_CLIENT_SECRET` | Chỉ backend; ID/secret phải cùng có hoặc cùng vắng. Facebook đã ngừng hỗ trợ; xem [hướng dẫn tài khoản cũ](active/OAUTH_SETUP.md#facebook-retirement-and-legacy-accounts-2026-12-10). |
 | **Secret:** `BREVO_API_KEY`, `SMTP_PASS`, `SIGNVOICE_CF_API_TOKEN`, `SIGNVOICE_LM_STUDIO_API_KEY` | Chỉ nhập khi dùng provider tương ứng, không truyền cho Next/client. |
 | **Secret:** `ADMIN_PASSWORD`, FCM service-account JSON | Password legacy nếu đặt phải mạnh ≥12 ký tự, không tạo/reset admin lúc boot. FCM dùng Secret File riêng, không COPY JSON/đường dẫn máy cũ. |
 | `PROD_ATLAS_CLUSTER_HOST` | `cluster0.mkxvifd.mongodb.net`, Blueprint quản lý. |
@@ -34,7 +34,6 @@ Owner nhập qua Render Environment từ nguồn bí mật tin cậy; không đ�
 | `WEB_ORIGIN`, `OAUTH_BACKEND_ORIGIN`, `OAUTH_FRONTEND_ORIGIN`, `PASSWORD_RESET_ORIGIN` | Cùng canonical apex hoặc trống cho launcher điền; không localhost/domain cũ. |
 | `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | Giữ TTL production hiện có. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CALLBACK_URL` | ID không phải secret; callback `https://signvoice.id.vn/api/v1/auth/oauth/google/callback` hoặc trống cho launcher điền. |
-| `FACEBOOK_APP_ID`, `FACEBOOK_CALLBACK_URL`, `FACEBOOK_GRAPH_API_VERSION` | Chỉ nếu bật Facebook; callback apex `/api/v1/auth/oauth/facebook/callback`, version từ app dashboard. |
 | `OAUTH_STATE_TTL_SECONDS` | Giữ policy hiện có, 60–900 giây. |
 | `MAIL_PROVIDER`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` | Blueprint hiện `none`; bật `brevo` với sender đã verify, tên SignVoice. Mặc định ứng dụng nếu bỏ provider là `smtp`. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_FROM` | Chỉ dùng với smtp; username/address giữ riêng. Render Free chặn SMTP 25/465/587; dùng Brevo HTTPS theo runbook. |
@@ -78,14 +77,14 @@ DNS do **Cloudflare** quản lý. Lưu/export records + TTL trước thay đổi
 
 Giữ MX/SPF/TXT verification và record test; bỏ A/AAAA/CNAME website cũ xung đột chỉ sau lưu bản rollback. Render Custom Domains verify apex/www và TLS trước nghiệm thu. Không đổi target theo tên service suy đoán. [Cloudflare DNS trên Render](https://render.com/docs/configure-cloudflare-dns).
 
-Google dùng canonical apex cho JavaScript origin và callback ở bảng env; authorized domain `signvoice.id.vn`. Quy trình **Testing → Production** và bật mail **none → brevo** nằm trong [runbook](active/OPERATIONS_RUNBOOK.md). Facebook hiện tắt; nếu owner bật, kiểm Live mode, privacy/deletion URLs và Graph version.
+Google dùng canonical apex cho JavaScript origin và callback ở bảng env; authorized domain `signvoice.id.vn`. Quy trình **Testing → Production** và bật mail **none → brevo** nằm trong [runbook](active/OPERATIONS_RUNBOOK.md). Facebook đã được gỡ; không cấu hình lại provider này.
 
 ## 5. Nghiệm thu sau deploy
 
 - [ ] Image USER không root; media/templates đọc được nhưng không ghi được; layers không chứa env, key, service-account hoặc secret test. Guard host/DB/origin/JWT/proxy sai phải dừng trước ingress.
 - [ ] `/health/live` và `/health/ready` 200; thêm `/` và `/tu-dien` trả HTML Next đúng commit. Liveness không thay readiness/website smoke.
 - [ ] Apex hoạt động, www redirect apex, TLS đúng; video/thumbnail/5 ảnh khớp DB; noindex đúng policy.
-- [ ] USER/ADMIN login, quyền, refresh/logout; JWT/policy giữ nguyên, cookie Secure/HttpOnly/SameSite, client IP/CORS đúng. Google callback/cancel/error; Facebook chỉ nếu owner bật.
+- [ ] USER/ADMIN login, quyền, refresh/logout; JWT/policy giữ nguyên, cookie Secure/HttpOnly/SameSite, client IP/CORS đúng. Google callback/cancel/error. Facebook start/callback phải trả 404.
 - [ ] Mail none trả 503 chung cho reset account có/không tồn tại; chỉ nghiệm thu Brevo sau thư và reset link thực nhận hoạt động.
 - [ ] Dictionary/search/learning/review/reward/sentence smoke không seed/reset. `/sign-ai/health` 503 `AI_UNAVAILABLE` là dự kiến, không phải readiness failure.
 - [ ] Đo cold start, RSS tổng/OOM/503 dưới tải đã duyệt; ghi SHA, thời gian, quota và kết quả. Dừng nghiệm thu nếu container không ổn định.

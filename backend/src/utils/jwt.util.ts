@@ -113,11 +113,11 @@ export function verifyAccessToken(token: string): IJwtPayload {
     return payload;
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
-      throw new Error('TOKEN_EXPIRED');
+      throw new Error('TOKEN_EXPIRED', { cause: error });
     } else if (error instanceof jwt.JsonWebTokenError) {
-      throw new Error('TOKEN_INVALID');
+      throw new Error('TOKEN_INVALID', { cause: error });
     } else {
-      throw new Error('TOKEN_VERIFICATION_FAILED');
+      throw new Error('TOKEN_VERIFICATION_FAILED', { cause: error });
     }
   }
 }
@@ -141,11 +141,11 @@ export function verifyRefreshToken(token: string): IJwtPayload {
     return payload;
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
-      throw new Error('TOKEN_EXPIRED');
+      throw new Error('TOKEN_EXPIRED', { cause: error });
     } else if (error instanceof jwt.JsonWebTokenError) {
-      throw new Error('TOKEN_INVALID');
+      throw new Error('TOKEN_INVALID', { cause: error });
     } else {
-      throw new Error('TOKEN_VERIFICATION_FAILED');
+      throw new Error('TOKEN_VERIFICATION_FAILED', { cause: error });
     }
   }
 }

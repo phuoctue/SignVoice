@@ -16,7 +16,7 @@ export enum UserRole {
  * Account types
  * - LOCAL: Email/password authentication
  * - GOOGLE: Google OAuth
- * - FACEBOOK: Facebook OAuth
+ * - FACEBOOK: Legacy data only; Facebook login has been retired
  * - GUEST: Temporary guest account
  */
 export enum AccountType {

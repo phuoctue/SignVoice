@@ -154,6 +154,7 @@ globalThis.window = {
 let starts = 0,
 	answers = 0;
 const releases = [];
+const startedUnits = [];
 let modalOpen = false;
 globalThis.document = {
 	querySelector() {
@@ -196,11 +197,12 @@ globalThis.__request = async (url, decode, options) => {
 		};
 	else if (url.endsWith("/exercises")) {
 		starts++;
+		startedUnits.push(url.split('/').at(-2));
 		if (mode === "review") assert.equal(options.body.mode, "REVIEW");
 		value = {
 			exerciseId: oid(100 + starts),
 			unitId: url.split("/").at(-2),
-			contentVersion: 1,
+			contentVersion: mode === 'notebook-race' ? 2 : 1,
 			type: "WATCH_AND_PICK_MEANING",
 			videoUrl: base.videoUrl,
 			options: opts,
@@ -234,6 +236,10 @@ globalThis.__request = async (url, decode, options) => {
 	return decode(value);
 };
 const props = mode.startsWith("review") ? { reviewOnly: true } : { topicId };
+if (mode.startsWith('notebook')) {
+ props.initialUnitId = mode === 'notebook-removed' ? oid(3) : oid(2);
+ props.initialContentVersion = mode === 'notebook-stale' ? 99 : 1;
+}
 function mount(n, path = "root") {
 	if (n == null || typeof n !== "object") return n;
 	if (Array.isArray(n)) return n.map((v, i) => mount(v, `${path}/${i}`));
@@ -279,7 +285,17 @@ const byId = (id) => nodes(tree).find((n) => n.props?.["data-testid"] === id);
 flush();
 await settle();
 
-if (mode.startsWith("review")) {
+if (mode.startsWith('notebook')) {
+ if (mode === 'notebook-exact') {
+  assert.deepEqual(startedUnits, [oid(2)], 'opens selected unit instead of first unit');
+  assert.ok(byId('sentence-watch-question'));
+ } else {
+  assert.equal(starts, mode === 'notebook-race' ? 1 : 0);
+  assert.equal(byId('sentence-watch-question'), undefined);
+  assert.ok(JSON.stringify(tree).includes('Không còn khả dụng'));
+ }
+ process.exit(0);
+} else if (mode.startsWith("review")) {
 	assert.equal(starts, 1);
 	byId("sentence-option-0").props.onClick();
 	flush();

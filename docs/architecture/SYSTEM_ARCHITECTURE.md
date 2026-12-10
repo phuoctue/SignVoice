@@ -109,7 +109,7 @@
 - **Access Token:** 15 minutes expiry
 - **Refresh Token:** 7 days expiry
 - **Password Hash:** argon2 (primary) or bcrypt (fallback)
-- **OAuth2:** Google + Facebook
+- **OAuth2:** Google
 
 **Validation:**
 - **Library:** zod (TypeScript-first schema validation)
@@ -872,8 +872,6 @@ CORS_ALLOWED_ORIGINS=http://localhost:8080,http://localhost:3000
 # OAuth (to be configured)
 GOOGLE_CLIENT_ID=your_google_client_id
 GOOGLE_CLIENT_SECRET=your_google_client_secret
-FACEBOOK_APP_ID=your_facebook_app_id
-FACEBOOK_APP_SECRET=your_facebook_app_secret
 
 # Logging
 LOG_LEVEL=debug

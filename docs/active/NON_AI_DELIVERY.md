@@ -1,5 +1,7 @@
 # Non-AI completion contract
 
+> Historical record: Facebook login was retired by owner decision on 2026-12-10. Do not follow the Facebook activation instructions below; current behavior and legacy account recovery are documented in [OAuth setup](OAUTH_SETUP.md).
+
 Date: 2026-10-16. Baseline: origin/main `78efbe2` from the user's pushed repository.
 User instruction: remove the recently added AI/LM Studio integration and complete the
 backend and Flutter frontend outside AI. Preserve the existing design, account ownership,

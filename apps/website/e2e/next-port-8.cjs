@@ -57,7 +57,7 @@ async function newPage(browser, { supported = true, viewport = { width: 1280, he
     if (api[apiPath]) return api[apiPath](route, request);
     if (apiPath === "/auth/refresh") return reply({ accessToken: "fixture-bearer" });
     if (apiPath === "/auth/me" || apiPath === "/users/profile") return reply(user);
-    if (apiPath === "/auth/oauth/providers") return reply({ google: false, facebook: false });
+    if (apiPath === "/auth/oauth/providers") return reply({ google: false });
     return reply({ items: [], unread: 0 });
   });
   const page = await context.newPage();

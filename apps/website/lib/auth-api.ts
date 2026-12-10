@@ -51,8 +51,8 @@ export async function oauthProviders(signal: AbortSignal) {
   const response = await fetch("/api/v1/auth/oauth/providers", { ...browserRequest, signal });
   const payload = record(await response.json());
   const data = record(payload?.data);
-  if (!response.ok || payload?.success !== true || typeof data?.google !== "boolean" || typeof data.facebook !== "boolean") {
+  if (!response.ok || payload?.success !== true || typeof data?.google !== "boolean") {
     throw new Error("OAuth availability is unavailable");
   }
-  return { google: data.google, facebook: data.facebook };
+  return { google: data.google };
 }

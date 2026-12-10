@@ -7,7 +7,7 @@ import { purgeAppHistory } from "../lib/app-history";
 import { earlyReads } from "../lib/app-reads";
 import { createAppSession } from "../lib/app-session";
 import { type AuthNotice, authUrl, safeReturn } from "../lib/auth-rules";
-import { clearSessionHint, isMemberHint, readSessionHints, rememberMember } from "../lib/auth-session";
+import { clearSessionHint, isMemberHint, readSessionHints, rememberDisplayName, rememberMember } from "../lib/auth-session";
 import { readCommunicateDraft, writeCommunicateDraft } from "../lib/communicate-draft";
 import { clearDisplayPrefs } from "../lib/display-prefs";
 import { clearLearningCache } from "../lib/learning-today";
@@ -166,6 +166,9 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
         if (id) {
           try {
             rememberMember(window.localStorage, id);
+            if (!isGuest && result.displayName) {
+              rememberDisplayName(window.localStorage, id, result.displayName);
+            }
           } catch { /* The hint only speeds up the next visit. */ }
         }
         readCommunicateDraft(id);

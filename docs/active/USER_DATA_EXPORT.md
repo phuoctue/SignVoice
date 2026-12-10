@@ -43,9 +43,18 @@ contain only event, phase, enum code and elapsed time, without user identifiers/
 Before streaming, failures return JSON503 `EXPORT_UNAVAILABLE` (missing account remains404).
 After bytes have been written, errors/deadlines terminate the transport: incomplete JSON must
 be rejected, never saved as a successful partial export. Web allows65 seconds and reports
-retry guidance; Flutter retains its existing30-second transport deadline and retry feedback.
+retry guidance; Flutter export alone allows65 seconds (ordinary requests keep30 seconds).
+Leaving the export screen, cancelling, logout or changing accounts aborts the native HTTP
+request; JSON is parsed completely and the current account is checked before saving/sharing.
+Cancelled exports do not show a success message or save a partial file. Transport errors,
+503 and incomplete JSON offer retry rather than being treated as successful exports.
 Both clients keep their existing JSON parser and file-save format, supporting v1 and v2.
 Clients still buffer the downloaded JSON; this task bounds server memory, not client memory.
+Flutter also holds the decoded records, a defensive response copy and an indented output
+string before file save/share; memory grows with the payload and can substantially exceed
+the wire size. A desktop fixture measurement is recorded in the W8 report; it is not an
+Android heap limit or a maximum supported account size. Large low-memory device qualification
+and a future bounded client/file streaming design remain separate work.
 
 This is a best-effort read, not an atomic snapshot across collections. Concurrent reset,
 learning updates or purge may change rows during export. Export does not write or resurrect

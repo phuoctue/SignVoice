@@ -10,8 +10,37 @@ import 'package:sign_voice/services/admin/admin_learning_service.dart';
 
 import 'auth_fixtures.dart';
 import 'learning_notebook_decoder_test.dart';
+import 'sentence_mistakes_test.dart' show sentenceMistakesFixture;
 
 void main() {
+  test(
+    'sentence notebook uses paginated read-only endpoint and validates input',
+    () async {
+      final requests = <http.Request>[];
+      final service = LearningService(
+        client: ApiClient(
+          tokenStorage: MemoryTokenStore(),
+          client: MockClient((request) async {
+            requests.add(request);
+            return http.Response(
+              jsonEncode({'success': true, 'data': sentenceMistakesFixture()}),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }),
+        ),
+      );
+      expect((await service.sentenceMistakes()).unresolved, 1);
+      expect(requests.single.method, 'GET');
+      expect(requests.single.url.path, '/api/v1/learning/mistakes/sentences');
+      expect(requests.single.url.queryParameters, {
+        'page': '1',
+        'pageSize': '20',
+      });
+      await expectLater(service.sentenceMistakes(page: 0), throwsArgumentError);
+      expect(requests.length, 1);
+    },
+  );
   test(
     'notebook sends exact contracts and hands off the multi-topic quiz once',
     () async {

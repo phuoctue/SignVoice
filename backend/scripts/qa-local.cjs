@@ -19,7 +19,7 @@ let stopWebsite;
     JWT_ACCESS_SECRET: crypto.randomBytes(48).toString('hex'), JWT_REFRESH_SECRET: crypto.randomBytes(48).toString('hex'),
     PORT: String(port), NEXT_PROXY_ENABLED: 'true', NEXT_PROXY_ORIGIN: nextOrigin(websitePort),
     WEB_ORIGIN: origin, PUBLIC_ORIGIN: '', CORS_ALLOWED_ORIGINS: origin,
-    GOOGLE_CLIENT_ID: '', FACEBOOK_APP_ID: '', SMTP_PASS: '',
+    GOOGLE_CLIENT_ID: '', SMTP_PASS: '',
     LOG_LEVEL: 'info',
   });
   const {connectDatabase, disconnectDatabase} = require('../dist/config/database');

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:provider/provider.dart';
 
@@ -34,6 +35,56 @@ class _AccountDataActionsState extends State<AccountDataActions> {
   String? error, message;
   List<Map<String, dynamic>>? sessions;
   Future<void> Function(AppState, int)? _retry;
+  Completer<void>? _exportAbort;
+  int? _exportEpoch;
+
+  void _cancelExport() {
+    final pending = _exportAbort;
+    if (pending != null && !pending.isCompleted) pending.complete();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_exportEpoch != null &&
+        _exportEpoch != AppScope.of(context).accountEpoch) {
+      _cancelExport();
+      busy = false;
+      error = message = null;
+      _retry = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _cancelExport();
+    super.dispose();
+  }
+
+  Future<void> _export(AppState state, int epoch, {required bool save}) async {
+    final abort = Completer<void>();
+    _exportAbort = abort;
+    _exportEpoch = epoch;
+    try {
+      final data = await state.service!.exportData(abortTrigger: abort.future);
+      if (!mounted || !state.isCurrent(epoch) || abort.isCompleted) return;
+      final content = const JsonEncoder.withIndent('  ').convert(data);
+      final result = await (save ? widget.saveFile : widget.exportFile)(
+        content,
+      );
+      if (mounted && state.isCurrent(epoch) && !abort.isCompleted) {
+        setState(() => message = result);
+      }
+    } catch (_) {
+      if (!abort.isCompleted) rethrow;
+    } finally {
+      if (!abort.isCompleted) abort.complete();
+      if (identical(_exportAbort, abort)) {
+        _exportAbort = null;
+        _exportEpoch = null;
+      }
+    }
+  }
 
   Future<void> _run(
     Future<void> Function(AppState state, int epoch) task,
@@ -95,6 +146,12 @@ class _AccountDataActionsState extends State<AccountDataActions> {
       children: [
         if (busy) ...[
           const LinearProgressIndicator(),
+          if (_exportAbort != null)
+            TextButton(
+              onPressed: _cancelExport,
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              child: const Text('Hủy xuất dữ liệu'),
+            ),
           const SizedBox(height: 12),
         ],
         if (error != null) ...[
@@ -124,14 +181,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
           onTap: busy
               ? null
               : () => _run((state, epoch) async {
-                  final data = await state.service!.exportData();
-                  if (!mounted || !state.isCurrent(epoch)) return;
-                  final result = await widget.saveFile(
-                    const JsonEncoder.withIndent('  ').convert(data),
-                  );
-                  if (mounted && state.isCurrent(epoch)) {
-                    setState(() => message = result);
-                  }
+                  await _export(state, epoch, save: true);
                 }),
         ),
         IconTile(
@@ -141,14 +191,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
           onTap: busy
               ? null
               : () => _run((state, epoch) async {
-                  final data = await state.service!.exportData();
-                  if (!mounted || !state.isCurrent(epoch)) return;
-                  final result = await widget.exportFile(
-                    const JsonEncoder.withIndent('  ').convert(data),
-                  );
-                  if (mounted && state.isCurrent(epoch)) {
-                    setState(() => message = result);
-                  }
+                  await _export(state, epoch, save: false);
                 }),
         ),
         const SizedBox(height: 8),

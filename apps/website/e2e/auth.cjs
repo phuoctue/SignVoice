@@ -50,8 +50,7 @@ async function run() {
     assert.equal(forgot.status(), 200);
     await page.getByText("Nếu email này có tài khoản, bạn sẽ nhận được liên kết đặt lại mật khẩu.").waitFor();
     await page.getByRole("link", { name: "Về trang đăng nhập" }).click();
-    await page.getByText("Facebook hiện chưa sẵn sàng.").waitFor();
-    assert.equal(await page.getByTestId("auth-facebook").isDisabled(), true);
+    assert.equal(await page.getByTestId("auth-facebook").count(), 0);
 
     step = "registration requires explicit login";
     await page.goto(site + "/dang-ky");
@@ -137,13 +136,13 @@ async function run() {
       await loginContext.close();
     }
 
-    for (const [provider, returnTo, destination] of [["google", "", "/app"], ["facebook", "/dictionary", "/app/tu-dien"],
+    for (const [provider, returnTo, destination] of [["google", "", "/app"], ["google", "/dictionary", "/app/tu-dien"],
       ["google", "/dashboard", null]]) {
       step = `${provider} OAuth ${destination ?? "cancelled"}`;
       const oauthContext = await browser.newContext({ reducedMotion: "reduce" });
       const oauthTab = await oauthContext.newPage();
       await oauthTab.route(site + "/api/v1/auth/oauth/providers", (route) =>
-        route.fulfill({ json: { success: true, data: { google: true, facebook: true } } }));
+        route.fulfill({ json: { success: true, data: { google: true } } }));
       await oauthTab.route(site + `/api/v1/auth/oauth/${provider}/start`, async (route) => {
         // Stand in for the external provider and backend callback. Complete and refresh the real test session.
         if (destination) {

@@ -214,10 +214,10 @@ Nguồn chuẩn duy nhất đặt tại `apps/website/app/theme-tokens.css` và 
 - **Trang:** `/dang-nhap`, `/dang-ky`, `/app/thong-bao`.
 - **Ảnh chụp:** `UX-auth-login-desktop-light.png`, `UX-auth-login-mobile-dark.png`, `UX-notifications-desktop-light.png`.
 - **Mô tả:**
-  - Trên `/dang-nhap`, khi chưa kiểm tra được OAuth hiện dòng `"Không tải được trạng thái Google/Facebook. Đăng nhập email vẫn khả dụng."` nghe mang tính chẩn đoán kỹ thuật.
+  - Trên `/dang-nhap`, khi chưa kiểm tra được OAuth hiện dòng `"Không tải được trạng thái Google. Đăng nhập email vẫn khả dụng."` nghe mang tính chẩn đoán kỹ thuật.
   - Trên `/app/thong-bao`, hộp banner lớn `"Thông báo trên màn hình điện thoại dùng trong ứng dụng Android. Bạn vẫn có thể xem thông báo tại đây."` lặp lại nổi bật ngay trên danh sách thông báo mỗi lần mở.
 - **Đề xuất sửa cụ thể:**
-  - Đổi thông báo OAuth thành: `"Đăng nhập Google/Facebook tạm thời chưa sẵn sàng. Bạn vẫn có thể dùng email."`
+  - Đổi thông báo OAuth thành: `"Đăng nhập Google tạm thời chưa sẵn sàng. Bạn vẫn có thể dùng email."`
   - Biến thông báo Android thành ghi chú phụ gọn (`font-size: 13px`) đặt dưới khối `"Lịch học của bạn"` thay vì banner lớn chắn danh sách hộp thư.
 - **File dự kiến:** `apps/website/components/auth-shell.tsx`, `apps/website/app/(app)/app/thong-bao/page.tsx`.
 

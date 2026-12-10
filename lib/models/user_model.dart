@@ -18,6 +18,7 @@ enum AccountType {
   local,
   @JsonValue('GOOGLE')
   google,
+  // Legacy accounts remain readable after Facebook login retirement.
   @JsonValue('FACEBOOK')
   facebook,
   @JsonValue('GUEST')

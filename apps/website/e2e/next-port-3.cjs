@@ -57,7 +57,7 @@ async function fixturesFor(context) {
     if (api === "/auth/logout") { state.authenticated = false; return reply(null); }
     if (api === "/auth/login") { state.authenticated = true; return reply({ user, tokens: { accessToken: "fixture-bearer", refreshToken: "fixture-refresh" } }); }
     if (api === "/auth/refresh") return state.authenticated ? reply({ accessToken: "fixture-bearer" }) : deny(401, "UNAUTHORIZED");
-    if (api === "/auth/oauth/providers") return reply({ google: false, facebook: false });
+    if (api === "/auth/oauth/providers") return reply({ google: false });
     if (api === "/dictionary/" + entryId) return reply(sign);
     if (!state.authenticated) return deny(401, "UNAUTHORIZED");
     assert.equal(request.headers().authorization, "Bearer fixture-bearer", api);

@@ -9,6 +9,8 @@ import {TopicEnrollment} from '../src/models/Learning.model';
 let app: Awaited<ReturnType<typeof createApp>>, token: string, topicId: Types.ObjectId, words: Types.ObjectId[];
 beforeAll(async () => {
   await connectDatabase(); app = await createApp();
+  // Automatic index DDL can retry transactions and inflate the measured reads.
+  await Promise.all(Object.values(mongoose.models).map(model => model.init()));
   const guest = await legacyGuestResponse();
   token = `Bearer ${guest.body.data.tokens.accessToken}`;
   const userId = new Types.ObjectId(guest.body.data.user.id);

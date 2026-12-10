@@ -140,13 +140,13 @@ export function authMessage(mode: AuthMode | "oauth", status: number, code = "",
   }
   if (Object.hasOwn(messages, code)) return messages[code];
   if (mode === "login" && status === 400 && code === "BAD_REQUEST") {
-    return "Tài khoản này chưa có mật khẩu. Hãy thử đăng nhập bằng Google hoặc Facebook.";
+    return "Tài khoản này chưa có mật khẩu. Hãy dùng Google nếu đã liên kết; nếu trước đây chỉ dùng Facebook, xem /privacy để liên hệ hỗ trợ xác minh quyền sở hữu.";
   }
   if (mode === "login" && status === 401) return messages.AUTH_INVALID_CREDENTIALS;
   return {
     login: "Không thể đăng nhập. Vui lòng thử lại.",
     register: "Không thể tạo tài khoản. Vui lòng thử lại.",
     forgot: "Không thể gửi yêu cầu đặt lại mật khẩu. Vui lòng thử lại.",
-    oauth: "Không hoàn tất được đăng nhập Google/Facebook. Vui lòng thử lại.",
+    oauth: "Không hoàn tất được đăng nhập Google. Vui lòng thử lại.",
   }[mode];
 }

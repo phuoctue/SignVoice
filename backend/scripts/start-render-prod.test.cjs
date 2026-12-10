@@ -29,6 +29,13 @@ test('production launcher exists and accepts a fully fake production environment
   assert.deepEqual(base.NODE_ENV, 'production');
 });
 
+test('retired Facebook settings cannot block startup or generate a callback', () => {
+  const { renderProdEnvironment } = require('./start-render-prod.cjs');
+  const { values } = renderProdEnvironment({ ...base, FACEBOOK_APP_ID: 'obsolete',
+    FACEBOOK_CALLBACK_URL: 'obsolete', FACEBOOK_GRAPH_API_VERSION: 'obsolete' });
+  assert.equal(values.FACEBOOK_CALLBACK_URL, undefined);
+});
+
 test('proxy admission settings default safely and preserve explicit production values', () => {
   const { renderProdEnvironment } = require('./start-render-prod.cjs');
   const keys = ['NEXT_PROXY_MAX_ACTIVE', 'NEXT_PROXY_QUEUE_WAIT_MS', 'NEXT_PROXY_QUEUE_MAX'];
@@ -96,7 +103,6 @@ for (const [label, overrides, pattern] of [
   ['http password reset', { PASSWORD_RESET_ORIGIN: 'http://localhost:3000' }, /PASSWORD_RESET_ORIGIN/],
   ['bad Google callback', { GOOGLE_CALLBACK_URL: base.PUBLIC_ORIGIN + '/wrong' }, /GOOGLE_CALLBACK_URL/],
   ['partial Google', { GOOGLE_CLIENT_ID: 'fixture' }, /GOOGLE_CLIENT_SECRET/],
-  ['partial Facebook', { FACEBOOK_APP_ID: 'fixture' }, /FACEBOOK_APP_SECRET/],
   ['unsafe proxy', { TRUST_PROXY: 'true' }, /TRUST_PROXY/],
   ['same ports', { PORT: '3004' }, /PORT/],
   ['bad port', { PORT: '65536' }, /PORT/],

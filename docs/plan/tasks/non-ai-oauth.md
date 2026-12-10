@@ -5,6 +5,8 @@ status: implemented-awaiting-review
 depends-on: []
 ---
 
+> Historical record: Facebook login was retired by owner decision on 2026-12-10. Do not follow the Facebook activation instructions below; current behavior and legacy account recovery are documented in [OAuth setup](../../active/OAUTH_SETUP.md).
+
 ## Objective
 
 Implement the user's eight OAuth requirements while preserving email/password, guest,

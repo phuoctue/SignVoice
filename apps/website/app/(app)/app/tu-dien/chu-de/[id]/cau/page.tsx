@@ -8,7 +8,10 @@ import { isObjectId } from "../../../library";
 import SentenceUnitScreen from "./sentence-unit-screen";
 function TopicSentencesContent() {
 	const params = useParams<{ id: string }>();
-	const reviewOnly = useSearchParams().get("review") === "1";
+	const search = useSearchParams();
+	const reviewOnly = search.get("review") === "1";
+	const initialUnitId = search.get("unit") ?? undefined;
+	const initialContentVersion = search.has("version") ? Number(search.get("version")) : undefined;
 	if (!isObjectId(params.id) || params.id.length !== 24) {
 		return (
 			<div className="sentence-page">
@@ -26,9 +29,11 @@ function TopicSentencesContent() {
 	const topicId = params.id.toLowerCase();
 	return (
 		<SentenceUnitScreen
-			key={`${topicId}:${reviewOnly}`}
+			key={`${topicId}:${reviewOnly}:${initialUnitId}:${initialContentVersion}`}
 			topicId={topicId}
 			reviewOnly={reviewOnly}
+			initialUnitId={initialUnitId}
+			initialContentVersion={initialContentVersion}
 		/>
 	);
 }
