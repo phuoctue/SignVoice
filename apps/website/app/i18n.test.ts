@@ -12,15 +12,15 @@ test("locale allowlist ignores browser language and invalid remembered preferenc
   assert.equal(parseLocale("vi"), "vi");
 });
 
-test("locale paths preserve queries and fragments and leave app URLs unprefixed", () => {
+test("locale paths preserve queries and fragments including signed-in app URLs", () => {
   assert.equal(localePath("/dang-nhap?returnTo=%2Fapp#form", "en"), "/en/dang-nhap?returnTo=%2Fapp#form");
   assert.equal(localePath("/en/tu-dien?search=x#results", "vi"), "/tu-dien?search=x#results");
   assert.equal(localePath("/", "en"), "/en");
   assert.equal(localePath("/en", "vi"), "/");
-  assert.equal(localePath("/app/ho-so", "en"), "/app/ho-so");
+  assert.equal(localePath("/app/ho-so", "en"), "/en/app/ho-so");
   assert.equal(pathLocale("/english"), "vi");
   assert.equal(pathLocale("/en/dang-nhap"), "en");
-  for (const path of ["//evil.test", "https://evil.test", "/en/app", "/%2f/evil", "/a/../b"]) assert.throws(() => localePath(path, "en"));
+  for (const path of ["//evil.test", "https://evil.test", "/%2f/evil", "/a/../b"]) assert.throws(() => localePath(path, "en"));
 });
 
 test("Next proxy defaults to VI, remembers only explicit root choice, and selects EN with the ingress nonce", () => {
@@ -37,7 +37,7 @@ test("Next proxy defaults to VI, remembers only explicit root choice, and select
   assert.equal(english.headers.get("x-middleware-request-x-nonce"), "fixture-nonce");
   assert.equal(english.headers.get("link"), null);
   assert.equal(english.headers.get("set-cookie"), null);
-  assert.equal(proxy(new NextRequest("http://localhost/en/app")).status, 404);
+  assert.equal(proxy(new NextRequest("http://localhost/en/app")).status, 200);
 });
 
 test("formatters use the selected locale and preserve explicit timezone", () => {

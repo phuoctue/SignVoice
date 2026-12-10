@@ -11,12 +11,15 @@ import {
 	tutorQuestions,
 	type SupportAnswer,
 } from "../lib/learning-support";
+import { useT } from "../lib/i18n/client";
+import { useStudyLabel } from "../lib/i18n/study-label";
 import "./learning-support.css";
 function Answer({ answer, dictionary = false }: { answer: SupportAnswer; dictionary?: boolean }) {
+	const t = useT("learningStudy");
 	return (
 		<>
 			<span className="support-chip">
-				{dictionary ? (answer.source === "ai" ? "Nguồn: AI" : "Nguồn: từ điển") : (answer.source === "ai" ? "AI" : "Gợi ý theo dữ liệu")}
+				{dictionary ? (answer.source === "ai" ? t("sourceAI") : t("sourceDictionary")) : (answer.source === "ai" ? "AI" : t("dataBasedTip"))}
 			</span>
 			<p>{answer.text}</p>
 		</>
@@ -35,6 +38,8 @@ export function AttemptAdvice({
 	bestScore?: number | null;
 	measurements?: CoachMeasurements;
 }) {
+	const t = useT("learningStudy");
+	const label = useStudyLabel();
 	const [answer, setAnswer] = useState<SupportAnswer>();
 	const reasonsKey = JSON.stringify(reasons.slice(0, 12));
 	const measurementsKey = JSON.stringify(measurements ?? {});
@@ -46,7 +51,7 @@ export function AttemptAdvice({
 		const measured = JSON.parse(measurementsKey) as CoachMeasurements;
 		const timer = setTimeout(() => {
 			if (active) {
-				setAnswer(supportFallback(codes, measured));
+				setAnswer(supportFallback(codes, measured, label));
 				abort.abort();
 			}
 		}, 6500);
@@ -65,7 +70,7 @@ export function AttemptAdvice({
 				if (active) setAnswer(v);
 			})
 			.catch(() => {
-				if (active) setAnswer(supportFallback(codes, measured));
+				if (active) setAnswer(supportFallback(codes, measured, label));
 			})
 			.finally(() => clearTimeout(timer));
 		return () => {
@@ -73,20 +78,20 @@ export function AttemptAdvice({
 			clearTimeout(timer);
 			abort.abort();
 		};
-	}, [request, word, reasonsKey, bestScore, measurementsKey]);
+	}, [request, word, reasonsKey, bestScore, measurementsKey, label]);
 	return (
 		<section
 			className="learning-support support-advice"
-			aria-label="Lời khuyên"
+			aria-label={t("advice")}
 			aria-live="polite"
 			aria-busy={!answer}
 		>
-			<strong>Lời khuyên</strong>
+			<strong>{t("advice")}</strong>
 			{answer ? (
 				<Answer answer={answer} />
 			) : (
 				<p className="support-skeleton" role="status">
-					Đang chuẩn bị lời khuyên…
+					{t("preparingAdvice")}
 				</p>
 			)}
 		</section>
@@ -107,6 +112,8 @@ export function SignTutor({
 	example?: string;
  topic?: string; siblings?: readonly {word:string;definition:string}[];
 }) {
+	const t = useT("learningStudy");
+	const label = useStudyLabel();
 	const panelId=useId();
  const wasOpen=useRef(false);
  const [open, setOpen] = useState(false),
@@ -157,7 +164,7 @@ export function SignTutor({
 			if (pending.current === controller) setAnswer(result);
 		} catch {
 			if (pending.current === controller)
-				setAnswer(tutorFallback(body.suggested, definition, example, {word,topic,siblings}, String(body.question||"")));
+				setAnswer(tutorFallback(body.suggested, definition, example, {word,topic,siblings}, String(body.question||""), label));
 		} finally {
 			clearTimeout(timer);
 			if (pending.current === controller) setBusy(false);
@@ -173,30 +180,30 @@ export function SignTutor({
  aria-controls={panelId}
 				onClick={() => (open ? close() : setOpen(true))}
 			>
-				<Sparkles size={18} aria-hidden="true"/> Hỏi trợ lý <span className="support-ai-dot">AI</span>
+				<Sparkles size={18} aria-hidden="true"/> {t("askTheAssistant")} <span className="support-ai-dot">AI</span>
 			</button>
 			{open && createPortal(
 				<section
 					id={panelId}
  className="learning-support support-tutor"
-					aria-label={`Hỏi trợ lý về ${word}`}
+					aria-label={t("askTheAssistantAbout", { word: word })}
 					onKeyDown={(e) => {
 						if (e.key === "Escape") close();
 					}}
 				>
 					<div className="support-tutor-head">
-						<h3>Hỏi về “{word}”</h3>
+						<h3>{t("askAbout", { word: word })}</h3>
 						<button
 							ref={closeButton}
 							type="button"
 							onClick={close}
-							aria-label="Đóng trợ lý"
+							aria-label={t("closeAssistant")}
 						>
 							<X size={18} aria-hidden="true"/>
 						</button>
 					</div>
 					<p>
-						Trả lời theo từ điển. Hãy xem video mẫu để quan sát cách thực hiện.
+						{t("answersComeFromTheDictionary")}
 					</p>
 					<div className="support-questions">
 						{tutorQuestions.map((q) => (
@@ -206,7 +213,7 @@ export function SignTutor({
 								disabled={busy}
 								onClick={() => void ask({ suggested: q.id })}
 							>
-								{q.label}
+								{label(q.label)}
 							</button>
 						))}
 					</div>
@@ -218,7 +225,7 @@ export function SignTutor({
 						}}
 					>
 						<label htmlFor={`tutor-${entryId}`}>
-							Câu hỏi về từ đang học (tối đa 200 ký tự)
+							{t("questionAboutTheWordYou")}
 						</label>
 						<textarea
 							id={`tutor-${entryId}`}
@@ -228,13 +235,13 @@ export function SignTutor({
 							onChange={(e) => setQuestion(e.target.value)}
 						/>
 						<button type="submit" disabled={busy || !question.trim()}>
-							<Send size={18} aria-hidden="true"/><span className="sr-only">Gửi câu hỏi</span>
+							<Send size={18} aria-hidden="true"/><span className="sr-only">{t("sendQuestion")}</span>
 						</button>
 					</form>
 					<div className="support-answer" aria-live="polite" aria-busy={busy}>
 						{busy ? (
 							<p className="support-skeleton" role="status">
-								<span className="support-loading-dots" aria-hidden="true">● ● ●</span><span className="sr-only">Đang tìm câu trả lời…</span>
+								<span className="support-loading-dots" aria-hidden="true">● ● ●</span><span className="sr-only">{t("lookingForAnAnswer")}</span>
 							</p>
 						) : (
 							answer && <Answer answer={answer} dictionary />

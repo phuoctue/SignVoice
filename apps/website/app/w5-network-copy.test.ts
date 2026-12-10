@@ -32,7 +32,8 @@ test("web learning hub and dictionary error views use shared network hint and ke
 
   assert.match(learnControls, /webNetworkEmptyHint/);
   assert.match(learnControls, /role="alert"/);
-  assert.match(learnControls, /Thử lại/);
+  assert.match(learnControls, /t\("tryAgain"\)/);
+  assert.match(webNetworkEmptyHint(true, "en"), /Offline browser learning is not supported/);
 
   assert.match(learningHub, /<LearningError/);
   assert.match(dictionaryBrowse, /webNetworkEmptyHint/);

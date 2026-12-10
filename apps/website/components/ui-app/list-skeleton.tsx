@@ -1,18 +1,21 @@
 "use client";
+import { useT } from "../../lib/i18n/client";
 
 export function ListSkeleton({
 	variant = "rows",
 	count = 4,
-	label = "Đang tải…",
+	label,
 }: {
 	variant?: "rows" | "cards" | "stats";
 	count?: number;
 	label?: string;
 }) {
+	const t = useT("app");
+	const loadingLabel = label ?? t("loading");
 	const items = Array.from({ length: count }, (_, index) => index);
-	const status = label ? (
+	const status = loadingLabel ? (
 		<span className="sr-only" role="status">
-			{label}
+			{loadingLabel}
 		</span>
 	) : null;
 	if (variant === "stats") {

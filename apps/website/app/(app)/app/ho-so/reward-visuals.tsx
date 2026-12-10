@@ -1,4 +1,5 @@
 "use client";
+import { useAppLabel } from "../../../../lib/i18n/app-label";
 
 import { Award } from "lucide-react";
 import type { CSSProperties } from "react";
@@ -160,6 +161,7 @@ export function RewardVisual({
 }
 
 export function TierChip({ tier }: { tier: RewardTier }) {
+  const label = useAppLabel();
 	const meta = TIER_META[tier];
 	return (
 		<span
@@ -173,7 +175,7 @@ export function TierChip({ tier }: { tier: RewardTier }) {
 				} as CSSProperties
 			}
 		>
-			{meta.label}
+			{label(meta.label)}
 		</span>
 	);
 }

@@ -1,0 +1,25 @@
+/* The VSL note also appears above word lists on review screens, which do not load the dictionary detail styles. */
+.lib-vsl-disclaimer {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 12px 15px;
+	border: 1px solid var(--ui-border);
+	border-left: 3px solid var(--ui-primary);
+	border-radius: var(--ui-radius-control);
+	background: var(--ui-primary-container);
+	color: var(--ui-on-primary-container);
+	font-size: 13.5px;
+	line-height: 1.5;
+}
+
+.lib-vsl-disclaimer svg {
+	flex: none;
+	margin-top: 2px;
+	color: var(--ui-primary-text);
+}
+
+.lib-vsl-disclaimer p {
+	margin: 0;
+	color: inherit;
+}

@@ -102,7 +102,7 @@ test("headers keep the dictionary link beside the bell and leave the theme to th
 test("learning navigation uses a graduation cap and keeps the dictionary shortcut", () => {
   const shell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
   assert.match(shell, /dictionary: GraduationCap/);
-  assert.match(shell, /href=\{dictionary\} className=\{breadcrumbLink\}>Học tập<\/AppLink>/);
+  assert.match(shell, /href=\{dictionary\} className=\{breadcrumbLink\}>\{t\("learning"\)\}<\/AppLink>/);
   assert.match(shell, /dictionaryLabel = "Khám phá từ điển"/);
   assert.match(shell, /<BookOpen size=\{20\} aria-hidden="true" \/>/);
 });
@@ -117,7 +117,7 @@ test("list skeletons expose visually hidden loading status outside aria-hidden",
   const dictSkeleton = readFileSync(new URL("./(app)/app/tu-dien/list-skeleton.tsx", import.meta.url), "utf8");
   for (const src of [appSkeleton, dictSkeleton]) {
     assert.match(src, /className="sr-only" role="status"/);
-    assert.match(src, /Đang tải…/);
+    assert.match(src, /Đang tải…|t\("loading"\)/);
     assert.match(src, /aria-hidden="true"/);
   }
 });

@@ -15,6 +15,7 @@ import 'auth_fixtures.dart';
 
 class HomeLearningService extends DemoLearningService {
   int due = 3, enrolledWords = 12, reads = 0;
+  String continuationTopicName = 'Chào hỏi';
   int? topicDue;
   int? sentenceDue = 0;
   bool degraded = false;
@@ -49,7 +50,7 @@ class HomeLearningService extends DemoLearningService {
           ? []
           : [
               {
-                'topic': {'_id': 'topic-1', 'name': 'Chào hỏi'},
+                'topic': {'_id': 'topic-1', 'name': continuationTopicName},
                 'summary': {'review': topicDue ?? due, 'learning': 5},
               },
             ],
@@ -358,11 +359,64 @@ void main() {
     final routes = <String>[];
     await showCard(tester, service, scale: 2, routes: routes);
     expect(find.text('Bạn đã ôn đủ lúc này!'), findsOneWidget);
-    await tester.ensureVisible(find.text('Học tiếp: Chào hỏi'));
-    await tester.tap(find.text('Học tiếp: Chào hỏi'));
+    final contextRow = find.byKey(const ValueKey('home-continue-context'));
+    expect(contextRow, findsOneWidget);
+    final topicText = tester.widget<Text>(
+      find.descendant(of: contextRow, matching: find.text('Chào hỏi')),
+    );
+    expect(topicText.maxLines, 1);
+    expect(topicText.overflow, TextOverflow.ellipsis);
+    final cta = find.byKey(const ValueKey('home-continue-cta'));
+    expect(
+      find.descendant(of: cta, matching: find.text('Học tiếp')),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('Học tiếp: Chào hỏi'), findsOneWidget);
+    await tester.ensureVisible(cta);
+    await tester.tap(cta);
     await tester.pumpAndSettle();
     expect(routes, contains('/learn/topic/topic-1?study=1'));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('long continuation topic stays compact at 360px and 2x text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const longTopic = 'Giao tiếp: Chào hỏi và phép lịch sự 1';
+    final service = HomeLearningService()
+      ..due = 0
+      ..continuationTopicName = longTopic;
+    final routes = <String>[];
+    final semantics = tester.ensureSemantics();
+    try {
+      await showCard(tester, service, scale: 2, routes: routes);
+      final contextRow = find.byKey(const ValueKey('home-continue-context'));
+      expect(contextRow, findsOneWidget);
+      final topicText = tester.widget<Text>(
+        find.descendant(of: contextRow, matching: find.text(longTopic)),
+      );
+      expect(topicText.maxLines, 1);
+      expect(topicText.overflow, TextOverflow.ellipsis);
+      final cta = find.byKey(const ValueKey('home-continue-cta'));
+      expect(
+        find.descendant(of: cta, matching: find.text('Học tiếp')),
+        findsOneWidget,
+      );
+      expect(find.text('Học tiếp: $longTopic'), findsNothing);
+      expect(find.bySemanticsLabel('Học tiếp: $longTopic'), findsOneWidget);
+      expect(tester.getSize(cta).height, lessThan(96));
+      await tester.ensureVisible(cta);
+      await tester.tap(cta);
+      await tester.pumpAndSettle();
+      expect(routes, contains('/learn/topic/topic-1?study=1'));
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('new learner can start learning', (tester) async {

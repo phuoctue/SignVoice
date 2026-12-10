@@ -1,4 +1,5 @@
 ﻿import assert from "node:assert/strict";
+import { i18nResolve } from "./i18n-stubs.mjs";
 import { registerHooks } from "node:module";
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -39,6 +40,8 @@ const stubs = {
 };
 registerHooks({
 	resolve(s, c, next) {
+		const intl = i18nResolve(s);
+		if (intl) return intl;
 		if (
 			decodeURIComponent(c.parentURL ?? "").toLowerCase() ===
 			decodeURIComponent(target.href).toLowerCase()

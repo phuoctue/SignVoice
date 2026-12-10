@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, BookmarkPlus, ChevronDown, Flag } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "../../../../../lib/i18n/app-navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";

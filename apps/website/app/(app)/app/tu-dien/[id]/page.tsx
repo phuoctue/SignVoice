@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import { useLocale } from "next-intl";
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
+import { useRouter } from "../../../../../lib/i18n/app-navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { ContentReportButton } from "../../../../../components/content-report-button";

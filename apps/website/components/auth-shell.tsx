@@ -175,7 +175,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
         window.history.replaceState(null, "", authLink("login", returnTo));
         void completeOAuth(oauthResult);
       } else if (hasSessionHint(window.localStorage)) {
-        const destination = signedInDestination(returnTo);
+        const destination = signedInDestination(returnTo, locale);
         if (initialMode !== "login") {
           window.location.replace(destination);
           return;
@@ -226,7 +226,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
       if (!controller.signal.aborted) setProviderError(true);
     });
     return () => controller.abort();
-  }, [initialMode, oauthResult, returnTo, authLink, t]);
+  }, [initialMode, oauthResult, returnTo, authLink, t, locale]);
 
   useEffect(() => {
     const clearForm = () => {
@@ -328,7 +328,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
 
   function continueExistingSession() {
     if (!hasSessionHint(window.localStorage)) return false;
-    window.location.replace(signedInDestination(returnTo));
+    window.location.replace(signedInDestination(returnTo, locale));
     return true;
   }
 
@@ -380,7 +380,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
       window.sessionStorage.removeItem(collectionReturnKey);
       window.sessionStorage.removeItem(oauthReturnKey);
     } catch { /* Optional OAuth return hints. */ }
-    window.location.replace(signedInDestination(returnTo));
+    window.location.replace(signedInDestination(returnTo, locale));
     return true;
   }
 

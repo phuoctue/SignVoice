@@ -1,4 +1,4 @@
-const sessionTimeFormat = new Intl.DateTimeFormat("en-GB", {
+const sessionTimeFormat = (locale: string) => new Intl.DateTimeFormat(locale, {
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
@@ -54,10 +54,10 @@ export function formatDeviceLabel(raw: string): string {
 }
 
 /** Formats an ISO timestamp into readable local date and 24-hour time. */
-export function formatSessionTime(raw: string): string {
+export function formatSessionTime(raw: string, locale = "en-GB"): string {
   const value = raw.trim();
   if (!value) return "";
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return sessionTimeFormat.format(parsed).replace(", ", " · ");
+  return sessionTimeFormat(locale).format(parsed).replace(", ", " · ");
 }

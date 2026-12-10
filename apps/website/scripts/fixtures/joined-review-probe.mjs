@@ -1,3 +1,4 @@
+import { i18nResolve } from "./i18n-stubs.mjs";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -105,7 +106,12 @@ const compiled = new Map([
 	],
 ]);
 
+const reviewCopyUrl = new URL("../../lib/i18n/learning-review.ts", import.meta.url).href;
+// The probe renders Vietnamese copy; the real client hook needs a next-intl provider.
+const reviewClientStub = `import {viCopy} from ${JSON.stringify(reviewCopyUrl)};export const useReviewCopy=()=>viCopy;export const viTag=(c)=>c;export const strongTag=(c)=>c;`;
+
 const stubs = {
+	"dictionary-meaning": "VslDisclaimer",
 	"lucide-react":
 		"AlertCircle AlertTriangle ArrowLeft ArrowRight BookMarked BookOpen Camera Check CheckCircle2 ChevronDown ChevronUp Clock Eye HelpCircle History Keyboard Layers Lightbulb ListChecks LockKeyhole MessageSquareText Play RefreshCw Repeat RotateCcw ShieldAlert Sparkles Trophy X XCircle",
 	"app-link": "AppLink",
@@ -124,6 +130,8 @@ globalThis.__n4Nav = {
 
 registerHooks({
 	resolve(s, c, next) {
+		const intl = i18nResolve(s);
+		if (intl) return intl;
 		const parent = decodeURIComponent(c.parentURL ?? "").toLowerCase();
 		if (compiled.has(parent)) {
 			if (s.endsWith("/app-session-guard"))
@@ -133,11 +141,16 @@ registerHooks({
 					),
 					shortCircuit: true,
 				};
-			if (s === "next/navigation")
+			if (s === "next/navigation" || s.endsWith("/i18n/app-navigation"))
 				return {
 					url: data(
 						"export const useRouter=()=>({push:globalThis.__n4Nav.push});export const useParams=()=>globalThis.__n4Nav.params;export const useSearchParams=()=>globalThis.__n4Nav.search;",
 					),
+					shortCircuit: true,
+				};
+			if (s.endsWith("/learning-review-client"))
+				return {
+					url: data(reviewClientStub),
 					shortCircuit: true,
 				};
 			if (s === "react") return { url: react, shortCircuit: true };

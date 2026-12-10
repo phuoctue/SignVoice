@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../../../../lib/i18n/client";
+
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../components/app-session-guard";
@@ -26,6 +28,7 @@ export function decodePreferences(value: unknown) {
 }
 
 export function usePreferences() {
+  const t = useT("app");
   const { request } = useAppAccount();
   const profile = useLearningPage("/api/v1/users/profile", decodeProfile);
   const page = useLearningPage("/api/v1/users/settings", decodePreferences);
@@ -43,7 +46,7 @@ export function usePreferences() {
       if (!controller.signal.aborted) setSaved(updated);
       return true;
     } catch {
-      if (!controller.signal.aborted) notify.error("Không lưu được cài đặt.");
+      if (!controller.signal.aborted) notify.error(t("unableToSaveSettings"));
       return false;
     } finally {
       if (!controller.signal.aborted) { action.current = null; setSaving(false); }
@@ -53,10 +56,11 @@ export function usePreferences() {
 }
 
 export function PreferencesFrame({ state, children }: { state: ReturnType<typeof usePreferences>; children: ReactNode }) {
+  const t = useT("app");
   return <div className="account-prefs">
     {(state.busy || state.saving) && <AccountLoading />}
-    {state.failed && <LearningError message="Chưa tải được cài đặt. Hãy thử lại." retry={state.reload} />}
-    {state.guest && <p className="account-notice">Bạn đang dùng thử. Các lựa chọn này được lưu cùng dữ liệu khách và giữ lại khi bạn đăng ký tài khoản mới.</p>}
+    {state.failed && <LearningError message={t("unableToLoadSettingsPleaseTryAgain")} retry={state.reload} />}
+    {state.guest && <p className="account-notice">{t("youAreUsingAGuestAccountThese")}</p>}
     {state.data && children}
   </div>;
 }

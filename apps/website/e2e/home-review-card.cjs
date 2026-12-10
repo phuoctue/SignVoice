@@ -345,8 +345,12 @@ async function run() {
 			await card.waitFor();
 			assert.equal(await card.getAttribute("data-mode"), "caught_up");
 			assert.match((await card.textContent()) ?? "", /Hôm nay bạn đã ôn xong/);
+			const continueContext = page.getByTestId("home-review-continue-context");
+			assert.match((await continueContext.textContent()) ?? "", /Giao tiếp/);
+			assert.match((await continueContext.textContent()) ?? "", /Bài 7/);
 			const cta = page.getByTestId("home-review-cta");
-			assert.match((await cta.textContent()) ?? "", /Học tiếp: Giao tiếp, bài 7/);
+			assert.equal(((await cta.textContent()) ?? "").trim(), "Học tiếp");
+			assert.match((await cta.getAttribute("aria-label")) ?? "", /Học tiếp: Giao tiếp, bài 7/);
 			assert.equal(await cta.getAttribute("href"), `/app/tu-dien/chu-de/${topicGiaoTiep}?study=1`);
 			const streakText = await page.getByTestId("home-review-streak").textContent();
 			assert.match(streakText ?? "", /3 ngày liên tiếp/);

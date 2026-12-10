@@ -1,3 +1,5 @@
+import { appErrorMessage } from "./i18n/errors.ts";
+import { parseLocale } from "./i18n/types.ts";
 import { browserRequest } from "./auth-api.ts";
 import { sessionExpired } from "./auth-rules.ts";
 import { record } from "./auth-session.ts";
@@ -30,7 +32,7 @@ export class ApiError extends Error {
   readonly retryAfterMs: number;
 
   constructor(status: number, code: unknown, data?: Record<string, unknown>, serverMessage?: string, retryAfterMs = 1000) {
-    super(status >= 502 && status <= 504 ? apiErrorMessage(undefined, status) : "Không thể tải dữ liệu. Vui lòng thử lại.");
+    super(appErrorMessage({ status, code }, parseLocale(typeof document === "undefined" ? "vi" : document.documentElement?.lang)));
     this.status = status;
     this.code = code;
     this.data = data;

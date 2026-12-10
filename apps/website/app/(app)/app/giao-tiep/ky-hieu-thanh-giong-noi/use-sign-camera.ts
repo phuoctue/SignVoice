@@ -1,9 +1,8 @@
 import { acquireCamera, cameraFailure, releaseCamera } from "../../../../../lib/camera-access";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
-import { sessionExpired } from "../../../../../lib/auth-rules";
 import { record } from "../../../../../lib/auth-session";
-import { type CameraMode, captureCameraFrame, isResting, openCameraStream, type SignRest, type StreamState } from "./camera-stream";
+import { type CameraMode, captureCameraFrame, isCameraSessionExpired, isResting, openCameraStream, type SignRest, type StreamState } from "./camera-stream";
 import { useHandOverlay } from "./use-hand-overlay";
 
 type CameraTarget = { facing: "user" | "environment"; deviceId?: string };
@@ -103,7 +102,7 @@ export function useSignCamera(showHands: boolean) {
       try {
         await request("/api/v1/auth/me", record, { signal: controller.signal });
       } catch (error) {
-        if (!controller.signal.aborted && error instanceof Error && error.message === sessionExpired) {
+        if (!controller.signal.aborted && isCameraSessionExpired(error)) {
           stop();
           setStatus("expired");
         }

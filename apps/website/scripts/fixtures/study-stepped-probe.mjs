@@ -1,3 +1,4 @@
+import { i18nResolve } from "./i18n-stubs.mjs";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -247,6 +248,8 @@ globalThis.__studyRequest = request;
 
 registerHooks({
 	resolve(s, c, next) {
+		const intl = i18nResolve(s);
+		if (intl) return intl;
 		if (s === "react") return { url: react, shortCircuit: true };
 		if (c.parentURL === target.href) {
 			if (s === "react") return { url: react, shortCircuit: true };

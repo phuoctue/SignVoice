@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter } from "../../../../lib/i18n/app-navigation";
 import { useEffect } from "react";
 import { profileRoute } from "../../../../lib/app-routes";
 

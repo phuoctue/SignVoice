@@ -13,6 +13,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../../components/app-shell";
+import { VslDisclaimer } from "../../../../../components/ui/dictionary-meaning";
+import { strongTag, useReviewCopy } from "../../../../../lib/i18n/learning-review-client";
 import { Button } from "../../../../../components/ui-app/button";
 import {
 	learningHistoryHref,
@@ -70,6 +72,8 @@ function toStudyWord(item: MistakeWordItem): StudyWord {
 }
 
 export function MistakesNotebookScreen() {
+	const copy = useReviewCopy();
+	const { t } = copy;
 	const { id: accountId, request } = useAppAccount();
 
 	const [page, setPage] = useState(1);
@@ -89,6 +93,7 @@ export function MistakesNotebookScreen() {
 
 	const startAbort = useRef<AbortController | null>(null);
 	const headingRef = useRef<HTMLHeadingElement>(null);
+
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly triggers reload.
 	useEffect(() => {
@@ -117,17 +122,14 @@ export function MistakesNotebookScreen() {
 			.catch((error: unknown) => {
 				if (controller.signal.aborted) return;
 				setLoadError(
-					mapMistakesError(
-						error,
-						"Chưa tải được Sổ lỗi. Hãy kiểm tra mạng và thử lại.",
-					),
+					mapMistakesError(error, t("mkLoadFailed"), copy),
 				);
 			})
 			.finally(() => {
 				if (!controller.signal.aborted) setLoading(false);
 			});
 		return () => controller.abort();
-	}, [page, request, revision]);
+	}, [page, request, revision, copy, t]);
 
 	useEffect(() => () => startAbort.current?.abort(), []);
 
@@ -155,10 +157,7 @@ export function MistakesNotebookScreen() {
 		} catch (error: unknown) {
 			if (!controller.signal.aborted) {
 				setStartError(
-					mapMistakesError(
-						error,
-						"Chưa tạo được phiên luyện tập từ Sổ lỗi. Vui lòng thử lại.",
-					),
+					mapMistakesError(error, t("mkStartFailed"), copy),
 				);
 			}
 		} finally {
@@ -189,12 +188,12 @@ export function MistakesNotebookScreen() {
 	if (activeSession) {
 		return (
 			<div className="app-learning-hub mistakes-page mistakes-practice-shell" data-testid="mistakes-practice-view">
-				<AppHeaderContent title="Luyện tập Sổ lỗi" />
-				<h1 className="sr-only">Luyện tập Sổ lỗi</h1>
+				<AppHeaderContent title={t("mkPracticeTitle")} />
+				<h1 className="sr-only">{t("mkPracticeTitle")}</h1>
 				<div className="mistakes-topbar">
 					<Button type="button" variant="ghost" onClick={exitPractice}>
 						<ArrowLeft size={18} aria-hidden="true" />
-						Về Sổ lỗi
+						{t("mkBackNotebook")}
 					</Button>
 				</div>
 				<VideoPractice
@@ -209,11 +208,10 @@ export function MistakesNotebookScreen() {
 					startSession={restartMistakesPractice}
 					skipSentenceStage
 					labels={{
-						back: "Về Sổ lỗi",
-						done: "Quay lại Sổ lỗi",
-						unavailableMessage:
-							"Chưa đủ video và đáp án khác nhau để tạo câu hỏi 4 lựa chọn cho các từ này.",
-						note: "Trả lời đúng ngay lần đầu giúp đánh dấu từ đã khắc phục trong Sổ lỗi.",
+						back: t("mkBackNotebook"),
+						done: t("mkDoneBack"),
+						unavailableMessage: t("mkPracticeUnavailable"),
+						note: t("mkPracticeNote"),
 					}}
 					request={request}
 					back={exitPractice}
@@ -254,7 +252,7 @@ export function MistakesNotebookScreen() {
 	return (
 		<div className="app-learning-hub mistakes-page" data-testid="mistakes-notebook-page">
 			<LearningRefresh
-				title="Sổ lỗi"
+				title={t("mkTitle")}
 				refresh={() => setRevision((v) => v + 1)}
 				busy={loading || startingPractice}
 				toolbar={false}
@@ -263,13 +261,13 @@ export function MistakesNotebookScreen() {
 			<div className="mistakes-topbar">
 				<AppLink href={learningInsightsRoute.next} className="review-back-link">
 					<ArrowLeft size={18} aria-hidden="true" />
-					Về Tiến độ
+					{t("mkBackProgress")}
 				</AppLink>
 				<div className="mistakes-topbar-actions">
 					<Button variant="outline" size="sm" asChild>
 						<AppLink href={todayReviewRoute.next}>
 							<RotateCcw size={15} aria-hidden="true" />
-							Ôn hôm nay
+							{t("reviewToday")}
 						</AppLink>
 					</Button>
 					<Button
@@ -281,7 +279,7 @@ export function MistakesNotebookScreen() {
 						data-testid="mistakes-refresh-btn"
 					>
 						<RefreshCw size={15} aria-hidden="true" />
-						Làm mới
+						{t("refresh")}
 					</Button>
 				</div>
 			</div>
@@ -290,30 +288,30 @@ export function MistakesNotebookScreen() {
 				<div className="mistakes-hero-head">
 					<div className="mistakes-hero-copy">
 						<h1 id="mistakes-heading" ref={headingRef} tabIndex={-1}>
-							Sổ lỗi
+							{t("mkTitle")}
 						</h1>
 						<p>
-							Lỗi từ trong {data?.windowDays ?? 90} ngày; lỗi câu trong 7 ngày gần nhất.
+							{t("mkIntro", { days: data?.windowDays ?? 90 })}
 						</p>
 					</div>
 				</div>
 				{data && (
 					<div className="mistakes-counts-row" data-testid="mistakes-counts">
 						<span className="mistakes-count-pill" data-tone="warn">
-							Chưa khắc phục: {data.counts.unresolved}
+							{t("mkCountUnresolved", { count: data.counts.unresolved })}
 						</span>
 						<span className="mistakes-count-pill" data-tone="done">
-							Đã khắc phục: {data.counts.resolved}
+							{t("mkCountResolved", { count: data.counts.resolved })}
 						</span>
 						<span className="mistakes-count-pill">
-							Tổng: {data.counts.total} từ
+							{t("mkCountTotal", { count: data.counts.total })}
 						</span>
 					</div>
 				)}
 			</section>
 
 			<div className="mistakes-toolbar">
-				<fieldset className="mistakes-filters" aria-label="Lọc danh sách Sổ lỗi">
+				<fieldset className="mistakes-filters" aria-label={t("mkFilterAria")}>
 					<button
 						type="button"
 						className="mistakes-filter-btn"
@@ -324,7 +322,7 @@ export function MistakesNotebookScreen() {
 							if (page !== 1) setPage(1);
 						}}
 					>
-						Chưa khắc phục
+						{t("mkFilterUnresolved")}
 						{data ? ` (${data.counts.unresolved})` : ""}
 					</button>
 					<button
@@ -334,7 +332,7 @@ export function MistakesNotebookScreen() {
 						data-testid="mistakes-filter-all"
 						onClick={() => setFilter("all")}
 					>
-						Tất cả
+						{t("mkFilterAll")}
 						{data ? ` (${data.counts.total})` : ""}
 					</button>
 				</fieldset>
@@ -348,7 +346,7 @@ export function MistakesNotebookScreen() {
 							disabled={startingPractice}
 							onClick={handleToggleSelectPage}
 						>
-							{allVisibleSelected ? "Bỏ chọn trang này" : "Chọn trang này"}
+							{allVisibleSelected ? t("mkUnselectPage") : t("mkSelectPage")}
 						</Button>
 					)}
 					{selectedIds.length > 0 && (
@@ -359,7 +357,7 @@ export function MistakesNotebookScreen() {
 							disabled={startingPractice}
 							onClick={() => setSelectedIds([])}
 						>
-							Bỏ chọn ({selectedIds.length})
+							{t("mkUnselect", { count: selectedIds.length })}
 						</Button>
 					)}
 					<Button
@@ -371,17 +369,17 @@ export function MistakesNotebookScreen() {
 					>
 						<Play size={16} aria-hidden="true" />
 						{startingPractice
-							? "Đang tạo bài luyện…"
+							? t("mkCreating")
 							: selectedIds.length > 0
-								? `Luyện các từ này (${selectedIds.length})`
-								: "Luyện các từ này"}
+								? t("mkPracticeSelected", { count: selectedIds.length })
+								: t("mkPractice")}
 					</Button>
 				</div>
 			</div>
 
 			{selectedIds.length > 0 && (
 				<p className="mistakes-selection-hint" role="status">
-					Đã chọn {selectedIds.length}/{MISTAKES_MAX_PRACTICE_LIMIT} từ (bạn có thể chọn cả từ đã khắc phục để ôn lại).
+					{t("mkSelectionHint", { count: selectedIds.length, max: MISTAKES_MAX_PRACTICE_LIMIT })}
 				</p>
 			)}
 
@@ -398,14 +396,14 @@ export function MistakesNotebookScreen() {
 								setRevision((v) => v + 1);
 							}}
 						>
-							Tải lại Sổ lỗi
+							{t("mkReload")}
 						</Button>
 					</div>
 				</div>
 			)}
 
 			{loading && !data && (
-				<div className="review-skeleton-grid" role="status" aria-label="Đang tải Sổ lỗi">
+				<div className="review-skeleton-grid" role="status" aria-label={t("mkLoadingAria")}>
 					{SKELETON_ROWS.map((key) => (
 						<div className="review-skeleton-card" key={key}>
 							<span className="app-skeleton-line app-skeleton-title" />
@@ -422,21 +420,21 @@ export function MistakesNotebookScreen() {
 			{!loading && !loadError && data && data.counts.total === 0 && (
 				<section className="review-empty-card" role="status" data-testid="mistakes-empty">
 					<CheckCircle2 size={44} aria-hidden="true" />
-					<h2>Chưa có từ sai trong Sổ lỗi</h2>
+					<h2>{t("mkEmptyTitle")}</h2>
 					<p>
-						Bạn chưa có từ nào trả lời sai trong {data.windowDays} ngày gần nhất. Khi luyện tập hoặc ôn tập có từ chưa đúng, chúng sẽ tự động xuất hiện ở đây.
+						{t("mkEmptyBody", { days: data.windowDays })}
 					</p>
 					<div className="review-empty-actions">
 						<Button asChild>
 							<AppLink href={todayReviewRoute.next}>
 								<RotateCcw size={16} aria-hidden="true" />
-								Mở Ôn hôm nay
+								{t("mkOpenToday")}
 							</AppLink>
 						</Button>
 						<Button variant="outline" asChild>
 							<AppLink href="/app/tu-dien">
 								<BookOpen size={16} aria-hidden="true" />
-								Khám phá chủ đề
+								{t("rhExploreTopics")}
 							</AppLink>
 						</Button>
 					</div>
@@ -447,23 +445,19 @@ export function MistakesNotebookScreen() {
 				<section className="review-empty-card" role="status" data-testid="mistakes-filter-empty">
 					<CheckCircle2 size={40} aria-hidden="true" />
 					<h2>
-						{data.counts.unresolved === 0
-							? "Bạn đã khắc phục tất cả các từ trong Sổ lỗi"
-							: "Không còn từ chưa khắc phục trên trang này"}
+						{data.counts.unresolved === 0 ? t("mkAllResolvedTitle") : t("mkNoneOnPageTitle")}
 					</h2>
 					<p>
-						{data.counts.unresolved === 0
-							? "Mọi từ từng sai trong 90 ngày qua đều đã trả lời đúng ở lần gần nhất. Bạn vẫn có thể chuyển sang Tất cả để chọn ôn lại."
-							: "Các từ chưa khắc phục được xếp ở trang đầu tiên. Bạn có thể quay về trang 1 hoặc xem Tất cả."}
+						{data.counts.unresolved === 0 ? t("mkAllResolvedBody") : t("mkNoneOnPageBody")}
 					</p>
 					<div className="review-empty-actions">
 						{data.counts.unresolved > 0 && page > 1 && (
 							<Button type="button" onClick={() => setPage(1)}>
-								Về trang 1
+								{t("mkToPage1")}
 							</Button>
 						)}
 						<Button type="button" variant="outline" onClick={() => setFilter("all")}>
-							Xem tất cả ({data.counts.total})
+							{t("mkViewAll", { count: data.counts.total })}
 						</Button>
 					</div>
 				</section>
@@ -471,6 +465,7 @@ export function MistakesNotebookScreen() {
 
 			{!loading && !loadError && data && visibleItems.length > 0 && (
 				<>
+					{copy.locale === "en" && <VslDisclaimer locale="en" variant="app" />}
 					<div className="mistakes-list" data-testid="mistakes-list">
 						{visibleItems.map((item) => {
 							const checked = selectedIds.includes(item.entryId);
@@ -488,7 +483,7 @@ export function MistakesNotebookScreen() {
 											type="checkbox"
 											checked={checked}
 											disabled={startingPractice || selectionDisabled}
-											aria-label={`Chọn từ ${item.word} để luyện tập`}
+											aria-label={t("mkSelectWordAria", { word: item.word })}
 											onChange={() =>
 												setSelectedIds((prev) =>
 													toggleMistakeSelection(prev, item.entryId),
@@ -500,9 +495,9 @@ export function MistakesNotebookScreen() {
 									<div className="mistakes-card-body">
 										<div className="mistakes-card-head">
 											<div className="mistakes-word-block">
-												<h2>{item.word}</h2>
-												<span className="mistakes-topic-name">
-													{item.topicName || "Chủ đề học tập"}
+												<h2 lang="vi">{item.word}</h2>
+												<span className="mistakes-topic-name" lang={item.topicName ? "vi" : undefined}>
+													{item.topicName || t("mkDefaultTopic")}
 												</span>
 											</div>
 											<span
@@ -510,16 +505,16 @@ export function MistakesNotebookScreen() {
 												data-resolved={item.resolved ? "true" : "false"}
 												data-testid="mistake-resolved-chip"
 											>
-												{item.resolved ? "Đã khắc phục" : "Cần luyện"}
+												{item.resolved ? t("mkResolved") : t("mkNeedsPractice")}
 											</span>
 										</div>
 
 										<div className="mistakes-meta-row">
 											<span>
-												Sai <strong>{item.misses}</strong> / {item.attempts} lượt ({item.missRate}%)
+												{t.rich("mkMissLine", { misses: item.misses, attempts: item.attempts, rate: item.missRate, strong: strongTag })}
 											</span>
 											<span>
-												Sai gần nhất: <strong>{formatMistakeDate(item.lastWrongAt)}</strong>
+												{t.rich("mkLastWrong", { date: formatMistakeDate(item.lastWrongAt, undefined, copy), strong: strongTag })}
 											</span>
 										</div>
 
@@ -533,14 +528,14 @@ export function MistakesNotebookScreen() {
 														onClick={() => setPreview(toLibraryEntry(item))}
 													>
 														<Eye size={15} aria-hidden="true" />
-														Xem ký hiệu
+														{t("insViewSign")}
 													</Button>
 												)}
 											<Button variant="ghost" size="sm" asChild>
-												<AppLink href={topicHref(item.topicId, true)}>Mở chủ đề</AppLink>
+												<AppLink href={topicHref(item.topicId, true)}>{t("insOpenTopic")}</AppLink>
 											</Button>
 											<Button variant="ghost" size="sm" asChild>
-												<AppLink href={learningHistoryHref(item.entryId)}>Lịch sử từ</AppLink>
+												<AppLink href={learningHistoryHref(item.entryId)}>{t("wordHistory")}</AppLink>
 											</Button>
 										</div>
 									</div>
@@ -556,7 +551,7 @@ export function MistakesNotebookScreen() {
 						change={setPage}
 					/>
 					<p className="hub-pagination-total">
-						Trang {data.pagination.page}/{totalPages} · {data.pagination.total} từ trong {data.windowDays} ngày
+						{t("mkPageTotal", { page: data.pagination.page, pages: totalPages, total: data.pagination.total, days: data.windowDays })}
 					</p>
 				</>
 			)}

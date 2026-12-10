@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
+import { useReviewCopy } from "../../../../../lib/i18n/learning-review-client";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
 import {
@@ -18,6 +19,8 @@ import {
 import { LearningError, LearningPager } from "../learn-controls";
 
 export function SentenceMistakes({ revision }: { revision: number }) {
+	const copy = useReviewCopy();
+	const { t } = copy;
 	const { id: accountId, request } = useAppAccount();
 	const [page, setPage] = useState(1),
 		[retry, setRetry] = useState(0);
@@ -44,30 +47,27 @@ export function SentenceMistakes({ revision }: { revision: number }) {
 				if (!controller.signal.aborted)
 					setState({
 						owner: accountId,
-						error: mapMistakesError(
-							error,
-							"Chưa tải được lỗi câu. Hãy thử lại.",
-						),
+						error: mapMistakesError(error, t("smLoadFailed"), copy),
 					});
 			})
 			.finally(() => {
 				if (!controller.signal.aborted) setLoading(false);
 			});
 		return () => controller.abort();
-	}, [request, accountId, page, revision, retry]);
+	}, [request, accountId, page, revision, retry, copy, t]);
 	const data = state?.owner === accountId ? state.data : undefined;
+
 	return (
 		<section
 			className="sentence-mistakes"
 			aria-labelledby="sentence-mistakes-heading"
 			aria-busy={loading}
 		>
-			<h2 id="sentence-mistakes-heading">Lỗi câu · 7 ngày</h2>
+			<h2 id="sentence-mistakes-heading">{t("smTitle")}</h2>
 			<p>
-				Chỉ gồm đáp án do máy chủ chấm trong 7 ngày gần nhất. Các lượt cũ tự hết
-				hạn; đây không phải lịch sử đầy đủ.
+				{t("smIntro")}
 			</p>
-			{loading && <p role="status">Đang tải lỗi câu…</p>}
+			{loading && <p role="status">{t("smLoading")}</p>}
 			{state?.owner === accountId && state.error && (
 				<LearningError
 					message={state.error}
@@ -77,11 +77,10 @@ export function SentenceMistakes({ revision }: { revision: number }) {
 			{data && (
 				<>
 					<p role="status">
-						{data.counts.unresolved} câu cần ôn · {data.counts.resolved} đã khắc
-						phục · {data.counts.unavailable} không còn khả dụng
+						{t("smCounts", { unresolved: data.counts.unresolved, resolved: data.counts.resolved, unavailable: data.counts.unavailable })}
 					</p>
 					{data.pagination.total === 0 && (
-						<p>Chưa có lỗi câu trong 7 ngày gần nhất.</p>
+						<p>{t("smEmpty")}</p>
 					)}
 					<div className="mistakes-list">
 						{data.items.map((item) => {
@@ -92,31 +91,30 @@ export function SentenceMistakes({ revision }: { revision: number }) {
 									className={`mistakes-card${item.available ? "" : " sentence-mistake-unavailable"}`}
 								>
 									<div className="mistakes-card-body">
-										<h3 className="sentence-mistake-title" title={item.title}>
+										<h3 className="sentence-mistake-title" title={item.title} lang="vi">
 											{item.title}
 										</h3>
-										<p className="sentence-mistake-topic">{item.topicName}</p>
-										<p>{sentenceMistakeExerciseLabel(item.exerciseTypes)}</p>
+										<p className="sentence-mistake-topic" lang="vi">{item.topicName}</p>
+										<p>{sentenceMistakeExerciseLabel(item.exerciseTypes, copy)}</p>
 										<small className="sentence-mistake-version">
-											Phiên bản {item.contentVersion}
+											{t("smVersion", { version: item.contentVersion })}
 										</small>
 										<p>
 											{!item.available
-												? "Không còn khả dụng"
+												? t("smUnavailable")
 												: item.resolved
-													? "Đã khắc phục"
-													: "Cần ôn thêm"}
+													? t("smResolved")
+													: t("smNeedsMore")}
 										</p>
 										<p>
-											Sai {item.misses}/{item.attempts} lượt · Sai gần nhất:{" "}
-											{formatMistakeDate(item.lastWrongAt)}
+											{t("smMissLine", { misses: item.misses, attempts: item.attempts, date: formatMistakeDate(item.lastWrongAt, undefined, copy) })}
 										</p>
 										{href ? (
 											<Button asChild>
-												<AppLink href={href}>Luyện lại câu</AppLink>
+												<AppLink href={href}>{t("smPracticeAgain")}</AppLink>
 											</Button>
 										) : (
-											<p>{sentenceUnavailableReason(item.unavailableReason)}</p>
+											<p>{sentenceUnavailableReason(item.unavailableReason, copy)}</p>
 										)}
 									</div>
 								</article>
@@ -130,9 +128,7 @@ export function SentenceMistakes({ revision }: { revision: number }) {
 						change={setPage}
 					/>
 					<p>
-						Trang {data.pagination.page}/
-						{Math.max(1, data.pagination.totalPages)} · {data.pagination.total}{" "}
-						mục câu
+						{t("smPageTotal", { page: data.pagination.page, pages: Math.max(1, data.pagination.totalPages), total: data.pagination.total })}
 					</p>
 				</>
 			)}

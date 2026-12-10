@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, ClipboardPaste, Eye, Globe, Link2, Plus, X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "../../../../../lib/i18n/app-navigation";
 import { useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";

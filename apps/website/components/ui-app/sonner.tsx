@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "../../lib/i18n/client";
 
 import { useEffect, useState } from "react";
 import { Toaster as SonnerToaster, toast, type ToasterProps } from "sonner";
@@ -12,6 +13,7 @@ function resolveAppTheme(): "light" | "dark" {
 }
 
 export function AppToaster(props: ToasterProps) {
+  const t = useT("app");
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
   // Child effects run first, so Sonner is already listening when queued toasts arrive.
@@ -37,10 +39,10 @@ export function AppToaster(props: ToasterProps) {
       position="bottom-center"
       offset={{ bottom: 20 }}
       mobileOffset={{ bottom: 88, left: 16, right: 16 }}
-      customAriaLabel="Thông báo"
+      customAriaLabel={t("notifications")}
       className="app-ui-scope"
       toastOptions={{
-        closeButtonAriaLabel: "Đóng thông báo",
+        closeButtonAriaLabel: t("closeNotifications"),
         classNames: {
           toast: "font-sans text-sm font-medium",
           title: "font-medium",

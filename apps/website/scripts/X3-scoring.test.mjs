@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
+import viStudy from '../messages/vi/learningStudy.ts';
 import {matchSign,componentScore,decodeTemplate} from '../lib/sign-practice/matcher.ts';
 import {componentAdvice} from '../lib/sign-practice/coach.ts';
 import {framingAttempt,x3Vectors} from './X3-vectors.mjs';
@@ -36,6 +37,7 @@ test('X3 wide preview preserves containment, framing and controls',()=>{
  assert.match(css,/70dvh/);
  assert.match(css,/object-fit: contain/);
  assert.doesNotMatch(css,/\.cam-viewport\s*\{[^}]*aspect-ratio:\s*4\s*\/\s*3/);
- assert.match(panel,/ngồi lùi ra để thấy cả hai tay/);
- assert.match(panel,/Đặt đầu, hai vai và hai tay trong khung/);
+ const catalog=Object.values(viStudy);
+ assert.ok(catalog.includes("ngồi lùi ra để thấy cả hai tay"));
+ assert.ok(catalog.includes("Đặt đầu, hai vai và hai tay trong khung"));
 });
