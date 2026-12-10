@@ -1,5 +1,6 @@
-import 'dart:math' as math;
+import '../../l10n/l10n.dart';
 
+import 'dart:math' as math;
 
 import 'package:intl/intl.dart';
 
@@ -42,7 +43,7 @@ class _LearningActivityChartState extends State<LearningActivityChart> {
   String dateLabel(Object? value, {bool short = false}) {
     final date = DateTime.tryParse('$value');
     return date == null
-        ? 'Chưa có ngày'
+        ? context.l10n.learnNoDateYet
         : DateFormat(short ? 'dd/MM' : 'dd/MM/yyyy').format(date);
   }
 
@@ -62,7 +63,9 @@ class _LearningActivityChartState extends State<LearningActivityChart> {
   );
   @override
   Widget build(BuildContext context) {
-    if (widget.days.isEmpty) return const Text('Chưa có hoạt động trong kỳ.');
+    if (widget.days.isEmpty) {
+      return Text(context.l10n.learnNoActivityInThisPeriodYet);
+    }
     final chosen =
         widget.days[(selected ?? widget.days.length - 1).clamp(
           0,
@@ -92,7 +95,10 @@ class _LearningActivityChartState extends State<LearningActivityChart> {
               children: [
                 Icon(Icons.circle, size: 8, color: learnedColor),
                 const SizedBox(width: 6),
-                Text('Học', style: TextStyle(color: learnedColor)),
+                Text(
+                  context.l10n.learnStudy,
+                  style: TextStyle(color: learnedColor),
+                ),
               ],
             ),
             Row(
@@ -100,7 +106,10 @@ class _LearningActivityChartState extends State<LearningActivityChart> {
               children: [
                 Icon(Icons.circle, size: 8, color: reviewedColor),
                 const SizedBox(width: 6),
-                Text('Ôn', style: TextStyle(color: reviewedColor)),
+                Text(
+                  context.l10n.learnReview,
+                  style: TextStyle(color: reviewedColor),
+                ),
               ],
             ),
           ],
@@ -130,11 +139,18 @@ class _LearningActivityChartState extends State<LearningActivityChart> {
                         child: Semantics(
                           button: true,
                           selected: (selected ?? widget.days.length - 1) == i,
-                          label:
-                              '${widget.days[i]['date']}: học ${count(widget.days[i], 'learned')} từ, ôn ${count(widget.days[i], 'reviewed')} từ/câu',
+                          label: context.l10n
+                              .learnP0StudiedP1WordsReviewedP2Words(
+                                widget.days[i]['date'],
+                                count(widget.days[i], 'learned'),
+                                count(widget.days[i], 'reviewed'),
+                              ),
                           child: Tooltip(
-                            message:
-                                '${widget.days[i]['date']}: học ${count(widget.days[i], 'learned')}, ôn ${count(widget.days[i], 'reviewed')}',
+                            message: context.l10n.learnP0StudiedP1ReviewedP2(
+                              widget.days[i]['date'],
+                              count(widget.days[i], 'learned'),
+                              count(widget.days[i], 'reviewed'),
+                            ),
                             child: InkWell(
                               onTap: () {
                                 setState(() => selected = i);
@@ -262,12 +278,16 @@ class _LearningActivityChartState extends State<LearningActivityChart> {
         ),
         const SizedBox(height: 12),
         Text(
-          'Ngày ${dateLabel(chosen['date'])}: học ${count(chosen, 'learned')} từ · ôn ${count(chosen, 'reviewed')} từ/câu',
+          context.l10n.learnDateP0StudiedP1WordsReviewedP2(
+            dateLabel(chosen['date']),
+            count(chosen, 'learned'),
+            count(chosen, 'reviewed'),
+          ),
         ),
         Text(
           widget.onDaySelected == null
-              ? 'Chạm cột để xem từng ngày; vuốt ngang khi cần.'
-              : 'Chạm vào một ngày để xem các từ đã học và ôn.',
+              ? context.l10n.learnTapABarToViewADay
+              : context.l10n.learnTapADayToSeeWordsStudied,
         ),
       ],
     );

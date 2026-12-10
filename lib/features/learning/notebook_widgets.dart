@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 final notebookButtonStyle = FilledButton.styleFrom(
@@ -6,24 +8,25 @@ final notebookButtonStyle = FilledButton.styleFrom(
 );
 
 class NotebookError extends StatelessWidget {
-  const NotebookError({
-    super.key,
-    required this.onRetry,
-    this.message = 'Chưa tải được dữ liệu. Hãy thử lại.',
-  });
+  const NotebookError({super.key, required this.onRetry, this.message});
   final VoidCallback onRetry;
-  final String message;
+  final String? message;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Semantics(liveRegion: true, child: Text(message)),
+      Semantics(
+        liveRegion: true,
+        child: Text(
+          message ?? context.l10n.learnUnableToLoadDataPleaseTryAgain,
+        ),
+      ),
       const SizedBox(height: 8),
       OutlinedButton.icon(
         style: notebookButtonStyle,
         onPressed: onRetry,
         icon: const Icon(Icons.refresh),
-        label: const Text('Thử lại'),
+        label: Text(context.l10n.retry),
       ),
     ],
   );
@@ -50,14 +53,14 @@ class NotebookPager extends StatelessWidget {
             onPressed: page <= 1 || onPage == null
                 ? null
                 : () => onPage!(page - 1),
-            child: const Text('Trang trước'),
+            child: Text(context.l10n.learnPreviousPage),
           ),
           TextButton(
             style: notebookButtonStyle,
             onPressed: page >= pages || onPage == null
                 ? null
                 : () => onPage!(page + 1),
-            child: const Text('Trang sau'),
+            child: Text(context.l10n.learnNextPage),
           ),
         ],
       ),

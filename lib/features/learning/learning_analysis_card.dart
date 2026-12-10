@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../services/learning/learning_service.dart';
@@ -47,8 +49,15 @@ class _LearningAnalysisCardState extends State<LearningAnalysisCard> {
         children: [
           Text(
             result != null
-                ? 'Đã nhớ ${count('remembered')}/${count('total')} từ ($percent%)${topicCount > 0 ? ' · $topicCount chủ đề' : ''}'
-                : 'Gợi ý ôn tập',
+                ? context.l10n.learnRememberedP0P1WordsP2P3(
+                    count('remembered'),
+                    count('total'),
+                    percent,
+                    topicCount > 0
+                        ? context.l10n.learnP0Topics(topicCount)
+                        : '',
+                  )
+                : context.l10n.learnReviewSuggestions,
             style: TextStyle(
               fontWeight: FontWeight.w700,
               fontSize: 15,
@@ -61,8 +70,7 @@ class _LearningAnalysisCardState extends State<LearningAnalysisCard> {
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final topic in focusTopics)
-                  _FocusTopicChip(topic: topic),
+                for (final topic in focusTopics) _FocusTopicChip(topic: topic),
               ],
             ),
           ],
@@ -85,7 +93,9 @@ class _LearningAnalysisCardState extends State<LearningAnalysisCard> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        _expanded ? 'Thu gọn' : 'Xem chi tiết',
+                        _expanded
+                            ? context.l10n.learnShowLess
+                            : context.l10n.learnViewDetails,
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -115,7 +125,15 @@ class _LearningAnalysisCardState extends State<LearningAnalysisCard> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: BodyText(
-                    '• ${topic['name']}: đã nhớ ${topic['remembered']}/${topic['total']} từ (${topic['rememberedPercent']}%)${((topic['review'] as num? ?? 0) > 0) ? ', cần ôn ${topic['review']} từ' : ''}.',
+                    context.l10n.learnP0RememberedP1P2WordsP3P4(
+                      topic['name'],
+                      topic['remembered'],
+                      topic['total'],
+                      topic['rememberedPercent'],
+                      ((topic['review'] as num? ?? 0) > 0)
+                          ? context.l10n.learnP0WordsNeedReview(topic['review'])
+                          : '',
+                    ),
                   ),
                 ),
             ],
@@ -136,7 +154,7 @@ class _FocusTopicChip extends StatelessWidget {
     final name = '${topic['name'] ?? ''}'.trim();
     final review = (topic['review'] as num? ?? 0).toInt();
     final stat = review > 0
-        ? '$review cần ôn'
+        ? context.l10n.learnP0NeedReview(review)
         : '${topic['remembered'] ?? 0}/${topic['total'] ?? 0}';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

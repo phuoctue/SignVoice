@@ -1,3 +1,5 @@
+import '../../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme.dart';
@@ -101,17 +103,28 @@ class CameraScoreThresholdMeter extends StatelessWidget {
       centerCaption = liveHint!;
     } else if (isRetry && score != null && score! < clampedThreshold) {
       final needed = (thresholdPct - scorePct!).clamp(1, 100);
-      centerCaption = 'Còn thiếu $needed% để chạm mốc $thresholdPct%';
+      centerCaption = context.l10n.learnP0MoreToReachP1(needed, thresholdPct);
     } else if (isRetry && score != null && score! >= clampedThreshold) {
-      centerCaption = 'Điểm đạt $thresholdPct%, cần tăng chất lượng khung hình';
+      centerCaption = context.l10n.learnScoreReachedP0ImproveFrameQuality(
+        thresholdPct,
+      );
     } else {
-      centerCaption = 'Mốc đạt $thresholdPct%';
+      centerCaption = context.l10n.learnPassThresholdP0(thresholdPct);
     }
 
-    final rightCaption = bestPct != null ? 'Cao nhất $bestPct%' : '100%';
+    final rightCaption = bestPct != null
+        ? context.l10n.learnBestP0(bestPct)
+        : '100%';
     final semanticsLabel = scorePct != null
-        ? 'Mức giống mẫu $scorePct trên 100, mốc đạt $thresholdPct phần trăm. $centerCaption.'
-        : 'Thanh điểm đối chiếu, mốc đạt $thresholdPct phần trăm. $centerCaption.';
+        ? context.l10n.learnSampleSimilarityP0OutOf100Pass(
+            scorePct,
+            thresholdPct,
+            centerCaption,
+          )
+        : context.l10n.learnComparisonScoreBarPassThresholdP0Percent(
+            thresholdPct,
+            centerCaption,
+          );
 
     return Semantics(
       key: const ValueKey('camera-score-meter'),
@@ -142,7 +155,7 @@ class CameraScoreThresholdMeter extends StatelessWidget {
                 runSpacing: 4,
                 children: [
                   Text(
-                    'Mức giống mẫu',
+                    context.l10n.learnSampleSimilarity,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -165,7 +178,7 @@ class CameraScoreThresholdMeter extends StatelessWidget {
                         ),
                       ],
                       Text(
-                        'Đạt từ $thresholdPct%',
+                        context.l10n.learnPassAtP0(thresholdPct),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,

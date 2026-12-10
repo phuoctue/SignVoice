@@ -1,4 +1,5 @@
-import '../../services/api/user_error.dart';
+import '../../l10n/l10n.dart';
+import 'learning_localizations.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -84,8 +85,8 @@ class _LearningDaySheetState extends State<LearningDaySheet> {
       if (mounted && current == request) {
         setState(
           () => error = e is ApiException
-              ? userError(e)
-              : 'Chưa tải được danh sách từ. Hãy thử lại.',
+              ? learningError(context, e)
+              : context.l10n.learnUnableToLoadTheWordListPlease,
         );
       }
     } finally {
@@ -109,12 +110,14 @@ class _LearningDaySheetState extends State<LearningDaySheet> {
           child: Scaffold(
             appBar: AppBar(
               title: Text(
-                'Ngày ${widget.date.split('-').reversed.join('/')}',
+                context.l10n.learnDateP0(
+                  widget.date.split('-').reversed.join('/'),
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               leading: IconButton(
-                tooltip: 'Đóng',
+                tooltip: context.l10n.learnClose,
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close),
               ),
@@ -124,15 +127,13 @@ class _LearningDaySheetState extends State<LearningDaySheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const BodyText(
-                    'Danh sách từ thực tế đã ghi nhận trong ngày, theo giờ Việt Nam.',
-                  ),
+                  BodyText(context.l10n.learnWordsActuallyRecordedOnThisDayIn),
                   Wrap(
                     spacing: 8,
                     children: [
                       for (final entry in {
-                        'learned': 'Đã học',
-                        'reviewed': 'Đã ôn',
+                        'learned': context.l10n.learnStudied,
+                        'reviewed': context.l10n.learnReviewed,
                       }.entries)
                         ChoiceChip(
                           label: Text(entry.value),
@@ -151,20 +152,31 @@ class _LearningDaySheetState extends State<LearningDaySheet> {
                   if (loading) const LinearProgressIndicator(),
                   if (error != null) ...[
                     Notice(error!),
-                    TextButton(onPressed: load, child: const Text('Thử lại')),
+                    TextButton(
+                      onPressed: load,
+                      child: Text(context.l10n.retry),
+                    ),
                   ],
                   if (!loading && error == null && data != null) ...[
                     Text(
-                      '${data!.total} từ ${kind == 'learned' ? 'đã học' : 'đã ôn'}',
+                      context.l10n.learnP0WordsP1(
+                        data!.total,
+                        kind == 'learned'
+                            ? context.l10n.learnStudied2
+                            : context.l10n.learnReviewed2,
+                      ),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 12),
                     if (data!.items.isEmpty)
                       EmptyView(
-                        title:
-                            'Chưa có từ ${kind == 'learned' ? 'đã học' : 'đã ôn'} trong ngày này',
+                        title: context.l10n.learnNoWordsP0OnThisDay(
+                          kind == 'learned'
+                              ? context.l10n.learnStudied2
+                              : context.l10n.learnReviewed2,
+                        ),
                         description:
-                            'Chỉ các lượt được ghi nhận mới xuất hiện ở đây.',
+                            context.l10n.learnOnlyRecordedAttemptsAppearHere,
                         icon: Icons.event_note_rounded,
                       ),
                     for (final word in data!.items)
@@ -180,27 +192,36 @@ class _LearningDaySheetState extends State<LearningDaySheet> {
                               if (kind == 'learned')
                                 SignVoiceBadge(
                                   word['isNew'] == true
-                                      ? 'Từ mới'
-                                      : learningLabels[word['stage']] ??
-                                            'Đã ghi nhận học',
+                                      ? context.l10n.learnNewWordsVariant2
+                                      : learningLabelsFor(
+                                              context,
+                                            )[word['stage']] ??
+                                            context.l10n.learnStudyRecorded,
                                 )
                               else
                                 SignVoiceBadge(
                                   word['matched'] == true
-                                      ? 'Lần gần nhất: đã khớp'
-                                      : 'Lần gần nhất: chưa khớp',
+                                      ? context.l10n.learnLatestAttemptMatched
+                                      : context
+                                            .l10n
+                                            .learnLatestAttemptDidNotMatch,
                                   color: word['matched'] == true
                                       ? const Color(0xFF15803D)
                                       : const Color(0xFFB45309),
                                 ),
                               const SizedBox(height: 8),
                               BodyText(
-                                'Ghi nhận gần nhất lúc ${time(word['occurredAt'])}',
+                                context.l10n.learnLastRecordedAtP0(
+                                  time(word['occurredAt']),
+                                ),
                               ),
                               if (kind == 'reviewed' &&
                                   (word['attempts'] as num? ?? 0) > 1)
                                 BodyText(
-                                  '${word['attempts']} lượt quiz trong ngày, tính 1 từ ôn.',
+                                  context.l10n
+                                      .learnP0QuizAttemptsTodayCountedAs1(
+                                        word['attempts'],
+                                      ),
                                 ),
                             ],
                           ),

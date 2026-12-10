@@ -1,3 +1,5 @@
+import '../../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../services/learning/learning_service.dart';
@@ -23,7 +25,7 @@ class _ScoringReportButtonState extends State<ScoringReportButton> {
   Future<void> _report() async {
     if (_busy || _sent) return;
     setState(() => _busy = true);
-    var message = 'Đã nhận báo cáo. Cảm ơn bạn!';
+    var message = context.l10n.learnReportReceivedThankYou;
     try {
       final attempt = widget.attempt;
       final hash = RegExp(r'^/sign-media/tpl/([a-f0-9]{64})\.json$')
@@ -49,8 +51,8 @@ class _ScoringReportButtonState extends State<ScoringReportButton> {
       setState(() => _sent = true);
     } catch (error) {
       message = error is ApiException && error.statusCode == 429
-          ? 'Bạn đã đạt giới hạn báo cáo. Vui lòng thử lại vào ngày mai.'
-          : 'Chưa gửi được báo cáo. Bạn có thể thử lại.';
+          ? context.l10n.learnYouReachedTheReportingLimitPleaseTry
+          : context.l10n.learnUnableToSendTheReportYouCan;
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -66,10 +68,10 @@ class _ScoringReportButtonState extends State<ScoringReportButton> {
     onPressed: _busy || _sent ? null : _report,
     child: Text(
       _sent
-          ? 'Đã báo chấm sai'
+          ? context.l10n.learnScoringIssueReported
           : _busy
-          ? 'Đang gửi…'
-          : 'Báo chấm sai',
+          ? context.l10n.learnSending
+          : context.l10n.learnReportScoringIssue,
     ),
   );
 }
