@@ -11,6 +11,9 @@ test("landing header CSS avoids fixed nav width wrap cap and collapses below 102
   assert.match(globalsCss, /@media \(max-width:\s*1023px\)/, "header should collapse to mobile menu below 1024px");
   assert.match(globalsCss, /\.desktop-navigation\s*\{[^}]*width:\s*100%/s, "desktop nav should fill center grid track");
   assert.match(globalsCss, /scroll-padding-top:\s*calc\(var\(--mast-size\)\s*\+\s*16px\)/, "sticky header anchor offset must remain");
+  assert.match(globalsCss, /container-name:\s*site-header/, "public header should query its own inline size in em for 200% text reflow");
+  assert.match(globalsCss, /@container site-header \(max-width:\s*[\d.]+em\)/, "compact brand rule should respond to both narrow width and 200% text");
+  assert.match(globalsCss, /\.site-header:not\(\.auth-header\) \.brand span\s*\{[^}]*clip-path:\s*inset\(50%\)/s, "visually hidden wordmark must remain accessible to screen readers");
 });
 
 test("landing copy reflects 2026-12-09 live features without misleading claims", () => {
