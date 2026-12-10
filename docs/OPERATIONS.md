@@ -7,7 +7,7 @@ camera gating and camera prerequisites on new remembered words. Keep it off unti
 template calibration and client rollout. Roll back with `false` and restart; recorded evidence stays.
 `CAMERA_SCORE_THRESHOLD` (default `0.82`) and `CAMERA_QUALITY_THRESHOLD` (default `0.8`) are
 finite numbers in `[0,1]`; missing/invalid settings use these defaults. These defaults are provisional,
-not a measured accuracy guarantee. `CAMERA_SCORER_VERSION` defaults to `landmark-dtw-v1`
+not a measured accuracy guarantee. `CAMERA_SCORER_VERSION` defaults to `landmark-dtw-v2` (v1 = before the CAMHAND one-handed scorer; any env value pinned to v1 must be changed together with the clients)
 and must match clients (1–64 ASCII letters, digits, `.`, `_`, `:`, `-`).
 Read `GET /api/v1/learning/camera-policy` after restart to verify effective values; it requires auth.
 The backend computes pass from both thresholds, without trusting the client's outcome.

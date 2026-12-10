@@ -171,3 +171,79 @@ test("CAMHAND other one-handed and two-handed signs still fail against the owner
 	assert.equal(run(still).passed(0.5), false);
 	assert.throws(() => run(owner.frames.map((f) => ({ ...f, hands: [null, null] }))));
 });
+
+/** Every committed one-handed template except the owner's "chào" (17 of the 41 in the repo fixtures). */
+const panel = await (async () => {
+	const packs = new Map<string, Parameters<typeof adaptD1Template>[0]>();
+	for (const x of fixture("V139-additional-templates.json") as { words: string[]; packed: never }[]) packs.set(x.words.join(), x.packed);
+	for (const x of fixture("V104-occlusion-templates.json") as { words: string[]; packed: never }[]) packs.set(x.words.join(), x.packed);
+	for (const x of JSON.parse(readFileSync(new URL("../scripts/fixtures/V115-speed-corpus.json", import.meta.url), "utf8")).corpus as { id: string; packed: never }[]) packs.set(x.id, x.packed);
+	packs.set("chào cô", fixture("chao-co.json"));
+	const out: { name: string; template: Awaited<ReturnType<typeof adaptD1Template>> }[] = [];
+	for (const [name, packed] of packs) {
+		const template = await adaptD1Template(packed, review);
+		if (activeHandSlot(decodeTemplate(template)) !== null) out.push({ name, template });
+	}
+	return out;
+})();
+const accepted = (frames: LandmarkFrame[]) => panel.filter(({ template }) => run(frames, template).passed(0.5)).map((x) => x.name);
+/** The shoulders are lost in `fraction` of the frames (visibility 0), as when the learner sits too close. */
+const loseShoulders = (frames: LandmarkFrame[], fraction: number): LandmarkFrame[] =>
+	frames.map((f, i) => (i % 10 < fraction * 10 ? { ...f, pose: f.pose.map((p, j) => (j === 11 || j === 12 ? [p[0], p[1], p[2], 0] : p)) } : f));
+const lowerHands = (frames: LandmarkFrame[], dy: number): LandmarkFrame[] => frames.map((f) => ({ ...f, hands: f.hands.map((h) => h && h.map((p) => [p[0], p[1] + dy, p[2]])) }));
+
+test("CAMHANDB the panel covers enough one-handed templates for the ceilings below to mean something", () => {
+	assert.ok(panel.length >= 15, String(panel.length));
+});
+
+test("CAMHANDB a resting or frozen hand passes none of the one-handed templates (baseline 1 in 407)", () => {
+	const jitter = (frames: LandmarkFrame[]): LandmarkFrame[] =>
+		frames.map((f, i) => ({ ...f, hands: owner.frames[12].hands.map((h) => h && h.map((p) => [p[0] + Math.sin(i) * 0.002, p[1] + Math.cos(i * 1.7) * 0.002, p[2]])), pose: owner.frames[12].pose }));
+	for (const [name, frames] of [
+		["resting hand only", without(owner.frames, 0)],
+		["resting hand only, mirrored", without(flip(owner.frames), 1)],
+		["frozen pose with detector jitter", jitter(owner.frames)],
+		// Frames without shoulders anchor the hand to itself, so the wrist jumps where the anchor switches: that must not read as motion.
+		["resting hand only, shoulders lost in 30% of the frames", loseShoulders(without(owner.frames, 0), 0.3)],
+		["resting hand only, shoulders lost in half the frames", loseShoulders(without(owner.frames, 0), 0.5)],
+		["resting hand only, shoulders lost in 80% of the frames", loseShoulders(without(owner.frames, 0), 0.8)],
+	] as const)
+		assert.deepEqual(accepted(frames), [], name);
+});
+
+test("CAMHANDB a lowered hand fails whatever the pose coverage, so the height guard cannot be skipped", () => {
+	const lowered = lowerHands(owner.frames, 0.3);
+	for (const fraction of [0, 0.3, 0.5, 0.8, 1]) {
+		const frames = loseShoulders(lowered, fraction);
+		assert.equal(run(frames).passed(0.5), false, `shoulders lost in ${fraction * 100}% of the frames`);
+		// A salute lowered to the chest is simply another chest-height sign for the few templates made there; the ceiling keeps it that way.
+		const list = accepted(frames);
+		assert.ok(list.length <= Math.ceil(panel.length * 0.2), `panel, shoulders lost in ${fraction * 100}%: ${list.join(", ")}`);
+	}
+});
+
+test("CAMHANDB the genuine 'chào' still passes with the shoulders partly or wholly out of frame", () => {
+	// (With 80% lost, the fallback anchors bend the hand shape to .69 and the genuine clip fails: a known limit.)
+	for (const fraction of [0.3, 0.5]) assert.equal(run(loseShoulders(owner.frames, fraction)).passed(0.5), true, `lost ${fraction * 100}%`);
+	// No pose at all: the height cannot be checked, so only a near-perfect hand shape stands in for it (the owner's .82 is not enough).
+	const blind = run(loseShoulders(owner.frames, 1));
+	assert.equal(blind.passed(0.5), false);
+	assert.equal(blind.components?.heightOffset, undefined);
+	assert.equal(matchSign(mirrorClip(decodeTemplate(chao)), chao).passed(0.5), true);
+});
+
+test("CAMHANDB a moving sign cannot be answered with a still hand", () => {
+	const reference = decodeTemplate(chao);
+	const frozen = { ...reference, features: Float64Array.from(reference.features), mask: reference.mask.slice() };
+	for (let t = 1; t < frozen.frames; t++) {
+		frozen.features.set(frozen.features.subarray(0, 134), t * 134);
+		frozen.mask.set(frozen.mask.subarray(0, 134), t * 134);
+	}
+	assert.equal(matchSign(frozen, chao).passed(0.5), false);
+});
+
+test("CAMHANDB the owner's 'chào' accepts only a small share of the other one-handed templates", () => {
+	const list = [...accepted(owner.frames), ...accepted(flip(owner.frames))];
+	// Measured on 407 sampled one-handed templates of the full dictionary: 19 (4.7%); before CAMHANDB 70 (17%), before CAMHAND 12 (2.9%).
+	assert.ok(list.length <= Math.ceil(panel.length * 2 * 0.15), `${list.length}/${panel.length * 2}: ${list.join(", ")}`);
+});

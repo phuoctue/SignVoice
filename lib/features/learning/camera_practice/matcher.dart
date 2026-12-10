@@ -21,7 +21,15 @@ const _minTrimmedFrames = 8;
 const _minTrim = 2;
 const _maxFilledGap = 6;
 const _oneHandMinShape = .7;
-const _oneHandMaxHeightOffset = .5;
+const _oneHandMaxHeightOffset = .3;
+// A resting hand moves like detector jitter (~.04); a signing hand clearly more.
+const _oneHandActiveMotion = .08;
+const _oneHandStillShape = .9;
+const _oneHandStillRef = .05;
+const _oneHandMinMotionRatio = .5;
+// Height needs frames in which the pose model saw the person; with too few,
+// only a near-perfect shape may stand in for it.
+const _oneHandMinPoseFrames = 3;
 const _oneHandMinEdge = .9;
 
 /// Observed wrists below seated signing space; detector dropouts are not rest.
@@ -679,8 +687,9 @@ NormalizedClip repairHandGaps(NormalizedClip q) {
 
 Map<String, dynamic> measureComponents(
   NormalizedClip query,
-  NormalizedClip reference,
-) {
+  NormalizedClip reference, {
+  bool oneHand = false,
+}) {
   final pair = comparisonFrame(query, reference),
       q = pair.query,
       r = pair.reference;
@@ -731,11 +740,25 @@ Map<String, dynamic> measureComponents(
     return n > 0 ? math.exp(-math.sqrt(sum / n) / defaultScoreScale) : 0;
   }
 
-  var height = 0.0, size = 0.0, n = 0;
+  // One-handed: height is read from the frames whose nose was seen (pose
+  // visible), or from all frames when only the face is occluded and the
+  // shoulders are seen.
+  var height = 0.0, size = 0.0, n = 0, posed = 0;
+  for (var t = 0; t < query.frames; t++) {
+    posed += query.mask[t * 134 + 130];
+  }
+  final poseOnly =
+      oneHand &&
+      query.capture.poseCoverage < .8 &&
+      posed >= _oneHandMinPoseFrames;
+  final minPose = poseOnly ? 0.0 : .8,
+      minN = oneHand ? _oneHandMinPoseFrames : 1;
   for (var t = 0; t < query.frames; t++) {
     for (var h = 0; h < 2; h++) {
       final i = t * 134 + 126 + h * 2;
-      if (query.mask[i] == 1 && reference.mask[i] == 1) {
+      if (query.mask[i] == 1 &&
+          reference.mask[i] == 1 &&
+          (!poseOnly || query.mask[t * 134 + 130] == 1)) {
         height += query.features[i + 1] - reference.features[i + 1];
         size +=
             math.sqrt(
@@ -761,9 +784,10 @@ Map<String, dynamic> measureComponents(
     if (visibility[0] >= .5 && visibility[1] < .5) 'missingHand': 'right',
     'start': edge(0),
     'end': edge(q.frames - 1),
-    if (n > 0 && query.capture.poseCoverage >= .8)
+    if (n >= minN && query.capture.poseCoverage >= minPose)
       'heightOffset': height / n / .65,
-    if (n > 0 && query.capture.poseCoverage >= .8) 'sizeOffset': size / n / .65,
+    if (n >= minN && query.capture.poseCoverage >= minPose)
+      'sizeOffset': size / n / .65,
   };
 }
 
@@ -942,8 +966,8 @@ MatchResult _scoreAgainst(
   final effectiveDistance = assessment.quality.coverage == 0
       ? double.infinity
       : distance;
-  final components = measureComponents(bridged, reference);
   final oneHand = slot != null;
+  final components = measureComponents(bridged, reference, oneHand: oneHand);
   final phaseCap =
       math.min(components['start'] as double, components['end'] as double) <
           (oneHand ? _oneHandMinEdge : .75)
@@ -953,13 +977,39 @@ MatchResult _scoreAgainst(
   // Both shape and path must carry evidence after optional rest frames are removed.
   final hand = components['handShape'] as double;
   final path = components['pathShape'] as double;
+  // A still hand (jitter only) or an unmeasurable height (no pose seen) leaves
+  // a flat resting hand indistinguishable from the sign: only a near-perfect
+  // shape counts.
+  var posedFrames = 0;
+  for (var t = 0; t < query.frames; t++) {
+    posedFrames += query.mask[t * 134 + 130];
+  }
+  final activity =
+      oneHand &&
+          query.capture.poseCoverage < .8 &&
+          posedFrames >= _oneHandMinPoseFrames
+      ? posedMotionEnergy(query)
+      : assessment.quality.motion;
+  final stillHand = oneHand && activity < _oneHandActiveMotion;
+  final blind = oneHand && height is! double;
+  // A moving sign needs a moving hand: jitter clears the old 0.2 x template motion floor.
+  final tooLittleMotion =
+      stillHand &&
+      assessment.quality.referenceMotion > _oneHandStillRef &&
+      activity < _oneHandMinMotionRatio * assessment.quality.referenceMotion;
   final cap = math.min(
     math.min(phaseCap, assessment.quality.scoreCap),
     hand < .2 ||
-            hand < minShape ||
+            hand <
+                math.max(
+                  minShape,
+                  stillHand || blind ? _oneHandStillShape : 0.0,
+                ) ||
+            // A hand held far below (or above) where the sign is made is not the sign.
             (oneHand &&
                 height is double &&
                 height.abs() > _oneHandMaxHeightOffset) ||
+            tooLittleMotion ||
             math.sqrt(hand * path) < minJoint ||
             (components['visibility'] as double) < .5
         ? .49
@@ -977,7 +1027,7 @@ MatchResult _scoreAgainst(
         : 0,
     quality: distance.isFinite
         ? MatchQuality(
-            usable: quality.usable,
+            usable: quality.usable && !tooLittleMotion,
             scoreCap: cap,
             coverage: quality.coverage,
             poseCoverage: quality.poseCoverage,
@@ -989,6 +1039,9 @@ MatchResult _scoreAgainst(
         : const MatchQuality(usable: false),
     reasons: [
       ...assessment.reasons,
+      if (tooLittleMotion &&
+          !assessment.reasons.contains('INSUFFICIENT_MOTION'))
+        'INSUFFICIENT_MOTION',
       if (!distance.isFinite) 'INVALID_DISTANCE',
     ],
   );

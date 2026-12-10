@@ -1,13 +1,16 @@
 ﻿import {corpus,replay} from './V139-evaluate.mjs';
 import {decodeTemplate,matchSign} from '../lib/sign-practice/matcher.ts';
+import {motionEnergy} from '../lib/sign-practice/quality.ts';
 
 // Deterministic perturbations of the owner's observed templates; masks are never filled in.
+// A replay that barely moves is indistinguishable from a resting hand, so one-handed matching asks near-perfect fingers of it (CAMHANDB): its imperfection is small.
 export function scoringCases() {
  const cases=[];
  for(const item of corpus){
   const query=decodeTemplate(item.template);
+  const amplitude=motionEnergy(query)<.08?.03:.12;
   for(let t=0;t<query.frames;t++)for(let h=0;h<2;h++)for(let j=1;j<21;j++)
-   query.features[t*134+h*63+j*3]+=(j%2?1:-1)*.12;
+   query.features[t*134+h*63+j*3]+=(j%2?1:-1)*amplitude;
   cases.push({name:`${item.word}/imperfect`,kind:'similar',query,template:item.template,pass:true});
  }
  const item=corpus.find(x=>x.word==='1');

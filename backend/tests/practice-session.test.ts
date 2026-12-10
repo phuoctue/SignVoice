@@ -205,7 +205,7 @@ describe('server issued practice sessions', () => {
       // The UI records NO_TEMPLATE receipts when finishing these quiz-only lessons, before final-page practice.
       for (const [index, word] of [...first.items, ...last.items].entries()) {
         await recordCameraAttempt(user, topic, {attemptId: `v102_no_template_${index}`, entryId: String(word._id),
-          score: 0, quality: 0, reasons: [], templateVersion: 'none', scorerVersion: 'landmark-dtw-v1', durationMs: 0,
+          score: 0, quality: 0, reasons: [], templateVersion: 'none', scorerVersion: 'landmark-dtw-v2', durationMs: 0,
           outcome: 'BYPASS', bypassReason: 'NO_TEMPLATE'});
       }
       expect(await WordProgress.countDocuments({userId: user, stage: 'REMEMBERED'})).toBe(0);
