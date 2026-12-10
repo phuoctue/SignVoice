@@ -18,7 +18,9 @@ import {
 	Video,
 	X,
 } from "lucide-react";
-import { memo, useEffect, useRef } from "react";
+import { memo, type ReactNode, useEffect, useRef } from "react";
+import { useT } from "../../../../../lib/i18n/client";
+import { useStudyLabel } from "../../../../../lib/i18n/study-label";
 import {
 	type CameraAttemptVerdict,
 	type CameraPolicy,
@@ -71,6 +73,7 @@ const ScoreThresholdMeter = memo(function ScoreThresholdMeter({
 	bestPercent,
 	scoreTestId,
 }: ScoreThresholdMeterProps) {
+	const t = useT("learningStudy");
 	const clampedThreshold = Math.max(0, Math.min(100, thresholdPercent));
 	const clampedScore = scorePercent !== null ? Math.max(0, Math.min(100, scorePercent)) : null;
 	const fillWidth = liveActive
@@ -97,7 +100,7 @@ const ScoreThresholdMeter = memo(function ScoreThresholdMeter({
 		<div className="cam-score-meter" data-testid="camera-score-meter">
 			<div className="cam-meter-head">
 				<span className="cam-meter-label">
-					{liveActive ? "Tiến độ ghi hình" : "Mức giống mẫu"}
+					{liveActive ? t("recordingProgress") : t("matchToSample")}
 				</span>
 				<span className="cam-meter-readout">
 					{clampedScore !== null && !unscorable ? (
@@ -105,12 +108,12 @@ const ScoreThresholdMeter = memo(function ScoreThresholdMeter({
 							<strong className={`cam-meter-value ${fillTone}`} data-testid={scoreTestId}>
 								{clampedScore}/100
 							</strong>
-							<span className="cam-meter-target">· Đạt từ {clampedThreshold}%</span>
+							<span className="cam-meter-target">{t("passAt", { threshold: clampedThreshold })}</span>
 						</>
 					) : liveActive ? (
-						<span className="cam-meter-target">Mục tiêu: Đạt từ {clampedThreshold}%</span>
+						<span className="cam-meter-target">{t("goalPassAt", { threshold: clampedThreshold })}</span>
 					) : (
-						<span className="cam-meter-target">Đạt từ {clampedThreshold}%</span>
+						<span className="cam-meter-target">{t("passAt2", { threshold: clampedThreshold })}</span>
 					)}
 				</span>
 			</div>
@@ -118,14 +121,14 @@ const ScoreThresholdMeter = memo(function ScoreThresholdMeter({
 			<div
 				className="cam-meter-track"
 				role="progressbar"
-				aria-label={`Mức giống mẫu so với ngưỡng đạt ${clampedThreshold}%`}
+				aria-label={t("matchToSampleAgainstA", { threshold: clampedThreshold })}
 				aria-valuemin={0}
 				aria-valuemax={100}
 				aria-valuenow={clampedScore ?? 0}
 				aria-valuetext={
 					clampedScore !== null && !unscorable
-						? `${clampedScore} trên 100, ngưỡng đạt ${clampedThreshold}%`
-						: `Ngưỡng đạt từ ${clampedThreshold}%`
+						? t("outOf100PassMark", { score: clampedScore, threshold: clampedThreshold })
+						: t("passMarkFrom", { threshold: clampedThreshold })
 				}
 			>
 				<div
@@ -149,11 +152,11 @@ const ScoreThresholdMeter = memo(function ScoreThresholdMeter({
 				<span>0%</span>
 				<span className="cam-meter-pin-label">
 					{gapToPass > 0
-						? `Còn thiếu ${gapToPass}% để chạm mốc ${clampedThreshold}%`
-						: `Mốc đạt ${clampedThreshold}%`}
+						? t("toGoToReachThe", { gap: gapToPass, threshold: clampedThreshold })
+						: t("passMark", { threshold: clampedThreshold })}
 				</span>
 				<span>
-					{bestPercent !== null && bestPercent !== undefined ? `Cao nhất ${bestPercent}%` : "100%"}
+					{bestPercent !== null && bestPercent !== undefined ? t("best", { best: bestPercent }) : "100%"}
 				</span>
 			</div>
 		</div>
@@ -161,22 +164,18 @@ const ScoreThresholdMeter = memo(function ScoreThresholdMeter({
 });
 
 function CameraPermissionSteps() {
+	const t = useT("learningStudy");
+	const bold = (chunks: ReactNode) => <strong>{chunks}</strong>;
 	return (
 		<ul className="cam-guide-list">
-			<li>
-				<strong>Trình duyệt:</strong> bấm biểu tượng ổ khóa trên thanh địa chỉ →{" "}
-				<strong>Camera</strong> → <strong>Cho phép</strong>, rồi tải lại trang.
-			</li>
-			<li>
-				<strong>Windows:</strong> mở{" "}
-				<strong>Settings &gt; Privacy &gt; Camera</strong> và bật quyền cho
-				trình duyệt.
-			</li>
+			<li>{t.rich("permissionBrowser", { b: bold })}</li>
+			<li>{t.rich("permissionWindows", { b: bold })}</li>
 		</ul>
 	);
 }
 
 export function CameraPracticePanel(props: CameraPracticePanelProps) {
+	const t = useT("learningStudy");
 	const mode = cameraPracticeMode(
 		props.signTemplate,
 		props.policy,
@@ -185,14 +184,14 @@ export function CameraPracticePanel(props: CameraPracticePanelProps) {
 	if (mode === "exempt") {
 		return (
 			<p className="cam-skip-line" data-testid="camera-exempt-card">
-				Từ này không cần thực hành camera.
+				{t("thisWordDoesnTNeed")}
 			</p>
 		);
 	}
 	if (mode === "optional" || mode === "no_template") {
 		return (
 			<p className="cam-skip-line" data-testid="camera-skip-note">
-				Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.
+				{t("noCameraSampleForThis")}
 			</p>
 		);
 	}
@@ -214,6 +213,8 @@ function ActiveCameraPracticePanel({
 	onReviewSample,
 	onPolicyStale,
 }: CameraPracticePanelProps) {
+	const t = useT("learningStudy");
+	const label = useStudyLabel();
 	const practice = useCameraPractice({
 		topicId,
 		entryId,
@@ -307,10 +308,9 @@ function ActiveCameraPracticePanel({
 						<Camera size={20} />
 					</span>
 					<div className="cam-practice-title-copy">
-						<h2 id={`cam-practice-heading-${entryId}`}>Thực hành bằng camera</h2>
+						<h2 id={`cam-practice-heading-${entryId}`}>{t("practiceWithTheCamera")}</h2>
 						<p className="cam-practice-sub">
-							Ký hiệu <strong>“{wordLabel}”</strong> · Đạt từ{" "}
-							<strong>{scoreThresholdPoints}%</strong>
+							{t.rich("signAndThreshold", { word: wordLabel, threshold: scoreThresholdPoints, b: (chunks) => <strong>{chunks}</strong> })}
 						</p>
 					</div>
 				</div>
@@ -318,7 +318,7 @@ function ActiveCameraPracticePanel({
 					<div className="cam-practice-badges">
 						<span className="cam-status-badge tone-passed" data-testid="camera-passed-badge">
 							<CheckCircle2 size={14} aria-hidden="true" />
-							Đã đạt
+							{t("passed")}
 						</span>
 					</div>
 				)}
@@ -326,7 +326,7 @@ function ActiveCameraPracticePanel({
 
 			<p className="cam-privacy-caption" data-testid="camera-privacy-banner">
 				<ShieldCheck size={14} aria-hidden="true" />
-				<span>Video chỉ xử lý trên máy bạn</span>
+				<span>{t("videoIsOnlyProcessedOn")}</span>
 			</p>
 
 			{practice.privacyNotice && (
@@ -357,16 +357,16 @@ function ActiveCameraPracticePanel({
 						onLoadedMetadata={({ currentTarget: video }) => {
 							if (video.videoWidth && video.videoHeight) video.parentElement?.style.setProperty("--cam-aspect", `${video.videoWidth} / ${video.videoHeight}`);
 						}}
-						aria-label={`Khung xem trước camera thực hành từ ${wordLabel}`}
+						aria-label={t("cameraPracticePreviewFor", { word: wordLabel })}
 					/>
 					<div className="cam-guide-frame" aria-hidden="true">
 						<span className="cam-corner tl" />
 						<span className="cam-corner tr" />
 						<span className="cam-corner bl" />
 						<span className="cam-corner br" />
-						<span className="cam-guide-label">Đặt đầu, hai vai và hai tay trong khung<br />ngồi lùi ra để thấy cả hai tay</span>
+						<span className="cam-guide-label">{t("keepYourHeadShouldersAnd")}<br />{t("sitBackSoBothHands")}</span>
 					</div>
-					<button type="button" className="cam-fullscreen" aria-label="Phóng to camera toàn màn hình"
+					<button type="button" className="cam-fullscreen" aria-label={t("enlargeCameraToFullScreen")}
 						onClick={(event) => {
 							const viewport = event.currentTarget.closest<HTMLElement>(".cam-viewport");
 							if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
@@ -374,14 +374,14 @@ function ActiveCameraPracticePanel({
 						}}><Maximize size={20} aria-hidden="true" /></button>
 
 					<div className="cam-viewport-target" aria-hidden="true">
-						<span>Ký hiệu: {wordLabel}</span>
-						<span>Đạt ≥ {scoreThresholdPoints}%</span>
+						<span>{t("sign", { word: wordLabel })}</span>
+						<span>{t("pass", { points: scoreThresholdPoints })}</span>
 					</div>
 
 					{practice.phase === "requesting" && (
 						<div className="cam-overlay-scrim">
 							<Loader2 size={30} className="cam-spin" aria-hidden="true" />
-							<p>Đang chờ bạn cấp quyền camera…</p>
+							<p>{t("waitingForYouToAllow")}</p>
 						</div>
 					)}
 
@@ -390,7 +390,7 @@ function ActiveCameraPracticePanel({
 							<span className="cam-countdown-ring">
 								<span className="cam-countdown-number">{practice.countdown}</span>
 							</span>
-							<p>Chuẩn bị thực hiện ký hiệu “{wordLabel}”</p>
+							<p>{t("getReadyToSign", { word: wordLabel })}</p>
 						</div>
 					)}
 
@@ -402,8 +402,7 @@ function ActiveCameraPracticePanel({
 								role="status"
 								data-testid="camera-model-loading"
 							>
-								<Loader2 size={14} className="cam-spin" aria-hidden="true" />{" "}
-								Đang chuẩn bị…
+								<Loader2 size={14} className="cam-spin" aria-hidden="true" />{t("preparing")}
 							</div>
 						)}
 
@@ -411,15 +410,13 @@ function ActiveCameraPracticePanel({
 						<div className="cam-recording-hud" data-testid="camera-recording-hud">
 							<span className="cam-rec-dot" aria-hidden="true" />
 							<span>
-								Đang quay ·{" "}
-								{Math.max(
+								{t("recordingSLeft", { seconds: Math.max(
 									0,
 									(practice.recordingCapMs - practice.recordingMs) / 1000,
-								).toFixed(1)}
-								s còn lại
+								).toFixed(1) })}
 							</span>
 							<div className="cam-progress-track" role="progressbar"
-								aria-label="Tiến độ ghi hình" aria-valuemin={0}
+								aria-label={t("recordingProgress")} aria-valuemin={0}
 								aria-valuemax={100} aria-valuenow={recordingPercent}>
 								<div className="cam-progress-fill tone-rec" style={{ width: `${recordingPercent}%` }} />
 							</div>
@@ -430,7 +427,7 @@ function ActiveCameraPracticePanel({
 				{stageVisible && practice.showSampleSideBySide && sampleVideoUrl && (
 					<div className="cam-sample-side" data-testid="camera-sample-side">
 						<div className="cam-sample-side-head">
-							<span>Video mẫu: {wordLabel}</span>
+							<span>{t("sampleVideo2", { word: wordLabel })}</span>
 							<button
 								type="button"
 								className="cam-chip-btn"
@@ -439,7 +436,7 @@ function ActiveCameraPracticePanel({
 								data-testid="camera-slow-toggle"
 							>
 								<Gauge size={15} aria-hidden="true" />
-								{practice.slowSample ? "Chế độ chậm (0.5x)" : "Tốc độ thường (1x)"}
+								{practice.slowSample ? t("slowMode05x") : t("normalSpeed1x")}
 							</button>
 						</div>
 						<video
@@ -455,7 +452,7 @@ function ActiveCameraPracticePanel({
 							onLoadedMetadata={({ currentTarget }) => {
 								currentTarget.playbackRate = practice.slowSample ? 0.5 : 1;
 							}}
-							aria-label={`Video mẫu cạnh bên cho từ ${wordLabel}`}
+							aria-label={t("sideBySideSampleVideo", { word: wordLabel })}
 						/>
 					</div>
 				)}
@@ -464,7 +461,7 @@ function ActiveCameraPracticePanel({
 			{/* Phase-specific controls & views */}
 			{practice.phase === "no_template" && (
 				<p className="cam-skip-line" data-testid="camera-no-template">
-					Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.
+					{t("noCameraSampleForThis")}
 				</p>
 			)}
 
@@ -474,8 +471,8 @@ function ActiveCameraPracticePanel({
 						<div className="cam-cleared-banner tone-passed">
 							<CheckCircle2 size={18} aria-hidden="true" />
 							<div>
-								<strong>Đã đạt thực hành camera cho từ “{wordLabel}”</strong>
-								<p>Bạn có thể chuyển sang bài tiếp theo hoặc luyện thêm bất cứ lúc nào.</p>
+								<strong>{t("cameraPracticePassedFor", { word: wordLabel })}</strong>
+								<p>{t("youCanMoveOnTo")}</p>
 							</div>
 						</div>
 					)}
@@ -486,8 +483,8 @@ function ActiveCameraPracticePanel({
 								<Info size={20} />
 							</span>
 							<div className="cam-alert-body">
-								<h3>Kiểm tra quyền camera</h3>
-								<p>Trình duyệt chưa xác nhận quyền camera cho trang này. Bấm Thử lại để kiểm tra; nếu bị từ chối, làm theo hướng dẫn bên dưới.</p>
+								<h3>{t("checkCameraPermission")}</h3>
+								<p>{t("yourBrowserHasnTConfirmed")}</p>
 								<CameraPermissionSteps />
 								<div className="cam-actions">
 									<button
@@ -497,7 +494,7 @@ function ActiveCameraPracticePanel({
 										data-testid="camera-retry-open"
 									>
 										<RefreshCw size={16} aria-hidden="true" />
-										Thử lại
+										{t("tryAgain")}
 									</button>
 									<button
 										type="button"
@@ -506,7 +503,7 @@ function ActiveCameraPracticePanel({
 										data-testid="camera-idle-review-sample-btn"
 									>
 										<Eye size={17} aria-hidden="true" />
-										Xem lại video mẫu
+										{t("watchTheSampleVideoAgain")}
 									</button>
 								</div>
 							</div>
@@ -522,8 +519,8 @@ function ActiveCameraPracticePanel({
 									<span className="cam-launchpad-icon">
 										<Camera size={26} />
 									</span>
-									<strong>Sẵn sàng thực hành “{wordLabel}”</strong>
-									<span>Đứng cách camera khoảng 1 sải tay, đủ sáng để thấy rõ vai và hai tay.</span>
+									<strong>{t("readyToPractice", { word: wordLabel })}</strong>
+									<span>{t("standAboutAnArmS")}</span>
 								</div>
 							</div>
 
@@ -537,7 +534,7 @@ function ActiveCameraPracticePanel({
 									data-testid="camera-open-btn"
 								>
 									<Camera size={18} aria-hidden="true" />
-									{cameraStatus === "PASSED" ? "Luyện lại bằng camera" : "Bật camera thực hành"}
+									{cameraStatus === "PASSED" ? t("practiceAgainWithTheCamera") : t("turnOnThePracticeCamera")}
 								</button>
 								<button
 									type="button"
@@ -546,7 +543,7 @@ function ActiveCameraPracticePanel({
 									data-testid="camera-idle-review-sample-btn"
 								>
 									<Eye size={17} aria-hidden="true" />
-									Xem lại video mẫu
+									{t("watchTheSampleVideoAgain")}
 								</button>
 							</div>
 						</div>
@@ -563,7 +560,7 @@ function ActiveCameraPracticePanel({
 						data-testid="camera-cancel-request"
 					>
 						<X size={16} aria-hidden="true" />
-						Hủy mở camera
+						{t("cancelOpeningCamera")}
 					</button>
 				</div>
 			)}
@@ -583,7 +580,7 @@ function ActiveCameraPracticePanel({
 							data-testid="camera-start-record"
 						>
 							<Video size={18} aria-hidden="true" />
-							Bắt đầu quay (3-2-1)
+							{t("startRecording321")}
 						</button>
 						{sampleVideoUrl && (
 							<button
@@ -594,7 +591,7 @@ function ActiveCameraPracticePanel({
 								data-testid="camera-toggle-sample"
 							>
 								<Eye size={17} aria-hidden="true" />
-								{practice.showSampleSideBySide ? "Ẩn video mẫu cạnh bên" : "Video mẫu cạnh bên"}
+								{practice.showSampleSideBySide ? t("hideSideBySideSample") : t("sideBySideSampleVideo2")}
 							</button>
 						)}
 						<button
@@ -604,24 +601,23 @@ function ActiveCameraPracticePanel({
 							data-testid="camera-stop-preview"
 						>
 							<CameraOff size={17} aria-hidden="true" />
-							Tắt camera
+							{t("turnOffCamera")}
 						</button>
 					</div>
 					<fieldset className="cam-duration-setting" data-testid="camera-duration-setting">
-						<legend>Thời gian quay</legend>
+						<legend>{t("recordingTime")}</legend>
 
 						<label className="cam-duration-setting">
-							Tùy chỉnh (2–8 giây):
+							{t("custom28Seconds")}
 							<input type="number" min="2" max="8" step="0.5"
 								value={practice.customDurationMs / 1000}
 								onChange={event => { const seconds = event.target.valueAsNumber; if (Number.isFinite(seconds) && seconds >= 2 && seconds <= 8) practice.changeCustomDuration(seconds * 1000); }}
-								aria-valuetext={`${(practice.customDurationMs / 1000).toFixed(1)} giây`}
+								aria-valuetext={t("seconds", { seconds: (practice.customDurationMs / 1000).toFixed(1) })}
 								data-testid="camera-custom-duration" />
 						</label>
 					</fieldset>
 					<p className="cam-hint-note">
-						Ngồi lùi ra để thấy cả hai tay, đủ sáng phía trước. Hệ thống tự
-						nhận đoạn có tay và dừng sau động tác.
+						{t("sitBackSoBothHands2")}
 					</p>
 				</div>
 			)}
@@ -635,7 +631,7 @@ function ActiveCameraPracticePanel({
 						data-testid="camera-cancel-countdown"
 					>
 						<X size={16} aria-hidden="true" />
-						Hủy đếm ngược
+						{t("cancelCountdown")}
 					</button>
 				</div>
 			)}
@@ -649,7 +645,7 @@ function ActiveCameraPracticePanel({
 						data-testid="camera-cancel-model"
 					>
 						<X size={16} aria-hidden="true" />
-						Hủy tải mô hình
+						{t("cancelModelLoading")}
 					</button>
 				</div>
 			)}
@@ -664,7 +660,7 @@ function ActiveCameraPracticePanel({
 							data-testid="camera-stop-recording"
 						>
 							<Square size={16} aria-hidden="true" />
-							Dừng quay
+							{t("stopRecording")}
 						</button>
 					</div>
 				</div>
@@ -673,11 +669,11 @@ function ActiveCameraPracticePanel({
 			{performanceMessage && practice.phase !== "submitting" && practice.phase !== "result" && (
 				<div className="cam-performance-guide cam-info-panel" data-testid="camera-performance-guide">
 					<div className="cam-alert-body">
-						<p role="status">{performanceMessage}</p>
+						<p role="status">{label(performanceMessage)}</p>
 						<ul className="cam-guide-list">
-							<li>Đóng bớt tab và ứng dụng đang dùng camera.</li>
-							<li>Chọn nơi đủ sáng để camera thấy rõ vai và hai tay.</li>
-							<li>Thử Chrome hoặc Edge hỗ trợ GPU, bật tăng tốc đồ họa trong cài đặt trình duyệt.</li>
+							<li>{t("closeOtherTabsAndApps")}</li>
+							<li>{t("chooseASpotWithEnough")}</li>
+							<li>{t("tryChromeOrEdgeWith")}</li>
 						</ul>
 						<button type="button" className="study-button" data-testid="camera-performance-retry"
 							onClick={() => {
@@ -691,10 +687,10 @@ function ActiveCameraPracticePanel({
 								}
 								practice.cancelActive(); practice.retryPractice();
 							}}>
-							<RefreshCw size={16} aria-hidden="true" />Thử lại
+							<RefreshCw size={16} aria-hidden="true" />{t("tryAgain")}
 						</button>
-						{practice.modelLoadSlow && <p>Thử lại sẽ tải lại trang để chuẩn bị camera.</p>}
-						{policy.requiredForProgress && <p className="cam-privacy-caption">Bài này vẫn cần đạt thực hành camera để chuyển tiếp. Bạn có thể xem lại mẫu trong lúc chuẩn bị.</p>}
+						{practice.modelLoadSlow && <p>{t("tryingAgainWillReloadThe")}</p>}
+						{policy.requiredForProgress && <p className="cam-privacy-caption">{t("youStillNeedToPass")}</p>}
 					</div>
 				</div>
 			)}
@@ -702,7 +698,7 @@ function ActiveCameraPracticePanel({
 			{practice.phase === "submitting" && (
 				<div className="cam-submitting" role="status" data-testid="camera-submitting">
 					<Loader2 size={20} className="cam-spin" aria-hidden="true" />
-					<span>Đang chấm và xác nhận kết quả từ máy chủ…</span>
+					<span>{t("scoringAndConfirmingTheResult")}</span>
 				</div>
 			)}
 
@@ -721,12 +717,12 @@ function ActiveCameraPracticePanel({
 					<div className="cam-alert-body">
 						<h3>
 							{practice.phase === "denied"
-								? "Chưa được cấp quyền camera"
+								? t("cameraPermissionNotGranted2")
 								: practice.phase === "no_camera"
-									? "Không tìm thấy camera"
+									? t("cameraNotFound")
 									: practice.phase === "camera_busy"
-										? "Camera đang bận ở ứng dụng khác"
-										: "Thiết bị chưa hỗ trợ xử lý camera"}
+										? t("cameraIsBusyInAnother")
+										: t("thisDeviceDoesnTSupport")}
 						</h3>
 						<p>{practice.captureError}</p>
 						{practice.phase === "denied" && <CameraPermissionSteps />}
@@ -738,7 +734,7 @@ function ActiveCameraPracticePanel({
 								data-testid="camera-retry-open"
 							>
 								<RefreshCw size={16} aria-hidden="true" />
-								Thử lại
+								{t("tryAgain")}
 							</button>
 							<button
 								type="button"
@@ -746,7 +742,7 @@ function ActiveCameraPracticePanel({
 								onClick={onReviewSample}
 							>
 								<Eye size={16} aria-hidden="true" />
-								Xem lại video mẫu
+								{t("watchTheSampleVideoAgain")}
 							</button>
 						</div>
 					</div>
@@ -757,7 +753,7 @@ function ActiveCameraPracticePanel({
 				<div className="cam-alert-box" role="alert" data-testid="camera-capture-error">
 					<AlertCircle size={20} aria-hidden="true" />
 					<div className="cam-alert-body">
-						<h3>Chưa thực hiện được lượt camera</h3>
+						<h3>{t("couldnTCompleteTheCamera")}</h3>
 						<p>{practice.captureError}</p>
 						<div className="cam-actions">
 							<button
@@ -767,7 +763,7 @@ function ActiveCameraPracticePanel({
 								data-testid="camera-retry-open"
 							>
 								<RefreshCw size={16} aria-hidden="true" />
-								Thử lại
+								{t("tryAgain")}
 							</button>
 							<button
 								type="button"
@@ -775,7 +771,7 @@ function ActiveCameraPracticePanel({
 								onClick={onReviewSample}
 							>
 								<Eye size={16} aria-hidden="true" />
-								Xem lại video mẫu
+								{t("watchTheSampleVideoAgain")}
 							</button>
 						</div>
 					</div>
@@ -787,16 +783,15 @@ function ActiveCameraPracticePanel({
 					<AlertCircle size={20} aria-hidden="true" />
 					<div className="cam-alert-body">
 						<h3 ref={resultHeadingRef} tabIndex={-1}>
-							Chưa lưu được kết quả lên máy chủ
+							{t("couldnTSaveTheResult")}
 						</h3>
-						<p>{practice.submitError.message}</p>
+						<p>{label(practice.submitError.message)}</p>
 						{practice.pendingSubmission &&
 							practice.pendingSubmission.payload.outcome !== "BYPASS" &&
 							!practice.pendingSubmission.unscorable && (
 								<div className="cam-preserved-wrap">
 									<p className="cam-preserved-score">
-										Kết quả đo được vẫn đang giữ nguyên: Mức giống mẫu{" "}
-										<strong>
+										{t("yourMeasuredResultIsKept")}{" "}<strong>
 											{Math.round(
 												practice.pendingSubmission.payload.score * 100,
 											)}
@@ -818,7 +813,7 @@ function ActiveCameraPracticePanel({
 							)}
 						{practice.cooldownSeconds > 0 && (
 							<p className="cam-hint-note" role="status">
-								Vui lòng chờ {practice.cooldownSeconds} giây rồi thử gửi lại.
+								{t("pleaseWaitSecondsThenTry", { seconds: practice.cooldownSeconds })}
 							</p>
 						)}
 						<div className="cam-actions">
@@ -832,8 +827,8 @@ function ActiveCameraPracticePanel({
 								>
 									<RefreshCw size={16} aria-hidden="true" />
 									{practice.cooldownSeconds > 0
-										? `Thử gửi lại (${practice.cooldownSeconds}s)`
-										: "Thử gửi lại"}
+										? t("trySendingAgainS", { seconds: practice.cooldownSeconds })
+										: t("trySendingAgain")}
 								</button>
 							)}
 							{practice.hasTemplate && (
@@ -843,7 +838,7 @@ function ActiveCameraPracticePanel({
 									onClick={practice.retryPractice}
 									data-testid="camera-retry-after-error"
 								>
-									Quay lượt mới
+									{t("recordANewAttempt")}
 								</button>
 							)}
 						</div>
@@ -874,25 +869,25 @@ function ActiveCameraPracticePanel({
 						<div className="cam-result-title-wrap">
 							<h3 ref={resultHeadingRef} tabIndex={-1}>
 								{practice.completed.verdict.passed
-									? "Đạt thực hành camera"
+									? t("cameraPracticePassed")
 									: practice.completed.unscorable
-										? "Chưa chấm được lượt này"
-										: "Chưa đạt — Hãy thử lại"}
+										? t("couldnTScoreThisAttempt")
+										: t("notPassedTryAgain")}
 							</h3>
 							<p className="cam-result-lead" role={lowFpsResult ? "status" : undefined}>
 								{lowFpsResult ? practice.completed.tips[0] :
 								practice.completed.verdict.passed
 									? wordStage === "LEARNING"
-										? "Động tác khớp mẫu, bạn có thể chuyển sang bài tiếp theo."
-										: "Động tác khớp mẫu rõ ràng."
+										? t("yourMovementMatchesTheSample")
+										: t("yourMovementClearlyMatchesThe")
 									: practice.completed.unscorable
-										? "Hãy điều chỉnh theo gợi ý bên dưới rồi thử lại."
+										? t("adjustUsingTheTipsBelow")
 										: completedScorePercent !== null &&
 											  completedScorePercent >= scoreThresholdPoints &&
 											  completedQualityPercent !== null &&
 											  completedQualityPercent < qualityThresholdPoints
-											? `Động tác đạt ${completedScorePercent}%, nhưng chất lượng ghi hình mới đạt ${completedQualityPercent}% (cần ${qualityThresholdPoints}%).`
-											: `Cần đạt từ ${scoreThresholdPoints}% để chuyển bài tiếp theo.`}
+											? t("movementScoredButRecordingQuality", { score: completedScorePercent, quality: completedQualityPercent, required: qualityThresholdPoints })
+											: t("youNeedOrHigherTo", { points: scoreThresholdPoints })}
 							</p>
 						</div>
 					</div>
@@ -908,28 +903,28 @@ function ActiveCameraPracticePanel({
 
 					{!lowFpsResult && <div className="cam-metrics-row">
 						<div className="cam-metric">
-							<span className="cam-metric-label">Chất lượng ghi hình</span>
+							<span className="cam-metric-label">{t("recordingQuality")}</span>
 							<strong className="cam-metric-value" data-testid="camera-quality-value">
-								{qualityLevelLabel(
+								{label(qualityLevelLabel(
 									practice.completed.payload.quality,
 									!practice.completed.unscorable,
-								).label}
+								).label)}
 								{!practice.completed.unscorable && completedQualityPercent !== null
 									? ` (${completedQualityPercent}%)`
 									: ""}
 							</strong>
 						</div>
 						<div className="cam-metric">
-							<span className="cam-metric-label">Điểm cao nhất</span>
+							<span className="cam-metric-label">{t("bestScore")}</span>
 							<strong className="cam-metric-value">
-								{completedBestPercent !== null ? `${completedBestPercent}/100` : "Chưa có điểm"}
+								{completedBestPercent !== null ? `${completedBestPercent}/100` : t("noScoreYet")}
 							</strong>
 						</div>
 					</div>}
 
 
-                    {practice.completed.rawAttempt?.components && <section className="cam-component-breakdown" aria-label="Chi tiết động tác">
-                     {([['handShape','Dạng tay'],['pathShape','Đường chuyển động'],['tempo','Nhịp độ']] as const).map(([key,label])=>{
+                    {practice.completed.rawAttempt?.components && <section className="cam-component-breakdown" aria-label={t("movementDetails")}>
+                     {([['handShape',t("handShape")],['pathShape',t("movementPath")],['tempo',t("rhythm")]] as const).map(([key,label])=>{
                       const value=Math.round((practice.completed?.rawAttempt?.components?.[key] ?? 0)*100);
                       return <div key={key}><span>{label} <strong>{value}%</strong></span><progress aria-label={label} value={value} max={100}/></div>;
                      })}
@@ -937,7 +932,7 @@ function ActiveCameraPracticePanel({
 
 					{practice.completed.tips.length > 0 && (
 						<div className="cam-tips-box" data-testid="camera-result-tips">
-							<p className="cam-tips-title">Gợi ý cải thiện:</p>
+							<p className="cam-tips-title">{t("tipsToImprove")}</p>
 							<ul>
 								{(lowFpsResult ? practice.completed.tips.slice(1, 4) : practice.completed.tips.slice(0, practice.completed.unscorable ? 1 : 2)).map((tip) => (
 									<li key={tip}>{tip}</li>
@@ -945,7 +940,7 @@ function ActiveCameraPracticePanel({
 							</ul>
 							{!lowFpsResult && !practice.completed.unscorable && practice.completed.tips.length > 2 && (
 								<details>
-									<summary>Xem thêm gợi ý</summary>
+									<summary>{t("seeMoreTips")}</summary>
 									<ul>
 										{practice.completed.tips.slice(2).map((tip) => (
 											<li key={tip}>{tip}</li>
@@ -957,7 +952,7 @@ function ActiveCameraPracticePanel({
 					)}
 
 					<AttemptAdvice measurements={{components:practice.completed.rawAttempt?.components,previousComponents:practice.completed.rawAttempt?.previousComponents,adviceVariant:practice.completed.rawAttempt?.adviceVariant}} key={practice.completed.payload.attemptId} request={request} word={wordLabel} reasons={practice.completed.payload.reasons} bestScore={practice.completed.verdict.bestScore} />
-{practice.completed.unscorable && practice.unscorableStreak >= 2 && <p role="status">Đứng cách camera ~1 m, đủ sáng, hai tay trong khung</p>}
+{practice.completed.unscorable && practice.unscorableStreak >= 2 && <p role="status">{t("standAbout1MFrom")}</p>}
 					<div className="cam-actions">
 						{practice.hasTemplate && (
 							<button
@@ -967,7 +962,7 @@ function ActiveCameraPracticePanel({
 								data-testid="camera-retry-btn"
 							>
 								<RefreshCw size={16} aria-hidden="true" />
-								Thử lại
+								{t("tryAgain")}
 							</button>
 						)}
 						<button
@@ -977,7 +972,7 @@ function ActiveCameraPracticePanel({
 							data-testid="camera-review-sample-btn"
 						>
 							<Eye size={16} aria-hidden="true" />
-							{practice.completed.unscorable && practice.unscorableStreak >= 2 ? "Xem mẫu rồi thử lại" : "Xem lại mẫu"}
+							{practice.completed.unscorable && practice.unscorableStreak >= 2 ? t("reviewTheSampleThenTry") : t("reviewTheSample")}
 						</button>
 					</div>
 					{reportAttempt && !practice.completed.unscorable && !practice.completed.verdict.bypass && (

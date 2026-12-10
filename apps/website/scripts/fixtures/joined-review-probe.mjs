@@ -1,3 +1,4 @@
+import { i18nResolve } from "./i18n-stubs.mjs";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -124,6 +125,8 @@ globalThis.__n4Nav = {
 
 registerHooks({
 	resolve(s, c, next) {
+		const intl = i18nResolve(s);
+		if (intl) return intl;
 		const parent = decodeURIComponent(c.parentURL ?? "").toLowerCase();
 		if (compiled.has(parent)) {
 			if (s.endsWith("/app-session-guard"))

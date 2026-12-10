@@ -1,3 +1,4 @@
+import { i18nResolve } from './i18n-stubs.mjs';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { existsSync } from 'node:fs';
@@ -72,6 +73,7 @@ globalThis.__cameraCaptureTest = {
 const captureShim = `data:text/javascript,${encodeURIComponent('export const {CameraSession,createPracticeCapture}=globalThis.__cameraCaptureTest;')}`;
 const hookUrl = new URL('../../app/(app)/app/tu-dien/camera-practice/use-camera-practice.ts', import.meta.url);
 const loader = registerHooks({ resolve(specifier, context, next) {
+  const intl = i18nResolve(specifier); if (intl) return intl;
   if (context.parentURL === hookUrl.href && specifier === 'react') return { url: reactShim, shortCircuit: true };
   if (context.parentURL === hookUrl.href && specifier.endsWith('/sign-practice/capture')) return { url: captureShim, shortCircuit: true };
   if (specifier.startsWith('.') && context.parentURL?.startsWith('file:')) {

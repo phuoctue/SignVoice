@@ -13,6 +13,7 @@ import {
 	signCollectionsRoute,
 	studyingRoute,
 } from "../lib/app-routes";
+import { useT } from "../lib/i18n/client";
 import { AppLink } from "./app-link";
 
 function Tab({
@@ -36,20 +37,20 @@ function Tab({
 }
 
 const tabs = [
-	{ label: "Khám phá", href: "/app/tu-dien", Icon: Compass },
-	{ label: "Đang học", href: studyingRoute.next, Icon: BookOpen },
-	{ label: "Bộ sưu tập", href: signCollectionsRoute.next, Icon: LibraryBig },
+	{ label: "learnTabExplore", href: "/app/tu-dien", Icon: Compass },
+	{ label: "studying", href: studyingRoute.next, Icon: BookOpen },
+	{ label: "collections", href: signCollectionsRoute.next, Icon: LibraryBig },
 	{
-		label: "Tiến độ",
+		label: "learnTabProgress",
 		href: learningInsightsRoute.next,
 		Icon: ChartNoAxesCombined,
 	},
 	{
-		label: "Lịch sử học tập",
+		label: "learningHistory",
 		href: learningHistoryRoute.next,
 		Icon: ScrollText,
 	},
-] as const;
+] as const satisfies ReadonlyArray<{ label: string; href: string; Icon: unknown }>;
 
 export function LearningTabs({
 	selected,
@@ -60,19 +61,20 @@ export function LearningTabs({
 	mobileSecondary?: boolean;
 	pending?: boolean;
 }) {
+	const t = useT("app");
 	const links = tabs.map(({ label, href, Icon }, index) => (
 		<Tab key={href} href={href} pending={pending} selected={index === selected}>
 			<Icon strokeWidth={1.85} aria-hidden="true" />
-			{label}
+			{t(label)}
 		</Tab>
 	));
 	return (
 		<>
-			<nav className="hub-tabs" aria-label="Trung tâm học">
+			<nav className="hub-tabs" aria-label={t("learnTabsNav")}>
 				{links}
 			</nav>
 			{mobileSecondary && (
-				<nav className="hub-secondary-tabs" aria-label="Theo dõi học tập">
+				<nav className="hub-secondary-tabs" aria-label={t("learnTabsTracking")}>
 					{links.slice(3)}
 				</nav>
 			)}
