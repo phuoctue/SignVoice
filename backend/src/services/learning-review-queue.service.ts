@@ -34,12 +34,19 @@ async function dayBudgetRead(userId: Types.ObjectId, now: Date, signal: AbortSig
   const since = learningDayRange(date, timeZone).start;
   const [reviewed, sentencesDone] = await Promise.all([
     ReviewQuiz.aggregate<{total: number; ids: string[]}>([
-      {$match: {userId, status: 'COMPLETED', kind: {$in: ['VIDEO_CHOICE', 'VIDEO_RECALL']}, completedAt: {$gte: since, $lte: now}}},
+      // Keep kind bounds for the existing user/status/kind/completedAt index, including legacy quiz kinds.
+      {$match: {userId, status: 'COMPLETED', kind: {$in: ['TEXT', 'CAMERA', 'VIDEO_CHOICE', 'VIDEO_RECALL']},
+        'result.source': {$in: ['sign-ai-camera', 'video-choice', 'video-recall']}, completedAt: {$gte: since, $lte: now}}},
       {$unwind: '$result.items'},
+      {$match: {'result.items.entryId': {$type: 'string'}, 'result.items.score': {$in: [0, 10]}}},
       {$group: {_id: '$result.items.entryId'}}, {$group: {_id: null, total: {$sum: 1}, ids: {$push: '$_id'}}},
     ]).option({maxTimeMS: budget, signal}),
     SentenceExercise.aggregate<{total: number; ids: Types.ObjectId[]}>([
       {$match: {userId, mode: 'REVIEW', answeredAt: {$gte: since, $lte: now}}},
+      {$unionWith: {coll: LearningEvent.collection.name, pipeline: [
+        {$match: {userId, kind: 'SENTENCE_REVIEWED', unitId: {$type: 'objectId'}, createdAt: {$gte: since, $lte: now}}},
+        {$project: {unitId: 1}},
+      ]}},
       {$group: {_id: '$unitId'}}, {$group: {_id: null, total: {$sum: 1}, ids: {$push: '$_id'}}},
     ]).option({maxTimeMS: budget, signal}),
   ]);

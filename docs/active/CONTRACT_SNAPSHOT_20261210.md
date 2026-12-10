@@ -19,6 +19,8 @@ SRS dùng chung cho từ/câu: **1–3–7–14–30 ngày**, chỉ số `review
 
 ## Home và Ôn hôm nay (N1/N4/N7)
 
+**W2 supersedes phần mục tiêu/cap bên dưới:** xem [hợp đồng ôn câu W2](SENTENCE_REVIEW.md#w2--mục-tiêu-mềm-và-hoạt-động-ôn-câu-10122026). Câu có mục tiêu ngày mềm, không khóa tiếp tục khi remaining0; batch vẫn30. REVIEW câu tạo LearningEvent bền vững để Today/insights/chuỗi động lực cộng từ/câu nhất quán, còn rewards/voucher giữ word-only. Ghi chú cũ bên dưới mô tả snapshot trước W2, không phải cap câu hiện hành.
+
 Home giữ `sentenceReview:null` là **chưa biết**, không đổi thành0. Khi tổng due đã biết lớn hơn0, mode là `due`; khi không có due đã biết nhưng progress degraded hoặc số câu chưa biết, mode là `unknown`, không hiện đã ôn xong. Home phát core payload trước khi đợi enrichment cursor/insights bổ sung. Hai hook progress và queue vẫn khởi tạo độc lập; không tuyên bố đã loại bỏ mọi overlap aggregate câu cùng user. Nguồn: [Home model](../../apps/website/lib/learning-today.ts), [Home hooks](../../apps/website/app/%28app%29/app/page.tsx).
 
 `GET /api/v1/learning/review/queue` không nhận filter. Trả `items` có `type:WORD|SENTENCE`, counts `{words,sentences,total,reviewedToday,remaining}`, `dailyLimit,timeZone,date,estimatedMinutes,degraded,message`; số chưa biết là null. Word selection chỉ lấy từ PUBLISHED, topic ACTIVE đã enrollment; ưu tiên từ hay sai (ít nhất3 sự kiện PRACTICE/QUIZ_REVIEWED score0), sau đó hạn ôn. Đầu vào nội bộ tối đa200 từ và200 câu, danh sách gộp cắt theo ngân sách còn lại; tổng due có thể lớn hơn items.

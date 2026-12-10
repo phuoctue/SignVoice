@@ -323,7 +323,7 @@ void main() {
   );
 
   testWidgets(
-    'sentence-only >30 batch, daily cap reached mid-session, wrong feedback preserved, and format preference persisted',
+    'sentence-only >30 batch, soft daily goal reached mid-session, wrong feedback preserved, and format preference persisted',
     (tester) async {
       final previousPlayer = VideoPlayerPlatform.instance;
       VideoPlayerPlatform.instance = FakeSignPlayer();
@@ -416,19 +416,14 @@ void main() {
       );
       expect(find.textContaining('2/42 câu đến hạn'), findsOneWidget);
 
-      // Submit a WRONG answer -> hits daily cap (10/10); feedback stays visible & next becomes finish
+      // Reaching the soft goal preserves feedback and keeps the next sentence available.
       await _tap(tester, find.byKey(const ValueKey('sentence-option-1')));
       await _tap(tester, find.byKey(const ValueKey('sentence-submit-btn')));
       expect(capSentences.submittedAnswers.length, 1);
       expect(find.text('Chưa đúng'), findsOneWidget);
-      expect(find.text('Xem tổng kết & về Ôn hôm nay'), findsOneWidget);
-
-      await _tap(tester, find.byKey(const ValueKey('sentence-finish-btn')));
-      expect(find.text('Bạn đã đạt mục tiêu ôn hôm nay!'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('sentence-completion-restart-btn')),
-        findsNothing,
-      );
+      expect(find.byKey(const ValueKey('sentence-next-unit-btn')), findsOneWidget);
+      await _tap(tester, find.byKey(const ValueKey('sentence-next-unit-btn')));
+      expect(find.byKey(const ValueKey('sentence-submit-btn')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -597,7 +592,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _capture(tester, key, 'N4-flutter-today-mixed-$suffix.png');
+        await _capture(tester, key, 'W2-flutter-today-mixed-$suffix.png');
         expect(tester.takeException(), isNull);
 
         final sentKey = GlobalKey();
@@ -624,7 +619,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _capture(tester, sentKey, 'N4-flutter-sentence-batch-$suffix.png');
+        await _capture(tester, sentKey, 'W2-flutter-sentence-batch-$suffix.png');
         expect(tester.takeException(), isNull);
       }
     },

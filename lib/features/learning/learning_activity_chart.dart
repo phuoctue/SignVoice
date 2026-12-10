@@ -131,7 +131,7 @@ class _LearningActivityChartState extends State<LearningActivityChart> {
                           button: true,
                           selected: (selected ?? widget.days.length - 1) == i,
                           label:
-                              '${widget.days[i]['date']}: học ${count(widget.days[i], 'learned')} từ, ôn ${count(widget.days[i], 'reviewed')} từ',
+                              '${widget.days[i]['date']}: học ${count(widget.days[i], 'learned')} từ, ôn ${count(widget.days[i], 'reviewed')} từ/câu',
                           child: Tooltip(
                             message:
                                 '${widget.days[i]['date']}: học ${count(widget.days[i], 'learned')}, ôn ${count(widget.days[i], 'reviewed')}',
@@ -262,7 +262,7 @@ class _LearningActivityChartState extends State<LearningActivityChart> {
         ),
         const SizedBox(height: 12),
         Text(
-          'Ngày ${dateLabel(chosen['date'])}: học ${count(chosen, 'learned')} từ · ôn ${count(chosen, 'reviewed')} từ',
+          'Ngày ${dateLabel(chosen['date'])}: học ${count(chosen, 'learned')} từ · ôn ${count(chosen, 'reviewed')} từ/câu',
         ),
         Text(
           widget.onDaySelected == null

@@ -8,6 +8,7 @@ import {learningRetention} from './learning-retention.service';
 import {learningMistakes} from './learning-mistakes.service';
 import {DEFAULT_LEARNING_TIMEZONE, learningDay, learningDayRange, learningTimezone, mongoLearningDay, shiftLearningDay} from './learning-day';
 import {LEARNING_READ_OPTIONS} from './learning-query';
+import {sentenceActivityUnion} from './sentence-review-activity';
 export {learningDayRange} from './learning-day';
 
 /** Self ratings, plus practice runs that actually promoted a word. */
@@ -31,8 +32,10 @@ function reviewStages(userId: Types.ObjectId, start: Date, now: Date, timeZone: 
     { $match: { userId, status: 'COMPLETED', 'result.source': { $in: ['sign-ai-camera', 'video-choice', 'video-recall'] }, completedAt: { $gte: start, $lte: now } } },
     { $unwind: '$result.items' },
     { $match: { 'result.items.entryId': { $type: 'string' }, 'result.items.score': { $in: [0, 10] } } },
-    { $group: { _id: { day: mongoLearningDay('$completedAt', timeZone), entry: '$result.items.entryId' }, lastQuizAt: { $max: '$completedAt' } } },
-    { $group: { _id: '$_id.day', reviewed: { $sum: 1 }, lastQuizAt: { $max: '$lastQuizAt' } } },
+    {$project: {date: mongoLearningDay('$completedAt', timeZone), entry: '$result.items.entryId', lastQuizAt: '$completedAt'}},
+    sentenceActivityUnion(userId, start, now, timeZone),
+    {$group: {_id: {day: '$date', entry: {$ifNull: ['$entry', {$concat: ['sentence:', '$sentence']}]}}, lastQuizAt: {$max: '$lastQuizAt'}}},
+    {$group: {_id: '$_id.day', reviewed: {$sum: 1}, lastQuizAt: {$max: '$lastQuizAt'}}},
   ];
 }
 function savedGoals(settings: { learningGoals?: { newWords?: number; reviewWords?: number } } | null) {
