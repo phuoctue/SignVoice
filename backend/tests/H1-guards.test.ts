@@ -22,7 +22,7 @@ const mediaId = createHash('sha256').update('H1 template').digest('hex');
 const bytes = JSON.stringify({version: 1, mediaId});
 let app: Awaited<ReturnType<typeof createApp>>, auth: string, userId: Types.ObjectId, topicId: Types.ObjectId, entryId: Types.ObjectId;
 const cameraBody = (overrides = {}) => ({attemptId: 'h1_attempt_01', entryId: String(entryId), score: .5, quality: .9,
-  templateVersion: '1', scorerVersion: 'landmark-dtw-v1', durationMs: 1000, outcome: 'PASS', ...overrides});
+  templateVersion: '1', scorerVersion: 'landmark-dtw-v2', durationMs: 1000, outcome: 'PASS', ...overrides});
 const camera = (overrides = {}) => request(app).post(`/api/v1/learning/topics/${topicId}/camera-attempts`).set('Authorization', auth).send(cameraBody(overrides));
 const quiz = async (overrides = {}) => ReviewQuiz.create({userId, topicId, kind: 'CAMERA', createdAt: new Date(Date.now() - 5000),
   questions: [{entryId: String(entryId), word: 'Xin chào', aliases: [], videoUrl: '', thumbnailUrl: '', imageUrls: []}], ...overrides});

@@ -113,6 +113,32 @@ double motionEnergy(NormalizedClip c) {
   return count > 0 ? math.sqrt(sum / count) : 0;
 }
 
+/// Motion energy of a clip in which the pose is visible in only some frames.
+/// Frames without a pose are anchored to the hand itself, so the wrist jumps
+/// wherever the anchor switches: a resting hand would look as if it moved.
+/// Wrist steps count only between two frames with a visible pose.
+double posedMotionEnergy(NormalizedClip c) {
+  var sum = 0.0, count = 0;
+  for (var d = 0; d < 130; d++) {
+    var variation = 0.0, observed = false;
+    for (var t = 1; t < c.frames; t++) {
+      final i = t * 134 + d, j = i - 134;
+      if (c.mask[i] != 1 || c.mask[j] != 1) continue;
+      if (d >= 126 &&
+          !(c.mask[t * 134 + 130] == 1 && c.mask[(t - 1) * 134 + 130] == 1)) {
+        continue;
+      }
+      variation += (c.features[i] - c.features[j]).abs();
+      observed = true;
+    }
+    if (observed) {
+      sum += variation * variation;
+      count++;
+    }
+  }
+  return count > 0 ? math.sqrt(sum / count) : 0;
+}
+
 /// D1 wrist and nose weights differ; compare in shoulder-width units.
 bool referenceHandNearFace(NormalizedClip reference, int t) {
   final i = t * 134;

@@ -99,7 +99,20 @@ const extractChao = frames => {
   const clip = extractClip(frames, chaoOwner.aspect, 'right', chao.frames);
   return { ...clip, mask: clip.observedMask };
 };
+// CAMHANDB: shoulders lost in some frames, a lowered salute and a frozen hand must keep failing; the genuine clip passes while the height stays measurable.
+const loseShoulders = (frames, fraction) => frames.map((f, i) => (i % 10 < fraction * 10 ? { ...f, pose: f.pose.map((p, j) => (j === 11 || j === 12 ? [p[0], p[1], p[2], 0] : p)) } : f));
+const lowerHands = (frames, dy) => frames.map(f => ({ ...f, hands: f.hands.map(h => h && h.map(p => [p[0], p[1] + dy, p[2]])) }));
+const frozenAt = frames => frames.map((f, i) => ({ ...f, hands: frames[12].hands.map(h => h && h.map(p => [p[0] + Math.sin(i) * 0.002, p[1] + Math.cos(i * 1.7) * 0.002, p[2]])), pose: frames[12].pose }));
 templates.chao = chao;
+Object.assign(queries, {
+  chaoHalfShoulders: extractChao(loseShoulders(chaoOwner.frames, .5)),
+  chaoNoPose: extractChao(loseShoulders(chaoOwner.frames, 1)),
+  chaoLowered: extractChao(lowerHands(chaoOwner.frames, .3)),
+  chaoLoweredHalfShoulders: extractChao(loseShoulders(lowerHands(chaoOwner.frames, .3), .5)),
+  chaoLoweredNoPose: extractChao(loseShoulders(lowerHands(chaoOwner.frames, .3), 1)),
+  chaoFrozen: extractChao(frozenAt(chaoOwner.frames)),
+  chaoRestingHalfShoulders: extractChao(loseShoulders(without(chaoOwner.frames, 0), .5)),
+});
 Object.assign(queries, {
   chaoLeft: extractChao(chaoOwner.frames),
   chaoRight: extractChao(flip(chaoOwner.frames)),
@@ -115,6 +128,13 @@ add('one-handed chào: right hand alone', 'chaoRightAlone', 'chao');
 add('one-handed chào: only the resting hand', 'chaoRestingOnly', 'chao');
 add('one-handed chào: only the resting hand, mirrored', 'chaoRestingOnlyMirrored', 'chao');
 add('one-handed chào: owner bạn khỏe không clip is another sign', 'owner', 'chao');
+add('one-handed chào: shoulders lost in half the frames still passes', 'chaoHalfShoulders', 'chao');
+add('one-handed chào: no pose at all is capped (height unmeasurable)', 'chaoNoPose', 'chao');
+add('one-handed chào: lowered hand', 'chaoLowered', 'chao');
+add('one-handed chào: lowered hand, shoulders lost in half the frames', 'chaoLoweredHalfShoulders', 'chao');
+add('one-handed chào: lowered hand, no pose at all', 'chaoLoweredNoPose', 'chao');
+add('one-handed chào: frozen hand with detector jitter', 'chaoFrozen', 'chao');
+add('one-handed chào: only the resting hand, shoulders lost in half the frames', 'chaoRestingHalfShoulders', 'chao');
 add('two-handed bạn khỏe không with the owner chào clip is another sign', 'chaoLeft', 'correct');
 const chaoReference = matcher.decodeTemplate(chao);
 const chaoActive = matcher.activeHandSlot(chaoReference);
