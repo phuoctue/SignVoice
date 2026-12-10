@@ -30,6 +30,21 @@ class QualityPolicy {
       minMotionRatio,
       minDirectionCosine,
       minPhaseCoverage;
+
+  /// Same policy with the first-to-last displacement checks relaxed (one-handed signs).
+  QualityPolicy withoutPhaseChecks() => QualityPolicy(
+    minCoverage: minCoverage,
+    minPoseCoverage: minPoseCoverage,
+    minFps: _fpsOverridden ? minFps : null,
+    minDurationMs: minDurationMs,
+    minSourceFrames: minSourceFrames,
+    maxGapMs: _gapOverridden ? maxGapMs : null,
+    minMotion: minMotion,
+    minMotionRatio: minMotionRatio,
+    minDirectionCosine: -1,
+    minPhaseCoverage: 0,
+  );
+
   bool get valid =>
       [
         minCoverage,
@@ -89,6 +104,32 @@ double motionEnergy(NormalizedClip c) {
         variation += (c.features[i] - c.features[j]).abs();
         observed = true;
       }
+    }
+    if (observed) {
+      sum += variation * variation;
+      count++;
+    }
+  }
+  return count > 0 ? math.sqrt(sum / count) : 0;
+}
+
+/// Motion energy of a clip in which the pose is visible in only some frames.
+/// Frames without a pose are anchored to the hand itself, so the wrist jumps
+/// wherever the anchor switches: a resting hand would look as if it moved.
+/// Wrist steps count only between two frames with a visible pose.
+double posedMotionEnergy(NormalizedClip c) {
+  var sum = 0.0, count = 0;
+  for (var d = 0; d < 130; d++) {
+    var variation = 0.0, observed = false;
+    for (var t = 1; t < c.frames; t++) {
+      final i = t * 134 + d, j = i - 134;
+      if (c.mask[i] != 1 || c.mask[j] != 1) continue;
+      if (d >= 126 &&
+          !(c.mask[t * 134 + 130] == 1 && c.mask[(t - 1) * 134 + 130] == 1)) {
+        continue;
+      }
+      variation += (c.features[i] - c.features[j]).abs();
+      observed = true;
     }
     if (observed) {
       sum += variation * variation;

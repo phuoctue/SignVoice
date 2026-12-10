@@ -33,7 +33,7 @@ export function cameraPolicy() {
   const enabled = process.env.CAMERA_GATE_ENABLED !== 'false';
   return { enabled, thresholds: { score: threshold(process.env.CAMERA_PASS_SCORE, CAMERA_PASS_SCORE),
     quality: threshold(process.env.CAMERA_QUALITY_THRESHOLD, 0.8) },
-  scorerVersion: version.safeParse(process.env.CAMERA_SCORER_VERSION).success ? process.env.CAMERA_SCORER_VERSION! : 'landmark-dtw-v1',
+  scorerVersion: version.safeParse(process.env.CAMERA_SCORER_VERSION).success ? process.env.CAMERA_SCORER_VERSION! : 'landmark-dtw-v2',
   requiredForProgress: enabled, bypassReasons: [...CAMERA_BYPASS_REASONS], allowedTemplateStatuses: allowedTemplateStatuses() };
 }
 interface CameraProgress {

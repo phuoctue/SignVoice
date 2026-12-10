@@ -151,6 +151,8 @@ export type ContentReviewCategory = {
 };
 
 export type ContentReviewQuery = {
+  meaningEnStatus?: MeaningEnInput["status"];
+  meaningEnSource?: MeaningEnInput["source"];
 	tab?: ContentReviewQueueTab;
 	preset?: ContentReviewFilterPreset;
 	reviewStatus?: EditorialReviewStatus;
@@ -432,6 +434,8 @@ export function buildContentReviewUrl(query: ContentReviewQuery = {}): ApiPath {
 	if (source) {
 		params.set("source", source);
 	}
+  if (query.meaningEnStatus) params.set("meaningEnStatus", query.meaningEnStatus);
+  if (query.meaningEnSource) params.set("meaningEnSource", query.meaningEnSource);
 	if (typeof needsReview === "boolean") {
 		params.set("needsReview", needsReview ? "true" : "false");
 	}

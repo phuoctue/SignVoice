@@ -118,7 +118,7 @@ export type CameraErrorInfo = {
 export const DEFAULT_CAMERA_POLICY: Readonly<CameraPolicy> = Object.freeze({
 	enabled: false,
 	thresholds: { score: 0.5, quality: 0.8 },
-	scorerVersion: "landmark-dtw-v1",
+	scorerVersion: "landmark-dtw-v2",
 	requiredForProgress: false,
 	bypassReasons: [...CAMERA_BYPASS_REASONS],
 	allowedTemplateStatuses: ["READY"] as CameraTemplateStatus[],

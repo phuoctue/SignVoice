@@ -460,7 +460,10 @@ test("due batch is bounded, decoded without answer fields and requests the revie
 });
 
 test("pickPracticeSentenceUnits selects up to 5 unlocked WATCH_AND_PICK_MEANING units prioritizing unmastered ones", () => {
-	const base = decodeTopicSentences(sampleTopicSentencesDto())!;
+	const base = decodeTopicSentences(sampleTopicSentencesDto());
+	assert.ok(base);
+	const progress = base.units[0].progress;
+	assert.ok(progress);
 	const makeUnit = (idx: number, opts: { locked?: boolean; meaningCorrect?: boolean; watch?: boolean }) => ({
 		...base.units[0],
 		id: `0123456789abcdef0123450${idx}`,
@@ -473,7 +476,7 @@ test("pickPracticeSentenceUnits selects up to 5 unlocked WATCH_AND_PICK_MEANING 
 			: opts.watch === false
 				? (["ARRANGE_SIGNS"] as ("WATCH_AND_PICK_MEANING" | "ARRANGE_SIGNS")[])
 				: (["WATCH_AND_PICK_MEANING"] as ("WATCH_AND_PICK_MEANING" | "ARRANGE_SIGNS")[]),
-		progress: opts.meaningCorrect == null ? null : { ...base.units[0].progress!, meaningCorrect: opts.meaningCorrect },
+		progress: opts.meaningCorrect == null ? null : { ...progress, meaningCorrect: opts.meaningCorrect },
 	});
 
 	const mixed = [
