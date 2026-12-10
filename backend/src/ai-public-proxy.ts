@@ -100,7 +100,10 @@ export function attachAiPublicProxy(
         await assertTrialActive(req.user!.id);
         try {
           await new Promise<void>((resolve, reject) => parseCompose(req, res, error => error ? reject(error) : resolve()));
-        } catch {
+        } catch (error) {
+          if (error && typeof error === 'object' && 'type' in error && error.type === 'entity.too.large') {
+            next(error); return;
+          }
           failure(res, 400, 'INVALID_INPUT', 'Nội dung gửi lên không hợp lệ.'); return;
         }
         if (!req.is('application/json') || !req.body || Array.isArray(req.body) || Object.keys(req.body).length === 0) {
