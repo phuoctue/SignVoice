@@ -12,7 +12,11 @@ const nextConfig = {
     return [{source: '/admin/sessions', destination: '/app/quan-tri/phien-dang-nhap', permanent: false}];
   },
   async headers() {
-    return ["/:auth(dang-nhap|dang-ky|quen-mat-khau|dat-lai-mat-khau)", "/app/:path*"].map((source) => ({
+    return [
+      "/:auth(dang-nhap|dang-ky|quen-mat-khau|dat-lai-mat-khau)",
+      "/en/:auth(dang-nhap|dang-ky|quen-mat-khau|dat-lai-mat-khau)",
+      "/app/:path*",
+    ].map((source) => ({
       source, headers: [{ key: "Cache-Control", value: "no-store" }],
     }));
   },

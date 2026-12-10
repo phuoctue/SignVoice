@@ -80,6 +80,13 @@ test("pageMetadata sets canonical on signvoice.id.vn, noindex by default, Open G
     const meta = pageMetadata("/", "SignVoice", "Mô tả");
     assert.deepEqual(meta.robots, { index: true, follow: true });
   });
+
+  withEnv({ WEBSITE_INDEXABLE: undefined, WEBSITE_CANONICAL_ORIGIN: "https://signvoice.id.vn" }, () => {
+    const metaEn = pageMetadata("/en", "SignVoice – Learn Vietnamese Sign Language", "English description", false, "en");
+    assert.equal(String(metaEn.alternates?.canonical), "https://signvoice.id.vn/en");
+    assert.equal(metaEn.openGraph?.locale, "en_US");
+    assert.deepEqual(metaEn.robots, { index: false, follow: true });
+  });
 });
 
 test("JSON-LD builders emit valid WebSite + SearchAction and DefinedTerm schemas with XSS-safe serialization", () => {
@@ -93,6 +100,12 @@ test("JSON-LD builders emit valid WebSite + SearchAction and DefinedTerm schemas
     assert.equal(action["@type"], "SearchAction");
     assert.equal(action.target.urlTemplate, "https://signvoice.id.vn/tu-dien?search={search_term_string}");
     assert.equal(action["query-input"], "required name=search_term_string");
+
+    const siteEn = websiteJsonLd("en");
+    assert.equal(siteEn.url, "https://signvoice.id.vn/en");
+    assert.equal(siteEn.inLanguage, "en");
+    const actionEn = siteEn.potentialAction as { target: { urlTemplate: string } };
+    assert.equal(actionEn.target.urlTemplate, "https://signvoice.id.vn/en/tu-dien?search={search_term_string}");
 
     const term = definedTermJsonLd({
       id: "000000000000000000000001",

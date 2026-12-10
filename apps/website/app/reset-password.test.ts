@@ -25,3 +25,12 @@ test("maps failures without echoing server details", () => {
   assert.match(resetMessage(429, "", "30"), /30 giây/);
   assert.match(resetMessage(500), /Không thể đổi mật khẩu/);
 });
+
+test("supports localized English password validation and reset failure messages", () => {
+  const invalid = validateNewPassword("short", "mismatch", "en");
+  assert.match(invalid.password ?? "", /8–128 characters/i);
+  assert.match(invalid.confirmation ?? "", /don't match/i);
+  assert.match(resetMessage(400, "BAD_REQUEST", undefined, "en"), /expired or was already used/i);
+  assert.match(resetMessage(429, "", "30", "en"), /30s/);
+  assert.match(resetMessage(500, "INTERNAL", undefined, "en"), /Couldn't update your password/i);
+});

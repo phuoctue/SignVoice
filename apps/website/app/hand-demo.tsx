@@ -192,10 +192,12 @@ function registerSubscriber(sub: Subscriber): () => void {
 export function SignSimulationSvg({
   className = "hand-demo",
   titleId,
+  svgTitle = "Sơ đồ khuôn mặt và bàn tay 21 khớp minh họa chuyển động đưa tay lên trán rồi hướng ra ngoài cho “Xin chào”",
   viewBox = "0 0 360 270",
 }: {
   className?: string;
   titleId?: string;
+  svgTitle?: string;
   viewBox?: string;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -238,7 +240,7 @@ export function SignSimulationSvg({
       aria-labelledby={titleId}
       aria-hidden={titleId ? undefined : "true"}
     >
-      <title id={titleId}>Sơ đồ khuôn mặt và bàn tay 21 khớp minh họa chuyển động đưa tay lên trán rồi hướng ra ngoài cho “Xin chào”</title>
+      <title id={titleId}>{svgTitle}</title>
       <g className="hand-face">
         <path className="hand-face-shoulders" d={shouldersPath} />
         <path className="hand-face-neck" d={neckPath} />
@@ -269,15 +271,23 @@ export function SignSimulationSvg({
   );
 }
 
-export function HandDemo() {
+export function HandDemo({
+  caption = "Mô phỏng 21 khớp bàn tay",
+  badge = "Minh họa",
+  svgTitle,
+}: {
+  caption?: string;
+  badge?: string;
+  svgTitle?: string;
+} = {}) {
   return <section className="demo-frame" aria-labelledby="demo-word">
     <div className="demo-heading">
       <div className="demo-heading-top">
-        <p><span aria-hidden="true" /> Mô phỏng 21 khớp bàn tay</p>
-        <span className="stage-demo-pill">Minh họa</span>
+        <p><span aria-hidden="true" /> {caption}</p>
+        <span className="stage-demo-pill">{badge}</span>
       </div>
-      <h2 id="demo-word">Xin chào</h2>
+      <h2 id="demo-word" lang="vi">Xin chào</h2>
     </div>
-    <SignSimulationSvg className="hand-demo" titleId="hand-demo-title" />
+    <SignSimulationSvg className="hand-demo" titleId="hand-demo-title" svgTitle={svgTitle} />
   </section>;
 }

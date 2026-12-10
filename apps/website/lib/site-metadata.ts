@@ -1,5 +1,6 @@
 import "server-only";
 import type { Metadata, MetadataRoute } from "next";
+import type { Locale } from "./i18n/types.ts";
 
 export function canonicalOrigin() {
   const raw = process.env.WEBSITE_CANONICAL_ORIGIN ?? "https://signvoice.id.vn";
@@ -28,7 +29,7 @@ export function robotsConfig(): MetadataRoute.Robots {
   };
 }
 
-export function pageMetadata(path: string, title: string, description: string, filtered = false): Metadata {
+export function pageMetadata(path: string, title: string, description: string, filtered = false, locale: Locale = "vi"): Metadata {
   const origin = canonicalOrigin();
   const url = new URL(path, origin);
   const shareImage = new URL("/website-assets/share.png", origin);
@@ -40,7 +41,7 @@ export function pageMetadata(path: string, title: string, description: string, f
     openGraph: {
       type: "website",
       siteName: "SignVoice",
-      locale: "vi_VN",
+      locale: locale === "en" ? "en_US" : "vi_VN",
       url,
       title,
       description,
@@ -48,7 +49,7 @@ export function pageMetadata(path: string, title: string, description: string, f
         url: shareImage,
         width: 1200,
         height: 630,
-        alt: "Biểu tượng bàn tay và tên SignVoice",
+        alt: locale === "en" ? "SignVoice hand mark and wordmark" : "Biểu tượng bàn tay và tên SignVoice",
       }],
     },
     twitter: {
@@ -70,19 +71,20 @@ export function serializeJsonLd(data: Record<string, unknown>): string {
     .replace(/\u2029/g, "\\u2029");
 }
 
-export function websiteJsonLd(): Record<string, unknown> {
+export function websiteJsonLd(locale: Locale = "vi"): Record<string, unknown> {
   const origin = canonicalOrigin();
+  const isEn = locale === "en";
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "SignVoice",
-    url: origin,
-    inLanguage: "vi",
+    url: isEn ? `${origin}/en` : origin,
+    inLanguage: locale,
     potentialAction: {
       "@type": "SearchAction",
       target: {
         "@type": "EntryPoint",
-        urlTemplate: `${origin}/tu-dien?search={search_term_string}`,
+        urlTemplate: `${origin}${isEn ? "/en" : ""}/tu-dien?search={search_term_string}`,
       },
       "query-input": "required name=search_term_string",
     },

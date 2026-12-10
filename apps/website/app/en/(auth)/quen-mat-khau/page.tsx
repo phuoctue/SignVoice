@@ -1,1 +1,1 @@
-export { default, metadata } from "../../../(auth)/quen-mat-khau/page";
+export { default, generateMetadata } from "../../../(auth)/quen-mat-khau/page";

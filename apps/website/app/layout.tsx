@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 import { SessionLearningReconciler } from "../components/session-learning-reconciler";
 import { LocaleProvider } from "../lib/i18n/client";
-import { getLocale, getMessages } from "../lib/i18n/server";
+import { getLocale, getMessages, getT } from "../lib/i18n/server";
 
 // The Express ingress supplies a different script nonce for each HTML response.
 export const dynamic = "force-dynamic";
@@ -12,11 +12,14 @@ export const dynamic = "force-dynamic";
 const bodyFont = new URL("../public/website-assets/be-vietnam-pro-400.woff2", import.meta.url);
 const headingFont = new URL("../public/website-assets/be-vietnam-pro-600.woff2", import.meta.url);
 
-export const metadata: Metadata = {
-  title: "SignVoice",
-  description: "Tra cứu từ điển, xem video mẫu và luyện giao tiếp ngôn ngữ ký hiệu Việt Nam cùng SignVoice.",
-  icons: "/website-assets/signvoice-mark.svg",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT("shell");
+  return {
+    title: "SignVoice",
+    description: t("siteDescription"),
+    icons: "/website-assets/signvoice-mark.svg",
+  };
+}
 
 const themeScript = `try {
   const root = document.documentElement;
