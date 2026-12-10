@@ -148,7 +148,7 @@ it('profiles realistic learning HTTP flows and bounds sentence batch query growt
   let attempt = 0;
   const cameraCooldown = () => LearningEvent.collection.updateMany({userId, kind: 'CAMERA'}, {$set: {createdAt: new Date(Date.now() - 2001)}}).then(() => {});
   await measure('camera bypass missing template', () => post(`${topic}/camera-attempts`, {attemptId: `profile_camera_${++attempt}`, entryId: String(words[0]._id),
-    score: 0, quality: 0, templateVersion: '1', scorerVersion: 'landmark-dtw-v1', durationMs: 0, outcome: 'BYPASS', bypassReason: 'NO_TEMPLATE'}), 3, cameraCooldown);
+    score: 0, quality: 0, templateVersion: '1', scorerVersion: 'landmark-dtw-v2', durationMs: 0, outcome: 'BYPASS', bypassReason: 'NO_TEMPLATE'}), 3, cameraCooldown);
   await measure('quiz start cold', () => post(`${topic}/quiz`, {format: 'CAMERA'}), 3, async () => {
     await ReviewQuiz.deleteMany({userId});
     await WordProgress.updateMany({userId, topicId: topics[0]}, {$set: {stage: 'REVIEW', reviewedAt: null, nextReviewAt: new Date(0)}});
@@ -191,7 +191,7 @@ it('profiles realistic learning HTTP flows and bounds sentence batch query growt
   await DictionaryEntry.updateOne({_id: words[0]._id}, {$set: {videoUrl: `https://zz-last.example/sign-media/${mediaId}.mp4`}});
   let readyAttempt = 0;
   await measure('camera READY attempt', () => post(`${topic}/camera-attempts`, {attemptId: `profile_ready_${++readyAttempt}`, entryId: String(words[0]._id),
-    score: .9, quality: .9, templateVersion: '1', scorerVersion: 'landmark-dtw-v1', durationMs: 4000, outcome: 'PASS'}), 3, cameraCooldown);
+    score: .9, quality: .9, templateVersion: '1', scorerVersion: 'landmark-dtw-v2', durationMs: 4000, outcome: 'PASS'}), 3, cameraCooldown);
   await measure('public template old origin', () => get(`/sign-media/tpl/${mediaId}.json`));
   auth = originalAuth; userId = originalUser; clientIp = '192.0.2.1';
   console.log('V47_ENDPOINT_PROFILE', JSON.stringify({fixture: {topics: 312, words: 3600, sentenceUnits: 73, enrolledWords: 200}, results}));
