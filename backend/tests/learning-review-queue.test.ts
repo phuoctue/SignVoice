@@ -1,7 +1,7 @@
 import {legacyGuestResponse} from './guest-fixture';
 import {afterAll, beforeAll, beforeEach, expect, it, vi} from 'vitest';
 import request from 'supertest';
-import {Aggregate, Types} from 'mongoose';
+import mongoose, {Aggregate, Types} from 'mongoose';
 import {createApp} from '../src/app';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {Category, DictionaryEntry} from '../src/models';
@@ -17,6 +17,7 @@ let app: Awaited<ReturnType<typeof createApp>>, auth: string, user: Types.Object
 const base = '/api/v1/learning/review';
 beforeAll(async () => {
   await connectDatabase(); app = await createApp();
+  await Promise.all(Object.values(mongoose.models).map(model => model.init()));
   const res = await legacyGuestResponse();
   auth = `Bearer ${res.body.data.tokens.accessToken}`; user = new Types.ObjectId(res.body.data.user.id);
 });
@@ -47,17 +48,33 @@ it.each([false, true])('overlapping Home reads avoid false degradation and isola
   const started = new Promise<void>(resolve => {entered = resolve;});
   const original = Aggregate.prototype.exec;
   let held = false;
+  let queryDeadline!: AbortSignal;
   const spy = vi.spyOn(Aggregate.prototype, 'exec').mockImplementation(async function(this: Aggregate<unknown[]>) {
     if (this.model().modelName === SentenceProgress.modelName && !held) {
-      held = true; entered(); await gate;
+      held = true;
+      queryDeadline = this.options.signal as AbortSignal;
+      const result = original.call(this);
+      entered();
+      const rows = await result;
+      // Hold the result after MongoDB runs, so the test gate cannot expire its query deadline.
+      await gate;
+      return rows;
     }
     return original.call(this);
   });
+  const pending: Promise<unknown>[] = [];
   try {
     const progressPath = '/api/v1/learning/progress', queuePath = `${base}/queue`;
     const first = request(app).get(queueFirst ? queuePath : progressPath).set('Authorization', auth).then(res => res);
+    pending.push(first);
     await started;
+    // Exercise overlap even after the real query deadline has expired.
+    await new Promise<void>(resolve => {
+      if (queryDeadline.aborted) resolve();
+      else queryDeadline.addEventListener('abort', () => resolve(), {once: true});
+    });
     const second = request(app).get(queueFirst ? progressPath : queuePath).set('Authorization', auth).then(res => res);
+    pending.push(second);
     const other = await legacyGuestResponse();
     const otherQueue = await request(app).get(`${base}/queue`)
       .set('Authorization', `Bearer ${other.body.data.tokens.accessToken}`).expect(200);
@@ -71,7 +88,7 @@ it.each([false, true])('overlapping Home reads avoid false degradation and isola
     }
     expect(results[queueFirst ? 1 : 0].body.data.summary.sentenceReview).toBe(1);
     expect(results[queueFirst ? 0 : 1].body.data.counts).toMatchObject({words: 6, sentences: 1});
-  } finally {release(); spy.mockRestore();}
+  } finally {release(); await Promise.allSettled(pending); spy.mockRestore();}
 });
 it('yêu cầu xác thực cho cả hai route và từ chối CAMERA/thời lượng sai', async () => {
   await request(app).get(`${base}/queue`).expect(401);

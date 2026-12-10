@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
 import { insightsRead } from "../lib/app-reads";
 import { appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, isCommunicatePath, learningHistoryRoute, learningInsightsRoute, mistakesNotebookRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, staffRoute, studyingRoute, todayReviewRoute, topicPath } from "../lib/app-routes";
-import { readSessionHints, record } from "../lib/auth-session";
+import { readSessionHints, record, rememberDisplayName } from "../lib/auth-session";
 import { backLabelForPath, safeFromPath } from "../lib/back-target";
 import { syncDisplayPrefsFromStorage } from "../lib/display-prefs";
 import { notify } from "../lib/notify";
@@ -214,11 +214,12 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
       const detail = event instanceof CustomEvent ? record(event.detail) : undefined;
       if (typeof detail?.displayName === "string" && typeof detail.email === "string") {
         setSavedProfile({ displayName: detail.displayName, email: detail.email });
+        if (account.id && !isGuest) rememberDisplayName(window.localStorage, account.id, detail.displayName);
       }
     }
     window.addEventListener("signvoice:profile-saved", profileSaved);
     return () => window.removeEventListener("signvoice:profile-saved", profileSaved);
-  }, []);
+  }, [account.id, isGuest]);
   const desktop = useDesktopLayout();
   const inbox = useNotifications();
   const goal = useDailyGoal(path, desktop);

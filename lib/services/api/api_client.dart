@@ -109,6 +109,14 @@ class ApiClient {
   Future<void>? _refreshing;
   bool _loggingOut = false;
   int _sessionEpoch = 0;
+  final _sessionRequests = <Completer<void>>{};
+  void _abortSessionRequests() {
+    for (final request in _sessionRequests) {
+      if (!request.isCompleted) request.complete();
+    }
+    _sessionRequests.clear();
+  }
+
   Future<void> _sessionWrites = Future<void>.value();
   final _reads = <String, Future<dynamic>>{};
   int _readGeneration = 0;
@@ -129,6 +137,7 @@ class ApiClient {
   }
 
   int beginAuthentication() {
+    _abortSessionRequests();
     _learningMetrics.clear();
     _revokeOfflineSession();
     _invalidateReads();
@@ -285,6 +294,7 @@ class ApiClient {
 
   Future<void> _invalidateSession({int? expectedEpoch}) async {
     if (expectedEpoch != null && expectedEpoch != _sessionEpoch) return;
+    _abortSessionRequests();
     _learningMetrics.clear();
     _revokeOfflineSession();
     final epoch = ++_sessionEpoch;
@@ -336,6 +346,7 @@ class ApiClient {
     if (expectedEpoch != null) {
       checkSession(expectedEpoch);
     } else {
+      _abortSessionRequests();
       _sessionEpoch++;
     }
     _offlineSessionEnded = false;
@@ -351,6 +362,7 @@ class ApiClient {
         store.recordLogout();
       }
       _loggingOut = true;
+      _abortSessionRequests();
       _revokeOfflineSession();
       final pending = _refreshing;
       if (pending != null) {
@@ -469,6 +481,7 @@ class ApiClient {
     dynamic body,
     bool requiresAuth = true,
     Duration? timeout,
+    Future<void>? abortTrigger,
   }) => _learningMetrics.request(
     endpoint,
     method,
@@ -480,6 +493,7 @@ class ApiClient {
       body: body,
       requiresAuth: requiresAuth,
       timeout: timeout,
+      abortTrigger: abortTrigger,
     ),
   );
 
@@ -490,66 +504,111 @@ class ApiClient {
     dynamic body,
     bool requiresAuth = true,
     Duration? timeout,
+    Future<void>? abortTrigger,
   }) async {
     final epoch = _sessionEpoch;
-    for (var attempt = 0; attempt < 2; attempt++) {
-      if (requiresAuth) checkSession(epoch);
-      final headers = await _getHeaders(includeAuth: requiresAuth);
-      if (requiresAuth) checkSession(epoch);
-      try {
-        final uri = Uri.parse(_buildUrl(endpoint))
-            .replace(queryParameters: queryParameters);
-        final request = http.Request(method, uri)..headers.addAll(headers);
-        if (body != null) request.body = jsonEncode(body);
-        final response = await _client
-            .send(request)
-            .then(http.Response.fromStream)
-            .timeout(timeout ?? ApiConfig.receiveTimeout);
-        if (requiresAuth) checkSession(epoch);
-        final result = await _handleResponse(
-          response,
-          epoch: requiresAuth ? epoch : null,
-        );
-        if (requiresAuth) checkSession(epoch);
-        return result;
-      } on TokenExpiredException {
-        checkSession(epoch);
-        if (!requiresAuth || attempt > 0) {
-          if (requiresAuth) await _invalidateSession(expectedEpoch: epoch);
-          throw UnauthorizedException(message: 'Phiên đăng nhập đã hết hạn.');
-        }
-        // Another request may already have rotated the access token.
-        final current = await _tokenStorage.getAccessToken();
-        if (headers['Authorization'] ==
-            (current == null ? null : 'Bearer $current')) {
-          await refreshToken(
-            duringLogout:
-                _loggingOut &&
-                (endpoint == '${ApiConfig.authEndpoint}/logout' ||
-                    endpoint == '${ApiConfig.authEndpoint}/logout-all'),
-          );
-        }
-      } on UnauthorizedException {
-        if (requiresAuth) await _invalidateSession(expectedEpoch: epoch);
-        rethrow;
-      } catch (error) {
-        _handleError(error);
-      }
+    final aborted = Completer<void>();
+    if (abortTrigger != null) {
+      _sessionRequests.add(aborted);
+      unawaited(
+        abortTrigger.then((_) {
+          if (!aborted.isCompleted) aborted.complete();
+        }),
+      );
     }
-    throw UnauthorizedException(message: 'Vui lòng đăng nhập lại.');
+    try {
+      for (var attempt = 0; attempt < 2; attempt++) {
+        if (requiresAuth) checkSession(epoch);
+        final headers = await _getHeaders(includeAuth: requiresAuth);
+        if (requiresAuth) checkSession(epoch);
+        try {
+          final uri = Uri.parse(_buildUrl(endpoint))
+              .replace(queryParameters: queryParameters);
+          final request =
+              (abortTrigger == null
+                    ? http.Request(method, uri)
+                    : http.AbortableRequest(
+                        method,
+                        uri,
+                        abortTrigger: aborted.future,
+                      ))
+                ..headers.addAll(headers);
+          if (body != null) request.body = jsonEncode(body);
+          final response = await _client
+              .send(request)
+              .then(http.Response.fromStream)
+              .timeout(
+                timeout ?? ApiConfig.receiveTimeout,
+                onTimeout: () {
+                  if (!aborted.isCompleted) aborted.complete();
+                  throw TimeoutException('Request deadline');
+                },
+              );
+          if (requiresAuth) checkSession(epoch);
+          final result = await _handleResponse(
+            response,
+            epoch: requiresAuth ? epoch : null,
+          );
+          if (requiresAuth) checkSession(epoch);
+          if (abortTrigger != null && aborted.isCompleted) {
+            throw http.RequestAbortedException(uri);
+          }
+          return result;
+        } on TokenExpiredException {
+          checkSession(epoch);
+          if (!requiresAuth || attempt > 0) {
+            if (requiresAuth) await _invalidateSession(expectedEpoch: epoch);
+            throw UnauthorizedException(message: 'Phiên đăng nhập đã hết hạn.');
+          }
+          // Another request may already have rotated the access token.
+          final current = await _tokenStorage.getAccessToken();
+          if (headers['Authorization'] ==
+              (current == null ? null : 'Bearer $current')) {
+            await refreshToken(
+              duringLogout:
+                  _loggingOut &&
+                  (endpoint == '${ApiConfig.authEndpoint}/logout' ||
+                      endpoint == '${ApiConfig.authEndpoint}/logout-all'),
+            );
+          }
+        } on UnauthorizedException {
+          if (requiresAuth) await _invalidateSession(expectedEpoch: epoch);
+          rethrow;
+        } catch (error) {
+          _handleError(error);
+        }
+      }
+      throw UnauthorizedException(message: 'Vui lòng đăng nhập lại.');
+    } finally {
+      _sessionRequests.remove(aborted);
+    }
   }
 
   Future<dynamic> get(
     String endpoint, {
     Map<String, String>? queryParameters,
     bool requiresAuth = true,
+    Duration? timeout,
+    Future<void>? abortTrigger,
   }) {
+    // Independently cancellable reads must not share a transport.
+    if (abortTrigger != null) {
+      return _request(
+        'GET',
+        endpoint,
+        queryParameters: queryParameters,
+        requiresAuth: requiresAuth,
+        timeout: timeout,
+        abortTrigger: abortTrigger,
+      ).then(_copyJson);
+    }
     final query = queryParameters?.entries.toList()
       ?..sort((a, b) => a.key.compareTo(b.key));
     final key = jsonEncode([
       _sessionEpoch,
       _readGeneration,
       requiresAuth,
+      timeout?.inMicroseconds,
       _buildUrl(endpoint),
       if (query != null) {for (final entry in query) entry.key: entry.value},
     ]);
@@ -562,6 +621,7 @@ class ApiClient {
             endpoint,
             queryParameters: queryParameters,
             requiresAuth: requiresAuth,
+            timeout: timeout,
           ).whenComplete(() {
             if (identical(_reads[key], operation)) _reads.remove(key);
           });
@@ -635,6 +695,7 @@ class ApiClient {
   }) => _mutation('DELETE', endpoint, body: body, requiresAuth: requiresAuth);
 
   void dispose() {
+    _abortSessionRequests();
     _invalidateReads();
     _client.close();
     sessionInvalidated.dispose();
