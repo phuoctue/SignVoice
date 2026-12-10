@@ -197,7 +197,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
 
   if (view.status === "ready") {
     return <AccountContext.Provider value={view.account}>
-      <AppShell onLogout={view.logout}><AccountDeletionBanner />{children}<FirstRunGate /><RewardCelebrationHost /></AppShell>
+      <AppShell onLogout={view.logout}><AccountDeletionBanner /><FirstRunGate />{children}<RewardCelebrationHost /></AppShell>
     </AccountContext.Provider>;
   }
   if (view.status === "unavailable") {

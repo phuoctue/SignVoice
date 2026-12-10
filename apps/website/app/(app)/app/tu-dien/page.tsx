@@ -18,6 +18,7 @@ import { useAppAccount } from "../../../../components/app-session-guard";
 import { Button } from "../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import { appIntros, favoritesRoute, topicHref } from "../../../../lib/app-routes";
+import { pickStarterTopic } from "../../../../lib/first-run";
 import { LearningTabs } from "./learn-controls";
 import { useOnlineRetry } from "../../../../lib/use-online-retry";
 import {
@@ -410,6 +411,19 @@ export default function LearningHub() {
 
 	const showResultsReady = categoriesSettled && (hasParentChildTree ? !!categoryNodes : !!results);
 	const showLoading = !categoriesSettled || (busy && !hasParentChildTree && !results);
+	const starterTopic = useMemo(() => {
+		if (!showResultsReady || enrolledCount > 0 || normalizedSearch || selectedGroup !== "ALL") return null;
+		return pickStarterTopic(
+			allGroups.flatMap((group) =>
+				group.items.map((card) => ({
+					id: card.topic.id,
+					name: card.topic.name,
+					wordCount: card.topic.wordCount,
+					enrolled: card.topic.enrolled,
+				})),
+			),
+		);
+	}, [allGroups, enrolledCount, normalizedSearch, selectedGroup, showResultsReady]);
 	const pageNumbers = !hasParentChildTree && results && results.pages > 1 ? paginationNumbers(results.page, results.pages) : [];
 
 	return (
@@ -539,6 +553,27 @@ export default function LearningHub() {
 			<p className="sr-only" role="status">
 				{busy ? "Đang tải chủ đề" : ""}
 			</p>
+			{starterTopic && (
+				<section
+					className="hub-first-lesson"
+					aria-labelledby="hub-first-lesson-title"
+					data-testid="hub-first-lesson"
+				>
+					<div className="hub-first-lesson-copy">
+						<span className="hub-first-lesson-eyebrow">Gợi ý bài học đầu tiên</span>
+						<h2 id="hub-first-lesson-title" className="hub-first-lesson-title">Bắt đầu với chủ đề: {starterTopic.name}</h2>
+						<p>
+							{starterTopic.wordCount} ký hiệu · Xem video mẫu và luyện tập ngay, có thể học không cần camera.
+						</p>
+					</div>
+					<Button asChild className="hub-first-lesson-cta">
+						<AppLink href={topicHref(starterTopic.id)} data-testid="hub-first-lesson-cta">
+							<span>Mở bài học đầu tiên</span>
+							<ArrowRight size={16} aria-hidden="true" />
+						</AppLink>
+					</Button>
+				</section>
+			)}
 			<section className="hub-results" aria-label="Chủ đề" aria-busy={showLoading}>
 				{failed && topics && <p role="status">Đang hiển thị kết quả trước đó{loadedSearch ? ` · “${loadedSearch}”` : ""}</p>}
 				{showLoading && <ListSkeleton variant="topics" />}

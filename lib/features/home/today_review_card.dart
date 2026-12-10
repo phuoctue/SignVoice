@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/navigation.dart';
+import '../../providers/auth_provider.dart';
 import '../../services/learning/learning_service.dart';
 import '../../services/learning/sentence_service.dart';
 import '../../widgets/ui.dart';
 import '../learning/learning_retention.dart';
+import '../onboarding/first_run.dart';
 
 /// The last successful reads stay in this account-keyed widget's memory only.
 class TodayReviewCard extends StatefulWidget {
@@ -26,6 +29,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
     with WidgetsBindingObserver {
   LearningPage? progress;
   LearningRecord? continuation, insights;
+  StarterTopicSuggestion? starterTopic;
   bool loading = false, refreshing = false, busy = false;
   String? error, insightError, quizError;
   int request = 0;
@@ -68,6 +72,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             loading = false;
           });
           LearningRecord? next;
+          StarterTopicSuggestion? starter;
           if (count(result.summary, 'review') == 0 &&
               count(result.summary, 'total') > 0) {
             try {
@@ -76,11 +81,20 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             } catch (_) {
               // Optional continuation must not hide a ready review summary.
             }
+          } else if (count(result.summary, 'total') == 0 &&
+              count(result.summary, 'sentenceReview') == 0) {
+            try {
+              final topicsPage = await widget.service.topics(page: 1);
+              starter = pickStarterTopicRecord(topicsPage.items);
+            } catch (_) {
+              // Optional starter topic must not block learning entry.
+            }
           }
           if (!mounted || current != request) return;
           setState(() {
             progress = result;
             continuation = next;
+            starterTopic = starter;
             loading = false;
           });
         } catch (_) {
@@ -327,6 +341,15 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                 color: scheme.onSurfaceVariant,
               ),
             ),
+            const SizedBox(height: 4),
+            Text(
+              'Chọn một chủ đề đang xuất bản để xem video mẫu — có thể học không cần camera.',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 14),
             FilledButton.icon(
               style: buttonStyle,
@@ -334,6 +357,31 @@ class _TodayReviewCardState extends State<TodayReviewCard>
               icon: const Icon(Icons.play_arrow_rounded, size: 20),
               label: const Text('Bắt đầu học'),
             ),
+            if (widget.enabled && starterTopic != null) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const ValueKey('home-first-lesson-direct'),
+                style: secondaryButtonStyle,
+                onPressed: () => navigate('/learn/topic/${starterTopic!.id}'),
+                icon: const Icon(Icons.menu_book_outlined, size: 18),
+                label: Text(
+                  'Học ngay: ${starterTopic!.name} (${starterTopic!.wordCount} từ)',
+                ),
+              ),
+            ],
+            if (widget.enabled && context.read<AuthProvider?>() != null) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const ValueKey('home-open-first-run'),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: () => openFirstRun(context),
+                  icon: const Icon(Icons.explore_outlined, size: 18),
+                  label: const Text('Xem hướng dẫn nhanh'),
+                ),
+              ),
+            ],
           ] else if (data != null && due > 0) ...[
             const SizedBox(height: 6),
             Text(
