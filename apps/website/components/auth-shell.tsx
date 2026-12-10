@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { useLocale } from "next-intl";
 import { type FormEvent, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AuthRequestError, oauthProviders, requestAuth } from "../lib/auth-api";
 import {
@@ -8,17 +9,10 @@ import {
 } from "../lib/auth-rules";
 import { clearSessionHint, hasSessionHint, publishSession, record, rememberDisplayName } from "../lib/auth-session";
 import { isMotionReduced } from "../lib/display-prefs";
-import { INTRO_TIMINGS } from "../lib/intro-session";
-import { useLocale } from "next-intl";
+import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
+import { INTRO_TIMINGS } from "../lib/intro-session";
 
-const headings = { login: "Đăng nhập", register: "Tạo tài khoản", forgot: "Quên mật khẩu?" };
-const panelTitles: Record<AuthMode, string> = {
-  login: "Tiếp tục hành trình cùng SignVoice",
-  register: "Tạo tài khoản",
-  forgot: "Quên mật khẩu?",
-};
-const forgotSubtitle = "Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu.";
 const collectionReturnKey = "signvoice.collection-return";
 const TRANSITION_DURATION_MS = 650;
 
@@ -81,6 +75,17 @@ function BrandHandMark() {
 
 export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResult }: AuthShellProps) {
   const locale = useLocale();
+  const t = useT("auth");
+  const headings: Record<AuthMode, string> = {
+    login: t("headingLogin"),
+    register: t("headingRegister"),
+    forgot: t("headingForgot"),
+  };
+  const panelTitles: Record<AuthMode, string> = {
+    login: t("panelTitleLogin"),
+    register: t("panelTitleRegister"),
+    forgot: t("panelTitleForgot"),
+  };
   const authLink = useCallback((...args: Parameters<typeof authUrl>) => localePath(authUrl(...args), locale), [locale]);
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [displayMode, setDisplayMode] = useState<AuthMode>(initialMode);
@@ -133,15 +138,15 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
 
   const completeOAuth = useEffectEvent(async (error: string) => {
     if (error) {
-      setMessage(authMessage("oauth", 0, error));
+      setMessage(authMessage("oauth", 0, error, undefined, locale));
       return;
     }
     if (!begin()) return;
     try {
-      const data = await requestAuth("oauth", {});
+      const data = await requestAuth("oauth", {}, locale);
       if (!departing.current) handoff(data.user);
     } catch (error) {
-      if (!departing.current) setMessage(error instanceof AuthRequestError ? error.message : authMessage("oauth", 0));
+      if (!departing.current) setMessage(error instanceof AuthRequestError ? error.message : authMessage("oauth", 0, undefined, undefined, locale));
     } finally {
       end();
     }
@@ -212,14 +217,14 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
       }
     } catch {
       clearHandoffState();
-      setMessage("Trình duyệt không cho phép lưu phiên. Hãy cho phép trang này lưu dữ liệu rồi tải lại.");
+      setMessage(t("storageBlocked"));
     }
     const controller = new AbortController();
     void oauthProviders(controller.signal).then(setProviders).catch(() => {
       if (!controller.signal.aborted) setProviderError(true);
     });
     return () => controller.abort();
-  }, [initialMode, oauthResult, returnTo, authLink]);
+  }, [initialMode, oauthResult, returnTo, authLink, t]);
 
   useEffect(() => {
     const clearForm = () => {
@@ -362,7 +367,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
 
   function handoff(user: unknown) {
     if (!publishSession(window.localStorage, user)) {
-      setMessage("Không thể lưu phiên đăng nhập. Hãy cho phép trang này lưu dữ liệu rồi thử lại.");
+      setMessage(t("sessionSaveFailed"));
       return false;
     }
     const userRecord = record(user);
@@ -385,7 +390,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
     const result = validateAuth(mode, {
       email: get("email"), password: get("password"), displayName: get("displayName"),
       confirmation: get("confirmation"), accepted,
-    });
+    }, locale);
     if (!result.body) {
       setNotice("");
       setMessage("");
@@ -397,7 +402,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
     if (!begin()) return;
     try {
       if (mode !== "forgot" && continueExistingSession()) return;
-      const data = await requestAuth(mode, result.body);
+      const data = await requestAuth(mode, result.body, locale);
       if (departing.current) return;
       if (mode === "login") {
         handoff(data.user);
@@ -411,12 +416,12 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
         setVisible(false);
         setConfirmationVisible(false);
         switchMode("login");
-        setNotice("Tạo tài khoản thành công. Hãy đăng nhập để tiếp tục.");
+        setNotice(t("noticeRegistered"));
       } else {
-        setNotice("Nếu email này có tài khoản, bạn sẽ nhận được liên kết đặt lại mật khẩu.");
+        setNotice(t("forgotSuccessNotice"));
       }
     } catch (error) {
-      if (!departing.current) setMessage(error instanceof AuthRequestError ? error.message : authMessage(mode, 0));
+      if (!departing.current) setMessage(error instanceof AuthRequestError ? error.message : authMessage(mode, 0, undefined, undefined, locale));
     } finally {
       end();
     }
@@ -425,7 +430,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
   function startOAuth(provider: Provider) {
     if (!providers?.[provider] || submitting.current) return;
     if (isRegistration && !accepted) {
-      setErrors({ accepted: "Vui lòng đồng ý với điều khoản để tiếp tục." });
+      setErrors({ accepted: t("validationAcceptTerms") });
       return;
     }
     if (!begin()) return;
@@ -436,7 +441,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
       } catch { /* Without session storage the callback returns to the sign-in page. */ }
       window.location.assign(`/api/v1/auth/oauth/${provider}/start`);
     } catch {
-      setMessage("Không mở được trang đăng nhập. Vui lòng thử lại.");
+      setMessage(t("oauthOpenFailed"));
       end();
     }
   }
@@ -464,7 +469,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                 </span>
               )}
               <h1 id="auth-heading">{panelTitles[displayMode]}</h1>
-              {showingForgot && <p className="auth-subtitle">{forgotSubtitle}</p>}
+              {showingForgot && <p className="auth-subtitle">{t("forgotSubtitle")}</p>}
             </div>
 
             {!isForgot && (
@@ -477,7 +482,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                   data-testid="auth-tab-login"
                   onClick={() => switchMode("login")}
                 >
-                  Đăng nhập
+                  {t("tabLogin")}
                 </button>
                 <button
                   type="button"
@@ -487,7 +492,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                   data-testid="auth-tab-register"
                   onClick={() => switchMode("register")}
                 >
-                  Đăng ký
+                  {t("tabRegister")}
                 </button>
               </div>
             )}
@@ -498,9 +503,9 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                   <div className="auth-provider-row">
                     {(["google"] as const).map((provider) => {
                       const name = "Google";
-                      const label = `Tiếp tục với ${name}`;
+                      const label = t("continueWithProvider", { provider: name });
                       const unavailable = providers?.[provider] === false;
-                      const unavailableText = `${name} hiện chưa sẵn sàng.`;
+                      const unavailableText = t("providerUnavailable", { provider: name });
                       return (
                         <div key={provider} className="auth-provider-item">
                           <button
@@ -526,23 +531,23 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                   </div>
                   {providerError && (
                     <p role="status" className="auth-provider-error">
-                      Đăng nhập Google tạm thời chưa sẵn sàng. Bạn vẫn có thể dùng email.
+                      {t("providerLoadError")}
                     </p>
                   )}
                 </div>
-                <div className="auth-divider" aria-hidden="true"><span>hoặc dùng email</span></div>
+                <div className="auth-divider" aria-hidden="true"><span>{t("orWithEmail")}</span></div>
               </>
             )}
 
             <form ref={form} className="auth-form" method="post" noValidate onSubmit={submit} aria-busy={busy} data-testid="auth-form">
               {!isForgot && (
                 <div className="auth-field" hidden={!showingRegistration}>
-                  <label htmlFor="auth-name">Tên hiển thị</label>
+                  <label htmlFor="auth-name">{t("displayNameLabel")}</label>
                   <input
                     id="auth-name"
                     name="displayName"
                     autoComplete="name"
-                    placeholder="Nguyễn Văn A"
+                    placeholder={t("displayNamePlaceholder")}
                     disabled={busy}
                     onChange={() => clearFieldError("displayName")}
                     {...errorProps("displayName")}
@@ -551,13 +556,13 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                 </div>
               )}
               <div className="auth-field">
-                <label htmlFor="auth-email">Email</label>
+                <label htmlFor="auth-email">{t("emailLabel")}</label>
                 <input
                   id="auth-email"
                   name="email"
                   type="email"
                   autoComplete={showingForgot ? "email" : "username"}
-                  placeholder="email@example.com"
+                  placeholder={t("emailPlaceholder")}
                   required
                   disabled={busy}
                   onChange={() => clearFieldError("email")}
@@ -568,7 +573,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
               {!isForgot && (
                 <>
                   <div className="auth-field">
-                    <label htmlFor="auth-password">Mật khẩu</label>
+                    <label htmlFor="auth-password">{t("passwordLabel")}</label>
                     <div className="auth-input-wrap">
                       <input
                         id="auth-password"
@@ -587,8 +592,8 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                         disabled={busy}
                         aria-controls="auth-password"
                         aria-pressed={visible}
-                        aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                        title={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                        aria-label={visible ? t("hidePassword") : t("showPassword")}
+                        title={visible ? t("hidePassword") : t("showPassword")}
                         onClick={() => setVisible(!visible)}
                         data-testid="auth-show-password"
                       >
@@ -598,14 +603,14 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                     {fieldError("password")}
                   </div>
                   <div className="auth-field" hidden={!showingRegistration}>
-                    <label htmlFor="auth-confirmation">Nhập lại mật khẩu</label>
+                    <label htmlFor="auth-confirmation">{t("confirmPasswordLabel")}</label>
                     <div className="auth-input-wrap">
                       <input
                         id="auth-confirmation"
                         name="confirmation"
                         type={confirmationVisible ? "text" : "password"}
                         autoComplete="new-password"
-                        placeholder="Nhập lại mật khẩu"
+                        placeholder={t("confirmPasswordPlaceholder")}
                         disabled={busy || !showingRegistration}
                         onChange={() => clearFieldError("confirmation")}
                         {...errorProps("confirmation")}
@@ -616,8 +621,8 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                         disabled={busy}
                         aria-controls="auth-confirmation"
                         aria-pressed={confirmationVisible}
-                        aria-label={confirmationVisible ? "Ẩn mật khẩu nhập lại" : "Hiện mật khẩu nhập lại"}
-                        title={confirmationVisible ? "Ẩn mật khẩu nhập lại" : "Hiện mật khẩu nhập lại"}
+                        aria-label={confirmationVisible ? t("hideConfirmPassword") : t("showConfirmPassword")}
+                        title={confirmationVisible ? t("hideConfirmPassword") : t("showConfirmPassword")}
                         onClick={() => setConfirmationVisible(!confirmationVisible)}
                       >
                         <EyeIcon open={confirmationVisible} />
@@ -638,7 +643,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                         }}
                         {...errorProps("accepted")}
                       />
-                      <span>Tôi đồng ý với Điều khoản dịch vụ và Chính sách quyền riêng tư.</span>
+                      <span>{t("acceptTerms")}</span>
                     </label>
                     {fieldError("accepted")}
                   </div>
@@ -647,7 +652,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
 
               {displayMode === "login" && (
                 <div className="auth-forgot-row">
-                  <a className="auth-link" href={authLink("forgot", returnTo)}>Quên mật khẩu?</a>
+                  <a className="auth-link" href={authLink("forgot", returnTo)}>{t("forgotPasswordLink")}</a>
                 </div>
               )}
 
@@ -656,15 +661,15 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
 
               <button type="submit" className="button primary auth-submit" disabled={busy} data-testid="auth-submit">
                 {busy && <span className="auth-spinner" aria-hidden="true" />}
-                <span>{showingForgot ? "Gửi yêu cầu đặt lại mật khẩu" : headings[displayMode]}</span>
+                <span>{showingForgot ? t("submitForgot") : headings[displayMode]}</span>
               </button>
             </form>
 
             {isForgot ? (
-              <a className="auth-link auth-forgot-back" href={authLink("login", returnTo)}>Về trang đăng nhập</a>
+              <a className="auth-link auth-forgot-back" href={authLink("login", returnTo)}>{t("backToLogin")}</a>
             ) : (
                 <p className="auth-mobile-text-switch">
-                  <span>{showingRegistration ? "Đã có tài khoản?" : "Chưa có tài khoản?"}</span>{" "}
+                  <span>{showingRegistration ? t("alreadyHaveAccount") : t("noAccountYet")}</span>{" "}
                   <button
                     type="button"
                     className="auth-inline-switch-btn"
@@ -672,7 +677,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                     data-testid="auth-mobile-text-switch"
                     onClick={() => switchMode(isRegistration ? "login" : "register")}
                   >
-                    {showingRegistration ? "Đăng nhập" : "Đăng ký"}
+                    {showingRegistration ? t("tabLogin") : t("tabRegister")}
                   </button>
                 </p>
             )}
@@ -686,12 +691,12 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                 <BrandHandMark />
               </div>
               <h2 className="auth-switch-title">
-                {showingRegistration ? "Chào mừng trở lại!" : "Kết nối không khoảng cách"}
+                {showingRegistration ? t("switchPanelTitleToLogin") : t("switchPanelTitleToRegister")}
               </h2>
               <p className="auth-switch-copy">
                 {showingRegistration
-                  ? "Đăng nhập để tiếp tục hành trình học và giao tiếp của bạn."
-                  : "Cùng khám phá ngôn ngữ ký hiệu Việt Nam theo nhịp của bạn."}
+                  ? t("switchPanelCopyToLogin")
+                  : t("switchPanelCopyToRegister")}
               </p>
               <button
                 type="button"
@@ -700,7 +705,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                 data-testid="auth-switch"
                 onClick={() => switchMode(isRegistration ? "login" : "register")}
               >
-                {showingRegistration ? "Tôi đã có tài khoản" : "Tạo tài khoản mới"}
+                {showingRegistration ? t("switchBtnToLogin") : t("switchBtnToRegister")}
               </button>
             </div>
           </aside>

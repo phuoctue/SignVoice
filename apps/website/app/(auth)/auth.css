@@ -452,7 +452,7 @@
 }
 
 .auth-mobile-text-switch {
-  grid-template-columns: minmax(0, 9.6em) minmax(0, 6.6em);
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 2px 6px;
@@ -461,10 +461,6 @@
   font-size: .86rem;
   color: var(--muted);
   text-align: center;
-}
-
-.auth-mobile-text-switch > span {
-  justify-self: end;
 }
 
 .auth-shell .button:hover span {
@@ -714,7 +710,7 @@
   }
 
   .auth-mobile-text-switch {
-    display: grid;
+    display: flex;
   }
 
   .auth-card.auth-text-scaled .auth-mobile-text-switch {

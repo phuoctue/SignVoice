@@ -78,15 +78,16 @@ main { overflow-wrap: anywhere; }
 .mast > .desktop-navigation { grid-column: 2; justify-self: center; }
 .mast > .mast-actions { grid-column: 3; justify-self: end; }
 .auth-header .mast {
-  grid-template-columns: minmax(0, 1fr) calc(var(--auth-link-w) + var(--mast-actions-gap) + var(--mast-icon-w));
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 .auth-header .mast > .mast-actions {
   grid-column: 2;
-  grid-template-columns: var(--auth-link-w) var(--mast-icon-w);
-  width: 100%;
+  grid-template-columns: auto var(--mast-icon-w);
+  min-width: 0;
+  width: auto;
 }
 .auth-header .auth-nav-link {
-  width: var(--auth-link-w);
+  min-width: var(--auth-link-w);
   justify-content: center;
 }
 .mast :where(nav) a {

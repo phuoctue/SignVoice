@@ -47,7 +47,14 @@ function landmarkStyle(dx: number, dy: number, delayMs: number): CSSProperties {
   } as CSSProperties;
 }
 
-export function BrandIntro({ scope }: { scope: IntroScope }) {
+type HandoffCopy = { greeting: string; greetingNamed: string; status: string };
+const defaultHandoffCopy: HandoffCopy = {
+  greeting: "Chào mừng trở lại",
+  greetingNamed: "Chào mừng trở lại, {name}",
+  status: "Đang vào SignVoice…",
+};
+
+export function BrandIntro({ scope, handoffCopy = defaultHandoffCopy }: { scope: IntroScope; handoffCopy?: HandoffCopy }) {
   const lockupRef = useRef<HTMLDivElement>(null);
   const markRef = useRef<HTMLDivElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
@@ -284,9 +291,9 @@ export function BrandIntro({ scope }: { scope: IntroScope }) {
               <img src="/website-assets/signvoice-mark.svg" width={68} height={68} alt="" />
             </div>
             <p className="brand-handoff-greeting">
-              {handoffName ? `Chào mừng trở lại, ${handoffName}` : "Chào mừng trở lại"}
+              {handoffName ? handoffCopy.greetingNamed.replace("{name}", handoffName) : handoffCopy.greeting}
             </p>
-            <p className="brand-handoff-status">Đang vào SignVoice…</p>
+            <p className="brand-handoff-status">{handoffCopy.status}</p>
             <div className="brand-handoff-track" aria-hidden="true">
               <span className="brand-handoff-bar" />
             </div>
