@@ -80,11 +80,19 @@ function SafeSvgImage({
 	);
 }
 
-export function TierBadge({ tier }: { tier?: RewardTier | string }) {
+export function TierBadge({
+	tier,
+	label,
+}: {
+	tier?: RewardTier | string;
+	label?: string;
+}) {
 	const { label: adminLabel } = useAdminCopy();
 	const meta = rewardTierMeta(tier);
 	return (
-		<span className={`ra-tier-badge ra-tier-${meta.tone}`}>{adminLabel(meta.label)}</span>
+		<span className={`ra-tier-badge ra-tier-${meta.tone}`}>
+			{label ?? adminLabel(meta.label)}
+		</span>
 	);
 }
 

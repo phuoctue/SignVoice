@@ -1,8 +1,9 @@
 // Vietnamese translator for fixture probes that load production components without the Next.js intl provider.
+import admin from "../../messages/vi/admin.ts";
 import app from "../../messages/vi/app.ts";
 import learningStudy from "../../messages/vi/learningStudy.ts";
 
-const catalogs = { app, learningStudy };
+const catalogs = { admin, app, learningStudy };
 const format = (text, values = {}) => text.replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
 const translators = new Map();
 

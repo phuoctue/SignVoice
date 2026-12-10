@@ -1299,6 +1299,75 @@ const admin = {
   "movementMismatch": "Incorrect movement",
   "lowConfidence": "Low confidence",
   "timeout": "Attempt timed out",
-  "shortClip": "Sign too short"
+  "shortClip": "Sign too short",
+
+  // Reward kinds
+  rewardKindAll: "All",
+  rewardKindBadge: "Badge",
+  rewardKindTitle: "Title",
+  rewardKindAvatarFrame: "Avatar frame",
+  rewardKindAvatarPicture: "Avatar picture",
+  rewardKindVoucherCode: "Voucher code",
+  rewardKindFallback: "Reward",
+
+  // Reward tiers
+  rewardTierCommon: "Common",
+  rewardTierRare: "Rare",
+  rewardTierEpic: "Epic",
+  rewardTierLegend: "Legend",
+
+  // Reward milestone / criteria captions
+  rewardCriteriaStreakDays: "{count, plural, one {#-day streak} other {#-day streak}}",
+  rewardCriteriaStreakDefault: "Learning streak",
+  rewardCriteriaDailyGoalSingle: "Reach daily goal",
+  rewardCriteriaDailyGoalMulti: "Reach {count} daily goals",
+  rewardCriteriaWeeklyGoalSingle: "Reach weekly goal",
+  rewardCriteriaWeeklyGoalMulti: "Reach {count} weekly goals",
+  rewardCriteriaFirstLesson: "First lesson",
+  rewardCriteriaTopicCompletedSingle: "Complete 1 topic",
+  rewardCriteriaTopicCompletedMulti: "Complete {count} topics",
+  rewardCriteriaWordsRemembered: "{count, plural, one {Remember # word} other {Remember # words}}",
+  rewardCriteriaWordsDefault: "Remember vocabulary",
+  rewardCriteriaDefault: "Learning milestone",
+
+  // Manual grant / revoke section
+  manualGrantTitle: "Manual grant & revoke",
+  manualGrantDesc: "Grant rewards directly to learners for events or support adjustments, or revoke an invalid grant.",
+  manualStep1Legend: "1 · Select rewards ({selected}/{max})",
+  manualRewardSearchLabel: "Search rewards to grant",
+  manualRewardSearchPlaceholder: "Search name, type, or milestone…",
+  manualRewardSearchClear: "Clear reward search",
+  manualRewardKindFilterLegend: "Filter rewards by type",
+  manualSelectAllFiltered: "Select all filtered",
+  manualClearSelection: "Clear selection",
+  manualFilteredCount: "{count, plural, =0 {0 matching rewards} one {# matching reward} other {# matching rewards}}",
+  manualNoMatchingRewards: "No rewards match the current filters.",
+  manualResetRewardFilters: "Reset filters",
+  manualSelectedRewardsLabel: "Selected rewards",
+  manualRemoveRewardAria: "Remove reward {name}",
+  manualSelectedFallbackName: "selected item",
+  manualRewardLimitReached: "You can select up to {max} rewards at once.",
+
+  manualStep2Legend: "2 · Select recipients ({selected}/{max})",
+  manualStudentSearchLabel: "Search to add learners",
+  manualStudentSearchPlaceholder: "Search learner by name or email…",
+  manualSelectedStudentsLabel: "Selected learners",
+  manualRemoveStudentAria: "Remove learner {name}",
+  manualStudentLimitHint: "Up to 50 learners per grant. To revoke, select one learner and pick a grant.",
+  manualStudentLimitReached: "You selected {max} learners. Grant this batch before adding more.",
+  manualSelectionSummary: "Will grant {rewards, plural, one {# reward} other {# rewards}} to {students, plural, one {# learner} other {# learners}} ({rewards}×{students} = {total, plural, one {# grant} other {# grants}})",
+
+  manualStep3Legend: "3 · Grant / revoke reason",
+  manualReasonLegend: "Select reason",
+  manualReasonPresetBonus: "Bonus reward",
+  manualReasonPresetSystemFix: "System issue fix",
+  manualReasonPresetEvent: "Event",
+  manualReasonPresetOther: "Other",
+  manualReasonDetailLabel: "Reason details",
+  manualReasonDetailPlaceholder: "Enter reason details (at least 3 characters)…",
+  manualGrantSubmit: "Grant rewards",
+  manualGrantSubmitting: "Granting...",
+  manualRevokeAction: "Revoke",
+
 };
 export default admin;
