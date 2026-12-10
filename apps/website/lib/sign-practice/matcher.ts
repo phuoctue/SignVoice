@@ -17,6 +17,13 @@ export const DEFAULT_MISSING_PENALTY = 0.5;
 const DELTA_CLIP = 2;
 /** Geometric mean of hand shape and path below this matches neither; the lowest reported real attempts (.31/.43) stay above it. */
 const MIN_JOINT_EVIDENCE = .33;
+/**
+ * Dropping the template's rest frames also drops the protection they gave against wrong signs, so cropped comparisons need stronger evidence:
+ * a higher shape/path floor, and, when the reference window barely moves (path agreement of two still hands is trivial), a hand shape floor.
+ */
+const MIN_CROPPED_JOINT_EVIDENCE = .45;
+const STILL_WINDOW_MOTION = .15;
+const STILL_WINDOW_MIN_SHAPE = .6;
 
 /** D1 packs only mask-valid int16s and uses a multiplier scale; the matcher uses a divisor's inverse. */
 export async function adaptD1Template(
@@ -369,6 +376,19 @@ export function signingWindows(reference: NormalizedClip): [number, number][] | 
  return windows.length === 1 && windows[0][1] - windows[0][0] + 1 > .9 * n ? null : windows;
 }
 
+/** Spread (RMS standard deviation) of the observed wrist coordinates in frames a..b, in the template's shoulder-relative units. */
+export function windowMotion(clip: NormalizedClip, a: number, b: number): number {
+ let sum = 0, count = 0;
+ for (const h of [0, 1]) for (const d of [0, 1]) {
+  const values: number[] = [];
+  for (let t = a; t <= b; t++) { const i = t * 134 + 126 + h * 2 + d; if (clip.mask[i]) values.push(clip.features[i]); }
+  if (values.length < 3) continue;
+  const mean = values.reduce((x, y) => x + y, 0) / values.length;
+  sum += values.reduce((x, y) => x + (y - mean) ** 2, 0) / values.length; count++;
+ }
+ return count ? Math.sqrt(sum / count) : 0;
+}
+
 /** Resample one reference window back to the full frame count; observations are never invented. */
 export function cropReference(reference: NormalizedClip, [a, b]: [number, number]): NormalizedClip {
  const n = reference.frames, dims = reference.dimensions;
@@ -576,11 +596,12 @@ export function matchSign(
 	// Compare like with like: a seated learner never shows the rest poses, so the reference's rest frames are not required.
 	// An attempt that shows rest poses, or is as long as the whole template, keeps the uncropped reference exactly as before.
 	const windows = hasRestPose(query) || query.capture.durationMs >= .8 * reference.capture.durationMs ? null : signingWindows(reference);
-	if (!windows) return scoreAgainst(query, reference, template, options, scale, run);
+	if (!windows?.length) return scoreAgainst(query, reference, template, options, scale, run);
 	// One repetition or the whole span: the attempt follows the best-matching one.
 	let best: MatchResult | undefined;
 	for (const window of windows) {
-		const current = scoreAgainst(query, cropReference(reference, window), template, options, scale, run);
+		const still = windowMotion(reference, window[0], window[1]) < STILL_WINDOW_MOTION;
+		const current = scoreAgainst(query, cropReference(reference, window), template, options, scale, run, MIN_CROPPED_JOINT_EVIDENCE, still ? STILL_WINDOW_MIN_SHAPE : 0);
 		if (!best || current.score > best.score) best = current;
 	}
 	return best!;
@@ -593,6 +614,8 @@ function scoreAgainst(
 	options: MatchOptions,
 	scale: number,
 	run: number,
+	joint = MIN_JOINT_EVIDENCE,
+	shapeFloor = 0,
 ): MatchResult {
 	const pair = comparisonFrame(query, reference);
 	const scoringQuery = pair.query, scoringReference = pair.reference;
@@ -621,8 +644,9 @@ function scoreAgainst(
 	if (Math.min(components.start, components.end) < .75) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .69);
 	// Only garbage (almost no hand-shape agreement) is capped; everything else is scored by shape/path/tempo.
 	if (components.handShape < .2) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
-	// Shape and path must both carry evidence: one strong component cannot lift an attempt that matches neither.
-	if (Math.sqrt(components.handShape * components.pathShape) < MIN_JOINT_EVIDENCE) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
+	// Shape and path must both carry evidence: one strong component cannot lift an attempt that matches neither (stricter against a cropped reference).
+	if (components.handShape < shapeFloor) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
+	if (Math.sqrt(components.handShape * components.pathShape) < joint) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
 	const raw = result(rawDistance, quality, [], scale, query.capture.durationMs < 1000 && query.capture.durationMs < 0.75 * reference.capture.durationMs);
 	if (!Number.isFinite(distance)) {
 		reasons.push("INVALID_DISTANCE");

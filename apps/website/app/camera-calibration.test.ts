@@ -9,7 +9,9 @@ import {
 	hasRestPose,
 	matchSign,
 	signingWindows,
+	windowMotion,
 } from "../lib/sign-practice/matcher.ts";
+import { attempt as speedAttempt, evaluate as speedEvaluate, speeds, variants } from "../scripts/V115-speed-benchmark.mjs";
 import type { LandmarkFrame } from "../lib/sign-practice/types.ts";
 
 const fixture = (name: string) =>
@@ -70,4 +72,57 @@ test("CAMSCORE negatives still fail: different signs, no movement, a single fram
 		() => extractClip(owner.frames.map((f) => ({ ...f, hands: [null, null] })), owner.aspect, "right", 32),
 		/NO_USABLE_HANDS/,
 	);
+});
+
+/** V115 corpus: target 0 is "phòng máy tính", a mostly-resting clip whose only signing window is a nearly still two-hand pose. */
+const speed = JSON.parse(readFileSync(new URL("../scripts/fixtures/V115-speed-corpus.json", import.meta.url), "utf8")) as {
+	corpus: { id: string; packed: never }[];
+	targets: { id: string; impostors: string[] }[];
+};
+const speedTemplates = new Map(await Promise.all(speed.corpus.map(async ({ id, packed }) => [id, await adaptD1Template(packed, review)] as const)));
+
+test("CAMFIX2 a cropped reference needs stronger evidence: still two-hand poses no longer match any look-alike", () => {
+	const target = speed.targets[0];
+	const reference = decodeTemplate(speedTemplates.get(target.id)!);
+	const windows = signingWindows(reference)!;
+	assert.deepEqual(windows, [[7, 21]]);
+	assert.ok(windowMotion(reference, 7, 21) < 0.15, "target sign is a still pose");
+	assert.ok(windowMotion(decodeTemplate(template), 3, 29) > 0.3, "owner template moves");
+	let checked = 0;
+	for (const source of target.impostors)
+		for (const rate of speeds)
+			for (const variant of variants) {
+				const result = speedEvaluate(speedAttempt(speedTemplates.get(source)!, rate, variant), speedTemplates.get(target.id)!);
+				assert.equal(result.passed, false, `${source.slice(0, 8)} ${rate} ${variant} scored ${result.score}`);
+				checked++;
+			}
+	assert.equal(checked, 3 * speeds.length * variants.length);
+	// Hand shape .55 with a perfect still path used to reach the .69 phase cap: a still window now demands shape >= .6.
+	const still = speedEvaluate(speedAttempt(speedTemplates.get(target.impostors[2])!, 2, "uniform"), speedTemplates.get(target.id)!);
+	assert.ok(still.score <= 0.49 + 1e-9, String(still.score));
+});
+
+test("CAMFIX2 weak shape/path joint evidence against a cropped reference is capped below the pass bar", () => {
+	const target = speed.targets[0];
+	const query = speedAttempt(speedTemplates.get(target.impostors[0])!, 1, "fast-start").query;
+	const result = matchSign(query, speedTemplates.get(target.id)!);
+	assert.ok(Math.sqrt(result.components!.handShape * result.components!.pathShape) < 0.45);
+	assert.ok(result.score <= 0.49 + 1e-9, JSON.stringify(result.components));
+});
+
+test("CAMFIX2 a template with a single signing frame has no usable window and falls back to the uncropped reference", () => {
+	const base = template;
+	const features = Int16Array.from(base.features), mask = base.mask.slice();
+	for (let t = 0; t < base.frames; t++)
+		for (const h of [0, 1]) {
+			const i = t * 134 + 126 + h * 2 + 1;
+			mask[i] = 1;
+			features[i] = Math.round((t === 15 ? 0.1 : 1.0) / base.scale);
+		}
+	const lone = { ...base, features, mask };
+	assert.deepEqual(signingWindows(decodeTemplate(lone)), []);
+	const clip = extractClip(owner.frames, owner.aspect, "right", lone.frames);
+	const result = matchSign({ ...clip, mask: clip.observedMask }, lone);
+	assert.ok(result && Number.isFinite(result.score));
+	assert.equal(result.passed(0.5), false);
 });
