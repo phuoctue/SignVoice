@@ -73,10 +73,26 @@ class TemplateReview {
     required this.dominantHand,
     required this.motion,
     required this.reviewed,
+    this.policyAllowed = false,
   });
   final String dominantHand, motion;
   final bool reviewed;
+
+  /// Backend published this template under an allowed status; does not imply
+  /// manual QC. Mirrors web `TemplateReview.policyAllowed`.
+  final bool policyAllowed;
 }
+
+/// Extraction diagnostics, not calibrated learner thresholds: accepted only for
+/// policy-allowed templates (same list as apps/website matcher.ts).
+const _policyDiagnosticFlags = {
+  'LOW_HAND_COVERAGE',
+  'LOW_POSE_COVERAGE',
+  'MISSING_ACTIVE_HAND_SAMPLES',
+  'MISSING_ACTIVE_POSE_SAMPLES',
+  'HAND_NEAR_FRAME_EDGE',
+  'INCOMPLETE_VIDEO_DECODE',
+};
 
 class SignTemplate {
   const SignTemplate({
@@ -187,10 +203,13 @@ SignTemplate adaptD1Template(
     motion: review.motion,
     allowMirror: packed['allowMirror'],
     usable:
-        review.reviewed &&
+        (review.reviewed || review.policyAllowed) &&
         quality['quantizationClippedValues'] == 0 &&
         (quality['qcFlags'] as List).every(
-          (v) => v == 'MANUAL_QC_REQUIRED' || v == 'UNCALIBRATED_POLICY',
+          (v) =>
+              v == 'MANUAL_QC_REQUIRED' ||
+              v == 'UNCALIBRATED_POLICY' ||
+              (review.policyAllowed && _policyDiagnosticFlags.contains(v)),
         ),
   );
   decodeTemplate(result);
