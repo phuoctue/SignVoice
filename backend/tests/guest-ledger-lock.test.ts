@@ -5,6 +5,9 @@ import {spawnSync} from 'node:child_process';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {GuestLedgerLockError, JsonlLedgerSink, verifyGuestLedger} from '../src/services/guest-ledger-file.service';
+import {SUBPROCESS_TEST_TIMEOUT_MS, SUBPROCESS_TIMEOUT_MS} from './load-tolerance';
+// Cold tsx/PowerShell children are slow only when the machine is busy; the timeout is a hang guard.
+vi.setConfig({testTimeout: SUBPROCESS_TEST_TIMEOUT_MS});
 
 vi.mock('node:fs/promises', async () => {
   const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
@@ -15,7 +18,7 @@ const dirs: string[] = [], sinks: JsonlLedgerSink[] = [];
 const key = 'test-ledger-hmac-key-at-least-32-characters';
 let deadPid: number;
 beforeAll(() => {
-  const child = spawnSync(process.execPath, ['-e', ''], {timeout: 10000});
+  const child = spawnSync(process.execPath, ['-e', ''], {timeout: SUBPROCESS_TIMEOUT_MS});
   expect(child.status).toBe(0);
   deadPid = child.pid;
   expect(() => process.kill(deadPid, 0)).toThrowError(expect.objectContaining({code: 'ESRCH'}));
@@ -103,7 +106,7 @@ it('recovers the real owner record left by a hard-killed Node writer', async () 
     const {JsonlLedgerSink} = require('./src/services/guest-ledger-file.service');
     const value = new JsonlLedgerSink(${JSON.stringify(dir)}, ${JSON.stringify(key)}, ${JSON.stringify(stream)});
     value.checkpoint().then(() => {process.stdout.write('ready'); process.kill(process.pid, 'SIGKILL');});
-  `], {timeout: 10000, encoding: 'utf8'});
+  `], {timeout: SUBPROCESS_TIMEOUT_MS, encoding: 'utf8'});
   expect(child.error).toBeUndefined();
   expect(child.stdout).toBe('ready');
   const previous = await fs.readFile(lockFile(dir), 'utf8');

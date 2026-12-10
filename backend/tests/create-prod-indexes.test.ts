@@ -1,4 +1,4 @@
-import {afterAll, beforeAll, expect, it} from 'vitest';
+import {afterAll, beforeAll, expect, it, vi} from 'vitest';
 import mongoose, {Connection} from 'mongoose';
 import {createProdIndexes, loadIndexModels, runProdIndexScript, validateProdIndexEnvironment} from '../scripts/create-prod-indexes';
 import {ensureSentenceIndexes} from '../src/services/sentence-indexes.service';
@@ -6,6 +6,9 @@ import {spawnSync} from 'node:child_process';
 import {mkdtempSync, writeFileSync, unlinkSync, rmdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import {SUBPROCESS_TEST_TIMEOUT_MS, SUBPROCESS_TIMEOUT_MS} from './load-tolerance';
+// Cold tsx/PowerShell children are slow only when the machine is busy; the timeout is a hang guard.
+vi.setConfig({testTimeout: SUBPROCESS_TEST_TIMEOUT_MS});
 
 const uri = 'mongodb+srv://fixture:fixture-password@cluster0.mkxvifd.mongodb.net/signvoice';
 const output: string[] = [];
@@ -38,7 +41,7 @@ it.each([undefined, 'development', 'production'])('accepts local-run NODE_ENV %s
 it.each(['absolute', 'relative'])('runs the offline CLI with an explicit %s env file', kind => {
   const file = kind === 'absolute' ? fixtureFile : path.relative(process.cwd(), fixtureFile);
   const result = spawnSync(process.execPath, ['--require', 'tsx/cjs', '--', 'scripts/create-prod-indexes.ts',
-    '--env-file', file, '--dry-run'], {encoding: 'utf8', timeout: 15000});
+    '--env-file', file, '--dry-run'], {encoding: 'utf8', timeout: SUBPROCESS_TIMEOUT_MS});
   expect(result.status).toBe(0);
   expect(result.stdout).toContain('Production indexes: dry-run');
   expect(result.stdout).toContain('learning_word_progress learning_review_due planned');
@@ -47,7 +50,7 @@ it.each(['absolute', 'relative'])('runs the offline CLI with an explicit %s env 
 
 it('refuses a missing explicit env file with no path or credentials in output', () => {
   const result = spawnSync(process.execPath, ['--require', 'tsx/cjs', '--', 'scripts/create-prod-indexes.ts',
-    '--env-file', path.join(fixtureDirectory, 'private-missing.env'), '--dry-run'], {encoding: 'utf8', timeout: 15000});
+    '--env-file', path.join(fixtureDirectory, 'private-missing.env'), '--dry-run'], {encoding: 'utf8', timeout: SUBPROCESS_TIMEOUT_MS});
   expect(result.status).toBe(1);
   expect(result.stderr).toContain('env file');
   expect(result.stdout + result.stderr).not.toMatch(/private-|idx1-env-|fixture|mongodb|:\/\//);

@@ -17,6 +17,9 @@ import {spawn} from 'node:child_process';
 import path from 'node:path';
 import {mkdtemp, writeFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
+import {SUBPROCESS_TEST_TIMEOUT_MS} from './load-tolerance';
+// Cold tsx/PowerShell children are slow only when the machine is busy; the timeout is a hang guard.
+vi.setConfig({testTimeout: SUBPROCESS_TEST_TIMEOUT_MS});
 
 const day = 86400000, attest = {confirm: true, tasksAccepted: true, clientReleased: true};
 beforeAll(async () => {await connectDatabase(); await User.init();});
@@ -184,7 +187,7 @@ it('the real control CLI clears a certified stale lease, audits it and allows a 
     expect(await runGuestCleanup({enabled: true})).toMatchObject({state: 'finished'});
     expect(await GuestCleanupControl.findById('guest-cleanup').lean()).toMatchObject({paused: false, version: 3});
   } finally {await db.command({dropUser: operator});}
-}, 30000);
+}, SUBPROCESS_TEST_TIMEOUT_MS);
 
 it('the real dry-run CLI reads --synthetic-registry, reports exemptions and refuses invalid files', async () => {
   const a = await createGuestAccount({});
@@ -243,4 +246,4 @@ it('the real operator CLIs require authentication and confirmation, activate onc
   expect(await db.collection('auth_sessions').countDocuments({status: 'ACTIVE'})).toBe(0);
   expect(first.stdout + first.stderr + invalidated.stdout + invalidated.stderr).not.toContain('isolated-operator-password');
   } finally {await db.command({dropUser: 'cleanup_operator'});}
-}, 60000);
+}, SUBPROCESS_TEST_TIMEOUT_MS);

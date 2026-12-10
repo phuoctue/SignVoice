@@ -18,6 +18,9 @@ import { deliverNotificationBatch } from '../src/services/notification.service';
 import { sessionEpoch } from '../src/services/session-fence.service';
 import {authClock} from '../src/services/auth-clock';
 
+// Each case runs several argon2 register/login calls; give a loaded machine room (hang guard only).
+vi.setConfig({testTimeout: 120_000});
+
 function deferred() {
   let resolve!: () => void;
   const promise = new Promise<void>(done => { resolve = done; });
@@ -30,7 +33,8 @@ async function bounded<T>(promise: Promise<T>, label: string): Promise<T> {
     return await Promise.race([
       promise,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`Timed out: ${label}`)), 5000);
+        // Hang guard: the race itself is ordered by the deferred gates, not by this wait.
+        timer = setTimeout(() => reject(new Error(`Timed out: ${label}`)), 20000);
       }),
     ]);
   } finally {
@@ -87,7 +91,7 @@ it('G1 P3: logout-all rejects a late refresh successor after returning 200', asy
     return Reflect.apply(realCreate, this, args);
   }) as typeof AuthSession.create);
   const refresh = request(app).post('/api/v1/auth/refresh')
-    .send({ refreshToken: original.refreshToken }).timeout({ deadline: 15000 }).then(response => response);
+    .send({ refreshToken: original.refreshToken }).timeout({ deadline: 60000 }).then(response => response);
 
   try {
     await bounded(Promise.race([
@@ -134,7 +138,7 @@ it('G1 P3: logout-all rejects a late refresh successor after returning 200', asy
     await bounded(Promise.allSettled([refresh]), 'refresh cleanup');
     spy.mockRestore();
   }
-}, 25000);
+}, 120000);
 
 type App = Awaited<ReturnType<typeof createApp>>;
 type Tokens = { accessToken: string; refreshToken: string };

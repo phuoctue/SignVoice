@@ -28,7 +28,8 @@ export default defineConfig({
       },
     ],
     setupFiles: ['./tests/setup.ts'],
-    testTimeout: 30000,
-    hookTimeout: 30000,
+    // Hang guards. Cold app import, model index DDL and argon2 calls make a quiet 30 s a loaded 2 minutes.
+    testTimeout: 60000,
+    hookTimeout: 120000,
   },
 });

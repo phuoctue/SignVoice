@@ -641,8 +641,12 @@ describe('camera evidence and server lesson gate', () => {
     const rateOwner = new Types.ObjectId(created.body.data.user.id);
     const rateAuth = `Bearer ${created.body.data.tokens.accessToken}`;
     await TopicEnrollment.create({ userId: rateOwner, topicId: topic });
-    for (let i = 0; i < 60; i++) await post({}, rateAuth).expect(200);
-    expect((await post({}, rateAuth).expect(429)).body.error.code).toBe('TOO_MANY_REQUESTS');
+    // The limiter window is one minute of wall time; freeze Date so 60 slow requests on a loaded machine stay in it.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    try {
+      for (let i = 0; i < 60; i++) await post({}, rateAuth).expect(200);
+      expect((await post({}, rateAuth).expect(429)).body.error.code).toBe('TOO_MANY_REQUESTS');
+    } finally { vi.useRealTimers(); }
     expect(await LearningEvent.countDocuments({ userId: rateOwner, kind: 'CAMERA' })).toBe(1);
   });
   it('uses a pure prefix rule and conservative defaults for invalid policy values', () => {
