@@ -77,4 +77,10 @@ test("dates, ladder labels and sentence labels follow the UI locale", () => {
   assert.equal(ladderStatusLabel(item, 0, enCopy), "Solid · Review again in 7 days");
   assert.equal(sentenceMistakeExerciseLabel(["WATCH_AND_PICK_MEANING", "ARRANGE_SIGNS"], enCopy), "Understand meaning · Arrange");
   assert.equal(sentenceUnavailableReason("VERSION_CHANGED", enCopy), "The content changed version.");
+  assert.equal(viCopy.t("smCountUnresolved", { count: 2 }), "Cần ôn: 2");
+  assert.equal(viCopy.t("smCountResolved", { count: 1 }), "Đã khắc phục: 1");
+  assert.equal(viCopy.t("smCountUnavailable", { count: 1 }), "Không còn khả dụng: 1");
+  assert.equal(enCopy.t("smCountUnresolved", { count: 2 }), "To review: 2");
+  assert.equal(enCopy.t("smCountResolved", { count: 1 }), "Resolved: 1");
+  assert.equal(enCopy.t("smCountUnavailable", { count: 1 }), "Unavailable: 1");
 });
