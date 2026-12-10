@@ -30,6 +30,7 @@ beforeAll(async () => {
       createdBy: userA, status: i === 0 && j === 13 ? 'DRAFT' : 'PUBLISHED',
       videoUrl: 'https://example.com/sign.mp4', thumbnailUrl: 'https://example.com/sign.jpg',
       imageUrls: ['https://example.com/frame.jpg'], usageExample: 'Đây là một câu ví dụ.',
+      ...(j === 0 ? {meaningEn: {text: 'A test word', source: 'EDITOR', status: 'APPROVED', updatedAt: new Date('2026-12-10T00:00:00Z'), updatedBy: userA}} : {}),
     })));
     if (i === 0) entries.push(...words.map(w => w._id));
   }
@@ -65,6 +66,7 @@ describe('Dictionary learning', () => {
     expect(page1.body.data.items[12].studyPage).toBe(1);
     expect(page1.body.data.items[0]).toHaveProperty('thumbnailUrl');
     expect(page1.body.data.items[0]).toHaveProperty('usageExample');
+    expect(page1.body.data.items[0].meaningEn).toEqual({text: 'A test word', source: 'EDITOR', status: 'APPROVED', updatedAt: '2026-12-10T00:00:00.000Z'});
     expect(page1.body.data.enrolled).toBe(false);
     expect(await TopicEnrollment.countDocuments({ userId: userA })).toBe(0);
     await request(app).patch(`/api/v1/learning/words/${entries[0]}/progress`).set('Authorization', a).send({ stage: 'REMEMBERED' }).expect(409);

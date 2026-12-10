@@ -27,12 +27,34 @@ const _$RelationshipTypeEnumMap = {
   RelationshipType.seeAlso: 'SEE_ALSO',
 };
 
+DictionaryMeaningEn _$DictionaryMeaningEnFromJson(Map<String, dynamic> json) =>
+    DictionaryMeaningEn(
+      text: json['text'] as String,
+      source: json['source'] as String,
+      status: json['status'] as String,
+      updatedAt: DateTime.parse(json['updatedAt'] as String),
+      updatedBy: json['updatedBy'] as String?,
+    );
+
+Map<String, dynamic> _$DictionaryMeaningEnToJson(
+  DictionaryMeaningEn instance,
+) => <String, dynamic>{
+  'text': instance.text,
+  'source': instance.source,
+  'status': instance.status,
+  'updatedAt': instance.updatedAt.toIso8601String(),
+  'updatedBy': ?instance.updatedBy,
+};
+
 DictionaryEntryModel _$DictionaryEntryModelFromJson(
   Map<String, dynamic> json,
 ) => DictionaryEntryModel(
   id: json['_id'] as String,
   word: json['word'] as String,
   definition: json['definition'] as String,
+  meaningEn: json['meaningEn'] == null
+      ? null
+      : DictionaryMeaningEn.fromJson(json['meaningEn'] as Map<String, dynamic>),
   videoUrl: json['videoUrl'] as String,
   thumbnailUrl: json['thumbnailUrl'] as String?,
   imageUrls: (json['imageUrls'] as List<dynamic>?)
@@ -66,6 +88,7 @@ Map<String, dynamic> _$DictionaryEntryModelToJson(
   '_id': instance.id,
   'word': instance.word,
   'definition': instance.definition,
+  'meaningEn': instance.meaningEn?.toJson(),
   'videoUrl': instance.videoUrl,
   'thumbnailUrl': instance.thumbnailUrl,
   'imageUrls': instance.imageUrls,
@@ -75,7 +98,7 @@ Map<String, dynamic> _$DictionaryEntryModelToJson(
   'usageExample': instance.usageExample,
   'contentSource': instance.contentSource,
   'notes': instance.notes,
-  'relatedWords': instance.relatedWords,
+  'relatedWords': instance.relatedWords?.map((e) => e.toJson()).toList(),
   'status': _$EntryStatusEnumMap[instance.status]!,
   'rejectionReason': instance.rejectionReason,
   'viewCount': instance.viewCount,

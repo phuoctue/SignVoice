@@ -1,4 +1,6 @@
 import "server-only";
+import {decodeMeaningEn, type MeaningEn} from "./dictionary-meaning.ts";
+export {type MeaningEn, type MeaningEnInput, vslDisclaimer} from "./dictionary-meaning.ts";
 import { managedMedia, picture } from "./featured.ts";
 
 const difficulties = ["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const;
@@ -22,6 +24,7 @@ export type PublicDictionaryEntry = {
   id: string;
   word: string;
   definition: string;
+  meaningEn?: MeaningEn;
   usageExample?: string;
   notes?: string;
   tags: string[];
@@ -102,6 +105,7 @@ function projectCategory(value: unknown): PublicCategory {
 
 function projectEntry(value: unknown): PublicDictionaryEntry {
   const entry = record(value);
+  const meaningEn = decodeMeaningEn(entry.meaningEn);
   const usageExample = typeof entry.usageExample === "string" ? entry.usageExample : undefined;
   const notes = typeof entry.notes === "string" ? entry.notes : undefined;
   const difficulty = oneOf(entry.difficulty, difficulties);
@@ -114,6 +118,7 @@ function projectEntry(value: unknown): PublicDictionaryEntry {
     id: publicId(entry._id),
     word: text(entry.word),
     definition: text(entry.definition),
+    ...(meaningEn === undefined ? {} : {meaningEn}),
     category: projectCategory(entry.categoryId),
     tags: Array.isArray(entry.tags) ? entry.tags.filter((tag): tag is string => typeof tag === "string") : [],
     imagePaths,

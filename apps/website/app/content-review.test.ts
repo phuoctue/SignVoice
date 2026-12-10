@@ -37,6 +37,26 @@ import { normalizePreviewMediaUrl } from "../lib/preview-media-url.ts";
 
 const idA = "51a110ca1d1c700000000001";
 
+test("English meaning flows through library and editorial edits independently", () => {
+  const meaningEn = {text: "Hello", source: "EDITOR", status: "APPROVED", updatedAt: "2026-12-10T00:00:00.000Z"};
+  const item = decodeContentReviewItem({_id: idA, definition: "Lời chào", meaningEn});
+  assert.ok(item);
+  assert.deepEqual(item.meaningEn, meaningEn);
+  assert.deepEqual(decodeLibraryEntry({_id: idA, word: "Xin chào", meaningEn})?.meaningEn, meaningEn);
+  const draft = createEditorialDraft(item);
+  assert.ok(draft.meaningEn);
+  draft.meaningEn = {...draft.meaningEn, text: "A greeting"};
+  assert.equal(isDraftDirty(item, draft), true);
+  const patch = buildEditorialPatchBody(item, draft, item.editorialReview.status);
+  assert.deepEqual(patch, {expectedVersion: 0, meaningEn: {text: "A greeting", source: "EDITOR", status: "APPROVED"}});
+  item.usageExample = "Ví dụ cũ";
+  draft.usageExample = "";
+  assert.equal(buildEditorialPatchBody(item, draft, "UNREVIEWED").usageExample, "");
+  draft.mediaRights.evidenceRef = "New evidence";
+  assert.equal(buildEditorialPatchBody(item, draft, "UNREVIEWED").mediaRights?.evidenceRef, "New evidence");
+  assert.equal(validateReviewFields({...draft, meaningEn: {...draft.meaningEn, text: "<b>unsafe</b>"}}).valid, false);
+});
+
 test("REVFIX normalizes local media previews and rejects unsafe paths before URL parsing", () => {
 	for (const origin of ["http://localhost:3000", "http://localhost:3003", "https://signvoice.id.vn", ""]) {
 		for (const file of ["x.mp4", "thumb.jpg", "image.png"]) {

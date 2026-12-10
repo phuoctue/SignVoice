@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {meaningEnInput} from '../services/dictionary-meaning';
 import { UserRole, AccountStatus } from '../models/User.model';
 import { CategoryStatus } from '../models/Category.model';
 import { DifficultyLevel, EntryStatus } from '../models/DictionaryEntry.model';
@@ -45,6 +46,7 @@ const dictionaryMediaUrl = z.union([httpUrl, z.string().max(2000).startsWith('/s
 const dictionaryFields = z.object({
   word:z.string().trim().min(1).max(200),
   definition:z.string().trim().min(5).max(2000),
+  meaningEn: meaningEnInput.optional(),
   videoUrl:dictionaryMediaUrl,
   categoryId:objectId,
   thumbnailUrl:z.union([dictionaryMediaUrl,z.literal('')]).optional(),
@@ -72,6 +74,7 @@ export const adminReviewContentSchema = z.object({
   params: z.object({id: objectId}),
   body: z.object({
     definition: plainContent(300, 5).optional(),
+    meaningEn: meaningEnInput.optional(),
     usageExample: plainContent(200).optional(),
     markReviewed: z.boolean().optional(),
     expectedVersion: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - 1).optional(),

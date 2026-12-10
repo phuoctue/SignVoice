@@ -475,6 +475,11 @@ test("formats, validates, and guards Stage 2 admin resources and permissions", (
 		permissions: [] as string[],
 	};
 	const childFields = {...emptyFields, name: "Danh mục con", slug: "danh-muc-con", parentId: "a".repeat(24)};
+  const initialFields = {...emptyFields, word: "Xin chào", definition: "Lời chào thân thiện", videoUrl: "https://example.test/sign.mp4", category: "a".repeat(24), status: "PUBLISHED"};
+  const englishFields = {...initialFields, meaningEnText: "Hello"};
+  assert.deepEqual(validateAdminEditorForm("dictionary", englishFields, {editing: true, initialFields}).body,
+    {meaningEn: {text: "Hello", source: "EDITOR", status: "DRAFT"}});
+  assert.equal(validateAdminEditorForm("dictionary", {...englishFields, definition: "Đổi nghĩa tiếng Việt"}, {editing: true, initialFields}).body?.definition, "Đổi nghĩa tiếng Việt");
 	assert.equal(validateAdminEditorForm("categories", childFields, {editing: false}).body?.parentId, childFields.parentId);
 	assert.equal(validateAdminEditorForm("categories", {...childFields, parentId: ""}, {editing: true}).body?.parentId, null);
 	assert.ok(validateAdminEditorForm("categories", {...childFields, parentId: "invalid"}, {editing: true}).errors.parentId);

@@ -6,6 +6,7 @@ import {parse} from 'dotenv';
 import mongoose from 'mongoose';
 import type {Db} from 'mongodb';
 import {validateProdMediaEnvironment} from './check-prod-dictionary-media';
+import {meaningEnInput} from '../src/services/dictionary-meaning';
 
 export function parseExportArguments(args: string[]): {envFile?: string; out: string} {
   const options: {envFile?: string; out?: string} = {};
@@ -30,14 +31,20 @@ function safeText(value: unknown) {
 /** Native cursor only: no application models, hooks, DDL or database mutations. */
 export async function exportDictionaryWords(db: Db, out: string) {
   const cursor = db.collection('dictionary_entries').find({}, {
-    projection: {_id: 0, word: 1, status: 1, categoryId: 1}, batchSize: 100,
+    projection: {_id: 1, word: 1, status: 1, categoryId: 1, meaningEn: 1}, batchSize: 100,
   });
-  const rows: {word: string; status: string; categoryId: string}[] = [];
+  const rows: Record<string, unknown>[] = [];
   try {
     for await (const entry of cursor) {
       const category = String(entry.categoryId ?? '');
-      rows.push({word: safeText(entry.word), status: safeText(entry.status),
-        categoryId: /^[a-f0-9]{24}$/i.test(category) ? category : ''});
+      const entryId = String(entry._id ?? '');
+      const meaning = entry.meaningEn && meaningEnInput.safeParse({text: entry.meaningEn.text, source: entry.meaningEn.source, status: entry.meaningEn.status});
+      const updatedAt = entry.meaningEn?.updatedAt instanceof Date ? entry.meaningEn.updatedAt.toISOString() : entry.meaningEn?.updatedAt;
+      rows.push({...(/^[a-f0-9]{24}$/i.test(entryId) ? {entryId} : {}), word: safeText(entry.word), status: safeText(entry.status),
+        categoryId: /^[a-f0-9]{24}$/i.test(category) ? category : '',
+        ...(meaning?.success && typeof updatedAt === 'string' && Number.isFinite(Date.parse(updatedAt)) ? {
+          meaningEn: {...meaning.data, updatedAt},
+        } : {})});
     }
   } finally {await cursor.close();}
   // Never overwrite an existing owner export.

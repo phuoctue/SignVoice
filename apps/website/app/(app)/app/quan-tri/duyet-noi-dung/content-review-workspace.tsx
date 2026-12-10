@@ -1,4 +1,5 @@
 "use client";
+import {EnglishMeaningFields} from "../../../../../components/english-meaning-fields";
 
 import {
 	AlertTriangle,
@@ -96,7 +97,7 @@ const CHECKLIST_ITEMS: ReadonlyArray<{
 	{
 		key: "meaning",
 		label: "Nghĩa đúng",
-		hint: "Định nghĩa chính xác, dễ hiểu, đúng ngôn ngữ ký hiệu Việt Nam.",
+		hint: "Định nghĩa tiếng Việt chính xác, dễ hiểu; kiểm tra nghĩa tiếng Anh và nguồn/trạng thái nếu có, đúng ngôn ngữ ký hiệu Việt Nam.",
 	},
 	{
 		key: "example",
@@ -517,6 +518,7 @@ export function ContentReviewWorkspace() {
 			}
 
 			const fieldCheck = validateReviewFields({
+        meaningEn: state.draft.meaningEn,
 				definition: state.draft.definition,
 				usageExample: state.draft.usageExample,
 				note: state.draft.note,
@@ -1469,6 +1471,8 @@ export function ContentReviewWorkspace() {
 									)}
 								</div>
 
+                <EnglishMeaningFields value={state.draft.meaningEn} disabled={!canEditSelected || Boolean(state.savingAction)}
+                  onChange={meaningEn => dispatch({type: "UPDATE_DRAFT", patch: {meaningEn}})} />
 								<ReviewDiffSummary
 									originalDefinition={selectedItem.definition}
 									draftDefinition={state.draft.definition}

@@ -1,3 +1,5 @@
+import {validateMeaningText, type MeaningEnInput} from "@signvoice/api-client/dictionary-meaning";
+
 /**
  * Pure client-side parser, validator, safety checker,
  * and CSV-injection-safe error exporter for bulk dictionary import (.xlsx / .csv).
@@ -20,6 +22,7 @@ export const IMPORT_TEMPLATE_HEADERS = [
 	"Từ khóa",
 	"Ví dụ",
 	"Trạng thái",
+  "Nghĩa tiếng Anh", "Nguồn nghĩa tiếng Anh", "Duyệt nghĩa tiếng Anh",
 ] as const;
 
 /** Shared by the add-word form, the import editor and the .xlsx template. */
@@ -36,6 +39,7 @@ export function dictionaryStatusesFor(canPublish: boolean) {
 
 export type ImportFieldKey =
 	| "word"
+  | "meaningEn" | "meaningEnSource" | "meaningEnStatus"
 	| "definition"
 	| "category"
 	| "difficulty"
@@ -51,6 +55,9 @@ export type ImportCategoryOption = {
 };
 
 export type ImportRowFields = {
+  meaningEn?: string;
+  meaningEnSource?: string;
+  meaningEnStatus?: string;
 	word: string;
 	definition: string;
 	category: string;
@@ -63,6 +70,7 @@ export type ImportRowFields = {
 };
 
 export type ImportRowPayload = {
+  meaningEn?: MeaningEnInput;
 	word: string;
 	definition: string;
 	categoryId: string;
@@ -527,6 +535,9 @@ const HEADER_ALIASES: Record<string, ImportFieldKey> = {
 	nghia: "definition",
 	mota: "definition",
 	definition: "definition",
+  meaningen: "meaningEn", nghiatienganh: "meaningEn",
+  meaningensource: "meaningEnSource", nguonghiatienganh: "meaningEnSource",
+  meaningenstatus: "meaningEnStatus", duyetnghiatienganh: "meaningEnStatus",
 	// category
 	danhmuc: "category",
 	chude: "category",
@@ -684,9 +695,10 @@ export function validateSingleImportRow(
 		"tags",
 		"usageExample",
 		"status",
+    "meaningEn", "meaningEnSource", "meaningEnStatus",
 	];
 	for (const key of fieldKeys) {
-		if (isFormulaCellText(fields[key])) {
+		if (isFormulaCellText(fields[key] ?? "")) {
 			errors[key] = "Ô chứa công thức không được phép (chỉ nhập văn bản thuần).";
 		}
 	}
@@ -707,6 +719,15 @@ export function validateSingleImportRow(
 
 	// definition
 	const definition = fields.definition.trim();
+  const meaningText = fields.meaningEn?.trim();
+  const meaningSource = fields.meaningEnSource?.trim().toUpperCase() || "IMPORT";
+  const meaningStatus = fields.meaningEnStatus?.trim().toUpperCase() || "DRAFT";
+  if (meaningText) {
+    const error = validateMeaningText(meaningText);
+    if (error) errors.meaningEn = error;
+    if (!["AI_DRAFT", "EDITOR", "IMPORT"].includes(meaningSource)) errors.meaningEnSource = "Nguồn nghĩa tiếng Anh không hợp lệ.";
+    if (!["DRAFT", "APPROVED"].includes(meaningStatus)) errors.meaningEnStatus = "Trạng thái nghĩa tiếng Anh không hợp lệ.";
+  }
 	if (!errors.definition) {
 		if (definition.length < 5) {
 			errors.definition = "Định nghĩa cần ít nhất 5 ký tự.";
@@ -804,6 +825,7 @@ export function validateSingleImportRow(
 		payload: {
 			word,
 			definition,
+      ...(meaningText ? {meaningEn: {text: meaningText, source: meaningSource as MeaningEnInput["source"], status: meaningStatus as MeaningEnInput["status"]}} : {}),
 			categoryId: matchedCategory.id,
 			difficulty,
 			videoUrl: resolveMediaUrlForApi(videoUrl, context.origin),
@@ -901,6 +923,7 @@ export function parseAndValidateMatrix(
 		const fields: ImportRowFields = {
 			word: readCell(row, "word"),
 			definition: readCell(row, "definition"),
+      meaningEn: readCell(row, "meaningEn"), meaningEnSource: readCell(row, "meaningEnSource"), meaningEnStatus: readCell(row, "meaningEnStatus"),
 			category: readCell(row, "category"),
 			difficulty: readCell(row, "difficulty"),
 			videoUrl: readCell(row, "videoUrl"),
@@ -966,6 +989,7 @@ export function buildErrorReportCsv(rows: readonly ValidatedImportRow[]): string
 			row.fields.tags,
 			row.fields.usageExample,
 			row.fields.status,
+      row.fields.meaningEn ?? "", row.fields.meaningEnSource ?? "", row.fields.meaningEnStatus ?? "",
 			reasonParts.join("; "),
 		];
 		lines.push(values.map((v) => escapeCsvCellSafe(v)).join(","));

@@ -1,3 +1,5 @@
+import {validateMeaningText, type MeaningEnSource, type MeaningEnStatus} from "@signvoice/api-client/dictionary-meaning";
+
 function record(value: unknown): Record<string, unknown> | undefined {
 	return value !== null && typeof value === "object" && !Array.isArray(value)
 		? (value as Record<string, unknown>)
@@ -995,6 +997,9 @@ export function validateAdminNewPassword(
 }
 
 export type AdminEditorFields = {
+  meaningEnText?: string;
+  meaningEnSource?: MeaningEnSource;
+  meaningEnStatus?: MeaningEnStatus;
   instructionText?: string;
   learningGoal?: string;
   socialUse?: string;
@@ -1098,10 +1103,12 @@ export function validateAdminEditorForm(
 		editing,
 		isGuest = false,
 		ownAccount = false,
+		initialFields,
 	}: {
 		editing: boolean;
 		isGuest?: boolean;
 		ownAccount?: boolean;
+    initialFields?: AdminEditorFields;
 	},
 ): { errors: Record<string, string>; body?: AdminRecord } {
 	const errors: Record<string, string> = {};
@@ -1159,6 +1166,10 @@ export function validateAdminEditorForm(
 		}
 		case "dictionary": {
 			check("word", { min: 1, max: 200 });
+      if (fields.meaningEnText) {
+        const error = validateMeaningText(fields.meaningEnText);
+        if (error) errors.meaningEnText = error;
+      }
 			check("definition", { min: 5, max: 2000 });
 			check("videoUrl", { min: 1, max: 2000, url: true, allowSignMedia: true });
 			check("thumbnailUrl", {
@@ -1188,11 +1199,19 @@ export function validateAdminEditorForm(
 				errors.category = "Vui lòng chọn Danh mục.";
 			}
 			if (Object.keys(errors).length > 0) return { errors };
+      const meaningKeys: (keyof AdminEditorFields)[] = ["meaningEnText", "meaningEnSource", "meaningEnStatus"];
+      if (editing && initialFields && fields.meaningEnText?.trim() &&
+        meaningKeys.some(key => fields[key] !== initialFields[key]) &&
+        (Object.keys(fields) as (keyof AdminEditorFields)[]).every(key => meaningKeys.includes(key) ||
+          JSON.stringify(fields[key]) === JSON.stringify(initialFields[key]))) {
+        return {errors, body: {meaningEn: {text: fields.meaningEnText.trim(), source: fields.meaningEnSource ?? "EDITOR", status: fields.meaningEnStatus ?? "DRAFT"}}};
+      }
 			return {
 				errors,
 				body: {
 					word: fields.word.trim(),
 					definition: fields.definition.trim(),
+          ...(fields.meaningEnText?.trim() ? {meaningEn: {text: fields.meaningEnText.trim(), source: fields.meaningEnSource ?? "EDITOR", status: fields.meaningEnStatus ?? "DRAFT"}} : {}),
 					videoUrl: fields.videoUrl.trim(),
 					thumbnailUrl: fields.thumbnailUrl.trim(),
 					categoryId: fields.category.trim(),
