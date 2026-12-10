@@ -22,6 +22,7 @@ class AuthProvider extends ChangeNotifier {
   int? _userRefreshEpoch;
   int _profileRevision = 0;
   String? _errorMessage;
+  Object? _failure;
   bool _restoringSession = false;
   Completer<void>? _logout;
   bool get isRestoringSession => _restoringSession;
@@ -30,6 +31,7 @@ class AuthProvider extends ChangeNotifier {
   AuthState get state => _state;
   UserModel? get user => _user;
   String? get errorMessage => _errorMessage;
+  Object? get failure => _failure;
   bool get isAuthenticated =>
       _state == AuthState.authenticated && _user != null;
   bool get isLoading => _state == AuthState.loading;
@@ -51,10 +53,12 @@ class AuthProvider extends ChangeNotifier {
     _user = null;
     _state = AuthState.unauthenticated;
     _errorMessage = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+    _failure = TokenExpiredException();
     _notify();
   }
 
   String _message(Object error) {
+    _failure = error;
     return error is ApiException
         ? error.message
         : 'Không thể xác thực. Vui lòng thử lại.';

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../l10n/l10n.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 
@@ -488,16 +489,16 @@ class OfflineProfileTile extends StatelessWidget {
         final pending = owner == null ? const [] : activeStore.pending(owner);
         final conflicts = owner == null ? 0 : activeStore.conflictCount(owner);
         final subtitle = conflicts > 0
-            ? '${topics.length} chủ đề đã tải · $conflicts xung đột cần xử lý'
+            ? context.l10n.offlineConflicts(topics.length, conflicts)
             : topics.isNotEmpty || pending.isNotEmpty
-            ? '${topics.length} chủ đề đã tải · ${pending.length} chờ đồng bộ'
-            : 'Bản tải xuống, dung lượng và kết quả chờ đồng bộ';
+            ? context.l10n.offlinePending(topics.length, pending.length)
+            : context.l10n.offlineEmpty;
         final scheme = Theme.of(context).colorScheme;
         return IconTile(
           icon: conflicts > 0
               ? Icons.sync_problem_outlined
               : Icons.download_outlined,
-          title: 'Học ngoại tuyến',
+          title: context.l10n.offlineLearning,
           subtitle: subtitle,
           color: conflicts > 0 ? scheme.error : scheme.primary,
           onTap: onTap,
