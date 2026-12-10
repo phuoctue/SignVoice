@@ -3,6 +3,70 @@ import 'dart:math' as math;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'practice_model.dart';
+import '../../models/dictionary_entry_model.dart';
+
+/// Optional legacy fields and unapproved translations never block learning.
+Map<String, dynamic>? decodeLearningMeaningEn(Object? value) {
+  if (value is! Map<String, dynamic> || value['status'] != 'APPROVED') {
+    return null;
+  }
+  final text = value['text'];
+  if (text is! String ||
+      text.trim().isEmpty ||
+      text.trim().length > 300 ||
+      RegExp(
+        r'[<>\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|&(?:#x?[\da-f]+|[a-z]+);',
+        caseSensitive: false,
+        unicode: true,
+      ).hasMatch(text) ||
+      !['AI_DRAFT', 'EDITOR', 'IMPORT'].contains(value['source']) ||
+      value['updatedAt'] is! String ||
+      DateTime.tryParse(value['updatedAt'] as String) == null) {
+    return null;
+  }
+  return DictionaryMeaningEn.fromJson({
+    'text': text,
+    'source': value['source'],
+    'status': 'APPROVED',
+    'updatedAt': value['updatedAt'],
+  }).toJson();
+}
+
+Map<String, dynamic> decodeLearningWordMeaning(Map<String, dynamic> value) => {
+  ...value,
+  'meaningEn': decodeLearningMeaningEn(value['meaningEn']),
+};
+
+Map<String, dynamic> decodeQuizMeanings(Map<String, dynamic> value) {
+  final quiz = Map<String, dynamic>.from(value);
+  if (value['questions'] is List) {
+    quiz['questions'] = (value['questions'] as List).map((raw) {
+      final question = decodeLearningWordMeaning(
+        Map<String, dynamic>.from(raw as Map),
+      );
+      if (question['response'] is Map) {
+        question['response'] = decodeLearningWordMeaning(
+          Map<String, dynamic>.from(question['response'] as Map),
+        );
+      }
+      return question;
+    }).toList();
+  }
+  if (value['result'] is Map) {
+    final result = Map<String, dynamic>.from(value['result'] as Map);
+    if (result['items'] is List) {
+      result['items'] = (result['items'] as List)
+          .map(
+            (raw) => decodeLearningWordMeaning(
+              Map<String, dynamic>.from(raw as Map),
+            ),
+          )
+          .toList();
+    }
+    quiz['result'] = result;
+  }
+  return quiz;
+}
 
 /// Strict readers for the notebook endpoints; unknown additive fields are allowed.
 class NotebookJson {
@@ -117,7 +181,7 @@ class ReviewQueue {
           }
           if (!row.containsKey('dueAt')) NotebookJson.invalid();
           if (row['dueAt'] != null) NotebookJson.date(row['dueAt']);
-          return row;
+          return row['type'] == 'WORD' ? decodeLearningWordMeaning(row) : row;
         })
         .toList(growable: false);
     if (estimatedMinutes != (items.length / 2).ceil() ||
@@ -327,7 +391,7 @@ class MistakesPage {
           if (row['signTemplate'] != null) {
             NotebookJson.object(row['signTemplate']);
           }
-          return row;
+          return decodeLearningWordMeaning(row);
         })
         .toList(growable: false);
     if (items.length > pagination.pageSize) NotebookJson.invalid();
@@ -410,7 +474,7 @@ Map<String, dynamic> decodeTodayQuiz(Object? value, String format) {
       if (q['response'] != null) NotebookJson.object(q['response']);
     }
   }
-  return json;
+  return decodeQuizMeanings(json);
 }
 
 class HardWordsPage {

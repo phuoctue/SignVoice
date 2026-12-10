@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class GuestPreferences {
   static const key = 'guest_pending_preferences_v1';
   static const fields = {
+    'language',
     'theme',
     'fontSize',
     'highContrast',

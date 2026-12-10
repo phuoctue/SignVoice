@@ -72,7 +72,7 @@ void main() {
       await tester.enterText(find.byType(TextFormField), 'user@example.com');
       await tester.tap(find.text('Gửi yêu cầu'));
       await tester.pumpAndSettle();
-      expect(find.text('Gửi email chưa khả dụng'), findsOneWidget);
+      expect(find.text('Máy chủ đang bận, thử lại sau ít phút.'), findsOneWidget);
       expect(find.text('Kiểm tra email của bạn'), findsNothing);
     },
   );

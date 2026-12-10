@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../../components/app-shell";
+import {ReviewWordMeaning} from "../../../../../components/review-word-meaning";
 import { VslDisclaimer } from "../../../../../components/ui/dictionary-meaning";
 import { strongTag, useReviewCopy } from "../../../../../lib/i18n/learning-review-client";
 import { Button } from "../../../../../components/ui-app/button";
@@ -56,6 +57,7 @@ function toLibraryEntry(item: MistakeWordItem): LibraryEntry {
 		word: item.word,
 		categoryName: item.topicName,
 		definition: item.definition,
+		meaningEn: item.meaningEn,
 		usageExample: item.usageExample,
 		notes: item.notes,
 		videoPath: item.videoPath,
@@ -503,6 +505,7 @@ export function MistakesNotebookScreen() {
 										<div className="mistakes-card-head">
 											<div className="mistakes-word-block">
 												<h2 lang="vi">{item.word}</h2>
+												<ReviewWordMeaning meaning={item.meaningEn} />
 												<span className="mistakes-topic-name" lang={item.topicName ? "vi" : undefined}>
 													{item.topicName || t("mkDefaultTopic")}
 												</span>

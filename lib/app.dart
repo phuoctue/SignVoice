@@ -1,3 +1,4 @@
+import 'l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'features/profile/permanent_account_deletion.dart';
 import 'package:flutter/services.dart';
@@ -5,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'providers/auth_provider.dart';
@@ -48,8 +48,6 @@ import 'features/learning/topic_word_list_screen.dart';
 import 'services/learning/learning_service.dart';
 import 'services/learning/sentence_service.dart';
 import 'services/api/api_client.dart';
-import 'services/api/api_exception.dart';
-import 'widgets/load_error_notice.dart';
 import 'services/notifications/notification_service.dart';
 import 'features/notifications/notification_screens.dart';
 import 'features/rewards/rewards_screen.dart';
@@ -213,6 +211,7 @@ class _SignVoiceAppState extends State<SignVoiceApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
     if (lifecycle == AppLifecycleState.resumed) {
+      unawaited(state.retryLocale());
       _watchLibrary();
     } else if (lifecycle == AppLifecycleState.paused ||
         lifecycle == AppLifecycleState.detached ||
@@ -242,10 +241,10 @@ class _SignVoiceAppState extends State<SignVoiceApp>
 
   Route<void> _route(RouteSettings settings) => MaterialPageRoute<void>(
     settings: settings,
-    builder: (_) => _screen(settings),
+    builder: (context) => _screen(context, settings),
   );
 
-  Widget _screen(RouteSettings settings) {
+  Widget _screen(BuildContext context, RouteSettings settings) {
     final location = settings.name == '/'
         ? widget.initialScreen
         : settings.name ?? '';
@@ -253,14 +252,14 @@ class _SignVoiceAppState extends State<SignVoiceApp>
 
     if (!route.known) {
       return AppPage(
-        title: 'Không tìm thấy trang',
+        title: context.l10n.notFound,
         child: EmptyView(
-          title: 'Liên kết không hợp lệ',
-          description: 'Trang này không tồn tại hoặc liên kết đã thay đổi.',
+          title: context.l10n.invalidLink,
+          description: context.l10n.missingPage,
           action: Builder(
             builder: (context) => TextButton(
               onPressed: () => backOrHome(context),
-              child: const Text('Quay lại'),
+              child: Text(context.l10n.back),
             ),
           ),
         ),
@@ -275,7 +274,7 @@ if (route.uri.path == '/reset-password') {
       return AuthScreen(
         register: route.screenId == 'S06',
         returnRoute: route.uri.queryParameters['returnTo'],
-        notice: route.uri.queryParameters['reason'] == 'account-deleted' ? 'Tài khoản đã được đóng. Dữ liệu vẫn được giữ.' : null,
+        notice: route.uri.queryParameters['reason'] == 'account-deleted' ? context.l10n.accountClosed : null,
       );
     }
     if (route.uri.pathSegments.length == 3 &&
@@ -318,13 +317,9 @@ if (route.uri.path == '/reset-password') {
           title: 'SignVoice',
           navigatorKey: navigatorKey,
           debugShowCheckedModeBanner: false,
-          locale: const Locale('vi'),
-          supportedLocales: const [Locale('vi'), Locale('en')],
-          localizationsDelegates: const [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+          locale: state.locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
           theme: makeTheme(dark: false, highContrast: state.highContrast),
           darkTheme: makeTheme(dark: true, highContrast: state.highContrast),
           themeMode: state.themeMode,
@@ -439,7 +434,7 @@ class AccessGate extends StatelessWidget {
     final state = AppScope.of(context);
     if (state.persisted && !state.ready) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Dữ liệu tài khoản')),
+        appBar: AppBar(title: Text(context.l10n.accountData)),
         body: Center(
           child: state.syncing
               ? const CircularProgressIndicator()
@@ -448,17 +443,17 @@ class AccessGate extends StatelessWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.all(20),
-                      child: Text(state.error ?? 'Không tải được dữ liệu.'),
+                      child: Text(context.l10n.loadFailed),
                     ),
                     FilledButton(
                       onPressed: state.synchronize,
-                      child: const Text('Thử lại'),
+                      child: Text(context.l10n.retry),
                     ),
                     TextButton(
                       onPressed: () async {
                         await auth.logout();
                       },
-                      child: const Text('Đăng xuất'),
+                      child: Text(context.l10n.logout),
                     ),
                   ],
                 ),
@@ -489,19 +484,16 @@ class AccessGate extends StatelessWidget {
                 (screenId.startsWith('/staff/content') &&
                     !auth.can('dictionary:read'))))) {
       return AppPage(
-        title: 'Quyền truy cập',
+        title: context.l10n.access,
         child: Column(
           children: [
             const Text('403'),
-            LoadErrorNotice(
-              error: ForbiddenException(
-                message: 'Bạn không có quyền truy cập trang này.',
-              ),
-              onRetry: () => auth.refreshUser(),
-            ),
+            Semantics(liveRegion: true, child: Notice(context.l10n.forbidden)),
+            TextButton(onPressed: () => auth.refreshUser(),
+                child: Text(context.l10n.retry)),
             TextButton(
               onPressed: () => openRoot(context, 'S25'),
-              child: const Text('Quay lại'),
+              child: Text(context.l10n.back),
             ),
           ],
         ),

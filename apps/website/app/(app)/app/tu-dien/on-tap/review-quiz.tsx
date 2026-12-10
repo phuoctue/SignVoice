@@ -26,6 +26,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../../components/app-shell";
+import {ReviewWordMeaning} from "../../../../../components/review-word-meaning";
 import { VslDisclaimer } from "../../../../../components/ui/dictionary-meaning";
 import { SignVideo } from "../../../../../components/ui/sign-video";
 import { Button } from "../../../../../components/ui-app/button";
@@ -1098,6 +1099,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 										const feedback = localizedServerText(item.feedback, "feedback", copy);
 										return <p className="review-prompt-hint" lang={feedback.lang}>{feedback.text}</p>;
 									})()}
+									<ReviewWordMeaning meaning={item.meaningEn} />
 									{meaning && <p>{t.rich("qMeaningLine", { meaning, vi: viTag })}</p>}
 									{item.usageExample && <p className="review-prompt-hint">{t.rich("qExampleLine", { example: item.usageExample, vi: viTag })}</p>}
 									{itemNeedsCameraPractice(item) && (
@@ -1431,6 +1433,8 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 									</div>
 									{response.answer && <p>{t("qYouTyped", { answer: response.answer })}</p>}
 									<p className="quiz-feedback-answer">{t.rich("qAnswerLine", { answer: response.correctAnswer, vi: viTag })}</p>
+									<ReviewWordMeaning meaning={response.meaningEn} />
+									{copy.locale === "en" && <VslDisclaimer locale="en" variant="app" />}
 									{cleanQuizDefinition(response.definition) && (
 										<p>{t.rich("qMeaningLine", { meaning: cleanQuizDefinition(response.definition), vi: viTag })}</p>
 									)}

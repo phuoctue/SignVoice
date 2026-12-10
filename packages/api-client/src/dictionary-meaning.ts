@@ -44,3 +44,10 @@ export function decodeMeaningEn(value: unknown): MeaningEn | undefined {
 		...(typeof row.updatedBy === "string" ? { updatedBy: row.updatedBy } : {}),
 	};
 }
+
+/** Learning views accept approved meanings without reviewer identity. */
+export function decodeLearningMeaningEn(value: unknown): MeaningEn | undefined {
+	const meaning = decodeMeaningEn(value);
+	if (meaning?.status !== "APPROVED") return undefined;
+	return {text: meaning.text, source: meaning.source, status: meaning.status, updatedAt: meaning.updatedAt};
+}

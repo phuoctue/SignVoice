@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -115,12 +116,12 @@ class _WebWorkspaceState extends State<WebWorkspace> {
         Uri.parse(webLocation(ModalRoute.of(context)?.settings.name ?? 'S08'));
     final scheme = Theme.of(context).colorScheme;
     final entries = <(String, IconData, String)>[
-      ('/dashboard', Icons.dashboard_outlined, 'Tổng quan'),
-      ('/communicate', Icons.forum_outlined, 'Giao tiếp'),
-      ('/dictionary', Icons.school_outlined, 'Học tập'),
-      ('/history', Icons.history, 'Hội thoại'),
+      ('/dashboard', Icons.dashboard_outlined, context.l10n.overview),
+      ('/communicate', Icons.forum_outlined, context.l10n.communication),
+      ('/dictionary', Icons.school_outlined, context.l10n.learning),
+      ('/history', Icons.history, context.l10n.conversations),
       if (auth.isStaff)
-        ('/admin', Icons.admin_panel_settings_outlined, 'Quản trị'),
+        ('/admin', Icons.admin_panel_settings_outlined, context.l10n.admin),
     ];
     Widget entry(String path, IconData icon, String label) {
       final selected = webDestinationSelected(uri, path);
@@ -248,14 +249,14 @@ class _WebWorkspaceState extends State<WebWorkspace> {
                         height: 52,
                         child: Tooltip(
                           message: expanded
-                              ? 'Thu gọn thanh điều hướng'
-                              : 'Mở thanh điều hướng',
+                              ? context.l10n.collapseNavigation
+                              : context.l10n.expandNavigation,
                           child: TextButton(
                             onPressed: toggle,
                             child: Semantics(
                               label: expanded
-                                  ? 'Thu gọn thanh điều hướng'
-                                  : 'Mở thanh điều hướng',
+                                  ? context.l10n.collapseNavigation
+                                  : context.l10n.expandNavigation,
                               excludeSemantics: true,
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -266,7 +267,7 @@ class _WebWorkspaceState extends State<WebWorkspace> {
                                         : Icons.chevron_right,
                                   ),
                                   if (expanded)
-                                    const Flexible(child: Text('Thu gọn')),
+                                    Flexible(child: Text(context.l10n.collapse)),
                                 ],
                               ),
                             ),

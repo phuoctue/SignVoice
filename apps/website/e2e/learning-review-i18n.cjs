@@ -110,6 +110,17 @@ const quizzes = {
 	},
 };
 
+// X5: exercise approved/draft meanings without touching a live backend.
+const approvedMeaning = {text: "A greeting used when meeting someone", source: "EDITOR", status: "APPROVED", updatedAt: "2026-12-10T00:00:00Z", updatedBy: userId};
+const draftMeaning = {...approvedMeaning, text: "Unapproved translation must stay hidden", status: "DRAFT"};
+for (const items of [queue.items, mistakes.items, weak.items, quizzes[quizDone].result.items]) {
+	for (const item of items) {
+		if (item.entryId === wordA) item.meaningEn = approvedMeaning;
+		if (item.entryId === wordB) item.meaningEn = draftMeaning;
+	}
+}
+quizzes[quizRecall].questions[0].response.meaningEn = approvedMeaning;
+
 const screens = [
 	{ name: "home", path: "/app", ready: async (page) => { await page.getByTestId("home-review-card").waitFor(); await page.getByTestId("home-goals").waitFor({ timeout: 4000 }).catch(() => undefined); }, en: [/Review today/i, /day streak/i, /Mistakes notebook/] },
 	{ name: "review-hub", path: "/app/tu-dien/on-tap", ready: (page) => page.getByTestId("review-topic-list").waitFor(), en: [/Review signs/, /words due/, /Start review/] },
@@ -185,12 +196,18 @@ async function run() {
 							if (locale === "EN") {
 								for (const pattern of screen.en) assert.match(body, pattern, `English copy ${pattern} on [${label}]`);
 								assert.doesNotMatch(body, /Ôn hôm nay|Sổ lỗi|Đã học|Thử lại|Làm mới/, `Vietnamese UI copy leaked on [${label}]`);
+								if (["today-review", "quiz-result", "quiz-recall", "mistakes", "insights"].includes(screen.name)) {
+									assert.match(body, /English meaning: A greeting used when meeting someone/, `Approved meaning [${label}]`);
+									assert.doesNotMatch(body, /Unapproved translation must stay hidden/, `Draft meaning [${label}]`);
+									assert.match(body, /Vietnamese Sign Language/, `VSL disclaimer [${label}]`);
+									if (["today-review", "quiz-result"].includes(screen.name)) assert.match(body, /English meaning unavailable/, `Draft fallback [${label}]`);
+								}
 							}
 							const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 							assert.ok(overflow <= 1, `Horizontal overflow ${overflow}px on [${label}]`);
 							if (shotDir) {
 								fs.mkdirSync(shotDir, { recursive: true });
-								await page.screenshot({ path: path.join(shotDir, `P2B2-${screen.name}-${locale}-${width}-${theme}.png`), fullPage: width === 390 });
+								await page.screenshot({ path: path.join(shotDir, `X5-${screen.name}-${locale}-${width}-${theme}.png`), fullPage: width === 390 });
 							}
 							console.log("ok", label);
 						} catch (error) {
