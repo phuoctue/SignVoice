@@ -1,11 +1,17 @@
 "use client";
 
-import Link from "next/link";
+import { useLocale } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
+import {
+	isMachineTranslatedMeaning,
+	VslDisclaimer,
+} from "../../../../../components/ui/dictionary-meaning";
 import { SampleMediaCredit } from "../../../../../components/ui/media-credit";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { SelectField } from "../../../../../components/ui-app/select-field";
+import { useT } from "../../../../../lib/i18n/client";
 import { notify } from "../../../../../lib/notify";
 import { apiErrorMessage, fetchApiJson, retainSearchResult } from "../../../../../lib/api-errors";
 import { webNetworkEmptyHint } from "../../../../../lib/network-copy";
@@ -28,6 +34,9 @@ import { SignPreview } from "../library-controls";
 import { ListSkeleton } from "../list-skeleton";
 
 export default function AppDictionaryPage() {
+	const locale = useLocale();
+	const t = useT("appDictionary");
+	const tDict = useT("dictionary");
 	const { isGuest, request } = useAppAccount();
 	const [query, setQuery] = useState("");
 	const [categoryId, setCategoryId] = useState<string>("");
@@ -155,9 +164,9 @@ export default function AppDictionaryPage() {
 					redirect: "error",
 					signal: controller.signal,
 				});
-				const decoded = decodeLibraryPage(payload);
+				const decoded = decodeLibraryPage(payload, t("fallbackPublicCategory"));
 				if (!decoded) {
-					throw new Error("Không tải được từ điển. Hãy thử lại.");
+					throw new Error(t("browseLoadFailed"));
 				}
 				if (controller.signal.aborted || seq !== requestSeqRef.current) return;
 				setResult(previous => retainSearchResult(previous, nextQuery, { ...decoded, loadedPage: nextPage }));
@@ -181,7 +190,7 @@ export default function AppDictionaryPage() {
 				setLoading(false);
 			}
 		},
-		[request],
+		[request, t],
 	);
 	useOnlineRetry(Boolean(error), () => void load());
 
@@ -263,7 +272,7 @@ export default function AppDictionaryPage() {
 	async function toggleFavorite(entry: LibraryEntry) {
 		if (togglingId) return;
 		if (isGuest) {
-			notify.info("Đăng nhập để lưu ký hiệu yêu thích và xem lại trên các thiết bị của bạn.");
+			notify.info(t("guestFavoriteHint"));
 			return;
 		}
 		const controller = favoritesControllerRef.current;
@@ -289,20 +298,20 @@ export default function AppDictionaryPage() {
 				return next;
 			});
 		} catch {
-			notify.error("Không lưu được yêu thích.");
+			notify.error(t("favoriteSaveFailed"));
 		} finally {
 			setTogglingId(null);
 		}
 	}
 
 	const topicOptions = [
-		{ value: "", label: "Tất cả chủ đề" },
+		{ value: "", label: t("allTopics") },
 		...topics.map((topic) => ({ value: topic.id, label: topic.name })),
 	];
 	const sortOptions: { value: LibrarySort; label: string }[] = [
-		{ value: "", label: "Mới xuất bản" },
-		{ value: "word_asc", label: "Tên: A–Z" },
-		{ value: "word_desc", label: "Tên: Z–A" },
+		{ value: "", label: t("sortPublished") },
+		{ value: "word_asc", label: t("sortAsc") },
+		{ value: "word_desc", label: t("sortDesc") },
 	];
 	const chipTopics = prioritizeTopicChips(topics);
 	const rangeStart = total === 0 ? 0 : ((result?.data.loadedPage ?? 1) - 1) * libraryPageSize + 1;
@@ -316,9 +325,9 @@ export default function AppDictionaryPage() {
 		<div className="app-library" data-testid="app-library">
 			<div className="lib-header">
 				<div>
-					<h1>Từ điển ký hiệu</h1>
+					<h1>{t("browseTitle")}</h1>
 					<p className="lib-subtitle">
-						Xem rõ động tác, khám phá từ theo chủ đề.
+						{t("browseSubtitle")}
 					</p>
 				</div>
 				<button
@@ -329,9 +338,11 @@ export default function AppDictionaryPage() {
 					onClick={() => void load({ refreshCategories: true })}
 				>
 					<MaterialIcon name="refresh" className="size-[18px]" />
-					<span>Làm mới</span>
+					<span>{t("refresh")}</span>
 				</button>
 			</div>
+
+			{locale === "en" && <VslDisclaimer locale="en" variant="app" />}
 
 			<div className="lib-toolbar">
 				<form
@@ -342,7 +353,7 @@ export default function AppDictionaryPage() {
 					}}
 				>
 					<label htmlFor="library-search" className="lib-field-label">
-						Tìm kiếm ký hiệu
+						{t("searchSignsLabel")}
 					</label>
 					<div className="lib-field-box">
 						<MaterialIcon
@@ -355,14 +366,14 @@ export default function AppDictionaryPage() {
 							data-testid="library-search"
 							type="search"
 							className="lib-field-input"
-							placeholder="Nhập từ tiếng Việt"
+							placeholder={t("searchSignsPlaceholder")}
 							value={query}
 							onChange={(event) => handleSearchChange(event.target.value)}
 						/>
 						{query === "" ? (
 							<span
 								className="inline-flex size-10 items-center justify-center text-muted-foreground"
-								title="Phím / để tìm kiếm"
+								title={t("searchShortcutTitle")}
 							>
 								<MaterialIcon name="keyboard" className="size-5" />
 							</span>
@@ -370,7 +381,7 @@ export default function AppDictionaryPage() {
 							<button
 								type="button"
 								className="lib-field-icon-btn"
-								aria-label="Xóa tìm kiếm"
+								aria-label={t("clearSearch")}
 								onClick={() => {
 									handleSearchChange("", true);
 									searchInputRef.current?.focus();
@@ -384,11 +395,14 @@ export default function AppDictionaryPage() {
 
 				<div className="lib-filter-pair">
 					<SelectField
-						label="Chủ đề"
+						label={t("topicLabel")}
 						value={categoryId}
 						options={topicOptions}
 						disabled={loading}
 						searchable
+						placeholder={t("selectChoose", { label: t("topicLabel").toLowerCase() })}
+						searchPlaceholder={t("selectSearch")}
+						emptyText={t("selectNoMatch")}
 						testId="library-category-select"
 						onChange={(next) => {
 							setCategoryId(next);
@@ -398,10 +412,13 @@ export default function AppDictionaryPage() {
 					/>
 
 					<SelectField
-						label="Sắp xếp"
+						label={t("sortLabel")}
 						value={sort}
 						options={sortOptions}
 						disabled={loading}
+						placeholder={t("selectChoose", { label: t("sortLabel").toLowerCase() })}
+						searchPlaceholder={t("selectSearch")}
+						emptyText={t("selectNoMatch")}
 						testId="library-sort-select"
 						onChange={(next) => {
 							const nextSort = next as LibrarySort;
@@ -415,7 +432,7 @@ export default function AppDictionaryPage() {
 
 			{chipTopics.length > 0 && (
 				<fieldset className="lib-chips">
-					<legend className="sr-only">Chủ đề phổ biến</legend>
+					<legend className="sr-only">{t("popularTopicsLegend")}</legend>
 					{chipTopics.map((topic) => {
 						const selected = categoryId === topic.id;
 						return (
@@ -423,6 +440,7 @@ export default function AppDictionaryPage() {
 								key={topic.id}
 								type="button"
 								className="lib-chip"
+								lang="vi"
 								aria-pressed={selected}
 								disabled={loading}
 								onClick={() => {
@@ -444,7 +462,7 @@ export default function AppDictionaryPage() {
 					<div
 						className="lib-progress"
 						role="progressbar"
-						aria-label="Đang tải từ điển"
+						aria-label={t("loadingDictionaryAria")}
 						data-testid="library-progress"
 					/>
 				)}
@@ -452,10 +470,12 @@ export default function AppDictionaryPage() {
 
 			<p className="lib-count" role="status" data-testid="library-count">
 				{loading && catalog.length === 0
-					? "Đang mở thư viện…"
-					: `${rangeStart}–${rangeEnd} / ${total.toLocaleString("vi-VN")} ký hiệu${result?.query ? ` · “${result.query}”` : ""}`}
+					? t("openingLibrary")
+					: result?.query
+						? t("browseCountQuery", { start: rangeStart, end: rangeEnd, total, query: result.query })
+						: t("browseCount", { start: rangeStart, end: rangeEnd, total })}
 			</p>
-			{error && result && <p role="status">Đang hiển thị kết quả trước đó</p>}
+			{error && result && <p role="status">{t("showingPreviousResults")}</p>}
 
 			{error && (
 				<div className="lib-notice" role="alert" data-testid="library-error">
@@ -463,7 +483,7 @@ export default function AppDictionaryPage() {
 						<MaterialIcon name="info_outline" className="size-[19px]" />
 						<div className="lib-notice-copy">
 							<span>{error}</span>
-							<small className="lib-notice-hint">{webNetworkEmptyHint(isOffline)}</small>
+							<small className="lib-notice-hint">{webNetworkEmptyHint(isOffline, locale)}</small>
 						</div>
 					</div>
 					<button
@@ -471,7 +491,7 @@ export default function AppDictionaryPage() {
 						className="lib-text-btn"
 						onClick={() => void load()}
 					>
-						Thử lại
+						{t("retry")}
 					</button>
 				</div>
 			)}
@@ -479,13 +499,13 @@ export default function AppDictionaryPage() {
 			{catalog.length === 0 && !loading && !error && (
 				<div className="lib-empty" data-testid="library-empty">
 					<MaterialIcon name="search" className="size-[58px]" />
-					<h2>Không tìm thấy ký hiệu</h2>
-					<p>Thử từ khóa hoặc chủ đề khác.</p>
+					<h2>{t("browseEmptyTitle")}</h2>
+					<p>{t("browseEmptyHint")}</p>
 				</div>
 			)}
 
 			{loading && catalog.length === 0 && (
-				<ListSkeleton variant="browse" />
+				<ListSkeleton variant="browse" label={t("loadingList")} />
 			)}
 
 			{catalog.length > 0 && (
@@ -497,25 +517,33 @@ export default function AppDictionaryPage() {
 				>
 					{catalog.map((entry) => {
 						const isFav = favorites.has(entry.id);
+						const meaningText = entry.meaningEn?.text.trim();
 						return (
 							<article key={entry.id} className="lib-card">
 								<SignPreview entry={entry} />
 								<div className="lib-card-body">
-									<Link
+									<AppLink
 										href={`/app/tu-dien/${entry.id}`}
-										prefetch={false}
 										className="lib-card-link"
 									>
-										<div className="lib-card-word">{entry.word}</div>
-										<div className="lib-card-topic">{entry.categoryName}</div>
-									</Link>
+										<div className="lib-card-word" lang="vi">{entry.word}</div>
+										{locale === "en" && meaningText && (
+											<div className="lib-card-meaning-en" lang="en" data-testid="library-card-meaning-en">
+												{meaningText}
+												{isMachineTranslatedMeaning(entry.meaningEn) && (
+													<span className="lib-card-meaning-note">· {tDict("machineTranslated")}</span>
+												)}
+											</div>
+										)}
+										<div className="lib-card-topic" lang="vi">{entry.categoryName}</div>
+									</AppLink>
 									<button
 										type="button"
 										className="lib-fav-btn"
 										aria-label={
 											isFav
-												? `Bỏ yêu thích ${entry.word}`
-												: `Yêu thích ${entry.word}`
+												? t("unfavoriteAria", { word: entry.word })
+												: t("favoriteAria", { word: entry.word })
 										}
 										aria-pressed={isFav}
 										disabled={togglingId === entry.id}
@@ -536,13 +564,13 @@ export default function AppDictionaryPage() {
 			{pages > 1 && (
 				<nav
 					className="lib-pager"
-					aria-label="Phân trang từ điển"
+					aria-label={t("paginationAria")}
 					data-testid="library-pagination"
 				>
 					<button
 						type="button"
 						className="lib-page-btn"
-						aria-label="Trang trước"
+						aria-label={t("previousPage")}
 						disabled={loading || page <= 1}
 						onClick={() => handlePageChange(page - 1)}
 					>
@@ -563,7 +591,7 @@ export default function AppDictionaryPage() {
 					<button
 						type="button"
 						className="lib-page-btn"
-						aria-label="Trang sau"
+						aria-label={t("nextPage")}
 						disabled={loading || page >= pages}
 						onClick={() => handlePageChange(page + 1)}
 					>
@@ -580,7 +608,7 @@ export default function AppDictionaryPage() {
 					>
 						<div className="lib-field-wrap">
 							<label htmlFor="library-page-input" className="lib-field-label">
-								Đến trang
+								{t("jumpToPage")}
 							</label>
 							<div className="lib-field-box">
 								<input
@@ -602,7 +630,7 @@ export default function AppDictionaryPage() {
 
 			{catalog.some((entry) => entry.videoPath) && (
 				<div className="lib-credit" data-testid="library-attribution">
-					<SampleMediaCredit />
+					<SampleMediaCredit locale={locale} />
 				</div>
 			)}
 		</div>

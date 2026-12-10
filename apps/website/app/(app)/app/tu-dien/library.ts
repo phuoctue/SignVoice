@@ -174,7 +174,10 @@ export function decodeLibraryDetail(
 	return decodeLibraryEntry(root.data, fallbackCategory);
 }
 
-export function decodeLibraryPage(payload: unknown): LibraryPage | undefined {
+export function decodeLibraryPage(
+	payload: unknown,
+	fallbackCategory = "Ký hiệu công khai",
+): LibraryPage | undefined {
 	const root = record(payload);
 	if (root?.success !== true || !Array.isArray(root.data)) return;
 	const pagination = record(root.pagination);
@@ -182,7 +185,7 @@ export function decodeLibraryPage(payload: unknown): LibraryPage | undefined {
 	if (typeof total !== "number" || !Number.isFinite(total) || total < 0) return;
 	const items: LibraryEntry[] = [];
 	for (const raw of root.data) {
-		const entry = decodeLibraryEntry(raw);
+		const entry = decodeLibraryEntry(raw, fallbackCategory);
 		if (!entry) return;
 		items.push(entry);
 	}
@@ -217,11 +220,14 @@ export function decodeFavoriteIds(value: unknown): Set<string> | undefined {
 	return decodeFavoriteBatch(value)?.ids;
 }
 
-export function decodeFavoriteEntries(value: unknown): LibraryEntry[] | undefined {
+export function decodeFavoriteEntries(
+	value: unknown,
+	fallbackCategory = "Ký hiệu công khai",
+): LibraryEntry[] | undefined {
 	if (!Array.isArray(value)) return;
 	const items: LibraryEntry[] = [];
 	for (const raw of value) {
-		const entry = decodeLibraryEntry(record(raw)?.entry);
+		const entry = decodeLibraryEntry(record(raw)?.entry, fallbackCategory);
 		if (!entry) return;
 		items.push(entry);
 	}

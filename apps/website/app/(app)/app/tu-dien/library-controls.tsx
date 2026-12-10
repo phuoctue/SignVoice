@@ -180,6 +180,7 @@ export function ModalDialog({
 }
 
 export function SignPreview({ entry }: { entry: LibraryEntry }) {
+	const t = useT("appDictionary");
 	const [hover, setHover] = useState(false);
 	const [playingVideo, setPlayingVideo] = useState(false);
 	const [videoLoading, setVideoLoading] = useState(false);
@@ -285,7 +286,7 @@ export function SignPreview({ entry }: { entry: LibraryEntry }) {
 					<img
 						ref={imgRef}
 						src={photoSrc}
-						alt={`Ảnh ký hiệu ${entry.word}`}
+						alt={t("signPhotoAlt", { word: entry.word })}
 						loading="lazy"
 						decoding="async"
 						data-ready={photoState === "ready"}
@@ -297,7 +298,7 @@ export function SignPreview({ entry }: { entry: LibraryEntry }) {
 					<>
 						<MaterialIcon name="sign_language_outlined" className="size-8" />
 						<small>
-							{photoState === "loading" ? "Đang tải ảnh" : "Chưa có ảnh"}
+							{photoState === "loading" ? t("loadingPhoto") : t("noPhotoYet")}
 						</small>
 					</>
 				)}
@@ -305,7 +306,7 @@ export function SignPreview({ entry }: { entry: LibraryEntry }) {
 					<video
 						src={entry.videoPath}
 						poster={entry.posterPath}
-						aria-label={`Xem trước video ${entry.word}`}
+						aria-label={t("previewVideoAria", { word: entry.word })}
 						muted
 						loop
 						autoPlay
@@ -313,7 +314,7 @@ export function SignPreview({ entry }: { entry: LibraryEntry }) {
 						onCanPlay={() => setVideoLoading(false)}
 						onError={() => {
 							stopPreview();
-							setVideoError("Chưa phát được video. Bạn vẫn xem được ảnh ký hiệu.");
+							setVideoError(t("previewVideoError"));
 						}}
 					/>
 				)}
@@ -321,7 +322,7 @@ export function SignPreview({ entry }: { entry: LibraryEntry }) {
 					<div
 						className="lib-progress lib-preview-loading"
 						role="progressbar"
-						aria-label={`Đang tải video ${entry.word}`}
+						aria-label={t("loadingVideoAria", { word: entry.word })}
 					/>
 				)}
 				{videoError && <div className="lib-preview-error">{videoError}</div>}
@@ -333,8 +334,8 @@ export function SignPreview({ entry }: { entry: LibraryEntry }) {
 						className="lib-preview-btn"
 						aria-label={
 							playingVideo
-								? `Dừng xem trước ${entry.word}`
-								: `Xem trước video ${entry.word}`
+								? t("stopPreviewAria", { word: entry.word })
+								: t("previewVideoAria", { word: entry.word })
 						}
 						onClick={() => {
 							if (playingVideo) stopPreview();
@@ -345,7 +346,7 @@ export function SignPreview({ entry }: { entry: LibraryEntry }) {
 							name={playingVideo ? "pause" : "play_arrow"}
 							className="size-[18px]"
 						/>
-						<span>{playingVideo ? "Dừng xem trước" : "Xem trước"}</span>
+						<span>{playingVideo ? t("stopPreviewButton") : t("previewButton")}</span>
 					</button>
 				)}
 			</div>
