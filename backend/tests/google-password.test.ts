@@ -41,7 +41,7 @@ describe('Google account local password setup', () => {
       const login = await request(app).post('/api/v1/auth/login').send({email: f.user.email, password}).expect(200);
       expect(login.body.data.user.id).toBe(f.user.id);
       await request(app).post('/api/v1/auth/forgot-password').send({email: f.user.email}).expect(200);
-      expect(send).toHaveBeenCalledWith(f.user.email, expect.any(String));
+      expect(send).toHaveBeenCalledWith(f.user.email, expect.any(String), 'vi');
       expect(resetToken).toMatch(/^[a-f0-9]{64}$/);
       await request(app).post('/api/v1/auth/reset-password').send({token: resetToken, newPassword: 'GoogleReset2026!'}).expect(200);
       await request(app).post('/api/v1/auth/reset-password').send({token: resetToken, newPassword: password}).expect(400);

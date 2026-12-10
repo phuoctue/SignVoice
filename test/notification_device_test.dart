@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -69,6 +70,71 @@ void main() {
   tearDown(() {
     messenger.setMockMethodCallHandler(channel, null);
     messenger.setMockMethodCallHandler(timezone, null);
+  });
+  test('locale changes replace reminder copy while retaining ids, time and timezone', () async {
+    final fixture = UserDataFixture();
+    fixture.settings['studyReminder'] = {
+      'enabled': true,
+      'hour': 19,
+      'minute': 30,
+      'weekdays': [1, 5],
+      'timezone': 'Asia/Ho_Chi_Minh',
+    };
+    final state = AppState(service: fixture.service)
+      ..bindAccount(testUser().id, asGuest: false);
+    final service = NotificationService(state, onOpen: (_) {});
+    addTearDown(() {
+      service.dispose();
+      state.dispose();
+    });
+    await state.synchronize();
+    service.start();
+    await service.retry();
+    expect(installed[7101]?['title'], 'Đến giờ học ký hiệu');
+    final before = Map<String, dynamic>.from(installed[7101]!);
+    calls.clear();
+    await state.setLocale(const Locale('en'));
+    for (
+      var i = 0;
+      i < 100 && installed[7101]?['title'] != 'Time to learn signs';
+      i++
+    ) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(installed.keys.toSet(), {7101, 7105});
+    expect(installed[7101]?['title'], 'Time to learn signs');
+    expect(
+      installed[7101]?['body'],
+      'Take a few minutes to learn and review signs with SignVoice.',
+    );
+    expect(installed[7101]?['timeZoneName'], before['timeZoneName']);
+    expect(installed[7101]?['scheduledDateTime'], before['scheduledDateTime']);
+    expect(
+      calls.where(
+        (call) => call.method == 'cancel' && call.arguments['id'] == 7101,
+      ),
+      isNotEmpty,
+    );
+    await service.testReminder();
+    expect(
+      calls.lastWhere((call) => call.method == 'show').arguments['title'],
+      'SignVoice study reminder',
+    );
+    await service.testScheduledReminder();
+    expect(installed[7098]?['title'], 'SignVoice study schedule test');
+    expect(
+      installed[7098]?['body'],
+      "Your phone's reminder schedule is working.",
+    );
+    await state.setLocale(const Locale('vi'));
+    for (
+      var i = 0;
+      i < 100 && installed[7101]?['title'] != 'Đến giờ học ký hiệu';
+      i++
+    ) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(installed[7101]?['title'], 'Đến giờ học ký hiệu');
   });
   test(
     'installs only selected weekdays and cancels alarms at logout',
@@ -152,6 +218,7 @@ void main() {
   });
   test('V68B acknowledged daily goal replaces the recurring plan, quiet hours install nothing', () async {
     final fixture = _RetentionFixture();
+    fixture.settings['language'] = 'en';
     final now = DateTime.now().toUtc().add(const Duration(hours: 7));
     fixture.settings['studyReminder'] = {
       'enabled': true,
@@ -178,6 +245,11 @@ void main() {
             as Map;
     expect(replacement['matchDateTimeComponents'], isNull);
     expect(replacement['scheduledNotificationRepeatFrequency'], 1);
+    expect(replacement['title'], 'Time to learn signs');
+    expect(
+      replacement['body'],
+      'Take a few minutes to learn and review signs with SignVoice.',
+    );
     expect(
       calls.where(
         (call) =>

@@ -2,20 +2,24 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../l10n/app_localizations.dart';
 
 import 'push_notice.dart';
 
 Future<void> showPushNotice(
   FlutterLocalNotificationsPlugin plugin,
-  PushNotice notice,
-) => plugin.show(
+  PushNotice notice, {
+  Locale locale = const Locale('vi'),
+}) => plugin.show(
   id: notice.id,
   title: notice.title,
   body: notice.body,
   notificationDetails: NotificationDetails(
     android: AndroidNotificationDetails(
       'signvoice_updates',
-      'Thông báo SignVoice',
+      lookupAppLocalizations(locale).noticeUpdatesChannel,
       icon: 'ic_stat_study',
       tag: notice.notificationId,
     ),
@@ -46,5 +50,11 @@ Future<void> handleBackgroundPush(RemoteMessage message) async {
   if (await android?.areNotificationsEnabled() != true) return;
   await preferences.reload();
   if (preferences.getString('notification_owner') != owner) return;
-  await showPushNotice(plugin, notice);
+  await showPushNotice(
+    plugin,
+    notice,
+    locale: Locale(
+      preferences.getString('signvoice-locale') == 'en' ? 'en' : 'vi',
+    ),
+  );
 }

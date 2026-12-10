@@ -7,6 +7,7 @@ import { hashToken } from '../utils/jwt.util';
 import { AppError } from '../common/errors/AppError';
 import { ErrorCodes } from '../common/errors/errorCodes';
 import { assertMailConfigured, sendPasswordResetEmail } from './mail.service';
+import { UserSettings } from '../models/UserSettings.model';
 
 const eligibleAccount = { accountType: AccountType.LOCAL, isGuest: false, status: AccountStatus.ACTIVE };
 
@@ -30,7 +31,8 @@ export async function requestPasswordReset(email: string): Promise<void> {
   } });
   if (!user?.email) return;
   try {
-    await sendPasswordResetEmail(user.email, token);
+    const settings = await UserSettings.findOne({userId: user._id}).select('language').lean();
+    await sendPasswordResetEmail(user.email, token, settings?.language === 'en' ? 'en' : 'vi');
   } catch {
     // Remove only this failed request; do not remove a newer token or log secrets.
     await User.updateOne({ _id: user._id, passwordResetTokenHash: tokenHash }, {
