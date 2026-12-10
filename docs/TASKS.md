@@ -1,5 +1,13 @@
 # SignVoice — Task board
 
+## X12 — Contract documentation (11/12/2026)
+
+DONE documentation at source `21860c11`, branch `docs/i18n-contract`: [I18N contract](active/I18N.md), [camera v2/CAMHAND addendum](active/CONTRACT_SNAPSHOT_20261210.md#x12-addendum--2026-12-11-source-21860c11), [English meaning display contract](MEANING_EN.md#x12-addendum--learner-display-at-21860c11-2026-12-11). This is code/documentation status, not production or device acceptance. Delivery/check details: external owner report `E:\WorkSpace\SignVoice\X12-report.md` (outside this repository).
+
+DONE in this source: web public/app/study/review/dictionary/admin localization and literal guard (`331c3a2e`, `54b0b950`, `9a5ae4ab`, `2bcd54c5`, `2c7da3fc`, `f7d8a305`); Flutter locale/shell/learning (`56344a58`, `b102cf10`, `49c79f4c`, `e230f994`); email/notifications (`714bbbf5`); English review DTOs (`cca8f81a`); camera one-hand classification and resting-hand hardening (`80e2fdac`, `04cb5767`). [P2B2 validation report](P2B2-validation.md) preserves earlier evidence; the contracts above link source and explain remaining limits. Human camera qualification, bilingual real-device/a11y QA, mail delivery and operational activation remain separate acceptance work.
+
+W6 historical placeholder status below is **superseded**: study and review routes are implemented (including the WEB-TOPIC-STUDY entry and N13 contracts). W4–W10 rows remain historical milestones; their old checks and release warnings are not current deployment evidence.
+
 ## N13 — Đồng bộ hợp đồng tại dbea8731 (10/12/2026)
 
 DOCS ONLY, branch `docs/contract-sync`, nguồn đối chiếu `dbea87310bc5c920607525b0a5c780af47004659`. [Snapshot hiện hành](active/CONTRACT_SNAPSHOT_20261210.md) supersedes các mô tả cũ bên dưới về W6 placeholder, topic10, summary100, SRS cố định3 ngày, guest trial và SMTP; các kết quả lịch sử giữ nguyên, không phải kiểm chứng mới.
@@ -32,7 +40,7 @@ Kế hoạch chuyển từng màn hình sang `apps/website` thay thế phương 
 | --- | --- | --- |
 | W4 | 0–1. Shell xác thực và trang chủ sau đăng nhập. | Đã chuyển (`dfb2dd5`, `fb71467`, `bddeaa6`). Khu vực khách đã có trên Next (NEXT-PORT-13). Onboarding/splash dành cho Flutter mobile. |
 | W5 | 2. Từ điển, thư viện, bộ sưu tập và mục yêu thích. | Đã chuyển (`0f51933`, `66b1adf`, `6fe80d7`). |
-| W6 | 3. Học tập, tiến độ và ôn tập. | Lịch sử và tiến độ đã có trên Next (`4c06ad2`, `180da7f`). Route **Đang học** và **Ôn tập/quiz** hiện hiển thị “Đang thiết kế lại” theo quyết định của chủ dự án. |
+| W6 | 3. Học tập, tiến độ và ôn tập. | **DONE code; placeholder description superseded by X12 above.** Historical state: lịch sử/tiến độ (`4c06ad2`, `180da7f`); Đang học và Ôn tập/quiz từng hiển thị “Đang thiết kế lại”. See [current snapshot](active/CONTRACT_SNAPSHOT_20261210.md) and [I18N](active/I18N.md). |
 | W7 | 4. Hồ sơ, thông báo, cài đặt tài khoản và đặt lại mật khẩu. | Đã chuyển (`66b1adf`, `fe7a4d7`, `6fe80d7`). |
 | W8 | 5. Camera Ký hiệu → Giọng nói. | Camera web v1 đã có trên Next (CAM-WEB-1). Việc 4 còn mở, gồm đo độ chính xác thực tế, QA điện thoại/WAN/tải đồng thời, review bảo mật và cứng hóa ticket dùng lại được trong 30 giây. [Spike camera](active/CAMERA_WEB_SPIKE.md#4-kiến-trúc-đề-xuất-và-các-việc-triển-khai) |
 | W9 | 6. Giao tiếp và hội thoại. | Đã chuyển danh sách/chi tiết hội thoại, nhập văn bản và nhận giọng nói bằng microphone (`66b1adf`, `fe7a4d7`, `6fe80d7`). |
