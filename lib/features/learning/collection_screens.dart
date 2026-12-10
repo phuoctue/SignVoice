@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 
 import '../../core/navigation.dart';
@@ -87,7 +89,7 @@ abstract class _CollectionPageState<T extends StatefulWidget> extends State<T> {
       if (mounted && current == request) {
         setState(() {
           data = null;
-          error = collectionError(e);
+          error = collectionError(e, context: context);
         });
       }
     } finally {
@@ -101,7 +103,7 @@ abstract class _CollectionPageState<T extends StatefulWidget> extends State<T> {
     try {
       await operation();
     } catch (e) {
-      if (mounted) toast(context, collectionError(e));
+      if (mounted) toast(context, collectionError(e, context: context));
     } finally {
       if (mounted) setState(() => action = null);
     }
@@ -116,7 +118,7 @@ abstract class _CollectionPageState<T extends StatefulWidget> extends State<T> {
       counterText: '',
       prefixIcon: const Icon(Icons.search),
       suffixIcon: IconButton(
-        tooltip: 'Tìm kiếm',
+        tooltip: context.l10n.learnSearch,
         onPressed: () {
           searchDebounce?.cancel();
           query = search.text.trim();
@@ -152,7 +154,7 @@ abstract class _CollectionPageState<T extends StatefulWidget> extends State<T> {
         Notice(error!),
         TextButton(
           onPressed: () => load(force: true),
-          child: const Text('Thử lại'),
+          child: Text(context.l10n.retry),
         ),
       ],
       if (!loading && error == null && items.isEmpty)
@@ -169,7 +171,7 @@ abstract class _CollectionPageState<T extends StatefulWidget> extends State<T> {
         ),
       if (!loading && total > 0 && pages > 1)
         Text(
-          '$total mục · Trang $page/$pages',
+          context.l10n.restP0ItemsPageP1P2(total, page, pages),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall,
         ),
@@ -187,7 +189,14 @@ abstract class _CollectionPageState<T extends StatefulWidget> extends State<T> {
       padding: pageInsets(context),
       itemCount: 3,
       itemBuilder: (context, index) => index == 0
-          ? header
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                if (context.l10n.localeName == 'en')
+                  Text(context.l10n.learnVietnameseContent),
+              ],
+            )
           : index == 2
           ? status(empty: empty, explanation: explanation)
           : Padding(
@@ -259,14 +268,16 @@ class _SignCollectionsScreenState
 
   @override
   Widget build(BuildContext context) => AppPage(
-    title: picking ? 'Thêm vào bộ' : 'Bộ sưu tập',
+    title: picking
+        ? context.l10n.restAddToCollectionShort
+        : context.l10n.restCollections,
     showBack: picking,
     tabIndex: picking ? null : 1,
     scroll: false,
     padding: EdgeInsets.zero,
     actions: [
       IconButton(
-        tooltip: 'Làm mới',
+        tooltip: context.l10n.refresh,
         onPressed: loading ? null : () => load(force: true),
         icon: const Icon(Icons.refresh),
       ),
@@ -280,17 +291,19 @@ class _SignCollectionsScreenState
             const SizedBox(height: 24),
           ],
           Heading(
-            picking ? 'Chọn bộ để lưu ký hiệu' : 'Bộ sưu tập ký hiệu',
+            picking
+                ? context.l10n.restChooseACollectionToSaveTheSign
+                : context.l10n.restSignCollections,
             size: 24,
           ),
           const SizedBox(height: 8),
           BodyText(
             picking
-                ? 'Chọn một bộ có sẵn hoặc tạo bộ mới.'
-                : 'Gom ký hiệu theo tình huống và ôn theo cách của bạn.',
+                ? context.l10n.restChooseAnExistingCollectionOrCreateOne
+                : context.l10n.restGroupSignsBySituationAndReviewYourWay,
           ),
           const SizedBox(height: 20),
-          searchField('Tìm bộ sưu tập'),
+          searchField(context.l10n.restSearchCollections),
           const SizedBox(height: 12),
           if (isDesktopLayout(context))
             Wrap(
@@ -299,14 +312,14 @@ class _SignCollectionsScreenState
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 CollectionAction(
-                  'Tạo bộ sưu tập',
+                  context.l10n.restCreateCollection,
                   inline: true,
                   icon: Icons.add,
                   onPressed: action == null ? create : null,
                 ),
                 if (!picking) ...[
                   CollectionAction(
-                    'Khám phá bộ công khai',
+                    context.l10n.restExplorePublicCollections,
                     inline: true,
                     outlined: true,
                     icon: Icons.public_outlined,
@@ -317,21 +330,21 @@ class _SignCollectionsScreenState
                   TextButton.icon(
                     onPressed: action == null ? enterCode : null,
                     icon: const Icon(Icons.link),
-                    label: const Text('Tôi có mã hoặc liên kết'),
+                    label: Text(context.l10n.restIHaveACodeOrLink),
                   ),
                 ],
               ],
             )
           else ...[
             CollectionAction(
-              'Tạo bộ sưu tập',
+              context.l10n.restCreateCollection,
               icon: Icons.add,
               onPressed: action == null ? create : null,
             ),
             if (!picking) ...[
               const SizedBox(height: 12),
               CollectionAction(
-                'Khám phá bộ công khai',
+                context.l10n.restExplorePublicCollections,
                 outlined: true,
                 onPressed: action == null
                     ? () => pushAppRoute(context, '/collections/discover')
@@ -340,7 +353,7 @@ class _SignCollectionsScreenState
               ),
               const SizedBox(height: 12),
               CollectionAction(
-                'Tôi có mã hoặc liên kết',
+                context.l10n.restIHaveACodeOrLink,
                 outlined: true,
                 onPressed: action == null ? enterCode : null,
                 icon: Icons.link,
@@ -379,17 +392,22 @@ class _SignCollectionsScreenState
                           '/collections/${row['_id']}/add',
                         ),
                         icon: const Icon(Icons.add, size: 18),
-                        label: const Text('Thêm ký hiệu đầu tiên'),
+                        label: Text(context.l10n.restAddYourFirstSign),
                       )
                     else
                       Text(
-                        '${row['wordCount'] ?? 0} ký hiệu · ${row['reviewCount'] ?? 0} cần ôn',
+                        context.l10n.restP0SignsP1DueForReview(
+                          row['wordCount'] ?? 0,
+                          row['reviewCount'] ?? 0,
+                        ),
                       ),
                     if ((row['personalWordCount'] as num? ?? 0) > 0)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Text(
-                          'Gồm ${row['personalWordCount']} từ riêng của bạn',
+                          context.l10n.restIncludesP0OfYourPersonalWords(
+                            row['personalWordCount'],
+                          ),
                         ),
                       ),
                     if (row['shared'] == true)
@@ -397,8 +415,8 @@ class _SignCollectionsScreenState
                         padding: EdgeInsets.only(top: 6),
                         child: Text(
                           row['discoverable'] == true
-                              ? 'Công khai trong khám phá'
-                              : 'Chia sẻ bằng liên kết',
+                              ? context.l10n.restPublicInExplore
+                              : context.l10n.restSharedByLink,
                         ),
                       ),
                   ],
@@ -416,8 +434,12 @@ class _SignCollectionsScreenState
           ),
         ),
       ),
-      empty: picking ? 'Bạn chưa có bộ sưu tập' : 'Bắt đầu với một bộ nhỏ',
-      explanation: picking ? 'Tạo một bộ để lưu ký hiệu này.' : 'Ví dụ: “Đi khám bệnh” hoặc “Giao tiếp hằng ngày”. Bạn có thể chọn từ có sẵn trong từ điển.',
+      empty: picking
+          ? context.l10n.restYouHaveNoCollectionsYet
+          : context.l10n.restStartWithASmallCollection,
+      explanation: picking
+          ? context.l10n.restCreateACollectionToSaveThisSign
+          : context.l10n.restForExampleDoctorSVisitOrEverydayCommunication,
     ),
   );
 }
@@ -456,12 +478,12 @@ class _ShareCodeDialogState extends State<_ShareCodeDialog> {
       final copied = value?.text?.trim() ?? '';
       if (copied.isEmpty) {
         setState(
-          () => pasteError = 'Chưa có mã hoặc liên kết trong bộ nhớ sao chép.',
+          () => pasteError = context.l10n.restNoCodeOrLinkInTheClipboard,
         );
       } else if (copied.length > 4096) {
         setState(
           () => pasteError =
-              'Nội dung quá dài. Hãy sao chép riêng liên kết của bộ.',
+              context.l10n.restContentIsTooLongCopyJustTheCollection,
         );
       } else {
         text.text = copied;
@@ -473,7 +495,7 @@ class _ShareCodeDialogState extends State<_ShareCodeDialog> {
       if (mounted) {
         setState(
           () => pasteError =
-              'Không đọc được bộ nhớ sao chép. Nhấn giữ trong ô để dán.',
+              context.l10n.restUnableToReadTheClipboardPressAndHold,
         );
       }
     } finally {
@@ -494,14 +516,14 @@ class _ShareCodeDialogState extends State<_ShareCodeDialog> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Nhận bộ sưu tập',
+                    context.l10n.restImportCollection,
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Đóng hộp nhận bộ',
+                  tooltip: context.l10n.restCloseImportDialog,
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),
@@ -516,9 +538,7 @@ class _ShareCodeDialogState extends State<_ShareCodeDialog> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const BodyText(
-                      'Dán liên kết hoặc mã bạn nhận để xem trước bộ của người khác.',
-                    ),
+                    BodyText(context.l10n.restPasteALinkOrCodeYouReceivedTo),
                     const SizedBox(height: 20),
                     TextFormField(
                       controller: text,
@@ -530,9 +550,9 @@ class _ShareCodeDialogState extends State<_ShareCodeDialog> {
                       minLines: 2,
                       maxLines: 3,
                       maxLength: 4096,
-                      decoration: const InputDecoration(
-                        labelText: 'Liên kết hoặc mã chia sẻ',
-                        hintText: 'Dán vào đây',
+                      decoration: InputDecoration(
+                        labelText: context.l10n.restShareLinkOrCode,
+                        hintText: context.l10n.restPasteHere,
                         alignLabelWithHint: true,
                         counterText: '',
                         errorMaxLines: 3,
@@ -541,14 +561,16 @@ class _ShareCodeDialogState extends State<_ShareCodeDialog> {
                       onFieldSubmitted: (_) => open(),
                       validator: (value) =>
                           parseCollectionLink(value ?? '') == null
-                          ? 'Dùng liên kết bộ sưu tập hoặc mã chia sẻ gồm 32 ký tự.'
+                          ? context.l10n.restUseACollectionLinkOrA32Character
                           : null,
                     ),
                     const SizedBox(height: 12),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: CollectionAction(
-                        pasting ? 'Đang dán…' : 'Dán từ bộ nhớ',
+                        pasting
+                            ? context.l10n.restPasting
+                            : context.l10n.restPasteFromClipboard,
                         outlined: true,
                         onPressed: pasting ? null : paste,
                         icon: Icons.content_paste_outlined,
@@ -569,7 +591,7 @@ class _ShareCodeDialogState extends State<_ShareCodeDialog> {
             SizedBox(
               width: double.infinity,
               child: CollectionAction(
-                'Xem trước bộ sưu tập',
+                context.l10n.restPreviewReceivedCollection,
                 icon: Icons.preview_outlined,
                 onPressed: text.text.trim().isEmpty || pasting ? null : open,
               ),
@@ -578,7 +600,7 @@ class _ShareCodeDialogState extends State<_ShareCodeDialog> {
             SizedBox(
               width: double.infinity,
               child: CollectionAction(
-                'Khám phá bộ công khai',
+                context.l10n.restExplorePublicCollections,
                 outlined: true,
                 onPressed: () =>
                     Navigator.pop(context, '/collections/discover'),
@@ -619,9 +641,14 @@ class _SignCollectionScreenState
           children: [
             Row(
               children: [
-                const Expanded(child: Heading('Thêm từ vào bộ', size: 22)),
+                Expanded(
+                  child: Heading(
+                    context.l10n.restAddWordsToCollection,
+                    size: 22,
+                  ),
+                ),
                 IconButton(
-                  tooltip: 'Đóng',
+                  tooltip: context.l10n.learnClose,
                   onPressed: () => Navigator.pop(sheet),
                   icon: const Icon(Icons.close),
                 ),
@@ -629,27 +656,27 @@ class _SignCollectionScreenState
             ),
             const SizedBox(height: 16),
             CollectionAction(
-              'Chọn từ thư viện',
+              context.l10n.restChooseFromLibrary,
               icon: Icons.menu_book_outlined,
               onPressed: () => Navigator.pop(sheet, 'library'),
             ),
             const SizedBox(height: 12),
             CollectionAction(
-              'Tạo từ riêng',
+              context.l10n.restCreatePersonalWord,
               outlined: true,
               icon: Icons.edit_outlined,
               onPressed: () => Navigator.pop(sheet, 'create'),
             ),
             const SizedBox(height: 12),
             CollectionAction(
-              'Thêm từ riêng đã có',
+              context.l10n.restAddExistingPersonalWord,
               outlined: true,
               icon: Icons.inventory_2_outlined,
               onPressed: () => Navigator.pop(sheet, 'existing'),
             ),
             const SizedBox(height: 16),
-            const BodyText(
-              'Từ riêng chỉ bạn nhìn thấy. Các từ đã tạo trước đây vẫn nằm trong “Thêm từ riêng đã có”.',
+            BodyText(
+              context.l10n.restOnlyYouCanSeePersonalWordsPreviouslyCreated,
             ),
           ],
         ),
@@ -730,8 +757,8 @@ class _SignCollectionScreenState
     title: title,
     message: message,
     destructive: true,
-    confirmLabel: 'Xóa',
-    cancelLabel: 'Giữ lại',
+    confirmLabel: context.l10n.learnDelete,
+    cancelLabel: context.l10n.learnKeep,
   );
   Future<void> requestReview() async {
     if (action != null) return;
@@ -739,18 +766,18 @@ class _SignCollectionScreenState
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const Text('Gửi lại nội dung để kiểm tra?'),
-        content: const Text(
-          'Gửi tên, ảnh đại diện, mô tả và các từ thư viện hiện tại cho quản trị. Từ riêng, ghi chú và tiến độ không được gửi. Bộ vẫn giữ trạng thái hiện tại trong lúc chờ.',
+        title: Text(context.l10n.restResubmitContentForReview),
+        content: Text(
+          context.l10n.restSendTheCurrentNameCoverImageDescriptionAnd,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Chỉnh sửa tiếp'),
+            child: Text(context.l10n.restKeepEditing),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Gửi kiểm tra'),
+            child: Text(context.l10n.restSubmitForReview),
           ),
         ],
       ),
@@ -759,7 +786,7 @@ class _SignCollectionScreenState
     await perform('review', () async {
       await service.requestCollectionReview(widget.id);
       if (mounted) {
-        toast(context, 'Đã gửi lại bộ để kiểm tra.');
+        toast(context, context.l10n.restCollectionResubmittedForReview);
         await load(force: true);
       }
     });
@@ -767,6 +794,7 @@ class _SignCollectionScreenState
 
   Future<void> menu(String value) async {
     if (action != null) return;
+    final copy = context.l10n;
     if (value == 'edit') {
       final updated = await editSignCollection(context, collection: collection);
       if (updated != null && mounted) {
@@ -787,8 +815,8 @@ class _SignCollectionScreenState
     }
     if (value == 'delete' &&
         await confirm(
-          'Xóa bộ sưu tập?',
-          'Các từ trong từ điển, ghi chú và tiến độ vẫn được giữ. Từ riêng sẽ được giữ trong danh sách chưa xếp bộ để bạn thêm lại vào bộ khác.',
+          copy.restConfirmDeleteCollection,
+          copy.restDictionaryWordsNotesAndProgressAreKeptPersonal,
         )) {
       if (!mounted) return;
       await perform('delete', () async {
@@ -821,10 +849,12 @@ class _SignCollectionScreenState
   Future<void> remove(LearningRecord item) async {
     final personal = item['isPersonal'] == true;
     if (!await confirm(
-      personal ? 'Xóa từ riêng?' : 'Bỏ ký hiệu khỏi bộ?',
       personal
-          ? 'Từ riêng và ảnh của từ sẽ bị xóa khỏi tài khoản. Thao tác này không thể hoàn tác.'
-          : 'Bạn vẫn tìm được ký hiệu này trong từ điển.',
+          ? context.l10n.restConfirmDeletePersonalWord
+          : context.l10n.restRemoveSignFromCollection,
+      personal
+          ? context.l10n.restThePersonalWordAndItsImagesWillBe
+          : context.l10n.restYouCanStillFindThisSignInThe,
     )) {
       return;
     }
@@ -841,24 +871,35 @@ class _SignCollectionScreenState
 
   @override
   Widget build(BuildContext context) => AppPage(
-    title: '${collection['name'] ?? 'Bộ sưu tập'}',
+    title: context.l10n.learnP0(
+      collection['name'] ?? context.l10n.restCollections,
+    ),
     contentMaxWidth: 1120,
     scroll: false,
     padding: EdgeInsets.zero,
     actions: [
       IconButton(
-        tooltip: 'Làm mới bộ',
+        tooltip: context.l10n.restRefreshCollection,
         onPressed: loading || action != null ? null : () => load(force: true),
         icon: const Icon(Icons.refresh),
       ),
       if (data != null)
         PopupMenuButton<String>(
-          tooltip: 'Quản lý bộ',
+          tooltip: context.l10n.restManageCollection,
           onSelected: menu,
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'edit', child: Text('Chỉnh sửa bộ')),
-            PopupMenuItem(value: 'share', child: Text('Chia sẻ bộ')),
-            PopupMenuItem(value: 'delete', child: Text('Xóa bộ')),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: 'edit',
+              child: Text(context.l10n.restEditCollection),
+            ),
+            PopupMenuItem(
+              value: 'share',
+              child: Text(context.l10n.restShareCollection),
+            ),
+            PopupMenuItem(
+              value: 'delete',
+              child: Text(context.l10n.restDeleteCollection),
+            ),
           ],
         ),
     ],
@@ -877,7 +918,7 @@ class _SignCollectionScreenState
                       collectionAvatarSource(collection),
                       width: 88,
                       height: 88,
-                      word: 'Ảnh đại diện bộ',
+                      word: context.l10n.restCollectionCover,
                     ),
                     const SizedBox(width: 20),
                     Expanded(
@@ -885,7 +926,10 @@ class _SignCollectionScreenState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Heading(
-                            '${collection['name'] ?? 'Bộ sưu tập'}',
+                            context.l10n.learnP0(
+                              collection['name'] ??
+                                  context.l10n.restCollections,
+                            ),
                             size: 24,
                           ),
                           const SizedBox(height: 8),
@@ -893,7 +937,10 @@ class _SignCollectionScreenState
                             BodyText('${collection['description']}'),
                           if (data != null)
                             Text(
-                              '${data!['summary']?['total'] ?? total} ký hiệu · ${data!['summary']?['review'] ?? 0} cần ôn',
+                              context.l10n.restP0SignsP1DueForReview(
+                                data!['summary']?['total'] ?? total,
+                                data!['summary']?['review'] ?? 0,
+                              ),
                             ),
                         ],
                       ),
@@ -904,7 +951,7 @@ class _SignCollectionScreenState
                 ActionGroup(
                   children: [
                     CollectionAction(
-                      'Thêm từ',
+                      context.l10n.restAddWords,
                       icon: Icons.playlist_add,
                       onPressed: action == null ? add : null,
                     ),
@@ -913,7 +960,9 @@ class _SignCollectionScreenState
                             0) >
                         0)
                       CollectionAction(
-                        action == 'quiz' ? 'Đang mở lượt ôn…' : 'Ôn bộ này',
+                        action == 'quiz'
+                            ? context.l10n.learnOpeningReview
+                            : context.l10n.restReviewThisCollection,
                         outlined: true,
                         icon: Icons.school_outlined,
                         busy: action == 'quiz',
@@ -924,20 +973,27 @@ class _SignCollectionScreenState
                 if ((collection['personalWordCount'] as num? ?? 0) > 0) ...[
                   const SizedBox(height: 12),
                   Text(
-                    '${collection['personalWordCount']} từ riêng · chỉ bạn nhìn thấy',
+                    context.l10n.restP0PersonalWordsOnlyYouCanSeeThem(
+                      collection['personalWordCount'],
+                    ),
                   ),
                 ],
                 if (collection['moderationState'] != null &&
                     collection['moderationState'] != 'CLEAR') ...[
                   const SizedBox(height: 16),
                   Notice(
-                    '${collection['moderationState'] == 'BLOCKED' ? 'Bộ đang bị chặn chia sẻ' : 'Bộ đang ẩn khỏi khám phá'}. ${collection['moderationReason'] ?? ''} Bạn vẫn giữ toàn bộ dữ liệu và có thể chỉnh sửa bộ.',
+                    context.l10n.restP0P1YouRetainAllYourDataAnd(
+                      collection['moderationState'] == 'BLOCKED'
+                          ? context.l10n.restSharingIsBlockedForThisCollection
+                          : context.l10n.restThisCollectionIsHiddenFromExplore,
+                      collection['moderationReason'] ?? '',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   CollectionAction(
                     collection['reviewRequestedAt'] != null
-                        ? 'Đã gửi · Chờ kiểm tra'
-                        : 'Gửi lại để kiểm tra',
+                        ? context.l10n.restSubmittedAwaitingReview
+                        : context.l10n.restResubmitForReview,
                     outlined: true,
                     icon: Icons.fact_check_outlined,
                     busy: action == 'review',
@@ -953,7 +1009,7 @@ class _SignCollectionScreenState
           ),
           if (total > 0 || query.isNotEmpty) ...[
             const SizedBox(height: 20),
-            searchField('Tìm ký hiệu trong bộ'),
+            searchField(context.l10n.restSearchSignsInCollection),
           ],
           const SizedBox(height: 20),
         ],
@@ -980,14 +1036,15 @@ class _SignCollectionScreenState
                       const SizedBox(height: 4),
                       Text(
                         item['isPersonal'] == true
-                            ? 'Từ riêng · chỉ bạn thấy'
-                            : learningLabels['${item['stage']}'] ?? 'Đang học',
+                            ? context.l10n.restPersonalWordOnlyYouCanSeeIt
+                            : learningLabelsFor(context)['${item['stage']}'] ??
+                                  context.l10n.learnLearning,
                       ),
                     ],
                   ),
                 ),
                 PopupMenuButton<String>(
-                  tooltip: 'Tùy chọn ký hiệu ${item['word']}',
+                  tooltip: context.l10n.restOptionsForSignP0(item['word']),
                   onSelected: action != null
                       ? null
                       : (value) => value == 'remove'
@@ -1000,16 +1057,16 @@ class _SignCollectionScreenState
                       value: 'note',
                       child: Text(
                         item['isPersonal'] == true
-                            ? 'Chỉnh sửa từ riêng'
-                            : 'Ghi chú riêng',
+                            ? context.l10n.restEditPersonalWord
+                            : context.l10n.restPrivateNote,
                       ),
                     ),
                     PopupMenuItem(
                       value: 'remove',
                       child: Text(
                         item['isPersonal'] == true
-                            ? 'Xóa từ riêng'
-                            : 'Bỏ khỏi bộ',
+                            ? context.l10n.restDeletePersonalWord
+                            : context.l10n.restRemoveFromCollection,
                       ),
                     ),
                   ],
@@ -1028,10 +1085,10 @@ class _SignCollectionScreenState
             const SizedBox(height: 12),
             CollectionAction(
               item['isPersonal'] == true
-                  ? 'Chỉnh sửa từ riêng'
+                  ? context.l10n.restEditPersonalWord
                   : '${item['personalNote'] ?? ''}'.isEmpty
-                  ? 'Thêm ghi chú'
-                  : 'Sửa ghi chú',
+                  ? context.l10n.restAddNote
+                  : context.l10n.restEditNote,
               outlined: true,
               onPressed: action != null
                   ? null
@@ -1046,7 +1103,7 @@ class _SignCollectionScreenState
                 'collection-${widget.id}-media-${item['_id']}',
               ),
               tilePadding: EdgeInsets.zero,
-              title: const Text('Xem mẫu ký hiệu'),
+              title: Text(context.l10n.restViewSignExample),
               onExpansionChanged: (value) => expandWord(item, value),
               children: [
                 if (action == 'image-${item['_id']}')
@@ -1064,7 +1121,7 @@ class _SignCollectionScreenState
                     !fullWords.containsKey('${item['_id']}') &&
                     action != 'image-${item['_id']}')
                   CollectionAction(
-                    'Tải ảnh riêng',
+                    context.l10n.restLoadPrivateImage,
                     outlined: true,
                     icon: Icons.image_outlined,
                     onPressed: action == null
@@ -1076,10 +1133,12 @@ class _SignCollectionScreenState
           ],
         ),
       ),
-      empty: query.isEmpty ? 'Bộ sưu tập đang trống' : 'Không tìm thấy ký hiệu',
+      empty: query.isEmpty
+          ? context.l10n.restThisCollectionIsEmpty
+          : context.l10n.restNoSignsFound,
       explanation: query.isEmpty
-          ? 'Bấm Thêm từ để chọn ký hiệu thư viện hoặc tạo từ riêng có ảnh, video và ví dụ của bạn.'
-          : 'Thử tên hoặc cách gọi khác.',
+          ? context.l10n.restTapAddWordsToChooseLibrarySignsOr
+          : context.l10n.restTryADifferentNameOrSpelling,
     ),
   );
 }
@@ -1119,16 +1178,16 @@ class _CollectionWordPickerScreenState
         context: context,
         builder: (context) => AlertDialog(
           scrollable: true,
-          title: const Text('Bỏ các từ đang chọn?'),
-          content: const Text('Các từ này chưa được thêm vào bộ.'),
+          title: Text(context.l10n.restDiscardSelectedWords),
+          content: Text(context.l10n.restTheseWordsHaveNotBeenAddedToThe),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Chọn tiếp'),
+              child: Text(context.l10n.restKeepChoosing),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Bỏ lựa chọn'),
+              child: Text(context.l10n.restDiscardSelection),
             ),
           ],
         ),
@@ -1159,20 +1218,24 @@ class _CollectionWordPickerScreenState
       if (!didPop) leave();
     },
     child: AppPage(
-      title: widget.personal ? 'Từ riêng đã có' : 'Thêm ký hiệu',
+      title: widget.personal
+          ? context.l10n.restExistingPersonalWords
+          : context.l10n.restAddSigns,
       footerInBody: true,
       actions: [
         TextButton(
           onPressed: selected.isEmpty || action != null
               ? null
               : () => setState(selected.clear),
-          child: const Text('Bỏ chọn'),
+          child: Text(context.l10n.restDeselect),
         ),
       ],
       scroll: false,
       padding: EdgeInsets.zero,
       footer: CollectionAction(
-        action == 'save' ? 'Đang thêm…' : 'Thêm ${selected.length} ký hiệu',
+        action == 'save'
+            ? context.l10n.restAdding
+            : context.l10n.restAddP0Signs(selected.length),
         icon: Icons.playlist_add,
         busy: action == 'save',
         onPressed: selected.isEmpty || action != null ? null : save,
@@ -1183,11 +1246,13 @@ class _CollectionWordPickerScreenState
           children: [
             BodyText(
               widget.personal
-                  ? 'Chọn từ riêng chưa xếp bộ, bao gồm những từ bạn đã tạo trước đây. Ảnh và nội dung được giữ nguyên.'
-                  : 'Chọn từ từ thư viện. Ảnh và video được dùng chung, không cần tải lên lại.',
+                  ? context
+                        .l10n
+                        .restChooseUngroupedPersonalWordsIncludingWordsYouCreated
+                  : context.l10n.restChooseLibraryWordsImagesAndVideosAreShared,
             ),
             const SizedBox(height: 16),
-            searchField('Tìm ký hiệu'),
+            searchField(context.l10n.restSearchCollectionSigns),
             const SizedBox(height: 16),
           ],
         ),
@@ -1205,7 +1270,7 @@ class _CollectionWordPickerScreenState
           ),
           title: Text('${item['word']}'),
           subtitle: item['inCollection'] == true
-              ? const Text('Đã có trong bộ')
+              ? Text(context.l10n.restAlreadyInCollection)
               : null,
           value:
               item['inCollection'] == true ||
@@ -1215,7 +1280,10 @@ class _CollectionWordPickerScreenState
               : (value) => setState(() {
                   if (value == true) {
                     if (selected.length >= 200) {
-                      toast(context, 'Tối đa 200 từ mỗi lần chọn.');
+                      toast(
+                        context,
+                        context.l10n.restSelectUpTo200WordsAtATime,
+                      );
                       return;
                     }
                     selected.add('${item['_id']}');
@@ -1225,11 +1293,11 @@ class _CollectionWordPickerScreenState
                 }),
         ),
         empty: widget.personal && query.isEmpty
-            ? 'Chưa có từ riêng chưa xếp bộ'
-            : 'Không tìm thấy ký hiệu',
+            ? context.l10n.restNoUngroupedPersonalWords
+            : context.l10n.restNoSignsFound,
         explanation: widget.personal && query.isEmpty
-            ? 'Quay lại bộ và chọn Thêm từ → Tạo từ riêng.'
-            : 'Thử tên ngắn hơn hoặc cách gọi khác.',
+            ? context.l10n.restReturnToTheCollectionAndChooseAddWords
+            : context.l10n.restTryAShorterNameOrADifferentSpelling,
       ),
     ),
   );
@@ -1285,7 +1353,7 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = collectionError(e));
+      if (mounted) setState(() => error = collectionError(e, context: context));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -1295,13 +1363,15 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
     try {
       await Clipboard.setData(ClipboardData(text: link ? this.link : code));
       if (mounted) {
-        toast(context, link ? 'Đã sao chép liên kết.' : 'Đã sao chép mã.');
+        toast(
+          context,
+          link ? context.l10n.restLinkCopied : context.l10n.restCodeCopied,
+        );
       }
     } catch (_) {
       if (mounted) {
         setState(
-          () => error =
-              'Không sao chép được. Bạn có thể chọn và sao chép mã bên dưới.',
+          () => error = context.l10n.restUnableToCopySelectAndCopyTheCode,
         );
       }
     }
@@ -1320,9 +1390,11 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
     try {
       await SharePlus.instance.share(
         ShareParams(
-          text:
-              'Cùng học bộ “${widget.initial['name'] ?? 'Ký hiệu'}” trên SignVoice:\n$link',
-          title: 'Chia sẻ bộ sưu tập SignVoice',
+          text: context.l10n.restLearnTheP0CollectionOnSignVoiceP1(
+            widget.initial['name'] ?? context.l10n.restSigns,
+            link,
+          ),
+          title: context.l10n.restShareASignVoiceCollection,
           sharePositionOrigin: position,
           downloadFallbackEnabled: false,
           mailToFallbackEnabled: false,
@@ -1331,7 +1403,7 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => error = 'Chưa mở được trình chia sẻ. Dùng “Sao chép liên kết” rồi dán vào Zalo hoặc tin nhắn.',
+          () => error = context.l10n.restUnableToOpenSharingUseCopyLinkAnd,
         );
       }
     } finally {
@@ -1346,18 +1418,18 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
         context: context,
         builder: (context) => AlertDialog(
           scrollable: true,
-          title: const Text('Đăng bộ lên khám phá?'),
-          content: const Text(
-            'Mọi người sẽ tìm được tên, ảnh đại diện, mô tả và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ không được chia sẻ. Bạn có thể gỡ bộ bất cứ lúc nào.',
+          title: Text(context.l10n.restPublishCollectionInExplore),
+          content: Text(
+            context.l10n.restEveryoneCanFindTheNameCoverImageDescription,
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Để riêng tư'),
+              child: Text(context.l10n.restKeepPrivate),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Đăng công khai'),
+              child: Text(context.l10n.restPublish),
             ),
           ],
         ),
@@ -1378,7 +1450,7 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = collectionError(e));
+      if (mounted) setState(() => error = collectionError(e, context: context));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -1389,7 +1461,7 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
     canPop: !busy,
     child: AlertDialog(
       scrollable: true,
-      title: const Text('Chia sẻ bộ sưu tập'),
+      title: Text(context.l10n.restShareCollectionDialog),
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       content: SizedBox(
         width: 400,
@@ -1397,26 +1469,22 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const BodyText(
-              'Chia sẻ ảnh đại diện và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ của bạn không được chia sẻ.',
-            ),
+            BodyText(context.l10n.restShareTheCoverImageAndLibraryWordsYour),
             const SizedBox(height: 16),
             if (blocked) ...[
-              const Notice(
-                'Bộ đang bị chặn. Liên kết và QR không thể mở cho người khác. Hãy xem lý do ở trang bộ và gửi lại sau khi chỉnh sửa.',
+              Notice(
+                context.l10n.restThisCollectionIsBlockedOthersCannotOpenIts,
               ),
               const SizedBox(height: 12),
             ],
             if (!hasLibraryWords) ...[
-              const Notice(
-                'Thêm ít nhất một từ thư viện để người khác có nội dung xem. Từ riêng vẫn chỉ thuộc tài khoản của bạn.',
-              ),
+              Notice(context.l10n.restAddAtLeastOneLibraryWordForOthers),
               const SizedBox(height: 12),
             ],
             if (code.isNotEmpty) ...[
               Builder(
                 builder: (anchor) => CollectionAction(
-                  'Chia sẻ qua ứng dụng',
+                  context.l10n.restShareViaApp,
                   icon: Icons.share_outlined,
                   busy: busy,
                   onPressed: busy || !canShare ? null : () => send(anchor),
@@ -1424,14 +1492,16 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
               ),
               const SizedBox(height: 12),
               CollectionAction(
-                'Sao chép liên kết',
+                context.l10n.restCopyLink,
                 outlined: true,
                 icon: Icons.link,
                 onPressed: busy || blocked ? null : () => copy(true),
               ),
               const SizedBox(height: 12),
               CollectionAction(
-                showQr ? 'Ẩn mã QR' : 'Hiện mã QR',
+                showQr
+                    ? context.l10n.restHideQRCode
+                    : context.l10n.restShowQRCode,
                 outlined: true,
                 onPressed: busy || blocked
                     ? null
@@ -1443,7 +1513,7 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
                 Center(
                   child: Semantics(
                     image: true,
-                    label: 'Mã QR mở bộ sưu tập được chia sẻ',
+                    label: context.l10n.restQRCodeOpensTheSharedCollection,
                     child: SizedBox.square(
                       dimension: (MediaQuery.sizeOf(context).width - 88)
                           .clamp(80.0, 220.0)
@@ -1457,7 +1527,7 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const BodyText('Dùng camera điện thoại khác quét mã để mở bộ.'),
+                BodyText(context.l10n.restScanWithAnotherPhoneSCameraToOpen),
               ],
               const SizedBox(height: 12),
               ExpansionTile(
@@ -1476,21 +1546,26 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
                 ),
                 tilePadding: const EdgeInsets.symmetric(horizontal: 16),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                title: const Text('Mã chia sẻ'),
+                title: Text(context.l10n.restShareCode),
                 children: [
-                  SelectableText(code, semanticsLabel: 'Mã chia sẻ $code'),
+                  SelectableText(
+                    code,
+                    semanticsLabel: context.l10n.restShareCodeP0(code),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
               CollectionAction(
-                'Sao chép mã',
+                context.l10n.restCopyCode,
                 outlined: true,
                 icon: Icons.content_copy,
                 onPressed: busy || blocked ? null : () => copy(false),
               ),
               const SizedBox(height: 12),
               CollectionAction(
-                busy ? 'Đang cập nhật…' : 'Tắt mã chia sẻ',
+                busy
+                    ? context.l10n.restUpdating
+                    : context.l10n.restDisableShareCode,
                 outlined: true,
                 danger: true,
                 icon: Icons.link_off,
@@ -1498,7 +1573,9 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
               ),
             ] else
               CollectionAction(
-                busy ? 'Đang bật…' : 'Bật chia sẻ',
+                busy
+                    ? context.l10n.restEnabling
+                    : context.l10n.restEnableSharing,
                 busy: busy,
                 icon: Icons.share_outlined,
                 onPressed: busy || !canShare ? null : () => change(true),
@@ -1507,9 +1584,9 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
             const Divider(),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Hiện trong khám phá công khai'),
-              subtitle: const Text(
-                'Để mọi người tìm bộ trong SignVoice. Tắt mục này vẫn giữ liên kết riêng.',
+              title: Text(context.l10n.restShowInPublicExplore),
+              subtitle: Text(
+                context.l10n.restLetPeopleFindThisCollectionInSignVoiceTurning,
               ),
               value: discoverable,
               onChanged: busy || (!canShare || restricted) && !discoverable
@@ -1523,7 +1600,7 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
       actions: [
         TextButton(
           onPressed: busy ? null : () => Navigator.pop(context),
-          child: const Text('Đóng'),
+          child: Text(context.l10n.learnClose),
         ),
       ],
     ),
@@ -1584,7 +1661,7 @@ class _PublicSignCollectionsScreenState
       });
     } catch (e) {
       if (mounted && current == request) {
-        setState(() => error = collectionError(e));
+        setState(() => error = collectionError(e, context: context));
       }
     } finally {
       if (mounted && current == request) setState(() => loading = false);
@@ -1600,7 +1677,7 @@ class _PublicSignCollectionsScreenState
         Notice(error!),
         TextButton(
           onPressed: () => load(force: true),
-          child: const Text('Thử lại'),
+          child: Text(context.l10n.retry),
         ),
       ],
       if (!loading && error == null && items.isEmpty)
@@ -1612,12 +1689,15 @@ class _PublicSignCollectionsScreenState
       if (items.isNotEmpty)
         Semantics(
           liveRegion: true,
-          child: Text('Đã tải ${items.length} bộ', textAlign: TextAlign.center),
+          child: Text(
+            context.l10n.restP0CollectionsLoaded(items.length),
+            textAlign: TextAlign.center,
+          ),
         ),
       if (nextCursor != null)
         TextButton(
           onPressed: loading || error != null ? null : () => load(nextPage: 2),
-          child: const Text('Tải thêm'),
+          child: Text(context.l10n.restLoadMore),
         ),
     ],
   );
@@ -1630,7 +1710,7 @@ class _PublicSignCollectionsScreenState
 
   @override
   Widget build(BuildContext context) => PublicCatalogPage(
-    title: 'Bộ sưu tập công khai',
+    title: context.l10n.restPublicCollections,
     current: 'collections',
     scroll: false,
     child: list(
@@ -1643,31 +1723,37 @@ class _PublicSignCollectionsScreenState
             spacing: 16,
             runSpacing: 8,
             children: [
-              const Heading('Bộ sưu tập công khai', size: 28),
+              Heading(context.l10n.restPublicCollections, size: 28),
               Tooltip(
-                message: 'Làm mới bộ công khai',
+                message: context.l10n.restRefreshPublicCollections,
                 child: TextButton.icon(
                   onPressed: loading ? null : () => load(force: true),
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Làm mới bộ công khai'),
+                  label: Text(context.l10n.restRefreshPublicCollections),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          const BodyText(
-            'Tìm bộ được mọi người chủ động chia sẻ. Phổ biến dựa trên lượt lưu trong 30 ngày qua. Xem trước và lưu một bản riêng để học theo cách của bạn.',
+          BodyText(
+            context.l10n.restFindCollectionsPeopleHaveChosenToSharePopularity,
           ),
           const SizedBox(height: 20),
-          searchField('Tìm bộ công khai'),
+          searchField(context.l10n.restSearchPublicCollections),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
             initialValue: sort,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Sắp xếp'),
-            items: const [
-              DropdownMenuItem(value: 'newest', child: Text('Mới nhất')),
-              DropdownMenuItem(value: 'popular', child: Text('Phổ biến')),
+            decoration: InputDecoration(labelText: context.l10n.learnSort),
+            items: [
+              DropdownMenuItem(
+                value: 'newest',
+                child: Text(context.l10n.restNewest),
+              ),
+              DropdownMenuItem(
+                value: 'popular',
+                child: Text(context.l10n.restPopular),
+              ),
             ],
             onChanged: (value) {
               if (value != null) {
@@ -1683,7 +1769,7 @@ class _PublicSignCollectionsScreenState
               spacing: 8,
               children: [
                 ChoiceChip(
-                  label: const Text('Tất cả chủ đề'),
+                  label: Text(context.l10n.restAllTopics),
                   selected: topic.isEmpty,
                   onSelected: (_) {
                     topic = '';
@@ -1731,7 +1817,10 @@ class _PublicSignCollectionsScreenState
                       Heading('${row['name']}', size: 19),
                       const SizedBox(height: 6),
                       Text(
-                        '${row['wordCount'] ?? 0} ký hiệu · ${row['saveCount'] ?? 0} lượt lưu',
+                        context.l10n.restP0SignsP1Saves(
+                          row['wordCount'] ?? 0,
+                          row['saveCount'] ?? 0,
+                        ),
                       ),
                       if ('${row['description'] ?? ''}'.isNotEmpty) ...[
                         const SizedBox(height: 6),
@@ -1744,8 +1833,8 @@ class _PublicSignCollectionsScreenState
                       const SizedBox(height: 8),
                       Text(
                         (row['wordCount'] as num? ?? 0) > 0
-                            ? 'Xem trước bộ'
-                            : 'Đang chờ cập nhật ký hiệu',
+                            ? context.l10n.restPreviewCollection
+                            : context.l10n.restWaitingForSignUpdates,
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.primary,
                           fontWeight: FontWeight.w600,
@@ -1761,11 +1850,11 @@ class _PublicSignCollectionsScreenState
         ),
       ),
       empty: query.isEmpty
-          ? 'Chưa có bộ công khai'
-          : 'Chưa tìm thấy bộ phù hợp',
+          ? context.l10n.restNoPublicCollectionsYet
+          : context.l10n.restNoMatchingCollections,
       explanation: query.isEmpty
-          ? 'Các bộ được cộng đồng chia sẻ sẽ xuất hiện tại đây. Bạn có thể khám phá từ điển công khai trong lúc chờ bộ mới.'
-          : 'Thử tên ngắn hơn hoặc từ khóa khác.',
+          ? context.l10n.restCommunityCollectionsWillAppearHereExploreThePublic
+          : context.l10n.restTryAShorterNameOrDifferentKeyword,
     ),
   );
 }
@@ -1797,7 +1886,7 @@ class _SharedSignCollectionScreenState
       return;
     }
     if (auth.user?.isGuest == true) {
-      toast(context, 'Đăng nhập tài khoản chính thức để gửi báo cáo.');
+      toast(context, context.l10n.restSignInWithAPermanentAccountToSubmit);
       return;
     }
     final saved = await showDialog<bool>(
@@ -1807,7 +1896,7 @@ class _SharedSignCollectionScreenState
           _CollectionReportDialog(service: service, code: widget.code),
     );
     if (saved == true && mounted) {
-      toast(context, 'Đã ghi nhận báo cáo. Nhân viên sẽ kiểm tra nội dung.');
+      toast(context, context.l10n.restReportReceivedStaffWillReviewTheContent);
     }
   }
 
@@ -1834,14 +1923,14 @@ class _SharedSignCollectionScreenState
       final actions = <Widget>[
         if (data != null)
           IconButton(
-            tooltip: 'Báo cáo bộ sưu tập',
+            tooltip: context.l10n.restReportCollection,
             onPressed: action == null ? report : null,
             icon: const Icon(Icons.flag_outlined),
           ),
       ];
       if (!auth.isAuthenticated || auth.user?.isGuest == true) {
         return PublicCatalogPage(
-          title: 'Bộ được chia sẻ',
+          title: context.l10n.restSharedCollection,
           current: 'collections',
           scroll: false,
           child: Column(
@@ -1860,7 +1949,7 @@ class _SharedSignCollectionScreenState
                           onPressed: () =>
                               replaceAppRoute(context, '/collections/discover'),
                           icon: const Icon(Icons.arrow_back),
-                          label: const Text('Bộ sưu tập công khai'),
+                          label: Text(context.l10n.restPublicCollections),
                         ),
                       ),
                     ),
@@ -1874,7 +1963,7 @@ class _SharedSignCollectionScreenState
         );
       }
       return AppPage(
-        title: 'Bộ được chia sẻ',
+        title: context.l10n.restSharedCollection,
         actions: actions,
         scroll: false,
         padding: EdgeInsets.zero,
@@ -1905,21 +1994,21 @@ class _SharedSignCollectionScreenState
               if ('${data!['collection']['description'] ?? ''}'.isNotEmpty)
                 BodyText('${data!['collection']['description']}'),
               const SizedBox(height: 12),
-              Text('$total ký hiệu công khai'),
+              Text(context.l10n.restP0PublicSigns(total)),
               const SizedBox(height: 16),
               CollectionAction(
                 action == 'import'
-                    ? 'Đang lưu bộ…'
+                    ? context.l10n.restSavingCollection
                     : auth.isAuthenticated
-                    ? 'Lưu vào bộ sưu tập của tôi'
-                    : 'Đăng nhập để lưu bộ',
+                    ? context.l10n.restSaveToMyCollections
+                    : context.l10n.restSignInToSaveCollection,
                 icon: Icons.bookmark_add_outlined,
                 busy: action == 'import',
                 onPressed: action == null && total > 0 ? save : null,
               ),
               const SizedBox(height: 8),
-              const BodyText(
-                'Bạn nhận một bản độc lập gồm các từ thư viện. Từ riêng, ghi chú và tiến độ của người chia sẻ không được sao chép.',
+              BodyText(
+                context.l10n.restYouReceiveAnIndependentCopyOfTheLibrary,
               ),
               const SizedBox(height: 20),
             ],
@@ -1946,8 +2035,8 @@ class _SharedSignCollectionScreenState
             ],
           ),
         ),
-        empty: 'Bộ chưa có từ khả dụng',
-        explanation: 'Các từ có thể đã được gỡ khỏi thư viện.',
+        empty: context.l10n.restNoAvailableWordsInThisCollection,
+        explanation: context.l10n.restTheWordsMayHaveBeenRemovedFromThe,
       ),
     );
   }
@@ -1986,7 +2075,7 @@ class _CollectionReportDialogState extends State<_CollectionReportDialog> {
       );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) setState(() => error = collectionError(e));
+      if (mounted) setState(() => error = collectionError(e, context: context));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -1998,7 +2087,7 @@ class _CollectionReportDialogState extends State<_CollectionReportDialog> {
     child: AlertDialog(
       scrollable: true,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      title: const Text('Báo cáo bộ sưu tập'),
+      title: Text(context.l10n.restReportCollection),
       content: SizedBox(
         width: 420,
         child: Form(
@@ -2007,16 +2096,14 @@ class _CollectionReportDialogState extends State<_CollectionReportDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const BodyText(
-                'Chọn vấn đề bạn gặp. Báo cáo được gửi để kiểm tra, không tự động chặn bộ. Danh tính của bạn không hiện cho nhân viên.',
-              ),
+              BodyText(context.l10n.restChooseAnIssueReportsAreReviewedAndDo),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Vấn đề cần báo cáo',
+                decoration: InputDecoration(
+                  labelText: context.l10n.restIssueToReport,
                 ),
-                items: reportCategoryLabels.entries
+                items: collectionReportLabels(context).entries
                     .map(
                       (e) => DropdownMenuItem(
                         value: e.key,
@@ -2031,8 +2118,9 @@ class _CollectionReportDialogState extends State<_CollectionReportDialog> {
                 onChanged: busy
                     ? null
                     : (value) => setState(() => category = value),
-                validator: (value) =>
-                    value == null ? 'Chọn vấn đề cần kiểm tra.' : null,
+                validator: (value) => value == null
+                    ? context.l10n.restChooseAnIssueToReview
+                    : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -2041,16 +2129,18 @@ class _CollectionReportDialogState extends State<_CollectionReportDialog> {
                 minLines: 3,
                 maxLines: 6,
                 maxLength: 1000,
-                decoration: const InputDecoration(labelText: 'Mô tả thêm'),
+                decoration: InputDecoration(
+                  labelText: context.l10n.restAdditionalDetails,
+                ),
                 validator: (value) =>
                     category == 'OTHER' && (value?.trim().length ?? 0) < 5
-                    ? 'Mô tả vấn đề bằng ít nhất 5 ký tự.'
+                    ? context.l10n.restDescribeTheIssueUsingAtLeast5Characters
                     : null,
               ),
               if (error != null) Notice(error!),
               const SizedBox(height: 16),
               CollectionAction(
-                'Gửi báo cáo',
+                context.l10n.restSubmitReport,
                 icon: Icons.flag_outlined,
                 busy: busy,
                 onPressed: busy ? null : submit,
@@ -2062,7 +2152,7 @@ class _CollectionReportDialogState extends State<_CollectionReportDialog> {
       actions: [
         TextButton(
           onPressed: busy ? null : () => Navigator.pop(context, false),
-          child: const Text('Hủy'),
+          child: Text(context.l10n.cancel),
         ),
       ],
     ),

@@ -3657,8 +3657,13 @@
       }
     }
   },
+  "restSignSavedToCollection": "Sign saved to collection.",
   "restUnableToOpenTheReviewPleaseRetry": "Unable to open the review. Please retry.",
+  "restChooseACollectionToSaveTheSign": "Choose a collection to save the sign",
+  "restEnableSharing": "Enable sharing",
   "restUnableToEquipPleaseRetry": "Unable to equip. Please retry.",
+  "restContentIsTooLongCopyJustTheCollection": "Content is too long. Copy just the collection link.",
+  "restAllTopics": "All topics",
   "restP024Earned": "{p0}/24 earned",
   "@restP024Earned": {
     "placeholders": {
@@ -3667,6 +3672,11 @@
       }
     }
   },
+  "restAddSigns": "Add signs",
+  "restExplorePublicCollections": "Explore public collections",
+  "restSearchPublicCollections": "Search public collections",
+  "restPublicInExplore": "Public in Explore",
+  "restSwitchToDarkMode": "Switch to dark mode",
   "restP0SentencesDueForReview": "{p0} sentences due for review",
   "@restP0SentencesDueForReview": {
     "placeholders": {
@@ -3685,8 +3695,15 @@
     }
   },
   "restOtherDevice": "Other device",
+  "restPublicSigns": "Public signs",
   "restEarned": "earned",
+  "restExistingPersonalWords": "Existing personal words",
+  "restSelectUpTo200WordsAtATime": "Select up to 200 words at a time.",
   "restLearnEveryDayToEarnYourFirstReward": "Learn every day to earn your first reward.",
+  "restLoadMore": "Load more",
+  "restRemoveFavorite": "Remove favorite",
+  "restAddWordsToCollection": "Add words to collection",
+  "restStopPreview": "Stop preview",
   "restP0P1MilestonesUnlocked": "{p0}/{p1} milestones unlocked",
   "@restP0P1MilestonesUnlocked": {
     "placeholders": {
@@ -3698,11 +3715,26 @@
       }
     }
   },
+  "restText": "Text",
   "restChangeAvatar": "Change avatar",
   "restChooseAToolYourCameraAndMicrophoneTurn": "Choose a tool. Your camera and microphone turn on only with your permission.",
+  "restShareCodeP0": "Share code {p0}",
+  "@restShareCodeP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restSaveToMyCollections": "Save to my collections",
+  "restExampleCommunicationAtTheDoctorS": "Example: Communication at the doctor’s",
   "restTheAccountHasChanged": "The account has changed.",
+  "restConversationNotFound": "Conversation not found",
   "restDataIsUsedToAuthenticateYouProvideFeatures": "Data is used to authenticate you, provide features and protect your account. App data is stored in the server database. Google and Meta process sign-in under their own policies.",
+  "restResubmitContentForReview": "Resubmit content for review?",
   "restWonderful": "Wonderful",
+  "restPreviewCollection": "Preview collection",
+  "restConversationDetails": "Conversation details",
   "restSignVoiceNoLongerSupportsFacebookSignInExisting": "SignVoice no longer supports Facebook sign-in. Existing account data is retained. If you have no password or linked Google account, contact the support email on the web /privacy page to verify ownership. Google sign-in provides an account identifier, name and email when available. Email sign-in uses your email, name and a hashed password. The system stores your profile, settings, sign-in sessions and conversations/favorites when you use server storage.",
   "restGettingStartedP0": "Getting started · {p0}",
   "@restGettingStartedP0": {
@@ -3712,10 +3744,17 @@
       }
     }
   },
+  "restDeleteAllConversations": "Delete all conversations",
+  "restWaitingForSignUpdates": "Waiting for sign updates",
+  "restPasteFromClipboard": "Paste from clipboard",
+  "restDeleteConversation": "Delete conversation",
   "restYouCanDenyCameraMicrophoneAccessRevokeSign": "You can deny camera/microphone access, revoke sign-in sessions, delete conversation history or request permanent account deletion. Go to Profile → Privacy → Permanently delete account and verify with your current password or Google sign-in within 10 minutes. Requests have a 7-day waiting period. During this period the account can only view data or cancel the request; other sessions are revoked. Sign in again to view the deletion date or cancel. Backup deletion timelines have not been confirmed by the operator. The append-only audit ledger retains technical identifiers without names, emails or content; trial allowance records retain a device hash and timestamps for integrity and abuse prevention. These identifiers are no longer linked to the deleted profile. Deleting your SignVoice account does not delete your Google account.",
   "restDeletedDataAndSupport": "Deleted data and support",
+  "restQRCodeOpensTheSharedCollection": "QR code opens the shared collection",
   "restYouMustSignInAgainWithin10Minutes": "You must sign in again within 10 minutes to verify account ownership.",
+  "restShowInPublicExplore": "Show in public Explore",
   "restManage": "Manage",
+  "restSwitchToLightMode": "Switch to light mode",
   "restSignInSecurity": "Sign-in & security",
   "restOpenProfile": "Open profile",
   "restP0LetSLearnForAFewMinutes": "{p0}. Let’s learn for a few minutes.",
@@ -3726,8 +3765,19 @@
       }
     }
   },
+  "restKeepPrivate": "Keep private",
+  "restSignVideoP0": "Sign video: {p0}",
+  "@restSignVideoP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restDataSignVoiceProcesses": "Data SignVoice processes",
   "restPersonal": "Personal",
+  "restCreateACollectionToSaveThisSign": "Create a collection to save this sign.",
+  "restPasting": "Pasting…",
   "restBeyondAYearP0": "Beyond a year · {p0}",
   "@restBeyondAYearP0": {
     "placeholders": {
@@ -3737,21 +3787,55 @@
     }
   },
   "restRefreshReviews": "Refresh reviews",
+  "restRefreshPublicCollections": "Refresh public collections",
   "restYouReAllCaughtUp": "You’re all caught up!",
+  "restDeleteCollection": "Delete collection",
+  "restSharedCollection": "Shared collection",
   "restSignInSessions": "Sign-in sessions",
+  "restP0SignsP1Saves": "{p0} signs · {p1} saves",
+  "@restP0SignsP1Saves": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restSaveFavoriteSigns": "Save favorite signs",
+  "restDisableHighContrast": "Disable high contrast",
   "restPurposeAndProcessors": "Purpose and processors",
   "restCancelExport": "Cancel export",
   "restOtherSessionsAreRevokedDuringThe7Day": "Other sessions are revoked. During the 7-day waiting period the account can only view data or cancel the request from the deletion notice. Sign in and cancel before deletion is performed to unlock your account. After the scheduled date, the deletion job runs at server startup and every 6 hours while the server is active. Server sleep or errors may delay deletion.",
   "restAfter7DaysYourProfileSettingsSessionsLearning": "After 7 days, your profile, settings, sessions, learning progress and history, conversations, favorites, personal words and collections, notes, notifications and rewards will be permanently deleted. Public dictionary content is retained with the author’s name removed. Deleted data cannot be recovered.",
+  "restOnlyYouCanSeeThisNoteEvenWhen": "Only you can see this note, even when sharing the collection.",
+  "restForExampleDoctorSVisitOrEverydayCommunication": "For example, “Doctor’s visit” or “Everyday communication”. Choose words from the dictionary.",
+  "restPrivateNote": "Private note",
   "restTwoWayCommunicationInVietnameseSignLanguageFor": "Two-way communication in Vietnamese Sign Language for deaf, hard-of-hearing and hearing people.",
   "restRevokeSession": "Revoke session?",
+  "restNoUngroupedPersonalWords": "No ungrouped personal words",
   "rest1SignInToTheSignVoiceAccountYou": "1. Sign in to the SignVoice account you want to delete.\n2. Go to Profile → Privacy → Permanently delete account.\n3. Enter your current password or sign in with Google again within 10 minutes, type XÓA and confirm deletion after 7 days.",
+  "restShareLinkOrCode": "Share link or code",
+  "restNoPublicCollectionsYet": "No public collections yet",
   "restCurrentPasswordToChangeEmail": "Current password to change email",
   "restIncludesProgressAndSentenceExercisesLargeExportsMay": "Includes progress and sentence exercises. Large exports may take time; retry if interrupted.",
+  "restHideQRCode": "Hide QR code",
+  "restNoSignsFound": "No signs found",
+  "restCollectionCover": "Collection cover",
+  "restSignInToSaveCollection": "Sign in to save collection",
   "restUnableToLoadReviewsRetryWhenConnected": "Unable to load reviews. Retry when connected.",
+  "restTheWordsMayHaveBeenRemovedFromThe": "The words may have been removed from the library.",
   "restViewDataDeletionInstructions": "View data deletion instructions",
+  "restTryADifferentNameOrSpelling": "Try a different name or spelling.",
   "restGuestTrial": "Guest trial",
+  "restUpdating": "Updating…",
+  "restThisCollectionIsBlockedOthersCannotOpenIts": "This collection is blocked. Others cannot open its link or QR code. Check the reason on the collection page, edit and resubmit.",
   "restThisDevice": "This device",
+  "restPublicCollections": "Public collections",
+  "restSignUp": "Sign up",
+  "restChooseAnExistingCollectionOrCreateOne": "Choose an existing collection or create one.",
+  "restDiscardSelection": "Discard selection",
   "restYourRightsAndDataDeletion": "Your rights and data deletion",
   "restSpeechSign": "Speech → Sign",
   "restTodaySGoalP0P1P2": "Today’s goal: {p0}/{p1} {p2}",
@@ -3769,8 +3853,12 @@
     }
   },
   "restViewTheQuickGuide": "View the quick guide",
+  "restLetPeopleFindThisCollectionInSignVoiceTurning": "Let people find this collection in SignVoice. Turning this off keeps the private link active.",
   "restRewardsAreTemporarilyDisabled": "Rewards are temporarily disabled.",
+  "restNoSignVideoYet": "No sign video yet",
   "restDataDeletedYouAreStillSignedIn": "Data deleted. You are still signed in.",
+  "restAddAtLeastOneLibraryWordForOthers": "Add at least one library word for others to view. Personal words remain private to your account.",
+  "restShareCollection": "Share collection",
   "restSpeakOrTypeVietnameseToSeeTheCorresponding": "Speak or type Vietnamese to see the corresponding signs.",
   "restAchievementP0": "Achievement · {p0}",
   "@restAchievementP0": {
@@ -3780,12 +3868,21 @@
       }
     }
   },
+  "restRecentlyPublished": "Recently published",
   "restUseNow": "Use now",
+  "restRemoveSignFromCollection": "Remove sign from collection?",
   "restPrivacyPolicy": "Privacy policy",
   "restCameraAndMicrophone": "Camera and microphone",
+  "restDeletePersonalWord": "Delete personal word",
+  "restNameAZ": "Name: A–Z",
   "restClaimViewRewards": "Claim / View rewards",
+  "restFavorites": "Favorites",
+  "restDescriptionOptional": "Description (optional)",
   "restLinkGoogle": "Link Google",
+  "restExplore": "Explore",
   "restPreviouslyLoadedDataMayBeOutOfDate": "Previously loaded data may be out of date.",
+  "restSubmittedAwaitingReview": "Submitted · Awaiting review",
+  "restCollections": "Collections",
   "restSessionRevoked": "Session revoked.",
   "restP0P1Milestones": "{p0}/{p1} milestones",
   "@restP0P1Milestones": {
@@ -3812,24 +3909,109 @@
       }
     }
   },
+  "restCodeCopied": "Code copied.",
   "restRevoke": "Revoke",
+  "restManageCollection": "Manage collection",
+  "restAddToCollection": "Add to collection",
+  "restThisCollectionIsEmpty": "This collection is empty",
+  "restEnterAVietnameseWord": "Enter a Vietnamese word",
+  "restUnableToChooseAnImagePleaseRetry": "Unable to choose an image. Please retry.",
+  "restP0P1P2SignsP3": "{p0}–{p1} / {p2} signs{p3}",
+  "@restP0P1P2SignsP3": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
   "restDataDeletionInstructions": "Data deletion instructions",
+  "restPublishCollectionInExplore": "Publish collection in Explore?",
   "restNoActiveSessions": "No active sessions.",
+  "restJustNow": "Just now",
   "restExploreANewTopic": "Explore a new topic",
+  "restUnableToSubmitReportPleaseRetry": "Unable to submit report. Please retry.",
   "restConversationHistoryDeleted": "Conversation history deleted.",
   "restEveryLearningSessionIsAStepForward": "Every learning session is a step forward.",
+  "restKeepEditing": "Keep editing",
+  "restYourNote": "Your note",
+  "restAddNote": "Add note",
   "restDuringThe7DayWaitingPeriodOtherSessions": "During the 7-day waiting period, other sessions are revoked. The account can only view data or cancel the request. Sign in again to cancel before deletion is performed.",
   "restDeleteData": "Delete data",
+  "restReviewThisCollection": "Review this collection",
+  "restIssueToReport": "Issue to report",
+  "restSignCollections": "Sign collections",
+  "restDisableShareCode": "Disable share code",
+  "restSendTheCurrentNameCoverImageDescriptionAnd": "Send the current name, cover image, description and library words to moderators. Personal words, notes and progress are not sent. The collection keeps its current status while waiting.",
   "restNoAchievementsOfThisTypeYetKeepLearning": "No achievements of this type yet. Keep learning to unlock them.",
   "restProfileSavedToTheServer": "Profile saved to the server.",
   "restHowWouldYouLikeToCommunicate": "How would you like to communicate?",
+  "restPreviewVideoP0": "Preview video: {p0}",
+  "@restPreviewVideoP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restNoDetailedInstructionsForThisSignYet": "No detailed instructions for this sign yet.",
+  "restReason": "Reason",
+  "restDescribeTheIssueUsingAtLeast5Characters": "Describe the issue using at least 5 characters.",
+  "restCreatePersonalWord": "Create personal word",
+  "restEditCollection": "Edit collection",
+  "restPopular": "Popular",
   "restTermsOfUse": "Terms of use",
   "restUnableToSavePleaseRetry": "Unable to save. Please retry.",
+  "restRemoveFromCollection": "Remove from collection",
+  "restDictionaryWordsNotesAndProgressAreKeptPersonal": "Dictionary words, notes and progress are kept. Personal words remain in the ungrouped list so you can add them to another collection.",
+  "restDeselect": "Deselect",
+  "restSignP0TopicP1": "Sign: {p0}, topic {p1}",
+  "@restSignP0TopicP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restSignDetails": "Sign details",
+  "restP0PublicSigns": "{p0} public signs",
+  "@restP0PublicSigns": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restOpenSignVideo": "Open sign video",
+  "restThisDeletesAllP0ConversationsInYourAccount": "This deletes all {p0} conversations in your account, including other pages. This cannot be undone.",
+  "@restThisDeletesAllP0ConversationsInYourAccount": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restAboutTheApp": "About the app",
   "restTodaySReview": "Today’s review",
+  "restKeepChoosing": "Keep choosing",
   "restGoodMorning": "Good morning,",
   "restOpenWebsite": "Open website",
+  "restAbout": "About",
+  "restReportContent": "Report content",
   "restUnableToRevealCodePleaseRetry": "Unable to reveal code. Please retry.",
+  "restTopics": "Topics",
+  "restManageConversations": "Manage conversations",
   "restUseDefaultAvatarColor": "Use default avatar color",
   "restP0ReachedP1OfP2Milestones": "{p0}, reached {p1} of {p2} milestones",
   "@restP0ReachedP1OfP2Milestones": {
@@ -3846,7 +4028,25 @@
     }
   },
   "restDeleting": "Deleting…",
+  "restEditPersonalWord": "Edit personal word",
+  "restYouCanStillFindThisSignInThe": "You can still find this sign in the dictionary.",
+  "restSpeakAloud": "Speak aloud",
   "restStartWithAFewFamiliarSigns": "Start with a few familiar signs.",
+  "restPressToSearch": "Press / to search",
+  "restP0ItemsPageP1P2": "{p0} items · Page {p1}/{p2}",
+  "@restP0ItemsPageP1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
   "restContinueP0": "Continue: {p0}",
   "@restContinueP0": {
     "placeholders": {
@@ -3855,7 +4055,20 @@
       }
     }
   },
+  "restP0PersonalWordsOnlyYouCanSeeThem": "{p0} personal words · only you can see them",
+  "@restP0PersonalWordsOnlyYouCanSeeThem": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restAddYourFirstSign": "Add your first sign",
+  "restPersonalWordOnlyYouCanSeeIt": "Personal word · only you can see it",
+  "restAdditionalDetails": "Additional details",
+  "restLater": "Later",
   "restLoadingReviews": "Loading reviews…",
+  "restThisConversationWillBeRemovedFromHistory": "This conversation will be removed from history.",
   "restAllConversationsForThisAccountWillBeDeleted": "All conversations for this account will be deleted from the server. Other data will be kept.",
   "restP0P1Days": "{p0}–{p1} days",
   "@restP0P1Days": {
@@ -3868,7 +4081,10 @@
       }
     }
   },
+  "restConversationCopied": "Conversation copied.",
   "restReload": "Reload",
+  "restNoDictionaryEntrySelected": "No dictionary entry selected.",
+  "restClearFiltersToDeleteAll": "Clear filters to delete all",
   "restIPP0": "IP: {p0}",
   "@restIPP0": {
     "placeholders": {
@@ -3877,15 +4093,53 @@
       }
     }
   },
+  "restEnabling": "Enabling…",
   "restSpeechImages": "Speech → Images",
+  "restTryAShorterNameOrADifferentSpelling": "Try a shorter name or a different spelling.",
+  "restP0P1YouRetainAllYourDataAnd": "{p0}. {p1} You retain all your data and can edit the collection.",
+  "@restP0P1YouRetainAllYourDataAnd": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
   "restCurrent": "Current",
   "restDeleteFavoritesConversationsLookupHistoryLearningProgressNotes": "Delete favorites, conversations, lookup history, learning progress, notes, collections, notifications and settings. This cannot be undone. Your account and sign-in remain; lifetime rewards are kept to prevent duplicate grants.",
+  "restCommunityCollectionsWillAppearHereExploreThePublic": "Community collections will appear here. Explore the public dictionary while waiting for new collections.",
+  "restChooseFromLibrary": "Choose from library",
   "restExportPersonalData": "Export personal data",
+  "restTheseWordsHaveNotBeenAddedToThe": "These words have not been added to the collection.",
+  "restUnableToOpenSharingUseCopyLinkAnd": "Unable to open sharing. Use “Copy link” and paste into Zalo or a message.",
+  "restUnableToReadTheClipboardPressAndHold": "Unable to read the clipboard. Press and hold the field to paste.",
+  "restChooseLibraryWordsImagesAndVideosAreShared": "Choose library words. Images and videos are shared; no upload is needed.",
+  "restDeleteAllP0Conversations": "Delete all {p0} conversations?",
+  "@restDeleteAllP0Conversations": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restEditNote": "Edit note",
+  "restCreateCollection": "Create collection",
+  "restLinkCopied": "Link copied.",
   "restSaveToTheAppSDocumentsFolderOn": "Save to the app’s Documents folder on this device",
   "restRequestDeletionAfter7Days": "Request deletion after 7 days",
+  "restCopyCode": "Copy code",
+  "restNameZA": "Name: Z–A",
   "restUnableToChangeAvatarPleaseRetry": "Unable to change avatar. Please retry.",
+  "restShowQRCode": "Show QR code",
+  "restConversationActions": "Conversation actions",
+  "restNoFavoriteSignsYet": "No favorite signs yet",
   "restStatsGoals": "Stats & goals",
+  "restLoadMoreConversations": "Load more conversations",
   "restUseTheCameraToRecognizeSignsAndTurn": "Use the camera to recognize signs and turn them into speech.",
+  "restOnlyYouCanSeePersonalWordsPreviouslyCreated": "Only you can see personal words. Previously created words remain under “Add existing personal word”.",
+  "restSaveCollection": "Save collection",
   "restP0P1WordsRemembered": "{p0}/{p1} words remembered",
   "@restP0P1WordsRemembered": {
     "placeholders": {
@@ -3898,6 +4152,8 @@
     }
   },
   "restNameMustBe250Characters": "Name must be 2–50 characters.",
+  "restSearchSigns": "Search signs",
+  "restChooseAnIssueReportsAreReviewedAndDo": "Choose an issue. Reports are reviewed and do not automatically block collections. Your identity is not shown to staff.",
   "restPerseveranceP0": "Perseverance · {p0}",
   "@restPerseveranceP0": {
     "placeholders": {
@@ -3908,6 +4164,7 @@
   },
   "restRemoveAvatar": "Remove avatar",
   "restOpeningReview": "Opening review…",
+  "restShareViaApp": "Share via app",
   "restAchieved": "achieved",
   "restYouEarnedP0Rewards": "You earned {p0} rewards!",
   "@restYouEarnedP0Rewards": {
@@ -3917,6 +4174,7 @@
       }
     }
   },
+  "restTapTheHeartToSaveSignsHere": "Tap the heart to save signs here.",
   "restDeleteLearningAndPersonalData": "Delete learning and personal data",
   "restDataActionsRequireAServerConnection": "Data actions require a server connection.",
   "restRewardIllustrationP0": "Reward illustration: {p0}",
@@ -3939,9 +4197,22 @@
     }
   },
   "rest1Year365Days": "1 year · 365 days",
+  "restSigns": "Signs",
   "restPleaseEnterYourCurrentPassword": "Please enter your current password.",
+  "restPublicNavigation": "Public navigation",
+  "restReturnToTheCollectionAndChooseAddWords": "Return to the collection and choose Add words → Create personal word.",
+  "restFindCollectionsPeopleHaveChosenToSharePopularity": "Find collections people have chosen to share. Popularity is based on saves in the past 30 days. Preview and save your own copy to learn your way.",
   "restStartRecognition": "Start recognition",
+  "restRemoveFavoriteP0": "Remove favorite {p0}",
+  "@restRemoveFavoriteP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restLinkingGoogle": "Linking Google…",
+  "restReloadNote": "Reload note",
   "restCancelRequest": "Cancel request",
   "restDeleteHistory": "Delete history?",
   "restLearnNowP0P1Words": "Learn now: {p0} ({p1} words)",
@@ -3955,10 +4226,42 @@
       }
     }
   },
+  "restUnableToCopySelectAndCopyTheCode": "Unable to copy. Select and copy the code below.",
+  "restLoadingSignExample": "Loading sign example",
+  "restThePersonalWordAndItsImagesWillBe": "The personal word and its images will be deleted from your account. This cannot be undone.",
+  "restLoadPrivateImage": "Load private image",
+  "restShareCode": "Share code",
   "restChoosingImage": "Choosing image…",
+  "restProgress": "Progress",
+  "restThisRecordWillBeDeletedFromTheServer": "This record will be deleted from the server.",
+  "restEnterACollectionName": "Enter a collection name.",
+  "restOpeningLibrary": "Opening library…",
   "restCommunicate": "Communicate",
+  "restYouHaveNoCollectionsYet": "You have no collections yet",
+  "restSubmitForReview": "Submit for review",
+  "restAddP0Signs": "Add {p0} signs",
+  "@restAddP0Signs": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restIHaveACodeOrLink": "I have a code or link",
+  "restP0SignsP1DueForReview": "{p0} signs · {p1} due for review",
+  "@restP0SignsP1DueForReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
   "restThisDeviceWillNeedToSignInAgain": "This device will need to sign in again.",
   "restRequestPermanentDeletionInSignVoice": "Request permanent deletion in SignVoice",
+  "restStartWithASmallCollection": "Start with a small collection",
   "restUnableToLoadRewardsPleaseRetry": "Unable to load rewards. Please retry.",
   "restP0Earned": "{p0} earned",
   "@restP0Earned": {
@@ -3969,14 +4272,27 @@
     }
   },
   "restHelloWelcomeToSignVoice": "Hello, welcome to SignVoice",
+  "restImportCollection": "Import collection",
+  "restSearchConversations": "Search conversations…",
   "restViewAll": "View all",
   "restNoPublishedSignsYet": "No published signs yet.",
+  "restResubmitForReview": "Resubmit for review",
+  "restSeeMovementsClearlyAndExploreWordsByTopic": "See movements clearly and explore words by topic.",
   "restCreateSignInPassword": "Create sign-in password",
   "restToday": "Today",
+  "restLearningSpace": "Learning space",
   "restSignSpeech": "Sign → Speech",
+  "restNoCodeOrLinkInTheClipboard": "No code or link in the clipboard.",
+  "restExample": "Example",
+  "restScanWithAnotherPhoneSCameraToOpen": "Scan with another phone’s camera to open the collection.",
+  "restSearchSignsInCollection": "Search signs in collection",
+  "restSaveNote": "Save note",
+  "restYouReceiveAnIndependentCopyOfTheLibrary": "You receive an independent copy of the library words. The owner’s personal words, notes and progress are not copied.",
+  "restNoMatchingCollections": "No matching collections",
   "restSomeReviewsCouldNotBeLoaded": "Some reviews could not be loaded.",
   "restSpeakOrType": "Speak or type",
   "restYourProfileSettingsSessionsConversationsFavoritesLookupHistory": "Your profile, settings, sessions, conversations, favorites, lookup history, learning progress and history, personal words and collections, notes, notifications, rewards and recovery snapshots will be permanently deleted. Only anonymized audit traces are retained. If you cannot sign in, find the support email on the web /data-deletion page using Open website below. Provide your account name and sign-in method so the operator can verify ownership and confirm the scope before proceeding. Do not send passwords, OTPs or access tokens. Public dictionary content is retained with the author’s name removed. The append-only audit ledger retains technical identifiers without names, emails or content; the independent trial allowance record retains a device hash and timestamps for integrity and abuse prevention. These identifiers are no longer linked to the deleted profile. The operator must separately confirm how file-based operational logs and backups are handled.",
+  "restReportReceivedStaffWillReviewTheContent": "Report received. Staff will review the content.",
   "restMilestoneProgressP0": "Milestone progress {p0}",
   "@restMilestoneProgressP0": {
     "placeholders": {
@@ -3985,8 +4301,15 @@
       }
     }
   },
+  "restCategory": "Category",
   "restTheScheduledDate": "the scheduled date",
+  "restGroupSignsBySituationAndReviewYourWay": "Group signs by situation and review your way.",
+  "restCloseImportDialog": "Close import dialog",
+  "restPasteHere": "Paste here",
   "restAMilestoneToBeProudOf": "A milestone to be proud of",
+  "restShareTheCoverImageAndLibraryWordsYour": "Share the cover image and library words. Your personal words, notes and progress are not shared.",
+  "restEnableHighContrast": "Enable high contrast",
+  "restPleaseEnterADescription": "Please enter a description.",
   "restReviewP0Sentences": "Review {p0} sentences",
   "@restReviewP0Sentences": {
     "placeholders": {
@@ -3995,6 +4318,9 @@
       }
     }
   },
+  "restSignDictionary": "Sign dictionary",
+  "restSpeech": "Speech",
+  "restEveryoneCanFindTheNameCoverImageDescription": "Everyone can find the name, cover image, description and library words. Personal words, notes and progress are not shared. You can unpublish at any time.",
   "restP0DaysToGo": "{p0} days to go",
   "@restP0DaysToGo": {
     "placeholders": {
@@ -4003,6 +4329,7 @@
       }
     }
   },
+  "restGoToPage": "Go to page",
   "restSignVoiceSupportsCommunicationAndSignLanguageReferenceCheck": "SignVoice supports communication and sign language reference. Check recognition results before using them in important conversations.",
   "restTheAppRequestsPermissionOnlyWhenYouUse": "The app requests permission only when you use the relevant feature. Camera frames are sent to SignVoice’s AI service for recognition; the app does not deliberately record video. Speech is processed by your device or browser’s speech recognition service. Text you choose to save may remain in conversation history.",
   "restGoogleLinked": "Google linked",
@@ -4017,7 +4344,21 @@
       }
     }
   },
+  "restStopPreviewP0": "Stop preview: {p0}",
+  "@restStopPreviewP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restSaveJSONFile": "Save JSON file",
+  "restSaveContentFromACommunicationSessionToView": "Save content from a communication session to view it here.",
+  "restSearchCollections": "Search collections",
+  "restDiscardSelectedWords": "Discard selected words?",
+  "restCollectionResubmittedForReview": "Collection resubmitted for review.",
+  "restSignsYouHaveSaved": "Signs you have saved.",
+  "restChooseAnIssueToReview": "Choose an issue to review.",
   "restP0WordsInProgress": "{p0} words in progress",
   "@restP0WordsInProgress": {
     "placeholders": {
@@ -4026,10 +4367,33 @@
       }
     }
   },
+  "restFavoriteP0": "Favorite {p0}",
+  "@restFavoriteP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restUseACollectionLinkOrA32Character": "Use a collection link or a 32-character share code.",
+  "restOptionsForSignP0": "Options for sign {p0}",
+  "@restOptionsForSignP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restExploreTheDictionary": "Explore the dictionary",
+  "restAdding": "Adding…",
+  "restOpenNavigation": "Open navigation",
+  "restAddFavorite": "Add favorite",
+  "restRefreshCollection": "Refresh collection",
+  "restPasteALinkOrCodeYouReceivedTo": "Paste a link or code you received to preview someone’s collection.",
   "restWordSentenceReviews": "word/sentence reviews",
   "restInUse": "In use",
   "restSubmitting": "Submitting…",
+  "restChooseUngroupedPersonalWordsIncludingWordsYouCreated": "Choose ungrouped personal words, including words you created earlier. Images and content are kept.",
   "restLastActiveP0": "Last active: {p0}",
   "@restLastActiveP0": {
     "placeholders": {
@@ -4050,27 +4414,82 @@
     }
   },
   "restSignInToEarnLearningRewards": "Sign in to earn learning rewards.",
+  "restDeleteP0Conversations": "Delete {p0} conversations",
+  "@restDeleteP0Conversations": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restGoogleLinkedYouCanUseGoogleToSign": "Google linked. You can use Google to sign in next time.",
+  "restCollectionName": "Collection name",
+  "restShareASignVoiceCollection": "Share a SignVoice collection",
   "restVersion100": "Version 1.0.0",
+  "restSignInToSaveFavoriteSignsAndView": "Sign in to save favorite signs and view them across your devices.",
+  "restSavingCollection": "Saving collection…",
+  "restCopyLink": "Copy link",
   "restDeleteConversationHistory": "Delete conversation history",
   "restGuestsCanBrowseThePublicCatalogAndTry": "Guests can browse the public catalog and try translation for a limited time. The trial allowance record contains no camera images, audio, conversations or email. Create an account to save conversations, favorites and sync data.",
   "restTurnHandSignsIntoTextAndSpeech": "Turn hand signs into text and speech.",
   "restGoodEvening": "Good evening,",
+  "restReportCollection": "Report collection",
   "restWatchTheVideoAndChooseTheCorrectMeaning": "Watch the video and choose the correct meaning.",
+  "restViewSignExample": "View sign example",
+  "restUnableToPlayVideoYouCanStillView": "Unable to play video. You can still view sign images.",
   "rest7DayWaitingPeriodAndCancellation": "7-day waiting period and cancellation",
+  "restMemoryTipsContextOrConfusingWords": "Memory tips, context or confusing words",
+  "restPublish": "Publish",
   "restChooseYourFirstLesson": "Choose your first lesson",
   "restUnableToUpdateYourGoalsAndLearningStreak": "Unable to update your goals and learning streak.",
+  "restP0CollectionsLoaded": "{p0} collections loaded",
+  "@restP0CollectionsLoaded": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restCopied": "Copied.",
   "restSpeakOrTypeVietnameseToSeeSignImages": "Speak or type Vietnamese to see sign images and videos.",
   "restGoodAfternoon": "Good afternoon,",
+  "restIncludesP0OfYourPersonalWords": "Includes {p0} of your personal words",
+  "@restIncludesP0OfYourPersonalWords": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restYourAchievements": "Your achievements",
   "restSaveChanges": "Save changes",
   "restEarnedAvatars": "Earned avatars",
+  "restNoAvailableWordsInThisCollection": "No available words in this collection",
   "restUnableToSaveRewardPleaseRetry": "Unable to save reward. Please retry.",
+  "restAlreadyInCollection": "Already in collection",
+  "restSignInWithAPermanentAccountToSubmit": "Sign in with a permanent account to submit a report.",
   "restTypeXAToConfirm": "Type XÓA to confirm",
+  "restSharedByLink": "Shared by link",
+  "restAddExistingPersonalWord": "Add existing personal word",
+  "restAddWords": "Add words",
+  "restAddCoverImage": "Add cover image",
+  "restSubmitReport": "Submit report",
   "restChooseAPublishedTopicToWatchExampleVideos": "Choose a published topic to watch example videos. You can learn without a camera.",
+  "restTryADifferentKeywordOrTopic": "Try a different keyword or topic.",
   "restYouSkippedTheTourYouCanStillStart": "You skipped the tour. You can still start your first lesson without a camera.",
   "restSelectTheCodeToCopyItManually": "Select the code to copy it manually.",
+  "restLearnTheP0CollectionOnSignVoiceP1": "Learn the “{p0}” collection on SignVoice:\n{p1}",
+  "@restLearnTheP0CollectionOnSignVoiceP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restTryAShorterNameOrDifferentKeyword": "Try a shorter name or different keyword.",
   "restPermanentlyDeleteAccount": "Permanently delete account",
   "restAvatarColorP0": "Avatar color {p0}",
   "@restAvatarColorP0": {
@@ -4080,6 +4499,10 @@
       }
     }
   },
+  "restNewest": "Newest",
+  "restTapAddWordsToChooseLibrarySignsOr": "Tap Add words to choose library signs or create personal words with your own images, videos and examples.",
+  "restHowToSign": "How to sign",
+  "restNoMatchingConversations": "No matching conversations",
   "restEquip": "Equip",
   "restCopy": "Copy",
   "restTapToRemove": "Tap to remove",
@@ -4139,15 +4562,33 @@
   "restBadges": "Badges",
   "restTitles": "Titles",
   "restPictures": "Pictures",
+  "restInappropriateContent": "Inappropriate content",
+  "restIncorrectOrMisleadingContent": "Incorrect or misleading content",
+  "restAdvertisingOrSpam": "Advertising or spam",
+  "restCopyrightViolation": "Copyright violation",
+  "restOtherIssue": "Other issue",
+  "restIncorrectContent": "Incorrect content",
+  "restIncorrectSignVideo": "Incorrect sign video",
+  "restOtherReason": "Other reason",
   "restUnableToSaveProfile": "Unable to save profile.",
   "restUnableToDeleteData": "Unable to delete data.",
+  "restUnableToDeleteHistory": "Unable to delete history.",
   "restAvatarFrames": "Avatar frames",
   "restCachedData": "Showing cached data",
   "restUnknown": "Unknown",
   "restKeepLearningToUnlock": "Keep learning to unlock",
   "restCongratulationsOnYourNewReward": "Congratulations on your new reward!",
   "restLocked": "locked",
+  "restPreview": "Preview",
   "restUnableToLinkGoogle": "Unable to link Google.",
+  "restUnableToSaveChanges": "Unable to save changes.",
+  "restThisRecordDoesNotExistOrHasBeen": "This record does not exist or has been deleted.",
+  "restUnableToSave": "Unable to save.",
+  "restUnableToDelete": "Unable to delete.",
+  "restUnableToSaveFavorite": "Unable to save favorite.",
+  "restThisEntryWasDeletedOrIsNoLonger": "This entry was deleted or is no longer published.",
+  "restSharingIsBlockedForThisCollection": "Sharing is blocked for this collection",
+  "restThisCollectionIsHiddenFromExplore": "This collection is hidden from Explore",
   "restNextMilestoneInP0Days": "next milestone in {p0} days",
   "@restNextMilestoneInP0Days": {
     "placeholders": {
@@ -4165,8 +4606,34 @@
     }
   },
   "restJsonSharingOpenedChooseAnAppToShare": "JSON sharing opened. Choose an app to share or save the data.",
+  "restDiscardUnsavedChanges": "Discard unsaved changes?",
+  "restYourPersonalWordHasUnsavedChanges": "Your personal word has unsaved changes.",
+  "restKeepWriting": "Keep writing",
+  "restDiscardChanges": "Discard changes",
+  "restImageMustBeSmallerThan1MbChoose": "Image must be smaller than 1 MB. Choose a smaller image.",
+  "restChooseAJpgPngOrWebpImage": "Choose a JPG, PNG or WebP image.",
+  "restUnableToSaveWordPleaseRetry": "Unable to save word. Please retry.",
+  "restCreatePersonalWordInCollection": "Create personal word in collection",
+  "restCreateYourOwnLearningCardsOnlyYourAccount": "Create your own learning cards. Only your account can see these words.",
+  "restWordOrPhrase": "Word or phrase *",
+  "restExampleXinChOVietnamese": "Example: Xin chào (Vietnamese)",
+  "restEnterAWordYouWantToLearn": "Enter a word you want to learn.",
+  "restMeaning": "Meaning *",
+  "restAddAMeaningToHelpWithReview": "Add a meaning to help with review.",
+  "restRemoveImage": "Remove image",
+  "restAddSignImage": "Add sign image",
+  "restChangeImage": "Change image",
+  "restExampleSentenceOptional": "Example sentence (optional)",
+  "restHttpsVideoLinkOptional": "HTTPS video link (optional)",
+  "restEnterALinkStartingWithHttps": "Enter a link starting with https://",
+  "restMemoryTipsReferenceSource": "Memory tips / reference source",
+  "restSaveWord": "Save word",
   "restProfileHistoryDeleteError": "Unable to delete history.",
   "restProfileImageError": "Unable to choose an image. Please retry.",
+  "restSearchCollectionSigns": "Search signs",
+  "restAddToCollectionShort": "Add to collection",
+  "restPreviewReceivedCollection": "Preview collection",
+  "restShareCollectionDialog": "Share collection",
   "restRewardAvatarPicture": "Avatar picture",
   "restRewardVoucher": "Voucher",
   "restConfirmDeleteLearningAndPersonalData": "Delete learning and personal data?",
@@ -4181,5 +4648,8 @@
       }
     }
   },
+  "restConfirmDeleteConversation": "Delete conversation?",
+  "restConfirmDeleteCollection": "Delete collection?",
+  "restConfirmDeletePersonalWord": "Delete personal word?",
   "restRewardAvatarFrame": "Avatar frame"
 }

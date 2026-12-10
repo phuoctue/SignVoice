@@ -4946,16 +4946,47 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restSignSavedToCollection => 'Đã lưu ký hiệu vào bộ sưu tập.';
+
+  @override
   String get restUnableToOpenTheReviewPleaseRetry =>
       'Chưa mở được bài ôn. Hãy thử lại.';
+
+  @override
+  String get restChooseACollectionToSaveTheSign => 'Chọn bộ để lưu ký hiệu';
+
+  @override
+  String get restEnableSharing => 'Bật chia sẻ';
 
   @override
   String get restUnableToEquipPleaseRetry => 'Chưa trang bị được. Hãy thử lại.';
 
   @override
+  String get restContentIsTooLongCopyJustTheCollection =>
+      'Nội dung quá dài. Hãy sao chép riêng liên kết của bộ.';
+
+  @override
+  String get restAllTopics => 'Tất cả chủ đề';
+
+  @override
   String restP024Earned(Object? p0) {
     return 'đã nhận $p0/24';
   }
+
+  @override
+  String get restAddSigns => 'Thêm ký hiệu';
+
+  @override
+  String get restExplorePublicCollections => 'Khám phá bộ công khai';
+
+  @override
+  String get restSearchPublicCollections => 'Tìm bộ công khai';
+
+  @override
+  String get restPublicInExplore => 'Công khai trong khám phá';
+
+  @override
+  String get restSwitchToDarkMode => 'Chuyển sang giao diện tối';
 
   @override
   String restP0SentencesDueForReview(Object? p0) {
@@ -4974,16 +5005,40 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restOtherDevice => 'Thiết bị khác';
 
   @override
+  String get restPublicSigns => 'Ký hiệu công khai';
+
+  @override
   String get restEarned => 'đã nhận';
+
+  @override
+  String get restExistingPersonalWords => 'Từ riêng đã có';
+
+  @override
+  String get restSelectUpTo200WordsAtATime => 'Tối đa 200 từ mỗi lần chọn.';
 
   @override
   String get restLearnEveryDayToEarnYourFirstReward =>
       'Học đều mỗi ngày để nhận phần thưởng đầu tiên.';
 
   @override
+  String get restLoadMore => 'Tải thêm';
+
+  @override
+  String get restRemoveFavorite => 'Bỏ yêu thích';
+
+  @override
+  String get restAddWordsToCollection => 'Thêm từ vào bộ';
+
+  @override
+  String get restStopPreview => 'Dừng xem trước';
+
+  @override
   String restP0P1MilestonesUnlocked(Object? p0, Object? p1) {
     return '$p0/$p1 mốc đã mở';
   }
+
+  @override
+  String get restText => 'Văn bản';
 
   @override
   String get restChangeAvatar => 'Đổi ảnh đại diện';
@@ -4993,14 +5048,38 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chọn công cụ phù hợp. Camera và microphone chỉ bật khi bạn cho phép.';
 
   @override
+  String restShareCodeP0(Object? p0) {
+    return 'Mã chia sẻ $p0';
+  }
+
+  @override
+  String get restSaveToMyCollections => 'Lưu vào bộ sưu tập của tôi';
+
+  @override
+  String get restExampleCommunicationAtTheDoctorS =>
+      'Ví dụ: Giao tiếp khi đi khám';
+
+  @override
   String get restTheAccountHasChanged => 'Tài khoản đã thay đổi.';
+
+  @override
+  String get restConversationNotFound => 'Không tìm thấy hội thoại';
 
   @override
   String get restDataIsUsedToAuthenticateYouProvideFeatures =>
       'Dữ liệu được dùng để xác thực, cung cấp chức năng và bảo vệ tài khoản. Dữ liệu ứng dụng được lưu trong cơ sở dữ liệu máy chủ; Google và Meta xử lý đăng nhập theo chính sách của họ.';
 
   @override
+  String get restResubmitContentForReview => 'Gửi lại nội dung để kiểm tra?';
+
+  @override
   String get restWonderful => 'Tuyệt vời';
+
+  @override
+  String get restPreviewCollection => 'Xem trước bộ';
+
+  @override
+  String get restConversationDetails => 'Chi tiết hội thoại';
 
   @override
   String get restSignVoiceNoLongerSupportsFacebookSignInExisting =>
@@ -5012,6 +5091,18 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restDeleteAllConversations => 'Xóa tất cả hội thoại';
+
+  @override
+  String get restWaitingForSignUpdates => 'Đang chờ cập nhật ký hiệu';
+
+  @override
+  String get restPasteFromClipboard => 'Dán từ bộ nhớ';
+
+  @override
+  String get restDeleteConversation => 'Xóa hội thoại';
+
+  @override
   String get restYouCanDenyCameraMicrophoneAccessRevokeSign =>
       'Bạn có thể từ chối quyền camera/microphone, thu hồi phiên đăng nhập, xóa lịch sử hội thoại hoặc yêu cầu xóa vĩnh viễn tài khoản. Vào Cá nhân → Quyền riêng tư → Xóa vĩnh viễn tài khoản và xác thực bằng mật khẩu hiện tại hoặc đăng nhập Google trong vòng 10 phút. Yêu cầu có 7 ngày chờ. Trong thời gian chờ tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu; các phiên khác bị thu hồi. Đăng nhập lại để xem ngày xóa và hủy. Thời hạn xóa bản sao lưu chưa được người vận hành xác nhận. Ledger kiểm toán chỉ ghi thêm giữ mã kỹ thuật không mang tên/email/nội dung và hạn dùng thử giữ mã băm thiết bị, thời điểm để bảo toàn tính toàn vẹn và chống lạm dụng; các mã không còn liên kết với hồ sơ đã xóa. Việc xóa tài khoản SignVoice không xóa tài khoản Google của bạn.';
 
@@ -5019,11 +5110,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restDeletedDataAndSupport => 'Dữ liệu bị xóa và hỗ trợ';
 
   @override
+  String get restQRCodeOpensTheSharedCollection =>
+      'Mã QR mở bộ sưu tập được chia sẻ';
+
+  @override
   String get restYouMustSignInAgainWithin10Minutes =>
       'Bạn cần đăng nhập lại trong vòng 10 phút để xác thực quyền sở hữu tài khoản.';
 
   @override
+  String get restShowInPublicExplore => 'Hiện trong khám phá công khai';
+
+  @override
   String get restManage => 'Quản lý';
+
+  @override
+  String get restSwitchToLightMode => 'Chuyển sang giao diện sáng';
 
   @override
   String get restSignInSecurity => 'Đăng nhập & bảo mật';
@@ -5037,10 +5138,25 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restKeepPrivate => 'Để riêng tư';
+
+  @override
+  String restSignVideoP0(Object? p0) {
+    return 'Video ký hiệu $p0';
+  }
+
+  @override
   String get restDataSignVoiceProcesses => 'Dữ liệu SignVoice xử lý';
 
   @override
   String get restPersonal => 'Cá nhân';
+
+  @override
+  String get restCreateACollectionToSaveThisSign =>
+      'Tạo một bộ để lưu ký hiệu này.';
+
+  @override
+  String get restPasting => 'Đang dán…';
 
   @override
   String restBeyondAYearP0(Object? p0) {
@@ -5051,10 +5167,30 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restRefreshReviews => 'Cập nhật lịch ôn';
 
   @override
+  String get restRefreshPublicCollections => 'Làm mới bộ công khai';
+
+  @override
   String get restYouReAllCaughtUp => 'Bạn đã ôn đủ lúc này!';
 
   @override
+  String get restDeleteCollection => 'Xóa bộ';
+
+  @override
+  String get restSharedCollection => 'Bộ được chia sẻ';
+
+  @override
   String get restSignInSessions => 'Phiên đăng nhập';
+
+  @override
+  String restP0SignsP1Saves(Object? p0, Object? p1) {
+    return '$p0 ký hiệu · $p1 lượt lưu';
+  }
+
+  @override
+  String get restSaveFavoriteSigns => 'Lưu ký hiệu yêu thích';
+
+  @override
+  String get restDisableHighContrast => 'Tắt tương phản cao';
 
   @override
   String get restPurposeAndProcessors => 'Mục đích và bên xử lý';
@@ -5071,6 +5207,17 @@ class AppLocalizationsVi extends AppLocalizations {
       'Sau 7 ngày, hồ sơ, cài đặt, phiên đăng nhập, tiến độ và lịch sử học, hội thoại, yêu thích, từ và bộ sưu tập cá nhân, ghi chú, thông báo và phần thưởng sẽ bị xóa vĩnh viễn. Nội dung từ điển công khai được giữ và gỡ tên tác giả. Không thể khôi phục sau khi đã xóa.';
 
   @override
+  String get restOnlyYouCanSeeThisNoteEvenWhen =>
+      'Chỉ bạn nhìn thấy ghi chú này, kể cả khi chia sẻ bộ.';
+
+  @override
+  String get restForExampleDoctorSVisitOrEverydayCommunication =>
+      'Ví dụ: “Đi khám bệnh” hoặc “Giao tiếp hằng ngày”. Bạn có thể chọn từ có sẵn trong từ điển.';
+
+  @override
+  String get restPrivateNote => 'Ghi chú riêng';
+
+  @override
   String get restTwoWayCommunicationInVietnameseSignLanguageFor =>
       'Hỗ trợ giao tiếp hai chiều bằng ngôn ngữ ký hiệu tiếng Việt giữa người điếc, khiếm thính và người nghe.';
 
@@ -5078,8 +5225,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restRevokeSession => 'Thu hồi phiên?';
 
   @override
+  String get restNoUngroupedPersonalWords => 'Chưa có từ riêng chưa xếp bộ';
+
+  @override
   String get rest1SignInToTheSignVoiceAccountYou =>
       '1. Đăng nhập tài khoản SignVoice cần xóa.\n2. Vào Cá nhân → Quyền riêng tư → Xóa vĩnh viễn tài khoản.\n3. Nhập mật khẩu hiện tại hoặc đăng nhập lại Google trong 10 phút, nhập XÓA và xác nhận yêu cầu xóa sau 7 ngày.';
+
+  @override
+  String get restShareLinkOrCode => 'Liên kết hoặc mã chia sẻ';
+
+  @override
+  String get restNoPublicCollectionsYet => 'Chưa có bộ công khai';
 
   @override
   String get restCurrentPasswordToChangeEmail =>
@@ -5090,17 +5246,56 @@ class AppLocalizationsVi extends AppLocalizations {
       'Gồm tiến độ và bài tập câu. Dữ liệu lớn có thể mất thời gian; hãy thử lại nếu bị gián đoạn.';
 
   @override
+  String get restHideQRCode => 'Ẩn mã QR';
+
+  @override
+  String get restNoSignsFound => 'Không tìm thấy ký hiệu';
+
+  @override
+  String get restCollectionCover => 'Ảnh đại diện bộ';
+
+  @override
+  String get restSignInToSaveCollection => 'Đăng nhập để lưu bộ';
+
+  @override
   String get restUnableToLoadReviewsRetryWhenConnected =>
       'Chưa tải được lịch ôn. Hãy thử lại khi có kết nối.';
+
+  @override
+  String get restTheWordsMayHaveBeenRemovedFromThe =>
+      'Các từ có thể đã được gỡ khỏi thư viện.';
 
   @override
   String get restViewDataDeletionInstructions => 'Xem hướng dẫn xóa dữ liệu';
 
   @override
+  String get restTryADifferentNameOrSpelling => 'Thử tên hoặc cách gọi khác.';
+
+  @override
   String get restGuestTrial => 'Phiên dùng thử của khách';
 
   @override
+  String get restUpdating => 'Đang cập nhật…';
+
+  @override
+  String get restThisCollectionIsBlockedOthersCannotOpenIts =>
+      'Bộ đang bị chặn. Liên kết và QR không thể mở cho người khác. Hãy xem lý do ở trang bộ và gửi lại sau khi chỉnh sửa.';
+
+  @override
   String get restThisDevice => 'Thiết bị hiện tại';
+
+  @override
+  String get restPublicCollections => 'Bộ sưu tập công khai';
+
+  @override
+  String get restSignUp => 'Đăng ký';
+
+  @override
+  String get restChooseAnExistingCollectionOrCreateOne =>
+      'Chọn một bộ có sẵn hoặc tạo bộ mới.';
+
+  @override
+  String get restDiscardSelection => 'Bỏ lựa chọn';
 
   @override
   String get restYourRightsAndDataDeletion => 'Quyền và xóa dữ liệu';
@@ -5117,11 +5312,25 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restViewTheQuickGuide => 'Xem hướng dẫn nhanh';
 
   @override
+  String get restLetPeopleFindThisCollectionInSignVoiceTurning =>
+      'Để mọi người tìm bộ trong SignVoice. Tắt mục này vẫn giữ liên kết riêng.';
+
+  @override
   String get restRewardsAreTemporarilyDisabled => 'Phần thưởng đang tạm tắt.';
+
+  @override
+  String get restNoSignVideoYet => 'Chưa có video ký hiệu';
 
   @override
   String get restDataDeletedYouAreStillSignedIn =>
       'Đã xóa dữ liệu. Tài khoản vẫn đăng nhập.';
+
+  @override
+  String get restAddAtLeastOneLibraryWordForOthers =>
+      'Thêm ít nhất một từ thư viện để người khác có nội dung xem. Từ riêng vẫn chỉ thuộc tài khoản của bạn.';
+
+  @override
+  String get restShareCollection => 'Chia sẻ bộ';
 
   @override
   String get restSpeakOrTypeVietnameseToSeeTheCorresponding =>
@@ -5133,7 +5342,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restRecentlyPublished => 'Mới xuất bản';
+
+  @override
   String get restUseNow => 'Dùng ngay';
+
+  @override
+  String get restRemoveSignFromCollection => 'Bỏ ký hiệu khỏi bộ?';
 
   @override
   String get restPrivacyPolicy => 'Chính sách quyền riêng tư';
@@ -5142,14 +5357,35 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restCameraAndMicrophone => 'Camera và microphone';
 
   @override
+  String get restDeletePersonalWord => 'Xóa từ riêng';
+
+  @override
+  String get restNameAZ => 'Tên: A–Z';
+
+  @override
   String get restClaimViewRewards => 'Nhận / Xem phần thưởng';
+
+  @override
+  String get restFavorites => 'Yêu thích';
+
+  @override
+  String get restDescriptionOptional => 'Mô tả (không bắt buộc)';
 
   @override
   String get restLinkGoogle => 'Liên kết Google';
 
   @override
+  String get restExplore => 'Khám phá';
+
+  @override
   String get restPreviouslyLoadedDataMayBeOutOfDate =>
       'Dữ liệu lần tải trước, có thể chưa cập nhật.';
+
+  @override
+  String get restSubmittedAwaitingReview => 'Đã gửi · Chờ kiểm tra';
+
+  @override
+  String get restCollections => 'Bộ sưu tập';
 
   @override
   String get restSessionRevoked => 'Đã thu hồi phiên đăng nhập.';
@@ -5165,16 +5401,50 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restCodeCopied => 'Đã sao chép mã.';
+
+  @override
   String get restRevoke => 'Thu hồi';
+
+  @override
+  String get restManageCollection => 'Quản lý bộ';
+
+  @override
+  String get restAddToCollection => 'Thêm vào bộ sưu tập';
+
+  @override
+  String get restThisCollectionIsEmpty => 'Bộ sưu tập đang trống';
+
+  @override
+  String get restEnterAVietnameseWord => 'Nhập từ tiếng Việt';
+
+  @override
+  String get restUnableToChooseAnImagePleaseRetry =>
+      'Chưa chọn được ảnh. Hãy thử lại.';
+
+  @override
+  String restP0P1P2SignsP3(Object? p0, Object? p1, Object? p2, Object? p3) {
+    return '$p0–$p1 / $p2 ký hiệu$p3';
+  }
 
   @override
   String get restDataDeletionInstructions => 'Hướng dẫn xóa dữ liệu';
 
   @override
+  String get restPublishCollectionInExplore => 'Đăng bộ lên khám phá?';
+
+  @override
   String get restNoActiveSessions => 'Không có phiên hoạt động.';
 
   @override
+  String get restJustNow => 'Vừa xong';
+
+  @override
   String get restExploreANewTopic => 'Khám phá chủ đề mới';
+
+  @override
+  String get restUnableToSubmitReportPleaseRetry =>
+      'Chưa gửi được báo cáo. Hãy thử lại.';
 
   @override
   String get restConversationHistoryDeleted => 'Đã xóa lịch sử hội thoại.';
@@ -5184,11 +5454,36 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mỗi lần học đều là một bước tiến.';
 
   @override
+  String get restKeepEditing => 'Chỉnh sửa tiếp';
+
+  @override
+  String get restYourNote => 'Ghi chú của bạn';
+
+  @override
+  String get restAddNote => 'Thêm ghi chú';
+
+  @override
   String get restDuringThe7DayWaitingPeriodOtherSessions =>
       'Trong 7 ngày chờ, các phiên khác bị thu hồi. Tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu. Đăng nhập lại để hủy trước khi hệ thống thực hiện xóa.';
 
   @override
   String get restDeleteData => 'Xóa dữ liệu';
+
+  @override
+  String get restReviewThisCollection => 'Ôn bộ này';
+
+  @override
+  String get restIssueToReport => 'Vấn đề cần báo cáo';
+
+  @override
+  String get restSignCollections => 'Bộ sưu tập ký hiệu';
+
+  @override
+  String get restDisableShareCode => 'Tắt mã chia sẻ';
+
+  @override
+  String get restSendTheCurrentNameCoverImageDescriptionAnd =>
+      'Gửi tên, ảnh đại diện, mô tả và các từ thư viện hiện tại cho quản trị. Từ riêng, ghi chú và tiến độ không được gửi. Bộ vẫn giữ trạng thái hiện tại trong lúc chờ.';
 
   @override
   String get restNoAchievementsOfThisTypeYetKeepLearning =>
@@ -5202,10 +5497,66 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bạn muốn giao tiếp theo cách nào?';
 
   @override
+  String restPreviewVideoP0(Object? p0) {
+    return 'Xem trước video $p0';
+  }
+
+  @override
+  String get restNoDetailedInstructionsForThisSignYet =>
+      'Chưa có hướng dẫn chi tiết cho ký hiệu này.';
+
+  @override
+  String get restReason => 'Lý do';
+
+  @override
+  String get restDescribeTheIssueUsingAtLeast5Characters =>
+      'Mô tả vấn đề bằng ít nhất 5 ký tự.';
+
+  @override
+  String get restCreatePersonalWord => 'Tạo từ riêng';
+
+  @override
+  String get restEditCollection => 'Chỉnh sửa bộ';
+
+  @override
+  String get restPopular => 'Phổ biến';
+
+  @override
   String get restTermsOfUse => 'Điều khoản sử dụng';
 
   @override
   String get restUnableToSavePleaseRetry => 'Chưa lưu được. Hãy thử lại.';
+
+  @override
+  String get restRemoveFromCollection => 'Bỏ khỏi bộ';
+
+  @override
+  String get restDictionaryWordsNotesAndProgressAreKeptPersonal =>
+      'Các từ trong từ điển, ghi chú và tiến độ vẫn được giữ. Từ riêng sẽ được giữ trong danh sách chưa xếp bộ để bạn thêm lại vào bộ khác.';
+
+  @override
+  String get restDeselect => 'Bỏ chọn';
+
+  @override
+  String restSignP0TopicP1(Object? p0, Object? p1) {
+    return 'Ký hiệu: $p0, chủ đề $p1';
+  }
+
+  @override
+  String get restSignDetails => 'Chi tiết ký hiệu';
+
+  @override
+  String restP0PublicSigns(Object? p0) {
+    return '$p0 ký hiệu công khai';
+  }
+
+  @override
+  String get restOpenSignVideo => 'Mở video ký hiệu';
+
+  @override
+  String restThisDeletesAllP0ConversationsInYourAccount(Object? p0) {
+    return 'Thao tác này xóa tất cả $p0 hội thoại trong tài khoản, kể cả các trang khác. Không thể hoàn tác.';
+  }
 
   @override
   String get restAboutTheApp => 'Thông tin ứng dụng';
@@ -5214,14 +5565,29 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restTodaySReview => 'Ôn tập hôm nay';
 
   @override
+  String get restKeepChoosing => 'Chọn tiếp';
+
+  @override
   String get restGoodMorning => 'Chào buổi sáng,';
 
   @override
   String get restOpenWebsite => 'Mở bản web';
 
   @override
+  String get restAbout => 'Trang giới thiệu';
+
+  @override
+  String get restReportContent => 'Báo cáo nội dung';
+
+  @override
   String get restUnableToRevealCodePleaseRetry =>
       'Chưa mở được mã. Hãy thử lại.';
+
+  @override
+  String get restTopics => 'Chủ đề';
+
+  @override
+  String get restManageConversations => 'Quản lý hội thoại';
 
   @override
   String get restUseDefaultAvatarColor => 'Dùng màu đại diện mặc định';
@@ -5235,8 +5601,26 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restDeleting => 'Đang xóa…';
 
   @override
+  String get restEditPersonalWord => 'Chỉnh sửa từ riêng';
+
+  @override
+  String get restYouCanStillFindThisSignInThe =>
+      'Bạn vẫn tìm được ký hiệu này trong từ điển.';
+
+  @override
+  String get restSpeakAloud => 'Phát giọng nói';
+
+  @override
   String get restStartWithAFewFamiliarSigns =>
       'Bắt đầu với vài ký hiệu quen thuộc.';
+
+  @override
+  String get restPressToSearch => 'Phím / để tìm kiếm';
+
+  @override
+  String restP0ItemsPageP1P2(Object? p0, Object? p1, Object? p2) {
+    return '$p0 mục · Trang $p1/$p2';
+  }
 
   @override
   String restContinueP0(Object? p0) {
@@ -5244,7 +5628,28 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String restP0PersonalWordsOnlyYouCanSeeThem(Object? p0) {
+    return '$p0 từ riêng · chỉ bạn nhìn thấy';
+  }
+
+  @override
+  String get restAddYourFirstSign => 'Thêm ký hiệu đầu tiên';
+
+  @override
+  String get restPersonalWordOnlyYouCanSeeIt => 'Từ riêng · chỉ bạn thấy';
+
+  @override
+  String get restAdditionalDetails => 'Mô tả thêm';
+
+  @override
+  String get restLater => 'Để sau';
+
+  @override
   String get restLoadingReviews => 'Đang tải lịch ôn…';
+
+  @override
+  String get restThisConversationWillBeRemovedFromHistory =>
+      'Hội thoại này sẽ được xóa khỏi lịch sử.';
 
   @override
   String get restAllConversationsForThisAccountWillBeDeleted =>
@@ -5256,7 +5661,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restConversationCopied => 'Đã sao chép hội thoại.';
+
+  @override
   String get restReload => 'Tải lại';
+
+  @override
+  String get restNoDictionaryEntrySelected => 'Chưa chọn mục từ điển.';
+
+  @override
+  String get restClearFiltersToDeleteAll => 'Bỏ bộ lọc để xóa tất cả';
 
   @override
   String restIPP0(Object? p0) {
@@ -5264,7 +5678,19 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restEnabling => 'Đang bật…';
+
+  @override
   String get restSpeechImages => 'Giọng nói → Hình ảnh';
+
+  @override
+  String get restTryAShorterNameOrADifferentSpelling =>
+      'Thử tên ngắn hơn hoặc cách gọi khác.';
+
+  @override
+  String restP0P1YouRetainAllYourDataAnd(Object? p0, Object? p1) {
+    return '$p0. $p1 Bạn vẫn giữ toàn bộ dữ liệu và có thể chỉnh sửa bộ.';
+  }
 
   @override
   String get restCurrent => 'Hiện tại';
@@ -5275,7 +5701,44 @@ class AppLocalizationsVi extends AppLocalizations {
       'Xóa yêu thích, hội thoại, lịch sử tra cứu, tiến độ học, ghi chú, bộ sưu tập, thông báo và cài đặt. Không thể hoàn tác. Tài khoản và đăng nhập được giữ; phần thưởng trọn đời được giữ để tránh cấp trùng.';
 
   @override
+  String get restCommunityCollectionsWillAppearHereExploreThePublic =>
+      'Các bộ được cộng đồng chia sẻ sẽ xuất hiện tại đây. Bạn có thể khám phá từ điển công khai trong lúc chờ bộ mới.';
+
+  @override
+  String get restChooseFromLibrary => 'Chọn từ thư viện';
+
+  @override
   String get restExportPersonalData => 'Xuất dữ liệu cá nhân';
+
+  @override
+  String get restTheseWordsHaveNotBeenAddedToThe =>
+      'Các từ này chưa được thêm vào bộ.';
+
+  @override
+  String get restUnableToOpenSharingUseCopyLinkAnd =>
+      'Chưa mở được trình chia sẻ. Dùng “Sao chép liên kết” rồi dán vào Zalo hoặc tin nhắn.';
+
+  @override
+  String get restUnableToReadTheClipboardPressAndHold =>
+      'Không đọc được bộ nhớ sao chép. Nhấn giữ trong ô để dán.';
+
+  @override
+  String get restChooseLibraryWordsImagesAndVideosAreShared =>
+      'Chọn từ từ thư viện. Ảnh và video được dùng chung, không cần tải lên lại.';
+
+  @override
+  String restDeleteAllP0Conversations(Object? p0) {
+    return 'Xóa toàn bộ $p0 hội thoại?';
+  }
+
+  @override
+  String get restEditNote => 'Sửa ghi chú';
+
+  @override
+  String get restCreateCollection => 'Tạo bộ sưu tập';
+
+  @override
+  String get restLinkCopied => 'Đã sao chép liên kết.';
 
   @override
   String get restSaveToTheAppSDocumentsFolderOn =>
@@ -5285,15 +5748,40 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restRequestDeletionAfter7Days => 'Yêu cầu xóa sau 7 ngày';
 
   @override
+  String get restCopyCode => 'Sao chép mã';
+
+  @override
+  String get restNameZA => 'Tên: Z–A';
+
+  @override
   String get restUnableToChangeAvatarPleaseRetry =>
       'Chưa đổi được ảnh. Hãy thử lại.';
+
+  @override
+  String get restShowQRCode => 'Hiện mã QR';
+
+  @override
+  String get restConversationActions => 'Thao tác hội thoại';
+
+  @override
+  String get restNoFavoriteSignsYet => 'Chưa có ký hiệu yêu thích';
 
   @override
   String get restStatsGoals => 'Thống kê & mục tiêu';
 
   @override
+  String get restLoadMoreConversations => 'Tải thêm hội thoại';
+
+  @override
   String get restUseTheCameraToRecognizeSignsAndTurn =>
       'Dùng camera nhận diện ký hiệu và chuyển thành lời nói.';
+
+  @override
+  String get restOnlyYouCanSeePersonalWordsPreviouslyCreated =>
+      'Từ riêng chỉ bạn nhìn thấy. Các từ đã tạo trước đây vẫn nằm trong “Thêm từ riêng đã có”.';
+
+  @override
+  String get restSaveCollection => 'Lưu bộ';
 
   @override
   String restP0P1WordsRemembered(Object? p0, Object? p1) {
@@ -5302,6 +5790,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restNameMustBe250Characters => 'Tên cần từ 2 đến 50 ký tự.';
+
+  @override
+  String get restSearchSigns => 'Tìm kiếm ký hiệu';
+
+  @override
+  String get restChooseAnIssueReportsAreReviewedAndDo =>
+      'Chọn vấn đề bạn gặp. Báo cáo được gửi để kiểm tra, không tự động chặn bộ. Danh tính của bạn không hiện cho nhân viên.';
 
   @override
   String restPerseveranceP0(Object? p0) {
@@ -5315,12 +5810,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restOpeningReview => 'Đang mở bài ôn…';
 
   @override
+  String get restShareViaApp => 'Chia sẻ qua ứng dụng';
+
+  @override
   String get restAchieved => 'đã đạt';
 
   @override
   String restYouEarnedP0Rewards(Object? p0) {
     return 'Bạn đã nhận $p0 phần thưởng!';
   }
+
+  @override
+  String get restTapTheHeartToSaveSignsHere =>
+      'Nhấn vào trái tim để lưu ký hiệu tại đây.';
 
   @override
   String get restDeleteLearningAndPersonalData =>
@@ -5344,14 +5846,36 @@ class AppLocalizationsVi extends AppLocalizations {
   String get rest1Year365Days => '1 năm · 365 ngày';
 
   @override
+  String get restSigns => 'Ký hiệu';
+
+  @override
   String get restPleaseEnterYourCurrentPassword =>
       'Vui lòng nhập mật khẩu hiện tại.';
+
+  @override
+  String get restPublicNavigation => 'Điều hướng công khai';
+
+  @override
+  String get restReturnToTheCollectionAndChooseAddWords =>
+      'Quay lại bộ và chọn Thêm từ → Tạo từ riêng.';
+
+  @override
+  String get restFindCollectionsPeopleHaveChosenToSharePopularity =>
+      'Tìm bộ được mọi người chủ động chia sẻ. Phổ biến dựa trên lượt lưu trong 30 ngày qua. Xem trước và lưu một bản riêng để học theo cách của bạn.';
 
   @override
   String get restStartRecognition => 'Bắt đầu nhận diện';
 
   @override
+  String restRemoveFavoriteP0(Object? p0) {
+    return 'Bỏ yêu thích $p0';
+  }
+
+  @override
   String get restLinkingGoogle => 'Đang liên kết Google…';
+
+  @override
+  String get restReloadNote => 'Tải lại ghi chú';
 
   @override
   String get restCancelRequest => 'Hủy yêu cầu';
@@ -5365,10 +5889,59 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restUnableToCopySelectAndCopyTheCode =>
+      'Không sao chép được. Bạn có thể chọn và sao chép mã bên dưới.';
+
+  @override
+  String get restLoadingSignExample => 'Đang tải mẫu ký hiệu';
+
+  @override
+  String get restThePersonalWordAndItsImagesWillBe =>
+      'Từ riêng và ảnh của từ sẽ bị xóa khỏi tài khoản. Thao tác này không thể hoàn tác.';
+
+  @override
+  String get restLoadPrivateImage => 'Tải ảnh riêng';
+
+  @override
+  String get restShareCode => 'Mã chia sẻ';
+
+  @override
   String get restChoosingImage => 'Đang chọn ảnh...';
 
   @override
+  String get restProgress => 'Tiến độ';
+
+  @override
+  String get restThisRecordWillBeDeletedFromTheServer =>
+      'Bản ghi này sẽ được xóa trên máy chủ.';
+
+  @override
+  String get restEnterACollectionName => 'Nhập tên bộ sưu tập.';
+
+  @override
+  String get restOpeningLibrary => 'Đang mở thư viện…';
+
+  @override
   String get restCommunicate => 'Giao tiếp';
+
+  @override
+  String get restYouHaveNoCollectionsYet => 'Bạn chưa có bộ sưu tập';
+
+  @override
+  String get restSubmitForReview => 'Gửi kiểm tra';
+
+  @override
+  String restAddP0Signs(Object? p0) {
+    return 'Thêm $p0 ký hiệu';
+  }
+
+  @override
+  String get restIHaveACodeOrLink => 'Tôi có mã hoặc liên kết';
+
+  @override
+  String restP0SignsP1DueForReview(Object? p0, Object? p1) {
+    return '$p0 ký hiệu · $p1 cần ôn';
+  }
 
   @override
   String get restThisDeviceWillNeedToSignInAgain =>
@@ -5377,6 +5950,9 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restRequestPermanentDeletionInSignVoice =>
       'Yêu cầu xóa vĩnh viễn trong SignVoice';
+
+  @override
+  String get restStartWithASmallCollection => 'Bắt đầu với một bộ nhỏ';
 
   @override
   String get restUnableToLoadRewardsPleaseRetry =>
@@ -5392,10 +5968,23 @@ class AppLocalizationsVi extends AppLocalizations {
       'Xin chào, chào mừng bạn đến với SignVoice';
 
   @override
+  String get restImportCollection => 'Nhận bộ sưu tập';
+
+  @override
+  String get restSearchConversations => 'Tìm kiếm hội thoại...';
+
+  @override
   String get restViewAll => 'Xem tất cả';
 
   @override
   String get restNoPublishedSignsYet => 'Chưa có ký hiệu được xuất bản.';
+
+  @override
+  String get restResubmitForReview => 'Gửi lại để kiểm tra';
+
+  @override
+  String get restSeeMovementsClearlyAndExploreWordsByTopic =>
+      'Xem rõ động tác, khám phá từ theo chủ đề.';
 
   @override
   String get restCreateSignInPassword => 'Tạo mật khẩu đăng nhập';
@@ -5404,7 +5993,34 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restToday => 'Hôm nay';
 
   @override
+  String get restLearningSpace => 'Không gian học';
+
+  @override
   String get restSignSpeech => 'Ký hiệu → Giọng nói';
+
+  @override
+  String get restNoCodeOrLinkInTheClipboard =>
+      'Chưa có mã hoặc liên kết trong bộ nhớ sao chép.';
+
+  @override
+  String get restExample => 'Ví dụ';
+
+  @override
+  String get restScanWithAnotherPhoneSCameraToOpen =>
+      'Dùng camera điện thoại khác quét mã để mở bộ.';
+
+  @override
+  String get restSearchSignsInCollection => 'Tìm ký hiệu trong bộ';
+
+  @override
+  String get restSaveNote => 'Lưu ghi chú';
+
+  @override
+  String get restYouReceiveAnIndependentCopyOfTheLibrary =>
+      'Bạn nhận một bản độc lập gồm các từ thư viện. Từ riêng, ghi chú và tiến độ của người chia sẻ không được sao chép.';
+
+  @override
+  String get restNoMatchingCollections => 'Chưa tìm thấy bộ phù hợp';
 
   @override
   String get restSomeReviewsCouldNotBeLoaded => 'Chưa tải đủ lịch ôn tập.';
@@ -5418,15 +6034,42 @@ class AppLocalizationsVi extends AppLocalizations {
       'Hồ sơ, cài đặt, phiên đăng nhập, hội thoại, yêu thích, lịch sử tra cứu, tiến độ và lịch sử học, từ và bộ sưu tập cá nhân, ghi chú, thông báo, phần thưởng và snapshot khôi phục sẽ bị xóa vĩnh viễn. Chỉ giữ dấu vết kiểm toán đã ẩn danh. Nếu không đăng nhập được, xem email hỗ trợ trên trang web /data-deletion qua nút Mở bản web bên dưới. Cung cấp tên tài khoản và phương thức đăng nhập để người vận hành xác minh quyền sở hữu và xác nhận phạm vi xử lý trước khi thực hiện. Không gửi mật khẩu, mã OTP hoặc mã truy cập. Nội dung từ điển công khai được giữ và gỡ tên tác giả. Ledger kiểm toán chỉ ghi thêm giữ mã kỹ thuật không mang tên/email/nội dung; hạn dùng thử độc lập giữ mã băm thiết bị và thời điểm để bảo toàn tính toàn vẹn và chống lạm dụng. Các mã không còn liên kết với hồ sơ đã xóa. Nhật ký vận hành dạng file và bản sao lưu cần được người vận hành xác nhận cách xử lý riêng.';
 
   @override
+  String get restReportReceivedStaffWillReviewTheContent =>
+      'Đã ghi nhận báo cáo. Nhân viên sẽ kiểm tra nội dung.';
+
+  @override
   String restMilestoneProgressP0(Object? p0) {
     return 'Tiến độ mốc $p0';
   }
 
   @override
+  String get restCategory => 'Danh mục';
+
+  @override
   String get restTheScheduledDate => 'ngày đã hẹn';
 
   @override
+  String get restGroupSignsBySituationAndReviewYourWay =>
+      'Gom ký hiệu theo tình huống và ôn theo cách của bạn.';
+
+  @override
+  String get restCloseImportDialog => 'Đóng hộp nhận bộ';
+
+  @override
+  String get restPasteHere => 'Dán vào đây';
+
+  @override
   String get restAMilestoneToBeProudOf => 'Một dấu mốc đáng tự hào';
+
+  @override
+  String get restShareTheCoverImageAndLibraryWordsYour =>
+      'Chia sẻ ảnh đại diện và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ của bạn không được chia sẻ.';
+
+  @override
+  String get restEnableHighContrast => 'Bật tương phản cao';
+
+  @override
+  String get restPleaseEnterADescription => 'Vui lòng nhập mô tả.';
 
   @override
   String restReviewP0Sentences(Object? p0) {
@@ -5434,9 +6077,22 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restSignDictionary => 'Từ điển ký hiệu';
+
+  @override
+  String get restSpeech => 'Giọng nói';
+
+  @override
+  String get restEveryoneCanFindTheNameCoverImageDescription =>
+      'Mọi người sẽ tìm được tên, ảnh đại diện, mô tả và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ không được chia sẻ. Bạn có thể gỡ bộ bất cứ lúc nào.';
+
+  @override
   String restP0DaysToGo(Object? p0) {
     return 'Còn $p0 ngày';
   }
+
+  @override
+  String get restGoToPage => 'Đến trang';
 
   @override
   String get restSignVoiceSupportsCommunicationAndSignLanguageReferenceCheck =>
@@ -5455,7 +6111,31 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String restStopPreviewP0(Object? p0) {
+    return 'Dừng xem trước $p0';
+  }
+
+  @override
   String get restSaveJSONFile => 'Lưu tệp JSON';
+
+  @override
+  String get restSaveContentFromACommunicationSessionToView =>
+      'Lưu nội dung từ một phiên giao tiếp để xem lại tại đây.';
+
+  @override
+  String get restSearchCollections => 'Tìm bộ sưu tập';
+
+  @override
+  String get restDiscardSelectedWords => 'Bỏ các từ đang chọn?';
+
+  @override
+  String get restCollectionResubmittedForReview => 'Đã gửi lại bộ để kiểm tra.';
+
+  @override
+  String get restSignsYouHaveSaved => 'Các mẫu ký hiệu bạn đã lưu.';
+
+  @override
+  String get restChooseAnIssueToReview => 'Chọn vấn đề cần kiểm tra.';
 
   @override
   String restP0WordsInProgress(Object? p0) {
@@ -5463,7 +6143,37 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String restFavoriteP0(Object? p0) {
+    return 'Yêu thích $p0';
+  }
+
+  @override
+  String get restUseACollectionLinkOrA32Character =>
+      'Dùng liên kết bộ sưu tập hoặc mã chia sẻ gồm 32 ký tự.';
+
+  @override
+  String restOptionsForSignP0(Object? p0) {
+    return 'Tùy chọn ký hiệu $p0';
+  }
+
+  @override
   String get restExploreTheDictionary => 'Khám phá từ điển';
+
+  @override
+  String get restAdding => 'Đang thêm…';
+
+  @override
+  String get restOpenNavigation => 'Mở điều hướng';
+
+  @override
+  String get restAddFavorite => 'Thêm yêu thích';
+
+  @override
+  String get restRefreshCollection => 'Làm mới bộ';
+
+  @override
+  String get restPasteALinkOrCodeYouReceivedTo =>
+      'Dán liên kết hoặc mã bạn nhận để xem trước bộ của người khác.';
 
   @override
   String get restWordSentenceReviews => 'lượt ôn từ/câu';
@@ -5473,6 +6183,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restSubmitting => 'Đang gửi…';
+
+  @override
+  String get restChooseUngroupedPersonalWordsIncludingWordsYouCreated =>
+      'Chọn từ riêng chưa xếp bộ, bao gồm những từ bạn đã tạo trước đây. Ảnh và nội dung được giữ nguyên.';
 
   @override
   String restLastActiveP0(Object? p0) {
@@ -5489,11 +6203,32 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đăng nhập để nhận phần thưởng học tập.';
 
   @override
+  String restDeleteP0Conversations(Object? p0) {
+    return 'Xóa $p0 hội thoại';
+  }
+
+  @override
   String get restGoogleLinkedYouCanUseGoogleToSign =>
       'Đã liên kết Google. Bạn có thể đăng nhập bằng Google từ lần sau.';
 
   @override
+  String get restCollectionName => 'Tên bộ';
+
+  @override
+  String get restShareASignVoiceCollection => 'Chia sẻ bộ sưu tập SignVoice';
+
+  @override
   String get restVersion100 => 'Phiên bản 1.0.0';
+
+  @override
+  String get restSignInToSaveFavoriteSignsAndView =>
+      'Đăng nhập để lưu ký hiệu yêu thích và xem lại trên các thiết bị của bạn.';
+
+  @override
+  String get restSavingCollection => 'Đang lưu bộ…';
+
+  @override
+  String get restCopyLink => 'Sao chép liên kết';
 
   @override
   String get restDeleteConversationHistory => 'Xóa lịch sử hội thoại';
@@ -5510,11 +6245,28 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restGoodEvening => 'Chào buổi tối,';
 
   @override
+  String get restReportCollection => 'Báo cáo bộ sưu tập';
+
+  @override
   String get restWatchTheVideoAndChooseTheCorrectMeaning =>
       'Xem video và chọn nghĩa đúng.';
 
   @override
+  String get restViewSignExample => 'Xem mẫu ký hiệu';
+
+  @override
+  String get restUnableToPlayVideoYouCanStillView =>
+      'Chưa phát được video. Bạn vẫn xem được ảnh ký hiệu.';
+
+  @override
   String get rest7DayWaitingPeriodAndCancellation => '7 ngày chờ và cách hủy';
+
+  @override
+  String get restMemoryTipsContextOrConfusingWords =>
+      'Cách nhớ, ngữ cảnh hoặc từ hay nhầm';
+
+  @override
+  String get restPublish => 'Đăng công khai';
 
   @override
   String get restChooseYourFirstLesson => 'Chọn bài học đầu tiên';
@@ -5522,6 +6274,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restUnableToUpdateYourGoalsAndLearningStreak =>
       'Chưa cập nhật được mục tiêu và chuỗi ngày học.';
+
+  @override
+  String restP0CollectionsLoaded(Object? p0) {
+    return 'Đã tải $p0 bộ';
+  }
 
   @override
   String get restCopied => 'Đã sao chép.';
@@ -5534,6 +6291,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restGoodAfternoon => 'Chào buổi chiều,';
 
   @override
+  String restIncludesP0OfYourPersonalWords(Object? p0) {
+    return 'Gồm $p0 từ riêng của bạn';
+  }
+
+  @override
   String get restYourAchievements => 'Thành tựu của bạn';
 
   @override
@@ -5543,15 +6305,43 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restEarnedAvatars => 'Ảnh đại diện đã nhận';
 
   @override
+  String get restNoAvailableWordsInThisCollection => 'Bộ chưa có từ khả dụng';
+
+  @override
   String get restUnableToSaveRewardPleaseRetry =>
       'Chưa lưu được phần thưởng. Hãy thử lại.';
+
+  @override
+  String get restAlreadyInCollection => 'Đã có trong bộ';
+
+  @override
+  String get restSignInWithAPermanentAccountToSubmit =>
+      'Đăng nhập tài khoản chính thức để gửi báo cáo.';
 
   @override
   String get restTypeXAToConfirm => 'Nhập XÓA để xác nhận';
 
   @override
+  String get restSharedByLink => 'Chia sẻ bằng liên kết';
+
+  @override
+  String get restAddExistingPersonalWord => 'Thêm từ riêng đã có';
+
+  @override
+  String get restAddWords => 'Thêm từ';
+
+  @override
+  String get restAddCoverImage => 'Thêm ảnh đại diện';
+
+  @override
+  String get restSubmitReport => 'Gửi báo cáo';
+
+  @override
   String get restChooseAPublishedTopicToWatchExampleVideos =>
       'Chọn một chủ đề đang xuất bản để xem video mẫu — có thể học không cần camera.';
+
+  @override
+  String get restTryADifferentKeywordOrTopic => 'Thử từ khóa hoặc chủ đề khác.';
 
   @override
   String get restYouSkippedTheTourYouCanStillStart =>
@@ -5562,12 +6352,34 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chọn mã để sao chép thủ công.';
 
   @override
+  String restLearnTheP0CollectionOnSignVoiceP1(Object? p0, Object? p1) {
+    return 'Cùng học bộ “$p0” trên SignVoice:\n$p1';
+  }
+
+  @override
+  String get restTryAShorterNameOrDifferentKeyword =>
+      'Thử tên ngắn hơn hoặc từ khóa khác.';
+
+  @override
   String get restPermanentlyDeleteAccount => 'Xóa vĩnh viễn tài khoản';
 
   @override
   String restAvatarColorP0(Object? p0) {
     return 'Màu đại diện $p0';
   }
+
+  @override
+  String get restNewest => 'Mới nhất';
+
+  @override
+  String get restTapAddWordsToChooseLibrarySignsOr =>
+      'Bấm Thêm từ để chọn ký hiệu thư viện hoặc tạo từ riêng có ảnh, video và ví dụ của bạn.';
+
+  @override
+  String get restHowToSign => 'Hướng dẫn thực hiện';
+
+  @override
+  String get restNoMatchingConversations => 'Chưa có hội thoại phù hợp';
 
   @override
   String get restEquip => 'Trang bị';
@@ -5646,10 +6458,38 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restPictures => 'Ảnh';
 
   @override
+  String get restInappropriateContent => 'Nội dung không phù hợp';
+
+  @override
+  String get restIncorrectOrMisleadingContent =>
+      'Nội dung sai hoặc gây hiểu nhầm';
+
+  @override
+  String get restAdvertisingOrSpam => 'Quảng cáo, spam';
+
+  @override
+  String get restCopyrightViolation => 'Vi phạm bản quyền';
+
+  @override
+  String get restOtherIssue => 'Vấn đề khác';
+
+  @override
+  String get restIncorrectContent => 'Nội dung chưa chính xác';
+
+  @override
+  String get restIncorrectSignVideo => 'Video ký hiệu chưa chính xác';
+
+  @override
+  String get restOtherReason => 'Lý do khác';
+
+  @override
   String get restUnableToSaveProfile => 'Không lưu được hồ sơ.';
 
   @override
   String get restUnableToDeleteData => 'Không xóa được dữ liệu.';
+
+  @override
+  String get restUnableToDeleteHistory => 'Chưa xóa được lịch sử.';
 
   @override
   String get restAvatarFrames => 'Khung';
@@ -5671,7 +6511,37 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restLocked => 'chưa mở khóa';
 
   @override
+  String get restPreview => 'Xem trước';
+
+  @override
   String get restUnableToLinkGoogle => 'Không liên kết được Google.';
+
+  @override
+  String get restUnableToSaveChanges => 'Không lưu được thay đổi.';
+
+  @override
+  String get restThisRecordDoesNotExistOrHasBeen =>
+      'Bản ghi không tồn tại hoặc đã bị xóa.';
+
+  @override
+  String get restUnableToSave => 'Không lưu được.';
+
+  @override
+  String get restUnableToDelete => 'Không xóa được.';
+
+  @override
+  String get restUnableToSaveFavorite => 'Không lưu được yêu thích.';
+
+  @override
+  String get restThisEntryWasDeletedOrIsNoLonger =>
+      'Mục từ đã bị xóa hoặc không còn được xuất bản.';
+
+  @override
+  String get restSharingIsBlockedForThisCollection => 'Bộ đang bị chặn chia sẻ';
+
+  @override
+  String get restThisCollectionIsHiddenFromExplore =>
+      'Bộ đang ẩn khỏi khám phá';
 
   @override
   String restNextMilestoneInP0Days(Object? p0) {
@@ -5688,10 +6558,93 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đã mở bảng chia sẻ file JSON. Chọn ứng dụng để chia sẻ hoặc lưu dữ liệu.';
 
   @override
+  String get restDiscardUnsavedChanges => 'Bỏ thay đổi chưa lưu?';
+
+  @override
+  String get restYourPersonalWordHasUnsavedChanges =>
+      'Nội dung đang nhập cho từ riêng chưa được lưu.';
+
+  @override
+  String get restKeepWriting => 'Viết tiếp';
+
+  @override
+  String get restDiscardChanges => 'Bỏ thay đổi';
+
+  @override
+  String get restImageMustBeSmallerThan1MbChoose =>
+      'Ảnh cần nhỏ hơn 1 MB. Hãy chọn ảnh nhỏ hơn.';
+
+  @override
+  String get restChooseAJpgPngOrWebpImage => 'Hãy chọn ảnh JPG, PNG hoặc WebP.';
+
+  @override
+  String get restUnableToSaveWordPleaseRetry =>
+      'Chưa lưu được từ. Vui lòng thử lại.';
+
+  @override
+  String get restCreatePersonalWordInCollection => 'Tạo từ riêng trong bộ';
+
+  @override
+  String get restCreateYourOwnLearningCardsOnlyYourAccount =>
+      'Tạo thẻ học theo cách của bạn. Chỉ tài khoản của bạn nhìn thấy những từ này.';
+
+  @override
+  String get restWordOrPhrase => 'Từ hoặc cụm từ *';
+
+  @override
+  String get restExampleXinChOVietnamese => 'Ví dụ: Xin chào';
+
+  @override
+  String get restEnterAWordYouWantToLearn => 'Nhập từ bạn muốn học.';
+
+  @override
+  String get restMeaning => 'Ý nghĩa *';
+
+  @override
+  String get restAddAMeaningToHelpWithReview => 'Thêm ý nghĩa để dễ ôn tập.';
+
+  @override
+  String get restRemoveImage => 'Bỏ ảnh';
+
+  @override
+  String get restAddSignImage => 'Thêm ảnh ký hiệu';
+
+  @override
+  String get restChangeImage => 'Đổi ảnh';
+
+  @override
+  String get restExampleSentenceOptional => 'Câu ví dụ (không bắt buộc)';
+
+  @override
+  String get restHttpsVideoLinkOptional => 'Link video HTTPS (không bắt buộc)';
+
+  @override
+  String get restEnterALinkStartingWithHttps =>
+      'Nhập link bắt đầu bằng https://';
+
+  @override
+  String get restMemoryTipsReferenceSource => 'Mẹo ghi nhớ / nguồn tham khảo';
+
+  @override
+  String get restSaveWord => 'Lưu từ';
+
+  @override
   String get restProfileHistoryDeleteError => 'Không xóa được lịch sử.';
 
   @override
   String get restProfileImageError => 'Không chọn được ảnh. Hãy thử lại.';
+
+  @override
+  String get restSearchCollectionSigns => 'Tìm ký hiệu';
+
+  @override
+  String get restAddToCollectionShort => 'Thêm vào bộ';
+
+  @override
+  String get restPreviewReceivedCollection => 'Xem trước bộ sưu tập';
+
+  @override
+  String get restShareCollectionDialog => 'Chia sẻ bộ sưu tập';
 
   @override
   String get restRewardAvatarPicture => 'Ảnh đại diện';
@@ -5707,6 +6660,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String restStreakProgressDays(Object? p0, Object? p1) {
     return '$p0/$p1 ngày';
   }
+
+  @override
+  String get restConfirmDeleteConversation => 'Xóa hội thoại?';
+
+  @override
+  String get restConfirmDeleteCollection => 'Xóa bộ sưu tập?';
+
+  @override
+  String get restConfirmDeletePersonalWord => 'Xóa từ riêng?';
 
   @override
   String get restRewardAvatarFrame => 'Khung avatar';

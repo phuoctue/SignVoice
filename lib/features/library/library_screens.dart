@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -18,11 +20,11 @@ import '../../widgets/ui.dart';
 import '../../widgets/load_error_notice.dart';
 import '../../widgets/content_report_button.dart';
 import '../../services/admin/admin_workspace_service.dart';
-import '../../services/api/user_error.dart';
+import '../../l10n/localized_error.dart';
 import '../../services/api/api_config.dart';
 import '../speech/sign_sequence_panel.dart';
 import '../learning/collection_widgets.dart';
-import '../learning/learning_widgets.dart' show AiDraftBadge;
+import '../learning/learning_widgets.dart' show AiDraftBadge, LearningMeaning;
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -89,7 +91,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         )
         .toList();
     final clearAction = PopupMenuButton<String>(
-      tooltip: 'Quản lý hội thoại',
+      tooltip: context.l10n.restManageConversations,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
@@ -100,9 +102,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
               color: Theme.of(context).colorScheme.error,
             ),
             const SizedBox(width: 8),
-            Text(
-              'Xóa tất cả hội thoại',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            Flexible(
+              child: Text(
+                context.l10n.restDeleteAllConversations,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ),
           ],
         ),
@@ -120,8 +124,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
               state.historyFavorite == null,
           child: Text(
             query.trim().isNotEmpty || filter != 'Tất cả'
-                ? 'Bỏ bộ lọc để xóa tất cả'
-                : 'Xóa tất cả hội thoại',
+                ? context.l10n.restClearFiltersToDeleteAll
+                : context.l10n.restDeleteAllConversations,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         ),
@@ -132,10 +136,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
             : state.history.length;
         if (await confirm(
           context,
-          title: 'Xóa toàn bộ $total hội thoại?',
-          message:
-              'Thao tác này xóa tất cả $total hội thoại trong tài khoản, kể cả các trang khác. Không thể hoàn tác.',
-          confirmLabel: 'Xóa $total hội thoại',
+          title: context.l10n.restDeleteAllP0Conversations(total),
+          message: context.l10n.restThisDeletesAllP0ConversationsInYourAccount(
+            total,
+          ),
+          confirmLabel: context.l10n.restDeleteP0Conversations(total),
           destructive: true,
         )) {
           if (!context.mounted) return;
@@ -143,20 +148,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
           if (mounted) {
             setState(() {});
             if (!success && context.mounted) {
-              toast(context, state.error ?? 'Chưa xóa được lịch sử.');
+              toast(
+                context,
+                localizedStoredError(context.l10n, state.error) ??
+                    context.l10n.restUnableToDeleteHistory,
+              );
             }
           }
         }
       },
     );
     return AppPage(
-      title: 'Hội thoại',
+      title: context.l10n.conversations,
       showBack: false,
       tabIndex: 2,
       actions: [
         IconButton(
           onPressed: state.syncing ? null : _load,
-          tooltip: 'Tải lại',
+          tooltip: context.l10n.restReload,
           icon: const Icon(Icons.refresh),
         ),
       ],
@@ -164,8 +173,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TextField(
-            decoration: const InputDecoration(
-              hintText: 'Tìm kiếm hội thoại...',
+            decoration: InputDecoration(
+              hintText: context.l10n.restSearchConversations,
               prefixIcon: Icon(Icons.search),
             ),
             onChanged: (value) {
@@ -183,7 +192,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (final value in [
+              for (final value in const [
                 'Tất cả',
                 'Ký hiệu',
                 'Giọng nói',
@@ -191,7 +200,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 'Yêu thích',
               ])
                 ChoiceChip(
-                  label: Text(value),
+                  label: Text(historyFilterLabel(context, value)),
                   selected: filter == value,
                   onSelected: (_) {
                     setState(() => filter = value);
@@ -202,20 +211,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
           if (state.syncing) const LinearProgressIndicator(),
           if (state.error != null) ...[
-            Notice(state.error!),
-            TextButton(onPressed: _load, child: const Text('Thử lại')),
+            Notice(localizedStoredError(context.l10n, state.error)!),
+            TextButton(onPressed: _load, child: Text(context.l10n.retry)),
           ],
           if (items.isEmpty && !state.syncing && state.error == null)
-            const EmptyView(
-              title: 'Chưa có hội thoại phù hợp',
+            EmptyView(
+              title: context.l10n.restNoMatchingConversations,
               description:
-                  'Lưu nội dung từ một phiên giao tiếp để xem lại tại đây.',
+                  context.l10n.restSaveContentFromACommunicationSessionToView,
             ),
           for (final item in items)
             Card(
               child: ListTile(
                 title: Text(item.content),
-                subtitle: Text('${item.label}\n${item.time}'),
+                subtitle: Text(
+                  '${historyFilterLabel(context, item.label)}\n${item.time == 'Vừa xong' ? context.l10n.restJustNow : item.time}',
+                ),
                 isThreeLine: true,
                 onTap: () {
                   state.selectConversation(item);
@@ -225,7 +236,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      tooltip: item.favorite ? 'Bỏ yêu thích' : 'Yêu thích',
+                      tooltip: item.favorite
+                          ? context.l10n.restRemoveFavorite
+                          : context.l10n.restFavorites,
                       icon: Icon(
                         item.favorite ? Icons.favorite : Icons.favorite_border,
                       ),
@@ -235,25 +248,27 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         if (!success && context.mounted) {
                           toast(
                             context,
-                            state.error ?? 'Không lưu được thay đổi.',
+                            localizedStoredError(context.l10n, state.error) ??
+                                context.l10n.restUnableToSaveChanges,
                           );
                         }
                       },
                     ),
                     PopupMenuButton<String>(
-                      tooltip: 'Thao tác hội thoại',
-                      itemBuilder: (_) => const [
+                      tooltip: context.l10n.restConversationActions,
+                      itemBuilder: (_) => [
                         PopupMenuItem(
                           value: 'delete',
-                          child: Text('Xóa hội thoại'),
+                          child: Text(context.l10n.restDeleteConversation),
                         ),
                       ],
                       onSelected: (_) async {
                         if (await confirm(
                               context,
-                              title: 'Xóa hội thoại?',
-                              message:
-                                  'Hội thoại này sẽ được xóa khỏi lịch sử.',
+                              title: context.l10n.restConfirmDeleteConversation,
+                              message: context
+                                  .l10n
+                                  .restThisConversationWillBeRemovedFromHistory,
                               destructive: true,
                             ) &&
                             context.mounted) {
@@ -271,7 +286,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               onPressed: state.syncing
                   ? null
                   : () => state.loadHistory(more: true),
-              child: const Text('Tải thêm hội thoại'),
+              child: Text(context.l10n.restLoadMoreConversations),
             ),
           const SizedBox(height: 16),
           Align(alignment: Alignment.centerRight, child: clearAction),
@@ -319,30 +334,31 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
     final state = AppScope.of(context),
         item = AppScope.of(context).selectedConversation;
     if (loading) {
-      return const AppPage(
-        title: 'Chi tiết hội thoại',
+      return AppPage(
+        title: context.l10n.restConversationDetails,
         contentMaxWidth: 900,
         child: Center(child: CircularProgressIndicator()),
       );
     }
     if (item == null || missing) {
       return AppPage(
-        title: 'Chi tiết hội thoại',
+        title: context.l10n.restConversationDetails,
         contentMaxWidth: 900,
         child: Column(
           children: [
             EmptyView(
-              title: 'Không tìm thấy hội thoại',
+              title: context.l10n.restConversationNotFound,
               description:
-                  state.error ?? 'Bản ghi không tồn tại hoặc đã bị xóa.',
+                  localizedStoredError(context.l10n, state.error) ??
+                  context.l10n.restThisRecordDoesNotExistOrHasBeen,
             ),
-            TextButton(onPressed: _load, child: const Text('Thử lại')),
+            TextButton(onPressed: _load, child: Text(context.l10n.retry)),
           ],
         ),
       );
     }
     return AppPage(
-      title: 'Chi tiết hội thoại',
+      title: context.l10n.restConversationDetails,
       contentMaxWidth: 900,
       child: AppCard(
         child: Column(
@@ -350,7 +366,7 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: SignVoiceBadge(item.label),
+              child: SignVoiceBadge(historyFilterLabel(context, item.label)),
             ),
             const SizedBox(height: 20),
             SelectableText(
@@ -358,12 +374,14 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 14),
-            BodyText(item.time),
+            BodyText(
+              item.time == 'Vừa xong' ? context.l10n.restJustNow : item.time,
+            ),
             const SizedBox(height: 20),
             ActionGroup(
               children: [
                 AppButton(
-                  'Phát giọng nói',
+                  context.l10n.restSpeakAloud,
                   icon: Icons.volume_up,
                   onPressed: () {
                     state.update(() {
@@ -375,17 +393,19 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
                   },
                 ),
                 AppButton(
-                  'Sao chép',
+                  context.l10n.restCopy,
                   outlined: true,
                   onPressed: () async {
                     await Clipboard.setData(ClipboardData(text: item.content));
                     if (context.mounted) {
-                      toast(context, 'Đã sao chép hội thoại.');
+                      toast(context, context.l10n.restConversationCopied);
                     }
                   },
                 ),
                 AppButton(
-                  item.favorite ? 'Bỏ yêu thích' : 'Thêm yêu thích',
+                  item.favorite
+                      ? context.l10n.restRemoveFavorite
+                      : context.l10n.restAddFavorite,
                   secondary: true,
                   onPressed: busy
                       ? null
@@ -395,7 +415,14 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
                           if (context.mounted) {
                             setState(() => busy = false);
                             if (!success) {
-                              toast(context, state.error ?? 'Không lưu được.');
+                              toast(
+                                context,
+                                localizedStoredError(
+                                      context.l10n,
+                                      state.error,
+                                    ) ??
+                                    context.l10n.restUnableToSave,
+                              );
                             }
                           }
                         },
@@ -406,7 +433,7 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
             const Divider(),
             const SizedBox(height: 12),
             AppButton(
-              'Xóa hội thoại',
+              context.l10n.restDeleteConversation,
               color: AppColors.red,
               secondary: true,
               onPressed: busy
@@ -415,8 +442,10 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
                       final epoch = state.accountEpoch;
                       if (!await confirm(
                         context,
-                        title: 'Xóa hội thoại?',
-                        message: 'Bản ghi này sẽ được xóa trên máy chủ.',
+                        title: context.l10n.restConfirmDeleteConversation,
+                        message: context
+                            .l10n
+                            .restThisRecordWillBeDeletedFromTheServer,
                         destructive: true,
                       )) {
                         return;
@@ -435,7 +464,11 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
                       if (success) {
                         backOrHome(context);
                       } else {
-                        toast(context, state.error ?? 'Không xóa được.');
+                        toast(
+                          context,
+                          localizedStoredError(context.l10n, state.error) ??
+                              context.l10n.restUnableToDelete,
+                        );
                       }
                     },
             ),
@@ -529,9 +562,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
       });
     } catch (e) {
       if (current()) {
-        setState(
-          () => error = userError(e),
-        );
+        setState(() => error = localizedUserError(context, e));
       }
     } finally {
       if (current()) setState(() => loading = false);
@@ -558,7 +589,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
     '${item['word']}',
     item['categoryId'] is Map
         ? '${item['categoryId']['name']}'
-        : 'Ký hiệu công khai',
+        : context.l10n.restPublicSigns,
     '${item['definition'] ?? ''}',
     '${item['usageExample'] ?? ''}',
     id: '${item['_id']}',
@@ -577,14 +608,12 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
         context: context,
         builder: (context) => AlertDialog(
           constraints: const BoxConstraints(maxWidth: 460),
-          title: const Text('Lưu ký hiệu yêu thích'),
-          content: const Text(
-            'Đăng nhập để lưu ký hiệu yêu thích và xem lại trên các thiết bị của bạn.',
-          ),
+          title: Text(context.l10n.restSaveFavoriteSigns),
+          content: Text(context.l10n.restSignInToSaveFavoriteSignsAndView),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Để sau'),
+              child: Text(context.l10n.restLater),
             ),
             FilledButton(
               onPressed: () {
@@ -594,7 +623,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                   authLocation(returnRoute: '/dictionary/browse'),
                 );
               },
-              child: const Text('Đăng nhập'),
+              child: Text(context.l10n.signIn),
             ),
           ],
         ),
@@ -603,7 +632,11 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
     }
     final ok = await state.toggleSign(sign.favoriteKey);
     if (!ok && mounted) {
-      toast(context, state.error ?? 'Không lưu được yêu thích.');
+      toast(
+        context,
+        localizedStoredError(context.l10n, state.error) ??
+            context.l10n.restUnableToSaveFavorite,
+      );
     }
   }
 
@@ -647,6 +680,8 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (context.l10n.localeName == 'en')
+              Text(context.l10n.learnVietnameseContent),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -658,16 +693,18 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                   children: [
                     Text(
                       widget.favoritesOnly
-                          ? 'Ký hiệu yêu thích'
-                          : 'Từ điển ký hiệu',
+                          ? context.l10n.favoriteSigns
+                          : context.l10n.restSignDictionary,
                       style: Theme.of(context).textTheme.headlineMedium
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       widget.favoritesOnly
-                          ? 'Các mẫu ký hiệu bạn đã lưu.'
-                          : 'Xem rõ động tác, khám phá từ theo chủ đề.',
+                          ? context.l10n.restSignsYouHaveSaved
+                          : context
+                                .l10n
+                                .restSeeMovementsClearlyAndExploreWordsByTopic,
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
                   ],
@@ -677,7 +714,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                       ? null
                       : () => _load(refreshCategories: true),
                   icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Làm mới'),
+                  label: Text(context.l10n.refresh),
                 ),
               ],
             ),
@@ -693,16 +730,16 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                   focusNode: searchFocus,
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    labelText: 'Tìm kiếm ký hiệu',
-                    hintText: 'Nhập từ tiếng Việt',
+                    labelText: context.l10n.restSearchSigns,
+                    hintText: context.l10n.restEnterAVietnameseWord,
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: query.isEmpty
-                        ? const Tooltip(
-                            message: 'Phím / để tìm kiếm',
+                        ? Tooltip(
+                            message: context.l10n.restPressToSearch,
                             child: Icon(Icons.keyboard, size: 20),
                           )
                         : IconButton(
-                            tooltip: 'Xóa tìm kiếm',
+                            tooltip: context.l10n.learnClearSearch,
                             onPressed: () {
                               search.clear();
                               _search('', immediately: true);
@@ -715,11 +752,11 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                   onSubmitted: (value) => _search(value, immediately: true),
                 );
                 final category = AdminSelectField(
-                  label: 'Chủ đề',
+                  label: context.l10n.restTopics,
                   value: categoryId ?? '',
                   searchable: true,
                   options: {
-                    '': 'Tất cả chủ đề',
+                    '': context.l10n.restAllTopics,
                     for (final topic in topics)
                       '${topic['_id']}': '${topic['name']}',
                   },
@@ -734,12 +771,12 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                         },
                 );
                 final sorting = AdminSelectField(
-                  label: 'Sắp xếp',
+                  label: context.l10n.learnSort,
                   value: sort,
-                  options: const {
-                    '': 'Mới xuất bản',
-                    'word_asc': 'Tên: A–Z',
-                    'word_desc': 'Tên: Z–A',
+                  options: {
+                    '': context.l10n.restRecentlyPublished,
+                    'word_asc': context.l10n.restNameAZ,
+                    'word_desc': context.l10n.restNameZA,
                   },
                   onChanged: loading
                       ? null
@@ -854,8 +891,13 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
             const SizedBox(height: 12),
             Text(
               loading && catalog.isEmpty
-                  ? 'Đang mở thư viện…'
-                  : '${total == 0 ? 0 : (page - 1) * 20 + 1}–${((page - 1) * 20 + entries.length).clamp(0, total)} / ${NumberFormat.decimalPattern('vi').format(total)} ký hiệu${query.isNotEmpty ? ' · “$query”' : ''}',
+                  ? context.l10n.restOpeningLibrary
+                  : context.l10n.restP0P1P2SignsP3(
+                      total == 0 ? 0 : (page - 1) * 20 + 1,
+                      ((page - 1) * 20 + entries.length).clamp(0, total),
+                      NumberFormat.decimalPattern('vi').format(total),
+                      query.isNotEmpty ? ' · “$query”' : '',
+                    ),
               style: TextStyle(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
@@ -867,11 +909,11 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
             if (entries.isEmpty && !loading && error == null)
               EmptyView(
                 title: widget.favoritesOnly
-                    ? 'Chưa có ký hiệu yêu thích'
-                    : 'Không tìm thấy ký hiệu',
+                    ? context.l10n.restNoFavoriteSignsYet
+                    : context.l10n.restNoSignsFound,
                 description: widget.favoritesOnly
-                    ? 'Nhấn vào trái tim để lưu ký hiệu tại đây.'
-                    : 'Thử từ khóa hoặc chủ đề khác.',
+                    ? context.l10n.restTapTheHeartToSaveSignsHere
+                    : context.l10n.restTryADifferentKeywordOrTopic,
                 icon: widget.favoritesOnly
                     ? Icons.favorite_border
                     : Icons.search,
@@ -944,8 +986,10 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                               );
                           return Semantics(
                             button: true,
-                            label:
-                                'Ký hiệu: ${sign.name}, chủ đề ${sign.category}',
+                            label: context.l10n.restSignP0TopicP1(
+                              sign.name,
+                              sign.category,
+                            ),
                             child: Material(
                               color: scheme.surfaceContainerLow,
                               clipBehavior: Clip.antiAlias,
@@ -1012,8 +1056,13 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                                             ),
                                             IconButton(
                                               tooltip: favorite
-                                                  ? 'Bỏ yêu thích ${sign.name}'
-                                                  : 'Yêu thích ${sign.name}',
+                                                  ? context.l10n
+                                                        .restRemoveFavoriteP0(
+                                                          sign.name,
+                                                        )
+                                                  : context.l10n.restFavoriteP0(
+                                                      sign.name,
+                                                    ),
                                               onPressed: () => _favorite(sign),
                                               icon: Icon(
                                                 favorite
@@ -1049,7 +1098,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                   runSpacing: 12,
                   children: [
                     IconButton(
-                      tooltip: 'Trang trước',
+                      tooltip: context.l10n.learnPreviousPage,
                       onPressed: !loading && page > 1
                           ? () => _changePage(page - 1)
                           : null,
@@ -1087,8 +1136,8 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                         enabled: !loading,
                         keyboardType: TextInputType.number,
                         textInputAction: TextInputAction.go,
-                        decoration: const InputDecoration(
-                          labelText: 'Đến trang',
+                        decoration: InputDecoration(
+                          labelText: context.l10n.restGoToPage,
                           isDense: true,
                         ),
                         onSubmitted: (value) =>
@@ -1105,10 +1154,15 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
     );
     if (!widget.favoritesOnly &&
         !context.watch<AuthProvider>().isAuthenticated) {
-      return PublicCatalogPage(title: 'Từ điển ký hiệu', child: content);
+      return PublicCatalogPage(
+        title: context.l10n.restSignDictionary,
+        child: content,
+      );
     }
     return AppPage(
-      title: widget.favoritesOnly ? 'Ký hiệu yêu thích' : 'Từ điển ký hiệu',
+      title: widget.favoritesOnly
+          ? context.l10n.favoriteSigns
+          : context.l10n.restSignDictionary,
       preferDesktop: true,
       showBack: true,
       tabIndex: widget.favoritesOnly ? null : 1,
@@ -1126,6 +1180,7 @@ class SignDetailScreen extends StatefulWidget {
 
 class _SignDetailScreenState extends State<SignDetailScreen> {
   SignEntry? sign;
+  Map<String, dynamic>? entryRecord;
   String? contentSource;
   String? error;
   bool loading = true, saving = false;
@@ -1145,7 +1200,7 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
     if (id == null) {
       setState(() {
         loading = false;
-        error = 'Chưa chọn mục từ điển.';
+        error = context.l10n.restNoDictionaryEntrySelected;
       });
       return;
     }
@@ -1155,6 +1210,7 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
       sign = null;
       contentSource = null;
     });
+    final categoryFallback = context.l10n.restCategory;
     try {
       final record = state.service != null
           ? await state.service!.dictionaryEntry(id)
@@ -1164,7 +1220,7 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
         '${record['word']}',
         record['categoryId'] is Map
             ? '${record['categoryId']['name']}'
-            : 'Danh mục',
+            : categoryFallback,
         '${record['definition']}',
         '${record['usageExample'] ?? ''}',
         id: '${record['_id']}',
@@ -1176,13 +1232,12 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
       state.selectSign(item);
       setState(() {
         sign = item;
+        entryRecord = Map<String, dynamic>.from(record);
         contentSource = record['contentSource'] as String?;
       });
     } catch (failure) {
       if (current()) {
-        setState(
-          () => error = userError(failure),
-        );
+        setState(() => error = localizedUserError(context, failure));
       }
     } finally {
       if (current()) {
@@ -1195,22 +1250,22 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context), item = sign;
     if (loading) {
-      return const AppPage(
-        title: 'Chi tiết ký hiệu',
+      return AppPage(
+        title: context.l10n.restSignDetails,
         child: Center(child: CircularProgressIndicator()),
       );
     }
     if (error != null || item == null) {
       return AppPage(
-        title: 'Chi tiết ký hiệu',
+        title: context.l10n.restSignDetails,
         child: Column(
           children: [
             EmptyView(
-              title: 'Không tìm thấy ký hiệu',
+              title: context.l10n.restNoSignsFound,
               description:
-                  error ?? 'Mục từ đã bị xóa hoặc không còn được xuất bản.',
+                  error ?? context.l10n.restThisEntryWasDeletedOrIsNoLonger,
             ),
-            TextButton(onPressed: _load, child: const Text('Thử lại')),
+            TextButton(onPressed: _load, child: Text(context.l10n.retry)),
           ],
         ),
       );
@@ -1234,20 +1289,22 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
       actions: [
         if (item.id != null)
           IconButton(
-            tooltip: 'Thêm vào bộ sưu tập',
+            tooltip: context.l10n.restAddToCollection,
             onPressed: () async {
               final saved = await pushAppRoute(
                 context,
                 '/collections/save/${item.id}',
               );
               if (context.mounted && saved == true) {
-                toast(context, 'Đã lưu ký hiệu vào bộ sưu tập.');
+                toast(context, context.l10n.restSignSavedToCollection);
               }
             },
             icon: const Icon(Icons.playlist_add),
           ),
         IconButton(
-          tooltip: favorite ? 'Bỏ yêu thích' : 'Yêu thích',
+          tooltip: favorite
+              ? context.l10n.restRemoveFavorite
+              : context.l10n.restFavorites,
           onPressed: saving
               ? null
               : () async {
@@ -1270,7 +1327,8 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
                     if (!success) {
                       toast(
                         context,
-                        state.error ?? 'Không lưu được yêu thích.',
+                        localizedStoredError(context.l10n, state.error) ??
+                            context.l10n.restUnableToSaveFavorite,
                       );
                     }
                   }
@@ -1282,12 +1340,14 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SignVoiceBadge(item.category),
+          if (context.l10n.localeName == 'en')
+            Text(context.l10n.learnVietnameseContent),
           if (item.id != null) ContentReportButton(entryId: item.id!),
           if (item.id != null)
             TextButton.icon(
               onPressed: () => editSignNote(context, item.id!),
               icon: const Icon(Icons.edit_note),
-              label: const Text('Ghi chú riêng'),
+              label: Text(context.l10n.restPrivateNote),
             ),
           const SizedBox(height: 20),
           if (pictures.isNotEmpty)
@@ -1296,7 +1356,9 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
             const Icon(Icons.sign_language, size: 72),
           const SizedBox(height: 16),
           AppButton(
-            mediaAvailable ? 'Mở video ký hiệu' : 'Chưa có video ký hiệu',
+            mediaAvailable
+                ? context.l10n.restOpenSignVideo
+                : context.l10n.restNoSignVideoYet,
             icon: Icons.play_circle_outline,
             onPressed: mediaAvailable
                 ? () async {
@@ -1317,19 +1379,19 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
                 : null,
           ),
           const SizedBox(height: 20),
-          const Heading('Ý nghĩa', size: 17),
-          BodyText(item.meaning),
+          Heading(context.l10n.learnMeaning, size: 17),
+          LearningMeaning(entryRecord ?? {'definition': item.meaning}),
           AiDraftBadge(contentSource),
           const SizedBox(height: 20),
-          const Heading('Hướng dẫn thực hiện', size: 17),
+          Heading(context.l10n.restHowToSign, size: 17),
           BodyText(
             item.instructions?.isNotEmpty == true
                 ? item.instructions!
-                : 'Chưa có hướng dẫn chi tiết cho ký hiệu này.',
+                : context.l10n.restNoDetailedInstructionsForThisSignYet,
           ),
           if (item.example.isNotEmpty) ...[
             const SizedBox(height: 20),
-            const Heading('Ví dụ', size: 17),
+            Heading(context.l10n.restExample, size: 17),
             BodyText(item.example),
             AiDraftBadge(contentSource),
           ],
@@ -1338,3 +1400,15 @@ class _SignDetailScreenState extends State<SignDetailScreen> {
     );
   }
 }
+
+String historyFilterLabel(BuildContext context, String value) =>
+    switch (value) {
+      'Tất cả' => context.l10n.learnAll,
+      'Ký hiệu' => context.l10n.restSigns,
+      'Giọng nói' => context.l10n.restSpeech,
+      'Văn bản' => context.l10n.restText,
+      'Yêu thích' => context.l10n.restFavorites,
+      'Ký hiệu → Giọng nói' => context.l10n.restSignSpeech,
+      'Giọng nói → Ký hiệu' => context.l10n.restSpeechSign,
+      _ => value,
+    };
