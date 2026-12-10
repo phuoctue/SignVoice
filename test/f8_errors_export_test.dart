@@ -27,7 +27,7 @@ class _PrivacyService extends UserDataService {
   }
 
   @override
-  Future<UserRecord> exportData() async {
+  Future<UserRecord> exportData({Future<void>? abortTrigger}) async {
     if (offline) throw NetworkException();
     return {
       'profile': {'displayName': 'QA'},
