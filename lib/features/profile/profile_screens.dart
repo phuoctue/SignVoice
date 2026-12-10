@@ -133,7 +133,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             'S30',
           ),
         ]),
-        IconTile(icon: Icons.download_outlined, title: 'Học ngoại tuyến', subtitle: 'Bản tải xuống, dung lượng và kết quả chờ đồng bộ', onTap: () => openOfflineLibrary(context)),
+        OfflineProfileTile(onTap: () => openOfflineLibrary(context)),
         const SizedBox(height: 8),
         group('Ứng dụng', [
           (
@@ -340,12 +340,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           const SizedBox(height: 12),
-          IconTile(
-            icon: Icons.download_outlined,
-            title: 'Học ngoại tuyến',
-            subtitle: 'Bản tải xuống, dung lượng và kết quả chờ đồng bộ',
-            onTap: () => openOfflineLibrary(context),
-          ),
+          OfflineProfileTile(onTap: () => openOfflineLibrary(context)),
           if (!state.guest) IconTile(icon: Icons.emoji_events_outlined, title: 'Phần thưởng', subtitle: 'Huy hiệu và mốc học liên tục',
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RewardsScreen()))),
           const SizedBox(height: 8),

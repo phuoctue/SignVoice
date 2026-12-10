@@ -8,6 +8,7 @@ import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { SelectField } from "../../../../../components/ui-app/select-field";
 import { notify } from "../../../../../lib/notify";
 import { apiErrorMessage, fetchApiJson, retainSearchResult } from "../../../../../lib/api-errors";
+import { webNetworkEmptyHint } from "../../../../../lib/network-copy";
 import { useOnlineRetry } from "../../../../../lib/use-online-retry";
 import {
 	buildDictionaryApiUrl,
@@ -42,6 +43,18 @@ export default function AppDictionaryPage() {
 	const [topics, setTopics] = useState<LibraryTopic[]>([]);
 	const [favorites, setFavorites] = useState<Set<string>>(() => new Set());
 	const [togglingId, setTogglingId] = useState<string | null>(null);
+	const [isOffline, setIsOffline] = useState(false);
+
+	useEffect(() => {
+		const syncStatus = () => setIsOffline(typeof navigator !== "undefined" && navigator.onLine === false);
+		syncStatus();
+		window.addEventListener("offline", syncStatus);
+		window.addEventListener("online", syncStatus);
+		return () => {
+			window.removeEventListener("offline", syncStatus);
+			window.removeEventListener("online", syncStatus);
+		};
+	}, []);
 
 	const categoriesLoadedRef = useRef(false);
 	const requestSeqRef = useRef(0);
@@ -448,7 +461,10 @@ export default function AppDictionaryPage() {
 				<div className="lib-notice" role="alert" data-testid="library-error">
 					<div className="lib-notice-msg">
 						<MaterialIcon name="info_outline" className="size-[19px]" />
-						<span>{error}</span>
+						<div className="lib-notice-copy">
+							<span>{error}</span>
+							<small className="lib-notice-hint">{webNetworkEmptyHint(isOffline)}</small>
+						</div>
 					</div>
 					<button
 						type="button"
