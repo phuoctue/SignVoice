@@ -4,6 +4,124 @@ import 'template.dart';
 import 'quality.dart';
 
 const defaultScoreScale = .24;
+const restWristY = .75;
+const _minRestGap = 4;
+const _minJointEvidence = .33;
+
+/// Observed wrists below seated signing space; detector dropouts are not rest.
+bool hasRestPose(NormalizedClip clip) {
+  var rest = 0;
+  for (var t = 0; t < clip.frames; t++) {
+    for (var h = 0; h < 2; h++) {
+      final i = t * 134 + 126 + h * 2 + 1;
+      if (clip.mask[i] == 1 && clip.features[i] >= restWristY) {
+        rest++;
+        break;
+      }
+    }
+  }
+  return rest >= clip.frames * .1;
+}
+
+/// Inclusive windows, matching CAMSCORE's whole span and signing repetitions.
+List<(int, int)>? signingWindows(NormalizedClip reference) {
+  final n = reference.frames;
+  final state = List.generate(n, (t) {
+    var seen = false;
+    for (var h = 0; h < 2; h++) {
+      final i = t * 134 + 126 + h * 2 + 1;
+      if (reference.mask[i] == 1) {
+        if (reference.features[i] < restWristY) return 'view';
+        seen = true;
+      }
+    }
+    return seen ? 'rest' : 'unknown';
+  });
+  final view = state.indexOf('view'), viewLast = state.lastIndexOf('view');
+  if (view < 0) return null;
+  int restIn(int a, int b) =>
+      state.sublist(a, b).where((value) => value == 'rest').length;
+  final first = restIn(0, view) >= 2 ? view : 0;
+  final last = restIn(viewLast + 1, n) >= 2 ? viewLast : n - 1;
+  final excursions = <(int, int)>[];
+  var start = first, gap = 0, rest = 0;
+  for (var t = first + 1; t <= last; t++) {
+    if (state[t] == 'view') {
+      if (gap >= _minRestGap && rest >= 2) {
+        excursions.add((start, t - gap - 1));
+        start = t;
+      }
+      gap = rest = 0;
+    } else {
+      gap++;
+      if (state[t] == 'rest') rest++;
+    }
+  }
+  excursions.add((start, last));
+  (int, int) pad((int, int) w) =>
+      (math.max(0, w.$1 - 1), math.min(n - 1, w.$2 + 1));
+  final longest = excursions.map((w) => w.$2 - w.$1 + 1).reduce(math.max);
+  final windows = [
+    pad((first, last)),
+    if (excursions.length > 1)
+      ...excursions
+          .where((w) => w.$2 - w.$1 + 1 >= math.max(5, .4 * longest))
+          .map(pad),
+  ].where((w) => w.$2 - w.$1 >= 4).toSet().toList();
+  // Trimming less than a tenth is jitter, not a rest pose.
+  return windows.length == 1 && windows[0].$2 - windows[0].$1 + 1 > .9 * n
+      ? null
+      : windows;
+}
+
+/// Resample a window without inventing observations across masked coordinates.
+NormalizedClip cropReference(NormalizedClip reference, (int, int) window) {
+  final n = reference.frames, dims = reference.dimensions;
+  final features = List<double>.filled(n * dims, double.nan);
+  final mask = List<int>.filled(n * dims, 0);
+  final timestamps = List<double>.filled(n, 0);
+  for (var t = 0; t < n; t++) {
+    final index = window.$1 + t * (window.$2 - window.$1) / (n - 1);
+    final lo = math.min(n - 2, index.floor()), fraction = index - lo;
+    timestamps[t] =
+        reference.timestampsMs[lo] +
+        fraction *
+            (reference.timestampsMs[lo + 1] - reference.timestampsMs[lo]);
+    for (var d = 0; d < dims; d++) {
+      final x = lo * dims + d, y = x + dims, target = t * dims + d;
+      if (d >= 132) {
+        final near = fraction < .5 ? x : y;
+        features[target] = reference.features[near];
+        mask[target] = reference.mask[near];
+      } else if (reference.mask[x] == 1 && reference.mask[y] == 1) {
+        features[target] =
+            reference.features[x] +
+            (reference.features[y] - reference.features[x]) * fraction;
+        mask[target] = 1;
+      }
+    }
+  }
+  final duration = timestamps.last - timestamps.first;
+  final fps = (n - 1) * 1000 / duration;
+  return NormalizedClip(
+    frames: n,
+    fps: fps,
+    features: features,
+    mask: mask,
+    timestampsMs: timestamps,
+    mirrored: reference.mirrored,
+    dominantHand: reference.dominantHand,
+    dominantHandAdapted: reference.dominantHandAdapted,
+    capture: CaptureQuality(
+      invalid: reference.capture.invalid,
+      sourceFrames: reference.capture.sourceFrames,
+      durationMs: duration,
+      fps: fps,
+      poseCoverage: reference.capture.poseCoverage,
+      maxHandGapMs: reference.capture.maxHandGapMs,
+    ),
+  );
+}
 
 double dtwDistance(
   List<double> query,
@@ -430,6 +548,40 @@ MatchResult matchSign(
       return bad('INVALID_INPUT');
     }
   }
+  final windows =
+      hasRestPose(query) ||
+          query.capture.durationMs >= .8 * reference.capture.durationMs
+      ? null
+      : signingWindows(reference);
+  MatchResult score(NormalizedClip r) => _scoreAgainst(
+    query,
+    r,
+    template,
+    band: band,
+    maxRun: maxRun,
+    scoreScale: scoreScale,
+    missingPenalty: missingPenalty,
+    qualityPolicy: qualityPolicy,
+  );
+  if (windows == null || windows.isEmpty) return score(reference);
+  MatchResult? best;
+  for (final window in windows) {
+    final current = score(cropReference(reference, window));
+    if (best == null || current.score > best.score) best = current;
+  }
+  return best!;
+}
+
+MatchResult _scoreAgainst(
+  NormalizedClip query,
+  NormalizedClip reference,
+  SignTemplate template, {
+  required int band,
+  required int maxRun,
+  required double scoreScale,
+  required double missingPenalty,
+  required QualityPolicy qualityPolicy,
+}) {
   final pair = comparisonFrame(query, reference);
   final scoringQuery = pair.query, scoringReference = pair.reference;
   final repaired = repairHandGaps(scoringQuery);
@@ -463,10 +615,18 @@ MatchResult matchSign(
       math.min(components['start'] as double, components['end'] as double) < .75
       ? .69
       : 1.0;
-  // Score comes from handShape / pathShape / tempo only; no hard 49% cap.
-  final cap = (components['handShape'] as double) < .2
-      ? math.min(.49, assessment.quality.scoreCap)
-      : assessment.quality.scoreCap;
+  // Both shape and path must carry evidence after optional rest frames are removed.
+  final hand = components['handShape'] as double;
+  final path = components['pathShape'] as double;
+  final cap = math.min(
+    math.min(phaseCap, assessment.quality.scoreCap),
+    hand < .2 ||
+            math.sqrt(hand * path) < _minJointEvidence ||
+            (components['visibility'] as double) < .5
+        ? .49
+        : 1.0,
+  );
+  final quality = assessment.quality;
   return MatchResult(
     components: components,
     distance: effectiveDistance,
@@ -474,13 +634,19 @@ MatchResult matchSign(
     score:
         effectiveDistance.isFinite &&
             !assessment.reasons.contains('HAND_COVERAGE')
-        ? math.min(
-            math.min(cap, phaseCap),
-            componentScore(components, scale: scoreScale),
-          )
+        ? math.min(cap, componentScore(components, scale: scoreScale))
         : 0,
     quality: distance.isFinite
-        ? assessment.quality
+        ? MatchQuality(
+            usable: quality.usable,
+            scoreCap: cap,
+            coverage: quality.coverage,
+            poseCoverage: quality.poseCoverage,
+            fps: quality.fps,
+            durationMs: quality.durationMs,
+            motion: quality.motion,
+            referenceMotion: quality.referenceMotion,
+          )
         : const MatchQuality(usable: false),
     reasons: [
       ...assessment.reasons,
