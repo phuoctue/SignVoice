@@ -1,4 +1,8 @@
 import viApp from "../messages/vi/app.ts";
+import viAppDictionary from "../messages/vi/appDictionary.ts";
+import enAppDictionary from "../messages/en/appDictionary.ts";
+import viAdmin from "../messages/vi/admin.ts";
+import enAdmin from "../messages/en/admin.ts";
 import viLearningStudy from "../messages/vi/learningStudy.ts";
 import enLearningStudy from "../messages/en/learningStudy.ts";
 import enApp from "../messages/en/app.ts";
@@ -12,11 +16,9 @@ import enLearningReview from "../messages/en/learningReview.ts";
 import enDictionary from "../messages/en/dictionary.ts";
 // The same core factory re-exported by next-intl, without client React modules in Node's react-server condition.
 import { createTranslator } from "use-intl/core";
-import enAdmin from "../messages/en/admin.ts";
 import enAuth from "../messages/en/auth.ts";
 import enLanding from "../messages/en/landing.ts";
 import enShell from "../messages/en/shell.ts";
-import viAdmin from "../messages/vi/admin.ts";
 import viAuth from "../messages/vi/auth.ts";
 import viLanding from "../messages/vi/landing.ts";
 import viShell from "../messages/vi/shell.ts";
@@ -35,13 +37,14 @@ function checkMessages(base: Record<string, string>, translated: Record<string, 
 test("all namespaces have complete VI/EN keys, parameters, and rich tags", () => {
   checkMessages(viShell, enShell);
   checkMessages(viApp, enApp);
+  checkMessages(viAdmin, enAdmin);
   checkMessages(viLearningStudy, enLearningStudy);
   checkMessages(viErrors, enErrors);
   checkMessages(viLanding, enLanding);
   checkMessages(viAuth, enAuth);
   checkMessages(viDictionary, enDictionary);
+  checkMessages(viAppDictionary, enAppDictionary);
   checkMessages(viLearningReview, enLearningReview);
-  checkMessages(viAdmin, enAdmin);
 });
 
 test("completeness rejects intentionally missing, extra, empty, mismatched params, and mismatched tags", () => {
@@ -62,7 +65,7 @@ test("next-intl renders ICU zero, singular, plural and large numbers without los
       token.startsWith("{") || token.startsWith("<") ? token : accents[token.toLowerCase()]);
     return [key, `[${text}${"·".repeat(Math.max(0, Math.round(value.length * 0.35) - 2))}]`];
   }));
-  for (const catalog of [enShell, enLanding, enAuth, enDictionary, enApp, enErrors, enLearningReview, enLearningStudy, enAdmin]) {
+  for (const catalog of [enShell, enLanding, enAuth, enDictionary, enApp, enAdmin, enAppDictionary, enErrors, enLearningReview, enLearningStudy]) {
     const pseudo = toPseudo(catalog);
     checkMessages(catalog, pseudo);
   }

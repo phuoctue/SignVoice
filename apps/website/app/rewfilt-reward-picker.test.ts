@@ -17,7 +17,6 @@ import {
 	type RewardDefinitionItem,
 } from "./(app)/app/quan-tri/rewards-admin-data.ts";
 
-const { getAdminMessages } = await import("../lib/i18n/server.ts");
 
 function makeTranslator(locale: "vi" | "en") {
 	const messages = locale === "en" ? enAdmin : viAdmin;
@@ -173,6 +172,12 @@ test("select all filtered respects both reward type filter and localized search 
 	);
 	assert.equal(searchMatches.length, 1);
 	assert.equal(searchMatches[0]?._id, "2".repeat(24));
+	assert.deepEqual(filterDefinitions(items,
+		{ kind: "BADGE", search: "10 words", tier: "", status: "active" }, extraEn,
+	).map(item => item._id), ["2".repeat(24)]);
+	assert.deepEqual(filterDefinitions(items,
+		{ kind: "TITLE", search: "10 words", tier: "", status: "active" }, extraEn,
+	), []);
 
 	// Filter to AVATAR_PICTURE only and select all filtered while preserving an existing BADGE selection
 	const picturesOnly = filterDefinitions(
@@ -271,6 +276,4 @@ test("formatRequirementMessage renders all criteria types in VI and EN and all a
 	assert.deepEqual(viErrors, []);
 	assert.deepEqual(enErrors, []);
 
-	assert.equal((await getAdminMessages("vi")).rewardKindBadge, "Huy hiệu");
-	assert.equal((await getAdminMessages("en")).rewardKindBadge, "Badge");
 });

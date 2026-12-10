@@ -1,34 +1,54 @@
 import type { Metadata } from "next";
+import { NextIntlClientProvider } from "next-intl";
 import { notFound } from "next/navigation";
 import { SiteFrame } from "../../../../components/ui/site-frame";
 import { collectionSharedHref } from "../../../../lib/app-routes";
 import { authUrl } from "../../../../lib/auth-rules";
+import { getAppDictionaryMessages, getLocale, getMessages, getT } from "../../../../lib/i18n/server";
+import { localePath } from "../../../../lib/i18n/types";
 import { isShareCode } from "../../../(app)/app/tu-dien/bo-suu-tap/collection-data";
 import { SharedCollection } from "./shared-collection";
 import "./shared-collection.css";
 
 // The collection's name stays out of the metadata: people with the link see it, link previews and indexes do not.
-export const metadata: Metadata = {
-  title: "Bộ sưu tập được chia sẻ | SignVoice",
-  description: "Xem bộ sưu tập từ vựng ngôn ngữ ký hiệu được chia sẻ trên SignVoice.",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const appDictionary = await getAppDictionaryMessages(locale);
+  return {
+    title: appDictionary.publicSharedMetaTitle,
+    description: appDictionary.publicSharedMetaDescription,
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function SharedCollectionPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   if (!isShareCode(code)) notFound();
-  const login = authUrl("login", collectionSharedHref(code));
+  const [locale, messages, tDict] = await Promise.all([
+    getLocale(),
+    getMessages(),
+    getT("dictionary"),
+  ]);
+  const appDictionary = await getAppDictionaryMessages(locale);
+  const login = authUrl("login", localePath(collectionSharedHref(code), locale));
+  const dictionaryHref = localePath("/tu-dien", locale);
   return <SiteFrame>
     <div className="wrap shared-public" data-testid="shared-public">
-      <nav className="crumb" aria-label="Đường dẫn trang">
-        <a href="/tu-dien">Từ điển ký hiệu</a>
+      <nav className="crumb" aria-label={tDict("breadcrumbLabel")}>
+        <a href={dictionaryHref}>{tDict("heading")}</a>
         <span aria-hidden="true">/</span>
-        <span aria-current="page">Bộ được chia sẻ</span>
+        <span aria-current="page">{appDictionary.sharedCollectionTitle}</span>
       </nav>
-      <SharedCollection code={code} login={login} />
+      <NextIntlClientProvider
+        locale={locale}
+        messages={{ dictionary: messages.dictionary, appDictionary }}
+        timeZone="Asia/Ho_Chi_Minh"
+      >
+        <SharedCollection code={code} login={login} />
+      </NextIntlClientProvider>
       <div className="notice shared-problem shared-no-script">
-        <p>Trang này cần JavaScript để tải bộ sưu tập.</p>
-        <a href="/tu-dien">Mở từ điển ký hiệu</a>
+        <p>{appDictionary.publicSharedNoScript}</p>
+        <a href={dictionaryHref}>{appDictionary.openSignDictionary}</a>
       </div>
     </div>
   </SiteFrame>;

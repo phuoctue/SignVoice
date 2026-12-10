@@ -978,6 +978,12 @@
 	background: var(--qt-brand-solid);
 	color: #ffffff;
 }
+.ra-picker-kind-chip .ra-tab-count {
+	min-width: 1.5em;
+	height: auto;
+	min-height: 1.5em;
+	line-height: 1.3;
+}
 .ra-picker-kind-chip.is-active .ra-tab-count {
 	background: rgba(255, 255, 255, 0.22);
 	color: #ffffff;

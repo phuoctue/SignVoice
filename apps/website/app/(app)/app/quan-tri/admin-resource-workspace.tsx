@@ -1,4 +1,9 @@
 "use client";
+
+import { AdminWordMeaning } from "../../../../lib/i18n/admin-word-meaning";
+import { StudyVslNote } from "../../../../components/study-word-meaning";
+
+import { useAdminCopy } from "../../../../lib/i18n/admin-client";
 import {EnglishMeaningFields} from "../../../../components/english-meaning-fields";
 import {decodeMeaningEn} from "@signvoice/api-client/dictionary-meaning";
 
@@ -169,6 +174,7 @@ export function AdminResourceWorkspace({
 	review?: boolean;
 	initialStatus?: string;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const { request } = useAppAccount();
 	const desktop = useDesktopLayout();
 	const defaultStatus = initialStatus ?? (review ? "DRAFT" : "");
@@ -270,7 +276,7 @@ export function AdminResourceWorkspace({
 				setError(
 					mapAdminApiError(
 						err,
-						"Không thể kết nối máy chủ. Hãy thử lại.",
+						adminT("couldnTConnectToTheServerTryAgain"),
 						"load",
 					),
 				);
@@ -280,7 +286,7 @@ export function AdminResourceWorkspace({
 				}
 			}
 		},
-		[request, isAuthorized, resource, defaultStatus, roleFilter],
+		[request, isAuthorized, resource, defaultStatus, roleFilter, adminT],
 	);
 
 	useEffect(() => {
@@ -299,7 +305,7 @@ export function AdminResourceWorkspace({
 		if (!deleteTarget || mutating) return;
 		const id = recordId(deleteTarget._id);
 		if (!isValidHex24(id)) {
-			notify.error("Mã bản ghi không hợp lệ.");
+			notify.error(adminT("invalidRecordId"));
 			setDeleteTarget(null);
 			return;
 		}
@@ -317,7 +323,7 @@ export function AdminResourceWorkspace({
 			notify.error(
 				mapAdminApiError(
 					err,
-					"Không thể xóa dữ liệu đã chọn. Hãy thử lại.",
+					adminT("couldnTDeleteTheSelectedDataTryAgain"),
 					"delete",
 				),
 			);
@@ -328,7 +334,7 @@ export function AdminResourceWorkspace({
 
 	async function handleResetUserPassword(userId: string, newPassword: string) {
 		if (!isValidHex24(userId)) {
-			throw new Error("Mã tài khoản không hợp lệ.");
+			throw new Error(adminT("invalidAccountId"));
 		}
 		await request(
 			`/api/v1/admin/users/${userId}/password`,
@@ -338,14 +344,14 @@ export function AdminResourceWorkspace({
 				body: { newPassword },
 			},
 		);
-		notify.success("Đã đặt lại mật khẩu. Người dùng cần đăng nhập lại.");
+		notify.success(adminT("passwordResetTheUserNeedsToSignIn"));
 	}
 
 	if (auth && !isAuthorized(auth)) {
 		return (
 			<AdminAccessDenied
 				testId="admin-resource-unauthorized"
-				routeLabel={heading.title}
+				routeLabel={adminLabel(heading.title)}
 				canBackOverview={auth.isStaff}
 			/>
 		);
@@ -388,7 +394,7 @@ export function AdminResourceWorkspace({
 				: [];
 	const hasSearch = resource === "users" || resource === "dictionary" || resource === "sessions";
 	const hasActiveFilters = Boolean(status || search.trim());
-	const unitLabel = resource === "sessions" ? "phiên" : "mục";
+	const unitLabel = resource === "sessions" ? adminT("sessions") : adminT("items");
 
 	function renderRowActions(record: AdminRecord, id: string, title: string) {
 		if (!auth || !canShowAdminRowActions(resource, record, auth)) return null;
@@ -404,12 +410,12 @@ export function AdminResourceWorkspace({
 						type="button"
 						className="qt-btn qt-btn-outline qt-btn-sm"
 						disabled={mutating}
-						aria-label={`Sửa ${title}`}
+						aria-label={adminT("editValue", { v0: String(title) })}
 						data-testid={`admin-action-edit-${id}`}
 						onClick={() => setEditingRecord(record)}
 					>
 						<Edit3 size={14} aria-hidden="true" />
-						<span>Sửa</span>
+						<span>{adminT("edit")}</span>
 					</button>
 				)}
 				{showResetPwd && (
@@ -417,12 +423,12 @@ export function AdminResourceWorkspace({
 						type="button"
 						className="qt-btn qt-btn-soft qt-btn-sm"
 						disabled={mutating}
-						aria-label={`Đặt lại mật khẩu ${title}`}
+						aria-label={adminT("resetPasswordForValue", { v0: String(title) })}
 						data-testid={`admin-action-password-${id}`}
 						onClick={() => setPasswordTarget(record)}
 					>
 						<KeyRound size={14} aria-hidden="true" />
-						<span>Đặt lại mật khẩu</span>
+						<span>{adminT("resetPassword")}</span>
 					</button>
 				)}
 				{showDelete && (
@@ -430,7 +436,7 @@ export function AdminResourceWorkspace({
 						type="button"
 						className="qt-btn qt-btn-danger-soft qt-btn-sm"
 						disabled={mutating}
-						aria-label={`${resource === "sessions" ? "Thu hồi phiên" : "Xóa"} ${title}`}
+						aria-label={`${resource === "sessions" ? adminT("revokeSession") : adminT("delete")} ${title}`}
 						data-testid={`admin-action-delete-${id}`}
 						onClick={() => setDeleteTarget(record)}
 					>
@@ -439,7 +445,7 @@ export function AdminResourceWorkspace({
 						) : (
 							<Trash2 size={14} aria-hidden="true" />
 						)}
-						<span>{resource === "sessions" ? "Thu hồi phiên" : "Xóa"}</span>
+						<span>{resource === "sessions" ? adminT("revokeSession") : adminT("delete")}</span>
 					</button>
 				)}
 			</div>
@@ -483,14 +489,14 @@ export function AdminResourceWorkspace({
 				return (
 					<div className="qt-table-card" data-testid="admin-resource-items">
 						<div className="qt-table-scroll">
-							<table className="qt-table" aria-label="Danh sách tài khoản">
+							<table className="qt-table" aria-label={adminT("accounts")}>
 								<thead>
 									<tr>
-										<th>Tên</th>
+										<th>{adminT("name")}</th>
 										<th>Email</th>
-										<th>Vai trò</th>
-										<th>Trạng thái</th>
-										<th className="qt-col-right">Thao tác</th>
+										<th>{adminT("role")}</th>
+										<th>{adminT("status")}</th>
+										<th className="qt-col-right">{adminT("actions")}</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -500,8 +506,8 @@ export function AdminResourceWorkspace({
 										const emailText =
 											typeof row.email === "string" && row.email.trim()
 												? row.email.trim()
-												: "Tài khoản dùng thử";
-										const roleLabel = resolveAdminUserRoleLabel(row, roles);
+												: adminT("trialAccount");
+										const roleLabel = resolveAdminUserRoleLabel(row, roles, adminLabel);
 										const statusRaw =
 											typeof row.status === "string" ? row.status : "";
 										const statusText =
@@ -531,7 +537,7 @@ export function AdminResourceWorkspace({
 												</td>
 												<td>
 													<AdminBadge variant={adminStatusTone(statusRaw)}>
-														{statusText}
+														{adminLabel(statusText)}
 													</AdminBadge>
 												</td>
 												<td className="qt-col-right">
@@ -550,7 +556,7 @@ export function AdminResourceWorkspace({
 			return (
 				<section
 					className="qt-resource-list"
-					aria-label="Danh sách tài khoản"
+					aria-label={adminT("accounts")}
 					data-testid="admin-resource-items"
 				>
 					{data.items.map((row) => {
@@ -559,8 +565,8 @@ export function AdminResourceWorkspace({
 						const emailText =
 							typeof row.email === "string" && row.email.trim()
 								? row.email.trim()
-								: "Tài khoản dùng thử";
-						const roleLabel = resolveAdminUserRoleLabel(row, roles);
+								: adminT("trialAccount");
+						const roleLabel = resolveAdminUserRoleLabel(row, roles, adminLabel);
 						const statusRaw = typeof row.status === "string" ? row.status : "";
 						const statusText = adminStatusLabels[statusRaw] ?? statusRaw;
 						const roleRaw = typeof row.role === "string" ? row.role : "USER";
@@ -574,7 +580,7 @@ export function AdminResourceWorkspace({
 									<div className="qt-resource-title-row">
 										<p className="qt-resource-title">{title}</p>
 										<AdminBadge variant={adminStatusTone(statusRaw)}>
-											{statusText}
+											{adminLabel(statusText)}
 										</AdminBadge>
 									</div>
 									<p className="qt-resource-meta">{emailText}</p>
@@ -604,7 +610,7 @@ export function AdminResourceWorkspace({
 			return (
 				<section
 					className="qt-card-grid-2"
-					aria-label="Danh sách mục từ điển"
+					aria-label={adminT("dictionaryEntries")}
 					data-testid="admin-resource-items"
 				>
 					{data.items.map((row) => {
@@ -621,7 +627,7 @@ export function AdminResourceWorkspace({
 						const catName =
 							typeof cat?.name === "string" && cat.name.trim()
 								? cat.name.trim()
-								: "Từ điển";
+								: adminT("dictionary");
 						const def =
 							typeof row.definition === "string" ? row.definition.trim() : "";
 						const hasVideo =
@@ -635,16 +641,16 @@ export function AdminResourceWorkspace({
 							>
 								<div className="qt-resource-body">
 									<div className="qt-resource-title-row">
-										<p className="qt-resource-title">{title}</p>
+										<p className="qt-resource-title" lang="vi">{title}</p>
 										<AdminBadge variant={adminStatusTone(statusRaw)}>
-											{statusText}
+											{adminLabel(statusText)}
 										</AdminBadge>
 									</div>
 									<p className="qt-resource-meta">
-										{catName} • {hasVideo ? "Có video" : "Chưa có video"}
+										{catName} • {hasVideo ? adminT("hasVideo") : adminT("noVideoYet")}
 									</p>
-									{def && <p className="qt-resource-desc">{def}</p>}
-                  <AppLink href={`/app/quan-tri/noi-dung/${id}`} className="qt-btn qt-btn-outline qt-btn-sm">Xem chi tiết & kiểm duyệt</AppLink>
+									{def && <p className="qt-resource-desc"><AdminWordMeaning meaning={decodeMeaningEn(row.meaningEn)} definition={def} /></p>}
+                  <AppLink href={`/app/quan-tri/noi-dung/${id}`} className="qt-btn qt-btn-outline qt-btn-sm">{adminT("viewDetailsReview")}</AppLink>
 								</div>
 								{renderRowActions(row, id, title)}
 							</article>
@@ -658,7 +664,7 @@ export function AdminResourceWorkspace({
 			return (
 				<section
 					className="qt-divided-card"
-					aria-label="Danh sách danh mục"
+					aria-label={adminT("categories")}
 					data-testid="admin-resource-items"
 				>
 					{data.items.map((row) => {
@@ -688,12 +694,11 @@ export function AdminResourceWorkspace({
 										<div className="qt-resource-title-row">
 											<p className="qt-resource-title">{title}</p>
 											<AdminBadge variant={adminStatusTone(statusRaw)}>
-												{statusText}
+												{adminLabel(statusText)}
 											</AdminBadge>
 										</div>
 										<p className="qt-resource-meta">
-											/{slug} • {wordCount} ký hiệu đã xuất bản
-											{recordId(row.parentId) && ` · Thuộc ${String(data.items.find(parent => recordId(parent._id) === recordId(row.parentId))?.name ?? "danh mục cha")}`}
+											/{slug} • {wordCount} {" "}{adminT("publishedSigns")}{recordId(row.parentId) && adminT("inValue", { v0: String(String(data.items.find(parent => recordId(parent._id) === recordId(row.parentId))?.name ?? "danh mục cha")) })}
 										</p>
 									</div>
 								</div>
@@ -713,7 +718,7 @@ export function AdminResourceWorkspace({
 				<div className="qt-roles">
 					<section
 						className="qt-resource-list"
-						aria-label="Danh sách vai trò"
+						aria-label={adminT("roles")}
 						data-testid="admin-resource-items"
 					>
 						{data.items.map((row) => {
@@ -746,14 +751,13 @@ export function AdminResourceWorkspace({
 												<AdminBadge
 													variant={row.system === true ? "blue" : "amber"}
 												>
-													{row.system === true ? "Mặc định" : "Tùy chỉnh"}
+													{row.system === true ? adminT("default") : adminT("custom")}
 												</AdminBadge>
 											</span>
 											{desc && <span className="qt-resource-meta">{desc}</span>}
 											<span className="qt-resource-meta">
 												{typeof row.key === "string" ? row.key : ""} • {count}{" "}
-												quyền
-											</span>
+												{adminT("permissions")}</span>
 										</span>
 										{desktop ? (
 											<ChevronRight size={18} aria-hidden="true" />
@@ -775,7 +779,7 @@ export function AdminResourceWorkspace({
 		return (
 			<section
 				className="qt-card-grid-2"
-				aria-label="Danh sách phiên đăng nhập"
+				aria-label={adminT("signInSessions43")}
 				data-testid="admin-resource-items"
 			>
 				{data.items.map((row) => {
@@ -794,7 +798,7 @@ export function AdminResourceWorkspace({
 					const device =
 						typeof row.deviceInfo === "string" && row.deviceInfo.trim()
 							? row.deviceInfo.trim()
-							: "Thiết bị";
+							: adminT("device");
 					return (
 						<article
 							key={id || title}
@@ -811,12 +815,12 @@ export function AdminResourceWorkspace({
 								<div className="qt-resource-body">
 									<div className="qt-resource-title-row">
 										<p className="qt-resource-title">{title}</p>
-										<AdminBadge variant="green">Đang hoạt động</AdminBadge>
+										<AdminBadge variant="green">{adminT("active")}</AdminBadge>
 									</div>
 									{email && <p className="qt-resource-meta">{email}</p>}
 									<p className="qt-resource-meta">
 										{device}
-										{sessionType ? ` • ${sessionType}` : ""}
+										{sessionType ? adminT("value", { v0: String(sessionType) }) : ""}
 									</p>
 								</div>
 							</div>
@@ -833,15 +837,16 @@ export function AdminResourceWorkspace({
 			className="qt-page qt-page-wide"
 			data-testid={`admin-resource-${resource}`}
 		>
+      {resource === "dictionary" && <StudyVslNote />}
 			<div className="qt-page-header">
 				<div className="qt-page-heading">
-					<h1>{heading.title}</h1>
-					<p>{meta.description}</p>
+					<h1>{adminLabel(heading.title)}</h1>
+					<p>{adminLabel(meta.description)}</p>
 					<div className="qt-count-row">
 						<p className="qt-count" data-testid="admin-resource-count">
 							{data === null && loading
-								? "Đang tải…"
-								: `${data?.total ?? 0} ${unitLabel}`}
+								? adminT("loading")
+								: `${data?.total ?? 0} ${adminLabel(unitLabel)}`}
 						</p>
 					</div>
 				</div>
@@ -854,7 +859,7 @@ export function AdminResourceWorkspace({
 						data-testid="admin-resource-refresh"
 					>
 						<RefreshCw size={16} aria-hidden="true" />
-						<span>Làm mới</span>
+						<span>{adminT("refresh")}</span>
 					</button>
 					{canWrite && resource === "dictionary" && (
 						<button
@@ -865,7 +870,7 @@ export function AdminResourceWorkspace({
 							onClick={() => setImportModalOpen(true)}
 						>
 							<FileSpreadsheet size={17} aria-hidden="true" />
-							<span>Nhập từ file</span>
+							<span>{adminT("importFromFile")}</span>
 						</button>
 					)}
 					{canWrite && resource !== "sessions" && (
@@ -877,7 +882,7 @@ export function AdminResourceWorkspace({
 							onClick={() => setEditingRecord(null)}
 						>
 							<Plus size={18} aria-hidden="true" />
-							<span>{heading.addLabel}</span>
+							<span>{adminLabel(heading.addLabel)}</span>
 						</button>
 					)}
 				</div>
@@ -885,8 +890,8 @@ export function AdminResourceWorkspace({
 
 			{(hasSearch || filters.length > 0) && (
 				<div className="qt-controls-bar">
-          {resource === "users" && <AdminSelectField label="Vai trò" value={roleFilter} disabled={mutating} testId="admin-resource-role-filter"
-            options={[{value:"",label:"Tất cả vai trò"}, ...["USER","STAFF","ADMIN"].map(value=>({value,label:value})), ...roles.filter(row=>!row.system).map(row=>({value:`custom:${recordId(row._id)}`,label:String(row.name)}))]}
+          {resource === "users" && <AdminSelectField label={adminT("role")} value={roleFilter} disabled={mutating} testId="admin-resource-role-filter"
+            options={[{value:"",label:adminT("allRoles")}, ...["USER","STAFF","ADMIN"].map(value=>({value,label:value})), ...roles.filter(row=>!row.system).map(row=>({value:`custom:${recordId(row._id)}`,label:String(row.name)}))]}
             onChange={value=>{setRoleFilter(value);setPage(1);}} />}
 					{hasSearch && (
 						<search className="qt-controls-search">
@@ -914,14 +919,14 @@ export function AdminResourceWorkspace({
 									maxLength={100}
 									value={input}
 									placeholder={
-										resource === "sessions" ? "Email chính xác hoặc ID tài khoản" : resource === "users"
-											? "Tìm theo tên hoặc email"
-											: "Tìm mục từ"
+										resource === "sessions" ? adminT("exactEmailOrAccountId") : resource === "users"
+											? adminT("searchByNameOrEmail")
+											: adminT("searchEntries")
 									}
 									aria-label={
-										resource === "sessions" ? "Email chính xác hoặc ID tài khoản" : resource === "users"
-											? "Tìm theo tên hoặc email"
-											: "Tìm mục từ"
+										resource === "sessions" ? adminT("exactEmailOrAccountId") : resource === "users"
+											? adminT("searchByNameOrEmail")
+											: adminT("searchEntries")
 									}
 									data-testid="admin-resource-search"
 									onChange={(event) => setInput(event.currentTarget.value)}
@@ -930,8 +935,8 @@ export function AdminResourceWorkspace({
 									type="submit"
 									className="qt-search-btn"
 									disabled={mutating}
-									aria-label="Tìm kiếm"
-									title="Tìm kiếm"
+									aria-label={adminT("search")}
+									title={adminT("search")}
 									data-testid="admin-resource-search-submit"
 								>
 									<ArrowRight size={18} aria-hidden="true" />
@@ -943,15 +948,15 @@ export function AdminResourceWorkspace({
 					{filters.length > 0 && (
 						<div className="qt-controls-filter">
 							<AdminSelectField
-								label="Trạng thái"
+								label={adminT("status")}
 								value={status}
 								disabled={mutating}
 								testId="admin-resource-status-filter"
 								options={[
-									{ value: "", label: "Tất cả" },
+									{ value: "", label: adminT("all") },
 									...filters.map((val) => ({
 										value: val,
-										label: adminStatusLabels[val] ?? val,
+										label: adminLabel(adminStatusLabels[val] ?? val),
 									})),
 								]}
 								onChange={(val) => {
@@ -969,7 +974,7 @@ export function AdminResourceWorkspace({
 					<div
 						className="qt-progress"
 						role="progressbar"
-						aria-label="Đang tải dữ liệu quản trị"
+						aria-label={adminT("loadingAdminData")}
 						data-testid="admin-resource-loading"
 					/>
 				</div>
@@ -981,15 +986,14 @@ export function AdminResourceWorkspace({
 				<div className="qt-error-card" data-testid="admin-resource-error">
 					<div className="qt-error-msg" role="alert">
 						<MaterialIcon name="info_outline" className="size-5" />
-						<span>{error}</span>
+						<span>{adminLabel(error)}</span>
 					</div>
 					<button
 						type="button"
 						className="qt-btn qt-btn-outline qt-btn-sm"
 						onClick={() => void load(page, search, status)}
 					>
-						Thử lại
-					</button>
+						{adminT("tryAgain")}</button>
 				</div>
 			)}
 
@@ -1001,12 +1005,12 @@ export function AdminResourceWorkspace({
 				>
 					{renderEmptyIcon(resource)}
 					<h3>
-						{hasActiveFilters ? "Không tìm thấy kết quả" : "Chưa có dữ liệu."}
+						{hasActiveFilters ? adminT("noResultsFound") : adminT("noDataYet")}
 					</h3>
 					<p>
 						{hasActiveFilters
-							? "Thử đổi từ khóa hoặc đặt lại bộ lọc trạng thái."
-							: "Các mục sẽ xuất hiện ở đây khi được tạo."}
+							? adminT("tryAnotherSearchOrResetTheStatusFilter")
+							: adminT("itemsWillAppearHereWhenCreated")}
 					</p>
 					{hasActiveFilters && (
 						<button
@@ -1021,7 +1025,7 @@ export function AdminResourceWorkspace({
 							}}
 						>
 							<FilterX size={16} aria-hidden="true" />
-							<span>Đặt lại bộ lọc</span>
+							<span>{adminT("resetFilters")}</span>
 						</button>
 					)}
 				</div>
@@ -1032,23 +1036,23 @@ export function AdminResourceWorkspace({
 			{data && data.pages > 1 && (
 				<nav
 					className="qt-pager"
-					aria-label="Phân trang danh sách"
+					aria-label={adminT("listPagination")}
 					data-testid="admin-resource-pager"
 				>
 					<span className="qt-pager-info">
-						Trang {page} / {data.pages} ({data.total} {unitLabel})
+						{adminT("pageLabel")}{page} / {data.pages} ({data.total} {adminLabel(unitLabel)})
 					</span>
 					<div className="qt-pager-btns">
 						<button
 							type="button"
 							className="qt-btn qt-btn-outline qt-btn-sm"
-							aria-label="Trang trước"
+							aria-label={adminT("previousPage")}
 							disabled={page <= 1 || loading || mutating}
 							data-testid="admin-page-prev"
 							onClick={() => setPage((p) => Math.max(1, p - 1))}
 						>
 							<ChevronLeft size={16} aria-hidden="true" />
-							<span>Trước</span>
+							<span>{adminT("previous")}</span>
 						</button>
 						<button
 							type="button"
@@ -1058,7 +1062,7 @@ export function AdminResourceWorkspace({
 							data-testid="admin-page-next"
 							onClick={() => setPage((p) => Math.min(data.pages, p + 1))}
 						>
-							<span>Sau</span>
+							<span>{adminT("nextLabel")}</span>
 							<ChevronRight size={16} aria-hidden="true" />
 						</button>
 					</div>
@@ -1073,7 +1077,7 @@ export function AdminResourceWorkspace({
 						? String(
 								passwordTarget.email ||
 									passwordTarget.displayName ||
-									"Tài khoản",
+									adminT("accounts66"),
 							)
 						: ""
 				}
@@ -1090,31 +1094,31 @@ export function AdminResourceWorkspace({
 					canClose={!mutating}
 					ariaLabel={
 						resource === "sessions"
-							? "Thu hồi phiên?"
-							: `Xóa ${formatAdminRecordTitle(resource, deleteTarget)}?`
+							? adminT("revokeSession67")
+							: adminT("deleteValue", { v0: String(formatAdminRecordTitle(resource, deleteTarget)) })
 					}
 					testId="admin-delete-dialog"
 					panelClassName="qt-dialog"
 				>
 					<h2>
 						{resource === "sessions"
-							? "Xác nhận thu hồi phiên?"
-							: `Xóa ${formatAdminRecordTitle(resource, deleteTarget)}?`}
+							? adminT("confirmSessionRevocation")
+							: adminT("deleteValue", { v0: String(formatAdminRecordTitle(resource, deleteTarget)) })}
 					</h2>
 					<p>
 						{resource === "users"
-							? "Bạn có chắc muốn xóa vĩnh viễn tài khoản này?"
+							? adminT("permanentlyDeleteThisAccount")
 							: resource === "sessions"
-								? "Bạn có chắc muốn thu hồi phiên đăng nhập của thiết bị này?"
-								: "Thao tác này sẽ xóa dữ liệu đã chọn khỏi hệ thống."}
+								? adminT("revokeTheSignInSessionOnThisDevice")
+								: adminT("thisWillDeleteTheSelectedDataFromThe")}
 					</p>
 					<div className="qt-dialog-warning">
-						<strong>Hệ quả:</strong>{" "}
+						<strong>{adminT("whatHappens")}</strong>{" "}
 						{resource === "users"
-							? "Tài khoản và toàn bộ dữ liệu của nó bị xóa hẳn khỏi cơ sở dữ liệu và không còn hiện trong danh sách. Không thể khôi phục."
+							? adminT("theAccountAndAllItsDataWillBe")
 							: resource === "sessions"
-								? "Thiết bị sẽ bị đăng xuất ngay lập tức và phải đăng nhập lại."
-								: "Dữ liệu đã xóa không thể tự khôi phục từ giao diện."}
+								? adminT("theDeviceWillBeSignedOutImmediatelyAnd")
+								: adminT("deletedDataCannotBeRestoredThroughThisInterface")}
 					</div>
 					<div className="qt-dialog-actions">
 						<button
@@ -1123,8 +1127,7 @@ export function AdminResourceWorkspace({
 							disabled={mutating}
 							onClick={() => setDeleteTarget(null)}
 						>
-							Hủy
-						</button>
+							{adminT("cancel")}</button>
 						<button
 							type="button"
 							className="qt-btn qt-btn-danger"
@@ -1132,7 +1135,7 @@ export function AdminResourceWorkspace({
 							data-testid="admin-delete-confirm"
 							onClick={() => void handleDeleteConfirm()}
 						>
-							{resource === "sessions" ? "Thu hồi phiên" : "Xóa"}
+							{resource === "sessions" ? adminT("revokeSession") : adminT("delete")}
 						</button>
 					</div>
 				</ModalDialog>
@@ -1175,6 +1178,7 @@ export function AdminResourceEditor({
 	onSaved: () => Promise<void>;
 	onSavedAndContinue?: () => void;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const { request } = useAppAccount();
 	const editing = record !== null;
 	const existing = record ?? {};
@@ -1278,10 +1282,10 @@ export function AdminResourceEditor({
 					_id: currentId,
 					name:
 						resource === "users"
-							? "Vai trò hiện tại"
+							? adminT("currentRole")
 							: typeof catObj?.name === "string"
 								? catObj.name
-								: "Danh mục hiện tại",
+								: adminT("currentCategory"),
 				});
 			}
 			setOptions(nextOptions);
@@ -1300,7 +1304,7 @@ export function AdminResourceEditor({
 			setError(
 				mapAdminApiError(
 					err,
-					"Không thể kết nối máy chủ. Hãy thử lại.",
+					adminT("couldnTConnectToTheServerTryAgain"),
 					"load",
 				),
 			);
@@ -1313,7 +1317,7 @@ export function AdminResourceEditor({
 		existing.customRoleId,
 		existing.role,
 		existing.categoryId,
-	]);
+	adminT]);
 
 	useEffect(() => {
 		if (["users", "dictionary", "categories"].includes(resource)) {
@@ -1371,9 +1375,9 @@ export function AdminResourceEditor({
 					.split(",")
 					.map((t) => t.trim())
 					.filter((t) => t.length > 0);
-				if (parsed.length > 20) err = "Tối đa 20 từ khóa.";
+				if (parsed.length > 20) err = adminT("upTo20Keywords");
 				else if (parsed.some((t) => t.length > 50))
-					err = "Mỗi từ khóa tối đa 50 ký tự.";
+					err = adminT("eachKeywordCanHaveUpTo50Characters");
 			}
 		}
 		setFieldErrors((prev) => {
@@ -1443,7 +1447,7 @@ export function AdminResourceEditor({
 				setFieldErrors({});
 				setVideoPreviewFailed(false);
 				setThumbPreviewFailed(false);
-				notify.success("Đã lưu mục từ mới. Tiếp tục nhập từ tiếp theo.");
+				notify.success(adminT("newEntrySavedYouCanAddTheNext"));
 				onSavedAndContinue?.();
 				requestAnimationFrame(() => {
 					wordInputRef.current?.focus();
@@ -1457,7 +1461,7 @@ export function AdminResourceEditor({
 			setError(
 				mapAdminApiError(
 					err,
-					"Không thể lưu dữ liệu. Vui lòng kiểm tra và thử lại.",
+					adminT("couldnTSaveCheckTheDataAndTry"),
 					"save",
 				),
 			);
@@ -1495,7 +1499,7 @@ export function AdminResourceEditor({
 		}
 		const targetId = editing ? recordId(existing._id) : null;
 		if (editing && (!targetId || !isValidHex24(targetId))) {
-			setError("Mã bản ghi không hợp lệ.");
+			setError(adminT("invalidRecordId"));
 			return;
 		}
 		const riskyUserChange =
@@ -1546,7 +1550,7 @@ export function AdminResourceEditor({
 		return (
 			<div className="qt-field">
 				<label htmlFor={id} className="qt-field-label">
-					{label}
+					{adminLabel(label)}
 					{required && (
 						<span className="qt-field-req" aria-hidden="true">
 							{" "}
@@ -1560,7 +1564,7 @@ export function AdminResourceEditor({
 						className={`qt-field-textarea${err ? " qt-field-invalid" : ""}`}
 						rows={lines}
 						maxLength={max}
-						placeholder={hint}
+						placeholder={adminLabel(hint)}
 						disabled={saving}
 						value={val}
 						aria-invalid={err ? true : undefined}
@@ -1579,7 +1583,7 @@ export function AdminResourceEditor({
 							type={password ? (showPassword ? "text" : "password") : type}
 							className="qt-field-input"
 							maxLength={max}
-							placeholder={hint}
+							placeholder={adminLabel(hint)}
 							disabled={saving}
 							value={val}
 							aria-invalid={err ? true : undefined}
@@ -1595,8 +1599,8 @@ export function AdminResourceEditor({
 								type="button"
 								className="qt-icon-btn"
 								disabled={saving}
-								aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-								title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+								aria-label={showPassword ? adminT("hidePassword") : adminT("showPassword")}
+								title={showPassword ? adminT("hidePassword") : adminT("showPassword")}
 								onClick={() => setShowPassword((p) => !p)}
 							>
 								{showPassword ? (
@@ -1615,14 +1619,14 @@ export function AdminResourceEditor({
 						role="alert"
 						data-testid={`admin-error-${key}`}
 					>
-						{err}
+						{adminLabel(err)}
 					</span>
 				)}
 			</div>
 		);
 	}
 
-	const title = `${editing ? "Chỉnh sửa" : "Thêm"} ${adminResourceMeta[resource].title.toLowerCase()}`;
+	const title = `${editing ? adminT("edit87") : adminT("add")} ${adminLabel(adminResourceMeta[resource].title).toLowerCase()}`;
 	const canSave = !saving && optionsReady && auth.can(`${resource}:write`) && !(resource === "dictionary" && videoPreviewFailed);
 	const splitLayout = resource === "users" || resource === "categories";
 	const isDictEditor = resource === "dictionary";
@@ -1645,7 +1649,7 @@ export function AdminResourceEditor({
 			<div className="qt-page-header">
 				<div className="qt-page-heading">
 					<h1>{title}</h1>
-					<p>{adminResourceMeta[resource].description}</p>
+					<p>{adminLabel(adminResourceMeta[resource].description)}</p>
 				</div>
 				<div className="qt-page-actions">
 					<button
@@ -1656,7 +1660,7 @@ export function AdminResourceEditor({
 						onClick={onCancel}
 					>
 						<ChevronLeft size={18} aria-hidden="true" />
-						<span>{backLabel}</span>
+						<span>{adminLabel(backLabel)}</span>
 					</button>
 				</div>
 			</div>
@@ -1666,7 +1670,7 @@ export function AdminResourceEditor({
 					<div
 						className="qt-progress"
 						role="progressbar"
-						aria-label="Đang tải lựa chọn"
+						aria-label={adminT("loadingOptions")}
 					/>
 				</div>
 			)}
@@ -1675,7 +1679,7 @@ export function AdminResourceEditor({
 				<div className="qt-error-card" data-testid="admin-editor-error">
 					<div className="qt-error-msg" role="alert">
 						<MaterialIcon name="info_outline" className="size-5" />
-						<span>{error}</span>
+						<span>{adminLabel(error)}</span>
 					</div>
 					{!optionsReady && (
 						<button
@@ -1684,8 +1688,7 @@ export function AdminResourceEditor({
 							disabled={loadingOptions}
 							onClick={() => void loadOptions()}
 						>
-							Tải lại lựa chọn
-						</button>
+							{adminT("reloadOptions")}</button>
 					)}
 				</div>
 			)}
@@ -1703,15 +1706,15 @@ export function AdminResourceEditor({
 				{resource === "roles" && (
 					<div className="qt-editor-grid">
 						<AdminSection
-							title="Thông tin vai trò"
+							title={adminT("roleDetails")}
 							icon={<ShieldCheck size={20} aria-hidden="true" />}
 						>
-							{renderField("name", "Tên vai trò", { max: 50 })}
-							{renderField("key", "Mã vai trò", {
+							{renderField("name", adminT("roleName"), { max: 50 })}
+							{renderField("key", adminT("roleCode"), {
 								max: 40,
 								hint: "VD: CONTENT_EDITOR",
 							})}
-							{renderField("description", "Mô tả", { lines: 3, max: 500 })}
+							{renderField("description", adminT("description"), { lines: 3, max: 500 })}
 						</AdminSection>
 
 						<AdminPermissionPicker
@@ -1742,10 +1745,10 @@ export function AdminResourceEditor({
 					>
 						<div className="qt-editor-col">
 							<AdminSection
-								title="Thông tin tài khoản"
+								title={adminT("accountDetails")}
 								icon={<User size={20} aria-hidden="true" />}
 							>
-								{renderField("displayName", "Tên hiển thị", { max: 50 })}
+								{renderField("displayName", adminT("displayName"), { max: 50 })}
 								{!isGuest &&
 									renderField("email", "Email", { max: 254, type: "email" })}
 							</AdminSection>
@@ -1754,11 +1757,11 @@ export function AdminResourceEditor({
 						<div className="qt-editor-col">
 							{!editing && (
 								<AdminSection
-									title="Mật khẩu"
-									description="Dùng 8–128 ký tự, gồm chữ cái và số."
+									title={adminT("password")}
+									description={adminT("use8128CharactersIncludingLettersAndNumbers")}
 									icon={<Lock size={20} aria-hidden="true" />}
 								>
-									{renderField("password", "Mật khẩu ban đầu", {
+									{renderField("password", adminT("initialPassword"), {
 										max: 128,
 										password: true,
 									})}
@@ -1766,14 +1769,14 @@ export function AdminResourceEditor({
 							)}
 
 							<AdminSection
-								title="Vai trò và trạng thái"
+								title={adminT("roleAndStatus")}
 								icon={<UserCog size={20} aria-hidden="true" />}
 							>
 								<AdminSelectField
-									label="Vai trò"
+									label={adminT("role")}
 									value={fields.role}
 									disabled={saving || !optionsReady || ownAccount || isGuest}
-									error={fieldErrors.role}
+									error={adminLabel(fieldErrors.role)}
 									testId="admin-field-role"
 									options={options.map((opt) => ({
 										value: recordId(opt._id),
@@ -1784,13 +1787,13 @@ export function AdminResourceEditor({
 
 								{editing && (
 									<AdminSelectField
-										label="Trạng thái"
+										label={adminT("status")}
 										value={fields.status}
 										disabled={saving || ownAccount}
 										testId="admin-field-status"
 										options={["ACTIVE", "SUSPENDED", "DELETED"].map((st) => ({
 											value: st,
-											label: adminStatusLabels[st] ?? st,
+											label: adminLabel(adminStatusLabels[st] ?? st),
 										}))}
 										onChange={(val) => updateField("status", val)}
 									/>
@@ -1798,8 +1801,7 @@ export function AdminResourceEditor({
 
 								{ownAccount && (
 									<p className="m-0 text-sm text-muted-foreground">
-										Tài khoản đang dùng giữ nguyên vai trò và trạng thái.
-									</p>
+										{adminT("theCurrentAccountSRoleAndStatusStay")}</p>
 								)}
 							</AdminSection>
 						</div>
@@ -1813,47 +1815,47 @@ export function AdminResourceEditor({
 					>
 						<div className="qt-editor-col">
 							<AdminSection
-								title="Nội dung ký hiệu"
+								title={adminT("signContent")}
 								icon={<BookOpen size={19} aria-hidden="true" />}
 							>
-								{renderField("word", "Từ / cụm từ", {
+								{renderField("word", adminT("wordPhrase"), {
 									max: 200,
 									required: true,
-									hint: "VD: xin chào",
+									hint: adminT("eGXinChO"),
 									inputRef: wordInputRef,
 								})}
-								{renderField("definition", "Định nghĩa", {
+								{renderField("definition", adminT("definition"), {
 									lines: 4,
 									max: 2000,
 									required: true,
-									hint: "Giải thích rõ nghĩa của ký hiệu (tối thiểu 5 ký tự)",
+									hint: adminT("explainTheSignSMeaningClearlyAtLeast"),
 								})}
                 <EnglishMeaningFields value={{text: fields.meaningEnText ?? "", source: fields.meaningEnSource ?? "EDITOR", status: fields.meaningEnStatus ?? "DRAFT"}}
                   disabled={saving} onChange={value => setFields(prev => ({...prev, meaningEnText: value.text, meaningEnSource: value.source, meaningEnStatus: value.status}))} />
 							</AdminSection>
 
 							<AdminSection
-								title="Ví dụ & Từ khóa"
+								title={adminT("examplesKeywords")}
 								icon={<AlignLeft size={19} aria-hidden="true" />}
 							>
-								{renderField("instructionText", "Hướng dẫn thực hiện", {lines: 4, max: 2000, hint: "Không bắt buộc"})}
-                {renderField("learningGoal", "Mục tiêu học tập", {lines: 3, max: 2000, hint: "Không bắt buộc"})}
-                {renderField("socialUse", "Tình huống sử dụng xã hội", {lines: 3, max: 2000, hint: "Không bắt buộc"})}
-                {renderField("usageExample", "Ví dụ", {
+								{renderField("instructionText", adminT("signingInstructions"), {lines: 4, max: 2000, hint: adminT("optional")})}
+                {renderField("learningGoal", adminT("learningObjectives"), {lines: 3, max: 2000, hint: adminT("optional")})}
+                {renderField("socialUse", adminT("socialUsageContext"), {lines: 3, max: 2000, hint: adminT("optional")})}
+                {renderField("usageExample", adminT("example"), {
 									lines: 3,
 									max: 1000,
-									hint: "VD: Xin chào, rất vui được gặp bạn.",
+									hint: adminT("eGXinChORTVui"),
 								})}
-								{renderField("tags", "Từ khóa", {
+								{renderField("tags", adminT("keywords"), {
 									max: 1000,
-									hint: "Cách nhau bằng dấu phẩy (VD: chào hỏi, giao tiếp)",
+									hint: adminT("separateWithCommasEGChOH"),
 								})}
 							</AdminSection>
 						</div>
 
 						<div className="qt-editor-col">
 							<AdminSection
-								title="Video & Ảnh minh họa"
+								title={adminT("videoIllustration")}
 								icon={<Image size={19} aria-hidden="true" />}
 							>
 								<div
@@ -1880,49 +1882,47 @@ export function AdminResourceEditor({
 										// biome-ignore lint/performance/noImgElement: Admin preview renders validated external/same-origin URLs dynamically.
 										<img
 											src={previewThumbUrl}
-											alt="Xem trước ảnh minh họa"
+											alt={adminT("previewIllustration")}
 											onError={() => setThumbPreviewFailed(true)}
 										/>
 									) : (
 										<div className="qt-dict-preview-empty">
 											<Video size={26} aria-hidden="true" />
-											<span>Nhập URL video hợp lệ để xem trước</span>
+											<span>{adminT("enterAValidVideoUrlToPreview")}</span>
 										</div>
 									)}
 								</div>
 								{previewVideoUrl && videoPreviewFailed && (
 									<p className="qt-field-hint m-0" role="status">
-										Video không tải được, kiểm tra lại đường dẫn
-									</p>
+										{adminT("videoCouldnTLoadCheckTheUrl")}</p>
 								)}
 								{renderField("videoUrl", "URL video", {
 									max: 2000,
 									type: "url",
 									required: true,
-									hint: "/sign-media/ten-tu.mp4 hoặc https://...",
+									hint: adminT("signMediaTenTuMp4OrHttps"),
 								})}
-								{renderField("thumbnailUrl", "URL ảnh", {
+								{renderField("thumbnailUrl", adminT("imageUrl"), {
 									max: 2000,
 									type: "url",
-									hint: "Không bắt buộc",
+									hint: adminT("optional"),
 								})}
 							</AdminSection>
 
 							<AdminSection
-								title="Phân loại & Trạng thái"
+								title={adminT("categoryStatus")}
 								icon={<Shapes size={19} aria-hidden="true" />}
 							>
 								{optionsReady && options.length === 0 && (
 									<p className="m-0 text-sm text-muted-foreground">
-										Hãy tạo danh mục đang hoạt động trước khi thêm mục từ.
-									</p>
+										{adminT("createAnActiveCategoryBeforeAddingAnEntry")}</p>
 								)}
 								<AdminSelectField
-									label="Danh mục"
+									label={adminT("category")}
 									value={fields.category}
 									searchable
 									disabled={saving || !optionsReady}
-									error={fieldErrors.category}
+									error={adminLabel(fieldErrors.category)}
 									testId="admin-field-category"
 									options={options.map((opt) => ({
 										value: recordId(opt._id),
@@ -1932,18 +1932,18 @@ export function AdminResourceEditor({
 								/>
 								<div className="qt-dict-meta-row">
 									<AdminSelectField
-										label="Độ khó"
+										label={adminT("difficulty")}
 										value={fields.difficulty}
 										disabled={saving}
 										testId="admin-field-difficulty"
 										options={DICTIONARY_DIFFICULTIES.map((d) => ({
 											value: d,
-											label: adminStatusLabels[d] ?? d,
+											label: adminLabel(adminStatusLabels[d] ?? d),
 										}))}
 										onChange={(val) => updateField("difficulty", val)}
 									/>
 									<AdminSelectField
-										label="Trạng thái"
+										label={adminT("status")}
 										value={fields.status}
 										disabled={saving}
 										testId="admin-field-status"
@@ -1955,15 +1955,15 @@ export function AdminResourceEditor({
 											)
 											.map((st) => ({
 												value: st,
-												label: adminStatusLabels[st] ?? st,
+												label: adminLabel(adminStatusLabels[st] ?? st),
 											}))}
 										onChange={(val) => updateField("status", val)}
 									/>
 								</div>
 								<p className="m-0 text-xs text-muted-foreground">
 									{auth.can("content:publish")
-										? "Mục Đã xuất bản sẽ hiển thị ngay trong từ điển công khai."
-										: "Bạn chỉ có quyền lưu bản nháp. Nội dung cần người có quyền kiểm duyệt duyệt trước khi xuất bản."}
+										? adminT("publishedEntriesAppearInThePublicDictionaryImmediately")
+										: adminT("youCanOnlySaveDraftsAReviewerMust")}
 								</p>
 							</AdminSection>
 						</div>
@@ -1980,38 +1980,38 @@ export function AdminResourceEditor({
 					>
 						<div className="qt-editor-col">
 							<AdminSection
-								title="Thông tin danh mục"
+								title={adminT("categoryDetails")}
 								icon={<Folder size={20} aria-hidden="true" />}
 							>
-								{renderField("name", "Tên danh mục", { max: 50 })}
+								{renderField("name", adminT("categoryName"), { max: 50 })}
 								{renderField("slug", "Slug", {
 									max: 80,
 									hint: "VD: giao-tiep",
 								})}
-								{renderField("description", "Mô tả", { lines: 3, max: 500 })}
-								<AdminSelectField label="Danh mục cha" value={fields.parentId || ""} disabled={saving || !optionsReady}
-									options={[{value: "", label: "Không có danh mục cha"}, ...options.filter(option => recordId(option._id) !== recordId(existing._id)).map(option => ({value: recordId(option._id), label: String(option.name)}))]}
+								{renderField("description", adminT("description"), { lines: 3, max: 500 })}
+								<AdminSelectField label={adminT("parentCategory130")} value={fields.parentId || ""} disabled={saving || !optionsReady}
+									options={[{value: "", label: adminT("noParentCategory")}, ...options.filter(option => recordId(option._id) !== recordId(existing._id)).map(option => ({value: recordId(option._id), label: String(option.name)}))]}
 									onChange={value => updateField("parentId", value)} />
 							</AdminSection>
 						</div>
 
 						<div className="qt-editor-col">
 							<AdminSection
-								title="Sắp xếp và hiển thị"
+								title={adminT("orderAndVisibility")}
 								icon={<ArrowDownWideNarrow size={20} aria-hidden="true" />}
 							>
-								{renderField("sortOrder", "Thứ tự hiển thị", {
+								{renderField("sortOrder", adminT("displayOrder"), {
 									max: 5,
 									type: "number",
 								})}
 								<AdminSelectField
-									label="Trạng thái"
+									label={adminT("status")}
 									value={fields.status}
 									disabled={saving}
 									testId="admin-field-status"
 									options={["ACTIVE", "ARCHIVED"].map((st) => ({
 										value: st,
-										label: adminStatusLabels[st] ?? st,
+										label: adminLabel(adminStatusLabels[st] ?? st),
 									}))}
 									onChange={(val) => updateField("status", val)}
 								/>
@@ -2030,8 +2030,7 @@ export function AdminResourceEditor({
 				>
 					{isDictEditor && (
 						<span className="qt-kbd-hint">
-							Phím tắt: <kbd>Ctrl</kbd> + <kbd>Enter</kbd> để lưu
-						</span>
+							{adminT("shortcut")}{" "}<kbd>Ctrl</kbd> + <kbd>Enter</kbd> {" "}{adminT("toSave")}</span>
 					)}
 					<div className="qt-editor-action-btns">
 						<button
@@ -2040,8 +2039,7 @@ export function AdminResourceEditor({
 							disabled={saving}
 							onClick={onCancel}
 						>
-							Hủy
-						</button>
+							{adminT("cancel")}</button>
 						{isDictEditor && !editing && (
 							<button
 								type="button"
@@ -2053,8 +2051,8 @@ export function AdminResourceEditor({
 								<PlusCircle size={17} aria-hidden="true" />
 								<span>
 									{saving && savingMode === "continue"
-										? "Đang lưu..."
-										: "Lưu và thêm từ khác"}
+										? adminT("saving")
+										: adminT("saveAndAddAnotherWord")}
 								</span>
 							</button>
 						)}
@@ -2067,10 +2065,10 @@ export function AdminResourceEditor({
 							<Save size={18} aria-hidden="true" />
 							<span>
 								{saving && savingMode === "default"
-									? "Đang lưu..."
+									? adminT("saving")
 									: editing
-										? "Lưu thay đổi"
-										: "Tạo mới"}
+										? adminT("saveChanges")
+										: adminT("create")}
 							</span>
 						</button>
 					</div>
@@ -2084,15 +2082,15 @@ export function AdminResourceEditor({
 						if (!saving) setPendingConfirm(null);
 					}}
 					canClose={!saving}
-					ariaLabel="Xác nhận lưu thay đổi?"
+					ariaLabel={adminT("saveChanges140")}
 					testId="admin-editor-confirm-dialog"
 					panelClassName="qt-dialog"
 				>
-					<h2>Xác nhận lưu thay đổi?</h2>
+					<h2>{adminT("saveChanges140")}</h2>
 					<p>
 						{resource === "users"
-							? "Thay đổi vai trò hoặc trạng thái tài khoản có hiệu lực ngay và có thể ảnh hưởng quyền truy cập của người dùng."
-							: "Các chỉnh sửa sẽ được cập nhật vào mục từ điển."}
+							? adminT("changesToAnAccountSRoleOrStatus")
+							: adminT("yourEditsWillBeSavedToTheDictionary")}
 					</p>
 					<div className="qt-dialog-actions">
 						<button
@@ -2101,8 +2099,7 @@ export function AdminResourceEditor({
 							disabled={saving}
 							onClick={() => setPendingConfirm(null)}
 						>
-							Hủy
-						</button>
+							{adminT("cancel")}</button>
 						<button
 							type="button"
 							className="qt-btn qt-btn-primary"
@@ -2112,7 +2109,7 @@ export function AdminResourceEditor({
 								void submitPayload(pendingConfirm.targetId, pendingConfirm.body)
 							}
 						>
-							{saving ? "Đang lưu..." : "Xác nhận lưu"}
+							{saving ? adminT("saving") : adminT("confirmSave")}
 						</button>
 					</div>
 				</ModalDialog>

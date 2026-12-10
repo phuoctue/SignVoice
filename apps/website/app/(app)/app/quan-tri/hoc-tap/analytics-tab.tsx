@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminCopy } from "../../../../../lib/i18n/admin-client";
+
 import {
 	ArrowDown,
 	ArrowUp,
@@ -91,6 +93,7 @@ export function AnalyticsTab({
 	client: LearningAdminClient;
 	refreshSignal: number;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const funnelTopicSelectId = useId();
 	const hardWordsTopicSelectId = useId();
 	const mobileSortSelectId = useId();
@@ -142,14 +145,14 @@ export function AnalyticsTab({
 				setTopicsError(
 					mapLearningAdminError(
 						err,
-						"Không thể tải danh sách chủ đề để phân tích.",
+						adminT("couldnTLoadTopicsForAnalysis"),
 					),
 				);
 			}
 		} finally {
 			if (!controller.signal.aborted) setTopicsLoading(false);
 		}
-	}, [client]);
+	}, [client, adminT]);
 
 	const loadFunnel = useCallback(
 		async (topicId: string) => {
@@ -174,7 +177,7 @@ export function AnalyticsTab({
 					setFunnelError(
 						mapLearningAdminError(
 							err,
-							"Không thể tải phễu tiến độ của chủ đề này. Vui lòng thử lại.",
+							adminT("couldnTLoadThisTopicSProgressFunnel"),
 						),
 					);
 				}
@@ -182,7 +185,7 @@ export function AnalyticsTab({
 				if (!controller.signal.aborted) setFunnelLoading(false);
 			}
 		},
-		[client],
+		[client, adminT],
 	);
 
 	const loadHardWords = useCallback(async () => {
@@ -208,14 +211,14 @@ export function AnalyticsTab({
 				setHardWordsError(
 					mapLearningAdminError(
 						err,
-						"Không thể tải danh sách từ khó. Vui lòng thử lại.",
+						adminT("couldnTLoadDifficultWordsTryAgain"),
 					),
 				);
 			}
 		} finally {
 			if (!controller.signal.aborted) setHardWordsLoading(false);
 		}
-	}, [client, hardWordsPage, hardWordsTopicId]);
+	}, [client, hardWordsPage, hardWordsTopicId, adminT]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: refreshSignal explicitly reloads tab data.
 	useEffect(() => {
@@ -248,12 +251,12 @@ export function AnalyticsTab({
 			const { text, filename } = await client.exportCsv(type, controller.signal);
 			if (controller.signal.aborted) return;
 			triggerCsvDownload(text, filename);
-			showAnalyticsToast("success", `Đã xuất tệp CSV ${shortLabel.toLowerCase()} (${filename}).`);
+			showAnalyticsToast("success", adminT("exportedValueCsvValue", { v0: String(shortLabel.toLowerCase()), v1: String(filename) }));
 		} catch (err) {
 			if (!controller.signal.aborted) {
 				const message = mapLearningAdminError(
 					err,
-					`Chưa xuất được CSV ${shortLabel.toLowerCase()}. Vui lòng thử lại.`,
+					adminT("couldnTExportValueCsvTryAgain", { v0: String(shortLabel.toLowerCase()) }),
 				);
 				showAnalyticsToast("error", message);
 			}
@@ -297,8 +300,8 @@ export function AnalyticsTab({
 			{/* CSV Export bar */}
 			<div data-testid="analytics-export-section">
 				<AdminSection
-					title="Xuất báo cáo CSV"
-					description="Tải xuống dữ liệu phân tích hiện tại dạng UTF-8 CSV (chỉ gồm học viên thực, không chứa email)."
+					title={adminT("exportCsvReport")}
+					description={adminT("downloadCurrentAnalyticsAsUtf8CsvReal")}
 				>
 					<div className="la-export-actions">
 						{EXPORT_ACTIONS.map((item) => {
@@ -317,7 +320,7 @@ export function AnalyticsTab({
 									) : (
 										<Download size={16} aria-hidden="true" />
 									)}
-									<span>{busy ? "Đang xuất…" : item.label}</span>
+									<span>{adminLabel(busy ? "Đang xuất…" : item.label)}</span>
 								</button>
 							);
 						})}
@@ -328,13 +331,12 @@ export function AnalyticsTab({
 			{/* Topic Funnel Section */}
 			<div data-testid="analytics-funnel-section">
 				<AdminSection
-					title="Phễu tiến độ theo chủ đề"
-					description="Ảnh chụp trạng thái hiện tại của học viên thực đã đăng ký chủ đề (Đăng ký → Bắt đầu → Đã nhớ → Hoàn thành)."
+					title={adminT("topicProgressFunnel")}
+					description={adminT("currentSnapshotOfRealLearnersEnrolledInA")}
 				>
 					<div className="la-analytics-picker">
 						<label htmlFor={funnelTopicSelectId} className="la-picker-label">
-							Chọn chủ đề
-						</label>
+							{adminT("selectTopic")}</label>
 						<select
 							id={funnelTopicSelectId}
 							className="la-select"
@@ -345,13 +347,12 @@ export function AnalyticsTab({
 						>
 							{topics.length === 0 ? (
 								<option value="">
-									{topicsLoading ? "Đang tải chủ đề…" : "Chưa có chủ đề"}
+									{topicsLoading ? adminT("loadingTopics") : adminT("noTopicsYet")}
 								</option>
 							) : (
 								topics.map((topic) => (
 									<option key={topic.id} value={topic.id}>
-										{topic.title} ({topic.wordCount} từ)
-									</option>
+										<span lang="vi">{topic.title}</span> ({topic.wordCount} {" "}{adminT("words")}</option>
 								))
 							)}
 						</select>
@@ -368,18 +369,18 @@ export function AnalyticsTab({
 							onClick={() => void loadTopics()}
 						>
 							<RefreshCw size={15} aria-hidden="true" />
-							<span>Thử lại</span>
+							<span>{adminT("tryAgain")}</span>
 						</button>
 					</div>
 				)}
 
 				{!topicsError && (topicsLoading || (funnelLoading && !funnel)) && (
-					<ListSkeleton variant="rows" count={4} label="Đang tải phễu học tập…" />
+					<ListSkeleton variant="rows" count={4} label={adminT("loadingLearningFunnel")} />
 				)}
 
 				{!topicsError && !topicsLoading && topics.length === 0 && (
 					<div className="qt-empty" role="status" data-testid="analytics-funnel-no-topics">
-						<p>Chưa có chủ đề nào để hiển thị phễu học tập.</p>
+						<p>{adminT("noTopicsAvailableForTheLearningFunnel")}</p>
 					</div>
 				)}
 
@@ -395,7 +396,7 @@ export function AnalyticsTab({
 							onClick={() => void loadFunnel(selectedFunnelTopicId)}
 						>
 							<RefreshCw size={15} aria-hidden="true" />
-							<span>Thử lại</span>
+							<span>{adminT("tryAgain")}</span>
 						</button>
 					</div>
 				)}
@@ -405,22 +406,20 @@ export function AnalyticsTab({
 						<div className="la-funnel-meta">
 							<strong>{funnel.topicTitle}</strong>
 							<AdminBadge variant="neutral">
-								{formatNumber(funnel.wordCount)} từ xuất bản
-							</AdminBadge>
+								{formatNumber(funnel.wordCount)} {" "}{adminT("publishedWords")}</AdminBadge>
 							<AdminBadge variant="blue">
-								{formatNumber(funnel.enrolled)} học viên đăng ký
-							</AdminBadge>
+								{formatNumber(funnel.enrolled)} {" "}{adminT("enrolledLearners")}</AdminBadge>
 						</div>
 
 						{funnel.enrolled === 0 ? (
 							<div className="qt-empty" role="status" data-testid="analytics-funnel-empty">
-								<p>Chủ đề này hiện chưa có học viên thực nào đăng ký.</p>
+								<p>{adminT("noRealLearnersHaveEnrolledInThisTopic")}</p>
 							</div>
 						) : (
 							<>
-								<ol className="la-funnel-stages" aria-label={`Phễu học tập chủ đề ${funnel.topicTitle}`}>
+								<ol className="la-funnel-stages" aria-label={adminT("learningFunnelForValue", { v0: String(funnel.topicTitle) })}>
 									{funnelStages.map((stage) => {
-										const svgSummary = `${stage.label}: ${formatNumber(stage.count)} học viên (${stage.cohortPercent}% so với số đăng ký)`;
+										const svgSummary = adminT("valueValueLearnersValueOfEnrolledLearners", { v0: String(adminLabel(stage.label)), v1: String(formatNumber(stage.count)), v2: String(stage.cohortPercent) });
 										return (
 											<li
 												key={stage.key}
@@ -430,17 +429,16 @@ export function AnalyticsTab({
 												{stage.dropOffFromPrev && (
 													<div className="la-funnel-dropoff">
 														<span>
-															Rơi rụng từ bước trước:{" "}
+															{adminT("dropOffFromPreviousStage")}{" "}
 															<strong>
-																-{formatNumber(stage.dropOffFromPrev.count)} học viên (
-																{formatRatePercent(stage.dropOffFromPrev.rate)})
+																-{formatNumber(stage.dropOffFromPrev.count)} {" "}{adminT("learners617")}{formatRatePercent(stage.dropOffFromPrev.rate)})
 															</strong>
 														</span>
 													</div>
 												)}
 												<div className="la-funnel-row">
 													<div className="la-funnel-row-head">
-														<span className="la-funnel-label">{stage.label}</span>
+														<span className="la-funnel-label">{adminLabel(stage.label)}</span>
 														<span className="la-funnel-numbers">
 															<strong>{formatNumber(stage.count)}</strong>
 															<span>({stage.cohortPercent}%)</span>
@@ -479,12 +477,12 @@ export function AnalyticsTab({
 								</ol>
 
 								<p className="sr-only">
-									Tóm tắt phễu chủ đề {funnel.topicTitle}: Đăng ký {funnel.enrolled}, Bắt đầu{" "}
-									{funnel.started} (rơi rụng {funnel.dropOff.enrolledToStarted.count},{" "}
-									{formatRatePercent(funnel.dropOff.enrolledToStarted.rate)}), Đã nhớ{" "}
-									{funnel.remembered} (rơi rụng {funnel.dropOff.startedToRemembered.count},{" "}
-									{formatRatePercent(funnel.dropOff.startedToRemembered.rate)}), Hoàn thành{" "}
-									{funnel.completed} (rơi rụng {funnel.dropOff.rememberedToCompleted.count},{" "}
+									{adminT("topicFunnelSummary")}{" "}{funnel.topicTitle}{adminT("enrolled")}{" "}{funnel.enrolled}{adminT("started")}{" "}
+									{funnel.started} {" "}{adminT("dropOff")}{" "}{funnel.dropOff.enrolledToStarted.count},{" "}
+									{formatRatePercent(funnel.dropOff.enrolledToStarted.rate)}{adminT("remembered")}{" "}
+									{funnel.remembered} {" "}{adminT("dropOff")}{" "}{funnel.dropOff.startedToRemembered.count},{" "}
+									{formatRatePercent(funnel.dropOff.startedToRemembered.rate)}{adminT("completed")}{" "}
+									{funnel.completed} {" "}{adminT("dropOff")}{" "}{funnel.dropOff.rememberedToCompleted.count},{" "}
 									{formatRatePercent(funnel.dropOff.rememberedToCompleted.rate)}).
 								</p>
 							</>
@@ -497,14 +495,13 @@ export function AnalyticsTab({
 			{/* Hard Words Section */}
 			<div data-testid="analytics-hard-words-section">
 				<AdminSection
-					title="Bảng từ khó"
-					description="Các từ xuất bản có tỷ lệ trả lời sai hoặc thất bại camera cao trên nhóm học viên thực."
+					title={adminT("difficultWords624")}
+					description={adminT("publishedWordsWithHighAnswerErrorOrCamera")}
 				>
 					<div className="la-hardwords-controls">
 						<div className="la-analytics-picker">
 							<label htmlFor={hardWordsTopicSelectId} className="la-picker-label">
-								Lọc chủ đề
-							</label>
+								{adminT("filterByTopic")}</label>
 							<select
 								id={hardWordsTopicSelectId}
 								className="la-select"
@@ -516,10 +513,10 @@ export function AnalyticsTab({
 								}}
 								data-testid="analytics-hard-words-topic-filter"
 							>
-								<option value="">Tất cả chủ đề</option>
+								<option value="">{adminT("allTopics")}</option>
 								{topics.map((topic) => (
 									<option key={topic.id} value={topic.id}>
-										{topic.title}
+										<span lang="vi">{topic.title}</span>
 									</option>
 								))}
 							</select>
@@ -527,8 +524,7 @@ export function AnalyticsTab({
 
 						<div className="la-analytics-picker la-mobile-sort">
 							<label htmlFor={mobileSortSelectId} className="la-picker-label">
-								Sắp xếp
-							</label>
+								{adminT("sort")}</label>
 							<select
 								id={mobileSortSelectId}
 								className="la-select"
@@ -542,16 +538,16 @@ export function AnalyticsTab({
 									setSortDir(nextDir);
 								}}
 							>
-								<option value="wrongRate:desc">Tỷ lệ sai cao nhất</option>
-								<option value="wrongRate:asc">Tỷ lệ sai thấp nhất</option>
-								<option value="cameraFailureRate:desc">Camera lỗi cao nhất</option>
-								<option value="cameraFailureRate:asc">Camera lỗi thấp nhất</option>
-								<option value="wrong:desc">Nhiều lượt sai nhất</option>
+								<option value="wrongRate:desc">{adminT("highestErrorRate")}</option>
+								<option value="wrongRate:asc">{adminT("lowestErrorRate")}</option>
+								<option value="cameraFailureRate:desc">{adminT("highestCameraFailureRate")}</option>
+								<option value="cameraFailureRate:asc">{adminT("lowestCameraFailureRate")}</option>
+								<option value="wrong:desc">{adminT("mostIncorrectAttempts")}</option>
 							</select>
 						</div>
 					</div>
 				{hardWordsLoading && !hardWordsData && (
-					<ListSkeleton variant="rows" count={5} label="Đang tải bảng từ khó…" />
+					<ListSkeleton variant="rows" count={5} label={adminT("loadingDifficultWords")} />
 				)}
 
 				{hardWordsError && !hardWordsLoading && (
@@ -566,14 +562,14 @@ export function AnalyticsTab({
 							onClick={() => void loadHardWords()}
 						>
 							<RefreshCw size={15} aria-hidden="true" />
-							<span>Thử lại</span>
+							<span>{adminT("tryAgain")}</span>
 						</button>
 					</div>
 				)}
 
 				{!hardWordsLoading && !hardWordsError && hardWordsData && sortedHardWords.length === 0 && (
 					<div className="qt-empty" role="status" data-testid="analytics-hard-words-empty">
-						<p>Chưa có dữ liệu từ khó phù hợp với bộ lọc hiện tại.</p>
+						<p>{adminT("noDifficultWordsMatchTheCurrentFilters633")}</p>
 					</div>
 				)}
 
@@ -585,8 +581,8 @@ export function AnalyticsTab({
 								<table className="qt-table" data-testid="analytics-hard-words-table">
 									<thead>
 										<tr>
-											<th scope="col">Từ ký hiệu</th>
-											<th scope="col">Chủ đề</th>
+											<th scope="col">{adminT("signWord")}</th>
+											<th scope="col">{adminT("topic")}</th>
 											<th
 												scope="col"
 												className="qt-col-right"
@@ -604,7 +600,7 @@ export function AnalyticsTab({
 													onClick={() => handleToggleSort("wrongRate")}
 													data-testid="sort-wrong-rate"
 												>
-													<span>Tỷ lệ sai</span>
+													<span>{adminT("errorRate")}</span>
 													<SortIcon active={sortKey === "wrongRate"} direction={sortDir} />
 												</button>
 											</th>
@@ -625,34 +621,32 @@ export function AnalyticsTab({
 													onClick={() => handleToggleSort("cameraFailureRate")}
 													data-testid="sort-camera-failure-rate"
 												>
-													<span>Lỗi camera</span>
+													<span>{adminT("cameraFailures")}</span>
 													<SortIcon
 														active={sortKey === "cameraFailureRate"}
 														direction={sortDir}
 													/>
 												</button>
 											</th>
-											<th scope="col">Lý do camera nổi bật</th>
+											<th scope="col">{adminT("topCameraFailureReason")}</th>
 										</tr>
 									</thead>
 									<tbody>
 										{sortedHardWords.map((item) => (
 											<tr key={item.entryId} data-testid="hard-word-row">
 												<td>
-													<strong className="la-topic-name">{item.word}</strong>
+													<strong className="la-topic-name"><span lang="vi">{item.word}</span></strong>
 												</td>
 												<td className="qt-cell-muted">{item.topicTitle}</td>
 												<td className="qt-col-right la-num-cell">
 													<div>{formatRatePercent(item.wrongRate)}</div>
 													<div className="la-cell-sub">
-														{formatNumber(item.wrong)}/{formatNumber(item.attempts)} lượt
-													</div>
+														{formatNumber(item.wrong)}/{formatNumber(item.attempts)} {" "}{adminT("attempts")}</div>
 												</td>
 												<td className="qt-col-right la-num-cell">
 													<div>{formatRatePercent(item.cameraFailureRate)}</div>
 													<div className="la-cell-sub">
-														{formatNumber(item.cameraFailures)}/{formatNumber(item.cameraAttempts)} lượt
-													</div>
+														{formatNumber(item.cameraFailures)}/{formatNumber(item.cameraAttempts)} {" "}{adminT("attempts")}</div>
 												</td>
 												<td>
 													{item.topCameraReasons.length > 0 ? (
@@ -663,7 +657,7 @@ export function AnalyticsTab({
 																	className="la-reason-chip"
 																	title={`${reason.reason}: ${reason.count}`}
 																>
-																	{formatCameraReasonLabel(reason.reason)} · {formatNumber(reason.count)}
+																	{adminLabel(formatCameraReasonLabel(reason.reason))} · {formatNumber(reason.count)}
 																</span>
 															))}
 														</div>
@@ -684,20 +678,20 @@ export function AnalyticsTab({
 								<article key={item.entryId} className="la-card">
 									<div className="la-card-head">
 										<div className="la-learner-text">
-											<h3 className="la-topic-name m-0">{item.word}</h3>
+											<h3 className="la-topic-name m-0"><span lang="vi">{item.word}</span></h3>
 											<span className="la-learner-email">{item.topicTitle}</span>
 										</div>
 									</div>
 
 									<div className="la-card-metrics la-card-metrics-2">
 										<div className="la-metric-item">
-											<span className="la-metric-label">Tỷ lệ sai</span>
+											<span className="la-metric-label">{adminT("errorRate")}</span>
 											<span className="la-metric-value">
 												{formatRatePercent(item.wrongRate)} ({formatNumber(item.wrong)}/{formatNumber(item.attempts)})
 											</span>
 										</div>
 										<div className="la-metric-item">
-											<span className="la-metric-label">Lỗi camera</span>
+											<span className="la-metric-label">{adminT("cameraFailures")}</span>
 											<span className="la-metric-value">
 												{formatRatePercent(item.cameraFailureRate)} ({formatNumber(item.cameraFailures)}/{formatNumber(item.cameraAttempts)})
 											</span>
@@ -705,10 +699,10 @@ export function AnalyticsTab({
 									</div>
 
 									{item.topCameraReasons.length > 0 && (
-										<ul className="la-reason-chips" aria-label="Lý do camera nổi bật">
+										<ul className="la-reason-chips" aria-label={adminT("topCameraFailureReason")}>
 											{item.topCameraReasons.map((reason) => (
 												<li key={reason.reason} className="la-reason-chip">
-													{formatCameraReasonLabel(reason.reason)} · {formatNumber(reason.count)}
+													{adminLabel(formatCameraReasonLabel(reason.reason))} · {formatNumber(reason.count)}
 												</li>
 											))}
 										</ul>
@@ -719,7 +713,7 @@ export function AnalyticsTab({
 
 						<div className="qt-pager" data-testid="analytics-hard-words-pager">
 							<span className="qt-pager-info">
-								Hiển thị {rangeStart}–{rangeEnd} trên {formatNumber(totalHardWords)} từ · Trang{" "}
+								{adminT("showing")}{" "}{rangeStart}–{rangeEnd} {" "}{adminT("of")}{" "}{formatNumber(totalHardWords)} {" "}{adminT("wordsPage")}{" "}
 								{hardWordsPage}/{totalHardWordPages}
 							</span>
 							<div className="qt-pager-btns">
@@ -730,7 +724,7 @@ export function AnalyticsTab({
 									onClick={() => setHardWordsPage((p) => Math.max(1, p - 1))}
 								>
 									<ChevronLeft size={16} aria-hidden="true" />
-									<span>Trước</span>
+									<span>{adminT("previous")}</span>
 								</button>
 								<button
 									type="button"
@@ -738,7 +732,7 @@ export function AnalyticsTab({
 									disabled={hardWordsPage >= totalHardWordPages || hardWordsLoading}
 									onClick={() => setHardWordsPage((p) => Math.min(totalHardWordPages, p + 1))}
 								>
-									<span>Sau</span>
+									<span>{adminT("nextLabel")}</span>
 									<ChevronRight size={16} aria-hidden="true" />
 								</button>
 							</div>

@@ -12,11 +12,26 @@ export type SelectFieldProps = {
   searchable?: boolean;
   error?: string;
   testId?: string;
+  placeholder?: string;
+  searchPlaceholder?: string;
+  emptyText?: string;
   onChange: (value: string) => void;
 };
 
 /** A listbox that opens in place, right below its trigger. */
-export function SelectField({ label, value, options, disabled = false, searchable = false, error, testId, onChange }: SelectFieldProps) {
+export function SelectField({
+  label,
+  value,
+  options,
+  disabled = false,
+  searchable = false,
+  error,
+  testId,
+  placeholder,
+  searchPlaceholder = "Tìm trong danh sách",
+  emptyText = "Không tìm thấy lựa chọn phù hợp.",
+  onChange,
+}: SelectFieldProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const root = useRef<HTMLDivElement>(null);
@@ -94,7 +109,7 @@ export function SelectField({ label, value, options, disabled = false, searchabl
           }}
         >
           <span id={`${id}-value`} className="lib-select-value">
-            {options.find((option) => option.value === value)?.label ?? `Chọn ${label.toLowerCase()}`}
+            {options.find((option) => option.value === value)?.label ?? placeholder ?? `Chọn ${label.toLowerCase()}`}
           </span>
           <MaterialIcon name={open ? "expand_less" : "expand_more"} className="size-[22px] shrink-0 text-muted-foreground" />
         </button>
@@ -107,8 +122,8 @@ export function SelectField({ label, value, options, disabled = false, searchabl
                 <MaterialIcon name="search" className="size-5 shrink-0 text-muted-foreground" />
                 <input
                   type="search"
-                  aria-label="Tìm trong danh sách"
-                  placeholder="Tìm trong danh sách"
+                  aria-label={searchPlaceholder}
+                  placeholder={searchPlaceholder}
                   className="lib-field-input"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
@@ -132,7 +147,7 @@ export function SelectField({ label, value, options, disabled = false, searchabl
                 </button>
               ))}
             </div>
-            {filtered.length === 0 && <p className="lib-select-none" role="status">Không tìm thấy lựa chọn phù hợp.</p>}
+            {filtered.length === 0 && <p className="lib-select-none" role="status">{emptyText}</p>}
           </div>
         )}
       </div>

@@ -46,7 +46,12 @@ export function MediaCredit({
   </>;
 }
 
-export function SampleMediaCredit() {
+export function SampleMediaCredit({ locale = "vi" }: { locale?: "vi" | "en" } = {}) {
+  if (locale === "en") {
+    return <p className="sample-credit">
+      Reference sign video sources: QIPEDC, {mediaSources.map(({ name, license }) => `${name} (${license})`).join(" and ")}; source and license details are shown on each sign entry.
+    </p>;
+  }
   return <p className="sample-credit">
     Nguồn video mẫu tham khảo: QIPEDC, {mediaSources.map(({ name, license }) => `${name} (${license})`).join(" và ")}; thông tin nguồn và giấy phép được đặt trong mục thu gọn tại từng ký hiệu.
   </p>;

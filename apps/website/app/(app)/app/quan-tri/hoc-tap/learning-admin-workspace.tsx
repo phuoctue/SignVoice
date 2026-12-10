@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminCopy } from "../../../../../lib/i18n/admin-client";
+
 import {
 	BarChart3,
 	BookOpen,
@@ -53,6 +55,7 @@ const TABS: ReadonlyArray<{
 ];
 
 export function LearningAdminWorkspace() {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const { request, requestText } = useAppAccount();
 	const client = useMemo(
 		() => createLearningAdminClient(request, USE_LEARNING_ADMIN_FIXTURES, requestText),
@@ -94,7 +97,7 @@ export function LearningAdminWorkspace() {
 				setAuthError(
 					mapLearningAdminError(
 						err,
-						"Không thể xác minh quyền truy cập quản trị học tập.",
+						adminT("couldnTVerifyLearningAdminAccess"),
 					),
 				);
 			}
@@ -103,7 +106,7 @@ export function LearningAdminWorkspace() {
 				setAuthLoading(false);
 			}
 		}
-	}, [request]);
+	}, [request, adminT]);
 
 	const loadOverview = useCallback(async () => {
 		overviewAbortRef.current?.abort();
@@ -121,7 +124,7 @@ export function LearningAdminWorkspace() {
 				setOverviewError(
 					mapLearningAdminError(
 						err,
-						"Không thể tải số liệu tổng quan học tập. Vui lòng thử lại.",
+						adminT("couldnTLoadTheLearningOverviewTryAgain"),
 					),
 				);
 			}
@@ -130,7 +133,7 @@ export function LearningAdminWorkspace() {
 				setOverviewLoading(false);
 			}
 		}
-	}, [client]);
+	}, [client, adminT]);
 
 	useEffect(() => {
 		void loadAuth();
@@ -182,7 +185,7 @@ export function LearningAdminWorkspace() {
 	if (authLoading && !auth) {
 		return (
 			<div className="qt-page la-page" data-testid="learning-admin-loading">
-				<ListSkeleton variant="stats" count={4} label="Đang tải quản trị học tập…" />
+				<ListSkeleton variant="stats" count={4} label={adminT("loadingLearningAdministration")} />
 				<ListSkeleton variant="rows" count={4} label="" />
 			</div>
 		);
@@ -202,7 +205,7 @@ export function LearningAdminWorkspace() {
 						onClick={() => void loadAuth()}
 					>
 						<RefreshCw size={15} aria-hidden="true" />
-						<span>Thử lại</span>
+						<span>{adminT("tryAgain")}</span>
 					</button>
 				</div>
 			</div>
@@ -213,7 +216,7 @@ export function LearningAdminWorkspace() {
 		return (
 			<AdminAccessDenied
 				testId="learning-admin-denied"
-				routeLabel="Quản trị học tập"
+				routeLabel={adminT("learningAdministration")}
 				canBackOverview={Boolean(auth?.isStaff)}
 			/>
 		);
@@ -225,19 +228,17 @@ export function LearningAdminWorkspace() {
 				<div className="qt-page-heading">
 					<div className="la-header-badges">
 						<AdminBadge variant={auth?.isAdmin ? "blue" : "teal"}>
-							Quản trị học tập
-						</AdminBadge>
+							{adminT("learningAdministration")}</AdminBadge>
 						{!hasWrite && (
 							<AdminBadge variant="neutral">
 								<Eye size={13} aria-hidden="true" />
-								<span>Chỉ xem</span>
+								<span>{adminT("readOnly")}</span>
 							</AdminBadge>
 						)}
 					</div>
-					<h1>Quản trị học tập</h1>
+					<h1>{adminT("learningAdministration")}</h1>
 					<p>
-						Theo dõi hoạt động học viên, hiệu quả luyện camera và sắp xếp các chủ đề học tập.
-					</p>
+						{adminT("trackLearnerActivityCameraPracticeResultsAndLearning")}</p>
 				</div>
 
 				<div className="qt-page-actions">
@@ -248,7 +249,7 @@ export function LearningAdminWorkspace() {
 						data-testid="learning-admin-refresh"
 					>
 						<RefreshCw size={16} aria-hidden="true" />
-						<span>Làm mới</span>
+						<span>{adminT("refresh")}</span>
 					</button>
 				</div>
 			</div>
@@ -256,7 +257,7 @@ export function LearningAdminWorkspace() {
 			<div className="la-tabs-wrap">
 				<div
 					role="tablist"
-					aria-label="Phân khu quản trị học tập"
+					aria-label={adminT("learningAdminSections")}
 					className="la-tablist"
 					data-testid="learning-admin-tablist"
 				>
@@ -281,7 +282,7 @@ export function LearningAdminWorkspace() {
 								onKeyDown={(event) => handleTabKeyDown(event, index)}
 							>
 								<Icon size={16} aria-hidden="true" />
-								<span>{tab.label}</span>
+								<span>{adminLabel(tab.label)}</span>
 							</button>
 						);
 					})}

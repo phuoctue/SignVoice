@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminCopy } from "../../../../../lib/i18n/admin-client";
+
 import {
 	ArrowDown,
 	ArrowUp,
@@ -55,6 +57,7 @@ export function TopicsTab({
 	canWrite: boolean;
 	refreshSignal: number;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const [searchInput, setSearchInput] = useState("");
 	const [search, setSearch] = useState("");
 	const [statusFilter, setStatusFilter] = useState<LearningTopicStatus | "">("");
@@ -108,7 +111,7 @@ export function TopicsTab({
 			setError(
 				mapLearningAdminError(
 					err,
-					"Không thể tải danh sách chủ đề học tập. Vui lòng thử lại.",
+					adminT("couldnTLoadLearningTopicsTryAgain"),
 				),
 			);
 		} finally {
@@ -116,7 +119,7 @@ export function TopicsTab({
 				setLoading(false);
 			}
 		}
-	}, [client, search, statusFilter, page]);
+	}, [client, search, statusFilter, page, adminT]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: refreshSignal triggers reload when parent clicks Refresh.
 	useEffect(() => {
@@ -200,12 +203,12 @@ export function TopicsTab({
 						}
 					: prev,
 			);
-			notify.success("Đã cập nhật thông tin chủ đề.");
+			notify.success(adminT("topicDetailsUpdated"));
 		} catch (err) {
 			if (snapshot) setData(snapshot);
 			const message = mapLearningAdminError(
 				err,
-				"Chưa thể lưu thay đổi chủ đề. Dữ liệu đã được khôi phục.",
+				adminT("couldnTSaveTopicChangesPreviousDataRestored"),
 			);
 			setActionError(message);
 			notify.error(message);
@@ -249,14 +252,14 @@ export function TopicsTab({
 			});
 			notify.success(
 				nextStatus === "PUBLISHED"
-					? `Đã hiển thị chủ đề "${topic.title}".`
-					: `Đã ẩn chủ đề "${topic.title}".`,
+					? adminT("valueIsNowVisible", { v0: String(topic.title) })
+					: adminT("valueIsNowHidden", { v0: String(topic.title) }),
 			);
 		} catch (err) {
 			if (snapshot) setData(snapshot);
 			const message = mapLearningAdminError(
 				err,
-				"Chưa thể đổi trạng thái hiển thị. Dữ liệu đã được khôi phục.",
+				adminT("couldnTChangeVisibilityPreviousDataRestored"),
 			);
 			setActionError(message);
 			notify.error(message);
@@ -292,12 +295,12 @@ export function TopicsTab({
 						}
 					: prev,
 			);
-			notify.success("Đã cập nhật thứ tự chủ đề.");
+			notify.success(adminT("topicOrderUpdated"));
 		} catch (err) {
 			setData(snapshot);
 			const message = mapLearningAdminError(
 				err,
-				"Chưa thể thay đổi thứ tự chủ đề. Thứ tự cũ đã được khôi phục.",
+				adminT("couldnTChangeTopicOrderPreviousOrderRestored"),
 			);
 			setActionError(message);
 			notify.error(message);
@@ -332,8 +335,7 @@ export function TopicsTab({
 			>
 				<div>
 					<label htmlFor={`${titleInputId}-${topic.id}`} className="qt-field-label">
-						Tên chủ đề
-					</label>
+						{adminT("topicName")}</label>
 					<input
 						ref={editTitleRef}
 						id={`${titleInputId}-${topic.id}`}
@@ -353,10 +355,10 @@ export function TopicsTab({
 					<div className="la-field-meta mt-1">
 						{fieldErrors?.title ? (
 							<span className="qt-field-error" role="alert">
-								{fieldErrors.title}
+								{adminLabel(fieldErrors.title)}
 							</span>
 						) : (
-							<span>Tối thiểu 2 ký tự</span>
+							<span>{adminT("atLeast2Characters")}</span>
 						)}
 						<span>
 							{draft.title.trim().length}/{TOPIC_TITLE_MAX}
@@ -366,8 +368,7 @@ export function TopicsTab({
 
 				<div>
 					<label htmlFor={`${descInputId}-${topic.id}`} className="qt-field-label">
-						Mô tả ngắn
-					</label>
+						{adminT("shortDescription")}</label>
 					<textarea
 						id={`${descInputId}-${topic.id}`}
 						className="la-textarea mt-1"
@@ -388,10 +389,10 @@ export function TopicsTab({
 					<div className="la-field-meta mt-1">
 						{fieldErrors?.description ? (
 							<span className="qt-field-error" role="alert">
-								{fieldErrors.description}
+								{adminLabel(fieldErrors.description)}
 							</span>
 						) : (
-							<span>Hiển thị cho học viên ở danh sách chủ đề</span>
+							<span>{adminT("shownToLearnersInTheTopicList")}</span>
 						)}
 						<span>
 							{draft.description.trim().length}/{TOPIC_DESCRIPTION_MAX}
@@ -407,7 +408,7 @@ export function TopicsTab({
 						data-testid={`topic-edit-save-${topic.id}`}
 					>
 						<Check size={15} aria-hidden="true" />
-						<span>{isSaving ? "Đang lưu..." : "Lưu"}</span>
+						<span>{isSaving ? adminT("saving") : adminT("save")}</span>
 					</button>
 					<button
 						type="button"
@@ -417,7 +418,7 @@ export function TopicsTab({
 						data-testid={`topic-edit-cancel-${topic.id}`}
 					>
 						<X size={15} aria-hidden="true" />
-						<span>Hủy</span>
+						<span>{adminT("cancel")}</span>
 					</button>
 				</div>
 			</form>
@@ -427,17 +428,16 @@ export function TopicsTab({
 	return (
 		<div className="flex flex-col gap-4" data-testid="learning-topics-panel">
 			<div className="la-toolbar">
-				<search className="la-toolbar-search" aria-label="Tìm kiếm chủ đề học tập">
+				<search className="la-toolbar-search" aria-label={adminT("searchLearningTopics")}>
 					<form className="qt-search-form" onSubmit={handleSearchSubmit}>
 						<Search size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />
 						<label htmlFor={searchId} className="sr-only">
-							Tìm kiếm chủ đề
-						</label>
+							{adminT("searchTopics809")}</label>
 						<input
 							id={searchId}
 							type="search"
 							className="qt-search-input"
-							placeholder="Tìm kiếm chủ đề theo tên..."
+							placeholder={adminT("searchTopicsByName")}
 							value={searchInput}
 							maxLength={100}
 							data-testid="learning-topics-search"
@@ -447,7 +447,7 @@ export function TopicsTab({
 							<button
 								type="button"
 								className="qt-search-btn"
-								aria-label="Xóa từ khóa tìm kiếm"
+								aria-label={adminT("clearSearch")}
 								onClick={() => {
 									setSearchInput("");
 									setSearch("");
@@ -462,13 +462,12 @@ export function TopicsTab({
 							className="qt-btn qt-btn-outline qt-btn-sm"
 							data-testid="learning-topics-search-submit"
 						>
-							Tìm
-						</button>
+							{adminT("search273")}</button>
 					</form>
 				</search>
 
 				<div className="la-toolbar-right">
-					<fieldset className="qt-filters-row" aria-label="Lọc trạng thái chủ đề">
+					<fieldset className="qt-filters-row" aria-label={adminT("filterTopicStatus")}>
 						{STATUS_FILTERS.map((filter) => (
 							<button
 								key={filter.value || "all"}
@@ -481,7 +480,7 @@ export function TopicsTab({
 									setPage(1);
 								}}
 							>
-								{filter.label}
+								{adminLabel(filter.label)}
 							</button>
 						))}
 					</fieldset>
@@ -491,7 +490,7 @@ export function TopicsTab({
 			{!canWrite && (
 				<div className="la-readonly-note" role="note" data-testid="learning-topics-readonly">
 					<Eye size={15} aria-hidden="true" />
-					<span>Chỉ xem — tài khoản hiện tại không có quyền chỉnh sửa chủ đề.</span>
+					<span>{adminT("readOnlyYourAccountCanTEditTopics")}</span>
 				</div>
 			)}
 
@@ -506,18 +505,17 @@ export function TopicsTab({
 						className="qt-btn qt-btn-outline qt-btn-sm"
 						onClick={() => setActionError(null)}
 					>
-						Đóng
-					</button>
+						{adminT("close")}</button>
 				</div>
 			)}
 
 			{loading && !data ? (
-				<ListSkeleton variant="rows" count={5} label="Đang tải danh sách chủ đề…" />
+				<ListSkeleton variant="rows" count={5} label={adminT("loadingTopics813")} />
 			) : error && !data ? (
 				<div className="qt-error-card" data-testid="learning-topics-error">
 					<div className="qt-error-msg" role="alert">
 						<MaterialIcon name="info_outline" className="size-5 shrink-0" />
-						<span>{error}</span>
+						<span>{adminLabel(error)}</span>
 					</div>
 					<button
 						type="button"
@@ -525,17 +523,17 @@ export function TopicsTab({
 						onClick={() => void loadTopics()}
 					>
 						<RefreshCw size={15} aria-hidden="true" />
-						<span>Thử lại</span>
+						<span>{adminT("tryAgain")}</span>
 					</button>
 				</div>
 			) : items.length === 0 ? (
 				<div className="qt-empty-box" data-testid="learning-topics-empty">
 					<BookOpen size={32} className="qt-empty-icon" aria-hidden="true" />
-					<h3>Không có chủ đề phù hợp</h3>
+					<h3>{adminT("noMatchingTopics")}</h3>
 					<p>
 						{hasActiveFilters
-							? "Thử đổi từ khóa tìm kiếm hoặc bỏ bộ lọc trạng thái để xem đầy đủ danh sách."
-							: "Chưa có chủ đề học tập nào trong hệ thống."}
+							? adminT("tryAnotherSearchOrClearTheStatusFilter")
+							: adminT("noLearningTopicsInTheSystemYet")}
 					</p>
 					{hasActiveFilters && (
 						<button
@@ -543,15 +541,14 @@ export function TopicsTab({
 							className="qt-btn qt-btn-outline qt-btn-sm mt-2"
 							onClick={clearFilters}
 						>
-							Xóa bộ lọc
-						</button>
+							{adminT("clearFilters")}</button>
 					)}
 				</div>
 			) : (
 				<>
 					{loading && (
 						<div className="qt-progress-slot">
-							<div className="qt-progress" role="progressbar" aria-label="Đang cập nhật danh sách chủ đề" />
+							<div className="qt-progress" role="progressbar" aria-label={adminT("updatingTopics")} />
 						</div>
 					)}
 
@@ -561,13 +558,13 @@ export function TopicsTab({
 							<table className="qt-table" data-testid="learning-topics-table">
 								<thead>
 									<tr>
-										<th>Thứ tự</th>
-										<th>Chủ đề</th>
-										<th className="qt-col-right">Số từ</th>
-										<th className="qt-col-right">Học viên</th>
-										<th>Hoàn thành</th>
-										<th>Trạng thái</th>
-										{canWrite && <th className="qt-col-right">Thao tác</th>}
+										<th>{adminT("order")}</th>
+										<th>{adminT("topic")}</th>
+										<th className="qt-col-right">{adminT("wordCount")}</th>
+										<th className="qt-col-right">{adminT("learners")}</th>
+										<th>{adminT("complete")}</th>
+										<th>{adminT("status")}</th>
+										{canWrite && <th className="qt-col-right">{adminT("actions")}</th>}
 									</tr>
 								</thead>
 								<tbody>
@@ -587,7 +584,7 @@ export function TopicsTab({
 																<button
 																	type="button"
 																	className="qt-icon-btn"
-																	aria-label={`Đưa chủ đề ${topic.title} lên trên`}
+																	aria-label={adminT("moveValueUp", { v0: String(topic.title) })}
 																	disabled={isFirst || isMutating || isEditing}
 																	data-testid={`topic-move-up-${topic.id}`}
 																	onClick={() => void reorderTopic(topic, "up")}
@@ -597,7 +594,7 @@ export function TopicsTab({
 																<button
 																	type="button"
 																	className="qt-icon-btn"
-																	aria-label={`Đưa chủ đề ${topic.title} xuống dưới`}
+																	aria-label={adminT("moveValueDown", { v0: String(topic.title) })}
 																	disabled={isLast || isMutating || isEditing}
 																	data-testid={`topic-move-down-${topic.id}`}
 																	onClick={() => void reorderTopic(topic, "down")}
@@ -613,9 +610,9 @@ export function TopicsTab({
 														renderInlineEditForm(topic)
 													) : (
 														<>
-															<div className="la-topic-name">{topic.title}</div>
+															<div className="la-topic-name"><span lang="vi">{topic.title}</span></div>
 															<p className="la-topic-desc">
-																{topic.description || "Chưa có mô tả cho chủ đề này."}
+																{topic.description || adminT("noDescriptionForThisTopic")}
 															</p>
 														</>
 													)}
@@ -631,7 +628,7 @@ export function TopicsTab({
 														<div
 															className="la-bar-track"
 															role="progressbar"
-															aria-label={`Hoàn thành chủ đề ${topic.title}`}
+															aria-label={adminT("completionForValue", { v0: String(topic.title) })}
 															aria-valuenow={pct}
 															aria-valuemin={0}
 															aria-valuemax={100}
@@ -651,7 +648,7 @@ export function TopicsTab({
 																topic.status === "PUBLISHED" ? "green" : "amber"
 															}
 														>
-															{formatTopicStatusLabel(topic.status)}
+															{adminLabel(formatTopicStatusLabel(topic.status))}
 														</AdminBadge>
 														{canWrite && (
 															<button
@@ -660,8 +657,8 @@ export function TopicsTab({
 																aria-checked={topic.status === "PUBLISHED"}
 																aria-label={
 																	topic.status === "PUBLISHED"
-																		? `Ẩn chủ đề ${topic.title}`
-																		: `Hiển thị chủ đề ${topic.title}`
+																		? adminT("hideValue", { v0: String(topic.title) })
+																		: adminT("showValue", { v0: String(topic.title) })
 																}
 																disabled={isMutating}
 																className="la-switch"
@@ -686,7 +683,7 @@ export function TopicsTab({
 																onClick={() => startEdit(topic)}
 															>
 																<Pencil size={14} aria-hidden="true" />
-																<span>Sửa</span>
+																<span>{adminT("edit")}</span>
 															</button>
 														)}
 													</td>
@@ -721,34 +718,34 @@ export function TopicsTab({
 												<div className="la-card-title-group">
 													<span className="la-rank-pill">#{topic.order}</span>
 													<div className="min-w-0 flex-1">
-														<h3 className="la-topic-name m-0">{topic.title}</h3>
+														<h3 className="la-topic-name m-0"><span lang="vi">{topic.title}</span></h3>
 														<p className="la-topic-desc">
-															{topic.description || "Chưa có mô tả cho chủ đề này."}
+															{topic.description || adminT("noDescriptionForThisTopic")}
 														</p>
 													</div>
 												</div>
 												<AdminBadge
 													variant={topic.status === "PUBLISHED" ? "green" : "amber"}
 												>
-													{formatTopicStatusLabel(topic.status)}
+													{adminLabel(formatTopicStatusLabel(topic.status))}
 												</AdminBadge>
 											</div>
 
 											<div className="la-card-metrics">
 												<div className="la-metric-item">
-													<span className="la-metric-label">Số từ</span>
+													<span className="la-metric-label">{adminT("wordCount")}</span>
 													<span className="la-metric-value">
 														{formatNumber(topic.wordCount)}
 													</span>
 												</div>
 												<div className="la-metric-item">
-													<span className="la-metric-label">Học viên</span>
+													<span className="la-metric-label">{adminT("learners")}</span>
 													<span className="la-metric-value">
 														{formatNumber(topic.learners)}
 													</span>
 												</div>
 												<div className="la-metric-item">
-													<span className="la-metric-label">Hoàn thành</span>
+													<span className="la-metric-label">{adminT("complete")}</span>
 													<span className="la-metric-value">{pct}%</span>
 												</div>
 											</div>
@@ -756,7 +753,7 @@ export function TopicsTab({
 											<div
 												className="la-bar-track"
 												role="progressbar"
-												aria-label={`Hoàn thành chủ đề ${topic.title}`}
+												aria-label={adminT("completionForValue", { v0: String(topic.title) })}
 												aria-valuenow={pct}
 												aria-valuemin={0}
 												aria-valuemax={100}
@@ -776,8 +773,8 @@ export function TopicsTab({
 															aria-checked={topic.status === "PUBLISHED"}
 															aria-label={
 																topic.status === "PUBLISHED"
-																	? `Ẩn chủ đề ${topic.title}`
-																	: `Hiển thị chủ đề ${topic.title}`
+																	? adminT("hideValue", { v0: String(topic.title) })
+																	: adminT("showValue", { v0: String(topic.title) })
 															}
 															disabled={isMutating}
 															className="la-switch"
@@ -790,7 +787,7 @@ export function TopicsTab({
 														<button
 															type="button"
 															className="qt-icon-btn"
-															aria-label={`Đưa chủ đề ${topic.title} lên trên`}
+															aria-label={adminT("moveValueUp", { v0: String(topic.title) })}
 															disabled={isFirst || isMutating}
 															onClick={() => void reorderTopic(topic, "up")}
 														>
@@ -799,7 +796,7 @@ export function TopicsTab({
 														<button
 															type="button"
 															className="qt-icon-btn"
-															aria-label={`Đưa chủ đề ${topic.title} xuống dưới`}
+															aria-label={adminT("moveValueDown", { v0: String(topic.title) })}
 															disabled={isLast || isMutating}
 															onClick={() => void reorderTopic(topic, "down")}
 														>
@@ -813,7 +810,7 @@ export function TopicsTab({
 														onClick={() => startEdit(topic)}
 													>
 														<Pencil size={14} aria-hidden="true" />
-														<span>Chỉnh sửa</span>
+														<span>{adminT("edit87")}</span>
 													</button>
 												</div>
 											)}
@@ -826,7 +823,7 @@ export function TopicsTab({
 
 					<div className="qt-pager" data-testid="learning-topics-pager">
 						<span className="qt-pager-info">
-							Hiển thị {rangeStart}–{rangeEnd} trên {formatNumber(total)} chủ đề · Trang{" "}
+							{adminT("showing")}{" "}{rangeStart}–{rangeEnd} {" "}{adminT("of")}{" "}{formatNumber(total)} {" "}{adminT("topicsPage")}{" "}
 							{page}/{totalPages}
 						</span>
 						<div className="qt-pager-btns">
@@ -837,7 +834,7 @@ export function TopicsTab({
 								onClick={() => setPage((p) => Math.max(1, p - 1))}
 							>
 								<ChevronLeft size={16} aria-hidden="true" />
-								<span>Trước</span>
+								<span>{adminT("previous")}</span>
 							</button>
 							<button
 								type="button"
@@ -845,7 +842,7 @@ export function TopicsTab({
 								disabled={page >= totalPages || loading}
 								onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
 							>
-								<span>Sau</span>
+								<span>{adminT("nextLabel")}</span>
 								<ChevronRight size={16} aria-hidden="true" />
 							</button>
 						</div>

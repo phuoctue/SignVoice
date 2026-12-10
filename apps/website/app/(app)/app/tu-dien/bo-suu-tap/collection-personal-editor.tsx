@@ -1,10 +1,12 @@
 "use client";
 
 import { Check, ImagePlus, X } from "lucide-react";
+import { useLocale } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
 import { record } from "../../../../../lib/auth-session";
+import { useT } from "../../../../../lib/i18n/client";
 import { notify } from "../../../../../lib/notify";
 import { ModalDialog } from "../library-controls";
 import {
@@ -35,6 +37,8 @@ export function PersonalWordEditor({
   close: () => void;
   saved: () => void;
 }) {
+  const locale = useLocale();
+  const t = useT("appDictionary");
   const { request } = useAppAccount();
   const initial: PersonalWordFormInput = {
     word: word?.word ?? "",
@@ -90,12 +94,12 @@ export function PersonalWordEditor({
     try {
       const dataUrl = await pickPersonalPhoto(file);
       if (!dataUrl) {
-        setError("Ảnh cần là JPG, PNG hoặc WebP và nhỏ hơn 512 KB sau khi tối ưu.");
+        setError(t("personalPhotoSizeError"));
         return;
       }
       update("imageUrl", dataUrl);
     } catch {
-      setError("Chưa chọn được ảnh. Hãy thử lại.");
+      setError(t("personalPhotoPickFailed"));
     } finally {
       setPicking(false);
     }
@@ -104,7 +108,7 @@ export function PersonalWordEditor({
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (busy || action.current) return;
-    const validated = validatePersonalWord(fields);
+    const validated = validatePersonalWord(fields, locale);
     if (Object.keys(validated.errors).length > 0 || !validated.body) {
       setFieldErrors(validated.errors);
       return;
@@ -124,7 +128,7 @@ export function PersonalWordEditor({
         signal: controller.signal,
       });
       if (!controller.signal.aborted) {
-        notify.success(word ? "Đã cập nhật từ riêng." : "Đã tạo từ riêng trong bộ.");
+        notify.success(word ? t("personalWordUpdatedToast") : t("personalWordCreatedToast"));
         saved();
       }
     } catch (failure) {
@@ -132,10 +136,10 @@ export function PersonalWordEditor({
         const errCode = record(failure)?.code;
         const msg =
           errCode === "COLLECTION_WORD_LIMIT"
-            ? "Mỗi bộ tối đa 200 từ. Hãy tạo thêm bộ khác."
+            ? t("personalWordLimitCreateError")
             : errCode === "PERSONAL_WORD_NOT_FOUND"
-              ? "Không tìm thấy từ riêng trong bộ của bạn."
-              : "Chưa lưu được từ. Vui lòng thử lại.";
+              ? t("personalWordNotFoundError")
+              : t("personalWordSaveFailed");
         setError(msg);
       }
     } finally {
@@ -146,7 +150,7 @@ export function PersonalWordEditor({
     }
   }
 
-  const title = word ? "Chỉnh sửa từ riêng" : "Tạo từ riêng trong bộ";
+  const title = word ? t("editPersonalWord") : t("createPersonalWordTitle");
 
   return (
     <ModalDialog
@@ -154,20 +158,20 @@ export function PersonalWordEditor({
       onClose={requestClose}
       canClose={!busy}
       dismissOnBackdrop={false}
-      ariaLabel={confirmDiscard ? "Bỏ thay đổi chưa lưu?" : title}
+      ariaLabel={confirmDiscard ? t("discardChangesTitle") : title}
       testId="personal-word-editor"
       panelClassName="learn-goal-form collection-editor collection-personal-editor"
     >
       {confirmDiscard ? (
         <div data-testid="personal-word-discard-confirm">
-          <h2>Bỏ thay đổi chưa lưu?</h2>
-          <p>Nội dung đang nhập cho từ riêng chưa được lưu.</p>
+          <h2>{t("discardChangesTitle")}</h2>
+          <p>{t("discardChangesBody")}</p>
           <div className="learn-dialog-actions">
             <Button variant="ghost" type="button" onClick={() => setConfirmDiscard(false)}>
-              Viết tiếp
+              {t("keepWriting")}
             </Button>
             <Button type="button" data-testid="personal-word-discard-accept" onClick={close}>
-              Bỏ thay đổi
+              {t("discardChangesAction")}
             </Button>
           </div>
         </div>
@@ -179,8 +183,8 @@ export function PersonalWordEditor({
               size="icon"
               type="button"
               className="collection-dialog-close"
-              aria-label="Đóng"
-              title="Đóng"
+              aria-label={t("close")}
+              title={t("close")}
               disabled={busy}
               onClick={requestClose}
             >
@@ -188,13 +192,13 @@ export function PersonalWordEditor({
             </Button>
             <h2>{title}</h2>
           </div>
-          <p>Tạo thẻ học theo cách của bạn. Chỉ tài khoản của bạn nhìn thấy những từ này.</p>
+          <p>{t("personalEditorIntro")}</p>
           <form onSubmit={(event) => void handleSubmit(event)} noValidate>
             <label htmlFor={`${idPrefix}-word`} className="collection-outlined-field">
-              <span className="collection-field-label">Từ hoặc cụm từ *</span>
+              <span className="collection-field-label">{t("personalWordLabel")}</span>
               <input
                 id={`${idPrefix}-word`}
-                placeholder="Ví dụ: Xin chào"
+                placeholder={t("personalWordPlaceholder")}
                 maxLength={100}
                 value={fields.word}
                 readOnly={busy}
@@ -212,7 +216,7 @@ export function PersonalWordEditor({
             )}
 
             <label htmlFor={`${idPrefix}-definition`} className="collection-outlined-field">
-              <span className="collection-field-label">Ý nghĩa *</span>
+              <span className="collection-field-label">{t("personalDefinitionLabel")}</span>
               <textarea
                 id={`${idPrefix}-definition`}
                 rows={3}
@@ -235,7 +239,7 @@ export function PersonalWordEditor({
             <div className="collection-personal-photo">
               {fields.imageUrl && (
                 <>
-                  <CollectionPhoto avatar={fields.imageUrl} label={`Ảnh ký hiệu ${fields.word || "từ riêng"}`} />
+                  <CollectionPhoto avatar={fields.imageUrl} label={t("signPhotoAlt", { word: fields.word || t("personalPhotoFallbackWord") })} />
                   <Button
                     variant="ghost"
                     type="button"
@@ -244,7 +248,7 @@ export function PersonalWordEditor({
                     onClick={() => update("imageUrl", "")}
                   >
                     <X size={16} aria-hidden="true" />
-                    Bỏ ảnh
+                    {t("removePhoto")}
                   </Button>
                 </>
               )}
@@ -267,12 +271,12 @@ export function PersonalWordEditor({
                 onClick={() => fileInput.current?.click()}
               >
                 <ImagePlus size={18} aria-hidden="true" />
-                {picking ? "Đang chọn ảnh…" : fields.imageUrl ? "Đổi ảnh" : "Thêm ảnh ký hiệu"}
+                {picking ? t("pickingPhoto") : fields.imageUrl ? t("changePhoto") : t("addSignPhoto")}
               </Button>
             </div>
 
             <label htmlFor={`${idPrefix}-example`} className="collection-outlined-field">
-              <span className="collection-field-label">Câu ví dụ (không bắt buộc)</span>
+              <span className="collection-field-label">{t("personalExampleLabel")}</span>
               <textarea
                 id={`${idPrefix}-example`}
                 rows={2}
@@ -293,7 +297,7 @@ export function PersonalWordEditor({
             )}
 
             <label htmlFor={`${idPrefix}-video`} className="collection-outlined-field">
-              <span className="collection-field-label">Link video HTTPS (không bắt buộc)</span>
+              <span className="collection-field-label">{t("personalVideoLabel")}</span>
               <input
                 id={`${idPrefix}-video`}
                 type="url"
@@ -315,7 +319,7 @@ export function PersonalWordEditor({
             )}
 
             <label htmlFor={`${idPrefix}-notes`} className="collection-outlined-field">
-              <span className="collection-field-label">Mẹo ghi nhớ / nguồn tham khảo</span>
+              <span className="collection-field-label">{t("personalNotesLabel")}</span>
               <textarea
                 id={`${idPrefix}-notes`}
                 rows={3}
@@ -343,7 +347,7 @@ export function PersonalWordEditor({
 
             <Button type="submit" className="collection-dialog-submit" disabled={busy} data-testid="personal-word-save">
               <Check size={18} aria-hidden="true" />
-              {saving ? "Đang lưu…" : "Lưu từ"}
+              {saving ? t("savingShort") : t("saveWord")}
             </Button>
           </form>
         </>

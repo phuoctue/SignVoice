@@ -14,6 +14,6 @@ export async function getLearningStudyMessages(locale: Locale) {
   return (await import(`../../messages/${locale}/learningStudy.ts`)).default;
 }
 
-export async function getAdminMessages(locale: Locale) {
-  return (await import(`../../messages/${locale}/admin.ts`)).default;
+export async function getAppDictionaryMessages(locale: Locale) {
+  return (await import(`../../messages/${locale}/appDictionary.ts`)).default;
 }

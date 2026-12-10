@@ -1,13 +1,21 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import {
+  EnglishMeaningSection,
+  isMachineTranslatedMeaning,
+  VslDisclaimer,
+} from "../../../../components/ui/dictionary-meaning";
 import { SignVideo } from "../../../../components/ui/sign-video";
+import { useT } from "../../../../lib/i18n/client";
+import { localePath } from "../../../../lib/i18n/types";
 import { readSharedCollection, type SharedCollectionData, type SharedProblem, type SharedResult } from "./shared-data";
 
-const problems: Record<SharedProblem, { text: string; retry: boolean }> = {
-  gone: { text: "Mã chia sẻ không còn hiệu lực.", retry: false },
-  busy: { text: "Có quá nhiều lượt xem từ mạng của bạn. Hãy đợi một phút rồi thử lại.", retry: true },
-  failed: { text: "Chưa tải được bộ sưu tập. Hãy kiểm tra kết nối và thử lại.", retry: true },
+const problemKeys: Record<SharedProblem, { key: "publicSharedProblemGone" | "publicSharedProblemBusy" | "publicSharedProblemFailed"; retry: boolean }> = {
+  gone: { key: "publicSharedProblemGone", retry: false },
+  busy: { key: "publicSharedProblemBusy", retry: true },
+  failed: { key: "publicSharedProblemFailed", retry: true },
 };
 
 /** The page CSP allows self-hosted image URLs only, so the validated inline raster is drawn instead of linked. */
@@ -36,7 +44,16 @@ function Avatar({ source, label }: { source: string; label: string }) {
 }
 
 function Word({ item }: { item: SharedCollectionData["items"][number] }) {
+  const locale = useLocale();
+  const t = useT("appDictionary");
+  const tDict = useT("dictionary");
   const cover = item.posterPath ?? item.imagePaths[0];
+  const meaningText = item.meaningEn?.text.trim();
+  const meaningLabels = {
+    label: tDict("englishMeaningLabel"),
+    machineTranslated: tDict("machineTranslated"),
+    unavailable: tDict("englishMeaningUnavailable"),
+  };
   return <li>
     <details className="shared-word">
       <summary>
@@ -44,22 +61,34 @@ function Word({ item }: { item: SharedCollectionData["items"][number] }) {
           // biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
           ? <img src={cover} alt="" width={72} height={54} loading="lazy" decoding="async" />
           : <span className="shared-word-blank" aria-hidden="true" />}
-        <span className="shared-word-name">{item.word}</span>
+        <span className="shared-word-name">
+          <span lang="vi">{item.word}</span>
+          {locale === "en" && meaningText && (
+            <small className="shared-word-meaning-en" lang="en">
+              {meaningText}
+              {isMachineTranslatedMeaning(item.meaningEn) && ` · ${tDict("machineTranslated")}`}
+            </small>
+          )}
+        </span>
       </summary>
       <div className="shared-word-body">
-        {item.videoPath && <SignVideo src={item.videoPath} poster={item.posterPath} label={`Video ${item.word}`} />}
+        {item.videoPath && <SignVideo src={item.videoPath} poster={item.posterPath} label={t("publicSharedVideoAria", { word: item.word })} />}
         {item.imagePaths.length > 0 && <div className="sign-gallery">{item.imagePaths.map((src, index) =>
           // biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
-          <img key={src} src={src} alt={`Ảnh minh họa ${index + 1} cho ký hiệu ${item.word}`} loading="lazy" />)}</div>}
-        {item.definition && <><h3>Nghĩa</h3><p>{item.definition}</p></>}
-        {item.usageExample && <><h3>Ví dụ</h3><p>{item.usageExample}</p></>}
-        <a href={`/tu-dien/${item.id}`}>Xem trong từ điển</a>
+          <img key={src} src={src} alt={t("publicSharedImageAlt", { index: index + 1, word: item.word })} loading="lazy" />)}</div>}
+        {locale === "en" && <EnglishMeaningSection meaning={item.meaningEn} locale="en" labels={meaningLabels} />}
+        {item.definition && <><h3>{t("publicSharedMeaningHeading")}</h3><p lang="vi">{item.definition}</p></>}
+        {locale === "vi" && <EnglishMeaningSection meaning={item.meaningEn} locale="vi" labels={meaningLabels} />}
+        {item.usageExample && <><h3>{t("publicSharedExampleHeading")}</h3><p lang="vi">{item.usageExample}</p></>}
+        <a href={localePath(`/tu-dien/${item.id}`, locale)}>{t("viewInDictionary")}</a>
       </div>
     </details>
   </li>;
 }
 
 export function SharedCollection({ code, login }: { code: string; login: string }) {
+  const locale = useLocale();
+  const t = useT("appDictionary");
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ key: string } & SharedResult>();
@@ -91,38 +120,44 @@ export function SharedCollection({ code, login }: { code: string; login: string 
     setPage(next);
   }
 
-  const problem = !busy && result?.problem ? problems[result.problem] : undefined;
+  const problem = !busy && result?.problem ? problemKeys[result.problem] : undefined;
   return <div aria-busy={busy}>
     <section className="shared-intro">
-      {data?.collection.avatar && <Avatar source={data.collection.avatar} label={`Ảnh đại diện bộ ${data.collection.name}`} />}
+      {data?.collection.avatar && <Avatar source={data.collection.avatar} label={t("collectionAvatarAlt", { name: data.collection.name })} />}
       <div className="shared-intro-copy">
-        <h1>{data?.collection.name ?? "Bộ sưu tập được chia sẻ"}</h1>
+        <h1>{data?.collection.name ?? t("publicSharedHeadingFallback")}</h1>
         {data?.collection.description && <p className="shared-description">{data.collection.description}</p>}
-        <p role="status" className="shared-count">{busy ? "Đang tải bộ sưu tập…" : data ? `${data.total} ký hiệu công khai` : ""}</p>
+        <p role="status" className="shared-count">{busy ? t("publicSharedLoading") : data ? t("publicSignCount", { count: data.total }) : ""}</p>
         {data && <div className="shared-actions">
-          {data.total > 0 && <a className="button primary" href={login} data-testid="shared-public-login">Đăng nhập để lưu bản sao</a>}
-          <a className="shared-report" href={login}>Đăng nhập để báo cáo bộ này</a>
+          {data.total > 0 && <a className="button primary" href={login} data-testid="shared-public-login">{t("signInToSaveCopy")}</a>}
+          <a className="shared-report" href={login}>{t("signInToReportCollection")}</a>
         </div>}
-        <p className="shared-note">Bản sao gồm các từ thư viện. Từ riêng, ghi chú và tiến độ của người chia sẻ không được hiển thị hay sao chép.</p>
+        <p className="shared-note">{t("publicSharedCopyNote")}</p>
       </div>
     </section>
 
+    {locale === "en" && data && data.items.length > 0 && (
+      <div className="shared-vsl-wrap">
+        <VslDisclaimer locale="en" />
+      </div>
+    )}
+
     {problem && <div className="notice shared-problem">
-      <p role="alert">{problem.text}</p>
+      <p role="alert">{t(problem.key)}</p>
       {problem.retry
-        ? <button type="button" className="button secondary" onClick={() => setAttempt((value) => value + 1)}>Thử lại</button>
-        : <a href="/tu-dien">Mở từ điển ký hiệu</a>}
+        ? <button type="button" className="button secondary" onClick={() => setAttempt((value) => value + 1)}>{t("retry")}</button>
+        : <a href={localePath("/tu-dien", locale)}>{t("openSignDictionary")}</a>}
     </div>}
 
     {data && (data.items.length === 0
-      ? <div className="notice shared-problem" data-testid="shared-public-empty"><p>Bộ chưa có từ khả dụng. Các từ có thể đã được gỡ khỏi thư viện.</p></div>
+      ? <div className="notice shared-problem" data-testid="shared-public-empty"><p>{t("publicSharedEmptyText")}</p></div>
       : <>
-        <h2 ref={list} tabIndex={-1} className="shared-list-title">Ký hiệu trong bộ</h2>
+        <h2 ref={list} tabIndex={-1} className="shared-list-title">{t("signsInCollectionHeading")}</h2>
         <ul className="shared-words" data-testid="shared-public-words">{data.items.map((item) => <Word key={item.id} item={item} />)}</ul>
-        {data.pages > 1 && <nav className="pagination" aria-label="Phân trang ký hiệu">
-          <p>Trang {data.page}/{data.pages}</p>
-          <button type="button" className="button secondary" disabled={busy || page <= 1} onClick={() => move(page - 1)}>Trang trước</button>
-          <button type="button" className="button secondary" disabled={busy || page >= data.pages} onClick={() => move(page + 1)}>Trang sau</button>
+        {data.pages > 1 && <nav className="pagination" aria-label={t("publicSharedPaginationAria")}>
+          <p>{t("publicSharedPageLabel", { page: data.page, pages: data.pages })}</p>
+          <button type="button" className="button secondary" disabled={busy || page <= 1} onClick={() => move(page - 1)}>{t("previousPage")}</button>
+          <button type="button" className="button secondary" disabled={busy || page >= data.pages} onClick={() => move(page + 1)}>{t("nextPage")}</button>
         </nav>}
       </>)}
   </div>;
