@@ -115,6 +115,8 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
   const isForgot = mode === "forgot";
   const showingRegistration = displayMode === "register";
   const showingForgot = displayMode === "forgot";
+  const googleLabel = t("continueWithProvider", { provider: "Google" });
+  const showGoogleNote = providers?.google === false || providerError;
 
   const applyProgress = useCallback((t: number, opacity = formOpacityForT(t)) => {
     tRef.current = t;
@@ -500,37 +502,24 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
             {!showingForgot && (
               <>
                 <div className="auth-providers">
-                  <div className="auth-provider-row">
-                    {(["google"] as const).map((provider) => {
-                      const name = "Google";
-                      const label = t("continueWithProvider", { provider: name });
-                      const unavailable = providers?.[provider] === false;
-                      const unavailableText = t("providerUnavailable", { provider: name });
-                      return (
-                        <div key={provider} className="auth-provider-item">
-                          <button
-                            type="button"
-                            className="auth-provider-btn"
-                            disabled={busy || !providers?.[provider]}
-                            aria-label={label}
-                            title={unavailable ? `${label} (${unavailableText})` : label}
-                            aria-describedby={unavailable ? `auth-${provider}-unavailable` : undefined}
-                            data-testid={`auth-${provider}`}
-                            onClick={() => startOAuth(provider)}
-                          >
-                            <GoogleMark />
-                          </button>
-                          {unavailable && (
-                            <span id={`auth-${provider}-unavailable`} className="sr-only">
-                              {unavailableText}
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  {providerError && (
-                    <p role="status" className="auth-provider-error">
+                  <button
+                    type="button"
+                    className="button secondary auth-provider-btn"
+                    disabled={busy || !providers?.google}
+                    aria-describedby={showGoogleNote ? "auth-google-unavailable" : undefined}
+                    data-testid="auth-google"
+                    onClick={() => startOAuth("google")}
+                  >
+                    <GoogleMark />
+                    <span>{googleLabel}</span>
+                  </button>
+                  {showGoogleNote && (
+                    <p
+                      id="auth-google-unavailable"
+                      role="status"
+                      className="auth-provider-error"
+                      data-testid="auth-google-unavailable"
+                    >
                       {t("providerLoadError")}
                     </p>
                   )}

@@ -139,53 +139,50 @@
   gap: 8px;
 }
 
-.auth-provider-row {
-  display: grid;
-  grid-template-columns: repeat(2, 54px);
-  justify-content: center;
-  gap: 12px;
-}
-
-.auth-provider-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 54px;
-  height: 48px;
-  padding: 0;
-  border-radius: 14px;
-  border: 1px solid light-dark(#8292a8, rgba(255, 255, 255, .22));
-  background: var(--canvas);
+.button.auth-provider-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 16px;
+  gap: 10px;
+  border-color: var(--border-strong);
+  background: var(--surface-elevated);
   color: var(--ink);
-  transition: border-color var(--motion-fast) ease, background-color var(--motion-fast) ease, transform var(--motion-fast) ease;
+  font-size: .95rem;
+  line-height: 1.3;
 }
 
 .auth-provider-btn svg {
+  flex: none;
   width: 20px;
   height: 20px;
   display: block;
 }
 
-.auth-provider-btn:hover:not(:disabled) {
+.button.auth-provider-btn:hover:not(:disabled) {
   border-color: var(--hover-border);
-  background: var(--surface);
+  background: var(--surface-chip);
+  color: var(--ink);
 }
 
-.auth-provider-btn:disabled {
+.button.auth-provider-btn:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-color: var(--accent);
+}
+
+.button.auth-provider-btn:disabled,
+.button.auth-provider-btn:disabled:hover {
   cursor: not-allowed;
-  opacity: .55;
-}
-
-.auth-provider-item {
-  position: relative;
-  display: inline-grid;
-  width: 54px;
-  height: 48px;
+  opacity: .58;
+  border-color: var(--border-strong);
+  background: var(--canvas);
+  color: var(--muted);
 }
 
 .auth-provider-error {
   text-align: center;
-  font-size: .76rem;
-  line-height: 1.35;
+  font-size: .82rem;
+  line-height: 1.45;
   color: var(--muted);
 }
 
