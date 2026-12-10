@@ -153,7 +153,12 @@ const code = transformSync(readFileSync(target, "utf8"), {
 	module: { type: "es6" },
 }).code;
 
+const reviewCopyUrl = new URL("../../lib/i18n/learning-review.ts", import.meta.url).href;
+// The probe renders Vietnamese copy; the real client hook needs a next-intl provider.
+const reviewClientStub = `import {viCopy} from ${JSON.stringify(reviewCopyUrl)};export const useReviewCopy=()=>viCopy;export const usePagerLabels=()=>undefined;export const useTabLabels=()=>undefined;export const viTag=(c)=>c;export const strongTag=(c)=>c;`;
+
 const stubs = {
+	"dictionary-meaning": "VslDisclaimer",
 	"lucide-react":
 		"ArrowLeft ArrowRight BookOpen Camera Check CheckCircle2 Eye HelpCircle History Keyboard Layers Lightbulb ListChecks Play RotateCcw ShieldAlert",
 	"app-link": "AppLink",
@@ -166,6 +171,11 @@ const stubs = {
 registerHooks({
 	resolve(s, c, next) {
 		if (c.parentURL === target.href) {
+			if (s.endsWith("/learning-review-client"))
+				return {
+					url: data(reviewClientStub),
+					shortCircuit: true,
+				};
 			if (s === "react") return { url: react, shortCircuit: true };
 			if (s === "react/jsx-runtime") return { url: jsx, shortCircuit: true };
 			if (s === "next/navigation" || s.endsWith("/i18n/app-navigation")) {

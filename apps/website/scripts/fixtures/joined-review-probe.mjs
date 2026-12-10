@@ -105,7 +105,12 @@ const compiled = new Map([
 	],
 ]);
 
+const reviewCopyUrl = new URL("../../lib/i18n/learning-review.ts", import.meta.url).href;
+// The probe renders Vietnamese copy; the real client hook needs a next-intl provider.
+const reviewClientStub = `import {viCopy} from ${JSON.stringify(reviewCopyUrl)};export const useReviewCopy=()=>viCopy;export const usePagerLabels=()=>undefined;export const useTabLabels=()=>undefined;export const viTag=(c)=>c;export const strongTag=(c)=>c;`;
+
 const stubs = {
+	"dictionary-meaning": "VslDisclaimer",
 	"lucide-react":
 		"AlertCircle AlertTriangle ArrowLeft ArrowRight BookMarked BookOpen Camera Check CheckCircle2 ChevronDown ChevronUp Clock Eye HelpCircle History Keyboard Layers Lightbulb ListChecks LockKeyhole MessageSquareText Play RefreshCw Repeat RotateCcw ShieldAlert Sparkles Trophy X XCircle",
 	"app-link": "AppLink",
@@ -138,6 +143,11 @@ registerHooks({
 					url: data(
 						"export const useRouter=()=>({push:globalThis.__n4Nav.push});export const useParams=()=>globalThis.__n4Nav.params;export const useSearchParams=()=>globalThis.__n4Nav.search;",
 					),
+					shortCircuit: true,
+				};
+			if (s.endsWith("/learning-review-client"))
+				return {
+					url: data(reviewClientStub),
 					shortCircuit: true,
 				};
 			if (s === "react") return { url: react, shortCircuit: true };

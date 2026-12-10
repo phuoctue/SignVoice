@@ -3,6 +3,7 @@ import { isObjectId, videoMediaPattern } from "../app/(app)/app/tu-dien/library.
 import { ApiError, type ApiPath, type createAppSession } from "./app-session.ts";
 import { sessionExpired } from "./auth-rules.ts";
 import { record } from "./auth-session.ts";
+import { type ReviewCopy, serverText, viCopy } from "./i18n/learning-review.ts";
 import { decodePracticeSession, type PracticeSession } from "./practice-session-api.ts";
 
 export type SessionRequest = ReturnType<typeof createAppSession>["request"];
@@ -235,10 +236,10 @@ export function buildMistakesPracticePayload(
 	return { limit: safeLimit };
 }
 
-export function formatMistakeDate(iso: string | null, now: Date = new Date()): string {
-	if (!iso) return "Chưa rõ ngày";
+export function formatMistakeDate(iso: string | null, now: Date = new Date(), copy: ReviewCopy = viCopy): string {
+	if (!iso) return copy.t("mkUnknownDate");
 	const ms = Date.parse(iso);
-	if (!Number.isFinite(ms)) return "Chưa rõ ngày";
+	if (!Number.isFinite(ms)) return copy.t("mkUnknownDate");
 	const date = new Date(ms);
 	const dayFormatter = new Intl.DateTimeFormat("en-CA", {
 		timeZone: "Asia/Ho_Chi_Minh",
@@ -249,9 +250,9 @@ export function formatMistakeDate(iso: string | null, now: Date = new Date()): s
 	const dateDay = dayFormatter.format(date);
 	const todayDay = dayFormatter.format(now);
 	const yesterdayDay = dayFormatter.format(new Date(now.getTime() - 86_400_000));
-	if (dateDay === todayDay) return "Hôm nay";
-	if (dateDay === yesterdayDay) return "Hôm qua";
-	return new Intl.DateTimeFormat("vi-VN", {
+	if (dateDay === todayDay) return copy.t("mkToday");
+	if (dateDay === yesterdayDay) return copy.t("mkYesterday");
+	return new Intl.DateTimeFormat(copy.locale === "en" ? "en-US" : "vi-VN", {
 		timeZone: "Asia/Ho_Chi_Minh",
 		day: "2-digit",
 		month: "2-digit",
@@ -293,29 +294,30 @@ function safeApiMessage(value: string | undefined): string | undefined {
 	return trimmed;
 }
 
-export function mapMistakesError(error: unknown, fallback: string): string {
-	if (error instanceof Error && error.message === sessionExpired) return sessionExpired;
+export function mapMistakesError(error: unknown, fallback: string, copy: ReviewCopy = viCopy): string {
+	const expired = copy.locale === "vi" ? sessionExpired : copy.t("errSessionExpired");
+	if (error instanceof Error && error.message === sessionExpired) return expired;
 	if (error instanceof ApiError) {
-		if (error.status === 401) return sessionExpired;
-		if (error.status === 429) return "Bạn thao tác hơi nhanh. Vui lòng đợi vài giây rồi thử lại.";
+		if (error.status === 401) return expired;
+		if (error.status === 429) return copy.t("errRateLimit");
 		switch (error.code) {
 			case "EMPTY_MISTAKES":
-				return "Không còn từ chưa khắc phục để tạo bài luyện tập.";
+				return copy.t("mkErrNoUnresolved");
 			case "MISTAKES_CHANGED":
-				return "Danh sách Sổ lỗi vừa thay đổi. Hãy tải lại danh sách rồi thử lại.";
+				return copy.t("mkErrChanged");
 			case "PRACTICE_UNAVAILABLE":
-				return "Chưa đủ video và đáp án khác nhau để tạo câu hỏi luyện tập cho các từ này.";
+				return copy.t("mkErrMedia");
 			case "INVALID_MISTAKE_ENTRY":
-				return "Một số từ bạn chọn không còn nằm trong Sổ lỗi 90 ngày. Hãy tải lại danh sách.";
+				return copy.t("mkErrOutOfWindow");
 			case "INVALID_LEARNING_INPUT":
-				return "Tham số yêu cầu không hợp lệ. Vui lòng chọn tối đa 20 từ rồi thử lại.";
+				return copy.t("mkErrInvalid");
 			case "GUEST_TRIAL_EXPIRED":
 			case "GUEST_DATA_EXPIRED":
-				return "Phiên dùng thử đã hết hạn. Hãy đăng ký hoặc đăng nhập để tiếp tục luyện tập.";
+				return copy.t("mkErrGuestExpired");
 			default: {
-				const msg = safeApiMessage(error.serverMessage);
+				const msg = serverText(copy, safeApiMessage(error.serverMessage));
 				if (msg) return msg;
-				if (error.status >= 500) return "Máy chủ đang bận hoặc mất kết nối. Vui lòng thử lại.";
+				if (error.status >= 500) return copy.t("mkErrServerBusy");
 			}
 		}
 	}

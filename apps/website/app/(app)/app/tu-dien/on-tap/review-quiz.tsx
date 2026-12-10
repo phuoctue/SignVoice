@@ -20,10 +20,13 @@ import {
 } from "lucide-react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useRouter } from "../../../../../lib/i18n/app-navigation";
+import { strongTag, usePagerLabels, useReviewCopy, viTag } from "../../../../../lib/i18n/learning-review-client";
+import { serverText } from "../../../../../lib/i18n/learning-review";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../../components/app-shell";
+import { VslDisclaimer } from "../../../../../components/ui/dictionary-meaning";
 import { SignVideo } from "../../../../../components/ui/sign-video";
 import { Button } from "../../../../../components/ui-app/button";
 import { ApiError } from "../../../../../lib/app-session";
@@ -64,6 +67,7 @@ import {
 	isQuizComplete,
 	itemNeedsCameraPractice,
 	ladderStatusLabel,
+	localizedServerText,
 	MAX_QUIZ_QUESTIONS,
 	type DueOverview,
 	type QuizFormat,
@@ -131,6 +135,7 @@ function QuizMedia({
 	showFramesToggle?: boolean;
 	showMaskBadge?: boolean;
 }) {
+	const { t } = useReviewCopy();
 	const [showFrames, setShowFrames] = useState(false);
 	const fallbackImage = posterPath ?? imagePaths[0];
 
@@ -150,7 +155,7 @@ function QuizMedia({
 						<QuizFrame key={fallbackImage} src={fallbackImage} label={label} mask={masked} testId="sign-video-answer-mask" />
 					) : (
 						<div className="quiz-media-img" role="status">
-							Chưa có video hoặc ảnh mẫu khả dụng.
+							{t("qNoMedia")}
 						</div>
 					)}
 				</div>
@@ -159,7 +164,7 @@ function QuizMedia({
 			{masked && showMaskBadge && (
 				<p className="quiz-mask-badge">
 					<Eye size={14} aria-hidden="true" />
-					Đã che chữ đáp án trong lúc ôn tập.
+					{t("qMaskBadge")}
 				</p>
 			)}
 
@@ -173,13 +178,13 @@ function QuizMedia({
 						onClick={() => setShowFrames((prev) => !prev)}
 					>
 						<Layers size={16} aria-hidden="true" />
-						{showFrames ? "Ẩn chuỗi ảnh động tác" : `Xem chuỗi ${imagePaths.length} ảnh động tác`}
+						{showFrames ? t("qFramesHide") : t("qFramesShow", { count: imagePaths.length })}
 					</Button>
 					{showFrames && (
-						<section className="quiz-frames-strip" aria-label="Chuỗi ảnh mẫu của ký hiệu">
+						<section className="quiz-frames-strip" aria-label={t("qFramesAria")}>
 							{imagePaths.map((src, idx) => (
 								<div className="quiz-frame-item" key={src}>
-									<QuizFrame src={src} label={`Khung hình ${idx + 1} của ký hiệu đang ôn`} mask={masked} />
+									<QuizFrame src={src} label={t("qFrameAlt", { index: idx + 1 })} mask={masked} />
 								</div>
 							))}
 						</section>
@@ -191,20 +196,21 @@ function QuizMedia({
 }
 
 function ReviewResultMediaDetails({ question, word }: { question: QuizQuestion; word: string }) {
+	const { t } = useReviewCopy();
 	const [open, setOpen] = useState(false);
 	return (
 		<details
 			className="review-result-details"
 			onToggle={(event) => setOpen(event.currentTarget.open)}
 		>
-			<summary>Xem lại video mẫu (đã mở nhãn)</summary>
+			<summary>{t("qReplayDetails")}</summary>
 			{open && (
 				<div className="review-result-media">
 					<QuizMedia
 						videoPath={question.videoPath}
 						posterPath={question.posterPath}
 						imagePaths={question.imagePaths}
-						label={`Video mẫu ${word}`}
+						label={t("qSampleVideo", { word })}
 						masked={false}
 					/>
 				</div>
@@ -214,6 +220,8 @@ function ReviewResultMediaDetails({ question, word }: { question: QuizQuestion; 
 }
 
 export function ReviewHub() {
+	const copy = useReviewCopy();
+	const { t } = copy;
 	const { request } = useAppAccount();
 	const router = useRouter();
 	const searchParams = useSearchParams();
@@ -247,13 +255,13 @@ export function ReviewHub() {
 			})
 			.catch((error: unknown) => {
 				if (controller.signal.aborted) return;
-				setLoadError(quizErrorMessage(error, "Chưa tải được danh sách từ cần ôn. Hãy kiểm tra mạng và thử lại."));
+				setLoadError(quizErrorMessage(error, t("rhLoadFailed"), copy));
 			})
 			.finally(() => {
 				if (!controller.signal.aborted) setLoading(false);
 			});
 		return () => controller.abort();
-	}, [page, revision, request]);
+	}, [page, revision, request, copy, t]);
 
 	useEffect(() => () => activeStart.current?.abort(), []);
 
@@ -276,7 +284,7 @@ export function ReviewHub() {
 				setConflictTopicId(topicId);
 				setConflictKind(error.code);
 			}
-			setStartError(quizErrorMessage(error, "Chưa tạo được lượt ôn tập. Hãy kiểm tra mạng và thử lại."));
+			setStartError(quizErrorMessage(error, t("rhStartFailed"), copy));
 		} finally {
 			if (!controller.signal.aborted) {
 				activeStart.current = null;
@@ -294,13 +302,14 @@ export function ReviewHub() {
 			})
 		: [];
 
+	const pagerLabels = usePagerLabels(overview?.page ?? 1, overview?.pages ?? 1);
 	const backHref = highlightedTopicId ? topicHref(highlightedTopicId) : studyingRoute.next;
-	const backLabel = highlightedTopicId ? "Về chủ đề" : "Về Đang học";
+	const backLabel = highlightedTopicId ? t("rhBackTopic") : t("rhBackStudying");
 
 	return (
 		<div className="app-learning-hub review-quiz-page" data-testid="review-hub">
 			<LearningRefresh
-				title="Ôn tập"
+				title={t("rhTitle")}
 				refresh={() => setRevision((v) => v + 1)}
 				busy={loading || !!startingTopicId}
 				toolbar={false}
@@ -315,13 +324,13 @@ export function ReviewHub() {
 					<Button variant="outline" size="sm" asChild>
 						<AppLink href={todayReviewRoute.next}>
 							<Play size={15} aria-hidden="true" />
-							Ôn hôm nay
+							{t("reviewToday")}
 						</AppLink>
 					</Button>
 					<Button variant="ghost" size="sm" asChild>
 						<AppLink href={mistakesNotebookRoute.next}>
 							<BookOpen size={15} aria-hidden="true" />
-							Sổ lỗi
+							{t("mistakesNotebook")}
 						</AppLink>
 					</Button>
 				</div>
@@ -331,23 +340,23 @@ export function ReviewHub() {
 				<div className="review-hero-head">
 					<div className="review-hero-title">
 						<h1 id="review-hub-heading" ref={headingRef} tabIndex={-1}>
-							Ôn tập ký hiệu
+							{t("rhHeading")}
 						</h1>
 						<p>
-							Mỗi lượt ôn tối đa {MAX_QUIZ_QUESTIONS} từ đến hạn theo bậc giãn cách {REVIEW_LADDER_DAYS.join(" / ")} ngày.
+							{t("rhIntro", { max: MAX_QUIZ_QUESTIONS, days: REVIEW_LADDER_DAYS.join(" / ") })}
 						</p>
 					</div>
 					{!loading && overview && (
 						<span className="review-due-pill" data-empty={dueTotal === 0} data-testid="review-due-summary">
 							<RotateCcw size={16} aria-hidden="true" />
-							{dueTotal > 0 ? `${dueTotal} từ đến hạn hôm nay` : "Hôm nay không có từ cần ôn"}
+							{dueTotal > 0 ? t("rhDueSummary", { count: dueTotal }) : t("rhNoneDue")}
 						</span>
 					)}
 				</div>
 
 				{dueTotal > 0 && (
 					<fieldset className="review-mode-fieldset" disabled={!!startingTopicId}>
-						<legend>Chọn kiểu kiểm tra cho lượt ôn</legend>
+						<legend>{t("rhModeLegend")}</legend>
 						<div className="review-mode-grid">
 							<button
 								type="button"
@@ -357,9 +366,9 @@ export function ReviewHub() {
 							>
 								<strong>
 									<ListChecks size={17} aria-hidden="true" />
-									Chọn trong 4 nghĩa
+									{t("rhModeChoice")}
 								</strong>
-								<span>Xem video đã che nhãn và chọn đáp án đúng trong 4 lựa chọn.</span>
+								<span>{t("rhModeChoiceDesc")}</span>
 							</button>
 							<button
 								type="button"
@@ -369,9 +378,9 @@ export function ReviewHub() {
 							>
 								<strong>
 									<Keyboard size={17} aria-hidden="true" />
-									Gõ lại nghĩa
+									{t("rhModeRecall")}
 								</strong>
-								<span>Tự nhớ và gõ nghĩa của ký hiệu; có gợi ý khi cần (tính vào kết quả).</span>
+								<span>{t("rhModeRecallDesc")}</span>
 							</button>
 						</div>
 					</fieldset>
@@ -389,7 +398,7 @@ export function ReviewHub() {
 								disabled={!!startingTopicId}
 								onClick={() => void handleStartQuiz(conflictTopicId, "VIDEO_RECALL")}
 							>
-								{conflictKind === "QUIZ_UPDATED" ? "Tiếp tục lượt Gõ lại nghĩa đang dở" : "Chuyển sang Gõ lại nghĩa"}
+								{conflictKind === "QUIZ_UPDATED" ? t("rhContinueRecall") : t("rhSwitchRecall")}
 							</Button>
 						</div>
 					)}
@@ -397,7 +406,7 @@ export function ReviewHub() {
 			)}
 
 			{loading && !overview && (
-				<div className="review-skeleton-grid" role="status" aria-label="Đang tải danh sách ôn tập">
+				<div className="review-skeleton-grid" role="status" aria-label={t("rhLoadingAria")}>
 					{SKELETON_IDS.map((key) => (
 						<div className="review-skeleton-card" key={key}>
 							<span className="app-skeleton-line app-skeleton-title" />
@@ -414,26 +423,26 @@ export function ReviewHub() {
 			{!loading && !loadError && overview && sortedTopics.length === 0 && (
 				<section className="review-empty-card" role="status" data-testid="review-hub-empty">
 					<CheckCircle2 size={44} aria-hidden="true" />
-					<h2>Hôm nay không có từ cần ôn</h2>
+					<h2>{t("rhEmptyTitle")}</h2>
 					<p>
-						Bạn đã hoàn tất các từ đến hạn ôn tập. Hãy tiếp tục học từ mới để mở rộng vốn ký hiệu của bạn.
+						{t("rhEmptyBody")}
 					</p>
 					<div className="review-empty-actions">
 						<Button asChild>
 							<AppLink href={studyingRoute.next}>
 								<BookOpen size={16} aria-hidden="true" />
-								Về Đang học
+								{t("rhBackStudying")}
 							</AppLink>
 						</Button>
 						<Button variant="outline" asChild>
-							<AppLink href="/app/tu-dien">Khám phá chủ đề</AppLink>
+							<AppLink href="/app/tu-dien">{t("rhExploreTopics")}</AppLink>
 						</Button>
 					</div>
 				</section>
 			)}
 
 			{!loading && !loadError && overview && sortedTopics.length > 0 && (
-				<section aria-label="Chủ đề có từ đến hạn hôm nay">
+				<section aria-label={t("rhTopicsAria")}>
 					<div className="review-topic-grid" data-testid="review-topic-list">
 						{sortedTopics.map((topic) => {
 							const isStarting = startingTopicId === topic.id;
@@ -446,18 +455,18 @@ export function ReviewHub() {
 									data-testid="review-topic-card"
 								>
 									<div className="review-topic-head">
-										<h2>{topic.name}</h2>
-										<span className="review-topic-count">{topic.review} từ đến hạn</span>
+										<h2 lang="vi">{topic.name}</h2>
+										<span className="review-topic-count">{t("rhTopicDue", { count: topic.review })}</span>
 									</div>
 									<div className="review-topic-meta">
 										<span>
-											Đã nhớ {topic.remembered}/{topic.total} từ ({percent}%) · Đang học {topic.learning}
+											{t("rhTopicMeta", { remembered: topic.remembered, total: topic.total, percent, learning: topic.learning })}
 										</span>
 										<progress
 											className="review-progress-bar"
 											value={topic.remembered}
 											max={topic.total || 1}
-											aria-label={`Tiến độ ${topic.name}: ${topic.remembered} trên ${topic.total} từ`}
+											aria-label={t("rhTopicProgressAria", { name: topic.name, remembered: topic.remembered, total: topic.total })}
 										/>
 									</div>
 									<div className="review-topic-actions">
@@ -468,11 +477,11 @@ export function ReviewHub() {
 										>
 											<Play size={16} aria-hidden="true" />
 											{isStarting
-												? "Đang tạo lượt ôn…"
-												: `Bắt đầu ôn (${Math.min(topic.review, MAX_QUIZ_QUESTIONS)} từ)`}
+												? t("rhCreating")
+												: t("rhStart", { count: Math.min(topic.review, MAX_QUIZ_QUESTIONS) })}
 										</Button>
 										<Button variant="outline" asChild>
-											<AppLink href={topicHref(topic.id)}>Xem chủ đề</AppLink>
+											<AppLink href={topicHref(topic.id)}>{t("rhViewTopic")}</AppLink>
 										</Button>
 									</div>
 								</article>
@@ -484,6 +493,7 @@ export function ReviewHub() {
 						pages={overview.pages}
 						busy={loading || !!startingTopicId}
 						change={setPage}
+						labels={pagerLabels}
 					/>
 				</section>
 			)}
@@ -492,17 +502,18 @@ export function ReviewHub() {
 }
 
 export function ReviewQuizPage() {
+	const { t } = useReviewCopy();
 	const params = useParams<{ id: string }>();
 	if (!isObjectId(params.id) || params.id.length !== 24) {
 		return (
 			<div className="app-learning-hub review-quiz-page">
-				<AppHeaderContent title="Ôn tập" />
+				<AppHeaderContent title={t("rhTitle")} />
 				<section className="review-empty-card" role="alert">
 					<ShieldAlert size={40} aria-hidden="true" />
-					<h1>Không tìm thấy bài ôn tập</h1>
-					<p>Đường dẫn lượt ôn không hợp lệ hoặc đã hết hạn.</p>
+					<h1>{t("qNotFoundTitle")}</h1>
+					<p>{t("qNotFoundBody")}</p>
 					<Button asChild>
-						<AppLink href={reviewPlaceholderRoute.next}>Về trang Ôn tập</AppLink>
+						<AppLink href={reviewPlaceholderRoute.next}>{t("qBackToReview")}</AppLink>
 					</Button>
 				</section>
 			</div>
@@ -512,6 +523,8 @@ export function ReviewQuizPage() {
 }
 
 function ReviewQuizAttempt({ id }: { id: string }) {
+	const copy = useReviewCopy();
+	const { t } = copy;
 	const { request } = useAppAccount();
 	const router = useRouter();
 	const searchParams = useSearchParams();
@@ -595,13 +608,13 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 			})
 			.catch((error: unknown) => {
 				if (controller.signal.aborted) return;
-				setLoadError(quizErrorMessage(error, "Chưa tải được bài ôn tập. Hãy kiểm tra mạng và thử lại."));
+				setLoadError(quizErrorMessage(error, t("qLoadFailed"), copy));
 			})
 			.finally(() => {
 				if (!controller.signal.aborted) setLoading(false);
 			});
 		return () => controller.abort();
-	}, [id, loadRevision, request, applyQuiz, refreshTodayQueueAfter, sourceTodayParam]);
+	}, [id, loadRevision, request, applyQuiz, refreshTodayQueueAfter, sourceTodayParam, copy, t]);
 
 	useEffect(
 		() => () => {
@@ -628,7 +641,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 				await fn(controller.signal);
 			} catch (error: unknown) {
 				if (!controller.signal.aborted) {
-					setActionError(quizErrorMessage(error, fallback));
+					setActionError(quizErrorMessage(error, fallback, copy));
 					setActionErrorCode(error instanceof ApiError && typeof error.code === "string" ? error.code : "");
 					setFailedOp(tag);
 				}
@@ -639,7 +652,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 				}
 			}
 		},
-		[],
+		[copy],
 	);
 
 	const persistAnswers = useCallback(
@@ -647,9 +660,9 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 			const updated = await saveReviewQuizAnswers(request, id, nextAnswers, signal);
 			if (signal?.aborted) return;
 			applyQuiz(updated, false);
-			setSaveStatus("Đã lưu đáp án");
+			setSaveStatus(t("qSaved"));
 		},
-		[applyQuiz, id, request],
+		[applyQuiz, id, request, t],
 	);
 
 	const handleSelectChoice = useCallback(
@@ -657,12 +670,12 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 			if (quiz?.status !== "DRAFT" || quiz.kind !== "VIDEO_CHOICE" || busy) return;
 			const nextAnswers = answers.map((val, idx) => (idx === index ? optionValue : val));
 			setAnswers(nextAnswers);
-			setSaveStatus("Đang lưu…");
-			void runOp("save", "Chưa lưu được lựa chọn. Bạn vẫn có thể bấm Thử lưu lại.", async (signal) => {
+			setSaveStatus(t("qSavingEllipsis"));
+			void runOp("save", t("qErrSaveChoice"), async (signal) => {
 				await persistAnswers(nextAnswers, signal);
 			});
 		},
-		[answers, busy, index, persistAnswers, quiz, runOp],
+		[answers, busy, index, persistAnswers, quiz, runOp, t],
 	);
 
 	// Keyboard shortcuts 1-4 for VIDEO_CHOICE
@@ -698,7 +711,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 				const resp = quiz.questions[i]?.response;
 				return resp ? resp.answer : val;
 			});
-			await runOp("save", "Chưa lưu được nội dung đang nhập. Hãy thử lại.", async (signal) => {
+			await runOp("save", t("qErrSaveText"), async (signal) => {
 				await persistAnswers(safeSnapshot, signal);
 				if (!signal.aborted) {
 					setIndex(nextIndex);
@@ -716,7 +729,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 
 	function handleHint() {
 		if (!quiz || !question || question.response || busy) return;
-		void runOp("hint", "Chưa lấy được gợi ý. Hãy thử lại.", async (signal) => {
+		void runOp("hint", t("qErrHint"), async (signal) => {
 			const updated = await requestRecallHint(request, id, question.entryId, signal);
 			if (!signal.aborted) applyQuiz(updated, true);
 		});
@@ -726,10 +739,10 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 		if (!quiz || !question || question.response || busy) return;
 		const value = answers[index] ?? "";
 		if (!skip && !value.trim()) {
-			setActionError("Hãy nhập nghĩa bạn nhớ hoặc chọn “Chưa nhớ”.");
+			setActionError(t("qEnterOrSkip"));
 			return;
 		}
-		void runOp(skip ? "skip" : "check", "Chưa kiểm tra được câu trả lời. Nội dung bạn nhập vẫn được giữ.", async (signal) => {
+		void runOp(skip ? "skip" : "check", t("qErrCheck"), async (signal) => {
 			const updated = await checkRecallAnswer(request, id, question.entryId, skip ? "" : value, skip, signal);
 			if (!signal.aborted) {
 				applyQuiz(updated, false);
@@ -740,7 +753,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 
 	function handleAssessRecall(assessment: RecallAssessment) {
 		if (!quiz || !question?.response || busy) return;
-		void runOp(`assess:${assessment}`, "Chưa lưu được phần tự đối chiếu. Hãy thử lại.", async (signal) => {
+		void runOp(`assess:${assessment}`, t("qErrAssess"), async (signal) => {
 			const updated = await assessRecallAnswer(request, id, question.entryId, assessment, signal);
 			if (!signal.aborted) applyQuiz(updated, false);
 		});
@@ -751,11 +764,11 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 		if (quiz.status !== "DRAFT") return;
 		if (!isQuizComplete(quiz)) {
 			const missing = firstUnansweredIndex(quiz);
-			setActionError(`Vui lòng hoàn thành câu ${missing + 1} trước khi nộp bài.`);
+			setActionError(t("qFinishQuestion", { index: missing + 1 }));
 			void moveTo(missing);
 			return;
 		}
-		void runOp("submit", "Chưa nộp được bài ôn tập. Các câu đã trả lời vẫn được giữ lại.", async (signal) => {
+		void runOp("submit", t("qErrSubmit"), async (signal) => {
 			if (isDirty) {
 				const safeSnapshot =
 					quiz.kind === "VIDEO_RECALL"
@@ -783,7 +796,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 		const targetTopicId = quiz?.topicId;
 		if (!quiz || !targetTopicId || busy) return;
 		const nextFormat: QuizFormat = quiz.kind === "VIDEO_RECALL" ? "VIDEO_RECALL" : "VIDEO_CHOICE";
-		void runOp("next-batch", "Chưa tạo được lượt ôn tiếp theo. Hãy thử lại.", async (signal) => {
+		void runOp("next-batch", t("qErrNextBatch"), async (signal) => {
 			const nextQuiz = await startTopicReviewQuiz(request, targetTopicId, nextFormat, signal);
 			if (!signal.aborted) {
 				router.push(`${reviewPlaceholderRoute.next}/${nextQuiz.id}`);
@@ -794,8 +807,8 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	if (loading) {
 		return (
 			<div className="app-learning-hub review-quiz-page" data-testid="review-quiz-loading">
-				<AppHeaderContent title="Ôn tập" />
-				<div className="review-card" role="status" aria-label="Đang tải bài ôn tập">
+				<AppHeaderContent title={t("rhTitle")} />
+				<div className="review-card" role="status" aria-label={t("qLoadingAria")}>
 					<span className="app-skeleton-line app-skeleton-title" />
 					<span className="app-skeleton-line app-skeleton-mid" />
 				</div>
@@ -806,15 +819,15 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	if (loadError || !quiz) {
 		return (
 			<div className="app-learning-hub review-quiz-page" data-testid="review-quiz-error">
-				<AppHeaderContent title="Ôn tập" />
+				<AppHeaderContent title={t("rhTitle")} />
 				<div className="review-topbar">
 					<AppLink href={reviewPlaceholderRoute.next} className="review-back-link">
 						<ArrowLeft size={18} aria-hidden="true" />
-						Về danh sách ôn tập
+						{t("qBackToList")}
 					</AppLink>
 				</div>
 				<LearningError
-					message={loadError || "Không tìm thấy bài ôn tập."}
+					message={loadError || t("qNotFoundShort")}
 					retry={() => setLoadRevision((v) => v + 1)}
 				/>
 			</div>
@@ -824,13 +837,13 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	if (quiz.kind === "CAMERA") {
 		return (
 			<div className="app-learning-hub review-quiz-page">
-				<AppHeaderContent title="Ôn tập" />
+				<AppHeaderContent title={t("rhTitle")} />
 				<section className="review-empty-card" role="status">
 					<ShieldAlert size={40} aria-hidden="true" />
-					<h1>Lượt ôn này dùng chế độ camera</h1>
-					<p>Bạn có thể mở ứng dụng SignVoice trên điện thoại hoặc bắt đầu lượt ôn mới ngay trên web.</p>
+					<h1>{t("qCameraTitle")}</h1>
+					<p>{t("qCameraBody")}</p>
 					<Button asChild>
-						<AppLink href={reviewPlaceholderRoute.next}>Về trang Ôn tập</AppLink>
+						<AppLink href={reviewPlaceholderRoute.next}>{t("qBackToReview")}</AppLink>
 					</Button>
 				</section>
 			</div>
@@ -840,13 +853,13 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	if (quiz.status === "ABANDONED") {
 		return (
 			<div className="app-learning-hub review-quiz-page">
-				<AppHeaderContent title="Ôn tập" />
+				<AppHeaderContent title={t("rhTitle")} />
 				<section className="review-empty-card" role="status">
 					<History size={40} aria-hidden="true" />
-					<h1>Lượt ôn này đã đóng</h1>
-					<p>Một lượt ôn mới hơn đã được tạo. Bạn có thể quay về trang Ôn tập để bắt đầu lượt hiện tại.</p>
+					<h1>{t("qClosedTitle")}</h1>
+					<p>{t("qClosedBody")}</p>
 					<Button asChild>
-						<AppLink href={reviewPlaceholderRoute.next}>Về trang Ôn tập</AppLink>
+						<AppLink href={reviewPlaceholderRoute.next}>{t("qBackToReview")}</AppLink>
 					</Button>
 				</section>
 			</div>
@@ -874,21 +887,21 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 						: todayReviewRoute.next;
 		const todayNextLabel =
 			canContinueSentences && todayAfterPlan
-				? `Ôn tiếp câu đến hạn (${todayAfterPlan.sentenceBatchCount} câu)`
+				? t("qNextSentences", { count: todayAfterPlan.sentenceBatchCount })
 				: canContinueWords && todayAfterSummary
-					? `Ôn tiếp từ hôm nay (${todayAfterSummary.wordItemCount} từ)`
-					: "Về Ôn hôm nay";
+					? t("qNextWords", { count: todayAfterSummary.wordItemCount })
+					: t("qBackToday");
 
 		return (
 			<div className="app-learning-hub review-quiz-page" data-testid="review-quiz-result">
-				<AppHeaderContent title="Kết quả ôn tập" />
+				<AppHeaderContent title={t("qResultTitle")} />
 				<div className="review-topbar">
 					<AppLink
 						href={isTodaySession ? todayReviewRoute.next : reviewPlaceholderRoute.next}
 						className="review-back-link"
 					>
 						<ArrowLeft size={18} aria-hidden="true" />
-						{isTodaySession ? "Về Ôn hôm nay" : "Về danh sách ôn tập"}
+						{isTodaySession ? t("qBackToday") : t("qBackToList")}
 					</AppLink>
 				</div>
 
@@ -896,33 +909,33 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 					<div className="review-hero-head">
 						<div className="review-hero-title">
 							<h1 id="review-result-heading" ref={resultHeadingRef} tabIndex={-1}>
-								Hoàn tất lượt ôn tập
+								{t("qDoneHeading")}
 							</h1>
 							<p>
-								{topicName ? `Chủ đề: ${topicName} · ` : ""}
-								Điểm lượt này: <strong>{quiz.result.score} / 10</strong> ({buckets.solid}/{quiz.result.total} từ vững).
+								{topicName ? t.rich("qTopicPrefix", { name: topicName, vi: viTag }) : ""}
+								{t.rich("qScoreLine", { score: quiz.result.score, solid: buckets.solid, total: quiz.result.total })}
 							</p>
 						</div>
 					</div>
 
-					<dl className="review-result-stats" aria-label="Tổng hợp kết quả lượt ôn">
+					<dl className="review-result-stats" aria-label={t("qStatsAria")}>
 						<div data-tone="solid">
-							<dt>{isRecall ? "Tự nhớ vững" : "Trả lời đúng"}</dt>
+							<dt>{isRecall ? t("qStatSolidRecall") : t("qStatSolidChoice")}</dt>
 							<dd>{buckets.solid}</dd>
 						</div>
 						{isRecall ? (
 							<div>
-								<dt>Có hỗ trợ</dt>
+								<dt>{t("qStatAssisted")}</dt>
 								<dd>{buckets.assisted}</dd>
 							</div>
 						) : (
 							<div>
-								<dt>Tổng số từ</dt>
+								<dt>{t("qStatTotal")}</dt>
 								<dd>{quiz.result.total}</dd>
 							</div>
 						)}
 						<div data-tone="review">
-							<dt>Cần ôn lại</dt>
+							<dt>{t("qStatReview")}</dt>
 							<dd>{buckets.review}</dd>
 						</div>
 					</dl>
@@ -930,8 +943,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 					<div className="review-ladder-note">
 						<RotateCcw size={17} aria-hidden="true" />
 						<span>
-							Lịch ôn giãn cách <strong>{REVIEW_LADDER_DAYS.join(" → ")} ngày</strong>: từ vững được tăng bậc lịch ôn; từ
-							chưa đúng hoặc dùng gợi ý sẽ lùi bậc và giữ ở <strong>Cần ôn</strong>.
+							{t.rich("qLadderNote", { days: REVIEW_LADDER_DAYS.join(" → "), strong: strongTag })}
 						</span>
 					</div>
 
@@ -945,31 +957,33 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 						>
 							<div className="review-today-queue-copy">
 								{todayQueueLoading && !todayAfterSummary ? (
-									<strong>Đang cập nhật hàng đợi Ôn hôm nay…</strong>
+									<strong>{t("qQueueUpdating")}</strong>
 								) : todayAfterSummary ? (
 									<>
 										<strong>
 											{todayAfterSummary.mode === "limit_reached"
-												? `Bạn đã đạt mục tiêu hôm nay (${todayAfterSummary.reviewedToday ?? 0}/${todayAfterSummary.dailyLimit ?? 0})`
+												? t("qQueueCap", { done: todayAfterSummary.reviewedToday ?? 0, limit: todayAfterSummary.dailyLimit ?? 0 })
 												: todayAfterSummary.reviewedToday !== null && todayAfterSummary.dailyLimit !== null
-													? `Tiến độ hôm nay: ${todayAfterSummary.reviewedToday}/${todayAfterSummary.dailyLimit} · Còn ${todayAfterSummary.remaining ?? 0} lượt`
-													: "Hàng đợi Ôn hôm nay tạm thời chưa đầy đủ"}
+													? t("qQueueProgress", { done: todayAfterSummary.reviewedToday, limit: todayAfterSummary.dailyLimit, remaining: todayAfterSummary.remaining ?? 0 })
+													: t("qQueueIncomplete")}
 										</strong>
 										<span className="review-today-queue-sub">
 											{canContinueSentences && todayAfterPlan
-												? `Bước tiếp theo trong Ôn hôm nay: còn ${todayAfterPlan.sentenceBatchCount} câu đến hạn${todayAfterPlan.totalDueSentences > todayAfterPlan.sentenceBatchCount ? ` (tổng ${todayAfterPlan.totalDueSentences} câu)` : ""}${canContinueWords ? ` và ${todayAfterSummary.wordItemCount} từ` : ""}.`
+												? t(canContinueWords ? "qQueueNextBoth" : "qQueueNextSentences", {
+													sentences: todayAfterPlan.sentenceBatchCount,
+													total: todayAfterPlan.totalDueSentences > todayAfterPlan.sentenceBatchCount ? t("qQueueTotalSuffix", { total: todayAfterPlan.totalDueSentences }) : "",
+													words: todayAfterSummary.wordItemCount,
+												})
 												: canContinueWords
-													? `Còn ${todayAfterSummary.wordItemCount} từ đến hạn trong mục tiêu hôm nay.`
-													: todayQueueAfter?.message || "Bạn đã hoàn tất hàng đợi ôn hôm nay."}
+													? t("qQueueWordsLeft", { count: todayAfterSummary.wordItemCount })
+													: serverText(copy, todayQueueAfter?.message) || t("qQueueAllDone")}
 										</span>
 									</>
 								) : (
 									<>
-										<strong>Kết quả lượt ôn đã được lưu.</strong>
+										<strong>{t("qResultSaved")}</strong>
 										<span className="review-today-queue-sub">
-											{todayQueueError
-												? "Chưa cập nhật được phần còn lại của hàng đợi hôm nay. Bạn có thể thử lại hoặc mở Ôn hôm nay."
-												: "Quay về Ôn hôm nay để xem phần còn lại và mục tiêu ngày mới nhất."}
+											{todayQueueError ? t("qQueueFailedHint") : t("qQueueBackHint")}
 										</span>
 									</>
 								)}
@@ -982,7 +996,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 									disabled={todayQueueLoading}
 									onClick={() => refreshTodayQueueAfter()}
 								>
-									Cập nhật hàng đợi
+									{t("qUpdateQueue")}
 								</Button>
 							)}
 						</div>
@@ -1005,21 +1019,21 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 								</Button>
 								{todayNextHref !== todayReviewRoute.next && (
 									<Button variant="outline" asChild data-testid="review-today-back-queue">
-										<AppLink href={todayReviewRoute.next}>Về Ôn hôm nay</AppLink>
+										<AppLink href={todayReviewRoute.next}>{t("qBackToday")}</AppLink>
 									</Button>
 								)}
 								{buckets.review > 0 && todayNextHref !== mistakesNotebookRoute.next && (
 									<Button variant="outline" asChild>
-										<AppLink href={mistakesNotebookRoute.next}>Luyện từ sai trong Sổ lỗi</AppLink>
+										<AppLink href={mistakesNotebookRoute.next}>{t("qMistakesPractice")}</AppLink>
 									</Button>
 								)}
 								{buckets.review === 0 && !canContinueSentences && !canContinueWords && (
 									<Button variant="outline" asChild>
-										<AppLink href={studyingRoute.next}>Tiếp tục học</AppLink>
+										<AppLink href={studyingRoute.next}>{t("qKeepLearning")}</AppLink>
 									</Button>
 								)}
 								<Button variant="ghost" asChild>
-									<AppLink href="/app">Về trang chủ</AppLink>
+									<AppLink href="/app">{t("qHome")}</AppLink>
 								</Button>
 							</>
 						) : (
@@ -1033,16 +1047,16 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 									>
 										<Play size={16} aria-hidden="true" />
 										{pending === "next-batch"
-											? "Đang mở lượt tiếp…"
-											: `Ôn tiếp (${remainingDue} từ đến hạn)`}
+											? t("qOpening")
+											: t("qContinue", { count: remainingDue ?? 0 })}
 									</Button>
 								)}
 								<Button variant={canContinue ? "outline" : "default"} asChild>
-									<AppLink href={reviewPlaceholderRoute.next}>Về danh sách ôn tập</AppLink>
+									<AppLink href={reviewPlaceholderRoute.next}>{t("qBackToList")}</AppLink>
 								</Button>
 								{quiz.topicId && (
 									<Button variant="outline" asChild>
-										<AppLink href={topicHref(quiz.topicId)}>Về chủ đề</AppLink>
+										<AppLink href={topicHref(quiz.topicId)}>{t("rhBackTopic")}</AppLink>
 									</Button>
 								)}
 							</>
@@ -1052,8 +1066,9 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 
 				<section aria-labelledby="review-items-heading">
 					<h2 id="review-items-heading" className="review-section-title">
-						Chi tiết từng từ ({quiz.result.items.length})
+						{t("qItemsHeading", { count: quiz.result.items.length })}
 					</h2>
+					{copy.locale === "en" && <VslDisclaimer locale="en" variant="app" />}
 					<div className="review-result-list" data-testid="review-result-list">
 						{quiz.result.items.map((item, idx) => {
 							const outcome = classifyResultItem(item);
@@ -1063,33 +1078,36 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 							return (
 								<article className="review-result-item" key={item.entryId} data-outcome={outcome}>
 									<div className="review-result-item-head">
-										<h3>{item.word}</h3>
+										<h3 lang="vi">{item.word}</h3>
 										<span className="review-outcome-pill" data-outcome={outcome}>
 											{outcome === "solid" ? (
 												<CheckCircle2 size={14} aria-hidden="true" />
 											) : (
 												<RotateCcw size={14} aria-hidden="true" />
 											)}
-											{ladderStatusLabel(item)}
+											{ladderStatusLabel(item, undefined, copy)}
 										</span>
 									</div>
 									<p>
-										Bạn trả lời: <strong>{item.selectedAnswer || "Chưa nhớ"}</strong>
+										{t("qYourAnswer")}<strong lang={item.selectedAnswer ? "vi" : undefined}>{item.selectedAnswer || t("qDontRemember")}</strong>
 										{item.correctAnswer && item.selectedAnswer !== item.correctAnswer && (
 											<>
 												{" "}
-												· Đáp án: <strong>{item.correctAnswer}</strong>
+												· {t("qCorrectAnswer")}<strong lang="vi">{item.correctAnswer}</strong>
 											</>
 										)}
 									</p>
-									{item.feedback && <p className="review-prompt-hint">{item.feedback}</p>}
-									{meaning && <p>Nghĩa: {meaning}</p>}
-									{item.usageExample && <p className="review-prompt-hint">Ví dụ: {item.usageExample}</p>}
+									{item.feedback && (() => {
+										const feedback = localizedServerText(item.feedback, "feedback", copy);
+										return <p className="review-prompt-hint" lang={feedback.lang}>{feedback.text}</p>;
+									})()}
+									{meaning && <p>{t.rich("qMeaningLine", { meaning, vi: viTag })}</p>}
+									{item.usageExample && <p className="review-prompt-hint">{t.rich("qExampleLine", { example: item.usageExample, vi: viTag })}</p>}
 									{itemNeedsCameraPractice(item) && (
 										<div className="review-camera-note" data-testid="review-camera-required-note">
 											<span className="review-camera-note-copy">
 												<Camera size={15} aria-hidden="true" />
-												<span>Thực hành camera từ này để cập nhật tiến độ</span>
+												<span>{t("qCameraNote")}</span>
 											</span>
 											{recoveryHref && (
 												<AppLink
@@ -1098,7 +1116,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 													data-testid="review-camera-required-link"
 												>
 													<Camera size={14} aria-hidden="true" />
-													Thực hành camera
+													{t("qCameraLink")}
 												</AppLink>
 											)}
 										</div>
@@ -1119,11 +1137,11 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	if (!question) {
 		return (
 			<div className="app-learning-hub review-quiz-page">
-				<AppHeaderContent title="Ôn tập" />
+				<AppHeaderContent title={t("rhTitle")} />
 				<section className="review-empty-card" role="status">
-					<h1>Lượt ôn không có câu hỏi</h1>
+					<h1>{t("qNoQuestions")}</h1>
 					<Button asChild>
-						<AppLink href={reviewPlaceholderRoute.next}>Về trang Ôn tập</AppLink>
+						<AppLink href={reviewPlaceholderRoute.next}>{t("qBackToReview")}</AppLink>
 					</Button>
 				</section>
 			</div>
@@ -1145,21 +1163,22 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 		: undefined;
 	const recallTitle = response
 		? response.match === "EXACT" && !response.usedHint
-			? "Bạn đã tự nhớ vững"
+			? t("qRecallSolid")
 			: response.match === "EXACT"
-				? "Đúng nghĩa (đã dùng gợi ý)"
+				? t("qRecallHinted")
 				: response.match === "SKIPPED"
-					? "Cùng học lại từ này"
+					? t("qRecallSkipped")
 					: response.match === "CLOSE"
-						? "Khá gần đáp án — hãy đối chiếu"
-						: "Cùng đối chiếu với đáp án"
+						? t("qRecallClose")
+						: t("qRecallDifferent")
 		: "";
 
 	const isTodayDraft = sourceTodayParam || (!quiz.topicId && !quiz.collectionId);
+	const promptText = localizedServerText(question.prompt, "prompt", copy);
 
 	return (
 		<div className="app-learning-hub review-quiz-page" data-testid="review-quiz-attempt" data-kind={quiz.kind}>
-			<AppHeaderContent title={topicName ? `Ôn tập · ${topicName}` : isTodayDraft ? "Ôn hôm nay" : "Ôn tập"} />
+			<AppHeaderContent title={topicName ? t("qAttemptTitleTopic", { name: topicName }) : isTodayDraft ? t("reviewToday") : t("rhTitle")} />
 
 			<div className="review-topbar">
 				<AppLink
@@ -1167,30 +1186,30 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 					className="review-back-link"
 				>
 					<ArrowLeft size={18} aria-hidden="true" />
-					{isTodayDraft ? "Về Ôn hôm nay" : "Danh sách ôn tập"}
+					{isTodayDraft ? t("qBackToday") : t("qBackToListShort")}
 				</AppLink>
 				<span className="review-step-badge">
-					{isChoice ? "Chọn trong 4 nghĩa" : "Gõ lại nghĩa"} · {answered}/{total} đã xong
+					{t("qStepBadge", { mode: isChoice ? t("rhModeChoice") : t("rhModeRecall"), answered, total })}
 				</span>
 			</div>
 
 			<header className="review-attempt-header">
 				<div className="review-attempt-row">
 					<h1 ref={questionHeadingRef} tabIndex={-1}>
-						Câu {index + 1} / {total}
-						{topicName ? ` — ${topicName}` : ""}
+						{t("qQuestionOf", { index: index + 1, total })}
+						{topicName ? <> — <span lang="vi">{topicName}</span></> : ""}
 					</h1>
 					<span className="review-prompt-hint">
-						Đã hoàn thành {answered}/{total} câu
+						{t("qDoneCount", { answered, total })}
 					</span>
 				</div>
 				<progress
 					className="review-progress-bar"
 					value={answered}
 					max={total || 1}
-					aria-label={`Đã hoàn thành ${answered} trên ${total} câu`}
+					aria-label={t("qProgressAria", { answered, total })}
 				/>
-				<nav className="review-dot-nav" aria-label="Chuyển nhanh giữa các câu hỏi">
+				<nav className="review-dot-nav" aria-label={t("qDotNavAria")}>
 					{quiz.questions.map((q, idx) => (
 						<button
 							key={q.entryId}
@@ -1199,7 +1218,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 							disabled={busy}
 							data-done={isQuestionDone(quiz, idx) ? "true" : "false"}
 							aria-current={idx === index ? "step" : undefined}
-							aria-label={`Câu ${idx + 1}${isQuestionDone(quiz, idx) ? " (đã trả lời)" : ""}`}
+							aria-label={isQuestionDone(quiz, idx) ? t("qDotLabelDone", { index: idx + 1 }) : t("qDotLabel", { index: idx + 1 })}
 							onClick={() => void moveTo(idx)}
 						>
 							{idx + 1}
@@ -1211,7 +1230,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 			{quiz.libraryChanged && (
 				<div className="review-notice" role="status">
 					<ShieldAlert size={18} aria-hidden="true" />
-					<p>Nội dung thư viện vừa được cập nhật. Bạn vẫn có thể hoàn tất lượt ôn hiện tại.</p>
+					<p>{t("qLibraryChanged")}</p>
 				</div>
 			)}
 
@@ -1222,7 +1241,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 						<div className="review-alert-actions">
 							{actionErrorCode === "REVIEW_DAILY_LIMIT" ? (
 								<Button variant="outline" asChild data-testid="review-reopen-today">
-									<AppLink href={todayReviewRoute.next}>Mở lại Ôn hôm nay</AppLink>
+									<AppLink href={todayReviewRoute.next}>{t("qReopenToday")}</AppLink>
 								</Button>
 							) : (
 								<Button
@@ -1232,7 +1251,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 									onClick={handleSubmit}
 									data-testid="review-retry-submit"
 								>
-									Thử lại
+									{t("retry")}
 								</Button>
 							)}
 						</div>
@@ -1245,12 +1264,12 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 									variant="outline"
 									disabled={busy}
 									onClick={() =>
-										void runOp("save", "Chưa lưu được lựa chọn. Hãy thử lại.", (signal) =>
+										void runOp("save", t("qErrSaveChoice2"), (signal) =>
 											persistAnswers(answers, signal),
 										)
 									}
 								>
-									Thử lưu lại
+									{t("qSaveAgain")}
 								</Button>
 							</div>
 						)
@@ -1259,29 +1278,29 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 			)}
 
 			<div className="review-stage-grid">
-				<section className="review-card" aria-label="Video ký hiệu câu hỏi">
-					<h2>{question.prompt}</h2>
+				<section className="review-card" aria-label={t("qVideoAria")}>
+					<h2 lang={promptText.lang}>{promptText.text}</h2>
 					<QuizMedia
 						videoPath={question.videoPath}
 						posterPath={question.posterPath}
 						imagePaths={question.imagePaths}
-						label={`Video ký hiệu câu ${index + 1}`}
+						label={t("qVideoLabel", { index: index + 1 })}
 						masked={masked}
 						showFramesToggle
 					/>
 				</section>
 
-				<section className="review-card" aria-label="Khu vực trả lời">
+				<section className="review-card" aria-label={t("qAnswerArea")}>
 					{isChoice && question.options && (
 						<>
 							<div>
-								<h2>Chọn nghĩa đúng</h2>
+								<h2>{t("qChooseTitle")}</h2>
 								<p className="review-prompt-hint">
-									Nhấn phím 1–4 hoặc chọn trực tiếp. Máy chủ sẽ chấm điểm khi bạn nộp bài.
+									{t("qChooseHint")}
 								</p>
 							</div>
 							<fieldset className="quiz-options-list">
-								<legend className="sr-only">Các lựa chọn nghĩa của ký hiệu</legend>
+								<legend className="sr-only">{t("qOptionsLegend")}</legend>
 								{question.options.map((option, optIdx) => {
 									const selected = answers[index] === option.value;
 									const optionMasked = quizAnswerMask(option);
@@ -1299,7 +1318,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 											<span className="quiz-option-key" aria-hidden="true">
 												{optionKey}
 											</span>
-											<span>{option.label}</span>
+											<span lang="vi">{option.label}</span>
 										</button>
 									);
 									if (!option.videoPath && !option.posterPath) return optionButton;
@@ -1314,7 +1333,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 												videoPath={option.videoPath}
 												posterPath={option.posterPath}
 												imagePaths={[]}
-												label={`Video lựa chọn ${optionKey}`}
+												label={t("qOptionVideo", { key: optionKey })}
 												masked={optionMasked}
 												showMaskBadge={false}
 											/>
@@ -1324,7 +1343,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 								})}
 							</fieldset>
 							<p className="quiz-save-state" role="status" aria-live="polite">
-								{saveStatus || (answers[index] ? "Đã chọn đáp án cho câu này." : "Chưa chọn đáp án.")}
+								{saveStatus || (answers[index] ? t("qChosen") : t("qNotChosen"))}
 							</p>
 						</>
 					)}
@@ -1332,9 +1351,9 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 					{isRecall && (
 						<>
 							<div>
-								<h2>Tự nhớ và nhập nghĩa</h2>
+								<h2>{t("qRecallTitle")}</h2>
 								<p className="review-prompt-hint">
-									Gõ từ hoặc cụm từ thể hiện ký hiệu trong video. Dùng gợi ý sẽ giữ từ ở Cần ôn để củng cố.
+									{t("qRecallHint")}
 								</p>
 							</div>
 
@@ -1342,8 +1361,8 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 								<div className="quiz-hint-box" role="status" data-testid="review-recall-hint">
 									<Lightbulb size={18} aria-hidden="true" />
 									<div>
-										<strong>Gợi ý: </strong>
-										{question.hint}
+										<strong>{t("qHintLabel")}</strong>
+										<span lang="vi">{question.hint}</span>
 									</div>
 								</div>
 							)}
@@ -1357,7 +1376,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 									}}
 								>
 									<label className="quiz-recall-label" htmlFor={`recall-input-${question.entryId}`}>
-										Nghĩa của ký hiệu
+										{t("qRecallLabel")}
 										<input
 											id={`recall-input-${question.entryId}`}
 											className="quiz-recall-input"
@@ -1365,7 +1384,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 											maxLength={200}
 											autoComplete="off"
 											disabled={busy}
-											placeholder="Nhập nghĩa bạn nhớ…"
+											placeholder={t("qRecallPlaceholder")}
 											value={answers[index] ?? ""}
 											onChange={(event) => {
 												const nextValue = event.currentTarget.value;
@@ -1376,12 +1395,12 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 									<div className="quiz-recall-actions">
 										<Button type="submit" disabled={busy}>
 											<Check size={16} aria-hidden="true" />
-											{pending === "check" ? "Đang kiểm tra…" : "Kiểm tra"}
+											{pending === "check" ? t("qChecking") : t("qCheck")}
 										</Button>
 										{!question.hint && (
 											<Button type="button" variant="outline" disabled={busy} onClick={handleHint}>
 												<Lightbulb size={16} aria-hidden="true" />
-												{pending === "hint" ? "Đang lấy gợi ý…" : "Xem gợi ý"}
+												{pending === "hint" ? t("qGettingHint") : t("qGetHint")}
 											</Button>
 										)}
 										<Button
@@ -1391,7 +1410,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 											onClick={() => handleCheckRecall(true)}
 										>
 											<HelpCircle size={16} aria-hidden="true" />
-											Chưa nhớ
+											{t("qDontRemember")}
 										</Button>
 									</div>
 								</form>
@@ -1413,27 +1432,27 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 										)}
 										<span>{recallTitle}</span>
 									</div>
-									{response.answer && <p>Bạn nhập: {response.answer}</p>}
-									<p className="quiz-feedback-answer">Đáp án: {response.correctAnswer}</p>
+									{response.answer && <p>{t("qYouTyped", { answer: response.answer })}</p>}
+									<p className="quiz-feedback-answer">{t.rich("qAnswerLine", { answer: response.correctAnswer, vi: viTag })}</p>
 									{cleanQuizDefinition(response.definition) && (
-										<p>Nghĩa: {cleanQuizDefinition(response.definition)}</p>
+										<p>{t.rich("qMeaningLine", { meaning: cleanQuizDefinition(response.definition), vi: viTag })}</p>
 									)}
-									{response.usageExample && <p>Ví dụ: {response.usageExample}</p>}
+									{response.usageExample && <p>{t.rich("qExampleLine", { example: response.usageExample, vi: viTag })}</p>}
 									<p>
 										{response.match === "EXACT" && !response.usedHint
-											? "Chính xác! Từ này sẽ tăng bậc ôn sau khi bạn hoàn tất lượt."
+											? t("qRecallMsgSolid")
 											: response.match === "EXACT"
-												? "Bạn đã dùng gợi ý nên từ này vẫn giữ ở Cần ôn để củng cố."
+												? t("qRecallMsgHinted")
 												: response.match === "SKIPPED"
-													? "Không sao, hãy xem lại ký hiệu rồi ôn lại ở lượt sau."
+													? t("qRecallMsgSkipped")
 													: response.match === "CLOSE"
-														? "Câu nhập gần đúng. Hãy kiểm tra chính tả/dấu và tự đối chiếu bên dưới."
-														: "Cách diễn đạt chưa trùng khớp đáp án chuẩn. Hãy tự đối chiếu bên dưới."}
+														? t("qRecallMsgClose")
+														: t("qRecallMsgDifferent")}
 									</p>
 
 									{response.match !== "EXACT" && response.match !== "SKIPPED" && (
 										<div className="quiz-assess-group">
-											<strong>Bạn tự đối chiếu thế nào?</strong>
+											<strong>{t("qAssessAsk")}</strong>
 											<div className="quiz-assess-actions">
 												<Button
 													type="button"
@@ -1443,7 +1462,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 													onClick={() => handleAssessRecall("SAME_MEANING")}
 												>
 													<Check size={16} aria-hidden="true" />
-													Tôi diễn đạt cùng nghĩa
+													{t("qAssessSame")}
 												</Button>
 												<Button
 													type="button"
@@ -1453,11 +1472,11 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 													onClick={() => handleAssessRecall("REVIEW")}
 												>
 													<RotateCcw size={16} aria-hidden="true" />
-													Tôi cần ôn thêm
+													{t("qAssessMore")}
 												</Button>
 											</div>
 											<p className="review-prompt-hint">
-												Tự đối chiếu không cộng điểm tự nhớ; từ vẫn ở Cần ôn cho tới khi bạn tự nhớ chính xác.
+												{t("qAssessNote")}
 											</p>
 										</div>
 									)}
@@ -1474,12 +1493,12 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 							onClick={() => void moveTo(index - 1)}
 						>
 							<ArrowLeft size={16} aria-hidden="true" />
-							Câu trước
+							{t("qPrev")}
 						</Button>
 
 						{index < total - 1 ? (
 							<Button type="button" disabled={busy} onClick={() => void moveTo(index + 1)}>
-								Câu tiếp theo
+								{t("qNext")}
 								<ArrowRight size={16} aria-hidden="true" />
 							</Button>
 						) : (
@@ -1491,10 +1510,10 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 							>
 								<CheckCircle2 size={16} aria-hidden="true" />
 								{pending === "submit"
-									? "Đang chấm điểm…"
+									? t("qGrading")
 									: isChoice
-										? "Nộp bài & chấm điểm"
-										: "Hoàn tất lượt ôn"}
+										? t("qSubmitChoice")
+										: t("qFinishRecall")}
 							</Button>
 						)}
 					</footer>
@@ -1508,7 +1527,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 							data-testid="review-submit-early-btn"
 						>
 							<CheckCircle2 size={16} aria-hidden="true" />
-							{pending === "submit" ? "Đang chấm điểm…" : "Hoàn tất & nộp bài ngay"}
+							{pending === "submit" ? t("qGrading") : t("qFinishNow")}
 						</Button>
 					)}
 				</section>

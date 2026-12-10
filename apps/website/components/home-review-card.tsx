@@ -15,6 +15,8 @@ import {
 	RotateCcw,
 	WifiOff,
 } from "lucide-react";
+import { type ReviewCopyUI, useReviewCopy, viTag } from "../lib/i18n/learning-review-client";
+import { serverText } from "../lib/i18n/learning-review";
 import { sentenceReviewHref } from "../lib/sentence-api";
 import {
 	mistakesNotebookRoute,
@@ -56,51 +58,53 @@ function liveSummaryText({
 	error,
 	offline,
 	reviewQueue,
-}: Pick<HomeReviewCardProps, "model" | "busy" | "error" | "offline" | "reviewQueue">): string {
+	copy: { t },
+}: Pick<HomeReviewCardProps, "model" | "busy" | "error" | "offline" | "reviewQueue"> & { copy: ReviewCopyUI }): string {
 	if (reviewQueue) {
 		const summary = summarizeReviewQueue(reviewQueue);
 		if (summary.mode === "degraded") {
-			return "Ôn hôm nay: tạm thời chưa tải đủ hàng đợi ôn tập.";
+			return t("hrLiveDegraded");
 		}
 		if (summary.mode === "limit_reached") {
-			return "Ôn hôm nay: Bạn đã ôn xong hôm nay.";
+			return t("hrLiveDone");
 		}
 		if (summary.mode === "caught_up") {
 			if (model?.mode === "new_learner") {
-				return "Bắt đầu học: sẵn sàng chọn chủ đề đầu tiên.";
+				return t("hrLiveStart");
 			}
-			return "Ôn hôm nay: Bạn đã ôn xong hôm nay.";
+			return t("hrLiveDone");
 		}
 		const total = summary.dueTotal ?? summary.wordItemCount + summary.sentenceItemCount;
-		return `Ôn hôm nay: có ${total} mục đến hạn, ước tính ${summary.estimatedMinutes} phút.`;
+		return t("hrLiveDue", { total, minutes: summary.estimatedMinutes });
 	}
-	if (busy && !model) return "Đang tải lịch ôn tập hôm nay.";
-	if (!model && offline) return "Bạn đang ngoại tuyến. Kết nối lại mạng để cập nhật lịch ôn tập.";
-	if (!model && error) return "Chưa tải được lịch ôn tập hôm nay.";
+	if (busy && !model) return t("hrLiveLoading");
+	if (!model && offline) return t("hrLiveOffline");
+	if (!model && error) return t("hrLiveError");
 	if (!model) return "";
-	if (model.mode === "unknown") return "Ôn hôm nay: chưa tải đủ lịch ôn tập.";
+	if (model.mode === "unknown") return t("hrLiveUnknown");
 	if (model.mode === "due") {
 		const sentenceDue = model.sentenceDue ?? 0;
 		if (model.dueTotal > 0 && sentenceDue > 0) {
-			return `Ôn hôm nay: có ${model.dueTotal} từ và ${sentenceDue} câu đến hạn.`;
+			return t("hrLiveWordsSentences", { words: model.dueTotal, sentences: sentenceDue });
 		}
 		if (model.dueTotal > 0) {
-			return `Ôn hôm nay: có ${model.dueTotal} từ đến hạn.`;
+			return t("hrLiveWords", { count: model.dueTotal });
 		}
-		return `Ôn hôm nay: có ${sentenceDue} câu đến hạn.`;
+		return t("hrLiveSentences", { count: sentenceDue });
 	}
 	if (model.mode === "caught_up") {
-		return "Ôn hôm nay: Bạn đã ôn xong hôm nay.";
+		return t("hrLiveDone");
 	}
-	return "Ôn hôm nay: sẵn sàng bắt đầu học chủ đề đầu tiên.";
+	return t("hrLiveReadyFirst");
 }
 
-function DueBreakdown({ model }: { model: HomeReviewViewModel }) {
+function DueBreakdown({ model, copy }: { model: HomeReviewViewModel; copy: ReviewCopyUI }) {
+	const { t } = copy;
 	const top = model.largestDueTopic;
 	if (!top?.name) {
 		return (
 			<p className="home-review-desc">
-				Ôn đúng lúc giúp ghi nhớ ký hiệu lâu hơn theo lịch giãn cách 1 / 3 / 7 / 14 / 30 ngày.
+				{t("hrDescSpaced")}
 			</p>
 		);
 	}
@@ -109,35 +113,36 @@ function DueBreakdown({ model }: { model: HomeReviewViewModel }) {
 		<>
 			<p className="home-review-topic-line" data-testid="home-review-top-topic">
 				<span className="home-review-topic-badge">
-					{otherCount > 0 ? "Nhiều nhất" : "Chủ đề"}: {top.name} ({top.dueCount} từ)
+					{t.rich("hrTopBadge", { label: otherCount > 0 ? t("hrMostDue") : t("hrTopic"), name: top.name, count: top.dueCount, vi: viTag })}
 				</span>
 				{otherCount > 0 && (
-					<span className="home-review-topic-extra">và {otherCount} chủ đề khác</span>
+					<span className="home-review-topic-extra">{t("hrOtherTopics", { count: otherCount })}</span>
 				)}
 			</p>
 			<p className="home-review-desc">
-				Ôn đúng lúc giúp giữ ký hiệu trong trí nhớ dài hạn theo lịch 1 / 3 / 7 / 14 / 30 ngày.
+				{t("hrDescLongTerm")}
 			</p>
 		</>
 	);
 }
 
-function StreakAndGoalsAside({ model }: { model: HomeReviewViewModel }) {
+function StreakAndGoalsAside({ model, copy }: { model: HomeReviewViewModel; copy: ReviewCopyUI }) {
+	const { t } = copy;
 	const { streak, goals } = model;
 
 	const streakHeading =
 		streak.days > 0
-			? `${streak.capped && streak.windowDays >= 30 ? `${streak.days}+` : streak.days} ngày liên tiếp`
-			: "Nhịp học hôm nay";
+			? streak.capped && streak.windowDays >= 30 ? t("hrStreakCapped", { days: streak.days }) : t("hrStreakDays", { days: streak.days })
+			: t("hrStreakRhythm");
 
 	const streakNote =
 		streak.days > 0
 			? streak.studiedToday
-				? "Đã giữ nhịp hôm nay"
-				: "Học 1 bài hôm nay để nối tiếp"
+				? t("hrStreakKept")
+				: t("hrStreakContinue")
 			: streak.activeDaysInWindow > 0
-				? `Học theo nhịp của bạn · ${streak.activeDaysInWindow} ngày gần đây`
-				: "Chỉ vài phút mỗi ngày để bắt đầu thói quen";
+				? t("hrStreakWindow", { days: streak.activeDaysInWindow })
+				: t("hrStreakStart");
 
 	const recentActiveCount = streak.recentDays.filter((day) => day.active).length;
 
@@ -153,7 +158,7 @@ function StreakAndGoalsAside({ model }: { model: HomeReviewViewModel }) {
 						{streak.days > 0 ? <Flame size={18} /> : <CalendarDays size={18} />}
 					</span>
 					<div className="home-review-streak-copy">
-						<span className="home-review-aside-kicker">Chuỗi ngày học</span>
+						<span className="home-review-aside-kicker">{t("hrStreakKicker")}</span>
 						<strong className="home-review-streak-value">{streakHeading}</strong>
 					</div>
 				</div>
@@ -161,7 +166,7 @@ function StreakAndGoalsAside({ model }: { model: HomeReviewViewModel }) {
 				{streak.recentDays.length > 0 && (
 					<div className="home-review-rhythm">
 						<span className="sr-only">
-							7 ngày gần nhất: có hoạt động học hoặc ôn trong {recentActiveCount} ngày.
+							{t("hrWeekSr", { count: recentActiveCount })}
 						</span>
 						<div className="home-review-dots" aria-hidden="true">
 							{streak.recentDays.map((day) => (
@@ -170,12 +175,12 @@ function StreakAndGoalsAside({ model }: { model: HomeReviewViewModel }) {
 									className="home-review-dot"
 									data-active={day.active ? "true" : "false"}
 									data-today={day.isToday ? "true" : "false"}
-									title={`${day.date}: ${day.active ? "Đã học" : "Chưa có hoạt động"}`}
+									title={t("hrDayTitle", { date: day.date, status: day.active ? t("hrDayActive") : t("hrDayInactive") })}
 								/>
 							))}
 						</div>
 						<span className="home-review-rhythm-caption" aria-hidden="true">
-							7 ngày gần nhất
+							{t("hrLast7")}
 						</span>
 					</div>
 				)}
@@ -187,9 +192,9 @@ function StreakAndGoalsAside({ model }: { model: HomeReviewViewModel }) {
 				data-complete={goals.allCompleted ? "true" : "false"}
 			>
 				<span className="home-review-goals-line">
-					<span className="home-review-goals-label">Mục tiêu:</span>
+					<span className="home-review-goals-label">{t("hrGoals")}</span>
 					<span>
-						Từ mới{" "}
+						{t("hrGoalNew")}{" "}
 						<strong>
 							{goals.newWordsDone}/{goals.newWordsTarget}
 						</strong>
@@ -198,14 +203,14 @@ function StreakAndGoalsAside({ model }: { model: HomeReviewViewModel }) {
 						·
 					</span>
 					<span>
-						Ôn từ/câu{" "}
+						{t("hrGoalReview")}{" "}
 						<strong>
 							{goals.reviewedDone}/{goals.reviewedTarget}
 						</strong>
 					</span>
 				</span>
 				{goals.allCompleted && (
-					<span className="home-review-goals-badge">Hoàn thành</span>
+					<span className="home-review-goals-badge">{t("hrGoalDone")}</span>
 				)}
 			</div>
 		</div>
@@ -226,6 +231,8 @@ export function HomeReviewCard({
 	starterTopic,
 	onOpenGuide,
 }: HomeReviewCardProps) {
+	const copy = useReviewCopy();
+	const { t } = copy;
 	const queueSummary = reviewQueue ? summarizeReviewQueue(reviewQueue) : null;
 	const queueUnknown = queueSummary && (reviewQueue?.degraded === true ||
 		queueSummary.dueWords === null || queueSummary.dueSentences === null || queueSummary.dueTotal === null);
@@ -234,13 +241,13 @@ export function HomeReviewCard({
 			? queueUnknown || queueSummary.mode === "degraded" || !!reviewQueueError || offline
 			: model?.reviewUnknown || model?.mode === "unknown" || !!reviewQueueError || !!error || offline || staleFromCache,
 	);
-	const liveText = reviewUnknown ? "Ôn hôm nay: chưa tải đủ lịch ôn tập." : liveSummaryText({ model, busy, error, offline, reviewQueue });
+	const liveText = reviewUnknown ? t("hrLiveUnknown") : liveSummaryText({ model, busy, error, offline, reviewQueue, copy });
 
 	if (busy && !model && !reviewQueue) {
 		return (
 			<section
 				className="home-review-card home-review-skeleton-card"
-				aria-label="Ôn tập hôm nay"
+				aria-label={t("hrTodayAria")}
 				aria-busy="true"
 				data-testid="home-review-skeleton"
 			>
@@ -279,16 +286,16 @@ export function HomeReviewCard({
 						<WifiOff size={22} />
 					</span>
 					<div className="home-review-status-copy">
-						<h2 id="home-review-heading">Ôn tập hôm nay</h2>
+						<h2 id="home-review-heading">{t("hrTodayTitle")}</h2>
 						<p>
-							Bạn đang ngoại tuyến. Kết nối lại mạng để cập nhật số từ đến hạn và chuỗi ngày học.
+							{t("hrOfflineBody")}
 						</p>
 					</div>
 				</div>
 				<div className="home-review-status-actions">
 					<Button type="button" variant="outline" className="home-review-retry-btn" onClick={onRetry}>
 						<RefreshCw size={16} aria-hidden="true" />
-						Thử lại
+						{t("retry")}
 					</Button>
 				</div>
 			</section>
@@ -310,20 +317,20 @@ export function HomeReviewCard({
 						<AlertCircle size={22} />
 					</span>
 					<div className="home-review-status-copy">
-						<h2 id="home-review-heading">Ôn tập hôm nay</h2>
+						<h2 id="home-review-heading">{t("hrTodayTitle")}</h2>
 						<p>
-							Chưa tải được lịch ôn tập hôm nay. Bạn vẫn có thể mở trang Ôn tập hoặc thử tải lại.
+							{t("hrErrorBody")}
 						</p>
 					</div>
 				</div>
 				<div className="home-review-status-actions">
 					<Button type="button" variant="outline" className="home-review-retry-btn" onClick={onRetry}>
 						<RefreshCw size={16} aria-hidden="true" />
-						Thử lại
+						{t("retry")}
 					</Button>
 					<Button asChild variant="ghost" className="home-review-secondary-link">
 						<AppLink href={reviewPlaceholderRoute.next}>
-							Mở trang Ôn tập
+							{t("hrOpenReview")}
 							<ArrowRight size={16} aria-hidden="true" />
 						</AppLink>
 					</Button>
@@ -337,9 +344,11 @@ export function HomeReviewCard({
 	const suggestion = model?.continueSuggestion ?? null;
 	const continueLabel = suggestion
 		? suggestion.topicName
-			? `Học tiếp: ${suggestion.topicName}, bài ${suggestion.lessonNumber}${suggestion.word ? ` — ${suggestion.word}` : ''}`
-			: `Học tiếp: bài ${suggestion.lessonNumber}`
-		: "Khám phá chủ đề mới";
+			? suggestion.word
+				? t("hrContinueWithWord", { topic: suggestion.topicName, lesson: suggestion.lessonNumber, word: suggestion.word })
+				: t("hrContinueTopic", { topic: suggestion.topicName, lesson: suggestion.lessonNumber })
+			: t("hrContinueLesson", { lesson: suggestion.lessonNumber })
+		: t("hrExploreNew");
 
 	const effectiveMode = resolveHomeReviewMode(model?.mode, queueSummary?.mode, reviewUnknown);
 
@@ -353,15 +362,15 @@ export function HomeReviewCard({
 			: (model?.sentenceDue ?? 0);
 	const estimatedMinutes = queueSummary?.estimatedMinutes ?? 0;
 	const stubbornWordCount = queueSummary?.stubbornWordCount ?? 0;
+	const queueMessage = serverText(copy, reviewQueue?.message);
 	const queueDoneCopy =
-		queueSummary?.mode === "limit_reached" && reviewQueue?.message
-			? reviewQueue.message
+		queueSummary?.mode === "limit_reached" && queueMessage
+			? queueMessage
 			: suggestion
 				? suggestion.totalCount > 0
-					? `Không còn từ đến hạn. Tiếp tục chủ đề đang học (${suggestion.rememberedCount}/${suggestion.totalCount} từ đã nhớ).`
-					: "Không còn từ đến hạn. Bạn có thể tiếp tục bài học tiếp theo ngay."
-				: reviewQueue?.message ||
-					"Không còn từ đến hạn và bạn đã học hết các bài trong chủ đề đang theo dõi.";
+					? t("hrDoneProgress", { remembered: suggestion.rememberedCount, total: suggestion.totalCount })
+					: t("hrDoneNext")
+				: queueMessage || t("hrDoneAll");
 
 	return (
 		<section
@@ -385,32 +394,32 @@ export function HomeReviewCard({
 							) : (
 								<BookOpen size={15} aria-hidden="true" />
 							)}
-							{effectiveMode === "new_learner" ? "Bắt đầu học" : "Ôn hôm nay"}
+							{effectiveMode === "new_learner" ? t("hrStartLearning") : t("reviewToday")}
 						</span>
 						{effectiveMode === "due" && estimatedMinutes > 0 && (
 							<span className="home-review-meta-pill" data-testid="home-review-minutes">
 								<Clock size={13} aria-hidden="true" />
-								Ước tính {estimatedMinutes} phút
+								{t("hrEstimate", { minutes: estimatedMinutes })}
 							</span>
 						)}
 						{stubbornWordCount > 0 && (
 							<span className="home-review-stubborn-badge" data-testid="home-review-stubborn">
-								{stubbornWordCount} từ hay sai
+								{t("hrStubborn", { count: stubbornWordCount })}
 							</span>
 						)}
 						{effectiveMode === "due" && estimatedMinutes === 0 && (
-							<span className="home-review-cadence">Lịch 1 · 3 · 7 · 14 · 30 ngày</span>
+							<span className="home-review-cadence">{t("hrCadence")}</span>
 						)}
 						{effectiveMode === "caught_up" && (
-							<span className="home-review-done-pill">Đã hoàn tất hôm nay</span>
+							<span className="home-review-done-pill">{t("hrDonePill")}</span>
 						)}
 					</div>
 
 					{effectiveMode === "unknown" && (
 						<>
-							<h2 id="home-review-heading" className="home-review-heading">Chưa tải đủ lịch ôn tập</h2>
-							<p className="home-review-desc">Số mục đến hạn chưa xác định. Vui lòng thử lại.</p>
-							<Button onClick={() => {onRetry(); onRetryReviewQueue?.();}} disabled={busy || reviewQueueBusy}>Thử lại lịch ôn</Button>
+							<h2 id="home-review-heading" className="home-review-heading">{t("hrUnknownTitle")}</h2>
+							<p className="home-review-desc">{t("hrUnknownDesc")}</p>
+							<Button onClick={() => {onRetry(); onRetryReviewQueue?.();}} disabled={busy || reviewQueueBusy}>{t("hrRetrySchedule")}</Button>
 						</>
 					)}
 					{effectiveMode === "due" && (() => {
@@ -426,11 +435,11 @@ export function HomeReviewCard({
 											<span className="home-review-count" data-testid="home-review-due-count">
 												{wordLabelCount}
 											</span>{" "}
-											từ đến hạn ôn hôm nay
+											{t("hrDueWordsSuffix", { count: wordLabelCount })}
 											{hasSentences && (
 												<span className="home-review-sentence-sep">
 													{" "}
-													· <strong>{displaySentenceDue}</strong> câu cần ôn
+													· <strong>{displaySentenceDue}</strong> {t("hrSentencesToReview", { count: displaySentenceDue })}
 												</span>
 											)}
 										</>
@@ -439,51 +448,50 @@ export function HomeReviewCard({
 											<span className="home-review-count" data-testid="home-review-due-count">
 												{displaySentenceDue}
 											</span>{" "}
-											câu đến hạn ôn hôm nay
+											{t("hrDueSentencesSuffix", { count: displaySentenceDue })}
 										</>
 									)}
 								</h2>
 								{hasWords ? (
 									model ? (
-										<DueBreakdown model={model} />
+										<DueBreakdown model={model} copy={copy} />
 									) : (
 										<p className="home-review-desc">
-											{reviewQueue?.message ||
-												"Chọn thời lượng 5, 10 hoặc 15 phút để ôn tập các ký hiệu đến hạn."}
+											{queueMessage || t("hrPickDuration")}
 										</p>
 									)
 								) : (
 									<p className="home-review-desc">
-										Xem lại video người ký thật và chọn nghĩa đúng để giữ nhịp ghi nhớ câu dài hạn.
+										{t("hrSentenceDesc")}
 									</p>
 								)}
 								{queueSummary &&
 									queueSummary.reviewedToday !== null &&
 									queueSummary.dailyLimit !== null && (
 										<p className="home-review-budget-note" data-testid="home-review-budget">
-											Tiến độ hàng đợi hôm nay: <strong>{queueSummary.reviewedToday}/{queueSummary.dailyLimit}</strong>
-											{queueSummary.remaining !== null && ` · Còn ${queueSummary.remaining} lượt`}
+											{t("hrBudgetLabel")} <strong>{queueSummary.reviewedToday}/{queueSummary.dailyLimit}</strong>
+											{queueSummary.remaining !== null && t("hrBudgetRemaining", { remaining: queueSummary.remaining })}
 										</p>
 									)}
 								<div className="home-review-actions">
 									<Button asChild className="home-review-cta">
 										<AppLink href={primaryHref} data-testid="home-review-cta">
 											<Play size={16} aria-hidden="true" />
-											{hasWords ? "Ôn hôm nay" : `Ôn ${displaySentenceDue} câu`}
+											{hasWords ? t("reviewToday") : t("hrReviewSentences", { count: displaySentenceDue })}
 										</AppLink>
 									</Button>
 									{hasWords && hasSentences && (
 										<Button asChild variant="outline" className="home-review-secondary-cta">
 											<AppLink href={sentenceReviewHref} data-testid="home-review-sentence-cta">
 												<RotateCcw size={15} aria-hidden="true" />
-												Ôn {displaySentenceDue} câu
+												{t("hrReviewSentences", { count: displaySentenceDue })}
 											</AppLink>
 										</Button>
 									)}
 									<Button asChild variant="outline" className="home-review-secondary-cta">
 										<AppLink href={mistakesNotebookRoute.next} data-testid="home-review-mistakes-link">
 											<BookMarked size={15} aria-hidden="true" />
-											Sổ lỗi
+											{t("mistakesNotebook")}
 										</AppLink>
 									</Button>
 								</div>
@@ -494,7 +502,7 @@ export function HomeReviewCard({
 					{effectiveMode === "caught_up" && (
 						<>
 							<h2 id="home-review-heading" className="home-review-heading">
-								Bạn đã ôn xong hôm nay
+								{t("hrAllDoneTitle")}
 							</h2>
 							<p className="home-review-desc">{queueDoneCopy}</p>
 							<div className="home-review-actions">
@@ -511,7 +519,7 @@ export function HomeReviewCard({
 								<Button asChild variant="outline" className="home-review-secondary-cta">
 									<AppLink href={mistakesNotebookRoute.next} data-testid="home-review-mistakes-link">
 										<BookMarked size={15} aria-hidden="true" />
-										Sổ lỗi
+										{t("mistakesNotebook")}
 									</AppLink>
 								</Button>
 							</div>
@@ -521,16 +529,16 @@ export function HomeReviewCard({
 					{effectiveMode === "new_learner" && (
 						<>
 							<h2 id="home-review-heading" className="home-review-heading">
-								Bắt đầu học chủ đề đầu tiên
+								{t("hrFirstTopicTitle")}
 							</h2>
 							<p className="home-review-desc">
-								Chọn một chủ đề đang xuất bản để xem video mẫu và luyện ký hiệu đầu tiên — có thể học không cần camera.
+								{t("hrFirstTopicDesc")}
 							</p>
 							<div className="home-review-actions">
 								<Button asChild className="home-review-cta">
 									<AppLink href="/app/tu-dien" data-testid="home-review-cta">
 										<BookOpen size={16} aria-hidden="true" />
-										Bắt đầu học chủ đề đầu tiên
+										{t("hrStartFirstTopic")}
 										<ArrowRight size={16} aria-hidden="true" />
 									</AppLink>
 								</Button>
@@ -541,7 +549,7 @@ export function HomeReviewCard({
 											data-testid="home-first-lesson-direct"
 										>
 											<Play size={15} aria-hidden="true" />
-											Học ngay: {starterTopic.name} ({starterTopic.wordCount} từ)
+											{t.rich("hrLearnNow", { name: starterTopic.name, count: starterTopic.wordCount, vi: viTag })}
 										</AppLink>
 									</Button>
 								)}
@@ -554,7 +562,7 @@ export function HomeReviewCard({
 										onClick={onOpenGuide}
 									>
 										<Compass size={15} aria-hidden="true" />
-										Xem hướng dẫn nhanh
+										{t("hrQuickGuide")}
 									</Button>
 								)}
 							</div>
@@ -562,16 +570,16 @@ export function HomeReviewCard({
 					)}
 				</div>
 
-				{model && <StreakAndGoalsAside model={model} />}
+				{model && <StreakAndGoalsAside model={model} copy={copy} />}
 			</div>
 
 			{(reviewQueueError || queueUnknown || queueSummary?.mode === "degraded") && onRetryReviewQueue && (
 				<div className="home-review-stale" data-testid="home-review-queue-soft-error" role="status">
 					<span className="home-review-stale-msg">
 						<AlertCircle size={15} aria-hidden="true" />
-						{queueUnknown && reviewQueue?.message
-							? reviewQueue.message
-							: reviewQueueError || "Tạm thời chưa tải được hàng đợi ôn hôm nay."}
+						{queueUnknown && queueMessage
+							? queueMessage
+							: reviewQueueError || t("hrQueueSoftError")}
 					</span>
 					<Button
 						type="button"
@@ -580,7 +588,7 @@ export function HomeReviewCard({
 						disabled={reviewQueueBusy}
 						onClick={onRetryReviewQueue}
 					>
-						Thử lại
+						{t("retry")}
 					</Button>
 				</div>
 			)}
@@ -594,8 +602,8 @@ export function HomeReviewCard({
 							<RefreshCw size={15} aria-hidden="true" />
 						)}
 						{offline
-							? "Đang ngoại tuyến · Hiển thị dữ liệu đã lưu trong phiên."
-							: model?.reviewUnknown ? "Chưa tải đủ lịch ôn tập. Số câu đến hạn chưa xác định." : "Chưa cập nhật được dữ liệu mới · Đang giữ số liệu gần nhất."}
+							? t("hrOfflineStale")
+							: model?.reviewUnknown ? t("hrUnknownStale") : t("hrKeepingLatest")}
 					</span>
 					<Button
 						type="button"
@@ -604,7 +612,7 @@ export function HomeReviewCard({
 						disabled={busy}
 						onClick={onRetry}
 					>
-						Thử lại
+						{t("retry")}
 					</Button>
 				</div>
 			)}
