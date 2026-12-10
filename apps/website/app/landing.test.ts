@@ -16,25 +16,40 @@ test("landing header CSS avoids fixed nav width wrap cap and collapses below 102
   assert.match(globalsCss, /\.site-header:not\(\.auth-header\) \.brand span\s*\{[^}]*clip-path:\s*inset\(50%\)/s, "visually hidden wordmark must remain accessible to screen readers");
 });
 
-test("landing copy reflects 2026-12-09 live features without misleading claims", () => {
+test("landing copy reflects 2026-12-09 live features without misleading claims in both VI and EN", () => {
   const landingSrc = fs.readFileSync(path.join(websiteDir, "app/landing.tsx"), "utf8");
+  const viLandingSrc = fs.readFileSync(path.join(websiteDir, "messages/vi/landing.ts"), "utf8");
+  const enLandingSrc = fs.readFileSync(path.join(websiteDir, "messages/en/landing.ts"), "utf8");
   // No false claim about live server AI recognition or misleading 96% score
-  assert.equal(landingSrc.includes("đọc khung hình qua máy chủ AI"), false);
-  assert.equal(landingSrc.includes("96%"), false);
-  // Accurately notes on-device camera practice and disabled server AI
-  assert.match(landingSrc, /21 khớp (?:bàn )?tay/);
-  assert.match(landingSrc, /AI[^.\n]*đang tắt/i);
-  // Reflects live features: ~3.8k VSL400 dictionary, Ôn hôm nay, Sổ lỗi, Phần thưởng, cross-device resume
-  assert.match(landingSrc, /3\.800/);
-  assert.match(landingSrc, /VSL400/);
-  assert.match(landingSrc, /Ôn hôm nay/);
-  assert.match(landingSrc, /Sổ lỗi/);
-  assert.match(landingSrc, /Phần thưởng/);
-  assert.match(landingSrc, /xuyên thiết bị|giữa web và ứng dụng Android/);
-  // Reflects auth & privacy truths: no guest trial, no Facebook login, 7-day permanent deletion
-  assert.match(landingSrc, /không còn chế độ dùng thử cho khách/i);
-  assert.match(landingSrc, /không hỗ trợ đăng nhập Facebook/i);
-  assert.match(landingSrc, /7 ngày chờ/);
+  for (const src of [landingSrc, viLandingSrc, enLandingSrc]) {
+    assert.equal(src.includes("đọc khung hình qua máy chủ AI"), false);
+    assert.equal(src.includes("96%"), false);
+  }
+  // VI copy accurately notes on-device camera practice, disabled server AI, and live features
+  assert.match(viLandingSrc, /21 khớp (?:bàn )?tay/);
+  assert.match(viLandingSrc, /AI[^.\n]*đang tắt/i);
+  assert.match(viLandingSrc, /3\.800/);
+  assert.match(viLandingSrc, /VSL400/);
+  assert.match(viLandingSrc, /Ôn hôm nay/);
+  assert.match(viLandingSrc, /Sổ lỗi/);
+  assert.match(viLandingSrc, /Phần thưởng/);
+  assert.match(viLandingSrc, /xuyên thiết bị|giữa web và ứng dụng Android/);
+  assert.match(viLandingSrc, /không còn chế độ dùng thử cho khách/i);
+  assert.match(viLandingSrc, /không hỗ trợ đăng nhập Facebook/i);
+  assert.match(viLandingSrc, /7 ngày chờ/);
+  // EN copy reflects the same factual truths concisely
+  assert.match(enLandingSrc, /21[- ]landmark|21 hand landmarks/i);
+  assert.match(enLandingSrc, /AI[^.\n]*disabled/i);
+  assert.match(enLandingSrc, /3,800/);
+  assert.match(enLandingSrc, /VSL400/);
+  assert.match(enLandingSrc, /Today's Review/);
+  assert.match(enLandingSrc, /Mistake Notebook/);
+  assert.match(enLandingSrc, /Rewards/);
+  assert.match(enLandingSrc, /between web and Android|across devices/);
+  assert.match(enLandingSrc, /no longer offers a guest trial/i);
+  assert.match(enLandingSrc, /Facebook sign-in is not supported/i);
+  assert.match(enLandingSrc, /7-day grace period/i);
+  // Legal links remain wired on the landing page
   assert.match(landingSrc, /href="\/data-deletion"/);
   assert.match(landingSrc, /href="\/privacy"/);
 });

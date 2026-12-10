@@ -1,6 +1,6 @@
 ﻿import assert from "node:assert/strict";
 import { test } from "node:test";
-import { authMessage, authUrl, safeReturn, signedInDestination, validateAuth } from "../lib/auth-rules.ts";
+import { authMessage, authNotice, authUrl, safeReturn, signedInDestination, validateAuth } from "../lib/auth-rules.ts";
 import { clearSessionHint, publishSession } from "../lib/auth-session.ts";
 
 const form = { email: " A+b@Example.COM ", password: "longpass1", displayName: " Tên ", confirmation: "longpass1", accepted: true };
@@ -192,6 +192,35 @@ test("maps rate limiting, lockout and invalid credentials without exposing upstr
   assert.match(authMessage("register", 409, "AUTH_EMAIL_ALREADY_EXISTS"), /đã được sử dụng/);
   assert.equal(authMessage("forgot", 500, "upstream private detail"), authMessage("forgot", 500));
   assert.doesNotMatch(authMessage("login", 429, undefined, "<script>"), /script/);
+});
+
+test("returns localized English validation, notices, and auth error messages without leaking details", () => {
+  const invalid = validateAuth("register", { email: "bad", password: "short", displayName: "a", confirmation: "diff", accepted: false }, "en");
+  assert.ok("errors" in invalid && invalid.errors);
+  assert.match(invalid.errors.email ?? "", /valid email/i);
+  assert.match(invalid.errors.password ?? "", /8–128 characters/i);
+  assert.match(invalid.errors.displayName ?? "", /2–50 characters/i);
+  assert.match(invalid.errors.confirmation ?? "", /don't match/i);
+  assert.match(invalid.errors.accepted ?? "", /agree to the terms/i);
+
+  assert.match(authNotice("registered", "en") ?? "", /Account created/i);
+  assert.match(authNotice("expired", "en") ?? "", /session has expired/i);
+  assert.match(authNotice("account-deleted", "en") ?? "", /closed.*retained/i);
+  assert.equal(authNotice("unknown", "en"), undefined);
+
+  assert.match(authMessage("login", 429, "TOO_MANY_REQUESTS", "43", "en"), /43s/);
+  assert.match(authMessage("login", 423, "AUTH_ACCOUNT_LOCKED", undefined, "en"), /locked/i);
+  assert.match(authMessage("login", 401, "AUTH_INVALID_CREDENTIALS", undefined, "en"), /Incorrect email or password/i);
+  assert.match(authMessage("register", 409, "AUTH_EMAIL_ALREADY_EXISTS", undefined, "en"), /already in use/i);
+  assert.match(authMessage("login", 403, "USER_DISABLED", undefined, "en"), /can't sign in/i);
+  assert.match(authMessage("login", 400, "BAD_REQUEST", undefined, "en"), /doesn't have a password/i);
+  assert.match(authMessage("oauth", 0, "OAUTH_CANCELLED", undefined, "en"), /canceled/i);
+  assert.match(authMessage("oauth", 0, "OAUTH_ACCOUNT_COLLISION", undefined, "en"), /already exists/i);
+  assert.match(authMessage("oauth", 0, "OAUTH_STATE_INVALID", undefined, "en"), /expired or is invalid/i);
+  assert.match(authMessage("oauth", 0, "OAUTH_IDENTITY_INVALID", undefined, "en"), /Google account/i);
+  assert.match(authMessage("oauth", 0, "OAUTH_DISABLED", undefined, "en"), /unavailable/i);
+  assert.equal(authMessage("forgot", 500, "upstream private detail", undefined, "en"), authMessage("forgot", 500, "", undefined, "en"));
+  assert.doesNotMatch(authMessage("login", 429, undefined, "<script>", "en"), /script/);
 });
 
 test("publishes only the Flutter JSON hints after validating server metadata", () => {

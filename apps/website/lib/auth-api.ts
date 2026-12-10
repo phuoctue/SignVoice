@@ -1,6 +1,7 @@
 ﻿import { authMessage, type AuthMode } from "./auth-rules.ts";
 import { record } from "./auth-session.ts";
 import { markNewAccount } from "./first-run.ts";
+import type { Locale } from "./i18n/types.ts";
 
 type Operation = AuthMode | "oauth";
 const endpoints: Record<Operation, string> = {
@@ -25,7 +26,7 @@ export const browserRequest: RequestInit = {
   redirect: "error",
 };
 
-export async function requestAuth(operation: Operation, body: object) {
+export async function requestAuth(operation: Operation, body: object, locale: Locale = "vi") {
   const response = await fetch(`/api/v1/auth/${endpoints[operation]}`, {
     ...browserRequest,
     method: "POST",
@@ -42,7 +43,7 @@ export async function requestAuth(operation: Operation, body: object) {
   }
   const code = record(payload?.error)?.code;
   throw new AuthRequestError(
-    authMessage(operation, response.status, typeof code === "string" ? code : undefined, response.headers.get("Retry-After")),
+    authMessage(operation, response.status, typeof code === "string" ? code : undefined, response.headers.get("Retry-After"), locale),
     response.status, data,
   );
 }

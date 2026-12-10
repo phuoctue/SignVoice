@@ -26,7 +26,7 @@
 .eyebrow span, .demo-heading :where(p) span { width: 8px; height: 8px; border-radius: 50%; background: var(--positive); }
 .hero h1 {
   width: 100%;
-  font-size: clamp(2.55rem, min(11cqi, 6.4vw), 6.75rem);
+  font-size: clamp(min(2.55rem, 13cqi), min(11cqi, 6.4vw), 6.75rem);
   font-weight: 630;
   letter-spacing: -0.05em;
   line-height: 0.98;
@@ -73,7 +73,7 @@
   overflow: hidden; contain: layout style;
 }
 .stage-chrome {
-  display: grid; grid-template-columns: 39px minmax(0, 1fr) 70px; align-items: center; gap: 12px;
+  display: grid; grid-template-columns: 39px minmax(0, 1fr) auto; align-items: center; gap: 12px;
   min-height: 49px; padding: 12px 18px; border-bottom: 1px solid rgba(255, 255, 255, .08);
   background: rgba(5, 7, 26, .6);
 }
@@ -86,7 +86,7 @@
 }
 .stage-badge {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 70px; min-height: 24px; justify-self: end; white-space: nowrap;
+  min-width: 70px; min-height: 24px; justify-self: end; white-space: nowrap;
 }
 .stage-grid {
   display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
@@ -481,10 +481,10 @@ main:has(.motion-strip :checked) :is(
   .mockup-dict-card:last-child { display: none; }
 }
 @media (max-width: 460px) {
-  .proof { gap: 4px; padding: 12px 6px; }
+  .proof { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); gap: 8px 4px; padding: 12px 6px; }
   .proof > li { gap: 5px; flex-direction: column; align-items: center; justify-content: start; text-align: center; padding-inline: 3px; }
   .proof svg { width: 18px; height: 18px; }
-  .proof strong { font-size: clamp(.8rem, 3.4vw, 1.02rem); white-space: nowrap; }
+  .proof strong { font-size: clamp(.8rem, 3.4vw, 1.02rem); }
   .proof p { font-size: .72rem; line-height: 1.38; }
   .small-feature { grid-template-columns: 1fr; }
   .small-feature > div { padding-inline-end: 0; }

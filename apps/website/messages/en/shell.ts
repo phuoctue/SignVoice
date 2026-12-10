@@ -39,5 +39,6 @@ export default {
   privacy: "Privacy",
   dataDeletion: "Delete data",
   tagline: "SignVoice · Learn Vietnamese Sign Language.",
+  siteDescription: "Look up signs, watch reference videos, and practice Vietnamese Sign Language with SignVoice.",
   videoSources: "Video sources: QIPEDC, KhangCN/Video_VSL (Apache 2.0) and namwu/ViSignLanguage-Video (CC BY 4.0).",
 } satisfies Record<keyof typeof vi, string>;
