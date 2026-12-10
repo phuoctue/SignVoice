@@ -1,4 +1,12 @@
 import viApp from "../messages/vi/app.ts";
+import viCommunication from "../messages/vi/communication.ts";
+import enCommunication from "../messages/en/communication.ts";
+import viConversation from "../messages/vi/conversation.ts";
+import enConversation from "../messages/en/conversation.ts";
+import viHome from "../messages/vi/home.ts";
+import enHome from "../messages/en/home.ts";
+import viRewards from "../messages/vi/rewards.ts";
+import enRewards from "../messages/en/rewards.ts";
 import viAppDictionary from "../messages/vi/appDictionary.ts";
 import enAppDictionary from "../messages/en/appDictionary.ts";
 import viAdmin from "../messages/vi/admin.ts";
@@ -36,6 +44,10 @@ function checkMessages(base: Record<string, string>, translated: Record<string, 
 
 test("all namespaces have complete VI/EN keys, parameters, and rich tags", () => {
   checkMessages(viShell, enShell);
+  checkMessages(viCommunication, enCommunication);
+  checkMessages(viConversation, enConversation);
+  checkMessages(viHome, enHome);
+  checkMessages(viRewards, enRewards);
   checkMessages(viApp, enApp);
   checkMessages(viAdmin, enAdmin);
   checkMessages(viLearningStudy, enLearningStudy);

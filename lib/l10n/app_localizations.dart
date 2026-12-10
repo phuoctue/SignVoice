@@ -98,6 +98,132 @@ abstract class AppLocalizations {
     Locale('vi'),
   ];
 
+  /// No description provided for @noticeReminderTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đến giờ học ký hiệu'**
+  String get noticeReminderTitle;
+
+  /// No description provided for @noticeReminderBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dành vài phút học và ôn lại ký hiệu cùng SignVoice nhé.'**
+  String get noticeReminderBody;
+
+  /// No description provided for @noticeStudyChannel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhắc học'**
+  String get noticeStudyChannel;
+
+  /// No description provided for @noticeStudyChannelDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch học do bạn lựa chọn'**
+  String get noticeStudyChannelDescription;
+
+  /// No description provided for @noticeUpdatesChannel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông báo SignVoice'**
+  String get noticeUpdatesChannel;
+
+  /// No description provided for @noticeUpdatesDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ mới và ôn tập ký hiệu'**
+  String get noticeUpdatesDescription;
+
+  /// No description provided for @noticeTestTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhắc học SignVoice'**
+  String get noticeTestTitle;
+
+  /// No description provided for @noticeTestBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông báo trên thiết bị đã hoạt động. Cùng học ký hiệu nhé!'**
+  String get noticeTestBody;
+
+  /// No description provided for @noticeScheduleTestTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử lịch nhắc học SignVoice'**
+  String get noticeScheduleTestTitle;
+
+  /// No description provided for @noticeScheduleTestBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch nhắc trên điện thoại đã hoạt động.'**
+  String get noticeScheduleTestBody;
+
+  /// No description provided for @noticePermissionRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hãy cho phép thông báo trong Cài đặt ứng dụng.'**
+  String get noticePermissionRequired;
+
+  /// No description provided for @noticeInboxError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa tải được thông báo. Hãy thử lại.'**
+  String get noticeInboxError;
+
+  /// No description provided for @noticePushRegisterError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa đăng ký được push. Nhắc học trên máy vẫn hoạt động độc lập.'**
+  String get noticePushRegisterError;
+
+  /// No description provided for @noticePushRetryError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa đăng ký được push. Hãy thử lại khi có mạng.'**
+  String get noticePushRetryError;
+
+  /// No description provided for @noticeDisplayError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa hiện được thông báo. Kiểm tra quyền của ứng dụng.'**
+  String get noticeDisplayError;
+
+  /// No description provided for @noticePushInitializeError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa khởi tạo được push Firebase. Nhắc học trên máy vẫn dùng được.'**
+  String get noticePushInitializeError;
+
+  /// No description provided for @noticeUpdateError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa cập nhật được thông báo trên thiết bị.'**
+  String get noticeUpdateError;
+
+  /// No description provided for @noticeScheduleMissing.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch chưa được cài trên máy.'**
+  String get noticeScheduleMissing;
+
+  /// No description provided for @noticeScheduleError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa cài được lịch nhắc trên điện thoại. Hãy kiểm tra quyền và thử lại.'**
+  String get noticeScheduleError;
+
+  /// No description provided for @noticeInitializeError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa khởi tạo được thông báo trên máy này.'**
+  String get noticeInitializeError;
+
+  /// No description provided for @noticeTestScheduleMissing.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa cài được lịch thử.'**
+  String get noticeTestScheduleMissing;
+
   /// SignVoice interface: back
   ///
   /// In vi, this message translates to:

@@ -1,5 +1,6 @@
 "use client";
 import { useT } from "../lib/i18n/client";
+import { useLocale } from "next-intl";
 
 
 import {RewardAchievements} from './reward-achievements';
@@ -31,6 +32,7 @@ export const NotificationContext = createContext<Inbox | null>(null);
 
 export function useNotifications(): Inbox | null {
   const t = useT("app");
+  const locale = useLocale();
   const { request, isGuest, id: accountId } = useAppAccount();
   const [inbox, setInbox] = useState<Inbox>({ unread: 0 });
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
@@ -67,7 +69,7 @@ export function useNotifications(): Inbox | null {
       try {
         const next = await request("/api/v1/users/notifications", (value) => {
           const unread = record(value)?.unread;
-          if (typeof unread === "number" && Number.isSafeInteger(unread) && unread >= 0) return { unread, total: typeof record(value)?.total === "number" ? Number(record(value)?.total) : undefined, items: decodeInbox(value) ?? [] };
+          if (typeof unread === "number" && Number.isSafeInteger(unread) && unread >= 0) return { unread, total: typeof record(value)?.total === "number" ? Number(record(value)?.total) : undefined, items: decodeInbox(value, locale) ?? [] };
         }, { signal: controller.signal });
         if (!controller.signal.aborted && readRevision === revision.current) {setInbox(next); showBrowserReminders(accountId, next.items);}
         delay = NOTIFICATION_INTERVAL;
@@ -108,7 +110,7 @@ export function useNotifications(): Inbox | null {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("signvoice:notifications-read", onRead);
     };
-  }, [request, isGuest, accountId]);
+  }, [request, isGuest, accountId, locale]);
   const reload = () => window.dispatchEvent(new Event("signvoice:notifications-read"));
   const remove = (id: string) => {
     const signal = lifetime.current?.signal;

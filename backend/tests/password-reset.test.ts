@@ -16,8 +16,8 @@ let app: Application;
 const ids: string[] = [];
 const oldPassword = 'ResetOldPassword123';
 const newPassword = 'ResetNewPassword456';
-const messages: Array<{email: string; token: string}> = [];
-const send = vi.spyOn(mail, 'sendPasswordResetEmail').mockImplementation(async (email, token) => { messages.push({email,token}); });
+const messages: Array<{email: string; token: string; language?: string}> = [];
+const send = vi.spyOn(mail, 'sendPasswordResetEmail').mockImplementation(async (email, token, language) => { messages.push({email,token,language}); });
 const previousMail = { user: env.SMTP_USER, pass: env.SMTP_PASS, from: env.SMTP_FROM, origin: env.PASSWORD_RESET_ORIGIN };
 
 beforeAll(async () => {
@@ -52,6 +52,16 @@ async function requestLink(email: string): Promise<string> {
 }
 
 describe('SMTP password recovery', () => {
+  it.each(['vi', 'en', undefined])('uses recipient settings language %s without revealing unknown addresses', async language => {
+    const user = await account();
+    if (language) await UserSettings.updateOne({userId: user.id}, {$set: {language}});
+    else await UserSettings.deleteOne({userId: user.id});
+    const known = await request(app).post('/api/v1/auth/forgot-password').send({email: user.email}).expect(200);
+    expect(messages.find(item => item.email === user.email)?.language).toBe(language || 'vi');
+    const count = messages.length;
+    const unknown = await request(app).post('/api/v1/auth/forgot-password').send({email: `unknown-${randomUUID()}@example.com`}).expect(200);
+    expect(unknown.body).toEqual(known.body); expect(messages.length).toBe(count);
+  });
   it('stores only a token hash, never exposes the token in API responses or user data', async () => {
     const user = await account();
     const response = await request(app).post('/api/v1/auth/forgot-password').send({email:user.email.toUpperCase()}).expect(200);

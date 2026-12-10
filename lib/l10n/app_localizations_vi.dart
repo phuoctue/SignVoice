@@ -10,6 +10,79 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
+  String get noticeReminderTitle => 'Đến giờ học ký hiệu';
+
+  @override
+  String get noticeReminderBody =>
+      'Dành vài phút học và ôn lại ký hiệu cùng SignVoice nhé.';
+
+  @override
+  String get noticeStudyChannel => 'Nhắc học';
+
+  @override
+  String get noticeStudyChannelDescription => 'Lịch học do bạn lựa chọn';
+
+  @override
+  String get noticeUpdatesChannel => 'Thông báo SignVoice';
+
+  @override
+  String get noticeUpdatesDescription => 'Từ mới và ôn tập ký hiệu';
+
+  @override
+  String get noticeTestTitle => 'Nhắc học SignVoice';
+
+  @override
+  String get noticeTestBody =>
+      'Thông báo trên thiết bị đã hoạt động. Cùng học ký hiệu nhé!';
+
+  @override
+  String get noticeScheduleTestTitle => 'Thử lịch nhắc học SignVoice';
+
+  @override
+  String get noticeScheduleTestBody =>
+      'Lịch nhắc trên điện thoại đã hoạt động.';
+
+  @override
+  String get noticePermissionRequired =>
+      'Hãy cho phép thông báo trong Cài đặt ứng dụng.';
+
+  @override
+  String get noticeInboxError => 'Chưa tải được thông báo. Hãy thử lại.';
+
+  @override
+  String get noticePushRegisterError =>
+      'Chưa đăng ký được push. Nhắc học trên máy vẫn hoạt động độc lập.';
+
+  @override
+  String get noticePushRetryError =>
+      'Chưa đăng ký được push. Hãy thử lại khi có mạng.';
+
+  @override
+  String get noticeDisplayError =>
+      'Chưa hiện được thông báo. Kiểm tra quyền của ứng dụng.';
+
+  @override
+  String get noticePushInitializeError =>
+      'Chưa khởi tạo được push Firebase. Nhắc học trên máy vẫn dùng được.';
+
+  @override
+  String get noticeUpdateError => 'Chưa cập nhật được thông báo trên thiết bị.';
+
+  @override
+  String get noticeScheduleMissing => 'Lịch chưa được cài trên máy.';
+
+  @override
+  String get noticeScheduleError =>
+      'Chưa cài được lịch nhắc trên điện thoại. Hãy kiểm tra quyền và thử lại.';
+
+  @override
+  String get noticeInitializeError =>
+      'Chưa khởi tạo được thông báo trên máy này.';
+
+  @override
+  String get noticeTestScheduleMissing => 'Chưa cài được lịch thử.';
+
+  @override
   String get back => 'Quay lại';
 
   @override

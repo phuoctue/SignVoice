@@ -1,5 +1,9 @@
 "use client";
+import { appErrorMessage } from "../../../../lib/i18n/errors";
 
+
+import { useLocale } from "next-intl";
+import { useT } from "../../../../lib/i18n/client";
 import { ArrowDown, ArrowUp, Check, ExternalLink, History as HistoryIcon, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -15,7 +19,7 @@ import {
 	type ConversationItem,
 	type ConversationPage,
 	type ConversationSortColumn,
-	conversationFilters,
+	getConversationFilters,
 	conversationPageSizes,
 	decodeConversation,
 	decodeConversationPage,
@@ -26,6 +30,8 @@ import "./hoi-thoai.css";
 const ModalDialog = dynamic(() => import("../tu-dien/library-controls").then((module) => module.ModalDialog));
 
 export default function ConversationsPage() {
+  const c = useT("conversation");
+  const locale = useLocale();
 	const { request } = useAppAccount();
 	const desktop = useDesktopLayout();
 	const [input, setInput] = useState("");
@@ -62,7 +68,7 @@ export default function ConversationsPage() {
 					search: targetSearch,
 					filter: targetFilter,
 				});
-				const result = await request(url, (raw) => decodeConversationPage(raw), {
+				const result = await request(url, (raw) => decodeConversationPage(raw, Date.now(), locale), {
 					signal: controller.signal,
 				});
 				if (controller.signal.aborted || version !== requestVersion.current) return;
@@ -70,16 +76,16 @@ export default function ConversationsPage() {
 				if (targetPage > result.pages) {
 					setPage(result.pages);
 				}
-			} catch {
+			} catch (error) {
 				if (controller.signal.aborted || version !== requestVersion.current) return;
-				setError("Không thể tải lịch sử hội thoại. Vui lòng thử lại.");
+				setError(appErrorMessage(error, locale));
 			} finally {
 				if (!controller.signal.aborted && version === requestVersion.current) {
 					setBusy(false);
 				}
 			}
 		},
-		[request, page, limit, search, filter],
+		[request, page, limit, search, filter, locale],
 	);
 
 	useEffect(() => {
@@ -125,7 +131,7 @@ export default function ConversationsPage() {
 		try {
 			const updated = await request(
 				`/api/v1/conversations/${item.id}`,
-				(raw) => decodeConversation(raw),
+				(raw) => decodeConversation(raw, Date.now(), locale),
 				{
 					method: "PATCH",
 					body: { favorite: !item.favorite },
@@ -146,8 +152,8 @@ export default function ConversationsPage() {
 					items: prev.items.map((row) => (row.id === item.id ? updated : row)),
 				};
 			});
-		} catch {
-			notify.error("Không lưu được thay đổi.");
+		} catch (error) {
+			notify.error(appErrorMessage(error, locale));
 		} finally {
 			setMutatingId(undefined);
 		}
@@ -165,8 +171,8 @@ export default function ConversationsPage() {
 			);
 			setDeleteTarget(null);
 			await load();
-		} catch {
-			notify.error("Chưa xóa được hội thoại.");
+		} catch (error) {
+			notify.error(appErrorMessage(error, locale));
 		} finally {
 			setMutatingId(undefined);
 		}
@@ -184,8 +190,8 @@ export default function ConversationsPage() {
 			setConfirmClearAll(false);
 			setData({ items: [], total: 0, page: 1, pages: 1 });
 			setPage(1);
-		} catch {
-			notify.error("Chưa xóa được lịch sử.");
+		} catch (error) {
+			notify.error(appErrorMessage(error, locale));
 		} finally {
 			setClearing(false);
 		}
@@ -199,7 +205,7 @@ export default function ConversationsPage() {
 
 	return (
 		<div className="conv-page" data-testid="conversations-page">
-			<AppHeaderContent title={desktop ? "Hội thoại" : "Lịch sử"} />
+			<AppHeaderContent title={desktop ? c("conversations") : c("history")} />
 
 			<div className="conv-toolbar">
 				<button
@@ -210,7 +216,7 @@ export default function ConversationsPage() {
 					data-testid="conversations-refresh"
 				>
 					<MaterialIcon name="refresh" className="size-[18px]" />
-					<span>Làm mới</span>
+					<span>{c("refresh")}</span>
 				</button>
 			</div>
 
@@ -227,8 +233,8 @@ export default function ConversationsPage() {
 						type="search"
 						className="conv-search-input"
 						value={input}
-						placeholder="Tìm kiếm hội thoại..."
-						aria-label="Tìm kiếm hội thoại"
+						placeholder={c("searchConversations")}
+						aria-label={c("searchConversations2")}
 						data-testid="conversations-search"
 						onChange={(event) => handleSearchChange(event.currentTarget.value)}
 					/>
@@ -236,7 +242,7 @@ export default function ConversationsPage() {
 						<button
 							type="button"
 							className="conv-icon-btn"
-							aria-label="Xóa từ khóa"
+							aria-label={c("clearSearch")}
 							onClick={() => {
 								window.clearTimeout(debounceRef.current);
 								setInput("");
@@ -250,8 +256,8 @@ export default function ConversationsPage() {
 				</form>
 			</search>
 
-			<fieldset className="conv-chips" aria-label="Lọc loại hội thoại">
-				{conversationFilters.map((item) => {
+			<fieldset className="conv-chips" aria-label={c("filterConversationType")}>
+				{getConversationFilters(locale).map((item) => {
 					const selected = filter === item.id;
 					return (
 						<button
@@ -277,7 +283,7 @@ export default function ConversationsPage() {
 					<div
 						className="lib-progress"
 						role="progressbar"
-						aria-label="Đang tải hội thoại"
+						aria-label={c("loadingConversations")}
 						data-testid="conversations-loading"
 					/>
 				)}
@@ -295,17 +301,15 @@ export default function ConversationsPage() {
 						type="button"
 						className="conv-refresh-btn"
 						onClick={() => void load()}
-					>
-						Thử lại
-					</button>
+					>{c("tryAgain")}</button>
 				</div>
 			)}
 
 			{!busy && !error && items.length === 0 && (
 				<div className="lib-empty" role="status" data-testid="conversations-empty">
 					<HistoryIcon size={56} aria-hidden="true" />
-					<h2>Chưa có hội thoại phù hợp</h2>
-					<p>Lưu nội dung từ một phiên giao tiếp để xem lại tại đây.</p>
+					<h2>{c("noMatchingConversations")}</h2>
+					<p>{c("saveContentFromACommunicationSessionToViewIt")}</p>
 				</div>
 			)}
 
@@ -313,12 +317,12 @@ export default function ConversationsPage() {
 				<>
 					<section
 						className="conv-table-card"
-						aria-label="Danh sách hội thoại"
+						aria-label={c("conversationList")}
 						data-testid="conversations-table"
 					>
 						<div className="conv-table-head">
-							<h2>{total} hội thoại</h2>
-							<p>Sắp xếp áp dụng cho trang hiện tại</p>
+							<h2>{total} {c("conversations2")}</h2>
+							<p>{c("sortingAppliesToTheCurrentPage")}</p>
 						</div>
 						<div className="conv-table-wrap">
 							<table className="conv-table">
@@ -338,7 +342,7 @@ export default function ConversationsPage() {
 												className="conv-sort-btn"
 												onClick={() => handleSort("content")}
 											>
-												<span>Nội dung</span>
+												<span>{c("content")}</span>
 												{sortColumn === "content" &&
 													(sortAsc ? (
 														<ArrowUp size={15} aria-hidden="true" />
@@ -361,7 +365,7 @@ export default function ConversationsPage() {
 												className="conv-sort-btn"
 												onClick={() => handleSort("direction")}
 											>
-												<span>Loại hội thoại</span>
+												<span>{c("conversationType")}</span>
 												{sortColumn === "direction" &&
 													(sortAsc ? (
 														<ArrowUp size={15} aria-hidden="true" />
@@ -384,7 +388,7 @@ export default function ConversationsPage() {
 												className="conv-sort-btn"
 												onClick={() => handleSort("createdAt")}
 											>
-												<span>Thời gian</span>
+												<span>{c("time")}</span>
 												{sortColumn === "createdAt" &&
 													(sortAsc ? (
 														<ArrowUp size={15} aria-hidden="true" />
@@ -393,7 +397,7 @@ export default function ConversationsPage() {
 													))}
 											</button>
 										</th>
-										<th>Thao tác</th>
+										<th>{c("actions")}</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -404,7 +408,7 @@ export default function ConversationsPage() {
 													href={`/app/hoi-thoai/${item.id}`}
 													className="conv-content-link"
 												>
-													{item.shortContent}
+										<span lang={item.shortContent === item.content ? "vi" : undefined}>{item.shortContent}</span>
 												</AppLink>
 											</td>
 											<td>
@@ -426,8 +430,8 @@ export default function ConversationsPage() {
 													<AppLink
 														href={`/app/hoi-thoai/${item.id}`}
 														className="conv-icon-btn"
-														aria-label="Mở hội thoại"
-														title="Mở hội thoại"
+														aria-label={c("openConversation")}
+														title={c("openConversation")}
 													>
 														<ExternalLink size={18} aria-hidden="true" />
 													</AppLink>
@@ -436,10 +440,10 @@ export default function ConversationsPage() {
 														className="conv-icon-btn"
 														data-favorite={item.favorite}
 														aria-label={
-															item.favorite ? "Bỏ yêu thích" : "Yêu thích"
+															item.favorite ? c("removeFavorite") : c("favorite")
 														}
 														title={
-															item.favorite ? "Bỏ yêu thích" : "Yêu thích"
+															item.favorite ? c("removeFavorite") : c("favorite")
 														}
 														aria-pressed={item.favorite}
 														disabled={mutatingId === item.id}
@@ -456,8 +460,8 @@ export default function ConversationsPage() {
 														type="button"
 														className="conv-icon-btn"
 														data-danger="true"
-														aria-label="Xóa hội thoại"
-														title="Xóa hội thoại"
+														aria-label={c("deleteConversation")}
+														title={c("deleteConversation")}
 														disabled={mutatingId === item.id}
 														onClick={() => setDeleteTarget(item)}
 													>
@@ -474,7 +478,7 @@ export default function ConversationsPage() {
 
 					<section
 						className="conv-cards"
-						aria-label="Danh sách hội thoại"
+						aria-label={c("conversationList")}
 						data-testid="conversations-cards"
 					>
 						{items.map((item) => (
@@ -483,7 +487,7 @@ export default function ConversationsPage() {
 									href={`/app/hoi-thoai/${item.id}`}
 									className="conv-card-link"
 								>
-									<span className="conv-card-title">{item.content}</span>
+									<span className="conv-card-title"><span lang="vi">{item.content}</span></span>
 									<span className="conv-card-meta">
 										{item.label} · {item.relativeTime}
 									</span>
@@ -493,7 +497,7 @@ export default function ConversationsPage() {
 										type="button"
 										className="conv-icon-btn"
 										data-favorite={item.favorite}
-										aria-label={item.favorite ? "Bỏ yêu thích" : "Yêu thích"}
+										aria-label={item.favorite ? c("removeFavorite") : c("favorite")}
 										aria-pressed={item.favorite}
 										disabled={mutatingId === item.id}
 										onClick={() => void toggleFavorite(item)}
@@ -507,7 +511,7 @@ export default function ConversationsPage() {
 										type="button"
 										className="conv-icon-btn"
 										data-danger="true"
-										aria-label="Xóa hội thoại"
+										aria-label={c("deleteConversation")}
 										disabled={mutatingId === item.id}
 										onClick={() => setDeleteTarget(item)}
 									>
@@ -520,9 +524,9 @@ export default function ConversationsPage() {
 
 					<div className="conv-footer">
 						<label className="conv-page-size">
-							<span>Hiển thị</span>
+							<span>{c("show")}</span>
 							<select
-								aria-label="Số hội thoại mỗi trang"
+								aria-label={c("conversationsPerPage")}
 								value={limit}
 								disabled={busy}
 								onChange={(event) => {
@@ -539,23 +543,23 @@ export default function ConversationsPage() {
 						</label>
 
 						{pages > 1 && (
-							<nav className="conv-pager" aria-label="Phân trang hội thoại">
+							<nav className="conv-pager" aria-label={c("conversationPages")}>
 								<button
 									type="button"
 									className="conv-icon-btn"
-									aria-label="Trang trước"
+									aria-label={c("previousPage")}
 									disabled={busy || page <= 1}
 									onClick={() => setPage((p) => Math.max(1, p - 1))}
 								>
 									<MaterialIcon name="chevron_left" className="size-6" />
 								</button>
 								<span>
-									Trang {page}/{pages}
+									{c("pageOf", { page, pages })}
 								</span>
 								<button
 									type="button"
 									className="conv-icon-btn"
-									aria-label="Trang sau"
+									aria-label={c("nextPage")}
 									disabled={busy || page >= pages}
 									onClick={() => setPage((p) => Math.min(pages, p + 1))}
 								>
@@ -578,8 +582,8 @@ export default function ConversationsPage() {
 					<Trash2 size={18} aria-hidden="true" />
 					<span>
 						{hasActiveFilter
-							? "Bỏ bộ lọc để xóa tất cả"
-							: "Xóa tất cả hội thoại"}
+							? c("clearFiltersToDeleteAll")
+							: c("deleteAllConversations")}
 					</span>
 				</button>
 			</div>
@@ -590,29 +594,25 @@ export default function ConversationsPage() {
 					if (!mutatingId) setDeleteTarget(null);
 				}}
 				canClose={!mutatingId}
-				ariaLabel="Xóa hội thoại?"
+				ariaLabel={c("deleteConversation2")}
 				testId="conversation-delete-dialog"
 				panelClassName="conv-dialog"
 			>
-				<h2>Xóa hội thoại?</h2>
-				<p>Hội thoại này sẽ được xóa khỏi lịch sử.</p>
+				<h2>{c("deleteConversation2")}</h2>
+				<p>{c("thisConversationWillBeRemovedFromHistory")}</p>
 				<div className="conv-dialog-actions">
 					<button
 						type="button"
 						className="conv-btn conv-btn-outline"
 						disabled={Boolean(mutatingId)}
 						onClick={() => setDeleteTarget(null)}
-					>
-						Hủy
-					</button>
+					>{c("cancel")}</button>
 					<button
 						type="button"
 						className="conv-btn conv-btn-danger-solid"
 						disabled={Boolean(mutatingId)}
 						onClick={() => void confirmDeleteSingle()}
-					>
-						Xóa hội thoại
-					</button>
+					>{c("deleteConversation")}</button>
 				</div>
 			</ModalDialog>}
 
@@ -622,32 +622,25 @@ export default function ConversationsPage() {
 					if (!clearing) setConfirmClearAll(false);
 				}}
 				canClose={!clearing}
-				ariaLabel={`Xóa toàn bộ ${total} hội thoại?`}
+				ariaLabel={c("deleteAllConversations2", { count: total })}
 				testId="conversations-clear-dialog"
 				panelClassName="conv-dialog"
 			>
-				<h2>Xóa toàn bộ {total} hội thoại?</h2>
-				<p>
-					Thao tác này xóa tất cả {total} hội thoại trong tài khoản, kể cả các
-					trang khác. Không thể hoàn tác.
-				</p>
+				<h2>{c("deleteAllConversations2", { count: total })}</h2>
+				<p>{c("deleteAllExplanation", { count: total })}</p>
 				<div className="conv-dialog-actions">
 					<button
 						type="button"
 						className="conv-btn conv-btn-outline"
 						disabled={clearing}
 						onClick={() => setConfirmClearAll(false)}
-					>
-						Hủy
-					</button>
+					>{c("cancel")}</button>
 					<button
 						type="button"
 						className="conv-btn conv-btn-danger-solid"
 						disabled={clearing}
 						onClick={() => void handleClearAll()}
-					>
-						Xóa {total} hội thoại
-					</button>
+					>{c("deleteCount", { count: total })}</button>
 				</div>
 			</ModalDialog>}
 		</div>

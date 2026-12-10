@@ -3,11 +3,15 @@ export { getLocale, getMessages, getTranslations as getT } from "next-intl/serve
 import type { Locale } from "./types";
 
 export async function getAppMessages(locale: Locale) {
-  const [app, errors] = await Promise.all([
+  const [app, errors, communication, conversation, home, rewards] = await Promise.all([
     import(`../../messages/${locale}/app.ts`).then(module => module.default),
     import(`../../messages/${locale}/errors.ts`).then(module => module.default),
+    import(`../../messages/${locale}/communication.ts`).then(module => module.default),
+    import(`../../messages/${locale}/conversation.ts`).then(module => module.default),
+    import(`../../messages/${locale}/home.ts`).then(module => module.default),
+    import(`../../messages/${locale}/rewards.ts`).then(module => module.default),
   ]);
-  return { app, errors };
+  return { app, errors, communication, conversation, home, rewards };
 }
 
 export async function getLearningStudyMessages(locale: Locale) {

@@ -10,6 +10,82 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get noticeReminderTitle => 'Time to learn signs';
+
+  @override
+  String get noticeReminderBody =>
+      'Take a few minutes to learn and review signs with SignVoice.';
+
+  @override
+  String get noticeStudyChannel => 'Study reminders';
+
+  @override
+  String get noticeStudyChannelDescription => 'Your chosen study schedule';
+
+  @override
+  String get noticeUpdatesChannel => 'SignVoice notifications';
+
+  @override
+  String get noticeUpdatesDescription => 'New signs and sign review';
+
+  @override
+  String get noticeTestTitle => 'SignVoice study reminder';
+
+  @override
+  String get noticeTestBody =>
+      'Device notifications are working. Let\'s learn signs!';
+
+  @override
+  String get noticeScheduleTestTitle => 'SignVoice study schedule test';
+
+  @override
+  String get noticeScheduleTestBody =>
+      'Your phone\'s reminder schedule is working.';
+
+  @override
+  String get noticePermissionRequired =>
+      'Allow notifications in the app settings.';
+
+  @override
+  String get noticeInboxError => 'Could not load notifications. Try again.';
+
+  @override
+  String get noticePushRegisterError =>
+      'Could not register push notifications. On-device study reminders still work independently.';
+
+  @override
+  String get noticePushRetryError =>
+      'Could not register push notifications. Try again when online.';
+
+  @override
+  String get noticeDisplayError =>
+      'Could not show the notification. Check app permissions.';
+
+  @override
+  String get noticePushInitializeError =>
+      'Could not initialize Firebase push notifications. On-device study reminders still work.';
+
+  @override
+  String get noticeUpdateError =>
+      'Could not update notifications on this device.';
+
+  @override
+  String get noticeScheduleMissing =>
+      'The schedule has not been installed on this device.';
+
+  @override
+  String get noticeScheduleError =>
+      'Could not schedule reminders on your phone. Check permissions and try again.';
+
+  @override
+  String get noticeInitializeError =>
+      'Could not initialize notifications on this device.';
+
+  @override
+  String get noticeTestScheduleMissing =>
+      'Could not install the test schedule.';
+
+  @override
   String get back => 'Back';
 
   @override

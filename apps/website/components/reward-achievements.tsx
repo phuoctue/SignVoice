@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "../lib/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import { useAppAccount } from "./app-session-guard";
 import { decodeRewards, type EarnedReward } from "../lib/rewards";
@@ -8,6 +9,7 @@ import { AppLink } from "./app-link";
 import { FramePreview } from "./reward-cosmetics";
 import "./rewards.css";
 export function RewardAchievements() {
+  const c = useT("rewards");
 	const { request, isGuest, id } = useAppAccount();
 	const [queue, setQueue] = useState<EarnedReward[]>([]);
 	const [error, setError] = useState("");
@@ -62,7 +64,7 @@ export function RewardAchievements() {
 			shown.current++;
 			setQueue((q) => q.slice(1));
 		} catch {
-			setError("Chưa lưu được. Hãy thử lại.");
+			setError(c("unableToSavePleaseTryAgain"));
 		} finally {
 			setBusy(false);
 		}
@@ -70,19 +72,15 @@ export function RewardAchievements() {
 	if (shown.current >= 3)
 		return (
 			<aside className="reward-popup" aria-live="polite">
-				<p>Bạn còn {queue.length} phần thưởng mới.</p>
-				<AppLink href="/app/phan-thuong" onClick={() => setQueue([])}>
-					Xem tất cả
-				</AppLink>
-				<Button variant="ghost" onClick={() => setQueue([])}>
-					Để sau
-				</Button>
+				<p>{c("remainingRewards", { count: queue.length })}</p>
+				<AppLink href="/app/phan-thuong" onClick={() => setQueue([])}>{c("viewAll")}</AppLink>
+				<Button variant="ghost" onClick={() => setQueue([])}>{c("later")}</Button>
 			</aside>
 		);
 	return (
 		<aside
 			className="reward-popup"
-			aria-label="Phần thưởng mới"
+			aria-label={c("newReward")}
 			aria-live="polite"
 		>
 			<FramePreview
@@ -90,25 +88,19 @@ export function RewardAchievements() {
 				styleKey={grant.frameStyle}
 				icon={grant.icon}
 			/>
-			<strong>Bạn nhận được phần thưởng mới</strong>
+			<strong>{c("youEarnedANewReward")}</strong>
 			<h3>{grant.name}</h3>
 			<p>{grant.message || grant.description}</p>
 			<div>
-				<Button disabled={busy} onClick={() => void accept()}>
-					Nhận
-				</Button>
+				<Button disabled={busy} onClick={() => void accept()}>{c("claim")}</Button>
 				{["TITLE", "AVATAR_FRAME", "AVATAR_PICTURE"].includes(grant.kind) && (
 					<Button
 						disabled={busy}
 						variant="outline"
 						onClick={() => void accept(true)}
-					>
-						Đeo ngay
-					</Button>
+					>{c("equipNow")}</Button>
 				)}
-				<AppLink href="/app/phan-thuong" onClick={() => void accept()}>
-					Xem phần thưởng
-				</AppLink>
+				<AppLink href="/app/phan-thuong" onClick={() => void accept()}>{c("viewRewards")}</AppLink>
 			</div>
 			{error && <p role="status">{error}</p>}
 		</aside>
