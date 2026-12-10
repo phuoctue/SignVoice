@@ -1,3 +1,6 @@
+import { useAppLabel } from "../lib/i18n/app-label";
+
+import { useT } from "../lib/i18n/client";
 import { clsx } from "clsx";
 import { Bell, BookOpen, Hand } from "lucide-react";
 import type { ReactNode } from "react";
@@ -6,33 +9,36 @@ import { LearningTabs } from "./learning-tabs";
 import { dictionaryLabel, routeIcons } from "./app-shell";
 
 /** Static introductions without account data, in the markup of their page, so the main text is in the first paint. */
-const intros: Record<string, ReactNode> = {
-  "/app": <div className="app-home"><h2 className="home-mobile-prompt">{appIntros.home}</h2></div>,
+function previewIntros(label: (value: string) => string): Record<string, ReactNode> { return {
+  "/app": <div className="app-home"><h2 className="home-mobile-prompt">{label(appIntros.home)}</h2></div>,
   "/app/tu-dien": <div className="app-learning-hub">
     <LearningTabs selected={0} mobileSecondary pending />
-    <div className="hub-page-heading"><h1>{appIntros.dictionaryTitle}</h1><span className="app-preview-refresh" aria-hidden="true" /></div>
-    <p className="hub-intro">{appIntros.dictionary}</p>
+    <div className="hub-page-heading"><h1>{label(appIntros.dictionaryTitle)}</h1><span className="app-preview-refresh" aria-hidden="true" /></div>
+    <p className="hub-intro">{label(appIntros.dictionary)}</p>
   </div>,
-};
+}; }
 
-const communicateIntro = <div className="comm-page"><div className="comm-intro">
-  <h1>{appIntros.communicateTitle}</h1><p>{appIntros.communicate}</p>
-</div></div>;
+function previewCommunicate(label: (value: string) => string) { return <div className="comm-page"><div className="comm-intro">
+  <h1>{label(appIntros.communicateTitle)}</h1><p>{label(appIntros.communicate)}</p>
+</div></div>; }
 
 const isCurrent = (path: string, href: string) => path === href || (href !== "/app" && path.startsWith(`${href}/`));
 
 /** Not links: leaving while the session refresh is in flight could lose the rotated cookie. */
 function PreviewNav({ routes, path, item }: { routes: typeof desktopRoutes; path: string; item: string }) {
-  return <ul>{routes.map(({ id, label, next }) => {
+  const label = useAppLabel();
+  return <ul>{routes.map(({ id, label: routeLabel, next }) => {
     const Icon = routeIcons[id];
     return <li key={id}>
-      <span className={clsx(item, isCurrent(path, next) && "is-current")}><Icon size={20} /><span>{label}</span></span>
+      <span className={clsx(item, isCurrent(path, next) && "is-current")}><Icon size={20} /><span>{label(routeLabel)}</span></span>
     </li>;
   })}</ul>;
 }
 
 /** The frame of the app without any account data, shown until the session is verified. Also rendered on the server. */
 export function SessionPreview({ path }: { path: string }) {
+  const label = useAppLabel();
+  const t = useT("app");
   const communicate = isCommunicatePath(path);
   const staff = isCurrent(path, staffRoute.next);
   const Title = communicate || path === "/app/tu-dien" ? "span" : "h1";
@@ -43,7 +49,7 @@ export function SessionPreview({ path }: { path: string }) {
       {!staff && <>
         <span className="app-brand">
           <span className="app-brand-mark"><Hand size={21} /></span>
-          <span><strong>SignVoice</strong><small>Giao tiếp ký hiệu Việt</small></span>
+          <span><strong>SignVoice</strong><small>{t("vietnameseSignCommunication")}</small></span>
         </span>
         <div className="app-preview-nav"><PreviewNav routes={desktopRoutes} path={path} item="app-nav-sidebar" /></div>
       </>}
@@ -55,19 +61,19 @@ export function SessionPreview({ path }: { path: string }) {
             <span className="app-brand-mark"><Hand size={17} /></span><strong>SignVoice</strong>
           </span>}
           <Title className={clsx("app-preview-title truncate", brandHeader && "app-preview-sr")}>
-            <span className="app-preview-desktop">{appTitle(path, true)}</span>
-            <span className="app-preview-mobile">{appTitle(path, false)}</span>
+            <span className="app-preview-desktop">{label(appTitle(path, true))}</span>
+            <span className="app-preview-mobile">{label(appTitle(path, false))}</span>
           </Title>
         </div>
         <div className="app-header-actions" aria-hidden="true">
-          <span className="app-header-action app-dictionary-link"><BookOpen size={20} /><span className="app-dictionary-text">{dictionaryLabel}</span></span>
+          <span className="app-header-action app-dictionary-link"><BookOpen size={20} /><span className="app-dictionary-text">{label(dictionaryLabel)}</span></span>
           <span className="app-header-action"><Bell size={20} /></span>
           <span className="app-skeleton-line app-preview-account" />
         </div>
       </header>
       <main aria-busy="true" data-testid="app-loading">
-        <p role="status" className="sr-only">Đang xác minh phiên đăng nhập…</p>
-        {communicate ? communicateIntro : intros[path]}
+        <p role="status" className="sr-only">{t("verifyingYourSession")}</p>
+        {communicate ? previewCommunicate(label) : previewIntros(label)[path]}
         <div className="app-preview-blocks" aria-hidden="true">
           <span className="app-skeleton-line app-skeleton-title" />
           <span className="app-skeleton-line app-skeleton-mid" />

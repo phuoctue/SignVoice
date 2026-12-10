@@ -168,7 +168,7 @@ registerHooks({
 		if (c.parentURL === target.href) {
 			if (s === "react") return { url: react, shortCircuit: true };
 			if (s === "react/jsx-runtime") return { url: jsx, shortCircuit: true };
-			if (s === "next/navigation") {
+			if (s === "next/navigation" || s.endsWith("/i18n/app-navigation")) {
 				return {
 					url: data(
 						`export const useParams=()=>({id:${JSON.stringify(QUIZ_ID)}});export const useRouter=()=>({push(){},replace(){}});export const useSearchParams=()=>new URLSearchParams();`,

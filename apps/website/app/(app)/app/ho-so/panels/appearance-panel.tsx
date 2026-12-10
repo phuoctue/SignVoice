@@ -1,4 +1,8 @@
 "use client";
+import { useAppLabel } from "../../../../../lib/i18n/app-label";
+import { useLocalePreferences } from "../../../../../lib/i18n/client";
+import { useT } from "../../../../../lib/i18n/client";
+
 
 import { useEffect } from "react";
 import { applyDisplayPrefs } from "../../../../../lib/display-prefs";
@@ -18,6 +22,9 @@ function applyTheme(mode: string) {
 }
 
 export function AppearancePanel() {
+  const label = useAppLabel();
+  const t = useT("app");
+  const language = useLocalePreferences();
   const state = usePreferences();
   const { data, saving, save } = state;
 
@@ -26,29 +33,34 @@ export function AppearancePanel() {
   }, [data]);
 
   return <PreferencesFrame state={state}>
+    <fieldset className="account-field-group account-language" disabled={language.busy}>
+      <legend className="account-field-label">{t("language")}</legend>
+      <p className="account-hint-note">{t("languageHint")}</p>
+      {(["vi", "en"] as const).map(locale => <label key={locale}><input type="radio" name="account-language" value={locale} checked={language.locale === locale} onChange={() => void language.switchLocale(locale)} />{locale === "en" ? "English" : "Tiếng Việt"}</label>)}
+    </fieldset>
     {data && <>
       <div className="account-field-group">
-        <span className="account-field-label">Chủ đề</span>
-        <fieldset className="account-segmented" aria-label="Chủ đề">
-          {modes.map(([mode, label]) => <button key={mode} type="button" className="account-segment" aria-pressed={data.theme === mode} disabled={saving}
-            onClick={() => void save({ theme: mode }).then((ok) => ok && applyTheme(mode))}>{label}</button>)}
+        <span className="account-field-label">{t("theme")}</span>
+        <fieldset className="account-segmented" aria-label={t("theme")}>
+          {modes.map(([mode, modeLabel]) => <button key={mode} type="button" className="account-segment" aria-pressed={data.theme === mode} disabled={saving}
+            onClick={() => void save({ theme: mode }).then((ok) => ok && applyTheme(mode))}>{label(modeLabel)}</button>)}
         </fieldset>
       </div>
       <div className="account-field-group">
         <div className="account-slider-head">
-          <span className="account-field-label">Cỡ chữ</span>
+          <span className="account-field-label">{t("fontSize")}</span>
           <span className="account-slider-value">{Math.round(data.fontSize)}px ({Math.round(data.fontSize / 16 * 100)}%)</span>
         </div>
-        <fieldset className="account-size-grid" aria-label="Cỡ chữ">
+        <fieldset className="account-size-grid" aria-label={t("fontSize")}>
           {sizes.map((size) => <button key={size} type="button" className="account-size-btn" title={`${size}px`} aria-pressed={Math.round(data.fontSize) === size} disabled={saving}
             onClick={() => void save({ fontSize: size }).then((ok) => ok && applyDisplayPrefs(size, data.highContrast))}>{size}</button>)}
         </fieldset>
       </div>
       <div className="account-row-divider">
-        <Switch id="high-contrast" label="Tương phản cao" checked={data.highContrast} disabled={saving}
+        <Switch id="high-contrast" label={t("highContrast")} checked={data.highContrast} disabled={saving}
           change={(highContrast) => void save({ highContrast }).then((ok) => ok && applyDisplayPrefs(data.fontSize, highContrast))} />
       </div>
-      <p className="account-hint-note">Áp dụng ngay và đồng bộ theo tài khoản.</p>
+      <p className="account-hint-note">{t("appliedImmediatelyAndSyncedToYourAccount")}</p>
     </>}
   </PreferencesFrame>;
 }

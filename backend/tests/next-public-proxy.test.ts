@@ -840,19 +840,19 @@ describe('opt-in Next public routing', () => {
     }
   });
 
-  it('admits only English equivalents of public and auth documents, not English app or assets', async () => {
+  it('admits English public, auth and allowlisted app documents, with no prefixed API or assets', async () => {
     const { default: express } = await import('express');
     const { createNextPublicProxy } = await import('../src/next-public-proxy');
     const app = express();
     app.use(createNextPublicProxy(new URL(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`), [previewOrigin]));
-    for (const path of ['/en', '/en/', '/en/tu-dien', '/en/tu-dien/0123456789abcdef01234567', ...authPaths.map(path => `/en${path}`)]) {
+    for (const path of ['/en', '/en/', '/en/app', '/en/app/ho-so', '/en/app/thong-bao', '/en/app/tu-dien/on-tap/hom-nay', '/en/app/quan-tri', '/en/tu-dien', '/en/tu-dien/0123456789abcdef01234567', ...authPaths.map(path => `/en${path}`)]) {
       await request(app).get(path).expect(200, /Next shell/).expect('Cache-Control', 'no-store');
       expect(hits.at(-1)?.url).toBe(path);
       await request(app).head(path).expect(200);
       await request(app).post(path).expect(405);
     }
     const count = hits.length;
-    for (const path of ['/en/app', '/en/app/ho-so', '/en/api/v1/users/settings', '/en/_next/static/x.js', '/en/dang-nhap/x', '/EN', '/en-extra', '/en//', '/en/robots.txt']) {
+    for (const path of ['/en/app/unknown', '/en/app/ho-so/unknown', '/en/api/v1/users/settings', '/en/_next/static/x.js', '/en/dang-nhap/x', '/EN', '/en-extra', '/en//', '/en/robots.txt']) {
       await request(app).get(path).expect(404);
     }
     expect(hits).toHaveLength(count);

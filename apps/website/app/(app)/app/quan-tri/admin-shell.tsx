@@ -18,7 +18,7 @@ import {
 	Users,
 	X,
 } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { usePathname } from "../../../../lib/i18n/app-navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
 import { NotificationBell } from "../../../../components/app-notifications";

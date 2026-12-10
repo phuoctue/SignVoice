@@ -1,4 +1,8 @@
 "use client";
+import { useAppLabel } from "../../../../../lib/i18n/app-label";
+import { useLocale } from "next-intl";
+import { useT } from "../../../../../lib/i18n/client";
+
 
 import { CircleHelp, Download, History, Laptop, Shield, Trash2 } from "lucide-react";
 import {PermanentAccountDeletion} from '../../../../../components/permanent-account-deletion';
@@ -34,6 +38,9 @@ type Intent = keyof typeof confirmations;
 const from = encodeURIComponent("/app/ho-so?muc=quyen-rieng-tu");
 
 export function PrivacyPanel() {
+  const label = useAppLabel();
+  const t = useT("app");
+  const locale = useLocale();
   const { request, logout } = useAppAccount();
   const profile = useLearningPage("/api/v1/users/profile", decodeProfile);
   const [sessions, setSessions] = useState<Session[]>();
@@ -45,7 +52,8 @@ export function PrivacyPanel() {
   const [pending, setPending] = useState(false);
   const action = useRef<AbortController>(null);
   useEffect(() => () => action.current?.abort(), []);
-  const active = panel && confirmations[panel.intent];
+  const copy = panel && confirmations[panel.intent];
+  const active = copy && { title: label(copy.title), message: label(copy.message), label: label(copy.label) };
 
   async function run(operation: (signal: AbortSignal) => Promise<void>, fallback: string) {
     if (action.current) return;
@@ -57,7 +65,7 @@ export function PrivacyPanel() {
     try {
       await operation(controller.signal);
     } catch (failure) {
-      if (!controller.signal.aborted) setError(record(failure)?.code === "PASSWORD_PROOF_INVALID" ? "Mật khẩu hiện tại không đúng." : fallback);
+      if (!controller.signal.aborted) setError(record(failure)?.code === "PASSWORD_PROOF_INVALID" ? t("yourCurrentPasswordIsIncorrect") : fallback);
     } finally {
       if (!controller.signal.aborted) { action.current = null; setPending(false); }
     }
@@ -88,7 +96,7 @@ export function PrivacyPanel() {
       setSessionsOpen(false);
       return;
     }
-    void run(loadSessions, "Chưa tải được phiên đăng nhập. Hãy thử lại.");
+    void run(loadSessions, t("unableToLoadSessionsPleaseTryAgain"));
   }
 
   async function perform(signal: AbortSignal) {
@@ -102,17 +110,17 @@ export function PrivacyPanel() {
         window.dispatchEvent(new Event("signvoice:theme-change"));
         const deleted = record(result.deleted) ?? {};
         const total = Object.values(deleted).reduce<number>((sum, count) => sum + (typeof count === "number" ? count : 0), 0);
-        setMessage(`Đã xóa dữ liệu (${total} bản ghi). Tài khoản vẫn đăng nhập.`);
+        setMessage(t("dataDeletedCount", { count: total }));
       }
     } else if (panel?.intent === "history") {
       await request("/api/v1/conversations", record, { method: "DELETE", signal });
-      if (!signal.aborted) setMessage("Đã xóa lịch sử hội thoại.");
+      if (!signal.aborted) setMessage(t("conversationHistoryDeleted"));
     } else if (panel?.intent === "session" && panel.id) {
       const response = await request(`/api/v1/users/sessions/${panel.id}`, record, { method: "DELETE", signal });
       if (signal.aborted) return;
       if (response.revokedCurrent === true) { close(); await logout("/dang-nhap"); return; }
       setSessions((current) => current?.filter((session) => session.id !== panel.id));
-      setMessage("Đã thu hồi phiên đăng nhập.");
+      setMessage(t("sessionRevoked"));
     }
     if (!signal.aborted) close();
   }
@@ -125,42 +133,42 @@ export function PrivacyPanel() {
     link.href = url; link.download = `signvoice-personal-data-${new Date().toISOString().slice(0,10)}.json`;
     document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setMessage("Đã tải tệp dữ liệu cá nhân JSON.");
+    setMessage(t("personalDataJSONFileDownloaded"));
   }
   return <div className="account-privacy">
     <div className="account-tile-stack">
-      <AccountTile icon={Shield} label="Chính sách quyền riêng tư" href={`/privacy?from=${from}`} />
-      <AccountTile icon={CircleHelp} label="Hướng dẫn xóa dữ liệu" href={`/data-deletion?from=${from}`} />
+      <AccountTile icon={Shield} label={t("privacyPolicy")} href={`/privacy?from=${from}`} />
+      <AccountTile icon={CircleHelp} label={t("dataDeletionGuide")} href={`/data-deletion?from=${from}`} />
     </div>
     <div className="account-tile-stack">
-      <AccountTile icon={Laptop} label="Phiên đăng nhập" expanded={sessionsOpen} controls="account-sessions-list"
+      <AccountTile icon={Laptop} label={t("sessions")} expanded={sessionsOpen} controls="account-sessions-list"
         onClick={toggleSessions} disabled={pending} />
       {sessionsOpen && <div id="account-sessions-list" className="account-sessions-list">
-        {sessions?.length === 0 && <p className="account-hint-note">Không có phiên hoạt động.</p>}
+        {sessions?.length === 0 && <p className="account-hint-note">{t("noActiveSessions")}</p>}
         {sessions?.map((session) => {
-          const deviceLabel = formatDeviceLabel(session.device);
-          const timeLabel = formatSessionTime(session.date);
+          const deviceLabel = label(formatDeviceLabel(session.device));
+          const timeLabel = formatSessionTime(session.date, locale);
           return <div className="account-card account-session" key={session.id}>
             <div className="account-session-info">
               <div className="account-session-title">
                 <strong title={session.device || undefined}>{deviceLabel}</strong>
-                {session.current && <span className="account-badge">Hiện tại</span>}
+                {session.current && <span className="account-badge">{t("current")}</span>}
               </div>
-              <small>Hoạt động gần nhất: {timeLabel || (session.current ? "Thiết bị hiện tại" : "Thiết bị khác")}{session.ip && ` · IP: ${session.ip}`}</small>
+              <small>{t("lastActive")} {timeLabel || (session.current ? t("currentDevice") : t("otherDevice"))}{session.ip && ` · IP: ${session.ip}`}</small>
             </div>
             <Button variant="outline" size="sm" className="account-revoke-btn" type="button" disabled={pending}
-              onClick={() => open("session", session.id)}>Thu hồi</Button>
+              onClick={() => open("session", session.id)}>{t("revoke")}</Button>
           </div>;
         })}
       </div>}
-      <AccountTile icon={Download} label="Xuất dữ liệu cá nhân" onClick={() => void run(exportData, "Chưa xuất được dữ liệu. Dữ liệu lớn hoặc kết nối bị gián đoạn; hãy thử lại.")} disabled={pending} />
-      <p className="account-hint-note">Tệp JSON gồm tiến độ và bài tập câu. Dữ liệu lớn có thể mất thời gian; chỉ lưu khi tải xong.</p>
-      <AccountTile icon={Trash2} label="Xóa dữ liệu học tập và cá nhân" tone="danger" onClick={() => open("data")} disabled={pending} />
-      <AccountTile icon={History} label="Xóa lịch sử hội thoại" onClick={() => open("history")} disabled={pending} />
+      <AccountTile icon={Download} label={t("exportPersonalData")} onClick={() => void run(exportData, t("unableToExportDataTheDataMay"))} disabled={pending} />
+      <p className="account-hint-note">{t("theJSONFileIncludesProgressAndSentence")}</p>
+      <AccountTile icon={Trash2} label={t("deleteLearningAndPersonalData2")} tone="danger" onClick={() => open("data")} disabled={pending} />
+      <AccountTile icon={History} label={t("deleteConversationHistory")} onClick={() => open("history")} disabled={pending} />
       {profile.data && <PermanentAccountDeletion needsPassword={profile.data.accountType === 'LOCAL'} />}
     </div>
     {(profile.busy || pending) && <AccountLoading />}
-    {profile.failed && <LearningError message="Chưa tải được thông tin tài khoản. Hãy thử lại." retry={profile.reload} />}
+    {profile.failed && <LearningError message={t("unableToLoadAccountInformationPleaseTry")} retry={profile.reload} />}
     {!panel && error && <p role="alert" className="hub-error">{error}</p>}
     {message && <p role="status" className="account-status">{message}</p>}
     {active && <ModalDialog open ariaLabel={active.title} onClose={close} canClose={!pending} dismissOnBackdrop={false}
@@ -168,14 +176,14 @@ export function PrivacyPanel() {
       <h2>{active.title}</h2>
       <form onSubmit={(event) => {
         event.preventDefault();
-        void run(perform, "Chưa thực hiện được yêu cầu. Hãy thử lại.");
+        void run(perform, t("unableToCompleteTheRequestPleaseTry"));
       }}>
         <p>{active.message}</p>
-        {panel?.intent === "data" && <label>Nhập XÓA để xác nhận<input value={confirmation} required readOnly={pending} autoComplete="off" aria-invalid={Boolean(error) || undefined} aria-describedby={error ? "privacy-confirm-error" : undefined} onChange={event => setConfirmation(event.currentTarget.value)} /></label>}
+        {panel?.intent === "data" && <label>{t("typeXAToConfirm")}<input value={confirmation} required readOnly={pending} autoComplete="off" aria-invalid={Boolean(error) || undefined} aria-describedby={error ? "privacy-confirm-error" : undefined} onChange={event => setConfirmation(event.currentTarget.value)} /></label>}
         {error && <p id="privacy-confirm-error" role="alert" className="hub-error">{error}</p>}
         <div className="learn-dialog-actions">
-          <Button variant="ghost" type="button" onClick={close} disabled={pending}>Hủy</Button>
-          <Button variant="destructive" type="submit" disabled={pending || (panel?.intent === "data" && confirmation !== "XÓA")}>{pending ? "Đang xử lý…" : active.label}</Button>
+          <Button variant="ghost" type="button" onClick={close} disabled={pending}>{t("cancel")}</Button>
+          <Button variant="destructive" type="submit" disabled={pending || (panel?.intent === "data" && confirmation !== "XÓA")}>{pending ? t("processing") : active.label}</Button>
         </div>
       </form>
     </ModalDialog>}

@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "../../../../lib/i18n/client";
 
 import {
 	type ReactNode,
@@ -29,7 +30,7 @@ export function ModalDialog({
 	onClose,
 	canClose = true,
 	dismissOnBackdrop = true,
-	backdropLabel = "Đóng",
+	backdropLabel,
 	ariaLabel,
 	testId,
 	panelClassName,
@@ -49,6 +50,7 @@ export function ModalDialog({
 	returnFocusRef?: RefObject<HTMLElement | null>;
 	children: ReactNode;
 }) {
+	const t = useT("app");
 	const wrapperRef = useRef<HTMLDivElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
 	const onCloseRef = useRef(onClose);
@@ -148,7 +150,7 @@ export function ModalDialog({
 						<button
 							type="button"
 							className="lib-backdrop-close"
-							aria-label={backdropLabel}
+							aria-label={backdropLabel ?? t("close")}
 							tabIndex={-1}
 							onClick={() => {
 								if (canClose) onClose();

@@ -14,13 +14,13 @@ const avatarAsset = /^\/avatars\/avatar-(?:0[1-9]|1[0-9]|2[0-4])\.svg$/;
 // Reward art: badge-01..24 and one frame per frameStyle (keep in sync with frameStyles in Reward.model.ts).
 const rewardAsset = /^\/rewards\/(?:badges\/badge-(?:0[1-9]|1[0-9]|2[0-4])|frames\/(?:bronze|silver|gold|emerald|sapphire|ruby|rainbow|legend|aurora|laurel|wings|flame|galaxy|crystal|dragon|phoenix))\.svg$/;
 const practiceAsset = /^\/sign-practice\/(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,190}\.(?:task|wasm|js|mjs|json|txt)|LICENSE|NOTICE|wasm\/vision_wasm(?:_nosimd)?_internal\.(?:js|wasm))$/;
-const isAppDocument = (path: string) => authPath.test(path) || migratedAppPath.test(path);
+const isAppDocument = (path: string) => authPath.test(withoutLocale(path)) || migratedAppPath.test(withoutLocale(path));
 /** Read-only page for a shared collection; the code is a capability, so it is never indexed. */
 const sharedCollectionPath = /^\/bo-suu-tap\/chia-se\/[a-f0-9]{32}$/;
 const englishPublicPath = /^\/en(?:\/?|\/(?:dang-nhap|dang-ky|quen-mat-khau|dat-lai-mat-khau)\/?|\/tu-dien(?:\/.*)?|\/bo-suu-tap\/chia-se\/[a-f0-9]{32})$/;
 const withoutLocale = (path: string) => path === '/en' ? '/' : path.startsWith('/en/') ? path.slice(3) : path;
 const isNextPath = (path: string) => englishPublicPath.test(path) || allowedPath.test(path) || avatarAsset.test(path) || rewardAsset.test(path) || practiceAsset.test(path) || isAppDocument(path) || sharedCollectionPath.test(path);
-const isAppPath = (path: string) => path === '/app' || path.startsWith('/app/');
+const isAppPath = (path: string) => withoutLocale(path) === '/app' || withoutLocale(path).startsWith('/app/');
 const isDictionaryPath = (path: string) => withoutLocale(path) === '/tu-dien' || withoutLocale(path).startsWith('/tu-dien/');
 const legacyDictionaryPath = /^\/dictionary(?:\/(browse|[a-fA-F\d]{24}))?\/?$/;
 const legacySharedPath = /^\/collections\/shared\/([a-f0-9]{32})\/?$/;

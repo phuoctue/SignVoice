@@ -18,7 +18,8 @@ import {
 	RotateCcw,
 	ShieldAlert,
 } from "lucide-react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
+import { useRouter } from "../../../../../lib/i18n/app-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";

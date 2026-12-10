@@ -133,7 +133,7 @@ registerHooks({
 					),
 					shortCircuit: true,
 				};
-			if (s === "next/navigation")
+			if (s === "next/navigation" || s.endsWith("/i18n/app-navigation"))
 				return {
 					url: data(
 						"export const useRouter=()=>({push:globalThis.__n4Nav.push});export const useParams=()=>globalThis.__n4Nav.params;export const useSearchParams=()=>globalThis.__n4Nav.search;",

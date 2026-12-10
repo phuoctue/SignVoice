@@ -1,4 +1,7 @@
 "use client";
+import { useAppLabel } from "../../../../lib/i18n/app-label";
+import { useT } from "../../../../lib/i18n/client";
+
 
 import { Sparkles, X } from "lucide-react";
 import {
@@ -48,11 +51,13 @@ export function RewardCelebrationDialog({
 	onEquipNow?: () => void;
 	onDismissAll?: () => void;
 }) {
+  const t = useT("app");
+  const label = useAppLabel();
 	const titleId = useId();
 	const descId = useId();
 	const dialogRef = useRef<HTMLDivElement>(null);
 	const tierMeta = TIER_META[item.tier];
-	const kindLabel = KIND_LABELS[item.kind] ?? "Phần thưởng";
+	const kindLabel = label(KIND_LABELS[item.kind] ?? t("rewards"));
 	const canEquip = isEquipableKind(item.kind) && Boolean(onEquipNow);
 
 	useEffect(() => {
@@ -98,7 +103,7 @@ export function RewardCelebrationDialog({
 			<button
 				type="button"
 				className="a2-celebration-scrim"
-				aria-label="Đóng thông báo chúc mừng"
+				aria-label={t("closeAchievementNotification")}
 				tabIndex={-1}
 				disabled={busy}
 				onClick={onAcknowledge}
@@ -125,7 +130,7 @@ export function RewardCelebrationDialog({
 				<button
 					type="button"
 					className="a2-celebration-close"
-					aria-label="Đóng thông báo chúc mừng"
+					aria-label={t("closeAchievementNotification")}
 					disabled={busy}
 					onClick={onAcknowledge}
 				>
@@ -135,7 +140,7 @@ export function RewardCelebrationDialog({
 				<div className="a2-celebration-meta">
 					<span className="a2-celebration-eyebrow">
 						<Sparkles size={14} aria-hidden="true" />
-						Chúc mừng thành tựu mới
+						{t("celebrateANewAchievement")}
 					</span>
 					<div className="a2-celebration-chips">
 						<TierChip tier={item.tier} />
@@ -181,7 +186,7 @@ export function RewardCelebrationDialog({
 						disabled={busy}
 						onClick={onAcknowledge}
 					>
-						{busy ? "Đang lưu…" : "Tuyệt vời"}
+						{busy ? t("saving") : t("wonderful")}
 					</Button>
 					{canEquip && (
 						<Button
@@ -190,7 +195,7 @@ export function RewardCelebrationDialog({
 							disabled={busy}
 							onClick={onEquipNow}
 						>
-							Dùng ngay
+							{t("equipNow")}
 						</Button>
 					)}
 				</div>
@@ -201,7 +206,7 @@ export function RewardCelebrationDialog({
 						disabled={busy}
 						onClick={onDismissAll}
 					>
-						Đánh dấu tất cả đã xem ({queueTotal - queueIndex})
+						{t("markAllAsSeen")}{queueTotal - queueIndex})
 					</button>
 				)}
 			</div>
@@ -217,6 +222,7 @@ export function RewardCelebrationDialog({
  * Mounted on the Profile / Rewards page and exported so the Lead can mount it in the shared app layout.
  */
 export function RewardCelebrationHost() {
+  const t = useT("app");
 	const account = useContext(AccountContext);
 	const [queue, setQueue] = useState<UnseenRewardItem[]>([]);
 	const [totalBatch, setTotalBatch] = useState(0);
@@ -323,7 +329,7 @@ export function RewardCelebrationHost() {
 			setQueue((prev) => prev.slice(1));
 			setCompletedInBatch((prev) => prev + 1);
 		} catch {
-			setError("Chưa lưu được trạng thái phần thưởng. Hãy thử lại.");
+			setError(t("unableToSaveRewardStatusPleaseTry"));
 		} finally {
 			setBusy(false);
 		}
@@ -354,7 +360,7 @@ export function RewardCelebrationHost() {
 			for (const entry of queue) dismissedIds.current.add(entry.id);
 			setQueue([]);
 		} catch {
-			setError("Chưa lưu được trạng thái phần thưởng. Hãy thử lại.");
+			setError(t("unableToSaveRewardStatusPleaseTry"));
 		} finally {
 			setBusy(false);
 		}

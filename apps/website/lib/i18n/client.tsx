@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createAppSession } from "../app-session";
 import { isMemberHint, readSessionHints, record } from "../auth-session";
 import { createAccountLocaleSync, pendingLocale, PENDING_LOCALE_KEY, persistLocale, storageEventLocale } from "./preference";
-import { LOCALE_CHANGE_EVENT, LOCALE_KEY, type Locale, localePath } from "./types";
+import { LOCALE_CHANGE_EVENT, LOCALE_KEY, type Locale, localePath, unprefixedPath } from "./types";
 import type shell from "../../messages/vi/shell";
 
 export { useTranslations as useT } from "next-intl";
@@ -27,7 +27,7 @@ export function useLocalePreferences() {
 }
 
 export function LocaleProvider({ locale, messages, children }: {
-  locale: Locale; messages: { shell: typeof shell }; children: ReactNode;
+  locale: Locale; messages: { shell: typeof shell; app: typeof import("../../messages/vi/app").default; errors: typeof import("../../messages/vi/errors").default }; children: ReactNode;
 }) {
   const router = useRouter();
   const path = usePathname();
@@ -90,7 +90,7 @@ export function LocaleProvider({ locale, messages, children }: {
   useEffect(() => {
     // AppSessionGuard supplies its existing session on /app; public pages restore only a member hint.
     setRestoring(false);
-    if (path === "/app" || path.startsWith("/app/")) return;
+    if (unprefixedPath(path) === "/app" || unprefixedPath(path).startsWith("/app/")) return;
     let active = true;
     let unbind: (() => void) | undefined;
     let initial: ReturnType<typeof readSessionHints>;

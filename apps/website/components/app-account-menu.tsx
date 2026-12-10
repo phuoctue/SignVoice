@@ -1,4 +1,7 @@
 "use client";
+import { useAppLabel } from "../lib/i18n/app-label";
+import { useT } from "../lib/i18n/client";
+
 
 import { AvatarWithFrame } from "./avatar-with-frame";
 import { useMemberCosmetics } from "./reward-cosmetics";
@@ -29,6 +32,8 @@ export type AccountMenuProps = {
 export function AccountMenu({
   trigger, full, avatarInitial, displayName, email, links: { profile, history }, onLogout, defaultOpen,
 }: AccountMenuProps & { defaultOpen: boolean }) {
+  const label = useAppLabel();
+  const t = useT("app");
   const cosmetics = useMemberCosmetics();
   return (
     <DropdownMenu defaultOpen={defaultOpen}>
@@ -65,7 +70,7 @@ export function AccountMenu({
         <DropdownMenuItem asChild className="gap-3">
           <AppLink data-slot="dropdown-menu-item" href={profile.href} className="no-underline">
             <MaterialIcon name="person_outline" className="size-5 shrink-0 text-muted-foreground" />
-            <span>{profile.label}</span>
+            <span>{label(profile.label)}</span>
           </AppLink>
         </DropdownMenuItem>
         {full && (
@@ -74,20 +79,20 @@ export function AccountMenu({
               <DropdownMenuItem asChild className="gap-3">
                 <AppLink data-slot="dropdown-menu-item" href={history.href} className="no-underline">
                   <MaterialIcon name="history" className="size-5 shrink-0 text-muted-foreground" />
-                  <span>{history.label}</span>
+                  <span>{label(history.label)}</span>
                 </AppLink>
               </DropdownMenuItem>
             )}
             <DropdownMenuItem asChild className="gap-3">
               <AppLink data-slot="dropdown-menu-item" href="/app/ho-so/giong-doc" className="no-underline">
                 <MaterialIcon name="headphones_outlined" className="size-5 shrink-0 text-muted-foreground" />
-                <span>Cài đặt giọng nói</span>
+                <span>{t("voiceSettings")}</span>
               </AppLink>
             </DropdownMenuItem>
             <DropdownMenuItem asChild className="gap-3">
               <AppLink data-slot="dropdown-menu-item" href="/app/ho-so/giao-dien" className="no-underline">
                 <MaterialIcon name="accessibility_new_outlined" className="size-5 shrink-0 text-muted-foreground" />
-                <span>Giao diện &amp; Trợ năng</span>
+                <span>{t("appearanceAccessibility")}</span>
               </AppLink>
             </DropdownMenuItem>
           </>
@@ -99,7 +104,7 @@ export function AccountMenu({
           className="gap-3 text-[var(--ui-destructive-text)] focus:text-[var(--ui-destructive-text)]"
         >
           <MaterialIcon name="logout" className="size-5 shrink-0" />
-          <span>Đăng xuất</span>
+          <span>{t("signOut")}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

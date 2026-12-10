@@ -1,8 +1,14 @@
 "use client";
+import { useLocale } from "next-intl";
+import { localePath } from "../lib/i18n/types";
+import { useAppLabel } from "../lib/i18n/app-label";
+import { useT } from "../lib/i18n/client";
+
 
 import { clsx } from "clsx";
 import { BookOpen, GraduationCap, Hand, History, House, type LucideIcon, MessageSquare, Shield, User } from "lucide-react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { usePathname } from "../lib/i18n/app-navigation";
 import { cloneElement, createContext, type ComponentPropsWithRef, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
@@ -110,12 +116,13 @@ const iconAction = "app-header-action app-header-icon no-underline";
 
 /** On every signed-in screen, the administration area included. */
 export function AppDictionaryLink() {
+  const label = useAppLabel();
   const path = usePathname();
   return (
-    <AppLink href={browse} aria-label={dictionaryLabel} title={dictionaryLabel} aria-current={path === browse ? "page" : undefined}
+    <AppLink href={browse} aria-label={label(dictionaryLabel)} title={label(dictionaryLabel)} aria-current={path === browse ? "page" : undefined}
       data-testid="app-dictionary-link" className={clsx(iconAction, "app-dictionary-link")}>
       <BookOpen size={20} aria-hidden="true" />
-      <span className="app-dictionary-text">{dictionaryLabel}</span>
+      <span className="app-dictionary-text">{label(dictionaryLabel)}</span>
     </AppLink>
   );
 }
@@ -132,6 +139,7 @@ let loadedMenu: typeof AccountMenu | undefined;
 
 /** Shows the trigger at once and loads the menu library on the first pointer or keyboard intent. */
 function LazyAccountMenu({ trigger, ...props }: Omit<AccountMenuProps, "trigger"> & { trigger: ReactElement<ComponentPropsWithRef<"button">> }) {
+  const t = useT("app");
   const [Menu, setMenu] = useState(() => loadedMenu);
   const [open, setOpen] = useState<"pointer" | "keyboard">();
   const button = useRef<HTMLButtonElement>(null);
@@ -157,7 +165,7 @@ function LazyAccountMenu({ trigger, ...props }: Omit<AccountMenuProps, "trigger"
     setOpen(by);
     load().catch(() => {
       setOpen(undefined);
-      notify.error("Không mở được menu tài khoản. Vui lòng thử lại.");
+      notify.error(t("unableToOpenTheAccountMenuPlease"));
     });
   };
 
@@ -177,6 +185,7 @@ type AccountMenuData = Pick<AccountMenuProps, "avatarInitial" | "displayName" | 
 const AccountMenuContext = createContext<AccountMenuData | null>(null);
 
 export function AppAccountMenu() {
+  const t = useT("app");
   const menu = useContext(AccountMenuContext);
   const cosmetics = useMemberCosmetics();
   if (!menu) return null;
@@ -185,7 +194,7 @@ export function AppAccountMenu() {
       {...menu}
       full
       trigger={
-        <button type="button" data-testid="app-account-menu" title="Menu tài khoản" className="app-header-action app-account-trigger">
+        <button type="button" data-testid="app-account-menu" title={t("accountMenu")} className="app-header-action app-account-trigger">
           <AvatarWithFrame
             avatarKey={cosmetics.picture?.avatarKey}
             initial={menu.avatarInitial}
@@ -195,7 +204,7 @@ export function AppAccountMenu() {
             backgroundColor="var(--button-hover, #2958d8)"
             decorative
           />
-          <span className="app-account-label">Cá nhân</span>
+          <span className="app-account-label">{t("profile")}</span>
         </button>
       }
     />
@@ -203,6 +212,8 @@ export function AppAccountMenu() {
 }
 
 export function AppShell({ children, onLogout, banner }: { children: ReactNode; onLogout: () => Promise<void>; banner?: ReactNode }) {
+  const label = useAppLabel();
+  const t = useT("app");
   const path = usePathname();
   const from = safeFromPath(useSearchParams().get("from"));
   const account = useAppAccount();
@@ -223,6 +234,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const desktop = useDesktopLayout();
   const inbox = useNotifications();
   const goal = useDailyGoal(path, desktop);
+  const locale = useLocale();
   const [headerTitle, setHeaderTitle] = useState<HTMLElement | null>(null);
   const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null);
   const staff = showStaffLink();
@@ -236,10 +248,10 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
 
   useEffect(() => {
     const handleOffline = () => {
-      notify.warning("Mất kết nối mạng. Vui lòng kiểm tra đường truyền của bạn.");
+      notify.warning(t("connectionLostPleaseCheckYourNetwork"));
     };
     const handleOnline = () => {
-      notify.success("Đã khôi phục kết nối mạng.");
+      notify.success(t("connectionRestored"));
     };
     window.addEventListener("offline", handleOffline);
     window.addEventListener("online", handleOnline);
@@ -247,13 +259,13 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);
     };
-  }, []);
+  }, [t]);
 
   async function handleLogout() {
     try {
       await onLogout();
     } catch {
-      notify.error("Không thể đăng xuất. Vui lòng thử lại.");
+      notify.error(t("unableToSignOutPleaseTryAgain"));
     }
   }
 
@@ -275,7 +287,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const detail = collectionDetail || collectionPicker || dictionaryDetail || topic || learningSecondary || accountBack || path === favoritesRoute.next ||
     path === notificationsRoute.next || review || conversationDetail;
   const communicate = isCommunicatePath(path);
-  const currentTitle = appTitle(path, desktop);
+  const currentTitle = label(appTitle(path, desktop));
   useEffect(() => {
     if (path === staffRoute.next || path.startsWith(`${staffRoute.next}/`)) return;
     document.title = currentTitle === "SignVoice" ? "SignVoice" : `${currentTitle} | SignVoice`;
@@ -295,7 +307,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const actions = (
     <div className="app-header-actions">
       <div className="flex items-center" ref={setHeaderActions} />
-      {(hub || path === browse) && <HeaderLink href={favoritesRoute.next} label={favoritesRoute.label} icon="favorite_border" />}
+      {(hub || path === browse) && <HeaderLink href={favoritesRoute.next} label={label(favoritesRoute.label)} icon="favorite_border" />}
       <AppDictionaryLink />
       <NotificationBell />
       <AppAccountMenu />
@@ -312,14 +324,14 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const back = (list || detail || savingEntry) && (!desktop || path !== learningInsightsRoute.next) && (
     <HeaderLink href={accountBack ?? (conversationDetail ? "/app/hoi-thoai" : path === notificationsRoute.next ? "/app" : collectionPicker ? collectionHref(collectionPicker) :
       savingEntry ? `${dictionary}/${savingEntry}` : collectionDetail ? signCollectionsRoute.next : dictionaryDetail ? from ?? browse : learningSecondary ? studyingRoute.next : dictionary)}
-      label="Quay lại" icon="chevron_left" />
+      label={t("back")} icon="chevron_left" />
   );
 
   // The administration area draws its own sidebar, header and main element.
   const layout = path === staffRoute.next || path.startsWith(`${staffRoute.next}/`) ? (
     <div data-testid="app-shell" className="app-ui-scope min-h-dvh bg-background text-foreground">
       <button className="skip" type="button" onClick={() => document.getElementById("noi-dung")?.focus()}>
-        Đến nội dung chính
+        {t("skipToMainContent")}
       </button>
       {banner}
       {children}
@@ -327,20 +339,20 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   ) : (
     <div data-testid="app-shell" className={clsx("app-ui-scope flex min-h-dvh bg-background text-foreground", !desktop && "flex-col")}>
       <button className="skip" type="button" onClick={() => document.getElementById("noi-dung")?.focus()}>
-        Đến nội dung chính
+        {t("skipToMainContent")}
       </button>
 
       {desktop && (
         <aside className="app-sidebar">
-          <a href="/" title="Về trang giới thiệu" className="app-brand">
+          <a href={localePath("/", locale)} title={t("aboutSignVoice")} className="app-brand">
             <span className="app-brand-mark"><Hand size={21} aria-hidden="true" /></span>
             <span>
               <strong>SignVoice</strong>
-              <small>Giao tiếp ký hiệu Việt</small>
+              <small>{t("vietnameseSignCommunication")}</small>
             </span>
           </a>
 
-          <nav aria-label="Điều hướng học tập" data-testid="app-nav">
+          <nav aria-label={t("learningNavigation")} data-testid="app-nav">
             <ul>
               {(staff ? [...routes, staffRoute] : routes).map((route) => {
                 const href = route.next;
@@ -358,7 +370,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
                       }}
                     >
                       <Icon size={20} aria-hidden="true" />
-                      <span>{route.label}</span>
+                      <span>{label(route.label)}</span>
                     </AppLink>
                   </li>
                 );
@@ -368,8 +380,8 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
 
           {goal && (
             <div className="app-goal" data-testid="app-goal">
-              <strong>Mục tiêu hôm nay</strong>
-              <span>Đã học {goal.done}/{goal.target} ký hiệu mới</span>
+              <strong>{t("todaySGoal")}</strong>
+              <span>{t("goalProgress", { done: goal.done, target: goal.target })}</span>
               <div aria-hidden="true"><span style={{ width: `${Math.min(1, goal.done / goal.target) * 100}%` }} /></div>
             </div>
           )}
@@ -387,20 +399,20 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
               {back}
               {dictionarySubpage && <>
                 {dictionaryDetail && from
-                  ? <AppLink href={from} className={breadcrumbLink}>{backLabelForPath(from)}</AppLink>
-                  : <AppLink href={dictionary} className={breadcrumbLink}>Học tập</AppLink>}
+                  ? <AppLink href={from} className={breadcrumbLink}>{label(backLabelForPath(from))}</AppLink>
+                  : <AppLink href={dictionary} className={breadcrumbLink}>{t("learning")}</AppLink>}
                 <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
               </>}
               {collectionSubpage && <>
-                <AppLink href={signCollectionsRoute.next} className={breadcrumbLink}>Bộ sưu tập</AppLink>
+                <AppLink href={signCollectionsRoute.next} className={breadcrumbLink}>{t("collections")}</AppLink>
                 <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
               </>}
               {conversationDetail && <>
-                <AppLink href="/app/hoi-thoai" className={breadcrumbLink}>Hội thoại</AppLink>
+                <AppLink href="/app/hoi-thoai" className={breadcrumbLink}>{t("conversations")}</AppLink>
                 <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
               </>}
               {(path === profileEditPath || path === passwordPath || path === privacyPath || profileSubPaths.includes(path)) && <>
-                <AppLink href={profileRoute.next} className={breadcrumbLink}>Hồ sơ</AppLink>
+                <AppLink href={profileRoute.next} className={breadcrumbLink}>{t("profileDetails")}</AppLink>
                 <MaterialIcon name="chevron_right" className="mx-1.5 size-4 shrink-0 text-foreground" />
               </>}
               {title}
@@ -426,7 +438,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
         </main>
 
         {!desktop && !detail && <nav
-          aria-label="Điều hướng học tập"
+          aria-label={t("learningNavigation")}
           data-testid="app-nav"
           className="app-bottom-nav sticky bottom-0 z-10 shrink-0 bg-card pb-[env(safe-area-inset-bottom)]"
         >
@@ -448,7 +460,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
                     }}
                   >
                     <Icon size={20} aria-hidden="true" />
-                    <span>{route.label}</span>
+                    <span>{label(route.label)}</span>
                   </AppLink>
                 </li>
               );
