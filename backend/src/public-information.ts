@@ -1164,39 +1164,44 @@ function renderTocList(items: TocItem[]): string {
     .join('')}</ul>`;
 }
 
-function renderDocument(page: PageConfig, ctx: RenderContext, backHref: string): string {
+function renderDocument(page: PageConfig, ctx: RenderContext, backHref: string, locale: 'vi' | 'en'): string {
   const isPrivacy = page.route === '/privacy';
+  const t = (vi: string, en: string) => locale === 'en' ? en : vi;
+  const prefix = locale === 'en' ? '/en' : '';
+  const home = prefix || '/';
+  const title = t(page.title, isPrivacy ? 'Privacy policy' : 'Data deletion');
   const backBlock = backHref
-    ? `<div class="back-row"><a class="back-link" href="${escape(backHref)}">← Quay lại Cài đặt</a></div>`
+    ? `<div class="back-row"><a class="back-link" href="${escape(backHref)}">← ${t('Quay lại Cài đặt', 'Back to settings')}</a></div>`
     : '';
   const tocList = renderTocList(page.toc);
   const metaOperator = ctx.configured
-    ? `<span>Đơn vị vận hành: <strong>${escape(ctx.operator)}</strong></span>`
-    : '<span>Trạng thái: <strong>Bản nháp chưa cấu hình</strong></span>';
+    ? `<span>${t('Đơn vị vận hành', 'Operator')}: <strong>${escape(ctx.operator)}</strong></span>`
+    : `<span>${t('Trạng thái', 'Status')}: <strong>${t('Bản nháp chưa cấu hình', 'Unconfigured draft')}</strong></span>`;
 
   return `<!doctype html>
-<html lang="vi">
+<html lang="${locale}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/website-assets/signvoice-mark.svg" type="image/svg+xml">
-<title>${escape(page.title)} · SignVoice</title>
+<title>${escape(title)} · SignVoice</title>
 <style>${STYLES}</style>
 </head>
 <body>
-<a class="skip" href="#noi-dung">Đến nội dung chính</a>
+<a class="skip" href="#noi-dung">${t('Đến nội dung chính', 'Skip to main content')}</a>
 <header class="site-header">
   <div class="wrap header-inner">
-    <a class="brand" href="/">
+    <a class="brand" href="${home}">
       <img src="/website-assets/signvoice-mark.svg" width="36" height="36" alt="">
       <span>SignVoice</span>
     </a>
-    <nav class="site-nav" aria-label="Điều hướng chính">
-      <a href="/">Trang chủ</a>
-      <a href="/tu-dien">Từ điển</a>
-      <a href="/privacy${ctx.keep}"${isPrivacy ? ' aria-current="page"' : ''}>Quyền riêng tư</a>
-      <a href="/data-deletion${ctx.keep}"${!isPrivacy ? ' aria-current="page"' : ''}>Xóa dữ liệu</a>
+    <nav class="site-nav" aria-label="${t('Điều hướng chính', 'Main navigation')}">
+      <a href="${home}">${t('Trang chủ', 'Home')}</a>
+      <a href="${prefix}/tu-dien">${t('Từ điển', 'Dictionary')}</a>
+      <a href="${prefix}/privacy${ctx.keep}"${isPrivacy ? ' aria-current="page"' : ''}>${t('Quyền riêng tư', 'Privacy')}</a>
+      <a href="${prefix}/data-deletion${ctx.keep}"${!isPrivacy ? ' aria-current="page"' : ''}>${t('Xóa dữ liệu', 'Data deletion')}</a>
     </nav>
   </div>
 </header>
@@ -1205,28 +1210,29 @@ function renderDocument(page: PageConfig, ctx: RenderContext, backHref: string):
 <section class="doc-hero" aria-labelledby="page-title">
   <div class="wrap">
     ${backBlock}
-    <p class="eyebrow">${escape(page.eyebrow)}</p>
-    <h1 id="page-title">${escape(page.title)}</h1>
-    <p class="hero-sub">${escape(page.subtitle)}</p>
+    <p class="eyebrow">${escape(t(page.eyebrow, `${isPrivacy ? 'Privacy' : 'Data deletion guide'} · SignVoice`))}</p>
+    <h1 id="page-title">${escape(title)}</h1>
+    ${locale === 'en' ? '<p class="hero-sub">Legal text is currently available in Vietnamese</p>' : ''}
+    <p class="hero-sub" lang="vi">${escape(page.subtitle)}</p>
     <div class="hero-meta">
-      <span>Cập nhật lần cuối: <strong><time datetime="${LAST_UPDATED_ISO}">${LAST_UPDATED_DISPLAY}</time></strong></span>
+      <span>${t('Cập nhật lần cuối', 'Last updated')}: <strong><time datetime="${LAST_UPDATED_ISO}">${t(LAST_UPDATED_DISPLAY, '9 December 2026')}</time></strong></span>
       ${metaOperator}
     </div>
-    ${renderDraftBanner(ctx)}
+    <div lang="vi">${renderDraftBanner(ctx)}</div>
   </div>
 </section>
 
 <div class="doc-shell">
   <div class="wrap doc-layout">
     <details class="toc-mobile">
-      <summary>Mục lục nội dung</summary>
-      <nav aria-label="Mục lục di động">${tocList}</nav>
+      <summary>${t('Mục lục nội dung', 'Contents')}</summary>
+      <nav aria-label="${t('Mục lục di động', 'Mobile contents')}" lang="vi">${tocList}</nav>
     </details>
-    <aside class="toc-desktop" aria-label="Mục lục">
-      <p class="toc-title">Mục lục</p>
-      <nav aria-label="Mục lục trang">${tocList}</nav>
+    <aside class="toc-desktop" aria-label="${t('Mục lục', 'Contents')}">
+      <p class="toc-title">${t('Mục lục', 'Contents')}</p>
+      <nav aria-label="${t('Mục lục trang', 'Page contents')}" lang="vi">${tocList}</nav>
     </aside>
-    <div class="doc-main">
+    <div class="doc-main" lang="vi">
       ${page.renderBody(ctx)}
     </div>
   </div>
@@ -1237,26 +1243,26 @@ function renderDocument(page: PageConfig, ctx: RenderContext, backHref: string):
   <div class="wrap">
     <div class="footer-grid">
       <div class="footer-brand">
-        <a class="brand" href="/">
+        <a class="brand" href="${home}">
           <img src="/website-assets/signvoice-mark.svg" width="32" height="32" alt="">
           <span>SignVoice</span>
         </a>
-        <p>Tra cứu từ vựng, quan sát động tác và luyện giao tiếp ngôn ngữ ký hiệu Việt Nam.</p>
+        <p>${t('Tra cứu từ vựng, quan sát động tác và luyện giao tiếp ngôn ngữ ký hiệu Việt Nam.', 'Look up vocabulary, watch signs and practise Vietnamese Sign Language communication.')}</p>
       </div>
       <div class="footer-contact">
-        <h2>Liên hệ &amp; tài liệu</h2>
-        <p>${renderContactInline(ctx)}</p>
+        <h2>${t('Liên hệ &amp; tài liệu', 'Contact &amp; documents')}</h2>
+        <p lang="vi">${renderContactInline(ctx)}</p>
         <div class="footer-links">
-          <a href="/">Trang chủ</a>
-          <a href="/tu-dien">Từ điển</a>
-          <a href="/privacy${ctx.keep}">Quyền riêng tư</a>
-          <a href="/data-deletion${ctx.keep}">Xóa dữ liệu</a>
+          <a href="${home}">${t('Trang chủ', 'Home')}</a>
+          <a href="${prefix}/tu-dien">${t('Từ điển', 'Dictionary')}</a>
+          <a href="${prefix}/privacy${ctx.keep}">${t('Quyền riêng tư', 'Privacy')}</a>
+          <a href="${prefix}/data-deletion${ctx.keep}">${t('Xóa dữ liệu', 'Data deletion')}</a>
         </div>
       </div>
     </div>
     <div class="footer-bottom">
-      <p>SignVoice · Tài liệu quyền riêng tư và xóa dữ liệu.</p>
-      <p>Cập nhật lần cuối: <time datetime="${LAST_UPDATED_ISO}">${LAST_UPDATED_DISPLAY}</time></p>
+      <p>${t('SignVoice · Tài liệu quyền riêng tư và xóa dữ liệu.', 'SignVoice · Privacy and data deletion documents.')}</p>
+      <p>${t('Cập nhật lần cuối', 'Last updated')}: <time datetime="${LAST_UPDATED_ISO}">${t(LAST_UPDATED_DISPLAY, '9 December 2026')}</time></p>
     </div>
   </div>
 </footer>
@@ -1269,17 +1275,19 @@ ${publicLearningSessionTag}
 export function servePublicInformation(app: Application): void {
   servePublicLearningSession(app);
   for (const page of Object.values(PAGES)) {
-    app.get(page.route, (req, res) => {
+    app.get([page.route, `/en${page.route}`], (req, res) => {
+      const locale = req.path.startsWith('/en/') ? 'en' : 'vi';
       const operator = process.env.PRIVACY_OPERATOR_NAME?.trim() || '';
       const email = process.env.SUPPORT_EMAIL?.trim() || '';
       const configured = !!operator && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
       const from = safePublicReturn(req.query.from);
       const keep = from ? `?from=${encodeURIComponent(from)}` : '';
       res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       res
         .status(configured ? 200 : 503)
         .type('html')
-        .send(renderDocument(page, { configured, operator, email, keep }, from));
+        .send(renderDocument(page, { configured, operator, email, keep }, from, locale));
     });
   }
 }
