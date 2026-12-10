@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+import '../../l10n/localized_error.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -12,16 +14,17 @@ import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 import '../../services/auth/collection_return_route.dart';
 
-String? validateEmail(String? value) {
-  if (value == null || value.trim().isEmpty) return 'Vui lòng nhập email.';
+String? validateEmail(String? value, {AppLocalizations? l10n}) {
+  l10n ??= lookupAppLocalizations(const Locale('vi'));
+  if (value == null || value.trim().isEmpty) return l10n.emailRequired;
   if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value.trim())) {
-    return 'Email không đúng định dạng.';
+    return l10n.emailInvalid;
   }
   return null;
 }
 
-String? validatePassword(String? value) =>
-    value == null || value.length < 8 ? 'Mật khẩu cần ít nhất 8 ký tự.' : null;
+String? validatePassword(String? value, {AppLocalizations? l10n}) =>
+    value == null || value.length < 8 ? (l10n ?? lookupAppLocalizations(const Locale('vi'))).passwordShort : null;
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -104,8 +107,8 @@ class _SplashScreenState extends State<SplashScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Kết nối giao tiếp, xóa nhòa khoảng cách',
+                  Text(
+                    context.l10n.tagline,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Color(0xFFBFDBFE), fontSize: 14),
                   ),
@@ -132,15 +135,15 @@ class OnboardingScreen extends StatelessWidget {
   final int index;
   @override
   Widget build(BuildContext context) {
-    const titles = [
-      'Biến ký hiệu thành lời nói',
-      'Lắng nghe bằng văn bản',
-      'Khám phá ngôn ngữ ký hiệu',
+    final titles = [
+      context.l10n.onboardingSign,
+      context.l10n.onboardingSpeech,
+      context.l10n.onboardingDictionary,
     ];
-    const descriptions = [
-      'Dùng camera để nhận diện ký hiệu tay và chuyển thành văn bản hoặc giọng nói.',
-      'Chuyển giọng nói tiếng Việt thành văn bản lớn, dễ đọc — giúp người khiếm thính tham gia hội thoại.',
-      'Từ điển tương tác với hướng dẫn từng ký hiệu giao tiếp cơ bản hàng ngày.',
+    final descriptions = [
+      context.l10n.onboardingSignDescription,
+      context.l10n.onboardingSpeechDescription,
+      context.l10n.onboardingDictionaryDescription,
     ];
     const icons = [
       Icons.back_hand_outlined,
@@ -156,7 +159,7 @@ class OnboardingScreen extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: () => openRoot(context, 'S05'),
-                child: const Text('Bỏ qua'),
+                child: Text(context.l10n.skip),
               ),
             ),
             Expanded(
@@ -240,7 +243,7 @@ class OnboardingScreen extends StatelessWidget {
                   if (index > 0) ...[
                     Expanded(
                       child: AppButton(
-                        'Quay lại',
+                        context.l10n.back,
                         outlined: true,
                         onPressed: () => openScreen(
                           context,
@@ -253,7 +256,7 @@ class OnboardingScreen extends StatelessWidget {
                   ],
                   Expanded(
                     child: AppButton(
-                      index == 2 ? 'Bắt đầu' : 'Tiếp tục',
+                      index == 2 ? context.l10n.start : context.l10n.continueLabel,
                       onPressed: () => index == 2
                           ? openRoot(context, 'S05')
                           : openScreen(
@@ -311,7 +314,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => oauthError = 'Không tải được trạng thái Google. Đăng nhập email vẫn khả dụng.',
+          () => oauthError = context.l10n.oauthUnavailable,
         );
       }
     }
@@ -320,7 +323,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> socialLogin(String provider) async {
     if (busy) return;
     if (registering && !accepted) {
-      toast(context, 'Vui lòng đồng ý với điều khoản để tiếp tục.');
+      toast(context, context.l10n.termsRequired);
       return;
     }
     if (provider == 'google' && NativeGoogleSignIn.supported) {
@@ -332,7 +335,7 @@ class _AuthScreenState extends State<AuthScreen> {
         if (ok) {
           finishLogin();
         } else {
-          toast(context, auth.errorMessage ?? 'Không đăng nhập được Google.');
+          toast(context, localizedError(context, auth.failure));
         }
       } finally {
         if (mounted) setState(() => busy = false);
@@ -341,7 +344,7 @@ class _AuthScreenState extends State<AuthScreen> {
     }
     toast(
       context,
-      'Ứng dụng hiện hỗ trợ đăng nhập Google và email. Vui lòng chọn một trong hai.',
+      context.l10n.authMethods,
     );
   }
 
@@ -386,7 +389,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final auth = context.read<AuthProvider>();
     if (!form.currentState!.validate()) return;
     if (registering && !accepted) {
-      toast(context, 'Vui lòng đồng ý với điều khoản để tiếp tục.');
+      toast(context, context.l10n.termsRequired);
       return;
     }
     final creatingAccount = registering;
@@ -411,14 +414,14 @@ class _AuthScreenState extends State<AuthScreen> {
         password.clear();
         repeatPassword.clear();
         setState(() => registering = false);
-        toast(context, 'Tạo tài khoản thành công. Hãy đăng nhập để tiếp tục.');
+        toast(context, context.l10n.registered);
       } else {
         finishLogin();
       }
     } else {
       toast(
         context,
-        auth.errorMessage ?? 'Không thể đăng nhập. Vui lòng thử lại.',
+        localizedError(context, auth.failure),
       );
     }
   }
@@ -440,7 +443,7 @@ class _AuthScreenState extends State<AuthScreen> {
               context.watch<AuthProvider>().errorMessage != null)
             Semantics(
               liveRegion: true,
-              child: Notice(context.watch<AuthProvider>().errorMessage!),
+              child: Notice(localizedError(context, context.watch<AuthProvider>().failure)),
             ),
           if (formMessage != null) ...[
             Semantics(liveRegion: true, child: Notice(formMessage!)),
@@ -449,24 +452,24 @@ class _AuthScreenState extends State<AuthScreen> {
           if (!registering) ...[
             const Center(child: Logo(size: 58)),
             const SizedBox(height: 18),
-            const Heading('Đăng nhập SignVoice', center: true),
+            Heading(context.l10n.loginHeading, center: true),
             const SizedBox(height: 6),
-            const BodyText('Tiếp tục kết nối cùng SignVoice.', center: true),
+            BodyText(context.l10n.loginDescription, center: true),
             const SizedBox(height: 24),
           ],
           if (registering) ...[
             _field(
-              'Họ và tên',
+              context.l10n.fullName,
               TextFormField(
                 controller: name,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  hintText: 'Nguyễn Văn A',
+                  hintText: context.l10n.nameExample,
                   errorText: fieldErrors['name'],
                 ),
                 onChanged: (_) => setState(() => fieldErrors.remove('name')),
                 validator: (v) => v == null || v.trim().isEmpty
-                    ? 'Vui lòng nhập họ và tên.'
+                    ? context.l10n.nameRequired
                     : null,
               ),
             ),
@@ -484,12 +487,12 @@ class _AuthScreenState extends State<AuthScreen> {
                 errorText: fieldErrors['email'],
               ),
               onChanged: (_) => setState(() => fieldErrors.remove('email')),
-              validator: validateEmail,
+              validator: (value) => validateEmail(value, l10n: context.l10n),
             ),
           ),
           const SizedBox(height: 16),
           _field(
-            'Mật khẩu',
+            context.l10n.password,
             TextFormField(
               controller: password,
               obscureText: hidePassword,
@@ -500,10 +503,10 @@ class _AuthScreenState extends State<AuthScreen> {
                 if (!registering && !busy) submit();
               },
               decoration: InputDecoration(
-                hintText: 'Tối thiểu 8 ký tự',
+                hintText: context.l10n.passwordHint,
                 errorText: fieldErrors['password'],
                 suffixIcon: IconButton(
-                  tooltip: hidePassword ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                  tooltip: hidePassword ? context.l10n.showPassword : context.l10n.hidePassword,
                   onPressed: () => setState(() => hidePassword = !hidePassword),
                   icon: Icon(
                     hidePassword
@@ -514,11 +517,11 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
               onChanged: (_) => setState(() => fieldErrors.remove('password')),
               validator: (value) {
-                final error = validatePassword(value);
+                final error = validatePassword(value, l10n: context.l10n);
                 if (error != null || !registering) return error;
                 if (!RegExp(r'[a-zA-Z]').hasMatch(value!) ||
                     !RegExp(r'[0-9]').hasMatch(value)) {
-                  return 'Mật khẩu cần có chữ cái và số.';
+                  return context.l10n.passwordLettersDigits;
                 }
                 return null;
               },
@@ -527,16 +530,16 @@ class _AuthScreenState extends State<AuthScreen> {
           if (registering) ...[
             const SizedBox(height: 16),
             _field(
-              'Xác nhận mật khẩu',
+              context.l10n.confirmPassword,
               TextFormField(
                 controller: repeatPassword,
                 obscureText: hideRepeat,
                 decoration: InputDecoration(
-                  hintText: 'Nhập lại mật khẩu',
+                  hintText: context.l10n.repeatPassword,
                   suffixIcon: IconButton(
                     tooltip: hideRepeat
-                        ? 'Hiện mật khẩu xác nhận'
-                        : 'Ẩn mật khẩu xác nhận',
+                        ? context.l10n.showConfirmation
+                        : context.l10n.hideConfirmation,
                     onPressed: () => setState(() => hideRepeat = !hideRepeat),
                     icon: Icon(
                       hideRepeat
@@ -546,8 +549,8 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                 ),
                 validator: (v) => v != password.text
-                    ? 'Mật khẩu xác nhận không khớp.'
-                    : validatePassword(v),
+                    ? context.l10n.confirmationMismatch
+                    : validatePassword(v, l10n: context.l10n),
               ),
             ),
             const SizedBox(height: 12),
@@ -555,8 +558,8 @@ class _AuthScreenState extends State<AuthScreen> {
               value: accepted,
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
-              title: const BodyText(
-                'Tôi đồng ý với Điều khoản dịch vụ và Chính sách quyền riêng tư.',
+              title: BodyText(
+                context.l10n.acceptTerms,
               ),
               onChanged: (v) => setState(() => accepted = v ?? false),
             ),
@@ -565,12 +568,12 @@ class _AuthScreenState extends State<AuthScreen> {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: () => openScreen(context, 'S07'),
-                child: const Text('Quên mật khẩu?'),
+                child: Text(context.l10n.forgotPasswordLink),
               ),
             ),
           const SizedBox(height: 12),
           AppButton(
-            registering ? 'Tạo tài khoản' : 'Đăng nhập',
+            registering ? context.l10n.createAccount : context.l10n.signIn,
             fill: true,
             key: const ValueKey('auth-submit'),
             busy: busy,
@@ -579,11 +582,11 @@ class _AuthScreenState extends State<AuthScreen> {
           if (!registering) ...[
             const SizedBox(height: 20),
             if (oauthError != null) ...[
-              Semantics(liveRegion: true, child: Notice(oauthError!)),
+              Semantics(liveRegion: true, child: Notice(context.l10n.oauthUnavailable)),
               TextButton.icon(
                 onPressed: busy ? null : loadOAuth,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Thử tải lại phương thức đăng nhập'),
+                label: Text(context.l10n.retryAuthMethods),
               ),
               const SizedBox(height: 12),
             ],
@@ -593,7 +596,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
-                    'hoặc',
+                    context.l10n.or,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -604,7 +607,7 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             const SizedBox(height: 14),
             AppButton(
-              'Tiếp tục với Google',
+              context.l10n.googleContinue,
               outlined: true,
               icon: Icons.account_circle_outlined,
               onPressed: busy ? null : () => socialLogin('google'),
@@ -626,14 +629,14 @@ class _AuthScreenState extends State<AuthScreen> {
                               ),
                             ),
                           ),
-              child: const Text('Chưa có tài khoản? Đăng ký'),
+              child: Text(context.l10n.registerLink),
             ),
           ],
         ],
       ),
     );
     return AppPage(
-      title: registering ? 'Tạo tài khoản' : 'Đăng nhập',
+      title: registering ? context.l10n.createAccount : context.l10n.signIn,
       showBack: registering || widget.returnRoute != null,
       child: formContent,
     );
@@ -675,10 +678,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       );
       if (mounted) setState(() => sent = true);
     } on ApiException catch (e) {
-      if (mounted) setState(() => error = e.message);
+      if (mounted) setState(() => error = localizedError(context, e));
     } catch (_) {
       if (mounted) {
-        setState(() => error = 'Không thể gửi yêu cầu. Vui lòng thử lại.');
+        setState(() => error = context.l10n.requestFailed);
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -693,7 +696,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) => AppPage(
-    title: 'Quên mật khẩu',
+    title: context.l10n.forgotPassword,
     child: Form(
       key: form,
       child: Column(
@@ -707,14 +710,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
           const SizedBox(height: 24),
           Heading(
-            sent ? 'Kiểm tra email của bạn' : 'Khôi phục tài khoản',
+            sent ? context.l10n.checkEmail : context.l10n.recoverAccount,
             center: true,
           ),
           const SizedBox(height: 14),
           BodyText(
             sent
-                ? 'Nếu email này có tài khoản, bạn sẽ nhận được liên kết đặt lại mật khẩu. Kiểm tra cả thư rác. Liên kết hết hạn sau 15 phút.'
-                : 'Nhập email của bạn để yêu cầu liên kết đặt lại mật khẩu.',
+                ? context.l10n.resetEmailSent
+                : context.l10n.resetEmailPrompt,
             center: true,
           ),
           const SizedBox(height: 28),
@@ -727,18 +730,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 labelText: 'Email',
                 hintText: 'email@example.com',
               ),
-              validator: validateEmail,
+              validator: (value) => validateEmail(value, l10n: context.l10n),
             ),
             const SizedBox(height: 18),
             AppButton(
-              busy ? 'Đang gửi...' : 'Gửi yêu cầu',
+              busy ? context.l10n.sending : context.l10n.sendRequest,
               onPressed: busy ? null : submit,
             ),
             const SizedBox(height: 18),
             if (error != null) Notice(error!),
           ] else
             AppButton(
-              'Quay lại đăng nhập',
+              context.l10n.backToSignIn,
               onPressed: () => openRoot(context, 'S05'),
             ),
         ],
@@ -786,10 +789,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       confirmation.clear();
       if (mounted) setState(() => done = true);
     } on ApiException catch (e) {
-      if (mounted) setState(() => error = e.message);
+      if (mounted) setState(() => error = localizedError(context, e));
     } catch (_) {
       if (mounted) {
-        setState(() => error = 'Không thể đổi mật khẩu. Vui lòng thử lại.');
+        setState(() => error = context.l10n.passwordChangeFailed);
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -800,7 +803,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   Widget build(BuildContext context) {
     final validToken = RegExp(r'^[a-f0-9]{64}$').hasMatch(widget.token);
     return AppPage(
-      title: 'Đặt lại mật khẩu',
+      title: context.l10n.resetPassword,
       child: Form(
         key: form,
         child: Column(
@@ -814,32 +817,32 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             ),
             const SizedBox(height: 24),
             Heading(
-              done ? 'Đã đổi mật khẩu' : 'Tạo mật khẩu mới',
+              done ? context.l10n.passwordChanged : context.l10n.createNewPassword,
               center: true,
             ),
             const SizedBox(height: 18),
             if (done) ...[
-              const BodyText(
-                'Các phiên đăng nhập cũ đã được thu hồi. Hãy đăng nhập bằng mật khẩu mới.',
+              BodyText(
+                context.l10n.sessionsRevoked,
                 center: true,
               ),
               const SizedBox(height: 24),
               AppButton(
-                'Quay lại đăng nhập',
+                context.l10n.backToSignIn,
                 onPressed: () => openRoot(context, 'S05'),
               ),
             ] else if (!validToken) ...[
-              const Notice(
-                'Liên kết không hợp lệ. Vui lòng yêu cầu liên kết mới.',
+              Notice(
+                context.l10n.resetInvalid,
               ),
               const SizedBox(height: 24),
               AppButton(
-                'Yêu cầu liên kết mới',
+                context.l10n.newLink,
                 onPressed: () => openRoot(context, 'S07'),
               ),
             ] else ...[
-              const BodyText(
-                'Mật khẩu cần 8–128 ký tự, có ít nhất một chữ cái và một chữ số.',
+              BodyText(
+                context.l10n.passwordRules,
               ),
               const SizedBox(height: 18),
               TextFormField(
@@ -848,7 +851,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 obscureText: hidePassword,
                 autofillHints: const [AutofillHints.newPassword],
                 decoration: InputDecoration(
-                  labelText: 'Mật khẩu mới',
+                  labelText: context.l10n.newPassword,
                   suffixIcon: IconButton(
                     onPressed: () =>
                         setState(() => hidePassword = !hidePassword),
@@ -858,12 +861,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   ),
                 ),
                 validator: (value) {
-                  final short = validatePassword(value);
+                  final short = validatePassword(value, l10n: context.l10n);
                   if (short != null) return short;
-                  if (value!.length > 128) return 'Mật khẩu tối đa 128 ký tự.';
+                  if (value!.length > 128) return context.l10n.passwordLong;
                   if (!RegExp(r'[a-zA-Z]').hasMatch(value) ||
                       !RegExp(r'[0-9]').hasMatch(value)) {
-                    return 'Mật khẩu cần có chữ cái và chữ số.';
+                    return context.l10n.passwordLetterNumber;
                   }
                   return null;
                 },
@@ -873,13 +876,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 controller: confirmation,
                 enabled: !busy,
                 obscureText: hidePassword,
-                decoration: const InputDecoration(
-                  labelText: 'Nhập lại mật khẩu mới',
+                decoration: InputDecoration(
+                  labelText: context.l10n.repeatNewPassword,
                 ),
                 validator: (value) =>
                     value == password.text && value != null && value.isNotEmpty
                     ? null
-                    : 'Mật khẩu nhập lại không khớp.',
+                    : context.l10n.repeatMismatch,
               ),
               const SizedBox(height: 24),
               if (error != null) ...[
@@ -887,12 +890,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 const SizedBox(height: 18),
               ],
               AppButton(
-                busy ? 'Đang lưu...' : 'Lưu mật khẩu mới',
+                busy ? context.l10n.saving : context.l10n.saveNewPassword,
                 onPressed: busy ? null : submit,
               ),
               TextButton(
                 onPressed: busy ? null : () => openRoot(context, 'S07'),
-                child: const Text('Yêu cầu liên kết mới'),
+                child: Text(context.l10n.newLink),
               ),
             ],
           ],

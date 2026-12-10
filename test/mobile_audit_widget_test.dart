@@ -177,7 +177,8 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       service.response.completeError(ApiException(message: 'Sai mật khẩu'));
       await tester.pumpAndSettle();
-      expect(find.text('Sai mật khẩu'), findsOneWidget);
+      expect(find.text('Chưa thực hiện được yêu cầu. Vui lòng thử lại.'), findsOneWidget);
+      expect(find.text('Sai mật khẩu'), findsNothing);
       expect(
         tester.widget<TextFormField>(fields.at(0)).controller!.text,
         'user@example.com',

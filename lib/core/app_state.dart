@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/user/user_data_service.dart';
 import '../services/api/user_error.dart';
@@ -133,6 +134,127 @@ class AppState extends ChangeNotifier {
   String? selectedHistoryId;
   SignEntry selectedSign = signs.first;
   ThemeMode themeMode = ThemeMode.system;
+  Locale locale = const Locale('vi');
+  int _localeRevision = 0;
+  String? _localeOwner, _pendingLanguage;
+  Future<void> _localeStorage = Future<void>.value();
+  Timer? _localeRetry;
+
+  void _retryLocaleLater(int epoch) {
+    _localeRetry?.cancel();
+    _localeRetry = Timer(const Duration(seconds: 30), () {
+      if (isCurrent(epoch)) unawaited(retryLocale());
+    });
+  }
+
+  Future<void> restoreLocale() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_disposed) return;
+      locale = Locale(
+        prefs.getString('signvoice-locale') == 'en' ? 'en' : 'vi',
+      );
+      final raw = prefs.getString('signvoice-pending-locale');
+      final pending = raw == null ? null : jsonDecode(raw);
+      if (pending is Map &&
+          pending['owner'] is String &&
+          const ['vi', 'en'].contains(pending['language'])) {
+        _localeOwner = pending['owner'] as String;
+        _pendingLanguage = pending['language'] as String;
+      }
+    } catch (_) {
+      // Device preferences are optional; account settings remain authoritative.
+    }
+  }
+
+  Future<void> _persistLocale() {
+    final epoch = _epoch, language = locale.languageCode;
+    final owner = _localeOwner, pending = _pendingLanguage;
+    return _localeStorage = _localeStorage.then((_) async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (_disposed || epoch != _epoch) return;
+        await prefs.setString('signvoice-locale', language);
+        if (owner == null || pending == null) {
+          await prefs.remove('signvoice-pending-locale');
+        } else {
+          await prefs.setString(
+            'signvoice-pending-locale',
+            jsonEncode({'owner': owner, 'language': pending}),
+          );
+        }
+      } catch (_) {
+        // Keep the current choice in memory if device storage is unavailable.
+      }
+    });
+  }
+
+  Future<bool> setLocale(Locale value) async {
+    final language = value.languageCode;
+    if (!const ['vi', 'en'].contains(language)) return false;
+    final epoch = _epoch;
+    update(() {
+      locale = Locale(language);
+      _revision++;
+      _localeRevision++;
+      if (!guest && _accountId != null) {
+        _localeOwner = _accountId;
+        _pendingLanguage = language;
+      }
+    });
+    final revision = _localeRevision;
+    await _persistLocale();
+    if (_disposed || epoch != _epoch) return false;
+    if (guest) {
+      await GuestPreferences.save({'language': language});
+      return !_disposed && epoch == _epoch;
+    }
+    if (service == null || _accountId == null) return true;
+    return _saveLocale(epoch, revision, language);
+  }
+
+  Future<bool> retryLocale() {
+    if (_disposed ||
+        service == null ||
+        _accountId == null ||
+        guest ||
+        _localeOwner != _accountId ||
+        _pendingLanguage == null) {
+      return Future.value(true);
+    }
+    return _saveLocale(_epoch, _localeRevision, _pendingLanguage!);
+  }
+
+  Future<bool> _saveLocale(int epoch, int revision, String language) {
+    final result = Completer<bool>();
+    _settingsQueue = _settingsQueue.then((_) async {
+      if (!isCurrent(epoch) || revision != _localeRevision) {
+        result.complete(false);
+        return;
+      }
+      try {
+        await service!.saveSettings({'language': language});
+        if (!isCurrent(epoch)) {
+          result.complete(false);
+          return;
+        }
+        if (_pendingLanguage == language && revision == _localeRevision) {
+          _localeRetry?.cancel();
+          _localeOwner = null;
+          _pendingLanguage = null;
+          await _persistLocale();
+        }
+        result.complete(true);
+      } catch (_) {
+        if (isCurrent(epoch) && _pendingLanguage != null) {
+          _retryLocaleLater(epoch);
+        }
+        result.complete(false);
+      }
+    });
+    return result.future;
+  }
+
   double fontScale = 1, speechSpeed = 1, speechPitch = 1;
   bool highContrast = false, autoSpeak = false;
   bool notificationsEnabled = true;
@@ -268,6 +390,12 @@ class AppState extends ChangeNotifier {
   }) {
     final changed = _accountId != accountId;
     if (changed) {
+      _localeRetry?.cancel();
+      final discardedLocale = _localeOwner != null && _localeOwner != accountId;
+      if (_localeOwner != null && _localeOwner != accountId) {
+        _localeOwner = null;
+        _pendingLanguage = null;
+      }
       deletionRequest = null;
       _epoch++;
       _loadEpoch++;
@@ -282,6 +410,7 @@ class AppState extends ChangeNotifier {
         _guestDraft = null;
       }
       avatarImages.bind(accountId);
+      if (discardedLocale) unawaited(_persistLocale());
     }
     guest = asGuest;
     if (displayName != null) name = displayName;
@@ -304,6 +433,8 @@ class AppState extends ChangeNotifier {
   _guestDraft;
 
   void unbindAccount() {
+    _localeRetry?.cancel();
+    final hadPendingLocale = _localeOwner != null;
     if (guest && _accountId != null) {
       _guestDraft = (
         id: _accountId!,
@@ -318,6 +449,9 @@ class AppState extends ChangeNotifier {
     _loadEpoch++;
     _revision++;
     _accountId = null;
+    _localeOwner = null;
+    _pendingLanguage = null;
+    if (hadPendingLocale) unawaited(_persistLocale());
     deletionRequest = null;
     _reset();
     name = '';
@@ -327,6 +461,15 @@ class AppState extends ChangeNotifier {
   }
 
   void _applySettings(Map<String, dynamic> settings) {
+    final previousLocale = locale;
+    locale = Locale(
+      _localeOwner == _accountId && _pendingLanguage != null
+          ? _pendingLanguage!
+          : settings['language'] == 'en'
+          ? 'en'
+          : 'vi',
+    );
+    if (locale != previousLocale) unawaited(_persistLocale());
     themeMode = switch (settings['theme']) {
       'LIGHT' => ThemeMode.light,
       'DARK' => ThemeMode.dark,
@@ -371,6 +514,33 @@ class AppState extends ChangeNotifier {
       if (!isCurrent(epoch) || load != _loadEpoch || revision != _revision) {
         return false;
       }
+      final guestLanguage = pending['language'];
+      if (!guest && const ['en', 'vi'].contains(guestLanguage)) {
+        // Claim the trial language before network I/O so a failed transfer
+        // cannot follow the user into a different account.
+        _localeOwner = _accountId;
+        _pendingLanguage ??= guestLanguage as String;
+        await _persistLocale();
+        if (!isCurrent(epoch) || load != _loadEpoch || revision != _revision) {
+          return false;
+        }
+        await GuestPreferences.consume({'language': guestLanguage});
+        pending.remove('language');
+        if (!isCurrent(epoch) || load != _loadEpoch || revision != _revision) {
+          return false;
+        }
+      }
+      if (!guest && _localeOwner == _accountId && _pendingLanguage != null) {
+        final language = _pendingLanguage!;
+        await _saveLocale(epoch, _localeRevision, language);
+        if (!isCurrent(epoch) || load != _loadEpoch || revision != _revision) {
+          return false;
+        }
+        settings = {...settings, 'language': language};
+      }
+      if (!isCurrent(epoch) || load != _loadEpoch || revision != _revision) {
+        return false;
+      }
       if (pending.isNotEmpty) {
         if (guest) {
           settings = {...settings, ...pending};
@@ -393,6 +563,7 @@ class AppState extends ChangeNotifier {
       if (!isCurrent(epoch) || load != _loadEpoch || revision != _revision) {
         return false;
       }
+      final previousLocale = locale;
       update(() {
         final profile = data.profile;
         name = '${profile['displayName']}';
@@ -429,7 +600,8 @@ class AppState extends ChangeNotifier {
         lastSync = DateTime.now();
         _historyLoadedAt = lastSync;
       });
-      return true;
+      if (locale != previousLocale) await _persistLocale();
+      return isCurrent(epoch) && load == _loadEpoch;
     } catch (failure) {
       if (isCurrent(epoch) && load == _loadEpoch) {
         update(() {
@@ -490,6 +662,9 @@ class AppState extends ChangeNotifier {
     }
   });
   Future<bool> saveSettings(Map<String, dynamic> body) {
+    if (body.length == 1 && body['language'] is String) {
+      return setLocale(Locale(body['language'] as String));
+    }
     final epoch = _epoch;
     final result = Completer<bool>();
     _settingsQueue = _settingsQueue.then((_) async {
@@ -505,6 +680,7 @@ class AppState extends ChangeNotifier {
             update(
               () => _applySettings({
                 'theme': themeMode.name.toUpperCase(),
+                'language': locale.languageCode,
                 'fontSize': (fontScale * 16).round(),
                 'speechSpeed': speechSpeed,
                 'speechPitch': speechPitch,
@@ -728,6 +904,7 @@ class AppState extends ChangeNotifier {
   });
   @override
   void dispose() {
+    _localeRetry?.cancel();
     _disposed = true;
     _epoch++;
     super.dispose();

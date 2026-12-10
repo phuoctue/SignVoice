@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+import '../../l10n/localized_error.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -45,8 +47,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         SnackBar(
           content: Text(
             creating
-                ? 'Đã tạo mật khẩu. Bạn có thể đăng nhập bằng Google hoặc email và mật khẩu mới.'
-                : 'Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.',
+                ? context.l10n.passwordCreatedNotice
+                : context.l10n.passwordChangedNotice,
           ),
         ),
       );
@@ -55,7 +57,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       setState(() {
         saving = false;
         if (!success) {
-          error = auth.errorMessage ?? 'Chưa đổi được mật khẩu. Hãy thử lại.';
+          error = localizedError(context, auth.failure);
         }
       });
     }
@@ -66,12 +68,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     final user = context.watch<AuthProvider>().user;
     final creating = user?.accountType == AccountType.google;
     return AppPage(
-      title: creating ? 'Tạo mật khẩu đăng nhập' : 'Đổi mật khẩu',
+      title: creating ? context.l10n.createSignInPassword : context.l10n.changePassword,
       child:
           (user?.accountType != AccountType.local && !creating) ||
               user?.isGuest == true
-          ? const Notice(
-              'Tài khoản Google quản lý mật khẩu tại Google. Nếu trước đây chỉ dùng Facebook, xem trang Quyền riêng tư để liên hệ hỗ trợ xác minh quyền sở hữu. Tài khoản dùng thử cần tạo tài khoản email trước.',
+          ? Notice(
+              context.l10n.externalPasswordNotice,
             )
           : Form(
               key: form,
@@ -81,45 +83,45 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   children: [
                     BodyText(
                       creating
-                          ? 'Tạo mật khẩu cho email Google hiện tại. Google và email/mật khẩu sẽ dùng chung tài khoản và tiến trình học. Bạn cần vừa đăng nhập Google trong vòng 10 phút. Sau khi tạo thành công, hãy đăng nhập lại.'
-                          : 'Nhập mật khẩu hiện tại và nhập mật khẩu mới hai lần. Sau khi đổi thành công, bạn cần đăng nhập lại trên các thiết bị.',
+                          ? context.l10n.googlePasswordNotice
+                          : context.l10n.changePasswordNotice,
                     ),
                     const SizedBox(height: 24),
                     if (!creating)
                       PasswordInput(
                         controller: current,
-                        label: 'Mật khẩu hiện tại',
-                        hint: 'Nhập mật khẩu đang dùng',
+                        label: context.l10n.currentPassword,
+                        hint: context.l10n.currentPasswordHint,
                         enabled: !saving,
                         validator: (value) => value == null || value.isEmpty
-                            ? 'Vui lòng nhập mật khẩu hiện tại.'
+                            ? context.l10n.currentPasswordRequired
                             : null,
                       ),
                     if (!creating) const SizedBox(height: 20),
                     PasswordInput(
                       controller: password,
-                      label: 'Mật khẩu mới',
-                      hint: 'Nhập mật khẩu mới',
+                      label: context.l10n.newPassword,
+                      hint: context.l10n.newPasswordHint,
                       newPassword: true,
                       enabled: !saving,
-                      helper: 'Dùng 8–128 ký tự, gồm chữ cái và số; khác mật khẩu hiện tại.',
+                      helper: context.l10n.newPasswordRules,
                       validator: (value) =>
-                          validateNewPassword(value) ??
+                          validateNewPassword(value, l10n: context.l10n) ??
                           (value == current.text
-                              ? 'Mật khẩu mới phải khác mật khẩu hiện tại.'
+                              ? context.l10n.passwordDifferent
                               : null),
                     ),
                     const SizedBox(height: 20),
                     PasswordInput(
                       controller: repeat,
-                      label: 'Nhập lại mật khẩu mới',
-                      hint: 'Nhập lại chính xác mật khẩu mới',
+                      label: context.l10n.repeatNewPassword,
+                      hint: context.l10n.repeatNewPasswordHint,
                       newPassword: true,
                       enabled: !saving,
                       validator: (value) => value == null || value.isEmpty
-                          ? 'Vui lòng nhập lại mật khẩu mới.'
+                          ? context.l10n.repeatNewPasswordRequired
                           : value != password.text
-                          ? 'Mật khẩu nhập lại chưa khớp.'
+                          ? context.l10n.repeatNotMatching
                           : null,
                     ),
                     if (error != null) ...[
@@ -128,7 +130,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     ],
                     const SizedBox(height: 24),
                     AppButton(
-                      creating ? 'Tạo mật khẩu đăng nhập' : 'Lưu mật khẩu mới',
+                      creating ? context.l10n.createSignInPassword : context.l10n.saveNewPassword,
                       icon: Icons.lock_reset,
                       busy: saving,
                       onPressed: saving ? null : save,

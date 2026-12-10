@@ -1,0 +1,854 @@
+{
+  "@@locale": "vi",
+  "back": "Quay lại",
+  "@back": {
+    "description": "SignVoice interface: back"
+  },
+  "cancel": "Hủy",
+  "@cancel": {
+    "description": "SignVoice interface: cancel"
+  },
+  "save": "Lưu",
+  "@save": {
+    "description": "SignVoice interface: save"
+  },
+  "confirm": "Xác nhận",
+  "@confirm": {
+    "description": "SignVoice interface: confirm"
+  },
+  "retry": "Thử lại",
+  "@retry": {
+    "description": "SignVoice interface: retry"
+  },
+  "refresh": "Làm mới",
+  "@refresh": {
+    "description": "SignVoice interface: refresh"
+  },
+  "home": "Trang chủ",
+  "@home": {
+    "description": "SignVoice interface: home"
+  },
+  "learning": "Học tập",
+  "@learning": {
+    "description": "SignVoice interface: learning"
+  },
+  "history": "Lịch sử",
+  "@history": {
+    "description": "SignVoice interface: history"
+  },
+  "profile": "Cá nhân",
+  "@profile": {
+    "description": "SignVoice interface: profile"
+  },
+  "profilePage": "Hồ sơ",
+  "@profilePage": {
+    "description": "SignVoice interface: profilePage"
+  },
+  "admin": "Quản trị",
+  "@admin": {
+    "description": "SignVoice interface: admin"
+  },
+  "communication": "Giao tiếp",
+  "@communication": {
+    "description": "SignVoice interface: communication"
+  },
+  "conversations": "Hội thoại",
+  "@conversations": {
+    "description": "SignVoice interface: conversations"
+  },
+  "overview": "Tổng quan",
+  "@overview": {
+    "description": "SignVoice interface: overview"
+  },
+  "logout": "Đăng xuất",
+  "@logout": {
+    "description": "SignVoice interface: logout"
+  },
+  "account": "Tài khoản",
+  "@account": {
+    "description": "SignVoice interface: account"
+  },
+  "guest": "Khách",
+  "@guest": {
+    "description": "SignVoice interface: guest"
+  },
+  "accountData": "Dữ liệu tài khoản",
+  "@accountData": {
+    "description": "SignVoice interface: accountData"
+  },
+  "loadFailed": "Không tải được dữ liệu.",
+  "@loadFailed": {
+    "description": "SignVoice interface: loadFailed"
+  },
+  "access": "Quyền truy cập",
+  "@access": {
+    "description": "SignVoice interface: access"
+  },
+  "forbidden": "Bạn không có quyền truy cập trang này.",
+  "@forbidden": {
+    "description": "SignVoice interface: forbidden"
+  },
+  "notFound": "Không tìm thấy trang",
+  "@notFound": {
+    "description": "SignVoice interface: notFound"
+  },
+  "invalidLink": "Liên kết không hợp lệ",
+  "@invalidLink": {
+    "description": "SignVoice interface: invalidLink"
+  },
+  "missingPage": "Trang này không tồn tại hoặc liên kết đã thay đổi.",
+  "@missingPage": {
+    "description": "SignVoice interface: missingPage"
+  },
+  "accountClosed": "Tài khoản đã được đóng. Dữ liệu vẫn được giữ.",
+  "@accountClosed": {
+    "description": "SignVoice interface: accountClosed"
+  },
+  "tagline": "Kết nối giao tiếp, xóa nhòa khoảng cách",
+  "@tagline": {
+    "description": "SignVoice interface: tagline"
+  },
+  "onboardingSign": "Biến ký hiệu thành lời nói",
+  "@onboardingSign": {
+    "description": "SignVoice interface: onboardingSign"
+  },
+  "onboardingSpeech": "Lắng nghe bằng văn bản",
+  "@onboardingSpeech": {
+    "description": "SignVoice interface: onboardingSpeech"
+  },
+  "onboardingDictionary": "Khám phá ngôn ngữ ký hiệu",
+  "@onboardingDictionary": {
+    "description": "SignVoice interface: onboardingDictionary"
+  },
+  "onboardingSignDescription": "Dùng camera để nhận diện ký hiệu tay và chuyển thành văn bản hoặc giọng nói.",
+  "@onboardingSignDescription": {
+    "description": "SignVoice interface: onboardingSignDescription"
+  },
+  "onboardingSpeechDescription": "Chuyển giọng nói tiếng Việt thành văn bản lớn, dễ đọc — giúp người khiếm thính tham gia hội thoại.",
+  "@onboardingSpeechDescription": {
+    "description": "SignVoice interface: onboardingSpeechDescription"
+  },
+  "onboardingDictionaryDescription": "Từ điển tương tác với hướng dẫn từng ký hiệu giao tiếp cơ bản hàng ngày.",
+  "@onboardingDictionaryDescription": {
+    "description": "SignVoice interface: onboardingDictionaryDescription"
+  },
+  "skip": "Bỏ qua",
+  "@skip": {
+    "description": "SignVoice interface: skip"
+  },
+  "start": "Bắt đầu",
+  "@start": {
+    "description": "SignVoice interface: start"
+  },
+  "continueLabel": "Tiếp tục",
+  "@continueLabel": {
+    "description": "SignVoice interface: continueLabel"
+  },
+  "emailRequired": "Vui lòng nhập email.",
+  "@emailRequired": {
+    "description": "SignVoice interface: emailRequired"
+  },
+  "emailInvalid": "Email không đúng định dạng.",
+  "@emailInvalid": {
+    "description": "SignVoice interface: emailInvalid"
+  },
+  "passwordShort": "Mật khẩu cần ít nhất 8 ký tự.",
+  "@passwordShort": {
+    "description": "SignVoice interface: passwordShort"
+  },
+  "oauthUnavailable": "Không tải được trạng thái Google. Đăng nhập email vẫn khả dụng.",
+  "@oauthUnavailable": {
+    "description": "SignVoice interface: oauthUnavailable"
+  },
+  "termsRequired": "Vui lòng đồng ý với điều khoản để tiếp tục.",
+  "@termsRequired": {
+    "description": "SignVoice interface: termsRequired"
+  },
+  "googleFailed": "Không đăng nhập được Google.",
+  "@googleFailed": {
+    "description": "SignVoice interface: googleFailed"
+  },
+  "authMethods": "Ứng dụng hiện hỗ trợ đăng nhập Google và email. Vui lòng chọn một trong hai.",
+  "@authMethods": {
+    "description": "SignVoice interface: authMethods"
+  },
+  "registered": "Tạo tài khoản thành công. Hãy đăng nhập để tiếp tục.",
+  "@registered": {
+    "description": "SignVoice interface: registered"
+  },
+  "loginFailed": "Không thể đăng nhập. Vui lòng thử lại.",
+  "@loginFailed": {
+    "description": "SignVoice interface: loginFailed"
+  },
+  "loginHeading": "Đăng nhập SignVoice",
+  "@loginHeading": {
+    "description": "SignVoice interface: loginHeading"
+  },
+  "loginDescription": "Tiếp tục kết nối cùng SignVoice.",
+  "@loginDescription": {
+    "description": "SignVoice interface: loginDescription"
+  },
+  "fullName": "Họ và tên",
+  "@fullName": {
+    "description": "SignVoice interface: fullName"
+  },
+  "nameExample": "Nguyễn Văn A",
+  "@nameExample": {
+    "description": "SignVoice interface: nameExample"
+  },
+  "nameRequired": "Vui lòng nhập họ và tên.",
+  "@nameRequired": {
+    "description": "SignVoice interface: nameRequired"
+  },
+  "password": "Mật khẩu",
+  "@password": {
+    "description": "SignVoice interface: password"
+  },
+  "passwordHint": "Tối thiểu 8 ký tự",
+  "@passwordHint": {
+    "description": "SignVoice interface: passwordHint"
+  },
+  "showPassword": "Hiện mật khẩu",
+  "@showPassword": {
+    "description": "SignVoice interface: showPassword"
+  },
+  "hidePassword": "Ẩn mật khẩu",
+  "@hidePassword": {
+    "description": "SignVoice interface: hidePassword"
+  },
+  "passwordLettersDigits": "Mật khẩu cần có chữ cái và số.",
+  "@passwordLettersDigits": {
+    "description": "SignVoice interface: passwordLettersDigits"
+  },
+  "confirmPassword": "Xác nhận mật khẩu",
+  "@confirmPassword": {
+    "description": "SignVoice interface: confirmPassword"
+  },
+  "repeatPassword": "Nhập lại mật khẩu",
+  "@repeatPassword": {
+    "description": "SignVoice interface: repeatPassword"
+  },
+  "showConfirmation": "Hiện mật khẩu xác nhận",
+  "@showConfirmation": {
+    "description": "SignVoice interface: showConfirmation"
+  },
+  "hideConfirmation": "Ẩn mật khẩu xác nhận",
+  "@hideConfirmation": {
+    "description": "SignVoice interface: hideConfirmation"
+  },
+  "confirmationMismatch": "Mật khẩu xác nhận không khớp.",
+  "@confirmationMismatch": {
+    "description": "SignVoice interface: confirmationMismatch"
+  },
+  "acceptTerms": "Tôi đồng ý với Điều khoản dịch vụ và Chính sách quyền riêng tư.",
+  "@acceptTerms": {
+    "description": "SignVoice interface: acceptTerms"
+  },
+  "forgotPasswordLink": "Quên mật khẩu?",
+  "@forgotPasswordLink": {
+    "description": "SignVoice interface: forgotPasswordLink"
+  },
+  "createAccount": "Tạo tài khoản",
+  "@createAccount": {
+    "description": "SignVoice interface: createAccount"
+  },
+  "signIn": "Đăng nhập",
+  "@signIn": {
+    "description": "SignVoice interface: signIn"
+  },
+  "retryAuthMethods": "Thử tải lại phương thức đăng nhập",
+  "@retryAuthMethods": {
+    "description": "SignVoice interface: retryAuthMethods"
+  },
+  "or": "hoặc",
+  "@or": {
+    "description": "SignVoice interface: or"
+  },
+  "googleContinue": "Tiếp tục với Google",
+  "@googleContinue": {
+    "description": "SignVoice interface: googleContinue"
+  },
+  "registerLink": "Chưa có tài khoản? Đăng ký",
+  "@registerLink": {
+    "description": "SignVoice interface: registerLink"
+  },
+  "requestFailed": "Không thể gửi yêu cầu. Vui lòng thử lại.",
+  "@requestFailed": {
+    "description": "SignVoice interface: requestFailed"
+  },
+  "forgotPassword": "Quên mật khẩu",
+  "@forgotPassword": {
+    "description": "SignVoice interface: forgotPassword"
+  },
+  "checkEmail": "Kiểm tra email của bạn",
+  "@checkEmail": {
+    "description": "SignVoice interface: checkEmail"
+  },
+  "recoverAccount": "Khôi phục tài khoản",
+  "@recoverAccount": {
+    "description": "SignVoice interface: recoverAccount"
+  },
+  "resetEmailSent": "Nếu email này có tài khoản, bạn sẽ nhận được liên kết đặt lại mật khẩu. Kiểm tra cả thư rác. Liên kết hết hạn sau 15 phút.",
+  "@resetEmailSent": {
+    "description": "SignVoice interface: resetEmailSent"
+  },
+  "resetEmailPrompt": "Nhập email của bạn để yêu cầu liên kết đặt lại mật khẩu.",
+  "@resetEmailPrompt": {
+    "description": "SignVoice interface: resetEmailPrompt"
+  },
+  "sending": "Đang gửi...",
+  "@sending": {
+    "description": "SignVoice interface: sending"
+  },
+  "sendRequest": "Gửi yêu cầu",
+  "@sendRequest": {
+    "description": "SignVoice interface: sendRequest"
+  },
+  "backToSignIn": "Quay lại đăng nhập",
+  "@backToSignIn": {
+    "description": "SignVoice interface: backToSignIn"
+  },
+  "passwordChangeFailed": "Không thể đổi mật khẩu. Vui lòng thử lại.",
+  "@passwordChangeFailed": {
+    "description": "SignVoice interface: passwordChangeFailed"
+  },
+  "resetPassword": "Đặt lại mật khẩu",
+  "@resetPassword": {
+    "description": "SignVoice interface: resetPassword"
+  },
+  "passwordChanged": "Đã đổi mật khẩu",
+  "@passwordChanged": {
+    "description": "SignVoice interface: passwordChanged"
+  },
+  "createNewPassword": "Tạo mật khẩu mới",
+  "@createNewPassword": {
+    "description": "SignVoice interface: createNewPassword"
+  },
+  "sessionsRevoked": "Các phiên đăng nhập cũ đã được thu hồi. Hãy đăng nhập bằng mật khẩu mới.",
+  "@sessionsRevoked": {
+    "description": "SignVoice interface: sessionsRevoked"
+  },
+  "resetInvalid": "Liên kết không hợp lệ. Vui lòng yêu cầu liên kết mới.",
+  "@resetInvalid": {
+    "description": "SignVoice interface: resetInvalid"
+  },
+  "newLink": "Yêu cầu liên kết mới",
+  "@newLink": {
+    "description": "SignVoice interface: newLink"
+  },
+  "passwordRules": "Mật khẩu cần 8–128 ký tự, có ít nhất một chữ cái và một chữ số.",
+  "@passwordRules": {
+    "description": "SignVoice interface: passwordRules"
+  },
+  "newPassword": "Mật khẩu mới",
+  "@newPassword": {
+    "description": "SignVoice interface: newPassword"
+  },
+  "passwordLong": "Mật khẩu tối đa 128 ký tự.",
+  "@passwordLong": {
+    "description": "SignVoice interface: passwordLong"
+  },
+  "passwordLetterNumber": "Mật khẩu cần có chữ cái và chữ số.",
+  "@passwordLetterNumber": {
+    "description": "SignVoice interface: passwordLetterNumber"
+  },
+  "repeatNewPassword": "Nhập lại mật khẩu mới",
+  "@repeatNewPassword": {
+    "description": "SignVoice interface: repeatNewPassword"
+  },
+  "repeatMismatch": "Mật khẩu nhập lại không khớp.",
+  "@repeatMismatch": {
+    "description": "SignVoice interface: repeatMismatch"
+  },
+  "saving": "Đang lưu...",
+  "@saving": {
+    "description": "SignVoice interface: saving"
+  },
+  "saveNewPassword": "Lưu mật khẩu mới",
+  "@saveNewPassword": {
+    "description": "SignVoice interface: saveNewPassword"
+  },
+  "createSignInPassword": "Tạo mật khẩu đăng nhập",
+  "@createSignInPassword": {
+    "description": "SignVoice interface: createSignInPassword"
+  },
+  "changePassword": "Đổi mật khẩu",
+  "@changePassword": {
+    "description": "SignVoice interface: changePassword"
+  },
+  "passwordCreatedNotice": "Đã tạo mật khẩu. Bạn có thể đăng nhập bằng Google hoặc email và mật khẩu mới.",
+  "@passwordCreatedNotice": {
+    "description": "SignVoice interface: passwordCreatedNotice"
+  },
+  "passwordChangedNotice": "Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.",
+  "@passwordChangedNotice": {
+    "description": "SignVoice interface: passwordChangedNotice"
+  },
+  "passwordSaveFailed": "Chưa đổi được mật khẩu. Hãy thử lại.",
+  "@passwordSaveFailed": {
+    "description": "SignVoice interface: passwordSaveFailed"
+  },
+  "externalPasswordNotice": "Tài khoản Google quản lý mật khẩu tại Google. Nếu trước đây chỉ dùng Facebook, xem trang Quyền riêng tư để liên hệ hỗ trợ xác minh quyền sở hữu. Tài khoản dùng thử cần tạo tài khoản email trước.",
+  "@externalPasswordNotice": {
+    "description": "SignVoice interface: externalPasswordNotice"
+  },
+  "googlePasswordNotice": "Tạo mật khẩu cho email Google hiện tại. Google và email/mật khẩu sẽ dùng chung tài khoản và tiến trình học. Bạn cần vừa đăng nhập Google trong vòng 10 phút. Sau khi tạo thành công, hãy đăng nhập lại.",
+  "@googlePasswordNotice": {
+    "description": "SignVoice interface: googlePasswordNotice"
+  },
+  "changePasswordNotice": "Nhập mật khẩu hiện tại và nhập mật khẩu mới hai lần. Sau khi đổi thành công, bạn cần đăng nhập lại trên các thiết bị.",
+  "@changePasswordNotice": {
+    "description": "SignVoice interface: changePasswordNotice"
+  },
+  "currentPassword": "Mật khẩu hiện tại",
+  "@currentPassword": {
+    "description": "SignVoice interface: currentPassword"
+  },
+  "currentPasswordHint": "Nhập mật khẩu đang dùng",
+  "@currentPasswordHint": {
+    "description": "SignVoice interface: currentPasswordHint"
+  },
+  "currentPasswordRequired": "Vui lòng nhập mật khẩu hiện tại.",
+  "@currentPasswordRequired": {
+    "description": "SignVoice interface: currentPasswordRequired"
+  },
+  "newPasswordHint": "Nhập mật khẩu mới",
+  "@newPasswordHint": {
+    "description": "SignVoice interface: newPasswordHint"
+  },
+  "newPasswordRules": "Dùng 8–128 ký tự, gồm chữ cái và số; khác mật khẩu hiện tại.",
+  "@newPasswordRules": {
+    "description": "SignVoice interface: newPasswordRules"
+  },
+  "passwordDifferent": "Mật khẩu mới phải khác mật khẩu hiện tại.",
+  "@passwordDifferent": {
+    "description": "SignVoice interface: passwordDifferent"
+  },
+  "repeatNewPasswordHint": "Nhập lại chính xác mật khẩu mới",
+  "@repeatNewPasswordHint": {
+    "description": "SignVoice interface: repeatNewPasswordHint"
+  },
+  "repeatNewPasswordRequired": "Vui lòng nhập lại mật khẩu mới.",
+  "@repeatNewPasswordRequired": {
+    "description": "SignVoice interface: repeatNewPasswordRequired"
+  },
+  "repeatNotMatching": "Mật khẩu nhập lại chưa khớp.",
+  "@repeatNotMatching": {
+    "description": "SignVoice interface: repeatNotMatching"
+  },
+  "newPasswordValidation": "Dùng 8–128 ký tự, gồm chữ cái và số.",
+  "@newPasswordValidation": {
+    "description": "SignVoice interface: newPasswordValidation"
+  },
+  "voiceSettings": "Cài đặt giọng nói",
+  "@voiceSettings": {
+    "description": "SignVoice interface: voiceSettings"
+  },
+  "appearance": "Giao diện & Trợ năng",
+  "@appearance": {
+    "description": "SignVoice interface: appearance"
+  },
+  "settingsFailed": "Không lưu được cài đặt.",
+  "@settingsFailed": {
+    "description": "SignVoice interface: settingsFailed"
+  },
+  "guestChoices": "Bạn đang dùng thử. Các lựa chọn này sẽ được giữ và lưu vào tài khoản khi đăng nhập.",
+  "@guestChoices": {
+    "description": "SignVoice interface: guestChoices"
+  },
+  "speechSpeed": "Tốc độ đọc",
+  "@speechSpeed": {
+    "description": "SignVoice interface: speechSpeed"
+  },
+  "speechPitch": "Cao độ",
+  "@speechPitch": {
+    "description": "SignVoice interface: speechPitch"
+  },
+  "autoPlay": "Tự động phát",
+  "@autoPlay": {
+    "description": "SignVoice interface: autoPlay"
+  },
+  "autoSpeakDescription": "Tự đọc khi xác nhận câu",
+  "@autoSpeakDescription": {
+    "description": "SignVoice interface: autoSpeakDescription"
+  },
+  "previewVoice": "Nghe thử giọng đọc",
+  "@previewVoice": {
+    "description": "SignVoice interface: previewVoice"
+  },
+  "vietnameseVoice": "Giọng tiếng Việt phụ thuộc trình duyệt hoặc thiết bị.",
+  "@vietnameseVoice": {
+    "description": "SignVoice interface: vietnameseVoice"
+  },
+  "theme": "Chủ đề",
+  "@theme": {
+    "description": "SignVoice interface: theme"
+  },
+  "systemTheme": "Hệ thống",
+  "@systemTheme": {
+    "description": "SignVoice interface: systemTheme"
+  },
+  "lightTheme": "Sáng",
+  "@lightTheme": {
+    "description": "SignVoice interface: lightTheme"
+  },
+  "darkTheme": "Tối",
+  "@darkTheme": {
+    "description": "SignVoice interface: darkTheme"
+  },
+  "fontSize": "Cỡ chữ",
+  "@fontSize": {
+    "description": "SignVoice interface: fontSize"
+  },
+  "highContrast": "Tương phản cao",
+  "@highContrast": {
+    "description": "SignVoice interface: highContrast"
+  },
+  "settingsSync": "Áp dụng ngay và đồng bộ theo tài khoản.",
+  "@settingsSync": {
+    "description": "SignVoice interface: settingsSync"
+  },
+  "language": "Ngôn ngữ / Language",
+  "@language": {
+    "description": "SignVoice interface: language"
+  },
+  "languageScope": "Ngôn ngữ giao diện. Nội dung ký hiệu và giọng đọc vẫn là tiếng Việt.",
+  "@languageScope": {
+    "description": "SignVoice interface: languageScope"
+  },
+  "localeOffline": "Đã lưu trên thiết bị. Sẽ đồng bộ khi kết nối lại.",
+  "@localeOffline": {
+    "description": "SignVoice interface: localeOffline"
+  },
+  "collapseNavigation": "Thu gọn thanh điều hướng",
+  "@collapseNavigation": {
+    "description": "SignVoice interface: collapseNavigation"
+  },
+  "expandNavigation": "Mở thanh điều hướng",
+  "@expandNavigation": {
+    "description": "SignVoice interface: expandNavigation"
+  },
+  "collapse": "Thu gọn",
+  "@collapse": {
+    "description": "SignVoice interface: collapse"
+  },
+  "sidebarAccount": "Tài khoản trên thanh điều hướng",
+  "@sidebarAccount": {
+    "description": "SignVoice interface: sidebarAccount"
+  },
+  "accountMenu": "Menu tài khoản",
+  "@accountMenu": {
+    "description": "SignVoice interface: accountMenu"
+  },
+  "guestData": "Dữ liệu khách và thời hạn",
+  "@guestData": {
+    "description": "SignVoice interface: guestData"
+  },
+  "studySchedule": "Lịch học",
+  "@studySchedule": {
+    "description": "SignVoice interface: studySchedule"
+  },
+  "administrator": "Quản trị viên",
+  "@administrator": {
+    "description": "SignVoice interface: administrator"
+  },
+  "staff": "Nhân viên",
+  "@staff": {
+    "description": "SignVoice interface: staff"
+  },
+  "user": "Người dùng",
+  "@user": {
+    "description": "SignVoice interface: user"
+  },
+  "pleaseSignIn": "Vui lòng đăng nhập để tiếp tục.",
+  "@pleaseSignIn": {
+    "description": "SignVoice interface: pleaseSignIn"
+  },
+  "rewards": "Phần thưởng",
+  "@rewards": {
+    "description": "SignVoice interface: rewards"
+  },
+  "rewardDescription": "Huy hiệu và mốc học liên tục",
+  "@rewardDescription": {
+    "description": "SignVoice interface: rewardDescription"
+  },
+  "onboardingAgain": "Xem lại hướng dẫn bắt đầu",
+  "@onboardingAgain": {
+    "description": "SignVoice interface: onboardingAgain"
+  },
+  "onboardingAgainDescription": "Mục tiêu, camera và lộ trình học",
+  "@onboardingAgainDescription": {
+    "description": "SignVoice interface: onboardingAgainDescription"
+  },
+  "adminArea": "Khu vực quản trị",
+  "@adminArea": {
+    "description": "SignVoice interface: adminArea"
+  },
+  "adminPermissions": "Truy cập theo quyền của tài khoản",
+  "@adminPermissions": {
+    "description": "SignVoice interface: adminPermissions"
+  },
+  "editProfile": "Chỉnh sửa hồ sơ",
+  "@editProfile": {
+    "description": "SignVoice interface: editProfile"
+  },
+  "accountDetails": "Thông tin tài khoản và vai trò sử dụng",
+  "@accountDetails": {
+    "description": "SignVoice interface: accountDetails"
+  },
+  "privacy": "Quyền riêng tư",
+  "@privacy": {
+    "description": "SignVoice interface: privacy"
+  },
+  "privacyDescription": "Chính sách, phiên đăng nhập và dữ liệu cá nhân",
+  "@privacyDescription": {
+    "description": "SignVoice interface: privacyDescription"
+  },
+  "application": "Ứng dụng",
+  "@application": {
+    "description": "SignVoice interface: application"
+  },
+  "voiceDescription": "Tốc độ, cao độ và tự động phát âm thanh",
+  "@voiceDescription": {
+    "description": "SignVoice interface: voiceDescription"
+  },
+  "appearanceDescription": "Chế độ tối, cỡ chữ và độ tương phản cao",
+  "@appearanceDescription": {
+    "description": "SignVoice interface: appearanceDescription"
+  },
+  "reminder": "Lịch nhắc học",
+  "@reminder": {
+    "description": "SignVoice interface: reminder"
+  },
+  "reminderDescription": "Giờ và ngày nhắc học",
+  "@reminderDescription": {
+    "description": "SignVoice interface: reminderDescription"
+  },
+  "dataSync": "Đồng bộ dữ liệu",
+  "@dataSync": {
+    "description": "SignVoice interface: dataSync"
+  },
+  "dataSyncDescription": "Trạng thái sao lưu từ điển & hội thoại",
+  "@dataSyncDescription": {
+    "description": "SignVoice interface: dataSyncDescription"
+  },
+  "other": "Khác",
+  "@other": {
+    "description": "SignVoice interface: other"
+  },
+  "about": "Thông tin ứng dụng",
+  "@about": {
+    "description": "SignVoice interface: about"
+  },
+  "aboutDescription": "Phiên bản SignVoice & điều khoản",
+  "@aboutDescription": {
+    "description": "SignVoice interface: aboutDescription"
+  },
+  "endTrial": "Kết thúc dùng thử",
+  "@endTrial": {
+    "description": "SignVoice interface: endTrial"
+  },
+  "synced": "Đã đồng bộ",
+  "@synced": {
+    "description": "SignVoice interface: synced"
+  },
+  "unknownDevice": "Không rõ thiết bị",
+  "@unknownDevice": {
+    "description": "SignVoice interface: unknownDevice"
+  },
+  "unknownTime": "Chưa có thời gian",
+  "@unknownTime": {
+    "description": "SignVoice interface: unknownTime"
+  },
+  "genericError": "Chưa thực hiện được yêu cầu. Vui lòng thử lại.",
+  "@genericError": {
+    "description": "SignVoice interface: genericError"
+  },
+  "networkError": "Không có kết nối mạng. Kiểm tra mạng rồi bấm Thử lại.",
+  "@networkError": {
+    "description": "SignVoice interface: networkError"
+  },
+  "serverBusy": "Máy chủ đang bận, thử lại sau ít phút.",
+  "@serverBusy": {
+    "description": "SignVoice interface: serverBusy"
+  },
+  "sessionExpired": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+  "@sessionExpired": {
+    "description": "SignVoice interface: sessionExpired"
+  },
+  "invalidCredentials": "Email hoặc mật khẩu không đúng.",
+  "@invalidCredentials": {
+    "description": "SignVoice interface: invalidCredentials"
+  },
+  "emailInUse": "Email đã được sử dụng.",
+  "@emailInUse": {
+    "description": "SignVoice interface: emailInUse"
+  },
+  "rateLimited": "Bạn thao tác quá nhanh. Vui lòng thử lại sau.",
+  "@rateLimited": {
+    "description": "SignVoice interface: rateLimited"
+  },
+  "invalidResetToken": "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.",
+  "@invalidResetToken": {
+    "description": "SignVoice interface: invalidResetToken"
+  },
+  "validationError": "Vui lòng kiểm tra thông tin đã nhập.",
+  "@validationError": {
+    "description": "SignVoice interface: validationError"
+  },
+  "fontSizeValue": "{pixels}px ({percent}%)",
+  "@fontSizeValue": {
+    "description": "Current interface text size",
+    "placeholders": {
+      "pixels": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "percent": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "authFailed": "Không thể xác thực. Vui lòng thử lại.",
+  "@authFailed": {
+    "description": "SignVoice interface: authFailed"
+  },
+  "accountUnavailable": "Tài khoản không khả dụng. Vui lòng liên hệ hỗ trợ.",
+  "@accountUnavailable": {
+    "description": "SignVoice interface: accountUnavailable"
+  },
+  "accountLocked": "Tài khoản đang bị khóa. Vui lòng thử lại sau.",
+  "@accountLocked": {
+    "description": "SignVoice interface: accountLocked"
+  },
+  "oauthCancelled": "Đã hủy đăng nhập Google.",
+  "@oauthCancelled": {
+    "description": "SignVoice interface: oauthCancelled"
+  },
+  "oauthCollision": "Email đã có tài khoản. Hãy đăng nhập bằng phương thức đã đăng ký.",
+  "@oauthCollision": {
+    "description": "SignVoice interface: oauthCollision"
+  },
+  "oauthExpired": "Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.",
+  "@oauthExpired": {
+    "description": "SignVoice interface: oauthExpired"
+  },
+  "oauthDisabled": "Đăng nhập Google hiện không khả dụng. Vui lòng dùng email.",
+  "@oauthDisabled": {
+    "description": "SignVoice interface: oauthDisabled"
+  },
+  "reauthenticationRequired": "Vui lòng đăng nhập lại bằng Google trước khi tạo mật khẩu.",
+  "@reauthenticationRequired": {
+    "description": "SignVoice interface: reauthenticationRequired"
+  },
+  "offlineLearning": "Học ngoại tuyến",
+  "@offlineLearning": {
+    "description": "SignVoice interface: offlineLearning"
+  },
+  "offlineDescription": "Tải chủ đề · Xem trạng thái · Đồng bộ khi có mạng",
+  "@offlineDescription": {
+    "description": "SignVoice interface: offlineDescription"
+  },
+  "notifications": "Thông báo",
+  "@notifications": {
+    "description": "SignVoice interface: notifications"
+  },
+  "closeNotifications": "Đóng thông báo",
+  "@closeNotifications": {
+    "description": "SignVoice interface: closeNotifications"
+  },
+  "historySummary": "{total, plural, =0{Không có bản ghi} other{{total} bản ghi}} · {pageSize} mục/trang",
+  "@historySummary": {
+    "description": "Learning history pagination summary",
+    "placeholders": {
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "pageSize": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "unreadNotifications": "{count, plural, =0{Thông báo} other{Thông báo, {count} chưa đọc}}",
+  "@unreadNotifications": {
+    "description": "Notification button accessible name",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "offlineEmpty": "Bản tải xuống, dung lượng và kết quả chờ đồng bộ",
+  "offlinePending": "{topics} chủ đề đã tải · {pending} chờ đồng bộ",
+  "offlineConflicts": "{topics} chủ đề đã tải · {conflicts} xung đột cần xử lý",
+  "@offlineEmpty": {
+    "description": "Offline library profile menu description"
+  },
+  "@offlinePending": {
+    "description": "Offline library profile menu status",
+    "placeholders": {
+      "topics": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "pending": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "@offlineConflicts": {
+    "description": "Offline library profile menu status",
+    "placeholders": {
+      "topics": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "conflicts": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "syncLoading": "Đang tải dữ liệu từ máy chủ...",
+  "@syncLoading": {
+    "description": "Account sync settings: syncLoading"
+  },
+  "syncNever": "Chưa tải dữ liệu thành công.",
+  "@syncNever": {
+    "description": "Account sync settings: syncNever"
+  },
+  "favoriteSigns": "Ký hiệu yêu thích",
+  "@favoriteSigns": {
+    "description": "Account sync settings: favoriteSigns"
+  },
+  "syncNow": "Đồng bộ ngay",
+  "@syncNow": {
+    "description": "Account sync settings: syncNow"
+  },
+  "syncDone": "Đã tải lại dữ liệu đã lưu trên máy chủ.",
+  "@syncDone": {
+    "description": "Account sync settings: syncDone"
+  },
+  "syncFailed": "Không đồng bộ được.",
+  "@syncFailed": {
+    "description": "Account sync settings: syncFailed"
+  },
+  "syncDescription": "Đồng bộ hồ sơ, cài đặt, yêu thích và hội thoại từ máy chủ.",
+  "@syncDescription": {
+    "description": "Account sync settings: syncDescription"
+  },
+  "lastSynced": "Tải gần nhất: {time}",
+  "@lastSynced": {
+    "description": "Most recent account sync time",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  }
+}
