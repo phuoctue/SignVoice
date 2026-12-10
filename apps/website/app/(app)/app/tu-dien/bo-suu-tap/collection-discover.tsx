@@ -88,21 +88,7 @@ export function CollectionDiscover() {
 
   return (
     <div className="app-learning-hub collection-discover" data-testid="collection-discover" aria-busy={busy}>
-      <AppHeaderContent
-        title="Bộ sưu tập công khai"
-        actions={
-          <button
-            type="button"
-            className="app-header-action hub-refresh-mobile"
-            aria-label="Làm mới bộ công khai"
-            title="Làm mới bộ công khai"
-            disabled={busy}
-            onClick={reload}
-          >
-            <MaterialIcon name="refresh" className="size-6" />
-          </button>
-        }
-      />
+      <AppHeaderContent title="Bộ sưu tập công khai" />
 
       <header className="collection-discover-head">
         <div className="collection-discover-title-row">

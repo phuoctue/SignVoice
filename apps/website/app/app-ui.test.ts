@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { hasHeaderFavoritesAction } from "../lib/app-routes.ts";
 import { publishSession } from "../lib/auth-session.ts";
 import { clearDisplayPrefs, parseFontSize } from "../lib/display-prefs.ts";
 import { connectToaster, notify, onToastWaiting } from "../lib/notify.ts";
@@ -120,4 +121,90 @@ test("list skeletons expose visually hidden loading status outside aria-hidden",
     assert.match(src, /Đang tải…|t\("loading"\)/);
     assert.match(src, /aria-hidden="true"/);
   }
+});
+
+test("app header language switch appears on every /app page except learning hub pages showing favorites", () => {
+  for (const path of [
+    "/app/tu-dien",
+    "/en/app/tu-dien",
+    "/app/tu-dien/dang-hoc",
+    "/en/app/tu-dien/dang-hoc",
+    "/app/tu-dien/kham-pha",
+    "/en/app/tu-dien/kham-pha",
+  ]) {
+    assert.equal(hasHeaderFavoritesAction(path), true, `expected favorites exception for ${path}`);
+  }
+  for (const path of [
+    "/app",
+    "/en/app",
+    "/app/tu-dien/so-loi",
+    "/en/app/tu-dien/so-loi",
+    "/app/tu-dien/on-tap",
+    "/app/tu-dien/on-tap/hom-nay",
+    "/app/hoi-thoai",
+    "/app/giao-tiep",
+    "/app/ho-so",
+    "/app/thong-bao",
+    "/app/phan-thuong",
+    "/app/quan-tri",
+  ]) {
+    assert.equal(hasHeaderFavoritesAction(path), false, `expected EN/VI switch for ${path}`);
+  }
+
+  const switchSrc = readFileSync(new URL("../components/app-language-switch.tsx", import.meta.url), "utf8");
+  assert.match(switchSrc, /useLocalePreferences/);
+  assert.match(switchSrc, /<fieldset\b/);
+  assert.match(switchSrc, /aria-label=\{t\("headerLanguageSwitchLabel"\)\}/);
+  assert.match(switchSrc, /lang=\{option\.value\}/);
+  assert.match(switchSrc, /aria-pressed=\{active\}/);
+  assert.match(switchSrc, /value: "en", short: "EN"/);
+  assert.match(switchSrc, /value: "vi", short: "VI"/);
+
+  const shellSrc = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
+  assert.match(shellSrc, /hasHeaderFavoritesAction\(path\)/);
+  assert.match(shellSrc, /<AppLanguageSwitch \/>/);
+  assert.match(shellSrc, /<AppLanguageSwitch \/>[\s\S]*?<AppDictionaryLink \/>/);
+
+  const adminSrc = readFileSync(new URL("./(app)/app/quan-tri/admin-shell.tsx", import.meta.url), "utf8");
+  assert.match(adminSrc, /<AppLanguageSwitch \/>\s*<AppDictionaryLink \/>/);
+
+  const accountMenuSrc = readFileSync(new URL("../components/app-account-menu.tsx", import.meta.url), "utf8");
+  assert.match(accountMenuSrc, /app-account-lang-overflow/);
+  assert.match(accountMenuSrc, /<AppLanguageSwitch\b/);
+});
+
+test("app header has no refresh icon button and pages keep in-page refresh affordances on desktop and mobile", () => {
+  const learnControls = readFileSync(new URL("./(app)/app/tu-dien/learn-controls.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(learnControls, /AppHeaderContent[^>]*actions=/);
+  assert.doesNotMatch(learnControls, /hub-refresh-mobile|learn-refresh-all/);
+  assert.match(learnControls, /className="hub-toolbar"/);
+
+  const hoiThoai = readFileSync(new URL("./(app)/app/hoi-thoai/page.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(hoiThoai, /hub-refresh-mobile/);
+  assert.match(hoiThoai, /data-testid="conversations-refresh"/);
+
+  const discover = readFileSync(new URL("./(app)/app/tu-dien/bo-suu-tap/collection-discover.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(discover, /hub-refresh-mobile/);
+  assert.match(discover, /data-testid="collection-discover-refresh"/);
+
+  for (const pageFile of [
+    "./(app)/app/thong-bao/page.tsx",
+    "./(app)/app/tu-dien/on-tap/review-quiz.tsx",
+    "./(app)/app/tu-dien/chu-de/[id]/page.tsx",
+    "./(app)/app/tu-dien/chu-de/[id]/cau/sentence-unit-screen.tsx",
+  ]) {
+    const src = readFileSync(new URL(pageFile, import.meta.url), "utf8");
+    assert.match(src, /<LearningRefresh\b/);
+    assert.doesNotMatch(src, /<LearningRefresh\b[^>]*toolbar=\{false\}/);
+  }
+
+  const hubCss = readFileSync(new URL("./(app)/app/tu-dien/learning-hub.css", import.meta.url), "utf8");
+  assert.doesNotMatch(hubCss, /\.hub-toolbar\s*\{\s*display:\s*none;/);
+  assert.doesNotMatch(hubCss, /learn-refresh-all/);
+
+  const hoiThoaiCss = readFileSync(new URL("./(app)/app/hoi-thoai/hoi-thoai.css", import.meta.url), "utf8");
+  assert.doesNotMatch(hoiThoaiCss, /\.conv-toolbar,\s*\.conv-table-card\s*\{\s*display:\s*none;/);
+
+  const collectionCss = readFileSync(new URL("./(app)/app/tu-dien/bo-suu-tap/collection-detail.css", import.meta.url), "utf8");
+  assert.doesNotMatch(collectionCss, /\.collection-discover-refresh[^{]*\{\s*display:\s*none;/);
 });

@@ -199,21 +199,7 @@ export default function ConversationsPage() {
 
 	return (
 		<div className="conv-page" data-testid="conversations-page">
-			<AppHeaderContent
-				title={desktop ? "Hội thoại" : "Lịch sử"}
-				actions={
-					<button
-						type="button"
-						className="app-header-action hub-refresh-mobile"
-						title="Làm mới"
-						aria-label="Làm mới"
-						disabled={busy}
-						onClick={() => void load()}
-					>
-						<MaterialIcon name="refresh" className="size-6" />
-					</button>
-				}
-			/>
+			<AppHeaderContent title={desktop ? "Hội thoại" : "Lịch sử"} />
 
 			<div className="conv-toolbar">
 				<button

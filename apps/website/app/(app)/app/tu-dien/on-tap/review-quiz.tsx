@@ -311,7 +311,6 @@ export function ReviewHub() {
 				title={t("rhTitle")}
 				refresh={() => setRevision((v) => v + 1)}
 				busy={loading || !!startingTopicId}
-				toolbar={false}
 			/>
 
 			<div className="review-topbar">

@@ -137,7 +137,7 @@ button.collection-picker-clear:hover:not(:disabled) { background: var(--ui-accen
 .collection-discover fieldset button { border: 1px solid var(--ui-input); border-radius: 999px; padding-inline: 14px; }
 .collection-discover fieldset button[aria-pressed="true"] { background: var(--ui-primary); color: var(--ui-primary-foreground); }
 @media (max-width: 899px) {
-  .collection-discover-refresh, .collection-shared-report-desktop { display: none; }
+  .collection-shared-report-desktop { display: none; }
 }
 @media (max-width: 599px) {
   .collection-detail-actions { grid-template-columns: 1fr; }
